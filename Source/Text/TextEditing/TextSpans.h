@@ -1,0 +1,94 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#pragma once
+
+#include "Typeset/TextLayout.h"
+#include "UiUi/Colors/Color.h"
+#include "UiUi/Text/TextInput/TextInput.h"
+#include "UiUi/Views/View/View.h"
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <memory>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace uiui::detail {
+inline constexpr float selectionAlpha = 0.2f;
+
+// The horizontal extents a range covers in one line, left to right in layout coordinates: more than one when
+// it mixes writing directions.
+inline std::vector<std::pair<double, double>>
+spansOfRange(const typeset::TextLayout &layout, size_t line, TextRange range, std::u16string_view text) {
+    std::vector<std::pair<double, double>> spans;
+    const auto add = [&](const typeset::CaretOffsets &from, const typeset::CaretOffsets &to) {
+        // Where two directions meet a boundary has two edges; a character lies between the nearest pair.
+        double left = 0;
+        double width = std::numeric_limits<double>::infinity();
+        for (const double a : {from.primary, from.secondary}) {
+            for (const double b : {to.primary, to.secondary}) {
+                if (const double distance = std::abs(a - b); distance > 0.001 && distance < width) {
+                    left = std::min(a, b);
+                    width = distance;
+                }
+            }
+        }
+        if (std::isfinite(width)) {
+            spans.emplace_back(left, left + width);
+        }
+    };
+    const auto &metrics = layout.lines()[line];
+    const auto shown = text.substr(metrics.location, metrics.length);
+    auto previous = layout.caretOffsets(line, range.location);
+    // Hebrew is the first script written from right to left.
+    if (std::ranges::none_of(shown, [](char16_t unit) { return unit >= 0x0590; })) {
+        if (const auto end = layout.caretOffsets(line, range.end()); previous && end) {
+            add(*previous, *end);
+        }
+        return spans;
+    }
+    for (size_t offset = range.location + 1; previous && offset <= range.end(); ++offset) {
+        if (const auto next = layout.caretOffsets(line, offset)) {
+            add(*previous, *next);
+            previous = next;
+        }
+    }
+    std::ranges::sort(spans);
+    size_t used = 0;
+    for (const auto &span : spans) {
+        if (used > 0 && span.first <= spans[used - 1].second + 0.5) {
+            spans[used - 1].second = std::max(spans[used - 1].second, span.second);
+        } else {
+            spans[used++] = span;
+        }
+    }
+    spans.resize(used);
+    return spans;
+}
+
+// Shows a band behind the owner's other views in each rect, reusing the ones it has.
+inline void showBands(
+    View &owner,
+    std::vector<std::shared_ptr<View>> &bands,
+    const std::vector<ipr::Rect> &rects,
+    const Color &color
+) {
+    while (bands.size() < rects.size()) {
+        auto band = std::make_shared<View>();
+        band->setUserInteractionEnabled(false);
+        owner.insertSubview(band, 0);
+        bands.push_back(std::move(band));
+    }
+    for (size_t index = 0; index < bands.size(); ++index) {
+        bands[index]->setHidden(index >= rects.size());
+        if (index < rects.size()) {
+            bands[index]->setBackgroundColor(color);
+            bands[index]->setFrame(rects[index]);
+        }
+    }
+}
+} // namespace uiui::detail

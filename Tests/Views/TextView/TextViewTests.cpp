@@ -3,7 +3,9 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Source/Text/TextEditing/TextSpans.h"
 #include "Tests/Support/ComponentScene.h"
+#include "UiUi/Text/StringLayout/StringLayout.h"
 #include "UiUi/Views/TextView/TextView.h"
 #include "Typeset/TextLayout.h"
 
@@ -75,6 +77,14 @@ int main() {
         f.advance();
         require(near(view->contentOffset().y, 0), "reveal the new caret");
         view->setText("A longer paragraph that will wrap when its line has very little room.");
+        const std::u16string characters = u"abc אבג def";
+        const auto mixed = StringLayout::create(AttributedString("abc אבג def"), f.scene->traitCollection());
+        const auto spans = [&](TextRange range) {
+            return detail::spansOfRange(mixed->typesetLayout(), 0, range, characters);
+        };
+        require(spans({1, 9}).size() == 1, "one span across all of a mixed line");
+        const auto parts = spans({2, 3});
+        require(parts.size() == 2 && parts[0].second < parts[1].first, "a gap where the direction changes");
         const double narrow = view->sizeThatFits({90, 500}).height;
         require(view->sizeThatFits({300, 500}).height < narrow, "remeasure when width changes");
         view->setText("a🇦🇷\né");

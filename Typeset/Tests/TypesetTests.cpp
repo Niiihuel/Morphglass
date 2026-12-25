@@ -251,6 +251,31 @@ void layout() {
     ltr.paragraphStyle.baseWritingDirection = WritingDirection::LeftToRight;
     auto explicitLTR = TextLayout::create({"مرحبا", ltr}, constraints);
     require(explicitLTR && explicitLTR->lines()[0].baseline.x == 0, "Explicit LTR direction ignored");
+    // Carets follow the characters where they are drawn.
+    const auto x = [](const std::shared_ptr<const TextLayout> &layout, size_t offset) {
+        return layout->caretOffsets(0, offset).value();
+    };
+    const double rtlWidth = rtl->lines()[0].width;
+    require(
+        x(rtl, 0).primary > rtlWidth - 1 && x(rtl, 5).primary < 1 && x(rtl, 2).primary > x(rtl, 3).primary,
+        "Carets of right-to-left text run the other way"
+    );
+    require(rtl->hitTest({1, 5})->utf16Offset == 5, "Its left edge is its end");
+    auto mixed = TextLayout::create({"abc אבג 12 def", style}, constraints);
+    const double joint = x(mixed, 4).primary;
+    require(x(mixed, 3).primary < joint && x(mixed, 4).secondary > joint, "A joint has two carets");
+    require(
+        x(mixed, 5).primary > x(mixed, 6).primary && x(mixed, 6).primary > joint,
+        "Hebrew runs to the left inside a left-to-right line"
+    );
+    require(
+        x(mixed, 9).primary > x(mixed, 8).primary && x(mixed, 9).primary < x(mixed, 5).primary,
+        "A number after Hebrew lies at its left and runs to the right"
+    );
+    require(
+        x(mixed, 11).primary > x(mixed, 4).secondary && x(mixed, 14).primary > x(mixed, 12).primary,
+        "Then the paragraph goes on"
+    );
     auto rtlTail = tail;
     auto rtlTruncated = TextLayout::create({"مرحبا بالعالم مرحبا بالعالم", rtlTail}, {{80, 40}, 1});
     require(rtlTruncated && rtlTruncated->isTruncated(), "RTL truncation failed");

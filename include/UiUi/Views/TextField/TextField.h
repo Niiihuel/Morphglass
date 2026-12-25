@@ -192,10 +192,10 @@ class TextField : public Control, public TextInput {
     std::shared_ptr<View> backgroundView_;
     // Clips what scrolls within textRect.
     std::shared_ptr<View> clipView_;
-    std::shared_ptr<View> selectionView_;
+    std::vector<std::shared_ptr<View>> selectionBands_;
+    std::vector<std::shared_ptr<View>> markedBands_;
     std::shared_ptr<Label> label_;
     std::shared_ptr<Label> placeholderLabel_;
-    std::shared_ptr<View> markedLineView_;
     std::shared_ptr<View> caretView_;
     std::shared_ptr<Button> clearButton_;
     std::shared_ptr<detail::TextEditMenu<TextField>> menuDelegate_;

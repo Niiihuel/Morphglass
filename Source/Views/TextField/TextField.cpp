@@ -7,6 +7,7 @@
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Source/Text/TextEditing/TextEditMenu.h"
 #include "Source/Text/TextEditing/TextSelection.h"
+#include "Source/Text/TextEditing/TextSpans.h"
 #include "UiUi/Application/Window.h"
 #include "UiUi/Events/Timer/Timer.h"
 #include "UiUi/Events/Touch.h"
@@ -29,7 +30,6 @@ constexpr double roundedRectRadius = 5;
 constexpr double roundedRectInset = 7;
 constexpr double roundedRectVerticalInset = 6;
 constexpr double caretWidth = 2;
-constexpr float selectionAlpha = 0.2f;
 constexpr double clearButtonSide = 28;
 
 std::u16string singleLine(std::string_view text) {
@@ -57,8 +57,7 @@ std::u16string singleLine(std::string_view text) {
 TextField::TextField()
     : editor_(std::make_unique<detail::TextEditor>()), borderView_(std::make_shared<View>()),
       backgroundView_(std::make_shared<View>()), clipView_(std::make_shared<View>()),
-      selectionView_(std::make_shared<View>()), label_(std::make_shared<Label>()),
-      placeholderLabel_(std::make_shared<Label>()), markedLineView_(std::make_shared<View>()),
+      label_(std::make_shared<Label>()), placeholderLabel_(std::make_shared<Label>()),
       caretView_(std::make_shared<View>()), clearButton_(std::make_shared<Button>()) {
     editor_->isBoundary = [this](size_t offset) {
         const auto &lines = layout();
@@ -74,10 +73,8 @@ TextField::TextField()
     placeholderLabel_->setTextColor(Color::placeholderText());
     caretView_->layer()->setCornerRadius(caretWidth / 2);
     for (const std::shared_ptr<View> &view :
-         {selectionView_,
-          std::static_pointer_cast<View>(placeholderLabel_),
+         {std::static_pointer_cast<View>(placeholderLabel_),
           std::static_pointer_cast<View>(label_),
-          markedLineView_,
           caretView_}) {
         clipView_->addSubview(view);
     }
@@ -574,22 +571,29 @@ void TextField::layoutSubviews() {
 
     const double height = std::ceil(font().lineHeight());
     const double top = std::round((area.size.height - height) / 2 * scale) / scale;
-    // shortcut: one span between both ends, which is wider or narrower than a selection that mixes writing
-    // directions; ask Typeset for the spans of a range when TextView needs them.
-    const auto span = [&](TextRange range) {
-        const double first = positionOf(range.location);
-        const double last = positionOf(range.end());
-        return std::pair{textOrigin_ + std::min(first, last), std::abs(last - first)};
+    const auto rects = [&](TextRange range, double y, double height) {
+        std::vector<ipr::Rect> result;
+        if (range.length > 0 && lines) {
+            for (const auto &[left, right] :
+                 detail::spansOfRange(lines->typesetLayout(), 0, range, editor_->text())) {
+                result.push_back({textOrigin_ + left, y, right - left, height});
+            }
+        }
+        return result;
     };
     const auto selection = editor_->selection();
-    selectionView_->setHidden(!editing_ || selection.length == 0);
-    const auto [selectionStart, selectionWidth] = span(selection);
-    selectionView_->setFrame({selectionStart, top, selectionWidth, height});
-    markedLineView_->setHidden(!editor_->markedRange());
-    if (editor_->markedRange()) {
-        const auto [start, length] = span(*editor_->markedRange());
-        markedLineView_->setFrame({start, top + height - 1, length, 1});
-    }
+    detail::showBands(
+        *clipView_,
+        selectionBands_,
+        rects(editing_ ? selection : TextRange{}, top, height),
+        tintColor().withAlphaComponent(detail::selectionAlpha)
+    );
+    detail::showBands(
+        *clipView_,
+        markedBands_,
+        rects(editor_->markedRange().value_or(TextRange{}), top + height - 1, 1),
+        tintColor()
+    );
     caretView_->setHidden(!editing_ || selection.length > 0);
     caretView_->setFrame({std::round((textOrigin_ + caret) * scale) / scale, top, caretWidth, height});
     selection_->layout();
@@ -604,7 +608,6 @@ void TextField::traitCollectionDidChange(const TraitCollection &previous) {
 void TextField::tintColorDidChange() {
     Control::tintColorDidChange();
     caretView_->setBackgroundColor(tintColor());
-    markedLineView_->setBackgroundColor(tintColor());
-    selectionView_->setBackgroundColor(tintColor().withAlphaComponent(selectionAlpha));
+    setNeedsLayout();
 }
 } // namespace uiui

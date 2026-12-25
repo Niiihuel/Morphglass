@@ -7,6 +7,7 @@
 #include "Typeset/Platform/Android/AndroidFont.h"
 #include "Typeset/Platform/Android/AndroidText.h"
 #include "Typeset/Source/Validation.h"
+#include "Typeset/Source/LineBoundaries.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -141,7 +142,7 @@ struct TextLayout::Storage {
     bool overflowing = false;
     bool truncated = false;
     std::thread::id owner = std::this_thread::get_id();
-    mutable std::vector<std::vector<std::pair<size_t, double>>> boundaryOffsets;
+    mutable std::vector<std::vector<detail::LineBoundary>> boundaryOffsets;
 
     size_t runAt(size_t index) const {
         auto found = std::upper_bound(runs.begin(), runs.end(), index, [](size_t value, const Run &run) {
@@ -362,18 +363,31 @@ struct TextLayout::Storage {
         }
     }
 
-    const std::vector<std::pair<size_t, double>> &offsets(size_t lineIndex) const {
+    const std::vector<detail::LineBoundary> &offsets(size_t lineIndex) const {
         boundaryOffsets.resize(metrics.size());
         auto &result = boundaryOffsets[lineIndex];
         if (result.empty()) {
             const auto &line = metrics[lineIndex];
-            size_t textEnd = line.location + line.length;
-            while (textEnd > line.location && isSeparator(text[textEnd - 1])) {
-                --textEnd;
+            const size_t end = line.location + line.length;
+            detail::LineBoundaryRequest request;
+            request.text = text;
+            request.boundaries = graphemeBoundaries(line.location, end);
+            request.textEnd = end;
+            while (request.textEnd > line.location && isSeparator(text[request.textEnd - 1])) {
+                --request.textEnd;
             }
-            for (const size_t boundary : graphemeBoundaries(line.location, line.location + line.length)) {
-                result.emplace_back(boundary, measure(line.location, std::min(boundary, textEnd)));
+            request.contentEnd = trimmedEnd(line.location, request.textEnd);
+            request.rightToLeft = rightToLeft[lineIndex];
+            request.runs = {line.location};
+            for (const auto &run : runs) {
+                if (run.start > line.location && run.start < request.textEnd) {
+                    request.runs.push_back(run.start);
+                }
             }
+            request.measure = [this](size_t from, size_t to) { return measure(from, to); };
+            request.isRightToLeft = &detail::android::isRightToLeft;
+            request.isLeftToRight = &detail::android::isLeftToRight;
+            result = detail::LineBoundaryResolver(request).resolve();
         }
         return result;
     }
@@ -629,18 +643,8 @@ std::optional<HitTestResult> TextLayout::hitTest(Point point) const {
     }
     const double x = point.x - line.baseline.x;
     const auto &offsets = storage_->offsets(chosen);
-    if (offsets.empty()) {
-        return HitTestResult{line.location, chosen, false};
-    }
-    size_t offset = offsets.front().first;
-    double nearest = INFINITY;
-    for (const auto &[boundary, position] : offsets) {
-        if (std::abs(x - position) < nearest) {
-            nearest = std::abs(x - position);
-            offset = boundary;
-        }
-    }
-    return HitTestResult{offset, chosen, distance == 0 && x >= 0 && x <= line.width};
+    return detail::hitLine(offsets, chosen, x, distance == 0 && x >= 0 && x <= line.width)
+        .value_or(HitTestResult{line.location, chosen, false});
 }
 
 std::optional<CaretOffsets> TextLayout::caretOffsets(size_t lineIndex, size_t utf16Offset) const {
@@ -652,10 +656,15 @@ std::optional<CaretOffsets> TextLayout::caretOffsets(size_t lineIndex, size_t ut
     if (line.truncated || utf16Offset < line.location || utf16Offset > line.location + line.length) {
         return std::nullopt;
     }
-    for (const auto &[boundary, position] : storage_->offsets(lineIndex)) {
-        if (boundary == utf16Offset) {
-            return CaretOffsets{line.baseline.x + position, line.baseline.x + position};
-        }
+    const auto &offsets = storage_->offsets(lineIndex);
+    const auto found =
+        std::lower_bound(offsets.begin(), offsets.end(), utf16Offset, [](const auto &entry, size_t offset) {
+            return entry.offset < offset;
+        });
+    if (found != offsets.end() && found->offset == utf16Offset) {
+        return CaretOffsets{
+            line.baseline.x + found->position.primary, line.baseline.x + found->position.secondary
+        };
     }
     return CaretOffsets{line.baseline.x, line.baseline.x};
 }

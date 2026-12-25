@@ -7,6 +7,7 @@
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Source/Text/TextEditing/TextEditMenu.h"
 #include "Source/Text/TextEditing/TextSelection.h"
+#include "Source/Text/TextEditing/TextSpans.h"
 #include "UiUi/Text/StringLayout/StringLayout.h"
 #include <algorithm>
 #include <cmath>
@@ -495,7 +496,7 @@ void TextView::revealRange(TextRange range) {
 // Reuse the visible bands even when a selection spans many pages.
 void TextView::drawRange(TextRange range, bool marked) {
     auto &bands = marked ? markedRects_ : selectionRects_;
-    size_t used = 0;
+    std::vector<ipr::Rect> rects;
     if (range.length && layout_ && !layout_->lines().empty()) {
         const auto &lines = layout_->lines();
         const auto viewport = bounds();
@@ -512,31 +513,30 @@ void TextView::drawRange(TextRange range, bool marked) {
                 inset_.top + line.baseline.y - line.ascent > viewport.origin.y + viewport.size.height) {
                 break;
             }
-            auto first = caretAt(std::max(range.location, line.location), i);
-            const auto last = caretAt(std::min(range.end(), lineEnd(i)), i);
-            const bool continues = range.end() > lineEnd(i);
-            const double x = std::min(first.origin.x, last.origin.x);
-            const double width = std::abs(last.origin.x - first.origin.x) + (continues ? 3 : 0);
-            if (used == bands.size()) {
-                auto band = std::make_shared<View>();
-                band->setUserInteractionEnabled(false);
-                insertSubview(band, 0);
-                bands.push_back(band);
+            const size_t start = std::max(range.location, line.location);
+            const size_t end = std::min(range.end(), lineEnd(i));
+            auto spans =
+                detail::spansOfRange(layout_->typesetLayout(), i, {start, end - start}, editor_->text());
+            const auto rect = caretAt(end, i);
+            if (range.end() > lineEnd(i)) {
+                // A selected line break shows past the line's end.
+                const double edge = rect.origin.x - inset_.left;
+                const bool leftward = caretAt(line.location, i).origin.x > rect.origin.x;
+                spans.emplace_back(leftward ? edge - 3 : edge, leftward ? edge : edge + 3);
             }
-            const auto &band = bands[used++];
-            band->setHidden(false);
-            band->setBackgroundColor(marked ? tintColor() : tintColor().withAlphaComponent(0.2f));
-            band->setFrame(
-                {x,
-                 first.origin.y + (marked ? first.size.height - 1 : 0),
-                 width,
-                 marked ? 1 : first.size.height}
-            );
+            for (const auto &[left, right] : spans) {
+                rects.push_back(
+                    {inset_.left + left,
+                     rect.origin.y + (marked ? rect.size.height - 1 : 0),
+                     right - left,
+                     marked ? 1 : rect.size.height}
+                );
+            }
         }
     }
-    for (; used < bands.size(); ++used) {
-        bands[used]->setHidden(true);
-    }
+    detail::showBands(
+        *this, bands, rects, marked ? tintColor() : tintColor().withAlphaComponent(detail::selectionAlpha)
+    );
 }
 
 void TextView::layoutSubviews() {
