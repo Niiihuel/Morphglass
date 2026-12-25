@@ -289,7 +289,24 @@ void WindowScene::sendEvent(const TouchesFrame &frame) {
 bool WindowScene::dispatchKey(KeyEvent event) {
     const auto lifetime = shared_from_this();
     auto window = keyWindow();
-    return window && !window->isHidden() && window->eventDispatcher()->dispatchKey(event);
+    if (!window || window->isHidden()) {
+        return false;
+    }
+    return window->eventDispatcher()->dispatchKey(event) ||
+           (event.key == Key::Tab && event.pressed &&
+            (event.modifiers & (ControlModifier | Option | Command)) == 0 &&
+            window->moveFocusToNextTextInput((event.modifiers & Shift) != 0));
+}
+
+std::shared_ptr<TextInput> WindowScene::textInput() const {
+    const auto window = keyWindow();
+    return window ? std::dynamic_pointer_cast<TextInput>(window->firstResponder()) : nullptr;
+}
+
+bool WindowScene::hasTextInputAt(ipr::Point location) {
+    const auto window = windowAt(location);
+    const auto point = window ? window->convertPointFromSuperview(location) : std::nullopt;
+    return point && std::dynamic_pointer_cast<TextInput>(window->hitTest(*point));
 }
 
 // Route a scroll sequence to the hit-tested window when the sequence begins (MayBegin or Began)
@@ -483,6 +500,23 @@ void WindowScene::update(const UpdateInfo &info) {
 }
 
 bool WindowScene::hasPendingUpdates() const {
+    return hasPendingUpdatesBesidesTimers() || pendingTimerDate();
+}
+
+std::optional<double> WindowScene::pendingTimerDate() const {
+    if (hasPendingUpdatesBesidesTimers()) {
+        return std::nullopt;
+    }
+    std::optional<double> date;
+    for (const auto &window : windows_) {
+        if (const auto next = window->eventDispatcher()->nextTimerFireDate()) {
+            date = std::min(date.value_or(*next), *next);
+        }
+    }
+    return date;
+}
+
+bool WindowScene::hasPendingUpdatesBesidesTimers() const {
     for (const auto &entry : updateLinks_) {
         if (auto link = entry.lock(); link && link->isEnabled()) {
             return true;
@@ -493,8 +527,7 @@ bool WindowScene::hasPendingUpdates() const {
     // (GestureNodeCoordinator::setUpdateRequestHandler).
     for (const auto &window : windows_) {
         const auto &dispatcher = window->eventDispatcher();
-        if (window->hasPendingAnimations() || dispatcher->hasPendingTimers() ||
-            dispatcher->hasGesturesAdvancingWithTime()) {
+        if (window->hasPendingAnimations() || dispatcher->hasGesturesAdvancingWithTime()) {
             return true;
         }
     }

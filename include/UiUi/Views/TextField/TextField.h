@@ -1,0 +1,214 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 ktiays. All rights reserved.
+//
+
+#pragma once
+
+#include "UiUi/Text/AttributedString/AttributedString.h"
+#include "UiUi/Text/Font/Font.h"
+#include "UiUi/Text/TextInput/TextInput.h"
+#include "UiUi/Views/Control/Control.h"
+#include <memory>
+#include <string>
+
+namespace uiui {
+class Button;
+class ContextMenuInteraction;
+class Label;
+class StringLayout;
+
+namespace detail {
+class TextEditor;
+}
+
+enum class TextFieldBorderStyle { None, RoundedRect };
+
+// When a text field shows an accessory, such as its clear button.
+enum class TextFieldViewMode { Never, WhileEditing, Always };
+
+// A control for one line of text. Touching it makes it the first responder and starts editing: a press
+// places the caret and a drag selects, a second click selects a word and a third everything. The system's
+// shortcuts, a secondary click's menu and Tab work as in the platform's own fields.
+//
+// It sends EditingDidBegin, EditingChanged (for the user's changes, not the program's), EditingDidEnd, and
+// EditingDidEndOnExit with PrimaryActionTriggered when Return is pressed. Return does not end editing by
+// itself: an action that is done with the field calls resignFirstResponder.
+class TextField : public Control, public TextInput {
+    public:
+    TextField();
+
+    ~TextField() override;
+
+    std::string text() const;
+
+    // Ends a composition and puts the caret at the end. Line breaks become spaces.
+    void setText(std::string_view text);
+
+    const std::string &placeholder() const;
+
+    void setPlaceholder(std::string placeholder);
+
+    const Font &font() const;
+
+    void setFont(Font font);
+
+    const Color &textColor() const;
+
+    void setTextColor(Color color);
+
+    TextAlignment textAlignment() const {
+        return textAlignment_;
+    }
+
+    void setTextAlignment(TextAlignment alignment);
+
+    TextFieldBorderStyle borderStyle() const {
+        return borderStyle_;
+    }
+
+    void setBorderStyle(TextFieldBorderStyle style);
+
+    TextFieldViewMode clearButtonMode() const {
+        return clearButtonMode_;
+    }
+
+    void setClearButtonMode(TextFieldViewMode mode);
+
+    // Shows bullets, and never copies or offers the text to input methods.
+    void setSecureTextEntry(bool secure);
+
+    bool isEditing() const {
+        return editing_;
+    }
+
+    TextRange selectedTextRange() const;
+
+    // Offsets past the end stop at it.
+    void setSelectedTextRange(TextRange range);
+
+    // The area of the text, within the border and beside the clear button.
+    ipr::Rect textRect() const;
+
+    ipr::Size sizeThatFits(ipr::Size size) const override;
+
+    // MARK: TextInput
+
+    void insertText(std::string_view text) override;
+
+    void setMarkedText(std::string_view text, TextRange selection) override;
+
+    void unmarkText() override;
+
+    bool hasMarkedText() const override;
+
+    std::string selectedText() const override;
+
+    bool isSecureTextEntry() const override {
+        return secure_;
+    }
+
+    ipr::Rect caretRect() const override;
+
+    // MARK: Responder
+
+    bool canBecomeFirstResponder() const override;
+
+    bool handleKeyEvent(const KeyEvent &event) override;
+
+    // "cut", "copy", "paste" and "selectAll".
+    bool canPerformAction(std::string_view action, const std::shared_ptr<Responder> &sender) const override;
+
+    void performAction(
+        std::string_view action, const std::shared_ptr<Responder> &sender, const Event *event
+    ) override;
+
+    ControlEvent controlEventsForActionTriggered() const override {
+        return ControlEvent::EditingDidEndOnExit;
+    }
+
+    std::optional<PointerStyle> pointerInteractionStyleForRegion(
+        PointerInteraction &interaction, const std::shared_ptr<PointerRegion> &region
+    ) override;
+
+    void didMoveFromWindow(
+        const std::shared_ptr<View> &fromWindow, const std::shared_ptr<View> &toWindow
+    ) override;
+
+    protected:
+    void firstResponderStatusDidChange(bool isFirstResponder) override;
+
+    bool beginTracking(const std::shared_ptr<Touch> &touch, const Event &event) override;
+
+    bool continueTracking(const std::shared_ptr<Touch> &touch, const Event &event) override;
+
+    void stateDidChange() override;
+
+    void layoutSubviews() override;
+
+    void traitCollectionDidChange(const TraitCollection &previous) override;
+
+    void tintColorDidChange() override;
+
+    bool providesCustomPointerInteraction() const override {
+        return true;
+    }
+
+    private:
+    class MenuDelegate;
+
+    // What is on screen: the text, or a bullet for each of its UTF-16 units when it is secret.
+    std::string displayedText() const;
+
+    const std::shared_ptr<const StringLayout> &layout() const;
+
+    // Where an offset lies in the text's own coordinates.
+    double positionOf(size_t offset) const;
+
+    // The offset nearest a point of the field.
+    size_t offsetAt(ipr::Point point) const;
+
+    // The direction in the text of a move to the left (-1) or right (1) on screen.
+    int logicalDirection(int screenDirection) const;
+
+    void beginEditing();
+
+    void endEditing();
+
+    // The text changed: its layout, labels and, for a change by the user, the actions.
+    void textDidChange(bool byUser);
+
+    // Lays out the caret and selection again, and shows the caret at once.
+    void selectionDidChange();
+
+    bool handleShortcut(std::string_view characters);
+
+    std::unique_ptr<detail::TextEditor> editor_;
+    std::shared_ptr<View> borderView_;
+    std::shared_ptr<View> backgroundView_;
+    // Clips what scrolls within textRect.
+    std::shared_ptr<View> clipView_;
+    std::shared_ptr<View> selectionView_;
+    std::shared_ptr<Label> label_;
+    std::shared_ptr<Label> placeholderLabel_;
+    std::shared_ptr<View> markedLineView_;
+    std::shared_ptr<View> caretView_;
+    std::shared_ptr<Button> clearButton_;
+    std::shared_ptr<MenuDelegate> menuDelegate_;
+    std::shared_ptr<ContextMenuInteraction> menuInteraction_;
+    std::shared_ptr<Timer> blinkTimer_;
+    mutable std::shared_ptr<const StringLayout> layout_;
+    TextAlignment textAlignment_ = TextAlignment::Natural;
+    TextFieldBorderStyle borderStyle_ = TextFieldBorderStyle::None;
+    TextFieldViewMode clearButtonMode_ = TextFieldViewMode::Never;
+    // Where the text begins within clipView_, negative once it scrolls.
+    double textOrigin_ = 0;
+    // What a drag's first press selected, which the drag extends.
+    TextRange dragOrigin_;
+    bool dragsWords_ = false;
+    bool secure_ = false;
+    bool editing_ = false;
+    // The field's own menu takes the keyboard while it shows, which does not end editing.
+    bool showsMenu_ = false;
+};
+} // namespace uiui

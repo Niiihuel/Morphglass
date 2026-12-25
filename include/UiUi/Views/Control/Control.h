@@ -35,7 +35,13 @@ enum class ControlEvent : uint32_t {
     TouchUpOutside = 1 << 7,
     TouchCancel = 1 << 8,
     ValueChanged = 1 << 9,
-    PrimaryActionTriggered = 1 << 10
+    PrimaryActionTriggered = 1 << 10,
+    // A field that takes text started editing, changed by the user's hand, and stopped editing.
+    EditingDidBegin = 1 << 16,
+    EditingChanged = 1 << 17,
+    EditingDidEnd = 1 << 18,
+    // Return was pressed in it.
+    EditingDidEndOnExit = 1 << 19
 };
 
 constexpr ControlEvent operator|(ControlEvent a, ControlEvent b) {

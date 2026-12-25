@@ -8,8 +8,11 @@
 #include "UiUi/Controllers/ViewController.h"
 #include "UiUi/Controllers/Presentation/PresentationController.h"
 #include "UiUi/Events/EventDispatcher.h"
+#include "UiUi/Text/TextInput/TextInput.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
+#include <algorithm>
 #include <cmath>
+#include <functional>
 #include <stdexcept>
 #include <unordered_set>
 
@@ -251,11 +254,54 @@ bool Window::setFirstResponder(const std::shared_ptr<Responder> &responder) {
             }
         }
         changingFirstResponder_ = false;
-        return allowed && firstResponder() == responder;
+        if (!allowed) {
+            return false;
+        }
     } catch (...) {
         changingFirstResponder_ = false;
         throw;
     }
+    if (previous) {
+        previous->firstResponderStatusDidChange(false);
+    }
+    // The previous one's reaction may have changed it again.
+    if (responder && firstResponder() == responder) {
+        responder->firstResponderStatusDidChange(true);
+    }
+    return firstResponder() == responder;
+}
+
+bool Window::moveFocusToNextTextInput(bool backwards) {
+    const auto current = firstResponder();
+    if (!std::dynamic_pointer_cast<TextInput>(current)) {
+        return false;
+    }
+    // A presented controller covers the fields beneath it.
+    std::shared_ptr<View> scope = std::static_pointer_cast<View>(shared_from_this());
+    for (auto top = controller_; top && top->presentedViewController();) {
+        top = top->presentedViewController();
+        scope = top->view();
+    }
+    std::vector<std::shared_ptr<View>> fields;
+    const std::function<void(const std::shared_ptr<View> &)> collect = [&](const auto &view) {
+        if (view->isHidden()) {
+            return;
+        }
+        if (std::dynamic_pointer_cast<TextInput>(view) && view->canBecomeFirstResponder()) {
+            fields.push_back(view);
+        }
+        for (const auto &subview : view->subviews()) {
+            collect(subview);
+        }
+    };
+    collect(scope);
+    const auto found = std::find(fields.begin(), fields.end(), current);
+    // Alone, it leaves the key to the host, which can move to what is outside the scene.
+    if (found == fields.end() || fields.size() < 2) {
+        return false;
+    }
+    const size_t index = static_cast<size_t>(found - fields.begin());
+    return fields[(index + (backwards ? fields.size() - 1 : 1)) % fields.size()]->becomeFirstResponder();
 }
 
 std::shared_ptr<EventDispatcher> Window::eventDispatcher() {

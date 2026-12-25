@@ -363,6 +363,14 @@ void EventDispatcher::removeTimer(const Timer &timer) {
     std::erase_if(timers_, [&](const auto &entry) { return entry.get() == &timer; });
 }
 
+std::optional<double> EventDispatcher::nextTimerFireDate() const {
+    std::optional<double> date;
+    for (const auto &timer : timers_) {
+        date = std::min(date.value_or(timer->fireDate_), timer->fireDate_);
+    }
+    return date;
+}
+
 void EventDispatcher::fireTimers(double timestamp) {
     std::vector<std::shared_ptr<Timer>> due;
     for (const auto &timer : timers_) {

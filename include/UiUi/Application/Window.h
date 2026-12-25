@@ -53,6 +53,10 @@ class Window : public View {
 
     std::shared_ptr<Responder> firstResponder() const;
 
+    // Makes the next field that takes text (TextInput) the first responder, or the previous one, going around
+    // at the ends, as Tab does. Returns false when the first responder is not such a field.
+    bool moveFocusToNextTextInput(bool backwards);
+
     std::shared_ptr<EventDispatcher> eventDispatcher();
 
     // One digitizer frame of the touches this window receives, in window coordinates: the window's touches

@@ -12,6 +12,7 @@
 #include <unordered_map>
 #include "UiUi/Animation/UpdateLink/UpdateLink.h"
 #include "UiUi/Feedback/FeedbackGenerator/FeedbackPerformer.h"
+#include "UiUi/Text/TextInput/TextInput.h"
 
 namespace uiui {
 class Application;
@@ -133,7 +134,15 @@ class WindowScene : public Responder {
     // own contacts, so a contact missing from the frame ends in the window that holds it.
     virtual void sendEvent(const TouchesFrame &frame);
 
+    // A Tab no responder handles moves between the fields that take text.
     bool dispatchKey(KeyEvent event);
+
+    // The key window's first responder when it takes text: the host keeps the system's text input on for it.
+    std::shared_ptr<TextInput> textInput() const;
+
+    // Whether a pointer at a scene location is over a view that takes text, where the system's pointer is
+    // a text beam.
+    bool hasTextInputAt(ipr::Point location);
 
     // Host scroll input in scene coordinates: the window under the location when a sequence begins receives
     // the sequence's frames.
@@ -208,6 +217,10 @@ class WindowScene : public Responder {
 
     bool hasPendingUpdates() const;
 
+    // When only timers wait for the scene's updates, the media time the first one fires: a host that can
+    // sleep until then needs no updates before.
+    std::optional<double> pendingTimerDate() const;
+
     private:
     std::vector<std::weak_ptr<UpdateLink>> updateLinks_;
     bool updating_ = false;
@@ -215,6 +228,8 @@ class WindowScene : public Responder {
     friend class Window;
     friend class Application;
     void orderWindows();
+
+    bool hasPendingUpdatesBesidesTimers() const;
 
     std::shared_ptr<Window> windowAt(ipr::Point location);
     std::shared_ptr<ipr::Layer> layer_;

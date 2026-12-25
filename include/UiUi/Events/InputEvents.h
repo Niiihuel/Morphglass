@@ -31,7 +31,23 @@ constexpr ScrollTypeMask operator|(ScrollTypeMask a, ScrollTypeMask b) {
 // The source device of a scroll event.
 enum class ScrollSource { Other, Mouse, Trackpad };
 
-enum class Key { Unknown, Escape, Return, Space, Tab, Left, Right, Up, Down, Delete };
+// Delete erases what is before the caret, as the key of that name does on Apple keyboards; ForwardDelete erases
+// what is after it.
+enum class Key {
+    Unknown,
+    Escape,
+    Return,
+    Space,
+    Tab,
+    Left,
+    Right,
+    Up,
+    Down,
+    Delete,
+    ForwardDelete,
+    Home,
+    End
+};
 
 enum InputModifier : uint32_t { Shift = 1, ControlModifier = 2, Option = 4, Command = 8, CapsLock = 16 };
 

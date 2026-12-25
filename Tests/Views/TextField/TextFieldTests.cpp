@@ -1,0 +1,280 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 ktiays. All rights reserved.
+//
+
+// A text field driven as a host drives it: touches, keys, typed text and compositions go through the scene.
+
+#include "UiUi/Application/Pasteboard.h"
+#include "UiUi/Application/Window.h"
+#include "UiUi/Application/WindowScene.h"
+#include "UiUi/Controllers/ViewController.h"
+#include "UiUi/Views/TextField/TextField.h"
+#include <iostream>
+#include <string>
+
+using namespace uiui;
+
+namespace {
+#if defined(__APPLE__)
+constexpr uint32_t shortcut = Command;
+constexpr uint32_t byWord = Option;
+#else
+constexpr uint32_t shortcut = ControlModifier;
+constexpr uint32_t byWord = ControlModifier;
+#endif
+
+int failures = 0;
+
+void expect(bool value, const std::string &message) {
+    if (!value) {
+        std::cerr << "FAILED: " << message << '\n';
+        ++failures;
+    }
+}
+
+struct Stage {
+    std::shared_ptr<WindowScene> scene = std::make_shared<WindowScene>();
+    std::shared_ptr<Window> window = std::make_shared<Window>();
+    std::shared_ptr<ViewController> controller = std::make_shared<ViewController>();
+    std::shared_ptr<TextField> field = std::make_shared<TextField>();
+    std::shared_ptr<TextField> second = std::make_shared<TextField>();
+    int began = 0;
+    int changed = 0;
+    int ended = 0;
+    int returned = 0;
+    double time = 1;
+
+    Stage() {
+        TraitCollection traits;
+        traits.displayScale = 2;
+        scene->setTraitCollection(traits);
+        scene->setBounds({0, 0, 400, 300});
+        scene->addWindow(window);
+        window->setFrame({0, 0, 400, 300});
+        window->setRootViewController(controller);
+        controller->view()->setFrame({0, 0, 400, 300});
+        field->setFrame({20, 20, 200, 34});
+        field->setBorderStyle(TextFieldBorderStyle::RoundedRect);
+        second->setFrame({20, 80, 200, 34});
+        controller->view()->addSubview(field);
+        controller->view()->addSubview(second);
+        window->makeKeyAndVisible();
+        const auto count = [this](ControlEvent event, int &counter) {
+            field->addAction([&counter](const auto &) { ++counter; }, event);
+        };
+        count(ControlEvent::EditingDidBegin, began);
+        count(ControlEvent::EditingChanged, changed);
+        count(ControlEvent::EditingDidEnd, ended);
+        count(ControlEvent::EditingDidEndOnExit, returned);
+        scene->update(time);
+        window->layoutIfNeeded();
+    }
+
+    void touch(PointerPhase phase, ipr::Point point, KeyModifierFlags modifiers = KeyModifierFlags::None) {
+        static uint64_t identifier = 0;
+        TouchContact contact;
+        contact.identifier = phase == PointerPhase::Began ? ++identifier : identifier;
+        contact.phase = phase;
+        contact.location = point;
+        time += 0.02;
+        TouchesFrame frame;
+        frame.timestamp = time;
+        frame.modifierFlags = modifiers;
+        frame.contacts = {contact};
+        scene->sendEvent(frame);
+        scene->update(time);
+        window->layoutIfNeeded();
+    }
+
+    void click(ipr::Point point, KeyModifierFlags modifiers = KeyModifierFlags::None) {
+        touch(PointerPhase::Began, point, modifiers);
+        touch(PointerPhase::Ended, point, modifiers);
+    }
+
+    // Long enough for the next click not to count as a second one.
+    void pause() {
+        time += 2;
+        scene->update(time);
+    }
+
+    bool key(Key key, uint32_t modifiers = 0, std::string characters = {}) {
+        const bool handled = scene->dispatchKey({key, true, false, modifiers, characters});
+        scene->dispatchKey({key, false, false, modifiers, std::move(characters)});
+        window->layoutIfNeeded();
+        return handled;
+    }
+
+    void type(std::string_view text) {
+        if (const auto input = scene->textInput()) {
+            input->insertText(text);
+        }
+        window->layoutIfNeeded();
+    }
+
+    // The window's point at the caret of an offset.
+    ipr::Point pointAt(size_t offset) {
+        const auto selection = field->selectedTextRange();
+        field->setSelectedTextRange({offset, 0});
+        window->layoutIfNeeded();
+        const auto caret = field->caretRect();
+        field->setSelectedTextRange(selection);
+        return {caret.origin.x, caret.origin.y + caret.size.height / 2};
+    }
+};
+
+void testFocusAndTyping() {
+    Stage stage;
+    expect(!stage.scene->textInput(), "Text input is on without a focused field");
+    expect(stage.scene->hasTextInputAt({30, 30}), "The pointer is not over the field");
+    expect(!stage.scene->hasTextInputAt({300, 200}), "The pointer is over a field where there is none");
+    stage.click({100, 37});
+    expect(stage.scene->textInput() == stage.field, "A click did not focus the field");
+    expect(stage.field->isEditing() && stage.began == 1, "Editing did not begin");
+    stage.type("Hello");
+    expect(stage.field->text() == "Hello" && stage.changed == 1, "Typing did not change the text");
+    stage.type(" two\r\nlines\t!");
+    expect(stage.field->text() == "Hello two lines !", "Line breaks did not become spaces");
+    stage.field->setText("set");
+    expect(stage.changed == 2, "Setting the text counted as the user's change");
+    expect(!stage.key(Key::Unknown, 0, "a"), "A key that types was taken from the host");
+    expect(!stage.key(Key::Space, 0, " "), "Space was taken from the host");
+    expect(stage.key(Key::Return) && stage.returned == 1, "Return was not reported");
+    expect(stage.field->isEditing(), "Return ended editing by itself");
+    expect(stage.key(Key::Tab), "Tab did not move");
+    expect(stage.scene->textInput() == stage.second && stage.ended == 1, "Tab did not reach the next field");
+    expect(stage.key(Key::Tab, Shift) && stage.scene->textInput() == stage.field, "Shift+Tab did not return");
+    stage.field->setEnabled(false);
+    expect(!stage.scene->textInput() && stage.ended == 2, "A disabled field kept editing");
+    stage.field->setEnabled(true);
+    stage.field->becomeFirstResponder();
+    stage.field->removeFromSuperview();
+    expect(!stage.field->isEditing() && !stage.scene->textInput(), "A removed field kept editing");
+}
+
+void testKeys() {
+    Stage stage;
+    stage.field->setText("one two three");
+    stage.field->becomeFirstResponder();
+    const auto selection = [&] { return stage.field->selectedTextRange(); };
+    stage.key(Key::Left);
+    expect(selection() == TextRange{12, 0}, "Left did not move the caret");
+    stage.key(Key::Left, byWord);
+    expect(selection() == TextRange{8, 0}, "Left did not move by a word");
+    stage.key(Key::Right, byWord | Shift);
+    expect(selection() == TextRange{8, 5}, "Shift did not extend by a word");
+    stage.key(Key::Left);
+    expect(selection() == TextRange{8, 0}, "Left did not collapse the selection to its beginning");
+    stage.key(Key::Home, Shift);
+    expect(selection() == TextRange{0, 8}, "Shift+Home did not select to the beginning");
+    stage.key(Key::ForwardDelete);
+    expect(stage.field->text() == "three", "The selection was not erased");
+    stage.key(Key::End);
+    stage.key(Key::Delete);
+    expect(stage.field->text() == "thre", "Delete did not erase a character");
+    stage.key(Key::Delete, byWord);
+    expect(stage.field->text().empty(), "Delete did not erase a word");
+    expect(stage.changed == 3, "The user's changes were not reported");
+    stage.field->setText("e\u0301\U0001F1E6\U0001F1F7");
+    stage.key(Key::Delete);
+    expect(stage.field->text() == "e\u0301", "A flag was not erased whole");
+    stage.key(Key::Left);
+    expect(selection() == TextRange{0, 0}, "The caret stopped inside an accented letter");
+}
+
+void testPasteboard() {
+    Stage stage;
+    stage.field->setText("copy me");
+    stage.field->becomeFirstResponder();
+    stage.key(Key::Unknown, shortcut, "a");
+    expect(stage.field->selectedTextRange() == TextRange{0, 7}, "Select All did not select everything");
+    stage.key(Key::Unknown, shortcut, "x");
+    expect(stage.field->text().empty(), "Cut left the text");
+    stage.key(Key::Unknown, shortcut, "v");
+    stage.key(Key::Unknown, shortcut, "v");
+    expect(stage.field->text() == "copy mecopy me", "Paste did not insert the text: " + stage.field->text());
+    stage.field->setSecureTextEntry(true);
+    stage.key(Key::Unknown, shortcut, "a");
+    Pasteboard::general().setString("before");
+    stage.key(Key::Unknown, shortcut, "c");
+    std::string copied;
+    Pasteboard::general().loadString([&](std::string text) { copied = std::move(text); });
+    expect(copied == "before" && stage.field->selectedText().empty(), "A secret was copied");
+    expect(stage.field->text() == "copy mecopy me", "A secret's text is not the one typed");
+}
+
+void testPointerSelection() {
+    Stage stage;
+    stage.field->setText("alpha beta gamma");
+    stage.click(stage.pointAt(2));
+    expect(stage.field->selectedTextRange() == TextRange{2, 0}, "A click did not place the caret");
+    stage.click(stage.pointAt(8), KeyModifierFlags::Shift);
+    expect(stage.field->selectedTextRange() == TextRange{2, 6}, "Shift did not extend to the click");
+    stage.pause();
+    const auto beta = stage.pointAt(8);
+    stage.click(beta);
+    stage.click(beta);
+    expect(stage.field->selectedTextRange() == TextRange{6, 4}, "A second click did not select the word");
+    stage.click(beta);
+    expect(stage.field->selectedTextRange() == TextRange{0, 16}, "A third click did not select everything");
+    stage.pause();
+    const auto start = stage.pointAt(10);
+    const auto end = stage.pointAt(3);
+    stage.touch(PointerPhase::Began, start);
+    stage.touch(PointerPhase::Moved, {(start.x + end.x) / 2, end.y});
+    stage.touch(PointerPhase::Moved, end);
+    stage.touch(PointerPhase::Ended, end);
+    expect(stage.field->selectedTextRange() == TextRange{3, 7}, "A drag did not select backwards");
+}
+
+void testComposition() {
+    Stage stage;
+    stage.field->setText("a");
+    stage.field->becomeFirstResponder();
+    const auto input = stage.scene->textInput();
+    input->setMarkedText("ni", {2, 0});
+    expect(stage.field->text() == "ani" && input->hasMarkedText(), "The composition does not show");
+    expect(stage.key(Key::Return) && stage.returned == 0, "A composing Return left the input method");
+    expect(stage.key(Key::Delete) && stage.field->text() == "ani", "A composing Delete erased text");
+    stage.type("\u4F60");
+    expect(stage.field->text() == "a\u4F60" && !input->hasMarkedText(), "The composition did not end");
+    input->setMarkedText("x", {1, 0});
+    stage.field->resignFirstResponder();
+    expect(!input->hasMarkedText() && stage.field->text() == "a\u4F60x", "Losing focus lost the composition");
+}
+
+void testScrolling() {
+    Stage stage;
+    std::string text;
+    for (int index = 0; index < 20; ++index) {
+        text += "long text ";
+    }
+    stage.field->setText(text);
+    stage.field->becomeFirstResponder();
+    stage.window->layoutIfNeeded();
+    const auto inside = [&] {
+        const auto caret = stage.field->caretRect();
+        return caret.origin.x >= 20 && caret.origin.x + caret.size.width <= 220;
+    };
+    expect(inside(), "The caret at the end is out of view");
+    const double end = stage.field->caretRect().origin.x;
+    stage.key(Key::Left);
+    expect(inside() && stage.field->caretRect().origin.x < end, "The text scrolled with the caret in view");
+    stage.key(Key::Home);
+    expect(inside(), "The caret at the beginning is out of view");
+    expect(stage.field->sizeThatFits({}).height == 34, "The rounded field's height is wrong");
+}
+} // namespace
+
+int main() {
+    testFocusAndTyping();
+    testKeys();
+    testPasteboard();
+    testPointerSelection();
+    testComposition();
+    testScrolling();
+    if (failures == 0) {
+        std::cout << "Text field tests passed\n";
+    }
+    return failures == 0 ? 0 : 1;
+}

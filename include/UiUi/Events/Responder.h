@@ -61,5 +61,12 @@ class Responder : public std::enable_shared_from_this<Responder> {
         const std::shared_ptr<Responder> &sender,
         const Event *event = nullptr
     );
+
+    protected:
+    friend class Window;
+
+    // The responder became its window's first responder or gave it up to another. A view that leaves its
+    // window stops being it without this call.
+    virtual void firstResponderStatusDidChange(bool isFirstResponder) {}
 };
 } // namespace uiui

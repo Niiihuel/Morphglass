@@ -114,6 +114,9 @@ class EventDispatcher : public std::enable_shared_from_this<EventDispatcher> {
         return !timers_.empty();
     }
 
+    // When the first scheduled timer fires.
+    std::optional<double> nextTimerFireDate() const;
+
     // The dispatcher of the window (or detached root) `view` is in, or null.
     static std::shared_ptr<EventDispatcher> eventDispatcherForView(const View &view);
 

@@ -83,6 +83,7 @@ add_library(UiUi
     Source/Text/Font/Internal/TextStyleTable.cpp
     Source/Text/AttributedString/AttributedString.cpp
     Source/Text/StringLayout/StringLayout.cpp
+    Source/Text/TextEditing/TextEditor.cpp
     Source/Configuration/BehaviorSettings/BehaviorSettings.cpp
     Source/Images/Image.cpp
     Source/Images/ImageConfiguration.cpp
@@ -107,6 +108,7 @@ add_library(UiUi
     Source/Views/CollectionViewListCell/CollectionViewListCell.cpp
     Source/Views/CollectionViewListCell/Internal/AccessoryView.cpp
     Source/Application/Application.cpp
+    Source/Application/Pasteboard.cpp
     Source/Application/Internal/GlobalState.cpp
     Source/Application/Window.cpp
     Source/Application/WindowScene.cpp
@@ -296,6 +298,7 @@ add_library(UiUi
     Source/Views/PickerView/PickerView.cpp
     Source/Views/PickerView/Internal/PickerWheel.cpp
     Source/Views/Stepper/Stepper.cpp
+    Source/Views/TextField/TextField.cpp
     Source/Views/Stepper/Internal/StepperHorizontalVisualElement.cpp
     Source/Views/PageControl/PageControl.cpp
     Source/Views/HomeGrabber/LumaDodgePillView.cpp
@@ -474,6 +477,13 @@ if(UIUI_BUILD_TESTS)
     target_link_libraries(UiUiRoutePickerControllerTests PRIVATE UiUi::UiUi)
     target_include_directories(UiUiRoutePickerControllerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME UiUiRoutePickerControllerTests COMMAND UiUiRoutePickerControllerTests)
+    add_executable(UiUiTextEditorTests Tests/Text/TextEditorTests.cpp)
+    target_link_libraries(UiUiTextEditorTests PRIVATE UiUi::UiUi)
+    target_include_directories(UiUiTextEditorTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME UiUiTextEditorTests COMMAND UiUiTextEditorTests)
+    add_executable(UiUiTextFieldTests Tests/Views/TextField/TextFieldTests.cpp)
+    target_link_libraries(UiUiTextFieldTests PRIVATE UiUi::UiUi)
+    add_test(NAME UiUiTextFieldTests COMMAND UiUiTextFieldTests)
     add_executable(UiUiGestureTests Tests/Gestures/GestureTests.cpp)
     target_link_libraries(UiUiGestureTests PRIVATE UiUi::UiUi)
     add_test(NAME UiUiGestureTests COMMAND UiUiGestureTests)
