@@ -9,8 +9,15 @@ set(UIUI_IPR_SOURCE_DIR "${UIUI_IPR_DEFAULT_DIR}" CACHE PATH
     "IPR source checkout (defaults to External/IPR, fetched automatically)")
 set(UIUI_IPR_GIT_REPOSITORY "https://github.com/ktiays/IPR.git" CACHE STRING
     "Git repository used to fetch IPR")
-set(UIUI_IPR_GIT_TAG "main" CACHE STRING "Git branch, tag, or commit used to fetch IPR")
+# The commit Patches/IPR applies to; script/fetch_ipr.py names the same one.
+set(UIUI_IPR_GIT_TAG "76ece46c9291313af4d88670a339e20ab226c6bd" CACHE STRING
+    "Git branch, tag, or commit used to fetch IPR")
 option(UIUI_FETCH_IPR "Automatically fetch IPR into External/IPR when absent" ON)
+
+option(UIUI_BUILD_SDL "Build the desktop host for Linux and Windows, over SDL 3 and Vulkan" OFF)
+if(UIUI_BUILD_SDL)
+    set(IPR_VULKAN ON)
+endif()
 
 if(NOT UIUI_IPR_SOURCE_DIR)
     set(UIUI_IPR_SOURCE_DIR "${UIUI_IPR_DEFAULT_DIR}")
