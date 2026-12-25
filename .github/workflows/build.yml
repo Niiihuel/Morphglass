@@ -70,7 +70,7 @@ jobs:
         run: |
           cmake -S . -B .build/macos -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
           cmake --build .build/macos --parallel
-          ctest --test-dir .build/macos --output-on-failure -j 3
+          ctest --test-dir .build/macos --output-on-failure --timeout 120 -j 3
       - name: Build the macOS gallery
         if: ${{ !cancelled() }}
         run: >

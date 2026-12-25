@@ -9,7 +9,8 @@ app=$(mktemp -d)/Reference.app
 mkdir -p "$app" "$output"
 
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
-version=$(xcrun --sdk iphonesimulator --show-sdk-version)
+# The simulator may be older than the SDK by a minor version.
+version=$(xcrun --sdk iphonesimulator --show-sdk-version | cut -d. -f1).0
 xcrun swiftc -parse-as-library -O -module-name Reference -sdk "$sdk" -target "arm64-apple-ios$version-simulator" \
     "$here/Reference.swift" -o "$app/Reference"
 cat > "$app/Info.plist" <<PLIST
