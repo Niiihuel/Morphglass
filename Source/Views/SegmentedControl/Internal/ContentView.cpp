@@ -49,6 +49,9 @@ void ContentView::ensureRow() {
     s.row_ = std::make_shared<View>();
     s.row_->setUserInteractionEnabled(false);
     s.row_->layer()->setName("SegmentContentRow");
+    TraitCollection traits;
+    traits.vibrancy = UserInterfaceVibrancy::None;
+    s.row_->setTraitOverrides(traits);
     // The row draws through its capture and the lens's content portal, which hides it in place; it
     // is not hidden itself, since a replay keeps its source's hidden state.
     addSubview(s.row_);

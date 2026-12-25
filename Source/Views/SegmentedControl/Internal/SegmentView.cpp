@@ -82,6 +82,9 @@ void SegmentView::setObjectValue() {
         info_ = title_;
     }
     info_->setUserInteractionEnabled(false);
+    // The control captures its segments and draws the capture: on a material, content that blended with
+    // what is behind it would need the capture it is part of.
+    info_->setShouldAdaptToMaterials(false);
     addSubview(info_);
 }
 
