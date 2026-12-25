@@ -14,6 +14,7 @@
 #include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
 
 namespace uiui {
+class RefreshControl;
 class ScrollView;
 class NavigationContentPopGestureRecognizer;
 
@@ -202,6 +203,11 @@ class ScrollView : public View {
 
     std::shared_ptr<PanGestureRecognizer> panGestureRecognizer();
 
+    // The control that a drag past the top reveals. It becomes a subview behind the content.
+    void setRefreshControl(const std::shared_ptr<RefreshControl> &control);
+
+    const std::shared_ptr<RefreshControl> &refreshControl() const;
+
     // Whether a tap on the status bar scrolls this view to its top (true by default). The window picks
     // one eligible view via Window::scrollToTopViewsUnderScreenPoint.
     bool scrollsToTop() const;
@@ -381,6 +387,7 @@ class ScrollView : public View {
 
     friend class NavigationController;
     friend class TabBarController;
+    friend class RefreshControl;
     // Test harness (Tests/Reference/ScrollEdgeEffect) that configures top edge bar metrics directly
     // without drawing a NavigationBar.
     friend struct ScrollEdgeEffectReference;
@@ -411,6 +418,12 @@ class ScrollView : public View {
     void registerAsScrollToTopViewIfPossible();
 
     bool scrollToTopIfPossible(bool animated);
+
+    // The room a refresh takes above the content, part of the adjusted inset.
+    double refreshInset() const;
+
+    // Makes or takes back that room. A drag keeps its room until it ends.
+    void updateRefreshInset();
 
     ipr::Point contentOffsetForScrollingToTop() const;
 

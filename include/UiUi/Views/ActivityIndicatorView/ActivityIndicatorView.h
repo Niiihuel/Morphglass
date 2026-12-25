@@ -65,6 +65,11 @@ class ActivityIndicatorView : public View {
     bool advanceAnimations(double timestamp) override;
 
     private:
+    friend class RefreshControl;
+
+    // Shows the first spokes only, all as dark as the darkest. An animation shows them all.
+    void showSpokes(size_t count);
+
     static ipr::Size defaultSizeForStyle(ActivityIndicatorViewStyle style);
 
     static Color defaultColorForStyle(ActivityIndicatorViewStyle style);
@@ -95,6 +100,7 @@ class ActivityIndicatorView : public View {
     std::optional<Color> color_;
     bool hidesWhenStopped_ = true;
     bool isAnimating_ = false;
+    size_t shownSpokes_ = kSpokeCount;
     int currentStep_ = 0;
     int baseStep_ = 0;
     std::optional<double> startTimestamp_;

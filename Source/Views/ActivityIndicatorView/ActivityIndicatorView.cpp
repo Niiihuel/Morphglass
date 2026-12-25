@@ -322,13 +322,21 @@ void ActivityIndicatorView::updateGearGeometry() {
     }
 }
 
+void ActivityIndicatorView::showSpokes(size_t count) {
+    if (count != shownSpokes_) {
+        shownSpokes_ = count;
+        applyStep(currentStep_);
+    }
+}
+
 void ActivityIndicatorView::applyStep(int step) {
     const ipr::Color resolved = color().components(traitCollection());
     const double baseOpacity = static_cast<double>(resolved.alpha) * kSpokeBlendAlpha;
     for (size_t cw = 0; cw < kSpokeCount; ++cw) {
         const int spokeStep = (step + kStepCount - 2 * static_cast<int>(cw)) % kStepCount;
         spokeLayers_[cw]->setBackgroundColor({resolved.red, resolved.green, resolved.blue, 1.0f});
-        spokeLayers_[cw]->setOpacity(baseOpacity * alphaValueForStep(spokeStep));
+        const double alpha = shownSpokes_ == kSpokeCount ? alphaValueForStep(spokeStep) : cw < shownSpokes_;
+        spokeLayers_[cw]->setOpacity(baseOpacity * alpha);
     }
 }
 

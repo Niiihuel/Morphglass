@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/ScrollView/ScrollView.h"
+#include "UiUi/Views/RefreshControl/RefreshControl.h"
 #include "UiUi/Animation/SpringState.h"
 #include "UiUi/Feedback/ClickFeedbackGenerator/ClickFeedbackGenerator.h"
 #include "UiUi/Application/WindowScene.h"
@@ -91,6 +92,8 @@ struct ScrollView::Storage {
     ScrollViewInsets inset_;
     // Safe-area contribution to the adjusted content inset, recomputed whenever its inputs change.
     ScrollViewInsets systemInset_;
+    std::shared_ptr<RefreshControl> refreshControl_;
+    double refreshInset_ = 0;
     // The safe area systemInset_ was computed from.
     EdgeInsets systemInsetSafeArea_;
     // edgesPropagatingSafeAreaInsetsToSubviews() as the subviews last saw it.
@@ -235,7 +238,7 @@ ScrollViewInsets ScrollView::adjustedContentInset() const {
     const auto &client = storage_->inset_;
     const auto &system = storage_->systemInset_;
     return {
-        client.top_ + system.top_,
+        client.top_ + system.top_ + storage_->refreshInset_,
         client.left_ + system.left_,
         client.bottom_ + system.bottom_,
         client.right_ + system.right_
@@ -504,8 +507,7 @@ void ScrollView::layoutDonatedTitleView() {
     }
 }
 
-void ScrollView::layoutAdjustmentsDidChange() {
-}
+void ScrollView::layoutAdjustmentsDidChange() {}
 
 ipr::Point ScrollView::minimumContentOffset() const {
     const auto inset = adjustedContentInset();
@@ -2087,6 +2089,7 @@ void ScrollView::startTimer(bool beginsDeceleration) {
 
 bool ScrollView::scrollViewWillEndDragging(bool willDecelerate) {
     auto &s = *storage_;
+    updateRefreshInset();
     const auto minimum = minimumScrollOffset();
     const auto maximum = maximumScrollOffset();
     const auto offset = contentOffset();
@@ -2447,6 +2450,9 @@ void ScrollView::layoutSubviews() {
     if (geometryChanged) {
         adjustContentOffsetIfNecessary();
     }
+    if (s.refreshControl_) {
+        s.refreshControl_->update();
+    }
 }
 
 void ScrollView::adjustContentOffsetIfNecessary() {
@@ -2555,6 +2561,43 @@ void ScrollView::didMoveToWindow() {
 
 bool ScrollView::scrollsToTop() const {
     return storage_->scrollsToTop_;
+}
+
+void ScrollView::setRefreshControl(const std::shared_ptr<RefreshControl> &control) {
+    auto &s = *storage_;
+    if (control == s.refreshControl_) {
+        return;
+    }
+    if (const auto previous = std::exchange(s.refreshControl_, control)) {
+        removeScrollObserver(previous);
+        previous->attach(nullptr);
+        previous->removeFromSuperview();
+    }
+    if (control) {
+        control->attach(this);
+        addScrollObserver(control);
+        insertSubview(control, 0);
+        control->update();
+    }
+    updateRefreshInset();
+}
+
+const std::shared_ptr<RefreshControl> &ScrollView::refreshControl() const {
+    return storage_->refreshControl_;
+}
+
+double ScrollView::refreshInset() const {
+    return storage_->refreshInset_;
+}
+
+void ScrollView::updateRefreshInset() {
+    auto &s = *storage_;
+    const bool refreshing = s.refreshControl_ && s.refreshControl_->isRefreshing();
+    const double inset = refreshing ? s.refreshControl_->sizeThatFits(bounds().size).height : 0;
+    if (inset != std::exchange(s.refreshInset_, inset)) {
+        updateScrollIndicators();
+        notifyAdjustedContentInsetChange();
+    }
 }
 
 void ScrollView::setScrollsToTop(bool scrollsToTop) {

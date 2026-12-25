@@ -303,6 +303,7 @@ add_library(UiUi
     Source/Views/PickerView/PickerView.cpp
     Source/Views/PickerView/Internal/PickerWheel.cpp
     Source/Views/Stepper/Stepper.cpp
+    Source/Views/RefreshControl/RefreshControl.cpp
     Source/Views/StackView/StackView.cpp
     Source/Views/TextField/TextField.cpp
     Source/Views/Stepper/Internal/StepperHorizontalVisualElement.cpp
@@ -498,6 +499,10 @@ if(UIUI_BUILD_TESTS)
     target_link_libraries(UiUiTabBarControllerTests PRIVATE UiUi::UiUi)
     target_include_directories(UiUiTabBarControllerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME UiUiTabBarControllerTests COMMAND UiUiTabBarControllerTests)
+    add_executable(UiUiRefreshControlTests Tests/Views/RefreshControl/RefreshControlTests.cpp)
+    target_link_libraries(UiUiRefreshControlTests PRIVATE UiUi::UiUi)
+    target_include_directories(UiUiRefreshControlTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME UiUiRefreshControlTests COMMAND UiUiRefreshControlTests)
     add_executable(UiUiTextFieldTests Tests/Views/TextField/TextFieldTests.cpp)
     target_link_libraries(UiUiTextFieldTests PRIVATE UiUi::UiUi)
     add_test(NAME UiUiTextFieldTests COMMAND UiUiTextFieldTests)

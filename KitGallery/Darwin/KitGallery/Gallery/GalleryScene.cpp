@@ -40,7 +40,7 @@
 #include <vector>
 
 namespace {
-const std::array<std::string_view, 27> names = {
+const std::array<std::string_view, 28> names = {
     "Tab Bar",
     "Segmented Control",
     "Switch",
@@ -67,9 +67,10 @@ const std::array<std::string_view, 27> names = {
     "Text Field",
     "Stack View",
     "Page View Controller",
-    "Tab Bar Controller"
+    "Tab Bar Controller",
+    "Refresh Control"
 };
-const std::array<std::string_view, 27> descriptions = {
+const std::array<std::string_view, 28> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
     "Selection, disabled segments, sizing and momentary interaction.",
     "Tap or drag. Left: enabled off/on. Right: disabled off/on.",
@@ -99,7 +100,8 @@ const std::array<std::string_view, 27> descriptions = {
     "Type, select, copy and paste. Tab moves between the fields, and a secondary click opens their menu.",
     "Rows and columns: change the axis, distribution, alignment and spacing, and hide a view.",
     "Swipe between wallpapers, or tap and drag along the dots.",
-    "Switch pages, hide the bar and show an accessory above it."
+    "Switch pages, hide the bar and show an accessory above it.",
+    "Pull a list down to refresh it."
 };
 
 class GalleryButton : public uiui::Control {
