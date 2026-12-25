@@ -10,7 +10,7 @@
 #include "UiUi/Interactions/FindInteraction/FindInteraction.h"
 #include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
+#include "UiUi/Views/BarButtonItem/BarButtonItemGroup.h"
 #include "UiUi/Views/Link/Link.h"
 #include "UiUi/Views/NavigationItem/NavigationItem.h"
 #include "UiUi/Views/NavigationTitleControl/NavigationTitleControl.h"
@@ -62,11 +62,13 @@ class DocumentDemo final : public ViewController {
         );
         navigationItem()->setTitleView(title_);
         navigationItem()->setLargeTitleDisplayMode(LargeTitleDisplayMode::Never);
-        undo_ =
-            std::make_shared<BarButtonItem>("", perform([](DocumentDemo &self) { self.history()->undo(); }));
+        undo_ = std::make_shared<BarButtonItem>("Undo", perform([](DocumentDemo &self) {
+                                                    self.history()->undo();
+                                                }));
         undo_->setImage(Image::systemNamed("arrow.uturn.backward"));
-        redo_ =
-            std::make_shared<BarButtonItem>("", perform([](DocumentDemo &self) { self.history()->redo(); }));
+        redo_ = std::make_shared<BarButtonItem>("Redo", perform([](DocumentDemo &self) {
+                                                    self.history()->redo();
+                                                }));
         redo_->setImage(Image::systemNamed("arrow.uturn.forward"));
         more_ = std::make_shared<BarButtonItem>("", nullptr);
         more_->setImage(Image::systemNamed("ellipsis"));
@@ -92,7 +94,11 @@ class DocumentDemo final : public ViewController {
                 }),
             })
         );
-        navigationItem()->setRightBarButtonItems({more_, redo_, undo_});
+        // In a narrow window an ellipsis stands for the first two.
+        navigationItem()->setTrailingItemGroups(
+            {std::make_shared<BarButtonItemGroup>(std::vector{undo_, redo_}),
+             std::make_shared<BarButtonItemGroup>(std::vector{more_})}
+        );
     }
 
     protected:

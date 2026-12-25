@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/NavigationBar/Internal/ContentView.h"
+#include "UiUi/Views/BarButtonItem/BarButtonItemGroup.h"
 #include <limits>
 #include "Source/Views/NavigationBar/Internal/HostedView.h"
 #include "Source/Views/NavigationBar/Internal/LargeTitlePresentation.h"
@@ -32,7 +33,7 @@ using BarSection = std::vector<std::shared_ptr<BarButtonItem>>;
 
 // An item that requires its own section takes one; the others collect into a section until the next such
 // item. Two collected items are also separated when their override glass differs; UiUi items have no
-// override glass, so collected items stay together. UiUi has no space items, the other boundary.
+// override glass, so collected items stay together. A space is the other boundary.
 std::vector<BarSection>
 addImplicitTopBarSectionsFromItems(const std::vector<std::shared_ptr<BarButtonItem>> &items) {
     std::vector<BarSection> sections;
@@ -44,7 +45,9 @@ addImplicitTopBarSectionsFromItems(const std::vector<std::shared_ptr<BarButtonIt
         }
     };
     for (const auto &item : items) {
-        if (item->requiresOwnSection()) {
+        if (item->isSpace()) {
+            flush();
+        } else if (item->requiresOwnSection()) {
             flush();
             sections.push_back({item});
         } else {
@@ -157,6 +160,25 @@ class ButtonGroupView final : public View {
 // and Gaussian blur during bar transitions.
 class ItemAppearanceView final : public View {
     public:
+    // Under the item, to the edge of its glass.
+    void setFill(const std::optional<Color> &color) {
+        if (color && !fill_) {
+            fill_ = std::make_shared<View>();
+            fill_->setUserInteractionEnabled(false);
+            fill_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+            insertSubview(fill_, 0);
+        } else if (!color && fill_) {
+            fill_->removeFromSuperview();
+            fill_.reset();
+        }
+        if (color) {
+            const auto size = bounds().size;
+            fill_->setBackgroundColor(*color);
+            fill_->setFrame({0, 0, size.width, size.height});
+            fill_->layer()->setCornerRadius(std::min(size.width, size.height) / 2);
+        }
+    }
+
     void setBlurRadius(double radius) {
         if (radius > 0.001) {
             if (!blur_) {
@@ -187,6 +209,7 @@ class ItemAppearanceView final : public View {
     }
 
     private:
+    std::shared_ptr<View> fill_;
     std::shared_ptr<ipr::BlurFilter> blur_;
 };
 } // namespace
@@ -537,21 +560,22 @@ std::shared_ptr<View> NavigationBarContentView::itemView(const std::shared_ptr<B
             }
         });
 
-        if (button->currentTitle() != item->title()) {
-            button->setTitle(item->title());
+        if (const auto title = item->titleInBar(); button->currentTitle() != title) {
+            button->setTitle(title);
         }
         if (button->currentImage() != item->image()) {
             button->setImage(item->image());
         }
-        const double padding = item->hidesSharedBackground()            ? 7
-                               : item->title().empty() && item->image() ? 2
-                                                                        : 12;
+        const double padding = item->hidesSharedBackground()                 ? 7
+                               : item->titleInBar().empty() && item->image() ? 2
+                                                                             : 12;
         button->setContentEdgeInsets({0, padding, 0, padding});
         button->setEnabled(item->isEnabled());
-        button->setEnableMonochromaticTreatmentOnImageAndTitle(item->isEnabled());
+        button->setEnableMonochromaticTreatmentOnImageAndTitle(item->isEnabled() && !item->isProminent());
         if (auto bar = bar_.lock()) {
-            if (button->tintColor() != bar->barButtonTintColor()) {
-                button->setTintColor(bar->barButtonTintColor());
+            const auto tint = item->isProminent() ? Color::white() : bar->barButtonTintColor();
+            if (button->tintColor() != tint) {
+                button->setTintColor(tint);
             }
             button->setSemanticContentAttribute(bar->semanticContentAttribute());
         }
@@ -674,7 +698,17 @@ void NavigationBarContentView::layoutSubviews() {
         itemLayouts_.push_back({id, {}, key, box, box, view});
         applyItemPresentation(itemLayouts_.back());
     };
+    // The representative items of the groups that do not fit stand for the others below.
+    const std::vector<std::shared_ptr<BarButtonItemGroup>> *sides[] = {
+        &item->leadingItemGroups(), &item->trailingItemGroups()
+    };
     std::set<std::shared_ptr<BarButtonItem>, std::owner_less<std::shared_ptr<BarButtonItem>>> active;
+    for (const auto *groups : sides) {
+        for (const auto &group : *groups) {
+            group->displaysRepresentative_ = false;
+            active.insert(group->representativeItem());
+        }
+    }
     for (const auto &value : item->leftBarButtonItems()) {
         active.insert(value);
     }
@@ -707,8 +741,8 @@ void NavigationBarContentView::layoutSubviews() {
         }
     }
     // One glass platter per section.
-    const auto leadingSections = addImplicitTopBarSectionsFromItems(item->leftBarButtonItems());
-    const auto trailingSections = addImplicitTopBarSectionsFromItems(item->rightBarButtonItems());
+    auto leadingSections = addImplicitTopBarSectionsFromItems(item->leftBarButtonItems());
+    auto trailingSections = addImplicitTopBarSectionsFromItems(item->rightBarButtonItems());
     // A section draws no platter when its single item hides the shared background; its items then have no
     // padding.
     const auto hasBackground = [](const BarSection &section) {
@@ -734,49 +768,93 @@ void NavigationBarContentView::layoutSubviews() {
     };
     // Lays a bar's sections out from `edge`, along the layout direction for the leading bar and
     // against it for the trailing bar, and returns the bar's far edge.
-    const auto layoutBar =
-        [&](const std::vector<BarSection> &sections, bool atLeading, double edge, unsigned key) {
-            double cursor = edge;
-            for (size_t sectionIndex = 0; sectionIndex < sections.size(); ++sectionIndex) {
-                const auto &section = sections[sectionIndex];
-                if (sectionIndex > 0) {
-                    cursor += atLeading ? sectionGap : -sectionGap;
-                }
-                const bool glass = hasBackground(section);
-                const double padding = glass ? itemPadding : 0;
-                const double start = cursor;
-                for (size_t index = 0; index < section.size(); ++index) {
-                    if (index > 0) {
-                        cursor += atLeading ? itemGap : -itemGap;
-                    }
-                    cursor += atLeading ? padding : -padding;
-                    auto view = itemView(section[index]);
-                    const double width = itemWidth(section[index]);
-                    const auto identity =
-                        detail::navigationBar::barButtonItemTransitionIdentity(*section[index]);
-                    const auto position = key < 200
-                                              ? detail::navigationBar::NavigationButtonBarPosition::Leading
-                                              : detail::navigationBar::NavigationButtonBarPosition::Trailing;
-                    if (atLeading) {
-                        place(view, cursor, width, key, padding, identity, position);
-                        cursor += width + padding;
-                    } else {
-                        cursor -= width;
-                        place(view, cursor, width, key, padding, identity, position);
-                        cursor -= padding;
-                    }
-                }
-                const double x = atLeading ? start : cursor;
-                const double width = atLeading ? cursor - start : start - cursor;
-                if (glass && width > 0) {
-                    platterFrames_[key] = {rtl ? size.width - x - width : x, rowY, width, platterHeight};
-                }
-                ++key;
+    const auto layoutBar = [&](const std::vector<BarSection> &sections,
+                               bool atLeading,
+                               double edge,
+                               unsigned key) {
+        double cursor = edge;
+        for (size_t sectionIndex = 0; sectionIndex < sections.size(); ++sectionIndex) {
+            const auto &section = sections[sectionIndex];
+            if (sectionIndex > 0) {
+                cursor += atLeading ? sectionGap : -sectionGap;
             }
-            return cursor;
-        };
+            const bool glass = hasBackground(section);
+            const double padding = glass ? itemPadding : 0;
+            const double start = cursor;
+            for (size_t index = 0; index < section.size(); ++index) {
+                if (index > 0) {
+                    cursor += atLeading ? itemGap : -itemGap;
+                }
+                cursor += atLeading ? padding : -padding;
+                auto view = itemView(section[index]);
+                const double width = itemWidth(section[index]);
+                const auto identity = detail::navigationBar::barButtonItemTransitionIdentity(*section[index]);
+                const auto position = key < 200
+                                          ? detail::navigationBar::NavigationButtonBarPosition::Leading
+                                          : detail::navigationBar::NavigationButtonBarPosition::Trailing;
+                if (atLeading) {
+                    place(view, cursor, width, key, padding, identity, position);
+                    cursor += width + padding;
+                } else {
+                    cursor -= width;
+                    place(view, cursor, width, key, padding, identity, position);
+                    cursor -= padding;
+                }
+                // The glass has no color of its own, so its content carries it.
+                std::static_pointer_cast<ItemAppearanceView>(appearanceViews_[view.get()])
+                    ->setFill(section[index]->isProminent() ? std::optional(bar->tintColor()) : std::nullopt);
+            }
+            const double x = atLeading ? start : cursor;
+            const double width = atLeading ? cursor - start : start - cursor;
+            if (glass && width > 0) {
+                platterFrames_[key] = {rtl ? size.width - x - width : x, rowY, width, platterHeight};
+            }
+            ++key;
+        }
+        return cursor;
+    };
     const bool showsBack = items_.size() > 1 && !item->hidesBackButton() &&
                            (item->leftBarButtonItems().empty() || item->leftItemsSupplementBackButton());
+    // From the title out, the trailing side first, until the rest leaves room for the title.
+    std::vector<std::shared_ptr<BarButtonItemGroup>> collapsible(sides[1]->begin(), sides[1]->end());
+    collapsible.insert(collapsible.end(), sides[0]->rbegin(), sides[0]->rend());
+    for (const auto &group : collapsible) {
+        const double back = showsBack ? platterHeight + elementSpacing : 0;
+        const double title = item->title().empty() ? 0 : minimumTitleWidth + 2 * elementSpacing;
+        if (barWidth(leadingSections) + barWidth(trailingSections) + back + title <=
+            layoutMaxX - layoutMinX) {
+            break;
+        }
+        // One item takes no less.
+        if (group->items().size() < 2) {
+            continue;
+        }
+        group->displaysRepresentative_ = true;
+        const auto shown = [&](std::vector<std::shared_ptr<BarButtonItem>> items) {
+            const auto first = std::ranges::find_if(items, [&](const auto &value) {
+                return std::ranges::find(group->items(), value) != group->items().end();
+            });
+            if (first != items.end()) {
+                *first = group->representativeItem();
+                std::erase_if(items, [&](const auto &value) {
+                    return std::ranges::find(group->items(), value) != group->items().end();
+                });
+            }
+            return items;
+        };
+        const auto itemsOf = [](const std::vector<BarSection> &sections) {
+            std::vector<std::shared_ptr<BarButtonItem>> items;
+            for (const auto &section : sections) {
+                if (!items.empty()) {
+                    items.push_back(BarButtonItem::fixedSpace(0));
+                }
+                items.insert(items.end(), section.begin(), section.end());
+            }
+            return items;
+        };
+        leadingSections = addImplicitTopBarSectionsFromItems(shown(itemsOf(leadingSections)));
+        trailingSections = addImplicitTopBarSectionsFromItems(shown(itemsOf(trailingSections)));
+    }
     std::string backTitle;
     double backFittingWidth = 0;
     if (showsBack) {
@@ -923,6 +1001,17 @@ void NavigationBarContentView::layoutSubviews() {
     double titleGapMinX = leading;
     if (!leadingSections.empty()) {
         titleGapMinX = layoutBar(leadingSections, true, leading, 100) + elementSpacing;
+    }
+    // What a representative item stands for, or the item itself once they fit again.
+    for (const auto &[value, view] : itemViews_) {
+        if (std::ranges::find(itemLayouts_, view, &ItemLayout::view) != itemLayouts_.end()) {
+            continue;
+        }
+        view->removeFromSuperview();
+        if (const auto wrapper = appearanceViews_.find(view.get()); wrapper != appearanceViews_.end()) {
+            wrapper->second->removeFromSuperview();
+            appearanceViews_.erase(wrapper);
+        }
     }
     // A button's hit area covers its slot in the glass across the platter's full height, extending to
     // the platter's end and half the gap to a neighbor; the back button's covers its whole platter.

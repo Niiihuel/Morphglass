@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/NavigationItem/NavigationItem.h"
+#include "UiUi/Views/BarButtonItem/BarButtonItemGroup.h"
 #include "UiUi/Views/NavigationBar/NavigationBar.h"
 #include <algorithm>
 #include <stdexcept>
@@ -80,6 +81,7 @@ void NavigationItem::setLeftBarButtonItems(std::vector<std::shared_ptr<BarButton
             throw std::invalid_argument("A bar button item must not be null");
         }
     }
+    leadingGroups_.clear();
     if (leftItems_ == items) {
         return;
     }
@@ -104,6 +106,7 @@ void NavigationItem::setRightBarButtonItems(
             throw std::invalid_argument("A bar button item must not be null");
         }
     }
+    trailingGroups_.clear();
     if (rightItems_ == items) {
         return;
     }
@@ -118,6 +121,38 @@ void NavigationItem::setRightBarButtonItems(
         }
     }
     invalidate();
+}
+
+namespace {
+std::vector<std::shared_ptr<BarButtonItem>>
+itemsOfGroups(const std::vector<std::shared_ptr<BarButtonItemGroup>> &groups) {
+    std::vector<std::shared_ptr<BarButtonItem>> items;
+    for (const auto &group : groups) {
+        if (!items.empty()) {
+            items.push_back(BarButtonItem::fixedSpace(0));
+        }
+        items.insert(items.end(), group->items().begin(), group->items().end());
+    }
+    return items;
+}
+} // namespace
+
+void NavigationItem::setLeadingItemGroups(
+    std::vector<std::shared_ptr<BarButtonItemGroup>> groups, bool animated
+) {
+    setLeftBarButtonItems(itemsOfGroups(groups), animated);
+    leadingGroups_ = std::move(groups);
+    observeButtons();
+}
+
+void NavigationItem::setTrailingItemGroups(
+    std::vector<std::shared_ptr<BarButtonItemGroup>> groups, bool animated
+) {
+    auto items = itemsOfGroups(groups);
+    std::ranges::reverse(items);
+    setRightBarButtonItems(std::move(items), animated);
+    trailingGroups_ = std::move(groups);
+    observeButtons();
 }
 
 void NavigationItem::setLeftBarButtonItem(std::shared_ptr<BarButtonItem> item) {
@@ -171,6 +206,11 @@ void NavigationItem::observeButtons() {
             }
             for (const auto &item : rightItems_) {
                 item->observe(view);
+            }
+            for (const auto *groups : {&leadingGroups_, &trailingGroups_}) {
+                for (const auto &group : *groups) {
+                    group->representativeItem()->observe(view);
+                }
             }
             if (backBarButtonItem_) {
                 backBarButtonItem_->observe(view);

@@ -79,6 +79,7 @@ std::shared_ptr<ViewController> sidebarApp() {
                         controller->dismiss(true);
                     }
                 });
+            done->setProminent(true);
             content->navigationItem()->setRightBarButtonItems({done});
             const auto navigation = std::make_shared<NavigationController>();
             navigation->pushViewController(content, false);

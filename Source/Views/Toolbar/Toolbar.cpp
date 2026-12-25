@@ -155,11 +155,11 @@ std::shared_ptr<View> Toolbar::itemView(const std::shared_ptr<BarButtonItem> &it
                                 : Trigger::LongPress
     );
     button->setTitleFontSize(Font::preferredFont(FontTextStyle::Body, traitCollection()).pointSize());
-    button->setTitle(item->title());
+    button->setTitle(item->titleInBar());
     button->setImage(item->image());
-    const double padding = item->hidesSharedBackground()            ? 7
-                           : item->title().empty() && item->image() ? 2
-                                                                    : 12;
+    const double padding = item->hidesSharedBackground()                 ? 7
+                           : item->titleInBar().empty() && item->image() ? 2
+                                                                         : 12;
     button->setContentEdgeInsets({0, padding, 0, padding});
     button->setEnabled(item->isEnabled());
     button->setEnableMonochromaticTreatmentOnImageAndTitle(item->isEnabled() && !item->isProminent());

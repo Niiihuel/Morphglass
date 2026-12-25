@@ -1,0 +1,135 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Source/Views/NavigationBar/Internal/ItemButton.h"
+#include "Tests/Support/ComponentScene.h"
+#include "UiUi/Controllers/NavigationController/NavigationController.h"
+#include "UiUi/Menus/DeferredMenuElement/DeferredMenuElement.h"
+#include "UiUi/Menus/Menu/Menu.h"
+#include "UiUi/Views/BarButtonItem/BarButtonItemGroup.h"
+#include "UiUi/Views/NavigationItem/NavigationItem.h"
+#include <iostream>
+
+namespace {
+using namespace uiui;
+using namespace uiui::testing;
+
+struct Stage : ComponentScene {
+    std::shared_ptr<ViewController> page = std::make_shared<ViewController>();
+    std::vector<std::shared_ptr<BarButtonItem>> items;
+    int performed = 0;
+
+    explicit Stage(double width) : ComponentScene({width, 600}) {
+        page->navigationItem()->setTitle("Document");
+        const auto navigation = std::make_shared<NavigationController>();
+        navigation->pushViewController(page, false);
+        window->setRootViewController(navigation);
+        for (const char *symbol : {"star", "heart", "tag", "flag", "pin"}) {
+            auto item = std::make_shared<BarButtonItem>(symbol, [this] { ++performed; });
+            item->setImage(Image::systemNamed(symbol));
+            items.push_back(std::move(item));
+        }
+    }
+
+    std::shared_ptr<View>
+    find(const std::shared_ptr<View> &view, const std::shared_ptr<BarButtonItem> &item) const {
+        const auto button = std::dynamic_pointer_cast<detail::navigationBar::ItemButton>(view);
+        if (button && button->currentImage() == item->image() && button->currentTitle().value_or("").empty()) {
+            return view;
+        }
+        for (const auto &child : view->subviews()) {
+            if (auto found = find(child, item)) {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+
+    // The horizontal position of the item in the window, or nothing if it is not shown.
+    std::optional<double> position(const std::shared_ptr<BarButtonItem> &item) const {
+        const auto view = find(window, item);
+        return view ? std::optional(centerOf(view).x) : std::nullopt;
+    }
+};
+
+using Groups = std::vector<std::shared_ptr<BarButtonItemGroup>>;
+
+void separating() {
+    Stage stage(800);
+    const auto &items = stage.items;
+    stage.page->navigationItem()->setTrailingItemGroups(
+        {std::make_shared<BarButtonItemGroup>(std::vector(items.begin(), items.begin() + 4))}
+    );
+    stage.advance(0.2);
+    const double together = stage.position(items[2]).value() - stage.position(items[1]).value();
+    stage.page->navigationItem()->setTrailingItemGroups(
+        {std::make_shared<BarButtonItemGroup>(std::vector{items[0], items[1]}),
+         std::make_shared<BarButtonItemGroup>(std::vector{items[2], items[3]})}
+    );
+    stage.advance(0.2);
+    std::vector<double> x;
+    for (size_t index = 0; index < 4; ++index) {
+        x.push_back(stage.position(items[index]).value());
+    }
+    require(x[0] < x[1] && x[1] < x[2] && x[2] < x[3], "The groups are not in reading order");
+    require(near(x[2] - x[1], together + 4), "The groups are not apart");
+
+    // The same with a space between items that are listed from the edge.
+    stage.page->navigationItem()->setRightBarButtonItems(
+        {items[3], items[2], BarButtonItem::fixedSpace(0), items[1], items[0]}
+    );
+    stage.advance(0.5);
+    require(near(stage.position(items[0]).value(), x[0]), "A space does not separate the glass");
+    require(stage.page->navigationItem()->trailingItemGroups().empty(), "The groups stayed");
+}
+
+void collapsing() {
+    Stage stage(800);
+    const auto &items = stage.items;
+    const auto more = std::make_shared<BarButtonItemGroup>(std::vector{items[0], items[1], items[2]});
+    const auto last = std::make_shared<BarButtonItemGroup>(std::vector{items[3], items[4]});
+    stage.page->navigationItem()->setTrailingItemGroups({more, last});
+    stage.advance(0.2);
+    require(!more->isDisplayingRepresentativeItem() && stage.position(items[0]), "The items fit");
+
+    const auto resize = [&](double width) {
+        stage.scene->setBounds({0, 0, width, 600});
+        stage.window->setFrame({0, 0, width, 600});
+        stage.advance(0.2);
+    };
+    resize(320);
+    require(
+        more->isDisplayingRepresentativeItem() && !last->isDisplayingRepresentativeItem(),
+        "The first group stays"
+    );
+    require(!stage.position(items[0]) && stage.position(items[4]), "The wrong items are shown");
+    require(stage.position(more->representativeItem()).has_value(), "Nothing stands for the items");
+
+    const auto deferred = std::dynamic_pointer_cast<DeferredMenuElement>(
+        more->representativeItem()->menu()->children().front()
+    );
+    items[1]->setEnabled(false);
+    deferred->fulfill([](DeferredMenuElement &) {});
+    const auto &elements = deferred->fulfilledElements();
+    require(elements.size() == 3 && elements.front()->title() == "star", "The menu does not have the items");
+    std::dynamic_pointer_cast<uiui::Action>(elements.front())->performWithSender(nullptr);
+    require(stage.performed == 1, "The menu does not do what the item does");
+
+    resize(800);
+    require(
+        stage.position(items[0]) && !stage.position(more->representativeItem()), "The items did not come back"
+    );
+}
+} // namespace
+
+int main() {
+    try {
+        separating();
+        collapsing();
+    } catch (const std::exception &error) {
+        std::cerr << "FAILED: " << error.what() << '\n';
+        return 1;
+    }
+}

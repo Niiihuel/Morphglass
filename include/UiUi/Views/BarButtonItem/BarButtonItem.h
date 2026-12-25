@@ -28,7 +28,7 @@ class BarButtonItem : public std::enable_shared_from_this<BarButtonItem> {
     explicit BarButtonItem(std::string title = {}, Action action = {});
 
     // Empty room in a Toolbar, which also separates the glass of the items beside it. Flexible spaces share
-    // the room the items leave.
+    // the room the items leave. In a navigation bar either one only separates the glass.
     static std::shared_ptr<BarButtonItem> flexibleSpace();
 
     static std::shared_ptr<BarButtonItem> fixedSpace(double width);
@@ -37,13 +37,14 @@ class BarButtonItem : public std::enable_shared_from_this<BarButtonItem> {
         return space_.has_value();
     }
 
-    // Whether a Toolbar fills the item's glass with the tint color. A navigation bar draws it as any other.
+    // Whether the bar fills the item's glass with the tint color.
     bool isProminent() const {
         return prominent_;
     }
 
     void setProminent(bool prominent);
 
+    // Bars show the image instead when there is one, and the title in the menu of a group that does not fit.
     const std::string &title() const {
         return title_;
     }
@@ -76,6 +77,10 @@ class BarButtonItem : public std::enable_shared_from_this<BarButtonItem> {
     void setCustomView(std::shared_ptr<View> view);
 
     void setAction(Action action);
+
+    bool hasAction() const {
+        return action_ || primaryAction_;
+    }
 
     // Runs the primary action, then the target action. A disabled item does nothing.
     void performAction();
@@ -154,6 +159,11 @@ class BarButtonItem : public std::enable_shared_from_this<BarButtonItem> {
     void observeMenu(
         const std::shared_ptr<View> &owner, std::function<void(const std::shared_ptr<Menu> &)> handler
     );
+
+    // Both only if the item shows what its menu has selected.
+    std::string titleInBar() const {
+        return image_ && !changesSelectionAsPrimaryAction_ ? std::string() : title_;
+    }
 
     void invalidate();
 

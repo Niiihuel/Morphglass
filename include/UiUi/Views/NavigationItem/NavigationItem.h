@@ -20,6 +20,8 @@ enum class BackButtonDisplayMode { Default, Generic, Minimal };
 // past its edge.
 enum class LargeTitleDisplayMode { Automatic, Always, Never, Inline };
 
+class BarButtonItemGroup;
+
 class NavigationItem {
     public:
     explicit NavigationItem(std::string title = {});
@@ -93,6 +95,21 @@ class NavigationItem {
 
     void setRightBarButtonItems(std::vector<std::shared_ptr<BarButtonItem>> items, bool animated = false);
 
+    // Both in reading order. They replace the bar button items of their side, which list them from the edge.
+    void setLeadingItemGroups(std::vector<std::shared_ptr<BarButtonItemGroup>> groups, bool animated = false);
+
+    void
+    setTrailingItemGroups(std::vector<std::shared_ptr<BarButtonItemGroup>> groups, bool animated = false);
+
+    // Empty if the items of the side were set by themselves.
+    const std::vector<std::shared_ptr<BarButtonItemGroup>> &leadingItemGroups() const {
+        return leadingGroups_;
+    }
+
+    const std::vector<std::shared_ptr<BarButtonItemGroup>> &trailingItemGroups() const {
+        return trailingGroups_;
+    }
+
     void setLeftBarButtonItem(std::shared_ptr<BarButtonItem> item);
 
     void setRightBarButtonItem(std::shared_ptr<BarButtonItem> item);
@@ -138,6 +155,8 @@ class NavigationItem {
     std::optional<std::string> backButtonTitle_;
     std::shared_ptr<BarButtonItem> backBarButtonItem_;
     std::vector<std::shared_ptr<BarButtonItem>> leftItems_;
+    std::vector<std::shared_ptr<BarButtonItemGroup>> leadingGroups_;
+    std::vector<std::shared_ptr<BarButtonItemGroup>> trailingGroups_;
     std::vector<std::shared_ptr<BarButtonItem>> rightItems_;
     std::vector<std::weak_ptr<View>> observers_;
     BackButtonDisplayMode backButtonDisplayMode_ = BackButtonDisplayMode::Default;
