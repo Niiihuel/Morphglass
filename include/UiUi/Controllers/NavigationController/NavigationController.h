@@ -135,6 +135,7 @@ class NavigationController : public ViewController {
     std::vector<std::shared_ptr<ViewController>> childrenForAppearanceForwarding() const override;
 
     private:
+    friend class TabBarController;
     friend class NavigationInteractionController;
     friend class detail::navigationController::LargeTitleScrollObserver;
 
@@ -150,6 +151,9 @@ class NavigationController : public ViewController {
 
     // Tells the top controller's content scroll view where the bar covers its top edge.
     void updateTopEdgeBar();
+
+    // A tab bar at the top is where the inline title goes.
+    void setInlineTitleCovered(bool covered);
 
     void largeTitleScrollViewDidScroll(ScrollView &scrollView);
 
@@ -212,6 +216,7 @@ class NavigationController : public ViewController {
     bool largeTitleInteractive_ = false;
     // Set while the bar unfolds its large title during an interactive scroll.
     bool animatesTopEdgeBar_ = false;
+    bool inlineTitleCovered_ = false;
 
     ipr::Rect frameForChild(const std::shared_ptr<ViewController> &controller);
 

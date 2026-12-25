@@ -453,18 +453,19 @@ void NavigationController::viewWillLayoutSubviews() {
     contentView_->setFrame(bounds);
     layoutToolbar();
     layoutSearch();
-    updateTopEdgeBar();
 
     if (auto coordinator = transitionCoordinator()) {
         if (auto context = coordinator->context(); context && !context->isCompleted() && changing_) {
+            updateTopEdgeBar();
             return;
         }
     }
     if (auto top = topViewController()) {
         top->view()->setFrame(frameForChild(top));
     }
-    // The large title spans its scroll view, which now has its frame.
+    // The large title spans its scroll view, which now has its frame, and the bar's edge depends on it.
     updateLargeTitle();
+    updateTopEdgeBar();
 }
 
 void NavigationController::viewControllerTransitionWillBegin(const TransitionContext &context) {
@@ -781,6 +782,13 @@ void NavigationController::updateTopEdgeBar() {
     scrollView->setTopEdgeBar(bar, animatesTopEdgeBar_);
 }
 
+void NavigationController::setInlineTitleCovered(bool covered) {
+    if (covered != inlineTitleCovered_) {
+        inlineTitleCovered_ = covered;
+        view()->setNeedsLayout();
+    }
+}
+
 // MARK: - Large titles
 
 bool NavigationController::showsLargeTitle(const std::shared_ptr<ViewController> &controller) const {
@@ -952,7 +960,7 @@ void NavigationController::updateLargeTitle() {
         updateManualScrollEdgeAppearanceProgress(*observed, *top->navigationItem());
     }
     if (!controller) {
-        navigationBar_->setLargeTitleHeight(0, false);
+        navigationBar_->setLargeTitleHeight(0, inlineTitleCovered_);
         return;
     }
     const auto title = largeTitleText(*top);
@@ -990,7 +998,9 @@ void NavigationController::updateLargeTitle() {
                        : ipr::Rect{0, barRowHeight, width, resting}
         );
     });
-    navigationBar_->setLargeTitleHeight(std::min(largeTitleHeight_, resting), largeTitleHeight_ > 0);
+    navigationBar_->setLargeTitleHeight(
+        std::min(largeTitleHeight_, resting), largeTitleHeight_ > 0 || inlineTitleCovered_
+    );
 }
 
 void NavigationController::traitCollectionDidChange(const TraitCollection &previous) {
@@ -1061,7 +1071,7 @@ void NavigationController::applyLargeTitleHeight(double height, double velocity)
     }
     try {
         navigationBar_->setLargeTitleHeight(
-            std::min(height, largeTitleRestingHeight_), expanded, titleVelocity
+            std::min(height, largeTitleRestingHeight_), expanded || inlineTitleCovered_, titleVelocity
         );
         view()->setNeedsLayout();
         view()->layoutIfNeeded();

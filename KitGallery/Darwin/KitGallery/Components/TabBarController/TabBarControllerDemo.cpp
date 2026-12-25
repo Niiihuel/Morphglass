@@ -6,8 +6,10 @@
 #include "KitGallery/Darwin/KitGallery/Components/TabBarController/TabBarControllerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
+#include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/SearchController/SearchController.h"
 #include "UiUi/Controllers/TabBarController/TabBarController.h"
+#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Views/ImageView/ImageView.h"
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/NavigationItem/NavigationItem.h"
@@ -64,6 +66,43 @@ class NowPlaying final : public View {
     std::shared_ptr<Label> title_;
     std::shared_ptr<ImageView> play_;
 };
+
+// An app of its own, as wide as the window, for the sidebar.
+std::shared_ptr<ViewController> sidebarApp() {
+    const auto page = [](const std::string &name, const std::string &symbol, GalleryWallpaper wallpaper) {
+        return std::make_shared<Tab>(name, Image::systemNamed(symbol), name, [name, wallpaper](Tab &tab) {
+            const auto content = std::make_shared<WallpaperPage>(wallpaper);
+            content->setTitle(name);
+            const auto done =
+                std::make_shared<BarButtonItem>("Done", [weak = std::weak_ptr(tab.tabBarController())] {
+                    if (const auto controller = weak.lock()) {
+                        controller->dismiss(true);
+                    }
+                });
+            content->navigationItem()->setRightBarButtonItems({done});
+            const auto navigation = std::make_shared<NavigationController>();
+            navigation->pushViewController(content, false);
+            return navigation;
+        });
+    };
+    const auto controller = std::make_shared<TabBarController>(std::vector<std::shared_ptr<Tab>>{
+        page("Home", "house.fill", GalleryWallpaper::Coast),
+        page("Photos", "photo", GalleryWallpaper::Mountains),
+        std::make_shared<TabGroup>(
+            "Library",
+            Image::systemNamed("folder"),
+            "Library",
+            std::vector<std::shared_ptr<Tab>>{
+                page("Favorites", "star.fill", GalleryWallpaper::Sunset),
+                page("Shared", "globe", GalleryWallpaper::Coast),
+                page("Documents", "doc", GalleryWallpaper::Mountains),
+            }
+        ),
+    });
+    controller->setMode(TabBarControllerMode::TabSidebar);
+    controller->setModalPresentationStyle(PresentationStyle::FullScreen);
+    return controller;
+}
 
 class TabsDemo final : public TabBarController {
     public:
@@ -130,7 +169,15 @@ class TabsDemo final : public TabBarController {
             {"Bar",
              {GalleryRow::value("Accessory", toggle(true, &TabsDemo::setAccessoryShown)),
               GalleryRow::value("Minimize on Scroll", toggle(true, &TabsDemo::minimizeBar)),
-              GalleryRow::value("Hide Tab Bar", toggle(false, &TabsDemo::hideBar))},
+              GalleryRow::value("Hide Tab Bar", toggle(false, &TabsDemo::hideBar)),
+              GalleryRow::action(
+                  "Show a Sidebar",
+                  [weak] {
+                      if (const auto self = weak.lock()) {
+                          self->present(sidebarApp(), true);
+                      }
+                  }
+              )},
              "Tap Home again after scrolling to return to the top."}
         };
         sections.push_back(songs());

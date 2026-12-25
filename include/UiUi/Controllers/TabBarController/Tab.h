@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace uiui {
 class TabBarController;
@@ -63,10 +64,11 @@ class Tab {
         return owner_.lock();
     }
 
+    protected:
+    void changed();
+
     private:
     friend class TabBarController;
-
-    void changed();
 
     std::string title_;
     std::shared_ptr<const Image> image_;
@@ -76,6 +78,32 @@ class Tab {
     std::weak_ptr<TabBarController> owner_;
     bool enabled_ = true;
     bool hidden_ = false;
+};
+
+// Several tabs under a title. The sidebar lists them, and the bar shows them as one tab that opens the one of
+// them that was selected last.
+class TabGroup : public Tab {
+    public:
+    // Throws std::invalid_argument without children.
+    TabGroup(
+        std::string title,
+        std::shared_ptr<const Image> image,
+        std::string identifier,
+        std::vector<std::shared_ptr<Tab>> children
+    );
+
+    const std::vector<std::shared_ptr<Tab>> &children() const {
+        return children_;
+    }
+
+    // The first one that is enabled and visible until another is chosen. Null without any.
+    std::shared_ptr<Tab> selectedChild() const;
+
+    private:
+    friend class TabBarController;
+
+    std::vector<std::shared_ptr<Tab>> children_;
+    std::weak_ptr<Tab> selectedChild_;
 };
 
 // The tab of an app's search. It stands apart from the others, at the bar's trailing edge, and when it is

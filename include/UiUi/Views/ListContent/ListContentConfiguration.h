@@ -36,7 +36,8 @@ struct ListContentImageProperties {
     double cornerRadius = 0;
     // A zero dimension leaves the image's own size.
     ipr::Size maximumSize;
-    // The space the image occupies at least, so rows with different images align their text.
+    // The space the image occupies at least, so rows with different images align their text. With no width,
+    // that of a symbol follows the text's size.
     ipr::Size reservedLayoutSize;
 };
 

@@ -7,9 +7,11 @@
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/SearchController/SearchController.h"
 #include "UiUi/Controllers/TabBarController/TabBarController.h"
+#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
 #include "UiUi/Views/NavigationItem/NavigationItem.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Views/SearchBar/SearchBar.h"
+#include <algorithm>
 #include <iostream>
 #include <vector>
 
@@ -249,11 +251,114 @@ void searchesFromItsOwnTab() {
     require(stage.tabs->selectedTab()->identifier() == "home", "The bar goes back to the tab before");
     require(!bar->isMinimized() && field->window() == nullptr, "And the search closes");
 }
+
+std::shared_ptr<Tab> tabNamed(const std::string &name) {
+    return std::make_shared<Tab>(name, nullptr, name, [](Tab &) { return std::make_shared<Page>(); });
+}
+
+void groupsTabs() {
+    ComponentScene scene({1000, 700});
+    const auto songs = tabNamed("songs");
+    const auto library = std::make_shared<TabGroup>(
+        "library", nullptr, "library", std::vector<std::shared_ptr<Tab>>{tabNamed("albums"), songs}
+    );
+    const auto tabs = std::make_shared<TabBarController>(
+        std::vector<std::shared_ptr<Tab>>{tabNamed("home"), library, tabNamed("radio")}
+    );
+    scene.window->setRootViewController(tabs);
+    scene.advance(0.1);
+    require(tabs->tabBar()->items().size() == 3, "A group is not one tab of the bar");
+    tabs->setSelectedTab(library);
+    require(tabs->selectedTab()->identifier() == "albums", "A group does not open its first tab");
+    tabs->setSelectedTab(songs);
+    require(tabs->tabBar()->selectedIndex() == 1, "The bar does not show the group of the tab");
+    tabs->setSelectedTab(tabs->tab("home"));
+    tabs->setSelectedTab(library);
+    require(tabs->selectedTab() == songs, "The group forgot its last tab");
+    songs->setHidden(true);
+    require(tabs->selectedTab()->identifier() != "songs", "A hidden tab stays selected");
+    bool threw = false;
+    try {
+        tabs->setTabs({tabNamed("songs"), library});
+    } catch (const std::invalid_argument &) {
+        threw = true;
+    }
+    require(threw, "Two tabs have the same identifier");
+}
+
+void showsASidebar() {
+    ComponentScene scene({1000, 700});
+    const auto library = std::make_shared<TabGroup>(
+        "library",
+        nullptr,
+        "library",
+        std::vector<std::shared_ptr<Tab>>{tabNamed("albums"), tabNamed("songs")}
+    );
+    const auto tabs =
+        std::make_shared<TabBarController>(std::vector<std::shared_ptr<Tab>>{tabNamed("home"), library});
+    const auto delegate = std::make_shared<Delegate>();
+    tabs->setDelegate(delegate);
+    tabs->setMode(TabBarControllerMode::TabSidebar);
+    tabs->setModalPresentationStyle(PresentationStyle::FullScreen);
+    TraitCollection traits;
+    // The view takes the window's traits as it loads, before it has its parts.
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    scene.window->setTraitOverrides(traits);
+    scene.advance(0.1);
+    scene.root->present(tabs, false);
+    scene.advance(0.1);
+    require(tabs->tabBar()->center().y > 600, "A compact width has a sidebar");
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Regular;
+    scene.window->setTraitOverrides(traits);
+    scene.advance(0.5);
+    const auto page = tabs->selectedViewController()->view();
+    const double left = page->safeAreaInsets().left;
+    require(left > 200, "The page is under the sidebar");
+    require(tabs->tabBar()->alpha() < 0.01, "The bar shows along with the sidebar");
+
+    // The rows are the home, the group's title and its tabs.
+    std::vector<ipr::Point> rows;
+    const auto collect = [&](const auto &self, const std::shared_ptr<View> &view) -> void {
+        for (const auto &subview : view->subviews()) {
+            if (std::dynamic_pointer_cast<CollectionViewListCell>(subview) && !subview->isHidden()) {
+                rows.push_back(scene.centerOf(subview));
+            }
+            self(self, subview);
+        }
+    };
+    collect(collect, tabs->view());
+    std::ranges::sort(rows, {}, &ipr::Point::y);
+    require(rows.size() == 4, "The sidebar has " + std::to_string(rows.size()) + " rows");
+    scene.tap(rows[3]);
+    scene.advance(0.5);
+    require(tabs->selectedTab()->identifier() == "songs", "The sidebar does not select its tab");
+    require(delegate->selections.size() == 1, "The delegate was not told");
+    require(tabs->tabBar()->selectedIndex() == 1, "The bar keeps the previous tab");
+    delegate->refused = "home";
+    scene.tap(rows[0]);
+    scene.advance(0.5);
+    require(tabs->selectedTab()->identifier() == "songs", "A refused tab was selected");
+
+    tabs->setSidebarHidden(true, true);
+    scene.advance(2);
+    const auto songs = tabs->selectedViewController()->view();
+    require(songs->safeAreaInsets().left < 1, "The page keeps the room of the sidebar");
+    require(songs->safeAreaInsets().top >= 44, "The page is under the bar at the top");
+    require(tabs->tabBar()->alpha() > 0.99 && tabs->tabBar()->center().y < 60, "The bar is not at the top");
+
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    scene.window->setTraitOverrides(traits);
+    scene.advance(0.5);
+    require(tabs->tabBar()->center().y > 600, "A compact width has no bar at the bottom");
+    require(songs->safeAreaInsets().top < 1, "The room of the bar at the top stayed");
+}
 } // namespace
 
 int main() {
     try {
         selectsTabs();
+        groupsTabs();
+        showsASidebar();
         insetsPagesAboveTheBar();
         returnsToTheStart();
         changesTabs();

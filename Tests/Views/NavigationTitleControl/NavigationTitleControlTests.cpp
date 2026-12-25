@@ -9,6 +9,8 @@
 #include "UiUi/Menus/Menu/Menu.h"
 #include "UiUi/Views/NavigationItem/NavigationItem.h"
 #include "UiUi/Views/NavigationTitleControl/NavigationTitleControl.h"
+#include "UiUi/Views/ScrollView/ScrollView.h"
+#include <algorithm>
 #include <iostream>
 
 namespace {
@@ -73,11 +75,64 @@ void renaming() {
     button->sendActionsForControlEvents(ControlEvent::PrimaryActionTriggered);
     require(title->isRenaming(), "The button does not start the renaming");
 }
+
+// A page whose scroll view begins where the bar ends.
+class BelowBar final : public ViewController {
+    public:
+    std::shared_ptr<ScrollView> scrollView = std::make_shared<ScrollView>();
+
+    protected:
+    void viewDidLoad() override {
+        ViewController::viewDidLoad();
+        scrollView->setContentSize({300, 2000});
+        view()->addSubview(scrollView);
+    }
+
+    void viewDidLayoutSubviews() override {
+        ViewController::viewDidLayoutSubviews();
+        const double top = view()->safeAreaInsets().top;
+        scrollView->setFrame({0, top, view()->bounds().size.width, view()->bounds().size.height - top});
+    }
+};
+
+bool showsEdgeEffect(const ipr::Layer &layer) {
+    return (layer.name() == "ScrollEdgeEffect" && layer.opacity() > 0.01) ||
+           std::ranges::any_of(layer.sublayers(), [](const auto &child) { return showsEdgeEffect(*child); });
+}
+
+void nothingToBlurBelowTheBar() {
+    ComponentScene scene;
+    scene.scene->setSafeAreaInsets({52, 0, 0, 0});
+    const auto navigation = std::make_shared<NavigationController>();
+    navigation->pushViewController(std::make_shared<ViewController>(), false);
+    scene.window->setRootViewController(navigation);
+    scene.advance(0.5);
+    for (const bool animated : {false, true}) {
+        const auto page = std::make_shared<BelowBar>();
+        page->setTitle("Notes");
+        navigation->pushViewController(page, animated);
+        scene.advance(2);
+        require(
+            near(page->scrollView->center().y - page->scrollView->bounds().size.height / 2, 106),
+            "The page does not begin below the bar"
+        );
+        require(!showsEdgeEffect(*page->view()->layer()), "The bar blurs what begins below it");
+        // It is placed again below a taller status bar.
+        scene.scene->setSafeAreaInsets({72, 0, 0, 0});
+        scene.advance(0.5);
+        require(
+            !showsEdgeEffect(*page->view()->layer()), "The bar blurs what begins below it, after moving down"
+        );
+        scene.scene->setSafeAreaInsets({52, 0, 0, 0});
+        scene.advance(0.5);
+    }
+}
 } // namespace
 
 int main() {
     try {
         renaming();
+        nothingToBlurBelowTheBar();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

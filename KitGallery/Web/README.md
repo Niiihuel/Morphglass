@@ -47,4 +47,4 @@ The build fetches IPR into `External/IPR` and uses Emscripten and Dawn's `emdawn
 - **External filters**: External custom filters are not supported on IPR's WebGPU/WebGL 2 backends (see IPR's [Backends guide](https://github.com/ktiays/IPR/blob/main/Documentation/Backends.md)).
 - **Text**: Multi-run mixed-direction lines lay out runs in logical order, justified text is left-aligned, and browser font metrics can differ slightly from Core Text.
 - **Images**: `stb_image` ignores embedded color profiles and gamma.
-- **Platform features**: Haptics, IME/text input, accessibility, and system status bar contents are not provided in the browser host.
+- **Platform features**: Haptics, accessibility, and system status bar contents are not provided in the browser host.

@@ -28,6 +28,13 @@ enum class TabBarMinimizeBehavior {
     OnScrollUp
 };
 
+enum class TabBarControllerMode {
+    TabBar,
+    // Where the width is regular, a sidebar with every tab, and the bar at the top while the sidebar is
+    // hidden.
+    TabSidebar
+};
+
 class TabBarControllerDelegate {
     public:
     virtual ~TabBarControllerDelegate() = default;
@@ -40,6 +47,9 @@ class TabBarControllerDelegate {
     virtual void didSelectTab(
         TabBarController &controller, const std::shared_ptr<Tab> &tab, const std::shared_ptr<Tab> &previous
     ) {}
+
+    // The person shows or hides the sidebar.
+    virtual void sidebarVisibilityDidChange([[maybe_unused]] TabBarController &controller) {}
 };
 
 // A view in a glass capsule above the tab bar, such as a player's controls. The view fills the capsule.
@@ -56,7 +66,8 @@ class TabAccessory {
 };
 
 // Shows one of several pages, with a floating tab bar to choose it.
-// UITabBarController's sidebar, its bar at the top of an iPad and its More page are not modeled.
+// UITabBarController's bar at the top of an iPad shows here only along with a sidebar, and its More page is
+// not modeled.
 class TabBarController : public ViewController, public TabBarDelegate {
     public:
     explicit TabBarController(std::vector<std::shared_ptr<Tab>> tabs = {});
@@ -72,7 +83,7 @@ class TabBarController : public ViewController, public TabBarDelegate {
 
     std::shared_ptr<Tab> tab(std::string_view identifier) const;
 
-    // Null only without a tab that is enabled and visible.
+    // Null only without a tab that is enabled and visible. Never a group, but a tab in it.
     const std::shared_ptr<Tab> &selectedTab() const {
         return selected_;
     }
@@ -90,6 +101,18 @@ class TabBarController : public ViewController, public TabBarDelegate {
     }
 
     void setTabBarHidden(bool hidden, bool animated = false);
+
+    TabBarControllerMode mode() const {
+        return mode_;
+    }
+
+    void setMode(TabBarControllerMode mode);
+
+    bool isSidebarHidden() const {
+        return sidebarHidden_;
+    }
+
+    void setSidebarHidden(bool hidden, bool animated = false);
 
     TabBarMinimizeBehavior tabBarMinimizeBehavior() const {
         return minimizeBehavior_;
@@ -135,6 +158,18 @@ class TabBarController : public ViewController, public TabBarDelegate {
     friend class NavigationController;
     class ScrollObserver;
 
+    class Sidebar;
+
+    // Whether there is a sidebar, shown or hidden, instead of the floating bar.
+    bool adaptsToSidebar() const;
+
+    void updateSidebar();
+
+    void chooseFromSidebar(const std::shared_ptr<Tab> &tab);
+
+    // The group that has the tab, or the tab itself.
+    std::shared_ptr<Tab> topLevelTab(const std::shared_ptr<Tab> &tab) const;
+
     // The tabs with an item, in the bar's order.
     // The tabs in the bar's platter, which are not all with a search tab.
     std::vector<std::shared_ptr<Tab>> visibleTabs() const;
@@ -164,6 +199,8 @@ class TabBarController : public ViewController, public TabBarDelegate {
     void tabsChanged();
 
     void updateItems();
+
+    void updateBarSelection();
 
     void select(const std::shared_ptr<Tab> &tab);
 
@@ -197,6 +234,10 @@ class TabBarController : public ViewController, public TabBarDelegate {
     bool searching_ = false;
     // The accessory joins the row of a bar that a scroll minimized, and not that of a search.
     bool accessoryInline_ = false;
+    TabBarControllerMode mode_ = TabBarControllerMode::TabBar;
+    bool sidebarHidden_ = false;
+    std::shared_ptr<Sidebar> sidebar_;
+    std::shared_ptr<Button> sidebarButton_;
     TabBarMinimizeBehavior minimizeBehavior_ = TabBarMinimizeBehavior::Automatic;
     bool barHidden_ = false;
 };

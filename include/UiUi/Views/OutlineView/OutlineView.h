@@ -10,6 +10,7 @@
 #include "UiUi/Views/CollectionViewList/ListLayoutAttributes.h"
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -32,7 +33,8 @@ class OutlineView : public CollectionView {
 
     static std::shared_ptr<OutlineView> create(
         std::vector<OutlineNode> nodes,
-        CollectionLayoutListAppearance appearance = CollectionLayoutListAppearance::InsetGrouped
+        CollectionLayoutListAppearance appearance = CollectionLayoutListAppearance::InsetGrouped,
+        std::optional<Color> backgroundColor = std::nullopt
     );
 
     explicit OutlineView(std::shared_ptr<CollectionViewLayout> layout) : CollectionView(std::move(layout)) {}
@@ -46,6 +48,9 @@ class OutlineView : public CollectionView {
 
     // Also of a node that is not shown, because a parent is collapsed.
     void setExpanded(const Path &path, bool expanded, bool animated = false);
+
+    // Does not call the handler. Nothing deselects, and so does a node that a collapsed parent hides.
+    void setSelectedNode(const std::optional<Path> &path);
 
     // Called when a node without children is selected.
     void setSelectionHandler(std::function<void(const Path &)> handler);

@@ -11,6 +11,7 @@
 #include "UiUi/Views/NavigationItem/NavigationItem.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Views/SearchBar/SearchBar.h"
+#include "UiUi/Views/OutlineView/OutlineView.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include <algorithm>
 #include <cmath>
@@ -26,6 +27,12 @@ constexpr double barHeight = 62;
 constexpr double accessoryHeight = 48;
 constexpr double spacing = 8;
 constexpr double searchImageSize = 20;
+constexpr double sidebarWidth = 270;
+constexpr double sidebarMargin = 10;
+constexpr double sidebarRadius = 28;
+constexpr double topBarHeight = 44;
+// A navigation bar's, which has the bar in its middle.
+constexpr double topRowHeight = 54;
 // How far a scroll goes before the bar follows it.
 constexpr double scrollSlop = 8;
 
@@ -36,6 +43,145 @@ ipr::Rect mix(const ipr::Rect &from, const ipr::Rect &to, double fraction) {
         std::max(0.0, std::lerp(from.size.width, to.size.width, fraction)),
         std::max(0.0, std::lerp(from.size.height, to.size.height, fraction))
     };
+}
+} // namespace
+
+// A floating panel with the tabs, those of a group below its title.
+class TabBarController::Sidebar final : public View {
+    public:
+    void install(const std::shared_ptr<TabBarController> &owner) {
+        glass_ = std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
+        glass_->setContinuousCornerRadius(sidebarRadius);
+        addSubview(glass_);
+        outline_ = OutlineView::create({}, CollectionLayoutListAppearance::Sidebar, Color::clear());
+        outline_->setBackgroundColor(Color::clear());
+        outline_->setClipsToBounds(true);
+        outline_->layer()->setCornerRadius(sidebarRadius);
+        outline_->setContentInset({topBarHeight + 16, 0, 16, 0});
+        outline_->setSelectionHandler([this, weak = std::weak_ptr(owner)](const OutlineView::Path &path) {
+            if (const auto controller = weak.lock()) {
+                controller->chooseFromSidebar(tabAt(path));
+            }
+        });
+        outline_->setExpansionHandler([this](const OutlineView::Path &path, bool expanded) {
+            const auto &identifier = tabAt(path)->identifier();
+            if (expanded) {
+                collapsed_.erase(identifier);
+            } else {
+                collapsed_.insert(identifier);
+            }
+            select(selected_);
+        });
+        addSubview(outline_);
+    }
+
+    void setTabs(const std::vector<std::shared_ptr<Tab>> &tabs) {
+        tabs_.clear();
+        std::vector<OutlineNode> nodes;
+        for (const auto &tab : tabs) {
+            if (tab->isHidden()) {
+                continue;
+            }
+            OutlineNode node{.title = tab->title(), .image = tab->image()};
+            Entry entry{tab, {}};
+            if (const auto group = std::dynamic_pointer_cast<TabGroup>(tab)) {
+                for (const auto &child : group->children()) {
+                    if (!child->isHidden()) {
+                        node.children.push_back({.title = child->title(), .image = child->image()});
+                        entry.children.push_back(child);
+                    }
+                }
+                // The title of a group is a header.
+                node.image = nullptr;
+                node.isExpanded = !collapsed_.contains(tab->identifier());
+            }
+            nodes.push_back(std::move(node));
+            tabs_.push_back(std::move(entry));
+        }
+        outline_->setNodes(std::move(nodes));
+        select(selected_);
+    }
+
+    void select(const std::shared_ptr<Tab> &tab) {
+        selected_ = tab;
+        std::optional<OutlineView::Path> path;
+        for (size_t index = 0; index < tabs_.size(); ++index) {
+            const auto &[top, children] = tabs_[index];
+            const auto child = std::ranges::find(children, tab);
+            if (top == tab) {
+                path = OutlineView::Path{index};
+            } else if (child != children.end()) {
+                path = OutlineView::Path{index, static_cast<size_t>(child - children.begin())};
+            }
+        }
+        outline_->setSelectedNode(path);
+    }
+
+    const std::shared_ptr<OutlineView> &outline() const {
+        return outline_;
+    }
+
+    protected:
+    void layoutSubviews() override {
+        View::layoutSubviews();
+        const ipr::Rect frame{0, 0, bounds().size.width, bounds().size.height};
+        glass_->setFrame(frame);
+        outline_->setFrame(frame);
+    }
+
+    private:
+    struct Entry {
+        std::shared_ptr<Tab> tab;
+        std::vector<std::shared_ptr<Tab>> children;
+    };
+
+    const std::shared_ptr<Tab> &tabAt(const OutlineView::Path &path) const {
+        const auto &entry = tabs_.at(path.front());
+        return path.size() > 1 ? entry.children.at(path[1]) : entry.tab;
+    }
+
+    std::vector<Entry> tabs_;
+    std::unordered_set<std::string> collapsed_;
+    std::shared_ptr<Tab> selected_;
+    std::shared_ptr<VisualEffectView> glass_;
+    std::shared_ptr<OutlineView> outline_;
+};
+
+namespace {
+std::shared_ptr<Tab> leafOf(const std::shared_ptr<Tab> &tab) {
+    const auto group = std::dynamic_pointer_cast<TabGroup>(tab);
+    return group ? leafOf(group->selectedChild()) : tab;
+}
+
+// Every tab, with those of the groups.
+std::vector<std::shared_ptr<Tab>> allTabs(const std::vector<std::shared_ptr<Tab>> &tabs) {
+    std::vector<std::shared_ptr<Tab>> result;
+    for (const auto &tab : tabs) {
+        result.push_back(tab);
+        if (const auto group = std::dynamic_pointer_cast<TabGroup>(tab)) {
+            std::ranges::move(allTabs(group->children()), std::back_inserter(result));
+        }
+    }
+    return result;
+}
+
+void requireUniqueIdentifiers(const std::vector<std::shared_ptr<Tab>> &tabs) {
+    std::unordered_set<std::string> identifiers;
+    for (const auto &tab : allTabs(tabs)) {
+        if (!tab || !identifiers.insert(tab->identifier()).second) {
+            throw std::invalid_argument("Tab identifiers are unique");
+        }
+    }
+}
+
+// The first one that can be shown.
+std::shared_ptr<Tab> firstLeaf(const std::vector<std::shared_ptr<Tab>> &tabs) {
+    for (const auto &tab : tabs) {
+        if (const auto leaf = tab->isEnabled() ? leafOf(tab) : nullptr) {
+            return leaf;
+        }
+    }
+    return nullptr;
 }
 } // namespace
 
@@ -55,19 +201,16 @@ class TabBarController::ScrollObserver final : public ScrollViewDelegate {
 
 TabBarController::TabBarController(std::vector<std::shared_ptr<Tab>> tabs) {
     // A tab finds its controller once it is owned, in loadView.
-    std::unordered_set<std::string> identifiers;
-    for (const auto &tab : tabs) {
-        if (!tab || !identifiers.insert(tab->identifier()).second) {
-            throw std::invalid_argument("Tab identifiers are unique");
-        }
-    }
+    requireUniqueIdentifiers(tabs);
     tabs_ = std::move(tabs);
-    const auto visible = visibleTabs();
-    const auto first = std::ranges::find_if(visible, &Tab::isEnabled);
-    selected_ = first == visible.end() ? nullptr : *first;
+    selected_ = firstLeaf(visibleTabs());
 }
 
 std::shared_ptr<SearchTab> TabBarController::searchTab() const {
+    // Beside a sidebar it is a tab like the others.
+    if (adaptsToSidebar()) {
+        return nullptr;
+    }
     for (const auto &tab : tabs_) {
         if (auto search = std::dynamic_pointer_cast<SearchTab>(tab); search && !search->isHidden()) {
             return search;
@@ -88,8 +231,9 @@ std::vector<std::shared_ptr<Tab>> TabBarController::visibleTabs() const {
 }
 
 std::shared_ptr<Tab> TabBarController::tab(std::string_view identifier) const {
-    const auto found = std::ranges::find(tabs_, identifier, &Tab::identifier);
-    return found == tabs_.end() ? nullptr : *found;
+    const auto tabs = allTabs(tabs_);
+    const auto found = std::ranges::find(tabs, identifier, &Tab::identifier);
+    return found == tabs.end() ? nullptr : *found;
 }
 
 std::shared_ptr<ViewController> TabBarController::selectedViewController() const {
@@ -122,15 +266,11 @@ void TabBarController::viewDidLoad() {
 }
 
 void TabBarController::setTabs(std::vector<std::shared_ptr<Tab>> tabs) {
-    std::unordered_set<std::string> identifiers;
-    for (const auto &tab : tabs) {
-        if (!tab || !identifiers.insert(tab->identifier()).second) {
-            throw std::invalid_argument("Tab identifiers are unique");
-        }
-    }
+    requireUniqueIdentifiers(tabs);
     const auto previous = std::exchange(tabs_, std::move(tabs));
-    for (const auto &tab : previous) {
-        if (std::ranges::find(tabs_, tab) == tabs_.end()) {
+    const auto current = allTabs(tabs_);
+    for (const auto &tab : allTabs(previous)) {
+        if (std::ranges::find(current, tab) == current.end()) {
             tab->owner_.reset();
         }
     }
@@ -139,20 +279,19 @@ void TabBarController::setTabs(std::vector<std::shared_ptr<Tab>> tabs) {
 
 void TabBarController::tabsChanged() {
     const auto owner = std::static_pointer_cast<TabBarController>(shared_from_this());
-    for (const auto &tab : tabs_) {
+    for (const auto &tab : allTabs(tabs_)) {
         tab->owner_ = owner;
     }
     const auto visible = visibleTabs();
     auto selected = selected_;
-    const bool available = selected && selected->isEnabled() &&
-                           (std::ranges::find(visible, selected) != visible.end() || selected == searchTab());
-    if (!available) {
-        const auto first = std::ranges::find_if(visible, &Tab::isEnabled);
-        selected = first == visible.end() ? nullptr : *first;
+    if (!selected || !selected->isEnabled() || selected->isHidden() ||
+        (std::ranges::find(visible, topLevelTab(selected)) == visible.end() && selected != searchTab())) {
+        selected = firstLeaf(visible);
     }
     updateSearchButton();
     select(selected);
     updateItems();
+    updateSidebar();
     if (isViewLoaded()) {
         view()->setNeedsLayout();
     }
@@ -164,13 +303,19 @@ void TabBarController::updateItems() {
     }
     const double scale = traitCollection().displayScale;
     const auto visible = visibleTabs();
+    // At the top the bar has only the titles.
+    const bool top = adaptsToSidebar();
     std::vector<TabBarItem> items;
     for (const auto &tab : visible) {
         TabBarItem item;
         item.identifier = tab->identifier();
         item.title = tab->title();
-        item.content = detail::tabItemContent(tab->image(), tab->title(), false, scale);
-        item.selectedContent = detail::tabItemContent(tab->image(), tab->title(), true, scale);
+        const auto draw = [&](bool selected) {
+            return top ? detail::topTabItemContent(tab->title(), selected, scale)
+                       : detail::tabItemContent(tab->image(), tab->title(), selected, scale);
+        };
+        item.content = draw(false);
+        item.selectedContent = draw(true);
         item.enabled = tab->isEnabled();
         if (tab->image()) {
             item.minimizedContent = detail::tabItemContent(tab->image(), {}, true, scale);
@@ -178,8 +323,13 @@ void TabBarController::updateItems() {
         items.push_back(std::move(item));
     }
     bar_->setItems(std::move(items));
+    updateBarSelection();
+}
+
+void TabBarController::updateBarSelection() {
+    const auto visible = visibleTabs();
     // The bar keeps the tab that a search came from.
-    const auto shown = selected_ == searchTab() ? tabBeforeSearch_.lock() : selected_;
+    const auto shown = topLevelTab(selected_ == searchTab() ? tabBeforeSearch_.lock() : selected_);
     const auto index = std::ranges::find(visible, shown) - visible.begin();
     if (shown && index < static_cast<std::ptrdiff_t>(visible.size())) {
         bar_->setSelectedIndex(static_cast<size_t>(index));
@@ -188,18 +338,115 @@ void TabBarController::updateItems() {
 
 void TabBarController::traitCollectionDidChange(const TraitCollection &previous) {
     ViewController::traitCollectionDidChange(previous);
-    if (previous.displayScale != traitCollection().displayScale) {
+    // The view gets its traits before it has its parts.
+    if (!bar_) {
+        return;
+    }
+    if (previous.horizontalSizeClass != traitCollection().horizontalSizeClass &&
+        mode_ == TabBarControllerMode::TabSidebar) {
+        tabsChanged();
+    } else if (previous.displayScale != traitCollection().displayScale) {
         updateItems();
+    }
+}
+
+// MARK: Sidebar
+
+bool TabBarController::adaptsToSidebar() const {
+    return mode_ == TabBarControllerMode::TabSidebar &&
+           traitCollection().horizontalSizeClass == UserInterfaceSizeClass::Regular;
+}
+
+void TabBarController::setMode(TabBarControllerMode mode) {
+    if (mode != mode_) {
+        mode_ = mode;
+        tabsChanged();
+    }
+}
+
+void TabBarController::setSidebarHidden(bool hidden, bool animated) {
+    if (hidden == sidebarHidden_) {
+        return;
+    }
+    sidebarHidden_ = hidden;
+    if (!isViewLoaded()) {
+        return;
+    }
+    if (animated && view()->window()) {
+        animateBars([this] { layoutBars(); });
+    } else {
+        view()->setNeedsLayout();
+    }
+}
+
+void TabBarController::updateSidebar() {
+    if (!isViewLoaded()) {
+        return;
+    }
+    if (!adaptsToSidebar()) {
+        if (const auto previous = std::exchange(sidebar_, nullptr)) {
+            previous->removeFromSuperview();
+            std::exchange(sidebarButton_, nullptr)->removeFromSuperview();
+        }
+        return;
+    }
+    const auto self = std::static_pointer_cast<TabBarController>(shared_from_this());
+    if (!sidebar_) {
+        sidebar_ = std::make_shared<Sidebar>();
+        sidebar_->install(self);
+        view()->addSubview(sidebar_);
+        sidebarButton_ = std::make_shared<Button>(ButtonType::System);
+        auto configuration = ButtonConfiguration::glass();
+        configuration.image = Image::systemNamed(
+            "sidebar.left", ImageSymbolConfiguration::withPointSize(17, ImageSymbolWeight::Medium)
+        );
+        configuration.foregroundColor = Color::label();
+        configuration.contentInsets = {};
+        sidebarButton_->setConfiguration(std::move(configuration));
+        sidebarButton_->setAction([weak = std::weak_ptr(self)](const auto &) {
+            if (const auto controller = weak.lock()) {
+                controller->setSidebarHidden(!controller->isSidebarHidden(), true);
+                if (const auto delegate = controller->delegate()) {
+                    delegate->sidebarVisibilityDidChange(*controller);
+                }
+            }
+        });
+        view()->addSubview(sidebarButton_);
+    }
+    sidebar_->select(selected_);
+    sidebar_->setTabs(tabs_);
+}
+
+std::shared_ptr<Tab> TabBarController::topLevelTab(const std::shared_ptr<Tab> &tab) const {
+    for (const auto &top : tabs_) {
+        const auto inside = allTabs({top});
+        if (std::ranges::find(inside, tab) != inside.end()) {
+            return top;
+        }
+    }
+    return nullptr;
+}
+
+void TabBarController::chooseFromSidebar(const std::shared_ptr<Tab> &tab) {
+    const auto delegate = delegate_.lock();
+    if (tab->isEnabled() && (!delegate || delegate->shouldSelectTab(*this, tab))) {
+        choose(tab);
+        updateBarSelection();
+    }
+    // Back to the one that shows, if it was refused.
+    if (sidebar_) {
+        sidebar_->select(selected_);
     }
 }
 
 void TabBarController::setSelectedTab(const std::shared_ptr<Tab> &tab) {
     const auto visible = visibleTabs();
-    const auto found = std::ranges::find(visible, tab);
-    if (!tab || !tab->isEnabled() || (found == visible.end() && tab != searchTab())) {
+    const auto leaf = tab ? leafOf(tab) : nullptr;
+    const auto found = std::ranges::find(visible, topLevelTab(leaf));
+    if (!leaf || !tab->isEnabled() || !leaf->isEnabled() || (found == visible.end() && leaf != searchTab())) {
         throw std::invalid_argument("The selected tab is enabled and in the bar");
     }
-    select(tab);
+    select(leaf);
     if (bar_ && found != visible.end()) {
         bar_->setSelectedIndex(static_cast<size_t>(found - visible.begin()));
     }
@@ -210,6 +457,12 @@ void TabBarController::select(const std::shared_ptr<Tab> &tab) {
         tabBeforeSearch_ = selected_;
     }
     selected_ = tab;
+    if (const auto group = std::dynamic_pointer_cast<TabGroup>(topLevelTab(tab))) {
+        group->selectedChild_ = tab;
+    }
+    if (sidebar_) {
+        sidebar_->select(tab);
+    }
     if (!isViewLoaded()) {
         return;
     }
@@ -239,8 +492,9 @@ void TabBarController::select(const std::shared_ptr<Tab> &tab) {
         if (visible) {
             previous->endAppearanceTransition();
         }
-        const bool kept =
-            std::ranges::any_of(tabs_, [&](const auto &tab) { return tab->viewController_ == previous; });
+        const bool kept = std::ranges::any_of(allTabs(tabs_), [&](const auto &tab) {
+            return tab->viewController_ == previous;
+        });
         if (!kept) {
             previous->willMoveToParent(nullptr);
             previous->removeFromParent();
@@ -432,7 +686,7 @@ void TabBarController::updateMinimized() {
     }
     const bool searches = selected_ && selected_ == searchTab();
     const bool scrolled =
-        observedScrollView_.lock() &&
+        !adaptsToSidebar() && observedScrollView_.lock() &&
         (minimizeBehavior_ == TabBarMinimizeBehavior::OnScrollDown ? scrollsDown_ : !scrollsDown_);
     const bool minimized = searches || scrolled;
     if (searches != searching_) {
@@ -481,9 +735,8 @@ void TabBarController::didSelectMinimizedBar(TabBar &) {
     if (selected_ && selected_ == searchTab()) {
         const auto visible = visibleTabs();
         auto tab = tabBeforeSearch_.lock();
-        if (!tab || !tab->isEnabled() || std::ranges::find(visible, tab) == visible.end()) {
-            const auto first = std::ranges::find_if(visible, &Tab::isEnabled);
-            tab = first == visible.end() ? nullptr : *first;
+        if (!tab || !tab->isEnabled() || std::ranges::find(visible, topLevelTab(tab)) == visible.end()) {
+            tab = firstLeaf(visible);
         }
         const auto delegate = delegate_.lock();
         if (tab && (!delegate || delegate->shouldSelectTab(*this, tab))) {
@@ -505,11 +758,12 @@ std::vector<std::shared_ptr<ViewController>> TabBarController::childrenForAppear
 
 bool TabBarController::shouldSelectItem(TabBar &, size_t index) {
     const auto delegate = delegate_.lock();
-    return !delegate || delegate->shouldSelectTab(*this, visibleTabs().at(index));
+    const auto tab = leafOf(visibleTabs().at(index));
+    return tab && (!delegate || delegate->shouldSelectTab(*this, tab));
 }
 
 void TabBarController::didSelectItem(TabBar &, size_t index) {
-    choose(visibleTabs().at(index));
+    choose(leafOf(visibleTabs().at(index)));
 }
 
 void TabBarController::choose(const std::shared_ptr<Tab> &tab) {
@@ -640,9 +894,11 @@ void TabBarController::layoutBars() {
     };
 
     // A phone's bar includes the safe area below it, and draws its platter from its top.
+    const bool sidebar = adaptsToSidebar();
+    const bool hidden = barHidden_ || sidebar;
     const double top =
-        barHidden_ ? size.height
-                   : size.height - (phone ? fitted.height : barHeight + std::max(barMargin, safe.bottom));
+        hidden ? size.height
+               : size.height - (phone ? fitted.height : barHeight + std::max(barMargin, safe.bottom));
     const double platterWidth =
         phone ? std::min(room - searchWidth, 16 + 86.0 * static_cast<double>(bar_->items().size()))
               : fitted.width;
@@ -685,16 +941,68 @@ void TabBarController::layoutBars() {
         search_->searchBar()->layoutIfNeeded();
     }
 
+    double contentLeft = safe.left;
+    double contentTop = safe.top;
+    if (sidebar_ && sidebar) {
+        const double panel = safe.left + sidebarMargin + sidebarWidth;
+        const double row = safe.top + (topRowHeight - topBarHeight) / 2;
+        const auto fromLeading = [&](ipr::Rect frame) {
+            if (rtl) {
+                frame.origin.x = size.width - frame.origin.x - frame.size.width;
+            }
+            return frame;
+        };
+        sidebar_->setTransform({});
+        sidebar_->setFrame(fromLeading(
+            {safe.left + sidebarMargin,
+             sidebarMargin,
+             sidebarWidth,
+             std::max(0.0, size.height - 2 * sidebarMargin)}
+        ));
+        if (sidebarHidden_) {
+            // A frame beyond the edge would inset the rows by what is out.
+            sidebar_->setTransform(
+                ipr::Transform3D::translation((rtl ? 1 : -1) * (panel + sidebarMargin), 0)
+            );
+        }
+        const double barWidth = std::min(fitted.width, safeWidth - 2 * (barMargin + topBarHeight + spacing));
+        const double barLeft = safe.left + (safeWidth - barWidth) / 2;
+        const bool showsBar = sidebarHidden_ && !barHidden_;
+        // It comes down as the sidebar leaves.
+        bar_->setFrame(fromLeading({barLeft, showsBar ? row : row - topBarHeight, barWidth, topBarHeight}));
+        bar_->setAlpha(showsBar ? 1 : 0);
+        bar_->setUserInteractionEnabled(showsBar);
+        sidebarButton_->setFrame(fromLeading(
+            {sidebarHidden_ ? (showsBar ? barLeft - spacing - topBarHeight : safe.left + barMargin)
+                            : panel - spacing - topBarHeight,
+             row + (sidebarHidden_ ? 0 : sidebarMargin),
+             topBarHeight,
+             topBarHeight}
+        ));
+        contentLeft = sidebarHidden_ ? safe.left : panel;
+        const auto navigation = std::dynamic_pointer_cast<NavigationController>(shown_);
+        const bool sharesRow = navigation && !navigation->isNavigationBarHidden();
+        if (navigation) {
+            navigation->setInlineTitleCovered(showsBar);
+        }
+        contentTop = showsBar && !sharesRow ? safe.top + topRowHeight : safe.top;
+    } else {
+        bar_->setUserInteractionEnabled(true);
+        if (const auto navigation = std::dynamic_pointer_cast<NavigationController>(shown_)) {
+            navigation->setInlineTitleCovered(false);
+        }
+    }
+
     double coverage = top;
     if (accessoryView_) {
         // Without a bar the accessory takes its place.
-        const double above = barHidden_ ? size.height - std::max(barMargin, safe.bottom) - accessoryHeight
-                                        : top - spacing - accessoryHeight;
+        const double above = hidden ? size.height - std::max(barMargin, safe.bottom) - accessoryHeight
+                                    : top - spacing - accessoryHeight;
         const double beside = searchButton_ ? 2 * (circle + spacing) : circle + spacing;
         const auto frame =
             mix(place(0, above, width, accessoryHeight),
                 place(circle + spacing, row, width - beside, circle),
-                accessoryInline_ && !barHidden_ ? minimization : 0);
+                accessoryInline_ && !hidden ? minimization : 0);
         const ipr::Rect content{0, 0, frame.size.width, frame.size.height};
         accessoryView_->setFrame(frame);
         accessoryView_->setContinuousCornerRadius(frame.size.height / 2);
@@ -708,7 +1016,10 @@ void TabBarController::layoutBars() {
         shown_->view()->setFrame(bounds);
         // The page keeps its insets while the bar is minimized, or it would move under the finger.
         shown_->setContentOverlayInsets(
-            {safe.top, safe.left, std::max(safe.bottom, size.height - coverage), safe.right}
+            {contentTop,
+             rtl ? safe.left : contentLeft,
+             std::max(safe.bottom, size.height - coverage),
+             rtl ? safe.right + contentLeft - safe.left : safe.right}
         );
     }
     layoutSearchResults();

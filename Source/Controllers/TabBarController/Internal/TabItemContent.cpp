@@ -13,6 +13,8 @@ namespace uiui::detail {
 namespace {
 constexpr ipr::Size cell{94, 54};
 constexpr double titleHeight = 12;
+constexpr ipr::Size topCell{94, 36};
+constexpr double topTitleHeight = 20;
 constexpr double maximumImageHeight = 30;
 
 struct Canvas {
@@ -20,6 +22,43 @@ struct Canvas {
     size_t height;
     double scale;
     std::vector<uint8_t> pixels;
+
+    static Canvas create(ipr::Size size, double displayScale) {
+        // The lens magnifies the items, so they keep the detail of a dense display on a sparse one.
+        const double scale = std::max(3.0, displayScale);
+        Canvas canvas{
+            static_cast<size_t>(std::lround(size.width * scale)),
+            static_cast<size_t>(std::lround(size.height * scale)),
+            scale,
+            {}
+        };
+        canvas.pixels.resize(canvas.width * canvas.height * 4);
+        return canvas;
+    }
+
+    std::shared_ptr<ipr::ImageContent> content() {
+        auto content = std::make_shared<ipr::ImageContent>(
+            std::make_shared<PixelImageSource>(ipr::Size{double(width), double(height)}, std::move(pixels))
+        );
+        content->setScale(scale);
+        return content;
+    }
+
+    // One line as wide as the canvas.
+    void draw(const std::string &title, const Font &font, ipr::Size size, double top) {
+        ParagraphStyle paragraph;
+        paragraph.alignment = TextAlignment::Center;
+        paragraph.lineBreakMode = LineBreakMode::TruncatingTail;
+        TextAttributes style;
+        style.font = font;
+        style.foregroundColor = Color::white();
+        style.paragraphStyle = paragraph;
+        const auto layout =
+            StringLayout::create(AttributedString(title, style), {}, {{size.width, size.height}});
+        if (const auto text = layout ? layout->image(size, scale) : nullptr) {
+            draw(*text, size, size.width / 2, top);
+        }
+    }
 
     // Draws the image centered on x. The two images of an item do not overlap, so their pixels are copied.
     void draw(const Image &image, ipr::Size size, double centerX, double top) {
@@ -53,15 +92,8 @@ struct Canvas {
 std::shared_ptr<ipr::ImageContent> tabItemContent(
     const std::shared_ptr<const Image> &image, const std::string &title, bool selected, double displayScale
 ) {
-    // The lens magnifies the items, so they keep the detail of a dense display on a sparse one.
-    const double scale = std::max(3.0, displayScale);
-    Canvas canvas{
-        static_cast<size_t>(std::lround(cell.width * scale)),
-        static_cast<size_t>(std::lround(cell.height * scale)),
-        scale,
-        {}
-    };
-    canvas.pixels.resize(canvas.width * canvas.height * 4);
+    auto canvas = Canvas::create(cell, displayScale);
+    const double scale = canvas.scale;
     if (image) {
         const auto configuration =
             ImageSymbolConfiguration::withPointSize(18, ImageSymbolWeight::Medium, ImageSymbolScale::Large)
@@ -76,24 +108,17 @@ std::shared_ptr<ipr::ImageContent> tabItemContent(
         canvas.draw(*drawn, size, cell.width / 2, center - size.height / 2);
     }
     if (!title.empty()) {
-        ParagraphStyle paragraph;
-        paragraph.alignment = TextAlignment::Center;
-        paragraph.lineBreakMode = LineBreakMode::TruncatingTail;
-        TextAttributes style;
-        style.font = Font::systemFont(10, selected ? FontWeight::Semibold : FontWeight::Medium);
-        style.foregroundColor = Color::white();
-        style.paragraphStyle = paragraph;
-        const ipr::Size size{cell.width, titleHeight};
-        const auto layout =
-            StringLayout::create(AttributedString(title, style), {}, {{size.width, size.height}});
-        if (const auto text = layout ? layout->image(size, scale) : nullptr) {
-            canvas.draw(*text, size, cell.width / 2, image ? 35 : (cell.height - titleHeight) / 2);
-        }
+        const auto font = Font::systemFont(10, selected ? FontWeight::Semibold : FontWeight::Medium);
+        canvas.draw(title, font, {cell.width, titleHeight}, image ? 35 : (cell.height - titleHeight) / 2);
     }
-    auto content = std::make_shared<ipr::ImageContent>(std::make_shared<PixelImageSource>(
-        ipr::Size{double(canvas.width), double(canvas.height)}, std::move(canvas.pixels)
-    ));
-    content->setScale(scale);
-    return content;
+    return canvas.content();
+}
+
+std::shared_ptr<ipr::ImageContent>
+topTabItemContent(const std::string &title, bool selected, double displayScale) {
+    auto canvas = Canvas::create(topCell, displayScale);
+    const auto font = Font::systemFont(15, selected ? FontWeight::Semibold : FontWeight::Medium);
+    canvas.draw(title, font, {topCell.width, topTitleHeight}, (topCell.height - topTitleHeight) / 2);
+    return canvas.content();
 }
 } // namespace uiui::detail

@@ -13,4 +13,8 @@ namespace uiui::detail {
 std::shared_ptr<ipr::ImageContent> tabItemContent(
     const std::shared_ptr<const Image> &image, const std::string &title, bool selected, double displayScale
 );
+
+// The title alone, larger, for the lower bar at the top of a wide window.
+std::shared_ptr<ipr::ImageContent>
+topTabItemContent(const std::string &title, bool selected, double displayScale);
 } // namespace uiui::detail

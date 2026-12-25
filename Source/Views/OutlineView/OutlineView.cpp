@@ -86,6 +86,19 @@ class OutlineView::Content final : public CollectionViewDelegate {
         dataSource_->apply(snapshot, 0, animated);
     }
 
+    void setSelected(const std::optional<Path> &path) {
+        const auto index = path ? item(*path) : paths_.size();
+        const auto shown = dataSource_->indexPathForItemIdentifier(index);
+        const auto visible = shown && shown->item < static_cast<size_t>(owner_.numberOfItemsInSection(0))
+                                 ? shown
+                                 : std::nullopt;
+        if (owner_.indexPathsForSelectedItems() !=
+            (visible ? std::vector{*visible} : std::vector<IndexPath>{})) {
+            owner_.selectItemAtIndexPath(std::nullopt, false, CollectionViewScrollPosition::None);
+            owner_.selectItemAtIndexPath(visible, false, CollectionViewScrollPosition::None);
+        }
+    }
+
     void didSelectItemAtIndexPath(CollectionView &view, const IndexPath &indexPath) override {
         const auto index = dataSource_->itemIdentifierForIndexPath(indexPath);
         if (!index) {
@@ -160,11 +173,14 @@ class OutlineView::Content final : public CollectionViewDelegate {
     std::shared_ptr<DataSource> dataSource_;
 };
 
-std::shared_ptr<OutlineView>
-OutlineView::create(std::vector<OutlineNode> nodes, CollectionLayoutListAppearance appearance) {
-    auto view = std::make_shared<OutlineView>(
-        CollectionViewCompositionalLayout::list(CollectionLayoutListConfiguration(appearance))
-    );
+std::shared_ptr<OutlineView> OutlineView::create(
+    std::vector<OutlineNode> nodes,
+    CollectionLayoutListAppearance appearance,
+    std::optional<Color> backgroundColor
+) {
+    CollectionLayoutListConfiguration configuration(appearance);
+    configuration.backgroundColor = std::move(backgroundColor);
+    auto view = std::make_shared<OutlineView>(CollectionViewCompositionalLayout::list(configuration));
     view->outline_ = std::make_shared<Content>(*view);
     view->outline_->install(view);
     view->setDelegate(view->outline_);
@@ -184,6 +200,10 @@ const OutlineNode &OutlineView::node(const Path &path) const {
 
 void OutlineView::setExpanded(const Path &path, bool expanded, bool animated) {
     outline_->setExpanded(path, expanded, animated);
+}
+
+void OutlineView::setSelectedNode(const std::optional<Path> &path) {
+    outline_->setSelected(path);
 }
 
 void OutlineView::setSelectionHandler(std::function<void(const Path &)> handler) {

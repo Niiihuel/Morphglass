@@ -151,8 +151,13 @@ ListContentView::computeLayout(double width, double proposedHeight, bool place) 
             factor = std::min(factor, limit.height / imageSize.height);
         }
         imageSize = {imageSize.width * factor, imageSize.height * factor};
+        double reserved = properties.reservedLayoutSize.width;
+        if (reserved <= 0 && image->isSymbolImage()) {
+            // As remembered, not measured: 28 beside 17 point text.
+            reserved = pixel(28.0 / 17 * textLabel_->font().pointSize());
+        }
         slot = {
-            std::max(imageSize.width, properties.reservedLayoutSize.width),
+            std::max(imageSize.width, reserved),
             std::max(imageSize.height, properties.reservedLayoutSize.height)
         };
     }

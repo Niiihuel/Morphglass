@@ -5,6 +5,7 @@
 
 #include "UiUi/Controllers/TabBarController/Tab.h"
 #include "UiUi/Controllers/TabBarController/TabBarController.h"
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
@@ -34,6 +35,34 @@ SearchTab::SearchTab(
           image ? std::move(image) : Image::systemNamed("magnifyingglass"),
           std::move(identifier),
           std::move(provider)) {}
+
+TabGroup::TabGroup(
+    std::string title,
+    std::shared_ptr<const Image> image,
+    std::string identifier,
+    std::vector<std::shared_ptr<Tab>> children
+)
+    : Tab(std::move(title),
+          std::move(image),
+          std::move(identifier),
+          [](Tab &tab) {
+              const auto child = static_cast<const TabGroup &>(tab).selectedChild();
+              return child ? child->viewController() : nullptr;
+          }),
+      children_(std::move(children)) {
+    if (children_.empty() || std::ranges::find(children_, nullptr) != children_.end()) {
+        throw std::invalid_argument("A group has tabs");
+    }
+}
+
+std::shared_ptr<Tab> TabGroup::selectedChild() const {
+    const auto available = [](const auto &tab) { return tab->isEnabled() && !tab->isHidden(); };
+    if (const auto selected = selectedChild_.lock(); selected && available(selected)) {
+        return selected;
+    }
+    const auto first = std::ranges::find_if(children_, available);
+    return first == children_.end() ? nullptr : *first;
+}
 
 void Tab::setTitle(std::string title) {
     if (title != title_) {
