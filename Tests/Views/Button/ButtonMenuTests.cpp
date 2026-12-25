@@ -74,4 +74,33 @@ int main() {
     button->setChangesSelectionAsPrimaryAction(true);
     f.tap(point);
     require(taps == 2 && button->isSelected(), "Removing the menu restores toggle behavior");
+
+    // A glass style keeps the button's behavior and its content, and gives both back when it leaves.
+    auto glass = std::make_shared<Button>(ButtonType::System);
+    auto configuration = ButtonConfiguration::glass(ButtonConfiguration::Style::ProminentGlass);
+    configuration.title = "Go";
+    glass->setConfiguration(configuration);
+    glass->setFrame({80, 240, 140, 44});
+    int presses = 0;
+    glass->setAction([&](auto) { ++presses; });
+    f.root->view()->addSubview(glass);
+    f.advance(0.1);
+    require(glass->layer()->cornerRadius() == 22, "A capsule rounds the button to half its height");
+    require(glass->titleLabel()->superview() != glass, "The content lies on the glass");
+    f.tap(f.centerOf(glass));
+    f.advance(0.6);
+    require(presses == 1, "A glass button takes its touch");
+    glass->setMenu(Menu::create({Action::create("One"), Action::create("Two")}));
+    glass->setShowsMenuAsPrimaryAction(true);
+    f.tap(f.centerOf(glass));
+    f.advance(0.8);
+    require(f.key(Key::Escape), "A glass button opens its menu");
+    f.advance(0.8);
+    configuration.style = ButtonConfiguration::Style::Filled;
+    glass->setConfiguration(configuration);
+    f.advance(0.3);
+    require(
+        glass->titleLabel()->superview() == glass && glass->layer()->cornerRadius() == 0,
+        "Another style takes the content off the glass"
+    );
 }

@@ -10,6 +10,7 @@
 #include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
 #include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Menus/Menu/Menu.h"
+#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 
 namespace uiui {
 using namespace detail::contextMenu;
@@ -140,7 +141,17 @@ bool Button::showMenu() {
     source.groupContentOrigin = bounds().origin;
     if (const auto &config = configuration();
         config && (config->style != ButtonConfiguration::Style::Plain || config->backgroundColor)) {
-        source.groupCornerRadius = config->cornerRadius;
+        source.groupCornerRadius = configuredCornerRadius();
+    }
+    if (const auto glass = glassView()) {
+        source.groupContent = glass->contentView();
+        source.setGlassHidden = [weak = std::weak_ptr(self), effect = glass->effect()](bool hidden) {
+            const auto button = weak.lock();
+            if (const auto shown = button ? button->glassView() : nullptr) {
+                shown->setEffect(hidden ? nullptr : effect);
+                button->updateGlass();
+            }
+        };
     }
     source.alignment = MenuAlignment::Center;
     source.rightToLeft = layoutsRightToLeft();

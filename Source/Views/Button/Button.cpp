@@ -3,6 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
+#include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
+#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "UiUi/VisualEffects/GlassEffect.h"
 #include "UiUi/Views/Button/Button.h"
 #include "UiUi/Configuration/BehaviorSettings/BehaviorSettings.h"
 #include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
@@ -130,11 +133,32 @@ bool isDark(const TraitCollection &traits) {
 Color styleForegroundColor(ButtonConfiguration::Style style, const Color &tint) {
     switch (style) {
         case ButtonConfiguration::Style::Filled:
+        case ButtonConfiguration::Style::ProminentGlass:
+        case ButtonConfiguration::Style::ProminentClearGlass:
             return Color::white();
         case ButtonConfiguration::Style::Gray:
+        case ButtonConfiguration::Style::Glass:
+        case ButtonConfiguration::Style::ClearGlass:
             return Color::label();
         default:
             return tint;
+    }
+}
+
+// The material of a glass style.
+std::optional<GlassEffectStyle> glassStyle(const std::optional<ButtonConfiguration> &configuration) {
+    if (!configuration) {
+        return std::nullopt;
+    }
+    switch (configuration->style) {
+        case ButtonConfiguration::Style::Glass:
+        case ButtonConfiguration::Style::ProminentGlass:
+            return GlassEffectStyle::Regular;
+        case ButtonConfiguration::Style::ClearGlass:
+        case ButtonConfiguration::Style::ProminentClearGlass:
+            return GlassEffectStyle::Clear;
+        default:
+            return std::nullopt;
     }
 }
 
@@ -213,6 +237,9 @@ struct Button::Storage {
     ConfigurationUpdateHandler updateHandler;
     PointerStyleProvider pointerStyleProvider;
     std::shared_ptr<View> background;
+    std::shared_ptr<VisualEffectView> glass;
+    std::optional<GlassEffectStyle> glassStyle;
+    std::shared_ptr<FlexInteraction> flex;
     std::shared_ptr<ImageView> backgroundImage;
     std::shared_ptr<ImageView> image;
     std::shared_ptr<Label> title;
@@ -347,7 +374,7 @@ ipr::Color Button::displayedTitleColor() const {
                 return Color::tertiaryLabel().components(traits);
             }
             color.alpha *= .3f;
-        } else if (isHighlighted()) {
+        } else if (isHighlighted() && !glassStyle(config)) {
             // In light appearance fade the foreground; in dark appearance lighten tinted foregrounds
             // while leaving Gray labels unchanged.
             if (!isDark(traits) || config->style == ButtonConfiguration::Style::Filled) {
@@ -814,6 +841,8 @@ void Button::layoutSubviews() {
     if (config) {
         switch (config->style) {
             case ButtonConfiguration::Style::Plain:
+            case ButtonConfiguration::Style::Glass:
+            case ButtonConfiguration::Style::ClearGlass:
                 break;
             case ButtonConfiguration::Style::Gray:
                 background = Color::secondarySystemFill().components(traits);
@@ -823,6 +852,8 @@ void Button::layoutSubviews() {
                 background.alpha *= isDark(traits) ? .25f : .18f;
                 break;
             case ButtonConfiguration::Style::Filled:
+            case ButtonConfiguration::Style::ProminentGlass:
+            case ButtonConfiguration::Style::ProminentClearGlass:
                 background = tintColor().components(traits);
                 break;
         }
@@ -830,7 +861,7 @@ void Button::layoutSubviews() {
             background = config->backgroundColor->components(traits);
         }
         if (storage_->automaticallyUpdates) {
-            const bool styled = config->style != ButtonConfiguration::Style::Plain;
+            const bool styled = config->style != ButtonConfiguration::Style::Plain && background.alpha > 0;
             if (!isEnabled()) {
                 if (styled && !config->backgroundColor) {
                     background = Color::secondarySystemFill().components(traits);
@@ -838,7 +869,7 @@ void Button::layoutSubviews() {
                 } else {
                     background.alpha *= .3f;
                 }
-            } else if (isHighlighted()) {
+            } else if (isHighlighted() && !glassStyle(config)) {
                 // Adjust highlight background opacity or lighten tinted surfaces by appearance style.
                 if (!isDark(traits)) {
                     background.alpha *= config->style == ButtonConfiguration::Style::Tinted ? .65f : .75f;
@@ -852,8 +883,8 @@ void Button::layoutSubviews() {
             }
         }
     }
-    const double imageAlpha =
-        config && storage_->automaticallyUpdates && isHighlighted() && isEnabled() ? .75 : 1;
+    const bool dims = config && !glassStyle(config) && storage_->automaticallyUpdates;
+    const double imageAlpha = dims && isHighlighted() && isEnabled() ? .75 : 1;
     if (config && updatesContent && storage_->hasDisplayedContent && storage_->animateConfiguration) {
         storage_->titleTransition.begin(previousTitle, labelContentImage(*storage_->title));
         storage_->subtitleTransition.begin(previousSubtitle, labelContentImage(*storage_->subtitle));
@@ -880,7 +911,68 @@ void Button::layoutSubviews() {
         }
     }
     storage_->hasDisplayedContent = true;
-    storage_->background->layer()->setCornerRadius(config ? config->cornerRadius : 0);
+    storage_->background->layer()->setCornerRadius(configuredCornerRadius());
+    updateGlass();
+}
+
+double Button::configuredCornerRadius() const {
+    const auto size = bounds().size;
+    return storage_->configuration
+               ? std::min(storage_->configuration->cornerRadius, std::min(size.width, size.height) / 2)
+               : 0;
+}
+
+void Button::updateGlass() {
+    auto &s = *storage_;
+    const auto style = glassStyle(s.configuration);
+    const auto move = [&](const std::shared_ptr<View> &destination) {
+        for (const std::shared_ptr<View> view :
+             {s.background,
+              std::static_pointer_cast<View>(s.backgroundImage),
+              std::static_pointer_cast<View>(s.image),
+              std::static_pointer_cast<View>(s.title),
+              std::static_pointer_cast<View>(s.subtitle)}) {
+            destination->addSubview(view);
+        }
+    };
+    if (!style) {
+        if (s.glass) {
+            move(shared_from_this());
+            s.glass->removeFromSuperview();
+            s.glass.reset();
+            removeInteraction(s.flex);
+            s.flex.reset();
+            layer()->setCornerRadius(0);
+        }
+        return;
+    }
+    if (!s.glass) {
+        s.glass = std::make_shared<VisualEffectView>(nullptr);
+        s.glass->setUserInteractionEnabled(false);
+        insertSubview(s.glass, 0);
+        move(s.glass->contentView());
+        s.glassStyle.reset();
+        // On the button, which has the touches, so that all of it follows them.
+        s.flex = std::make_shared<FlexInteraction>();
+        addInteraction(s.flex);
+    }
+    if (s.glassStyle != style) {
+        s.glassStyle = style;
+        s.glass->setEffect(GlassEffect::effectWithStyle(*style));
+    }
+    s.flex->setLiftEnabled(isEnabled());
+    s.flex->setFlexEnabled(isEnabled());
+    // While the menu is open the glass is the menu's.
+    s.flex->setGlowEnabled(isEnabled() && s.glass->effect());
+    // The glow takes the shape of the button's layer.
+    layer()->setCornerRadius(configuredCornerRadius());
+    layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    s.glass->setContinuousCornerRadius(configuredCornerRadius());
+    s.glass->setFrame(bounds());
+}
+
+std::shared_ptr<VisualEffectView> Button::glassView() const {
+    return storage_->glass;
 }
 
 void Button::traitCollectionDidChange(const TraitCollection &previous) {
@@ -1196,7 +1288,7 @@ PreviewParameters Button::pointerEffectPreviewParameters() {
     PreviewParameters parameters;
     if (const auto &config = storage_->configuration) {
         if (config->style != ButtonConfiguration::Style::Plain || config->backgroundColor) {
-            parameters.shadowPath = ipr::Path::roundedRectangle(bounds(), config->cornerRadius);
+            parameters.shadowPath = ipr::Path::roundedRectangle(bounds(), configuredCornerRadius());
         }
         return parameters;
     }
@@ -1235,7 +1327,7 @@ std::optional<PointerShape> Button::shapeInContainer(const std::shared_ptr<View>
     double radius = -1;
     if (const auto &config = storage_->configuration) {
         if (config->style != ButtonConfiguration::Style::Plain || config->backgroundColor) {
-            radius = config->cornerRadius;
+            radius = configuredCornerRadius();
         }
     } else if (layer()->cornerRadius() > 0) {
         radius = layer()->cornerRadius();

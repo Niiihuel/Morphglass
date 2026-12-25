@@ -14,6 +14,7 @@
 namespace uiui {
 class Menu;
 class Action;
+class VisualEffectView;
 
 // Visual and behavioral style of a button. Custom and System build their respective appearances; Close
 // enables its pointer interaction and otherwise draws as a custom button (no built-in close glyph).
@@ -34,7 +35,20 @@ struct ButtonInsets {
 
 // Configuration insets are directional: left/right mean leading/trailing here.
 struct ButtonConfiguration {
-    enum class Style { Plain, Gray, Tinted, Filled };
+    // The glass styles lay the content on a glass that follows the touch: Regular or Clear, and with the tint
+    // color when prominent.
+    enum class Style { Plain, Gray, Tinted, Filled, Glass, ProminentGlass, ClearGlass, ProminentClearGlass };
+    // A corner radius that rounds the button to half its height.
+    static constexpr double capsule = 1e4;
+
+    // A capsule of the style, which must be one of glass.
+    static ButtonConfiguration glass(Style style = Style::Glass) {
+        ButtonConfiguration configuration;
+        configuration.style = style;
+        configuration.cornerRadius = capsule;
+        return configuration;
+    }
+
     Style style = Style::Plain;
     std::optional<std::string> title;
     std::optional<std::string> subtitle;
@@ -251,6 +265,15 @@ class Button : public Control {
     std::optional<PointerShape> shapeInContainer(const std::shared_ptr<View> &container);
 
     private:
+    // The configuration's corner radius, at most half the button's shorter side.
+    double configuredCornerRadius() const;
+
+    // The glass of a glass style, once it is laid out.
+    std::shared_ptr<VisualEffectView> glassView() const;
+
+    // Lays the content on glass while the configuration has a glass style.
+    void updateGlass();
+
     // Whether the content lays out right to left: the effective layout direction.
     bool layoutsRightToLeft() const {
         return effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;

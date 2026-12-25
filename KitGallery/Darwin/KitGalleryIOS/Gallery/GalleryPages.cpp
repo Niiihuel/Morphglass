@@ -681,6 +681,64 @@ makeConfiguredButton(ButtonConfiguration::Style style, std::string title, std::s
     return button;
 }
 
+// The glass styles over a photo, in two columns.
+class GlassButtonsCard final : public View {
+    public:
+    void install() {
+        wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
+        wallpaper_->setContentGravity(ipr::ContentGravity::ResizeAspectFill);
+        wallpaper_->setClipsToBounds(true);
+        addSubview(wallpaper_);
+        using Style = ButtonConfiguration::Style;
+        for (const auto &[style, title] : std::array<std::pair<Style, const char *>, 4>{
+                 {{Style::Glass, "Glass"},
+                  {Style::ProminentGlass, "Prominent"},
+                  {Style::ClearGlass, "Clear"},
+                  {Style::ProminentClearGlass, "Clear Prominent"}}
+             }) {
+            auto button = std::make_shared<Button>(ButtonType::System);
+            auto configuration = ButtonConfiguration::glass(style);
+            configuration.title = title;
+            button->setConfiguration(configuration);
+            addSubview(button);
+            buttons_.push_back(std::move(button));
+        }
+        auto more = std::make_shared<Button>(ButtonType::System);
+        auto configuration = ButtonConfiguration::glass();
+        configuration.image = Image::systemNamed("ellipsis");
+        more->setConfiguration(configuration);
+        more->setShowsMenuAsPrimaryAction(true);
+        more->setMenu(
+            Menu::create(
+                {Action::create("Share", Image::systemNamed("square.and.arrow.up"), {}, {}),
+                 Action::create("Duplicate", Image::systemNamed("plus.square.on.square"), {}, {})}
+            )
+        );
+        addSubview(more);
+        buttons_.push_back(std::move(more));
+    }
+
+    protected:
+    void layoutSubviews() override {
+        View::layoutSubviews();
+        const auto size = bounds().size;
+        wallpaper_->setFrame(bounds());
+        constexpr double side = 44;
+        const double width = std::min(150.0, (size.width - 48) / 2);
+        const double left = (size.width - width * 2 - 16) / 2;
+        for (size_t index = 0; index < 4; ++index) {
+            buttons_[index]->setFrame(
+                {left + (width + 16) * static_cast<double>(index % 2), index < 2 ? 24.0 : 84.0, width, side}
+            );
+        }
+        buttons_[4]->setFrame({(size.width - side) / 2, 144, side, side});
+    }
+
+    private:
+    std::shared_ptr<GalleryWallpaperView> wallpaper_;
+    std::vector<std::shared_ptr<Button>> buttons_;
+};
+
 std::vector<GallerySection> buttonSections() {
     auto system = std::make_shared<Button>(ButtonType::System);
     system->setTitle("System Action");
@@ -738,7 +796,10 @@ std::vector<GallerySection> buttonSections() {
              Action::create("Move", chose)}
         )
     );
+    auto glass = std::make_shared<GlassButtonsCard>();
+    glass->install();
     return {
+        {"Glass", {GalleryRow::card(glass, 212)}, "The last one turns into its menu."},
         {"System", {GalleryRow::sample(aligned(system))}},
         {"Custom",
          {GalleryRow::sample(aligned(custom))},
