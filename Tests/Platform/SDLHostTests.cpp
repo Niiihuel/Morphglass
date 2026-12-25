@@ -1,0 +1,232 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 ktiays. All rights reserved.
+//
+
+// The desktop host (SDLHost) driven by SDL events: it draws a scene in a real window and turns mouse, touch,
+// wheel, key and size changes into the scene's input. The steps run one at a time from a timer of the scene,
+// so each one's effect is laid out and drawn before the next.
+
+#include "Platform/SDL/include/UiUiSDLHost.h"
+#include "UiUi/Events/EventDispatcher.h"
+#include "UiUi/Events/Timer/Timer.h"
+#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "UiUi/Views/Switch/Switch.h"
+#include "Vulkan/Device.h"
+#include <SDL3/SDL.h>
+#include <cmath>
+#include <cstdlib>
+#include <functional>
+#include <iostream>
+#include <string>
+#include <vector>
+
+using namespace uiui;
+
+namespace {
+constexpr double stepInterval = 0.05;
+// Longer than a scroll sequence takes to end and its content to settle.
+constexpr int settlingSteps = 24;
+
+int failures = 0;
+
+void expect(bool value, const std::string &message) {
+    if (!value) {
+        std::cerr << "FAILED: " << message << '\n';
+        ++failures;
+    }
+}
+
+class KeyView final : public View {
+    public:
+    bool canBecomeFirstResponder() const override {
+        return true;
+    }
+
+    bool handleKeyEvent(const KeyEvent &event) override {
+        events.push_back(event);
+        return true;
+    }
+
+    std::vector<KeyEvent> events;
+};
+
+struct Scene {
+    std::shared_ptr<SDLHost> host;
+    std::shared_ptr<ViewController> controller = std::make_shared<ViewController>();
+    std::shared_ptr<Switch> control = std::make_shared<Switch>();
+    std::shared_ptr<ScrollView> scroll = std::make_shared<ScrollView>();
+    std::shared_ptr<KeyView> keys = std::make_shared<KeyView>();
+
+    // An event of the window, whose location SDL gives in the window's units.
+    SDL_Event event(SDL_EventType type) const {
+        SDL_Event event{};
+        event.type = type;
+        event.window.windowID = SDL_GetWindowID(host->window());
+        return event;
+    }
+
+    void button(bool down, float x, float y, Uint8 button = SDL_BUTTON_LEFT) const {
+        auto value = event(down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP);
+        value.button.button = button;
+        value.button.down = down;
+        value.button.x = x;
+        value.button.y = y;
+        SDL_PushEvent(&value);
+    }
+
+    void wheel(float y) const {
+        auto value = event(SDL_EVENT_MOUSE_WHEEL);
+        value.wheel.y = y;
+        value.wheel.mouse_x = 200;
+        value.wheel.mouse_y = 200;
+        SDL_PushEvent(&value);
+    }
+
+    void finger(SDL_EventType type, float x, float y) const {
+        auto value = event(type);
+        value.tfinger.fingerID = 7;
+        value.tfinger.x = x;
+        value.tfinger.y = y;
+        value.tfinger.windowID = SDL_GetWindowID(host->window());
+        SDL_PushEvent(&value);
+    }
+
+    void key(SDL_Scancode code, SDL_Keymod modifiers) const {
+        auto value = event(SDL_EVENT_KEY_DOWN);
+        value.key.scancode = code;
+        value.key.key = SDL_GetKeyFromScancode(code, SDL_KMOD_NONE, false);
+        value.key.mod = modifiers;
+        value.key.down = true;
+        SDL_PushEvent(&value);
+    }
+};
+} // namespace
+
+int main() {
+    Scene scene;
+    SDLHost::Options options;
+    options.title = "SDLHostTests";
+    options.size = {400, 300};
+    options.appearanceOverride = UserInterfaceStyle::Dark;
+    options.enablesValidation = std::getenv("IPR_REQUIRE_VALIDATION_LAYERS") != nullptr;
+    scene.host = SDLHost::create(options, [&] {
+        const auto view = scene.controller->view();
+        scene.control->setFrame({20, 20, 63, 28});
+        scene.scroll->setFrame({0, 100, 400, 200});
+        scene.scroll->setContentSize({400, 2000});
+        scene.keys->setFrame({200, 20, 20, 20});
+        view->addSubview(scene.control);
+        view->addSubview(scene.scroll);
+        view->addSubview(scene.keys);
+        return scene.controller;
+    });
+    if (!scene.host) {
+        // CTest reads this as skipped: a machine without a Vulkan driver cannot run the host.
+        return 77;
+    }
+
+    const auto offset = [&] { return scene.scroll->contentOffset().y; };
+    double before = 0;
+    std::vector<std::function<void()>> steps;
+    const auto settle = [&] { steps.insert(steps.end(), settlingSteps, [] {}); };
+
+    steps.push_back([&] {
+        const auto &traits = scene.host->windowScene()->traitCollection();
+        expect(
+            scene.controller->view()->bounds().size == ipr::Size{400, 300},
+            "The root view does not fill the window"
+        );
+        expect(traits.userInterfaceStyle == UserInterfaceStyle::Dark, "The appearance override was ignored");
+        expect(
+            traits.horizontalSizeClass == UserInterfaceSizeClass::Compact, "A narrow window is not compact"
+        );
+        // Both in one batch of events, as a touchpad's tap.
+        scene.button(true, 50, 34);
+        scene.button(false, 50, 34);
+    });
+    settle();
+    steps.push_back([&] {
+        expect(scene.control->isOn(), "A click did not turn the switch on");
+        scene.button(true, 50, 34, SDL_BUTTON_RIGHT);
+        scene.button(false, 50, 34, SDL_BUTTON_RIGHT);
+        scene.wheel(-1);
+    });
+    settle();
+    steps.push_back([&] {
+        expect(scene.control->isOn(), "A secondary click toggled the switch");
+        expect(offset() > 20, "A notch of the wheel did not scroll down: " + std::to_string(offset()));
+        before = offset();
+    });
+    for (int index = 0; index < 5; ++index) {
+        steps.push_back([&] { scene.wheel(-0.75f); });
+    }
+    settle();
+    steps.push_back([&] {
+        expect(
+            offset() > before + 10, "A trackpad did not scroll down: " + std::to_string(offset() - before)
+        );
+        before = offset();
+        scene.finger(SDL_EVENT_FINGER_DOWN, 0.5f, 0.9f);
+    });
+    for (const float y : {0.85f, 0.75f, 0.65f, 0.6f}) {
+        steps.push_back([&, y] { scene.finger(SDL_EVENT_FINGER_MOTION, 0.5f, y); });
+    }
+    steps.push_back([&] {
+        expect(
+            offset() > before + 30, "A finger did not drag the content: " + std::to_string(offset() - before)
+        );
+        scene.finger(SDL_EVENT_FINGER_UP, 0.5f, 0.6f);
+        scene.keys->becomeFirstResponder();
+        scene.key(SDL_SCANCODE_A, SDL_KMOD_LSHIFT);
+        scene.key(SDL_SCANCODE_LEFT, SDL_KMOD_LCTRL);
+    });
+    steps.push_back([] {});
+    steps.push_back([&] {
+        const auto &events = scene.keys->events;
+        expect(events.size() == 2, "The first responder did not get both keys");
+        if (events.size() == 2) {
+            expect(events[0].characters == "A" && events[0].modifiers == Shift, "Shift+A did not type A");
+            expect(
+                events[1].key == Key::Left && events[1].characters.empty() &&
+                    events[1].modifiers == ControlModifier,
+                "Control+Left was not reported"
+            );
+        }
+        SDL_SetWindowSize(scene.host->window(), 900, 500);
+    });
+    steps.push_back([] {});
+    steps.push_back([] {});
+    steps.push_back([&] {
+        expect(
+            scene.controller->view()->bounds().size == ipr::Size{900, 500},
+            "The root view did not follow the window"
+        );
+        expect(
+            scene.host->windowScene()->traitCollection().horizontalSizeClass ==
+                UserInterfaceSizeClass::Regular,
+            "A wide window is not regular"
+        );
+        auto close = scene.event(SDL_EVENT_WINDOW_CLOSE_REQUESTED);
+        SDL_PushEvent(&close);
+    });
+
+    size_t step = 0;
+    scene.host->contentWindow()->eventDispatcher()->addTimer(
+        Timer::create(stepInterval, true, [&](Timer &timer) {
+            if (step < steps.size()) {
+                steps[step++]();
+            } else {
+                timer.invalidate();
+            }
+        })
+    );
+    scene.host->run();
+    expect(step == steps.size(), "The window closed before the last step");
+    expect(scene.host->device()->validationIssueCount() == 0, "Vulkan validation reported an issue");
+    scene.host.reset();
+    if (failures == 0) {
+        std::cout << "The desktop host's tests passed\n";
+    }
+    return failures == 0 ? 0 : 1;
+}

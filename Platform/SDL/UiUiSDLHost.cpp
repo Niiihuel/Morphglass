@@ -1,0 +1,759 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 ktiays. All rights reserved.
+//
+
+#include "Platform/SDL/include/UiUiSDLHost.h"
+#include "Diagnostics/Diagnostics.h"
+#include "Platform/Internal/FrameTargetClock.h"
+#include "Platform/Web/Internal/WheelEventInterpreter.h"
+#include "UiUi/Application/Application.h"
+#include "UiUi/Events/InputEvents.h"
+#include "Vulkan/Device.h"
+#include "Vulkan/LayerRenderer.h"
+#include "Vulkan/RenderOutput.h"
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_vulkan.h>
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstring>
+#include <exception>
+#include <variant>
+#include <vector>
+
+namespace uiui {
+
+namespace {
+constexpr const char *logCategory = "UiUiSDL";
+constexpr int64_t mousePointer = -1;
+
+// Seconds since SDL started, the timebase of SDL's event timestamps.
+double now() {
+    return static_cast<double>(SDL_GetTicksNS()) * 1e-9;
+}
+
+uint32_t modifierBits(SDL_Keymod state) {
+    return ((state & SDL_KMOD_SHIFT) ? Shift : 0) | ((state & SDL_KMOD_CTRL) ? ControlModifier : 0) |
+           ((state & SDL_KMOD_ALT) ? Option : 0) | ((state & SDL_KMOD_GUI) ? Command : 0) |
+           ((state & SDL_KMOD_CAPS) ? CapsLock : 0);
+}
+
+Key keyForKeycode(SDL_Keycode code) {
+    switch (code) {
+        case SDLK_ESCAPE:
+            return Key::Escape;
+        case SDLK_RETURN:
+        case SDLK_KP_ENTER:
+            return Key::Return;
+        case SDLK_SPACE:
+            return Key::Space;
+        case SDLK_TAB:
+            return Key::Tab;
+        case SDLK_LEFT:
+            return Key::Left;
+        case SDLK_RIGHT:
+            return Key::Right;
+        case SDLK_UP:
+            return Key::Up;
+        case SDLK_DOWN:
+            return Key::Down;
+        case SDLK_BACKSPACE:
+            return Key::Delete;
+        default:
+            return Key::Unknown;
+    }
+}
+
+// The character a key types with the modifiers down; empty for keys that type none.
+std::string charactersForKey(const SDL_KeyboardEvent &event) {
+    const SDL_Keycode code = SDL_GetKeyFromScancode(event.scancode, event.mod, false);
+    if (code < 0x20 || code == SDLK_DELETE || (code & (SDLK_SCANCODE_MASK | SDLK_EXTENDED_MASK))) {
+        return {};
+    }
+    char buffer[5] = {};
+    SDL_UCS4ToUTF8(code, buffer);
+    return buffer;
+}
+
+EventButtonMask buttonMask(SDL_MouseButtonFlags buttons) {
+    return static_cast<EventButtonMask>(
+        ((buttons & SDL_BUTTON_LMASK) ? static_cast<int>(EventButtonMask::Primary) : 0) |
+        ((buttons & SDL_BUTTON_RMASK) ? static_cast<int>(EventButtonMask::Secondary) : 0)
+    );
+}
+} // namespace
+
+struct SDLHost::State {
+    SDL_Window *window = nullptr;
+    bool initialized = false;
+    std::shared_ptr<ipr::vulkan::Device> device;
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    std::shared_ptr<ipr::vulkan::WindowOutput> output;
+    std::unique_ptr<ipr::vulkan::LayerRenderer> renderer;
+    std::shared_ptr<WindowScene> windowScene;
+    std::shared_ptr<Window> contentWindow;
+
+    std::optional<UserInterfaceStyle> appearanceOverride;
+    int pixelWidth = 0;
+    int pixelHeight = 0;
+    double displayScale = 0;
+    ipr::Size size;
+    double frameInterval = 1.0 / 60.0;
+    bool scrollsInPoints = false;
+
+    detail::FrameTargetClock frameClock;
+    std::atomic<bool> frameNeeded = true;
+    bool visible = false;
+    bool drawing = false;
+    bool closed = false;
+
+    struct Contact {
+        int64_t pointer = 0;
+        TouchContact contact;
+        // Whether the scene has not updated since the contact began.
+        bool isNew = true;
+    };
+
+    std::vector<Contact> contacts;
+    uint64_t nextIdentifier = 0;
+    EventButtonMask buttons = EventButtonMask::None;
+    ipr::Point mouseLocation;
+    SDL_MouseButtonFlags mouseButtons = 0;
+    double lastInputTime = 0;
+    detail::WheelEventInterpreter wheelInterpreter;
+    double lastSmoothScrollTime = -1;
+    double pinchScale = 1;
+
+    ~State() {
+        SDL_RemoveEventWatch(&State::eventWatch, this);
+        renderer.reset();
+        if (output) {
+            output->detachWindow();
+            output.reset();
+        }
+        if (surface != VK_NULL_HANDLE) {
+            SDL_Vulkan_DestroySurface(device->instance(), surface, nullptr);
+        }
+        // Views may own resources of the device.
+        contentWindow.reset();
+        windowScene.reset();
+        device.reset();
+        if (window) {
+            SDL_DestroyWindow(window);
+        }
+        if (initialized) {
+            SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        }
+    }
+
+    bool fail(const char *what) {
+        IPR_REPORT_ERROR(logCategory, what, ": ", SDL_GetError());
+        return false;
+    }
+
+    // Any source of change calls this, on any thread; the loop sleeps while nothing is pending.
+    void wake() {
+        if (!frameNeeded.exchange(true) && !SDL_IsMainThread()) {
+            SDL_Event event{};
+            event.type = SDL_EVENT_USER;
+            SDL_PushEvent(&event);
+        }
+    }
+
+    template <typename Body> void dispatch(Body &&body) {
+        try {
+            body();
+        } catch (const std::exception &error) {
+            IPR_REPORT_ERROR(logCategory, "Event dispatch failed: ", error.what());
+        }
+        wake();
+    }
+
+    // The window is hidden until its controller is laid out: accessibility adapters must exist before a
+    // window first shows, and the first frame then has its content.
+    bool open(const Options &options) {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+            return fail("SDL cannot use the display");
+        }
+        initialized = true;
+        appearanceOverride = options.appearanceOverride;
+        window = SDL_CreateWindow(
+            options.title.c_str(),
+            static_cast<int>(options.size.width),
+            static_cast<int>(options.size.height),
+            SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN
+        );
+        if (!window) {
+            return fail("SDL cannot create a window");
+        }
+        // On Wayland a window's size is already in points; on Windows and X11 it is in pixels.
+        const double windowUnitsPerPoint =
+            SDL_GetWindowDisplayScale(window) / SDL_GetWindowPixelDensity(window);
+        if (std::isfinite(windowUnitsPerPoint) && std::abs(windowUnitsPerPoint - 1) > 1e-3) {
+            SDL_SetWindowSize(
+                window,
+                static_cast<int>(std::lround(options.size.width * windowUnitsPerPoint)),
+                static_cast<int>(std::lround(options.size.height * windowUnitsPerPoint))
+            );
+            SDL_SyncWindow(window);
+        }
+        const char *driver = SDL_GetCurrentVideoDriver();
+        scrollsInPoints = driver && std::strcmp(driver, "wayland") == 0;
+
+        ipr::vulkan::Device::Options deviceOptions;
+        deviceOptions.enablesValidation = options.enablesValidation;
+        Uint32 count = 0;
+        const char *const *extensions = SDL_Vulkan_GetInstanceExtensions(&count);
+        if (!extensions) {
+            return fail("SDL cannot present with Vulkan");
+        }
+        deviceOptions.surfaceInstanceExtensions.assign(extensions, extensions + count);
+        deviceOptions.supportsPresentation = &SDL_Vulkan_GetPresentationSupport;
+        device = ipr::vulkan::Device::create(deviceOptions);
+        if (!device) {
+            return false;
+        }
+        if (!SDL_Vulkan_CreateSurface(window, device->instance(), nullptr, &surface)) {
+            return fail("SDL cannot create a Vulkan surface");
+        }
+        output = std::make_shared<ipr::vulkan::WindowOutput>(*device);
+        renderer = std::make_unique<ipr::vulkan::LayerRenderer>(device);
+        SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
+        if (!output->attachSurface(surface, pixelWidth, pixelHeight)) {
+            return false;
+        }
+
+        windowScene = std::make_shared<WindowScene>();
+        // What no window covers shows black, matching the other platform hosts.
+        windowScene->layer()->setBackgroundColor({0, 0, 0, 1});
+        windowScene->setMediaTimeSource(&now);
+        windowScene->setPointerLockRequestHandler([this](bool prefers) {
+            SDL_SetWindowRelativeMouseMode(window, prefers);
+            dispatch([&] { windowScene->setPointerLocked(SDL_GetWindowRelativeMouseMode(window)); });
+        });
+        windowScene->setDrawnPointerRequestHandler([this](bool) { setDrawsPointer(true); });
+        contentWindow = std::make_shared<Window>();
+        windowScene->addWindow(contentWindow);
+
+        renderer->setLayer(windowScene->layer());
+        renderer->setOutput(output);
+        renderer->setRedrawHandler([this] { wake(); });
+        updateDisplay();
+        updateGeometry(true);
+        renderer->prepare(output->format());
+        SDL_AddEventWatch(&State::eventWatch, this);
+        return true;
+    }
+
+    // UiUi draws the pointer only while the content asks for it, and a touch turns it off.
+    void setDrawsPointer(bool mouse) {
+        const bool draws = mouse && windowScene->prefersDrawnPointer();
+        if (draws == windowScene->drawsPointer()) {
+            return;
+        }
+        draws ? SDL_HideCursor() : SDL_ShowCursor();
+        dispatch([&] { windowScene->setDrawsPointer(draws); });
+    }
+
+    void updateDisplay() {
+        const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+        const double rate = mode && mode->refresh_rate > 0 ? mode->refresh_rate : 60;
+        frameInterval = 1 / rate;
+        windowScene->setMaximumFramesPerSecond(static_cast<int>(std::lround(rate)));
+    }
+
+    // From 700 points wide the scene has the pad idiom and a regular width, and the phone's when narrower, as
+    // in the browser host: UiUi's components choose their compact layouts from the idiom.
+    void updateTraits() {
+        TraitCollection traits;
+        traits.userInterfaceStyle = appearanceOverride.value_or(
+            SDL_GetSystemTheme() == SDL_SYSTEM_THEME_DARK ? UserInterfaceStyle::Dark
+                                                          : UserInterfaceStyle::Light
+        );
+        traits.userInterfaceLevel = UserInterfaceLevel::Base;
+        traits.accessibilityContrast = AccessibilityContrast::Normal;
+        traits.displayScale = displayScale;
+        const bool regularWidth = size.width >= 700;
+        traits.horizontalSizeClass =
+            regularWidth ? UserInterfaceSizeClass::Regular : UserInterfaceSizeClass::Compact;
+        traits.verticalSizeClass = UserInterfaceSizeClass::Regular;
+        traits.userInterfaceIdiom = regularWidth ? UserInterfaceIdiom::Pad : UserInterfaceIdiom::Phone;
+        traits.preferredContentSizeCategory = ContentSizeCategory::Large;
+        traits.legibilityWeight = LegibilityWeight::Regular;
+        traits.layoutDirection = TraitEnvironmentLayoutDirection::LeftToRight;
+        dispatch([&] {
+            Application::setBaseFallbackTraitCollection(traits);
+            windowScene->setTraitCollection(traits);
+        });
+    }
+
+    void updateGeometry(bool force = false) {
+        int width = 0;
+        int height = 0;
+        SDL_GetWindowSizeInPixels(window, &width, &height);
+        const double scale = SDL_GetWindowDisplayScale(window);
+        if (width <= 0 || height <= 0 || !(scale > 0)) {
+            return;
+        }
+        if (!force && width == pixelWidth && height == pixelHeight && scale == displayScale) {
+            return;
+        }
+        pixelWidth = width;
+        pixelHeight = height;
+        displayScale = scale;
+        size = {width / scale, height / scale};
+        output->resize(width, height);
+        renderer->setRenderScale(scale);
+        renderer->setNeedsRedraw();
+        const ipr::Rect bounds{0, 0, size.width, size.height};
+        updateTraits();
+        dispatch([&] {
+            contentWindow->setFrame(bounds);
+            if (const auto root = contentWindow->rootViewController()) {
+                root->view()->setFrame(bounds);
+            }
+            windowScene->setBounds(bounds);
+            windowScene->setDisplayCorners(0, bounds);
+        });
+    }
+
+    // Advances the scene and draws it. Returns whether a frame was presented, which waits for the display.
+    bool draw() {
+        if (drawing) {
+            return false;
+        }
+        drawing = true;
+        frameNeeded = false;
+        for (auto &entry : contacts) {
+            entry.isNew = false;
+        }
+        bool presented = false;
+        try {
+            const double time = now();
+            dispatchFrames(wheelInterpreter.tick(time));
+            windowScene->update(UpdateInfo{time, frameClock.targetTimestamp(time)});
+            for (const auto &window : windowScene->windows()) {
+                if (window->windowScene() == windowScene) {
+                    window->layoutIfNeeded();
+                }
+            }
+            if (renderer->needsRedraw()) {
+                presented = renderer->renderIfNeeded();
+            } else if (renderer->hasPendingWork()) {
+                renderer->pollCompletedWork();
+            }
+        } catch (const std::exception &error) {
+            IPR_REPORT_ERROR(logCategory, "Frame failed: ", error.what());
+        }
+        drawing = false;
+        if (renderer->needsRedraw() || renderer->hasPendingWork() || windowScene->hasPendingUpdates() ||
+            wheelInterpreter.isActive()) {
+            frameNeeded = true;
+        } else {
+            frameClock.markPaused();
+        }
+        return presented;
+    }
+
+    // Windows blocks the event loop while the user drags or resizes a window, but still delivers this.
+    static bool eventWatch(void *data, SDL_Event *event) {
+        auto &state = *static_cast<State *>(data);
+        if (event->type == SDL_EVENT_WINDOW_EXPOSED && state.visible &&
+            event->window.windowID == SDL_GetWindowID(state.window)) {
+            state.updateGeometry();
+            state.renderer->setNeedsRedraw();
+            state.draw();
+        }
+        return true;
+    }
+
+    void run() {
+        bool presented = false;
+        while (!closed) {
+            SDL_Event event;
+            bool received = false;
+            if (!frameNeeded || !visible) {
+                received = SDL_WaitEvent(&event);
+            } else if (presented) {
+                received = SDL_PollEvent(&event);
+            } else {
+                // Nothing was presented, so the display does not pace the loop.
+                received = SDL_WaitEventTimeout(&event, std::max(1, static_cast<int>(frameInterval * 1000)));
+            }
+            while (received && !closed) {
+                handle(event);
+                received = SDL_PollEvent(&event);
+            }
+            presented = !closed && visible && frameNeeded && draw();
+        }
+    }
+
+    // An event's time, never earlier than the previous input's.
+    double eventTime(const SDL_Event &event) {
+        const double time = static_cast<double>(event.common.timestamp) * 1e-9;
+        lastInputTime = std::max(lastInputTime, std::min(time, now()));
+        return lastInputTime;
+    }
+
+    ipr::Point pointFromWindow(double x, double y) const {
+        const double pointsPerUnit = SDL_GetWindowPixelDensity(window) / displayScale;
+        return {x * pointsPerUnit, y * pointsPerUnit};
+    }
+
+    void handle(const SDL_Event &event) {
+        if (event.type == SDL_EVENT_QUIT) {
+            closed = true;
+            return;
+        }
+        SDL_Window *target = SDL_GetWindowFromEvent(&event);
+        if (target && target != window) {
+            return;
+        }
+        switch (event.type) {
+            case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+                closed = true;
+                break;
+            case SDL_EVENT_WINDOW_SHOWN:
+            case SDL_EVENT_WINDOW_RESTORED:
+            case SDL_EVENT_WINDOW_MAXIMIZED:
+            case SDL_EVENT_WINDOW_EXPOSED:
+                visible = true;
+                renderer->setNeedsRedraw();
+                wake();
+                break;
+            case SDL_EVENT_WINDOW_HIDDEN:
+            case SDL_EVENT_WINDOW_MINIMIZED:
+            case SDL_EVENT_WINDOW_OCCLUDED:
+                visible = false;
+                frameClock.markPaused();
+                break;
+            case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+            case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+                updateGeometry();
+                break;
+            case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+                updateDisplay();
+                break;
+            case SDL_EVENT_SYSTEM_THEME_CHANGED:
+                updateTraits();
+                break;
+            case SDL_EVENT_WINDOW_FOCUS_LOST:
+                cancelInput();
+                break;
+            case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+                if (!contact(mousePointer)) {
+                    hover(true, eventTime(event));
+                }
+                break;
+            case SDL_EVENT_MOUSE_MOTION:
+                // Touches arrive as finger events too; SDL's mouse for them would double each one.
+                if (event.motion.which != SDL_TOUCH_MOUSEID) {
+                    mouseMoved(event);
+                }
+                break;
+            case SDL_EVENT_MOUSE_BUTTON_DOWN:
+            case SDL_EVENT_MOUSE_BUTTON_UP:
+                if (event.button.which != SDL_TOUCH_MOUSEID) {
+                    mouseButton(event);
+                }
+                break;
+            case SDL_EVENT_MOUSE_WHEEL:
+                wheel(event);
+                break;
+            case SDL_EVENT_FINGER_DOWN:
+                setDrawsPointer(false);
+                finger(event, PointerPhase::Began);
+                break;
+            case SDL_EVENT_FINGER_MOTION:
+                finger(event, PointerPhase::Moved);
+                break;
+            case SDL_EVENT_FINGER_UP:
+                finger(event, PointerPhase::Ended);
+                break;
+            case SDL_EVENT_FINGER_CANCELED:
+                finger(event, PointerPhase::Cancelled);
+                break;
+            case SDL_EVENT_PINCH_BEGIN:
+            case SDL_EVENT_PINCH_UPDATE:
+            case SDL_EVENT_PINCH_END:
+                pinch(event);
+                break;
+            case SDL_EVENT_KEY_DOWN:
+            case SDL_EVENT_KEY_UP:
+                dispatch([&] {
+                    windowScene->dispatchKey(
+                        {keyForKeycode(event.key.key),
+                         event.key.down,
+                         event.key.repeat,
+                         modifierBits(event.key.mod),
+                         charactersForKey(event.key)}
+                    );
+                });
+                break;
+            default:
+                break;
+        }
+    }
+
+    Contact *contact(int64_t pointer) {
+        const auto found = std::find_if(contacts.begin(), contacts.end(), [&](const Contact &entry) {
+            return entry.pointer == pointer;
+        });
+        return found == contacts.end() ? nullptr : &*found;
+    }
+
+    // One digitizer frame: the changed contact in its phase and every other contact down as Moved at its last
+    // location.
+    void pointer(
+        PointerPhase phase,
+        int64_t pointer,
+        PointerKind kind,
+        ipr::Point location,
+        double pressure,
+        EventButtonMask pressed,
+        double time
+    ) {
+        if (phase == PointerPhase::Began) {
+            std::erase_if(contacts, [&](const Contact &entry) { return entry.pointer == pointer; });
+            Contact entry;
+            entry.pointer = pointer;
+            entry.contact.identifier = ++nextIdentifier;
+            // As in the browser host: while UiUi does not draw the pointer, a press of the mouse's primary
+            // button is a touch, so click-and-drag scrolls and drags as a finger does.
+            const bool simulatesTouch = kind == PointerKind::Mouse && !windowScene->drawsPointer() &&
+                                        pressed == EventButtonMask::Primary;
+            entry.contact.kind = simulatesTouch ? PointerKind::Touch : kind;
+            if (entry.contact.kind == PointerKind::Mouse) {
+                entry.contact.pathIndex = 0;
+            }
+            contacts.push_back(entry);
+        }
+        // A touchpad's tap can begin and end between two frames. On a device a touch lasts at least one
+        // display update, and controls such as Switch ignore one that does not.
+        if (const Contact *ending = contact(pointer);
+            ending && ending->isNew && phase == PointerPhase::Ended) {
+            draw();
+        }
+        Contact *changed = contact(pointer);
+        if (!changed) {
+            return;
+        }
+        kind = changed->contact.kind;
+        changed->contact.phase = phase;
+        changed->contact.location = location;
+        changed->contact.pressure = pressure;
+        if (kind == PointerKind::Mouse && (phase == PointerPhase::Began || phase == PointerPhase::Moved)) {
+            buttons = pressed;
+        }
+        TouchesFrame frame;
+        frame.timestamp = time;
+        frame.buttonMask = kind == PointerKind::Mouse ? buttons : EventButtonMask::None;
+        frame.modifierFlags = static_cast<KeyModifierFlags>(modifierBits(SDL_GetModState()));
+        for (auto &entry : contacts) {
+            if (&entry != changed) {
+                entry.contact.phase = PointerPhase::Moved;
+            }
+            frame.contacts.push_back(entry.contact);
+        }
+        if (phase == PointerPhase::Ended || phase == PointerPhase::Cancelled) {
+            std::erase_if(contacts, [&](const Contact &entry) { return entry.pointer == pointer; });
+            if (kind == PointerKind::Mouse) {
+                buttons = EventButtonMask::None;
+            }
+        }
+        dispatch([&] { windowScene->sendEvent(frame); });
+    }
+
+    void hover(bool exited, double time) {
+        dispatch([&] {
+            windowScene->dispatchHover({mouseLocation, exited, modifierBits(SDL_GetModState()), time});
+        });
+    }
+
+    void mouseMoved(const SDL_Event &event) {
+        setDrawsPointer(true);
+        if (windowScene->isPointerLocked()) {
+            // A locked pointer reports movements; a virtual one within the window stands for its location.
+            const ipr::Point delta = pointFromWindow(event.motion.xrel, event.motion.yrel);
+            mouseLocation = {
+                std::clamp(mouseLocation.x + delta.x, 0.0, size.width),
+                std::clamp(mouseLocation.y + delta.y, 0.0, size.height)
+            };
+        } else {
+            mouseLocation = pointFromWindow(event.motion.x, event.motion.y);
+        }
+        const double time = eventTime(event);
+        if (contact(mousePointer)) {
+            pointer(
+                PointerPhase::Moved,
+                mousePointer,
+                PointerKind::Mouse,
+                mouseLocation,
+                0,
+                buttonMask(event.motion.state),
+                time
+            );
+        } else {
+            hover(false, time);
+        }
+    }
+
+    void mouseButton(const SDL_Event &event) {
+        setDrawsPointer(true);
+        if (!windowScene->isPointerLocked()) {
+            mouseLocation = pointFromWindow(event.button.x, event.button.y);
+        }
+        const double time = eventTime(event);
+        const SDL_MouseButtonFlags button = SDL_BUTTON_MASK(event.button.button);
+        mouseButtons = event.button.down ? mouseButtons | button : mouseButtons & ~button;
+        const EventButtonMask pressed = buttonMask(mouseButtons);
+        if (event.button.down) {
+            const auto phase = contact(mousePointer) ? PointerPhase::Moved : PointerPhase::Began;
+            if (phase == PointerPhase::Moved || pressed != EventButtonMask::None) {
+                pointer(phase, mousePointer, PointerKind::Mouse, mouseLocation, 0, pressed, time);
+            }
+        } else if (pressed != EventButtonMask::None) {
+            pointer(PointerPhase::Moved, mousePointer, PointerKind::Mouse, mouseLocation, 0, pressed, time);
+        } else if (contact(mousePointer)) {
+            pointer(PointerPhase::Ended, mousePointer, PointerKind::Mouse, mouseLocation, 0, pressed, time);
+            hover(false, time);
+        }
+    }
+
+    void finger(const SDL_Event &event, PointerPhase phase) {
+        const auto &touch = event.tfinger;
+        pointer(
+            phase,
+            static_cast<int64_t>(touch.fingerID),
+            PointerKind::Touch,
+            {touch.x * size.width, touch.y * size.height},
+            touch.pressure,
+            EventButtonMask::None,
+            eventTime(event)
+        );
+    }
+
+    // SDL reports wheel steps, whole for a notched wheel and fractional for a trackpad or a fine wheel; the
+    // interpreter shared with the browser host turns them into scroll sequences.
+    void wheel(const SDL_Event &event) {
+        // SDL divides Wayland's scroll distances, which are points, by this.
+        constexpr double waylandPointsPerStep = 10;
+        constexpr double linesPerStep = 3;
+        constexpr double smoothScrollPause = detail::WheelEventInterpreter::pause;
+        detail::WheelEventInterpreter::Wheel wheel;
+        wheel.timestamp = eventTime(event);
+        wheel.location = pointFromWindow(event.wheel.mouse_x, event.wheel.mouse_y);
+        wheel.modifiers = modifierBits(SDL_GetModState());
+        wheel.controlKey = (wheel.modifiers & ControlModifier) != 0;
+        wheel.pageHeight = size.height;
+        // A page's delta is how far it scrolls down, the opposite of SDL's.
+        const ipr::Point steps{event.wheel.x, -event.wheel.y};
+        const bool whole = std::trunc(steps.x) == steps.x && std::trunc(steps.y) == steps.y;
+        // A trackpad's distance is now and then a whole number of steps.
+        if (whole && wheel.timestamp - lastSmoothScrollTime > smoothScrollPause) {
+            wheel.mode = detail::WheelEventInterpreter::DeltaMode::Line;
+            wheel.delta = {steps.x * linesPerStep, steps.y * linesPerStep};
+        } else {
+            const double pointsPerStep = scrollsInPoints
+                                             ? waylandPointsPerStep
+                                             : linesPerStep * detail::WheelEventInterpreter::pointsPerLine;
+            lastSmoothScrollTime = wheel.timestamp;
+            wheel.mode = detail::WheelEventInterpreter::DeltaMode::Pixel;
+            wheel.delta = {steps.x * pointsPerStep, steps.y * pointsPerStep};
+            // Not a multiple of 120, which marks the event as a trackpad's.
+            wheel.wheelDelta = {1, 1};
+        }
+        dispatchFrames(wheelInterpreter.wheel(wheel));
+    }
+
+    void pinch(const SDL_Event &event) {
+        detail::WheelEventInterpreter::Gesture gesture;
+        gesture.location = mouseLocation;
+        gesture.modifiers = modifierBits(SDL_GetModState());
+        gesture.timestamp = eventTime(event);
+        if (event.type == SDL_EVENT_PINCH_BEGIN) {
+            pinchScale = 1;
+        } else if (event.pinch.scale > 0) {
+            // SDL reports each change; the gesture carries the scale since it began.
+            pinchScale *= event.pinch.scale;
+        }
+        gesture.scale = pinchScale;
+        gesture.phase =
+            event.type == SDL_EVENT_PINCH_BEGIN ? detail::WheelEventInterpreter::GesturePhase::Start
+            : event.type == SDL_EVENT_PINCH_END ? detail::WheelEventInterpreter::GesturePhase::End
+                                                : detail::WheelEventInterpreter::GesturePhase::Change;
+        dispatchFrames(wheelInterpreter.gesture(gesture));
+    }
+
+    void dispatchFrames(const std::vector<detail::WheelEventInterpreter::Frame> &frames) {
+        for (const auto &frame : frames) {
+            dispatch([&] {
+                if (const auto *scroll = std::get_if<ScrollFrame>(&frame)) {
+                    windowScene->dispatchScroll(*scroll);
+                } else {
+                    windowScene->dispatchTransform(std::get<TransformFrame>(frame));
+                }
+            });
+        }
+    }
+
+    void cancelInput() {
+        contacts.clear();
+        wheelInterpreter.cancel();
+        buttons = EventButtonMask::None;
+        mouseButtons = 0;
+        dispatch([&] { windowScene->cancelAllPointers(); });
+    }
+};
+
+SDLHost::SDLHost() : state_(std::make_unique<State>()) {}
+
+SDLHost::~SDLHost() = default;
+
+std::shared_ptr<SDLHost> SDLHost::create(
+    const Options &options, std::function<std::shared_ptr<ViewController>()> makeRootViewController
+) {
+    auto host = std::shared_ptr<SDLHost>(new SDLHost());
+    State &state = *host->state_;
+    if (!state.open(options)) {
+        return nullptr;
+    }
+    if (makeRootViewController) {
+        if (const auto root = makeRootViewController()) {
+            state.contentWindow->setRootViewController(root);
+            root->view()->setFrame({0, 0, state.size.width, state.size.height});
+        }
+    }
+    state.contentWindow->makeKeyAndVisible();
+    SDL_ShowWindow(state.window);
+    state.visible = true;
+    return host;
+}
+
+void SDLHost::run() {
+    state_->run();
+}
+
+void SDLHost::close() {
+    state_->closed = true;
+    state_->wake();
+}
+
+const std::shared_ptr<WindowScene> &SDLHost::windowScene() const {
+    return state_->windowScene;
+}
+
+const std::shared_ptr<Window> &SDLHost::contentWindow() const {
+    return state_->contentWindow;
+}
+
+SDL_Window *SDLHost::window() const {
+    return state_->window;
+}
+
+ipr::vulkan::Device *SDLHost::device() const {
+    return state_->device.get();
+}
+
+} // namespace uiui

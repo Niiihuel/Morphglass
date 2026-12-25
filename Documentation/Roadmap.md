@@ -28,6 +28,10 @@ SDL covers what a host needs and would otherwise be written twice: Wayland, X11 
 | Input methods | Reports the composition and candidates; the hint that says who draws them must be set before `SDL_Init` | Draws the composition in the text field and leaves the candidates to the system |
 | Decorations | GNOME needs libdecor for the title bar | Documents it as a runtime dependency |
 
+**Known limit: no news of lifted fingers on Wayland.** SDL does not implement `axis_stop`, so a trackpad scroll ends when no event came for a while and its content stops instead of coasting. To be solved in the host by ending the sequence sooner and keeping its velocity.
+
+**Known limit: compositors without `fifo-v1`.** SDL prefers XWayland there, for performance. `SDL_VIDEO_DRIVER=wayland` overrides it.
+
 **Known limit: input methods on Wayland cannot see the text around the caret.** SDL never sends `set_surrounding_text` and ignores `delete_surrounding_text` (checked in the sources of 3.4.22 and of the 3.5.2 preview). Composing Chinese, Japanese, Korean and accents works. What does not work is an input method that edits text already committed, such as reconverting a word, or predictions that depend on what precedes the caret. If that matters, the way out is to bind `zwp_text_input_v3` on SDL's `wl_display` for that one feature, or to contribute it to SDL. It is no reason to write a second host.
 
 ### Text on Linux: Pango and Cairo
@@ -57,7 +61,7 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | # | Stage | Done when | State |
 | --- | --- | --- | --- |
 | 0 | Route picker, product name, web gallery | The picker's page follows the gallery's design | Done |
-| 1 | Linux window: SDL3 host, IPR's Vulkan on Linux, pointer, touch, wheel and keys | A scene of controls draws and responds under a Wayland compositor with Vulkan validation clean | Pending |
+| 1 | Linux window: SDL3 host, IPR's Vulkan on Linux, pointer, touch, wheel and keys | A scene of controls draws and responds under a Wayland compositor with Vulkan validation clean | Done |
 | 2 | Linux text, images, paths and resources | The whole gallery runs on Linux and the two tests that fail there for lack of text and resources pass | Pending |
 | 3 | Windows: the same host, DirectWrite, Direct2D and WIC | The gallery compiles in CI and runs on a Windows machine | Pending |
 | 4 | Text input: `TextField`, clipboard, input methods, focus | Typing, selecting, copying and composing work on Linux and the web, then on Windows, Android and Apple | Pending |
@@ -84,7 +88,7 @@ A switch uses about 33 layers at rest, so 40 switches are about 1,345 layers and
 | --- | --- | --- | --- |
 | Web, WebGL 2 | UiUi's | Yes | Yes, in Chromium |
 | Web, WebGPU | UiUi's | Not tried | Not tried |
-| Android | UiUi's | Yes, arm64 library | Not tried |
-| Linux | SDL3 | Library and tests | Tests |
+| Android | UiUi's | Yes, arm64 gallery library with our IPR patches | Not tried |
+| Linux | SDL3 | Yes, Clang | Host test on Wayland (sway, headless) with NVIDIA and AMD, and off screen with AMD; not on a physical display |
 | Windows | SDL3 | Not tried | Not tried |
 | macOS, iOS | UiUi's | Not tried, needs a Mac | Not tried |

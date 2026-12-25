@@ -552,6 +552,13 @@ if(UIUI_BUILD_ANDROID)
     include(cmake/Android.cmake)
 endif()
 
+if(UIUI_BUILD_SDL)
+    if(APPLE OR ANDROID OR EMSCRIPTEN)
+        message(FATAL_ERROR "The SDL host is for Linux and Windows; this platform has its own")
+    endif()
+    include(cmake/SDL.cmake)
+endif()
+
 # Tests drive contacts through the shared touch input support (Tests/Support/TouchInput.h), included
 # root-relative; it builds digitizer frames with the header-only testing::TouchDigitizer.
 if(UIUI_BUILD_TESTS)
