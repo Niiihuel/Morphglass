@@ -31,8 +31,9 @@ PATCHES = ROOT / "Patches/IPR"
 
 
 def run_git(arguments, cwd=None):
+    # Git for Windows would change the line endings, and the patches would not apply.
     return subprocess.run(
-        ["git", *[str(argument) for argument in arguments]],
+        ["git", "-c", "core.autocrlf=false", *[str(argument) for argument in arguments]],
         cwd=str(cwd) if cwd is not None else None,
         check=False,
     ).returncode

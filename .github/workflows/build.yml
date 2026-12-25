@@ -44,6 +44,10 @@ jobs:
     name: Windows (core)
     runs-on: windows-latest
     # Without text, images or a window until stage 3 of Documentation/Roadmap.md.
+    defaults:
+      run:
+        # PowerShell goes on after a command that failed.
+        shell: bash
     steps:
       - uses: actions/checkout@v7
       - name: Build

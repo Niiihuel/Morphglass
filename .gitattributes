@@ -1,0 +1,2 @@
+# Patches and scripts break when Git for Windows gives them its line endings.
+* text=auto eol=lf
