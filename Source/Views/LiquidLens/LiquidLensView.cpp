@@ -66,6 +66,7 @@ struct LiquidLensView::Storage {
     LiquidLensAlongsideAnimations unliftDelayAlongside_;
     bool lifted_ = false;
     bool warpsBelow_ = true;
+    bool dispersion_ = true;
 };
 
 LiquidLensView::LiquidLensView(LiquidLensStyle style) : storage_(std::make_unique<Storage>()) {
@@ -380,6 +381,20 @@ void LiquidLensView::setWarpsContentBelow(bool enabled) {
 
 bool LiquidLensView::warpsContentBelow() const {
     return storage_->warpsBelow_;
+}
+
+void LiquidLensView::setDispersionEnabled(bool enabled) {
+    if (storage_->dispersion_ == enabled) {
+        return;
+    }
+    storage_->dispersion_ = enabled;
+    ensureMaterial();
+    storage_->material_->setDispersionEnabled(enabled);
+    updateMaterial();
+}
+
+bool LiquidLensView::isDispersionEnabled() const {
+    return storage_->dispersion_;
 }
 
 void LiquidLensView::setLiftedContainerView(const std::shared_ptr<View> &container) {

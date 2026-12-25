@@ -102,6 +102,9 @@ struct MaterialView::Storage {
     // The highlight field and its key and fill highlight effect.
     std::shared_ptr<SDFLayer> highlightField_;
     SDFKeyFillHighlightEffect highlightEffect_ = glass::makeHighlight();
+    // The lifted content's warp map, whose height follows the lens's.
+    std::shared_ptr<SDFLayer> contentMap_;
+    bool dispersion_ = true;
     // The material warp's map: the content lensing height of the resolved glass.
     std::shared_ptr<SDFLayer> materialMap_;
 
@@ -146,14 +149,15 @@ MaterialView::MaterialView() : storage_(std::make_unique<Storage>()) {
     layer()->setName("LiquidLensMaterialView");
     s.wrapper_->setName("LiquidLensMaterial");
     // One contour field serves every stage that reads the lens shape (glass with its lighting,
-    // foreground, shadow), and one 11.2 pt map serves both warps: the stages share the same
+    // foreground, shadow), and one map serves the content's warp: the stages share the same
     // element at the same placement, so the shared field is what each would have rasterized.
     // Fields sit directly under the material, outside any stage that the exact-zero cull may skip.
     auto contour = s.lensField(s.wrapper_);
     contour->setName("LiquidLensContour");
     contour->setEffect(SDFOutputEffect{});
     constexpr double warpOvalization = 0.5;
-    auto warpMap = s.displacementMap(s.wrapper_, 11.2, warpOvalization);
+    auto warpMap = s.displacementMap(s.wrapper_, 0, warpOvalization);
+    s.contentMap_ = warpMap;
     warpMap->setName("LiquidLensWarpMap");
     s.displacement(s.backgroundWarp_, s.backgroundDisplacement_, 36, warpOvalization);
     s.backgroundWarp_->setFilters({s.backgroundDisplacement_, s.backgroundBlur_});
@@ -198,8 +202,13 @@ MaterialView::MaterialView() : storage_(std::make_unique<Storage>()) {
     lensGlass->setShape(contour);
     glass::applyBackground(*lensGlass, identity);
     s.glass_->setFilters({lensGlass});
+    // While the lens lifts, its local and lifted replays draw one over the other. They share the backdrop
+    // from before the first, or the second would add a translucent resting fill to the first's.
+    std::snprintf(groupName, sizeof(groupName), "LiquidLensGlass.%p", static_cast<void *>(this));
+    s.glass_->setGroupName(std::string(groupName));
     s.wrapper_->addSublayer(s.glass_);
     s.contentDisplacement_->setMap(warpMap);
+    s.contentWarp_->setName("LiquidLensContentWarp");
     s.contentWarp_->setFilters({s.contentDisplacement_});
     s.contentPortal_->setName("SelectionContentPortal");
     s.contentPortal_->setMatchesOpacity(true);
@@ -220,7 +229,7 @@ MaterialView::MaterialView() : storage_(std::make_unique<Storage>()) {
     s.innerShadowView_->setShadowOpacity(0);
     s.materialWarp_->addSublayer(s.innerShadowView_);
     // The warps display the whole selected row's output, but their displacement is zero outside the lens
-    // field (lens + 24) and samples at most 17.5 pt inward from the contour, so clipping them to
+    // field (lens + 24) and samples only inward from the contour, so clipping them to
     // the field frame is exact and keeps their rasters lens-sized instead of bar-sized.
     s.contentWarp_->setClipToBounds(true);
     s.materialWarp_->setClipToBounds(true);
@@ -349,6 +358,11 @@ void MaterialView::setRestingBackgroundColor(std::optional<uiui::Color> color) {
     storage_->appliedResting_.reset();
 }
 
+void MaterialView::setDispersionEnabled(bool enabled) {
+    storage_->dispersion_ = enabled;
+    storage_->appliedAppearance_.reset();
+}
+
 void MaterialView::setRestingShadow(std::optional<LiquidLensRestingShadow> shadow) {
     storage_->restingShadow_ = std::move(shadow);
     storage_->appliedResting_.reset();
@@ -423,8 +437,11 @@ void MaterialView::update(
     if (s.appliedAppearance_ != appearance) {
         s.backgroundDisplacement_->setAmount(small ? 50 - 41 * expansion : 9 * expansion);
         s.backgroundBlur_->setRadius(small ? std::max(0.0, 6 * (1 - expansion)) : 0);
-        // The lifted content wrapper's displacement.
-        s.contentDisplacement_->setAmount(-17.5 * lift);
+        // The lifted content wrapper's displacement, 11.2 and 17.5 pt in a lifted tab bar's lens of 70 pt. In
+        // proportion to the lens like the rest of its recipe, or it would reach the middle of a shorter one.
+        const double shorterSide = std::min(lens.size.width, lens.size.height);
+        s.contentMap_->setEffect(Storage::displacementEffect(0.16 * shorterSide));
+        s.contentDisplacement_->setAmount(-0.25 * shorterSide * lift);
         s.innerShadowView_->setShadowRadius(3 * lift);
         s.innerShadowView_->setShadowOffset({0, 7 * lift});
         s.innerShadowView_->setShadowOpacity(0.06 * lift);
@@ -434,9 +451,12 @@ void MaterialView::update(
         s.backgroundWarp_->setOpacity(warpsBelow ? snapped(lift) : 0);
         // Material parameters interpolate independently of expansion geometry. In particular,
         // face opacity is already part of the filter: fading the layer again would square progress.
-        const auto lifted = glass::GlassMaterialProvider::resolve(
+        auto lifted = glass::GlassMaterialProvider::resolve(
             {small ? glass::GlassVariant::Slider : glass::GlassVariant::Control, lens.size, style, tint}
         );
+        if (!s.dispersion_) {
+            lifted.aberrationAmount = 0;
+        }
         const auto material =
             glass::ResolvedGlass::interpolated(glass::ResolvedGlass::identity(), lifted, lift);
         glass::applyBackground(*s.glassFilter_, material);

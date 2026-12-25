@@ -349,6 +349,8 @@ void SegmentedControl::ensureSubviews() {
     s.lens_ = std::make_shared<LiquidLensView>(LiquidLensStyle::Large);
     s.lens_->setRestingBackgroundColor(detail::controlForegroundColor());
     s.lens_->setWarpsContentBelow(true);
+    // The segments' neutral symbols and titles would turn into rainbows at the rim.
+    s.lens_->setDispersionEnabled(false);
     s.lens_->setHidden(true);
     s.wrapper_->addSubview(s.lens_);
     s.content_->setSegments({});

@@ -45,6 +45,8 @@ class MaterialView : public View {
 
     void setRestingShadow(std::optional<LiquidLensRestingShadow> shadow);
 
+    void setDispersionEnabled(bool enabled);
+
     /// How many times each dependency group of `update` was applied. `update` compares its inputs
     /// per group and skips groups whose inputs did not change; tests observe that here.
     struct UpdateCounts {
