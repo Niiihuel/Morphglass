@@ -38,7 +38,8 @@ void ItemView::layoutSubviews() {
         size = {94, 54};
     }
     const double scale = traitCollection().displayScale;
-    if (!title_.empty() && size.width > 0 && size.height > 0 && (size != titleSize_ || scale != titleScale_)) {
+    if (!title_.empty() && size.width > 0 && size.height > 0 &&
+        (size != titleSize_ || scale != titleScale_)) {
         titleSize_ = size;
         titleScale_ = scale;
         TextAttributes attributes;
@@ -47,8 +48,11 @@ void ItemView::layoutSubviews() {
         paragraph.alignment = TextAlignment::Center;
         paragraph.lineBreakMode = LineBreakMode::TruncatingTail;
         attributes.paragraphStyle = paragraph;
-        const auto layout = StringLayout::create(AttributedString(title_),traitCollection(),{{size.width, size.height},1},attributes);
-        const auto image = layout ? layout->image(size, scale, {0, (size.height - layout->size().height)/2}) : nullptr;
+        const auto layout = StringLayout::create(
+            AttributedString(title_), traitCollection(), {{size.width, size.height}, 1}, attributes
+        );
+        const auto image =
+            layout ? layout->image(size, scale, {0, (size.height - layout->size().height) / 2}) : nullptr;
         normalTemplate_->setContent(image ? image->makeContent() : nullptr);
         if (!hasSelectedContent_) {
             selectedTemplate_->setContent(image ? image->makeContent() : nullptr);
@@ -63,7 +67,8 @@ void ItemView::layoutSubviews() {
 // The template size depends on the idiom (layoutSubviews).
 void ItemView::traitCollectionDidChange(const TraitCollection &previous) {
     Control::traitCollectionDidChange(previous);
-    if (previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom || previous.displayScale != traitCollection().displayScale) {
+    if (previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom ||
+        previous.displayScale != traitCollection().displayScale) {
         setNeedsLayout();
     }
 }

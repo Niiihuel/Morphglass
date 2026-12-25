@@ -110,10 +110,17 @@ const std::vector<AlertDemoSample> &alertDemoSamples() {
          {{"Cancel", Style::Cancel}, {"Continue", Style::Default, false}}},
         {"Text", "Title Only", "Turn Off Notifications?", "", {{"Cancel", Style::Cancel}, {"Turn Off"}}},
         {"Text", "Message Only", "", "A message without a title is set in the body style.", {{"OK"}}},
-        {"Text", "Text Field", "New Folder", "Enter a name for this folder.",
+        {"Text",
+         "Text Field",
+         "New Folder",
+         "Enter a name for this folder.",
          {{"Cancel", Style::Cancel}, {"Create", Style::Default, true, true}},
-         AlertController::Style::Alert, "Folder name"},
-        {"Presentation", "Action Sheet", "Photo", "Choose what to do with this photo.",
+         AlertController::Style::Alert,
+         "Folder name"},
+        {"Presentation",
+         "Action Sheet",
+         "Photo",
+         "Choose what to do with this photo.",
          {{"Share"}, {"Duplicate"}, {"Delete", Style::Destructive}, {"Cancel", Style::Cancel}},
          AlertController::Style::ActionSheet},
     };
@@ -130,7 +137,10 @@ makeDemoAlert(const AlertDemoSample &sample, std::function<void(const std::strin
     for (const auto &item : sample.actions) {
         auto action = AlertAction::create(item.title, item.style, [chose, field](AlertAction &action) {
             if (chose) {
-                chose(field && action.style() != Style::Cancel ? action.title() + " “" + field->text() + "”" : action.title());
+                chose(
+                    field && action.style() != Style::Cancel ? action.title() + " “" + field->text() + "”"
+                                                             : action.title()
+                );
             }
         });
         action->setEnabled(item.enabled);
@@ -139,11 +149,14 @@ makeDemoAlert(const AlertDemoSample &sample, std::function<void(const std::strin
             alert->setPreferredAction(action);
             if (field) {
                 action->setEnabled(false);
-                field->addAction([weak = std::weak_ptr(action)](const auto &control) {
-                    if (const auto target = weak.lock()) {
-                        target->setEnabled(!std::static_pointer_cast<TextField>(control)->text().empty());
-                    }
-                }, ControlEvent::EditingChanged);
+                field->addAction(
+                    [weak = std::weak_ptr(action)](const auto &control) {
+                        if (const auto target = weak.lock()) {
+                            target->setEnabled(!std::static_pointer_cast<TextField>(control)->text().empty());
+                        }
+                    },
+                    ControlEvent::EditingChanged
+                );
             }
         }
     }

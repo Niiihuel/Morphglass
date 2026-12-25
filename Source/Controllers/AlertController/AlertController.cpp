@@ -101,9 +101,11 @@ class AlertActionView final : public View {
         // Regular actions use medium Body; the preferred action uses semibold Body.
         label_->setFont(
             Font::preferredFont(FontTextStyle::Body, traits)
-                .withWeight(preferred_ || (sheet_ && action_->style() == AlertAction::Style::Cancel)
-                                ? FontWeight::Semibold
-                                : FontWeight::Medium)
+                .withWeight(
+                    preferred_ || (sheet_ && action_->style() == AlertAction::Style::Cancel)
+                        ? FontWeight::Semibold
+                        : FontWeight::Medium
+                )
         );
         // Resolve title color and pill background from enabled, destructive, and preferred state.
         const bool destructive = action_->style() == AlertAction::Style::Destructive;
@@ -115,7 +117,8 @@ class AlertActionView final : public View {
             label_->setTextColor(preferred_ && !sheet_ ? Color::white() : Color::label());
         }
         fill_->setBackgroundColor(
-            !sheet_ && preferred_ && action_->isEnabled() && !destructive ? tintColor() : Color::tertiarySystemFill()
+            !sheet_ && preferred_ && action_->isEnabled() && !destructive ? tintColor()
+                                                                          : Color::tertiarySystemFill()
         );
         if (sheet_) {
             fill_->setAlpha(highlighted_ ? 1 : 0);
@@ -203,9 +206,9 @@ class AlertView final : public View {
         scroll_->addSubview(title_);
         scroll_->addSubview(message_);
         scroll_->addSubview(actionGroup_);
-        selection_->setSimultaneousRecognition([pan = std::weak_ptr(scroll_->panGestureRecognizer())](auto other) {
-            return other == pan.lock();
-        });
+        selection_->setSimultaneousRecognition(
+            [pan = std::weak_ptr(scroll_->panGestureRecognizer())](auto other) { return other == pan.lock(); }
+        );
         selection_->addTarget(
             std::static_pointer_cast<AlertView>(shared_from_this()),
             &AlertView::handleActionSelectionGestureRecognizer
@@ -234,7 +237,8 @@ class AlertView final : public View {
                 action->style() == AlertAction::Style::Cancel) {
                 continue;
             }
-            auto view = std::make_shared<AlertActionView>(action, action == controller->preferredAction(), sheet);
+            auto view =
+                std::make_shared<AlertActionView>(action, action == controller->preferredAction(), sheet);
             actionGroup_->addSubview(view);
             view->install();
             actionViews_.push_back(view);
@@ -382,7 +386,9 @@ class AlertView final : public View {
             for (const auto &field : controller->textFields()) {
                 const double height = std::max(36.0, field->sizeThatFits({width, 1e9}).height);
                 if (apply) {
-                    field->setFrame({contentInsetSide, header, std::max(0.0, width - 2 * contentInsetSide), height});
+                    field->setFrame(
+                        {contentInsetSide, header, std::max(0.0, width - 2 * contentInsetSide), height}
+                    );
                 }
                 header += height + 6;
             }
@@ -392,8 +398,10 @@ class AlertView final : public View {
         const size_t count = actionViews_.size();
         const double inset = sheet ? 8 : sequenceInset;
         const double spacing = sheet ? 0 : actionSpacing;
-        const double rowHeight = std::max(sheet ? 54.0 : actionHeight,
-            std::ceil(Font::preferredFont(FontTextStyle::Body, traitCollection()).lineHeight()) + 24);
+        const double rowHeight = std::max(
+            sheet ? 54.0 : actionHeight,
+            std::ceil(Font::preferredFont(FontTextStyle::Body, traitCollection()).lineHeight()) + 24
+        );
         const double itemWidth =
             count > 0 ? (width - 2 * sequenceInset - (static_cast<double>(count) - 1) * actionSpacing) / count
                       : 0;
@@ -416,7 +424,9 @@ class AlertView final : public View {
                 }
                 if (apply) {
                     const double x = horizontal ? inset + index * (itemWidth + spacing) : inset;
-                    view->setFrame({x, y, std::max(0.0, horizontal ? itemWidth : width - 2 * inset), rowHeight});
+                    view->setFrame(
+                        {x, y, std::max(0.0, horizontal ? itemWidth : width - 2 * inset), rowHeight}
+                    );
                 }
                 if (!horizontal) {
                     y += rowHeight + spacing;
@@ -590,7 +600,9 @@ class AlertPresentationController final : public PresentationController {
         auto size = presented->view()->sizeThatFits({width, height});
         size.height = std::min(size.height, height);
         const double y = top + (height - size.height) * (sheet ? 1 : 0.5);
-        return {bounds.origin.x + left + (width - size.width) / 2, bounds.origin.y + y, size.width, size.height};
+        return {
+            bounds.origin.x + left + (width - size.width) / 2, bounds.origin.y + y, size.width, size.height
+        };
     }
 
     bool shouldRemovePresentersView() const override {
@@ -681,23 +693,30 @@ class AlertTransitionAnimator final : public AnimatedTransitioning {
         const auto dimming = presentation ? presentation->dimmingView() : nullptr;
         const bool presenting = presenting_;
         const auto alert = std::dynamic_pointer_cast<AlertController>(controller);
-        const bool sheet = presentation && alert && alert->preferredStyle() == AlertController::Style::ActionSheet;
-        context->animate(detail::alert::transitionDuration, [view, dimming, presenting, sheet](double progress) {
-            const double fraction = springFraction(progress);
-            const double alpha = presenting ? fraction : 1 - fraction;
-            View::performWithoutAnimation([&] {
-                if (view) {
-                    view->setAlpha(alpha);
-                    // Reduce Motion keeps the scale at 1 (not observed by UiUi yet).
-                    const double scale = presenting ? 1.2 + (1 - 1.2) * fraction : 1;
-                    view->setTransform(sheet ? ipr::Transform3D::translation(0, (1 - alpha) * (view->bounds().size.height + 48))
-                                             : ipr::Transform3D::scale(scale, scale));
-                }
-                if (dimming) {
-                    dimming->setAlpha(alpha);
-                }
-            });
-        });
+        const bool sheet =
+            presentation && alert && alert->preferredStyle() == AlertController::Style::ActionSheet;
+        context->animate(
+            detail::alert::transitionDuration, [view, dimming, presenting, sheet](double progress) {
+                const double fraction = springFraction(progress);
+                const double alpha = presenting ? fraction : 1 - fraction;
+                View::performWithoutAnimation([&] {
+                    if (view) {
+                        view->setAlpha(alpha);
+                        // Reduce Motion keeps the scale at 1 (not observed by UiUi yet).
+                        const double scale = presenting ? 1.2 + (1 - 1.2) * fraction : 1;
+                        view->setTransform(
+                            sheet ? ipr::Transform3D::translation(
+                                        0, (1 - alpha) * (view->bounds().size.height + 48)
+                                    )
+                                  : ipr::Transform3D::scale(scale, scale)
+                        );
+                    }
+                    if (dimming) {
+                        dimming->setAlpha(alpha);
+                    }
+                });
+            }
+        );
     }
 
     private:
@@ -769,20 +788,23 @@ AlertController::addTextField(std::function<void(const std::shared_ptr<TextField
         configure(field);
     }
     const std::weak_ptr<AlertController> weak = std::static_pointer_cast<AlertController>(shared_from_this());
-    field->addAction([weak](const auto &sender) {
-        const auto alert = weak.lock();
-        if (!alert || !alert->presentingViewController()) {
-            return;
-        }
-        const auto &fields = alert->textFields();
-        auto it = std::find(fields.begin(), fields.end(), sender);
-        while (it != fields.end() && ++it != fields.end()) {
-            if ((*it)->becomeFirstResponder()) {
+    field->addAction(
+        [weak](const auto &sender) {
+            const auto alert = weak.lock();
+            if (!alert || !alert->presentingViewController()) {
                 return;
             }
-        }
-        alert->submit();
-    }, ControlEvent::EditingDidEndOnExit);
+            const auto &fields = alert->textFields();
+            auto it = std::find(fields.begin(), fields.end(), sender);
+            while (it != fields.end() && ++it != fields.end()) {
+                if ((*it)->becomeFirstResponder()) {
+                    return;
+                }
+            }
+            alert->submit();
+        },
+        ControlEvent::EditingDidEndOnExit
+    );
     textFields_.push_back(field);
     contentChanged();
     return field;

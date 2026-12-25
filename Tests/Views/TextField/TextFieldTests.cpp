@@ -249,14 +249,19 @@ void testTouchSelection() {
     expect(find(stage.window, "TextLoupe") != nullptr, "A held touch must show the loupe");
     stage.touch(PointerPhase::Moved, end);
     stage.touch(PointerPhase::Ended, end);
-    expect(!find(stage.window, "TextLoupe") && find(stage.window, "TextEditMenu"), "Lifting replaces the loupe with the menu");
+    expect(
+        !find(stage.window, "TextLoupe") && find(stage.window, "TextEditMenu"),
+        "Lifting replaces the loupe with the menu"
+    );
     expect(stage.field->selectedTextRange() == TextRange{18, 0}, "A held drag places the caret");
     stage.pause();
     stage.click(second);
     stage.click(second);
     auto handle = find(stage.field, "TextSelectionEnd");
-    expect(handle && find(stage.field, "TextSelectionStart") && stage.field->selectedText() == "second",
-           "A double tap selects a word and shows both handles");
+    expect(
+        handle && find(stage.field, "TextSelectionStart") && stage.field->selectedText() == "second",
+        "A double tap selects a word and shows both handles"
+    );
     if (!handle) {
         return;
     }
@@ -269,12 +274,16 @@ void testTouchSelection() {
     expect(menu != nullptr, "The menu returns after a handle moves");
     if (menu) {
         for (auto &child : menu->contentView()->subviews()) {
-            if (const auto button = std::dynamic_pointer_cast<Button>(child); button && button->currentTitle() == "Cut") {
+            if (const auto button = std::dynamic_pointer_cast<Button>(child);
+                button && button->currentTitle() == "Cut") {
                 stage.click(menu->contentView()->convertPointToView(child->center(), stage.window).value());
                 break;
             }
         }
-        expect(stage.field->text() == "First " && stage.field->isFirstResponder(), "The edit menu cuts without stealing focus");
+        expect(
+            stage.field->text() == "First " && stage.field->isFirstResponder(),
+            "The edit menu cuts without stealing focus"
+        );
     }
     stage.field->setSecureTextEntry(true);
     stage.pause();
@@ -283,8 +292,10 @@ void testTouchSelection() {
     if (const auto secure = std::dynamic_pointer_cast<VisualEffectView>(find(stage.window, "TextEditMenu"))) {
         for (const auto &child : secure->contentView()->subviews()) {
             const auto button = std::dynamic_pointer_cast<Button>(child);
-            expect(!button || (button->currentTitle() != "Copy" && button->currentTitle() != "Cut"),
-                   "A secret offers no clipboard export");
+            expect(
+                !button || (button->currentTitle() != "Copy" && button->currentTitle() != "Cut"),
+                "A secret offers no clipboard export"
+            );
         }
     }
     stage.field->removeFromSuperview();

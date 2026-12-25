@@ -1029,7 +1029,8 @@ bool Button::pointMostlyInside(ipr::Point point, const Event *event) const {
 void Button::sendActionsForEvents(ControlEvent events, const Event *event) {
     const auto lifetime = shared_from_this();
     if (primaryMenu_ && menu_ &&
-        (includes(events, ControlEvent::TouchUpInside) || includes(events, ControlEvent::PrimaryActionTriggered))) {
+        (includes(events, ControlEvent::TouchUpInside) ||
+         includes(events, ControlEvent::PrimaryActionTriggered))) {
         showMenu();
         return;
     }

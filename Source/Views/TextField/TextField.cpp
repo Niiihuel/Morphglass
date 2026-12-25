@@ -333,7 +333,7 @@ bool TextField::handleKeyEvent(const KeyEvent &event) {
     const Unit word = secure_ ? Unit::Everything : Unit::Word;
     const Unit unit = (event.modifiers & detail::lineModifiers)   ? Unit::Everything
                       : (event.modifiers & detail::wordModifiers) ? word
-                                                          : Unit::Character;
+                                                                  : Unit::Character;
     const auto moveTo = [&](size_t offset) {
         editor_->select(extends ? editor_->anchor() : offset, offset);
         selectionDidChange();
@@ -488,7 +488,9 @@ void TextField::textDidChange(bool byUser) {
 
 void TextField::selectionDidChange() {
     setNeedsLayout();
-    detail::resetCaretBlink(blinkTimer_, caretView_, editing_ && !editor_->selection().length ? window() : nullptr);
+    detail::resetCaretBlink(
+        blinkTimer_, caretView_, editing_ && !editor_->selection().length ? window() : nullptr
+    );
 }
 
 void TextField::layoutSubviews() {
@@ -499,7 +501,9 @@ void TextField::layoutSubviews() {
         addSubview(backgroundView_);
         addSubview(clipView_);
         addSubview(clearButton_);
-        menuDelegate_ = std::make_shared<detail::TextEditMenu<TextField>>(std::static_pointer_cast<TextField>(shared_from_this()));
+        menuDelegate_ = std::make_shared<detail::TextEditMenu<TextField>>(
+            std::static_pointer_cast<TextField>(shared_from_this())
+        );
         menuInteraction_ = std::make_shared<detail::SecondaryClickMenuInteraction>(menuDelegate_);
         addInteraction(menuInteraction_);
         selection_ = std::make_shared<detail::TextSelection>(
@@ -507,11 +511,16 @@ void TextField::layoutSubviews() {
             [this](size_t offset) {
                 const auto area = textRect();
                 const double height = std::ceil(font().lineHeight());
-                return ipr::Rect{area.origin.x + textOrigin_ + positionOf(offset),
-                                 (area.size.height - height) / 2, caretWidth, height};
+                return ipr::Rect{
+                    area.origin.x + textOrigin_ + positionOf(offset),
+                    (area.size.height - height) / 2,
+                    caretWidth,
+                    height
+                };
             },
             [this](ipr::Point point) { return offsetAt(point); },
-            [this] { selectionDidChange(); });
+            [this] { selectionDidChange(); }
+        );
         selection_->install(shared_from_this());
     }
     const auto size = bounds().size;

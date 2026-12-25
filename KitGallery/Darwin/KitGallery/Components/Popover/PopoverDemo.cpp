@@ -104,7 +104,8 @@ class PopoverDemoController final : public ViewController {
     void open(const std::shared_ptr<View> &source) {
         std::shared_ptr<ViewController> content;
         if (source == buttons_[2]) {
-            auto sheet = AlertController::create("Photo", "Choose an action", AlertController::Style::ActionSheet);
+            auto sheet =
+                AlertController::create("Photo", "Choose an action", AlertController::Style::ActionSheet);
             sheet->addAction(AlertAction::create("Share", AlertAction::Style::Default));
             sheet->addAction(AlertAction::create("Duplicate", AlertAction::Style::Default));
             sheet->addAction(AlertAction::create("Delete", AlertAction::Style::Destructive));

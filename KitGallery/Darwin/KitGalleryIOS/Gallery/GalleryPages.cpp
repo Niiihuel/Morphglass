@@ -709,7 +709,9 @@ std::vector<GallerySection> buttonSections() {
     auto sort = makeConfiguredButton(ButtonConfiguration::Style::Tinted, "Sort");
     sort->setShowsMenuAsPrimaryAction(true);
     sort->setChangesSelectionAsPrimaryAction(true);
-    sort->setMenu(Menu::create({Action::create("Name"), Action::create("Date Modified"), Action::create("Size")}));
+    sort->setMenu(
+        Menu::create({Action::create("Name"), Action::create("Date Modified"), Action::create("Size")})
+    );
     auto more = makeConfiguredButton(ButtonConfiguration::Style::Gray, "Actions");
     for (const auto &button : {sort, more}) {
         auto config = *button->configuration();
@@ -727,8 +729,13 @@ std::vector<GallerySection> buttonSections() {
         }
     };
     more->setShowsMenuAsPrimaryAction(true);
-    more->setMenu(Menu::create({Action::create("Share", chose), Action::create("Duplicate", chose),
-                                Action::create("Move", chose)}));
+    more->setMenu(
+        Menu::create(
+            {Action::create("Share", chose),
+             Action::create("Duplicate", chose),
+             Action::create("Move", chose)}
+        )
+    );
     return {
         {"System", {GalleryRow::sample(aligned(system))}},
         {"Custom",
@@ -739,7 +746,10 @@ std::vector<GallerySection> buttonSections() {
          {GalleryRow::sample(toggle, 44)},
          "The button toggles its selection as its primary action."},
         {"Disabled", {GalleryRow::sample(disabled, 44)}},
-        {"Menus", {GalleryRow::sample(aligned(sort, ipr::Size{212,44})), GalleryRow::sample(aligned(more, ipr::Size{160,44})), GalleryRow::sample(result)},
+        {"Menus",
+         {GalleryRow::sample(aligned(sort, ipr::Size{212, 44})),
+          GalleryRow::sample(aligned(more, ipr::Size{160, 44})),
+          GalleryRow::sample(result)},
          "The pop-up button shows the current sort order. The pull-down button performs an action."},
     };
 }
@@ -1575,7 +1585,9 @@ std::vector<GallerySection> textViewSections() {
     journal->setTintColor(Color::systemPink());
     journal->setText("Córdoba, Argentina 🇦🇷\nBuenos Aires · Montevideo\n東京 · 京都");
     return {
-        {"Notes", {GalleryRow::sample(editor, 140)}, "Press Return to add a line. Hold to move the insertion point."},
+        {"Notes",
+         {GalleryRow::sample(editor, 140)},
+         "Press Return to add a line. Hold to move the insertion point."},
         {"Read Only", {GalleryRow::sample(readOnly, 95)}},
         {"Font & Tint", {GalleryRow::sample(journal, 110)}},
     };
@@ -1588,7 +1600,8 @@ std::vector<GallerySection> searchBarSections() {
     tinted->setTintColor(Color::systemPink());
     tinted->setText("Martina");
     return {
-        {"Search Library", {GalleryRow::sample(makeSearchBarDemo(), 282)},
+        {"Search Library",
+         {GalleryRow::sample(makeSearchBarDemo(), 282)},
          "Filter as you type. Return finishes the search and Cancel clears it."},
         {"Default", {GalleryRow::sample(plain)}},
         {"Custom Tint", {GalleryRow::sample(tinted)}},

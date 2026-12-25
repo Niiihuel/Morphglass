@@ -74,17 +74,20 @@ std::shared_ptr<TabBarDemoScene> TabBarDemoScene::create() {
 }
 
 std::vector<uiui::TabBarItem> makeDemoTabItems() {
-    return {{"home", "Home", tabContent("Home", "house.fill"), true, tabContent("Home", "house.fill", true)},
-         {"search",
-          "Search",
-          tabContent("Search", "magnifyingglass"),
-          true,
-          tabContent("Search", "magnifyingglass", true)},
-         {"profile",
-          "Profile",
-          tabContent("Profile", "person.crop.circle"),
-          true,
-          tabContent("Profile", "person.crop.circle", true), "3"}};
+    return {
+        {"home", "Home", tabContent("Home", "house.fill"), true, tabContent("Home", "house.fill", true)},
+        {"search",
+         "Search",
+         tabContent("Search", "magnifyingglass"),
+         true,
+         tabContent("Search", "magnifyingglass", true)},
+        {"profile",
+         "Profile",
+         tabContent("Profile", "person.crop.circle"),
+         true,
+         tabContent("Profile", "person.crop.circle", true),
+         "3"}
+    };
 }
 
 void TabBarDemoScene::configure() {

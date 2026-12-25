@@ -341,9 +341,13 @@ void TabBar::layoutSubviews() {
         if (const auto &badge = badges_[i]) {
             const bool dot = badge->text().empty();
             const double h = dot ? 9 : 18;
-            const double w = dot ? h : std::clamp(std::ceil(badge->sizeThatFits({0, 0}).width) + 9,
-                                                  h, std::max(h, width * 0.62));
-            const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+            const double w =
+                dot ? h
+                    : std::clamp(
+                          std::ceil(badge->sizeThatFits({0, 0}).width) + 9, h, std::max(h, width * 0.62)
+                      );
+            const bool rtl =
+                effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
             const double center = local.origin.x + width / 2;
             const double offset = std::clamp(width / 2 - w / 2 - 3, 0.0, 10 + w / 2);
             badge->layer()->setCornerRadius(h / 2);

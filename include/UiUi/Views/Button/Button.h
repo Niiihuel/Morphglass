@@ -147,8 +147,9 @@ class Button : public Control {
 
     void dismissMenu();
 
-    void didMoveFromWindow(const std::shared_ptr<View> &fromWindow,
-                           const std::shared_ptr<View> &toWindow) override;
+    void didMoveFromWindow(
+        const std::shared_ptr<View> &fromWindow, const std::shared_ptr<View> &toWindow
+    ) override;
 
     void setConfiguration(std::optional<ButtonConfiguration> configuration);
 

@@ -652,7 +652,8 @@ struct SDLHost::State {
             // As in the browser host: while UiUi does not draw the pointer, a press of the mouse's primary
             // button is a touch, except over text where a mouse drag selects, even in a scroll view.
             const bool simulatesTouch = kind == PointerKind::Mouse && !windowScene->drawsPointer() &&
-                                        pressed == EventButtonMask::Primary && !windowScene->hasTextInputAt(location);
+                                        pressed == EventButtonMask::Primary &&
+                                        !windowScene->hasTextInputAt(location);
             entry.contact.kind = simulatesTouch ? PointerKind::Touch : kind;
             if (entry.contact.kind == PointerKind::Mouse) {
                 entry.contact.pathIndex = 0;

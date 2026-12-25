@@ -305,7 +305,8 @@ void ViewController::presentFrom(
         presentation = controller->presentationController();
         if (presentation) {
             if (const auto popover = std::dynamic_pointer_cast<PopoverPresentationController>(presentation);
-                popover && popover->adaptsToSheet() && !std::dynamic_pointer_cast<AlertController>(controller) &&
+                popover && popover->adaptsToSheet() &&
+                !std::dynamic_pointer_cast<AlertController>(controller) &&
                 traitCollection().horizontalSizeClass == UserInterfaceSizeClass::Compact) {
                 presentation = std::make_shared<SheetPresentationController>(
                     controller, presenter, PresentationStyle::PageSheet
