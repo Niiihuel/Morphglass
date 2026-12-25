@@ -132,7 +132,8 @@ struct SDLHost::State {
             output->detachWindow();
             output.reset();
         }
-        if (surface != VK_NULL_HANDLE) {
+        // Without a device the instance is already gone, and the surface with it.
+        if (surface != VK_NULL_HANDLE && device) {
             SDL_Vulkan_DestroySurface(device->instance(), surface, nullptr);
         }
         // Views may own resources of the device.
@@ -209,13 +210,19 @@ struct SDLHost::State {
             return fail("SDL cannot present with Vulkan");
         }
         deviceOptions.surfaceInstanceExtensions.assign(extensions, extensions + count);
-        deviceOptions.supportsPresentation = &SDL_Vulkan_GetPresentationSupport;
+        // The surface belongs to the instance, which exists once the device is being chosen.
+        deviceOptions.supportsPresentation =
+            [this](VkInstance instance, VkPhysicalDevice candidate, uint32_t queueFamily) {
+                VkBool32 supported = VK_FALSE;
+                return (surface != VK_NULL_HANDLE ||
+                        SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface)) &&
+                       vkGetPhysicalDeviceSurfaceSupportKHR(candidate, queueFamily, surface, &supported) ==
+                           VK_SUCCESS &&
+                       supported;
+            };
         device = ipr::vulkan::Device::create(deviceOptions);
         if (!device) {
-            return false;
-        }
-        if (!SDL_Vulkan_CreateSurface(window, device->instance(), nullptr, &surface)) {
-            return fail("SDL cannot create a Vulkan surface");
+            return fail("No Vulkan device can present to the window");
         }
         output = std::make_shared<ipr::vulkan::WindowOutput>(*device);
         renderer = std::make_unique<ipr::vulkan::LayerRenderer>(device);
