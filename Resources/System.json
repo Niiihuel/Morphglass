@@ -64,6 +64,8 @@
     "tag",
     "textformat",
     "trash",
-    "waveform"
+    "waveform",
+    "xmark.circle.fill",
+    "character.cursor.ibeam"
   ]
 }

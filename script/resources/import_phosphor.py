@@ -86,6 +86,8 @@ SYMBOLS = {
     "textformat": ("text-aa", False, 1),
     "trash": ("trash", False, 1),
     "waveform": ("waveform", False, 1),
+    "xmark.circle.fill": ("x-circle", True, 1),
+    "character.cursor.ibeam": ("cursor-text", False, 1),
 }
 
 

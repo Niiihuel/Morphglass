@@ -77,7 +77,7 @@ class GalleryScene : public uiui::View {
     std::shared_ptr<uiui::Label> title_;
     std::shared_ptr<uiui::Label> detail_;
     std::shared_ptr<uiui::Control> reset_;
-    std::array<std::shared_ptr<uiui::Control>, 23> items_;
+    std::array<std::shared_ptr<uiui::Control>, 24> items_;
     std::shared_ptr<uiui::View> preview_;
 };
 

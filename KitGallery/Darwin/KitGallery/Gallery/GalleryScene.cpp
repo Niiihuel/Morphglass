@@ -30,6 +30,7 @@
 #include "UiUi/Views/Slider/Slider.h"
 #include "UiUi/Views/Stepper/Stepper.h"
 #include "UiUi/Views/Switch/Switch.h"
+#include "UiUi/Views/TextField/TextField.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include <algorithm>
 #include <cmath>
@@ -38,7 +39,7 @@
 #include <vector>
 
 namespace {
-const std::array<std::string_view, 23> names = {
+const std::array<std::string_view, 24> names = {
     "Tab Bar",
     "Segmented Control",
     "Switch",
@@ -61,9 +62,10 @@ const std::array<std::string_view, 23> names = {
     "Pointer",
     "Picker View",
     "Context Menu",
-    "Route Picker"
+    "Route Picker",
+    "Text Field"
 };
-const std::array<std::string_view, 23> descriptions = {
+const std::array<std::string_view, 24> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
     "Selection, disabled segments, sizing and momentary interaction.",
     "Tap or drag. Left: enabled off/on. Right: disabled off/on.",
@@ -89,7 +91,8 @@ const std::array<std::string_view, 23> descriptions = {
     "Choose a column count and row style, then spin a wheel or tap a row.",
     "Long-press or right-click targets for rich previews, compact menus, layouts, submenus, deferred loading "
     "and collection items.",
-    "Open a picker, choose an output, and drag the selected one to change its volume."
+    "Open a picker, choose an output, and drag the selected one to change its volume.",
+    "Type, select, copy and paste. Tab moves between the fields, and a secondary click opens their menu."
 };
 
 class GalleryButton : public uiui::Control {
@@ -370,6 +373,38 @@ class ActivityStandalonePreview final : public uiui::View {
     std::shared_ptr<uiui::ActivityIndicatorView> blue_;
     std::shared_ptr<uiui::ActivityIndicatorView> orange_;
     std::shared_ptr<uiui::Switch> toggle_;
+};
+
+class TextFieldStandalonePreview final : public uiui::View {
+    public:
+    static std::shared_ptr<TextFieldStandalonePreview> create() {
+        auto view = std::make_shared<TextFieldStandalonePreview>();
+        view->setBackgroundColor(uiui::Color::systemGroupedBackground());
+        for (auto &field : view->fields_) {
+            field = std::make_shared<uiui::TextField>();
+            field->setBorderStyle(uiui::TextFieldBorderStyle::RoundedRect);
+            field->setClearButtonMode(uiui::TextFieldViewMode::WhileEditing);
+            view->addSubview(field);
+        }
+        view->fields_[0]->setPlaceholder("Name");
+        view->fields_[1]->setPlaceholder("Password");
+        view->fields_[1]->setSecureTextEntry(true);
+        return view;
+    }
+
+    protected:
+    void layoutSubviews() override {
+        const auto size = bounds().size;
+        const double width = std::min(320.0, std::max(120.0, size.width - 48.0));
+        double y = std::round(size.height / 2) - 42;
+        for (const auto &field : fields_) {
+            field->setFrame({std::round((size.width - width) / 2), y, width, 34});
+            y += 50;
+        }
+    }
+
+    private:
+    std::array<std::shared_ptr<uiui::TextField>, 2> fields_;
 };
 
 class StepperStandalonePreview final : public uiui::View {
@@ -1503,6 +1538,9 @@ std::shared_ptr<uiui::View> makeGalleryPreview(size_t index) {
             break;
         case 22:
             preview = makeRoutePickerDemo();
+            break;
+        case 23:
+            preview = TextFieldStandalonePreview::create();
             break;
         default:
             preview = makeFoundationScene(index == 5);

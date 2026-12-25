@@ -10,7 +10,7 @@ Native platform applications for previewing and exercising UIKit components.
 
 Open `Darwin/KitGallery.xcodeproj`, select the **KitGallery** scheme and **My Mac**, and run (⌘R). Select a component in the sidebar and use **Reset Preview** to recreate its state.
 
-The gallery covers **Picker View**, **Context Menu**, **Slider**, **Visual Effect** (`BlurEffect`, `VibrancyEffect`, `GlassEffect`, `GlassContainerEffect`), **Progress View**, **Activity Indicator**, **Stepper**, **Page Control**, **Tab Bar**, **Segmented Control**, **Switch**, **Liquid Lens**, **Control & Flex**, **Image View**, **View**, **Button**, **Text**, **Scroll View**, **Navigation**, **Collection View**, **Alert**, **Route Picker**, and **Pointer**. The entire content area is one UiUi view hierarchy; AppKit supplies only the window, system menu, and full-window `UiUiHostView`.
+The gallery covers **Picker View**, **Context Menu**, **Slider**, **Visual Effect** (`BlurEffect`, `VibrancyEffect`, `GlassEffect`, `GlassContainerEffect`), **Progress View**, **Activity Indicator**, **Stepper**, **Page Control**, **Tab Bar**, **Segmented Control**, **Switch**, **Liquid Lens**, **Control & Flex**, **Image View**, **View**, **Button**, **Text**, **Text Field**, **Scroll View**, **Navigation**, **Collection View**, **Alert**, **Route Picker**, and **Pointer**. The entire content area is one UiUi view hierarchy; AppKit supplies only the window, system menu, and full-window `UiUiHostView`.
 
 `./script/build_and_run.sh` builds and launches the macOS app in Release (set `UIUI_BUILD_TYPE=Debug` for Debug). Optional modes include `--web`, `--verify`, `--debug`, `--logs`, and `--telemetry`.
 

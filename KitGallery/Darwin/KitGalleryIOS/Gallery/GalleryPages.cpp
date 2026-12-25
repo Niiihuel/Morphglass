@@ -29,6 +29,7 @@
 #include "UiUi/Views/Slider/Slider.h"
 #include "UiUi/Views/Stepper/Stepper.h"
 #include "UiUi/Views/Switch/Switch.h"
+#include "UiUi/Views/TextField/TextField.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include <algorithm>
 #include <array>
@@ -61,7 +62,8 @@ enum class Component : size_t {
     Pointer,
     PickerView,
     ContextMenu,
-    RoutePicker
+    RoutePicker,
+    TextField
 };
 
 // Places a view at a size inside a row: at its fitting size, centered, unless a size is given.
@@ -102,6 +104,29 @@ class AlignedSample final : public uiui::View {
     std::shared_ptr<uiui::View> content_;
     std::optional<ipr::Size> size_;
     bool centered_ = true;
+};
+
+// A text field as tall as its row, so a click anywhere in the row reaches it.
+class RowField final : public uiui::View {
+    public:
+    static GalleryRow row(std::shared_ptr<uiui::TextField> field, double height = 44) {
+        auto view = std::make_shared<RowField>();
+        view->setPreservesSuperviewLayoutMargins(true);
+        view->field_ = std::move(field);
+        view->addSubview(view->field_);
+        return GalleryRow::card(std::move(view), height);
+    }
+
+    protected:
+    void layoutSubviews() override {
+        uiui::View::layoutSubviews();
+        const auto size = bounds().size;
+        const auto margins = layoutMargins();
+        field_->setFrame({margins.left, 0, size.width - margins.left - margins.right, size.height});
+    }
+
+    private:
+    std::shared_ptr<uiui::TextField> field_;
 };
 
 // Views side by side at equal widths.
@@ -1125,6 +1150,74 @@ std::vector<GallerySection> activityIndicatorSections() {
     };
 }
 
+// The last rows show the last change in any of the page's fields.
+std::vector<GallerySection> textFieldSections() {
+    auto text = ValueReadoutLabel::create("None", 200);
+    auto event = ValueReadoutLabel::create("None", 200);
+    const auto makeField = [&](std::string placeholder, std::string initialText = {}) {
+        auto field = std::make_shared<uiui::TextField>();
+        field->setPlaceholder(std::move(placeholder));
+        field->setText(initialText);
+        const auto report = [&](ControlEvent events, std::string name) {
+            field->addAction(
+                [weakField = std::weak_ptr<uiui::TextField>(field), text, event, name](const auto &) {
+                    if (const auto field = weakField.lock()) {
+                        const auto value = field->text();
+                        text->setText(
+                            value.empty()                ? "Empty"
+                            : field->isSecureTextEntry() ? "Hidden"
+                                                         : value
+                        );
+                        event->setText(name);
+                    }
+                },
+                events
+            );
+        };
+        report(ControlEvent::EditingDidBegin, "Began Editing");
+        report(ControlEvent::EditingChanged, "Changed");
+        report(ControlEvent::EditingDidEnd, "Ended Editing");
+        report(ControlEvent::EditingDidEndOnExit, "Return");
+        return field;
+    };
+
+    auto name = makeField("Name");
+    name->setClearButtonMode(TextFieldViewMode::WhileEditing);
+    auto password = makeField("Password");
+    password->setSecureTextEntry(true);
+
+    auto rounded = makeField("Search or enter a name");
+    rounded->setBorderStyle(TextFieldBorderStyle::RoundedRect);
+    rounded->setClearButtonMode(TextFieldViewMode::WhileEditing);
+    auto tinted = makeField("Tinted", "Always with a clear button");
+    tinted->setBorderStyle(TextFieldBorderStyle::RoundedRect);
+    tinted->setClearButtonMode(TextFieldViewMode::Always);
+    tinted->setTintColor(Color::systemPink());
+
+    auto centered = makeField("Centered", "Centered");
+    centered->setTextAlignment(TextAlignment::Center);
+    auto right = makeField("Right", "Right");
+    right->setTextAlignment(TextAlignment::Right);
+    auto large = makeField("Large", "Large and bold");
+    large->setFont(Font::systemFont(28, FontWeight::Bold));
+
+    auto longText = makeField(
+        "Long text", "A line longer than its field scrolls to keep the caret in view while you move or type."
+    );
+    auto languages = makeField("Languages", "Zoë, 東京, مرحبا, 👩‍👩‍👧 and 🇦🇷");
+
+    return {
+        {"Account", {RowField::row(name), RowField::row(password)}, "Tab moves between the fields."},
+        {"Rounded Border", {GalleryRow::sample(rounded), GalleryRow::sample(tinted)}},
+        {"Alignment & Font", {RowField::row(centered), RowField::row(right), RowField::row(large, 60)}},
+        {"Text",
+         {RowField::row(longText), RowField::row(languages)},
+         "Click twice to select a word and three times to select everything, or open the menu with a "
+         "secondary click."},
+        {"Last Change", {GalleryRow::value("Text", text), GalleryRow::value("Event", event)}},
+    };
+}
+
 std::vector<GallerySection> stepperSections() {
     auto standard = std::make_shared<Stepper>();
     standard->setMinimumValue(0);
@@ -1444,7 +1537,8 @@ std::shared_ptr<ViewController> routePickerPage(std::string title) {
             presentDemoRoutePicker(presenter->lock(), sample, picker);
         }));
     }
-    sections.front().footer = "On a phone the picker opens over the button that presents it, and in a wide window in the middle.";
+    sections.front().footer =
+        "On a phone the picker opens over the button that presents it, and in a wide window in the middle.";
     sections.back().footer =
         "Drag the selected output to change its volume. In the changing list an output joins or "
         "leaves two seconds after the picker opens, also during a drag.";
@@ -1509,6 +1603,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return std::make_shared<ViewPage>(std::move(title), makeContextMenuDemo);
         case Component::RoutePicker:
             return routePickerPage(std::move(title));
+        case Component::TextField:
+            return listPage(std::move(title), textFieldSections());
     }
     return nullptr;
 }
