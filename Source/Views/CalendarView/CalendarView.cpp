@@ -1,0 +1,473 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "UiUi/Views/CalendarView/CalendarView.h"
+#include "Source/Views/CalendarView/Internal/MonthView.h"
+#include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/ImageView/ImageView.h"
+#include "UiUi/Views/Label/Label.h"
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <stdexcept>
+#include <utility>
+
+namespace uiui {
+using detail::calendar::DayView;
+using detail::calendar::MonthView;
+
+namespace {
+constexpr double headerHeight = 44;
+constexpr double weekdayHeight = 20;
+constexpr double dayHeight = 44;
+constexpr double margin = 16;
+constexpr int firstPickerYear = 1;
+constexpr int lastPickerYear = 9999;
+
+std::chrono::year_month monthOf(CalendarDay day) {
+    return day.year() / day.month();
+}
+
+std::shared_ptr<const Image> chevron(std::string_view name, double size) {
+    return Image::systemNamed(
+        name, ImageSymbolConfiguration::withPointSize(size, ImageSymbolWeight::Semibold)
+    );
+}
+} // namespace
+
+CalendarView::CalendarView() : today_(currentCalendarDay()), month_(monthOf(today_)) {
+    layer()->setName("CalendarView");
+}
+
+CalendarView::~CalendarView() = default;
+
+void CalendarView::ensureSubviews() {
+    if (scrollView_) {
+        return;
+    }
+    const auto self = std::static_pointer_cast<CalendarView>(shared_from_this());
+    const auto weak = std::weak_ptr(self);
+    const auto on = [weak](void (*action)(CalendarView &)) {
+        return [weak, action](const std::shared_ptr<Control> &) {
+            if (const auto calendar = weak.lock()) {
+                action(*calendar);
+            }
+        };
+    };
+    title_ = std::make_shared<Control>();
+    titleLabel_ = std::make_shared<Label>();
+    titleLabel_->setFont(Font::systemFont(17, FontWeight::Semibold));
+    titleChevron_ = std::make_shared<ImageView>(chevron("chevron.forward", 13));
+    title_->addSubview(titleLabel_);
+    title_->addSubview(titleChevron_);
+    title_->addAction(
+        on([](CalendarView &calendar) { calendar.setShowsMonthPicker(!calendar.showsMonthPicker(), true); }),
+        ControlEvent::TouchUpInside
+    );
+    addSubview(title_);
+    previous_ = std::make_shared<Button>(ButtonType::System);
+    previous_->setImage(chevron("chevron.backward", 20));
+    previous_->addAction(on([](CalendarView &calendar) { calendar.step(-1); }), ControlEvent::TouchUpInside);
+    addSubview(previous_);
+    next_ = std::make_shared<Button>(ButtonType::System);
+    next_->setImage(chevron("chevron.forward", 20));
+    next_->addAction(on([](CalendarView &calendar) { calendar.step(1); }), ControlEvent::TouchUpInside);
+    addSubview(next_);
+    for (int column = 0; column < detail::calendar::columns; ++column) {
+        auto label = std::make_shared<Label>();
+        label->setFont(Font::systemFont(13, FontWeight::Semibold));
+        label->setTextColor(Color::tertiaryLabel());
+        label->setTextAlignment(TextAlignment::Center);
+        addSubview(label);
+        weekdays_.push_back(std::move(label));
+    }
+    scrollView_ = std::make_shared<ScrollView>();
+    scrollView_->setPagingEnabled(true);
+    scrollView_->setShowsHorizontalScrollIndicator(false);
+    scrollView_->setShowsVerticalScrollIndicator(false);
+    scrollView_->setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
+    scrollView_->setScrollsToTop(false);
+    scrollView_->setAlwaysBounceHorizontal(true);
+    scrollView_->setDelegate(std::shared_ptr<ScrollViewDelegate>(self, this));
+    addSubview(scrollView_);
+    for (int index = 0; index < 3; ++index) {
+        months_.push_back(MonthView::create(self));
+        scrollView_->addSubview(months_.back());
+    }
+    loadMonths();
+    updateHeader();
+}
+
+void CalendarView::didMoveToWindow() {
+    View::didMoveToWindow();
+    ensureSubviews();
+}
+
+void CalendarView::setDelegate(const std::shared_ptr<CalendarViewDelegate> &delegate) {
+    delegate_ = delegate;
+    reloadDays();
+}
+
+void CalendarView::setLocale(CalendarLocale locale) {
+    locale_ = std::move(locale);
+    updateHeader();
+    reloadDays();
+    if (monthPicker_) {
+        monthPicker_->reloadAllComponents();
+    }
+    setNeedsLayout();
+}
+
+void CalendarView::reloadDays() {
+    for (const auto &month : months_) {
+        month->reload();
+    }
+}
+
+void CalendarView::tintColorDidChange() {
+    View::tintColorDidChange();
+    reloadDays();
+    updateHeader();
+}
+
+bool CalendarView::isAvailable(std::chrono::year_month month) const {
+    return month.ok() && clampedMonth(month) == month;
+}
+
+std::chrono::year_month CalendarView::clampedMonth(std::chrono::year_month month) const {
+    if (first_ && month < monthOf(*first_)) {
+        return monthOf(*first_);
+    }
+    return last_ && month > monthOf(*last_) ? monthOf(*last_) : month;
+}
+
+void CalendarView::setAvailableDays(std::optional<CalendarDay> first, std::optional<CalendarDay> last) {
+    if ((first && !first->ok()) || (last && !last->ok()) || (first && last && *last < *first)) {
+        throw std::invalid_argument("The available days are a range");
+    }
+    first_ = first;
+    last_ = last;
+    std::erase_if(selected_, [&](CalendarDay day) {
+        return (first && day < *first) || (last && day > *last);
+    });
+    setVisibleMonth(month_);
+    if (scrollView_) {
+        loadMonths();
+        layoutMonths(0);
+        updateHeader();
+    }
+    reloadDays();
+}
+
+void CalendarView::setSelectionMode(CalendarSelectionMode mode) {
+    selectionMode_ = mode;
+    selected_.clear();
+    reloadDays();
+}
+
+void CalendarView::setSelectedDays(std::vector<CalendarDay> days) {
+    if (std::ranges::any_of(days, [](CalendarDay day) { return !day.ok(); })) {
+        throw std::invalid_argument("A selected day exists");
+    }
+    if (selectionMode_ != CalendarSelectionMode::MultipleDays && !days.empty()) {
+        days.resize(selectionMode_ == CalendarSelectionMode::None ? 0 : 1);
+    }
+    std::ranges::sort(days);
+    days.erase(std::ranges::unique(days).begin(), days.end());
+    if (days != selected_) {
+        selected_ = std::move(days);
+        reloadDays();
+    }
+}
+
+void CalendarView::configureDay(DayView &view, CalendarDay day) {
+    const auto delegate = delegate_.lock();
+    DayView::State state;
+    state.number = std::to_string(static_cast<unsigned>(day.day()));
+    state.today = day == today_;
+    state.selected = std::ranges::binary_search(selected_, day);
+    const bool inRange = (!first_ || day >= *first_) && (!last_ || day <= *last_);
+    const bool selects = selectionMode_ != CalendarSelectionMode::None;
+    state.available =
+        inRange && (!selects || !delegate || state.selected || delegate->canSelectDay(*this, day));
+    state.selectable = state.available && selects;
+    view.show(state, delegate ? delegate->decorationForDay(*this, day) : std::nullopt);
+}
+
+void CalendarView::tapDay(CalendarDay day) {
+    const auto lifetime = shared_from_this();
+    const auto delegate = delegate_.lock();
+    const auto found = std::ranges::lower_bound(selected_, day);
+    if (found != selected_.end() && *found == day) {
+        if (delegate && !delegate->canDeselectDay(*this, day)) {
+            return;
+        }
+        selected_.erase(found);
+        reloadDays();
+        if (delegate) {
+            delegate->didDeselectDay(*this, day);
+        }
+        return;
+    }
+    if (selectionMode_ == CalendarSelectionMode::SingleDay) {
+        selected_ = {day};
+    } else {
+        selected_.insert(found, day);
+    }
+    reloadDays();
+    if (delegate) {
+        delegate->didSelectDay(*this, day);
+    }
+}
+
+void CalendarView::setVisibleMonth(std::chrono::year_month month, bool animated) {
+    if (!month.ok()) {
+        throw std::invalid_argument("The visible month exists");
+    }
+    month = clampedMonth(month);
+    if (target_) {
+        // Ends the animation where it was going.
+        placing_ = true;
+        scrollView_->setContentOffset({*target_ > month_ ? scrollView_->bounds().size.width : 0, 0});
+        placing_ = false;
+        settle();
+    }
+    if (month == month_) {
+        return;
+    }
+    if (!animated || !window() || bounds().size.width <= 0) {
+        const auto previous = std::exchange(month_, month);
+        if (scrollView_) {
+            loadMonths();
+            layoutMonths(0);
+        }
+        monthChanged(previous);
+        return;
+    }
+    const bool forward = month > month_;
+    months_[forward ? 2 : 0]->show(month);
+    months_[forward ? 0 : 2]->show(std::nullopt);
+    layoutMonths(0);
+    target_ = month;
+    scrollView_->setContentOffset({forward ? scrollView_->bounds().size.width : 0, 0}, true);
+}
+
+void CalendarView::step(int months) {
+    setVisibleMonth((target_ ? *target_ : month_) + std::chrono::months(months), true);
+}
+
+void CalendarView::monthChanged(std::chrono::year_month previous) {
+    updateHeader();
+    if (const auto delegate = delegate_.lock()) {
+        delegate->didChangeVisibleMonth(*this, previous);
+    }
+}
+
+void CalendarView::loadMonths() {
+    // The view of the visible month moves to the middle, so its days are not made again.
+    const auto found = std::ranges::find(months_, std::optional(month_), &MonthView::month);
+    if (found != months_.end()) {
+        std::iter_swap(found, months_.begin() + 1);
+    }
+    for (int index = 0; index < 3; ++index) {
+        const auto month = month_ + std::chrono::months(index - 1);
+        months_[static_cast<size_t>(index)]->show(isAvailable(month) ? std::optional(month) : std::nullopt);
+    }
+}
+
+// shortcut: later months are at the right in every language, until a right-to-left calendar is needed.
+void CalendarView::layoutMonths(double offset) {
+    if (!scrollView_) {
+        return;
+    }
+    const auto size = scrollView_->bounds().size;
+    double origin = 0;
+    double resting = 0;
+    for (size_t index = 0; index < months_.size(); ++index) {
+        if (!months_[index]->month()) {
+            continue;
+        }
+        if (index == 1) {
+            resting = origin;
+        }
+        months_[index]->setFrame({origin, 0, size.width, size.height});
+        origin += size.width;
+    }
+    scrollView_->setContentSize({origin, size.height});
+    // Unlike a new content offset, a new bounds origin carries a drag along.
+    scrollView_->setBounds({resting + offset, 0, size.width, size.height});
+}
+
+void CalendarView::settle() {
+    const double width = scrollView_->bounds().size.width;
+    if (placing_ || width <= 0) {
+        return;
+    }
+    const double offset = scrollView_->contentOffset().x - (months_[0]->month() ? width : 0);
+    const auto previous = month_;
+    target_.reset();
+    if (std::abs(offset) <= width / 2) {
+        loadMonths();
+        layoutMonths(offset);
+        return;
+    }
+    month_ = *months_[offset > 0 ? 2 : 0]->month();
+    loadMonths();
+    layoutMonths(offset > 0 ? offset - width : offset + width);
+    monthChanged(previous);
+}
+
+void CalendarView::scrollViewWillBeginDragging(ScrollView &) {
+    settle();
+}
+
+void CalendarView::scrollViewDidEndDragging(ScrollView &, bool willDecelerate) {
+    if (!willDecelerate) {
+        settle();
+    }
+}
+
+void CalendarView::scrollViewDidEndDecelerating(ScrollView &) {
+    settle();
+}
+
+void CalendarView::scrollViewDidEndScrollingAnimation(ScrollView &) {
+    settle();
+}
+
+void CalendarView::updateHeader() {
+    if (!scrollView_) {
+        return;
+    }
+    titleLabel_->setText(locale_.monthAndYear(month_));
+    titleLabel_->setTextColor(showsMonthPicker_ ? tintColor() : Color::label());
+    previous_->setEnabled(isAvailable(month_ - std::chrono::months(1)));
+    next_->setEnabled(isAvailable(month_ + std::chrono::months(1)));
+    for (int column = 0; column < detail::calendar::columns; ++column) {
+        auto name = locale_.shortWeekdays[(locale_.firstWeekday + std::chrono::days(column)).c_encoding()];
+        // Only ASCII letters: names in other alphabets come as they are to be shown.
+        std::ranges::transform(name, name.begin(), [](char letter) {
+            return letter >= 'a' && letter <= 'z' ? static_cast<char>(letter - 'a' + 'A') : letter;
+        });
+        weekdays_[static_cast<size_t>(column)]->setText(name);
+    }
+    setNeedsLayout();
+}
+
+void CalendarView::setShowsMonthPicker(bool shows, bool animated) {
+    if (shows == showsMonthPicker_) {
+        return;
+    }
+    ensureSubviews();
+    showsMonthPicker_ = shows;
+    if (shows && !monthPicker_) {
+        const auto self = shared_from_this();
+        monthPicker_ = std::make_shared<PickerView>();
+        monthPicker_->setDataSource(std::shared_ptr<PickerViewDataSource>(self, this));
+        monthPicker_->setDelegate(std::shared_ptr<PickerViewDelegate>(self, this));
+        monthPicker_->setAlpha(0);
+        addSubview(monthPicker_);
+        setNeedsLayout();
+        layoutIfNeeded();
+    }
+    if (shows) {
+        monthPicker_->selectRow(static_cast<int>(static_cast<unsigned>(month_.month())) - 1, 0);
+        monthPicker_->selectRow(static_cast<int>(month_.year()) - firstPickerYear, 1);
+    }
+    updateHeader();
+    const auto change = [this, shows] {
+        const float days = shows ? 0 : 1;
+        titleChevron_->setTransform(
+            shows ? ipr::Transform3D::rotation(std::numbers::pi / 2, 0, 0, 1) : ipr::Transform3D{}
+        );
+        for (const auto &label : weekdays_) {
+            label->setAlpha(days);
+        }
+        previous_->setAlpha(days);
+        next_->setAlpha(days);
+        scrollView_->setAlpha(days);
+        monthPicker_->setAlpha(1 - days);
+    };
+    if (animated) {
+        View::animate(0.25, change);
+    } else {
+        change();
+    }
+}
+
+int CalendarView::numberOfComponents(PickerView &) {
+    return 2;
+}
+
+int CalendarView::numberOfRowsInComponent(PickerView &, int component) {
+    return component == 0 ? 12 : lastPickerYear - firstPickerYear + 1;
+}
+
+std::string CalendarView::titleForRow(PickerView &, int row, int component) {
+    return component == 0 ? locale_.months.at(static_cast<size_t>(row))
+                          : std::to_string(row + firstPickerYear);
+}
+
+void CalendarView::didSelectRow(PickerView &picker, int, int) {
+    const auto wanted = std::chrono::year(picker.selectedRowInComponent(1) + firstPickerYear) /
+                        std::chrono::month(static_cast<unsigned>(picker.selectedRowInComponent(0) + 1));
+    setVisibleMonth(wanted);
+    if (month_ != wanted) {
+        // The wheels return to the nearest available month.
+        picker.selectRow(static_cast<int>(static_cast<unsigned>(month_.month())) - 1, 0, true);
+        picker.selectRow(static_cast<int>(month_.year()) - firstPickerYear, 1, true);
+    }
+}
+
+ipr::Size CalendarView::sizeThatFits(ipr::Size available) const {
+    const double height = headerHeight + weekdayHeight + detail::calendar::rows * dayHeight;
+    return {available.width > 0 && std::isfinite(available.width) ? available.width : 320, height};
+}
+
+void CalendarView::layoutSubviews() {
+    ensureSubviews();
+    const auto size = bounds().size;
+    const bool reversed =
+        effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    const auto place = [&](const std::shared_ptr<View> &view, ipr::Rect frame) {
+        if (reversed) {
+            frame.origin.x = size.width - frame.origin.x - frame.size.width;
+        }
+        // The chevron of the title turns, so its frame is not its bounds.
+        view->setBounds({0, 0, frame.size.width, frame.size.height});
+        view->setCenter({frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2});
+    };
+    const auto label = titleLabel_->sizeThatFits({size.width - 2 * margin - 100, headerHeight});
+    const double titleWidth = std::ceil(label.width);
+    place(title_, {margin, 0, titleWidth + 24, headerHeight});
+    const double inner = titleWidth + 24;
+    titleLabel_->setFrame({reversed ? inner - titleWidth : 0, 0, titleWidth, headerHeight});
+    const auto mark = titleChevron_->sizeThatFits({24, 24});
+    titleChevron_->setBounds({0, 0, mark.width, mark.height});
+    const double markCenter = titleWidth + 4 + mark.width / 2;
+    titleChevron_->setCenter({reversed ? inner - markCenter : markCenter, headerHeight / 2});
+    place(previous_, {size.width - margin - 84, 0, 44, headerHeight});
+    place(next_, {size.width - margin - 34, 0, 44, headerHeight});
+    const double column = size.width / detail::calendar::columns;
+    for (size_t index = 0; index < weekdays_.size(); ++index) {
+        place(
+            weekdays_[index], {std::round(index * column), headerHeight, std::round(column), weekdayHeight}
+        );
+    }
+    const ipr::Rect days{
+        0, headerHeight + weekdayHeight, size.width, std::max(0.0, size.height - headerHeight - weekdayHeight)
+    };
+    if (scrollView_->bounds().size != days.size) {
+        scrollView_->setFrame(days);
+        layoutMonths(0);
+    }
+    if (monthPicker_) {
+        const double height = std::min(216.0, size.height - headerHeight);
+        monthPicker_->setFrame(
+            {0, headerHeight + (size.height - headerHeight - height) / 2, size.width, height}
+        );
+    }
+}
+} // namespace uiui

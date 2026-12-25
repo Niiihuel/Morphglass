@@ -304,6 +304,8 @@ add_library(UiUi
     Source/Views/PickerView/Internal/PickerWheel.cpp
     Source/Views/Stepper/Stepper.cpp
     Source/Views/RefreshControl/RefreshControl.cpp
+    Source/Views/CalendarView/CalendarView.cpp
+    Source/Views/CalendarView/Internal/MonthView.cpp
     Source/Views/StackView/StackView.cpp
     Source/Views/TextField/TextField.cpp
     Source/Views/Stepper/Internal/StepperHorizontalVisualElement.cpp
@@ -503,6 +505,10 @@ if(UIUI_BUILD_TESTS)
     target_link_libraries(UiUiRefreshControlTests PRIVATE UiUi::UiUi)
     target_include_directories(UiUiRefreshControlTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME UiUiRefreshControlTests COMMAND UiUiRefreshControlTests)
+    add_executable(UiUiCalendarViewTests Tests/Views/CalendarView/CalendarViewTests.cpp)
+    target_link_libraries(UiUiCalendarViewTests PRIVATE UiUi::UiUi)
+    target_include_directories(UiUiCalendarViewTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME UiUiCalendarViewTests COMMAND UiUiCalendarViewTests)
     add_executable(UiUiTextFieldTests Tests/Views/TextField/TextFieldTests.cpp)
     target_link_libraries(UiUiTextFieldTests PRIVATE UiUi::UiUi)
     add_test(NAME UiUiTextFieldTests COMMAND UiUiTextFieldTests)

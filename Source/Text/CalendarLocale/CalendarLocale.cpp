@@ -4,8 +4,25 @@
 //
 
 #include "UiUi/Text/CalendarLocale/CalendarLocale.h"
+#include <ctime>
 
 namespace uiui {
+CalendarDay currentCalendarDay() {
+    // Not std::chrono::current_zone, which libc++ does not have on every platform.
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+#if defined(_WIN32)
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    return {
+        std::chrono::year(local.tm_year + 1900),
+        std::chrono::month(static_cast<unsigned>(local.tm_mon + 1)),
+        std::chrono::day(static_cast<unsigned>(local.tm_mday))
+    };
+}
+
 std::string CalendarLocale::monthAndYear(std::chrono::year_month month) const {
     return months[static_cast<unsigned>(month.month()) - 1] + " " +
            std::to_string(static_cast<int>(month.year()));

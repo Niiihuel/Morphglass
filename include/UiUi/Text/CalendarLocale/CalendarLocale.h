@@ -13,7 +13,11 @@ namespace uiui {
 // A day of the Gregorian calendar, without a time zone.
 using CalendarDay = std::chrono::year_month_day;
 
-// The words and conventions calendars and date pickers write dates with, those of the United States by default.
+// Today where the device is.
+CalendarDay currentCalendarDay();
+
+// The words and conventions calendars and date pickers write dates with, those of the United States by
+// default.
 struct CalendarLocale {
     enum class DateOrder { MonthDayYear, DayMonthYear, YearMonthDay };
 
