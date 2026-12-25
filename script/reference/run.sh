@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh <output> [scenes]: builds Reference.swift, runs it in the simulator in light and dark and collects its
+# run.sh <output> [scenes]: builds the Swift files beside it, runs it in the simulator in light and dark and collects its
 # hierarchies, screenshots and videos. Needs a Mac; .github/workflows/reference.yml runs it on GitHub's.
 set -euo pipefail
 output=$1 scenes=${2:-}
@@ -12,7 +12,7 @@ sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
 # The simulator may be older than the SDK by a minor version.
 version=$(xcrun --sdk iphonesimulator --show-sdk-version | cut -d. -f1).0
 xcrun swiftc -parse-as-library -O -module-name Reference -sdk "$sdk" -target "arm64-apple-ios$version-simulator" \
-    "$here/Reference.swift" -o "$app/Reference"
+    "$here"/*.swift -o "$app/Reference"
 cat > "$app/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

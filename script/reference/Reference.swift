@@ -304,7 +304,7 @@ final class Rows: UITableViewController {
             ("stack", stack), ("toolbar", toolbar), ("search", search), ("searchcontroller", searchController),
             ("tabs", tabs), ("popover", popover), ("refresh", refresh), ("date", dates), ("calendar", calendar),
             ("textview", textView), ("unavailable", unavailable), ("color", color), ("pages", pages),
-            ("sheet", actionSheet), ("button", buttons),
+            ("sheet", actionSheet), ("button", buttons), ("swiftui", swiftUI), ("table", table),
         ]
         for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) {
             await scene()
