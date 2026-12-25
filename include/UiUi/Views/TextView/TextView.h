@@ -1,0 +1,164 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#pragma once
+
+#include "UiUi/Text/AttributedString/AttributedString.h"
+#include "UiUi/Text/TextInput/TextInput.h"
+#include "UiUi/Views/ScrollView/ScrollView.h"
+
+namespace uiui {
+class TextView;
+class Timer;
+class StringLayout;
+class ContextMenuInteraction;
+
+namespace detail {
+class TextEditor;
+class TextSelection;
+template <class Input> class TextEditMenu;
+} // namespace detail
+
+// Set as the scroll view's delegate to also observe user edits.
+class TextViewDelegate : public ScrollViewDelegate {
+    public:
+    virtual void textViewDidBeginEditing(TextView &) {}
+
+    virtual void textViewDidEndEditing(TextView &) {}
+
+    virtual void textViewDidChange(TextView &) {}
+
+    virtual void textViewDidChangeSelection(TextView &) {}
+};
+
+// A scrolling, multiline plain-text editor. TextRange uses UTF-16 offsets, including line breaks.
+class TextView : public ScrollView, public TextInput {
+    public:
+    TextView();
+    ~TextView() override;
+
+    std::string text() const;
+    void setText(std::string_view text);
+
+    const Font &font() const {
+        return font_;
+    }
+
+    void setFont(Font font);
+
+    const Color &textColor() const {
+        return color_;
+    }
+
+    void setTextColor(Color color);
+
+    TextAlignment textAlignment() const {
+        return alignment_;
+    }
+
+    void setTextAlignment(TextAlignment alignment);
+
+    EdgeInsets textContainerInset() const {
+        return inset_;
+    }
+
+    void setTextContainerInset(EdgeInsets inset);
+
+    bool isEditable() const override {
+        return editable_;
+    }
+
+    void setEditable(bool editable);
+
+    bool isSelectable() const {
+        return selectable_;
+    }
+
+    void setSelectable(bool selectable);
+
+    bool isEditing() const {
+        return editing_;
+    }
+
+    TextRange selectedTextRange() const;
+    void setSelectedTextRange(TextRange range);
+    void scrollRangeToVisible(TextRange range);
+
+    ipr::Size sizeThatFits(ipr::Size size) const override;
+
+    void insertText(std::string_view text) override;
+    void setMarkedText(std::string_view text, TextRange selection) override;
+    void unmarkText() override;
+    bool hasMarkedText() const override;
+    std::string selectedText() const override;
+
+    bool isSecureTextEntry() const override {
+        return false;
+    }
+
+    ipr::Rect caretRect() const override;
+
+    bool canBecomeFirstResponder() const override;
+    bool handleKeyEvent(const KeyEvent &event) override;
+    bool canPerformAction(std::string_view action, const std::shared_ptr<Responder> &sender) const override;
+    void performAction(
+        std::string_view action, const std::shared_ptr<Responder> &sender, const Event *event
+    ) override;
+
+    void touchesBegan(const Touches &touches, const Event &event) override;
+    void touchesMoved(const Touches &touches, const Event &event) override;
+    void touchesEnded(const Touches &touches, const Event &event) override;
+    void touchesCancelled(const Touches &touches, const Event &event) override;
+    void didMoveFromWindow(const std::shared_ptr<View> &from, const std::shared_ptr<View> &to) override;
+
+    protected:
+    void firstResponderStatusDidChange(bool focused) override;
+    void layoutSubviews() override;
+    void traitCollectionDidChange(const TraitCollection &previous) override;
+    void tintColorDidChange() override;
+
+    private:
+    friend class detail::TextEditMenu<TextView>;
+
+    std::shared_ptr<TextViewDelegate> textDelegate() const;
+    void endEditing();
+    void textDidChange(bool byUser);
+    void selectionDidChange(bool reveal = true);
+    void invalidateTextLayout();
+    std::shared_ptr<const StringLayout> measure(double width) const;
+    const std::shared_ptr<const StringLayout> &layout() const;
+    size_t lineAt(size_t offset) const;
+    size_t lineEnd(size_t line) const;
+    ipr::Rect caretAt(size_t offset, std::optional<size_t> line = {}) const;
+    size_t offsetAt(ipr::Point point) const;
+    void drawRange(TextRange range, bool marked);
+    void revealRange(TextRange range);
+
+    std::unique_ptr<detail::TextEditor> editor_;
+    std::shared_ptr<detail::TextSelection> selection_;
+    std::shared_ptr<detail::TextEditMenu<TextView>> menuDelegate_;
+    std::shared_ptr<View> textView_;
+    std::shared_ptr<View> caret_;
+    std::vector<std::shared_ptr<View>> selectionRects_;
+    std::vector<std::shared_ptr<View>> markedRects_;
+    std::shared_ptr<Timer> blinkTimer_;
+    mutable std::shared_ptr<const StringLayout> layout_;
+    mutable double layoutWidth_ = -1;
+    std::shared_ptr<const StringLayout> drawn_;
+    Font font_;
+    Color color_ = Color::label();
+    TextAlignment alignment_ = TextAlignment::Natural;
+    EdgeInsets inset_{8, 5, 8, 5};
+    TextRange lastSelection_;
+    std::optional<TextRange> rangeToReveal_;
+    std::optional<double> preferredX_;
+    std::optional<size_t> visualLine_;
+    bool editable_ = true;
+    bool selectable_ = true;
+    bool editing_ = false;
+    bool selecting_ = false;
+    bool showsMenu_ = false;
+};
+} // namespace uiui

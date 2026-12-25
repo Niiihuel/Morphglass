@@ -317,6 +317,7 @@ add_library(UiUi
     Source/Views/DatePicker/Internal/InlineCalendar.cpp
     Source/Views/DatePicker/Internal/Wheels.cpp
     Source/Views/TextField/TextField.cpp
+    Source/Views/TextView/TextView.cpp
     Source/Views/Stepper/Internal/StepperHorizontalVisualElement.cpp
     Source/Views/PageControl/PageControl.cpp
     Source/Views/HomeGrabber/LumaDodgePillView.cpp
@@ -510,6 +511,7 @@ if(UIUI_BUILD_TESTS)
     uiui_add_component_test(DatePicker Views/DatePicker/DatePickerTests.cpp)
     uiui_add_component_test(ContentUnavailable Views/ContentUnavailable/ContentUnavailableTests.cpp)
     uiui_add_component_test(PopoverPresentation Controllers/PopoverPresentationTests.cpp)
+    uiui_add_component_test(TextView Views/TextView/TextViewTests.cpp)
     add_executable(UiUiTextEditorTests Tests/Text/TextEditorTests.cpp)
     target_link_libraries(UiUiTextEditorTests PRIVATE UiUi::UiUi)
     target_include_directories(UiUiTextEditorTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

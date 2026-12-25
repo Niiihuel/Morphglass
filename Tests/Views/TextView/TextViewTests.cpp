@@ -1,0 +1,121 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Tests/Support/ComponentScene.h"
+#include "UiUi/Views/TextView/TextView.h"
+#include "Typeset/TextLayout.h"
+
+using namespace uiui;
+using namespace uiui::testing;
+
+namespace {
+struct Delegate : TextViewDelegate {
+    int changes = 0, starts = 0, stops = 0, selections = 0;
+
+    void textViewDidChange(TextView &) override {
+        ++changes;
+    }
+
+    void textViewDidBeginEditing(TextView &) override {
+        ++starts;
+    }
+
+    void textViewDidEndEditing(TextView &) override {
+        ++stops;
+    }
+
+    void textViewDidChangeSelection(TextView &) override {
+        ++selections;
+    }
+};
+} // namespace
+
+int main() {
+    ComponentScene f;
+    auto view = std::make_shared<TextView>();
+    auto delegate = std::make_shared<Delegate>();
+    view->setDelegate(delegate);
+    view->setFrame({20, 60, 196, 90});
+    f.root->view()->addSubview(view);
+    view->setText("First\r\nSecond");
+    f.advance();
+    require(view->text() == "First\nSecond" && !delegate->changes, "programmatic changes and line breaks");
+    f.tap({45, 80});
+    f.advance(0.35);
+    require(f.scene->textInput() == view && view->isEditing() && delegate->starts == 1, "tap to edit");
+    view->setSelectedTextRange({5, 1});
+    f.key(Key::Return);
+    view->insertText("Next\n");
+    require(view->text() == "First\nNext\nSecond" && delegate->changes == 2, "Return edits in place");
+    view->setMarkedText("な", {1, 0});
+    f.key(Key::Return);
+    require(view->hasMarkedText(), "marked text owns Return");
+    view->insertText("名");
+    require(view->text() == "First\nNext\n名Second" && !view->hasMarkedText(), "commit composition");
+    view->setText("One\nTwo\nThree\nFour\nFive\nSix\nSeven\n");
+    if (typeset::TextLayout::isSupported()) {
+        view->setSelectedTextRange({2, 0});
+        f.advance();
+        const auto y = view->caretRect().origin.y;
+        f.key(Key::Down);
+        require(
+            view->caretRect().origin.y > y && view->selectedTextRange().location >= 4, "down a visual line"
+        );
+        f.key(Key::Home);
+        f.key(Key::End, Shift);
+        require(view->selectedText() == "Two", "select to the end of this line");
+        f.key(Key::Down);
+        f.key(Key::Up);
+        require(view->selectedTextRange() == TextRange{7, 0}, "vertical movement keeps the preferred column");
+        view->scrollRangeToVisible({view->text().size(), 0});
+        require(view->contentOffset().y > 0, "scroll to trailing empty line");
+        view->setSelectedTextRange({0, 0});
+        f.advance();
+        require(near(view->contentOffset().y, 0), "reveal the new caret");
+        view->setText("A longer paragraph that will wrap when its line has very little room.");
+        const double narrow = view->sizeThatFits({90, 500}).height;
+        require(view->sizeThatFits({300, 500}).height < narrow, "remeasure when width changes");
+        view->setText("a🇦🇷\né");
+        f.key(Key::Delete);
+        require(view->text() == "a🇦🇷\n", "erase a grapheme cluster");
+        f.key(Key::Delete);
+        f.key(Key::Delete);
+        require(view->text() == "a", "erase a line break and a flag");
+    }
+    view->setText("Read only");
+    view->setEditable(false);
+    require(f.scene->hasTextInputAt({34, 80}), "selectable text keeps the text pointer");
+    if (typeset::TextLayout::isSupported()) {
+        f.advance(0.6);
+        PointerEvent mouse;
+        mouse.kind = PointerKind::Mouse;
+        mouse.identifier = 9;
+        mouse.location = {26, 77};
+        mouse.phase = PointerPhase::Began;
+        mouse.buttons = 1;
+        for (auto phase : {PointerPhase::Began, PointerPhase::Moved, PointerPhase::Ended}) {
+            mouse.phase = phase;
+            mouse.timestamp = f.time;
+            sendTouch(f.scene, mouse);
+            f.advance();
+            mouse.location.x = 113;
+        }
+        require(view->selectedText() == "Read only", "mouse drag selects in a read-only scroll view");
+    }
+    view->performAction("selectAll", nullptr, nullptr);
+    view->insertText("no");
+    require(!view->isEditing() && !f.scene->textInput() && delegate->stops == 1, "read-only hides keyboard");
+    require(
+        view->selectedText() == "Read only" && view->canPerformAction("copy", nullptr) &&
+            !view->canPerformAction("cut", nullptr),
+        "read-only permits copying"
+    );
+    view->setSelectable(false);
+    require(
+        !view->isFirstResponder() && !view->becomeFirstResponder() && delegate->selections,
+        "disable selection"
+    );
+    return 0;
+}

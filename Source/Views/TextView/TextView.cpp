@@ -1,0 +1,595 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "UiUi/Views/TextView/TextView.h"
+#include "Source/Text/TextEditing/TextEditor.h"
+#include "Source/Text/TextEditing/TextEditMenu.h"
+#include "Source/Text/TextEditing/TextSelection.h"
+#include "UiUi/Text/StringLayout/StringLayout.h"
+#include <algorithm>
+#include <cmath>
+
+namespace uiui {
+namespace {
+using Unit = detail::TextEditor::Unit;
+
+bool lineBreak(char16_t unit) {
+    return unit == '\r' || unit == '\n' || unit == 0x85 || unit == 0x2028 || unit == 0x2029;
+}
+
+std::u16string multiline(std::string_view string) {
+    auto text = detail::utf16FromUTF8(string);
+    size_t to = 0;
+    char16_t previous = 0;
+    for (const auto unit : text) {
+        if (unit != '\n' || previous != '\r') {
+            text[to++] = lineBreak(unit) ? '\n' : unit;
+        }
+        previous = unit;
+    }
+    text.resize(to);
+    return text;
+}
+
+double height(const std::shared_ptr<const StringLayout> &layout, const Font &font) {
+    return std::ceil(layout && !layout->lines().empty() ? layout->size().height : font.lineHeight());
+}
+} // namespace
+
+TextView::TextView()
+    : editor_(std::make_unique<detail::TextEditor>()), textView_(std::make_shared<View>()),
+      caret_(std::make_shared<View>()) {
+    setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
+    setShowsHorizontalScrollIndicator(false);
+    textView_->setUserInteractionEnabled(false);
+    caret_->setUserInteractionEnabled(false);
+    caret_->layer()->setCornerRadius(1);
+    editor_->isBoundary = [this](size_t offset) {
+        const auto &lines = layout();
+        return !lines || lines->lines().empty() ||
+               lines->typesetLayout().caretOffsets(lineAt(offset), offset).has_value();
+    };
+}
+
+TextView::~TextView() {
+    if (blinkTimer_) {
+        blinkTimer_->invalidate();
+    }
+}
+
+std::shared_ptr<TextViewDelegate> TextView::textDelegate() const {
+    return std::dynamic_pointer_cast<TextViewDelegate>(delegate());
+}
+
+std::string TextView::text() const {
+    return detail::utf8FromUTF16(editor_->text());
+}
+
+void TextView::setText(std::string_view text) {
+    editor_->setText(multiline(text));
+    textDidChange(false);
+}
+
+void TextView::setFont(Font font) {
+    font_ = std::move(font);
+    invalidateTextLayout();
+}
+
+void TextView::setTextColor(Color color) {
+    color_ = std::move(color);
+    invalidateTextLayout();
+}
+
+void TextView::setTextAlignment(TextAlignment alignment) {
+    alignment_ = alignment;
+    invalidateTextLayout();
+}
+
+void TextView::setTextContainerInset(EdgeInsets inset) {
+    if (inset_ != inset) {
+        inset_ = inset;
+        invalidateTextLayout();
+    }
+}
+
+void TextView::setEditable(bool editable) {
+    if (editable_ == editable) {
+        return;
+    }
+    editable_ = editable;
+    if (editable) {
+        selectable_ = true;
+    }
+    if (isFirstResponder()) {
+        firstResponderStatusDidChange(true);
+    }
+    setNeedsLayout();
+}
+
+void TextView::setSelectable(bool selectable) {
+    selectable_ = selectable;
+    if (!selectable) {
+        setEditable(false);
+        if (isFirstResponder()) {
+            resignFirstResponder();
+        }
+    }
+    setNeedsLayout();
+}
+
+TextRange TextView::selectedTextRange() const {
+    return editor_->selection();
+}
+
+void TextView::setSelectedTextRange(TextRange range) {
+    const size_t length = editor_->text().size();
+    const size_t start = std::min(range.location, length);
+    editor_->select(start, start + std::min(range.length, length - start));
+    selectionDidChange();
+}
+
+void TextView::scrollRangeToVisible(TextRange range) {
+    rangeToReveal_ = range;
+    setNeedsLayout();
+    layoutIfNeeded();
+}
+
+ipr::Size TextView::sizeThatFits(ipr::Size size) const {
+    const auto width = std::isfinite(size.width) && size.width > 0 ? size.width : 1000000;
+    const auto measured = measure(std::max(1., width - inset_.left - inset_.right));
+    return {
+        std::min(width, std::ceil(measured ? measured->size().width : 0) + inset_.left + inset_.right),
+        height(measured, font_) + inset_.top + inset_.bottom
+    };
+}
+
+// MARK: Text input
+
+void TextView::insertText(std::string_view text) {
+    if (!editable_ || (text.empty() && !hasMarkedText() && !editor_->selection().length)) {
+        return;
+    }
+    editor_->insert(multiline(text));
+    textDidChange(true);
+}
+
+void TextView::setMarkedText(std::string_view text, TextRange selection) {
+    if (!editable_ || (text.empty() && !hasMarkedText())) {
+        return;
+    }
+    editor_->setMarkedText(multiline(text), selection);
+    textDidChange(true);
+}
+
+void TextView::unmarkText() {
+    if (hasMarkedText()) {
+        editor_->unmark();
+        selectionDidChange();
+    }
+}
+
+bool TextView::hasMarkedText() const {
+    return editor_->markedRange().has_value();
+}
+
+std::string TextView::selectedText() const {
+    const auto range = editor_->selection();
+    return detail::utf8FromUTF16(std::u16string_view(editor_->text()).substr(range.location, range.length));
+}
+
+ipr::Rect TextView::caretRect() const {
+    auto rect = caretAt(editor_->head(), visualLine_);
+    rect.origin = convertPointToView(rect.origin, window()).value_or(rect.origin);
+    return rect;
+}
+
+bool TextView::canBecomeFirstResponder() const {
+    return selectable_ && isUserInteractionEnabled();
+}
+
+void TextView::firstResponderStatusDidChange(bool focused) {
+    if (showsMenu_) {
+        return;
+    }
+    if (!focused || !editable_) {
+        endEditing();
+    } else if (!editing_) {
+        editing_ = true;
+        selectionDidChange(false);
+        if (const auto observer = textDelegate()) {
+            observer->textViewDidBeginEditing(*this);
+        }
+    }
+    setNeedsLayout();
+}
+
+void TextView::endEditing() {
+    if (selection_) {
+        selection_->dismiss();
+    }
+    if (editing_) {
+        editing_ = false;
+        editor_->unmark();
+        selectionDidChange(false);
+        if (const auto observer = textDelegate()) {
+            observer->textViewDidEndEditing(*this);
+        }
+    }
+}
+
+void TextView::didMoveFromWindow(const std::shared_ptr<View> &from, const std::shared_ptr<View> &to) {
+    ScrollView::didMoveFromWindow(from, to);
+    if (!to) {
+        showsMenu_ = false;
+        endEditing();
+    }
+}
+
+bool TextView::handleKeyEvent(const KeyEvent &event) {
+    if (!event.pressed || !selectable_) {
+        return ScrollView::handleKeyEvent(event);
+    }
+    if (selection_) {
+        selection_->dismiss();
+    }
+    if (hasMarkedText() && event.key != Key::Unknown && event.key != Key::Tab) {
+        return true;
+    }
+    if (detail::handleEditingShortcut(*this, event)) {
+        return true;
+    }
+    const bool extend = event.modifiers & Shift;
+    const bool document = event.modifiers & detail::shortcutModifiers;
+    const bool wholeLine = event.modifiers & detail::lineModifiers;
+    const Unit unit = (event.modifiers & detail::wordModifiers) ? Unit::Word : Unit::Character;
+    const auto head = editor_->head();
+    const auto line = visualLine_.value_or(lineAt(head));
+    const auto &lines = layout();
+    const auto start = [&](size_t index) {
+        return lines && index < lines->lines().size() ? lines->lines()[index].location : size_t{0};
+    };
+    const auto move = [&](size_t offset, std::optional<size_t> visual = {}, std::optional<double> x = {}) {
+        editor_->select(extend ? editor_->anchor() : offset, offset);
+        selectionDidChange();
+        visualLine_ = visual;
+        preferredX_ = x;
+        return true;
+    };
+    switch (event.key) {
+        case Key::Home:
+            return document ? move(0) : move(start(line), line);
+        case Key::End:
+            return document ? move(editor_->text().size()) : move(lineEnd(line), line);
+        case Key::Up:
+        case Key::Down: {
+            const bool up = event.key == Key::Up;
+            if (wholeLine || !lines || (up ? line == 0 : line + 1 >= lines->lines().size())) {
+                return move(up ? 0 : editor_->text().size());
+            }
+            const size_t next = up ? line - 1 : line + 1;
+            const double x = preferredX_.value_or(caretAt(head, line).origin.x);
+            const auto rect = caretAt(start(next), next);
+            const auto offset = offsetAt({x, rect.origin.y + rect.size.height / 2});
+            return move(std::clamp(offset, start(next), lineEnd(next)), next, x);
+        }
+        case Key::Left:
+        case Key::Right: {
+            int direction = event.key == Key::Left ? -1 : 1;
+            if (caretAt(start(line), line).origin.x > caretAt(lineEnd(line), line).origin.x) {
+                direction = -direction;
+            }
+            if (wholeLine) {
+                return move(direction < 0 ? start(line) : lineEnd(line), line);
+            }
+            const auto range = editor_->selection();
+            if (range.length && !extend && unit == Unit::Character) {
+                return move(direction < 0 ? range.location : range.end());
+            }
+            return move(editor_->offset(head, direction, unit));
+        }
+        case Key::Delete:
+        case Key::ForwardDelete: {
+            if (!editable_) {
+                return false;
+            }
+            const int direction = event.key == Key::Delete ? -1 : 1;
+            if (wholeLine && !editor_->selection().length) {
+                editor_->select(head, direction < 0 ? start(line) : lineEnd(line));
+            }
+            if (editor_->erase(direction, unit)) {
+                textDidChange(true);
+            }
+            return true;
+        }
+        case Key::Return:
+            if (!editable_) {
+                return false;
+            }
+            insertText("\n");
+            return true;
+        default:
+            return ScrollView::handleKeyEvent(event);
+    }
+}
+
+bool TextView::canPerformAction(std::string_view action, const std::shared_ptr<Responder> &sender) const {
+    if (action == "cut" || action == "copy") {
+        return selectable_ && (editable_ || action == "copy") && editor_->selection().length;
+    }
+    if (action == "paste") {
+        return editable_;
+    }
+    if (action == "selectAll") {
+        return selectable_ && editor_->selection().length < editor_->text().size();
+    }
+    return ScrollView::canPerformAction(action, sender);
+}
+
+void TextView::performAction(
+    std::string_view action, const std::shared_ptr<Responder> &sender, const Event *event
+) {
+    if (!detail::performEditingAction(*this, action, sender)) {
+        ScrollView::performAction(action, sender, event);
+    }
+}
+
+void TextView::touchesBegan(const Touches &touches, const Event &event) {
+    const auto touch = event.firstTouchForView(*this);
+    selecting_ = selectable_ && selection_ && touch && selection_->begin(touch, event);
+    if (!selecting_) {
+        ScrollView::touchesBegan(touches, event);
+    }
+}
+
+void TextView::touchesMoved(const Touches &touches, const Event &event) {
+    if (selecting_) {
+        if (const auto touch = event.firstTouchForView(*this); touch && touch->type() != PointerKind::Touch) {
+            selection_->move(touch);
+        }
+    } else {
+        ScrollView::touchesMoved(touches, event);
+    }
+}
+
+void TextView::touchesEnded(const Touches &touches, const Event &event) {
+    if (selecting_) {
+        selecting_ = false;
+        selection_->end();
+    } else {
+        ScrollView::touchesEnded(touches, event);
+    }
+}
+
+void TextView::touchesCancelled(const Touches &touches, const Event &event) {
+    selecting_ = false;
+    ScrollView::touchesCancelled(touches, event);
+}
+
+// MARK: Text layout
+
+void TextView::invalidateTextLayout() {
+    layout_.reset();
+    visualLine_.reset();
+    setNeedsLayout();
+}
+
+void TextView::textDidChange(bool byUser) {
+    if (selection_) {
+        selection_->dismiss();
+    }
+    invalidateTextLayout();
+    if (!byUser) {
+        lastSelection_ = editor_->selection();
+        rangeToReveal_.reset();
+    }
+    selectionDidChange(byUser);
+    if (byUser) {
+        if (const auto observer = textDelegate()) {
+            observer->textViewDidChange(*this);
+        }
+    }
+}
+
+void TextView::selectionDidChange(bool reveal) {
+    preferredX_.reset();
+    visualLine_.reset();
+    if (reveal) {
+        rangeToReveal_ = TextRange{editor_->head(), 0};
+    }
+    setNeedsLayout();
+    detail::resetCaretBlink(
+        blinkTimer_, caret_, editing_ && !editor_->selection().length ? window() : nullptr
+    );
+    if (lastSelection_ != editor_->selection()) {
+        lastSelection_ = editor_->selection();
+        if (const auto observer = textDelegate()) {
+            observer->textViewDidChangeSelection(*this);
+        }
+    }
+}
+
+std::shared_ptr<const StringLayout> TextView::measure(double width) const {
+    if (layout_ && width == layoutWidth_) {
+        return layout_;
+    }
+    TextAttributes attributes;
+    attributes.font = font_;
+    attributes.foregroundColor = color_;
+    ParagraphStyle paragraph;
+    paragraph.alignment = alignment_;
+    attributes.paragraphStyle = paragraph;
+    typeset::LayoutConstraints constraints;
+    constraints.size = {width, 1000000};
+    return StringLayout::create(AttributedString(text()), traitCollection(), constraints, attributes);
+}
+
+const std::shared_ptr<const StringLayout> &TextView::layout() const {
+    const double width = std::max(1., bounds().size.width - inset_.left - inset_.right);
+    if (!layout_ || layoutWidth_ != width) {
+        layout_ = measure(width);
+        layoutWidth_ = width;
+    }
+    return layout_;
+}
+
+size_t TextView::lineAt(size_t offset) const {
+    if (!layout()) {
+        return 0;
+    }
+    const auto &lines = layout_->lines();
+    const auto next =
+        std::upper_bound(lines.begin(), lines.end(), offset, [](size_t offset, const auto &line) {
+            return offset < line.location;
+        });
+    return next == lines.begin() ? 0 : static_cast<size_t>(next - lines.begin() - 1);
+}
+
+size_t TextView::lineEnd(size_t index) const {
+    if (!layout() || index >= layout_->lines().size()) {
+        return editor_->text().size();
+    }
+    const auto &line = layout_->lines()[index];
+    const auto end = line.location + line.length;
+    return end > line.location && editor_->text()[end - 1] == '\n' ? end - 1 : end;
+}
+
+ipr::Rect TextView::caretAt(size_t offset, std::optional<size_t> visual) const {
+    const auto &lines = layout();
+    const size_t index = visual.value_or(lineAt(offset));
+    if (lines && index < lines->lines().size()) {
+        const auto &line = lines->lines()[index];
+        const auto caret = lines->typesetLayout().caretOffsets(index, offset);
+        const double x = caret ? caret->primary : line.baseline.x;
+        return {
+            inset_.left + x,
+            inset_.top + line.baseline.y - line.ascent,
+            2,
+            std::ceil(line.ascent + line.descent)
+        };
+    }
+    const double x = alignment_ == TextAlignment::Center  ? layoutWidth_ / 2
+                     : alignment_ == TextAlignment::Right ? layoutWidth_
+                                                          : 0;
+    return {inset_.left + x, inset_.top, 2, std::ceil(font_.lineHeight())};
+}
+
+size_t TextView::offsetAt(ipr::Point point) const {
+    const auto &lines = layout();
+    const auto hit =
+        lines ? lines->typesetLayout().hitTest({point.x - inset_.left, point.y - inset_.top}) : std::nullopt;
+    return hit ? std::min(hit->utf16Offset, lineEnd(hit->lineIndex)) : 0;
+}
+
+void TextView::revealRange(TextRange range) {
+    const size_t length = editor_->text().size();
+    const size_t start = std::min(length, range.location);
+    const size_t end = start + std::min(length - start, range.length);
+    const auto first = caretAt(start, !range.length && start == editor_->head() ? visualLine_ : std::nullopt);
+    const auto last = range.length ? caretAt(end) : first;
+    const double y = first.origin.y - inset_.top;
+    scrollRectToVisible({0, y, 0, last.origin.y + last.size.height + inset_.bottom - y});
+}
+
+// Reuse the visible bands even when a selection spans many pages.
+void TextView::drawRange(TextRange range, bool marked) {
+    auto &bands = marked ? markedRects_ : selectionRects_;
+    size_t used = 0;
+    if (range.length && layout_ && !layout_->lines().empty()) {
+        const auto &lines = layout_->lines();
+        const auto viewport = bounds();
+        const auto visible = std::lower_bound(
+            lines.begin(), lines.end(), viewport.origin.y - inset_.top, [](const auto &line, double y) {
+                return line.baseline.y + line.descent < y;
+            }
+        );
+        for (size_t i = std::max(lineAt(range.location), static_cast<size_t>(visible - lines.begin()));
+             i < lines.size();
+             ++i) {
+            const auto &line = lines[i];
+            if (line.location >= range.end() ||
+                inset_.top + line.baseline.y - line.ascent > viewport.origin.y + viewport.size.height) {
+                break;
+            }
+            auto first = caretAt(std::max(range.location, line.location), i);
+            const auto last = caretAt(std::min(range.end(), lineEnd(i)), i);
+            const bool continues = range.end() > lineEnd(i);
+            const double x = std::min(first.origin.x, last.origin.x);
+            const double width = std::abs(last.origin.x - first.origin.x) + (continues ? 3 : 0);
+            if (used == bands.size()) {
+                auto band = std::make_shared<View>();
+                band->setUserInteractionEnabled(false);
+                insertSubview(band, 0);
+                bands.push_back(band);
+            }
+            const auto &band = bands[used++];
+            band->setHidden(false);
+            band->setBackgroundColor(marked ? tintColor() : tintColor().withAlphaComponent(0.2f));
+            band->setFrame(
+                {x,
+                 first.origin.y + (marked ? first.size.height - 1 : 0),
+                 width,
+                 marked ? 1 : first.size.height}
+            );
+        }
+    }
+    for (; used < bands.size(); ++used) {
+        bands[used]->setHidden(true);
+    }
+}
+
+void TextView::layoutSubviews() {
+    if (!selection_) {
+        addSubview(textView_);
+        addSubview(caret_);
+        menuDelegate_ = std::make_shared<detail::TextEditMenu<TextView>>(
+            std::static_pointer_cast<TextView>(shared_from_this())
+        );
+        addInteraction(std::make_shared<detail::SecondaryClickMenuInteraction>(menuDelegate_));
+        selection_ = std::make_shared<detail::TextSelection>(
+            *editor_,
+            [this](size_t offset) { return caretAt(offset); },
+            [this](ipr::Point point) { return offsetAt(point); },
+            [this] { selectionDidChange(); }
+        );
+        selection_->install(shared_from_this());
+    }
+    if (layoutWidth_ != bounds().size.width - inset_.left - inset_.right) {
+        visualLine_.reset();
+    }
+    const auto &lines = layout();
+    const double h = height(lines, font_);
+    const ipr::Size size{layoutWidth_, h};
+    textView_->setFrame({inset_.left, inset_.top, size.width, h});
+    if (drawn_ != lines) {
+        drawn_ = lines;
+        const auto image = lines ? lines->image(size, traitCollection().displayScale) : nullptr;
+        textView_->layer()->setContent(image ? image->makeContent() : nullptr);
+    }
+    setContentSize({bounds().size.width, h + inset_.top + inset_.bottom});
+    ScrollView::layoutSubviews();
+    if (rangeToReveal_) {
+        const auto range = *rangeToReveal_;
+        rangeToReveal_.reset();
+        revealRange(range);
+    }
+    const bool focused = isFirstResponder() || showsMenu_;
+    caret_->setHidden(!editing_ || editor_->selection().length);
+    caret_->setBackgroundColor(tintColor());
+    caret_->setFrame(caretAt(editor_->head(), visualLine_));
+    drawRange(focused ? editor_->selection() : TextRange{}, false);
+    drawRange(editor_->markedRange().value_or(TextRange{}), true);
+    selection_->layout();
+}
+
+void TextView::traitCollectionDidChange(const TraitCollection &previous) {
+    ScrollView::traitCollectionDidChange(previous);
+    invalidateTextLayout();
+}
+
+void TextView::tintColorDidChange() {
+    ScrollView::tintColorDidChange();
+    setNeedsLayout();
+}
+} // namespace uiui
