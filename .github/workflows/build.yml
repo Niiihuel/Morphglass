@@ -1,0 +1,126 @@
+# Created by niihuel on 2026/12/25.
+# Copyright (c) 2026 ktiays. All rights reserved.
+
+# Builds every platform, and runs what a hosted runner can run. Each build fetches IPR with the
+# patches in Patches/IPR.
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    # Ubuntu's SDL is older than the 3.4 the desktop host needs. Mesa's software driver lets the
+    # host's test draw without a GPU. The text tests need a font for every character they set: the
+    # box Pango draws for a missing one is not the same to the pixel in every region.
+    container: archlinux:latest
+    steps:
+      - name: Install the dependencies
+        run: >
+          pacman -Syu --noconfirm --needed git cmake ninja clang python pkgconf sdl3 pango shaderc
+          vulkan-headers vulkan-icd-loader vulkan-swrast adwaita-fonts noto-fonts
+          noto-fonts-cjk noto-fonts-emoji
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          cmake -G Ninja -S . -B .build/linux -DCMAKE_BUILD_TYPE=Release -DUIUI_BUILD_SDL=ON \
+              -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          cmake --build .build/linux
+      - name: Test
+        run: ctest --test-dir .build/linux --output-on-failure -j 4
+
+  windows:
+    name: Windows (core)
+    runs-on: windows-latest
+    # Without text, images or a window until stage 3 of Documentation/Roadmap.md.
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          cmake -S . -B .build/windows -T ClangCL
+          cmake --build .build/windows --config Release --parallel
+      - name: Test
+        run: ctest --test-dir .build/windows -C Release --output-on-failure -j 4
+
+  apple:
+    name: macOS and iOS
+    # The project's format is Xcode 27's.
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the Metal toolchain
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - name: Build and test on macOS
+        run: |
+          cmake -S . -B .build/macos -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
+          cmake --build .build/macos --parallel
+          ctest --test-dir .build/macos --output-on-failure -j 3
+      - name: Build the macOS gallery
+        if: ${{ !cancelled() }}
+        run: >
+          xcodebuild -quiet -project KitGallery/Darwin/KitGallery.xcodeproj -scheme KitGallery
+          -configuration Release -derivedDataPath .build/KitGallery CODE_SIGNING_ALLOWED=NO build
+      - name: Build the iOS gallery
+        id: ios
+        if: ${{ !cancelled() }}
+        run: >
+          xcodebuild -quiet -project KitGallery/Darwin/KitGallery.xcodeproj -scheme KitGalleryIOS
+          -configuration Release -derivedDataPath .build/KitGalleryIOS
+          -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+      - name: Open the iOS gallery in the simulator
+        if: ${{ !cancelled() && steps.ios.outcome == 'success' }}
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 'iPhone 17 (' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" .build/KitGalleryIOS/Build/Products/Release-iphonesimulator/*.app
+          mkdir -p .build/captures
+          for page in "Route Picker" "Text Field" "Button"; do
+              xcrun simctl launch --terminate-running-process "$device" me.ktiays.KitGalleryIOS -component "$page"
+              sleep 10
+              xcrun simctl io "$device" screenshot ".build/captures/$page.png"
+          done
+          # An application that crashed is no longer among the simulator's processes.
+          xcrun simctl spawn "$device" launchctl list | grep me.ktiays.KitGalleryIOS
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.ios.outcome == 'success' }}
+        with:
+          name: ios-captures
+          path: .build/captures
+          include-hidden-files: true
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The Android plugin this project names is older than Gradle 9 and Java 25, the runner's.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.14.3'
+      - name: Build
+        working-directory: KitGallery/Android
+        run: JAVA_HOME="$JAVA_HOME_21_X64" gradle --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-gallery
+          path: KitGallery/Android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: python3 script/web/build.py --backend both
