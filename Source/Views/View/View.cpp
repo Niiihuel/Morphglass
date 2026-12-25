@@ -521,11 +521,14 @@ EdgeInsets View::safeAreaInsets(const EdgeInsets *superviewInsets) const {
         const auto position = centerForLayoutInsets();
         const double x = position.x - size.width * anchor.x - container.origin.x;
         const double y = position.y - size.height * anchor.y - container.origin.y;
+        // An animated size may go below zero.
+        const double width = std::max(0.0, size.width);
+        const double height = std::max(0.0, size.height);
         return EdgeInsets{
-            std::clamp(inherited.top - y, 0.0, size.height),
-            std::clamp(inherited.left - x, 0.0, size.width),
-            std::clamp(y + size.height - container.size.height + inherited.bottom, 0.0, size.height),
-            std::clamp(x + size.width - container.size.width + inherited.right, 0.0, size.width)
+            std::clamp(inherited.top - y, 0.0, height),
+            std::clamp(inherited.left - x, 0.0, width),
+            std::clamp(y + size.height - container.size.height + inherited.bottom, 0.0, height),
+            std::clamp(x + size.width - container.size.width + inherited.right, 0.0, width)
         };
     };
     if (auto parent = superview()) {

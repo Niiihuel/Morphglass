@@ -25,7 +25,15 @@ class ItemView : public Control {
         return selectedTemplate_;
     }
 
+    // The image without the title, over which the selected template fades as the bar minimizes.
+    std::shared_ptr<ipr::Layer> minimizedTemplate() const {
+        return minimizedTemplate_;
+    }
+
     void setLift(double lift);
+
+    // The image of the selected item goes to the middle of the platter as the bar minimizes.
+    void setMinimization(double progress, ipr::Size platter);
 
     protected:
     void layoutSubviews() override;
@@ -37,6 +45,9 @@ class ItemView : public Control {
     private:
     std::shared_ptr<ipr::Layer> normalTemplate_;
     std::shared_ptr<ipr::Layer> selectedTemplate_;
+    std::shared_ptr<ipr::Layer> minimizedTemplate_ = std::make_shared<ipr::Layer>();
+    double minimization_ = 0;
+    ipr::Size platter_;
     std::string title_;
     ipr::Size titleSize_;
     double titleScale_ = 0;

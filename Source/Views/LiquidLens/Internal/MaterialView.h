@@ -43,6 +43,8 @@ class MaterialView : public View {
     // When unset, a solid resting fill uses the default control foreground color.
     void setRestingBackgroundColor(std::optional<uiui::Color> color);
 
+    void setRestingOpacity(double opacity);
+
     void setRestingShadow(std::optional<LiquidLensRestingShadow> shadow);
 
     /// How many times each dependency group of `update` was applied. `update` compares its inputs

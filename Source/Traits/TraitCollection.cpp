@@ -65,6 +65,9 @@ TraitCollection TraitCollection::applying(const TraitCollection &overrides) cons
     if (overrides.suggestedMonochromaticTreatment) {
         result.suggestedMonochromaticTreatment = overrides.suggestedMonochromaticTreatment;
     }
+    if (overrides.tabAccessoryEnvironment) {
+        result.tabAccessoryEnvironment = overrides.tabAccessoryEnvironment;
+    }
     if (overrides.splitViewControllerContext) {
         result.splitViewControllerContext = overrides.splitViewControllerContext;
     }

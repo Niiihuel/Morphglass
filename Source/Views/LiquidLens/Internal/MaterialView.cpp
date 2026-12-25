@@ -55,6 +55,7 @@ struct MaterialView::Storage {
     std::vector<std::shared_ptr<SDFLayer>> lensFields_;
     std::optional<Size> restingSize_;
     std::optional<uiui::Color> restingBackgroundColor_;
+    double restingOpacity_ = 1;
     std::optional<LiquidLensRestingShadow> restingShadow_;
 
     // Last applied inputs of each `update` group; `nullopt` marks the group dirty. Setters that
@@ -77,6 +78,7 @@ struct MaterialView::Storage {
 
     struct RestingInputs {
         double lift;
+        double opacity;
         bool small;
         bool solid;
         Color color;
@@ -357,6 +359,10 @@ void MaterialView::setRestingBackgroundColor(std::optional<uiui::Color> color) {
     storage_->appliedResting_.reset();
 }
 
+void MaterialView::setRestingOpacity(double opacity) {
+    storage_->restingOpacity_ = opacity;
+}
+
 void MaterialView::setRestingShadow(std::optional<LiquidLensRestingShadow> shadow) {
     storage_->restingShadow_ = std::move(shadow);
     storage_->appliedResting_.reset();
@@ -476,10 +482,8 @@ ColorMatrix MaterialView::currentColorMatrixValue() const {
         const float g = lumaDiff * lumaGreen;
         const float b = lumaDiff * lumaBlue;
         return ColorMatrix{
-            chromaGain + r, g,              b,              0.0f, bias,
-            r,              chromaGain + g, b,              0.0f, bias,
-            r,              g,              chromaGain + b, 0.0f, bias,
-            0.0f,           0.0f,           0.0f,           1.0f, 0.0f,
+            chromaGain + r, g,    b,    0.0f, bias, r,    chromaGain + g, b,    0.0f, bias, r, g,
+            chromaGain + b, 0.0f, bias, 0.0f, 0.0f, 0.0f, 1.0f,           0.0f,
         };
     };
     const bool dark = traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark;
@@ -499,11 +503,21 @@ void MaterialView::applyResting(double lift, bool small) {
     const Size shadowOffset = hasShadow ? s.restingShadow_->offset : Size{};
     const auto style = traitCollection().userInterfaceStyle;
     const Storage::RestingInputs resting{
-        lift, small, solid, fill, hasShadow, shadowColor, shadowOpacity, shadowRadius, shadowOffset, style
+        lift,
+        s.restingOpacity_,
+        small,
+        solid,
+        fill,
+        hasShadow,
+        shadowColor,
+        shadowOpacity,
+        shadowRadius,
+        shadowOffset,
+        style
     };
     if (s.appliedResting_ != resting) {
         s.restingMatrix_->setColorMatrix(currentColorMatrixValue());
-        const double restingOpacity = 1 - lift < 1.0 / 512 ? 0 : 1 - lift;
+        const double restingOpacity = 1 - lift < 1.0 / 512 ? 0 : (1 - lift) * s.restingOpacity_;
         s.resting_->setOpacity(solid ? 0 : restingOpacity);
         if (s.restingFillColor_ != fill) {
             s.restingFillContent_->setContent(solidContent(fill));

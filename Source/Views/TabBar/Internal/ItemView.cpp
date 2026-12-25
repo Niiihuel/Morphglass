@@ -21,12 +21,15 @@ ItemView::ItemView(const TabBarItem &item)
     }
     selectedTemplate_->setName("TabBarItemSelectedTemplate");
     selectedTemplate_->setContent(item.selectedContent ? item.selectedContent : item.content);
+    minimizedTemplate_->setName("TabBarItemMinimizedTemplate");
+    minimizedTemplate_->setContent(item.minimizedContent);
     stateDidChange();
 }
 
 ItemView::~ItemView() {
     normalTemplate_->removeFromSuperlayer();
     selectedTemplate_->removeFromSuperlayer();
+    minimizedTemplate_->removeFromSuperlayer();
 }
 
 void ItemView::layoutSubviews() {
@@ -59,8 +62,15 @@ void ItemView::layoutSubviews() {
         }
     }
     const auto position = center();
-    const ipr::Rect rect{position.x - size.width / 2, position.y - size.height / 2, size.width, size.height};
+    ipr::Rect rect{position.x - size.width / 2, position.y - size.height / 2, size.width, size.height};
     setGeometry(normalTemplate_, rect);
+    if (isSelected()) {
+        // The middle of the image, above the title.
+        const double image = minimizedTemplate_->content() ? 20 : size.height / 2;
+        rect.origin.x = std::lerp(rect.origin.x, (platter_.width - size.width) / 2, minimization_);
+        rect.origin.y = std::lerp(rect.origin.y, platter_.height / 2 - image, minimization_);
+        setGeometry(minimizedTemplate_, {rect.origin.x, rect.origin.y + image - 27, 94, 54});
+    }
     setGeometry(selectedTemplate_, rect);
 }
 
@@ -74,8 +84,20 @@ void ItemView::traitCollectionDidChange(const TraitCollection &previous) {
 }
 
 void ItemView::stateDidChange() {
-    normalTemplate_->setOpacity(isEnabled() ? 1 : 0.35);
-    selectedTemplate_->setOpacity(isEnabled() ? 1 : 0.35);
+    const double enabled = isEnabled() ? 1 : 0.35;
+    // The others are gone by the time the platter reaches half its way.
+    const double others = std::clamp(1 - 2 * minimization_, 0.0, 1.0);
+    const bool hasImage = minimizedTemplate_->content() != nullptr;
+    const double minimized = isSelected() && hasImage ? std::clamp(minimization_, 0.0, 1.0) : 0;
+    normalTemplate_->setOpacity(enabled * others);
+    selectedTemplate_->setOpacity(enabled * (isSelected() ? 1 - minimized : others));
+    minimizedTemplate_->setOpacity(minimized);
+}
+
+void ItemView::setMinimization(double progress, ipr::Size platter) {
+    minimization_ = progress;
+    platter_ = platter;
+    stateDidChange();
 }
 
 void ItemView::setLift(double lift) {

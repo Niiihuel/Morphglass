@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/TextField/TextField.h"
+#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Source/Text/TextEditing/TextEditMenu.h"
 #include "Source/Text/TextEditing/TextSelection.h"
@@ -201,7 +202,8 @@ void TextField::setSelectedTextRange(TextRange range) {
 }
 
 ipr::Rect TextField::textRect() const {
-    const auto size = bounds().size;
+    // It is laid out during animations of its size, so it goes by where they end.
+    const auto size = detail::ViewAnimationState::finalBounds(*this).size;
     const double inset = borderStyle_ == TextFieldBorderStyle::RoundedRect ? roundedRectInset : 0;
     const double left = widthOf(leftView_, leftViewMode_);
     const double right = widthOf(rightView_, rightViewMode_);
@@ -550,7 +552,7 @@ void TextField::layoutSubviews() {
         );
         selection_->install(shared_from_this());
     }
-    const auto size = bounds().size;
+    const auto size = detail::ViewAnimationState::finalBounds(*this).size;
     const auto area = textRect();
     const double scale = std::max(1.0, traitCollection().displayScale);
     const double line = 1 / scale;
@@ -588,7 +590,20 @@ void TextField::layoutSubviews() {
     );
     clipView_->setFrame(area);
     placeholderLabel_->setHidden(!empty);
-    placeholderLabel_->setFrame({0, 0, area.size.width, area.size.height});
+    // As wide as its text, which would stretch while a field with another width is animated.
+    const double wanted = std::ceil(placeholderLabel_->sizeThatFits({unlimited, unlimited}).width);
+    const double shown =
+        wanted <= area.size.width || area.size.width < clearButtonSide ? wanted : area.size.width;
+    const bool right =
+        textAlignment_ == TextAlignment::Right || (textAlignment_ == TextAlignment::Natural && mirrored);
+    placeholderLabel_->setFrame(
+        {textAlignment_ == TextAlignment::Center ? (area.size.width - shown) / 2
+         : right                                 ? area.size.width - shown
+                                                 : 0,
+         0,
+         shown,
+         area.size.height}
+    );
 
     const auto &lines = layout();
     const double width =
@@ -597,8 +612,6 @@ void TextField::layoutSubviews() {
     const double caret = positionOf(editor_->head());
     const bool fits = width <= room;
     if (fits) {
-        const bool right =
-            textAlignment_ == TextAlignment::Right || (textAlignment_ == TextAlignment::Natural && mirrored);
         textOrigin_ = right ? room - width : textAlignment_ == TextAlignment::Center ? (room - width) / 2 : 0;
     } else if (!editing_) {
         textOrigin_ = 0;

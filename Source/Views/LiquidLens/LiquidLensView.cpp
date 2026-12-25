@@ -41,6 +41,7 @@ class FlexDelegate final : public FlexInteractionDelegate {
 struct LiquidLensView::Storage {
     LiquidLensStyle style_;
     std::optional<Color> restingBackgroundColor_;
+    double restingOpacity_ = 1;
     std::optional<LiquidLensRestingShadow> restingShadow_;
     std::shared_ptr<detail::liquidLens::MaterialView> material_;
     std::shared_ptr<FlexInteraction> flex_ = std::make_shared<FlexInteraction>();
@@ -95,6 +96,7 @@ void LiquidLensView::ensureMaterial() {
     s.material_ = std::make_shared<detail::liquidLens::MaterialView>();
     s.material_->setSelectedContent(s.content_.lock());
     s.material_->setRestingBackgroundColor(s.restingBackgroundColor_);
+    s.material_->setRestingOpacity(s.restingOpacity_);
     s.material_->setRestingShadow(s.restingShadow_);
     addPrivateSubview(s.material_);
     std::weak_ptr<LiquidLensView> weak = std::static_pointer_cast<LiquidLensView>(shared_from_this());
@@ -359,6 +361,17 @@ void LiquidLensView::setRestingBackgroundColor(std::optional<Color> color) {
 // The color set, not the resolved default.
 std::optional<Color> LiquidLensView::restingBackgroundColor() const {
     return storage_->restingBackgroundColor_;
+}
+
+void LiquidLensView::setRestingOpacity(double opacity) {
+    if (storage_->restingOpacity_ == opacity) {
+        return;
+    }
+    storage_->restingOpacity_ = opacity;
+    if (storage_->material_) {
+        storage_->material_->setRestingOpacity(opacity);
+        updateMaterial();
+    }
 }
 
 void LiquidLensView::setRestingShadow(std::optional<LiquidLensRestingShadow> shadow) {

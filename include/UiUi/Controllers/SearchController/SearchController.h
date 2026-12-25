@@ -97,6 +97,7 @@ class SearchController : public ViewController {
 
     private:
     friend class NavigationController;
+    friend class TabBarController;
     class Dimming;
 
     void install(std::shared_ptr<ViewController> results);

@@ -61,6 +61,9 @@ enum class MonochromaticTreatment { None = 0, TintColor = 1, VibrantColorMatrix 
 // columns are not modeled.
 enum class SplitViewControllerContext { None = 0, Primary = 1, Secondary = 4 };
 
+// Where a tab bar's bottom accessory is: in a row of its own above the bar, or beside the minimized bar.
+enum class TabAccessoryEnvironment { None, Regular, Inline };
+
 // Returns whether `category` is one of the larger accessibility content size categories.
 bool isAccessibilityCategory(ContentSizeCategory category);
 
@@ -86,6 +89,8 @@ struct TraitCollection {
     std::optional<MonochromaticTreatment> suggestedMonochromaticTreatment;
     // Unset outside a split view controller; a collapsed split view sets None.
     std::optional<SplitViewControllerContext> splitViewControllerContext;
+    // Unset outside a tab bar's accessory.
+    std::optional<TabAccessoryEnvironment> tabAccessoryEnvironment;
 
     // The specified traits of `overrides` replace this collection's values.
     TraitCollection applying(const TraitCollection &overrides) const;

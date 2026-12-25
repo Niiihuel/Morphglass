@@ -94,6 +94,7 @@ void ContentView::setItems(const std::vector<TabBarItem> &items) {
     for (const auto &item : s.items_) {
         item->normalTemplate()->removeFromSuperlayer();
         item->selectedTemplate()->removeFromSuperlayer();
+        item->minimizedTemplate()->removeFromSuperlayer();
         item->removeFromSuperview();
     }
     s.items_.clear();
@@ -103,6 +104,7 @@ void ContentView::setItems(const std::vector<TabBarItem> &items) {
         addSubview(view);
         s.normalMask_->addSublayer(view->normalTemplate());
         s.selectedMask_->addSublayer(view->selectedTemplate());
+        s.selectedMask_->addSublayer(view->minimizedTemplate());
         s.items_.push_back(view);
     }
 }
@@ -128,8 +130,9 @@ void ContentView::layoutSubviews() {
     }
 }
 
-void ContentView::layoutItems(const std::vector<Rect> &frames) {
+void ContentView::layoutItems(const std::vector<Rect> &frames, double minimization) {
     for (size_t i = 0; i < frames.size(); ++i) {
+        storage_->items_[i]->setMinimization(minimization, bounds().size);
         storage_->items_[i]->setFrame(frames[i]);
         storage_->items_[i]->setNeedsLayout();
     }

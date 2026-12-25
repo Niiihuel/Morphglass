@@ -12,6 +12,21 @@
 namespace uiui {
 class TabBarController;
 class VisualEffectView;
+class Button;
+class ScrollView;
+class ScrollViewDelegate;
+class SearchController;
+class SearchTab;
+
+// When the bar gives its room to the content.
+enum class TabBarMinimizeBehavior {
+    // The system's choice, which is not to.
+    Automatic,
+    Never,
+    OnScrollDown,
+    // For content that starts at its end.
+    OnScrollUp
+};
 
 class TabBarControllerDelegate {
     public:
@@ -76,6 +91,12 @@ class TabBarController : public ViewController, public TabBarDelegate {
 
     void setTabBarHidden(bool hidden, bool animated = false);
 
+    TabBarMinimizeBehavior tabBarMinimizeBehavior() const {
+        return minimizeBehavior_;
+    }
+
+    void setTabBarMinimizeBehavior(TabBarMinimizeBehavior behavior);
+
     const std::shared_ptr<TabAccessory> &bottomAccessory() const {
         return accessory_;
     }
@@ -96,6 +117,8 @@ class TabBarController : public ViewController, public TabBarDelegate {
 
     void didSelectItem(TabBar &bar, size_t index) override;
 
+    void didSelectMinimizedBar(TabBar &bar) override;
+
     protected:
     void loadView() override;
 
@@ -109,9 +132,34 @@ class TabBarController : public ViewController, public TabBarDelegate {
 
     private:
     friend class Tab;
+    friend class NavigationController;
+    class ScrollObserver;
 
     // The tabs with an item, in the bar's order.
+    // The tabs in the bar's platter, which are not all with a search tab.
     std::vector<std::shared_ptr<Tab>> visibleTabs() const;
+
+    std::shared_ptr<SearchTab> searchTab() const;
+
+    // Whether the selected tab's search has its place in the bar, and not under the navigation bar.
+    bool hostsSearch(const ViewController &controller) const;
+
+    void updateSearch();
+
+    void updateSearchButton();
+
+    // Follows the scroll view of the page that shows.
+    void updateScrollObserver();
+
+    void pageDidScroll(ScrollView &scrollView);
+
+    void updateMinimized();
+
+    void updateAccessoryEnvironment();
+
+    void layoutSearchResults();
+
+    void choose(const std::shared_ptr<Tab> &tab);
 
     void tabsChanged();
 
@@ -137,6 +185,19 @@ class TabBarController : public ViewController, public TabBarDelegate {
     std::shared_ptr<TabAccessory> accessory_;
     std::shared_ptr<VisualEffectView> accessoryView_;
     std::weak_ptr<TabBarControllerDelegate> delegate_;
+    std::shared_ptr<Button> searchButton_;
+    std::shared_ptr<SearchController> search_;
+    // The tab that the search came from.
+    std::weak_ptr<Tab> tabBeforeSearch_;
+    std::shared_ptr<ScrollViewDelegate> scrollObserver_;
+    std::weak_ptr<ScrollView> observedScrollView_;
+    // The offset the direction of a scroll is measured from.
+    double scrollTurn_ = 0;
+    bool scrollsDown_ = false;
+    bool searching_ = false;
+    // The accessory joins the row of a bar that a scroll minimized, and not that of a search.
+    bool accessoryInline_ = false;
+    TabBarMinimizeBehavior minimizeBehavior_ = TabBarMinimizeBehavior::Automatic;
     bool barHidden_ = false;
 };
 } // namespace uiui

@@ -115,6 +115,7 @@ class NavigationItem {
     friend class NavigationBar;
     friend class NavigationBarContentView;
     friend class NavigationController;
+    friend class TabBarController;
     void observe(const std::shared_ptr<View> &view);
 
     void invalidate();

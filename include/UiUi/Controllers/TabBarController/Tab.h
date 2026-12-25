@@ -77,4 +77,28 @@ class Tab {
     bool enabled_ = true;
     bool hidden_ = false;
 };
+
+// The tab of an app's search. It stands apart from the others, at the bar's trailing edge, and when it is
+// selected the others make room for the search of its controller's navigation item.
+class SearchTab : public Tab {
+    public:
+    explicit SearchTab(
+        ViewControllerProvider provider,
+        std::string title = "Search",
+        std::shared_ptr<const Image> image = nullptr,
+        std::string identifier = "search"
+    );
+
+    // Whether selecting the tab starts to edit its search.
+    bool automaticallyActivatesSearch() const {
+        return automaticallyActivatesSearch_;
+    }
+
+    void setAutomaticallyActivatesSearch(bool activates) {
+        automaticallyActivatesSearch_ = activates;
+    }
+
+    private:
+    bool automaticallyActivatesSearch_ = false;
+};
 } // namespace uiui

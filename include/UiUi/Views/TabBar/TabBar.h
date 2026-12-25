@@ -36,6 +36,8 @@ struct TabBarItem {
     // No value hides the badge. An empty value shows a dot.
     std::optional<std::string> badgeValue = std::nullopt;
     std::optional<Color> badgeColor = std::nullopt;
+    // The image alone, centered in the same template. The minimized bar shows it.
+    std::shared_ptr<ipr::LayerContent> minimizedContent = nullptr;
 };
 
 class TabBarDelegate {
@@ -47,6 +49,9 @@ class TabBarDelegate {
     }
 
     virtual void didSelectItem(TabBar &, size_t) {}
+
+    // A tap on the minimized bar.
+    virtual void didSelectMinimizedBar(TabBar &) {}
 };
 
 class TabBar : public View {
@@ -113,6 +118,25 @@ class TabBar : public View {
 
     std::shared_ptr<View> itemPlatterView() const;
 
+    // The diameter of a minimized bar.
+    static constexpr double minimizedHeight = 44;
+
+    // A minimized bar is a circle at its leading edge with the image of the selected item.
+    bool isMinimized() const {
+        return minimized_;
+    }
+
+    void setMinimized(bool minimized, bool animated = false);
+
+    // From 0, at its full size, to 1. It goes past both while it springs.
+    double minimizationProgress() const {
+        return minimization_.value();
+    }
+
+    void setMinimizationChanged(std::function<void()> callback) {
+        minimizationChanged_ = std::move(callback);
+    }
+
     ipr::Size sizeThatFits(ipr::Size availableSize) const override;
 
     bool pointInside(ipr::Point point) const override;
@@ -165,6 +189,9 @@ class TabBar : public View {
     // the selection target are positioned in these layout coordinates.
     ipr::Rect platterFrame() const;
 
+    // The platter's frame at its full size.
+    ipr::Rect expandedPlatterFrame() const;
+
     // A location in the item platter's coordinates, which undo its Flex transform, in the bar's
     // layout coordinates. Touches are read there, so the lens follows the contact on the
     // transformed platter.
@@ -190,6 +217,10 @@ class TabBar : public View {
     uint64_t itemsRevision_ = 0;
     ipr::Rect layoutBounds_;
     SpringState position_{0.0, Spring::fromResponse(0.4, 0.85)};
+    SpringState minimization_{0.0, Spring::fromResponse(0.45, 0.85)};
+    std::function<void()> minimizationChanged_;
+    std::optional<double> minimizationTime_;
+    bool minimized_ = false;
     double selectionInitialX_ = 0;
     double selectionAnchor_ = 0.5;
     bool shouldReselect_ = false;

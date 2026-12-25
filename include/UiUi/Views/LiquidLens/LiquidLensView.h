@@ -81,6 +81,9 @@ class LiquidLensView : public View {
 
     std::optional<Color> restingBackgroundColor() const;
 
+    // Of the material the lens rests as. Its content and the lifted lens stay as they are.
+    void setRestingOpacity(double opacity);
+
     void setRestingShadow(std::optional<LiquidLensRestingShadow> shadow);
 
     std::optional<LiquidLensRestingShadow> restingShadow() const;

@@ -24,6 +24,17 @@ Tab::Tab(
 
 Tab::~Tab() = default;
 
+SearchTab::SearchTab(
+    ViewControllerProvider provider,
+    std::string title,
+    std::shared_ptr<const Image> image,
+    std::string identifier
+)
+    : Tab(std::move(title),
+          image ? std::move(image) : Image::systemNamed("magnifyingglass"),
+          std::move(identifier),
+          std::move(provider)) {}
+
 void Tab::setTitle(std::string title) {
     if (title != title_) {
         title_ = std::move(title);

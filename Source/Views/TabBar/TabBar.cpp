@@ -208,6 +208,17 @@ ipr::Rect TabBar::platterFrame() const {
     return {origin.x, origin.y, platter->bounds().size.width, platter->bounds().size.height};
 }
 
+ipr::Rect TabBar::expandedPlatterFrame() const {
+    const auto barBounds = bounds();
+    if (traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Phone) {
+        return barBounds;
+    }
+    // Default floating configuration has 21 pt outer margins.
+    const double available = std::max(0.0, barBounds.size.width - 42);
+    const double width = items_.size() > 3 ? available : std::min(available, 16 + 86.0 * items_.size());
+    return {barBounds.origin.x + (barBounds.size.width - width) / 2, barBounds.origin.y, width, 62};
+}
+
 ipr::Point TabBar::layoutLocation(ipr::Point platterLocation) const {
     const auto origin = platterFrame().origin;
     return {platterLocation.x + origin.x, platterLocation.y + origin.y};
@@ -237,7 +248,7 @@ double TabBar::itemWidth() const {
     if (items_.empty()) {
         return 0;
     }
-    const double width = platterFrame().size.width;
+    const double width = expandedPlatterFrame().size.width;
     if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone && items_.size() > 3) {
         const double inset = items_.size() > 4 ? 15 : 24;
         const double contentOutset = inset - 4;
@@ -256,7 +267,7 @@ double TabBar::itemCenter(size_t index) const {
     const bool reverse = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     const double position =
         reverse ? static_cast<double>(items_.size() - 1 - index) : static_cast<double>(index);
-    const auto platter = platterFrame();
+    const auto platter = expandedPlatterFrame();
     if (items_.size() > 1 && traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone) {
         const double width = itemWidth();
         const double spacing = (platter.size.width - 8 - width) / (items_.size() - 1);
@@ -315,13 +326,19 @@ std::optional<size_t> TabBar::previewIndex() const {
 void TabBar::layoutSubviews() {
     ensureSubviews();
     const auto barBounds = bounds();
-    ipr::Rect frame = barBounds;
-    if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone) {
-        // Default floating configuration has 21 pt outer margins.
-        const double available = std::max(0.0, barBounds.size.width - 42);
-        const double width = items_.size() > 3 ? available : std::min(available, 16 + 86.0 * items_.size());
-        frame = {barBounds.origin.x + (barBounds.size.width - width) / 2, barBounds.origin.y, width, 62};
-    }
+    const auto expanded = expandedPlatterFrame();
+    const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    const double minimization = minimization_.value();
+    // The platter closes towards its leading edge and its bottom.
+    const double platterWidth = std::max(0.0, std::lerp(expanded.size.width, minimizedHeight, minimization));
+    const double platterHeight =
+        std::max(0.0, std::lerp(expanded.size.height, minimizedHeight, minimization));
+    const ipr::Rect frame{
+        expanded.origin.x + (rtl ? expanded.size.width - platterWidth : 0),
+        expanded.origin.y + expanded.size.height - platterHeight,
+        platterWidth,
+        platterHeight
+    };
     itemPlatterView_->setFrame(frame);
     const auto rect = itemPlatterView_->bounds();
     itemPlatterView_->layer()->setCornerRadius(std::min(rect.size.width, rect.size.height) / 2);
@@ -335,7 +352,10 @@ void TabBar::layoutSubviews() {
     std::vector<ipr::Rect> frames;
     for (size_t i = 0; i < buttons_.size(); ++i) {
         const ipr::Rect local{
-            itemCenter(i) - frame.origin.x - width / 2, 4, width, std::max(0.0, rect.size.height - 8)
+            itemCenter(i) - frame.origin.x - width / 2,
+            expanded.origin.y - frame.origin.y + 4,
+            width,
+            std::max(0.0, expanded.size.height - 8)
         };
         frames.push_back(local);
         if (const auto &badge = badges_[i]) {
@@ -346,18 +366,19 @@ void TabBar::layoutSubviews() {
                     : std::clamp(
                           std::ceil(badge->sizeThatFits({0, 0}).width) + 9, h, std::max(h, width * 0.62)
                       );
-            const bool rtl =
-                effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
             const double center = local.origin.x + width / 2;
             const double offset = std::clamp(width / 2 - w / 2 - 3, 0.0, 10 + w / 2);
             badge->layer()->setCornerRadius(h / 2);
-            badge->setFrame({std::round(center + (rtl ? -offset : offset) - w / 2), 15 - h / 2, w, h});
+            badge->setFrame(
+                {std::round(center + (rtl ? -offset : offset) - w / 2), local.origin.y + 11 - h / 2, w, h}
+            );
+            badge->setAlpha((items_[i].enabled ? 1 : 0.35) * std::clamp(1 - 2 * minimization, 0.0, 1.0));
         }
     }
-    contentView_->layoutItems(frames);
-    if (!configured_ || layoutBounds_ != frame) {
+    contentView_->layoutItems(frames, minimization);
+    if (!configured_ || layoutBounds_ != expanded) {
         configured_ = true;
-        layoutBounds_ = frame;
+        layoutBounds_ = expanded;
         cancelSelection(false);
         position_.setTarget(selectedIndex_ ? itemCenter(*selectedIndex_) : 0);
         resetMotion();
@@ -429,6 +450,9 @@ bool TabBar::acceptsTouch(const Touch &touch) const {
     if (!point || !pointInside(*point)) {
         return false;
     }
+    if (minimized_) {
+        return true;
+    }
     const auto index = itemAtPosition(point->x);
     return index && items_[*index].enabled;
 }
@@ -473,6 +497,14 @@ void TabBar::handleSelection(ContinuousSelectionGestureRecognizer &recognizer) {
     const auto point = local ? std::optional(layoutLocation(*local)) : std::nullopt;
     if (!point || !selectedIndex_) {
         cancelSelection(true);
+        return;
+    }
+    if (minimized_) {
+        if (state == GestureState::Ended && pointInside(*point)) {
+            if (const auto delegate = delegate_.lock()) {
+                delegate->didSelectMinimizedBar(*this);
+            }
+        }
         return;
     }
     if (state == GestureState::Began) {
@@ -547,12 +579,39 @@ void TabBar::updateMaterial() {
     if (!configured_ || !selectedIndex_) {
         return;
     }
-    const double height = std::max(0.0, itemPlatterView_->bounds().size.height - 8);
+    const auto platter = platterFrame();
+    const double height = std::max(0.0, platter.size.height - 8);
+    const double minimization = std::clamp(minimization_.value(), 0.0, 1.0);
+    const double width = std::lerp(itemWidth(), platter.size.width, minimization);
     selectionLensView_->setLensGeometry(
-        {position_.value() - platterFrame().origin.x, platterFrame().size.height / 2},
-        {itemWidth(), height},
-        {itemWidth() + 16, height + 16}
+        {std::lerp(position_.value() - platter.origin.x, platter.size.width / 2, minimization),
+         platter.size.height / 2},
+        {width, std::lerp(height, platter.size.height, minimization)},
+        {width + 16, height + 16}
     );
+    // The minimized bar's image needs no mark of its selection.
+    selectionLensView_->setRestingOpacity(1 - minimization);
+}
+
+void TabBar::setMinimized(bool minimized, bool animated) {
+    if (minimized == minimized_) {
+        return;
+    }
+    minimized_ = minimized;
+    cancelSelection(animated);
+    minimization_.setTarget(minimized ? 1 : 0);
+    if (!animated || !window()) {
+        minimization_.snap(minimization_.target());
+        setNeedsLayout();
+        if (minimizationChanged_) {
+            minimizationChanged_();
+        }
+        return;
+    }
+    minimizationTime_.reset();
+    // The glow keeps the shape that the platter had when it was touched.
+    flexInteraction_->setGlowEnabled(false);
+    setNeedsAnimationUpdate();
 }
 
 void TabBar::synchronizeLensContent() {
@@ -570,9 +629,20 @@ FlexUpdate TabBar::flexOutput() const {
 }
 
 bool TabBar::advanceAnimations(double timestamp) {
+    bool minimizing = false;
+    if (minimization_.value() != minimization_.target()) {
+        const double elapsed = minimizationTime_ ? std::max(0.0, timestamp - *minimizationTime_) : 0;
+        minimizing = minimization_.advance(elapsed, SpringTolerance{0.001, 0.01});
+        minimizationTime_ = minimizing ? std::optional(timestamp) : std::nullopt;
+        flexInteraction_->setGlowEnabled(!minimizing);
+        setNeedsLayout();
+        if (minimizationChanged_) {
+            minimizationChanged_();
+        }
+    }
     if (!selectedIndex_ || !window()) {
         resetMotion();
-        return false;
+        return minimizing;
     }
     if (!animationTime_) {
         animationTime_ = timestamp;
@@ -584,8 +654,7 @@ bool TabBar::advanceAnimations(double timestamp) {
     animationTime_ = timestamp;
     const bool changed = selectionGesture_ && selectionGesture_->state() == GestureState::Changed;
     constexpr SpringTolerance tabTolerance{0.001, 0.001};
-    const bool moving =
-        position_.advance(dt, Spring::fromResponse(changed ? 0.2 : 0.4, 0.85), tabTolerance);
+    const bool moving = position_.advance(dt, Spring::fromResponse(changed ? 0.2 : 0.4, 0.85), tabTolerance);
     if (releaseLensWhenNearTarget_) {
         requestLensRelease();
     }
@@ -594,6 +663,6 @@ bool TabBar::advanceAnimations(double timestamp) {
         animationTime_.reset();
     }
     updateMaterial();
-    return !settled;
+    return minimizing || !settled;
 }
 } // namespace uiui

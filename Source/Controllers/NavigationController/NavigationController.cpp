@@ -5,6 +5,7 @@
 
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/SearchController/SearchController.h"
+#include "UiUi/Controllers/TabBarController/TabBarController.h"
 #include "UiUi/Views/SearchBar/SearchBar.h"
 #include "UiUi/Views/Toolbar/Toolbar.h"
 #include "Source/Controllers/NavigationController/Internal/LargeTitleView.h"
@@ -246,7 +247,14 @@ double NavigationController::topBarsHeight(ipr::Size size) {
 
 void NavigationController::updateSearch() {
     const auto top = topViewController();
-    const auto next = top && !navigationBarHidden_ ? top->navigationItem()->searchController() : nullptr;
+    const auto tabs = tabBarController();
+    if (tabs) {
+        tabs->updateSearch();
+        tabs->updateScrollObserver();
+    }
+    // The search of a search tab is in the tab bar.
+    const bool own = top && !navigationBarHidden_ && !(tabs && tabs->hostsSearch(*top));
+    const auto next = own ? top->navigationItem()->searchController() : nullptr;
     if (top) {
         // Setting another search lays the controller's view out again.
         top->navigationItem()->observe(view());

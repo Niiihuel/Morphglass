@@ -5,8 +5,11 @@
 
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
+#include "UiUi/Controllers/SearchController/SearchController.h"
 #include "UiUi/Controllers/TabBarController/TabBarController.h"
+#include "UiUi/Views/NavigationItem/NavigationItem.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
+#include "UiUi/Views/SearchBar/SearchBar.h"
 #include <iostream>
 #include <vector>
 
@@ -163,6 +166,89 @@ void changesTabs() {
     }
     require(rejected, "Identifiers are unique");
 }
+
+void minimizesAsThePageScrolls() {
+    Stage stage;
+    const auto bar = stage.tabs->tabBar();
+    const auto accessory = std::make_shared<View>();
+    stage.tabs->setBottomAccessory(std::make_shared<TabAccessory>(accessory));
+    stage.advance();
+    const auto &page = stage.pages[0]->scrollView;
+    const auto scroll = [&](double offset) {
+        page->setContentOffset({0, offset});
+        stage.advance(1);
+    };
+    scroll(300);
+    require(!bar->isMinimized(), "Bars stay unless they are told to minimize");
+    scroll(0);
+    stage.tabs->setTabBarMinimizeBehavior(TabBarMinimizeBehavior::OnScrollDown);
+    scroll(4);
+    require(!bar->isMinimized(), "A small scroll is no scroll");
+    const double inset = page->adjustedContentInset().bottom_;
+    scroll(300);
+    const auto platter = [&] { return bar->itemPlatterView()->bounds().size; };
+    require(bar->isMinimized() && near(platter().width, 44) && near(platter().height, 44), "It is a circle");
+    require(near(accessory->bounds().size.height, 44), "The accessory joins its row");
+    require(
+        accessory->traitCollection().tabAccessoryEnvironment == TabAccessoryEnvironment::Inline, "And knows"
+    );
+    require(near(page->adjustedContentInset().bottom_, inset), "The page keeps its insets");
+    scroll(280);
+    require(!bar->isMinimized() && near(platter().height, 62), "Scrolling back brings it back");
+    require(near(accessory->bounds().size.height, 48), "And the accessory above it");
+    scroll(600);
+    stage.tap(stage.centerOf(bar->itemPlatterView()));
+    stage.advance(1);
+    require(!bar->isMinimized(), "So does a tap");
+    require(stage.tabs->selectedTab()->identifier() == "home", "Which selects nothing");
+    scroll(900);
+    stage.tabs->setSelectedTab(stage.tabs->tab("radio"));
+    stage.advance(1);
+    require(!bar->isMinimized(), "Another page starts with the whole bar");
+}
+
+void searchesFromItsOwnTab() {
+    Stage stage;
+    const auto search = SearchController::create();
+    const auto root = std::make_shared<Page>();
+    root->navigationItem()->setSearchController(search);
+    const auto navigation = std::make_shared<NavigationController>();
+    navigation->setViewControllers({root}, false);
+    const auto tab = std::make_shared<SearchTab>([navigation](Tab &) { return navigation; });
+    auto tabs = stage.tabs->tabs();
+    tabs.push_back(tab);
+    stage.tabs->setTabs(tabs);
+    stage.advance();
+    const auto bar = stage.tabs->tabBar();
+    require(bar->items().size() == 3, "The search stands apart from the bar");
+    const auto frame = [&](const std::shared_ptr<View> &view) {
+        const auto origin = *view->convertPointToView({0, 0}, stage.window);
+        return ipr::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
+    };
+    const auto platter = frame(bar->itemPlatterView());
+    // The search is at the end of a row 420 points wide, or as wide as the margins leave.
+    const double row = std::min(420.0, stage.window->bounds().size.width - 42);
+    stage.tap({platter.origin.x + row - 31, platter.origin.y + 31});
+    stage.advance(1);
+    require(stage.tabs->selectedTab() == tab, "Its button selects it");
+    const std::shared_ptr<View> field = search->searchBar();
+    require(field->window() != nullptr, "Its search is in the bar");
+    require(bar->isMinimized(), "The others make room for it");
+    require(
+        near(frame(field).origin.y, frame(bar->itemPlatterView()).origin.y) &&
+            near(frame(field).origin.x, frame(bar->itemPlatterView()).origin.x + 52),
+        "Beside them"
+    );
+    search->setActive(true);
+    stage.advance(1);
+    require(near(frame(field).origin.x, frame(bar->itemPlatterView()).origin.x), "Editing takes the row");
+    search->setActive(false);
+    stage.advance(1);
+    stage.tap(stage.centerOf(bar->itemPlatterView()));
+    stage.advance(1);
+    require(stage.tabs->selectedTab()->identifier() == "home", "The bar goes back to the tab before");
+    require(!bar->isMinimized() && field->window() == nullptr, "And the search closes");
+}
 } // namespace
 
 int main() {
@@ -171,6 +257,8 @@ int main() {
         insetsPagesAboveTheBar();
         returnsToTheStart();
         changesTabs();
+        minimizesAsThePageScrolls();
+        searchesFromItsOwnTab();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

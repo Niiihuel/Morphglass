@@ -6,10 +6,12 @@
 #include "KitGallery/Darwin/KitGallery/Components/TabBarController/TabBarControllerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
+#include "UiUi/Controllers/SearchController/SearchController.h"
 #include "UiUi/Controllers/TabBarController/TabBarController.h"
 #include "UiUi/Views/ImageView/ImageView.h"
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/NavigationItem/NavigationItem.h"
+#include "UiUi/Views/SearchBar/SearchBar.h"
 #include "UiUi/Views/Switch/Switch.h"
 
 using namespace uiui;
@@ -91,9 +93,11 @@ class TabsDemo final : public TabBarController {
                  Image::systemNamed("star.fill"),
                  "favorites",
                  wallpaper(GalleryWallpaper::Mountains)
-             )}
+             ),
+             std::make_shared<SearchTab>([](Tab &) { return search(); })}
         );
         setAccessoryShown(true);
+        setTabBarMinimizeBehavior(TabBarMinimizeBehavior::OnScrollDown);
     }
 
     private:
@@ -125,17 +129,36 @@ class TabsDemo final : public TabBarController {
         std::vector<GallerySection> sections{
             {"Bar",
              {GalleryRow::value("Accessory", toggle(true, &TabsDemo::setAccessoryShown)),
+              GalleryRow::value("Minimize on Scroll", toggle(true, &TabsDemo::minimizeBar)),
               GalleryRow::value("Hide Tab Bar", toggle(false, &TabsDemo::hideBar))},
              "Tap Home again after scrolling to return to the top."}
         };
+        sections.push_back(songs());
+        return std::make_shared<GalleryListPage>("Home", std::move(sections));
+    }
+
+    static GallerySection songs() {
         GallerySection songs{"Songs", {}, {}};
         for (int index = 1; index <= 24; ++index) {
             auto label = std::make_shared<Label>();
             label->setText("Song " + std::to_string(index));
             songs.rows.push_back(GalleryRow::sample(label, 24));
         }
-        sections.push_back(std::move(songs));
-        return std::make_shared<GalleryListPage>("Home", std::move(sections));
+        return songs;
+    }
+
+    static std::shared_ptr<ViewController> search() {
+        auto page = std::make_shared<GalleryListPage>("Search", std::vector{songs()});
+        auto search = SearchController::create();
+        search->searchBar()->setPlaceholder("Songs and Artists");
+        page->navigationItem()->setSearchController(search);
+        return page;
+    }
+
+    void minimizeBar(bool minimizes, bool) {
+        setTabBarMinimizeBehavior(
+            minimizes ? TabBarMinimizeBehavior::OnScrollDown : TabBarMinimizeBehavior::Never
+        );
     }
 
     void hideBar(bool hidden, bool animated) {
