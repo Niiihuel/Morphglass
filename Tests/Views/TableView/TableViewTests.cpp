@@ -4,6 +4,7 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
+#include "Tests/Support/ScrollInput.h"
 #include "UiUi/Controllers/TableViewController/TableViewController.h"
 #include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Views/Control/Control.h"
@@ -276,6 +277,24 @@ void swipesToDelete() {
     require(stage.fruits->rows[1].size() == 2, "Not a row that cannot be edited");
 }
 
+void scrollsWithTheWheel() {
+    ComponentScene f;
+    const auto table = std::make_shared<Fruits>();
+    table->rows = {std::vector<std::string>(60, "Fruit")};
+    f.window->setRootViewController(table);
+    f.advance();
+    const auto &view = table->tableView();
+    const double start = view->contentOffset().y;
+    const auto turn = [&](InputPhase phase, double delta) {
+        f.scene->dispatchScroll(wheelScroll({200, 300}, {0, delta}, f.time, phase));
+        f.advance(0.05);
+    };
+    turn(InputPhase::Began, -40);
+    turn(InputPhase::Changed, -40);
+    require(view->contentOffset().y > start + 20, "The rows follow the wheel as it turns");
+    turn(InputPhase::Ended, 0);
+}
+
 void movesRows() {
     Stage stage;
     const auto from = stage.at(0, 0, -24);
@@ -378,6 +397,7 @@ int main() {
         {"content", movesTheContentOnce},
         {"insert", inserts},
         {"swipe", swipesToDelete},
+        {"wheel", scrollsWithTheWheel},
         {"move", movesRows},
         {"index", slidesOverTheIndex},
         {"edit button", editButton},

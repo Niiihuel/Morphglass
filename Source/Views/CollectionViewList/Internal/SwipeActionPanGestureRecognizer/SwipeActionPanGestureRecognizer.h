@@ -16,5 +16,7 @@ class SwipeActionPanGestureRecognizer final : public PanGestureRecognizer {
 
     protected:
     bool shouldTryToBegin(ipr::Point movement) override;
+
+    void scrollingChangedWithEvent(const detail::ScrollEvent &event) override;
 };
 } // namespace uiui::detail::list

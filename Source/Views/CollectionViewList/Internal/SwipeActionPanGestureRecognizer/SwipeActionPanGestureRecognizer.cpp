@@ -24,4 +24,14 @@ bool SwipeActionPanGestureRecognizer::shouldTryToBegin(ipr::Point movement) {
     }
     return PanGestureRecognizer::shouldTryToBegin(movement);
 }
+
+void SwipeActionPanGestureRecognizer::scrollingChangedWithEvent(const detail::ScrollEvent &event) {
+    PanGestureRecognizer::scrollingChangedWithEvent(event);
+    // The list waits for this gesture to fail, and a wheel that turns up or down will not swipe.
+    const auto delta = event.adjustedDeltaForPan(true, true);
+    if (event.scrollType() == ScrollType::Discrete && state() == GestureState::Possible && delta.x == 0 &&
+        delta.y != 0) {
+        setState(GestureState::Failed);
+    }
+}
 } // namespace uiui::detail::list
