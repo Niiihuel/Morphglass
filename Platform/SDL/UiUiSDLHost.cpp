@@ -488,6 +488,9 @@ struct SDLHost::State {
                 break;
             case SDL_EVENT_KEY_DOWN:
             case SDL_EVENT_KEY_UP:
+                if (event.key.down && event.key.key == SDLK_ESCAPE) {
+                    cancelInput();
+                }
                 dispatch([&] {
                     windowScene->dispatchKey(
                         {keyForKeycode(event.key.key),

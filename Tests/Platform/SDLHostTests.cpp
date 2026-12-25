@@ -48,7 +48,17 @@ class KeyView final : public View {
         return true;
     }
 
+    void touchesCancelled(const Touches &, const Event &) override {
+        ++cancelledTouches;
+    }
+
+    void touchesEnded(const Touches &, const Event &) override {
+        ++endedTouches;
+    }
+
     std::vector<KeyEvent> events;
+    int cancelledTouches = 0;
+    int endedTouches = 0;
 };
 
 struct Scene {
@@ -148,6 +158,16 @@ int main() {
     settle();
     steps.push_back([&] {
         expect(scene.control->isOn(), "A click did not turn the switch on");
+        scene.button(true, 210, 30);
+    });
+    steps.push_back([&] { scene.key(SDL_SCANCODE_ESCAPE, SDL_KMOD_NONE); });
+    steps.push_back([&] { scene.button(false, 210, 30); });
+    settle();
+    steps.push_back([&] {
+        expect(
+            scene.keys->cancelledTouches == 1 && scene.keys->endedTouches == 0,
+            "Escape did not cancel the press in progress"
+        );
         scene.button(true, 50, 34, SDL_BUTTON_RIGHT);
         scene.button(false, 50, 34, SDL_BUTTON_RIGHT);
         scene.wheel(-1);
