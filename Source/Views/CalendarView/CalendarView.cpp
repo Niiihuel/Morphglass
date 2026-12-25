@@ -227,14 +227,25 @@ void CalendarView::setVisibleMonth(std::chrono::year_month month, bool animated)
         throw std::invalid_argument("The visible month exists");
     }
     month = clampedMonth(month);
+    // Where the days are, from the visible month.
+    double offset = 0;
     if (target_) {
-        // Ends the animation where it was going.
+        // The animation stops where it is, on the way to the month that is now the visible one.
         placing_ = true;
-        scrollView_->setContentOffset({*target_ > month_ ? scrollView_->bounds().size.width : 0, 0});
+        scrollView_->setContentOffset(scrollView_->contentOffset());
         placing_ = false;
-        settle();
+        const double width = scrollView_->bounds().size.width;
+        const auto previous = std::exchange(month_, *target_);
+        offset = monthOffset(previous) + (month_ > previous ? -width : width);
+        target_.reset();
+        // shortcut: only the months beside it have views, so more than a page away the days jump, until they
+        // are cells.
+        offset = std::clamp(offset, -width, width);
+        loadMonths();
+        layoutMonths(offset);
+        monthChanged(previous);
     }
-    if (month == month_) {
+    if (month == month_ && offset == 0) {
         return;
     }
     if (!animated || !window() || bounds().size.width <= 0) {
@@ -246,12 +257,22 @@ void CalendarView::setVisibleMonth(std::chrono::year_month month, bool animated)
         monthChanged(previous);
         return;
     }
-    const bool forward = month > month_;
-    months_[forward ? 2 : 0]->show(month);
-    months_[forward ? 0 : 2]->show(std::nullopt);
-    layoutMonths(0);
     target_ = month;
-    scrollView_->setContentOffset({forward ? scrollView_->bounds().size.width : 0, 0}, true);
+    if (month != month_) {
+        const bool forward = month > month_;
+        months_[forward ? 2 : 0]->show(month);
+        if (offset == 0) {
+            months_[forward ? 0 : 2]->show(std::nullopt);
+        }
+        layoutMonths(offset);
+    }
+    updateHeader();
+    scrollView_->setContentOffset({scrollView_->contentOffset().x - monthOffset(month), 0}, true);
+}
+
+double CalendarView::monthOffset(std::chrono::year_month month) const {
+    const auto &view = *std::ranges::find(months_, std::optional(month), &MonthView::month);
+    return scrollView_->contentOffset().x - (view->center().x - view->bounds().size.width / 2);
 }
 
 void CalendarView::step(int months) {
@@ -283,6 +304,7 @@ void CalendarView::layoutMonths(double offset) {
         return;
     }
     const auto size = scrollView_->bounds().size;
+    const bool placing = std::exchange(placing_, true);
     double origin = 0;
     double resting = 0;
     for (size_t index = 0; index < months_.size(); ++index) {
@@ -298,6 +320,7 @@ void CalendarView::layoutMonths(double offset) {
     scrollView_->setContentSize({origin, size.height});
     // Unlike a new content offset, a new bounds origin carries a drag along.
     scrollView_->setBounds({resting + offset, 0, size.width, size.height});
+    placing_ = placing;
 }
 
 void CalendarView::settle() {
@@ -305,7 +328,7 @@ void CalendarView::settle() {
     if (placing_ || width <= 0) {
         return;
     }
-    const double offset = scrollView_->contentOffset().x - (months_[0]->month() ? width : 0);
+    const double offset = monthOffset(month_);
     const auto previous = month_;
     target_.reset();
     if (std::abs(offset) <= width / 2) {
@@ -317,6 +340,23 @@ void CalendarView::settle() {
     loadMonths();
     layoutMonths(offset > 0 ? offset - width : offset + width);
     monthChanged(previous);
+}
+
+void CalendarView::scrollViewDidScroll(ScrollView &) {
+    // The title names the month that takes most of the page.
+    if (!placing_ && titled_ != titleMonth()) {
+        updateHeader();
+    }
+}
+
+std::chrono::year_month CalendarView::titleMonth() const {
+    if (target_) {
+        return *target_;
+    }
+    const double width = scrollView_->bounds().size.width;
+    const double offset = monthOffset(month_);
+    const auto &nearest = months_[offset > width / 2 ? 2 : (offset < -width / 2 ? 0 : 1)]->month();
+    return nearest.value_or(month_);
 }
 
 void CalendarView::scrollViewWillBeginDragging(ScrollView &) {
@@ -341,10 +381,11 @@ void CalendarView::updateHeader() {
     if (!scrollView_) {
         return;
     }
-    titleLabel_->setText(locale_.monthAndYear(month_));
+    titled_ = titleMonth();
+    titleLabel_->setText(locale_.monthAndYear(titled_));
     titleLabel_->setTextColor(showsMonthPicker_ ? tintColor() : Color::label());
-    previous_->setEnabled(isAvailable(month_ - std::chrono::months(1)));
-    next_->setEnabled(isAvailable(month_ + std::chrono::months(1)));
+    previous_->setEnabled(isAvailable(titled_ - std::chrono::months(1)));
+    next_->setEnabled(isAvailable(titled_ + std::chrono::months(1)));
     for (int column = 0; column < detail::calendar::columns; ++column) {
         auto name = locale_.shortWeekdays[(locale_.firstWeekday + std::chrono::days(column)).c_encoding()];
         // Only ASCII letters: names in other alphabets come as they are to be shown.

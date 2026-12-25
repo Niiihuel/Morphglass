@@ -297,6 +297,8 @@ class TableView : public CollectionView {
 
     void setSectionIndexColor(std::optional<Color> color);
 
+    bool advanceAnimations(double timestamp) override;
+
     protected:
     void layoutSubviews() override;
 
@@ -317,6 +319,9 @@ class TableView : public CollectionView {
 
     void dragRow(GestureRecognizer &recognizer);
 
+    // Takes the row to the finger, and says how far each tick of the scrolling at an edge goes.
+    double moveDraggedRow();
+
     // Runs the updates with the rows entering or leaving as the animation says.
     void animateRows(TableViewRowAnimation animation, const std::function<void()> &updates);
 
@@ -325,6 +330,8 @@ class TableView : public CollectionView {
     std::shared_ptr<detail::tableView::TableLayout> tableLayout_;
     std::shared_ptr<detail::tableView::IndexView> index_;
     std::shared_ptr<LongPressGestureRecognizer> reorder_;
+    struct RowDrag;
+    std::unique_ptr<RowDrag> rowDrag_;
     std::shared_ptr<View> headerView_;
     std::shared_ptr<View> footerView_;
     std::optional<double> rowHeight_;

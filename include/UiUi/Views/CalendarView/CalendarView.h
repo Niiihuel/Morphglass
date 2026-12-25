@@ -136,6 +136,8 @@ class CalendarView : public View,
 
     // MARK: ScrollViewDelegate
 
+    void scrollViewDidScroll(ScrollView &scrollView) override;
+
     void scrollViewWillBeginDragging(ScrollView &scrollView) override;
 
     void scrollViewDidEndDragging(ScrollView &scrollView, bool willDecelerate) override;
@@ -184,6 +186,11 @@ class CalendarView : public View,
 
     void monthChanged(std::chrono::year_month previous);
 
+    // How far the days are scrolled past a month that is beside the visible one.
+    double monthOffset(std::chrono::year_month month) const;
+
+    std::chrono::year_month titleMonth() const;
+
     void updateHeader();
 
     void step(int months);
@@ -208,6 +215,8 @@ class CalendarView : public View,
     std::vector<std::shared_ptr<detail::calendar::MonthView>> months_;
     // The month an animated change goes to.
     std::optional<std::chrono::year_month> target_;
+    // The month that the title names.
+    std::chrono::year_month titled_;
     bool showsMonthPicker_ = false;
     bool placing_ = false;
 };

@@ -9,6 +9,8 @@
 #include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
 #include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
 #include <algorithm>
+#include <array>
+#include <cmath>
 
 namespace uiui {
 namespace {
@@ -666,7 +668,14 @@ void TableView::setEditing(bool editing, bool animated) {
     if (editing && !reorder_) {
         // A touch on a reorder control picks the row up at once.
         reorder_ = std::make_shared<LongPressGestureRecognizer>();
-        reorder_->setMinimumPressDuration(0);
+        // A finger that leaves the control before this scrolls the table. Pointers do not scroll by dragging.
+        const auto weakPress = std::weak_ptr(reorder_);
+        reorder_->setShouldReceive([weakPress](const PointerEvent &event) {
+            if (const auto press = weakPress.lock()) {
+                press->setMinimumPressDuration(event.kind == PointerKind::IndirectPointer ? 0 : 0.15);
+            }
+            return true;
+        });
         reorder_->addTarget(shared_from_this(), &TableView::dragRow);
         const auto weak = std::weak_ptr(shared_from_this());
         const auto weakGesture = std::weak_ptr(reorder_);
@@ -718,25 +727,107 @@ void TableView::editRow(TableViewCell &cell) {
     }
 }
 
+struct TableView::RowDrag {
+    double height = 0;
+    // From the finger to the middle of the row.
+    double grab = 0;
+    // When the last tick of the scrolling at an edge was due.
+    std::optional<double> tick;
+};
+
+namespace {
+// Measured on iOS 26.2: while the edge of the dragged row is this far past the edge of the table, or inside
+// it when negative, the table scrolls these whole points in every tick.
+constexpr double autoscrollTick = 0.02;
+constexpr double autoscrollInset = 8;
+constexpr std::array autoscrollDepths{-3.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 22.0};
+constexpr std::array autoscrollSteps{2.0, 2.0, 3.0, 3.0, 4.0, 6.0, 8.0, 10.0};
+
+double autoscrollStep(double depth) {
+    if (depth < -autoscrollInset) {
+        return 0;
+    }
+    for (size_t index = 1; index < autoscrollDepths.size(); ++index) {
+        const double from = autoscrollDepths[index - 1];
+        if (depth < autoscrollDepths[index]) {
+            const double progress = std::max(0.0, (depth - from) / (autoscrollDepths[index] - from));
+            return std::round(std::lerp(autoscrollSteps[index - 1], autoscrollSteps[index], progress));
+        }
+    }
+    return autoscrollSteps.back();
+}
+} // namespace
+
+double TableView::moveDraggedRow() {
+    const auto point = rowDrag_ ? reorder_->locationInView(shared_from_this()) : std::nullopt;
+    if (!point) {
+        return 0;
+    }
+    const auto insets = adjustedContentInset();
+    const double top = contentOffset().y + insets.top_;
+    const double bottom = contentOffset().y + bounds().size.height - insets.bottom_;
+    const double center = std::clamp(point->y + rowDrag_->grab, top, std::max(top, bottom));
+    // Rows only move up and down.
+    updateInteractiveMovementTargetPosition({bounds().size.width / 2, center});
+    const double first = -insets.top_;
+    const double last = std::max(first, contentSize().height + insets.bottom_ - bounds().size.height);
+    const double up = autoscrollStep(top - (center - rowDrag_->height / 2));
+    const double down = autoscrollStep(center + rowDrag_->height / 2 - bottom);
+    if (down > 0 && contentOffset().y < last) {
+        return std::min(down, last - contentOffset().y);
+    }
+    return up > 0 && contentOffset().y > first ? -std::min(up, contentOffset().y - first) : 0;
+}
+
+bool TableView::advanceAnimations(double timestamp) {
+    const bool scrolls = CollectionView::advanceAnimations(timestamp);
+    if (!rowDrag_ || !rowDrag_->tick) {
+        return scrolls;
+    }
+    if (std::isfinite(timestamp)) {
+        // The first frame only starts the clock.
+        if (*rowDrag_->tick == 0) {
+            rowDrag_->tick = timestamp;
+        }
+        while (rowDrag_->tick && timestamp - *rowDrag_->tick >= autoscrollTick) {
+            const double step = moveDraggedRow();
+            if (step == 0) {
+                rowDrag_->tick.reset();
+                return scrolls;
+            }
+            *rowDrag_->tick += autoscrollTick;
+            setContentOffset({contentOffset().x, contentOffset().y + step});
+        }
+        moveDraggedRow();
+    }
+    return true;
+}
+
 void TableView::dragRow(GestureRecognizer &recognizer) {
     const auto point = recognizer.locationInView(shared_from_this());
     switch (recognizer.state()) {
         case GestureState::Began:
             if (const auto indexPath = point ? indexPathForItemAtPoint(*point) : std::nullopt) {
-                beginInteractiveMovementForItemAtIndexPath(*indexPath);
+                const auto cell = cellForRowAtIndexPath(*indexPath);
+                if (cell && beginInteractiveMovementForItemAtIndexPath(*indexPath)) {
+                    rowDrag_ =
+                        std::make_unique<RowDrag>(cell->bounds().size.height, cell->center().y - point->y);
+                }
             }
             break;
         case GestureState::Changed:
-            if (point) {
-                // Rows only move up and down.
-                updateInteractiveMovementTargetPosition({bounds().size.width / 2, point->y});
+            if (moveDraggedRow() != 0 && !rowDrag_->tick) {
+                rowDrag_->tick = 0;
+                setNeedsAnimationUpdate();
             }
             break;
         case GestureState::Ended:
+            rowDrag_.reset();
             endInteractiveMovement();
             break;
         case GestureState::Cancelled:
         case GestureState::Failed:
+            rowDrag_.reset();
             cancelInteractiveMovement();
             break;
         case GestureState::Possible:

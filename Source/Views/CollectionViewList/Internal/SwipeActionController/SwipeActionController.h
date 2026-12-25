@@ -55,7 +55,7 @@ class SwipeActionController final : public Interaction {
 
     void performAction(size_t index);
 
-    void moveTo(double offset, bool tracking, double releaseVelocity = 0);
+    void moveTo(double offset, bool tracking);
 
     double openDistance() const;
 

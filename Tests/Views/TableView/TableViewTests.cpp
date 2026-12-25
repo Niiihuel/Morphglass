@@ -11,6 +11,7 @@
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/TableView/TableViewDiffableDataSource.h"
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 
 using namespace uiui;
@@ -308,12 +309,65 @@ void movesRows() {
     stage.drag(stage.at(0, 0, 200), {200, to.y + 10});
     stage.advance(1);
     require(stage.fruits->rows[0][0] == "Apple", "And only from their control");
-    stage.drag(stage.at(0, 0, -24), {to.x, stage.at(0, 2, -24).y + 10});
+    const auto carry = [&](ipr::Point start, ipr::Point end) {
+        stage.send(PointerPhase::Began, start);
+        stage.advance(0.2);
+        for (int step = 1; step <= 10; ++step) {
+            stage.send(PointerPhase::Moved, {start.x, std::lerp(start.y, end.y, step / 10.0)});
+        }
+    };
+    // Held near its bottom edge.
+    const auto grip = stage.at(0, 0, -24);
+    const auto apple = stage.cell(0, 0);
+    const ipr::Point end{to.x, stage.at(0, 2, -24).y + 25};
+    carry({grip.x, grip.y + 15}, end);
+    require(
+        near(stage.centerOf(apple).y, end.y - 15, 0.5), "The row goes with the finger, from where it was held"
+    );
+    stage.send(PointerPhase::Ended, end);
     stage.advance(1);
     require(
         stage.fruits->rows[0] == std::vector<std::string>{"Banana", "Cherry", "Apple"},
-        "Which carries the row at once"
+        "Which carries the row after a moment"
     );
+}
+
+void scrollsWhileARowMoves() {
+    Stage stage(TableViewStyle::Plain, [](Fruits &fruits) {
+        fruits.rows = {std::vector<std::string>(60, "Fruit")};
+        fruits.rows[0][0] = "Apple";
+        fruits.headers = {""};
+    });
+    stage.fruits->setEditing(true);
+    stage.advance(0.2);
+    const auto table = stage.table();
+    const double start = table->contentOffset().y;
+    const auto grip = stage.at(0, 0, -24);
+    const auto row = stage.cell(0, 0);
+    stage.send(PointerPhase::Began, grip);
+    stage.advance(0.2);
+    for (const double y : {200.0, 400.0, 600.0, 760.0}) {
+        stage.send(PointerPhase::Moved, {grip.x, y});
+    }
+    require(near(stage.centerOf(row).y, 760, 0.5), "The row stays at the finger");
+    require(near(table->contentOffset().y, start), "And the rows still, away from the edges");
+    // 10 points beyond the edge of the table, with half of the row.
+    const double height = row->bounds().size.height;
+    stage.send(PointerPhase::Moved, {grip.x, 800 + 10 - height / 2});
+    stage.advance(0.1);
+    const double before = table->contentOffset().y;
+    stage.advance(1);
+    require(
+        near(table->contentOffset().y - before, 150, 4), "Past one, they scroll by 3 points in every 20 ms"
+    );
+    require(near(stage.centerOf(row).y, 810 - height / 2, 0.5), "Under the row, which does not move");
+    stage.send(PointerPhase::Moved, {grip.x, 799});
+    stage.advance(8);
+    const double last = table->contentSize().height - 800 + table->adjustedContentInset().bottom_;
+    require(near(table->contentOffset().y, last, 0.5), "Up to the last one");
+    stage.send(PointerPhase::Ended, {grip.x, 799});
+    stage.advance(1);
+    require(stage.fruits->rows[0].back() == "Apple", "After which it is dropped");
 }
 
 void slidesOverTheIndex() {
@@ -398,6 +452,7 @@ int main() {
         {"insert", inserts},
         {"swipe", swipesToDelete},
         {"wheel", scrollsWithTheWheel},
+        {"autoscroll", scrollsWhileARowMoves},
         {"move", movesRows},
         {"index", slidesOverTheIndex},
         {"edit button", editButton},

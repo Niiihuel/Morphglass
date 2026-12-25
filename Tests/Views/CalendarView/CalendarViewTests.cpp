@@ -7,6 +7,7 @@
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Views/CalendarView/CalendarView.h"
 #include <algorithm>
+#include "UiUi/Views/Label/Label.h"
 #include <iostream>
 
 using namespace uiui;
@@ -73,6 +74,18 @@ struct Stage : ComponentScene {
     }
 };
 
+std::shared_ptr<Label> labelWithText(const std::shared_ptr<View> &view, const std::string &text) {
+    if (const auto label = std::dynamic_pointer_cast<Label>(view); label && label->text() == text) {
+        return label;
+    }
+    for (const auto &child : view->subviews()) {
+        if (const auto found = labelWithText(child, text)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
 void placesDays() {
     Stage stage;
     // December 2026 begins on a Tuesday.
@@ -128,6 +141,38 @@ void changesMonths() {
     require(near(stage.place(2026y / 2 / 1).x, 15 + 371.0 * 0.5 / 7, 1), "Its first day is a Sunday");
 }
 
+// As measured on iOS 26.2.
+void titlesMonths() {
+    Stage stage;
+    const auto shows = [&](std::chrono::year_month month) {
+        return labelWithText(stage.calendar, stage.calendar->locale().monthAndYear(month)) != nullptr;
+    };
+    const auto next = stage.calendar->bounds().size.width + 15 - 22;
+    require(shows(december), "The title names the visible month");
+    const double day = stage.place(december / 10).x;
+    stage.tap({next, 122});
+    stage.advance(0.1);
+    require(shows(2027y / 1), "A step names its month at once");
+    const double moved = day - stage.place(december / 10).x;
+    require(moved > 60 && moved < 160, "While the days are on their way");
+    stage.send(PointerPhase::Began, {next, 122});
+    const double january = stage.place(2027y / 1 / 10).x;
+    stage.send(PointerPhase::Ended, {next, 122});
+    require(shows(2027y / 2), "And another step, the month after that");
+    require(near(stage.place(2027y / 1 / 10).x, january, 5), "Which the days go to from where they are");
+    stage.advance(1);
+    require(stage.calendar->visibleMonth() == 2027y / 2, "Both are taken");
+    stage.send(PointerPhase::Began, {340, 300});
+    for (double x = 340; x > 180; x -= 10) {
+        stage.send(PointerPhase::Moved, {x, 300});
+    }
+    require(shows(2027y / 2), "A drag of less than half of the page keeps the title");
+    for (double x = 180; x > 100; x -= 10) {
+        stage.send(PointerPhase::Moved, {x, 300});
+    }
+    require(shows(2027y / 3) && stage.calendar->visibleMonth() == 2027y / 2, "Past the half it changes");
+}
+
 void staysInRange() {
     Stage stage;
     stage.calendar->setAvailableDays(december / 5, 2027y / 1 / 10);
@@ -170,6 +215,7 @@ int main() {
         placesDays();
         selectsDays();
         changesMonths();
+        titlesMonths();
         staysInRange();
         choosesAMonthWithWheels();
     } catch (const std::exception &error) {

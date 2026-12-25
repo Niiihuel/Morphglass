@@ -11,13 +11,14 @@
 #include "UiUi/Views/CollectionView/CollectionView.h"
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace uiui::detail::list {
 namespace {
 constexpr double padding = 10;
 constexpr double trackingSpringResponse = 0.35;
-constexpr double settlingSpringResponse = 0.45;
-constexpr double maxReleaseSpeed = 2000.0;
+// The spring of iOS 26.2: 2 of mass and 200 of stiffness, critically damped.
+constexpr double settlingSpringResponse = std::numbers::pi / 5;
 constexpr SpringTolerance swipeTolerance{0.01, 0.01};
 
 double rubberBandExcess(double excess, double extent) {
@@ -171,7 +172,7 @@ void SwipeActionController::handlePan() {
         }
         const bool opens = std::abs(speed) > 50 ? speed > 50 : travel > openDistance() * 0.5;
         confirms_ = false;
-        moveTo(opens ? direction_ * openDistance() : 0, false, velocity);
+        moveTo(opens ? direction_ * openDistance() : 0, false);
     }
 }
 
@@ -352,19 +353,12 @@ void SwipeActionController::performAction(size_t index) {
     }
 }
 
-void SwipeActionController::moveTo(double offset, bool tracking, double releaseVelocity) {
+void SwipeActionController::moveTo(double offset, bool tracking) {
     tracking_ = tracking;
     const Spring spring =
         Spring::fromResponse(tracking && offset != 0 ? trackingSpringResponse : settlingSpringResponse, 1.0);
+    // From the velocity of the row, not of the finger.
     offset_.retarget(offset, spring);
-    if (!tracking) {
-        const double delta = offset - offset_.value();
-        if (delta * releaseVelocity > 0.0) {
-            offset_.setVelocity(std::clamp(releaseVelocity, -maxReleaseSpeed, maxReleaseSpeed));
-        } else {
-            offset_.setVelocity(0.0);
-        }
-    }
     setNeedsAnimationUpdate();
 }
 

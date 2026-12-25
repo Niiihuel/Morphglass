@@ -18,6 +18,7 @@
 #include "UiUi/Text/TextInput/TextInput.h"
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <limits>
 #include <stdexcept>
 
@@ -2290,7 +2291,8 @@ bool ScrollView::advanceAnimations(double timestamp) {
     } else {
         s.animationElapsed_ += elapsed;
         const double t = std::clamp(s.animationElapsed_ / s.animationDuration_, 0.0, 1.0);
-        const double progress = ViewAnimation::progress(AnimationCurve::EaseInOut, t);
+        // As measured on iOS 26.2.
+        const double progress = (1 - std::cos(std::numbers::pi * t)) / 2;
         offset = {
             s.animationOrigin_.x + (s.target_.x - s.animationOrigin_.x) * progress,
             s.animationOrigin_.y + (s.target_.y - s.animationOrigin_.y) * progress
