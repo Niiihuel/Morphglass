@@ -1,0 +1,396 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Tests/Support/ComponentScene.h"
+#include "UiUi/Controllers/TableViewController/TableViewController.h"
+#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
+#include "UiUi/Views/Control/Control.h"
+#include "UiUi/Views/Label/Label.h"
+#include "UiUi/Views/TableView/TableViewDiffableDataSource.h"
+#include <algorithm>
+#include <iostream>
+
+using namespace uiui;
+using namespace uiui::testing;
+
+namespace {
+struct Fruits final : TableViewController {
+    using TableViewController::TableViewController;
+
+    std::vector<std::vector<std::string>> rows{{"Apple", "Banana", "Cherry"}, {"Date", "Elderberry"}};
+    std::vector<std::string> headers{"First", ""};
+    std::vector<std::string> index;
+    std::string detail;
+    std::vector<IndexPath> selected;
+    std::vector<IndexPath> details;
+    std::vector<IndexPath> inserted;
+    int scrolls = 0;
+    std::optional<double> firstHeight;
+    TableViewCellAccessoryType accessory = TableViewCellAccessoryType::None;
+    TableViewCellEditingStyle style = TableViewCellEditingStyle::Delete;
+
+    void viewDidLoad() override {
+        TableViewController::viewDidLoad();
+        tableView()->registerCell("cell", [] {
+            return std::make_shared<TableViewCell>(TableViewCellStyle::Value1);
+        });
+    }
+
+    size_t numberOfSections(TableView &) override {
+        return rows.size();
+    }
+
+    size_t numberOfRowsInSection(TableView &, size_t section) override {
+        return rows[section].size();
+    }
+
+    std::shared_ptr<TableViewCell>
+    cellForRowAtIndexPath(TableView &table, const IndexPath &indexPath) override {
+        const auto cell = table.dequeueReusableCell("cell", indexPath);
+        auto content = cell->defaultContentConfiguration();
+        content.text = rows[indexPath.section][indexPath.item];
+        content.secondaryText = detail;
+        cell->setContentConfiguration(std::make_shared<ListContentConfiguration>(content));
+        cell->setAccessoryType(accessory);
+        return cell;
+    }
+
+    std::string titleForHeaderInSection(TableView &, size_t section) override {
+        return section < headers.size() ? headers[section] : std::string();
+    }
+
+    std::vector<std::string> sectionIndexTitles(TableView &) override {
+        return index;
+    }
+
+    std::optional<double> heightForRowAtIndexPath(TableView &, const IndexPath &indexPath) override {
+        return indexPath == IndexPath{0, 0} ? firstHeight : std::nullopt;
+    }
+
+    void didSelectRowAtIndexPath(TableView &, const IndexPath &indexPath) override {
+        selected.push_back(indexPath);
+    }
+
+    void accessoryButtonTappedForRowWithIndexPath(TableView &, const IndexPath &indexPath) override {
+        details.push_back(indexPath);
+    }
+
+    TableViewCellEditingStyle editingStyleForRowAtIndexPath(TableView &, const IndexPath &) override {
+        return style;
+    }
+
+    bool canEditRowAtIndexPath(TableView &, const IndexPath &indexPath) override {
+        return indexPath.section == 0;
+    }
+
+    void commitEditingStyle(
+        TableView &table, TableViewCellEditingStyle committed, const IndexPath &indexPath
+    ) override {
+        if (committed == TableViewCellEditingStyle::Insert) {
+            inserted.push_back(indexPath);
+            return;
+        }
+        rows[indexPath.section].erase(rows[indexPath.section].begin() + indexPath.item);
+        table.deleteRowsAtIndexPaths({indexPath}, TableViewRowAnimation::Left);
+    }
+
+    bool canMoveRowAtIndexPath(TableView &, const IndexPath &) override {
+        return true;
+    }
+
+    void moveRowAtIndexPath(TableView &, const IndexPath &from, const IndexPath &to) override {
+        auto row = rows[from.section][from.item];
+        rows[from.section].erase(rows[from.section].begin() + from.item);
+        rows[to.section].insert(rows[to.section].begin() + to.item, std::move(row));
+    }
+
+    void scrollViewDidScroll(ScrollView &) override {
+        ++scrolls;
+    }
+};
+
+struct Stage : ComponentScene {
+    std::shared_ptr<Fruits> fruits;
+
+    explicit Stage(TableViewStyle style = TableViewStyle::Plain, std::function<void(Fruits &)> setUp = {}) {
+        fruits = std::make_shared<Fruits>(style);
+        if (setUp) {
+            setUp(*fruits);
+        }
+        window->setRootViewController(fruits);
+        advance(0.1);
+    }
+
+    std::shared_ptr<TableView> table() const {
+        return fruits->tableView();
+    }
+
+    std::shared_ptr<TableViewCell> cell(size_t section, size_t row) const {
+        const auto found = table()->cellForRowAtIndexPath({section, row});
+        require(found != nullptr, "The row is displayed");
+        return found;
+    }
+
+    ipr::Rect frame(const std::shared_ptr<View> &view) const {
+        const auto center = centerOf(view);
+        const auto size = view->bounds().size;
+        return {center.x - size.width / 2, center.y - size.height / 2, size.width, size.height};
+    }
+
+    // A point of the row, from its leading edge when positive and from its trailing edge when negative.
+    ipr::Point at(size_t section, size_t row, double x) const {
+        const auto rect = frame(cell(section, row));
+        return {
+            x < 0 ? rect.origin.x + rect.size.width + x : rect.origin.x + x,
+            rect.origin.y + rect.size.height / 2
+        };
+    }
+};
+
+std::shared_ptr<Label> labelWithText(const std::shared_ptr<View> &view, const std::string &text) {
+    if (const auto label = std::dynamic_pointer_cast<Label>(view); label && label->text() == text) {
+        return label;
+    }
+    for (const auto &child : view->subviews()) {
+        if (const auto found = labelWithText(child, text)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+void showsSections() {
+    Stage stage;
+    require(stage.table()->numberOfRowsInSection(0) == 3, "It asks for the rows");
+    require(labelWithText(stage.cell(0, 1), "Banana") != nullptr, "And shows them");
+    require(labelWithText(stage.table(), "First") != nullptr, "A titled section has a header");
+    const auto last = stage.frame(stage.cell(0, 2));
+    const auto next = stage.frame(stage.cell(1, 0));
+    require(near(last.origin.y + last.size.height, next.origin.y, 1), "One without a title has none");
+    require(near(last.size.width, 400), "Rows of a plain table take its width");
+
+    Stage inset(TableViewStyle::InsetGrouped);
+    require(inset.frame(inset.cell(0, 0)).origin.x >= 16, "Rows of an inset one leave a margin");
+}
+
+void selectsRows() {
+    Stage stage;
+    stage.tap(stage.at(0, 1, 100));
+    require(stage.fruits->selected == std::vector<IndexPath>{{0, 1}}, "A tap selects the row");
+    require(stage.table()->indexPathForSelectedRow() == IndexPath{0, 1}, "The table knows which");
+    stage.table()->deselectRowAtIndexPath({0, 1}, true);
+    stage.advance(1);
+    require(!stage.table()->indexPathForSelectedRow(), "Until it is deselected");
+}
+
+void tapsDetails() {
+    Stage stage(TableViewStyle::Plain, [](Fruits &fruits) {
+        fruits.accessory = TableViewCellAccessoryType::DetailDisclosureButton;
+    });
+    bool tapped = false;
+    for (double x = -80; x < -10 && !tapped; x += 8) {
+        stage.fruits->details.clear();
+        stage.tap(stage.at(0, 1, x));
+        tapped = !stage.fruits->details.empty();
+    }
+    require(stage.fruits->details == std::vector<IndexPath>{{0, 1}}, "The detail button names its row");
+}
+
+void sizesRows() {
+    Stage stage(TableViewStyle::Plain, [](Fruits &fruits) { fruits.firstHeight = 90; });
+    require(near(stage.frame(stage.cell(0, 0)).size.height, 90), "The delegate gives a row's height");
+    stage.table()->setRowHeight(60);
+    stage.advance(0.1);
+    require(near(stage.frame(stage.cell(0, 1)).size.height, 60), "The table gives the others'");
+    auto header = std::make_shared<View>();
+    header->setFrame({0, 0, 100, 120});
+    stage.table()->setTableHeaderView(header);
+    stage.advance(0.1);
+    require(near(header->bounds().size.width, 400) && near(header->bounds().size.height, 120), "A header");
+    require(stage.frame(header).origin.y < stage.frame(stage.cell(0, 0)).origin.y, "Is above the rows");
+}
+
+void deletesWithTheMinus() {
+    Stage stage;
+    const double text = stage.frame(labelWithText(stage.cell(0, 1), "Banana")).origin.x;
+    stage.fruits->setEditing(true, true);
+    stage.advance(0.05);
+    const double moving = stage.frame(labelWithText(stage.cell(0, 1), "Banana")).origin.x;
+    stage.advance(1);
+    const double moved = stage.frame(labelWithText(stage.cell(0, 1), "Banana")).origin.x;
+    require(moving >= text && moved > text + 20, "The text makes room for the controls");
+    require(
+        near(stage.frame(labelWithText(stage.cell(1, 0), "Date")).origin.x, text, 1),
+        "In the rows that can be edited"
+    );
+    stage.tap(stage.at(0, 1, 28));
+    stage.advance(1);
+    require(stage.fruits->rows[0].size() == 3, "The minus asks first");
+    require(labelWithText(stage.table(), "Delete") != nullptr, "By showing the button");
+    stage.tap({360, stage.at(0, 1, 0).y});
+    stage.advance(1.5);
+    require(stage.fruits->rows[0] == std::vector<std::string>{"Apple", "Cherry"}, "Which deletes the row");
+    require(labelWithText(stage.cell(0, 1), "Cherry") != nullptr, "And the next takes its place");
+    stage.fruits->setEditing(false, false);
+    stage.advance(0.1);
+    require(
+        near(stage.frame(labelWithText(stage.cell(0, 1), "Cherry")).origin.x, text, 1), "The text returns"
+    );
+}
+
+void movesTheContentOnce() {
+    Stage stage(TableViewStyle::Plain, [](Fruits &fruits) {
+        fruits.detail = "12";
+        fruits.accessory = TableViewCellAccessoryType::DisclosureIndicator;
+    });
+    const auto x = [&] { return stage.frame(labelWithText(stage.cell(0, 1), "12")).origin.x; };
+    double previous = x();
+    stage.fruits->setEditing(true, true);
+    for (int frame = 0; frame < 60; ++frame) {
+        stage.advance();
+        require(x() <= previous + 0.5, "The value only moves towards its place");
+        previous = x();
+    }
+    require(near(stage.centerOf(labelWithText(stage.cell(0, 1), "12")).y, stage.at(0, 1, 0).y, 1), "Inline");
+}
+
+void inserts() {
+    Stage stage(TableViewStyle::Plain, [](Fruits &fruits) {
+        fruits.style = TableViewCellEditingStyle::Insert;
+    });
+    stage.fruits->setEditing(true);
+    stage.advance(0.1);
+    stage.tap(stage.at(0, 2, 28));
+    require(stage.fruits->inserted == std::vector<IndexPath>{{0, 2}}, "The plus inserts at once");
+}
+
+void swipesToDelete() {
+    Stage stage;
+    stage.drag(stage.at(0, 0, 380), stage.at(0, 0, 10));
+    stage.advance(1.5);
+    require(stage.fruits->rows[0].size() == 2, "A full swipe deletes");
+    stage.drag(stage.at(1, 0, 380), stage.at(1, 0, 10));
+    stage.advance(1.5);
+    require(stage.fruits->rows[1].size() == 2, "Not a row that cannot be edited");
+}
+
+void movesRows() {
+    Stage stage;
+    const auto from = stage.at(0, 0, -24);
+    const auto to = stage.at(0, 2, -24);
+    stage.drag(from, {to.x, to.y + 10});
+    stage.advance(1);
+    require(stage.fruits->rows[0][0] == "Apple", "Rows move only while editing");
+    stage.table()->setContentOffset({0, stage.table()->contentOffset().y});
+    stage.fruits->setEditing(true);
+    stage.advance(0.2);
+    stage.drag(stage.at(0, 0, 200), {200, to.y + 10});
+    stage.advance(1);
+    require(stage.fruits->rows[0][0] == "Apple", "And only from their control");
+    stage.drag(stage.at(0, 0, -24), {to.x, stage.at(0, 2, -24).y + 10});
+    stage.advance(1);
+    require(
+        stage.fruits->rows[0] == std::vector<std::string>{"Banana", "Cherry", "Apple"},
+        "Which carries the row at once"
+    );
+}
+
+void slidesOverTheIndex() {
+    Stage stage(TableViewStyle::Plain, [](Fruits &fruits) {
+        fruits.rows.clear();
+        fruits.headers.clear();
+        for (char letter = 'A'; letter <= 'Z'; ++letter) {
+            fruits.rows.push_back(std::vector<std::string>(8, std::string(1, letter) + "nn"));
+            fruits.headers.push_back(std::string(1, letter));
+            fruits.index.push_back(std::string(1, letter));
+        }
+    });
+    require(labelWithText(stage.table(), "Q") != nullptr, "The letters are on the edge");
+    const auto label = labelWithText(stage.table(), "Q");
+    const auto point = stage.centerOf(label);
+    require(point.x > 380, "The trailing one");
+    const int before = stage.fruits->scrolls;
+    stage.send(PointerPhase::Began, stage.centerOf(labelWithText(stage.table(), "K")));
+    stage.send(PointerPhase::Moved, point);
+    stage.send(PointerPhase::Ended, point);
+    stage.advance(0.2);
+    const auto visible = stage.table()->indexPathsForVisibleRows();
+    require(
+        std::ranges::min(visible).section == 'Q' - 'A',
+        "Sliding over them scrolls to the letter's section, not " +
+            std::to_string(std::ranges::min(visible).section) + "/" +
+            std::to_string(std::ranges::min(visible).item)
+    );
+    require(stage.fruits->scrolls > before, "And the delegate hears the scrolling");
+    require(near(stage.centerOf(label).y, point.y, 1), "The index stays in place");
+}
+
+void editButton() {
+    Stage stage;
+    const auto item = stage.fruits->editButtonItem();
+    require(item->title() == "Edit" && item == stage.fruits->editButtonItem(), "One item");
+    item->performAction();
+    require(item->title() == "Done" && stage.table()->isEditing(), "Turns editing on");
+    item->performAction();
+    require(item->title() == "Edit" && !stage.table()->isEditing(), "And off");
+}
+
+void appliesSnapshots() {
+    ComponentScene scene;
+    auto table = std::make_shared<TableView>();
+    scene.root->view()->addSubview(table);
+    table->setFrame({0, 0, 400, 800});
+    table->registerCell("cell", [] { return std::make_shared<TableViewCell>(); });
+    using Source = TableViewDiffableDataSource<int, std::string>;
+    const auto source = std::make_shared<Source>(
+        table, [](TableView &view, const IndexPath &indexPath, const std::string &item) {
+            const auto cell = view.dequeueReusableCell("cell", indexPath);
+            auto content = cell->defaultContentConfiguration();
+            content.text = item;
+            cell->setContentConfiguration(std::make_shared<ListContentConfiguration>(content));
+            return cell;
+        }
+    );
+    table->setDataSource(source);
+    Source::Snapshot snapshot;
+    snapshot.appendSections({0});
+    snapshot.appendItems({"One", "Two"}, 0);
+    source->apply(snapshot, false);
+    scene.advance(0.1);
+    require(labelWithText(table, "Two") != nullptr, "It shows the snapshot");
+    snapshot.deleteItems({"One"});
+    source->apply(snapshot);
+    scene.advance(1.5);
+    require(table->numberOfRowsInSection(0) == 1, "And the next one");
+    require(source->itemIdentifierForIndexPath({0, 0}) == "Two", "By item");
+}
+} // namespace
+
+int main() {
+    const std::pair<const char *, void (*)()> tests[] = {
+        {"sections", showsSections},
+        {"selection", selectsRows},
+        {"details", tapsDetails},
+        {"heights", sizesRows},
+        {"minus", deletesWithTheMinus},
+        {"content", movesTheContentOnce},
+        {"insert", inserts},
+        {"swipe", swipesToDelete},
+        {"move", movesRows},
+        {"index", slidesOverTheIndex},
+        {"edit button", editButton},
+        {"snapshots", appliesSnapshots},
+    };
+    int failures = 0;
+    for (const auto &[name, test] : tests) {
+        try {
+            test();
+        } catch (const std::exception &error) {
+            std::cerr << "FAILED " << name << ": " << error.what() << '\n';
+            ++failures;
+        }
+    }
+    return failures;
+}

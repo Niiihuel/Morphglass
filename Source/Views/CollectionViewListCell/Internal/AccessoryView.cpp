@@ -109,10 +109,20 @@ void AccessoryView::performAction() {
     }
 }
 
+void AccessoryView::setSelected(bool selected) {
+    if (std::exchange(selected_, selected) != selected && accessory_.kind() == Kind::Multiselect) {
+        updateImage();
+    }
+}
+
 void AccessoryView::updateImage() {
-    const auto system = symbol(accessory_.kind());
+    auto system = symbol(accessory_.kind());
     if (!image_ || !system) {
         return;
+    }
+    if (selected_ && accessory_.kind() == Kind::Multiselect) {
+        system->name = "checkmark.circle.fill";
+        system->color = Color::tintColor();
     }
     const double size = Font::preferredFont(FontTextStyle::Body, traitCollection()).pointSize();
     // A forward chevron is directional: right-to-left layouts select the backward chevron glyph.

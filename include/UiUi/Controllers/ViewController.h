@@ -87,6 +87,16 @@ class ViewController : public Responder {
 
     virtual void viewSafeAreaInsetsDidChange();
 
+    bool isEditing() const {
+        return editing_;
+    }
+
+    // Override to show the content being edited, and call the base method.
+    virtual void setEditing(bool editing, bool animated = false);
+
+    // A bar item that says Edit or Done, and turns editing on and off. The same one every time.
+    std::shared_ptr<BarButtonItem> editButtonItem();
+
     // The smallest margins of the root view: none at the top and bottom, and at the sides 16
     // points when the view is at most 402 points wide or has a safe area on both sides, otherwise
     // 20. A navigation controller's children use the navigation controller's; a controller whose
@@ -404,6 +414,8 @@ class ViewController : public Responder {
     PresentationStyle style_ = PresentationStyle::Automatic;
     std::shared_ptr<PresentationController> temporaryPresentation_;
     ipr::Size preferredContentSize_;
+    bool editing_ = false;
+    std::shared_ptr<BarButtonItem> editButtonItem_;
     bool modalInPresentation_ = false;
     unsigned appearanceDepth_ = 0;
     uint64_t appearanceRevision_ = 0;

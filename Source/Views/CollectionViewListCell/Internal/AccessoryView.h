@@ -24,6 +24,9 @@ class AccessoryView final : public View {
     // Returns the horizontal layout slot width in which this accessory is centered.
     double slotWidth(bool sidebar) const;
 
+    // A selection circle is filled while its cell is selected.
+    void setSelected(bool selected);
+
     ipr::Size sizeThatFits(ipr::Size size) const override;
 
     protected:
@@ -38,6 +41,7 @@ class AccessoryView final : public View {
     void updateImage();
 
     CellAccessory accessory_;
+    bool selected_ = false;
     std::shared_ptr<ImageView> image_;
     std::shared_ptr<Label> label_;
 };

@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/CollectionViewListCell/Internal/AccessoryView.h"
 #include "UiUi/Views/ListContent/ListContentView.h"
 #include <algorithm>
@@ -12,6 +13,7 @@
 namespace uiui {
 namespace {
 using Appearance = CollectionLayoutListAppearance;
+using detail::ViewAnimationState;
 
 // Spacing between neighboring list accessories.
 constexpr double accessorySpacing = 8;
@@ -84,8 +86,9 @@ void CollectionViewListCell::rebuildAccessories() {
         auto view = std::make_shared<detail::list::AccessoryView>(accessory);
         addSubview(view);
         view->configure();
-        view->setHidden(!accessory.isDisplayed(editing_));
-        slots_.push_back({view, 0, accessory.placement == CellAccessoryPlacement::Leading});
+        const bool displayed = accessory.isDisplayed(editing_);
+        view->setAlpha(displayed ? 1 : 0);
+        slots_.push_back({view, accessory.placement == CellAccessoryPlacement::Leading, displayed});
     }
     setNeedsLayout();
 }
@@ -94,10 +97,14 @@ void CollectionViewListCell::updateConfiguration(const CellConfigurationState &s
     CollectionViewCell::updateConfiguration(state);
     if (state.isEditing != editing_) {
         editing_ = state.isEditing;
-        for (const auto &slot : slots_) {
-            slot.view->setHidden(!slot.view->accessory().isDisplayed(editing_));
+        for (auto &slot : slots_) {
+            slot.displayed = slot.view->accessory().isDisplayed(editing_);
+            slot.view->setAlpha(slot.displayed ? 1 : 0);
         }
         setNeedsLayout();
+    }
+    for (const auto &slot : slots_) {
+        slot.view->setSelected(state.isSelected);
     }
 }
 
@@ -143,7 +150,7 @@ std::pair<double, double> CollectionViewListCell::accessoryWidths() const {
     size_t leadingCount = 0;
     size_t trailingCount = 0;
     for (const auto &slot : slots_) {
-        if (slot.view->isHidden()) {
+        if (!slot.displayed) {
             continue;
         }
         const double width = slot.view->slotWidth(sidebar);
@@ -173,16 +180,25 @@ ipr::Size CollectionViewListCell::sizeThatFits(ipr::Size size) const {
         height = content->sizeThatFits({contentWidth, std::numeric_limits<double>::infinity()}).height;
     }
     for (const auto &slot : slots_) {
-        if (!slot.view->isHidden()) {
+        if (slot.displayed) {
             height = std::max(height, slot.view->sizeThatFits({0, 0}).height);
         }
     }
     return {width, height};
 }
 
+bool CollectionViewListCell::reorderControlContains(ipr::Point point) const {
+    constexpr double margin = 10;
+    return std::ranges::any_of(slots_, [&](const AccessorySlot &slot) {
+        const double reach = slot.view->bounds().size.width / 2 + margin;
+        return slot.displayed && slot.view->accessory().kind() == CellAccessory::Kind::Reorder &&
+               std::abs(point.x - slot.view->center().x) <= reach;
+    });
+}
+
 ipr::Rect CollectionViewListCell::separatorLayoutFrame() const {
     // Separator spans from the content's primary text leading edge to the trailing margin.
-    const auto size = bounds().size;
+    const auto size = ViewAnimationState::finalBounds(*this).size;
     const double scale = traitCollection().displayScale > 0 ? traitCollection().displayScale : 1;
     const double hairline = 1 / scale;
     const bool reverse = reversesLayout();
@@ -190,8 +206,9 @@ ipr::Rect CollectionViewListCell::separatorLayoutFrame() const {
     double right = layoutMargins().right;
     if (const auto content = std::dynamic_pointer_cast<ListContentView>(contentViewIfLoaded())) {
         const auto text = content->textLayoutFrame();
-        const auto origin = content->center();
-        const double textLeft = origin.x - content->bounds().size.width / 2 + text.origin.x;
+        const auto origin = ViewAnimationState::finalCenter(*content);
+        const double textLeft =
+            origin.x - ViewAnimationState::finalBounds(*content).size.width / 2 + text.origin.x;
         if (reverse) {
             right = size.width - textLeft - text.size.width;
         } else {
@@ -203,7 +220,7 @@ ipr::Rect CollectionViewListCell::separatorLayoutFrame() const {
 
 void CollectionViewListCell::layoutSubviews() {
     CollectionViewCell::layoutSubviews();
-    const auto size = bounds().size;
+    const auto size = ViewAnimationState::finalBounds(*this).size;
     const bool sidebar = list_ && isSidebar(list_->appearance);
     const auto [leading, trailing] = accessoryWidths();
     const double indentation = indentationLevel_ * indentationWidth_;
@@ -230,11 +247,17 @@ void CollectionViewListCell::layoutSubviews() {
     double trailingEdge = size.width - (reverse ? margins.left : margins.right);
     double leadingEdge = reverse ? margins.right : margins.left;
     for (auto slot = slots_.rbegin(); slot != slots_.rend(); ++slot) {
-        if (slot->view->isHidden() || slot->leading) {
+        if (slot->leading) {
             continue;
         }
         const double width = slot->view->slotWidth(sidebar);
         const auto fitting = slot->view->sizeThatFits({0, 0});
+        if (!slot->displayed) {
+            slot->view->setFrame(mirrored(
+                {size.width, pixel((size.height - fitting.height) / 2), fitting.width, fitting.height}
+            ));
+            continue;
+        }
         trailingEdge -= width;
         slot->view->setFrame(mirrored(
             {pixel(trailingEdge + (width - fitting.width) / 2),
@@ -245,11 +268,17 @@ void CollectionViewListCell::layoutSubviews() {
         trailingEdge -= accessorySpacing;
     }
     for (const auto &slot : slots_) {
-        if (slot.view->isHidden() || !slot.leading) {
+        if (!slot.leading) {
             continue;
         }
         const double width = slot.view->slotWidth(sidebar);
         const auto fitting = slot.view->sizeThatFits({0, 0});
+        if (!slot.displayed) {
+            slot.view->setFrame(mirrored(
+                {-fitting.width, pixel((size.height - fitting.height) / 2), fitting.width, fitting.height}
+            ));
+            continue;
+        }
         slot.view->setFrame(mirrored(
             {pixel(leadingEdge + (width - fitting.width) / 2),
              pixel((size.height - fitting.height) / 2),
@@ -273,7 +302,8 @@ CollectionViewListCell::preferredLayoutAttributesFittingAttributes(
     layoutIfNeeded();
     const auto guide = separatorLayoutFrame();
     const double left = guide.origin.x;
-    const double right = std::max(0.0, bounds().size.width - guide.origin.x - guide.size.width);
+    const double right =
+        std::max(0.0, ViewAnimationState::finalBounds(*this).size.width - guide.origin.x - guide.size.width);
     const DirectionalEdgeInsets insets = reversesLayout() ? DirectionalEdgeInsets{0, right, 0, left}
                                                           : DirectionalEdgeInsets{0, left, 0, right};
     const auto &current = preferred->listAttributes();

@@ -90,6 +90,7 @@ enum class GalleryComponent : size_t {
     Popover,
     TextView,
     SearchBar,
+    TableView,
     Count
 };
 

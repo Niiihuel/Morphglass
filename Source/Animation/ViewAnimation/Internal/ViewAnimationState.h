@@ -71,6 +71,12 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
 
     static std::optional<ipr::Rect> targetBounds(const View &view);
 
+    // Where the view is once its animations end. bounds() and center() are where it is drawn now: a view
+    // that lays its subviews out from them while it animates moves them twice, with it and on their own.
+    static ipr::Rect finalBounds(const View &view);
+
+    static ipr::Point finalCenter(const View &view);
+
     void advance(double timestamp);
 
     void stop(bool finished);

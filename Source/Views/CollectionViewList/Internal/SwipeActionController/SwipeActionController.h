@@ -33,6 +33,9 @@ class SwipeActionController final : public Interaction {
 
     void updateLayout();
 
+    // Shows a row's trailing actions without a swipe, as its delete control does.
+    void open(const std::shared_ptr<CollectionViewCell> &cell, SwipeActionsConfiguration configuration);
+
     std::shared_ptr<CollectionViewCell> cell() const {
         return cell_.lock();
     }

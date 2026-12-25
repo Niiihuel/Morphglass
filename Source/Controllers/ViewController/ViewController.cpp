@@ -631,6 +631,25 @@ std::shared_ptr<TransitionCoordinator> ViewController::transitionCoordinator() c
     return nullptr;
 }
 
+void ViewController::setEditing(bool editing, bool) {
+    editing_ = editing;
+    if (editButtonItem_) {
+        editButtonItem_->setTitle(editing ? "Done" : "Edit");
+    }
+}
+
+std::shared_ptr<BarButtonItem> ViewController::editButtonItem() {
+    if (!editButtonItem_) {
+        editButtonItem_ = std::make_shared<BarButtonItem>(editing_ ? "Done" : "Edit");
+        editButtonItem_->setAction([weak = weak_from_this()] {
+            if (const auto self = std::static_pointer_cast<ViewController>(weak.lock())) {
+                self->setEditing(!self->isEditing(), true);
+            }
+        });
+    }
+    return editButtonItem_;
+}
+
 void ViewController::setModalPresentationStyle(PresentationStyle style) {
     if (presentation_ || isTransitioning()) {
         throw std::logic_error("Presentation style is fixed while presented");

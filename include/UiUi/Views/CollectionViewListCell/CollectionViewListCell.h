@@ -50,6 +50,9 @@ class CollectionViewListCell : public CollectionViewCell {
     // The frame where the list's separators run, from the content's text to the trailing margin.
     ipr::Rect separatorLayoutFrame() const;
 
+    // Whether the point, in the cell's coordinates, is on its shown reorder control, as tall as the cell.
+    bool reorderControlContains(ipr::Point point) const;
+
     ipr::Size sizeThatFits(ipr::Size size) const override;
 
     std::shared_ptr<CollectionViewLayoutAttributes> preferredLayoutAttributesFittingAttributes(
@@ -71,8 +74,9 @@ class CollectionViewListCell : public CollectionViewCell {
     private:
     struct AccessorySlot {
         std::shared_ptr<detail::list::AccessoryView> view;
-        double width = 0;
         bool leading = false;
+        // One that is not displayed waits, transparent, beyond the cell's edge.
+        bool displayed = false;
     };
 
     void rebuildAccessories();

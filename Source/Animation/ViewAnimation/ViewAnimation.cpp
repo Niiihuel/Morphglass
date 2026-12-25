@@ -192,9 +192,7 @@ std::vector<double> components(const detail::AnimatedValue &value) {
                 return {a.red, a.green, a.blue, a.alpha};
             } else if constexpr (std::is_same_v<T, ipr::Transform3D>) {
                 const auto parts = decompose(a);
-                return {
-                    parts.rotation_, parts.scaleX_, parts.scaleY_, parts.shear_, a.m41, a.m42
-                };
+                return {parts.rotation_, parts.scaleX_, parts.scaleY_, parts.shear_, a.m41, a.m42};
             } else {
                 return {};
             }
@@ -1077,6 +1075,15 @@ std::optional<AnimatedValue> ViewAnimationState::targetValue(const View &view, A
 std::optional<ipr::Rect> ViewAnimationState::targetBounds(const View &view) {
     const auto target = targetValue(view, AnimatedProperty::Bounds);
     return target ? std::optional(std::get<ipr::Rect>(*target)) : std::nullopt;
+}
+
+ipr::Rect ViewAnimationState::finalBounds(const View &view) {
+    return targetBounds(view).value_or(view.bounds());
+}
+
+ipr::Point ViewAnimationState::finalCenter(const View &view) {
+    const auto target = targetValue(view, AnimatedProperty::Center);
+    return target ? std::get<ipr::Point>(*target) : view.center();
 }
 
 AnimatedValue ViewAnimationState::resolved(const Track &track, const AnimatedValue &value) {

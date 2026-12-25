@@ -175,6 +175,17 @@ void SwipeActionController::handlePan() {
     }
 }
 
+void SwipeActionController::open(
+    const std::shared_ptr<CollectionViewCell> &cell, SwipeActionsConfiguration configuration
+) {
+    reset();
+    const bool reversed =
+        view()->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    direction_ = reversed ? 1 : -1;
+    showActions(cell, std::move(configuration));
+    moveTo(direction_ * openDistance(), false);
+}
+
 double SwipeActionController::openDistance() const {
     double width = padding * (buttons_.size() + 1);
     for (const auto &button : buttons_) {

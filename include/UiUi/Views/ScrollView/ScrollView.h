@@ -311,7 +311,8 @@ class ScrollView : public View {
 
     void revealTextInput();
 
-    // A navigation controller follows its content scroll view with them. They hear every delegate call
+    // A navigation controller follows its content scroll view with them, and a table passes its delegate
+    // the scrolling. They hear every delegate call
     // before the delegate.
     void addScrollObserver(const std::shared_ptr<ScrollViewDelegate> &observer);
 
@@ -390,6 +391,7 @@ class ScrollView : public View {
     friend class NavigationController;
     friend class TabBarController;
     friend class RefreshControl;
+    friend class TableView;
     // Test harness (Tests/Reference/ScrollEdgeEffect) that configures top edge bar metrics directly
     // without drawing a NavigationBar.
     friend struct ScrollEdgeEffectReference;

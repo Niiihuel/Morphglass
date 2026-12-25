@@ -555,6 +555,11 @@ class CollectionView : public ScrollView {
 
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
+    // The swipes of a list, once it has any.
+    const std::shared_ptr<detail::list::SwipeActionController> &swipeActionController() const {
+        return swipeActions_;
+    }
+
     public:
     // Passes the attribute to the visible views, mirrors the collection view and its background view again
     // and reloads.

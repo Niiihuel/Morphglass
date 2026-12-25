@@ -72,7 +72,7 @@ const std::vector<GalleryCatalogSection> &galleryCatalogSections() {
         {"Materials & Effects", {14, 3}},
         {"Bars & Presentation", {10, 34, 0, 26, 29, 12, 32, 21, 22}},
         {"Content & Indicators", {8, 33, 5, 15, 16, 31}},
-        {"Layout & Containers", {6, 24, 9, 11, 25}},
+        {"Layout & Containers", {6, 24, 9, 11, 25, 35}},
     };
     return sections;
 }
@@ -114,6 +114,7 @@ std::string_view galleryComponentSymbolName(size_t component) {
         "bubble.left",                       // 32: Popover
         "text.alignleft",                    // 33: Text View
         "magnifyingglass",                   // 34: Search Bar
+        "list.bullet",                       // 35: Table View
     };
     return component < symbols.size() ? symbols[component] : "square.on.square";
 }

@@ -78,7 +78,8 @@ const std::array<std::string_view, galleryCatalogSize> names = {
     "Content Unavailable",
     "Popover",
     "Text View",
-    "Search Bar"
+    "Search Bar",
+    "Table View"
 };
 const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
@@ -118,7 +119,8 @@ const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "What a screen says when it has nothing to show.",
     "Content on glass, next to the control it came from.",
     "Edit a note with multiple paragraphs and scroll to the selection.",
-    "Filter places and collections, choose a scope and submit a query."
+    "Filter places and collections, choose a scope and submit a query.",
+    "Rows in sections, edited, moved and indexed"
 };
 
 class GalleryButton : public uiui::Control {

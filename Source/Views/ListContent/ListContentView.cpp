@@ -4,10 +4,13 @@
 //
 
 #include "UiUi/Views/ListContent/ListContentView.h"
+#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include <algorithm>
 #include <cmath>
 
 namespace uiui {
+using detail::ViewAnimationState;
+
 ListContentView::ListContentView(ListContentConfiguration configuration)
     : configuration_(std::move(configuration)) {
     setUserInteractionEnabled(false);
@@ -102,11 +105,11 @@ EdgeInsets ListContentView::effectiveMargins() const {
         return margins;
     }
     const auto inherited = parent->layoutMargins();
-    const auto frame = bounds().size;
-    const auto position = center();
+    const auto frame = ViewAnimationState::finalBounds(*this).size;
+    const auto position = ViewAnimationState::finalCenter(*this);
     const double x = position.x - frame.width / 2;
     const double y = position.y - frame.height / 2;
-    const auto container = parent->bounds().size;
+    const auto container = ViewAnimationState::finalBounds(*parent).size;
     if (contains(configuration_.axesPreservingSuperviewLayoutMargins, Axis::Horizontal)) {
         margins.left = std::max(margins.left, inherited.left - x);
         margins.right = std::max(margins.right, inherited.right - (container.width - x - frame.width));
@@ -248,14 +251,14 @@ ipr::Rect ListContentView::textLayoutFrame() const {
     if (!textLabel_) {
         return {};
     }
-    const auto size = textLabel_->bounds().size;
-    const auto position = textLabel_->center();
+    const auto size = ViewAnimationState::finalBounds(*textLabel_).size;
+    const auto position = ViewAnimationState::finalCenter(*textLabel_);
     return {position.x - size.width / 2, position.y - size.height / 2, size.width, size.height};
 }
 
 void ListContentView::layoutSubviews() {
     View::layoutSubviews();
-    const auto size = bounds().size;
+    const auto size = ViewAnimationState::finalBounds(*this).size;
     const auto layout = computeLayout(size.width, size.height, true);
     if (!textLabel_) {
         return;
