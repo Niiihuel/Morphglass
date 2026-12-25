@@ -89,7 +89,7 @@ const std::array<std::string_view, 23> descriptions = {
     "Choose a column count and row style, then spin a wheel or tap a row.",
     "Long-press or right-click targets for rich previews, compact menus, layouts, submenus, deferred loading "
     "and collection items.",
-    "Tap the AirPlay button, choose an output, and drag the selected one to change its volume."
+    "Open a picker, choose an output, and drag the selected one to change its volume."
 };
 
 class GalleryButton : public uiui::Control {

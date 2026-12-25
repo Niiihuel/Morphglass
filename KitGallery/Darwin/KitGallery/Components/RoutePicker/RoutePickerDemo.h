@@ -5,7 +5,44 @@
 
 #pragma once
 
-#include "UiUi/Views/View/View.h"
+#include "UiUi/Controllers/RoutePickerController/RoutePickerController.h"
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
 
-// A music player whose AirPlay button presents a RoutePickerController.
+// One picker of the Route Picker page: the row that presents it, and the picker's song and outputs.
+struct RoutePickerDemoSample {
+    std::string section;
+    std::string name;
+    std::string song;
+    size_t outputs = 3;
+    // Another output joins the list after the picker opens, or leaves it the next time.
+    bool changes = false;
+};
+
+const std::vector<RoutePickerDemoSample> &routePickerDemoSamples();
+
+std::string_view routePickerDemoArtist();
+
+// The AirPlay symbol, drawn here as the gallery ships no symbol artwork.
+std::shared_ptr<const uiui::Image> routePickerDemoSymbol();
+
+// The sample's picker, which keeps its outputs between presentations. Choosing an output or changing its
+// volume reports it to `changed`.
+std::shared_ptr<uiui::RoutePickerController> makeDemoRoutePicker(
+    const RoutePickerDemoSample &sample, std::function<void(const uiui::AudioRoute &)> changed
+);
+
+// Presents the sample's picker from `presenter`, centered on `source` when there is one, unless another
+// presentation or a transition is in progress there. Returns whether it presented.
+bool presentDemoRoutePicker(
+    const std::shared_ptr<uiui::ViewController> &presenter,
+    const RoutePickerDemoSample &sample,
+    const std::shared_ptr<uiui::RoutePickerController> &picker,
+    const std::shared_ptr<uiui::View> &source = nullptr
+);
+
+// The standalone preview the desktop gallery shows: a button for each sample over a controller that presents
+// the pickers, and the last output that changed.
 std::shared_ptr<uiui::View> makeRoutePickerDemo();

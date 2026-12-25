@@ -4,13 +4,11 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/RoutePicker/RoutePickerDemo.h"
-#include "UiUi/Controllers/RoutePickerController/RoutePickerController.h"
+#include "UiUi/Application/Window.h"
+#include "UiUi/Events/EventDispatcher.h"
+#include "UiUi/Events/Timer/Timer.h"
 #include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ImageView/ImageView.h"
 #include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ProgressView/ProgressView.h"
-#include "UiUi/Views/Slider/Slider.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -20,10 +18,9 @@ using namespace uiui;
 
 namespace {
 constexpr double imageScale = 3;
-constexpr double playSide = 88;
 
 // An image drawn by a function from a point, in points, to its color. The gallery ships no symbol artwork,
-// so the demo's icons and cover are drawn here.
+// so the demo's icons and artwork are drawn here.
 class DrawnImageSource final : public ipr::ImageSource {
     public:
     using Shader = std::function<ipr::Color(double x, double y)>;
@@ -71,13 +68,6 @@ double ellipse(double x, double y, double centerX, double centerY, double radius
     return (std::hypot((x - centerX) / radiusX, (y - centerY) / radiusY) - 1) * std::min(radiusX, radiusY);
 }
 
-// A triangle with its apex to the right of a vertical edge.
-double play(double x, double y, double left, double centerY, double width, double height) {
-    const double slope = height / 2 / width;
-    const double side = (std::abs(y - centerY) - (left + width - x) * slope) / std::hypot(1, slope);
-    return std::max(left - x, side);
-}
-
 double outline(double distance, double width) {
     return std::abs(distance + width / 2) - width / 2;
 }
@@ -123,7 +113,141 @@ std::shared_ptr<const Image> televisionIcon() {
     });
 }
 
-std::shared_ptr<const Image> airPlayIcon() {
+// The gallery's Waves wallpaper in small.
+std::shared_ptr<const Image> artwork() {
+    return Image::fromSource(
+        std::make_shared<DrawnImageSource>(
+            ipr::Size{64, 64},
+            [](double x, double y) {
+                double shade = 1;
+                for (const double top : {22.0, 34.0, 46.0}) {
+                    shade -= y > top + 5 * std::sin(x / 9 + top) ? 0.18 : 0;
+                }
+                return ipr::Color{
+                    static_cast<float>(0.36 * shade),
+                    static_cast<float>(0.78 * shade),
+                    static_cast<float>(0.90 * shade),
+                    1
+                };
+            }
+        ),
+        imageScale
+    );
+}
+
+std::vector<AudioRoute> demoRoutes(size_t count) {
+    std::vector<AudioRoute> routes{
+        {"iPhone Speaker", phoneIcon(), std::nullopt, 0.25},
+        {"AirPods", earbudsIcon(), 0.93, 0.5},
+        {"Living Room TV", televisionIcon(), std::nullopt, 0.4},
+        {"Bedroom TV", televisionIcon(), std::nullopt, 0.3},
+        {"Kitchen iPad", phoneIcon(), 0.6, 0.5},
+        {"Studio Display", televisionIcon(), std::nullopt, 0.7},
+        {"Office TV", televisionIcon(), std::nullopt, 0.2},
+        {"Workout Earbuds", earbudsIcon(), 0.35, 0.6},
+    };
+    routes.resize(std::min(count, routes.size()));
+    return routes;
+}
+
+// Adds an output above the others, or removes it when it is there and not selected.
+void toggleOutput(RoutePickerController &picker) {
+    static const std::string name = "Garden Speaker";
+    auto routes = picker.routes();
+    size_t selected = picker.selectedIndex();
+    if (routes.front().name == name) {
+        if (selected == 0) {
+            return;
+        }
+        routes.erase(routes.begin());
+        --selected;
+    } else {
+        routes.insert(routes.begin(), {name, televisionIcon(), std::nullopt, 0.6});
+        ++selected;
+    }
+    picker.setRoutes(std::move(routes), selected);
+}
+
+std::string description(const AudioRoute &route) {
+    return route.name + ", " + std::to_string(std::lround(route.volume * 100)) + "%";
+}
+
+// The preview: the buttons sit in a controller's view, which presents the pickers over the preview.
+class RoutePickerDemo final : public View {
+    public:
+    static std::shared_ptr<RoutePickerDemo> create() {
+        auto demo = std::make_shared<RoutePickerDemo>();
+        demo->configure();
+        return demo;
+    }
+
+    protected:
+    void layoutSubviews() override {
+        const auto size = bounds().size;
+        controller_->view()->setFrame({0, 0, size.width, size.height});
+        const double width = std::min(320.0, std::max(0.0, size.width - 32));
+        const double x = (size.width - width) / 2;
+        double y = 24;
+        for (const auto &button : buttons_) {
+            button->setFrame({x, y, width, 36});
+            y += 40;
+        }
+        result_->setFrame({x, y + 12, width, 22});
+    }
+
+    private:
+    void configure() {
+        setBackgroundColor(Color::systemBackground());
+        controller_ = std::make_shared<ViewController>();
+        const auto content = controller_->view();
+        addSubview(content);
+        result_ = std::make_shared<Label>();
+        result_->setTextColor(Color::secondaryLabel());
+        result_->setTextAlignment(TextAlignment::Center);
+        const std::weak_ptr<Label> weakResult = result_;
+        const std::weak_ptr<ViewController> weakController = controller_;
+        for (const auto &sample : routePickerDemoSamples()) {
+            const auto picker = makeDemoRoutePicker(sample, [weakResult](const AudioRoute &route) {
+                if (const auto result = weakResult.lock()) {
+                    result->setText(description(route));
+                }
+            });
+            if (buttons_.empty()) {
+                result_->setText(description(picker->routes()[picker->selectedIndex()]));
+            }
+            auto button = std::make_shared<Button>(ButtonType::System);
+            button->setTitle(sample.name);
+            const std::weak_ptr<View> weakButton = button;
+            button->setAction([weakController, weakButton, picker, &sample](auto) {
+                presentDemoRoutePicker(weakController.lock(), sample, picker, weakButton.lock());
+            });
+            content->addSubview(button);
+            buttons_.push_back(button);
+        }
+        content->addSubview(result_);
+    }
+
+    std::shared_ptr<ViewController> controller_;
+    std::vector<std::shared_ptr<Button>> buttons_;
+    std::shared_ptr<Label> result_;
+};
+} // namespace
+
+const std::vector<RoutePickerDemoSample> &routePickerDemoSamples() {
+    static const std::vector<RoutePickerDemoSample> samples = {
+        {"Titles", "Short Title", "Solaris"},
+        {"Titles", "Long Title", "Sunrise over the Bay, Live at the Waterfront"},
+        {"Outputs", "Many Outputs", "Solaris", 8},
+        {"Outputs", "Changing Outputs", "Solaris", 3, true},
+    };
+    return samples;
+}
+
+std::string_view routePickerDemoArtist() {
+    return "iPadOS Waves";
+}
+
+std::shared_ptr<const Image> routePickerDemoSymbol() {
     return icon({24, 22}, [](double x, double y) {
         const double angle = std::atan2(y - 11, x - 12);
         // The arcs open towards the triangle at the bottom.
@@ -138,201 +262,50 @@ std::shared_ptr<const Image> airPlayIcon() {
     });
 }
 
-std::shared_ptr<const Image> forwardIcon() {
-    return icon({34, 20}, [](double x, double y) {
-        return std::min(play(x, y, 0.5, 10, 16, 18), play(x, y, 17, 10, 16, 18));
-    });
-}
-
-std::shared_ptr<const Image> pauseIcon() {
-    return icon({26, 30}, [](double x, double y) {
-        return std::min(box(x, y, {2, 1, 8, 28}, 1.6), box(x, y, {16, 1, 8, 28}, 1.6));
-    });
-}
-
-std::shared_ptr<const Image> coverImage() {
-    return Image::fromSource(
-        std::make_shared<DrawnImageSource>(
-            ipr::Size{320, 320},
-            [](double x, double y) {
-                const double sun = std::hypot(x - 206, y - 128);
-                const double sky = y / 320;
-                ipr::Color color{
-                    static_cast<float>(0.16 + 0.72 * sky),
-                    static_cast<float>(0.10 + 0.26 * sky),
-                    static_cast<float>(0.26 + 0.06 * sky),
-                    1
-                };
-                if (sun < 62) {
-                    color = {1.0f, static_cast<float>(0.86 - sun * 0.004), 0.62f, 1};
-                }
-                for (int ridge = 0; ridge < 3; ++ridge) {
-                    const double top = 196 + ridge * 38 + 16 * std::sin(x / (46 - ridge * 9) + ridge * 2.1);
-                    if (y > top) {
-                        const float shade = static_cast<float>(0.34 - ridge * 0.11);
-                        color = {shade * 1.1f, shade * 0.52f, shade * 0.74f, 1};
-                    }
-                }
-                return color;
-            }
-        ),
-        imageScale
-    );
-}
-
-class RoutePickerDemo final : public View {
-    public:
-    static std::shared_ptr<RoutePickerDemo> create() {
-        auto demo = std::make_shared<RoutePickerDemo>();
-        demo->configure();
-        return demo;
-    }
-
-    protected:
-    void layoutSubviews() override {
-        const auto size = bounds().size;
-        const auto safe = safeAreaInsets();
-        controller_->view()->setFrame({0, 0, size.width, size.height});
-        // A sidebar covers the page's leading edge, inside the safe area's inset.
-        const double centerX = (safe.left + size.width - safe.right) / 2;
-        const double width = std::clamp(size.width - safe.left - safe.right - 64, 0.0, 366.0);
-        const double x = centerX - width / 2;
-        const double bottom = size.height - std::max(16.0, safe.bottom);
-        const double coverTop = safe.top + 16;
-        const double coverSide = std::clamp(bottom - 372 - coverTop, 0.0, width);
-        cover_->setFrame({centerX - coverSide / 2, coverTop, coverSide, coverSide});
-        song_->setFrame({x, bottom - 354, width, 28});
-        artist_->setFrame({x, bottom - 321, width, 26});
-        progress_->setFrame({x, bottom - 266, width, 6});
-        const std::array<double, 3> centers{0.2, 0.5, 0.8};
-        for (size_t index = 0; index < transport_.size(); ++index) {
-            transport_[index]->setFrame(
-                {x + width * centers[index] - playSide / 2, bottom - 181 - playSide / 2, playSide, playSide}
-            );
+std::shared_ptr<RoutePickerController>
+makeDemoRoutePicker(const RoutePickerDemoSample &sample, std::function<void(const AudioRoute &)> changed) {
+    const auto picker = RoutePickerController::create(demoRoutes(sample.outputs));
+    picker->setNowPlaying(artwork(), sample.song, std::string(routePickerDemoArtist()));
+    const std::weak_ptr<RoutePickerController> weak = picker;
+    const auto report = [weak, changed = std::move(changed)](size_t index) {
+        if (const auto picker = weak.lock()) {
+            changed(picker->routes()[index]);
         }
-        volume_->setFrame({x, bottom - 120, width, 34});
-        airPlay_->setFrame({centerX - 22, bottom - 67, 44, 44});
-        output_->setFrame({centerX + 24, bottom - 55, width / 2 - 24, 20});
-    }
-
-    private:
-    void configure() {
-        setBackgroundColor(Color::systemBackground());
-        controller_ = std::make_shared<ViewController>();
-        const auto content = controller_->view();
-        addSubview(content);
-        cover_ = std::make_shared<ImageView>(coverImage());
-        cover_->setContentGravity(ipr::ContentGravity::ResizeAspectFill);
-        cover_->layer()->setCornerRadius(10);
-        cover_->setClipsToBounds(true);
-        song_ = std::make_shared<Label>();
-        song_->setFont(Font::systemFont(22, FontWeight::Semibold));
-        song_->setTextColor(Color::label());
-        song_->setText("Atardecer en la Cordillera de los Andes");
-        artist_ = std::make_shared<Label>();
-        artist_->setFont(Font::systemFont(20));
-        artist_->setTextColor(Color::secondaryLabel());
-        artist_->setText("UiUi");
-        progress_ = std::make_shared<ProgressView>();
-        progress_->setProgress(0.35f);
-        progress_->setProgressTintColor(Color::label().withAlphaComponent(0.8f));
-        const auto forward = forwardIcon();
-        transport_ = {
-            std::make_shared<ImageView>(forward->withHorizontallyFlippedOrientation()),
-            std::make_shared<ImageView>(pauseIcon()),
-            std::make_shared<ImageView>(forward)
-        };
-        for (const auto &view : transport_) {
-            view->setTintColor(Color::label());
-            view->setContentGravity(ipr::ContentGravity::Center);
-        }
-        // Lies behind the picker's glass, which takes its color.
-        transport_[1]->setTintColor(Color::black().withAlphaComponent(0.8f));
-        transport_[1]->setBackgroundColor(Color::systemGreen());
-        transport_[1]->layer()->setCornerRadius(playSide / 2);
-        volume_ = std::make_shared<Slider>();
-        volume_->setSliderStyle(SliderStyle::Thumbless);
-        volume_->setMinimumTrackTintColor(Color::label().withAlphaComponent(0.8f));
-        volume_->setValue(static_cast<float>(routes_[selected_].volume));
-        volume_->setAction([this](auto) { routes_[selected_].volume = volume_->value(); });
-        output_ = std::make_shared<Label>();
-        output_->setFont(Font::systemFont(13));
-        output_->setTextColor(Color::secondaryLabel());
-        output_->setText(routes_[selected_].name);
-        airPlay_ = std::make_shared<Button>(ButtonType::System);
-        airPlay_->setImage(airPlayIcon());
-        airPlay_->setTintColor(Color::label().withAlphaComponent(0.8f));
-        airPlay_->setAction([this](auto) { presentPicker(); });
-        for (const auto &view : std::initializer_list<std::shared_ptr<View>>{
-                 cover_,
-                 song_,
-                 artist_,
-                 progress_,
-                 transport_[0],
-                 transport_[1],
-                 transport_[2],
-                 volume_,
-                 output_,
-                 airPlay_
-             }) {
-            content->addSubview(view);
-        }
-    }
-
-    void presentPicker() {
-        // The page's controller when there is one, so that the picker covers the page's bars too.
-        const auto page = viewControllerForAncestor();
-        const auto presenter = page ? page : controller_;
-        auto root = presenter;
-        while (const auto parent = root->parentViewController()) {
-            root = parent;
-        }
-        if (root->presentedViewController() || root->isTransitioning()) {
-            return;
-        }
-        const auto picker = RoutePickerController::create(routes_, selected_);
-        picker->setNowPlaying(cover_->image(), song_->text(), artist_->text());
-        picker->setSourceView(airPlay_);
-        // Shows the glass as with the system's Liquid Glass slider at Clear, whose colors come through best.
-        for (const auto &view : picker->view()->subviews()) {
-            if (const auto glass = std::dynamic_pointer_cast<VisualEffectView>(view)) {
-                glass->setGlassTintAmountOverride(0);
-            }
-        }
-        const std::weak_ptr<View> weak = weak_from_this();
-        picker->setSelectionHandler([this, weak](size_t index) {
-            if (weak.lock()) {
-                selected_ = index;
-                output_->setText(routes_[index].name);
-                volume_->setValue(static_cast<float>(routes_[index].volume), true);
-            }
-        });
-        picker->setVolumeHandler([this, weak](size_t index, double volume) {
-            if (weak.lock()) {
-                routes_[index].volume = volume;
-                volume_->setValue(static_cast<float>(volume));
-            }
-        });
-        presenter->present(picker, true);
-    }
-
-    std::vector<AudioRoute> routes_{
-        {"iPhone Speaker", phoneIcon(), std::nullopt, 0.25},
-        {"AirPods", earbudsIcon(), 0.93, 0.5},
-        {"Living Room TV", televisionIcon(), std::nullopt, 0.4},
     };
-    size_t selected_ = 0;
-    std::shared_ptr<ViewController> controller_;
-    std::shared_ptr<ImageView> cover_;
-    std::shared_ptr<Label> song_;
-    std::shared_ptr<Label> artist_;
-    std::shared_ptr<ProgressView> progress_;
-    std::array<std::shared_ptr<ImageView>, 3> transport_;
-    std::shared_ptr<Slider> volume_;
-    std::shared_ptr<Label> output_;
-    std::shared_ptr<Button> airPlay_;
-};
-} // namespace
+    picker->setSelectionHandler(report);
+    picker->setVolumeHandler([report](size_t index, double) { report(index); });
+    return picker;
+}
+
+bool presentDemoRoutePicker(
+    const std::shared_ptr<ViewController> &presenter,
+    const RoutePickerDemoSample &sample,
+    const std::shared_ptr<RoutePickerController> &picker,
+    const std::shared_ptr<View> &source
+) {
+    if (!presenter || !presenter->window()) {
+        return false;
+    }
+    // From the root, so that the picker covers the page's bars too.
+    auto root = presenter;
+    while (const auto parent = root->parentViewController()) {
+        root = parent;
+    }
+    if (root->presentedViewController() || root->isTransitioning()) {
+        return false;
+    }
+    picker->setSourceView(source);
+    presenter->present(picker, true);
+    if (sample.changes) {
+        const std::weak_ptr<RoutePickerController> weak = picker;
+        presenter->window()->eventDispatcher()->addTimer(Timer::create(2, false, [weak](Timer &) {
+            if (const auto picker = weak.lock()) {
+                toggleOutput(*picker);
+            }
+        }));
+    }
+    return true;
+}
 
 std::shared_ptr<View> makeRoutePickerDemo() {
     return RoutePickerDemo::create();

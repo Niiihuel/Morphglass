@@ -1351,6 +1351,109 @@ std::shared_ptr<ViewController> alertPage(std::string title) {
     *presenter = page;
     return page;
 }
+
+class RoutePickerHeroCard final : public uiui::View {
+    public:
+    static std::shared_ptr<RoutePickerHeroCard>
+    create(const std::string &song, std::function<void(const std::shared_ptr<uiui::View> &source)> present) {
+        auto card = std::make_shared<RoutePickerHeroCard>();
+        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Waves);
+        card->addSubview(card->wallpaper_);
+
+        card->platter_ = std::make_shared<VisualEffectView>(
+            BlurEffect::effectWithStyle(BlurEffectStyle::SystemThinMaterial)
+        );
+        card->platter_->setContinuousCornerRadius(22);
+        card->addSubview(card->platter_);
+
+        card->song_ = std::make_shared<Label>();
+        card->song_->setFont(Font::systemFont(17, FontWeight::Semibold));
+        card->song_->setTextColor(Color::label());
+        card->song_->setText(song);
+        card->platter_->contentView()->addSubview(card->song_);
+
+        card->artist_ = std::make_shared<Label>();
+        card->artist_->setFont(Font::systemFont(13, FontWeight::Regular));
+        card->artist_->setTextColor(Color::secondaryLabel());
+        card->artist_->setText(std::string(routePickerDemoArtist()));
+        card->platter_->contentView()->addSubview(card->artist_);
+
+        card->button_ = std::make_shared<Button>(ButtonType::System);
+        card->button_->setImage(routePickerDemoSymbol());
+        const std::weak_ptr<Button> weakButton = card->button_;
+        card->button_->setAction([present = std::move(present), weakButton](auto) {
+            present(weakButton.lock());
+        });
+        card->platter_->contentView()->addSubview(card->button_);
+        return card;
+    }
+
+    protected:
+    void layoutSubviews() override {
+        uiui::View::layoutSubviews();
+        const auto size = bounds().size;
+        wallpaper_->setFrame({0, 0, size.width, size.height});
+        constexpr double inset = 20;
+        const double platterWidth = std::max(120.0, size.width - inset * 2);
+        platter_->setFrame({inset, size.height - 76 - 18, platterWidth, 76});
+        const double textWidth = std::max(0.0, platterWidth - 18 - 68);
+        song_->setFrame({18, 16, textWidth, 24});
+        artist_->setFrame({18, 41, textWidth, 18});
+        button_->setFrame({platterWidth - 60, 16, 44, 44});
+    }
+
+    private:
+    std::shared_ptr<GalleryWallpaperView> wallpaper_;
+    std::shared_ptr<VisualEffectView> platter_;
+    std::shared_ptr<Label> song_;
+    std::shared_ptr<Label> artist_;
+    std::shared_ptr<Button> button_;
+};
+
+// The hero's button and each row present one of the shared picker samples from the page; the last rows show
+// the output that changed last.
+std::shared_ptr<ViewController> routePickerPage(std::string title) {
+    auto presenter = std::make_shared<std::weak_ptr<ViewController>>();
+    auto output = ValueReadoutLabel::create("", 180);
+    auto volume = ValueReadoutLabel::create("");
+    const auto show = [weakOutput = std::weak_ptr<Label>(output),
+                       weakVolume = std::weak_ptr<Label>(volume)](const AudioRoute &route) {
+        const auto output = weakOutput.lock();
+        const auto volume = weakVolume.lock();
+        if (output && volume) {
+            output->setText(route.name);
+            volume->setText(std::to_string(std::lround(route.volume * 100)) + "%");
+        }
+    };
+    std::vector<GallerySection> sections;
+    for (const auto &sample : routePickerDemoSamples()) {
+        const auto picker = makeDemoRoutePicker(sample, show);
+        if (sections.empty()) {
+            show(picker->routes()[picker->selectedIndex()]);
+            auto hero =
+                RoutePickerHeroCard::create(sample.song, [presenter, picker, &sample](const auto &source) {
+                    presentDemoRoutePicker(presenter->lock(), sample, picker, source);
+                });
+            sections.push_back({"Now Playing", {GalleryRow::card(std::move(hero), 164)}});
+        }
+        if (sections.back().header != sample.section) {
+            sections.push_back({sample.section, {}});
+        }
+        sections.back().rows.push_back(GalleryRow::action(sample.name, [presenter, picker, &sample] {
+            presentDemoRoutePicker(presenter->lock(), sample, picker);
+        }));
+    }
+    sections.front().footer = "The picker centers on the button that presents it.";
+    sections.back().footer =
+        "Drag the selected output to change its volume. In the changing list an output joins or "
+        "leaves two seconds after the picker opens, also during a drag.";
+    sections.push_back(
+        {"Selected Output", {GalleryRow::value("Output", output), GalleryRow::value("Volume", volume)}}
+    );
+    auto page = listPage(std::move(title), std::move(sections));
+    *presenter = page;
+    return page;
+}
 } // namespace
 
 std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
@@ -1404,7 +1507,7 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
         case Component::ContextMenu:
             return std::make_shared<ViewPage>(std::move(title), makeContextMenuDemo);
         case Component::RoutePicker:
-            return std::make_shared<ViewPage>(std::move(title), makeRoutePickerDemo);
+            return routePickerPage(std::move(title));
     }
     return nullptr;
 }
