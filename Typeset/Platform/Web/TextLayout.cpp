@@ -255,13 +255,25 @@ struct TextLayout::Storage {
         const auto fits = [&](size_t end) {
             return measure(start, trimmedEnd(start, end)) <= available + tolerance;
         };
-        if (fits(contentsEnd)) {
-            return contentsEnd;
+        // Probe a line at a time. Shaping the entire remaining paragraph here makes
+        // repeatedly wrapping an editor's long paragraph quadratic in its length.
+        size_t limitEnd = start;
+        for (size_t step = 32;; step *= 2) {
+            limitEnd = start + std::min(step, contentsEnd - start);
+            while (limitEnd < contentsEnd && !isGraphemeBoundary(limitEnd)) {
+                ++limitEnd;
+            }
+            if (!fits(limitEnd)) {
+                break;
+            }
+            if (limitEnd == contentsEnd) {
+                return contentsEnd;
+            }
         }
         const uint8_t opportunity =
             mode == LineBreakMode::CharWrapping ? GraphemeBoundary : LineBreakOpportunity;
         std::vector<size_t> candidates;
-        for (size_t index = start + 1; index < contentsEnd; ++index) {
+        for (size_t index = start + 1; index < limitEnd; ++index) {
             if ((flags[index] & opportunity) && (flags[index] & GraphemeBoundary)) {
                 candidates.push_back(index);
             }
@@ -281,7 +293,7 @@ struct TextLayout::Storage {
             return candidates[low - 1];
         }
         // An overlong word breaks between composed characters.
-        const size_t limit = candidates.empty() ? contentsEnd : candidates.front();
+        const size_t limit = candidates.empty() ? limitEnd : candidates.front();
         std::vector<size_t> graphemes;
         for (size_t index = start + 1; index <= limit; ++index) {
             if (flags[index] & GraphemeBoundary) {

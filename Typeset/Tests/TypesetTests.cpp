@@ -123,6 +123,18 @@ void layout() {
     const std::string words = "one two three four five six seven eight";
     auto wrapped = TextLayout::create({words, style}, {{80, 300}});
     require(wrapped && wrapped->lines().size() > 2 && !wrapped->isOverflowing(), "Wrapping failed");
+    std::string paragraph;
+    for (int i = 0; i < 100; ++i) {
+        paragraph += "A long word: abcdefghijklmnopqrstuvwxyz👩‍💻é. ";
+    }
+    auto longLayout = TextLayout::create({paragraph, style}, {{120, 100000}});
+    require(longLayout && !longLayout->isOverflowing(), "Long paragraph did not fit");
+    size_t nextLine = 0;
+    for (const auto &line : longLayout->lines()) {
+        require(line.location == nextLine && line.length, "Long paragraph lost or repeated characters");
+        nextLine += line.length;
+    }
+    require(nextLine == longLayout->utf16Length(), "Long paragraph lost its tail");
     auto clipped = TextLayout::create({words, style}, {{80, 40}});
     require(
         clipped && clipped->lines().size() == 1 && clipped->isOverflowing(), "Height overflow not reported"

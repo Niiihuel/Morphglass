@@ -300,6 +300,7 @@ add_library(UiUi
     Source/VisualEffects/GlassContainerEffect.cpp
     Source/Views/VisualEffectView/VisualEffectView.cpp
     Source/Views/Slider/Slider.cpp
+    Source/Views/StackView/StackView.cpp
     Source/Views/Slider/Internal/SliderGlassVisualElement.cpp
     Source/Views/ProgressView/ProgressView.cpp
     Source/Views/ActivityIndicatorView/ActivityIndicatorView.cpp
@@ -314,7 +315,6 @@ add_library(UiUi
     Source/Views/DatePicker/Internal/Compact.cpp
     Source/Views/DatePicker/Internal/InlineCalendar.cpp
     Source/Views/DatePicker/Internal/Wheels.cpp
-    Source/Views/StackView/StackView.cpp
     Source/Views/TextField/TextField.cpp
     Source/Views/Stepper/Internal/StepperHorizontalVisualElement.cpp
     Source/Views/PageControl/PageControl.cpp
@@ -494,45 +494,25 @@ if(UIUI_BUILD_TESTS)
     target_link_libraries(UiUiRoutePickerControllerTests PRIVATE UiUi::UiUi)
     target_include_directories(UiUiRoutePickerControllerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME UiUiRoutePickerControllerTests COMMAND UiUiRoutePickerControllerTests)
+    function(uiui_add_component_test name source)
+        add_executable(UiUi${name}Tests Tests/${source})
+        target_link_libraries(UiUi${name}Tests PRIVATE UiUi::UiUi)
+        target_include_directories(UiUi${name}Tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+        add_test(NAME UiUi${name}Tests COMMAND UiUi${name}Tests)
+    endfunction()
+    uiui_add_component_test(StackView Views/StackView/StackViewTests.cpp)
+    uiui_add_component_test(PageViewController Controllers/PageViewControllerTests.cpp)
+    uiui_add_component_test(TabBarController Controllers/TabBarControllerTests.cpp)
+    uiui_add_component_test(RefreshControl Views/RefreshControl/RefreshControlTests.cpp)
+    uiui_add_component_test(CalendarView Views/CalendarView/CalendarViewTests.cpp)
+    uiui_add_component_test(Toolbar Views/Toolbar/ToolbarTests.cpp)
+    uiui_add_component_test(DatePicker Views/DatePicker/DatePickerTests.cpp)
+    uiui_add_component_test(ContentUnavailable Views/ContentUnavailable/ContentUnavailableTests.cpp)
+    uiui_add_component_test(PopoverPresentation Controllers/PopoverPresentationTests.cpp)
     add_executable(UiUiTextEditorTests Tests/Text/TextEditorTests.cpp)
     target_link_libraries(UiUiTextEditorTests PRIVATE UiUi::UiUi)
     target_include_directories(UiUiTextEditorTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME UiUiTextEditorTests COMMAND UiUiTextEditorTests)
-    add_executable(UiUiStackViewTests Tests/Views/StackView/StackViewTests.cpp)
-    target_link_libraries(UiUiStackViewTests PRIVATE UiUi::UiUi)
-    add_test(NAME UiUiStackViewTests COMMAND UiUiStackViewTests)
-    add_executable(UiUiPageViewControllerTests Tests/Controllers/PageViewControllerTests.cpp)
-    target_link_libraries(UiUiPageViewControllerTests PRIVATE UiUi::UiUi)
-    target_include_directories(UiUiPageViewControllerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    add_test(NAME UiUiPageViewControllerTests COMMAND UiUiPageViewControllerTests)
-    add_executable(UiUiTabBarControllerTests Tests/Controllers/TabBarControllerTests.cpp)
-    target_link_libraries(UiUiTabBarControllerTests PRIVATE UiUi::UiUi)
-    target_include_directories(UiUiTabBarControllerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    add_test(NAME UiUiTabBarControllerTests COMMAND UiUiTabBarControllerTests)
-    add_executable(UiUiRefreshControlTests Tests/Views/RefreshControl/RefreshControlTests.cpp)
-    target_link_libraries(UiUiRefreshControlTests PRIVATE UiUi::UiUi)
-    target_include_directories(UiUiRefreshControlTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    add_test(NAME UiUiRefreshControlTests COMMAND UiUiRefreshControlTests)
-    add_executable(UiUiCalendarViewTests Tests/Views/CalendarView/CalendarViewTests.cpp)
-    target_link_libraries(UiUiCalendarViewTests PRIVATE UiUi::UiUi)
-    target_include_directories(UiUiCalendarViewTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    add_test(NAME UiUiCalendarViewTests COMMAND UiUiCalendarViewTests)
-    add_executable(UiUiToolbarTests Tests/Views/Toolbar/ToolbarTests.cpp)
-    target_link_libraries(UiUiToolbarTests PRIVATE UiUi::UiUi)
-    target_include_directories(UiUiToolbarTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    add_test(NAME UiUiToolbarTests COMMAND UiUiToolbarTests)
-    add_executable(UiUiDatePickerTests Tests/Views/DatePicker/DatePickerTests.cpp)
-    target_link_libraries(UiUiDatePickerTests PRIVATE UiUi::UiUi)
-    target_include_directories(UiUiDatePickerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    add_test(NAME UiUiDatePickerTests COMMAND UiUiDatePickerTests)
-    add_executable(UiUiContentUnavailableTests Tests/Views/ContentUnavailable/ContentUnavailableTests.cpp)
-    target_link_libraries(UiUiContentUnavailableTests PRIVATE UiUi::UiUi)
-    target_include_directories(UiUiContentUnavailableTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    add_test(NAME UiUiContentUnavailableTests COMMAND UiUiContentUnavailableTests)
-    add_executable(UiUiPopoverPresentationTests Tests/Controllers/PopoverPresentationTests.cpp)
-    target_link_libraries(UiUiPopoverPresentationTests PRIVATE UiUi::UiUi)
-    target_include_directories(UiUiPopoverPresentationTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    add_test(NAME UiUiPopoverPresentationTests COMMAND UiUiPopoverPresentationTests)
     add_executable(UiUiTextFieldTests Tests/Views/TextField/TextFieldTests.cpp)
     target_link_libraries(UiUiTextFieldTests PRIVATE UiUi::UiUi)
     add_test(NAME UiUiTextFieldTests COMMAND UiUiTextFieldTests)
