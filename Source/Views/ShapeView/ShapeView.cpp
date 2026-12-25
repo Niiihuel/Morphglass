@@ -4,9 +4,8 @@
 //
 
 #include "UiUi/Views/ShapeView/ShapeView.h"
-#include "Scene/GradientLayer.h"
-#include "Scene/ShapeLayer.h"
 #include "Source/Colors/Internal/GradientDrawing.h"
+#include "Source/Views/ShapeView/PathDrawing.h"
 #include "Source/Views/ShapeView/PathMeasure.h"
 #include <algorithm>
 #include <cmath>
@@ -50,7 +49,9 @@ bool matches(const std::optional<ShapeView::Paint> &a, const std::optional<Shape
 }
 } // namespace
 
-ShapeView::ShapeView(Shape shape) : shape_(std::move(shape)) {}
+ShapeView::ShapeView(Shape shape)
+    : shape_(std::move(shape)), filled_(std::make_unique<detail::PathDrawing>()),
+      stroked_(std::make_unique<detail::PathDrawing>()) {}
 
 ShapeView::~ShapeView() = default;
 
@@ -142,103 +143,35 @@ ipr::Path ShapeView::presentedPath(double inset) const {
     return part;
 }
 
-void ShapeView::draw(Drawing &drawing, const std::optional<Paint> &paint, size_t offset, bool strokes) {
+void ShapeView::draw(
+    detail::PathDrawing &drawing, const std::optional<Paint> &paint, size_t offset, bool strokes
+) {
     const auto &data = animatableData();
-    const double width = strokes ? std::max(0.0, data[LineWidth]) : 0;
-    const bool gradient = paint && std::holds_alternative<Gradient>(*paint);
-    if (!paint || (strokes && width <= 0)) {
-        for (const auto &layer : {std::static_pointer_cast<ipr::Layer>(drawing.outline), drawing.clip}) {
-            if (layer) {
-                layer->removeFromSuperlayer();
-            }
-        }
-        drawing = {};
+    auto style = strokeStyle_;
+    style.lineWidth = strokes ? std::max(0.0, data[LineWidth]) : 0;
+    style.dashPhase = data[DashPhase];
+    if (!paint || (strokes && style.lineWidth <= 0)) {
+        drawing.remove();
         return;
     }
-    if (!drawing.outline || gradient != static_cast<bool>(drawing.gradient)) {
-        if (drawing.outline) {
-            drawing.outline->removeFromSuperlayer();
-        }
-        if (drawing.clip) {
-            drawing.clip->removeFromSuperlayer();
-        }
-        drawing = {std::make_shared<ipr::ShapeLayer>(), nullptr, nullptr};
-        std::shared_ptr<ipr::Layer> shown = drawing.outline;
-        if (gradient) {
-            drawing.clip = std::make_shared<ipr::Layer>();
-            drawing.gradient = std::make_shared<ipr::GradientLayer>();
-            drawing.clip->addSublayer(drawing.gradient);
-            drawing.clip->setMask(drawing.outline);
-            shown = drawing.clip;
-        }
-        // The line goes over the fill, and both under the subviews.
-        layer()->insertSublayer(shown, strokes && (filled_.clip || filled_.outline) ? 1 : 0);
-    }
-    auto path = presentedPath(strokes && strokeStyle_.isInside ? width / 2 : 0);
-    if (strokes && !strokeStyle_.dash.empty()) {
-        path = detail::PathMeasure(path).dashed(strokeStyle_.dash, data[DashPhase]);
-    }
-    // A layer draws nothing outside its bounds: they hold the line and its corners too.
-    const double reach = strokes ? width * std::max(1.0, strokeStyle_.miterLimit / 2) + 1 : 1;
-    const auto size = bounds().size;
-    ipr::Rect rect{0, 0, size.width, size.height};
-    if (const auto box = path.boundingBox()) {
-        const double left = std::min(0.0, box->origin.x);
-        const double top = std::min(0.0, box->origin.y);
-        rect = {
-            left,
-            top,
-            std::max(size.width, box->origin.x + box->size.width) - left,
-            std::max(size.height, box->origin.y + box->size.height) - top
-        };
-    }
-    rect = {
-        rect.origin.x - reach,
-        rect.origin.y - reach,
-        rect.size.width + 2 * reach,
-        rect.size.height + 2 * reach
-    };
-    const auto place = [&](ipr::Layer &layer) {
-        layer.setBounds(rect);
-        layer.setPosition({rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2});
-    };
-    auto &outline = *drawing.outline;
-    ipr::Color color(0, 0, 0, 1);
-    if (gradient) {
-        place(*drawing.clip);
-        detail::drawGradient(
-            *drawing.gradient,
-            std::get<Gradient>(*paint).kind(),
-            std::span(data).subspan(offset, count(paint)),
-            {0, 0, size.width, size.height},
-            rect
-        );
-    } else {
-        const auto channel = [&](size_t index) {
-            return static_cast<float>(std::clamp(data[offset + index], 0.0, 1.0));
-        };
-        color = {channel(0), channel(1), channel(2), channel(3)};
-    }
-    place(outline);
-    outline.setFills(!strokes);
-    outline.setFillRule(fillRule_);
-    outline.setFillColor(color);
-    outline.setStrokeColor(color);
-    outline.setStroke(
-        strokes ? std::optional(
-                      ipr::path::StrokeStyle{
-                          width, strokeStyle_.lineJoin, strokeStyle_.lineCap, strokeStyle_.miterLimit
-                      }
-                  )
-                : std::nullopt
+    const auto *gradient = std::get_if<Gradient>(&*paint);
+    // The line goes over the fill, and both under the subviews.
+    drawing.draw(
+        *layer(),
+        strokes && filled_->layer() ? 1 : 0,
+        presentedPath(strokes && style.isInside ? style.lineWidth / 2 : 0),
+        {0, 0, bounds().size.width, bounds().size.height},
+        {gradient ? std::optional(gradient->kind()) : std::nullopt,
+         std::span(data).subspan(offset, count(paint))},
+        strokes ? &style : nullptr,
+        fillRule_
     );
-    outline.setPath(path.data());
 }
 
 void ShapeView::animatableDataDidChange() {
     const size_t fill = ShapeNumbers + shape_.parameters().size();
-    draw(filled_, fill_, fill, false);
-    draw(stroked_, stroke_, fill + count(fill_), true);
+    draw(*filled_, fill_, fill, false);
+    draw(*stroked_, stroke_, fill + count(fill_), true);
 }
 
 void ShapeView::layoutSubviews() {

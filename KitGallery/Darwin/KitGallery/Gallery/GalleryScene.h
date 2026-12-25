@@ -109,6 +109,8 @@ enum class GalleryComponent : size_t {
     SymbolEffects,
     ContentTransitions,
     Animators,
+    Canvas,
+    ScrollTransitions,
     Count
 };
 

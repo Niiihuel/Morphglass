@@ -391,6 +391,7 @@ class ScrollView : public View {
     friend class NavigationController;
     friend class TabBarController;
     friend class RefreshControl;
+    friend class ScrollTransitionInteraction;
     friend class TableView;
     // Test harness (Tests/Reference/ScrollEdgeEffect) that configures top edge bar metrics directly
     // without drawing a NavigationBar.

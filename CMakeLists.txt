@@ -266,6 +266,11 @@ add_library(UiUi
     Source/Views/CollectionView/CollectionView.cpp
     Source/Views/ContentUnavailable/ContentUnavailableConfiguration.cpp
     Source/Views/ContentUnavailable/ContentUnavailableView.cpp
+    Source/Interactions/ScrollTransition/ScrollTransitionInteraction.cpp
+    Source/Views/TimelineView/TimelineView.cpp
+    Source/Views/Canvas/Canvas.cpp
+    Source/Views/Canvas/Internal/CanvasGroup.cpp
+    Source/Views/ShapeView/PathDrawing.cpp
     Source/Interactions/PhaseAnimator/PhaseAnimator.cpp
     Source/Interactions/KeyframeAnimator/KeyframeAnimator.cpp
     Source/Animation/KeyframeTrack.cpp
@@ -593,6 +598,9 @@ if(UIUI_BUILD_TESTS)
     uiui_add_component_test(SymbolEffect Views/ImageView/SymbolEffectTests.cpp)
     uiui_add_component_test(ContentTransition Views/Label/ContentTransitionTests.cpp)
     uiui_add_component_test(Animator Animation/AnimatorTests.cpp)
+    uiui_add_component_test(Canvas Views/Canvas/CanvasTests.cpp)
+    uiui_add_component_test(TimelineView Views/TimelineView/TimelineViewTests.cpp)
+    uiui_add_component_test(ScrollTransition Interactions/ScrollTransitionTests.cpp)
     uiui_add_component_test(ContentUnavailable Views/ContentUnavailable/ContentUnavailableTests.cpp)
     uiui_add_component_test(PopoverPresentation Controllers/PopoverPresentationTests.cpp)
     uiui_add_component_test(AlertController Controllers/AlertControllerTests.cpp)

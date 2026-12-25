@@ -124,6 +124,8 @@ Every component has an implementation, a public header, tests and a page of the 
 | `SymbolEffect` in `ImageView`, and symbols that replace one another | No |
 | `ContentTransition` in `Label`: numbers that roll and texts that fade | No |
 | `Animation`, `View::animateKeyframes`, `PropertyAnimator`, `KeyframeAnimator` and `PhaseAnimator` | No |
+| `Canvas` with `GraphicsContext`, and `TimelineView` with its schedules | No |
+| `ScrollTransitionInteraction`: views that change as they are scrolled in and out | No |
 | `GridView`, `ViewThatFits`, `AsyncImageView`, `MeshGradientView` | No |
 | `EditMenuInteraction`, `ToolTipInteraction`, `FindInteraction` | No |
 | `DragInteraction`, `DropInteraction`: lifted previews, piles, badges, drops from other applications (SDL) | No |
@@ -150,6 +152,7 @@ A switch uses about 33 layers at rest, so 40 switches are about 1,345 layers and
 5. High refresh rates. Dragging a segmented control in a window of 2560x1600 pixels on a 120 Hz output, a Release build draws 118 frames per second with an NVIDIA RTX 5060 and 81 with the AMD integrated GPU of the same machine, which is not enough for 120. A Debug build draws 92 and 80, and a display that waits for its refresh shows a late frame at half the rate: judge motion only in Release.
 
 6. While a view animates, its `bounds` and `center` are the ones being drawn and the engine lays it out again in every frame. Views that lay out their subviews by them would move them twice, so they ask `detail::ViewAnimationState` where the animation ends. Laying out once, at the start, would save the work and that trap.
+7. A stroke costs a boolean union on the CPU in every frame its path changes: 2.3 ms for a line of 160 segments, and in 3 of every 1000 frames the union fails (`proper crossing`) and the line is not drawn. Drawing the pieces of a line with coverage, as fills of one color need no union, would solve both.
 
 IPR warns about two things on Linux, neither of which is a fault. `Portal unnamed layer cannot find source` comes when a menu closes: the container of its morph is drawn first, before the layers its portals show. The backdrop filter that draws beyond its margin is the lens of the glass, cropped to its shape on purpose.
 

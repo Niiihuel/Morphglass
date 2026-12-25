@@ -12,12 +12,11 @@
 #include <optional>
 #include <variant>
 
-namespace ipr {
-class GradientLayer;
-class ShapeLayer;
-} // namespace ipr
-
 namespace uiui {
+namespace detail {
+class PathDrawing;
+}
+
 struct StrokeStyle {
     double lineWidth = 1;
     ipr::path::LineCap lineCap = ipr::path::LineCap::Butt;
@@ -94,18 +93,11 @@ class ShapeView : public View {
     void animatableDataDidChange() override;
 
     private:
-    // One fill or one line: a layer of one color, or a gradient that the same layer masks.
-    struct Drawing {
-        std::shared_ptr<ipr::ShapeLayer> outline;
-        std::shared_ptr<ipr::Layer> clip;
-        std::shared_ptr<ipr::GradientLayer> gradient;
-    };
-
     void updateData(bool animates = true);
 
     ipr::Path presentedPath(double inset) const;
 
-    void draw(Drawing &drawing, const std::optional<Paint> &paint, size_t offset, bool strokes);
+    void draw(detail::PathDrawing &drawing, const std::optional<Paint> &paint, size_t offset, bool strokes);
 
     Shape shape_;
     std::optional<Paint> fill_;
@@ -114,7 +106,7 @@ class ShapeView : public View {
     ipr::path::FillRule fillRule_ = ipr::path::FillRule::NonZero;
     double trimStart_ = 0;
     double trimEnd_ = 1;
-    Drawing filled_;
-    Drawing stroked_;
+    std::unique_ptr<detail::PathDrawing> filled_;
+    std::unique_ptr<detail::PathDrawing> stroked_;
 };
 } // namespace uiui
