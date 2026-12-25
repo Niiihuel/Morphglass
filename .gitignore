@@ -12,10 +12,9 @@ compile_commands.json
 # Fetched dependencies (script/fetch_ipr.py).
 /External/
 
-# System symbol outlines are Apple's: the build collects them (script/resources/import_system_symbols.sh)
-# outside the source tree, and they are never committed.
+# System symbol outlines exported from SF Symbols are Apple's and are never committed; Resources/Symbols
+# holds the ones UIKit ships.
 /Resources/System/
-/KitGallery/Resources/KitGallery/
 
 # Local agent and editor configuration.
 /.codex/

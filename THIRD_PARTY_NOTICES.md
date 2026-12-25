@@ -75,8 +75,16 @@ The Linux build links these shared libraries of the system and distributes none 
 
 ---
 
+## Phosphor Icons
+
+- **Location:** `Resources/Symbols` (outlines converted by `script/resources/import_phosphor.py` from commit 2b75f3ad12b420c9504ef05df8d2564a28f8500e), compiled into every application that ships `UiUi.resources`
+- **Upstream:** https://github.com/phosphor-icons/core
+- **License:** MIT License, Copyright (c) 2023 Phosphor Icons (`Documentation/Licenses/Phosphor.txt`)
+
+---
+
 ## Vector Symbols & Apple SF Symbols Notice
 
-UiUi does not commit, bundle, or extract Apple SF Symbols artwork. `UIUI_BUILD_SYSTEM_RESOURCES` defaults to `OFF` so `Image::systemNamed` returns null and controls fall back to text labels unless you supply your own vector symbol outlines via `UIUI_SYSTEM_SYMBOLS_DIR`.
+UIKit does not commit, bundle, or extract Apple SF Symbols artwork: its system symbols are Phosphor's outlines, and `UIUI_SYSTEM_SYMBOLS_DIR` replaces them.
 
 Apple's SF Symbols are subject to Apple's license terms, which prohibit redistribution and use on non-Apple platforms. Do not use Apple SF Symbols in commercial products, and avoid relying on extracted SF Symbols in formal or production projects. See [Documentation/SystemSymbols.md](Documentation/SystemSymbols.md) for details.

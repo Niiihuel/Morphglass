@@ -46,7 +46,7 @@ ctest --test-dir .build/release --output-on-failure
 ### Build options
 
 - `BUILD_TESTING` controls IPR tests; `UIUI_BUILD_TESTS` controls UIKit tests.
-- `UIUI_BUILD_SYSTEM_RESOURCES` defaults to `OFF`. When `OFF`, `Image::systemNamed` returns null and icons fall back to text. To bundle your own vector symbol outlines into `UiUi.resources`, pass `-DUIUI_BUILD_SYSTEM_RESOURCES=ON -DUIUI_SYSTEM_SYMBOLS_DIR=<path>` (see [Documentation/SystemSymbols.md](Documentation/SystemSymbols.md) for format and licensing guidance).
+- System symbols are [Phosphor](https://phosphoricons.com)'s outlines, compiled into `UiUi.resources`. To use another set, pass `-DUIUI_SYSTEM_SYMBOLS_DIR=<path>`; with `-DUIUI_BUILD_SYSTEM_RESOURCES=OFF`, `Image::systemNamed` returns null and icons fall back to text (see [Documentation/SystemSymbols.md](Documentation/SystemSymbols.md) for format and licensing guidance).
 - To generate a `compile_commands.json` database for `clangd` on macOS:
   ```sh
   cmake -S . -B .build/macos -DCMAKE_BUILD_TYPE=Debug -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \

@@ -33,15 +33,14 @@ add_custom_command(OUTPUT "${UIUI_BUILTIN_RESOURCE_SOURCE}"
     VERBATIM)
 target_sources(UiUi PRIVATE "${UIUI_BUILTIN_RESOURCE_SOURCE}")
 
-# Without system symbol resources, Image::systemNamed returns null and icons fall back to text.
-# Disabled by default; pass -DUIUI_BUILD_SYSTEM_RESOURCES=ON together with
-# -DUIUI_SYSTEM_SYMBOLS_DIR=<directory> containing your own vector symbol outlines
-# (see Documentation/SystemSymbols.md).
-option(UIUI_BUILD_SYSTEM_RESOURCES "Build and ship UiUi.resources (optional vector symbol archive)" OFF)
+# The system symbols: Phosphor's outlines in Resources/Symbols, or another set's through
+# -DUIUI_SYSTEM_SYMBOLS_DIR=<directory> (see Documentation/SystemSymbols.md). Without them,
+# Image::systemNamed returns null and icons fall back to text.
+option(UIUI_BUILD_SYSTEM_RESOURCES "Build and ship UiUi.resources (vector symbol archive)" ON)
 # Plain executables in this directory find the archive beside themselves.
 set(UIUI_SYSTEM_RESOURCES "${CMAKE_CURRENT_BINARY_DIR}/UiUi.resources")
-set(UIUI_SYSTEM_SYMBOLS_DIR "" CACHE PATH
-    "Directory of user-supplied vector symbol outlines (<name>.json); required when UIUI_BUILD_SYSTEM_RESOURCES=ON")
+set(UIUI_SYSTEM_SYMBOLS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Resources/Symbols" CACHE PATH
+    "Directory of vector symbol outlines (<name>.json)")
 if(UIUI_BUILD_SYSTEM_RESOURCES)
     set(UIUI_SYSTEM_RESOURCE_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/Resources/System.json")
     if(UIUI_SYSTEM_SYMBOLS_DIR)
@@ -155,8 +154,8 @@ function(uiui_add_system_resources target)
 endfunction()
 
 # KitGallery's wallpaper archive, separate from UiUi.resources so non-gallery binaries stay lean.
-# Wallpaper assets under KitGallery/Resources/KitGallery/ are optional and ignored by git; when absent,
-# an empty archive is emitted and GalleryWallpaperView falls back to solid colors.
+# script/resources/make_wallpapers.py draws the wallpapers; when absent, an empty archive is emitted and
+# GalleryWallpaperView falls back to solid colors.
 set(UIUI_GALLERY_RESOURCES "${CMAKE_CURRENT_BINARY_DIR}/KitGallery.resources")
 set(UIUI_GALLERY_RESOURCE_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/KitGallery/Resources/KitGallery.json")
 uiui_resource_inputs("${UIUI_GALLERY_RESOURCE_MANIFEST}" UIUI_GALLERY_RESOURCE_INPUTS --allow-missing-images)
