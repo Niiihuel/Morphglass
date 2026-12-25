@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Controllers/ViewController.h"
+#include "UiUi/Controllers/AlertController/AlertController.h"
 #include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "UiUi/Controllers/Presentation/SheetPresentationController.h"
 #include "UiUi/Controllers/Transition/TransitioningDelegate.h"
@@ -304,7 +305,7 @@ void ViewController::presentFrom(
         presentation = controller->presentationController();
         if (presentation) {
             if (const auto popover = std::dynamic_pointer_cast<PopoverPresentationController>(presentation);
-                popover && popover->adaptsToSheet() &&
+                popover && popover->adaptsToSheet() && !std::dynamic_pointer_cast<AlertController>(controller) &&
                 traitCollection().horizontalSizeClass == UserInterfaceSizeClass::Compact) {
                 presentation = std::make_shared<SheetPresentationController>(
                     controller, presenter, PresentationStyle::PageSheet

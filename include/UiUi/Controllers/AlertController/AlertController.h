@@ -13,9 +13,11 @@
 
 namespace uiui {
 class AlertController;
+class TextField;
 
 namespace detail::alert {
 class AlertView;
+class AlertPresentationController;
 class AlertTransitioningDelegate;
 } // namespace detail::alert
 
@@ -57,9 +59,7 @@ class AlertAction {
     std::weak_ptr<AlertController> controller_;
 };
 
-// An alert dialog: a title, a message, and actions in a glass card centred over the dimmed
-// presenting view. Present it like any controller; an action's handler runs after the alert has
-// been dismissed. Not built yet: the action sheet style, text fields, and content view controllers.
+// A centred dialog or a bottom action sheet. An action's handler runs once, after dismissal.
 class AlertController final : public ViewController {
     friend class AlertAction;
 
@@ -82,6 +82,15 @@ class AlertController final : public ViewController {
 
     void setMessage(std::string message);
 
+    // An alert can have several fields. Return advances to the next field or chooses the
+    // preferred action. An action sheet cannot host a text field.
+    std::shared_ptr<TextField>
+    addTextField(std::function<void(const std::shared_ptr<TextField> &)> configure = {});
+
+    const std::vector<std::shared_ptr<TextField>> &textFields() const {
+        return textFields_;
+    }
+
     // Adds an action to the alert; at most one cancel action is allowed.
     void addAction(const std::shared_ptr<AlertAction> &action);
 
@@ -96,11 +105,21 @@ class AlertController final : public ViewController {
         return preferredAction_;
     }
 
+    bool canBecomeFirstResponder() const override {
+        return true;
+    }
+
+    bool handleKeyEvent(const KeyEvent &event) override;
+
     protected:
     void loadView() override;
 
+    void viewDidAppear(bool animated) override;
+
     private:
     friend class detail::alert::AlertView;
+    friend class detail::alert::AlertPresentationController;
+    friend class PopoverPresentationController;
 
     AlertController(std::string title, std::string message, Style style);
 
@@ -110,9 +129,14 @@ class AlertController final : public ViewController {
 
     void contentChanged();
 
+    void cancel();
+
+    void submit();
+
     std::string message_;
     Style style_;
     std::vector<std::shared_ptr<AlertAction>> actions_;
+    std::vector<std::shared_ptr<TextField>> textFields_;
     std::shared_ptr<AlertAction> preferredAction_;
     std::shared_ptr<detail::alert::AlertView> alertView_;
     std::shared_ptr<detail::alert::AlertTransitioningDelegate> transitioningDelegate_;

@@ -6,6 +6,7 @@
 #include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "UiUi/Animation/Spring.h"
 #include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
+#include "UiUi/Controllers/AlertController/AlertController.h"
 #include "UiUi/Controllers/Transition/AnimatedTransitioning.h"
 #include "UiUi/Controllers/Transition/TransitionContext.h"
 #include "UiUi/Controllers/ViewController.h"
@@ -27,6 +28,11 @@ constexpr double openingResponse = 0.4;
 constexpr double openingDampingRatio = 0.8;
 constexpr double openingDuration = 0.6;
 constexpr double closingDuration = 0.25;
+
+std::shared_ptr<AlertController> actionSheet(const std::shared_ptr<ViewController> &controller) {
+    auto alert = std::dynamic_pointer_cast<AlertController>(controller);
+    return alert && alert->preferredStyle() == AlertController::Style::ActionSheet ? alert : nullptr;
+}
 } // namespace
 
 namespace detail::popover {
@@ -48,8 +54,13 @@ class BackdropView final : public View {
 
 class PopoverView final : public View {
     public:
-    explicit PopoverView(std::shared_ptr<View> content) : content_(std::move(content)) {
+    // An action sheet brings its own glass.
+    PopoverView(std::shared_ptr<View> content, bool glass)
+        : content_(std::move(content)), glass_(glass ? std::make_shared<VisualEffectView>() : nullptr) {
         layer()->setName("PopoverView");
+        if (!glass_) {
+            return;
+        }
         glass_->setEffect(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
         glass_->setContinuousCornerRadius(cornerRadius);
         clip_->setClipsToBounds(true);
@@ -58,6 +69,10 @@ class PopoverView final : public View {
     }
 
     void install() {
+        if (!glass_) {
+            addSubview(content_);
+            return;
+        }
         addSubview(glass_);
         glass_->contentView()->addSubview(clip_);
         clip_->addSubview(content_);
@@ -65,16 +80,17 @@ class PopoverView final : public View {
 
     protected:
     void layoutSubviews() override {
-        const auto size = bounds().size;
-        glass_->setFrame(bounds());
-        clip_->setFrame({0, 0, size.width, size.height});
-        content_->setFrame({0, 0, size.width, size.height});
+        content_->setFrame(bounds());
+        clip_->setFrame(bounds());
+        if (glass_) {
+            glass_->setFrame(bounds());
+        }
     }
 
     private:
     std::shared_ptr<View> content_;
     std::shared_ptr<View> clip_ = std::make_shared<View>();
-    std::shared_ptr<VisualEffectView> glass_ = std::make_shared<VisualEffectView>();
+    std::shared_ptr<VisualEffectView> glass_;
 };
 
 class TransitionAnimator final : public AnimatedTransitioning {
@@ -156,7 +172,7 @@ std::shared_ptr<View> PopoverPresentationController::presentedView() const {
         if (!controller) {
             return nullptr;
         }
-        view_ = std::make_shared<detail::popover::PopoverView>(controller->view());
+        view_ = std::make_shared<detail::popover::PopoverView>(controller->view(), !actionSheet(controller));
         view_->install();
     }
     return view_;
@@ -355,6 +371,10 @@ void PopoverPresentationController::dismissFromOutside() {
     const auto observer = delegate();
     if (!controller || controller->isTransitioning() || controller->isModalInPresentation() ||
         (observer && !observer->popoverPresentationControllerShouldDismiss(*this))) {
+        return;
+    }
+    if (const auto sheet = actionSheet(controller)) {
+        sheet->cancel();
         return;
     }
     controller->dismiss(true, [weak = std::weak_ptr(lifetime)](bool completed) {

@@ -88,6 +88,31 @@ void performsActions() {
     require(performed == 1, "Not a disabled one's");
 }
 
+void opensMenus() {
+    Stage stage;
+    const auto sort = std::make_shared<BarButtonItem>();
+    sort->setMenu(Menu::create({Action::create("Name"), Action::create("Date")}));
+    sort->setChangesSelectionAsPrimaryAction(true);
+    const auto add = std::make_shared<BarButtonItem>("Add");
+    stage.bar->setItems({add, BarButtonItem::flexibleSpace(), sort});
+    stage.advance();
+    const auto first = stage.bar->viewForItem(add);
+    const auto last = stage.bar->viewForItem(sort);
+    stage.tap(stage.centerOf(last));
+    stage.advance(0.6);
+    stage.key(Key::Down);
+    stage.key(Key::Down);
+    stage.key(Key::Return);
+    stage.advance(0.6);
+    require(sort->title() == "Date", "The choice becomes the item's title");
+    stage.bar->setSemanticContentAttribute(SemanticContentAttribute::ForceRightToLeft);
+    stage.advance();
+    require(stage.centerOf(first).x > stage.centerOf(last).x, "Right to left");
+    stage.bar->setItems({add});
+    stage.advance();
+    require(stage.bar->viewForItem(add) && !stage.bar->viewForItem(sort), "Only for its own items");
+}
+
 void belongsToNavigation() {
     ComponentScene scene;
     const auto navigation = std::make_shared<NavigationController>();
@@ -117,6 +142,7 @@ int main() {
     try {
         groupsItems();
         performsActions();
+        opensMenus();
         belongsToNavigation();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

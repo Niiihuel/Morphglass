@@ -4,6 +4,7 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
+#include "UiUi/Controllers/AlertController/AlertController.h"
 #include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "UiUi/Controllers/Presentation/SheetPresentationController.h"
 #include <iostream>
@@ -113,6 +114,27 @@ void adaptsToASheet() {
     scene.advance(1);
     require(content->sheetPresentationController() != nullptr, "A sheet, where the width is compact");
 }
+
+void anchorsAnActionSheet() {
+    Stage stage;
+    stage.source->setFrame({400, 100, 60, 40});
+    const auto sheet = AlertController::create("Photo", "", AlertController::Style::ActionSheet);
+    int cancelled = 0;
+    sheet->addAction(AlertAction::create("Share", AlertAction::Style::Default));
+    sheet->addAction(AlertAction::create("Cancel", AlertAction::Style::Cancel, [&](auto &) { ++cancelled; }));
+    sheet->setModalPresentationStyle(PresentationStyle::Popover);
+    sheet->popoverPresentationController()->setSourceView(stage.source);
+    sheet->setModalInPresentation(true);
+    stage.root->present(sheet, false);
+    stage.advance();
+    stage.tap({50, 600});
+    stage.advance(1);
+    require(stage.root->presentedViewController() == sheet, "Modal, it stays");
+    sheet->setModalInPresentation(false);
+    stage.tap({50, 600});
+    stage.advance(1);
+    require(cancelled == 1 && !stage.root->presentedViewController(), "A tap outside cancels it once");
+}
 } // namespace
 
 int main() {
@@ -120,6 +142,7 @@ int main() {
         opensNextToItsSource();
         closesFromOutside();
         adaptsToASheet();
+        anchorsAnActionSheet();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

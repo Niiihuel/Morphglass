@@ -5,6 +5,7 @@
 
 #include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include <algorithm>
+#include <cmath>
 
 namespace uiui {
 BarButtonItem::BarButtonItem(std::string title, Action action)

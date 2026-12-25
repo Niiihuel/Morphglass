@@ -35,6 +35,9 @@ class Toolbar : public View {
 
     void setItems(std::vector<std::shared_ptr<BarButtonItem>> items, bool animated = false);
 
+    // The view that shows an item, such as for a popover's source; null before the first layout.
+    std::shared_ptr<View> viewForItem(const std::shared_ptr<BarButtonItem> &item) const;
+
     ipr::Size sizeThatFits(ipr::Size availableSize) const override;
 
     // Only its items take touches.

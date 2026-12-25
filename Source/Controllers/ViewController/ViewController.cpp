@@ -4,8 +4,8 @@
 //
 
 #include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "UiUi/Controllers/Presentation/SheetPresentationController.h"
+#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Application/Window.h"
 #include "UiUi/Application/WindowScene.h"
@@ -670,8 +670,8 @@ std::shared_ptr<PopoverPresentationController> ViewController::popoverPresentati
 
 void ViewController::setPreferredContentSize(ipr::Size size) {
     preferredContentSize_ = size;
-    if (const auto popover = std::dynamic_pointer_cast<PopoverPresentationController>(presentation_)) {
-        popover->containerView()->setNeedsLayout();
+    if (presentation_ && presentation_->containerView()) {
+        presentation_->containerView()->setNeedsLayout();
     }
 }
 

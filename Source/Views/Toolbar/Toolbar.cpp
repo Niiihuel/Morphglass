@@ -110,6 +110,17 @@ void Toolbar::rebuild() {
     }
 }
 
+std::shared_ptr<View> Toolbar::viewForItem(const std::shared_ptr<BarButtonItem> &item) const {
+    if (std::ranges::find(items_, item) == items_.end()) {
+        return nullptr;
+    }
+    if (const auto custom = item->customView()) {
+        return custom;
+    }
+    const auto found = std::ranges::find(buttons_, item, [](const auto &entry) { return entry.first; });
+    return found == buttons_.end() ? nullptr : found->second;
+}
+
 std::shared_ptr<View> Toolbar::itemView(const std::shared_ptr<BarButtonItem> &item) {
     if (const auto custom = item->customView()) {
         return custom;
