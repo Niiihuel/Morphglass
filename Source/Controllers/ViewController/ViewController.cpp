@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Controllers/ViewController.h"
+#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "UiUi/Controllers/Presentation/SheetPresentationController.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Application/Window.h"
@@ -651,6 +652,10 @@ std::shared_ptr<PresentationController> ViewController::presentationController()
         temporaryPresentation_ = std::make_shared<SheetPresentationController>(
             std::static_pointer_cast<ViewController>(shared_from_this()), nullptr, style
         );
+    } else if (!temporaryPresentation_ && style == PresentationStyle::Popover) {
+        temporaryPresentation_ = std::make_shared<PopoverPresentationController>(
+            std::static_pointer_cast<ViewController>(shared_from_this()), nullptr
+        );
     }
     return temporaryPresentation_;
 }
@@ -659,8 +664,15 @@ std::shared_ptr<SheetPresentationController> ViewController::sheetPresentationCo
     return std::dynamic_pointer_cast<SheetPresentationController>(presentationController());
 }
 
+std::shared_ptr<PopoverPresentationController> ViewController::popoverPresentationController() {
+    return std::dynamic_pointer_cast<PopoverPresentationController>(presentationController());
+}
+
 void ViewController::setPreferredContentSize(ipr::Size size) {
     preferredContentSize_ = size;
+    if (const auto popover = std::dynamic_pointer_cast<PopoverPresentationController>(presentation_)) {
+        popover->containerView()->setNeedsLayout();
+    }
 }
 
 void ViewController::setTransitioningDelegate(const std::shared_ptr<TransitioningDelegate> &delegate) {

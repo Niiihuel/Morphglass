@@ -29,6 +29,7 @@ SYMBOLS = {
     "arrow.up.arrow.down": ("arrows-down-up", False, 1),
     "bell.fill": ("bell", True, 1),
     "bookmark": ("bookmark-simple", False, 1),
+    "bubble.left": ("chat-circle", False, 1),
     "button.horizontal": ("rectangle", False, 1),
     "chart.bar.fill": ("chart-bar", True, 1),
     "checkmark": ("check", False, 0.9),

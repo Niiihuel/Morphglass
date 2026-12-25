@@ -4,6 +4,8 @@
 //
 
 #include "UiUi/Controllers/ViewController.h"
+#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
+#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
 #include "UiUi/Controllers/Transition/TransitioningDelegate.h"
 #include "UiUi/Controllers/Transition/TransitionCoordinator.h"
 #include "Source/Controllers/Transition/Internal/TransitionView.h"
@@ -301,6 +303,13 @@ void ViewController::presentFrom(
         // A sheet style presents with the presentation controller the presented controller made for it.
         presentation = controller->presentationController();
         if (presentation) {
+            if (const auto popover = std::dynamic_pointer_cast<PopoverPresentationController>(presentation);
+                popover && popover->adaptsToSheet() &&
+                traitCollection().horizontalSizeClass == UserInterfaceSizeClass::Compact) {
+                presentation = std::make_shared<SheetPresentationController>(
+                    controller, presenter, PresentationStyle::PageSheet
+                );
+            }
             presentation->presenting_ = presenter;
             controller->temporaryPresentation_.reset();
         } else {

@@ -7,8 +7,8 @@
 
 namespace uiui {
 // Modal presentation style. Automatic resolves to FormSheet. PageSheet and FormSheet present as
-// sheets (with page or form sizing); Popover is not built yet.
-enum class PresentationStyle { Automatic, FullScreen, PageSheet, FormSheet, OverFullScreen, Custom };
+// sheets (with page or form sizing), and Popover next to its source.
+enum class PresentationStyle { Automatic, FullScreen, PageSheet, FormSheet, OverFullScreen, Popover, Custom };
 
 // The status bar's content color. Default uses dark content in the light appearance and light
 // content in the dark appearance.

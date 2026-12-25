@@ -1,0 +1,123 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "KitGallery/Darwin/KitGallery/Components/Popover/PopoverDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
+#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
+#include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/Label/Label.h"
+#include "UiUi/Views/Slider/Slider.h"
+
+using namespace uiui;
+
+namespace {
+class BrightnessController final : public ViewController {
+    protected:
+    void viewDidLoad() override {
+        ViewController::viewDidLoad();
+        title_ = std::make_shared<Label>();
+        title_->setText("Brightness");
+        title_->setFont(Font::systemFont(17, FontWeight::Semibold));
+        view()->addSubview(title_);
+        slider_ = std::make_shared<Slider>();
+        slider_->setValue(0.6F, false);
+        view()->addSubview(slider_);
+        more_ = std::make_shared<Button>(ButtonType::System);
+        more_->setTitle("Show More");
+        more_->addAction(
+            [weak = weak_from_this()](const std::shared_ptr<Control> &) {
+                if (const auto self = std::static_pointer_cast<BrightnessController>(weak.lock())) {
+                    const bool tall = self->preferredContentSize().height > 160;
+                    self->more_->setTitle(tall ? "Show More" : "Show Less");
+                    self->setPreferredContentSize({260, tall ? 150.0 : 240.0});
+                }
+            },
+            ControlEvent::TouchUpInside
+        );
+        view()->addSubview(more_);
+    }
+
+    void viewDidLayoutSubviews() override {
+        const auto size = view()->bounds().size;
+        title_->setFrame({20, 18, size.width - 40, 22});
+        slider_->setFrame({20, 54, size.width - 40, 34});
+        more_->setFrame({20, size.height - 48, size.width - 40, 36});
+    }
+
+    private:
+    std::shared_ptr<Label> title_;
+    std::shared_ptr<Slider> slider_;
+    std::shared_ptr<Button> more_;
+};
+
+class PopoverDemoController final : public ViewController {
+    protected:
+    void viewDidLoad() override {
+        ViewController::viewDidLoad();
+        wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
+        wallpaper_->setContentGravity(ipr::ContentGravity::ResizeAspectFill);
+        wallpaper_->setClipsToBounds(true);
+        view()->addSubview(wallpaper_);
+        for (const auto *title : {"Top", "Leading", "Center", "Trailing", "Bottom"}) {
+            auto button = std::make_shared<Button>(ButtonType::System);
+            ButtonConfiguration configuration;
+            configuration.style = ButtonConfiguration::Style::Filled;
+            configuration.title = title;
+            configuration.cornerRadius = 18;
+            button->setConfiguration(configuration);
+            button->addAction(
+                [weak = weak_from_this()](const std::shared_ptr<Control> &sender) {
+                    if (const auto self = weak.lock()) {
+                        static_cast<PopoverDemoController &>(*self).open(sender);
+                    }
+                },
+                ControlEvent::TouchUpInside
+            );
+            view()->addSubview(button);
+            buttons_.push_back(std::move(button));
+        }
+    }
+
+    void viewDidLayoutSubviews() override {
+        const auto size = view()->bounds().size;
+        const auto safe = view()->safeAreaInsets();
+        wallpaper_->setFrame({0, 0, size.width, size.height});
+        constexpr ipr::Size button{104, 36};
+        const double left = safe.left + 16;
+        const double right = size.width - safe.right - 16 - button.width;
+        const double top = safe.top + 16;
+        const double bottom = size.height - safe.bottom - 16 - button.height;
+        const double middleX = (left + right) / 2;
+        const double middleY = (top + bottom) / 2;
+        const std::array<ipr::Point, 5> origins{
+            {{middleX, top}, {left, middleY}, {middleX, middleY}, {right, middleY}, {middleX, bottom}}
+        };
+        for (size_t index = 0; index < buttons_.size(); ++index) {
+            buttons_[index]->setFrame({origins[index].x, origins[index].y, button.width, button.height});
+        }
+    }
+
+    private:
+    void open(const std::shared_ptr<View> &source) {
+        auto content = std::make_shared<BrightnessController>();
+        content->setPreferredContentSize({260, 150});
+        content->setModalPresentationStyle(PresentationStyle::Popover);
+        const auto popover = content->popoverPresentationController();
+        popover->setSourceView(source);
+        popover->setAdaptsToSheet(false);
+        if (source == buttons_[1] || source == buttons_[3]) {
+            popover->setPermittedArrowDirections(PopoverArrowDirection::Left | PopoverArrowDirection::Right);
+        }
+        present(content);
+    }
+
+    std::shared_ptr<GalleryWallpaperView> wallpaper_;
+    std::vector<std::shared_ptr<Button>> buttons_;
+};
+} // namespace
+
+std::shared_ptr<ViewController> makePopoverDemoController() {
+    return std::make_shared<PopoverDemoController>();
+}

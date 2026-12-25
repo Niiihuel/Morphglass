@@ -24,6 +24,7 @@ class InteractiveTransitioning;
 class TransitioningDelegate;
 class PresentationController;
 class SheetPresentationController;
+class PopoverPresentationController;
 class TransitionView;
 struct TransitionRequest;
 
@@ -222,7 +223,11 @@ class ViewController : public Responder {
     // otherwise null.
     std::shared_ptr<SheetPresentationController> sheetPresentationController();
 
-    // The preferred content size a form sheet takes (zero for the default). A navigation
+    // The popover presentation controller when the style is Popover, otherwise null: set its source before
+    // presenting.
+    std::shared_ptr<PopoverPresentationController> popoverPresentationController();
+
+    // The preferred content size a form sheet and a popover take (zero for the default). A navigation
     // controller adds its bar height.
     virtual ipr::Size preferredContentSize() const {
         return preferredContentSize_;

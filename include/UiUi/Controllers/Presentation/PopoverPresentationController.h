@@ -1,0 +1,143 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#pragma once
+
+#include "UiUi/Controllers/Presentation/PresentationController.h"
+#include "UiUi/Views/View/EdgeInsets.h"
+#include <memory>
+#include <optional>
+
+namespace uiui {
+namespace detail::popover {
+class BackdropView;
+class PopoverView;
+class TransitionAnimator;
+} // namespace detail::popover
+
+// Where a popover points: Up is a popover below its source.
+enum class PopoverArrowDirection : unsigned { None = 0, Up = 1, Down = 2, Left = 4, Right = 8, Any = 15 };
+
+constexpr PopoverArrowDirection operator|(PopoverArrowDirection a, PopoverArrowDirection b) {
+    return static_cast<PopoverArrowDirection>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+}
+
+// Presents a controller on glass next to what it is about. Set the source before presenting; the size is the
+// controller's preferredContentSize, or what its view fits.
+class PopoverPresentationController final : public PresentationController {
+    public:
+    class Delegate {
+        public:
+        virtual ~Delegate() = default;
+
+        // Whether a tap outside may dismiss it. Not asked while the controller is modal in presentation.
+        virtual bool popoverPresentationControllerShouldDismiss(PopoverPresentationController &) {
+            return true;
+        }
+
+        // After a tap outside dismissed it.
+        virtual void popoverPresentationControllerDidDismiss(PopoverPresentationController &) {}
+    };
+
+    PopoverPresentationController(
+        std::shared_ptr<ViewController> presented, std::shared_ptr<ViewController> presenting
+    );
+
+    ~PopoverPresentationController() override;
+
+    std::shared_ptr<View> sourceView() const {
+        return sourceView_.lock();
+    }
+
+    void setSourceView(const std::shared_ptr<View> &view);
+
+    // In the source view's coordinates; its bounds when unset.
+    std::optional<ipr::Rect> sourceRect() const {
+        return sourceRect_;
+    }
+
+    void setSourceRect(std::optional<ipr::Rect> rect);
+
+    PopoverArrowDirection permittedArrowDirections() const {
+        return permitted_;
+    }
+
+    void setPermittedArrowDirections(PopoverArrowDirection directions);
+
+    // The one in use while presented.
+    PopoverArrowDirection arrowDirection() const;
+
+    // Between the popover and the edges of the safe area.
+    EdgeInsets popoverLayoutMargins() const {
+        return margins_;
+    }
+
+    void setPopoverLayoutMargins(EdgeInsets margins);
+
+    // Whether it presents as a sheet where the width is compact, which it does by default.
+    bool adaptsToSheet() const {
+        return adaptsToSheet_;
+    }
+
+    void setAdaptsToSheet(bool adapts) {
+        adaptsToSheet_ = adapts;
+    }
+
+    void setDelegate(const std::shared_ptr<Delegate> &delegate) {
+        delegate_ = delegate;
+    }
+
+    std::shared_ptr<Delegate> delegate() const {
+        return delegate_.lock();
+    }
+
+    std::shared_ptr<View> presentedView() const override;
+
+    ipr::Rect frameOfPresentedViewInContainerView() const override;
+
+    bool shouldRemovePresentersView() const override {
+        return false;
+    }
+
+    void presentationTransitionWillBegin() override;
+
+    void presentationTransitionDidEnd(bool completed) override;
+
+    void dismissalTransitionDidEnd(bool completed) override;
+
+    void containerViewWillLayoutSubviews() override;
+
+    std::shared_ptr<AnimatedTransitioning> preferredAnimationController(bool presenting) override;
+
+    private:
+    friend class detail::popover::TransitionAnimator;
+
+    struct Placement {
+        ipr::Rect frame;
+        PopoverArrowDirection direction = PopoverArrowDirection::Up;
+    };
+
+    // The source in the container, which is where the popover opens from.
+    ipr::Rect sourceFrame() const;
+
+    Placement placement() const;
+
+    void invalidateLayout();
+
+    // From closed, at zero, to open.
+    void apply(double scale, double alpha);
+
+    void dismissFromOutside();
+
+    std::weak_ptr<View> sourceView_;
+    std::optional<ipr::Rect> sourceRect_;
+    PopoverArrowDirection permitted_ = PopoverArrowDirection::Any;
+    EdgeInsets margins_{10, 10, 10, 10};
+    bool adaptsToSheet_ = true;
+    std::weak_ptr<Delegate> delegate_;
+    mutable std::shared_ptr<detail::popover::PopoverView> view_;
+    std::shared_ptr<detail::popover::BackdropView> backdrop_;
+};
+} // namespace uiui

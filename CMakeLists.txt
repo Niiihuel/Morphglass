@@ -157,6 +157,7 @@ add_library(UiUi
     Source/Controllers/Transition/Internal/DefaultTransitionAnimator.cpp
     Source/Controllers/Presentation/PresentationController.cpp
     Source/Controllers/Presentation/SheetPresentationController.cpp
+    Source/Controllers/Presentation/PopoverPresentationController.cpp
     Source/Controllers/Presentation/Internal/SheetLayout.cpp
     Source/Controllers/AlertController/AlertController.cpp
     Source/Controllers/RoutePickerController/RoutePickerController.cpp
@@ -527,6 +528,10 @@ if(UIUI_BUILD_TESTS)
     target_link_libraries(UiUiContentUnavailableTests PRIVATE UiUi::UiUi)
     target_include_directories(UiUiContentUnavailableTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME UiUiContentUnavailableTests COMMAND UiUiContentUnavailableTests)
+    add_executable(UiUiPopoverPresentationTests Tests/Controllers/PopoverPresentationTests.cpp)
+    target_link_libraries(UiUiPopoverPresentationTests PRIVATE UiUi::UiUi)
+    target_include_directories(UiUiPopoverPresentationTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME UiUiPopoverPresentationTests COMMAND UiUiPopoverPresentationTests)
     add_executable(UiUiTextFieldTests Tests/Views/TextField/TextFieldTests.cpp)
     target_link_libraries(UiUiTextFieldTests PRIVATE UiUi::UiUi)
     add_test(NAME UiUiTextFieldTests COMMAND UiUiTextFieldTests)

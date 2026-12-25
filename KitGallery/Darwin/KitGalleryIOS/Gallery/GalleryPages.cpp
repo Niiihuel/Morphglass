@@ -20,6 +20,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/Toolbar/ToolbarDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/DatePicker/DatePickerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/ContentUnavailable/ContentUnavailableDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Popover/PopoverDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -79,7 +80,8 @@ enum class Component : size_t {
     CalendarView,
     Toolbar,
     DatePicker,
-    ContentUnavailable
+    ContentUnavailable,
+    Popover
 };
 
 // Places a view at a size inside a row: at its fitting size, centered, unless a size is given.
@@ -1644,6 +1646,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return listPage(std::move(title), datePickerDemoSections());
         case Component::ContentUnavailable:
             return titled(std::move(title), makeContentUnavailableDemoController());
+        case Component::Popover:
+            return titled(std::move(title), makePopoverDemoController());
     }
     return nullptr;
 }
