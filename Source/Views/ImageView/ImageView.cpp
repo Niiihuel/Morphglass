@@ -25,6 +25,7 @@ void ImageView::setImage(std::shared_ptr<const Image> image) {
     image_ = std::move(image);
     updateState();
     setNeedsLayout();
+    invalidateIntrinsicContentSize();
 }
 
 ipr::Size ImageView::sizeThatFits(ipr::Size) const {

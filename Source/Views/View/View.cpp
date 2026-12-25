@@ -279,6 +279,7 @@ void View::removeFromSuperview() {
     if (superview() != parent) {
         return;
     }
+    parent->willRemoveSubview(*this);
 
     if (std::find(parent->privateSubviews_.begin(), parent->privateSubviews_.end(), lifetime) !=
         parent->privateSubviews_.end()) {
@@ -1066,6 +1067,30 @@ ipr::Size View::sizeThatFits(ipr::Size) const {
     return bounds().size;
 }
 
+void View::invalidateIntrinsicContentSize() {
+    if (const auto parent = superview()) {
+        parent->subviewIntrinsicContentSizeDidChange(*this);
+    }
+}
+
+void View::setContentHuggingPriority(float priority, Axis axis) {
+    for (size_t index = 0; index < 2; ++index) {
+        if (contains(axis, index ? Axis::Vertical : Axis::Horizontal)) {
+            contentHuggingPriorities_[index] = priority;
+        }
+    }
+    invalidateIntrinsicContentSize();
+}
+
+void View::setContentCompressionResistancePriority(float priority, Axis axis) {
+    for (size_t index = 0; index < 2; ++index) {
+        if (contains(axis, index ? Axis::Vertical : Axis::Horizontal)) {
+            contentCompressionResistancePriorities_[index] = priority;
+        }
+    }
+    invalidateIntrinsicContentSize();
+}
+
 void View::notifyWindowChange() {
     const auto lifetime = shared_from_this();
 
@@ -1417,7 +1442,10 @@ bool View::advanceAnimations(double) {
 void View::layoutSubviews() {}
 
 void View::setHidden(bool hidden) {
-    outermostLayer()->setCompositesInParent(!hidden);
+    if (hidden != isHidden()) {
+        outermostLayer()->setCompositesInParent(!hidden);
+        invalidateIntrinsicContentSize();
+    }
 }
 
 namespace {

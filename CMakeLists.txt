@@ -298,6 +298,7 @@ add_library(UiUi
     Source/Views/PickerView/PickerView.cpp
     Source/Views/PickerView/Internal/PickerWheel.cpp
     Source/Views/Stepper/Stepper.cpp
+    Source/Views/StackView/StackView.cpp
     Source/Views/TextField/TextField.cpp
     Source/Views/Stepper/Internal/StepperHorizontalVisualElement.cpp
     Source/Views/PageControl/PageControl.cpp
@@ -481,6 +482,9 @@ if(UIUI_BUILD_TESTS)
     target_link_libraries(UiUiTextEditorTests PRIVATE UiUi::UiUi)
     target_include_directories(UiUiTextEditorTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME UiUiTextEditorTests COMMAND UiUiTextEditorTests)
+    add_executable(UiUiStackViewTests Tests/Views/StackView/StackViewTests.cpp)
+    target_link_libraries(UiUiStackViewTests PRIVATE UiUi::UiUi)
+    add_test(NAME UiUiStackViewTests COMMAND UiUiStackViewTests)
     add_executable(UiUiTextFieldTests Tests/Views/TextField/TextFieldTests.cpp)
     target_link_libraries(UiUiTextFieldTests PRIVATE UiUi::UiUi)
     add_test(NAME UiUiTextFieldTests COMMAND UiUiTextFieldTests)

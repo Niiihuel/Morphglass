@@ -11,6 +11,7 @@
 #include "UiUi/Events/Responder.h"
 #include "UiUi/Events/InputEvents.h"
 #include "Scene/Layer.h"
+#include "UiUi/Views/View/Axis.h"
 #include "UiUi/Views/View/MultiLayer.h"
 #include "UiUi/Views/View/EdgeInsets.h"
 #include "UiUi/Views/View/CornerMask.h"
@@ -531,7 +532,30 @@ class View : public Responder {
     public:
     virtual ipr::Size sizeThatFits(ipr::Size availableSize) const;
 
+    // Tells a superview that sizes this view by its fitting size, such as a StackView, that the size changed.
+    void invalidateIntrinsicContentSize();
+
+    // How strongly the view resists growing beyond its fitting size along an axis, and shrinking below it,
+    // where a StackView has room left over or too little.
+    float contentHuggingPriority(Axis axis) const {
+        return contentHuggingPriorities_[axis == Axis::Vertical];
+    }
+
+    void setContentHuggingPriority(float priority, Axis axis);
+
+    float contentCompressionResistancePriority(Axis axis) const {
+        return contentCompressionResistancePriorities_[axis == Axis::Vertical];
+    }
+
+    void setContentCompressionResistancePriority(float priority, Axis axis);
+
     protected:
+    // Called when a subview's fitting size may have changed, or it was hidden or shown.
+    virtual void subviewIntrinsicContentSizeDidChange(View &view) {}
+
+    // Called before a subview leaves the view, for another or none.
+    virtual void willRemoveSubview(View &view) {}
+
     virtual void layoutSubviews();
 
     // Called when the trait collection changes, after the view's background is resolved again
@@ -755,6 +779,8 @@ class View : public Responder {
     // Explicit margins set on each edge; unset edges fall back to the default margins.
     std::optional<double> rawMargins_[4];
     EdgeInsets observedLayoutMargins_;
+    float contentHuggingPriorities_[2]{250, 250};
+    float contentCompressionResistancePriorities_[2]{750, 750};
     bool preservesSuperviewLayoutMargins_ = false;
     bool insetsLayoutMarginsFromSafeArea_ = true;
     bool layoutMarginsFollowReadableWidth_ = false;

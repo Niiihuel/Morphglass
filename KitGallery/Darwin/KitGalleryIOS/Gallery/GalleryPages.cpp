@@ -12,6 +12,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/Pointer/PointerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/RoutePicker/RoutePickerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/TabBar/TabBarDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/StackView/StackViewDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -63,7 +64,8 @@ enum class Component : size_t {
     PickerView,
     ContextMenu,
     RoutePicker,
-    TextField
+    TextField,
+    StackView
 };
 
 // Places a view at a size inside a row: at its fitting size, centered, unless a size is given.
@@ -1605,6 +1607,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return routePickerPage(std::move(title));
         case Component::TextField:
             return listPage(std::move(title), textFieldSections());
+        case Component::StackView:
+            return listPage(std::move(title), stackViewDemoSections());
     }
     return nullptr;
 }

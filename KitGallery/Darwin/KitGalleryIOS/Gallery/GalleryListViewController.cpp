@@ -72,13 +72,13 @@ const std::vector<GalleryCatalogSection> &galleryCatalogSections() {
         {"Materials & Effects", {14, 3}},
         {"Bars & Presentation", {10, 0, 12, 21, 22}},
         {"Content & Indicators", {8, 5, 15, 16}},
-        {"Layout & Containers", {6, 9, 11}},
+        {"Layout & Containers", {6, 9, 11, 24}},
     };
     return sections;
 }
 
 std::string_view galleryComponentSymbolName(size_t component) {
-    static constexpr std::array<std::string_view, 24> symbols = {
+    static constexpr std::array<std::string_view, 25> symbols = {
         "dock.rectangle",                    // 0: Tab Bar
         "rectangle.split.3x1",               // 1: Segmented Control
         "switch.2",                          // 2: Switch
@@ -103,6 +103,7 @@ std::string_view galleryComponentSymbolName(size_t component) {
         "ellipsis",                          // 21: Context Menu
         "speaker.wave.3.fill",               // 22: Route Picker
         "character.cursor.ibeam",            // 23: Text Field
+        "square.stack",                      // 24: Stack View
     };
     return component < symbols.size() ? symbols[component] : "square.on.square";
 }

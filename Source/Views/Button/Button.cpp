@@ -285,6 +285,7 @@ void Button::invalidateContent() {
         storage_->needsConfigurationUpdate = true;
     }
     setNeedsLayout();
+    invalidateIntrinsicContentSize();
 }
 
 void Button::setTitle(std::optional<std::string> title, ControlState state) {

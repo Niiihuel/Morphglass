@@ -20,6 +20,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/Text/TextDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
+#include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.h"
 #include "Source/Application/Internal/GlobalState.h"
 #include "UiUi/Views/ActivityIndicatorView/ActivityIndicatorView.h"
 #include "UiUi/Views/Button/Button.h"
@@ -39,7 +40,7 @@
 #include <vector>
 
 namespace {
-const std::array<std::string_view, 24> names = {
+const std::array<std::string_view, 25> names = {
     "Tab Bar",
     "Segmented Control",
     "Switch",
@@ -63,9 +64,10 @@ const std::array<std::string_view, 24> names = {
     "Picker View",
     "Context Menu",
     "Route Picker",
-    "Text Field"
+    "Text Field",
+    "Stack View"
 };
-const std::array<std::string_view, 24> descriptions = {
+const std::array<std::string_view, 25> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
     "Selection, disabled segments, sizing and momentary interaction.",
     "Tap or drag. Left: enabled off/on. Right: disabled off/on.",
@@ -92,7 +94,8 @@ const std::array<std::string_view, 24> descriptions = {
     "Long-press or right-click targets for rich previews, compact menus, layouts, submenus, deferred loading "
     "and collection items.",
     "Open a picker, choose an output, and drag the selected one to change its volume.",
-    "Type, select, copy and paste. Tab moves between the fields, and a secondary click opens their menu."
+    "Type, select, copy and paste. Tab moves between the fields, and a secondary click opens their menu.",
+    "Rows and columns: change the axis, distribution, alignment and spacing, and hide a view."
 };
 
 class GalleryButton : public uiui::Control {
@@ -405,6 +408,25 @@ class TextFieldStandalonePreview final : public uiui::View {
 
     private:
     std::array<std::shared_ptr<uiui::TextField>, 2> fields_;
+};
+
+// The page itself, for components without a scene of their own.
+class PagePreview final : public uiui::View {
+    public:
+    static std::shared_ptr<PagePreview> create(size_t index) {
+        auto preview = std::make_shared<PagePreview>();
+        preview->page_ = makeGalleryPage(index);
+        preview->addSubview(preview->page_->view());
+        return preview;
+    }
+
+    protected:
+    void layoutSubviews() override {
+        page_->view()->setFrame({0, 0, bounds().size.width, bounds().size.height});
+    }
+
+    private:
+    std::shared_ptr<uiui::ViewController> page_;
 };
 
 class StepperStandalonePreview final : public uiui::View {
@@ -1542,8 +1564,12 @@ std::shared_ptr<uiui::View> makeGalleryPreview(size_t index) {
         case 23:
             preview = TextFieldStandalonePreview::create();
             break;
-        default:
+        case 5:
+        case 6:
             preview = makeFoundationScene(index == 5);
+            break;
+        default:
+            preview = PagePreview::create(index);
             break;
     }
     return preview;

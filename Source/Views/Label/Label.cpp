@@ -45,6 +45,7 @@ void Label::setText(std::string text) {
     attributedText_.reset();
     setNeedsDisplay();
     invalidateMonochromaticTreatment();
+    invalidateIntrinsicContentSize();
 }
 
 void Label::setAttributedText(std::optional<AttributedString> text) {
@@ -55,6 +56,7 @@ void Label::setAttributedText(std::optional<AttributedString> text) {
     attributedText_ = std::move(text);
     setNeedsDisplay();
     invalidateMonochromaticTreatment();
+    invalidateIntrinsicContentSize();
 }
 
 void Label::setFont(Font font) {
@@ -64,6 +66,7 @@ void Label::setFont(Font font) {
     font_ = adjustsFontForContentSizeCategory_ ? font.fontAdjustedForContentSizeCategory(traitCollection())
                                                : std::move(font);
     setNeedsDisplay();
+    invalidateIntrinsicContentSize();
 }
 
 void Label::setTextColor(Color color) {
@@ -97,6 +100,7 @@ void Label::setNumberOfLines(size_t lines) {
     }
     numberOfLines_ = lines;
     setNeedsDisplay();
+    invalidateIntrinsicContentSize();
 }
 
 void Label::setEnabled(bool enabled) {
@@ -396,6 +400,7 @@ void Label::traitCollectionDidChange(const TraitCollection &previous) {
             attributedText_ = std::move(adjusted);
         }
         setNeedsDisplay();
+        invalidateIntrinsicContentSize();
         return;
     }
     if (previous.hasDifferentColorAppearance(traits) || previous.displayScale != traits.displayScale) {

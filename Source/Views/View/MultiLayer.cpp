@@ -291,6 +291,9 @@ void View::attachSubview(std::shared_ptr<View> view, bool isPrivate, size_t inde
     children.reserve(children.size() + 1);
     const auto assertion = isPrivate ? takeMultiLayerAssertion() : nullptr;
     if (previousParent) {
+        if (previousParent != lifetime) {
+            previousParent->willRemoveSubview(*view);
+        }
         if (std::find(
                 previousParent->privateSubviews_.begin(), previousParent->privateSubviews_.end(), view
             ) != previousParent->privateSubviews_.end()) {

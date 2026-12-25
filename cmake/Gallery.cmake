@@ -35,4 +35,5 @@ set(UIUI_GALLERY_SOURCES
     KitGallery/Darwin/KitGallery/Components/PickerView/PickerViewDemo.cpp
     KitGallery/Darwin/KitGallery/Components/RoutePicker/RoutePickerDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Pointer/PointerDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/StackView/StackViewDemo.cpp
 )
