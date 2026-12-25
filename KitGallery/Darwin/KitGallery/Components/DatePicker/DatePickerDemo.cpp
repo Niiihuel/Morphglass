@@ -94,7 +94,17 @@ std::vector<GallerySection> datePickerDemoSections() {
     auto timeRows = time.rows(216);
     timeRows.push_back(GalleryRow::value("24-Hour Clock", dayClock));
     timeRows.push_back(GalleryRow::value("Every 15 Minutes", quarters));
+    std::vector<GalleryRow> compact;
+    for (const auto &[name, mode] :
+         {std::pair("Date", DatePickerMode::Date),
+          std::pair("Time", DatePickerMode::Time),
+          std::pair("Both", DatePickerMode::DateAndTime)}) {
+        auto picker = std::make_shared<DatePicker>();
+        picker->setMode(mode);
+        compact.push_back(GalleryRow::value(name, picker));
+    }
     return {
+        {"Compact", compact, "Each capsule opens its picker in a popover."},
         {"Date & Time", both.rows(216)},
         {"Date", date.rows(216)},
         {"Time", timeRows},

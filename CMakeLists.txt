@@ -311,6 +311,7 @@ add_library(UiUi
     Source/Views/CalendarView/CalendarView.cpp
     Source/Views/CalendarView/Internal/MonthView.cpp
     Source/Views/DatePicker/DatePicker.cpp
+    Source/Views/DatePicker/Internal/Compact.cpp
     Source/Views/DatePicker/Internal/InlineCalendar.cpp
     Source/Views/DatePicker/Internal/Wheels.cpp
     Source/Views/StackView/StackView.cpp

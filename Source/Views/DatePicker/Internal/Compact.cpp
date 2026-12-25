@@ -1,0 +1,260 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Source/Views/DatePicker/Internal/Element.h"
+#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
+#include "UiUi/Controllers/ViewController.h"
+#include "UiUi/Views/Label/Label.h"
+#include <algorithm>
+#include <cmath>
+
+namespace uiui::detail::datePicker {
+namespace {
+using namespace std::chrono;
+
+constexpr double pillHeight = 34;
+constexpr double pillPadding = 12;
+constexpr double pillSpacing = 6;
+
+// A date or a time in a capsule, tinted while its popover is open.
+class Pill final : public Control {
+    public:
+    Pill() {
+        layer()->setName("DatePickerPill");
+        layer()->setCornerRadius(pillHeight / 2);
+        layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        label_->setFont(Font::systemFont(17));
+        label_->setUserInteractionEnabled(false);
+    }
+
+    void install() {
+        setBackgroundColor(Color::tertiarySystemFill());
+        addSubview(label_);
+    }
+
+    void setText(const std::string &text) {
+        label_->setText(text);
+        setNeedsLayout();
+    }
+
+    ipr::Size sizeThatFits(ipr::Size) const override {
+        return {std::ceil(label_->sizeThatFits({1000, pillHeight}).width) + 2 * pillPadding, pillHeight};
+    }
+
+    protected:
+    void layoutSubviews() override {
+        const auto size = label_->sizeThatFits(bounds().size);
+        label_->setFrame(
+            {pillPadding,
+             std::round((bounds().size.height - size.height) / 2),
+             std::max(0.0, bounds().size.width - 2 * pillPadding),
+             size.height}
+        );
+    }
+
+    void stateDidChange() override {
+        Control::stateDidChange();
+        label_->setAlpha(isHighlighted() ? 0.5F : 1);
+        label_->setTextColor(isSelected() ? tintColor() : Color::label());
+    }
+
+    void tintColorDidChange() override {
+        Control::tintColorDidChange();
+        stateDidChange();
+    }
+
+    private:
+    std::shared_ptr<Label> label_ = std::make_shared<Label>();
+};
+
+// The picker inside the popover.
+class PopoverController final : public ViewController {
+    public:
+    std::shared_ptr<DatePicker> picker = std::make_shared<DatePicker>();
+    std::function<void()> closed;
+
+    void fit() {
+        const bool calendar = picker->style() == DatePickerStyle::Inline;
+        margin_ = calendar ? 16 : 0;
+        const double width = calendar ? 320 : 200;
+        const auto size = picker->sizeThatFits({width, 0});
+        setPreferredContentSize({width + 2 * margin_, size.height + 2 * margin_});
+    }
+
+    protected:
+    void viewDidLoad() override {
+        ViewController::viewDidLoad();
+        view()->addSubview(picker);
+    }
+
+    void viewDidLayoutSubviews() override {
+        const auto size = view()->bounds().size;
+        picker->setFrame(
+            {margin_,
+             margin_,
+             std::max(0.0, size.width - 2 * margin_),
+             std::max(0.0, size.height - 2 * margin_)}
+        );
+    }
+
+    void viewWillDisappear(bool animated) override {
+        ViewController::viewWillDisappear(animated);
+        if (closed) {
+            closed();
+        }
+    }
+
+    private:
+    double margin_ = 0;
+};
+
+class Compact final : public Element {
+    public:
+    using Element::Element;
+
+    void install() override {
+        const auto mode = picker()->mode();
+        if (mode != DatePickerMode::Time) {
+            date_ = addPill(mode == DatePickerMode::YearAndMonth ? mode : DatePickerMode::Date);
+        }
+        if (mode == DatePickerMode::Time || mode == DatePickerMode::DateAndTime) {
+            time_ = addPill(DatePickerMode::Time);
+        }
+        update(false);
+    }
+
+    void update(bool animated) override {
+        const auto owner = picker();
+        if (!owner) {
+            return;
+        }
+        const auto day = floor<days>(owner->date());
+        const year_month_day date(day);
+        const hh_mm_ss time(owner->date() - day);
+        const auto &locale = owner->locale();
+        if (date_) {
+            date_->setText(
+                owner->mode() == DatePickerMode::YearAndMonth
+                    ? locale.monthAndYear(date.year() / date.month())
+                    : locale.mediumDate(date)
+            );
+        }
+        if (time_) {
+            time_->setText(
+                locale.time(static_cast<int>(time.hours().count()), static_cast<int>(time.minutes().count()))
+            );
+        }
+        if (const auto opened = opened_.lock()) {
+            opened->picker->setDate(owner->date(), animated);
+        }
+        owner->invalidateIntrinsicContentSize();
+        setNeedsLayout();
+    }
+
+    ipr::Size sizeThatFits(ipr::Size size) const override {
+        double width = 0;
+        for (const auto &pill : {date_, time_}) {
+            if (pill) {
+                width += pill->sizeThatFits(size).width + (width > 0 ? pillSpacing : 0);
+            }
+        }
+        return {width, pillHeight};
+    }
+
+    protected:
+    void layoutSubviews() override {
+        const auto size = bounds().size;
+        const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+        double leading = 0;
+        for (const auto &pill : {date_, time_}) {
+            if (pill) {
+                const double width = pill->sizeThatFits(size).width;
+                pill->setFrame(
+                    {rtl ? size.width - leading - width : leading,
+                     (size.height - pillHeight) / 2,
+                     width,
+                     pillHeight}
+                );
+                leading += width + pillSpacing;
+            }
+        }
+    }
+
+    private:
+    std::shared_ptr<Pill> addPill(DatePickerMode mode) {
+        auto pill = std::make_shared<Pill>();
+        pill->install();
+        pill->addAction(
+            [weak = weak_from_this(), mode](const std::shared_ptr<Control> &sender) {
+                if (const auto self = std::static_pointer_cast<Compact>(weak.lock())) {
+                    self->open(std::static_pointer_cast<Pill>(sender), mode);
+                }
+            },
+            ControlEvent::TouchUpInside
+        );
+        addSubview(pill);
+        return pill;
+    }
+
+    void open(const std::shared_ptr<Pill> &pill, DatePickerMode mode) {
+        const auto owner = picker();
+        std::shared_ptr<ViewController> presenter;
+        for (auto next = nextResponder(); next && !presenter; next = next->nextResponder()) {
+            presenter = std::dynamic_pointer_cast<ViewController>(next);
+        }
+        while (presenter && presenter->presentedViewController()) {
+            presenter = presenter->presentedViewController();
+        }
+        if (!owner || !presenter || presenter->isTransitioning()) {
+            return;
+        }
+        auto controller = std::make_shared<PopoverController>();
+        const auto &inner = controller->picker;
+        inner->setMode(mode);
+        inner->setPreferredStyle(
+            mode == DatePickerMode::Date ? DatePickerStyle::Inline : DatePickerStyle::Wheels
+        );
+        inner->setLocale(owner->locale());
+        inner->setMinuteInterval(owner->minuteInterval());
+        inner->setMinimumDate(owner->minimumDate());
+        inner->setMaximumDate(owner->maximumDate());
+        inner->setDate(owner->date());
+        inner->addAction(
+            [weak = weak_from_this()](const std::shared_ptr<Control> &sender) {
+                if (const auto self = std::static_pointer_cast<Compact>(weak.lock())) {
+                    self->change(static_cast<const DatePicker &>(*sender).date());
+                    self->update(false);
+                }
+            },
+            ControlEvent::ValueChanged
+        );
+        controller->closed = [weak = std::weak_ptr(pill)] {
+            if (const auto shown = weak.lock()) {
+                shown->setSelected(false);
+            }
+        };
+        controller->fit();
+        controller->setModalPresentationStyle(PresentationStyle::Popover);
+        const auto popover = controller->popoverPresentationController();
+        popover->setSourceView(pill);
+        popover->setPermittedArrowDirections(PopoverArrowDirection::Up | PopoverArrowDirection::Down);
+        popover->setAdaptsToSheet(false);
+        opened_ = controller;
+        pill->setSelected(true);
+        presenter->present(controller);
+    }
+
+    std::shared_ptr<Pill> date_;
+    std::shared_ptr<Pill> time_;
+    std::weak_ptr<PopoverController> opened_;
+};
+} // namespace
+
+std::shared_ptr<Element> makeCompact(const std::shared_ptr<DatePicker> &picker) {
+    auto element = std::make_shared<Compact>(picker);
+    element->install();
+    return element;
+}
+} // namespace uiui::detail::datePicker

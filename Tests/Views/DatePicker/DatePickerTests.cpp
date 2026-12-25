@@ -121,6 +121,27 @@ void showsACalendar() {
     require(stage.picker->date() == local_days(2026y / December / 16) + 9h + 41min, "A tap keeps the time");
     require(stage.changes == 1, "And tells it");
 }
+
+void opensInAPopover() {
+    Stage stage(DatePickerMode::DateAndTime, DatePickerStyle::Automatic);
+    require(stage.picker->style() == DatePickerStyle::Compact, "Compact by default");
+    const auto pills = stage.picker->subviews()[0]->subviews();
+    require(pills.size() == 2, "The date and the time");
+    stage.tap(stage.centerOf(pills[1]));
+    stage.advance(1);
+    const auto opened = stage.root->presentedViewController();
+    require(opened != nullptr, "A tap opens a popover");
+    const auto inner = std::dynamic_pointer_cast<DatePicker>(opened->view()->subviews()[0]);
+    require(inner->mode() == DatePickerMode::Time && inner->date() == christmas, "With the time's wheels");
+    const auto wheels = std::dynamic_pointer_cast<PickerView>(inner->subviews()[0]->subviews()[0]);
+    const int row = wheels->selectedRowInComponent(0) + 1;
+    wheels->selectRow(row, 0);
+    wheels->delegate()->didSelectRow(*wheels, row, 0);
+    require(stage.picker->date() == christmas + 1h && stage.changes == 1, "They change the picker");
+    stage.tap({380, 780});
+    stage.advance(1);
+    require(!stage.root->presentedViewController(), "A tap outside closes it");
+}
 } // namespace
 
 int main() {
@@ -130,6 +151,7 @@ int main() {
         staysInRange();
         countsDown();
         showsACalendar();
+        opensInAPopover();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

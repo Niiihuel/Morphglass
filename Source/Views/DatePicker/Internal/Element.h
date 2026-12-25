@@ -42,5 +42,8 @@ class Element : public View {
 
 std::shared_ptr<Element> makeWheels(const std::shared_ptr<DatePicker> &picker);
 
+// Capsules that open the others in a popover.
+std::shared_ptr<Element> makeCompact(const std::shared_ptr<DatePicker> &picker);
+
 std::shared_ptr<Element> makeInlineCalendar(const std::shared_ptr<DatePicker> &picker);
 } // namespace uiui::detail::datePicker
