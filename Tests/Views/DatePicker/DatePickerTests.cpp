@@ -1,0 +1,138 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Tests/Support/ComponentScene.h"
+#include "UiUi/Views/DatePicker/DatePicker.h"
+#include "UiUi/Views/PickerView/PickerView.h"
+#include <iostream>
+
+using namespace uiui;
+using namespace uiui::testing;
+using namespace std::chrono;
+
+namespace {
+constexpr auto christmas = local_days(2026y / December / 25) + 9h + 41min;
+
+struct Stage : ComponentScene {
+    std::shared_ptr<DatePicker> picker = std::make_shared<DatePicker>();
+    int changes = 0;
+
+    explicit Stage(DatePickerMode mode, DatePickerStyle style = DatePickerStyle::Wheels) {
+        picker->setMode(mode);
+        picker->setPreferredStyle(style);
+        picker->setDate(christmas);
+        picker->addAction([this](const auto &) { ++changes; }, ControlEvent::ValueChanged);
+        root->view()->addSubview(picker);
+        const auto size = picker->sizeThatFits({370, 0});
+        picker->setFrame({15, 100, 370, size.height});
+        advance();
+    }
+
+    std::shared_ptr<PickerView> wheels() const {
+        return std::dynamic_pointer_cast<PickerView>(picker->subviews()[0]->subviews()[0]);
+    }
+
+    std::string title(int component) const {
+        const auto view = wheels();
+        const auto text = view->delegate()->attributedTitleForRow(
+            *view, view->selectedRowInComponent(component), component
+        );
+        return text ? text->string() : "";
+    }
+
+    // As if the person turned a wheel by some rows.
+    void turn(int component, int rows) {
+        const auto view = wheels();
+        const int row = view->selectedRowInComponent(component) + rows;
+        view->selectRow(row, component);
+        view->delegate()->didSelectRow(*view, row, component);
+        advance(1);
+    }
+};
+
+void choosesADate() {
+    Stage stage(DatePickerMode::Date);
+    require(stage.title(0) == "December" && stage.title(1) == "25" && stage.title(2) == "2026", "The wheels");
+    stage.turn(0, 1);
+    require(stage.picker->date() == local_days(2026y / January / 25) + 9h + 41min, "Months wrap around");
+    stage.turn(1, 6);
+    stage.turn(0, 1);
+    require(stage.picker->date() == local_days(2026y / February / 28) + 9h + 41min, "Days stay in the month");
+    require(stage.title(1) == "28" && stage.changes == 3, "And the wheel follows");
+    CalendarLocale spanish;
+    spanish.dateOrder = CalendarLocale::DateOrder::DayMonthYear;
+    stage.picker->setLocale(spanish);
+    stage.advance();
+    require(stage.title(0) == "28" && stage.title(1) == "February", "The locale orders the wheels");
+}
+
+void choosesATime() {
+    Stage stage(DatePickerMode::Time);
+    require(stage.title(0) == "9" && stage.title(1) == "41" && stage.title(2) == "AM", "The wheels");
+    stage.turn(0, 3);
+    require(stage.picker->date() == local_days(2026y / December / 25) + 12h + 41min, "Hours reach noon");
+    require(stage.title(0) == "12" && stage.title(2) == "PM", "Which changes the half of the day");
+    stage.turn(2, -1);
+    require(stage.picker->date() == local_days(2026y / December / 25) + 41min, "As its wheel does");
+    CalendarLocale military;
+    military.uses24HourClock = true;
+    stage.picker->setLocale(military);
+    stage.advance();
+    require(stage.wheels()->numberOfComponents() == 2 && stage.title(0) == "0", "A clock of 24 hours");
+    stage.picker->setMinuteInterval(15);
+    stage.advance();
+    require(stage.title(1) == "30", "Fewer minutes");
+}
+
+void staysInRange() {
+    Stage stage(DatePickerMode::DateAndTime);
+    stage.picker->setMinimumDate(christmas - 1h);
+    stage.picker->setMaximumDate(christmas + days(1));
+    stage.advance();
+    stage.turn(0, 3);
+    require(stage.picker->date() == christmas + days(1), "Not after the maximum");
+    require(stage.title(0) == "Sat Dec 26" || stage.title(0) == "Today", "The wheel returns");
+    stage.turn(0, -1);
+    stage.turn(1, -4);
+    require(stage.picker->date() == christmas - 1h, "Nor before the minimum");
+    stage.picker->setDate(christmas - days(9));
+    require(stage.picker->date() == christmas - 1h, "By code too");
+}
+
+void countsDown() {
+    Stage stage(DatePickerMode::CountDownTimer);
+    stage.picker->setCountDownDuration(90min);
+    stage.advance();
+    require(stage.title(0) == "1" && stage.title(1) == "30", "Hours and minutes");
+    stage.turn(0, -1);
+    require(stage.picker->countDownDuration() == 30min && stage.changes == 1, "Turning them");
+    stage.turn(1, -30);
+    require(stage.picker->countDownDuration() == 1min && stage.title(1) == "1", "Never none");
+}
+
+void showsACalendar() {
+    Stage stage(DatePickerMode::Date, DatePickerStyle::Inline);
+    // December 2026 begins on a Tuesday, so the 16th is a Wednesday of the third week.
+    const auto calendar = stage.picker->subviews()[0]->subviews()[0];
+    const auto size = calendar->bounds().size;
+    stage.tap({15 + size.width / 2, 100 + 64 + (size.height - 64) * 2.4 / 6});
+    require(stage.picker->date() == local_days(2026y / December / 16) + 9h + 41min, "A tap keeps the time");
+    require(stage.changes == 1, "And tells it");
+}
+} // namespace
+
+int main() {
+    try {
+        choosesADate();
+        choosesATime();
+        staysInRange();
+        countsDown();
+        showsACalendar();
+    } catch (const std::exception &error) {
+        std::cerr << "FAILED: " << error.what() << '\n';
+        return 1;
+    }
+    return 0;
+}

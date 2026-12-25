@@ -7,7 +7,7 @@
 #include <ctime>
 
 namespace uiui {
-CalendarDay currentCalendarDay() {
+std::chrono::local_seconds currentCalendarDate() {
     // Not std::chrono::current_zone, which libc++ does not have on every platform.
     const std::time_t now = std::time(nullptr);
     std::tm local{};
@@ -16,11 +16,17 @@ CalendarDay currentCalendarDay() {
 #else
     localtime_r(&now, &local);
 #endif
-    return {
+    const CalendarDay day{
         std::chrono::year(local.tm_year + 1900),
         std::chrono::month(static_cast<unsigned>(local.tm_mon + 1)),
         std::chrono::day(static_cast<unsigned>(local.tm_mday))
     };
+    return std::chrono::local_days(day) + std::chrono::hours(local.tm_hour) +
+           std::chrono::minutes(local.tm_min);
+}
+
+CalendarDay currentCalendarDay() {
+    return CalendarDay(std::chrono::floor<std::chrono::days>(currentCalendarDate()));
 }
 
 std::string CalendarLocale::monthAndYear(std::chrono::year_month month) const {

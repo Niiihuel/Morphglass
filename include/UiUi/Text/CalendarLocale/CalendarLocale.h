@@ -13,7 +13,9 @@ namespace uiui {
 // A day of the Gregorian calendar, without a time zone.
 using CalendarDay = std::chrono::year_month_day;
 
-// Today where the device is.
+// Now where the device is, to the minute.
+std::chrono::local_seconds currentCalendarDate();
+
 CalendarDay currentCalendarDay();
 
 // The words and conventions calendars and date pickers write dates with, those of the United States by

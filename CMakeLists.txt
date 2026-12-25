@@ -307,6 +307,9 @@ add_library(UiUi
     Source/Views/Toolbar/Toolbar.cpp
     Source/Views/CalendarView/CalendarView.cpp
     Source/Views/CalendarView/Internal/MonthView.cpp
+    Source/Views/DatePicker/DatePicker.cpp
+    Source/Views/DatePicker/Internal/InlineCalendar.cpp
+    Source/Views/DatePicker/Internal/Wheels.cpp
     Source/Views/StackView/StackView.cpp
     Source/Views/TextField/TextField.cpp
     Source/Views/Stepper/Internal/StepperHorizontalVisualElement.cpp
@@ -514,6 +517,10 @@ if(UIUI_BUILD_TESTS)
     target_link_libraries(UiUiToolbarTests PRIVATE UiUi::UiUi)
     target_include_directories(UiUiToolbarTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME UiUiToolbarTests COMMAND UiUiToolbarTests)
+    add_executable(UiUiDatePickerTests Tests/Views/DatePicker/DatePickerTests.cpp)
+    target_link_libraries(UiUiDatePickerTests PRIVATE UiUi::UiUi)
+    target_include_directories(UiUiDatePickerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME UiUiDatePickerTests COMMAND UiUiDatePickerTests)
     add_executable(UiUiTextFieldTests Tests/Views/TextField/TextFieldTests.cpp)
     target_link_libraries(UiUiTextFieldTests PRIVATE UiUi::UiUi)
     add_test(NAME UiUiTextFieldTests COMMAND UiUiTextFieldTests)
