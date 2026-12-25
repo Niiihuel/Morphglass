@@ -1,0 +1,68 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#pragma once
+
+#include "UiUi/Images/Image.h"
+#include "UiUi/Views/TextField/TextField.h"
+#include <any>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace uiui {
+// Part of a search that is not text, shown as a capsule before it.
+struct SearchToken {
+    std::shared_ptr<const Image> icon;
+    std::string text;
+    // What the token stands for in the app.
+    std::any representedObject;
+};
+
+// A text field with a magnifying glass and tokens before its text. Deleting at the start of the text selects
+// the last token, and deleting again removes it. The app reads the tokens after EditingChanged.
+class SearchTextField : public TextField {
+    public:
+    SearchTextField();
+
+    ~SearchTextField() override;
+
+    const std::vector<SearchToken> &tokens() const {
+        return tokens_;
+    }
+
+    void setTokens(std::vector<SearchToken> tokens);
+
+    void insertToken(SearchToken token, size_t index);
+
+    void removeToken(size_t index);
+
+    const std::optional<size_t> &selectedToken() const {
+        return selected_;
+    }
+
+    void setSelectedToken(std::optional<size_t> index);
+
+    void setTokenBackgroundColor(std::optional<Color> color);
+
+    bool handleKeyEvent(const KeyEvent &event) override;
+
+    void insertText(std::string_view text) override;
+
+    protected:
+    void firstResponderStatusDidChange(bool isFirstResponder) override;
+
+    private:
+    class LeadingView;
+
+    void tokensDidChange();
+
+    std::shared_ptr<LeadingView> leading_;
+    std::vector<SearchToken> tokens_;
+    std::optional<size_t> selected_;
+    std::optional<Color> tokenColor_;
+};
+} // namespace uiui

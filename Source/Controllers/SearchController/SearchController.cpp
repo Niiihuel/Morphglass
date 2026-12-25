@@ -1,0 +1,168 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "UiUi/Controllers/SearchController/SearchController.h"
+#include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/SearchBar/SearchBar.h"
+#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+
+namespace uiui {
+namespace {
+// Lets touches through to the content where it shows nothing of its own.
+class ContainerView final : public View {
+    public:
+    std::shared_ptr<View> hitTest(ipr::Point point) override {
+        const auto hit = View::hitTest(point);
+        return hit.get() == this ? nullptr : hit;
+    }
+};
+} // namespace
+
+std::shared_ptr<SearchController>
+SearchController::create(std::shared_ptr<ViewController> searchResultsController) {
+    auto controller = std::make_shared<SearchController>();
+    controller->install(std::move(searchResultsController));
+    return controller;
+}
+
+SearchController::~SearchController() = default;
+
+void SearchController::install(std::shared_ptr<ViewController> results) {
+    results_ = std::move(results);
+    if (results_) {
+        addChild(results_);
+        results_->didMoveToParent(std::static_pointer_cast<ViewController>(shared_from_this()));
+    }
+    bar_ = std::make_shared<SearchBar>();
+    const auto weak = std::weak_ptr(std::static_pointer_cast<SearchController>(shared_from_this()));
+    bar_->field_->addAction(
+        [weak](const auto &) {
+            if (const auto search = weak.lock()) {
+                search->setActive(true);
+            }
+        },
+        ControlEvent::EditingDidBegin
+    );
+    const auto update = [weak](const auto &) {
+        if (const auto search = weak.lock(); search && search->active_ && !search->changing_) {
+            search->contentDidChange();
+        }
+    };
+    bar_->field_->addAction(update, ControlEvent::EditingChanged);
+    bar_->scope_->addAction(update, ControlEvent::ValueChanged);
+    bar_->cancel_->addAction(
+        [weak](const auto &) {
+            if (const auto search = weak.lock()) {
+                search->setActive(false);
+            }
+        },
+        ControlEvent::TouchUpInside
+    );
+}
+
+void SearchController::loadView() {
+    setView(std::make_shared<ContainerView>());
+    dimming_ = std::make_shared<Control>();
+    dimming_->setBackgroundColor(Color(0, 0, 0, 0.2f));
+    dimming_->setAlpha(0);
+    dimming_->setHidden(true);
+    dimming_->addAction([this](const auto &) { setActive(false); }, ControlEvent::TouchUpInside);
+    view()->addSubview(dimming_);
+    if (results_) {
+        results_->view()->setHidden(true);
+        view()->addSubview(results_->view());
+    }
+}
+
+void SearchController::viewWillLayoutSubviews() {
+    ViewController::viewWillLayoutSubviews();
+    const auto bounds = view()->bounds();
+    dimming_->setFrame(bounds);
+    if (results_) {
+        results_->view()->setFrame(bounds);
+    }
+}
+
+void SearchController::setObscuresBackgroundDuringPresentation(bool obscures) {
+    obscuresBackground_ = obscures;
+    updateContent();
+}
+
+void SearchController::setShowsSearchResultsController(bool shows) {
+    showsResults_ = shows;
+    updateContent();
+}
+
+void SearchController::updateContent() {
+    if (!isViewLoaded()) {
+        return;
+    }
+    const bool shows =
+        active_ && results_ && (showsResults_ || !bar_->text().empty() || !bar_->field_->tokens().empty());
+    if (results_) {
+        results_->view()->setHidden(!shows);
+    }
+    const bool dims = active_ && obscuresBackground_ && !shows;
+    dimming_->setHidden(false);
+    dimming_->setUserInteractionEnabled(dims);
+    dimming_->setAlpha(dims ? 1 : 0);
+}
+
+void SearchController::contentDidChange() {
+    updateContent();
+    if (const auto updater = updater_.lock()) {
+        updater->updateSearchResults(*this);
+    }
+}
+
+void SearchController::setActive(bool active, bool animated) {
+    if (active_ == active || changing_) {
+        return;
+    }
+    const auto lifetime = std::static_pointer_cast<SearchController>(shared_from_this());
+    const auto tell = [this](auto method) {
+        if (const auto delegate = delegate_.lock()) {
+            (delegate.get()->*method)(*this);
+        }
+    };
+    changing_ = true;
+    tell(
+        active ? &SearchControllerDelegate::willPresentSearchController
+               : &SearchControllerDelegate::willDismissSearchController
+    );
+    active_ = active;
+    if (active) {
+        bar_->field_->becomeFirstResponder();
+    } else {
+        bar_->field_->resignFirstResponder();
+        bar_->field_->setTokens({});
+        bar_->setText({});
+    }
+    contentDidChange();
+    const auto change = [this] {
+        bar_->setShowsCancelButton(active_, true);
+        updateContent();
+        if (layout_) {
+            layout_();
+        }
+    };
+    const auto finish = [weak = std::weak_ptr(lifetime), active](bool) {
+        const auto search = weak.lock();
+        const auto delegate = search ? search->delegate_.lock() : nullptr;
+        // A search that turned around on the way tells of its new end instead.
+        if (delegate && search->active_ == active) {
+            active ? delegate->didPresentSearchController(*search)
+                   : delegate->didDismissSearchController(*search);
+        }
+    };
+    changing_ = false;
+    if (animated && bar_->window()) {
+        View::animateSpring(0.4, 0, 0, 0, {}, change, finish);
+    } else {
+        View::performWithoutAnimation(change);
+        finish(true);
+    }
+}
+} // namespace uiui

@@ -39,6 +39,12 @@ void NavigationItem::setTitleView(std::shared_ptr<View> view) {
     invalidate();
 }
 
+void NavigationItem::setSearchController(std::shared_ptr<SearchController> searchController) {
+    searchController_ = std::move(searchController);
+
+    invalidate();
+}
+
 void NavigationItem::setBackButtonTitle(std::optional<std::string> title) {
     backButtonTitle_ = std::move(title);
 

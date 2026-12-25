@@ -26,6 +26,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/Gauge/GaugeDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/DisclosureGroup/DisclosureGroupDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/ControlGroup/ControlGroupDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/SearchController/SearchControllerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -1668,7 +1669,7 @@ std::vector<GallerySection> searchBarSections() {
     return {
         {"Search Library",
          {GalleryRow::sample(makeSearchBarDemo(), 282)},
-         "Filter as you type. Return finishes the search and Cancel clears it."},
+         "Filter as you type. Return finishes the search and the button beside it clears it."},
         {"Default", {GalleryRow::sample(plain)}},
         {"Custom Tint", {GalleryRow::sample(tinted)}},
     };
@@ -1768,6 +1769,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return listPage(std::move(title), disclosureGroupDemoSections());
         case Component::ControlGroup:
             return listPage(std::move(title), controlGroupDemoSections());
+        case Component::SearchController:
+            return titled(std::move(title), makeSearchControllerDemo());
         case Component::Count:
             break;
     }

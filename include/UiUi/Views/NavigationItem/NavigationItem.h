@@ -9,6 +9,7 @@
 
 namespace uiui {
 class NavigationBar;
+class SearchController;
 enum class BackButtonDisplayMode { Default, Generic, Minimal };
 
 // Controls whether an item displays a large title when its navigation bar prefers large titles.
@@ -96,6 +97,13 @@ class NavigationItem {
 
     void setRightBarButtonItem(std::shared_ptr<BarButtonItem> item);
 
+    // The navigation controller shows its search bar below the title.
+    const std::shared_ptr<SearchController> &searchController() const {
+        return searchController_;
+    }
+
+    void setSearchController(std::shared_ptr<SearchController> searchController);
+
     std::string resolvedBackButtonTitle() const;
 
     // Row title for this item in the back button's history menu (excluding generic titles): uses the
@@ -135,6 +143,7 @@ class NavigationItem {
     bool hidesBackButton_ = false;
     LargeTitleDisplayMode largeTitleDisplayMode_ = LargeTitleDisplayMode::Automatic;
     bool leftItemsSupplementBackButton_ = false;
+    std::shared_ptr<SearchController> searchController_;
     double manualScrollEdgeAppearanceProgress_ = 0;
 };
 } // namespace uiui

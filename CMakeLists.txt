@@ -266,6 +266,8 @@ add_library(UiUi
     Source/Views/CollectionView/CollectionView.cpp
     Source/Views/ContentUnavailable/ContentUnavailableConfiguration.cpp
     Source/Views/ContentUnavailable/ContentUnavailableView.cpp
+    Source/Controllers/SearchController/SearchController.cpp
+    Source/Views/SearchTextField/SearchTextField.cpp
     Source/Views/PasteControl/PasteControl.cpp
     Source/Views/Link/Link.cpp
     Source/Views/ControlGroup/ControlGroup.cpp
@@ -529,6 +531,7 @@ if(UIUI_BUILD_TESTS)
     uiui_add_component_test(Gauge Views/Gauge/GaugeTests.cpp)
     uiui_add_component_test(DisclosureGroup Views/DisclosureGroup/DisclosureGroupTests.cpp)
     uiui_add_component_test(ControlGroup Views/ControlGroup/ControlGroupTests.cpp)
+    uiui_add_component_test(SearchController Controllers/SearchController/SearchControllerTests.cpp)
     uiui_add_component_test(ContentUnavailable Views/ContentUnavailable/ContentUnavailableTests.cpp)
     uiui_add_component_test(PopoverPresentation Controllers/PopoverPresentationTests.cpp)
     uiui_add_component_test(AlertController Controllers/AlertControllerTests.cpp)

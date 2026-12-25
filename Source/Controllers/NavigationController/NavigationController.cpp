@@ -4,6 +4,8 @@
 //
 
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
+#include "UiUi/Controllers/SearchController/SearchController.h"
+#include "UiUi/Views/SearchBar/SearchBar.h"
 #include "UiUi/Views/Toolbar/Toolbar.h"
 #include "Source/Controllers/NavigationController/Internal/LargeTitleView.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
@@ -22,6 +24,10 @@
 namespace uiui {
 namespace {
 // The room below the toolbar's glass on a display without a safe area there.
+// Around the search bar: its sides, the room below it, and the one above it while it takes the bar's place.
+constexpr double searchMargin = 16;
+constexpr double searchBottomSpacing = 10;
+constexpr double searchTopSpacing = 5;
 constexpr double toolbarMargin = 21;
 } // namespace
 
@@ -220,6 +226,112 @@ void NavigationController::layoutToolbar() {
     toolbar_->setFrame({0, size.height - toolbarCoverage(), size.width, height});
 }
 
+bool NavigationController::searchReplacesBar() const {
+    return search_ && search_->isActive() && search_->hidesNavigationBarDuringPresentation();
+}
+
+double NavigationController::searchCoverage() const {
+    return search_ && !navigationBarHidden_
+               ? search_->searchBar()->sizeThatFits({}).height + searchBottomSpacing
+               : 0;
+}
+
+double NavigationController::topBarsHeight(ipr::Size size) {
+    if (navigationBarHidden_) {
+        return 0;
+    }
+    return (searchReplacesBar() ? searchTopSpacing : navigationBar_->sizeThatFits(size).height) +
+           searchCoverage();
+}
+
+void NavigationController::updateSearch() {
+    const auto top = topViewController();
+    const auto next = top && !navigationBarHidden_ ? top->navigationItem()->searchController() : nullptr;
+    if (top) {
+        // Setting another search lays the controller's view out again.
+        top->navigationItem()->observe(view());
+    }
+    if (next == search_) {
+        return;
+    }
+    // During a push or a pop one bar fades into the other.
+    const bool fades = changing_ && view()->window();
+    if (search_) {
+        const auto previous = std::move(search_);
+        previous->layout_ = nullptr;
+        previous->setActive(false, false);
+        previous->view()->removeFromSuperview();
+        previous->removeFromParent();
+        const std::shared_ptr<View> bar = previous->searchBar();
+        if (fades) {
+            View::animate(
+                0.2,
+                0,
+                {},
+                [bar] { bar->setAlpha(0); },
+                [bar, next](bool) {
+                    if (!next || bar != next->searchBar()) {
+                        bar->removeFromSuperview();
+                    }
+                }
+            );
+        } else {
+            bar->removeFromSuperview();
+        }
+    }
+    search_ = next;
+    if (!search_) {
+        return;
+    }
+    top->addChild(search_);
+    contentView_->addSubview(search_->view());
+    search_->didMoveToParent(top);
+    const std::shared_ptr<View> bar = search_->searchBar();
+    view()->addSubview(bar);
+    const auto weak = std::weak_ptr(std::static_pointer_cast<NavigationController>(shared_from_this()));
+    search_->layout_ = [weak] {
+        if (const auto navigation = weak.lock()) {
+            navigation->view()->setNeedsLayout();
+            navigation->view()->layoutIfNeeded();
+        }
+    };
+    View::performWithoutAnimation([&] {
+        bar->setAlpha(fades ? 0 : 1);
+        layoutSearch();
+        bar->layoutIfNeeded();
+    });
+    if (fades) {
+        View::animate(0.2, 0, {}, [bar] { bar->setAlpha(1); });
+    }
+}
+
+void NavigationController::layoutSearch() {
+    if (!search_) {
+        return;
+    }
+    const auto bounds = view()->bounds();
+    const auto safe = view()->safeAreaInsets();
+    const double height = search_->searchBar()->sizeThatFits(bounds.size).height;
+    // The bar follows a large title that stretches past its height.
+    const double stretch =
+        searchReplacesBar() ? 0 : std::max(0.0, largeTitleHeight_ - largeTitleRestingHeight_);
+    const double bottom = safe.top + topBarsHeight(bounds.size) + stretch - searchBottomSpacing;
+    const double left = safe.left + searchMargin;
+    search_->searchBar()->setFrame(
+        {left, bottom - height, std::max(0.0, bounds.size.width - left - safe.right - searchMargin), height}
+    );
+    if (contentView_->subviews().back() != search_->view()) {
+        contentView_->addSubview(search_->view());
+    }
+    search_->view()->setFrame(contentView_->bounds());
+    search_->setContentOverlayInsets(
+        {safe.top + topBarsHeight(bounds.size),
+         safe.left,
+         std::max(safe.bottom, toolbarCoverage()),
+         safe.right}
+    );
+}
+
 void NavigationController::setNavigationBarHidden(bool hidden) {
     navigationBarHidden_ = hidden;
     if (isViewLoaded()) {
@@ -272,14 +384,14 @@ void NavigationController::viewDidDisappear(bool) {
 ipr::Rect NavigationController::frameForChild(const std::shared_ptr<ViewController> &controller) {
     // A push or pop switches the bar to the new top's large title state before the child is placed.
     if (controller == topViewController()) {
+        updateSearch();
         updateLargeTitle();
     }
     auto frame = contentView_->bounds();
 
     const auto inherited = view()->safeAreaInsets();
 
-    const double height =
-        inherited.top + (navigationBarHidden_ ? 0 : navigationBar_->sizeThatFits(frame.size).height);
+    const double height = inherited.top + topBarsHeight(frame.size);
     const bool extendsTop = (static_cast<unsigned>(controller->edgesForExtendedLayout()) & 1) != 0;
     const bool overlays =
         extendsTop && (navigationBar_->isTranslucent() || controller->extendedLayoutIncludesOpaqueBars());
@@ -311,6 +423,7 @@ void NavigationController::viewWillLayoutSubviews() {
         shouldReverseLayoutDirection_ = reverse;
         interaction_->setShouldReverseLayoutDirection(reverse);
     }
+    updateSearch();
     updateLargeTitle();
     const auto bounds = view()->bounds();
 
@@ -320,11 +433,18 @@ void NavigationController::viewWillLayoutSubviews() {
     // The large title stretches the bar past its unfolded height on overscroll; the children's safe
     // area keeps the unfolded height, so the content rubber-bands back to rest.
     const double stretch = std::max(0.0, largeTitleHeight_ - largeTitleRestingHeight_);
+    // An active search takes the bar's place, and the bar leaves through the top.
+    const bool replaced = searchReplacesBar();
+    navigationBar_->setAlpha(replaced ? 0 : 1);
     navigationBar_->setFrame(
-        {bounds.origin.x, bounds.origin.y + view()->safeAreaInsets().top, bounds.size.width, height + stretch}
+        {bounds.origin.x,
+         bounds.origin.y + view()->safeAreaInsets().top - (replaced ? height : 0),
+         bounds.size.width,
+         height + stretch}
     );
     contentView_->setFrame(bounds);
     layoutToolbar();
+    layoutSearch();
     updateTopEdgeBar();
 
     if (auto coordinator = transitionCoordinator()) {
@@ -716,7 +836,7 @@ NavigationController::possibleTopViewsHeightBasedOnContentOffsetForScrollView(co
     // Computes the bar height left available below the top safe area (clamped to the scroll view's
     // adjusted top inset); scroll views allow no navigation overlap.
     const double topSafe = std::min(view()->safeAreaInsets().top, scrollView.adjustedContentInset().top_);
-    return -scrollView.contentOffset().y - topSafe;
+    return -scrollView.contentOffset().y - topSafe - searchCoverage();
 }
 
 double NavigationController::calculateTopViewFramesFromLayoutHeights(const ScrollView *scrollView) {
@@ -856,7 +976,8 @@ void NavigationController::updateLargeTitle() {
     const double width = host->bounds().size.width;
     View::performWithoutAnimation([&] {
         largeTitleView_->setFrame(
-            scrollView ? ipr::Rect{0, -resting, width, resting} : ipr::Rect{0, barRowHeight, width, resting}
+            scrollView ? ipr::Rect{0, -resting - searchCoverage(), width, resting}
+                       : ipr::Rect{0, barRowHeight, width, resting}
         );
     });
     navigationBar_->setLargeTitleHeight(std::min(largeTitleHeight_, resting), largeTitleHeight_ > 0);
@@ -1044,7 +1165,7 @@ void NavigationController::largeTitleScrollViewWillEndDragging(ScrollView &scrol
         !insetsOfTopViewControllerScrollViewAutomaticallyAdjustedForLargeTitleView(scrollView)) {
         return;
     }
-    const double base = -view()->safeAreaInsets().top;
+    const double base = -view()->safeAreaInsets().top - searchCoverage();
     const auto inset = scrollView.adjustedContentInset();
     const bool scrolls = scrollView.contentSize().height + inset.top_ + inset.bottom_ +
                              scrollView.revealableContentPadding().top >

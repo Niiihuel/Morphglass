@@ -20,6 +20,7 @@ class Toolbar;
 class ScrollView;
 class NavigationController;
 class NavigationInteractionController;
+class SearchController;
 
 class NavigationControllerDelegate {
     public:
@@ -220,6 +221,20 @@ class NavigationController : public ViewController {
     // How much of the bottom the toolbar covers.
     double toolbarCoverage();
 
+    // Hosts the search of the top controller's navigation item.
+    void updateSearch();
+
+    void layoutSearch();
+
+    // The height that the search bar takes below the navigation bar.
+    double searchCoverage() const;
+
+    // While the search is active, whether its bar takes the navigation bar's place.
+    bool searchReplacesBar() const;
+
+    // The height below the top safe area that the bars cover.
+    double topBarsHeight(ipr::Size size);
+
     bool canBeginInteractivePop() const;
     void beginInteractivePop();
 
@@ -238,6 +253,7 @@ class NavigationController : public ViewController {
     std::shared_ptr<NavigationBar> navigationBar_;
     std::shared_ptr<Toolbar> toolbar_;
     bool toolbarHidden_ = true;
+    std::shared_ptr<SearchController> search_;
     std::shared_ptr<View> contentView_;
     std::shared_ptr<NavigationInteractionController> interaction_;
     std::shared_ptr<ViewController> appearanceTop_;

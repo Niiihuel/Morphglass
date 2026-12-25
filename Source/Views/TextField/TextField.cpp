@@ -154,6 +154,34 @@ void TextField::setClearButtonMode(TextFieldViewMode mode) {
     setNeedsLayout();
 }
 
+void TextField::setLeftView(std::shared_ptr<View> view, TextFieldViewMode mode) {
+    if (leftView_ && leftView_ != view) {
+        leftView_->removeFromSuperview();
+    }
+    leftView_ = std::move(view);
+    leftViewMode_ = mode;
+    invalidateIntrinsicContentSize();
+    setNeedsLayout();
+}
+
+void TextField::setRightView(std::shared_ptr<View> view, TextFieldViewMode mode) {
+    if (rightView_ && rightView_ != view) {
+        rightView_->removeFromSuperview();
+    }
+    rightView_ = std::move(view);
+    rightViewMode_ = mode;
+    invalidateIntrinsicContentSize();
+    setNeedsLayout();
+}
+
+bool TextField::showsClearButton() const {
+    return !editor_->text().empty() && shows(clearButtonMode_);
+}
+
+double TextField::widthOf(const std::shared_ptr<View> &view, TextFieldViewMode mode) const {
+    return view && shows(mode) ? std::ceil(view->sizeThatFits({}).width) : 0;
+}
+
 void TextField::setSecureTextEntry(bool secure) {
     if (secure != secure_) {
         secure_ = secure;
@@ -175,25 +203,27 @@ void TextField::setSelectedTextRange(TextRange range) {
 ipr::Rect TextField::textRect() const {
     const auto size = bounds().size;
     const double inset = borderStyle_ == TextFieldBorderStyle::RoundedRect ? roundedRectInset : 0;
-    const bool showsClearButton =
-        !editor_->text().empty() && (clearButtonMode_ == TextFieldViewMode::Always ||
-                                     (clearButtonMode_ == TextFieldViewMode::WhileEditing && editing_));
-    const double trailing = showsClearButton ? clearButtonSide : inset;
+    const double left = widthOf(leftView_, leftViewMode_);
+    const double right = widthOf(rightView_, rightViewMode_);
+    const double leading = left > 0 ? left : inset;
+    const double trailing = showsClearButton() ? clearButtonSide : right > 0 ? right : inset;
     const bool mirrored =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-    return {mirrored ? trailing : inset, 0, std::max(0.0, size.width - inset - trailing), size.height};
+    return {mirrored ? trailing : leading, 0, std::max(0.0, size.width - leading - trailing), size.height};
 }
 
 ipr::Size TextField::sizeThatFits(ipr::Size) const {
     const auto measured = editor_->text().empty() ? placeholderLabel_->sizeThatFits({unlimited, unlimited})
                                                   : label_->sizeThatFits({unlimited, unlimited});
     const double line = std::ceil(font().lineHeight());
+    const double left = widthOf(leftView_, leftViewMode_);
+    const double right = widthOf(rightView_, rightViewMode_);
     if (borderStyle_ == TextFieldBorderStyle::None) {
-        return {measured.width + caretWidth, line};
+        return {measured.width + caretWidth + left + right, line};
     }
-    const double trailing = clearButtonMode_ == TextFieldViewMode::Never ? roundedRectInset : clearButtonSide;
+    const double trailing = clearButtonMode_ != TextFieldViewMode::Never ? clearButtonSide : roundedRectInset;
     return {
-        measured.width + caretWidth + roundedRectInset + trailing,
+        measured.width + caretWidth + std::max(left, roundedRectInset) + std::max(right, trailing),
         std::max(roundedRectHeight, line + 2 * roundedRectVerticalInset)
     };
 }
@@ -533,10 +563,23 @@ void TextField::layoutSubviews() {
     const bool empty = editor_->text().empty();
     const bool mirrored =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-    clearButton_->setHidden(
-        empty || clearButtonMode_ == TextFieldViewMode::Never ||
-        (clearButtonMode_ == TextFieldViewMode::WhileEditing && !editing_)
-    );
+    clearButton_->setHidden(!showsClearButton());
+    const auto placeSide = [&](const std::shared_ptr<View> &view, TextFieldViewMode mode, bool leading) {
+        if (!view) {
+            return;
+        }
+        if (view->superview().get() != this) {
+            addSubview(view);
+        }
+        const double width = widthOf(view, mode);
+        view->setHidden(width <= 0 || (!leading && showsClearButton()));
+        const double height = std::min(size.height, view->sizeThatFits({}).height);
+        view->setFrame(
+            {leading != mirrored ? 0 : size.width - width, (size.height - height) / 2, width, height}
+        );
+    };
+    placeSide(leftView_, leftViewMode_, true);
+    placeSide(rightView_, rightViewMode_, false);
     clearButton_->setFrame(
         {mirrored ? 0 : size.width - clearButtonSide,
          (size.height - clearButtonSide) / 2,

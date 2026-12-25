@@ -5,12 +5,13 @@
 
 #pragma once
 
-#include "UiUi/Views/TextField/TextField.h"
+#include "UiUi/Views/SearchTextField/SearchTextField.h"
 
 namespace uiui {
 class SearchBar;
 class SegmentedControl;
-class ImageView;
+class VisualEffectView;
+class SearchController;
 
 class SearchBarDelegate {
     public:
@@ -42,7 +43,7 @@ class SearchBar : public View {
         return delegate_.lock();
     }
 
-    const std::shared_ptr<TextField> &searchTextField() const {
+    const std::shared_ptr<SearchTextField> &searchTextField() const {
         return field_;
     }
 
@@ -63,7 +64,7 @@ class SearchBar : public View {
     }
 
     bool showsCancelButton() const;
-    void setShowsCancelButton(bool shows);
+    void setShowsCancelButton(bool shows, bool animated = false);
 
     bool showsScopeBar() const {
         return showsScopeBar_;
@@ -86,14 +87,15 @@ class SearchBar : public View {
     void layoutSubviews() override;
 
     private:
+    friend class SearchController;
     void installActions();
     std::weak_ptr<SearchBarDelegate> delegate_;
-    std::shared_ptr<TextField> field_;
-    std::shared_ptr<View> background_;
-    std::shared_ptr<ImageView> searchIcon_;
+    std::shared_ptr<SearchTextField> field_;
+    std::shared_ptr<VisualEffectView> background_;
     std::shared_ptr<Button> cancel_;
     std::shared_ptr<SegmentedControl> scope_;
     std::vector<std::string> titles_;
+    bool showsCancelButton_ = false;
     bool showsScopeBar_ = false;
 };
 } // namespace uiui

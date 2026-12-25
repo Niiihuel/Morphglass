@@ -1,0 +1,132 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "KitGallery/Darwin/KitGallery/Components/SearchController/SearchControllerDemo.h"
+#include "UiUi/Controllers/SearchController/SearchController.h"
+#include "UiUi/Controllers/TableViewController/TableViewController.h"
+#include "UiUi/Views/ListContent/ListContentConfiguration.h"
+#include "UiUi/Views/NavigationItem/NavigationItem.h"
+#include "UiUi/Views/SearchBar/SearchBar.h"
+#include <algorithm>
+#include <cctype>
+
+using namespace uiui;
+
+namespace {
+struct Person {
+    std::string name;
+    std::string field;
+};
+
+const std::vector<Person> people{
+    {"Ada Lovelace", "Mathematics"},
+    {"Alan Turing", "Mathematics"},
+    {"Barbara Liskov", "Languages"},
+    {"Dennis Ritchie", "Systems"},
+    {"Donald Knuth", "Algorithms"},
+    {"Edsger Dijkstra", "Algorithms"},
+    {"Frances Allen", "Languages"},
+    {"Grace Hopper", "Languages"},
+    {"Hedy Lamarr", "Hardware"},
+    {"Ivan Sutherland", "Graphics"},
+    {"Katherine Johnson", "Mathematics"},
+    {"Ken Thompson", "Systems"},
+    {"Lynn Conway", "Hardware"},
+    {"Margaret Hamilton", "Systems"},
+    {"Radia Perlman", "Systems"},
+};
+
+std::string lowercased(std::string text) {
+    std::ranges::transform(text, text.begin(), [](unsigned char c) { return std::tolower(c); });
+    return text;
+}
+
+// The fields to filter by, then the people that match.
+class PeopleTable final : public TableViewController, public SearchResultsUpdating {
+    public:
+    PeopleTable() : TableViewController(TableViewStyle::InsetGrouped) {
+        setTitle("Search Controller");
+        filter();
+    }
+
+    size_t numberOfSections(TableView &) override {
+        return 2;
+    }
+
+    size_t numberOfRowsInSection(TableView &, size_t section) override {
+        return section == 0 ? fields_.size() : shown_.size();
+    }
+
+    std::string titleForHeaderInSection(TableView &, size_t section) override {
+        return section == 0 ? (fields_.empty() ? "" : "Filter by Field") : "People";
+    }
+
+    std::shared_ptr<TableViewCell>
+    cellForRowAtIndexPath(TableView &table, const IndexPath &indexPath) override {
+        const auto cell = table.dequeueReusableCell("person", indexPath);
+        auto content = cell->defaultContentConfiguration();
+        content.text = indexPath.section == 0 ? fields_[indexPath.item] : shown_[indexPath.item].name;
+        content.secondaryText = indexPath.section == 0 ? "" : shown_[indexPath.item].field;
+        content.image = Image::systemNamed(indexPath.section == 0 ? "tag" : "person");
+        cell->setContentConfiguration(std::make_shared<ListContentConfiguration>(content));
+        return cell;
+    }
+
+    void didSelectRowAtIndexPath(TableView &table, const IndexPath &indexPath) override {
+        table.deselectRowAtIndexPath(indexPath, true);
+        if (indexPath.section != 0) {
+            return;
+        }
+        const auto &field = search_->searchBar()->searchTextField();
+        field->insertToken({Image::systemNamed("tag"), fields_[indexPath.item], {}}, field->tokens().size());
+        updateSearchResults(*search_);
+    }
+
+    void updateSearchResults(SearchController &) override {
+        filter();
+        tableView()->reloadData();
+    }
+
+    protected:
+    void viewDidLoad() override {
+        TableViewController::viewDidLoad();
+        tableView()->registerCell("person", [] {
+            return std::make_shared<TableViewCell>(TableViewCellStyle::Value1);
+        });
+        search_ = SearchController::create();
+        search_->setObscuresBackgroundDuringPresentation(false);
+        search_->setSearchResultsUpdater(std::static_pointer_cast<PeopleTable>(shared_from_this()));
+        search_->searchBar()->setPlaceholder("Names and fields");
+        navigationItem()->setSearchController(search_);
+    }
+
+    private:
+    void filter() {
+        fields_.clear();
+        std::string text;
+        std::vector<SearchToken> tokens;
+        if (search_) {
+            text = lowercased(search_->searchBar()->text());
+            tokens = search_->searchBar()->searchTextField()->tokens();
+            if (search_->isActive() && tokens.empty()) {
+                fields_ = {"Algorithms", "Hardware", "Languages", "Mathematics", "Systems"};
+            }
+        }
+        shown_.clear();
+        std::ranges::copy_if(people, std::back_inserter(shown_), [&](const Person &person) {
+            return lowercased(person.name).find(text) != std::string::npos &&
+                   std::ranges::all_of(tokens, [&](const auto &token) { return token.text == person.field; });
+        });
+    }
+
+    std::shared_ptr<SearchController> search_;
+    std::vector<std::string> fields_;
+    std::vector<Person> shown_;
+};
+} // namespace
+
+std::shared_ptr<ViewController> makeSearchControllerDemo() {
+    return std::make_shared<PeopleTable>();
+}

@@ -22,7 +22,7 @@ namespace detail {
 class TextEditor;
 class TextSelection;
 template <class Input> class TextEditMenu;
-}
+} // namespace detail
 
 enum class TextFieldBorderStyle { None, RoundedRect };
 
@@ -76,6 +76,20 @@ class TextField : public Control, public TextInput {
     }
 
     void setClearButtonMode(TextFieldViewMode mode);
+
+    // A view at the text's leading or trailing side, as wide as it fits. The trailing one gives way to the
+    // clear button.
+    const std::shared_ptr<View> &leftView() const {
+        return leftView_;
+    }
+
+    void setLeftView(std::shared_ptr<View> view, TextFieldViewMode mode = TextFieldViewMode::Always);
+
+    const std::shared_ptr<View> &rightView() const {
+        return rightView_;
+    }
+
+    void setRightView(std::shared_ptr<View> view, TextFieldViewMode mode = TextFieldViewMode::Always);
 
     // Shows bullets, and never copies or offers the text to input methods.
     void setSecureTextEntry(bool secure);
@@ -164,6 +178,15 @@ class TextField : public Control, public TextInput {
     friend class detail::TextEditMenu<TextField>;
 
     // What is on screen: the text, or a bullet for each of its UTF-16 units when it is secret.
+    bool shows(TextFieldViewMode mode) const {
+        return mode == TextFieldViewMode::Always || (mode == TextFieldViewMode::WhileEditing && editing_);
+    }
+
+    bool showsClearButton() const;
+
+    // The side view's width, nothing while it does not show.
+    double widthOf(const std::shared_ptr<View> &view, TextFieldViewMode mode) const;
+
     std::string displayedText() const;
 
     const std::shared_ptr<const StringLayout> &layout() const;
@@ -205,6 +228,10 @@ class TextField : public Control, public TextInput {
     TextAlignment textAlignment_ = TextAlignment::Natural;
     TextFieldBorderStyle borderStyle_ = TextFieldBorderStyle::None;
     TextFieldViewMode clearButtonMode_ = TextFieldViewMode::Never;
+    std::shared_ptr<View> leftView_;
+    std::shared_ptr<View> rightView_;
+    TextFieldViewMode leftViewMode_ = TextFieldViewMode::Never;
+    TextFieldViewMode rightViewMode_ = TextFieldViewMode::Never;
     // Where the text begins within clipView_, negative once it scrolls.
     double textOrigin_ = 0;
     std::shared_ptr<detail::TextSelection> selection_;

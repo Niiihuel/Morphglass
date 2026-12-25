@@ -95,6 +95,7 @@ enum class GalleryComponent : size_t {
     Gauge,
     DisclosureGroup,
     ControlGroup,
+    SearchController,
     Count
 };
 
