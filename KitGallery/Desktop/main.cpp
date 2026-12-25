@@ -38,6 +38,8 @@ int main(int argc, char **argv) {
     uiui::detail::registerEmbeddedResource("KitGallery.resources", uiui::detail::kitGalleryResourceArchive());
     uiui::SDLHost::Options options;
     options.title = "UIKit Gallery";
+    // The bar buttons would touch the title bar.
+    options.safeAreaInsets.top = 10;
     options.enablesValidation = std::getenv("IPR_REQUIRE_VALIDATION_LAYERS") != nullptr;
     const auto host = uiui::SDLHost::create(options, [&] {
         auto split = makeGallerySplitViewController(component);

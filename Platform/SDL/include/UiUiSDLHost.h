@@ -33,6 +33,8 @@ class SDLHost final {
         bool enablesValidation = false;
         // The system's appearance otherwise.
         std::optional<UserInterfaceStyle> appearanceOverride;
+        // Space the content keeps free at the window's edges, such as under its title bar.
+        EdgeInsets safeAreaInsets;
     };
 
     // Opens a window showing the controller `makeRootViewController` returns, which is called once the scene

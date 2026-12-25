@@ -235,6 +235,7 @@ struct SDLHost::State {
         // What no window covers shows black, matching the other platform hosts.
         windowScene->layer()->setBackgroundColor({0, 0, 0, 1});
         windowScene->setMediaTimeSource(&now);
+        windowScene->setSafeAreaInsets(options.safeAreaInsets);
         windowScene->setPointerLockRequestHandler([this](bool prefers) {
             SDL_SetWindowRelativeMouseMode(window, prefers);
             dispatch([&] { windowScene->setPointerLocked(SDL_GetWindowRelativeMouseMode(window)); });
