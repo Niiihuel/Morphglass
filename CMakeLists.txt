@@ -266,6 +266,7 @@ add_library(UiUi
     Source/Views/CollectionView/CollectionView.cpp
     Source/Views/ContentUnavailable/ContentUnavailableConfiguration.cpp
     Source/Views/ContentUnavailable/ContentUnavailableView.cpp
+    Source/Interactions/LargeContentViewerInteraction/LargeContentViewerInteraction.cpp
     Source/Views/BarButtonItem/BarButtonItemGroup.cpp
     Source/Interactions/DropInteraction/Internal/DropTracker.cpp
     Source/Interactions/DragInteraction/Internal/DragPreviewView.cpp
@@ -572,6 +573,7 @@ if(UIUI_BUILD_TESTS)
     uiui_add_component_test(FocusSystem Events/FocusSystem/FocusSystemTests.cpp)
     uiui_add_component_test(DragAndDrop Interactions/DragAndDropTests.cpp)
     uiui_add_component_test(BarButtonItemGroup Views/BarButtonItemGroup/BarButtonItemGroupTests.cpp)
+    uiui_add_component_test(LargeContentViewer Interactions/LargeContentViewerInteractionTests.cpp)
     uiui_add_component_test(RightToLeft Views/CollectionView/RightToLeftTests.cpp)
     uiui_add_component_test(ContentUnavailable Views/ContentUnavailable/ContentUnavailableTests.cpp)
     uiui_add_component_test(PopoverPresentation Controllers/PopoverPresentationTests.cpp)

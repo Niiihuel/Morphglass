@@ -6,6 +6,7 @@
 #pragma once
 
 #include "Source/Views/Control/Internal/ArrowStep.h"
+#include "UiUi/Interactions/LargeContentViewerInteraction/LargeContentViewerInteraction.h"
 #include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Views/Button/Button.h"
 #include <functional>
@@ -37,9 +38,16 @@ class ItemButton final : public Button {
     }
 
     // The menu and the shortcut of its item.
-    void setItemShortcuts(const BarButtonItem &item) {
+    // What the button has of its item besides its look.
+    void setItem(const BarButtonItem &item) {
         shortcutMenu_ = item.menu();
         setKeyboardShortcut(item.keyboardShortcut());
+        if (!largeContent_) {
+            largeContent_ = std::make_shared<LargeContentViewerInteraction>(LargeContent{});
+            addInteraction(largeContent_);
+        }
+        // A long press shows the menu instead.
+        largeContent_->setContent(item.menu() ? LargeContent{} : LargeContent{item.title(), item.image()});
     }
 
     std::shared_ptr<Menu> menuForShortcuts() const override {
@@ -158,6 +166,7 @@ class ItemButton final : public Button {
     EdgeInsets slotOutsets_;
     MenuTrigger menuTrigger_ = MenuTrigger::None;
     std::weak_ptr<Menu> shortcutMenu_;
+    std::shared_ptr<LargeContentViewerInteraction> largeContent_;
     std::function<bool(ItemButton &)> presenter_;
     std::shared_ptr<ContextMenuInteractionDelegate> contextMenuDelegate_;
     std::shared_ptr<contextMenu::VariableGestureContextMenuInteraction> contextMenuInteraction_;

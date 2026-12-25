@@ -6,6 +6,7 @@
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListViewController.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.h"
+#include "UiUi/Application/Window.h"
 #include "UiUi/Images/Image.h"
 #include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Menus/Menu/Menu.h"
@@ -359,7 +360,67 @@ std::shared_ptr<Menu> GalleryListViewController::makeOptionsMenu() {
         }
     );
     toggle->setState(*autoHidesHomeIndicator_ ? MenuElementState::On : MenuElementState::Off);
-    return Menu::create("", nullptr, "gallery.options.menu", MenuOptions::None, {toggle});
+    // What the components adapt to, for the whole window.
+    const auto choices = [weak](
+                             std::string title,
+                             std::string symbol,
+                             std::vector<std::pair<std::string, std::function<void(TraitCollection &)>>>
+                                 values
+                         ) {
+        std::vector<std::shared_ptr<MenuElement>> actions;
+        for (auto &[name, change] : values) {
+            actions.push_back(Action::create(name, [weak, change = std::move(change)](Action &) {
+                const auto self = weak.lock();
+                if (const auto window = self ? self->view()->window() : nullptr) {
+                    auto traits = window->traitOverrides();
+                    change(traits);
+                    window->setTraitOverrides(traits);
+                }
+            }));
+        }
+        std::static_pointer_cast<Action>(actions.front())->setState(MenuElementState::On);
+        return Menu::create(
+            std::move(title), Image::systemNamed(symbol), {}, MenuOptions::SingleSelection, std::move(actions)
+        );
+    };
+    const auto size = [](ContentSizeCategory category) {
+        return [category](TraitCollection &traits) { traits.preferredContentSizeCategory = category; };
+    };
+    const auto style = [](UserInterfaceStyle style) {
+        return [style](TraitCollection &traits) { traits.userInterfaceStyle = style; };
+    };
+    const auto direction = [](TraitEnvironmentLayoutDirection direction) {
+        return [direction](TraitCollection &traits) { traits.layoutDirection = direction; };
+    };
+    return Menu::create(
+        "",
+        nullptr,
+        "gallery.options.menu",
+        MenuOptions::None,
+        {choices(
+             "Appearance",
+             "sun.max.fill",
+             {{"Automatic", style(UserInterfaceStyle::Unspecified)},
+              {"Light", style(UserInterfaceStyle::Light)},
+              {"Dark", style(UserInterfaceStyle::Dark)}}
+         ),
+         choices(
+             "Text Size",
+             "textformat",
+             {{"Automatic", size(ContentSizeCategory::Unspecified)},
+              {"Small", size(ContentSizeCategory::ExtraSmall)},
+              {"Large", size(ContentSizeCategory::ExtraExtraExtraLarge)},
+              {"Larger", size(ContentSizeCategory::AccessibilityLarge)},
+              {"Largest", size(ContentSizeCategory::AccessibilityExtraExtraExtraLarge)}}
+         ),
+         choices(
+             "Direction",
+             "arrow.up.arrow.down",
+             {{"Automatic", direction(TraitEnvironmentLayoutDirection::Unspecified)},
+              {"Right to Left", direction(TraitEnvironmentLayoutDirection::RightToLeft)}}
+         ),
+         toggle}
+    );
 }
 
 std::shared_ptr<NavigationController>

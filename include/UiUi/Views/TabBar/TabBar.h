@@ -4,6 +4,7 @@
 //
 
 #pragma once
+#include "UiUi/Interactions/LargeContentViewerInteraction/LargeContentViewerInteraction.h"
 #include "UiUi/Animation/SpringState.h"
 #include "UiUi/Views/Control/Control.h"
 #include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
@@ -38,6 +39,8 @@ struct TabBarItem {
     std::optional<Color> badgeColor = std::nullopt;
     // The image alone, centered in the same template. The minimized bar shows it.
     std::shared_ptr<ipr::LayerContent> minimizedContent = nullptr;
+    // Shown with the title while a finger rests on the item, with the text at an accessibility size.
+    std::shared_ptr<const Image> largeContentImage = nullptr;
 };
 
 class TabBarDelegate {
@@ -54,9 +57,12 @@ class TabBarDelegate {
     virtual void didSelectMinimizedBar(TabBar &) {}
 };
 
-class TabBar : public View {
+class TabBar : public View, public LargeContentViewerInteractionDelegate {
     public:
     TabBar();
+
+    std::optional<LargeContent>
+    largeContentAt(LargeContentViewerInteraction &interaction, ipr::Point point) override;
 
     ~TabBar() override;
 

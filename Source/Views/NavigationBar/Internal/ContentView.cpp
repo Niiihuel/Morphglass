@@ -542,7 +542,7 @@ std::shared_ptr<View> NavigationBarContentView::itemView(const std::shared_ptr<B
             }
         });
         using Trigger = detail::navigationBar::ItemButton::MenuTrigger;
-        button->setItemShortcuts(*item);
+        button->setItem(*item);
         button->setMenuTrigger(
             !item->menu()           ? Trigger::None
             : item->menuIsPrimary() ? Trigger::TouchDown

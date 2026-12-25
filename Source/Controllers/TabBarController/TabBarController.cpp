@@ -319,6 +319,7 @@ void TabBarController::updateItems() {
         item.enabled = tab->isEnabled();
         if (tab->image()) {
             item.minimizedContent = detail::tabItemContent(tab->image(), {}, true, scale);
+            item.largeContentImage = tab->image();
         }
         items.push_back(std::move(item));
     }

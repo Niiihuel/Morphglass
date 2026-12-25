@@ -437,6 +437,7 @@ void TabBar::bindGesture() {
     gesture->addTarget(self, &TabBar::handleSelection);
     selectionGesture_ = gesture;
     addGestureRecognizer(gesture);
+    addInteraction(std::make_shared<LargeContentViewerInteraction>(self));
 }
 
 bool TabBar::acceptsTouch(const Touch &touch) const {
@@ -455,6 +456,14 @@ bool TabBar::acceptsTouch(const Touch &touch) const {
     }
     const auto index = itemAtPosition(point->x);
     return index && items_[*index].enabled;
+}
+
+std::optional<LargeContent> TabBar::largeContentAt(LargeContentViewerInteraction &, ipr::Point point) {
+    const auto index = pointInside(point) && !minimized_ ? itemAtPosition(point.x) : std::nullopt;
+    if (!index || !items_[*index].enabled) {
+        return std::nullopt;
+    }
+    return LargeContent{items_[*index].title, items_[*index].largeContentImage};
 }
 
 void TabBar::requestLensRelease() {
