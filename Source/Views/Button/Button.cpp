@@ -1342,4 +1342,9 @@ std::optional<PointerShape> Button::shapeInContainer(const std::shared_ptr<View>
                        : PointerShape::shapeWithRoundedRect(converted);
 }
 
+std::optional<FocusEffect> Button::focusEffect() const {
+    const auto size = bounds().size;
+    return FocusEffect{{0, 0, size.width, size.height}, configuration() ? configuredCornerRadius() : 6};
+}
+
 } // namespace uiui

@@ -134,7 +134,7 @@ class WindowScene : public Responder {
     // own contacts, so a contact missing from the frame ends in the window that holds it.
     virtual void sendEvent(const TouchesFrame &frame);
 
-    // A Tab no responder handles moves between the fields that take text.
+    // A Tab or an arrow that no responder handles moves the focus (FocusSystem).
     bool dispatchKey(KeyEvent event);
 
     // The key window's first responder when it takes text: the host keeps the system's text input on for it.

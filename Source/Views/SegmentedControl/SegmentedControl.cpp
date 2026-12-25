@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
+#include "Source/Views/Control/Internal/ArrowStep.h"
 #include "UiUi/Views/SegmentedControl/SegmentedControl.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Views/SegmentedControl/Internal/ContentView.h"
@@ -646,9 +647,7 @@ void SegmentedControl::updateAppearance() {
         // The selection view's bounds are the whole lens geometry: its lifted size is set alongside
         // the lens's own lift, so the lens is given one size.
         // The lens's -bounds is the size last set alongside its lift, while the size shown animates.
-        s.lens_->setModelSize(
-            ipr::Size{std::max(0.0, s.width_.target()), std::max(0.0, s.height_.target())}
-        );
+        s.lens_->setModelSize(ipr::Size{std::max(0.0, s.width_.target()), std::max(0.0, s.height_.target())});
         s.lens_->setLensGeometry({s.centerX_.value(), bounds().size.height / 2}, size, size);
     }
     updatePointerPlatters();
@@ -870,10 +869,10 @@ void SegmentedControl::updateSelectionToSegment(
         setNeedsAnimationUpdate();
     }
     const auto &views = s.content_->segmentViews();
-    const bool lensActive = !highlight && window() != nullptr &&
-                            (s.lens_->hasPendingAnimations() || !s.centerX_.isSettled(indicatorTolerance) ||
-                             !s.width_.isSettled(indicatorTolerance) ||
-                             !s.height_.isSettled(indicatorTolerance));
+    const bool lensActive =
+        !highlight && window() != nullptr &&
+        (s.lens_->hasPendingAnimations() || !s.centerX_.isSettled(indicatorTolerance) ||
+         !s.width_.isSettled(indicatorTolerance) || !s.height_.isSettled(indicatorTolerance));
     if (lensActive) {
         s.lensAnimating_ = true;
         if (index < views.size()) {
@@ -1346,4 +1345,28 @@ bool SegmentedControl::advanceAnimations(double timestamp) {
     updateAppearance();
     return lensActive || !s.momentaryDeadlines_.empty();
 }
+
+bool SegmentedControl::handleKeyEvent(const KeyEvent &event) {
+    const int step = isMomentary() ? 0 : detail::arrowStep(*this, event, false);
+    if (step == 0) {
+        return Control::handleKeyEvent(event);
+    }
+    const auto &segments = storage_->segments_;
+    const auto count = static_cast<int>(segments.size());
+    const auto selected = selectedSegmentIndex();
+    int index = selected ? static_cast<int>(*selected) + step : step > 0 ? 0 : count - 1;
+    while (index >= 0 && index < count && !segments[static_cast<size_t>(index)].enabled) {
+        index += step;
+    }
+    if (index >= 0 && index < count) {
+        setSelectedSegmentIndex(static_cast<size_t>(index), true);
+        sendValueChanged();
+    }
+    return true;
+}
+
+std::optional<FocusEffect> SegmentedControl::focusEffect() const {
+    return detail::capsuleFocusEffect(*this);
+}
+
 } // namespace uiui

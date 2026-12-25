@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
+#include "Source/Views/Control/Internal/ArrowStep.h"
 #include "UiUi/Views/Switch/Switch.h"
 #include "Source/Views/Switch/Internal/SwitchModernVisualElement.h"
 
@@ -99,4 +100,14 @@ void Switch::stateDidChange() {
         visualElement_->setEnabled(isEnabled());
     }
 }
+
+std::optional<FocusEffect> Switch::focusEffect() const {
+    return detail::capsuleFocusEffect(*this);
+}
+
+void Switch::performPress() {
+    setOn(!on_, true);
+    sendActionsForEvents(ControlEvent::ValueChanged, nullptr);
+}
+
 } // namespace uiui

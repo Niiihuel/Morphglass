@@ -91,6 +91,11 @@ class Stepper : public Control {
 
     ipr::Size sizeThatFits(ipr::Size availableSize) const override;
 
+    // While it is focused the arrows change the value.
+    bool handleKeyEvent(const KeyEvent &event) override;
+
+    std::optional<FocusEffect> focusEffect() const override;
+
     std::shared_ptr<View> hitTest(ipr::Point point) override;
 
     bool pointMostlyInside(ipr::Point point, const Event *event) const override;

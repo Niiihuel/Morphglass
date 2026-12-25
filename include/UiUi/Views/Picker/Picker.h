@@ -65,6 +65,11 @@ class Picker : public Control {
 
     ipr::Size sizeThatFits(ipr::Size size) const override;
 
+    // Its parts are.
+    bool canBecomeFocused() const override {
+        return false;
+    }
+
     protected:
     void layoutSubviews() override;
 

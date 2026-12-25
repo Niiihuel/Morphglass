@@ -100,6 +100,16 @@ class Control : public View {
     // SendActionsForEvents without an event.
     void sendActionsForControlEvents(ControlEvent events);
 
+    // Does what a tap would, for the keyboard.
+    virtual void performPress();
+
+    // Space and Return press a focused control.
+    bool handleKeyEvent(const KeyEvent &event) override;
+
+    bool canBecomeFocused() const override {
+        return enabled_;
+    }
+
     bool isTracking() const {
         return tracking_;
     }

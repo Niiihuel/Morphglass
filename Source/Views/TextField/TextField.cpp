@@ -346,7 +346,7 @@ void TextField::stateDidChange() {
 
 bool TextField::handleKeyEvent(const KeyEvent &event) {
     if (!event.pressed) {
-        return Control::handleKeyEvent(event);
+        return View::handleKeyEvent(event);
     }
     if (selection_) {
         selection_->dismiss();
@@ -395,7 +395,7 @@ bool TextField::handleKeyEvent(const KeyEvent &event) {
             sendActionsForEvents(ControlEvent::EditingDidEndOnExit, nullptr);
             return true;
         default:
-            return Control::handleKeyEvent(event);
+            return View::handleKeyEvent(event);
     }
 }
 

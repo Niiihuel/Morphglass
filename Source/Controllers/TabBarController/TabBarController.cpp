@@ -953,6 +953,7 @@ void TabBarController::layoutBars() {
             return frame;
         };
         sidebar_->setTransform({});
+        sidebar_->setUserInteractionEnabled(!sidebarHidden_);
         sidebar_->setFrame(fromLeading(
             {safe.left + sidebarMargin,
              sidebarMargin,

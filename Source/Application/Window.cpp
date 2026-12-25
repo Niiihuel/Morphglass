@@ -269,6 +269,10 @@ bool Window::setFirstResponder(const std::shared_ptr<Responder> &responder) {
         changingFirstResponder_ = false;
         throw;
     }
+    // The ring leaves for a field that takes text.
+    if (std::dynamic_pointer_cast<TextInput>(responder)) {
+        focusSystem_.focus(nullptr);
+    }
     if (previous) {
         previous->firstResponderStatusDidChange(false);
     }
@@ -279,39 +283,6 @@ bool Window::setFirstResponder(const std::shared_ptr<Responder> &responder) {
     return firstResponder() == responder;
 }
 
-bool Window::moveFocusToNextTextInput(bool backwards) {
-    const auto current = firstResponder();
-    if (!std::dynamic_pointer_cast<TextInput>(current)) {
-        return false;
-    }
-    // A presented controller covers the fields beneath it.
-    std::shared_ptr<View> scope = std::static_pointer_cast<View>(shared_from_this());
-    for (auto top = controller_; top && top->presentedViewController();) {
-        top = top->presentedViewController();
-        scope = top->view();
-    }
-    std::vector<std::shared_ptr<View>> fields;
-    const std::function<void(const std::shared_ptr<View> &)> collect = [&](const auto &view) {
-        if (view->isHidden()) {
-            return;
-        }
-        if (std::dynamic_pointer_cast<TextInput>(view) && view->canBecomeFirstResponder()) {
-            fields.push_back(view);
-        }
-        for (const auto &subview : view->subviews()) {
-            collect(subview);
-        }
-    };
-    collect(scope);
-    const auto found = std::find(fields.begin(), fields.end(), current);
-    // Alone, it leaves the key to the host, which can move to what is outside the scene.
-    if (found == fields.end() || fields.size() < 2) {
-        return false;
-    }
-    const size_t index = static_cast<size_t>(found - fields.begin());
-    return fields[(index + (backwards ? fields.size() - 1 : 1)) % fields.size()]->becomeFirstResponder();
-}
-
 std::shared_ptr<EventDispatcher> Window::eventDispatcher() {
     if (!dispatcher_) {
         dispatcher_ = EventDispatcher::createForWindow(window());
@@ -320,6 +291,11 @@ std::shared_ptr<EventDispatcher> Window::eventDispatcher() {
 }
 
 void Window::sendEvent(const TouchesFrame &frame) {
+    if (std::ranges::any_of(frame.contacts, [](const auto &contact) {
+            return contact.phase == PointerPhase::Began;
+        })) {
+        focusSystem_.focus(nullptr);
+    }
     eventDispatcher()->dispatchTouches(frame);
 }
 

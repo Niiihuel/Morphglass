@@ -201,6 +201,11 @@ class Button : public Control {
 
     ipr::Size sizeThatFits(ipr::Size availableSize) const override;
 
+    // Shows the menu, if that is what a tap does.
+    void performPress() override;
+
+    std::optional<FocusEffect> focusEffect() const override;
+
     void touchesBegan(const Touches &touches, const Event &event) override;
 
     ControlEvent controlEventsForActionTriggered() const override {

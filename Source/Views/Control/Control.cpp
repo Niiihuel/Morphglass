@@ -242,6 +242,26 @@ void Control::removeAction(uint64_t identifier) {
     }
 }
 
+void Control::performPress() {
+    sendActionsForControlEvents(ControlEvent::TouchUpInside);
+    if (!contains(controlEventsForActionTriggered(), ControlEvent::TouchUpInside)) {
+        sendActionsForControlEvents(ControlEvent::PrimaryActionTriggered);
+    }
+}
+
+bool Control::handleKeyEvent(const KeyEvent &event) {
+    constexpr uint32_t modifiers = Shift | ControlModifier | Option | Command;
+    if (enabled_ && event.pressed && (event.modifiers & modifiers) == 0 &&
+        (event.key == Key::Space || event.key == Key::Return) && isFocused()) {
+        if (!event.repeats) {
+            const auto lifetime = shared_from_this();
+            performPress();
+        }
+        return true;
+    }
+    return View::handleKeyEvent(event);
+}
+
 void Control::sendActionsForControlEvents(ControlEvent events) {
     sendActionsForEvents(events, nullptr);
 }

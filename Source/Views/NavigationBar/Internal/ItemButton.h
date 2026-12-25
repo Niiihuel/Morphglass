@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "Source/Views/Control/Internal/ArrowStep.h"
 #include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Views/Button/Button.h"
 #include <functional>
@@ -43,6 +44,16 @@ class ItemButton final : public Button {
 
     std::shared_ptr<Menu> menuForShortcuts() const override {
         return shortcutMenu_.lock();
+    }
+
+    std::optional<FocusEffect> focusEffect() const override {
+        return detail::capsuleFocusEffect(*this);
+    }
+
+    void performPress() override {
+        if (menuTrigger_ != MenuTrigger::TouchDown || !presenter_ || !presenter_(*this)) {
+            Button::performPress();
+        }
     }
 
     // Presents the menu; returns false when no menu was shown.

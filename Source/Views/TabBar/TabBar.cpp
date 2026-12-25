@@ -665,4 +665,38 @@ bool TabBar::advanceAnimations(double timestamp) {
     updateMaterial();
     return minimizing || !settled;
 }
+
+bool TabBar::handleKeyEvent(const KeyEvent &event) {
+    const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    const bool arrow = event.key == Key::Left || event.key == Key::Right;
+    if (!arrow || !event.pressed || !selectedIndex_ || minimized_ || !isFocused()) {
+        return View::handleKeyEvent(event);
+    }
+    const int step = (event.key == Key::Right) != rtl ? 1 : -1;
+    const auto count = static_cast<int>(items_.size());
+    int index = static_cast<int>(*selectedIndex_) + step;
+    while (index >= 0 && index < count && !items_[static_cast<size_t>(index)].enabled) {
+        index += step;
+    }
+    const auto lifetime = shared_from_this();
+    const auto delegate = delegate_.lock();
+    const auto next = static_cast<size_t>(index);
+    if (index >= 0 && index < count && (!delegate || delegate->shouldSelectItem(*this, next))) {
+        setSelectedIndex(next, true);
+        const auto callback = selectionChanged_;
+        if (delegate) {
+            delegate->didSelectItem(*this, next);
+        }
+        if (callback) {
+            callback(std::static_pointer_cast<TabBar>(shared_from_this()), next);
+        }
+    }
+    return true;
+}
+
+std::optional<FocusEffect> TabBar::focusEffect() const {
+    const auto rect = itemPlatterView_ ? platterFrame() : bounds();
+    return FocusEffect{rect, rect.size.height / 2};
+}
+
 } // namespace uiui

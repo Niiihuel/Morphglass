@@ -292,10 +292,29 @@ bool WindowScene::dispatchKey(KeyEvent event) {
     if (!window || window->isHidden()) {
         return false;
     }
-    return window->eventDispatcher()->dispatchKey(event) ||
-           (event.key == Key::Tab && event.pressed &&
-            (event.modifiers & (ControlModifier | Option | Command)) == 0 &&
-            window->moveFocusToNextTextInput((event.modifiers & Shift) != 0));
+    if (window->eventDispatcher()->dispatchKey(event)) {
+        return true;
+    }
+    if (!event.pressed || (event.modifiers & (ControlModifier | Option | Command)) != 0) {
+        return false;
+    }
+    auto &focus = window->focusSystem();
+    switch (event.key) {
+        case Key::Tab:
+            return focus.moveFocus(
+                (event.modifiers & Shift) != 0 ? FocusHeading::Previous : FocusHeading::Next
+            );
+        case Key::Up:
+            return focus.moveFocus(FocusHeading::Up);
+        case Key::Down:
+            return focus.moveFocus(FocusHeading::Down);
+        case Key::Left:
+            return focus.moveFocus(FocusHeading::Left);
+        case Key::Right:
+            return focus.moveFocus(FocusHeading::Right);
+        default:
+            return false;
+    }
 }
 
 std::shared_ptr<TextInput> WindowScene::textInput() const {

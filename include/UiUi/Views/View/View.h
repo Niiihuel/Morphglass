@@ -8,6 +8,7 @@
 #include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
 #include "UiUi/Colors/Color.h"
 #include "UiUi/Events/PointerEvent.h"
+#include "UiUi/Events/FocusSystem/FocusSystem.h"
 #include "UiUi/Events/Responder.h"
 #include "UiUi/Events/InputEvents.h"
 #include "Scene/Layer.h"
@@ -425,6 +426,26 @@ class View : public Responder {
 
     bool handleKeyEvent(const KeyEvent &event) override;
 
+    // MARK: Focus
+
+    // Whether the keyboard can reach the view (FocusSystem). An enabled control can. The subviews of a view
+    // that can are not reached on their own.
+    virtual bool canBecomeFocused() const {
+        return focusable_;
+    }
+
+    void setFocusable(bool focusable) {
+        focusable_ = focusable;
+    }
+
+    bool isFocused() const;
+
+    virtual void focusDidChange([[maybe_unused]] bool focused) {}
+
+    // None for a view that shows its focus in another way. By default it follows the bounds and the layer's
+    // corners.
+    virtual std::optional<FocusEffect> focusEffect() const;
+
     void addGestureRecognizer(std::shared_ptr<GestureRecognizer> recognizer);
 
     void removeGestureRecognizer(const std::shared_ptr<GestureRecognizer> &recognizer);
@@ -682,6 +703,7 @@ class View : public Responder {
     std::shared_ptr<ipr::VibrantColorMatrixFilter> contentEffectFilter_;
     std::shared_ptr<MultiLayerAssertion> contentEffectsAssertion_;
     bool shouldAdaptToMaterials_ = true;
+    bool focusable_ = false;
 
     std::shared_ptr<MultiLayer> multiLayer_;
     std::vector<std::shared_ptr<View>> privateSubviews_;

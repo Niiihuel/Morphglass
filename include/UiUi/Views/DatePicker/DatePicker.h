@@ -88,6 +88,11 @@ class DatePicker : public Control {
 
     ipr::Size sizeThatFits(ipr::Size availableSize) const override;
 
+    // Its parts are.
+    bool canBecomeFocused() const override {
+        return false;
+    }
+
     protected:
     void layoutSubviews() override;
 

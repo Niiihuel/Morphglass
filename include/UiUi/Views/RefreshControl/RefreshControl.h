@@ -44,6 +44,10 @@ class RefreshControl : public Control, public ScrollViewDelegate {
 
     ipr::Size sizeThatFits(ipr::Size availableSize) const override;
 
+    bool canBecomeFocused() const override {
+        return false;
+    }
+
     // MARK: ScrollViewDelegate
 
     void scrollViewDidScroll(ScrollView &scrollView) override;

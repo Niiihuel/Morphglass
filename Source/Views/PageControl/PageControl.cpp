@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
+#include "Source/Views/Control/Internal/ArrowStep.h"
 #include "UiUi/Views/PageControl/PageControl.h"
 #include "UiUi/Animation/SpringState.h"
 #include "UiUi/Animation/VelocityIntegrator/VelocityIntegrator.h"
@@ -2057,6 +2058,23 @@ double PageControl::continuousStartIndexForTesting() const {
 
 double PageControl::indicatorScaleForPageForTesting(int page) const {
     return storage_->indicatorScaleForPage(page);
+}
+
+bool PageControl::handleKeyEvent(const KeyEvent &event) {
+    const int step = detail::arrowStep(*this, event, false);
+    if (step == 0) {
+        return Control::handleKeyEvent(event);
+    }
+    const int previous = currentPage();
+    setCurrentPage(previous + step);
+    if (currentPage() != previous) {
+        emitValueChanged();
+    }
+    return true;
+}
+
+std::optional<FocusEffect> PageControl::focusEffect() const {
+    return detail::capsuleFocusEffect(*this);
 }
 
 } // namespace uiui

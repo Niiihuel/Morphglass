@@ -253,12 +253,30 @@ void CollectionViewCell::updateBackgroundView() {
     }
 }
 
+bool CollectionViewCell::canBecomeFocused() const {
+    return std::dynamic_pointer_cast<CollectionView>(superview()) != nullptr;
+}
+
+void CollectionViewCell::focusDidChange(bool focused) {
+    CollectionReusableView::focusDidChange(focused);
+    setNeedsUpdateConfiguration();
+}
+
+std::optional<FocusEffect> CollectionViewCell::focusEffect() const {
+    constexpr double inset = 4;
+    const auto size = bounds().size;
+    return FocusEffect{
+        {inset, inset, std::max(0.0, size.width - 2 * inset), std::max(0.0, size.height - 2 * inset)}, 10
+    };
+}
+
 CellConfigurationState CollectionViewCell::configurationState() const {
     CellConfigurationState state;
     state.traitCollection = traitCollection();
     state.isDisabled = !isUserInteractionEnabled();
     state.isHighlighted = highlighted_;
     state.isSelected = selected_;
+    state.isFocused = isFocused();
     state.isEditing = editing_;
     state.isSwiped = swiped_;
     return state;

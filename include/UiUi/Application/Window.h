@@ -55,9 +55,10 @@ class Window : public View {
 
     std::shared_ptr<Responder> firstResponder() const;
 
-    // Makes the next field that takes text (TextInput) the first responder, or the previous one, going around
-    // at the ends, as Tab does. Returns false when the first responder is not such a field.
-    bool moveFocusToNextTextInput(bool backwards);
+    // What the keyboard acts on, and how Tab and the arrows move it.
+    FocusSystem &focusSystem() {
+        return focusSystem_;
+    }
 
     std::shared_ptr<EventDispatcher> eventDispatcher();
 
@@ -96,6 +97,7 @@ class Window : public View {
     std::shared_ptr<UndoManager> undoManager_;
     std::shared_ptr<ViewController> controller_;
     std::vector<std::weak_ptr<View>> scrollToTopViews_;
+    FocusSystem focusSystem_{*this};
     double level_ = NormalLevel;
     bool changingFirstResponder_ = false;
 };

@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/CollectionView/CollectionView.h"
+#include "UiUi/Application/Window.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewContextMenuInteraction/CollectionViewContextMenuInteraction.h"
 #include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
 #include "Source/Views/CollectionViewList/Internal/SwipeActionController/SwipeActionController.h"
@@ -538,6 +539,9 @@ void CollectionView::notifyDidEndDisplaying(const std::shared_ptr<CollectionReus
     if (!view->displayed_ || !view->layoutAttributes()) {
         return;
     }
+    if (const auto owner = window()) {
+        owner->focusSystem().removeFocus(*view);
+    }
     view->displayed_ = false;
     const auto &attributes = *view->layoutAttributes();
     const auto observer = delegate();
@@ -738,7 +742,9 @@ CollectionView::createDecorationView(const std::shared_ptr<CollectionViewLayoutA
     auto view =
         dequeueReusableView(CollectionElementCategory::DecorationView, kind, kind, attributes->indexPath());
     if (!view) {
-        throw std::logic_error("No decoration view factory registered on the layout for kind \"" + kind + "\"");
+        throw std::logic_error(
+            "No decoration view factory registered on the layout for kind \"" + kind + "\""
+        );
     }
     View::performWithoutAnimation([&] { applyLayoutAttributes(attributes, view); });
     subviewManager_->dequeuedViews().erase(view);
@@ -949,7 +955,8 @@ size_t CollectionView::updateVisibleCellsNow(bool createViews) {
             View::performWithoutAnimation([&] { view->setHidden(true); });
         }
         throw std::logic_error(
-            "A dequeued view was not returned to CollectionView by the data source during visible cell updates"
+            "A dequeued view was not returned to CollectionView by the data source during visible cell "
+            "updates"
         );
     }
     return created;

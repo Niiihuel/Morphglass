@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
+#include "Source/Views/Control/Internal/ArrowStep.h"
 #include "UiUi/Views/Slider/Slider.h"
 #include "Source/Views/Slider/Internal/SliderDataModel.h"
 #include "Source/Views/Slider/Internal/SliderGlassVisualElement.h"
@@ -387,6 +388,20 @@ void Slider::traitCollectionDidChange(const TraitCollection &previous) {
 
 bool Slider::beginTracking(const std::shared_ptr<Touch> &, const Event &) {
     return false;
+}
+
+bool Slider::handleKeyEvent(const KeyEvent &event) {
+    const int step = detail::arrowStep(*this, event, true);
+    if (step == 0) {
+        return Control::handleKeyEvent(event);
+    }
+    const float previous = value();
+    const float range = maximumValue() - minimumValue();
+    setValue(std::clamp(previous + static_cast<float>(step) * range / 20, minimumValue(), maximumValue()));
+    if (value() != previous) {
+        sendActionsForControlEvents(ControlEvent::ValueChanged);
+    }
+    return true;
 }
 
 } // namespace uiui

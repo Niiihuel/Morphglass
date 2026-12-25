@@ -104,6 +104,11 @@ class PageControl : public Control {
 
     ipr::Size sizeThatFits(ipr::Size availableSize) const override;
 
+    // While it is focused the arrows change the value.
+    bool handleKeyEvent(const KeyEvent &event) override;
+
+    std::optional<FocusEffect> focusEffect() const override;
+
     // Gesture recognizers replace legacy tracking.
     bool shouldTrack() const override {
         return false;

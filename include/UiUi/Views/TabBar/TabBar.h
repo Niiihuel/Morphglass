@@ -139,6 +139,15 @@ class TabBar : public View {
 
     ipr::Size sizeThatFits(ipr::Size availableSize) const override;
 
+    // The arrows select the tab beside the one that is.
+    bool canBecomeFocused() const override {
+        return !items_.empty();
+    }
+
+    bool handleKeyEvent(const KeyEvent &event) override;
+
+    std::optional<FocusEffect> focusEffect() const override;
+
     bool pointInside(ipr::Point point) const override;
 
     // A right-to-left bar places its first item at the right.

@@ -176,4 +176,11 @@ void Button::didMoveFromWindow(const std::shared_ptr<View> &from, const std::sha
         dismissMenu();
     }
 }
+
+void Button::performPress() {
+    if (!primaryMenu_ || !showMenu()) {
+        Control::performPress();
+    }
+}
+
 } // namespace uiui

@@ -516,6 +516,19 @@ class CollectionView : public ScrollView {
 
     void deselectItemAtIndexPath(const IndexPath &indexPath, bool animated);
 
+    // MARK: Focus
+
+    // The cell that Tab goes to: the one that had the focus, else the first that is selected, else the first.
+    // Only among those displayed that can be selected; null without any.
+    std::shared_ptr<CollectionViewCell> preferredFocusedCell();
+
+    // Scrolls to the item and focuses its cell.
+    bool focusItemAtIndexPath(const IndexPath &indexPath);
+
+    // While a cell is focused the arrows go through the ones that can be selected, and Space and Return
+    // select it.
+    bool handleKeyEvent(const KeyEvent &event) override;
+
     // MARK: Responder and view overrides
 
     void touchesBegan(const Touches &touches, const Event &event) override;
@@ -807,6 +820,8 @@ class CollectionView : public ScrollView {
 
     void userSelectItem(const IndexPath &indexPath);
 
+    bool canFocusItem(const IndexPath &indexPath);
+
     void cancelTouches();
 
     bool allowsEffectiveSelection() const;
@@ -896,6 +911,7 @@ class CollectionView : public ScrollView {
     bool doneFirstLayout_ = false;
     std::vector<std::function<void()>> pendingCompletions_;
 
+    std::optional<IndexPath> focusedIndexPath_;
     bool allowsSelection_ = true;
     bool allowsMultipleSelection_ = false;
     bool allowsSelectionDuringEditing_ = false;

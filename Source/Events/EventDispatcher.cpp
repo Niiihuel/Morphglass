@@ -1010,7 +1010,7 @@ bool performShortcut(const std::shared_ptr<View> &view, const KeyEvent &event, b
             return false;
         }
         if (accepts(control->keyboardShortcut(), event, typing)) {
-            control->sendActionsForControlEvents(ControlEvent::PrimaryActionTriggered);
+            control->performPress();
             return true;
         }
         const auto button = std::dynamic_pointer_cast<Button>(view);
@@ -1036,6 +1036,17 @@ bool EventDispatcher::dispatchKey(KeyEvent event) {
     const auto window = std::dynamic_pointer_cast<Window>(root);
     std::shared_ptr<Responder> target = window ? window->firstResponder() : nullptr;
     const bool typing = std::dynamic_pointer_cast<TextInput>(target) != nullptr;
+    // The focused view comes before the first responder that contains it, such as an alert.
+    if (const auto focused = window ? window->focusSystem().focusedView() : nullptr) {
+        std::unordered_set<const Responder *> passed;
+        for (std::shared_ptr<Responder> next = focused; next && passed.insert(next.get()).second;
+             next = next->nextResponder()) {
+            if (!target || next == target) {
+                target = focused;
+                break;
+            }
+        }
+    }
     if (!target) {
         target = frontController(window);
     }

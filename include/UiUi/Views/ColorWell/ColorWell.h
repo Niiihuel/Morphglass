@@ -48,6 +48,10 @@ class ColorWell : public Control {
 
     ipr::Size sizeThatFits(ipr::Size size) const override;
 
+    void performPress() override {
+        openPicker();
+    }
+
     ControlEvent controlEventsForActionTriggered() const override {
         return ControlEvent::ValueChanged;
     }

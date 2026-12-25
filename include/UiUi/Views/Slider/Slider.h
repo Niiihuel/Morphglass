@@ -94,6 +94,9 @@ class Slider : public Control {
 
     ipr::Size sizeThatFits(ipr::Size availableSize) const override;
 
+    // While it is focused the arrows change the value, by a twentieth of the range.
+    bool handleKeyEvent(const KeyEvent &event) override;
+
     void setBounds(ipr::Rect bounds) override;
 
     void setFrame(ipr::Rect frame) override;

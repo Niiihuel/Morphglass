@@ -33,6 +33,10 @@ class Switch : public Control {
 
     ipr::Size sizeThatFits(ipr::Size availableSize) const override;
 
+    void performPress() override;
+
+    std::optional<FocusEffect> focusEffect() const override;
+
     ControlEvent controlEventsForActionTriggered() const override {
         return ControlEvent::ValueChanged;
     }

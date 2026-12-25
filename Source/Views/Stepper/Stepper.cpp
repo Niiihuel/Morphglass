@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
+#include "Source/Views/Control/Internal/ArrowStep.h"
 #include "UiUi/Views/Stepper/Stepper.h"
 #include "Source/Views/Stepper/Internal/StepperHorizontalVisualElement.h"
 #include <algorithm>
@@ -309,6 +310,23 @@ void Stepper::visualElementSendValueChangedEvent(detail::StepperHorizontalVisual
 
 void Stepper::emitValueChanged() {
     sendActionsForControlEvents(ControlEvent::ValueChanged);
+}
+
+bool Stepper::handleKeyEvent(const KeyEvent &event) {
+    const int step = detail::arrowStep(*this, event, true);
+    if (step == 0) {
+        return Control::handleKeyEvent(event);
+    }
+    const double previous = value();
+    setValue(previous + step * stepValue());
+    if (value() != previous) {
+        emitValueChanged();
+    }
+    return true;
+}
+
+std::optional<FocusEffect> Stepper::focusEffect() const {
+    return detail::capsuleFocusEffect(*this);
 }
 
 } // namespace uiui

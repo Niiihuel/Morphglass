@@ -68,6 +68,14 @@ class CollectionViewCell : public CollectionReusableView {
     // The traits and states the next configuration update receives.
     virtual CellConfigurationState configurationState() const;
 
+    // While it is in a collection view, which chooses among those that can be selected.
+    bool canBecomeFocused() const override;
+
+    void focusDidChange(bool focused) override;
+
+    // Inside the cell, which its neighbors touch.
+    std::optional<FocusEffect> focusEffect() const override;
+
     // Requests a configuration update. Inside an animation scope the update runs immediately, so
     // its changes animate; otherwise it runs before the cell's next layout.
     void setNeedsUpdateConfiguration();

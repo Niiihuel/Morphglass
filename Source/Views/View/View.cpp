@@ -1653,6 +1653,17 @@ bool View::handlePointerEvent(const PointerEvent &) {
     return false;
 }
 
+bool View::isFocused() const {
+    const auto owner = window();
+    return owner && owner->focusSystem().focusedView().get() == this;
+}
+
+std::optional<FocusEffect> View::focusEffect() const {
+    const auto size = bounds().size;
+    const double radius = layer_->cornerRadius();
+    return FocusEffect{{0, 0, size.width, size.height}, radius > 0 ? radius : 6};
+}
+
 bool View::handleKeyEvent(const KeyEvent &) {
     return false;
 }
