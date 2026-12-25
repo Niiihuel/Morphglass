@@ -15,6 +15,7 @@
 #include "Source/Views/ScrollView/Internal/ScrollViewKnobLongPressGestureRecognizer.h"
 #include "Source/Views/ScrollView/Internal/ScrollViewDelayedTouchesBeganGestureRecognizer.h"
 #include "Source/Views/ScrollView/Internal/ScrollViewPanGestureRecognizer.h"
+#include "UiUi/Text/TextInput/TextInput.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -351,8 +352,29 @@ void ScrollView::updateSystemContentInset() {
     }
     updateScrollIndicators();
     notifyAdjustedContentInsetChange();
+    if (updated.bottom_ > previous.bottom_) {
+        revealTextInput();
+    }
     // The subviews' safe area depends on the applied edges.
     setNeedsLayout();
+}
+
+// The keyboard has just taken the bottom of the view: the text being typed stays in sight.
+void ScrollView::revealTextInput() {
+    const auto window = this->window();
+    const auto scene = window ? window->windowScene() : nullptr;
+    const auto input = scene ? scene->textInput() : nullptr;
+    const auto view = std::dynamic_pointer_cast<View>(input);
+    if (!view || view.get() == this || !view->isDescendantOfView(shared_from_this())) {
+        return;
+    }
+    constexpr double margin = 12;
+    const auto caret = input->caretRect();
+    if (const auto origin = window->convertPointToView(caret.origin, shared_from_this())) {
+        scrollRectToVisible(
+            {origin->x, origin->y - margin, caret.size.width, caret.size.height + 2 * margin}, true
+        );
+    }
 }
 
 void ScrollView::notifyAdjustedContentInsetChange() {

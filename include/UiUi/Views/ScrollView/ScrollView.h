@@ -309,6 +309,8 @@ class ScrollView : public View {
 
     void notifyAdjustedContentInsetChange();
 
+    void revealTextInput();
+
     // A navigation controller follows its content scroll view with them. They hear every delegate call
     // before the delegate.
     void addScrollObserver(const std::shared_ptr<ScrollViewDelegate> &observer);

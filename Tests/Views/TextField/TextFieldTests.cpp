@@ -9,6 +9,7 @@
 #include "UiUi/Application/Window.h"
 #include "UiUi/Application/WindowScene.h"
 #include "UiUi/Controllers/ViewController.h"
+#include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Views/TextField/TextField.h"
 #include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
@@ -339,6 +340,31 @@ void testScrolling() {
     expect(inside(), "The caret at the beginning is out of view");
     expect(stage.field->sizeThatFits({}).height == 34, "The rounded field's height is wrong");
 }
+
+void testKeyboard() {
+    Stage stage;
+    const auto page = std::make_shared<ScrollView>();
+    page->setFrame({0, 0, 400, 300});
+    page->setContentSize({400, 600});
+    stage.controller->view()->addSubview(page);
+    stage.second->setFrame({20, 240, 200, 34});
+    page->addSubview(stage.second);
+    stage.field->becomeFirstResponder();
+    stage.window->layoutIfNeeded();
+    const auto show = [&](double height) {
+        stage.scene->setSafeAreaInsets({0, 0, height, 0});
+        for (const double end = stage.time + 1; stage.time < end; stage.time += 1.0 / 60) {
+            stage.scene->update(stage.time);
+        }
+    };
+    show(150);
+    expect(page->contentOffset().y == 0, "The page moved for a field outside it");
+    show(0);
+    stage.second->becomeFirstResponder();
+    show(150);
+    const auto caret = stage.second->caretRect();
+    expect(caret.origin.y + caret.size.height <= 150, "The keyboard covers the text being typed");
+}
 } // namespace
 
 int main() {
@@ -349,6 +375,7 @@ int main() {
     testTouchSelection();
     testComposition();
     testScrolling();
+    testKeyboard();
     if (failures == 0) {
         std::cout << "Text field tests passed\n";
     }
