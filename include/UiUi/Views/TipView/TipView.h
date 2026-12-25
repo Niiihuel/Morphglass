@@ -1,0 +1,65 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#pragma once
+
+#include "UiUi/Tips/Tip.h"
+#include "UiUi/Views/View/View.h"
+
+namespace uiui {
+class Button;
+class ImageView;
+class Label;
+
+// A tip among the content it is about. While the tip is not available it takes no room.
+class TipView : public View {
+    public:
+    static std::shared_ptr<TipView> create(std::shared_ptr<Tip> tip);
+
+    ~TipView() override;
+
+    const std::shared_ptr<Tip> &tip() const {
+        return tip_;
+    }
+
+    // Whether it lies on a rounded box of its own (true by default).
+    void setShowsBackground(bool shows);
+
+    ipr::Size sizeThatFits(ipr::Size size) const override;
+
+    protected:
+    void layoutSubviews() override;
+
+    void didMoveToWindow() override;
+
+    void tintColorDidChange() override;
+
+    private:
+    struct Row {
+        std::shared_ptr<View> line;
+        std::shared_ptr<Button> button;
+    };
+
+    void install(std::shared_ptr<Tip> tip);
+
+    void updateImage();
+
+    void statusDidChange();
+
+    bool isShown() const;
+
+    // Places the parts when `places`, and returns the height they take.
+    double arrange(double width, bool places) const;
+
+    std::shared_ptr<Tip> tip_;
+    uint64_t handler_ = 0;
+    bool displayed_ = false;
+    std::shared_ptr<ImageView> image_;
+    std::shared_ptr<Label> title_;
+    std::shared_ptr<Label> message_;
+    std::shared_ptr<Button> close_;
+    std::vector<Row> rows_;
+};
+} // namespace uiui

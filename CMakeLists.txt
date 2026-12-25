@@ -266,6 +266,9 @@ add_library(UiUi
     Source/Views/CollectionView/CollectionView.cpp
     Source/Views/ContentUnavailable/ContentUnavailableConfiguration.cpp
     Source/Views/ContentUnavailable/ContentUnavailableView.cpp
+    Source/Controllers/TipPopoverController/TipPopoverController.cpp
+    Source/Views/TipView/TipView.cpp
+    Source/Tips/Tip.cpp
     Source/Views/Switch/Internal/CheckboxVisualElement.cpp
     Source/Controllers/Transition/Internal/ZoomTransitionAnimator.cpp
     Source/Interactions/ScrollTransition/ScrollTransitionInteraction.cpp
@@ -606,6 +609,8 @@ if(UIUI_BUILD_TESTS)
     uiui_add_component_test(ZoomTransition Controllers/ZoomTransitionTests.cpp)
     uiui_add_component_test(ScrollViewZoom Views/ScrollView/ZoomTests.cpp)
     uiui_add_component_test(Checkbox Views/Switch/CheckboxTests.cpp)
+    uiui_add_component_test(TipView Views/TipView/TipViewTests.cpp)
+    uiui_add_component_test(SelfSizing Views/CollectionView/SelfSizingTests.cpp)
     uiui_add_component_test(ContentUnavailable Views/ContentUnavailable/ContentUnavailableTests.cpp)
     uiui_add_component_test(PopoverPresentation Controllers/PopoverPresentationTests.cpp)
     uiui_add_component_test(AlertController Controllers/AlertControllerTests.cpp)

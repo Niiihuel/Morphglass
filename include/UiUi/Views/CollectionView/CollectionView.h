@@ -228,6 +228,16 @@ class CollectionView : public ScrollView {
 
     void setPrefetchingEnabled(bool enabled);
 
+    // Whether a view whose content asks for another size gets it, in a layout that sizes by the content (true
+    // by default). Laid out inside View::animate, the views around it move too.
+    bool selfSizingInvalidation() const {
+        return selfSizingInvalidation_;
+    }
+
+    void setSelfSizingInvalidation(bool invalidates) {
+        selfSizingInvalidation_ = invalidates;
+    }
+
     // MARK: Layout
 
     const std::shared_ptr<CollectionViewLayout> &collectionViewLayout() const {
@@ -594,6 +604,9 @@ class CollectionView : public ScrollView {
     // Invalidates the layout with the intent when it has been prepared.
     void invalidateLayoutForEnvironmentChange(CollectionViewLayoutInvalidationIntent intent);
 
+    // The content of a view asks for another size.
+    void contentSizeDidChange(CollectionReusableView &view);
+
     // Tells the layout that the cell's fill changed. Highlighting or selecting an item without a displayed
     // cell tells it directly.
     void cellBackgroundChangedForSelectionOrHighlight(CollectionViewCell &cell);
@@ -915,6 +928,7 @@ class CollectionView : public ScrollView {
     std::vector<std::function<void()>> pendingCompletions_;
 
     std::optional<IndexPath> focusedIndexPath_;
+    bool selfSizingInvalidation_ = true;
     bool allowsSelection_ = true;
     bool allowsMultipleSelection_ = false;
     bool allowsSelectionDuringEditing_ = false;

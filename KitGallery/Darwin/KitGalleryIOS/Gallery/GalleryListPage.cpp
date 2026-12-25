@@ -121,6 +121,11 @@ class SampleContentView final : public View, public ContentView {
         );
     }
 
+    void subviewIntrinsicContentSizeDidChange(View &) override {
+        invalidateIntrinsicContentSize();
+        setNeedsLayout();
+    }
+
     private:
     std::shared_ptr<const SampleConfiguration> configuration_;
 };

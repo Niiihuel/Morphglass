@@ -1153,6 +1153,32 @@ void CollectionView::processViewSpecificInvalidationsForVisibleViews() {
     process(invalidatedDecorationIndexPaths_, CollectionElementCategory::DecorationView);
 }
 
+void CollectionView::contentSizeDidChange(CollectionReusableView &view) {
+    const auto attributes = view.layoutAttributes_;
+    if (!selfSizingInvalidation_ || !layout_ || !layout_->estimatesSizes() || !attributes) {
+        return;
+    }
+    view.preferredAttributesValid_ = false;
+    // A view that gets its content while it is laid out is measured then.
+    if (performingLayout_ || updatingLayout_ || !view.displayed_) {
+        return;
+    }
+    const auto context = layout_->makeInvalidationContext();
+    switch (attributes->representedElementCategory()) {
+        case CollectionElementCategory::Cell:
+            context->invalidateItemsAtIndexPaths({attributes->indexPath()});
+            break;
+        case CollectionElementCategory::SupplementaryView:
+            context->invalidateSupplementaryElementsOfKind(
+                attributes->representedElementKind(), {attributes->indexPath()}
+            );
+            break;
+        case CollectionElementCategory::DecorationView:
+            return;
+    }
+    layout_->invalidateLayoutWithContext(context);
+}
+
 void CollectionView::checkForPreferredAttributes(
     const std::shared_ptr<CollectionReusableView> &view,
     const std::shared_ptr<CollectionViewLayoutAttributes> &attributes

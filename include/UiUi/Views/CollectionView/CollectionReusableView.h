@@ -72,6 +72,9 @@ class CollectionReusableView : public View {
     // A displayed view mirrors again for a new layout direction.
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
+    // What the view shows may need another size: the collection view measures it again.
+    void subviewIntrinsicContentSizeDidChange(View &view) override;
+
     // Whether the attributes' masking is applied to the view's own layer.
     virtual bool appliesLayoutAttributesMaskingToReusableView() const;
 

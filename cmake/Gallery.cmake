@@ -21,6 +21,7 @@ set(UIUI_GALLERY_SOURCES
     KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.cpp
     KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.cpp
     KitGallery/Darwin/KitGallery/Components/Button/ButtonDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/Tips/TipsDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Zooming/ZoomingDemo.cpp
     KitGallery/Darwin/KitGallery/Components/ZoomTransition/ZoomTransitionDemo.cpp
     KitGallery/Darwin/KitGallery/Components/ScrollTransitions/ScrollTransitionsDemo.cpp

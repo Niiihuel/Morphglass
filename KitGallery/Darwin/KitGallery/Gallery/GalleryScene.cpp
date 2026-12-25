@@ -101,7 +101,8 @@ const std::array<std::string_view, galleryCatalogSize> names = {
     "Canvas & Timeline",
     "Scroll Transitions",
     "Zoom Transition",
-    "Zooming"
+    "Zooming",
+    "Tips"
 };
 const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
@@ -164,7 +165,8 @@ const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Drawing by code, and views that follow the clock",
     "Views that change as they come in and go",
     "Pages that grow from a view and are dragged back to it.",
-    "A scroll view that makes its content larger under two fingers."
+    "A scroll view that makes its content larger under two fingers.",
+    "Short advice next to what it is about, until it is of no use."
 };
 
 class GalleryButton : public uiui::Control {

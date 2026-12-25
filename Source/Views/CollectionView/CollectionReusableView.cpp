@@ -109,6 +109,12 @@ void CollectionReusableView::updateMaskingUsingAttributes(const CollectionViewLa
     }
 }
 
+void CollectionReusableView::subviewIntrinsicContentSizeDidChange(View &) {
+    if (const auto owner = collectionView()) {
+        owner->contentSizeDidChange(*this);
+    }
+}
+
 void CollectionReusableView::traitCollectionDidChange(const TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
     const auto owner = collectionView();

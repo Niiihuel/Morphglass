@@ -126,6 +126,8 @@ Every component has an implementation, a public header, tests and a page of the 
 | `Animation`, `View::animateKeyframes`, `PropertyAnimator`, `KeyframeAnimator` and `PhaseAnimator` | No |
 | `Canvas` with `GraphicsContext`, and `TimelineView` with its schedules | No |
 | `ScrollTransitionInteraction`: views that change as they are scrolled in and out | No |
+| `Tip`, `TipView`, `TipPopoverController`: advice that shows until it is of no use | No |
+| Lists that measure a cell again when its content changes (`selfSizingInvalidation`) | No |
 | `Switch` as a checkbox: title, mixed state | No |
 | `ScrollView` zooming: pinch, `zoomToRect`, limits that give way, as measured on iOS 26.2 | No |
 | `ZoomTransition`: pages that grow from a view, pushed or full screen, and are dragged back to it | No |

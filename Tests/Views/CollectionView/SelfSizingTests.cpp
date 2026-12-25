@@ -1,0 +1,97 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Tests/Support/ComponentScene.h"
+#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
+#include "UiUi/Views/ContentConfiguration/HostingConfiguration.h"
+#include "UiUi/Views/TableView/TableView.h"
+#include <iostream>
+
+namespace {
+using namespace uiui;
+using namespace uiui::testing;
+
+class Growing final : public View {
+    public:
+    void setHeight(double height) {
+        height_ = height;
+        invalidateIntrinsicContentSize();
+    }
+
+    ipr::Size sizeThatFits(ipr::Size size) const override {
+        return {size.width, height_};
+    }
+
+    private:
+    double height_ = 60;
+};
+
+class Rows final : public TableViewDataSource {
+    public:
+    std::shared_ptr<Growing> view = std::make_shared<Growing>();
+
+    size_t numberOfRowsInSection(TableView &, size_t) override {
+        return 4;
+    }
+
+    std::shared_ptr<TableViewCell>
+    cellForRowAtIndexPath(TableView &table, const IndexPath &indexPath) override {
+        const auto cell = table.dequeueReusableCell("row", indexPath);
+        HostingConfiguration content(
+            indexPath.item == 1 ? std::static_pointer_cast<View>(view) : std::make_shared<Growing>()
+        );
+        content.verticalMargin = 0;
+        cell->setContentConfiguration(std::make_shared<HostingConfiguration>(content));
+        return cell;
+    }
+};
+
+void growing() {
+    ComponentScene f;
+    auto rows = std::make_shared<Rows>();
+    auto table = std::make_shared<TableView>();
+    table->registerCell("row", [] { return std::make_shared<TableViewCell>(); });
+    table->setDataSource(rows);
+    table->setFrame({0, 0, 400, 800});
+    f.root->view()->addSubview(table);
+    f.advance(0.2);
+    const auto height = [&](size_t row) {
+        return table->cellForRowAtIndexPath({0, row})->bounds().size.height;
+    };
+    const auto top = [&](size_t row) {
+        return table->cellForRowAtIndexPath({0, row})->center().y - height(row) / 2;
+    };
+    require(near(height(1), 60, 1), "The row is not as tall as its content");
+    const double below = top(2);
+    rows->view->setHeight(140);
+    f.advance(0.1);
+    require(near(height(1), 140, 1) && near(top(2), below + 80, 1), "The row does not grow with its content");
+
+    // In an animation the rows around it move.
+    View::animate(0.4, [&] {
+        rows->view->setHeight(20);
+        table->layoutIfNeeded();
+    });
+    f.advance(0.2);
+    require(top(2) > below - 30 && top(2) < below + 70, "The rows below jump");
+    f.advance(0.5);
+    require(near(top(2), below - 60 + height(1), 1) && height(1) < 60, "The row does not shrink");
+
+    table->setSelfSizingInvalidation(false);
+    const double kept = height(1);
+    rows->view->setHeight(200);
+    f.advance(0.1);
+    require(height(1) == kept, "The row follows its content when it should not");
+}
+} // namespace
+
+int main() {
+    try {
+        growing();
+    } catch (const std::exception &error) {
+        std::cerr << "FAILED: " << error.what() << '\n';
+        return 1;
+    }
+}
