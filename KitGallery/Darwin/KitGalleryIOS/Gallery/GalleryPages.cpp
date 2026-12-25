@@ -38,6 +38,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/DragAndDrop/DragAndDropDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/Shapes/ShapesDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/SymbolEffects/SymbolEffectsDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/ContentTransitions/ContentTransitionsDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -1804,6 +1805,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return listPage("Shapes & Gradients", shapesDemoSections());
         case Component::SymbolEffects:
             return listPage("Symbol Effects", symbolEffectsDemoSections());
+        case Component::ContentTransitions:
+            return listPage("Text Transitions", contentTransitionsDemoSections());
         case Component::Count:
             break;
     }

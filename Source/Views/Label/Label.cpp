@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/Label/Label.h"
+#include "Source/Views/Label/Internal/TextTransition.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include <algorithm>
 #include <cmath>
@@ -37,10 +38,67 @@ Label::Label() {
     setUserInteractionEnabled(false);
 }
 
+Label::~Label() = default;
+
+void Label::beginContentTransition() {
+    using State = detail::ViewAnimationState;
+    if (contentTransition_.kind == ContentTransition::Kind::Identity || !State::isCapturing() ||
+        State::currentAnimationDuration() <= 0 || !window() || numberOfLines_ != 1 || !drawnLayout_) {
+        endContentTransition();
+        return;
+    }
+    if (!transition_) {
+        transition_ = std::make_unique<detail::TextTransition>();
+    }
+    transition_->leave(
+        {drawnLayout_, text_, drawnSize_, drawnOffset_, alignmentAnchor(), drawnScale_}, contentTransition_
+    );
+    // A number that only grows, so that a transition may begin before the last one ends.
+    if (animatableData().empty()) {
+        performWithoutAnimation([this] { setAnimatableData({0}); });
+    }
+    transitionStart_ = animatableData().front();
+    transitionEnd_ = std::max(transitionEnd_, transitionStart_) + 1;
+    setAnimatableData({transitionEnd_});
+}
+
+void Label::endContentTransition() {
+    if (transition_) {
+        transition_.reset();
+        setNeedsDisplay();
+    }
+}
+
+bool Label::advanceAnimations(double timestamp) {
+    const bool goesOn = View::advanceAnimations(timestamp);
+    if (!transition_) {
+        return goesOn;
+    }
+    if (detail::ViewAnimationState::targetValue(*this, AnimatableProperty::Data)) {
+        return true;
+    }
+    endContentTransition();
+    return goesOn;
+}
+
+void Label::animatableDataDidChange() {
+    if (transition_ && !transition_->isWaiting()) {
+        transition_->update(
+            (animatableData().front() - transitionStart_) / (transitionEnd_ - transitionStart_), bounds().size
+        );
+    }
+}
+
+double Label::alignmentAnchor() const {
+    const auto alignment = defaultAttributes().paragraphStyle->alignment;
+    return alignment == TextAlignment::Center ? 0.5 : alignment == TextAlignment::Right ? 1 : 0;
+}
+
 void Label::setText(std::string text) {
     if (text == text_ && !attributedText_) {
         return;
     }
+    beginContentTransition();
     text_ = std::move(text);
     attributedText_.reset();
     setNeedsDisplay();
@@ -52,6 +110,7 @@ void Label::setAttributedText(std::optional<AttributedString> text) {
     if (text == attributedText_) {
         return;
     }
+    beginContentTransition();
     text_ = text ? text->string() : std::string();
     attributedText_ = std::move(text);
     setNeedsDisplay();
@@ -369,6 +428,9 @@ void Label::layoutSubviews() {
     drawnScale_ = scale;
     drawnLayout_.reset();
     drawnOffset_ = 0;
+    if (text_.empty()) {
+        transition_.reset();
+    }
     if (text_.empty() || size.width <= 0 || size.height <= 0) {
         setLayerContents(nullptr);
         return;
@@ -385,6 +447,12 @@ void Label::layoutSubviews() {
     const double top = std::floor((size.height - textHeight) / 2 * scale + 0.5) / scale;
     const double baseline = drawnLayout_->lines().empty() ? 0 : drawnLayout_->lines().front().baseline.y;
     drawnOffset_ = top + std::round(baseline * scale) / scale - baseline;
+    if (transition_) {
+        setLayerContents(nullptr);
+        transition_->arrive(*layer(), {drawnLayout_, text_, size, drawnOffset_, alignmentAnchor(), scale});
+        animatableDataDidChange();
+        return;
+    }
     const auto image = drawnLayout_->image(size, scale, {0, drawnOffset_});
     setLayerContents(image ? image->makeContent() : nullptr);
 }

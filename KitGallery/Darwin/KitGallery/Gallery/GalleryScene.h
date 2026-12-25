@@ -107,6 +107,7 @@ enum class GalleryComponent : size_t {
     DragAndDrop,
     Shapes,
     SymbolEffects,
+    ContentTransitions,
     Count
 };
 

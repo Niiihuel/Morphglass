@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "UiUi/Text/ContentTransition.h"
 #include "UiUi/Text/StringLayout/StringLayout.h"
 #include "UiUi/Views/View/View.h"
 #include <optional>
@@ -12,12 +13,18 @@
 #include <string>
 
 namespace uiui {
+namespace detail {
+class TextTransition;
+}
+
 // A view that displays read-only text. The label lays its text out with StringLayout and draws it
 // into its layer at the display scale, redrawing whenever its text, attributes, size, or traits
 // change. Text is centered vertically within the bounds.
 class Label : public View {
     public:
     Label();
+
+    ~Label() override;
 
     const std::string &text() const {
         return text_;
@@ -32,6 +39,15 @@ class Label : public View {
 
     // Runs that leave out their font, color or paragraph style take the label's.
     void setAttributedText(std::optional<AttributedString> text);
+
+    const ContentTransition &contentTransition() const {
+        return contentTransition_;
+    }
+
+    // How a text on one line gives way to another that is set inside View::animate. At once by default.
+    void setContentTransition(ContentTransition transition) {
+        contentTransition_ = transition;
+    }
 
     const Font &font() const {
         return font_;
@@ -139,6 +155,10 @@ class Label : public View {
 
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
+    bool advanceAnimations(double timestamp) override;
+
+    void animatableDataDidChange() override;
+
     void tintColorDidChange() override;
 
     void ancestorVisualEffectTintModeDidChange() override;
@@ -150,6 +170,14 @@ class Label : public View {
     bool autoApplyMonochromaticVCM() const override;
 
     private:
+    // Before the text changes: keeps the line that is drawn to move it to the next one.
+    void beginContentTransition();
+
+    void endContentTransition();
+
+    // The part of the bounds the alignment holds the text to.
+    double alignmentAnchor() const;
+
     AttributedString displayedString() const;
 
     AttributedString contentEffectString(const AttributedString &string) const;
@@ -189,6 +217,11 @@ class Label : public View {
     bool needsDisplay_ = true;
     bool lastMaterialFollowsTint_ = false;
     std::shared_ptr<const StringLayout> drawnLayout_;
+    ContentTransition contentTransition_;
+    std::unique_ptr<detail::TextTransition> transition_;
+    // Where the number that the transition animates was when it began.
+    double transitionStart_ = 0;
+    double transitionEnd_ = 0;
 
     // Recent layouts by their constraints: measurement, drawing and baselines ask for the same
     // few. Cleared whenever the text, its attributes or the traits change.
