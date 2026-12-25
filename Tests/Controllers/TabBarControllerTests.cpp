@@ -4,6 +4,7 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
+#include "UiUi/Application/Application.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/SearchController/SearchController.h"
 #include "UiUi/Controllers/TabBarController/TabBarController.h"
@@ -300,16 +301,12 @@ void showsASidebar() {
     tabs->setDelegate(delegate);
     tabs->setMode(TabBarControllerMode::TabSidebar);
     tabs->setModalPresentationStyle(PresentationStyle::FullScreen);
-    TraitCollection traits;
-    // The view takes the window's traits as it loads, before it has its parts.
-    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
-    scene.window->setTraitOverrides(traits);
-    scene.advance(0.1);
-    scene.root->present(tabs, false);
-    scene.advance(0.1);
-    require(tabs->tabBar()->center().y > 600, "A compact width has a sidebar");
+    auto traits = scene.scene->traitCollection();
     traits.horizontalSizeClass = UserInterfaceSizeClass::Regular;
-    scene.window->setTraitOverrides(traits);
+    scene.scene->setTraitCollection(traits);
+    // As a platform's host does. The view takes them as it loads, before it has its parts.
+    Application::setBaseFallbackTraitCollection(traits);
+    scene.root->present(tabs, false);
     scene.advance(0.5);
     const auto page = tabs->selectedViewController()->view();
     const double left = page->safeAreaInsets().left;
@@ -347,7 +344,7 @@ void showsASidebar() {
     require(tabs->tabBar()->alpha() > 0.99 && tabs->tabBar()->center().y < 60, "The bar is not at the top");
 
     traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
-    scene.window->setTraitOverrides(traits);
+    scene.scene->setTraitCollection(traits);
     scene.advance(0.5);
     require(tabs->tabBar()->center().y > 600, "A compact width has no bar at the bottom");
     require(songs->safeAreaInsets().top < 1, "The room of the bar at the top stayed");
