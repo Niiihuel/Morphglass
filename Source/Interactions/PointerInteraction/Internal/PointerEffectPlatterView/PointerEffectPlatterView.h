@@ -102,6 +102,9 @@ class PointerEffectPlatterView final : public View {
     // content underneath the lens.
     void setPortalSuppressed(bool suppressed);
 
+    // Whether what it shows is seen only here.
+    void setHidesSource(bool hides);
+
     bool isPortalSuppressed() const {
         return portalSuppressed_;
     }

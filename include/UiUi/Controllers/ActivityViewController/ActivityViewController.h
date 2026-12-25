@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "UiUi/Application/SharedItem.h"
 #include "UiUi/Colors/Color.h"
 #include "UiUi/Controllers/ViewController.h"
 #include "UiUi/Images/Image.h"
@@ -19,13 +20,6 @@ class Control;
 class Label;
 class ImageView;
 class ScrollView;
-
-// Something to share: a text, an address or an image. The first one titles the sheet.
-struct SharedItem {
-    std::string text;
-    std::string url;
-    std::shared_ptr<const Image> image;
-};
 
 // Something to do with what is shared.
 struct Activity {
@@ -61,6 +55,7 @@ class ActivityViewController : public ViewController {
     // The activity that was performed, or nothing when it was dismissed.
     using CompletionHandler = std::function<void(const std::optional<std::string> &activity)>;
 
+    // The first item titles the sheet.
     explicit ActivityViewController(std::vector<SharedItem> items, std::vector<Activity> activities = {});
 
     ~ActivityViewController() override;

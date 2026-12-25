@@ -122,13 +122,14 @@ Every component has an implementation, a public header, tests and a page of the 
 | `Form`, `Picker`, `LabeledContent`, `HostingConfiguration`, `OutlineView`, `Table`, `InspectorController` | No |
 | `GridView`, `ViewThatFits`, `AsyncImageView`, `MeshGradientView` | No |
 | `EditMenuInteraction`, `ToolTipInteraction`, `FindInteraction` | No |
+| `DragInteraction`, `DropInteraction`: lifted previews, piles, badges, drops from other applications (SDL) | No |
 | `FocusSystem`: Tab, arrows, Space and Return, with a ring | No |
 | `UndoManager`, `KeyCommand` with the shortcuts of controls, bar items and menus | They have no look but the menu's |
 | `ActivityViewController`, `ShareLink`, `HelpLink`, `NavigationTitleControl`, `RenameButton` | No |
 
 The measurements are those that Meta published with Astryx, and `script/reference` records the rest in the simulator of one of GitHub's Macs. No recording has finished yet.
 
-Left to do: `BarButtonItemGroup`, `FontPickerViewController`, text formatting, drag and drop, large content viewer, and what belongs to each system: pickers of images and documents, printing, custom keyboards and web views. The reduce motion and reduce transparency settings come with stage 6.
+Left to do: `BarButtonItemGroup`, `FontPickerViewController`, text formatting, large content viewer, and what belongs to each system: pickers of images and documents, printing, custom keyboards and web views. The reduce motion and reduce transparency settings come with stage 6.
 
 Known limits: `SearchController` is not placed in a toolbar and its bar does not hide on scroll; `ColorPickerViewController` has no eyedropper; `AsyncImageView` only reads files unless the app gives it a loader; the columns of `Table` do not resize by dragging; `ActivityViewController` offers copying, opening and mail, and not the apps of the system; the tabs of the bar at the top are all as wide.
 

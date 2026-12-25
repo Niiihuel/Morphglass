@@ -144,6 +144,8 @@ struct SDLHost::State {
     uint64_t nextIdentifier = 0;
     EventButtonMask buttons = EventButtonMask::None;
     ipr::Point mouseLocation;
+    // What another application drops, which comes one by one.
+    std::vector<DragItem> droppedItems;
     SDL_MouseButtonFlags mouseButtons = 0;
     double lastInputTime = 0;
     detail::WheelEventInterpreter wheelInterpreter;
@@ -614,6 +616,34 @@ struct SDLHost::State {
                     );
                 });
                 break;
+            case SDL_EVENT_DROP_BEGIN:
+                droppedItems.clear();
+                break;
+            case SDL_EVENT_DROP_POSITION:
+                dispatch([&] { windowScene->dispatchDrag(pointFromWindow(event.drop.x, event.drop.y)); });
+                break;
+            case SDL_EVENT_DROP_FILE:
+                droppedItems.push_back({.item = {.url = "file://" + std::string(event.drop.data)}});
+                break;
+            case SDL_EVENT_DROP_TEXT:
+                // One event for each line.
+                if (!droppedItems.empty() && !droppedItems.back().item.text.empty()) {
+                    droppedItems.back().item.text += '\n' + std::string(event.drop.data);
+                } else {
+                    droppedItems.push_back({.item = {.text = event.drop.data}});
+                }
+                break;
+            case SDL_EVENT_DROP_COMPLETE:
+                dispatch([&] {
+                    if (droppedItems.empty()) {
+                        windowScene->cancelDrag();
+                    } else {
+                        windowScene->dispatchDrop(
+                            pointFromWindow(event.drop.x, event.drop.y), std::exchange(droppedItems, {})
+                        );
+                    }
+                });
+                break;
             case SDL_EVENT_TEXT_INPUT:
                 if (const auto input = windowScene->textInput()) {
                     dispatch([&] { input->insertText(event.text.text); });
@@ -658,10 +688,10 @@ struct SDLHost::State {
             entry.pointer = pointer;
             entry.contact.identifier = ++nextIdentifier;
             // As in the browser host: while UiUi does not draw the pointer, a press of the mouse's primary
-            // button is a touch, except over text where a mouse drag selects, even in a scroll view.
+            // button is a touch, except where a mouse selects text or drags, even in a scroll view.
             const bool simulatesTouch = kind == PointerKind::Mouse && !windowScene->drawsPointer() &&
                                         pressed == EventButtonMask::Primary &&
-                                        !windowScene->hasTextInputAt(location);
+                                        !windowScene->prefersPointerAt(location);
             entry.contact.kind = simulatesTouch ? PointerKind::Touch : kind;
             if (entry.contact.kind == PointerKind::Mouse) {
                 entry.contact.pathIndex = 0;

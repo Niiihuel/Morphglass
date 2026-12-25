@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "UiUi/Interactions/DragSession/DragSession.h"
 #include "UiUi/Application/Window.h"
 #include "UiUi/Controllers/Transition/TransitionTypes.h"
 #include <functional>
@@ -144,6 +145,10 @@ class WindowScene : public Responder {
     // a text beam.
     bool hasTextInputAt(ipr::Point location);
 
+    // For hosts whose mouse acts as a finger: whether at a scene location it is a pointer instead, which
+    // selects text and drags what has a DragInteraction without waiting.
+    bool prefersPointerAt(ipr::Point location);
+
     // Host scroll input in scene coordinates: the window under the location when a sequence begins receives
     // the sequence's frames.
     void dispatchScroll(ScrollFrame frame);
@@ -152,6 +157,16 @@ class WindowScene : public Responder {
     // ends its hover, and so does a change of who draws the pointer (setDrawsPointer): pointer interactions
     // restyle a drawn pointer only, other hover recognizers follow the platform's cursor too.
     void dispatchHover(HoverFrame frame);
+
+    // Host input of what the user drags over the scene from another application, in scene coordinates. Hosts
+    // that learn of the items with the drop leave them out. Returns what would happen if the user let go.
+    DropOperation dispatchDrag(ipr::Point location, std::vector<DragItem> items = {});
+
+    // Returns false if nothing took them.
+    bool dispatchDrop(ipr::Point location, std::vector<DragItem> items);
+
+    // The drag left the scene, or ended elsewhere.
+    void cancelDrag();
 
     // The scene's pointer lock state: each window's hover event learns of the change and cancels
     // its hover recognizers.
@@ -257,5 +272,7 @@ class WindowScene : public Responder {
     std::weak_ptr<Window> transformWindow_;
     std::weak_ptr<Application> application_;
     std::unordered_map<uint64_t, std::weak_ptr<Window>> captures_;
+    // A drag from another application.
+    std::shared_ptr<detail::DropTracker> drop_;
 };
 } // namespace uiui

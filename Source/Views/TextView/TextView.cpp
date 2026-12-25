@@ -656,6 +656,7 @@ void TextView::layoutSubviews() {
             std::static_pointer_cast<TextView>(shared_from_this())
         );
         addInteraction(std::make_shared<detail::SecondaryClickMenuInteraction>(menuDelegate_));
+        addInteraction(std::make_shared<DropInteraction>(menuDelegate_));
         selection_ = std::make_shared<detail::TextSelection>(
             *editor_,
             [this](size_t offset) { return caretAt(offset); },

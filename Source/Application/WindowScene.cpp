@@ -4,10 +4,12 @@
 //
 
 #include "UiUi/Application/WindowScene.h"
+#include "Source/Interactions/DropInteraction/Internal/DropTracker.h"
 #include <set>
 #include "UiUi/Controllers/ViewController.h"
 #include "UiUi/Application/Application.h"
 #include "UiUi/Events/EventDispatcher.h"
+#include "UiUi/Interactions/DragInteraction/DragInteraction.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -330,6 +332,23 @@ bool WindowScene::hasTextInputAt(ipr::Point location) {
     return std::dynamic_pointer_cast<TextInput>(hit) && hit->canBecomeFirstResponder();
 }
 
+bool WindowScene::prefersPointerAt(ipr::Point location) {
+    if (hasTextInputAt(location)) {
+        return true;
+    }
+    const auto window = windowAt(location);
+    const auto point = window ? window->convertPointFromSuperview(location) : std::nullopt;
+    for (auto view = point ? window->hitTest(*point) : nullptr; view; view = view->superview()) {
+        for (const auto &interaction : view->interactions()) {
+            const auto drag = std::dynamic_pointer_cast<DragInteraction>(interaction);
+            if (drag && drag->isEnabled()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // Route a scroll sequence to the hit-tested window when the sequence begins (MayBegin or Began)
 // and keep targeting that window until it ends, is cancelled, or an unphased scroll arrives.
 void WindowScene::dispatchScroll(ScrollFrame frame) {
@@ -405,6 +424,49 @@ void WindowScene::dispatchHover(HoverFrame event) {
             event.location = *local;
             window->eventDispatcher()->dispatchHover(event);
         }
+    }
+}
+
+DropOperation WindowScene::dispatchDrag(ipr::Point location, std::vector<DragItem> items) {
+    if (!std::isfinite(location.x) || !std::isfinite(location.y)) {
+        throw std::invalid_argument("Drag input must be finite");
+    }
+    const auto lifetime = shared_from_this();
+    if (!drop_) {
+        drop_ = std::make_shared<detail::DropTracker>(
+            std::make_shared<DragSession>(std::vector<DragItem>{}, false, false)
+        );
+    }
+    if (!items.empty()) {
+        drop_->session()->items_ = std::move(items);
+    }
+    const auto drop = drop_;
+    const auto window = windowAt(location);
+    return drop->move(
+        window, window ? window->convertPointFromSuperview(location).value_or(location) : location
+    );
+}
+
+bool WindowScene::dispatchDrop(ipr::Point location, std::vector<DragItem> items) {
+    dispatchDrag(location, std::move(items));
+    const auto drop = std::exchange(drop_, nullptr);
+    if (!drop) {
+        return false;
+    }
+    const auto target = drop->target();
+    const bool performed = drop->drop() != DropOperation::Cancel;
+    if (const auto delegate = performed ? target->delegate() : nullptr) {
+        delegate->concludeDrop(*target, *drop->session());
+    }
+    drop->end();
+    return performed;
+}
+
+void WindowScene::cancelDrag() {
+    if (const auto drop = std::exchange(drop_, nullptr)) {
+        const auto lifetime = shared_from_this();
+        drop->move(nullptr, {});
+        drop->end();
     }
 }
 

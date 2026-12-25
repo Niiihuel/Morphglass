@@ -79,6 +79,13 @@ void PointerEffectPlatterView::setPortalSuppressed(bool suppressed) {
     }
 }
 
+void PointerEffectPlatterView::setHidesSource(bool hides) {
+    if (portal_) {
+        portal_->setHidesSourceLayer(hides);
+        portal_->setHidesSourceLayerInOtherPortals(hides);
+    }
+}
+
 void PointerEffectPlatterView::setTargetedPreview(const TargetedPreview &preview) {
     if (preview == targetedPreview_) {
         return;

@@ -9,6 +9,7 @@
 #include "UiUi/Application/Window.h"
 #include "UiUi/Events/EventDispatcher.h"
 #include "UiUi/Events/Timer/Timer.h"
+#include "UiUi/Interactions/DropInteraction/DropInteraction.h"
 #include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Menus/ContextMenuInteraction/ContextMenuInteraction.h"
 #include "UiUi/Menus/Menu/Menu.h"
@@ -42,7 +43,9 @@ class SecondaryClickMenuInteraction final : public ContextMenuInteraction {
     }
 };
 
-template <class Input> class TextEditMenu final : public ContextMenuInteractionDelegate {
+// The menu of a text and what is dropped on it.
+template <class Input>
+class TextEditMenu final : public ContextMenuInteractionDelegate, public DropInteractionDelegate {
     public:
     explicit TextEditMenu(const std::shared_ptr<Input> &field) : field_(field) {}
 
@@ -93,6 +96,30 @@ template <class Input> class TextEditMenu final : public ContextMenuInteractionD
         });
     }
 
+    bool canHandleSession(DropInteraction &, const DragSession &session) override {
+        const auto field = field_.lock();
+        // From another application it is not known until it is dropped.
+        return field && field->isEditable() && field->canBecomeFirstResponder() &&
+               (session.items().empty() || !textOf(session).empty());
+    }
+
+    // The caret goes with the drag.
+    DropOperation sessionDidUpdate(DropInteraction &, const DragSession &session) override {
+        const auto field = field_.lock();
+        const auto location = field ? session.locationInView(field) : std::nullopt;
+        if (!location || (!field->isFirstResponder() && !field->becomeFirstResponder())) {
+            return DropOperation::Forbidden;
+        }
+        field->setSelectedTextRange({field->offsetAt(*location), 0});
+        return DropOperation::Copy;
+    }
+
+    void performDrop(DropInteraction &, const DragSession &session) override {
+        if (const auto field = field_.lock()) {
+            field->insertText(textOf(session));
+        }
+    }
+
     void willDisplayMenu(ContextMenuInteraction &, const ContextMenuConfiguration &) override {
         if (const auto field = field_.lock()) {
             field->showsMenu_ = true;
@@ -112,6 +139,17 @@ template <class Input> class TextEditMenu final : public ContextMenuInteractionD
     }
 
     private:
+    static std::string textOf(const DragSession &session) {
+        std::string text;
+        for (const auto &item : session.items()) {
+            const auto &line = item.item.text.empty() ? item.item.url : item.item.text;
+            if (!line.empty()) {
+                text += (text.empty() ? "" : "\n") + line;
+            }
+        }
+        return text;
+    }
+
     std::weak_ptr<Input> field_;
 };
 

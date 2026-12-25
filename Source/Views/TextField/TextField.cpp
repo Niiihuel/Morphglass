@@ -546,6 +546,7 @@ void TextField::layoutSubviews() {
         );
         menuInteraction_ = std::make_shared<detail::SecondaryClickMenuInteraction>(menuDelegate_);
         addInteraction(menuInteraction_);
+        addInteraction(std::make_shared<DropInteraction>(menuDelegate_));
         selection_ = std::make_shared<detail::TextSelection>(
             *editor_,
             [this](size_t offset) {

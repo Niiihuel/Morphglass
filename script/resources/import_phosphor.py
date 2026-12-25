@@ -66,6 +66,7 @@ SYMBOLS = {
     "magnifyingglass": ("magnifying-glass", False, 1),
     "minus": ("minus", False, 0.9),
     "minus.circle.fill": ("minus-circle", True, 1),
+    "nosign": ("prohibit", False, 1),
     "person.crop.circle": ("user-circle", False, 1),
     "photo": ("image", False, 1),
     "pin": ("push-pin", False, 1),

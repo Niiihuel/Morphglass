@@ -1277,7 +1277,7 @@ struct CanvasHost::State {
             const bool simulatesTouch =
                 kind == PointerKind::Mouse && !windowScene->drawsPointer() &&
                 static_cast<EventButtonMask>(buttonBits) == EventButtonMask::Primary &&
-                !windowScene->hasTextInputAt(location);
+                !windowScene->prefersPointerAt(location);
             entry.contact.kind = simulatesTouch ? PointerKind::Touch : kind;
             if (entry.contact.kind == PointerKind::Mouse) {
                 entry.contact.pathIndex = 0;
