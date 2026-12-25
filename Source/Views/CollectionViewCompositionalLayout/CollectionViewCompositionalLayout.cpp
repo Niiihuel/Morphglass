@@ -8,6 +8,7 @@
 #include "Source/Views/CollectionViewList/Internal/ListLayoutSection.h"
 #include "Source/Views/CollectionViewList/Internal/ListSeparatorView.h"
 #include "Source/Views/CollectionView/Internal/Geometry.h"
+#include "Source/Views/CollectionView/Internal/MeasuredSizes.h"
 #include "Source/Views/CollectionViewCompositionalLayout/Internal/CompositionalLayoutSolver.h"
 #include <algorithm>
 #include <cmath>
@@ -638,53 +639,8 @@ void CollectionViewCompositionalLayout::cellBackgroundChangedAtIndexPath(const I
 void CollectionViewCompositionalLayout::shiftPreferredSizes(
     const std::vector<CollectionViewUpdateItem> &updateItems
 ) {
-    // Measured sizes follow their items across deletes and inserts; moved and reloaded items are measured
-    // again.
     const auto shift = [&](auto &sizes, auto indexPathOf, auto withIndexPath) {
-        for (const auto &item : updateItems) {
-            const auto action = item.updateAction();
-            if (action == CollectionUpdateAction::Move || action == CollectionUpdateAction::Reload) {
-                for (const auto &path : {item.indexPathBeforeUpdate(), item.indexPathAfterUpdate()}) {
-                    if (!path) {
-                        continue;
-                    }
-                    std::erase_if(sizes, [&](const auto &entry) {
-                        const auto &indexPath = indexPathOf(entry.first);
-                        return item.isSectionOperation() ? indexPath.section == path->section
-                                                         : indexPath == *path;
-                    });
-                }
-                continue;
-            }
-            if (action != CollectionUpdateAction::Delete && action != CollectionUpdateAction::Insert) {
-                continue;
-            }
-            const bool deleting = action == CollectionUpdateAction::Delete;
-            const auto target = deleting ? *item.indexPathBeforeUpdate() : *item.indexPathAfterUpdate();
-            std::remove_reference_t<decltype(sizes)> shifted;
-            for (const auto &[key, size] : sizes) {
-                auto indexPath = indexPathOf(key);
-                if (item.isSectionOperation()) {
-                    if (deleting && indexPath.section == target.section) {
-                        continue;
-                    }
-                    if (indexPath.section > target.section ||
-                        (!deleting && indexPath.section == target.section)) {
-                        indexPath.section = deleting ? indexPath.section - 1 : indexPath.section + 1;
-                    }
-                } else if (
-                    indexPath.section == target.section && indexPath.item != IndexPath::NotFound &&
-                    indexPath.item >= target.item
-                ) {
-                    if (deleting && indexPath.item == target.item) {
-                        continue;
-                    }
-                    indexPath.item = deleting ? indexPath.item - 1 : indexPath.item + 1;
-                }
-                shifted.emplace(withIndexPath(key, indexPath), size);
-            }
-            sizes = std::move(shifted);
-        }
+        detail::collectionView::shiftMeasuredSizes(sizes, updateItems, indexPathOf, withIndexPath);
     };
     shift(
         preferredItemSizes_,

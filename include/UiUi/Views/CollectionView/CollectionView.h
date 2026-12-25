@@ -65,6 +65,9 @@ constexpr bool contains(CollectionViewScrollPosition set, CollectionViewScrollPo
     return (static_cast<unsigned>(set) & static_cast<unsigned>(position)) != 0;
 }
 
+class CollectionViewDragDelegate;
+class CollectionViewDropDelegate;
+
 // Supplies section counts, cells, and supplementary views to a CollectionView, which holds it weakly.
 class CollectionViewDataSource {
     public:
@@ -451,6 +454,28 @@ class CollectionView : public ScrollView {
 
     void cancelInteractiveMovement();
 
+    // MARK: Drag and drop
+
+    // Held weakly. Without a drop delegate, one item that the data source can move is moved within the view.
+    std::shared_ptr<CollectionViewDragDelegate> dragDelegate() const;
+
+    void setDragDelegate(const std::shared_ptr<CollectionViewDragDelegate> &delegate);
+
+    std::shared_ptr<CollectionViewDropDelegate> dropDelegate() const;
+
+    void setDropDelegate(const std::shared_ptr<CollectionViewDropDelegate> &delegate);
+
+    // Whether the items drag (true by default). It does not matter for what is dropped.
+    bool isDragInteractionEnabled() const;
+
+    void setDragInteractionEnabled(bool enabled);
+
+    // Items of this view are lifted or dragged.
+    bool hasActiveDrag() const;
+
+    // Something is dragged over this view.
+    bool hasActiveDrop() const;
+
     // MARK: Views and index paths
 
     std::shared_ptr<CollectionViewCell> cellForItemAtIndexPath(const IndexPath &indexPath);
@@ -644,6 +669,7 @@ class CollectionView : public ScrollView {
 
     struct PrefetchState;
     struct InteractiveMovement;
+    struct DragAndDrop;
     struct UpdateAnimationContext;
 
     // MARK: Registrations (CollectionView.cpp)
@@ -871,6 +897,24 @@ class CollectionView : public ScrollView {
     std::shared_ptr<CollectionViewCell>
     takePrefetchedCell(const IndexPath &indexPath, const CollectionViewLayoutAttributes &attributes);
 
+    // MARK: Interactive movement (CollectionViewTransitions.cpp)
+
+    // Changes the displayed model, not the data source.
+    void performMovementUpdates(const std::function<void()> &updates);
+
+    // The item that moves, or the gap, goes to another index path.
+    void moveInteractively(const IndexPath &target, ipr::Point position, ipr::Point previousPosition);
+
+    // MARK: Drag and drop (CollectionViewDragAndDrop.cpp)
+
+    DragAndDrop &dragAndDrop();
+
+    // Room for an item that is not in the data source.
+    void openGap(const IndexPath &indexPath, ipr::Size size);
+
+    // The size of that room, if the displayed index path is it.
+    std::optional<ipr::Size> gapSizeAtIndexPath(const IndexPath &indexPath) const;
+
     // MARK: Layout transitions (CollectionView.cpp)
 
     void transitionToLayout(
@@ -886,6 +930,7 @@ class CollectionView : public ScrollView {
     std::unique_ptr<detail::collectionView::CollectionViewUpdate> currentUpdate_;
     std::unique_ptr<PrefetchState> prefetch_;
     std::unique_ptr<InteractiveMovement> interactiveMovement_;
+    std::shared_ptr<DragAndDrop> dragAndDrop_;
     std::unordered_map<std::string, Registration> cellRegistrations_;
     std::unordered_map<std::string, Registration> supplementaryRegistrations_;
     std::shared_ptr<detail::OrthogonalScrollerSectionController> orthogonalScrollerController_;
@@ -913,6 +958,7 @@ class CollectionView : public ScrollView {
     // Batch updates.
     size_t updateCount_ = 0;
     size_t updateAnimationCount_ = 0;
+    std::vector<std::weak_ptr<UpdateAnimationContext>> updateAnimations_;
     bool updating_ = false;
     bool ignoreBatchUpdatesAndFallBackToReloadData_ = false;
     std::vector<CollectionViewUpdateItem> insertItems_;

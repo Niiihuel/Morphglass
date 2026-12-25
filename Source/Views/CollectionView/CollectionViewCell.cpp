@@ -279,7 +279,17 @@ CellConfigurationState CollectionViewCell::configurationState() const {
     state.isFocused = isFocused();
     state.isEditing = editing_;
     state.isSwiped = swiped_;
+    state.cellDragState = dragState_;
+    state.cellDropState = dropState_;
     return state;
+}
+
+void CollectionViewCell::setDragState(CellDragState drag, CellDropState drop) {
+    if (dragState_ != drag || dropState_ != drop) {
+        dragState_ = drag;
+        dropState_ = drop;
+        setNeedsUpdateConfiguration();
+    }
 }
 
 void CollectionViewCell::setNeedsUpdateConfiguration() {

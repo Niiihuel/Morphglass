@@ -336,25 +336,7 @@ void CollectionView::updateInteractiveMovementTargetPosition(ipr::Point targetPo
     if (target && *target != previous && collectionViewData_->isIndexPathValid(*target) &&
         (target->section == previous.section ||
          target->item <= collectionViewData_->numberOfItemsInSection(target->section))) {
-        movement.translating = true;
-        auto context = layout_->invalidationContextForInteractivelyMovingItems(
-            {*target}, targetPosition, {previous}, previousPosition
-        );
-        View::performWithoutAnimation([&] { layoutIfNeeded(); });
-        performingInternalBatchUpdates_ = true;
-        try {
-            performBatchUpdates([&] {
-                movement.currentIndexPath = *target;
-                moveItemAtIndexPath(previous, *target);
-            });
-        } catch (...) {
-            performingInternalBatchUpdates_ = false;
-            throw;
-        }
-        performingInternalBatchUpdates_ = false;
-        if (context) {
-            layout_->invalidateLayoutWithContext(context);
-        }
+        moveInteractively(*target, targetPosition, previousPosition);
     }
     if (movement.cell) {
         if (const auto attributes = layout_->layoutAttributesForInteractivelyMovingItemAtIndexPath(
@@ -365,6 +347,36 @@ void CollectionView::updateInteractiveMovementTargetPosition(ipr::Point targetPo
             });
         }
     }
+}
+
+void CollectionView::moveInteractively(
+    const IndexPath &target, ipr::Point position, ipr::Point previousPosition
+) {
+    auto &movement = *interactiveMovement_;
+    const auto previous = movement.currentIndexPath;
+    movement.translating = true;
+    auto context = layout_->invalidationContextForInteractivelyMovingItems(
+        {target}, position, {previous}, previousPosition
+    );
+    performMovementUpdates([&] {
+        movement.currentIndexPath = target;
+        moveItemAtIndexPath(previous, target);
+    });
+    if (context) {
+        layout_->invalidateLayoutWithContext(context);
+    }
+}
+
+void CollectionView::performMovementUpdates(const std::function<void()> &updates) {
+    View::performWithoutAnimation([&] { layoutIfNeeded(); });
+    performingInternalBatchUpdates_ = true;
+    try {
+        performBatchUpdates(updates);
+    } catch (...) {
+        performingInternalBatchUpdates_ = false;
+        throw;
+    }
+    performingInternalBatchUpdates_ = false;
 }
 
 void CollectionView::endInteractiveMovement() {
@@ -406,6 +418,17 @@ void CollectionView::cancelInteractiveMovement() {
     const auto lifetime = shared_from_this();
     auto &movement = *interactiveMovement_;
     const auto current = movement.currentIndexPath;
+    if (movement.gap) {
+        if (reloading_) {
+            interactiveMovement_.reset();
+        } else {
+            performMovementUpdates([&] {
+                interactiveMovement_.reset();
+                deleteItemsAtIndexPaths({current});
+            });
+        }
+        return;
+    }
     const auto original = movement.originalIndexPath;
     const auto cell = movement.cell;
     if (current != original && !reloading_) {

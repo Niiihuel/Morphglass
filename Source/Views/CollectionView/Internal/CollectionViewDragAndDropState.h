@@ -1,0 +1,105 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#pragma once
+
+#include "UiUi/Interactions/DragInteraction/DragInteraction.h"
+#include "UiUi/Interactions/DropInteraction/DropInteraction.h"
+#include "UiUi/Views/CollectionView/CollectionView.h"
+#include "UiUi/Views/CollectionView/CollectionViewCell.h"
+#include "UiUi/Views/CollectionView/CollectionViewDragAndDrop.h"
+#include <map>
+#include <set>
+
+namespace uiui {
+namespace detail::collectionView {
+// The cells that fill the room for what is dragged.
+inline const std::string gapIdentifier = "UiUiDropGap";
+} // namespace detail::collectionView
+
+// The drags that begin in a collection view and those that come over it.
+struct CollectionView::DragAndDrop final : DragInteractionDelegate, DropInteractionDelegate {
+    explicit DragAndDrop(CollectionView &owner) : view(owner) {}
+
+    void install();
+
+    // How a cell looks while its item, or another over it, is dragged.
+    void dress(CollectionViewCell &cell, const IndexPath &indexPath) const;
+
+    void dressVisibleCells() const;
+
+    // Whether the cell is seen under the finger. If so it stays in the window, although its item does not
+    // need it.
+    bool keeps(const std::shared_ptr<CollectionViewCell> &cell);
+
+    // Scrolls when the drag is near an edge. Whether it needs more frames.
+    bool scrollAtEdges(double timestamp);
+
+    // MARK: DragInteractionDelegate
+
+    std::vector<DragItem> itemsForBeginningDrag(DragInteraction &interaction, ipr::Point location) override;
+    std::optional<TargetedPreview>
+    previewForLiftingItem(DragInteraction &interaction, const DragItem &item) override;
+    bool allowsMoveOperation(DragInteraction &interaction) override;
+    void willLiftItems(DragInteraction &interaction, DragSession &session) override;
+    void sessionWillBegin(DragInteraction &interaction, DragSession &session) override;
+    void sessionWillEnd(DragInteraction &, DragSession &session, DropOperation operation) override;
+    void sessionDidEnd(DragInteraction &, DragSession &session, DropOperation operation) override;
+
+    // MARK: DropInteractionDelegate
+
+    bool canHandleSession(DropInteraction &, const DragSession &session) override;
+    void sessionDidEnter(DropInteraction &, const DragSession &session) override;
+    DropOperation sessionDidUpdate(DropInteraction &, const DragSession &session) override;
+    void sessionDidExit(DropInteraction &, const DragSession &session) override;
+    void performDrop(DropInteraction &, const DragSession &session) override;
+    std::optional<TargetedPreview>
+    previewForDroppingItem(DropInteraction &, const DragItem &item, const DragSession &session) override;
+    void concludeDrop(DropInteraction &, const DragSession &session) override;
+    void sessionDidEnd(DropInteraction &, const DragSession &session) override;
+
+    // The drag comes from this view.
+    bool isOwn(const DragSession &session) const {
+        return lifted_ == &session;
+    }
+
+    // An item of this view that its data source moves, for whoever has no drop delegate.
+    bool reorders(const DragSession &session) const;
+
+    // The displayed index path to insert at, or of the item under the drag.
+    std::optional<IndexPath> destination(ipr::Point point) const;
+
+    void makeRoom(const IndexPath &indexPath, ipr::Point point);
+
+    void update();
+
+    // How far to scroll in a tick.
+    ipr::Point scrollStep() const;
+
+    CollectionView &view;
+    std::weak_ptr<CollectionViewDragDelegate> dragDelegate;
+    std::weak_ptr<CollectionViewDropDelegate> dropDelegate;
+    std::shared_ptr<DragInteraction> drag;
+    bool enabled = true;
+
+    // Where the items that are lifted are, as the data source has them. Empty once they are dropped.
+    // shortcut: they do not follow the changes made to the view meanwhile, until an application needs it.
+    std::vector<IndexPath> sources;
+    std::vector<std::shared_ptr<CollectionViewCell>> liftedCells;
+    CellDragState state = CellDragState::None;
+    // The drag over this view.
+    const DragSession *over = nullptr;
+    CollectionViewDropProposal proposal;
+    // The item that would take the drag, as the data source has it.
+    std::optional<IndexPath> into;
+    std::vector<std::optional<CollectionViewDropCoordinator::Landing>> landings;
+    std::vector<std::shared_ptr<View>> landingViews;
+    // When the last tick of the scrolling was due.
+    std::optional<double> tick;
+
+    private:
+    const DragSession *lifted_ = nullptr;
+};
+} // namespace uiui

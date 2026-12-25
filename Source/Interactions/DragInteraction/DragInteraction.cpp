@@ -159,6 +159,10 @@ void DragInteraction::end(bool cancelled) {
     const auto preview = std::exchange(preview_, nullptr);
     const std::shared_ptr<detail::DropTracker> drop = std::exchange(drop_, nullptr);
     const auto target = drop ? drop->target() : nullptr;
+    if (drop && cancelled) {
+        // Whoever would take it knows at once, not when the views are back.
+        drop->move(nullptr, {});
+    }
     const auto operation = drop && !cancelled ? drop->drop() : DropOperation::Cancel;
     if (drop && delegate) {
         delegate->sessionWillEnd(*this, *session, operation);

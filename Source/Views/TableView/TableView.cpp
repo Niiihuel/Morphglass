@@ -5,11 +5,11 @@
 
 #include "UiUi/Views/TableView/TableView.h"
 #include "Source/Views/CollectionViewList/Internal/SwipeActionController/SwipeActionController.h"
+#include "Source/Views/ScrollView/Internal/Autoscroll.h"
 #include "Source/Views/TableView/Internal/IndexView.h"
 #include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
 #include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
 #include <algorithm>
-#include <array>
 #include <cmath>
 
 namespace uiui {
@@ -735,29 +735,6 @@ struct TableView::RowDrag {
     std::optional<double> tick;
 };
 
-namespace {
-// Measured on iOS 26.2: while the edge of the dragged row is this far past the edge of the table, or inside
-// it when negative, the table scrolls these whole points in every tick.
-constexpr double autoscrollTick = 0.02;
-constexpr double autoscrollInset = 8;
-constexpr std::array autoscrollDepths{-3.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 22.0};
-constexpr std::array autoscrollSteps{2.0, 2.0, 3.0, 3.0, 4.0, 6.0, 8.0, 10.0};
-
-double autoscrollStep(double depth) {
-    if (depth < -autoscrollInset) {
-        return 0;
-    }
-    for (size_t index = 1; index < autoscrollDepths.size(); ++index) {
-        const double from = autoscrollDepths[index - 1];
-        if (depth < autoscrollDepths[index]) {
-            const double progress = std::max(0.0, (depth - from) / (autoscrollDepths[index] - from));
-            return std::round(std::lerp(autoscrollSteps[index - 1], autoscrollSteps[index], progress));
-        }
-    }
-    return autoscrollSteps.back();
-}
-} // namespace
-
 double TableView::moveDraggedRow() {
     const auto point = rowDrag_ ? reorder_->locationInView(shared_from_this()) : std::nullopt;
     if (!point) {
@@ -771,8 +748,8 @@ double TableView::moveDraggedRow() {
     updateInteractiveMovementTargetPosition({bounds().size.width / 2, center});
     const double first = -insets.top_;
     const double last = std::max(first, contentSize().height + insets.bottom_ - bounds().size.height);
-    const double up = autoscrollStep(top - (center - rowDrag_->height / 2));
-    const double down = autoscrollStep(center + rowDrag_->height / 2 - bottom);
+    const double up = detail::autoscrollStep(top - (center - rowDrag_->height / 2));
+    const double down = detail::autoscrollStep(center + rowDrag_->height / 2 - bottom);
     if (down > 0 && contentOffset().y < last) {
         return std::min(down, last - contentOffset().y);
     }
@@ -789,13 +766,13 @@ bool TableView::advanceAnimations(double timestamp) {
         if (*rowDrag_->tick == 0) {
             rowDrag_->tick = timestamp;
         }
-        while (rowDrag_->tick && timestamp - *rowDrag_->tick >= autoscrollTick) {
+        while (rowDrag_->tick && timestamp - *rowDrag_->tick >= detail::autoscrollTick) {
             const double step = moveDraggedRow();
             if (step == 0) {
                 rowDrag_->tick.reset();
                 return scrolls;
             }
-            *rowDrag_->tick += autoscrollTick;
+            *rowDrag_->tick += detail::autoscrollTick;
             setContentOffset({contentOffset().x, contentOffset().y + step});
         }
         moveDraggedRow();

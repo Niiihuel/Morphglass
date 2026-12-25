@@ -61,14 +61,14 @@ void CollectionReusableView::setLayoutAttributes(
         return;
     }
     if (!force && layoutAttributes_ && layoutAttributes_->isEqual(*attributes) &&
-        std::abs(attributes->alpha() - alpha()) <= 0.0001) {
+        std::abs(attributes->alpha() * dragAlpha_ - alpha()) <= 0.0001) {
         return;
     }
     layoutAttributes_ = attributes->copy();
     const auto size = attributes->size();
     setCenter(attributes->center());
     setBounds({0, 0, size.width, size.height});
-    setAlpha(attributes->alpha());
+    setAlpha(attributes->alpha() * dragAlpha_);
     setTransform(attributes->transform3D());
     updateMaskingUsingAttributes(layoutAttributes_.get());
     applyLayoutAttributes(*layoutAttributes_);

@@ -9,6 +9,7 @@
 #include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
 #include "Source/Views/CollectionViewList/Internal/SwipeActionController/SwipeActionController.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Views/CollectionView/Internal/CollectionViewDragAndDropState.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewState.h"
 #include "Source/Views/CollectionView/Internal/Geometry.h"
 #include "Source/Views/CollectionView/Internal/OrthogonalScrollerSectionController.h"
@@ -449,6 +450,12 @@ bool CollectionView::reuseCell(const std::shared_ptr<CollectionViewCell> &cell, 
     if (swipeActions_ && swipeActions_->cell() == cell) {
         swipeActions_->reset();
     }
+    if (dragAndDrop_ && dragAndDrop_->keeps(cell)) {
+        if (notifyDidEndDisplaying) {
+            this->notifyDidEndDisplaying(cell);
+        }
+        return true;
+    }
     cell->beingReused_ = true;
     if (contextMenuInteraction_) {
         contextMenuInteraction_->cellWillBeReused(cell);
@@ -523,7 +530,8 @@ void CollectionView::notifyWillDisplay(
     }
     const auto indexPath = view->layoutAttributes()->indexPath();
     if (category == CollectionElementCategory::Cell) {
-        if (const auto observer = delegate()) {
+        const bool gap = view->reuseIdentifier() == detail::collectionView::gapIdentifier;
+        if (const auto observer = gap ? nullptr : delegate()) {
             observer->willDisplayCell(*this, static_cast<CollectionViewCell &>(*view), indexPath);
         }
     } else if (category == CollectionElementCategory::SupplementaryView) {
@@ -545,7 +553,7 @@ void CollectionView::notifyDidEndDisplaying(const std::shared_ptr<CollectionReus
     view->displayed_ = false;
     const auto &attributes = *view->layoutAttributes();
     const auto observer = delegate();
-    if (!observer) {
+    if (!observer || view->reuseIdentifier() == detail::collectionView::gapIdentifier) {
         return;
     }
     switch (attributes.representedElementCategory()) {
@@ -579,6 +587,9 @@ void CollectionView::configureCellForDisplay(
             cell->updateHighlighted(highlighted, false);
         }
         cell->setEditing(editing_);
+        if (dragAndDrop_) {
+            dragAndDrop_->dress(*cell, indexPath);
+        }
         // The block gives the cell the collection view's semantic content attribute and mirrors it for the
         // layout.
         cell->setSemanticContentAttribute(semanticContentAttribute());
@@ -665,7 +676,10 @@ std::shared_ptr<CollectionViewCell> CollectionView::createPreparedCell(
     std::shared_ptr<CollectionViewCell> cell;
     {
         const RequestScope scope(this, requestingCellOrSupplementary_);
-        cell = source->cellForItemAtIndexPath(*this, dataSourceIndexPathForPresentationIndexPath(indexPath));
+        const auto known = dataSourceIndexPathForPresentationIndexPath(indexPath);
+        cell = gapSizeAtIndexPath(indexPath)
+                   ? dequeueReusableCell(detail::collectionView::gapIdentifier, known)
+                   : source->cellForItemAtIndexPath(*this, known);
     }
     const std::string suffix = " Index path: " + describe(indexPath) + ".";
     if (!cell) {
@@ -1349,15 +1363,25 @@ void CollectionView::reloadData() {
     if (interactiveMovement_) {
         cancelInteractiveMovement();
     }
+    // What an update still moves shows the old data: it is out of sight at once, and used again at the end.
+    for (const auto &animation : std::exchange(updateAnimations_, {})) {
+        if (const auto context = animation.lock()) {
+            for (auto &moving : context->animations) {
+                moving.deleteAfterAnimation = true;
+            }
+        }
+    }
     const auto visible = subviewManager_->visibleViews();
     visible.enumerate([&](CollectionElementCategory category,
                           const std::string &kind,
                           const IndexPath &indexPath,
                           const auto &view) {
+        subviewManager_->visibleViews().removeView(category, kind, indexPath);
         if (view->updateAnimationCount_ > 0) {
+            view->hiddenForReuse_ = true;
+            View::performWithoutAnimation([&] { view->setHidden(true); });
             return;
         }
-        subviewManager_->visibleViews().removeView(category, kind, indexPath);
         if (category == CollectionElementCategory::Cell) {
             reuseCell(std::static_pointer_cast<CollectionViewCell>(view), true);
         } else {

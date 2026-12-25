@@ -98,6 +98,8 @@ class CollectionReusableView : public View {
     // The axes the layout fixes while the view sizes itself.
     bool constrainsWidth_ = false;
     bool constrainsHeight_ = false;
+    // Of what the attributes say, while the item is dragged.
+    double dragAlpha_ = 1;
     bool preferredAttributesValid_ = false;
     bool dequeued_ = false;
     bool hasBeenReused_ = false;

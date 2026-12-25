@@ -6,6 +6,7 @@
 #include "UiUi/Views/CollectionViewFlowLayout/CollectionViewFlowLayout.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewData.h"
 #include "Source/Views/CollectionView/Internal/Geometry.h"
+#include "Source/Views/CollectionView/Internal/MeasuredSizes.h"
 #include "Source/Views/CollectionViewFlowLayout/Internal/FlowLayoutInfo.h"
 #include <algorithm>
 #include <cmath>
@@ -177,6 +178,9 @@ void CollectionViewFlowLayout::getSizingInfos() {
     if (delegate && !estimating) {
         for (size_t section = 0; section < sections; ++section) {
             if (numberOfItemsInSection(section) > 0) {
+                if (view->gapSizeAtIndexPath({section, 0}) && numberOfItemsInSection(section) == 1) {
+                    continue;
+                }
                 delegateSuppliesSizes =
                     delegate->sizeForItemAtIndexPath(*view, *this, {section, 0}).has_value();
                 break;
@@ -199,8 +203,12 @@ void CollectionViewFlowLayout::getSizingInfos() {
                         (horizontal ? measured->second.height : measured->second.width) < reference) {
                         size = measured->second;
                     }
+                } else if (const auto gap = view->gapSizeAtIndexPath({section, item})) {
+                    size = *gap;
                 } else if (
-                    const auto supplied = delegate->sizeForItemAtIndexPath(*view, *this, {section, item})
+                    const auto supplied = delegate->sizeForItemAtIndexPath(
+                        *view, *this, view->dataSourceIndexPathForPresentationIndexPath({section, item})
+                    )
                 ) {
                     size = *supplied;
                 }
@@ -640,60 +648,12 @@ void CollectionViewFlowLayout::invalidateLayoutWithContext(
                              (context->intent() == CollectionViewLayoutInvalidationIntent::ReloadData &&
                               view && view->collectionViewData_->dataSourceMatchesCurrentCounts()))) {
         // Measured sizes survive; batch updates shift them with their items.
-        bool discard = false;
-        std::vector<CollectionViewUpdateItem> deletes;
-        std::vector<CollectionViewUpdateItem> inserts;
-        for (const auto &item : context->updateItems()) {
-            if (item.updateAction() == CollectionUpdateAction::Move ||
-                item.updateAction() == CollectionUpdateAction::Reload) {
-                discard = true;
-            } else if (item.updateAction() == CollectionUpdateAction::Delete) {
-                deletes.push_back(item);
-            } else if (item.updateAction() == CollectionUpdateAction::Insert) {
-                inserts.push_back(item);
-            }
-        }
-        if (discard) {
-            measuredSizes_.clear();
-        } else {
-            for (const auto &item : deletes) {
-                const auto indexPath = *item.indexPathBeforeUpdate();
-                std::map<IndexPath, ipr::Size> shifted;
-                for (const auto &[path, size] : measuredSizes_) {
-                    if (item.isSectionOperation()) {
-                        if (path.section == indexPath.section) {
-                            continue;
-                        }
-                        shifted[{
-                            path.section > indexPath.section ? path.section - 1 : path.section, path.item
-                        }] = size;
-                    } else if (path.section == indexPath.section && path.item >= indexPath.item) {
-                        if (path.item != indexPath.item) {
-                            shifted[{path.section, path.item - 1}] = size;
-                        }
-                    } else {
-                        shifted[path] = size;
-                    }
-                }
-                measuredSizes_ = std::move(shifted);
-            }
-            for (const auto &item : inserts) {
-                const auto indexPath = *item.indexPathAfterUpdate();
-                std::map<IndexPath, ipr::Size> shifted;
-                for (const auto &[path, size] : measuredSizes_) {
-                    if (item.isSectionOperation()) {
-                        shifted[{
-                            path.section >= indexPath.section ? path.section + 1 : path.section, path.item
-                        }] = size;
-                    } else if (path.section == indexPath.section && path.item >= indexPath.item) {
-                        shifted[{path.section, path.item + 1}] = size;
-                    } else {
-                        shifted[path] = size;
-                    }
-                }
-                measuredSizes_ = std::move(shifted);
-            }
-        }
+        detail::collectionView::shiftMeasuredSizes(
+            measuredSizes_,
+            context->updateItems(),
+            [](const IndexPath &key) -> const IndexPath & { return key; },
+            [](const IndexPath &, const IndexPath &indexPath) { return indexPath; }
+        );
         metricsValid_ = false;
         layoutComputed_ = false;
         resetCachedItems();

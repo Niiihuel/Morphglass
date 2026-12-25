@@ -168,6 +168,8 @@ class CollectionViewCell : public CollectionReusableView {
 
     void setEditing(bool editing);
 
+    void setDragState(CellDragState drag, CellDropState drop);
+
     void updateBackgroundView();
 
     void performConfigurationUpdate();
@@ -188,6 +190,8 @@ class CollectionViewCell : public CollectionReusableView {
     std::optional<Color> normalFill_;
     ConfigurationUpdateHandler configurationUpdateHandler_;
     bool swiped_ = false;
+    CellDragState dragState_ = CellDragState::None;
+    CellDropState dropState_ = CellDropState::None;
     bool selected_ = false;
     bool highlighted_ = false;
     bool editing_ = false;

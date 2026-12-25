@@ -73,6 +73,9 @@ struct CollectionView::InteractiveMovement {
     ipr::Point targetPosition;
     std::shared_ptr<CollectionViewCell> cell;
     bool translating = true;
+    // The size of a gap: room at `currentIndexPath` for an item that comes from elsewhere. The data source
+    // has nothing for it, which IndexPath::NotFound stands for.
+    std::optional<ipr::Size> gap = std::nullopt;
 
     // The data source index path of a displayed index path.
     IndexPath dataSourceIndexPath(const IndexPath &presentation) const {
@@ -80,13 +83,13 @@ struct CollectionView::InteractiveMovement {
             return presentation;
         }
         if (presentation == currentIndexPath) {
-            return originalIndexPath;
+            return gap ? IndexPath{currentIndexPath.section, IndexPath::NotFound} : originalIndexPath;
         }
         auto result = presentation;
         if (result.section == currentIndexPath.section && result.item > currentIndexPath.item) {
             --result.item;
         }
-        if (result.section == originalIndexPath.section && result.item >= originalIndexPath.item) {
+        if (!gap && result.section == originalIndexPath.section && result.item >= originalIndexPath.item) {
             ++result.item;
         }
         return result;
@@ -94,14 +97,17 @@ struct CollectionView::InteractiveMovement {
 
     // The displayed index path of a data source index path.
     IndexPath presentationIndexPath(const IndexPath &dataSource) const {
+        if (gap && dataSource.item == IndexPath::NotFound) {
+            return currentIndexPath;
+        }
         if (!translating || dataSource.item == IndexPath::NotFound) {
             return dataSource;
         }
-        if (dataSource == originalIndexPath) {
+        if (!gap && dataSource == originalIndexPath) {
             return currentIndexPath;
         }
         auto result = dataSource;
-        if (result.section == originalIndexPath.section && result.item > originalIndexPath.item) {
+        if (!gap && result.section == originalIndexPath.section && result.item > originalIndexPath.item) {
             --result.item;
         }
         if (result.section == currentIndexPath.section && result.item >= currentIndexPath.item) {
@@ -112,6 +118,9 @@ struct CollectionView::InteractiveMovement {
 
     // The displayed item count of a section given its data source count.
     size_t presentationCount(size_t section, size_t count) const {
+        if (gap) {
+            return count + (section == currentIndexPath.section ? 1 : 0);
+        }
         if (!translating || originalIndexPath.section == currentIndexPath.section) {
             return count;
         }

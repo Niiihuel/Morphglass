@@ -1,0 +1,402 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Tests/Support/ComponentScene.h"
+#include "UiUi/Interactions/DragInteraction/DragInteraction.h"
+#include "UiUi/Views/CollectionView/CollectionViewCell.h"
+#include "UiUi/Views/CollectionView/CollectionViewDragAndDrop.h"
+#include "UiUi/Views/CollectionViewFlowLayout/CollectionViewFlowLayout.h"
+#include "UiUi/Views/TableView/TableView.h"
+#include "UiUi/Views/TableView/TableViewCell.h"
+#include <algorithm>
+#include <iostream>
+#include <map>
+#include <numeric>
+
+namespace {
+using namespace uiui;
+using namespace uiui::testing;
+
+struct List final : TableViewDataSource, CollectionViewDragDelegate, CollectionViewDropDelegate {
+    std::vector<int> rows = std::vector<int>(20);
+    CollectionViewDropIntent intent = CollectionViewDropIntent::InsertAtDestinationIndexPath;
+    bool reloads = false;
+    int asked = 0;
+    std::vector<std::string> ends;
+
+    List() {
+        std::iota(rows.begin(), rows.end(), 0);
+    }
+
+    size_t numberOfRowsInSection(TableView &, size_t) override {
+        return rows.size();
+    }
+
+    std::shared_ptr<TableViewCell>
+    cellForRowAtIndexPath(TableView &table, const IndexPath &indexPath) override {
+        require(indexPath.item < rows.size(), "The data source is asked for a row that it does not have");
+        auto cell = table.dequeueReusableCell("row", indexPath);
+        ListContentConfiguration content;
+        content.text = std::to_string(rows[indexPath.item]);
+        cell->setContentConfiguration(std::make_shared<ListContentConfiguration>(content));
+        return cell;
+    }
+
+    bool canMoveRowAtIndexPath(TableView &, const IndexPath &) override {
+        return true;
+    }
+
+    void moveRowAtIndexPath(TableView &, const IndexPath &from, const IndexPath &to) override {
+        const int row = rows[from.item];
+        rows.erase(rows.begin() + static_cast<long>(from.item));
+        rows.insert(rows.begin() + static_cast<long>(to.item), row);
+    }
+
+    std::vector<DragItem> itemsForBeginningDrag(CollectionView &, const IndexPath &indexPath) override {
+        return {{.item = {.text = "Row"}, .localObject = rows[indexPath.item]}};
+    }
+
+    void dragSessionDidEnd(CollectionView &, DragSession &, DropOperation operation) override {
+        ends.push_back("drag " + std::to_string(static_cast<int>(operation)));
+    }
+
+    CollectionViewDropProposal dropSessionDidUpdate(
+        CollectionView &, const DragSession &session, const std::optional<IndexPath> &
+    ) override {
+        ++asked;
+        return {session.allowsMoveOperation() ? DropOperation::Move : DropOperation::Copy, intent};
+    }
+
+    void performDrop(CollectionView &view, CollectionViewDropCoordinator &coordinator) override {
+        const auto destination = coordinator.destinationIndexPath();
+        if (!destination || intent == CollectionViewDropIntent::InsertIntoDestinationIndexPath) {
+            ends.push_back("into " + (destination ? std::to_string(destination->item) : "nothing"));
+            if (destination) {
+                coordinator.dropItemIntoItemAtIndexPath(0, *destination, {10, 10, 24, 24});
+            }
+            return;
+        }
+        std::vector<IndexPath> removed;
+        std::vector<int> values;
+        for (const auto &item : coordinator.items()) {
+            values.push_back(std::any_cast<int>(item.item.localObject));
+            if (item.sourceIndexPath) {
+                removed.push_back(*item.sourceIndexPath);
+            }
+        }
+        const auto change = [&] {
+            for (const int value : values) {
+                std::erase(rows, value);
+            }
+            rows.insert(rows.begin() + static_cast<long>(destination->item), values.begin(), values.end());
+        };
+        if (reloads) {
+            change();
+            view.reloadData();
+        } else {
+            view.performBatchUpdates([&] {
+                change();
+                view.deleteItemsAtIndexPaths(removed);
+                std::vector<IndexPath> inserted;
+                for (size_t index = 0; index < values.size(); ++index) {
+                    inserted.push_back({0, destination->item + index});
+                }
+                view.insertItemsAtIndexPaths(inserted);
+            });
+        }
+        for (size_t index = 0; index < values.size(); ++index) {
+            coordinator.dropItemToItemAtIndexPath(index, {0, destination->item + index});
+        }
+    }
+};
+
+struct Fixture : ComponentScene {
+    std::shared_ptr<List> list = std::make_shared<List>();
+    std::shared_ptr<TableView> table = std::make_shared<TableView>(TableViewStyle::Plain);
+
+    explicit Fixture(bool drops = true) : ComponentScene({400, 600}) {
+        table->registerCell("row", [] { return std::make_shared<TableViewCell>(); });
+        table->setRowHeight(50);
+        table->setDataSource(list);
+        table->setDragDelegate(list);
+        if (drops) {
+            table->setDropDelegate(list);
+        }
+        table->setFrame({0, 0, 400, 500});
+        root->view()->addSubview(table);
+        advance();
+    }
+
+    static ipr::Point row(double index) {
+        return {200, index * 50 + 25};
+    }
+
+    void lift(double index) {
+        send(PointerPhase::Began, row(index));
+        advance(0.6);
+    }
+
+    void go(double from, double to) {
+        for (int step = 1; step <= 10; ++step) {
+            send(PointerPhase::Moved, row(from + (to - from) * step / 10));
+            advance(0.03);
+        }
+        advance(0.5);
+    }
+
+    std::shared_ptr<TableViewCell> cellShowing(const std::string &text) const {
+        for (const auto &cell : table->visibleCells()) {
+            const auto content =
+                std::dynamic_pointer_cast<const ListContentConfiguration>(cell->contentConfiguration());
+            if (content && content->text == text) {
+                return std::static_pointer_cast<TableViewCell>(cell);
+            }
+        }
+        return nullptr;
+    }
+
+    double top(const std::string &text) const {
+        const auto cell = cellShowing(text);
+        return cell ? cell->center().y - cell->bounds().size.height / 2 - table->contentOffset().y : -1000;
+    }
+};
+
+void movesWithinTheList(bool drops, bool reloads) {
+    Fixture f(drops);
+    f.list->reloads = reloads;
+    f.lift(1);
+    require(f.table->hasActiveDrag(), "A long press does not lift the row");
+    f.go(1, 4);
+    require(f.table->hasActiveDrop(), "The list does not take its own row");
+    require(
+        near(f.top("2"), 50, 1) && near(f.top("4"), 150, 1) && near(f.top("5"), 250, 1), "It opens no room"
+    );
+    require(f.cellShowing("1")->alpha() == 0, "The row is seen in its room");
+    f.send(PointerPhase::Ended, Fixture::row(4));
+    std::map<std::string, double> before;
+    for (const char *row : {"0", "2", "3", "4", "5", "6"}) {
+        before[row] = f.top(row);
+    }
+    for (int frame = 0; frame < 20; ++frame) {
+        for (const auto &[row, place] : before) {
+            require(
+                near(f.top(row), place, 1),
+                "The row " + row + " moves after the drop, from " + std::to_string(place) + " to " +
+                    std::to_string(f.top(row)) +
+                    (reloads ? ", reloading"
+                     : drops ? ""
+                             : ", on its own")
+            );
+        }
+        f.advance(0.03);
+    }
+    f.advance(1);
+    require(
+        (std::vector(f.list->rows.begin(), f.list->rows.begin() + 6) == std::vector{0, 2, 3, 4, 1, 5}),
+        "The data does not move"
+    );
+    require(near(f.top("1"), 200, 1) && f.cellShowing("1")->alpha() == 1, "The row does not arrive");
+    require(
+        f.list->ends == std::vector<std::string>{"drag 3"} && !f.table->hasActiveDrag(), "It does not end"
+    );
+}
+
+void goesBack() {
+    Fixture f;
+    f.lift(1);
+    f.go(1, 4);
+    // Out of the list.
+    f.send(PointerPhase::Moved, {200, 570});
+    f.advance(0.6);
+    require(
+        !f.table->hasActiveDrop() && near(f.top("2"), 100, 1),
+        "The room does not close: " + std::to_string(f.top("2"))
+    );
+    require(
+        near(f.cellShowing("1")->alpha(), 0.5) && near(f.top("1"), 50, 1), "The row is not left in its place"
+    );
+    f.send(PointerPhase::Ended, {200, 570});
+    f.advance(1);
+    require(f.cellShowing("1")->alpha() == 1 && f.list->rows[1] == 1, "The row does not go back");
+    require(f.list->ends == std::vector<std::string>{"drag 0"}, "It is dropped somewhere");
+}
+
+void scrollsAtTheEdge() {
+    Fixture f;
+    f.lift(2);
+    f.go(2, 9.4);
+    f.advance(1);
+    for (int frame = 0; frame < 200; ++frame) {
+        f.advance(1.0 / 60);
+    }
+    require(near(f.table->contentOffset().y, 500, 1), "It does not scroll to the end");
+    // The row it came from is far away, and what is lifted is still seen.
+    require(!f.cellShowing("3"), "The rows that are gone are still there");
+    f.send(PointerPhase::Ended, Fixture::row(9.4));
+    f.advance(1.5);
+    require(f.list->rows.back() == 2 && near(f.top("2"), 450, 1), "It does not go to the end");
+    require(f.cellShowing("2")->alpha() == 1, "It is not seen at the end");
+}
+
+void takesFromElsewhere() {
+    Fixture f;
+
+    struct Source final : DragInteractionDelegate {
+        std::vector<DragItem> itemsForBeginningDrag(DragInteraction &, ipr::Point) override {
+            return {{.item = {}, .localObject = 77}};
+        }
+
+        bool allowsMoveOperation(DragInteraction &) override {
+            return false;
+        }
+    };
+
+    const auto source = std::make_shared<Source>();
+    const auto chip = std::make_shared<View>();
+    chip->setFrame({180, 530, 40, 40});
+    chip->addInteraction(std::make_shared<DragInteraction>(source));
+    f.root->view()->addSubview(chip);
+    f.advance();
+    f.send(PointerPhase::Began, {200, 550});
+    f.advance(0.6);
+    f.send(PointerPhase::Moved, {200, 440});
+    f.advance(0.05);
+    f.send(PointerPhase::Moved, Fixture::row(3));
+    f.advance(0.6);
+    require(near(f.top("2"), 100, 1) && near(f.top("3"), 200, 1), "There is no room for the new one");
+    require(f.table->visibleCells().size() >= 10, "The cells are gone");
+    f.send(PointerPhase::Moved, Fixture::row(5));
+    f.advance(0.6);
+    require(near(f.top("3"), 150, 1) && near(f.top("5"), 300, 1), "The room does not move");
+    f.send(PointerPhase::Ended, Fixture::row(5));
+    f.advance(0.05);
+    require(near(f.top("3"), 150, 1) && near(f.top("5"), 300, 1), "The rows move after the drop");
+    f.advance(1);
+    require(f.list->rows[5] == 77 && f.list->rows.size() == 21, "The new one is not in the data");
+    require(near(f.top("77"), 250, 1) && f.cellShowing("77")->alpha() == 1, "The new one is not seen");
+
+    // Room that is not used closes.
+    f.send(PointerPhase::Began, {200, 550});
+    f.advance(0.6);
+    f.send(PointerPhase::Moved, {200, 440});
+    f.advance(0.05);
+    f.send(PointerPhase::Moved, Fixture::row(1));
+    f.advance(0.6);
+    require(near(f.top("1"), 100, 1), "There is no room the second time");
+    f.send(PointerPhase::Cancelled, Fixture::row(1));
+    f.advance(1);
+    require(near(f.top("1"), 50, 1) && f.list->rows.size() == 21, "The room does not close");
+}
+
+void goesIntoARow() {
+    Fixture f;
+    f.list->intent = CollectionViewDropIntent::InsertIntoDestinationIndexPath;
+    f.lift(1);
+    f.go(1, 4);
+    require(near(f.top("4"), 200, 1), "It opens room to go into a row");
+    require(
+        f.cellShowing("4")->configurationState().cellDropState == CellDropState::Targeted &&
+            f.cellShowing("5")->configurationState().cellDropState == CellDropState::NotTargeted,
+        "The row does not know that it is the one"
+    );
+    f.send(PointerPhase::Ended, Fixture::row(4));
+    f.advance(1);
+    require(f.list->ends == std::vector<std::string>{"into 4", "drag 3"}, "It goes into another");
+    require(
+        f.cellShowing("4")->configurationState().cellDropState == CellDropState::None, "The row still waits"
+    );
+}
+
+void movesTheSelected() {
+    Fixture f;
+    f.table->setAllowsMultipleSelection(true);
+    for (const size_t row : {2, 5}) {
+        f.table->selectItemAtIndexPath(IndexPath{0, row}, false, CollectionViewScrollPosition::None);
+    }
+    f.lift(2);
+    f.go(2, 8);
+    f.send(PointerPhase::Ended, Fixture::row(8));
+    f.advance(1.2);
+    const auto &rows = f.list->rows;
+    const auto first = std::ranges::find(rows, 2) - rows.begin();
+    require(
+        rows.size() == 20 && rows[static_cast<size_t>(first) + 1] == 5 && first > 5, "They do not go together"
+    );
+    for (const auto &cell : f.table->visibleCells()) {
+        require(cell->alpha() == 1, "A cell is not seen at the end");
+    }
+}
+
+// A grid whose delegate has a size for each item.
+struct Grid final : CollectionViewDataSource, CollectionViewDelegateFlowLayout, CollectionViewDropDelegate {
+    size_t count = 0;
+
+    size_t numberOfItemsInSection(CollectionView &, size_t) override {
+        return count;
+    }
+
+    std::shared_ptr<CollectionViewCell>
+    cellForItemAtIndexPath(CollectionView &view, const IndexPath &indexPath) override {
+        require(indexPath.item < count, "The grid is asked for a cell that it does not have");
+        return view.dequeueReusableCell("item", indexPath);
+    }
+
+    std::optional<ipr::Size>
+    sizeForItemAtIndexPath(CollectionView &, CollectionViewLayout &, const IndexPath &indexPath) override {
+        require(indexPath.item < count, "The grid is asked for a size that it does not have");
+        return ipr::Size{90, 60 + 20 * static_cast<double>(indexPath.item % 2)};
+    }
+
+    CollectionViewDropProposal
+    dropSessionDidUpdate(CollectionView &, const DragSession &, const std::optional<IndexPath> &) override {
+        return {DropOperation::Copy, CollectionViewDropIntent::InsertAtDestinationIndexPath};
+    }
+
+    void performDrop(CollectionView &view, CollectionViewDropCoordinator &coordinator) override {
+        ++count;
+        view.insertItemsAtIndexPaths({*coordinator.destinationIndexPath()});
+        coordinator.dropItemToItemAtIndexPath(0, *coordinator.destinationIndexPath());
+    }
+};
+
+void fillsAGrid() {
+    ComponentScene f({400, 600});
+    const auto grid = std::make_shared<Grid>();
+    const auto view = std::make_shared<CollectionView>(std::make_shared<CollectionViewFlowLayout>());
+    view->registerCell("item", [] { return std::make_shared<CollectionViewCell>(); });
+    view->setDataSource(grid);
+    view->setDelegate(grid);
+    view->setDropDelegate(grid);
+    view->setFrame({0, 0, 400, 500});
+    f.root->view()->addSubview(view);
+    f.advance();
+    for (size_t round = 1; round <= 5; ++round) {
+        const std::vector<DragItem> items{{.item = {.text = "New"}}};
+        f.scene->dispatchDrag({60, 40}, items);
+        f.advance(0.4);
+        f.scene->dispatchDrop({60, 40}, items);
+        f.advance(1);
+        require(grid->count == round, "The grid does not take it");
+    }
+    require(view->visibleCells().size() == 5, "The grid does not show them");
+}
+} // namespace
+
+int main() {
+    try {
+        movesWithinTheList(true, false);
+        movesWithinTheList(false, false);
+        movesWithinTheList(true, true);
+        goesBack();
+        scrollsAtTheEdge();
+        takesFromElsewhere();
+        goesIntoARow();
+        movesTheSelected();
+        fillsAGrid();
+    } catch (const std::exception &error) {
+        std::cerr << "FAILED: " << error.what() << '\n';
+        return 1;
+    }
+}

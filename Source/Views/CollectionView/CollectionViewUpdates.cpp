@@ -5,6 +5,7 @@
 
 #include "UiUi/Views/CollectionView/CollectionView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Views/CollectionView/Internal/CollectionViewDragAndDropState.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewState.h"
 #include "Source/Views/CollectionView/Internal/Geometry.h"
 #include <algorithm>
@@ -126,7 +127,8 @@ void CollectionView::updateRowsAtIndexPaths(
     }
     if (isConnectedToDiffableDataSource() && !performingInternalBatchUpdates_) {
         throw std::logic_error(
-            "Direct CollectionView mutation APIs cannot be called while using CollectionViewDiffableDataSource"
+            "Direct CollectionView mutation APIs cannot be called while using "
+            "CollectionViewDiffableDataSource"
         );
     }
     const auto lifetime = shared_from_this();
@@ -149,7 +151,8 @@ void CollectionView::updateSections(CollectionUpdateAction action, const std::ve
     }
     if (isConnectedToDiffableDataSource() && !performingInternalBatchUpdates_) {
         throw std::logic_error(
-            "Direct CollectionView mutation APIs cannot be called while using CollectionViewDiffableDataSource"
+            "Direct CollectionView mutation APIs cannot be called while using "
+            "CollectionViewDiffableDataSource"
         );
     }
     const auto lifetime = shared_from_this();
@@ -199,7 +202,8 @@ void CollectionView::moveItemAtIndexPath(const IndexPath &indexPath, const Index
     }
     if (isConnectedToDiffableDataSource() && !performingInternalBatchUpdates_) {
         throw std::logic_error(
-            "Direct CollectionView mutation APIs cannot be called while using CollectionViewDiffableDataSource"
+            "Direct CollectionView mutation APIs cannot be called while using "
+            "CollectionViewDiffableDataSource"
         );
     }
     const auto lifetime = shared_from_this();
@@ -217,7 +221,8 @@ void CollectionView::moveSection(size_t section, size_t newSection) {
     }
     if (isConnectedToDiffableDataSource() && !performingInternalBatchUpdates_) {
         throw std::logic_error(
-            "Direct CollectionView mutation APIs cannot be called while using CollectionViewDiffableDataSource"
+            "Direct CollectionView mutation APIs cannot be called while using "
+            "CollectionViewDiffableDataSource"
         );
     }
     const auto lifetime = shared_from_this();
@@ -237,7 +242,8 @@ void CollectionView::reconfigureItemsAtIndexPaths(const std::vector<IndexPath> &
     // change.
     if (isConnectedToDiffableDataSource() && !performingInternalBatchUpdates_) {
         throw std::logic_error(
-            "Direct CollectionView mutation APIs cannot be called while using CollectionViewDiffableDataSource"
+            "Direct CollectionView mutation APIs cannot be called while using "
+            "CollectionViewDiffableDataSource"
         );
     }
     const auto lifetime = shared_from_this();
@@ -446,7 +452,8 @@ void CollectionView::endItemAnimations() {
             if (*move.indexPathBeforeUpdate() == indexPath) {
                 fail(
                     item.isSectionOperation()
-                        ? "Cannot delete and move the same section (" + std::to_string(indexPath.section) + ")"
+                        ? "Cannot delete and move the same section (" + std::to_string(indexPath.section) +
+                              ")"
                         : "Cannot delete and move the same item (" + describe(indexPath) + ")"
                 );
             }
@@ -565,8 +572,8 @@ void CollectionView::endItemAnimations() {
             if (to.section >= newSections) {
                 fail(
                     "Move destination item " + describe(to) + " (from " + describe(from) +
-                    ") references missing section (post-update section count: " + std::to_string(newSections) +
-                    ")"
+                    ") references missing section (post-update section count: " +
+                    std::to_string(newSections) + ")"
                 );
             }
             if (to.item >= newData.numberOfItemsInSection(to.section)) {
@@ -647,9 +654,10 @@ void CollectionView::endItemAnimations() {
         oldSections - update.deletedSections().size() + update.insertedSections().size();
     if (expectedSections != newSections) {
         message = "Batch update section count mismatch: expected " + std::to_string(expectedSections) +
-                  " (before: " + std::to_string(oldSections) + ", inserted: " +
-                  std::to_string(update.insertedSections().size()) + ", deleted: " +
-                  std::to_string(update.deletedSections().size()) + "), got " + std::to_string(newSections);
+                  " (before: " + std::to_string(oldSections) +
+                  ", inserted: " + std::to_string(update.insertedSections().size()) +
+                  ", deleted: " + std::to_string(update.deletedSections().size()) + "), got " +
+                  std::to_string(newSections);
     } else {
         std::map<size_t, long> deleted;
         std::map<size_t, long> inserted;
@@ -688,10 +696,11 @@ void CollectionView::endItemAnimations() {
             if (after != expected) {
                 message = "Batch update item count mismatch in section " + std::to_string(section) +
                           ": expected " + std::to_string(expected) + " (before: " + std::to_string(before) +
-                          ", inserted: " + std::to_string(inserted[section]) + ", deleted: " +
-                          std::to_string(deleted[*oldSection]) + ", moved in: " +
-                          std::to_string(movedIn[section]) + ", moved out: " +
-                          std::to_string(movedOut[*oldSection]) + "), got " + std::to_string(after);
+                          ", inserted: " + std::to_string(inserted[section]) +
+                          ", deleted: " + std::to_string(deleted[*oldSection]) +
+                          ", moved in: " + std::to_string(movedIn[section]) +
+                          ", moved out: " + std::to_string(movedOut[*oldSection]) + "), got " +
+                          std::to_string(after);
             }
         }
     }
@@ -811,6 +820,8 @@ bool CollectionView::updateWithItems(
             *context, {update.newContentOffset.x, update.newContentOffset.y, size.width, size.height}
         );
         ++updateAnimationCount_;
+        std::erase_if(updateAnimations_, [](const auto &animation) { return animation.expired(); });
+        updateAnimations_.push_back(context);
         const auto newOffset = update.newContentOffset;
         const auto weak = std::weak_ptr<CollectionView>(shared_from_this());
         // One spring with a 0.3 second duration and no bounce; every view animates inside it.
@@ -1128,15 +1139,29 @@ void CollectionView::buildViewAnimations(UpdateAnimationContext &context, ipr::R
         addAnimation(view, category, element, false);
     }
 
+    // The cells that were just created may have another size than the layout estimated. What comes after them
+    // goes to where it stays, instead of to where the estimate put it.
+    newModel.validateLayoutInRect(newVisibleBounds);
+    for (auto &animation : context.animations) {
+        if (animation.deleteAfterAnimation) {
+            continue;
+        }
+        const auto indexPath = animation.finalAttributes->indexPath();
+        const auto &kind = animation.finalAttributes->representedElementKind();
+        const auto measured = animation.category == CollectionElementCategory::Cell
+                                  ? newModel.layoutAttributesForItemAtIndexPath(indexPath)
+                              : animation.category == CollectionElementCategory::SupplementaryView
+                                  ? newModel.layoutAttributesForSupplementaryElementOfKind(kind, indexPath)
+                                  : newModel.layoutAttributesForDecorationViewOfKind(kind, indexPath);
+        if (measured) {
+            animation.finalAttributes = measured;
+        }
+    }
+
+    // A surviving view that no animation covers keeps its place until the next pass.
     for (const auto &view : oldVisible.allViews()) {
         if (!animated.count(view.get()) && !newCollection.containsView(view.get())) {
             context.previouslyVisibleViews.push_back(view);
-        }
-    }
-    for (const auto &view : oldVisible.allViews()) {
-        if (!animated.count(view.get()) && newCollection.containsView(view.get())) {
-            // A surviving view that no animation covers keeps its place until the next pass.
-            continue;
         }
     }
     subviewManager_->visibleViews() = newCollection;
@@ -1195,7 +1220,8 @@ void CollectionView::performAfterCurrentUpdate(std::function<void()> completion)
 }
 
 bool CollectionView::advanceAnimations(double timestamp) {
-    const bool scrolling = ScrollView::advanceAnimations(timestamp);
+    const bool scrolling =
+        ScrollView::advanceAnimations(timestamp) | (dragAndDrop_ && dragAndDrop_->scrollAtEdges(timestamp));
     if (!pendingCompletions_.empty()) {
         const auto completions = std::move(pendingCompletions_);
         pendingCompletions_.clear();
