@@ -6,10 +6,13 @@
 #pragma once
 #include "UiUi/Views/View/View.h"
 #include "UiUi/Images/Image.h"
+#include "UiUi/Images/SymbolEffect.h"
+#include <functional>
 
 namespace uiui {
 namespace detail {
 class ImageContentLayout;
+class SymbolEffectPlayer;
 } // namespace detail
 
 class ImageView : public View {
@@ -28,6 +31,28 @@ class ImageView : public View {
     // re-rendered at the displayed size whenever resize, aspect fit, or aspect fill gravity is active.
     void setContentGravity(ipr::ContentGravity gravity);
 
+    // Plays an effect on a symbol image, in place of the one of the same kind that was playing. The
+    // completion tells whether it ended or another took its place.
+    void addSymbolEffect(
+        const SymbolEffect &effect,
+        const SymbolEffectOptions &options = {},
+        bool animated = true,
+        std::function<void(bool finished)> completion = {}
+    );
+
+    // An effect that repeats ends the time it is playing.
+    void removeSymbolEffect(SymbolEffect::Kind kind, bool animated = true);
+
+    void removeAllSymbolEffects(bool animated = true);
+
+    // Sets a symbol image that takes the place of the one before.
+    void setSymbolImage(
+        std::shared_ptr<const Image> image,
+        SymbolReplaceTransition transition,
+        const SymbolEffectOptions &options = {},
+        std::function<void(bool finished)> completion = {}
+    );
+
     void setBounds(ipr::Rect bounds) override;
 
     void setFrame(ipr::Rect frame) override;
@@ -36,6 +61,8 @@ class ImageView : public View {
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
     void tintColorDidChange() override;
+
+    bool advanceAnimations(double timestamp) override;
 
     void monochromaticTreatmentStateDidChange() override;
 
@@ -72,6 +99,8 @@ class ImageView : public View {
     std::shared_ptr<const Image> image_;
     std::shared_ptr<const Image> layoutImage_;
     std::unique_ptr<detail::ImageContentLayout> layout_;
+    // While effects run, and after one that leaves the symbol changed.
+    std::unique_ptr<detail::SymbolEffectPlayer> effects_;
     // the edge antialiasing the image view last gave its layer.
     bool layerAllowsEdgeAntialiasing_ = false;
     // the layer's edge antialiasing was changed by someone else.

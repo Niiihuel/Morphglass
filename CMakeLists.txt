@@ -266,6 +266,8 @@ add_library(UiUi
     Source/Views/CollectionView/CollectionView.cpp
     Source/Views/ContentUnavailable/ContentUnavailableConfiguration.cpp
     Source/Views/ContentUnavailable/ContentUnavailableView.cpp
+    Source/Views/ImageView/Internal/SymbolEffectPlayer.cpp
+    Source/Images/SymbolEffect.cpp
     Source/Views/ShapeView/ShapeView.cpp
     Source/Views/ShapeView/Shape.cpp
     Source/Views/ShapeView/PathMeasure.cpp
@@ -582,6 +584,7 @@ if(UIUI_BUILD_TESTS)
     uiui_add_component_test(LargeContentViewer Interactions/LargeContentViewerInteractionTests.cpp)
     uiui_add_component_test(RightToLeft Views/CollectionView/RightToLeftTests.cpp)
     uiui_add_component_test(ShapeView Views/ShapeView/ShapeViewTests.cpp)
+    uiui_add_component_test(SymbolEffect Views/ImageView/SymbolEffectTests.cpp)
     uiui_add_component_test(ContentUnavailable Views/ContentUnavailable/ContentUnavailableTests.cpp)
     uiui_add_component_test(PopoverPresentation Controllers/PopoverPresentationTests.cpp)
     uiui_add_component_test(AlertController Controllers/AlertControllerTests.cpp)

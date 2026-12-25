@@ -8,6 +8,7 @@
 #include "UiUi/Resources/ResourceBundle.h"
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace uiui::detail {
 // What a symbol image was resolved from, so it can be resolved again with another
@@ -26,5 +27,14 @@ struct SymbolImageDescription {
         const ImageSymbolConfiguration &configuration,
         std::optional<ipr::Color> tint
     );
+
+    // A symbol image divided in the shapes that do not touch, each in an image of the same size: from the
+    // left, or from the bottom when they are around one center. `fixed` first ones belong together.
+    struct Parts {
+        std::vector<std::shared_ptr<const Image>> images;
+        size_t fixed = 0;
+    };
+
+    static Parts parts(const Image &image);
 };
 } // namespace uiui::detail

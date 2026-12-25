@@ -121,6 +121,7 @@ Every component has an implementation, a public header, tests and a page of the 
 | `ColorPickerViewController`, `ColorWell`, glass buttons, `Gauge`, `DisclosureGroup`, `GroupBox`, `ControlGroup`, `Link`, `PasteControl` | No |
 | `Form`, `Picker`, `LabeledContent`, `HostingConfiguration`, `OutlineView`, `Table`, `InspectorController` | No |
 | `Shape`, `ShapeView` with trims and dashes, `Gradient`, `GradientView`, and numbers of a view that animate (`setAnimatableData`) | No |
+| `SymbolEffect` in `ImageView`, and symbols that replace one another | No |
 | `GridView`, `ViewThatFits`, `AsyncImageView`, `MeshGradientView` | No |
 | `EditMenuInteraction`, `ToolTipInteraction`, `FindInteraction` | No |
 | `DragInteraction`, `DropInteraction`: lifted previews, piles, badges, drops from other applications (SDL) | No |

@@ -91,6 +91,7 @@ SYMBOLS = {
     "sun.max.fill": ("sun", True, 1),
     "sun.min": ("sun-dim", False, 1),
     "switch.2": ("toggle-right", False, 0.87),
+    "wifi": ("wifi-high", False, 1),
     "tag": ("tag", False, 1),
     "textformat": ("text-aa", False, 1),
     "trash": ("trash", False, 1),

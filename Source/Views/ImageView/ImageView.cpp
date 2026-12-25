@@ -5,6 +5,7 @@
 
 #include "UiUi/Views/ImageView/ImageView.h"
 #include "Source/Views/ImageView/Internal/ImageContentLayout.h"
+#include "Source/Views/ImageView/Internal/SymbolEffectPlayer.h"
 
 namespace uiui {
 ImageView::ImageView(std::shared_ptr<const Image> image) {
@@ -26,6 +27,81 @@ void ImageView::setImage(std::shared_ptr<const Image> image) {
     updateState();
     setNeedsLayout();
     invalidateIntrinsicContentSize();
+}
+
+void ImageView::addSymbolEffect(
+    const SymbolEffect &effect,
+    const SymbolEffectOptions &options,
+    bool animated,
+    std::function<void(bool finished)> completion
+) {
+    // Effects belong to symbols.
+    if (!image_ || !image_->isSymbolImage()) {
+        if (completion) {
+            completion(false);
+        }
+        return;
+    }
+    if (!effects_) {
+        effects_ = std::make_unique<detail::SymbolEffectPlayer>();
+    }
+    effects_->add(effect, options, animated && window(), std::move(completion));
+    updateState();
+    setNeedsAnimationUpdate();
+}
+
+void ImageView::removeSymbolEffect(SymbolEffect::Kind kind, bool animated) {
+    if (effects_) {
+        effects_->remove(kind, animated && window());
+        setNeedsAnimationUpdate();
+    }
+}
+
+void ImageView::removeAllSymbolEffects(bool animated) {
+    if (effects_) {
+        effects_->removeAll(animated && window());
+        setNeedsAnimationUpdate();
+    }
+}
+
+void ImageView::setSymbolImage(
+    std::shared_ptr<const Image> image,
+    SymbolReplaceTransition transition,
+    const SymbolEffectOptions &options,
+    std::function<void(bool finished)> completion
+) {
+    if (image == image_ || !image_ || !window()) {
+        setImage(std::move(image));
+        if (completion) {
+            completion(true);
+        }
+        return;
+    }
+    if (!effects_) {
+        effects_ = std::make_unique<detail::SymbolEffectPlayer>();
+        // The image that leaves needs a layer of its own.
+        setImageViewContents(currentImage());
+    }
+    effects_->replace(transition, options, std::move(completion));
+    setImage(std::move(image));
+    setNeedsAnimationUpdate();
+}
+
+bool ImageView::advanceAnimations(double timestamp) {
+    const bool goesOn = View::advanceAnimations(timestamp);
+    if (!effects_) {
+        return goesOn;
+    }
+    if (effects_->advance(timestamp)) {
+        return true;
+    }
+    // Its completions may have taken the player away or given it more to do.
+    if (effects_ && effects_->isIdle()) {
+        effects_->removeLayers();
+        effects_.reset();
+        updateState();
+    }
+    return goesOn;
 }
 
 ipr::Size ImageView::sizeThatFits(ipr::Size) const {
@@ -143,6 +219,15 @@ void ImageView::setImageViewContents(const std::shared_ptr<const Image> &image) 
     const bool hasBounds = size.width > 0 && size.height > 0;
     if (!hasImage || (!positional && !hasBounds)) {
         layer()->setContent(nullptr);
+        return;
+    }
+    if (effects_) {
+        layer()->setContent(nullptr);
+        effects_->show(*layer(), image, [&](const std::shared_ptr<const Image> &part) {
+            return detail::ImageContentLayout::layoutForSource(
+                part, layer()->contentGravity(), preferredContentScaleFactor(), size
+            );
+        });
         return;
     }
     const auto &layout = layoutForImage(image, size);
