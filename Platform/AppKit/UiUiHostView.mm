@@ -139,6 +139,12 @@ uiui::Key keyForEvent(NSEvent *event) {
             return uiui::Key::Up;
         case 51:
             return uiui::Key::Delete;
+        case 117:
+            return uiui::Key::ForwardDelete;
+        case 115:
+            return uiui::Key::Home;
+        case 119:
+            return uiui::Key::End;
         default:
             return uiui::Key::Unknown;
     }

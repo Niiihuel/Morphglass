@@ -8,6 +8,7 @@
 #include "Platform/Internal/FrameTargetClock.h"
 #include "Platform/Web/Internal/WheelEventInterpreter.h"
 #include "UiUi/Application/Application.h"
+#include "UiUi/Application/Pasteboard.h"
 #include "UiUi/Events/InputEvents.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/LayerRenderer.h"
@@ -60,6 +61,12 @@ Key keyForKeycode(SDL_Keycode code) {
             return Key::Down;
         case SDLK_BACKSPACE:
             return Key::Delete;
+        case SDLK_DELETE:
+            return Key::ForwardDelete;
+        case SDLK_HOME:
+            return Key::Home;
+        case SDLK_END:
+            return Key::End;
         default:
             return Key::Unknown;
     }
@@ -74,6 +81,22 @@ std::string charactersForKey(const SDL_KeyboardEvent &event) {
     char buffer[5] = {};
     SDL_UCS4ToUTF8(code, buffer);
     return buffer;
+}
+
+// The UTF-16 offset of a UTF-8 text's character, as SDL counts them; the text's end past the last one.
+size_t utf16Offset(const char *text, int character) {
+    size_t offset = 0;
+    for (; *text; ++text) {
+        const auto byte = static_cast<unsigned char>(*text);
+        if ((byte & 0xC0) == 0x80) {
+            continue;
+        }
+        if (character-- == 0) {
+            break;
+        }
+        offset += byte >= 0xF0 ? 2 : 1;
+    }
+    return offset;
 }
 
 EventButtonMask buttonMask(SDL_MouseButtonFlags buttons) {
@@ -104,6 +127,8 @@ struct SDLHost::State {
 
     detail::FrameTargetClock frameClock;
     std::atomic<bool> frameNeeded = true;
+    // While no frame is needed before a timer fires, such as a caret's: when it does.
+    std::optional<double> timerDate;
     bool visible = false;
     bool drawing = false;
     bool closed = false;
@@ -125,8 +150,20 @@ struct SDLHost::State {
     double lastSmoothScrollTime = -1;
     double pinchScale = 1;
 
+    // The scene's text input the window's was turned on for, and what it was told of it.
+    std::weak_ptr<TextInput> textInput;
+    bool textInputActive = false;
+    bool textInputSecure = false;
+    SDL_Rect textInputArea{};
+    SDL_Cursor *textCursor = nullptr;
+    bool showsTextCursor = false;
+
     ~State() {
         SDL_RemoveEventWatch(&State::eventWatch, this);
+        if (initialized) {
+            Pasteboard::general().setSystem({}, {});
+            SDL_DestroyCursor(textCursor);
+        }
         renderer.reset();
         if (output) {
             output->detachWindow();
@@ -174,10 +211,26 @@ struct SDLHost::State {
     // The window is hidden until its controller is laid out: accessibility adapters must exist before a
     // window first shows, and the first frame then has its content.
     bool open(const Options &options) {
+        // Fields show the text being composed; the input method shows its candidates.
+        SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             return fail("SDL cannot use the display");
         }
         initialized = true;
+        textCursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_TEXT);
+        Pasteboard::general().setSystem(
+            [](const std::string &text) {
+                if (!SDL_SetClipboardText(text.c_str())) {
+                    IPR_REPORT_ERROR(logCategory, "SDL cannot set the clipboard: ", SDL_GetError());
+                }
+            },
+            [](const Pasteboard::Completion &completion) {
+                char *text = SDL_GetClipboardText();
+                std::string copy = text ? text : "";
+                SDL_free(text);
+                completion(std::move(copy));
+            }
+        );
         appearanceOverride = options.appearanceOverride;
         window = SDL_CreateWindow(
             options.title.c_str(),
@@ -326,6 +379,51 @@ struct SDLHost::State {
         });
     }
 
+    // Keeps the system's text input on while a responder takes text, and its candidates beside the caret.
+    void updateTextInput() {
+        const auto input = windowScene->textInput();
+        if (!input) {
+            if (textInputActive) {
+                SDL_StopTextInput(window);
+                textInputActive = false;
+            }
+            return;
+        }
+        const bool secure = input->isSecureTextEntry();
+        if (!textInputActive || textInput.lock() != input || textInputSecure != secure) {
+            if (textInputActive) {
+                SDL_StopTextInput(window);
+            }
+            const SDL_PropertiesID properties = SDL_CreateProperties();
+            SDL_SetNumberProperty(
+                properties,
+                SDL_PROP_TEXTINPUT_TYPE_NUMBER,
+                secure ? SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN : SDL_TEXTINPUT_TYPE_TEXT
+            );
+            SDL_SetBooleanProperty(properties, SDL_PROP_TEXTINPUT_MULTILINE_BOOLEAN, false);
+            if (!SDL_StartTextInputWithProperties(window, properties)) {
+                fail("SDL cannot take text");
+            }
+            SDL_DestroyProperties(properties);
+            textInput = input;
+            textInputActive = true;
+            textInputSecure = secure;
+            textInputArea = {};
+        }
+        const ipr::Rect caret = input->caretRect();
+        const double unitsPerPoint = displayScale / SDL_GetWindowPixelDensity(window);
+        const SDL_Rect area{
+            static_cast<int>(std::lround(caret.origin.x * unitsPerPoint)),
+            static_cast<int>(std::lround(caret.origin.y * unitsPerPoint)),
+            std::max(1, static_cast<int>(std::lround(caret.size.width * unitsPerPoint))),
+            std::max(1, static_cast<int>(std::lround(caret.size.height * unitsPerPoint)))
+        };
+        if (!SDL_RectsEqual(&area, &textInputArea)) {
+            textInputArea = area;
+            SDL_SetTextInputArea(window, &area, 0);
+        }
+    }
+
     // Advances the scene and draws it. Returns whether a frame was presented, which waits for the display.
     bool draw() {
         if (drawing) {
@@ -346,6 +444,7 @@ struct SDLHost::State {
                     window->layoutIfNeeded();
                 }
             }
+            updateTextInput();
             if (renderer->needsRedraw()) {
                 presented = renderer->renderIfNeeded();
             } else if (renderer->hasPendingWork()) {
@@ -355,8 +454,9 @@ struct SDLHost::State {
             IPR_REPORT_ERROR(logCategory, "Frame failed: ", error.what());
         }
         drawing = false;
-        if (renderer->needsRedraw() || renderer->hasPendingWork() || windowScene->hasPendingUpdates() ||
-            wheelInterpreter.isActive()) {
+        timerDate = windowScene->pendingTimerDate();
+        if (renderer->needsRedraw() || renderer->hasPendingWork() || wheelInterpreter.isActive() ||
+            (!timerDate && windowScene->hasPendingUpdates())) {
             frameNeeded = true;
         } else {
             frameClock.markPaused();
@@ -381,7 +481,11 @@ struct SDLHost::State {
         while (!closed) {
             SDL_Event event;
             bool received = false;
-            if (!frameNeeded || !visible) {
+            if (!frameNeeded && visible && timerDate) {
+                const double wait = std::clamp(*timerDate - now(), 0.0, 3600.0);
+                received = SDL_WaitEventTimeout(&event, static_cast<Sint32>(std::ceil(wait * 1000)));
+                frameNeeded = frameNeeded || now() >= *timerDate;
+            } else if (!frameNeeded || !visible) {
                 received = SDL_WaitEvent(&event);
             } else if (presented) {
                 received = SDL_PollEvent(&event);
@@ -502,6 +606,21 @@ struct SDLHost::State {
                     );
                 });
                 break;
+            case SDL_EVENT_TEXT_INPUT:
+                if (const auto input = windowScene->textInput()) {
+                    dispatch([&] { input->insertText(event.text.text); });
+                }
+                break;
+            case SDL_EVENT_TEXT_EDITING:
+                if (const auto input = windowScene->textInput()) {
+                    const char *text = event.edit.text;
+                    const size_t start = utf16Offset(text, event.edit.start);
+                    const size_t end = event.edit.start < 0 || event.edit.length <= 0
+                                           ? start
+                                           : utf16Offset(text, event.edit.start + event.edit.length);
+                    dispatch([&] { input->setMarkedText(text, {start, end - start}); });
+                }
+                break;
             default:
                 break;
         }
@@ -579,6 +698,11 @@ struct SDLHost::State {
     void hover(bool exited, double time) {
         dispatch([&] {
             windowScene->dispatchHover({mouseLocation, exited, modifierBits(SDL_GetModState()), time});
+            const bool overText = !exited && windowScene->hasTextInputAt(mouseLocation);
+            if (overText != showsTextCursor) {
+                showsTextCursor = overText;
+                SDL_SetCursor(overText ? textCursor : SDL_GetDefaultCursor());
+            }
         });
     }
 

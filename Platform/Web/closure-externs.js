@@ -33,6 +33,9 @@ var uiuiDarkSchemeQuery;
 /** @type {function(boolean): void|undefined} */
 HTMLCanvasElement.prototype.uiuiSetPrefersDrawnPointer;
 
+/** @type {function(boolean, boolean, boolean, number, number, number): void|undefined} */
+HTMLCanvasElement.prototype.uiuiSetTextInput;
+
 /** @type {{canvas: !OffscreenCanvas, context: !OffscreenCanvasRenderingContext2D}|undefined} */
 var uiuiPathCanvas;
 

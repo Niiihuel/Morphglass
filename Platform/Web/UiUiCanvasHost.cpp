@@ -8,6 +8,7 @@
 #include "Platform/Web/Internal/AnimationFrameLoop.h"
 #include "Platform/Web/Internal/WheelEventInterpreter.h"
 #include "UiUi/Application/Application.h"
+#include "UiUi/Application/Pasteboard.h"
 #include "UiUi/Events/EventDispatcher.h"
 #include "UiUi/Events/InputEvents.h"
 #include "UiUi/Events/Internal/ScrollEvent/ScrollEvent.h"
@@ -31,6 +32,7 @@
 #include <cmath>
 #include <cstdio>
 #include <exception>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -55,7 +57,8 @@ EMSCRIPTEN_KEEPALIVE void uiui_canvas_pointer(
     int modifiers,
     double time
 );
-EMSCRIPTEN_KEEPALIVE void
+// Returns whether the pointer is over a view that takes text.
+EMSCRIPTEN_KEEPALIVE int
 uiui_canvas_hover(int host, double x, double y, int exited, int modifiers, double time);
 EMSCRIPTEN_KEEPALIVE void uiui_canvas_wheel(
     int host,
@@ -74,6 +77,15 @@ EMSCRIPTEN_KEEPALIVE void uiui_canvas_gesture(
 );
 EMSCRIPTEN_KEEPALIVE int
 uiui_canvas_key(int host, int key, int pressed, int repeats, int modifiers, int first, int second);
+// Room for a string of the page, in UTF-8 and with its terminator, until the next call.
+EMSCRIPTEN_KEEPALIVE char *uiui_canvas_text_buffer(int size);
+// The buffer's text, typed, pasted or finished composing, or being composed with a selection in UTF-16.
+EMSCRIPTEN_KEEPALIVE void uiui_canvas_insert_text(int host);
+EMSCRIPTEN_KEEPALIVE void uiui_canvas_marked_text(int host, int selectionStart, int selectionEnd);
+// Valid until the next call.
+EMSCRIPTEN_KEEPALIVE const char *uiui_canvas_selected_text(int host);
+// The buffer's text answers a request for the clipboard's.
+EMSCRIPTEN_KEEPALIVE void uiui_canvas_pasteboard_text(int request);
 EMSCRIPTEN_KEEPALIVE void uiui_canvas_blur(int host);
 EMSCRIPTEN_KEEPALIVE void uiui_canvas_draws_pointer(int host, int draws);
 EMSCRIPTEN_KEEPALIVE void uiui_canvas_pointer_lock(int host, int locked);
@@ -128,12 +140,24 @@ EM_JS(void, uiui_canvas_install_input, (const char *selectorText, int host), {
     // on again.
     var prefersDrawnPointer = false;
     var drawsPointer = false;
+    var overText = false;
+    var updateCursor = function() {
+        canvas.style.cursor = drawsPointer ? "none" : (overText ? "text" : "");
+    };
+    var hover = function(event, exited) {
+        var point = pointOf(event);
+        var text = !!_uiui_canvas_hover(host, point[0], point[1], exited, modifiers(event), event.timeStamp);
+        if (text != overText) {
+            overText = text;
+            updateCursor();
+        }
+    };
     var setDrawsPointer = function(draws) {
         if (draws == drawsPointer) {
             return;
         }
         drawsPointer = draws;
-        canvas.style.cursor = draws ? "none" : "";
+        updateCursor();
         _uiui_canvas_draws_pointer(host, draws ? 1 : 0);
     };
     var finePointer = function() {
@@ -168,25 +192,138 @@ EM_JS(void, uiui_canvas_install_input, (const char *selectorText, int host), {
     document.addEventListener("pointerlockchange", function() {
         _uiui_canvas_pointer_lock(host, pointerLocked() ? 1 : 0);
     });
+    // An invisible input at the caret takes the text while a responder of the scene does: browsers type,
+    // compose and open their keyboards only for an element of theirs. It holds a space before its caret, or
+    // phones' keyboards would have nothing to erase and send no event for it.
+    var input = document.createElement("input");
+    var filler = " ";
+    var composing = false;
+    var takesText = false;
+    input.setAttribute("autocomplete", "off");
+    input.setAttribute("autocorrect", "off");
+    input.setAttribute("autocapitalize", "none");
+    input.spellcheck = false;
+    input.tabIndex = -1;
+    // Safari zooms into inputs of less than 16 pixels.
+    input.style.cssText = "position:fixed;left:0;top:0;width:1px;height:16px;margin:0;padding:0;border:0;" +
+        "outline:0;opacity:0;font-size:16px;pointer-events:none;caret-color:transparent";
+    document.body.appendChild(input);
+    var resetInput = function() {
+        input.value = filler;
+        input.setSelectionRange(filler.length, filler.length);
+    };
+    var focusInput = function() {
+        if (takesText && document.activeElement !== input) {
+            resetInput();
+            input.focus({preventScroll: true});
+        }
+    };
+    canvas.uiuiSetTextInput = function(active, changed, secure, x, y, height) {
+        var hadFocus = document.activeElement === input;
+        takesText = active;
+        if (!active) {
+            composing = false;
+            if (hadFocus) {
+                canvas.focus({preventScroll: true});
+            }
+            return;
+        }
+        var type = secure ? "password" : "text";
+        if (input.type != type) {
+            input.type = type;
+        }
+        var layout = layoutOf();
+        input.style.left = (layout.left + x / layout.scaleX) + "px";
+        input.style.top = (layout.top + y / layout.scaleY) + "px";
+        input.style.height = (height / layout.scaleY) + "px";
+        if (changed) {
+            composing = false;
+            resetInput();
+            focusInput();
+        }
+    };
+    var writeText = function(text) {
+        // UTF-8 takes at most three bytes for each UTF-16 unit.
+        var size = text.length * 3 + 1;
+        stringToUTF8(text, _uiui_canvas_text_buffer(size), size);
+    };
+    var insertText = function(text) {
+        writeText(text);
+        _uiui_canvas_insert_text(host);
+    };
+    // What phones' keyboards ask for without a key: erasing and Return, as the keys that do the same.
+    var editingKeys = {"deleteContentBackward": [9, 0], "deleteContentForward": [10, 0], "deleteWordBackward": [9, 2],
+        "deleteWordForward": [10, 2], "insertLineBreak": [2, 0], "insertParagraph": [2, 0]};
+    input.addEventListener("beforeinput", function(event) {
+        if (event.isComposing || composing) {
+            return;
+        }
+        event.preventDefault();
+        var editing = editingKeys[event.inputType];
+        if (editing) {
+            _uiui_canvas_key(host, editing[0], 1, 0, editing[1], 0, 0);
+            _uiui_canvas_key(host, editing[0], 0, 0, editing[1], 0, 0);
+        } else if (event.inputType == "insertText" && event.data) {
+            insertText(event.data);
+        }
+    });
+    input.addEventListener("compositionstart", function() {
+        composing = true;
+    });
+    input.addEventListener("input", function() {
+        if (composing) {
+            writeText(input.value.slice(filler.length));
+            _uiui_canvas_marked_text(host, Math.max(0, input.selectionStart - filler.length),
+                Math.max(0, input.selectionEnd - filler.length));
+        }
+    });
+    input.addEventListener("compositionend", function(event) {
+        if (composing) {
+            composing = false;
+            insertText(event.data || "");
+            resetInput();
+        }
+    });
+    var copy = function(event) {
+        var text = UTF8ToString(_uiui_canvas_selected_text(host));
+        event.preventDefault();
+        if (text) {
+            event.clipboardData.setData("text/plain", text);
+            if (event.type == "cut") {
+                insertText("");
+            }
+        }
+    };
+    input.addEventListener("copy", copy);
+    input.addEventListener("cut", copy);
+    input.addEventListener("paste", function(event) {
+        event.preventDefault();
+        var text = event.clipboardData.getData("text/plain");
+        if (text) {
+            insertText(text);
+        }
+    });
     var send = function(event, phase) {
         var point = pointOf(event);
         var pressure = event.pointerType == "mouse" ? 0 : event.pressure;
         _uiui_canvas_pointer(host, phase, event.pointerId, kind(event), point[0], point[1], pressure,
             event.pointerType == "mouse" ? event.buttons : 0, modifiers(event), event.timeStamp);
+        // A browser opens its keyboard only from within the user's own event.
+        if (phase != 1) {
+            focusInput();
+        }
     };
     // A mouse whose button is released hovers again where it is, as a pointer hovers once its touch ends: the
     // pointer interactions ask for their regions there, after the control that ended the touch updated
     // (a segmented control's new selection), without waiting for the mouse to move.
     var resumeHover = function(event) {
-        if (event.pointerType != "mouse") {
-            return;
+        if (event.pointerType == "mouse") {
+            hover(event, 0);
         }
-        var point = pointOf(event);
-        _uiui_canvas_hover(host, point[0], point[1], 0, modifiers(event), event.timeStamp);
     };
     canvas.addEventListener("pointerdown", function(event) {
         event.preventDefault();
-        if (event.pointerType != "touch" && document.activeElement !== canvas) {
+        if (event.pointerType != "touch" && document.activeElement !== canvas && !takesText) {
             canvas.focus({preventScroll: true});
         }
         if (active.has(event.pointerId)) {
@@ -208,8 +345,7 @@ EM_JS(void, uiui_canvas_install_input, (const char *selectorText, int host), {
             return;
         }
         if (event.pointerType == "mouse") {
-            var point = pointOf(event);
-            _uiui_canvas_hover(host, point[0], point[1], 0, modifiers(event), event.timeStamp);
+            hover(event, 0);
         }
     });
     canvas.addEventListener("pointerup", function(event) {
@@ -234,8 +370,7 @@ EM_JS(void, uiui_canvas_install_input, (const char *selectorText, int host), {
     });
     canvas.addEventListener("pointerleave", function(event) {
         if (event.pointerType == "mouse" && !active.has(event.pointerId)) {
-            var point = pointOf(event);
-            _uiui_canvas_hover(host, point[0], point[1], 1, modifiers(event), event.timeStamp);
+            hover(event, 1);
         }
     });
     canvas.addEventListener("contextmenu", function(event) {
@@ -275,10 +410,17 @@ EM_JS(void, uiui_canvas_install_input, (const char *selectorText, int host), {
         event.preventDefault();
     }, {passive: false});
     var keys = {"Escape": 1, "Enter": 2, " ": 3, "Tab": 4, "ArrowLeft": 5, "ArrowRight": 6, "ArrowUp": 7,
-        "ArrowDown": 8, "Backspace": 9, "Delete": 9};
+        "ArrowDown": 8, "Backspace": 9, "Delete": 10, "Home": 11, "End": 12};
     var key = function(event, pressed) {
         var target = event.target;
-        if (target && (target.tagName == "INPUT" || target.tagName == "SELECT" || target.tagName == "TEXTAREA" ||
+        if (target === input) {
+            // An input method's keys are its own, and the browser turns these shortcuts into the clipboard's
+            // events, the only ones it lets read the clipboard without asking.
+            var shortcut = (event.ctrlKey || event.metaKey) && !event.altKey ? event.key.toLowerCase() : "";
+            if (event.isComposing || event.keyCode == 229 || shortcut == "c" || shortcut == "x" || shortcut == "v") {
+                return;
+            }
+        } else if (target && (target.tagName == "INPUT" || target.tagName == "SELECT" || target.tagName == "TEXTAREA" ||
             target.isContentEditable)) {
             return;
         }
@@ -316,6 +458,39 @@ EM_JS(void, uiui_canvas_install_input, (const char *selectorText, int host), {
         }
     }
     document.addEventListener("visibilitychange", invalidateLayout);
+});
+
+// The scene's text input: whether a responder takes text, whether it is another one than before, whether the
+// text is secret, and where its caret is.
+EM_JS(void, uiui_canvas_set_text_input,
+    (const char *selectorText, int active, int changed, int secure, double x, double y, double height), {
+    var canvas = document.querySelector(UTF8ToString(selectorText));
+    if (canvas && canvas.uiuiSetTextInput) {
+        canvas.uiuiSetTextInput(active != 0, changed != 0, secure != 0, x, y, height);
+    }
+});
+
+// The page's clipboard, which browsers offer only to secure pages and may ask the user about.
+EM_JS(int, uiui_canvas_has_clipboard, (), {
+    return typeof navigator == "object" && navigator.clipboard && navigator.clipboard.readText ? 1 : 0;
+});
+
+EM_JS(void, uiui_canvas_write_clipboard, (const char *text), {
+    navigator.clipboard.writeText(UTF8ToString(text)).catch(function(error) {
+        console.warn("UiUi cannot write the clipboard: " + error);
+    });
+});
+
+EM_JS(void, uiui_canvas_read_clipboard, (int request), {
+    var answer = function(text) {
+        var size = text.length * 3 + 1;
+        stringToUTF8(text, _uiui_canvas_text_buffer(size), size);
+        _uiui_canvas_pasteboard_text(request);
+    };
+    navigator.clipboard.readText().then(answer, function(error) {
+        console.warn("UiUi cannot read the clipboard: " + error);
+        answer("");
+    });
 });
 
 EM_JS(int, uiui_canvas_frame_log_enabled, (), {
@@ -451,6 +626,18 @@ std::vector<CanvasHost::State *> &hostStates() {
     return value;
 }
 
+// Who asked for the clipboard's text, by request.
+std::vector<Pasteboard::Completion> &pasteboardRequests() {
+    static std::vector<Pasteboard::Completion> value;
+    return value;
+}
+
+// The page's string of uiui_canvas_text_buffer.
+std::string &pageText() {
+    static std::string value;
+    return value;
+}
+
 void appendUTF8(std::string &out, char32_t code) {
     if (code < 0x80) {
         out.push_back(static_cast<char>(code));
@@ -508,6 +695,11 @@ struct CanvasHost::State {
     std::shared_ptr<Window> contentWindow;
     std::shared_ptr<Window> homeIndicatorWindow;
     std::shared_ptr<HomeGrabberView> homeGrabberView;
+    // The scene's text input the page was last told of.
+    std::weak_ptr<TextInput> textInput;
+    ipr::Rect textInputCaret;
+    bool textInputActive = false;
+    bool textInputSecure = false;
     std::shared_ptr<View> root;
 #if defined(UIUI_WEB_WEBGL)
     std::shared_ptr<ipr::webgl::Device> device;
@@ -839,6 +1031,32 @@ struct CanvasHost::State {
         } catch (const std::exception &error) {
             std::fprintf(stderr, "UiUi event dispatch failed: %s\n", error.what());
         }
+        updateTextInput();
+    }
+
+    // Tells the page which responder takes text and where its caret is. After every event, as the page may
+    // open its keyboard only within one, and after layout, which moves the caret.
+    void updateTextInput() {
+        const auto input = windowScene->textInput();
+        const bool changed = textInput.lock() != input || textInputActive != (input != nullptr);
+        const bool secure = input && input->isSecureTextEntry();
+        const ipr::Rect caret = input ? input->caretRect() : ipr::Rect{};
+        if (!changed && secure == textInputSecure && caret == textInputCaret) {
+            return;
+        }
+        textInput = input;
+        textInputActive = input != nullptr;
+        textInputSecure = secure;
+        textInputCaret = caret;
+        uiui_canvas_set_text_input(
+            selector.c_str(),
+            input ? 1 : 0,
+            changed ? 1 : 0,
+            secure ? 1 : 0,
+            caret.origin.x,
+            caret.origin.y,
+            caret.size.height
+        );
     }
 
     // Pumps WebGPU adapter, device and asynchronous pipeline callbacks on a short timer during
@@ -947,6 +1165,7 @@ struct CanvasHost::State {
                     window->layoutIfNeeded();
                 }
             }
+            updateTextInput();
             const double t2 = frameLog ? emscripten_get_now() : 0;
             if (renderer->needsRedraw()) {
                 renderer->renderIfNeeded();
@@ -1214,6 +1433,16 @@ std::shared_ptr<CanvasHost> CanvasHost::start(
     state.windowScene->setDrawnPointerRequestHandler([pointerOwner](bool prefers) {
         uiui_canvas_request_drawn_pointer(pointerOwner->selector.c_str(), prefers ? 1 : 0);
     });
+    if (uiui_canvas_has_clipboard()) {
+        Pasteboard::general().setSystem(
+            [](const std::string &text) { uiui_canvas_write_clipboard(text.c_str()); },
+            [](Pasteboard::Completion completion) {
+                auto &requests = pasteboardRequests();
+                requests.push_back(std::move(completion));
+                uiui_canvas_read_clipboard(static_cast<int>(requests.size()) - 1);
+            }
+        );
+    }
     State *grabberOwner = &state;
     state.windowScene->setHomeIndicatorAutoHiddenHandler([grabberOwner] {
         if (grabberOwner->homeGrabberView) {
@@ -1391,15 +1620,18 @@ void uiui_canvas_pointer(
     );
 }
 
-void uiui_canvas_hover(int host, double x, double y, int exited, int modifiers, double time) {
+int uiui_canvas_hover(int host, double x, double y, int exited, int modifiers, double time) {
+    bool overText = false;
     if (auto *state = readyHostState(host)) {
         const double timestamp = state->eventTime(time);
         state->dispatch([&] {
             state->windowScene->dispatchHover(
                 {{x, y}, exited != 0, static_cast<uint32_t>(modifiers), timestamp}
             );
+            overText = exited == 0 && state->windowScene->hasTextInputAt({x, y});
         });
     }
+    return overText ? 1 : 0;
 }
 
 void uiui_canvas_wheel(
@@ -1434,8 +1666,8 @@ int uiui_canvas_key(int host, int key, int pressed, int repeats, int modifiers, 
     if (!state) {
         return 0;
     }
-    const auto value = key >= 0 && key <= static_cast<int>(uiui::Key::Delete) ? static_cast<uiui::Key>(key)
-                                                                              : uiui::Key::Unknown;
+    const auto value = key >= 0 && key <= static_cast<int>(uiui::Key::End) ? static_cast<uiui::Key>(key)
+                                                                           : uiui::Key::Unknown;
     if (value == uiui::Key::Escape && pressed) {
         state->cancelInput();
     }
@@ -1450,6 +1682,56 @@ int uiui_canvas_key(int host, int key, int pressed, int repeats, int modifiers, 
         );
     });
     return handled ? 1 : 0;
+}
+
+char *uiui_canvas_text_buffer(int size) {
+    auto &text = uiui::pageText();
+    text.assign(static_cast<size_t>(std::max(size, 1)), '\0');
+    return text.data();
+}
+
+void uiui_canvas_insert_text(int host) {
+    if (auto *state = readyHostState(host)) {
+        if (const auto input = state->windowScene->textInput()) {
+            state->dispatch([&] { input->insertText(uiui::pageText().c_str()); });
+        }
+    }
+}
+
+void uiui_canvas_marked_text(int host, int selectionStart, int selectionEnd) {
+    if (auto *state = readyHostState(host)) {
+        if (const auto input = state->windowScene->textInput()) {
+            const auto start = static_cast<size_t>(std::max(selectionStart, 0));
+            const auto end = std::max(start, static_cast<size_t>(std::max(selectionEnd, 0)));
+            state->dispatch([&] { input->setMarkedText(uiui::pageText().c_str(), {start, end - start}); });
+        }
+    }
+}
+
+const char *uiui_canvas_selected_text(int host) {
+    static std::string text;
+    const auto *state = readyHostState(host);
+    const auto input = state ? state->windowScene->textInput() : nullptr;
+    text = input ? input->selectedText() : std::string();
+    return text.c_str();
+}
+
+void uiui_canvas_pasteboard_text(int request) {
+    auto &requests = uiui::pasteboardRequests();
+    if (request < 0 || static_cast<size_t>(request) >= requests.size()) {
+        return;
+    }
+    const auto completion = std::exchange(requests[static_cast<size_t>(request)], {});
+    if (std::none_of(requests.begin(), requests.end(), [](const auto &entry) { return entry != nullptr; })) {
+        requests.clear();
+    }
+    if (completion) {
+        completion(uiui::pageText().c_str());
+    }
+    // The text changed outside an event of the canvas.
+    for (size_t host = 0; host < uiui::hostStates().size(); ++host) {
+        hostState(static_cast<int>(host));
+    }
 }
 
 void uiui_canvas_blur(int host) {

@@ -12,6 +12,7 @@
 #include "UiUi/Events/Timer/Timer.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Views/Switch/Switch.h"
+#include "UiUi/Views/TextField/TextField.h"
 #include "Vulkan/Device.h"
 #include <SDL3/SDL.h>
 #include <cmath>
@@ -67,6 +68,7 @@ struct Scene {
     std::shared_ptr<Switch> control = std::make_shared<Switch>();
     std::shared_ptr<ScrollView> scroll = std::make_shared<ScrollView>();
     std::shared_ptr<KeyView> keys = std::make_shared<KeyView>();
+    std::shared_ptr<TextField> field = std::make_shared<TextField>();
 
     // An event of the window, whose location SDL gives in the window's units.
     SDL_Event event(SDL_EventType type) const {
@@ -102,6 +104,21 @@ struct Scene {
         SDL_PushEvent(&value);
     }
 
+    // `text` outlives the event.
+    void typed(const char *text) const {
+        auto value = event(SDL_EVENT_TEXT_INPUT);
+        value.text.text = text;
+        SDL_PushEvent(&value);
+    }
+
+    void composing(const char *text, Sint32 start, Sint32 length) const {
+        auto value = event(SDL_EVENT_TEXT_EDITING);
+        value.edit.text = text;
+        value.edit.start = start;
+        value.edit.length = length;
+        SDL_PushEvent(&value);
+    }
+
     void key(SDL_Scancode code, SDL_Keymod modifiers) const {
         auto value = event(SDL_EVENT_KEY_DOWN);
         value.key.scancode = code;
@@ -129,6 +146,8 @@ int main() {
         view->addSubview(scene.control);
         view->addSubview(scene.scroll);
         view->addSubview(scene.keys);
+        scene.field->setFrame({240, 20, 140, 34});
+        view->addSubview(scene.field);
         return scene.controller;
     });
     if (!scene.host) {
@@ -213,6 +232,39 @@ int main() {
                 "Control+Left was not reported"
             );
         }
+        expect(!SDL_TextInputActive(scene.host->window()), "Text input is on without a field");
+        scene.button(true, 300, 37);
+        scene.button(false, 300, 37);
+    });
+    settle();
+    steps.push_back([&] {
+        expect(SDL_TextInputActive(scene.host->window()), "A focused field did not turn text input on");
+        scene.typed("a\u00F1");
+        scene.composing("\U0001F600xy", 1, 1);
+    });
+    steps.push_back([] {});
+    steps.push_back([&] {
+        expect(scene.field->text() == "a\u00F1\U0001F600xy", "The composition does not show");
+        expect(scene.field->selectedTextRange() == TextRange{4, 1}, "The composition's selection is wrong");
+        SDL_Rect area{};
+        SDL_GetTextInputArea(scene.host->window(), &area, nullptr);
+        expect(
+            area.x > 250 && area.y >= 20 && area.y < 54, "The input method does not know the caret's place"
+        );
+        scene.typed("b");
+        scene.key(SDL_SCANCODE_A, SDL_KMOD_LCTRL);
+        scene.key(SDL_SCANCODE_X, SDL_KMOD_LCTRL);
+        scene.key(SDL_SCANCODE_V, SDL_KMOD_LCTRL);
+        scene.key(SDL_SCANCODE_V, SDL_KMOD_LCTRL);
+    });
+    steps.push_back([] {});
+    steps.push_back([&] {
+        expect(scene.field->text() == "a\u00F1ba\u00F1b", "Cut and paste failed: " + scene.field->text());
+        scene.field->resignFirstResponder();
+    });
+    steps.push_back([] {});
+    steps.push_back([&] {
+        expect(!SDL_TextInputActive(scene.host->window()), "Text input stayed on");
         SDL_SetWindowSize(scene.host->window(), 900, 500);
     });
     steps.push_back([] {});
