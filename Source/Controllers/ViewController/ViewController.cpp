@@ -715,4 +715,16 @@ void ViewController::updateHierarchyAppearance(bool visible) {
         presented_->updateHierarchyAppearance(visible);
     }
 }
+
+void ViewController::addKeyCommand(KeyCommand command) {
+    keyCommands_.push_back(std::move(command));
+}
+
+void ViewController::removeAllKeyCommands() {
+    keyCommands_.clear();
+}
+
+std::vector<KeyCommand> ViewController::keyCommands() const {
+    return keyCommands_;
+}
 } // namespace uiui

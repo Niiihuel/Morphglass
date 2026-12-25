@@ -4,6 +4,7 @@
 //
 
 #include "Source/Text/TextEditing/TextEditor.h"
+#include "Source/Text/TextEditing/TextSearch.h"
 #include <algorithm>
 #include <cstdint>
 #include <utility>
@@ -28,8 +29,8 @@ bool isSpace(char16_t unit) {
 bool isApostrophe(char16_t unit) {
     return unit == '\'' || unit == 0x2019;
 }
+} // namespace
 
-// Letters, digits and the underscore, and everything beyond Latin punctuation.
 // shortcut: text written without spaces (Chinese, Japanese, Thai) counts as one word until punctuation; ask
 // the platform's segmenter through Typeset when TextView needs better.
 bool isWordUnit(char16_t unit) {
@@ -45,7 +46,6 @@ bool isWordUnit(char16_t unit) {
     return !isSpace(unit) && !latinPunctuation && unit != 0xD7 && unit != 0xF7 && !generalPunctuation &&
            !wideASCIIPunctuation && !cjkPunctuation;
 }
-} // namespace
 
 std::u16string utf16FromUTF8(std::string_view text) {
     std::u16string result;
@@ -107,6 +107,8 @@ void TextEditor::setText(std::u16string text) {
     text_ = std::move(text);
     anchor_ = head_ = text_.size();
     marked_.reset();
+    edit_.reset();
+    undo_->removeAllActions();
 }
 
 TextRange TextEditor::selection() const {
@@ -117,9 +119,68 @@ void TextEditor::select(size_t anchor, size_t head) {
     anchor_ = std::min(anchor, text_.size());
     head_ = std::min(head, text_.size());
     marked_.reset();
+    edit_.reset();
+}
+
+void TextEditor::remember(TextRange range, std::u16string_view text) {
+    const std::u16string_view removed(text_.data() + range.location, range.length);
+    if (edit_) {
+        const size_t end = edit_->location + edit_->inserted.size();
+        // A composition changes what it has inserted.
+        if (marked_ && range.location >= edit_->location && range.end() <= end) {
+            edit_->inserted.replace(range.location - edit_->location, range.length, text);
+            return;
+        }
+        const bool endsLine = edit_->inserted.ends_with(u'\n');
+        if (range.length == 0 && range.location == end && !edit_->inserted.empty() && !endsLine) {
+            edit_->inserted.append(text);
+            return;
+        }
+        if (text.empty() && edit_->inserted.empty()) {
+            if (range.end() == edit_->location) {
+                edit_->removed.insert(0, removed);
+                edit_->location = range.location;
+                return;
+            }
+            if (range.location == edit_->location) {
+                edit_->removed.append(removed);
+                return;
+            }
+        }
+    }
+    if (removed.empty() && text.empty()) {
+        return;
+    }
+    edit_ =
+        std::make_shared<Edit>(range.location, std::u16string(removed), std::u16string(text), anchor_, head_);
+    registerEdit(edit_, true);
+}
+
+void TextEditor::registerEdit(const std::shared_ptr<Edit> &edit, bool undoes) {
+    undo_->registerUndo([this, edit, undoes, alive = std::weak_ptr(alive_)] {
+        if (!alive.expired()) {
+            apply(edit, undoes);
+        }
+    });
+}
+
+void TextEditor::apply(const std::shared_ptr<Edit> &edit, bool undoes) {
+    const auto &from = undoes ? edit->inserted : edit->removed;
+    const auto &to = undoes ? edit->removed : edit->inserted;
+    text_.replace(edit->location, from.size(), to);
+    // Undoing brings the selection back too.
+    anchor_ = undoes ? edit->anchor : edit->location + to.size();
+    head_ = undoes ? edit->head : anchor_;
+    marked_.reset();
+    edit_.reset();
+    registerEdit(edit, !undoes);
+    if (didUndo) {
+        didUndo();
+    }
 }
 
 void TextEditor::replace(TextRange range, std::u16string_view text) {
+    remember(range, text);
     text_.replace(range.location, range.length, text);
     anchor_ = head_ = range.location + text.size();
     marked_.reset();

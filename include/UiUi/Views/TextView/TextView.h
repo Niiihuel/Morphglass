@@ -22,6 +22,9 @@ template <class Input> class TextEditMenu;
 } // namespace detail
 
 // Set as the scroll view's delegate to also observe user edits.
+class FindInteraction;
+class Label;
+
 class TextViewDelegate : public ScrollViewDelegate {
     public:
     virtual void textViewDidBeginEditing(TextView &) {}
@@ -86,6 +89,26 @@ class TextView : public ScrollView, public TextInput {
     void setSelectedTextRange(TextRange range);
     void scrollRangeToVisible(TextRange range);
 
+    // The user can undo it.
+    void replaceRange(TextRange range, std::string_view text);
+
+    // Marks ranges, which must be in order, behind the text, and lifts one of them over it. A change of the
+    // text removes them.
+    void setHighlightedRanges(std::vector<TextRange> ranges, std::optional<size_t> lifted = {});
+
+    // Ctrl+F or Command+F and findInteraction() search the text. Off by default.
+    bool isFindInteractionEnabled() const {
+        return find_ != nullptr;
+    }
+
+    void setFindInteractionEnabled(bool enabled);
+
+    const std::shared_ptr<FindInteraction> &findInteraction() const {
+        return find_;
+    }
+
+    std::vector<KeyCommand> keyCommands() const override;
+
     ipr::Size sizeThatFits(ipr::Size size) const override;
 
     void insertText(std::string_view text) override;
@@ -102,6 +125,7 @@ class TextView : public ScrollView, public TextInput {
 
     bool canBecomeFirstResponder() const override;
     bool handleKeyEvent(const KeyEvent &event) override;
+    std::shared_ptr<UndoManager> undoManager() override;
     bool canPerformAction(std::string_view action, const std::shared_ptr<Responder> &sender) const override;
     void performAction(
         std::string_view action, const std::shared_ptr<Responder> &sender, const Event *event
@@ -133,7 +157,9 @@ class TextView : public ScrollView, public TextInput {
     size_t lineEnd(size_t line) const;
     ipr::Rect caretAt(size_t offset, std::optional<size_t> line = {}) const;
     size_t offsetAt(ipr::Point point) const;
+    std::vector<ipr::Rect> visibleRects(TextRange range) const;
     void drawRange(TextRange range, bool marked);
+    void drawHighlights();
     void revealRange(TextRange range);
 
     std::unique_ptr<detail::TextEditor> editor_;
@@ -143,6 +169,12 @@ class TextView : public ScrollView, public TextInput {
     std::shared_ptr<View> caret_;
     std::vector<std::shared_ptr<View>> selectionRects_;
     std::vector<std::shared_ptr<View>> markedRects_;
+    std::vector<std::shared_ptr<View>> highlightRects_;
+    std::vector<TextRange> highlights_;
+    std::optional<size_t> lifted_;
+    std::vector<std::shared_ptr<Label>> liftedViews_;
+    bool lifts_ = false;
+    std::shared_ptr<FindInteraction> find_;
     std::shared_ptr<Timer> blinkTimer_;
     mutable std::shared_ptr<const StringLayout> layout_;
     mutable double layoutWidth_ = -1;

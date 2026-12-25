@@ -6,7 +6,9 @@
 #pragma once
 
 #include "UiUi/Text/TextInput/TextInput.h"
+#include "UiUi/Events/UndoManager/UndoManager.h"
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -28,11 +30,18 @@ class TextEditor final {
     // a flag is one. The view answers it from its layout; by default only surrogate pairs hold together.
     std::function<bool(size_t)> isBoundary;
 
+    // Called after an edit is undone or redone.
+    std::function<void()> didUndo;
+
+    const std::shared_ptr<UndoManager> &undoManager() const {
+        return undo_;
+    }
+
     const std::u16string &text() const {
         return text_;
     }
 
-    // The caret goes to the end.
+    // The caret goes to the end. The edits before it are forgotten.
     void setText(std::u16string text);
 
     size_t anchor() const {
@@ -77,9 +86,28 @@ class TextEditor final {
 
     void replace(TextRange range, std::u16string_view text);
 
+    // What was typed, erased or composed without a pause is one edit.
+    struct Edit {
+        size_t location = 0;
+        std::u16string removed;
+        std::u16string inserted;
+        size_t anchor = 0;
+        size_t head = 0;
+    };
+
+    void remember(TextRange range, std::u16string_view text);
+
+    void registerEdit(const std::shared_ptr<Edit> &edit, bool undoes);
+
+    void apply(const std::shared_ptr<Edit> &edit, bool undoes);
+
     std::u16string text_;
     size_t anchor_ = 0;
     size_t head_ = 0;
     std::optional<TextRange> marked_;
+    std::shared_ptr<UndoManager> undo_ = std::make_shared<UndoManager>();
+    std::shared_ptr<Edit> edit_;
+    // The undo manager may outlive the text.
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 } // namespace uiui::detail

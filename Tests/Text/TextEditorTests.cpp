@@ -106,12 +106,65 @@ void testComposition() {
 }
 } // namespace
 
+void testUndo() {
+    auto editor = editorWith(u"one");
+    const auto &undo = *editor.undoManager();
+    expect(!undo.canUndo(), "Setting the text can be undone");
+    editor.insert(u" ");
+    editor.insert(u"t");
+    editor.insert(u"wo");
+    editor.undoManager()->undo();
+    expect(editor.text() == u"one" && editor.head() == 3, "What was typed together was not undone at once");
+    expect(!undo.canUndo() && undo.canRedo(), "The undone edit cannot be redone");
+    editor.undoManager()->redo();
+    expect(editor.text() == u"one two" && editor.head() == 7, "The edit was not done again");
+    editor.erase(-1, Unit::Character);
+    editor.erase(-1, Unit::Character);
+    editor.undoManager()->undo();
+    expect(editor.text() == u"one two" && editor.head() == 7, "What was erased did not come back at once");
+
+    editor.select(0, 3);
+    editor.insert(u"1");
+    expect(!undo.canRedo(), "A new edit left something to redo");
+    editor.undoManager()->undo();
+    expect(
+        editor.text() == u"one two" && editor.anchor() == 0 && editor.head() == 3,
+        "The replaced selection did not come back"
+    );
+    editor.undoManager()->undo();
+    expect(editor.text() == u"one", "The edit before it was lost");
+
+    // Moving the caret, and a new line, begin another edit.
+    editor.setText(u"");
+    editor.insert(u"a");
+    editor.insert(u"\n");
+    editor.insert(u"b");
+    editor.undoManager()->undo();
+    expect(editor.text() == u"a\n", "The line was undone with the one before");
+    editor.select(0, 0);
+    editor.insert(u"c");
+    editor.undoManager()->undo();
+    expect(editor.text() == u"a\n", "What was typed elsewhere was joined");
+
+    // A composition is one edit, whatever it went through.
+    editor.setText(u"x");
+    editor.setMarkedText(u"k", {1, 0});
+    editor.setMarkedText(u"ka", {2, 0});
+    editor.insert(u"\u304B");
+    expect(editor.text() == u"x\u304B", "The composition was not committed");
+    editor.undoManager()->undo();
+    expect(editor.text() == u"x" && !undo.canUndo(), "The composition was undone in steps");
+    editor.undoManager()->redo();
+    expect(editor.text() == u"x\u304B", "The composition was not done again");
+}
+
 int main() {
     testConversion();
     testInsertAndErase();
     testMovement();
     testCharacters();
     testComposition();
+    testUndo();
     if (failures == 0) {
         std::cout << "Text editor tests passed\n";
     }

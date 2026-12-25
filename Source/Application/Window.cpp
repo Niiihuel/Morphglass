@@ -7,6 +7,7 @@
 #include "UiUi/Application/WindowScene.h"
 #include "UiUi/Controllers/ViewController.h"
 #include "UiUi/Controllers/Presentation/PresentationController.h"
+#include "UiUi/Events/UndoManager/UndoManager.h"
 #include "UiUi/Events/EventDispatcher.h"
 #include "UiUi/Text/TextInput/TextInput.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
@@ -26,6 +27,13 @@ Window::~Window() = default;
 
 std::shared_ptr<Window> Window::window() const {
     return std::static_pointer_cast<Window>(std::const_pointer_cast<View>(shared_from_this()));
+}
+
+std::shared_ptr<UndoManager> Window::undoManager() {
+    if (!undoManager_) {
+        undoManager_ = std::make_shared<UndoManager>();
+    }
+    return undoManager_;
 }
 
 std::shared_ptr<Responder> Window::nextResponder() const {

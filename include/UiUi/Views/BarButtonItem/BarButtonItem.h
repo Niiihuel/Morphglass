@@ -4,10 +4,12 @@
 //
 
 #pragma once
+#include "UiUi/Events/KeyCommand/KeyCommand.h"
 #include "UiUi/Views/View/View.h"
 #include "UiUi/Images/Image.h"
 #include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Menus/Menu/Menu.h"
+#include <optional>
 #include <functional>
 #include <string>
 
@@ -86,6 +88,13 @@ class BarButtonItem : public std::enable_shared_from_this<BarButtonItem> {
 
     void setMenu(std::shared_ptr<Menu> menu);
 
+    // The key that does what a tap would, while the item is in a bar of the screen in front.
+    const std::optional<KeyCommand> &keyboardShortcut() const {
+        return keyboardShortcut_;
+    }
+
+    void setKeyboardShortcut(std::optional<KeyCommand> command);
+
     // A copy of the action. A non-system item adopts its nonempty title and its image.
     std::shared_ptr<uiui::Action> primaryAction() const {
         return primaryAction_;
@@ -152,6 +161,7 @@ class BarButtonItem : public std::enable_shared_from_this<BarButtonItem> {
 
     void updateForAutomaticSelection();
 
+    std::optional<KeyCommand> keyboardShortcut_;
     std::shared_ptr<Menu> menu_;
     std::shared_ptr<uiui::Action> primaryAction_;
     MenuElementOrder preferredMenuElementOrder_ = MenuElementOrder::Automatic;

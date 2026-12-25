@@ -33,7 +33,8 @@ constexpr double defaultSheetStiffness = 1000.0;
 constexpr double sheetTransitionDuration = 0.5;
 
 double sheetSpringResponse() {
-    static const double response = 2.0 * std::numbers::pi / std::sqrt(defaultSheetStiffness / defaultSheetMass);
+    static const double response =
+        2.0 * std::numbers::pi / std::sqrt(defaultSheetStiffness / defaultSheetMass);
     return response;
 }
 
@@ -733,6 +734,14 @@ void SheetPresentationController::removeDimmingViews() {
     }
 }
 
+bool SheetPresentationController::dismissForEscape() {
+    const auto presenting = presentingViewController();
+    if (presenting && shouldDismiss()) {
+        presenting->dismiss(true);
+    }
+    return true;
+}
+
 bool SheetPresentationController::shouldDismiss() {
     // Disallowed while modal in presentation; otherwise defer to the delegate (default true).
     const auto presented = presentedViewController();
@@ -921,8 +930,7 @@ bool SheetPresentationController::advanceSettle(double timestamp) {
             change.elapsed += std::max(0.0, timestamp - change.timestamp);
         }
         change.timestamp = timestamp;
-        const bool finished =
-            change.elapsed >= detail::sheet::sheetSpring().settlingDuration(1, 0, 0.001);
+        const bool finished = change.elapsed >= detail::sheet::sheetSpring().settlingDuration(1, 0, 0.001);
         applyLayout();
         if (finished) {
             state.change.reset();

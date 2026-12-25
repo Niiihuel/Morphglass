@@ -48,6 +48,12 @@ class PresentationController : public std::enable_shared_from_this<PresentationC
 
     virtual void dismissalTransitionDidEnd(bool completed) {}
 
+    // Escape was pressed while it is in front, which means what a tap outside does. False when that is
+    // nothing.
+    virtual bool dismissForEscape() {
+        return false;
+    }
+
     virtual void containerViewWillLayoutSubviews() {}
 
     virtual void containerViewDidLayoutSubviews() {}

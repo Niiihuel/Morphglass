@@ -99,6 +99,11 @@ void BarButtonItem::performActionWithSender(const std::shared_ptr<Responder> &se
     }
 }
 
+void BarButtonItem::setKeyboardShortcut(std::optional<KeyCommand> command) {
+    keyboardShortcut_ = std::move(command);
+    invalidate();
+}
+
 void BarButtonItem::setMenu(std::shared_ptr<Menu> menu) {
     if (menu_ == menu) {
         return;

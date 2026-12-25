@@ -308,9 +308,13 @@ void ViewController::presentFrom(
                 popover && popover->adaptsToSheet() &&
                 !std::dynamic_pointer_cast<AlertController>(controller) &&
                 traitCollection().horizontalSizeClass == UserInterfaceSizeClass::Compact) {
-                presentation = std::make_shared<SheetPresentationController>(
+                auto sheet = std::make_shared<SheetPresentationController>(
                     controller, presenter, PresentationStyle::PageSheet
                 );
+                if (const auto &configure = popover->sheetConfiguration()) {
+                    configure(*sheet);
+                }
+                presentation = std::move(sheet);
             }
             presentation->presenting_ = presenter;
             controller->temporaryPresentation_.reset();

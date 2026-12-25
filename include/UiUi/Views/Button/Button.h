@@ -151,6 +151,11 @@ class Button : public Control {
         return menu_;
     }
 
+    // The menu whose keyboard shortcuts work while it is closed.
+    virtual std::shared_ptr<Menu> menuForShortcuts() const {
+        return menu_;
+    }
+
     void setShowsMenuAsPrimaryAction(bool shows);
 
     bool showsMenuAsPrimaryAction() const {

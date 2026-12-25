@@ -505,7 +505,8 @@ double ContextMenuView::actionsViewWidth() const {
     // content margin on each side; the Glass accessibilityMenuMaximumWidthProvider gives the same for the
     // screen, and the smaller wins.
     if (!isAccessibilityCategory(traitCollection().preferredContentSizeCategory)) {
-        return metrics::defaultMenuWidth;
+        const double needed = lists_.empty() ? 0 : lists_.front().list->widthForShortcuts();
+        return std::clamp(needed, metrics::defaultMenuWidth, metrics::maximumMenuWidth);
     }
     const auto size = bounds().size;
     const auto safe = safeAreaInsets();
@@ -822,9 +823,7 @@ void ContextMenuView::present(bool animated) {
                     : (hasPreviewContent_ ? MorphingPlatterView::shadowMaxOpacity : 0.0)
             );
             previewShadowChannel_.setVelocity(animated && hasPreviewContent_ ? handoff.shadowVelocity : 0);
-            previewShadowChannel_.setTarget(
-                hasPreviewContent_ ? MorphingPlatterView::shadowMaxOpacity : 0.0
-            );
+            previewShadowChannel_.setTarget(hasPreviewContent_ ? MorphingPlatterView::shadowMaxOpacity : 0.0);
             previewRadiusChannel_.snap(
                 animated && hasPreviewContent_ ? handoff.radiusProgress : (hasPreviewContent_ ? 1.0 : 0.0)
             );
@@ -1014,9 +1013,7 @@ bool ContextMenuView::resumePresentation(std::shared_ptr<Menu> menu) {
         previewTransition_.setTarget(1);
         if (previewPlatter_) {
             previewScaleChannel_.setTarget(previewScale_);
-            previewShadowChannel_.setTarget(
-                hasPreviewContent_ ? MorphingPlatterView::shadowMaxOpacity : 0.0
-            );
+            previewShadowChannel_.setTarget(hasPreviewContent_ ? MorphingPlatterView::shadowMaxOpacity : 0.0);
             previewRadiusChannel_.setTarget(hasPreviewContent_ ? 1.0 : 0.0);
         }
         if (flocker_) {
@@ -1238,9 +1235,9 @@ void ContextMenuView::updateMorphGlass() {
     const auto shapes = morph_.shapes();
     glass->setGaussianRadius(morph_.unionGaussianRadius());
     glass->setShapes({{shapes[0].rect, shapes[0].cornerRadius}, {shapes[1].rect, shapes[1].cornerRadius}});
-    glass->setResolvedGlass(clampedOpacities(
-        glass::ResolvedGlass::interpolated(menuGlass_, sourceGlass_, glassMaterial_.value())
-    ));
+    glass->setResolvedGlass(
+        clampedOpacities(glass::ResolvedGlass::interpolated(menuGlass_, sourceGlass_, glassMaterial_.value()))
+    );
 }
 
 bool ContextMenuView::advanceAnimations(double timestamp) {

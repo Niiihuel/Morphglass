@@ -7,6 +7,7 @@
 
 #include "UiUi/Controllers/Presentation/PresentationController.h"
 #include "UiUi/Views/View/EdgeInsets.h"
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -18,6 +19,8 @@ class TransitionAnimator;
 } // namespace detail::popover
 
 // Where a popover points: Up is a popover below its source.
+class SheetPresentationController;
+
 enum class PopoverArrowDirection : unsigned { None = 0, Up = 1, Down = 2, Left = 4, Right = 8, Any = 15 };
 
 constexpr PopoverArrowDirection operator|(PopoverArrowDirection a, PopoverArrowDirection b) {
@@ -85,6 +88,15 @@ class PopoverPresentationController final : public PresentationController {
         adaptsToSheet_ = adapts;
     }
 
+    // Prepares the sheet it becomes, such as its detents, before it is presented.
+    void setSheetConfiguration(std::function<void(SheetPresentationController &)> configuration) {
+        sheetConfiguration_ = std::move(configuration);
+    }
+
+    const std::function<void(SheetPresentationController &)> &sheetConfiguration() const {
+        return sheetConfiguration_;
+    }
+
     void setDelegate(const std::shared_ptr<Delegate> &delegate) {
         delegate_ = delegate;
     }
@@ -92,6 +104,8 @@ class PopoverPresentationController final : public PresentationController {
     std::shared_ptr<Delegate> delegate() const {
         return delegate_.lock();
     }
+
+    bool dismissForEscape() override;
 
     std::shared_ptr<View> presentedView() const override;
 
@@ -136,6 +150,7 @@ class PopoverPresentationController final : public PresentationController {
     PopoverArrowDirection permitted_ = PopoverArrowDirection::Any;
     EdgeInsets margins_{10, 10, 10, 10};
     bool adaptsToSheet_ = true;
+    std::function<void(SheetPresentationController &)> sheetConfiguration_;
     std::weak_ptr<Delegate> delegate_;
     mutable std::shared_ptr<detail::popover::PopoverView> view_;
     double progress_ = 1;

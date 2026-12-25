@@ -134,7 +134,10 @@ class TextField : public Control, public TextInput {
 
     bool handleKeyEvent(const KeyEvent &event) override;
 
-    // "cut", "copy", "paste" and "selectAll".
+    // Of what is typed in it. Setting its text forgets it.
+    std::shared_ptr<UndoManager> undoManager() override;
+
+    // "cut", "copy", "paste", "selectAll", "undo" and "redo".
     bool canPerformAction(std::string_view action, const std::shared_ptr<Responder> &sender) const override;
 
     void performAction(

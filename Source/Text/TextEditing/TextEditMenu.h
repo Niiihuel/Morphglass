@@ -126,10 +126,13 @@ inline bool handleEditingShortcut(Responder &responder, const KeyEvent &event) {
         key = static_cast<char>(key + 32);
     }
     static constexpr std::pair<char, std::string_view> shortcuts[] = {
-        {'a', "selectAll"}, {'c', "copy"}, {'v', "paste"}, {'x', "cut"}
+        {'a', "selectAll"}, {'c', "copy"}, {'v', "paste"}, {'x', "cut"}, {'y', "redo"}, {'z', "undo"}
     };
-    for (const auto &[character, action] : shortcuts) {
+    for (auto [character, action] : shortcuts) {
         if (key == character) {
+            if (key == 'z' && (event.modifiers & Shift)) {
+                action = "redo";
+            }
             if (responder.canPerformAction(action, nullptr)) {
                 responder.performAction(action, nullptr, nullptr);
             }
@@ -141,13 +144,18 @@ inline bool handleEditingShortcut(Responder &responder, const KeyEvent &event) {
 
 template <class Input>
 bool performEditingAction(Input &input, std::string_view action, const std::shared_ptr<Responder> &sender) {
-    if (action != "copy" && action != "cut" && action != "paste" && action != "selectAll") {
+    if (action != "copy" && action != "cut" && action != "paste" && action != "selectAll" &&
+        action != "undo" && action != "redo") {
         return false;
     }
     if (!input.canPerformAction(action, sender)) {
         return true;
     }
-    if (action == "cut" || action == "copy") {
+    if (action == "undo") {
+        input.undoManager()->undo();
+    } else if (action == "redo") {
+        input.undoManager()->redo();
+    } else if (action == "cut" || action == "copy") {
         Pasteboard::general().setString(input.selectedText());
         if (action == "cut") {
             input.insertText({});

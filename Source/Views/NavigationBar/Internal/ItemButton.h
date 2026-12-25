@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Views/Button/Button.h"
 #include <functional>
 #include <memory>
@@ -12,7 +13,7 @@
 namespace uiui {
 class Timer;
 class ContextMenuInteractionDelegate;
-}
+} // namespace uiui
 
 namespace uiui::detail::contextMenu {
 class VariableGestureContextMenuInteraction;
@@ -32,6 +33,16 @@ class ItemButton final : public Button {
 
     MenuTrigger menuTrigger() const {
         return menuTrigger_;
+    }
+
+    // The menu and the shortcut of its item.
+    void setItemShortcuts(const BarButtonItem &item) {
+        shortcutMenu_ = item.menu();
+        setKeyboardShortcut(item.keyboardShortcut());
+    }
+
+    std::shared_ptr<Menu> menuForShortcuts() const override {
+        return shortcutMenu_.lock();
     }
 
     // Presents the menu; returns false when no menu was shown.
@@ -135,6 +146,7 @@ class ItemButton final : public Button {
 
     EdgeInsets slotOutsets_;
     MenuTrigger menuTrigger_ = MenuTrigger::None;
+    std::weak_ptr<Menu> shortcutMenu_;
     std::function<bool(ItemButton &)> presenter_;
     std::shared_ptr<ContextMenuInteractionDelegate> contextMenuDelegate_;
     std::shared_ptr<contextMenu::VariableGestureContextMenuInteraction> contextMenuInteraction_;

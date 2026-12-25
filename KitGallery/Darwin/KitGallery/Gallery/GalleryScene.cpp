@@ -91,7 +91,8 @@ const std::array<std::string_view, galleryCatalogSize> names = {
     "Form",
     "Outline",
     "Edit Menu & Tool Tips",
-    "Table & Inspector"
+    "Table & Inspector",
+    "Document"
 };
 const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
@@ -144,7 +145,8 @@ const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Controls for entering data, with every kind of picker.",
     "A list whose rows expand to show what is inside.",
     "Commands beside a point, and help under the pointer.",
-    "Rows of several values, with the details of one beside them."
+    "Rows of several values, with the details of one beside them.",
+    "Rename, undo, find, share and shortcuts"
 };
 
 class GalleryButton : public uiui::Control {

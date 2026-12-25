@@ -25,6 +25,8 @@ class Window : public View {
 
     std::shared_ptr<Responder> nextResponder() const override;
 
+    std::shared_ptr<UndoManager> undoManager() override;
+
     // Windows are root containers.
     std::shared_ptr<View> parentGestureRecognizerContainer() const override;
 
@@ -91,6 +93,7 @@ class Window : public View {
     std::weak_ptr<Responder> firstResponder_;
     std::vector<std::pair<std::weak_ptr<View>, uint64_t>> focusAncestry_;
     std::shared_ptr<EventDispatcher> dispatcher_;
+    std::shared_ptr<UndoManager> undoManager_;
     std::shared_ptr<ViewController> controller_;
     std::vector<std::weak_ptr<View>> scrollToTopViews_;
     double level_ = NormalLevel;

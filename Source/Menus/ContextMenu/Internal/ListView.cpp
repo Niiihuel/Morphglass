@@ -926,6 +926,13 @@ void ListView::measureRows(double width) const {
     contentHeight_ = y;
 }
 
+namespace {
+std::string shortcutOf(const MenuElement &element) {
+    const auto *action = dynamic_cast<const Action *>(&element);
+    return action && action->keyCommand() ? action->keyCommand()->displayText() : std::string();
+}
+} // namespace
+
 double ListView::trailingInset(const Row &row) const {
     // A row that opens a submenu keeps its text 4 points before the child indicator; other rows keep the
     // internal padding.
@@ -933,7 +940,26 @@ double ListView::trailingInset(const Row &row) const {
         const auto &l = layout();
         return l.childCenterFromTrailing + l.childIndicatorWidth / 2 + metrics::minIntraItemSpacing;
     }
+    if (const auto shortcut = row.element ? shortcutOf(*row.element) : std::string(); !shortcut.empty()) {
+        const auto text = makeText(shortcut, layout().title, measurementColor, unbounded, 1, 0);
+        return metrics::menuItemInternalPadding + text.size.width + metrics::shortcutSpacing;
+    }
     return metrics::menuItemInternalPadding;
+}
+
+double ListView::widthForShortcuts() const {
+    measureRows(metrics::defaultMenuWidth);
+    double width = 0;
+    for (const auto &row : rows_) {
+        if (row->kind == Row::Kind::Large && !shortcutOf(*row->element).empty()) {
+            const auto title =
+                makeText(row->element->title(), layout().title, measurementColor, unbounded, 1, 0);
+            width = std::max(
+                width, leadingForRow(*row).textLeading + std::ceil(title.size.width) + trailingInset(*row)
+            );
+        }
+    }
+    return std::ceil(width);
 }
 
 ipr::Size ListView::preferredSize(double width) const {
@@ -1103,6 +1129,17 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
             const auto titleView = placeText(text, leading.textLeading, l.topToFirstBaseline, color, flat);
             if (parts) {
                 parts->title = titleView;
+            }
+            if (const auto shortcut = shortcutOf(element); !shortcut.empty()) {
+                const auto &shortcutColor =
+                    element.canBeHighlighted() ? secondaryLabelColor : tertiaryLabelColor;
+                const auto keys = makeText(shortcut, l.title, textColor(shortcutColor), unbounded, 1, pixel);
+                placeText(
+                    keys,
+                    width - metrics::menuItemInternalPadding - keys.size.width,
+                    l.topToFirstBaseline,
+                    shortcutColor
+                );
             }
             const double lastTitleBaseline = l.topToFirstBaseline + (text.lastBaseline - text.firstBaseline);
             if (!element.subtitle().empty()) {

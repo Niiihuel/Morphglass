@@ -394,6 +394,11 @@ PopoverPresentationController::preferredAnimationController(bool presenting) {
     );
 }
 
+bool PopoverPresentationController::dismissForEscape() {
+    dismissFromOutside();
+    return true;
+}
+
 void PopoverPresentationController::dismissFromOutside() {
     const auto controller = presentedViewController();
     const auto lifetime = shared_from_this();

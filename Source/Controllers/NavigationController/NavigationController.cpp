@@ -755,6 +755,8 @@ void NavigationController::updateTopEdgeBar() {
         scrollView->setTopEdgeBar(std::nullopt);
         return;
     }
+    // Where the controller puts it: one that begins under the bar has nothing to blur.
+    top->view()->layoutIfNeeded();
     // The bar in the scroll view's viewport coordinates.
     const auto viewportTop = scrollView->convertPointToView({0, scrollView->bounds().origin.y}, view());
     const auto barTop = navigationBar_->convertPointToView({0, 0}, view());

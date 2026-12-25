@@ -331,10 +331,7 @@ NavigationBarContentView::NavigationBarContentView(
 namespace {
 ipr::Rect presentedFrame(const std::array<SpringState, 4> &frame) {
     return {
-        frame[0].value(),
-        frame[1].value(),
-        std::max(0.0, frame[2].value()),
-        std::max(0.0, frame[3].value())
+        frame[0].value(), frame[1].value(), std::max(0.0, frame[2].value()), std::max(0.0, frame[3].value())
     };
 }
 } // namespace
@@ -522,6 +519,7 @@ std::shared_ptr<View> NavigationBarContentView::itemView(const std::shared_ptr<B
             }
         });
         using Trigger = detail::navigationBar::ItemButton::MenuTrigger;
+        button->setItemShortcuts(*item);
         button->setMenuTrigger(
             !item->menu()           ? Trigger::None
             : item->menuIsPrimary() ? Trigger::TouchDown

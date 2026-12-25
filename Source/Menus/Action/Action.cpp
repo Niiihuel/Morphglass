@@ -82,6 +82,7 @@ std::shared_ptr<MenuElement> Action::copy() const {
     result->setSubtitle(subtitle());
     result->selectedImage_ = selectedImage_;
     result->discoverabilityTitle_ = discoverabilityTitle_;
+    result->keyCommand_ = keyCommand_;
     result->attributes_ = attributes_;
     result->state_ = state_;
     return result;

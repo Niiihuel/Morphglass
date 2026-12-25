@@ -5,8 +5,10 @@
 
 #pragma once
 
+#include "UiUi/Events/KeyCommand/KeyCommand.h"
 #include "UiUi/Menus/MenuElement/MenuElement.h"
 #include <functional>
+#include <optional>
 
 namespace uiui {
 class Responder;
@@ -56,6 +58,16 @@ class Action final : public MenuElement {
 
     void setDiscoverabilityTitle(std::string title) {
         discoverabilityTitle_ = std::move(title);
+    }
+
+    // Shown at the row's end. While the menu is closed the key performs the action if the menu belongs to a
+    // button of the screen in front. The command needs no handler.
+    const std::optional<KeyCommand> &keyCommand() const {
+        return keyCommand_;
+    }
+
+    void setKeyCommand(std::optional<KeyCommand> command) {
+        keyCommand_ = std::move(command);
     }
 
     MenuElementAttributes attributes() const {
@@ -113,6 +125,7 @@ class Action final : public MenuElement {
 
     std::string identifier_;
     std::string discoverabilityTitle_;
+    std::optional<KeyCommand> keyCommand_;
     std::shared_ptr<const Image> selectedImage_;
     MenuElementAttributes attributes_ = MenuElementAttributes::None;
     MenuElementState state_ = MenuElementState::Off;

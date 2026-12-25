@@ -159,6 +159,8 @@ class SheetPresentationController : public PresentationController {
     // spring.
     void animateChanges(const std::function<void()> &changes);
 
+    bool dismissForEscape() override;
+
     std::shared_ptr<View> presentedView() const override;
 
     ipr::Rect frameOfPresentedViewInContainerView() const override;

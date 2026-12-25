@@ -103,6 +103,7 @@ enum class GalleryComponent : size_t {
     Outline,
     Interactions,
     Table,
+    Document,
     Count
 };
 

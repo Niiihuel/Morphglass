@@ -148,6 +148,7 @@ std::shared_ptr<View> Toolbar::itemView(const std::shared_ptr<BarButtonItem> &it
     }
     const auto &button = found->second;
     using Trigger = ItemButton::MenuTrigger;
+    button->setItemShortcuts(*item);
     button->setMenuTrigger(
         !item->menu()           ? Trigger::None
         : item->menuIsPrimary() ? Trigger::TouchDown

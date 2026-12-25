@@ -6,8 +6,16 @@
 #include "UiUi/Events/EventDispatcher.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerArbiter/PointerArbiter.h"
 #include "UiUi/Application/Window.h"
+#include "UiUi/Controllers/Presentation/PresentationController.h"
+#include "UiUi/Controllers/ViewController.h"
+#include "UiUi/Events/KeyCommand/KeyCommand.h"
+#include "UiUi/Text/TextInput/TextInput.h"
+#include "UiUi/Menus/Action/Action.h"
+#include "UiUi/Menus/Menu/Menu.h"
+#include "UiUi/Views/Button/Button.h"
 #include <algorithm>
 #include <limits>
+#include <ranges>
 #include <unordered_set>
 #include <set>
 #include <stdexcept>
@@ -952,6 +960,73 @@ void EventDispatcher::updateDrawnPointer() {
     }
 }
 
+namespace {
+// The controller in front, whose keys work while nothing is the first responder.
+std::shared_ptr<ViewController> frontController(const std::shared_ptr<Window> &window) {
+    auto controller = window ? window->rootViewController() : nullptr;
+    while (controller) {
+        auto next = controller->presentedViewController();
+        if (!next) {
+            const auto children = controller->children();
+            const auto shown = std::ranges::find_if(std::views::reverse(children), [](const auto &child) {
+                return child->isViewLoaded() && child->view()->window() && !child->view()->isHidden();
+            });
+            if (shown == std::views::reverse(children).end()) {
+                break;
+            }
+            next = *shown;
+        }
+        controller = std::move(next);
+    }
+    return controller;
+}
+
+bool accepts(const std::optional<KeyCommand> &command, const KeyEvent &event, bool typing) {
+    return command && command->isEnabled && !(typing && command->isPlain()) && command->matches(event);
+}
+
+std::shared_ptr<uiui::Action> actionForKey(const Menu &menu, const KeyEvent &event, bool typing) {
+    for (const auto &child : menu.children()) {
+        if (const auto action = std::dynamic_pointer_cast<uiui::Action>(child)) {
+            if (action->canBeHighlighted() && accepts(action->keyCommand(), event, typing)) {
+                return action;
+            }
+        } else if (const auto submenu = std::dynamic_pointer_cast<Menu>(child)) {
+            if (const auto action = actionForKey(*submenu, event, typing)) {
+                return action;
+            }
+        }
+    }
+    return nullptr;
+}
+
+// Presses the control, or performs the action of a button's menu, that has the key as its shortcut.
+bool performShortcut(const std::shared_ptr<View> &view, const KeyEvent &event, bool typing) {
+    if (view->isHidden() || !view->isUserInteractionEnabled() || view->alpha() < 0.01) {
+        return false;
+    }
+    if (const auto control = std::dynamic_pointer_cast<Control>(view)) {
+        if (!control->isEnabled()) {
+            return false;
+        }
+        if (accepts(control->keyboardShortcut(), event, typing)) {
+            control->sendActionsForControlEvents(ControlEvent::PrimaryActionTriggered);
+            return true;
+        }
+        const auto button = std::dynamic_pointer_cast<Button>(view);
+        const auto menu = button ? button->menuForShortcuts() : nullptr;
+        if (const auto action = menu ? actionForKey(*menu, event, typing) : nullptr) {
+            action->performWithSender(button);
+            return true;
+        }
+    }
+    const auto subviews = view->subviews();
+    return std::ranges::any_of(std::views::reverse(subviews), [&](const auto &subview) {
+        return performShortcut(subview, event, typing);
+    });
+}
+} // namespace
+
 bool EventDispatcher::dispatchKey(KeyEvent event) {
     const auto lifetime = shared_from_this();
     const auto root = rootView();
@@ -960,6 +1035,10 @@ bool EventDispatcher::dispatchKey(KeyEvent event) {
     }
     const auto window = std::dynamic_pointer_cast<Window>(root);
     std::shared_ptr<Responder> target = window ? window->firstResponder() : nullptr;
+    const bool typing = std::dynamic_pointer_cast<TextInput>(target) != nullptr;
+    if (!target) {
+        target = frontController(window);
+    }
     if (!target) {
         target = root;
     }
@@ -969,9 +1048,39 @@ bool EventDispatcher::dispatchKey(KeyEvent event) {
          responder = responder->nextResponder()) {
         route.push_back(responder);
     }
+    const auto perform = [&](const Responder &responder, bool priority) {
+        if (!event.pressed) {
+            return false;
+        }
+        for (const auto &command : responder.keyCommands()) {
+            if (command.isEnabled && command.handler && command.wantsPriorityOverSystemBehavior == priority &&
+                (priority || !typing || !command.isPlain()) && command.matches(event)) {
+                command.handler();
+                return true;
+            }
+        }
+        return false;
+    };
     for (const auto &responder : route) {
-        if (responder->handleKeyEvent(event)) {
+        if (perform(*responder, true)) {
             return true;
+        }
+    }
+    for (const auto &responder : route) {
+        if (responder->handleKeyEvent(event) || perform(*responder, false)) {
+            return true;
+        }
+    }
+    if (event.pressed && !event.repeats) {
+        auto front = window ? window->rootViewController() : nullptr;
+        while (front && front->presentedViewController()) {
+            front = front->presentedViewController();
+        }
+        if (performShortcut(front ? front->view() : root, event, typing)) {
+            return true;
+        }
+        if (event.key == Key::Escape && front && front->presentingViewController()) {
+            return front->presentationController()->dismissForEscape();
         }
     }
     return false;

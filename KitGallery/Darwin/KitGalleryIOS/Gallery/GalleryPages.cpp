@@ -34,6 +34,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/Outline/OutlineDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/Interactions/InteractionsDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/Table/TableDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Document/DocumentDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -1792,6 +1793,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return titled("Edit Menu & Tool Tips", makeInteractionsDemo());
         case Component::Table:
             return titled("Table & Inspector", makeTableDemo());
+        case Component::Document:
+            return titled("Document", makeDocumentDemo());
         case Component::Count:
             break;
     }

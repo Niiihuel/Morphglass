@@ -8,7 +8,9 @@
 #include "Source/Text/TextEditing/TextEditMenu.h"
 #include "Source/Text/TextEditing/TextSelection.h"
 #include "Source/Text/TextEditing/TextSpans.h"
+#include "UiUi/Interactions/FindInteraction/FindInteraction.h"
 #include "UiUi/Text/StringLayout/StringLayout.h"
+#include "UiUi/Views/Label/Label.h"
 #include <algorithm>
 #include <cmath>
 
@@ -47,6 +49,7 @@ TextView::TextView()
     textView_->setUserInteractionEnabled(false);
     caret_->setUserInteractionEnabled(false);
     caret_->layer()->setCornerRadius(1);
+    editor_->didUndo = [this] { textDidChange(true); };
     editor_->isBoundary = [this](size_t offset) {
         const auto &lines = layout();
         return !lines || lines->lines().empty() ||
@@ -325,7 +328,17 @@ bool TextView::canPerformAction(std::string_view action, const std::shared_ptr<R
     if (action == "selectAll") {
         return selectable_ && editor_->selection().length < editor_->text().size();
     }
+    if (action == "undo") {
+        return editable_ && editor_->undoManager()->canUndo();
+    }
+    if (action == "redo") {
+        return editable_ && editor_->undoManager()->canRedo();
+    }
     return ScrollView::canPerformAction(action, sender);
+}
+
+std::shared_ptr<UndoManager> TextView::undoManager() {
+    return editor_->undoManager();
 }
 
 void TextView::performAction(
@@ -380,7 +393,12 @@ void TextView::textDidChange(bool byUser) {
     if (selection_) {
         selection_->dismiss();
     }
+    highlights_.clear();
+    lifted_.reset();
     invalidateTextLayout();
+    if (find_) {
+        find_->contentDidChange();
+    }
     if (!byUser) {
         lastSelection_ = editor_->selection();
         rangeToReveal_.reset();
@@ -493,50 +511,141 @@ void TextView::revealRange(TextRange range) {
     scrollRectToVisible({0, y, 0, last.origin.y + last.size.height + inset_.bottom - y});
 }
 
-// Reuse the visible bands even when a selection spans many pages.
-void TextView::drawRange(TextRange range, bool marked) {
-    auto &bands = marked ? markedRects_ : selectionRects_;
+// Only the lines in view, for a range may span many pages.
+std::vector<ipr::Rect> TextView::visibleRects(TextRange range) const {
     std::vector<ipr::Rect> rects;
-    if (range.length && layout_ && !layout_->lines().empty()) {
-        const auto &lines = layout_->lines();
-        const auto viewport = bounds();
-        const auto visible = std::lower_bound(
-            lines.begin(), lines.end(), viewport.origin.y - inset_.top, [](const auto &line, double y) {
-                return line.baseline.y + line.descent < y;
-            }
-        );
-        for (size_t i = std::max(lineAt(range.location), static_cast<size_t>(visible - lines.begin()));
-             i < lines.size();
-             ++i) {
-            const auto &line = lines[i];
-            if (line.location >= range.end() ||
-                inset_.top + line.baseline.y - line.ascent > viewport.origin.y + viewport.size.height) {
-                break;
-            }
-            const size_t start = std::max(range.location, line.location);
-            const size_t end = std::min(range.end(), lineEnd(i));
-            auto spans =
-                detail::spansOfRange(layout_->typesetLayout(), i, {start, end - start}, editor_->text());
-            const auto rect = caretAt(end, i);
-            if (range.end() > lineEnd(i)) {
-                // A selected line break shows past the line's end.
-                const double edge = rect.origin.x - inset_.left;
-                const bool leftward = caretAt(line.location, i).origin.x > rect.origin.x;
-                spans.emplace_back(leftward ? edge - 3 : edge, leftward ? edge : edge + 3);
-            }
-            for (const auto &[left, right] : spans) {
-                rects.push_back(
-                    {inset_.left + left,
-                     rect.origin.y + (marked ? rect.size.height - 1 : 0),
-                     right - left,
-                     marked ? 1 : rect.size.height}
-                );
-            }
+    if (!range.length || !layout_ || layout_->lines().empty()) {
+        return rects;
+    }
+    const auto &lines = layout_->lines();
+    const auto viewport = bounds();
+    const auto visible = std::lower_bound(
+        lines.begin(), lines.end(), viewport.origin.y - inset_.top, [](const auto &line, double y) {
+            return line.baseline.y + line.descent < y;
+        }
+    );
+    for (size_t i = std::max(lineAt(range.location), static_cast<size_t>(visible - lines.begin()));
+         i < lines.size();
+         ++i) {
+        const auto &line = lines[i];
+        if (line.location >= range.end() ||
+            inset_.top + line.baseline.y - line.ascent > viewport.origin.y + viewport.size.height) {
+            break;
+        }
+        const size_t start = std::max(range.location, line.location);
+        const size_t end = std::min(range.end(), lineEnd(i));
+        auto spans = detail::spansOfRange(layout_->typesetLayout(), i, {start, end - start}, editor_->text());
+        const auto rect = caretAt(end, i);
+        if (range.end() > lineEnd(i)) {
+            // A selected line break shows past the line's end.
+            const double edge = rect.origin.x - inset_.left;
+            const bool leftward = caretAt(line.location, i).origin.x > rect.origin.x;
+            spans.emplace_back(leftward ? edge - 3 : edge, leftward ? edge : edge + 3);
+        }
+        for (const auto &[left, right] : spans) {
+            rects.push_back({inset_.left + left, rect.origin.y, right - left, rect.size.height});
+        }
+    }
+    return rects;
+}
+
+void TextView::drawRange(TextRange range, bool marked) {
+    auto rects = visibleRects(range);
+    if (marked) {
+        for (auto &rect : rects) {
+            rect.origin.y += rect.size.height - 1;
+            rect.size.height = 1;
         }
     }
     detail::showBands(
-        *this, bands, rects, marked ? tintColor() : tintColor().withAlphaComponent(detail::selectionAlpha)
+        *this,
+        marked ? markedRects_ : selectionRects_,
+        rects,
+        marked ? tintColor() : tintColor().withAlphaComponent(detail::selectionAlpha)
     );
+}
+
+void TextView::drawHighlights() {
+    std::vector<ipr::Rect> rects;
+    if (!highlights_.empty() && layout_) {
+        // The first one that may be in view.
+        const size_t first = offsetAt({inset_.left, bounds().origin.y});
+        const size_t last =
+            offsetAt({bounds().size.width - inset_.right, bounds().origin.y + bounds().size.height});
+        for (auto range = std::ranges::lower_bound(highlights_, first, {}, &TextRange::end);
+             range != highlights_.end() && range->location <= last;
+             ++range) {
+            std::ranges::move(visibleRects(*range), std::back_inserter(rects));
+        }
+    }
+    detail::showBands(*this, highlightRects_, rects, Color::systemYellow().withAlphaComponent(0.3f));
+    const auto range = lifted_ && *lifted_ < highlights_.size() ? highlights_[*lifted_] : TextRange{};
+    const auto lifted = visibleRects(range);
+    while (liftedViews_.size() < lifted.size()) {
+        auto view = std::make_shared<Label>();
+        view->setUserInteractionEnabled(false);
+        view->setTextColor(Color::black());
+        view->setBackgroundColor(Color::systemYellow());
+        view->setTextAlignment(TextAlignment::Center);
+        view->layer()->setCornerRadius(4);
+        addSubview(view);
+        liftedViews_.push_back(std::move(view));
+    }
+    for (size_t index = 0; index < liftedViews_.size(); ++index) {
+        const auto &view = liftedViews_[index];
+        view->setHidden(index >= lifted.size());
+        if (index >= lifted.size()) {
+            continue;
+        }
+        view->setFont(font_);
+        // Of a range that takes several lines only the background is lifted.
+        view->setText(
+            lifted.size() == 1 ? detail::utf8FromUTF16(
+                                     std::u16string_view(editor_->text()).substr(range.location, range.length)
+                                 )
+                               : std::string()
+        );
+        const auto &rect = lifted[index];
+        view->setBounds({0, 0, rect.size.width + 4, rect.size.height});
+        view->setCenter({rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2});
+        view->setAlpha(lifted.size() == 1 ? 1 : 0.5);
+        if (lifts_) {
+            view->setTransform(ipr::Transform3D::scale(1.3, 1.3));
+            View::animateSpring(0.3, 0.3, 0, 0, {}, [&] { view->setTransform(ipr::Transform3D()); });
+        }
+    }
+    if (!lifted.empty()) {
+        lifts_ = false;
+    }
+}
+
+void TextView::setHighlightedRanges(std::vector<TextRange> ranges, std::optional<size_t> lifted) {
+    lifts_ = lifted && (lifted != lifted_ || ranges != highlights_);
+    highlights_ = std::move(ranges);
+    lifted_ = lifted;
+    setNeedsLayout();
+}
+
+void TextView::replaceRange(TextRange range, std::string_view text) {
+    editor_->select(range.location, range.end());
+    editor_->insert(multiline(text));
+    textDidChange(true);
+}
+
+void TextView::setFindInteractionEnabled(bool enabled) {
+    if (enabled == isFindInteractionEnabled()) {
+        return;
+    }
+    if (enabled) {
+        find_ = FindInteraction::forTextView(std::static_pointer_cast<TextView>(shared_from_this()));
+        addInteraction(find_);
+    } else {
+        removeInteraction(std::exchange(find_, nullptr));
+    }
+}
+
+std::vector<KeyCommand> TextView::keyCommands() const {
+    return find_ ? find_->keyCommands() : ScrollView::keyCommands();
 }
 
 void TextView::layoutSubviews() {
@@ -580,6 +689,7 @@ void TextView::layoutSubviews() {
     caret_->setFrame(caretAt(editor_->head(), visualLine_));
     drawRange(focused ? editor_->selection() : TextRange{}, false);
     drawRange(editor_->markedRange().value_or(TextRange{}), true);
+    drawHighlights();
     selection_->layout();
 }
 

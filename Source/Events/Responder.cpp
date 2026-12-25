@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Events/Responder.h"
+#include "UiUi/Events/KeyCommand/KeyCommand.h"
 #include "UiUi/Application/Window.h"
 #include <unordered_set>
 
@@ -30,6 +31,15 @@ bool Responder::resignFirstResponder() {
 bool Responder::isFirstResponder() const {
     auto owner = window();
     return owner && owner->firstResponder().get() == this;
+}
+
+std::vector<KeyCommand> Responder::keyCommands() const {
+    return {};
+}
+
+std::shared_ptr<UndoManager> Responder::undoManager() {
+    const auto next = nextResponder();
+    return next ? next->undoManager() : nullptr;
 }
 
 bool Responder::handleKeyEvent(const KeyEvent &) {

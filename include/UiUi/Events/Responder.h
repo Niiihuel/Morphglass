@@ -8,9 +8,13 @@
 #include "UiUi/Events/Event.h"
 #include "UiUi/Events/InputEvents.h"
 #include <string_view>
+#include <vector>
 
 namespace uiui {
 class Window;
+
+struct KeyCommand;
+class UndoManager;
 
 class Responder : public std::enable_shared_from_this<Responder> {
     public:
@@ -49,6 +53,15 @@ class Responder : public std::enable_shared_from_this<Responder> {
     virtual void touchesCancelled(const Touches &touches, const Event &event);
 
     virtual bool handleKeyEvent(const KeyEvent &event);
+
+    // The shortcuts it answers to while it is in the responder chain. A key first goes to those that want
+    // priority, then to handleKeyEvent and the commands of each responder in turn, and then to the controls
+    // of the screen.
+    virtual std::vector<KeyCommand> keyCommands() const;
+
+    // The nearest one in the responder chain. Every window has one, and text that is being edited has its
+    // own.
+    virtual std::shared_ptr<UndoManager> undoManager();
 
     virtual bool canPerformAction(std::string_view action, const std::shared_ptr<Responder> &sender) const;
 

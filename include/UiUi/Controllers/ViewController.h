@@ -7,6 +7,7 @@
 
 #include "UiUi/Views/View/View.h"
 #include "UiUi/Controllers/Transition/TransitionTypes.h"
+#include "UiUi/Events/KeyCommand/KeyCommand.h"
 #include <functional>
 
 namespace uiui {
@@ -30,6 +31,13 @@ struct TransitionRequest;
 
 class ViewController : public Responder {
     public:
+    // Shortcuts of its own, besides those of keyCommands().
+    void addKeyCommand(KeyCommand command);
+
+    void removeAllKeyCommands();
+
+    std::vector<KeyCommand> keyCommands() const override;
+
     ~ViewController() override;
 
     std::shared_ptr<View> view();
@@ -395,6 +403,7 @@ class ViewController : public Responder {
     TraitCollection traitCollection_;
     std::shared_ptr<NavigationItem> navigationItem_;
     std::vector<std::shared_ptr<BarButtonItem>> toolbarItems_;
+    std::vector<KeyCommand> keyCommands_;
     // Keeps the cover over the view, after the view laid out its subviews.
     void layoutContentUnavailableView();
 

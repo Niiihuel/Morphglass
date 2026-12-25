@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "UiUi/Events/KeyCommand/KeyCommand.h"
 #include "UiUi/Views/View/View.h"
 #include "UiUi/Views/Control/ControlState.h"
 #include "UiUi/Interactions/PointerInteraction/PointerStyle.h"
@@ -79,6 +80,16 @@ class Control : public View {
     }
 
     void setAction(Action action);
+
+    // The key that does what a tap would, while the control is on the screen that is in front and enabled.
+    // The command needs no handler.
+    void setKeyboardShortcut(std::optional<KeyCommand> command) {
+        keyboardShortcut_ = std::move(command);
+    }
+
+    const std::optional<KeyCommand> &keyboardShortcut() const {
+        return keyboardShortcut_;
+    }
 
     uint64_t addAction(Action action, ControlEvent events);
 
@@ -205,7 +216,8 @@ class Control : public View {
     virtual bool providesCustomPointerInteraction() const;
 
     // Records a request from a subclass constructor to enable the pointer interaction once shared
-    // ownership is established; the interaction is created and enabled when joining a window or on first access.
+    // ownership is established; the interaction is created and enabled when joining a window or on first
+    // access.
     void enablePointerInteractionWhenCreated() {
         enablesPointerInteractionWhenCreated_ = true;
     }
@@ -237,6 +249,7 @@ class Control : public View {
     uint64_t nextActionIdentifier_ = 1;
     // The entry setAction registered.
     std::optional<uint64_t> primaryAction_;
+    std::optional<KeyCommand> keyboardShortcut_;
     bool tracking_ = false;
     bool touchInside_ = false;
     bool touchDragged_ = false;

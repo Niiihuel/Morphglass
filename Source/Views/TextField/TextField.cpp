@@ -60,6 +60,7 @@ TextField::TextField()
       backgroundView_(std::make_shared<View>()), clipView_(std::make_shared<View>()),
       label_(std::make_shared<Label>()), placeholderLabel_(std::make_shared<Label>()),
       caretView_(std::make_shared<View>()), clearButton_(std::make_shared<Button>()) {
+    editor_->didUndo = [this] { textDidChange(true); };
     editor_->isBoundary = [this](size_t offset) {
         const auto &lines = layout();
         return !lines || lines->typesetLayout().caretOffsets(0, offset).has_value();
@@ -408,7 +409,17 @@ bool TextField::canPerformAction(std::string_view action, const std::shared_ptr<
     if (action == "selectAll") {
         return editor_->selection().length < editor_->text().size();
     }
+    if (action == "undo") {
+        return isEnabled() && editor_->undoManager()->canUndo();
+    }
+    if (action == "redo") {
+        return isEnabled() && editor_->undoManager()->canRedo();
+    }
     return Control::canPerformAction(action, sender);
+}
+
+std::shared_ptr<UndoManager> TextField::undoManager() {
+    return editor_->undoManager();
 }
 
 void TextField::performAction(

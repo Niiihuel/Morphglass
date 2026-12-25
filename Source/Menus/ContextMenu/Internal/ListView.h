@@ -18,6 +18,8 @@ namespace uiui::detail::contextMenu {
 namespace metrics {
 // The menu is this wide whatever its titles, except at accessibility sizes.
 inline constexpr double defaultMenuWidth = 250;
+// As wide as one with keyboard shortcuts gets.
+inline constexpr double maximumMenuWidth = 360;
 inline constexpr double maximumMenuHeight = 520;
 inline constexpr double cornerRadius = 32;
 inline constexpr double sectionInset = 10;
@@ -31,6 +33,8 @@ inline constexpr double leadingIndentationWidth = 15;
 inline constexpr double dynamicImageBoxWidth = 40;
 inline constexpr double leadingImageOffset = -8;
 inline constexpr double minIntraItemSpacing = 4;
+// Between a title and its keyboard shortcut.
+inline constexpr double shortcutSpacing = 16;
 inline constexpr double maximumImageWidth = 36;
 inline constexpr double leadingDecorationViewOffset = 6;
 inline constexpr double trailingDecorationViewOffset = 11;
@@ -90,6 +94,9 @@ class ListView final : public View {
     // The list laid out at the menu's width: that width and the rows' height, up to the maximum menu
     // height.
     ipr::Size preferredSize(double width) const;
+
+    // What the titles with a keyboard shortcut take in one line. Zero without shortcuts.
+    double widthForShortcuts() const;
 
     // Whether the rows reserve the selection column: an element on display is selected.
     bool reservesSelectionColumn() const {
