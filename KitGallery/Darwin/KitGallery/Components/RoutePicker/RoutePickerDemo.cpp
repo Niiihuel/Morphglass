@@ -232,7 +232,7 @@ class RoutePickerDemo final : public View {
         artist_ = std::make_shared<Label>();
         artist_->setFont(Font::systemFont(20));
         artist_->setTextColor(Color::secondaryLabel());
-        artist_->setText("UiUi");
+        artist_->setText("UIKit");
         progress_ = std::make_shared<ProgressView>();
         progress_->setProgress(0.35f);
         progress_->setProgressTintColor(Color::label().withAlphaComponent(0.8f));

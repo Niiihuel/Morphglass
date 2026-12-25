@@ -146,7 +146,7 @@ GalleryListViewController::GalleryListViewController()
           }
       ),
       activeComponent_(galleryComponentAtIndexPath({0, 0})) {
-    setTitle("KitGallery");
+    setTitle("UIKit Gallery");
     setInstallsStandardGestureForInteractiveMovement(false);
 }
 

@@ -2,7 +2,7 @@
 # Copyright (c) 2026 ktiays. All rights reserved.
 
 cmake_minimum_required(VERSION 3.20)
-project(UiUi VERSION 0.1.0 LANGUAGES CXX)
+project(UIKit VERSION 0.1.0 LANGUAGES CXX)
 
 set(UIUI_IPR_DEFAULT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/External/IPR")
 set(UIUI_IPR_SOURCE_DIR "${UIUI_IPR_DEFAULT_DIR}" CACHE PATH

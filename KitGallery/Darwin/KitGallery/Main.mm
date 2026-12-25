@@ -16,8 +16,8 @@
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     auto menu = [[NSMenu alloc] init];
     auto appItem = [[NSMenuItem alloc] init];
-    auto appMenu = [[NSMenu alloc] initWithTitle:@"KitGallery"];
-    [appMenu addItemWithTitle:@"Quit KitGallery" action:@selector(terminate:) keyEquivalent:@"q"];
+    auto appMenu = [[NSMenu alloc] initWithTitle:@"UIKit Gallery"];
+    [appMenu addItemWithTitle:@"Quit UIKit Gallery" action:@selector(terminate:) keyEquivalent:@"q"];
     appItem.submenu = appMenu;
     [menu addItem:appItem];
     NSApp.mainMenu = menu;
@@ -27,7 +27,7 @@
                                               NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
                                       backing:NSBackingStoreBuffered
                                         defer:NO];
-    window_.title = @"KitGallery — UiUi Components";
+    window_.title = @"UIKit Gallery";
     window_.contentMinSize = NSMakeSize(920, 620);
     window_.releasedWhenClosed = NO;
     auto scene = GalleryScene::create();

@@ -1,6 +1,6 @@
 # KitGallery for the web
 
-The UiUi component gallery compiled to WebAssembly with Emscripten and rendered by IPR's WebGPU or WebGL 2 backend into a canvas. Each backend compiles into its own `.js` and `.wasm` artifact (`KitGalleryWebGPU` and `KitGalleryWebGL`), and `KitGalleryWeb.html` probes WebGPU availability at startup to load WebGPU when available or fall back to WebGL 2 otherwise (`?backend=webgpu`, `?backend=webgl`, or `?backend=webgl2` overrides selection).
+The UIKit component gallery compiled to WebAssembly with Emscripten and rendered by IPR's WebGPU or WebGL 2 backend into a canvas. Each backend compiles into its own `.js` and `.wasm` artifact (`KitGalleryWebGPU` and `KitGalleryWebGL`), and `KitGalleryWeb.html` probes WebGPU availability at startup to load WebGPU when available or fall back to WebGL 2 otherwise (`?backend=webgpu`, `?backend=webgl`, or `?backend=webgl2` overrides selection).
 
 ## Build and run
 
