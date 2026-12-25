@@ -1395,7 +1395,10 @@ void View::setNeedsAnimationUpdate() {
 }
 
 bool View::hasPendingAnimations() const {
-    if (animationPending_ || !propertyAnimations_.empty()) {
+    if (animationPending_ ||
+        std::any_of(propertyAnimations_.begin(), propertyAnimations_.end(), [](const auto &animation) {
+            return !animation->isPaused();
+        })) {
         return true;
     }
     for (const auto &child : *orderedSubviewSnapshot()) {

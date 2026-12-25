@@ -137,6 +137,21 @@ class View : public Responder {
         ViewAnimation::Completion completion = {}
     );
 
+    // An animation in parts, each set by addKeyframe inside the block. The curve is that of the whole; what
+    // the block changes outside of a keyframe takes all of it. A property rests between its keyframes.
+    static ViewAnimation animateKeyframes(
+        double duration,
+        double delay,
+        AnimationOptions options,
+        KeyframeCalculationMode mode,
+        const std::function<void()> &animations,
+        ViewAnimation::Completion completion = {}
+    );
+
+    // The start and the duration are fractions of the animation's. Throws std::invalid_argument when they do
+    // not fit in it. Outside of animateKeyframes the changes are made as they are.
+    static void addKeyframe(double start, double duration, const std::function<void()> &animations);
+
     static void performWithoutAnimation(const std::function<void()> &changes);
 
     View();

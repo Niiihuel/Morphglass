@@ -72,7 +72,7 @@ const std::vector<GalleryCatalogSection> &galleryCatalogSections() {
         {"Controls", {13, 2, 1, 7, 23, 17, 18, 4, 19, 20, 27, 28, 30, 36, 39, 46}},
         {"Materials & Effects", {14, 3, 43}},
         {"Bars & Presentation", {10, 34, 0, 26, 29, 12, 32, 21, 22, 40}},
-        {"Content & Indicators", {8, 33, 5, 15, 16, 31, 37, 42, 48, 49, 50, 51, 52}},
+        {"Content & Indicators", {8, 33, 5, 15, 16, 31, 37, 42, 48, 49, 50, 51, 52, 53}},
         {"Layout & Containers", {6, 24, 9, 11, 25, 35, 38, 41, 44, 45, 47}},
     };
     return sections;
@@ -133,6 +133,7 @@ std::string_view galleryComponentSymbolName(size_t component) {
         "star",                              // 50: Shapes & Gradients
         "wifi",                              // 51: Symbol Effects
         "1.circle",                          // 52: Text Transitions
+        "play.fill",                         // 53: Animators
     };
     return component < symbols.size() ? symbols[component] : "square.on.square";
 }

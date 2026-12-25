@@ -266,6 +266,11 @@ add_library(UiUi
     Source/Views/CollectionView/CollectionView.cpp
     Source/Views/ContentUnavailable/ContentUnavailableConfiguration.cpp
     Source/Views/ContentUnavailable/ContentUnavailableView.cpp
+    Source/Interactions/PhaseAnimator/PhaseAnimator.cpp
+    Source/Interactions/KeyframeAnimator/KeyframeAnimator.cpp
+    Source/Animation/KeyframeTrack.cpp
+    Source/Animation/PropertyAnimator.cpp
+    Source/Animation/Animation.cpp
     Source/Views/Label/Internal/TextTransition.cpp
     Source/Views/ImageView/Internal/SymbolEffectPlayer.cpp
     Source/Images/SymbolEffect.cpp
@@ -587,6 +592,7 @@ if(UIUI_BUILD_TESTS)
     uiui_add_component_test(ShapeView Views/ShapeView/ShapeViewTests.cpp)
     uiui_add_component_test(SymbolEffect Views/ImageView/SymbolEffectTests.cpp)
     uiui_add_component_test(ContentTransition Views/Label/ContentTransitionTests.cpp)
+    uiui_add_component_test(Animator Animation/AnimatorTests.cpp)
     uiui_add_component_test(ContentUnavailable Views/ContentUnavailable/ContentUnavailableTests.cpp)
     uiui_add_component_test(PopoverPresentation Controllers/PopoverPresentationTests.cpp)
     uiui_add_component_test(AlertController Controllers/AlertControllerTests.cpp)

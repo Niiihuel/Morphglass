@@ -32,6 +32,14 @@ using AnimatedValue = std::variant<
 
 class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationState> {
     public:
+    // The part of an animation a keyframe takes.
+    struct KeyframeWindow {
+        double start = 0;
+        double end = 1;
+
+        bool operator==(const KeyframeWindow &) const = default;
+    };
+
     static std::shared_ptr<ViewAnimationState> capture(
         double duration,
         double delay,
@@ -39,8 +47,39 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
         std::optional<Spring> spring,
         double velocity,
         const std::function<void()> &animations,
+        ViewAnimation::Completion completion,
+        std::optional<KeyframeWindow> window = {},
+        KeyframeCalculationMode mode = KeyframeCalculationMode::Linear
+    );
+
+    // An animation without a clock of its own: each frame calls the driver, which presents it. It begins at
+    // what the views show.
+    static std::shared_ptr<ViewAnimationState> captureDriven(
+        double duration,
+        AnimationOptions options,
+        const std::function<void()> &animations,
+        std::function<void(double timestamp)> driver,
         ViewAnimation::Completion completion
     );
+
+    // For driven animations: shows them at a progress, which may go past the ends.
+    void present(double progress);
+
+    // A paused animation does not ask for frames.
+    void setPaused(bool paused);
+
+    bool isPaused() const {
+        return paused_;
+    }
+
+    // Leaves the views at the end, at the start or, without either, where they are.
+    void end(std::optional<bool> atEnd);
+
+    // The time of the scene of the views, if they are in one.
+    std::optional<double> mediaTime() const;
+
+    // Runs the changes of a keyframe of the animation that is being captured.
+    static void keyframe(KeyframeWindow window, const std::function<void()> &animations);
 
     static std::shared_ptr<ViewAnimationState> captureInProcess(
         double dampingRatio,
@@ -87,6 +126,11 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
     bool affects(const View &view, AnimatedProperty property) const;
 
     private:
+    struct Keyframe {
+        KeyframeWindow window;
+        AnimatedValue to;
+    };
+
     struct Track {
         std::weak_ptr<View> view_;
         AnimatedProperty property_;
@@ -103,7 +147,17 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
         // A change without animation made in the same block after the property was set: the model
         // value the additive animation's offset is added to.
         std::optional<AnimatedValue> model_;
+        // In the order they begin. Without any the value goes from one end to the other.
+        std::vector<Keyframe> keyframes_;
     };
+
+    void capture(const std::function<void()> &animations);
+
+    void attach(View &view);
+
+    AnimatedValue value(const Track &track, double progress) const;
+
+    AnimatedValue cubicValue(const Track &track, double progress) const;
 
     static bool shouldAnimateAdditively(const View &view, AnimatedProperty property, const AnimatedValue &to);
 
@@ -140,6 +194,11 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
     ViewAnimation::Completion completion_;
     bool running_ = true;
     bool inProcess_ = false;
+    bool paused_ = false;
+    std::function<void(double)> driver_;
+    // The keyframe that is being captured; empty in an animation without keyframes.
+    std::optional<KeyframeWindow> window_;
+    KeyframeCalculationMode mode_ = KeyframeCalculationMode::Linear;
     // The progress the last frame applied (0 before the start).
     double progress_ = 0;
     double dampingRatio_ = 1;

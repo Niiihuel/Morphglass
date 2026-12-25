@@ -123,6 +123,7 @@ Every component has an implementation, a public header, tests and a page of the 
 | `Shape`, `ShapeView` with trims and dashes, `Gradient`, `GradientView`, and numbers of a view that animate (`setAnimatableData`) | No |
 | `SymbolEffect` in `ImageView`, and symbols that replace one another | No |
 | `ContentTransition` in `Label`: numbers that roll and texts that fade | No |
+| `Animation`, `View::animateKeyframes`, `PropertyAnimator`, `KeyframeAnimator` and `PhaseAnimator` | No |
 | `GridView`, `ViewThatFits`, `AsyncImageView`, `MeshGradientView` | No |
 | `EditMenuInteraction`, `ToolTipInteraction`, `FindInteraction` | No |
 | `DragInteraction`, `DropInteraction`: lifted previews, piles, badges, drops from other applications (SDL) | No |

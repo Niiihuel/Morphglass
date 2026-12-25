@@ -39,6 +39,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/Shapes/ShapesDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/SymbolEffects/SymbolEffectsDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/ContentTransitions/ContentTransitionsDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Animators/AnimatorsDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -1807,6 +1808,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return listPage("Symbol Effects", symbolEffectsDemoSections());
         case Component::ContentTransitions:
             return listPage("Text Transitions", contentTransitionsDemoSections());
+        case Component::Animators:
+            return listPage("Animators", animatorsDemoSections());
         case Component::Count:
             break;
     }

@@ -243,6 +243,31 @@ detail::AnimatedValue composed(const detail::AnimatedValue &like, const std::vec
     );
 }
 
+double cubicProgress(CubicTimingCurve curve, double fraction) {
+    if (!(fraction > 0)) {
+        return 0;
+    }
+    if (fraction >= 1) {
+        return 1;
+    }
+    const auto bezier = [](double a, double b, double t) {
+        const double inverse = 1 - t;
+        return 3 * inverse * inverse * t * a + 3 * inverse * t * t * b + t * t * t;
+    };
+    // Solve x(t)=time; evaluating y(time) would produce the wrong timing curve.
+    double low = 0;
+    double high = 1;
+    for (int i = 0; i < 48; ++i) {
+        const double t = (low + high) * 0.5;
+        if (bezier(curve.x1, curve.x2, t) < fraction) {
+            low = t;
+        } else {
+            high = t;
+        }
+    }
+    return bezier(curve.y1, curve.y2, (low + high) * 0.5);
+}
+
 void validateTime(double time) {
     if (!std::isfinite(time) || time < 0) {
         throw std::invalid_argument("Animation time must be finite and nonnegative");
@@ -273,52 +298,34 @@ double ViewAnimation::progress(AnimationCurve curve, double fraction) {
     if (!std::isfinite(fraction)) {
         throw std::invalid_argument("Animation fraction must be finite");
     }
-    fraction = std::clamp(fraction, 0.0, 1.0);
     // Standard cubic Bezier control points (x1, y1) and (x2, y2).
-    double x1 = 0;
-    double y1 = 0;
-    double x2 = 1;
-    double y2 = 1;
     switch (curve) {
         case AnimationCurve::Linear:
-            return fraction;
+            return std::clamp(fraction, 0.0, 1.0);
         case AnimationCurve::EaseInOut:
-            x1 = 0.42;
-            x2 = 0.58;
-            break;
+            return cubicProgress({0.42, 0, 0.58, 1}, fraction);
         case AnimationCurve::EaseIn:
-            x1 = 0.42;
-            break;
+            return cubicProgress({0.42, 0, 1, 1}, fraction);
         case AnimationCurve::EaseOut:
-            x2 = 0.58;
-            break;
+            return cubicProgress({0, 0, 0.58, 1}, fraction);
         case AnimationCurve::Default:
-            x1 = 0.25;
-            y1 = 0.1;
-            x2 = 0.25;
-            break;
-        default:
-            throw std::invalid_argument("Unknown animation curve");
+            return cubicProgress({0.25, 0.1, 0.25, 1}, fraction);
     }
-    if (fraction == 0 || fraction == 1) {
-        return fraction;
+    throw std::invalid_argument("Unknown animation curve");
+}
+
+AnimationOptions AnimationOptions::withTimingCurve(CubicTimingCurve curve) const {
+    if (!(curve.x1 >= 0 && curve.x1 <= 1 && curve.x2 >= 0 && curve.x2 <= 1) || !std::isfinite(curve.y1) ||
+        !std::isfinite(curve.y2)) {
+        throw std::invalid_argument("A timing curve needs finite control points with x in [0, 1]");
     }
-    const auto bezier = [](double a, double b, double t) {
-        const double inverse = 1 - t;
-        return 3 * inverse * inverse * t * a + 3 * inverse * t * t * b + t * t * t;
-    };
-    // Solve x(t)=time; evaluating y(time) would produce the wrong timing curve.
-    double low = 0;
-    double high = 1;
-    for (int i = 0; i < 48; ++i) {
-        const double t = (low + high) * 0.5;
-        if (bezier(x1, x2, t) < fraction) {
-            low = t;
-        } else {
-            high = t;
-        }
-    }
-    return bezier(y1, y2, (low + high) * 0.5);
+    auto result = *this;
+    result.timingCurve_ = curve;
+    return result;
+}
+
+double AnimationOptions::progress(double fraction) const {
+    return timingCurve_ ? cubicProgress(*timingCurve_, fraction) : ViewAnimation::progress(curve_, fraction);
 }
 
 ViewAnimation View::animate(
@@ -436,6 +443,38 @@ ViewAnimation animateUsingSpringWithDampingRatio(
 }
 } // namespace detail
 
+ViewAnimation View::animateKeyframes(
+    double duration,
+    double delay,
+    AnimationOptions options,
+    KeyframeCalculationMode mode,
+    const std::function<void()> &animations,
+    ViewAnimation::Completion completion
+) {
+    return ViewAnimation(
+        detail::ViewAnimationState::capture(
+            duration,
+            delay,
+            options,
+            {},
+            0,
+            animations,
+            std::move(completion),
+            detail::ViewAnimationState::KeyframeWindow{},
+            mode
+        )
+    );
+}
+
+void View::addKeyframe(double start, double duration, const std::function<void()> &animations) {
+    if (!animations || !(start >= 0 && duration >= 0 && start + duration <= 1 + 1e-9)) {
+        throw std::invalid_argument(
+            "A keyframe needs a changes callback and a start and a duration in [0, 1]"
+        );
+    }
+    detail::ViewAnimationState::keyframe({start, std::min(start + duration, 1.0)}, animations);
+}
+
 void View::performWithoutAnimation(const std::function<void()> &changes) {
     detail::ViewAnimationState::withoutAnimation(changes);
 }
@@ -518,7 +557,9 @@ std::shared_ptr<ViewAnimationState> ViewAnimationState::capture(
     std::optional<Spring> spring,
     double velocity,
     const std::function<void()> &animations,
-    ViewAnimation::Completion completion
+    ViewAnimation::Completion completion,
+    std::optional<KeyframeWindow> window,
+    KeyframeCalculationMode mode
 ) {
     validateTime(duration);
     validateTime(delay);
@@ -533,14 +574,7 @@ std::shared_ptr<ViewAnimationState> ViewAnimationState::capture(
             duration = parent.duration_;
         }
         if (!options.overridesInheritedCurve()) {
-            options = AnimationOptions(
-                parent.options_.curve(),
-                options.repeatCount(),
-                options.autoreverses(),
-                options.overridesInheritedDuration(),
-                options.overridesInheritedCurve(),
-                options.beginsFromCurrentState()
-            );
+            options.inheritCurve(parent.options_);
             spring = parent.spring_;
             velocity = parent.velocity_;
         }
@@ -551,20 +585,14 @@ std::shared_ptr<ViewAnimationState> ViewAnimationState::capture(
     state->spring_ = spring;
     state->velocity_ = velocity;
     state->completion_ = std::move(completion);
-    captureStack.push_back(state.get());
-    try {
-        animations();
-    } catch (...) {
-        captureStack.pop_back();
-        // Restore supported properties, release captures, and propagate the error.
-        for (const auto &track : state->tracks_) {
-            apply(track, track.from_, true);
-        }
-        state->running_ = false;
-        state->completion_ = {};
-        throw;
+    state->window_ = window;
+    state->mode_ = mode;
+    state->capture(animations);
+    for (auto &track : state->tracks_) {
+        std::stable_sort(track.keyframes_.begin(), track.keyframes_.end(), [](const auto &a, const auto &b) {
+            return a.window.start < b.window.start;
+        });
     }
-    captureStack.pop_back();
     // The model of an additively animated property takes the new value once the block commits: as an
     // animation's target, or, for a block without duration, as a plain change that the running additive
     // animations keep adding to.
@@ -596,15 +624,7 @@ std::shared_ptr<ViewAnimationState> ViewAnimationState::capture(
     }
     // Animations start from the scene's current media time when the animation block commits, or at the
     // next display update when no scene clock is available.
-    for (const auto &track : state->tracks_) {
-        const auto view = track.view_.lock();
-        const auto window = view ? view->window() : nullptr;
-        const auto scene = window ? window->windowScene() : nullptr;
-        if (const auto now = scene ? scene->currentMediaTime() : std::nullopt) {
-            state->start_ = *now;
-            break;
-        }
-    }
+    state->start_ = state->mediaTime();
     for (const auto &track : state->tracks_) {
         if (track.additive_) {
             state->applyAdditive(track);
@@ -612,14 +632,195 @@ std::shared_ptr<ViewAnimationState> ViewAnimationState::capture(
             apply(track, track.from_);
         }
         if (const auto view = track.view_.lock()) {
-            if (std::find(view->propertyAnimations_.begin(), view->propertyAnimations_.end(), state) ==
-                view->propertyAnimations_.end()) {
-                view->propertyAnimations_.push_back(state);
-            }
-            view->setNeedsAnimationUpdate();
+            state->attach(*view);
         }
     }
     return state;
+}
+
+void ViewAnimationState::capture(const std::function<void()> &animations) {
+    captureStack.push_back(this);
+    try {
+        animations();
+    } catch (...) {
+        captureStack.pop_back();
+        // Restore supported properties, release captures, and propagate the error.
+        for (const auto &track : tracks_) {
+            apply(track, track.from_, true);
+        }
+        running_ = false;
+        completion_ = {};
+        throw;
+    }
+    captureStack.pop_back();
+}
+
+std::optional<double> ViewAnimationState::mediaTime() const {
+    for (const auto &track : tracks_) {
+        const auto view = track.view_.lock();
+        const auto window = view ? view->window() : nullptr;
+        const auto scene = window ? window->windowScene() : nullptr;
+        if (const auto now = scene ? scene->currentMediaTime() : std::nullopt) {
+            return now;
+        }
+    }
+    return {};
+}
+
+void ViewAnimationState::attach(View &view) {
+    const auto state = shared_from_this();
+    if (std::find(view.propertyAnimations_.begin(), view.propertyAnimations_.end(), state) ==
+        view.propertyAnimations_.end()) {
+        view.propertyAnimations_.push_back(state);
+    }
+    view.setNeedsAnimationUpdate();
+}
+
+std::shared_ptr<ViewAnimationState> ViewAnimationState::captureDriven(
+    double duration,
+    AnimationOptions options,
+    const std::function<void()> &animations,
+    std::function<void(double)> driver,
+    ViewAnimation::Completion completion
+) {
+    auto state = std::make_shared<ViewAnimationState>();
+    state->duration_ = duration;
+    state->options_ = options;
+    state->driver_ = std::move(driver);
+    state->completion_ = std::move(completion);
+    state->capture(animations);
+    state->present(0);
+    return state;
+}
+
+void ViewAnimationState::present(double progress) {
+    const auto lifetime = shared_from_this();
+    progress_ = progress;
+    const auto tracks = tracks_;
+    for (const auto &track : tracks) {
+        if (!running_) {
+            return;
+        }
+        apply(track, value(track, progress));
+        if (const auto view = track.view_.lock()) {
+            attach(*view);
+        }
+    }
+}
+
+void ViewAnimationState::setPaused(bool paused) {
+    paused_ = paused;
+    for (const auto &track : tracks_) {
+        if (const auto view = track.view_.lock(); view && !paused) {
+            view->setNeedsAnimationUpdate();
+        }
+    }
+}
+
+void ViewAnimationState::end(std::optional<bool> atEnd) {
+    if (!running_) {
+        return;
+    }
+    const auto lifetime = shared_from_this();
+    running_ = false;
+    for (const auto &track : tracks_) {
+        if (atEnd) {
+            apply(track, *atEnd ? track.to_ : track.from_, true);
+        }
+    }
+    complete(atEnd.has_value());
+}
+
+void ViewAnimationState::keyframe(KeyframeWindow window, const std::function<void()> &animations) {
+    if (!isCapturing() || !captureStack.back()->window_) {
+        animations();
+        return;
+    }
+    auto *scope = captureStack.back();
+    const auto previous = std::exchange(scope->window_, window);
+    try {
+        animations();
+    } catch (...) {
+        scope->window_ = previous;
+        throw;
+    }
+    scope->window_ = previous;
+}
+
+AnimatedValue ViewAnimationState::value(const Track &track, double progress) const {
+    auto from = resolved(track, track.from_);
+    if (track.keyframes_.empty()) {
+        return interpolate(from, resolved(track, track.to_), progress);
+    }
+    if (mode_ == KeyframeCalculationMode::Cubic && !components(from).empty()) {
+        return cubicValue(track, progress);
+    }
+    for (const auto &[window, to] : track.keyframes_) {
+        if (progress <= window.start && window.start > 0) {
+            break;
+        }
+        if (mode_ == KeyframeCalculationMode::Discrete || progress >= window.end) {
+            from = resolved(track, to);
+            continue;
+        }
+        return interpolate(
+            from, resolved(track, to), (progress - window.start) / (window.end - window.start)
+        );
+    }
+    return from;
+}
+
+AnimatedValue ViewAnimationState::cubicValue(const Track &track, double progress) const {
+    // The value rests where a keyframe ends until the next one begins.
+    struct Knot {
+        double time;
+        std::vector<double> value;
+    };
+
+    const auto first = resolved(track, track.from_);
+    std::vector<Knot> knots{{track.keyframes_.front().window.start, components(first)}};
+    for (const auto &[window, to] : track.keyframes_) {
+        auto next = components(resolved(track, to));
+        const auto &last = knots.back().value;
+        if (track.property_ == AnimatedProperty::Transform) {
+            next[0] = last[0] + std::remainder(next[0] - last[0], 2 * std::numbers::pi);
+        }
+        if (window.start > knots.back().time) {
+            knots.push_back({window.start, last});
+        }
+        if (window.end > knots.back().time) {
+            knots.push_back({window.end, std::move(next)});
+        }
+    }
+    if (progress <= knots.front().time) {
+        return composed(first, knots.front().value);
+    }
+    if (progress >= knots.back().time) {
+        return composed(first, knots.back().value);
+    }
+    size_t index = 0;
+    while (knots[index + 1].time < progress) {
+        ++index;
+    }
+    const auto &a = knots[index];
+    const auto &b = knots[index + 1];
+    const double length = b.time - a.time;
+    const double t = (progress - a.time) / length;
+    std::vector<double> result(a.value.size());
+    for (size_t component = 0; component < result.size(); ++component) {
+        // The slope at a knot is that between its neighbors.
+        const auto slope = [&](size_t knot) {
+            const auto &before = knots[knot > 0 ? knot - 1 : knot];
+            const auto &after = knots[std::min(knot + 1, knots.size() - 1)];
+            return (after.value[component] - before.value[component]) / (after.time - before.time);
+        };
+        const double p = a.value[component];
+        const double q = b.value[component];
+        const double m = slope(index) * length;
+        const double n = slope(index + 1) * length;
+        result[component] = p + t * (m + t * (3 * (q - p) - 2 * m - n + t * (2 * (p - q) + m + n)));
+    }
+    return composed(first, result);
 }
 
 bool ViewAnimationState::shouldAnimateAdditively(
@@ -743,19 +944,7 @@ std::shared_ptr<ViewAnimationState> ViewAnimationState::captureInProcess(
     state->response_ = response;
     state->duration_ = response;
     state->completion_ = std::move(completion);
-    captureStack.push_back(state.get());
-    try {
-        animations();
-    } catch (...) {
-        captureStack.pop_back();
-        for (const auto &track : state->tracks_) {
-            apply(track, track.from_, true);
-        }
-        state->running_ = false;
-        state->completion_ = {};
-        throw;
-    }
-    captureStack.pop_back();
+    state->capture(animations);
     if (response == 0 || state->tracks_.empty()) {
         for (const auto &track : state->tracks_) {
             apply(track, track.to_, true);
@@ -763,24 +952,12 @@ std::shared_ptr<ViewAnimationState> ViewAnimationState::captureInProcess(
         state->complete(true);
         return state;
     }
-    for (const auto &track : state->tracks_) {
-        const auto view = track.view_.lock();
-        const auto window = view ? view->window() : nullptr;
-        const auto scene = window ? window->windowScene() : nullptr;
-        if (const auto now = scene ? scene->currentMediaTime() : std::nullopt) {
-            state->start_ = *now;
-            break;
-        }
-    }
+    state->start_ = state->mediaTime();
     for (auto &track : state->tracks_) {
         state->startInProcessTrack(track, std::move(track.springs_));
         apply(track, track.from_);
         if (const auto view = track.view_.lock()) {
-            if (std::find(view->propertyAnimations_.begin(), view->propertyAnimations_.end(), state) ==
-                view->propertyAnimations_.end()) {
-                view->propertyAnimations_.push_back(state);
-            }
-            view->setNeedsAnimationUpdate();
+            state->attach(*view);
         }
     }
     return state;
@@ -891,10 +1068,7 @@ void ViewAnimationState::presentRunningAnimation(View &view, AnimatedProperty pr
                 continue;
             }
             if (!track.additive_) {
-                apply(
-                    track,
-                    interpolate(resolved(track, track.from_), resolved(track, track.to_), state->progress_)
-                );
+                apply(track, state->value(track, state->progress_));
                 return;
             }
             if (hasAdditiveModel) {
@@ -942,6 +1116,9 @@ void ViewAnimationState::record(View &view, AnimatedProperty property, AnimatedV
             for (auto &track : state->tracks_) {
                 if (!track.additive_ && track.property_ == property && track.view_.lock().get() == &view) {
                     track.to_ = to;
+                    if (!track.keyframes_.empty()) {
+                        track.keyframes_.back().to = to;
+                    }
                     animationStays = true;
                 }
             }
@@ -967,7 +1144,8 @@ void ViewAnimationState::record(View &view, AnimatedProperty property, AnimatedV
     }
     const bool inProcessCapture = !disabled && !captureStack.empty() && captureStack.back()->inProcess_;
     const bool standardCapture = !disabled && !captureStack.empty() && !captureStack.back()->inProcess_;
-    const bool additive = standardCapture && shouldAnimateAdditively(view, property, to);
+    const bool additive = standardCapture && !captureStack.back()->window_ && !captureStack.back()->driver_ &&
+                          shouldAnimateAdditively(view, property, to);
     // The animation starts from the model value, or from the presented value when beginning from the
     // current state.
     if (standardCapture && (additive || !captureStack.back()->options_.beginsFromCurrentState())) {
@@ -1047,14 +1225,25 @@ void ViewAnimationState::record(View &view, AnimatedProperty property, AnimatedV
         return;
     }
     auto &tracks = captureStack.back()->tracks_;
+    const auto &window = captureStack.back()->window_;
     for (auto &track : tracks) {
         if (track.view_.lock().get() == &view && track.property_ == property) {
+            if (window && !track.keyframes_.empty() && track.keyframes_.back().window == *window) {
+                track.keyframes_.back().to = to;
+            } else if (window) {
+                track.keyframes_.push_back({*window, to});
+            }
             track.to_ = std::move(to);
             return;
         }
     }
+    std::vector<Keyframe> keyframes;
+    if (window) {
+        keyframes.push_back({*window, to});
+    }
     tracks.push_back({view.shared_from_this(), property, std::move(from), std::move(to), std::move(running)});
     tracks.back().additive_ = additive;
+    tracks.back().keyframes_ = std::move(keyframes);
 }
 
 void ViewAnimationState::withoutAnimation(const std::function<void()> &changes) {
@@ -1175,6 +1364,13 @@ void ViewAnimationState::advance(double timestamp) {
     if (!running_ || !std::isfinite(timestamp) || (lastTimestamp_ && timestamp <= *lastTimestamp_)) {
         return;
     }
+    if (driver_) {
+        if (!paused_) {
+            const auto driver = driver_;
+            driver(timestamp);
+        }
+        return;
+    }
     if (inProcess_) {
         advanceInProcess(timestamp);
         return;
@@ -1196,8 +1392,8 @@ void ViewAnimationState::advance(double timestamp) {
     if (options_.autoreverses() && time > duration_) {
         time = cycle - time;
     }
-    const double progress = spring_ ? springProgress(*spring_, velocity_, time)
-                                    : ViewAnimation::progress(options_.curve(), time / duration_);
+    const double progress =
+        spring_ ? springProgress(*spring_, velocity_, time) : options_.progress(time / duration_);
     progress_ = progress;
     const auto tracks = tracks_;
     bool hasTarget = false;
@@ -1210,7 +1406,7 @@ void ViewAnimationState::advance(double timestamp) {
             if (track.additive_) {
                 applyAdditive(track);
             } else {
-                apply(track, interpolate(resolved(track, track.from_), resolved(track, track.to_), progress));
+                apply(track, value(track, progress));
             }
         }
     }
@@ -1238,6 +1434,9 @@ void ViewAnimationState::stop(bool finished) {
                             break;
                         case AnimatedProperty::Center:
                             displayed = view->center();
+                            break;
+                        case AnimatedProperty::Data:
+                            displayed = view->animatableData_;
                             break;
                         default:
                             displayed = view->transform();

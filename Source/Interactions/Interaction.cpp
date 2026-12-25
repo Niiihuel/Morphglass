@@ -8,6 +8,7 @@
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include <algorithm>
 #include <stdexcept>
+#include <cmath>
 
 namespace uiui {
 void Interaction::setNeedsAnimationUpdate() {
@@ -24,6 +25,11 @@ void Interaction::setTransformContribution(std::optional<ipr::Transform3D> trans
 }
 
 void View::setTransform(ipr::Transform3D transform) {
+    // A turn in the plane leaves its depth at one but for the last bit, and then it could not be animated nor
+    // touched.
+    if (std::abs(transform.m33 - 1) < 1e-12) {
+        transform.m33 = 1;
+    }
     const auto lifetime = shared_from_this();
     detail::ViewAnimationState::record(
         *this, detail::AnimatedProperty::Transform, this->transform(), transform

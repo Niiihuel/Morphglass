@@ -7,6 +7,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace uiui {
 class View;
@@ -18,6 +19,20 @@ class ViewAnimationState;
 // The timing curve of a view animation. Default uses a cubic Bézier curve with control points
 // (0.25, 0.1) and (0.25, 1.0).
 enum class AnimationCurve { EaseInOut, EaseIn, EaseOut, Linear, Default };
+
+// A curve of its own, from (0, 0) to (1, 1) with these control points.
+struct CubicTimingCurve {
+    double x1 = 0;
+    double y1 = 0;
+    double x2 = 1;
+    double y2 = 1;
+
+    bool operator==(const CubicTimingCurve &) const = default;
+};
+
+// How the values between two keyframes are found: on a line, not at all (each value is shown when its
+// keyframe begins), or on a smooth curve that goes through them all.
+enum class KeyframeCalculationMode { Linear, Discrete, Cubic };
 
 enum class AnimatableProperty { Bounds, Center, Alpha, BackgroundColor, Transform, Contents, Data };
 
@@ -41,6 +56,18 @@ class AnimationOptions {
 
     AnimationCurve curve() const {
         return curve_;
+    }
+
+    // Takes the place of the curve. Throws std::invalid_argument unless both x are in [0, 1].
+    AnimationOptions withTimingCurve(CubicTimingCurve curve) const;
+
+    // The progress of the curve at a fraction of the duration.
+    double progress(double fraction) const;
+
+    // The curve of other options.
+    void inheritCurve(const AnimationOptions &other) {
+        curve_ = other.curve_;
+        timingCurve_ = other.timingCurve_;
     }
 
     bool overridesInheritedDuration() const {
@@ -68,6 +95,7 @@ class AnimationOptions {
 
     private:
     AnimationCurve curve_;
+    std::optional<CubicTimingCurve> timingCurve_;
     unsigned repeatCount_;
     bool autoreverses_;
     bool overridesInheritedDuration_;
