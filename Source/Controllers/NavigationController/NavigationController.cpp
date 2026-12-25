@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
+#include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
 #include "UiUi/Controllers/SearchController/SearchController.h"
 #include "UiUi/Controllers/TabBarController/TabBarController.h"
 #include "UiUi/Views/SearchBar/SearchBar.h"
@@ -225,6 +226,13 @@ void NavigationController::layoutToolbar() {
     const auto size = view()->bounds().size;
     const double height = toolbar_->sizeThatFits(size).height;
     toolbar_->setFrame({0, size.height - toolbarCoverage(), size.width, height});
+    if (!toolbarElements_) {
+        toolbarElements_ = std::make_shared<ScrollEdgeElementContainerInteraction>();
+        toolbar_->addInteraction(toolbarElements_);
+    }
+    toolbarElements_->setScrollView(
+        top && top->isViewLoaded() ? top->contentOrObservableScrollView(ScreenEdge::Bottom) : nullptr
+    );
 }
 
 bool NavigationController::searchReplacesBar() const {

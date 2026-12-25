@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Controllers/TabBarController/TabBarController.h"
+#include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
 #include "Source/Controllers/TabBarController/Internal/TabItemContent.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/SearchController/SearchController.h"
@@ -627,6 +628,7 @@ void TabBarController::updateSearch() {
 }
 
 void TabBarController::updateScrollObserver() {
+    updateEdgeElements();
     auto page = shown_;
     if (const auto navigation = std::dynamic_pointer_cast<NavigationController>(page)) {
         page = navigation->topViewController();
@@ -1025,6 +1027,44 @@ void TabBarController::layoutBars() {
         );
     }
     layoutSearchResults();
+    updateEdgeElements();
+}
+
+void TabBarController::updateEdgeElements() {
+    std::vector<std::shared_ptr<View>> views{accessoryView_};
+    if (!adaptsToSidebar()) {
+        views.insert(views.end(), {bar_, searchButton_});
+        if (search_) {
+            views.push_back(search_->searchBar());
+        }
+    }
+    std::erase(views, nullptr);
+    std::erase_if(edgeElements_, [&](const auto &elements) {
+        const auto view = elements->view();
+        if (view && std::ranges::find(views, view) != views.end()) {
+            return false;
+        }
+        if (view) {
+            view->removeInteraction(elements);
+        }
+        return true;
+    });
+    auto page = shown_;
+    if (const auto navigation = std::dynamic_pointer_cast<NavigationController>(page)) {
+        page = navigation->topViewController();
+    }
+    const auto scrollView = page ? page->contentOrObservableScrollView(ScreenEdge::Bottom) : nullptr;
+    for (const auto &view : views) {
+        auto found = std::ranges::find_if(edgeElements_, [&](const auto &elements) {
+            return elements->view() == view;
+        });
+        if (found == edgeElements_.end()) {
+            edgeElements_.push_back(std::make_shared<ScrollEdgeElementContainerInteraction>());
+            view->addInteraction(edgeElements_.back());
+            found = edgeElements_.end() - 1;
+        }
+        (*found)->setScrollView(scrollView);
+    }
 }
 
 void TabBarController::layoutSearchResults() {

@@ -20,9 +20,11 @@ constexpr double switchDuration = 0.2;
 
 class AxialGradientImageSource final : public ipr::ImageSource {
     public:
-    AxialGradientImageSource(ipr::Color color, double start, double startAlpha, double endAlpha, size_t rows)
+    AxialGradientImageSource(
+        ipr::Color color, double start, double startAlpha, double endAlpha, size_t rows, bool flipped
+    )
         : color_(color), start_(start), startAlpha_(startAlpha), endAlpha_(endAlpha),
-          rows_(std::max<size_t>(1, rows)) {}
+          rows_(std::max<size_t>(1, rows)), flipped_(flipped) {}
 
     ipr::Size pixelSize() const override {
         return {1, static_cast<double>(rows_)};
@@ -34,7 +36,8 @@ class AxialGradientImageSource final : public ipr::ImageSource {
         };
         pixels.resize(width * height * 4);
         for (size_t row = 0; row < height; ++row) {
-            const double y = (static_cast<double>(row) + 0.5) / static_cast<double>(height);
+            const double place = (static_cast<double>(row) + 0.5) / static_cast<double>(height);
+            const double y = flipped_ ? 1 - place : place;
             const double fraction = start_ < 1 ? std::clamp((y - start_) / (1 - start_), 0.0, 1.0) : 0.0;
             const double eased = static_cast<double>(pocketMaskImageEasing(static_cast<float>(fraction)));
             const double alpha = color_.alpha * (startAlpha_ + (endAlpha_ - startAlpha_) * eased);
@@ -57,12 +60,14 @@ class AxialGradientImageSource final : public ipr::ImageSource {
     double startAlpha_;
     double endAlpha_;
     size_t rows_;
+    bool flipped_;
 };
 
-std::shared_ptr<ipr::ImageContent>
-gradientContent(ipr::Color color, double start, double startAlpha, double endAlpha, size_t rows) {
+std::shared_ptr<ipr::ImageContent> gradientContent(
+    ipr::Color color, double start, double startAlpha, double endAlpha, size_t rows, bool flipped = false
+) {
     return std::make_shared<ipr::ImageContent>(
-        std::make_shared<AxialGradientImageSource>(color, start, startAlpha, endAlpha, rows)
+        std::make_shared<AxialGradientImageSource>(color, start, startAlpha, endAlpha, rows, flipped)
     );
 }
 
@@ -203,6 +208,14 @@ void ScrollEdgeEffectView::applyFilters() {
     const auto &c = configuration_;
     const double height = pocketHeight(c);
     const size_t maskLength = pocketMaskImageLength(c.displayScale);
+    const auto
+        oriented =
+            [&](PocketMaskGradient gradient) {
+                return c.atBottom ? PocketMaskGradient{
+                                1 - gradient.end, gradient.endValue, 1 - gradient.start, gradient.startValue
+                            }
+                          : gradient;
+            };
     blur_->setFillLightenOpacity(!c.fills ? 0 : c.dark ? 0.4 : 0.6);
     blur_->setFillDarkenOpacity(!c.fills ? 0 : c.dark ? 0.6 : 0.4);
     blur_->setFillNormalOpacity(!c.fills || c.dark ? 0 : 0.25);
@@ -220,8 +233,11 @@ void ScrollEdgeEffectView::applyFilters() {
             const auto image = createPocketBlurAndFillMaskImage(
                 maskLength,
                 true,
-                c.ramps ? thinFilmBlurGradient(c.statusBarInset, height, 0) : topEdgeGradient(0.0, 1.0, 1.0),
-                thinFilmFillGradient()
+                oriented(
+                    c.ramps ? thinFilmBlurGradient(c.statusBarInset, height, 0)
+                            : topEdgeGradient(0.0, 1.0, 1.0)
+                ),
+                oriented(thinFilmFillGradient())
             );
             blurMask_->setContent(pocketMaskContent(image, PocketMaskChannel::Blur));
             blur_->setMask(blurMask_);
@@ -242,7 +258,8 @@ void ScrollEdgeEffectView::applyFilters() {
             }
             blur_->setRadius(2);
             blurMask_->setContent(pocketMaskContent(
-                createPocketMaskImage(maskLength, true, statusBarGradient()), PocketMaskChannel::Blur
+                createPocketMaskImage(maskLength, true, oriented(statusBarGradient())),
+                PocketMaskChannel::Blur
             ));
             blur_->setMask(blurMask_);
             blur_->setFillMask(blurMask_);
@@ -253,9 +270,12 @@ void ScrollEdgeEffectView::applyFilters() {
             // The blur, its fill and the tint fade out below the status bar. The blur and the fill
             // come from the same descriptor, so the image's two channels are equal and one mask layer
             // serves both.
-            const auto gradient = softGradient(c.statusBarInset, c.barHeight, 0, std::nullopt);
+            const auto gradient = softGradient(
+                c.statusBarInset, c.barHeight, 0, c.atBottom ? std::optional(c.barHeight) : std::nullopt
+            );
             blur_->setRadius(1.5);
-            const auto image = createPocketBlurAndFillMaskImage(maskLength, true, gradient, gradient);
+            const auto image =
+                createPocketBlurAndFillMaskImage(maskLength, true, oriented(gradient), oriented(gradient));
             blurMask_->setContent(pocketMaskContent(image, PocketMaskChannel::Blur));
             blur_->setMask(blurMask_);
             blur_->setFillMask(blurMask_);
@@ -267,7 +287,8 @@ void ScrollEdgeEffectView::applyFilters() {
                     gradient.start,
                     gradient.startValue,
                     gradient.endValue,
-                    static_cast<size_t>(std::max(1.0, rows))
+                    static_cast<size_t>(std::max(1.0, rows)),
+                    c.atBottom
                 ));
             }
             break;
@@ -280,14 +301,17 @@ void ScrollEdgeEffectView::applyGeometry() {
     const double width = c.width;
     const double viewHeight = c.effectInset + effectOverhang;
     const double height = std::max(0.0, pocketHeight_.value);
-    setLayerFrame(*container_, {0, 0, width, viewHeight});
-    setLayerFrame(*pocket_, {0, 0, width, height});
+    const auto place = [&](ipr::Layer &layer, double y, double length) {
+        setLayerFrame(layer, {0, c.atBottom ? viewHeight - y - length : y, width, length});
+    };
+    place(*container_, 0, viewHeight);
+    place(*pocket_, 0, height);
     setLayerFrame(*blurMask_, {0, 0, width, height});
-    setLayerFrame(*replay_, {0, 0, width, replayHeight_});
+    place(*replay_, 0, replayHeight_);
     replay_->setOpacity(replayOpacity_.value);
     // One device pixel at the pocket's bottom.
     const double hairline = 1 / std::max(1.0, c.displayScale);
-    setLayerFrame(*keyline_, {0, height - hairline, width, hairline});
+    place(*keyline_, height - hairline, hairline);
     keyline_->setOpacity(c.variant == ScrollEdgeEffectVariant::ThinFilm ? 1 : 0);
 }
 

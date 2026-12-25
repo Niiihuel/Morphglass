@@ -632,6 +632,118 @@ double View::containerConcentricRadiusForCorner(CornerMask corner) const {
     return std::min(concentric, std::min(bounds.size.width, bounds.size.height) / 2);
 }
 
+double View::concentricRadius(CornerMask corner) const {
+    const auto bounds = this->bounds();
+    for (auto container = superview(); container; container = container->superview()) {
+        const auto radii = container->cornerConfiguration_ ? container->resolvedCornerRadii()
+                                                           : container->layer()->cornerRadii();
+        if (!radii.hasRoundedCorners()) {
+            continue;
+        }
+        const auto start = convertPointToView(bounds.origin, container);
+        const auto end = convertPointToView(
+            {bounds.origin.x + bounds.size.width, bounds.origin.y + bounds.size.height}, container
+        );
+        if (!start || !end) {
+            return 0;
+        }
+        const auto around = container->bounds();
+        const double left = std::min(start->x, end->x) - around.origin.x;
+        const double top = std::min(start->y, end->y) - around.origin.y;
+        const double right = around.origin.x + around.size.width - std::max(start->x, end->x);
+        const double bottom = around.origin.y + around.size.height - std::max(start->y, end->y);
+        const bool atLeft = corner == CornerMask::MinXMinY || corner == CornerMask::MinXMaxY;
+        const bool atTop = corner == CornerMask::MinXMinY || corner == CornerMask::MaxXMinY;
+        const double radius = atTop ? (atLeft ? radii.topLeft : radii.topRight)
+                                    : (atLeft ? radii.bottomLeft : radii.bottomRight);
+        return radius - std::max({0.0, atLeft ? left : right, atTop ? top : bottom});
+    }
+    return containerConcentricRadiusForCorner(corner);
+}
+
+ipr::CornerRadii View::resolvedCornerRadii() const {
+    if (!cornerConfiguration_) {
+        return layer_->cornerRadii();
+    }
+    const auto &configuration = *cornerConfiguration_;
+    const auto size = bounds().size;
+    const double half = std::max(0.0, std::min(size.width, size.height) / 2);
+    const auto resolve = [&](const CornerRadius &radius, CornerMask corner) {
+        const double value = radius.kind == CornerRadius::Kind::ContainerConcentric
+                                 ? std::max(radius.value, concentricRadius(corner))
+                                 : radius.value;
+        return std::clamp(value, 0.0, half);
+    };
+    ipr::CornerRadii radii{
+        resolve(configuration.topLeft, CornerMask::MinXMinY),
+        resolve(configuration.bottomLeft, CornerMask::MinXMaxY),
+        resolve(configuration.bottomRight, CornerMask::MaxXMaxY),
+        resolve(configuration.topRight, CornerMask::MaxXMinY)
+    };
+    if (configuration.uniformity != CornerConfiguration::Uniformity::None) {
+        radii.topLeft = radii.topRight = std::max(radii.topLeft, radii.topRight);
+        radii.bottomLeft = radii.bottomRight = std::max(radii.bottomLeft, radii.bottomRight);
+    }
+    if (configuration.uniformity == CornerConfiguration::Uniformity::All) {
+        const double radius = std::max(radii.topLeft, radii.bottomLeft);
+        radii = {radius, radius, radius, radius};
+    }
+    return radii;
+}
+
+void View::setCornerConfiguration(std::optional<CornerConfiguration> configuration) {
+    if (configuration) {
+        for (const auto &radius :
+             {configuration->topLeft,
+              configuration->topRight,
+              configuration->bottomLeft,
+              configuration->bottomRight}) {
+            if (!std::isfinite(radius.value) || radius.value < 0) {
+                throw std::invalid_argument("A corner radius must be finite and not negative");
+            }
+        }
+    }
+    if (configuration == cornerConfiguration_) {
+        return;
+    }
+    cornerConfiguration_ = std::move(configuration);
+    if (const auto window = this->window(); window && cornerConfiguration_) {
+        window->addCornerView(shared_from_this());
+    }
+    if (cornerConfiguration_) {
+        layer_->setCornerCurve(ipr::CornerCurve::Continuous);
+        applyCornerConfiguration();
+    }
+}
+
+double View::effectiveRadius(CornerMask corners) const {
+    const auto radii = resolvedCornerRadii();
+    double radius = 0;
+    for (const auto &[corner, value] :
+         {std::pair{CornerMask::MinXMinY, radii.topLeft},
+          std::pair{CornerMask::MaxXMinY, radii.topRight},
+          std::pair{CornerMask::MinXMaxY, radii.bottomLeft},
+          std::pair{CornerMask::MaxXMaxY, radii.bottomRight}}) {
+        if (contains(corners, corner)) {
+            radius = std::max(radius, value);
+        }
+    }
+    return radius;
+}
+
+void View::applyCornerConfiguration() {
+    const auto radii = resolvedCornerRadii();
+    if (radii == layer_->cornerRadii()) {
+        return;
+    }
+    if (std::isnan(radii.uniformRadius())) {
+        layer_->setCornerRadii(radii);
+    } else {
+        layer_->setCornerRadius(radii.topLeft);
+    }
+    setNeedsLayout();
+}
+
 ScreenEdge View::edgesPropagatingSafeAreaInsetsToSubviews() const {
     return ScreenEdge::All;
 }
@@ -991,6 +1103,11 @@ void View::layoutIfNeeded(const EdgeInsets *superviewInsets) {
     }
     visitingSubviews_ = false;
     layingOut_ = false;
+    if (!superviewInsets) {
+        if (const auto window = this->window()) {
+            window->updateCornerViews();
+        }
+    }
     if (!superviewInsets && layoutVerificationEnabled()) {
         verifyLayoutEnvironment();
     }
@@ -1113,6 +1230,9 @@ void View::notifyWindowChange() {
             if (interaction->view().get() == this) {
                 interaction->didMoveToWindow(previous, current);
             }
+        }
+        if (current && cornerConfiguration_) {
+            current->addCornerView(shared_from_this());
         }
         didMoveToWindow();
     }

@@ -13,7 +13,12 @@
 #include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
 
+namespace uiui::detail {
+struct ScrollEdgeEffectConfiguration;
+}
+
 namespace uiui {
+class ScrollEdgeElementContainerInteraction;
 class PinchGestureRecognizer;
 class RefreshControl;
 class ScrollView;
@@ -179,6 +184,10 @@ class ScrollView : public View {
     // Edge effect covering content scrolled under top bars or the status bar.
     ScrollEdgeEffect &topEdgeEffect();
 
+    // Covers the content under what floats at the bottom: the tab bar, a toolbar, or the views of a
+    // ScrollEdgeElementContainerInteraction. It is a soft fade unless its style is another.
+    ScrollEdgeEffect &bottomEdgeEffect();
+
     // Insets of each indicator's track. Setting scrollIndicatorInsets sets both axes.
     EdgeInsets verticalScrollIndicatorInsets() const;
 
@@ -335,6 +344,7 @@ class ScrollView : public View {
     friend class detail::ScrollViewKnobLongPressGestureRecognizer;
     friend class ViewController;
     friend class ScrollEdgeEffect;
+    friend class ScrollEdgeElementContainerInteraction;
     friend class NavigationContentPopGestureRecognizer;
 
     // Edges whose safe area insets are folded into the system content inset.
@@ -427,8 +437,22 @@ class ScrollView : public View {
     // interactive scroll), so a new variant animates its pocket and tint.
     void setTopEdgeBar(std::optional<TopEdgeBar> bar, bool animated = false);
 
-    // Places and configures the top edge effect.
-    void updateTopEdgeEffect(bool variantAnimated = false);
+    // Places and configures the effects at both edges.
+    void updateEdgeEffects(bool variantAnimated = false);
+
+    void updateTopEdgeEffect(bool variantAnimated);
+
+    void updateBottomEdgeEffect();
+
+    // What both effects take from this view.
+    void decorate(detail::ScrollEdgeEffectConfiguration &configuration) const;
+
+    // How far from an edge the views of the interactions reach.
+    double edgeElementsLength(ScreenEdge edge);
+
+    void addEdgeElements(const std::shared_ptr<ScrollEdgeElementContainerInteraction> &elements);
+
+    void removeEdgeElements(const ScrollEdgeElementContainerInteraction &elements);
 
     // Current content movement velocity in points per second: drag velocity while dragging, release
     // and deceleration velocity while decelerating, and zero otherwise. While bouncing, reports the

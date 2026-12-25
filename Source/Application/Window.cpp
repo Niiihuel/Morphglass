@@ -25,6 +25,27 @@ Window::Window() {
 
 Window::~Window() = default;
 
+void Window::addCornerView(const std::shared_ptr<View> &view) {
+    const bool known =
+        std::ranges::any_of(cornerViews_, [&](const auto &other) { return other.lock() == view; });
+    if (!known) {
+        cornerViews_.push_back(view);
+    }
+}
+
+void Window::updateCornerViews() {
+    std::erase_if(cornerViews_, [&](const auto &other) {
+        const auto view = other.lock();
+        return !view || !view->cornerConfiguration() || view->window().get() != this;
+    });
+    const auto views = cornerViews_;
+    for (const auto &other : views) {
+        if (const auto view = other.lock()) {
+            view->applyCornerConfiguration();
+        }
+    }
+}
+
 std::shared_ptr<Window> Window::window() const {
     return std::static_pointer_cast<Window>(std::const_pointer_cast<View>(shared_from_this()));
 }

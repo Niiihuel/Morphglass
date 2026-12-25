@@ -12,7 +12,7 @@ void ScrollEdgeEffect::setStyle(ScrollEdgeEffectStyle style) {
         return;
     }
     style_ = style;
-    owner_.updateTopEdgeEffect();
+    owner_.updateEdgeEffects();
 }
 
 void ScrollEdgeEffect::setHidden(bool hidden) {
@@ -20,6 +20,6 @@ void ScrollEdgeEffect::setHidden(bool hidden) {
         return;
     }
     hidden_ = hidden;
-    owner_.updateTopEdgeEffect();
+    owner_.updateEdgeEffects();
 }
 } // namespace uiui

@@ -48,6 +48,9 @@
 #include "KitGallery/Darwin/KitGallery/Components/SplitView/SplitViewDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/MatchedGeometry/MatchedGeometryDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/ListDragAndDrop/ListDragAndDropDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/ScrollEdges/ScrollEdgesDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/BackgroundExtension/BackgroundExtensionDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Corners/CornersDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -1881,6 +1884,12 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return listPage(std::move(title), matchedGeometryDemoSections());
         case Component::ListDragAndDrop:
             return titled(std::move(title), makeListDragAndDropDemo());
+        case Component::ScrollEdges:
+            return titled(std::move(title), makeScrollEdgesDemoController());
+        case Component::BackgroundExtension:
+            return titled(std::move(title), makeBackgroundExtensionDemoController());
+        case Component::Corners:
+            return listPage(std::move(title), cornersDemoSections());
         case Component::Count:
             break;
     }

@@ -117,6 +117,9 @@ enum class GalleryComponent : size_t {
     SplitView,
     MatchedGeometry,
     ListDragAndDrop,
+    ScrollEdges,
+    BackgroundExtension,
+    Corners,
     Count
 };
 

@@ -14,6 +14,7 @@ class TabBarController;
 class VisualEffectView;
 class Button;
 class ScrollView;
+class ScrollEdgeElementContainerInteraction;
 class ScrollViewDelegate;
 class SearchController;
 class SearchTab;
@@ -192,6 +193,9 @@ class TabBarController : public ViewController, public TabBarDelegate {
 
     void updateAccessoryEnvironment();
 
+    // The content of the page fades under the bar and what goes with it.
+    void updateEdgeElements();
+
     void layoutSearchResults();
 
     void choose(const std::shared_ptr<Tab> &tab);
@@ -228,6 +232,7 @@ class TabBarController : public ViewController, public TabBarDelegate {
     std::weak_ptr<Tab> tabBeforeSearch_;
     std::shared_ptr<ScrollViewDelegate> scrollObserver_;
     std::weak_ptr<ScrollView> observedScrollView_;
+    std::vector<std::shared_ptr<ScrollEdgeElementContainerInteraction>> edgeElements_;
     // The offset the direction of a scroll is measured from.
     double scrollTurn_ = 0;
     bool scrollsDown_ = false;

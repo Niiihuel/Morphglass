@@ -23,8 +23,10 @@ enum class ScrollEdgeEffectVariant {
     Soft,
 };
 
-// What the effect is laid out and drawn from. Lengths are points from the scroll view's top edge.
+// What the effect is laid out and drawn from. Lengths are points from the edge of the scroll view: "top" and
+// "below" are towards the other one at the bottom edge, where everything is upside down.
 struct ScrollEdgeEffectConfiguration {
+    bool atBottom = false;
     ScrollEdgeEffectVariant variant = ScrollEdgeEffectVariant::StatusBar;
     double width = 0;
     // Where the edge's bars end: the bar's bottom for a thin film, the status bar otherwise.

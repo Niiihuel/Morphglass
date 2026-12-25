@@ -18,6 +18,7 @@ class LargeTitleScrollObserver;
 namespace uiui {
 class Toolbar;
 class ScrollView;
+class ScrollEdgeElementContainerInteraction;
 class NavigationController;
 class NavigationInteractionController;
 class SearchController;
@@ -258,6 +259,7 @@ class NavigationController : public ViewController {
     std::weak_ptr<NavigationControllerDelegate> delegate_;
     std::shared_ptr<NavigationBar> navigationBar_;
     std::shared_ptr<Toolbar> toolbar_;
+    std::shared_ptr<ScrollEdgeElementContainerInteraction> toolbarElements_;
     bool toolbarHidden_ = true;
     std::shared_ptr<SearchController> search_;
     std::shared_ptr<View> contentView_;

@@ -12,6 +12,7 @@
 #include "UiUi/Events/Responder.h"
 #include "UiUi/Events/InputEvents.h"
 #include "Scene/Layer.h"
+#include "UiUi/Views/View/CornerConfiguration.h"
 #include "UiUi/Views/View/Axis.h"
 #include "UiUi/Views/View/MultiLayer.h"
 #include "UiUi/Views/View/EdgeInsets.h"
@@ -512,6 +513,18 @@ class View : public Responder {
 
     double containerConcentricRadiusForCorner(CornerMask corner) const;
 
+    // Keeps the layer's corners round as the configuration says, with a continuous curve. None leaves them as
+    // they are.
+    void setCornerConfiguration(std::optional<CornerConfiguration> configuration);
+
+    const std::optional<CornerConfiguration> &cornerConfiguration() const {
+        return cornerConfiguration_;
+    }
+
+    // The radius of the corner, or the largest of several, with the geometry as it is now. For
+    // layoutSubviews(), which runs again when it changes.
+    double effectiveRadius(CornerMask corners) const;
+
     // Effective layout margins: the margins set on the view (8 on each edge by default, or 0 for a
     // view controller's root view, which also takes the controller's system minimum margins), plus
     // the view's safe area on inset edges, and at least the superview's margins reaching into the
@@ -650,6 +663,7 @@ class View : public Responder {
     private:
     std::vector<double> animatableData_;
     bool textShouldRenderWithTintColor_ = false;
+    friend class Window;
     friend class detail::ViewAnimationState;
     std::vector<std::shared_ptr<detail::ViewAnimationState>> propertyAnimations_;
 
@@ -734,6 +748,7 @@ class View : public Responder {
 
     std::shared_ptr<MultiLayer> multiLayer_;
     std::vector<std::shared_ptr<View>> privateSubviews_;
+    std::optional<CornerConfiguration> cornerConfiguration_;
     std::vector<std::weak_ptr<MultiLayerObserver>> multiLayerObservers_;
     size_t multiLayerAssertions_ = 0;
     bool updatingBacking_ = false;
@@ -912,6 +927,12 @@ class View : public Responder {
 
     // Compares the observed backing geometry and marks the environment when it changed.
     void updateEnvironmentGeometry();
+
+    ipr::CornerRadii resolvedCornerRadii() const;
+
+    double concentricRadius(CornerMask corner) const;
+
+    void applyCornerConfiguration();
 
     // Whether the superview's pass must visit this view.
     bool needsLayoutVisit(const View &superview) const;

@@ -11,6 +11,11 @@
 #include "UiUi/Application/WindowScene.h"
 #include "UiUi/Application/Window.h"
 #include "Source/Views/ScrollView/Internal/ScrollEdgeEffectView.h"
+#include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
+#include "UiUi/Views/Control/Control.h"
+#include "UiUi/Views/ImageView/ImageView.h"
+#include "UiUi/Views/Label/Label.h"
+#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include "Source/Views/ScrollView/Internal/ScrollIndicatorView.h"
 #include "Source/Views/ScrollView/Internal/ScrollPhysics.h"
 #include "Source/Views/ScrollView/Internal/ScrollViewKnobLongPressGestureRecognizer.h"
@@ -192,6 +197,9 @@ struct ScrollView::Storage {
     std::shared_ptr<View> indicatorContainer_;
     std::unique_ptr<ScrollEdgeEffect> topEdgeEffect_;
     std::shared_ptr<detail::ScrollEdgeEffectView> topEdgeEffectView_;
+    std::unique_ptr<ScrollEdgeEffect> bottomEdgeEffect_;
+    std::shared_ptr<detail::ScrollEdgeEffectView> bottomEdgeEffectView_;
+    std::vector<std::weak_ptr<ScrollEdgeElementContainerInteraction>> edgeElements_;
     std::optional<TopEdgeBar> topEdgeBar_;
     std::shared_ptr<detail::ScrollIndicatorView> horizontalIndicator_;
     std::shared_ptr<detail::ScrollIndicatorView> verticalIndicator_;
@@ -644,7 +652,7 @@ void ScrollView::applyContentOffset(ipr::Point offset) {
     View::performWithoutAnimation([&] { setBounds(rect); });
     storage_->skipsStartOffsetAdjustment_ = false;
     updateScrollIndicators();
-    updateTopEdgeEffect();
+    updateEdgeEffects();
     notifyObservers([&](ScrollViewDelegate &observer) { observer.scrollViewDidScroll(*this); });
 }
 
@@ -2804,7 +2812,7 @@ void ScrollView::layoutSubviews() {
     // Applied safe-area edges depend on the current bounds size.
     updateSystemContentInset();
     updateScrollIndicators();
-    updateTopEdgeEffect();
+    updateEdgeEffects();
     // Clamp the content offset when the viewport resizes or content geometry changes; drag and
     // deceleration reference offsets shift only when the bounds origin itself moves.
     const bool geometryChanged = resized || s.geometryChanged_;
@@ -2840,13 +2848,140 @@ void ScrollView::setTopEdgeBar(std::optional<TopEdgeBar> bar, bool animated) {
     updateTopEdgeEffect(animated);
 }
 
+ScrollEdgeEffect &ScrollView::bottomEdgeEffect() {
+    auto &s = *storage_;
+    if (!s.bottomEdgeEffect_) {
+        s.bottomEdgeEffect_ = std::unique_ptr<ScrollEdgeEffect>(new ScrollEdgeEffect(*this));
+    }
+    return *s.bottomEdgeEffect_;
+}
+
+void ScrollView::addEdgeElements(const std::shared_ptr<ScrollEdgeElementContainerInteraction> &elements) {
+    storage_->edgeElements_.push_back(elements);
+    setNeedsLayout();
+}
+
+void ScrollView::removeEdgeElements(const ScrollEdgeElementContainerInteraction &elements) {
+    std::erase_if(storage_->edgeElements_, [&](const auto &other) {
+        const auto interaction = other.lock();
+        return !interaction || interaction.get() == &elements;
+    });
+    setNeedsLayout();
+}
+
+double ScrollView::edgeElementsLength(ScreenEdge edge) {
+    double length = 0;
+    const auto viewport = bounds();
+    // The views that are seen over the content, or the container if it has none that is known.
+    const auto measure = [&](const auto &self, const std::shared_ptr<View> &view, bool container) -> bool {
+        if (view->isHidden() || view->alpha() < 0.01) {
+            return false;
+        }
+        bool found = !container &&
+                     (dynamic_cast<const Control *>(view.get()) || dynamic_cast<const Label *>(view.get()) ||
+                      dynamic_cast<const ImageView *>(view.get()) ||
+                      dynamic_cast<const VisualEffectView *>(view.get()));
+        if (!found) {
+            for (const auto &subview : view->subviews()) {
+                found |= self(self, subview, false);
+            }
+            if (found || !container) {
+                return found;
+            }
+        }
+        const auto size = view->bounds().size;
+        const auto start = view->convertPointToView({0, 0}, shared_from_this());
+        const auto end = view->convertPointToView({size.width, size.height}, shared_from_this());
+        if (start && end) {
+            const double reach = edge == ScreenEdge::Top
+                                     ? std::max(start->y, end->y) - viewport.origin.y
+                                     : viewport.origin.y + viewport.size.height - std::min(start->y, end->y);
+            length = std::max(length, std::min(reach, viewport.size.height));
+        }
+        return true;
+    };
+    for (const auto &elements : storage_->edgeElements_) {
+        const auto interaction = elements.lock();
+        const auto view = interaction && interaction->edge() == edge ? interaction->view() : nullptr;
+        if (view && view->window() && view->window() == window()) {
+            measure(measure, view, true);
+        }
+    }
+    return length;
+}
+
+void ScrollView::updateEdgeEffects(bool variantAnimated) {
+    updateTopEdgeEffect(variantAnimated);
+    updateBottomEdgeEffect();
+}
+
+void ScrollView::updateBottomEdgeEffect() {
+    auto &s = *storage_;
+    if (weak_from_this().expired()) {
+        return;
+    }
+    const auto &effect = bottomEdgeEffect();
+    const double inset = edgeElementsLength(ScreenEdge::Bottom);
+    if (inset <= 0 && !s.bottomEdgeEffectView_) {
+        return;
+    }
+    const auto size = bounds().size;
+    if (inset > 0) {
+        detail::ScrollEdgeEffectConfiguration configuration;
+        configuration.atBottom = true;
+        // The bars add themselves to the safe area of the view, and not to that of the window.
+        if (const auto window = this->window()) {
+            const auto end = convertPointToView({0, contentOffset().y + size.height}, window);
+            const double below = end ? window->bounds().size.height - end->y : 0;
+            configuration.statusBarInset = std::clamp(window->safeAreaInsets().bottom - below, 0.0, inset);
+        }
+        configuration.effectInset = inset;
+        configuration.barHeight = inset - configuration.statusBarInset;
+        configuration.variant = effect.style() == ScrollEdgeEffectStyle::Hard
+                                    ? detail::ScrollEdgeEffectVariant::ThinFilm
+                                    : detail::ScrollEdgeEffectVariant::Soft;
+        decorate(configuration);
+        if (!s.bottomEdgeEffectView_) {
+            s.bottomEdgeEffectView_ = std::make_shared<detail::ScrollEdgeEffectView>();
+            insertPrivateSubview(s.bottomEdgeEffectView_, 1);
+        }
+        View::performWithoutAnimation([&] {
+            s.bottomEdgeEffectView_->setFrame({0, size.height - inset - 40, size.width, inset + 40});
+        });
+        s.bottomEdgeEffectView_->configure(configuration, false);
+    }
+    const double bottom = contentOffset().y + size.height;
+    const bool underEdge = contentSize().height > bottom - inset + 1e-4 && bottom > 0;
+    const bool shown =
+        !effect.isHidden() && inset > 0 && (effect.style() == ScrollEdgeEffectStyle::Hard || underEdge);
+    s.bottomEdgeEffectView_->setShown(shown, s.dragging_ || s.decelerating_ || s.animating_);
+}
+
+void ScrollView::decorate(detail::ScrollEdgeEffectConfiguration &configuration) const {
+    const auto traits = traitCollection();
+    configuration.width = bounds().size.width;
+    configuration.dark = traits.userInterfaceStyle == UserInterfaceStyle::Dark;
+    configuration.displayScale = traits.displayScale > 0 ? traits.displayScale : 1;
+    // The tint is the scroll view's background color. A clear background would be captured below the
+    // content and replayed (not provided).
+    const auto background = backgroundColor().components(traits);
+    if (background.alpha > 0) {
+        configuration.tint = background;
+    }
+}
+
 void ScrollView::updateTopEdgeEffect(bool variantAnimated) {
     auto &s = *storage_;
     if (weak_from_this().expired()) {
         return;
     }
     const auto &effect = topEdgeEffect();
-    const auto &bar = s.topEdgeBar_;
+    auto bar = s.topEdgeBar_;
+    if (const double length = edgeElementsLength(ScreenEdge::Top); length > (bar ? bar->barBottom : 0)) {
+        // Other views do as a bar with a title.
+        const double status = bar ? bar->statusBarInset : safeAreaInsets().top;
+        bar = TopEdgeBar{status, length, std::max(bar ? bar->barHeight : 0, length - status), true, true};
+    }
     const double statusBar = bar ? bar->statusBarInset : safeAreaInsets().top;
     const bool reportsRow = bar && bar->reportsRow;
     const double inset = reportsRow ? std::max(statusBar, bar->barBottom) : statusBar;
@@ -2872,16 +3007,7 @@ void ScrollView::updateTopEdgeEffect(bool variantAnimated) {
     if (inset <= 0 && !s.topEdgeEffectView_) {
         return;
     }
-    const auto traits = traitCollection();
-    configuration.width = bounds().size.width;
-    configuration.dark = traits.userInterfaceStyle == UserInterfaceStyle::Dark;
-    configuration.displayScale = traits.displayScale > 0 ? traits.displayScale : 1;
-    // The tint is the scroll view's background color. A clear background would be captured below the
-    // content and replayed (not provided).
-    const auto background = backgroundColor().components(traits);
-    if (background.alpha > 0) {
-        configuration.tint = background;
-    }
+    decorate(configuration);
     if (!s.topEdgeEffectView_) {
         s.topEdgeEffectView_ = std::make_shared<detail::ScrollEdgeEffectView>();
         // Above the content and below the scroll indicators, in viewport coordinates.

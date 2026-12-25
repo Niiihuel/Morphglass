@@ -89,6 +89,13 @@ class Window : public View {
     private:
     friend class Responder;
     friend class WindowScene;
+    friend class View;
+
+    // Views with a corner configuration, whose corners are worked out once everything is in its place.
+    void addCornerView(const std::shared_ptr<View> &view);
+
+    void updateCornerViews();
+
     bool setFirstResponder(const std::shared_ptr<Responder> &responder);
     std::weak_ptr<WindowScene> scene_;
     std::weak_ptr<Responder> firstResponder_;
@@ -97,6 +104,7 @@ class Window : public View {
     std::shared_ptr<UndoManager> undoManager_;
     std::shared_ptr<ViewController> controller_;
     std::vector<std::weak_ptr<View>> scrollToTopViews_;
+    std::vector<std::weak_ptr<View>> cornerViews_;
     FocusSystem focusSystem_{*this};
     double level_ = NormalLevel;
     bool changingFirstResponder_ = false;
