@@ -24,10 +24,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: script/reference/run.sh .build/reference "$SCENES"
+        # Before the job's own limit, so that what there is gets uploaded.
+        timeout-minutes: 30
         env:
           SCENES: ${{ inputs.scenes }}
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: always()
         with:
           name: reference
           path: .build/reference

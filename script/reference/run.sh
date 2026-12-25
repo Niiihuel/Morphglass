@@ -5,6 +5,12 @@ set -euo pipefail
 output=$1 scenes=${2:-}
 here=$(cd "$(dirname "$0")" && pwd)
 bundle=me.niihuel.reference
+
+# within <seconds> <command>: the simulator's tools may wait forever, and macOS has no timeout(1).
+within() {
+    perl -e 'alarm shift; exec @ARGV or die "$!"' "$@"
+}
+
 app=$(mktemp -d)/Reference.app
 mkdir -p "$app" "$output"
 
@@ -32,7 +38,8 @@ PLIST
 codesign --force --sign - "$app"
 
 device=$(xcrun simctl list devices available | grep -m1 'iPhone 17 (' | grep -oE '[0-9A-F-]{36}')
-xcrun simctl bootstatus "$device" -b
+echo "booting $device"
+within 600 xcrun simctl bootstatus "$device" -b
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 || true
 for style in light dark; do
     xcrun simctl ui "$device" appearance "$style"
@@ -52,9 +59,10 @@ for style in light dark; do
             continue
         fi
         last=$request idle=0
+        echo "$(date +%T) $style $request"
         name=${request#* }
         case $request in
-            shot\ *) xcrun simctl io "$device" screenshot "$output/$style/$name.png" >/dev/null 2>&1 ;;
+            shot\ *) within 30 xcrun simctl io "$device" screenshot "$output/$style/$name.png" >/dev/null 2>&1 || echo "no screenshot: $name" >&2 ;;
             start\ *)
                 # Videos in light only: the motion is the same in dark.
                 if [ $style = light ]; then
@@ -63,11 +71,18 @@ for style in light dark; do
                     for _ in $(seq 60); do grep -q 'Recording started' "$output/recorder" && break; sleep 0.05; done
                 fi ;;
             stop\ *)
-                if [ -n "$recorder" ]; then kill -INT "$recorder"; wait "$recorder" || true; recorder=''; fi ;;
+                if [ -n "$recorder" ]; then
+                    kill -INT "$recorder" || true
+                    # It writes the end of the video, unless it does not listen.
+                    for _ in $(seq 100); do kill -0 "$recorder" 2>/dev/null || break; sleep 0.1; done
+                    kill -KILL "$recorder" 2>/dev/null && echo "recorder killed: $name" >&2
+                    wait "$recorder" || true
+                    recorder=''
+                fi ;;
         esac
         touch "$files/done-${request// /-}"
     done
-    cp "$files"/*.json "$output/$style/"
+    cp "$files"/*.json "$output/$style/" || true
     echo "$style: $(ls "$output/$style" | wc -l) files, last request: $last"
 done
 rm -f "$output/recorder"
