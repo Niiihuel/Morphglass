@@ -112,6 +112,7 @@ enum class GalleryComponent : size_t {
     Canvas,
     ScrollTransitions,
     ZoomTransition,
+    Zooming,
     Count
 };
 

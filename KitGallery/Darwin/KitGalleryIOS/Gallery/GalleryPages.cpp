@@ -43,6 +43,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/Canvas/CanvasDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/ScrollTransitions/ScrollTransitionsDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/ZoomTransition/ZoomTransitionDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Zooming/ZoomingDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -1819,6 +1820,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return listPage("Scroll Transitions", scrollTransitionsDemoSections());
         case Component::ZoomTransition:
             return titled(std::move(title), makeZoomTransitionDemoController());
+        case Component::Zooming:
+            return listPage(std::move(title), zoomingDemoSections());
         case Component::Count:
             break;
     }

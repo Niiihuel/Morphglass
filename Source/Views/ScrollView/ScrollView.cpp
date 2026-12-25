@@ -5,6 +5,7 @@
 
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Views/RefreshControl/RefreshControl.h"
+#include "UiUi/Animation/Animation.h"
 #include "UiUi/Animation/SpringState.h"
 #include "UiUi/Feedback/ClickFeedbackGenerator/ClickFeedbackGenerator.h"
 #include "UiUi/Application/WindowScene.h"
@@ -16,6 +17,7 @@
 #include "Source/Views/ScrollView/Internal/ScrollViewDelayedTouchesBeganGestureRecognizer.h"
 #include "Source/Views/ScrollView/Internal/ScrollViewPanGestureRecognizer.h"
 #include "UiUi/Text/TextInput/TextInput.h"
+#include "UiUi/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -64,6 +66,29 @@ constexpr double knobPressDuration = 0.1;
 constexpr double knobDelayedPressDuration = 0.25;
 
 constexpr double scrollToTopSpringResponse = 0.575;
+
+// The zoom, as measured on iOS 26.2. Past a limit it leaves at the pace of the pinch and never gets to this
+// many times the limit.
+constexpr double zoomLimitFactor = 2;
+// It settles in this time and as much more as the scale has to go.
+constexpr double zoomSettleDuration = 0.1;
+constexpr double zoomSettleDurationPerLog = 0.3;
+constexpr double longestZoomSettle = 0.4;
+
+double overshotZoom(double scale, double minimum, double maximum) {
+    if (scale > maximum) {
+        return maximum * (zoomLimitFactor - (zoomLimitFactor - 1) * maximum / scale);
+    }
+    return scale < minimum ? minimum / (zoomLimitFactor - (zoomLimitFactor - 1) * scale / minimum) : scale;
+}
+
+// The scale of the pinch that is seen as `zoom`.
+double pinchedZoom(double zoom, double minimum, double maximum) {
+    if (zoom > maximum) {
+        return (zoomLimitFactor - 1) * maximum / std::max(zoomLimitFactor - zoom / maximum, 0.001);
+    }
+    return zoom < minimum ? minimum * (zoomLimitFactor - minimum / zoom) / (zoomLimitFactor - 1) : zoom;
+}
 
 EdgeInsets add(EdgeInsets a, EdgeInsets b) {
     return {a.top + b.top, a.left + b.left, a.bottom + b.bottom, a.right + b.right};
@@ -211,6 +236,28 @@ struct ScrollView::Storage {
     // The running animation scrolls to the top: it uses the smooth
     // deceleration and ends with scrollViewDidScrollToTop.
     bool scrollingToTop_ = false;
+    std::shared_ptr<PinchGestureRecognizer> pinch_;
+    double minimumZoom_ = 1;
+    double maximumZoom_ = 1;
+    double zoom_ = 1;
+    bool bouncesZoom_ = true;
+    bool zooming_ = false;
+    // The scale the pinch counts from, and the point of the unscaled view that stays between the fingers.
+    double pinchStart_ = 1;
+    ipr::Point pinchAnchor_;
+
+    // A zoom on its way: the scale and the scaled point of the view at the origin of the viewport.
+    struct ZoomAnimation {
+        double from = 1;
+        double to = 1;
+        ipr::Point start;
+        ipr::Point end;
+        double duration = 0;
+        bool bounces = false;
+        std::optional<double> begins;
+    };
+
+    std::optional<ZoomAnimation> zoomAnimation_;
     // Axes currently decelerating toward a delegate-adjusted target offset.
     bool targetsX_ = false;
     bool targetsY_ = false;
@@ -895,6 +942,9 @@ void ScrollView::setScrollEnabled(bool enabled) {
     if (s.knob_) {
         s.knob_->setEnabled(enabled);
     }
+    if (s.pinch_) {
+        s.pinch_->setEnabled(enabled);
+    }
     if (!enabled) {
         // A drag in progress ends; a deceleration stops.
         const bool wasDragging = s.tracking_ && s.panUpdated_;
@@ -1442,6 +1492,274 @@ ipr::Point ScrollView::scrollingVelocity() const {
     return {};
 }
 
+double ScrollView::minimumZoomScale() const {
+    return storage_->minimumZoom_;
+}
+
+void ScrollView::setMinimumZoomScale(double scale) {
+    setZoomLimits(scale, std::max(scale, storage_->maximumZoom_));
+}
+
+double ScrollView::maximumZoomScale() const {
+    return storage_->maximumZoom_;
+}
+
+void ScrollView::setMaximumZoomScale(double scale) {
+    setZoomLimits(std::min(scale, storage_->minimumZoom_), scale);
+}
+
+void ScrollView::setZoomLimits(double minimum, double maximum) {
+    if (!std::isfinite(minimum) || !std::isfinite(maximum) || minimum <= 0) {
+        throw std::invalid_argument("A zoom scale must be finite and positive");
+    }
+    auto &s = *storage_;
+    s.minimumZoom_ = minimum;
+    s.maximumZoom_ = maximum;
+    if (minimum == maximum) {
+        if (s.pinch_) {
+            removeGestureRecognizer(s.pinch_);
+            s.pinch_.reset();
+        }
+    } else if (!s.pinch_) {
+        ensurePanGestureRecognizer();
+        s.pinch_ = std::make_shared<PinchGestureRecognizer>();
+        s.pinch_->setEnabled(isScrollEnabled());
+        s.pinch_->addTarget(
+            std::static_pointer_cast<ScrollView>(shared_from_this()), &ScrollView::handlePinch
+        );
+        s.pinch_->setSimultaneousRecognition([this](const std::shared_ptr<GestureRecognizer> &other) {
+            return other == storage_->pan_;
+        });
+        addGestureRecognizer(s.pinch_);
+    }
+}
+
+double ScrollView::zoomScale() const {
+    return storage_->zoom_;
+}
+
+bool ScrollView::bouncesZoom() const {
+    return storage_->bouncesZoom_;
+}
+
+void ScrollView::setBouncesZoom(bool bounces) {
+    storage_->bouncesZoom_ = bounces;
+}
+
+bool ScrollView::isZooming() const {
+    return storage_->zooming_;
+}
+
+bool ScrollView::isZoomBouncing() const {
+    return storage_->zoomAnimation_ && storage_->zoomAnimation_->bounces;
+}
+
+std::shared_ptr<PinchGestureRecognizer> ScrollView::pinchGestureRecognizer() const {
+    return storage_->pinch_;
+}
+
+bool ScrollView::zoomHoldsContent() const {
+    return storage_->zooming_ || storage_->zoomAnimation_;
+}
+
+std::shared_ptr<View> ScrollView::zoomedView() const {
+    const auto delegate = storage_->delegate_.lock();
+    return delegate ? delegate->viewForZooming(const_cast<ScrollView &>(*this)) : nullptr;
+}
+
+namespace {
+// Where a view that was scaled begins, in its superview.
+ipr::Point originOf(const View &view, double scale) {
+    const auto size = view.bounds().size;
+    return {view.center().x - size.width * scale / 2, view.center().y - size.height * scale / 2};
+}
+} // namespace
+
+void ScrollView::applyZoom(
+    const std::shared_ptr<View> &view, double scale, const std::function<ipr::Point(ipr::Point)> &place
+) {
+    auto &s = *storage_;
+    if (scale != s.zoom_) {
+        const auto origin = originOf(*view, s.zoom_);
+        const auto size = view->bounds().size;
+        const double ratio = scale / s.zoom_;
+        s.zoom_ = scale;
+        View::performWithoutAnimation([&] {
+            view->setTransform(ipr::Transform3D::scale(scale, scale));
+            view->setCenter({origin.x + size.width * scale / 2, origin.y + size.height * scale / 2});
+        });
+        setContentSize({s.contentSize_.width * ratio, s.contentSize_.height * ratio});
+        notifyObservers([&](ScrollViewDelegate &observer) { observer.scrollViewDidZoom(*this); });
+    }
+    applyContentOffset(place(originOf(*view, scale)));
+}
+
+void ScrollView::setZoomScale(double scale, bool animated) {
+    if (!std::isfinite(scale) || scale <= 0) {
+        throw std::invalid_argument("A zoom scale must be finite and positive");
+    }
+    const auto view = zoomedView();
+    if (!view) {
+        return;
+    }
+    auto &s = *storage_;
+    scale = std::clamp(scale, s.minimumZoom_, s.maximumZoom_);
+    const auto origin = originOf(*view, s.zoom_);
+    const auto offset = contentOffset();
+    const auto size = bounds().size;
+    const ipr::Point place{
+        (offset.x - origin.x + size.width / 2) / s.zoom_ * scale - size.width / 2,
+        (offset.y - origin.y + size.height / 2) / s.zoom_ * scale - size.height / 2
+    };
+    stopScrollingNotify(true, false);
+    settleZoom(view, scale, place, false);
+    if (!animated) {
+        advanceZoom(std::numeric_limits<double>::infinity());
+    }
+}
+
+void ScrollView::zoomToRect(ipr::Rect rect, bool animated) {
+    const auto view = zoomedView();
+    const auto size = bounds().size;
+    if (!view || rect.size.width <= 0 || rect.size.height <= 0 || size.width <= 0 || size.height <= 0) {
+        return;
+    }
+    auto &s = *storage_;
+    const double scale = std::clamp(
+        std::min(size.width / rect.size.width, size.height / rect.size.height), s.minimumZoom_, s.maximumZoom_
+    );
+    stopScrollingNotify(true, false);
+    settleZoom(
+        view,
+        scale,
+        {(rect.origin.x + rect.size.width / 2) * scale - size.width / 2,
+         (rect.origin.y + rect.size.height / 2) * scale - size.height / 2},
+        false
+    );
+    if (!animated) {
+        advanceZoom(std::numeric_limits<double>::infinity());
+    }
+}
+
+void ScrollView::settleZoom(const std::shared_ptr<View> &view, double scale, ipr::Point place, bool bounces) {
+    auto &s = *storage_;
+    const auto origin = originOf(*view, s.zoom_);
+    const auto offset = contentOffset();
+    s.zoomAnimation_ = Storage::ZoomAnimation{
+        s.zoom_,
+        scale,
+        {offset.x - origin.x, offset.y - origin.y},
+        place,
+        std::min(
+            zoomSettleDuration + zoomSettleDurationPerLog * std::abs(std::log(scale / s.zoom_)),
+            longestZoomSettle
+        ),
+        bounces
+    };
+    setNeedsAnimationUpdate();
+}
+
+void ScrollView::advanceZoom(double timestamp) {
+    auto &s = *storage_;
+    const auto view = zoomedView();
+    if (!view) {
+        s.zoomAnimation_.reset();
+        return;
+    }
+    auto &animation = *s.zoomAnimation_;
+    if (!animation.begins) {
+        animation.begins = timestamp;
+    }
+    const double time = std::isfinite(timestamp) ? timestamp - *animation.begins : animation.duration;
+    const bool ends = time >= animation.duration;
+    const double part = ends ? 1 : Animation::easeInOut(animation.duration).progress(time);
+    const auto mix = [part](double from, double to) { return from + (to - from) * part; };
+    const auto start = animation.start;
+    const auto end = animation.end;
+    applyZoom(view, mix(animation.from, animation.to), [&](ipr::Point origin) {
+        const ipr::Point offset{origin.x + mix(start.x, end.x), origin.y + mix(start.y, end.y)};
+        // It ends where the content may be left.
+        const auto within = clamp(offset, minimumContentOffset(), maximumContentOffset());
+        return ipr::Point{mix(offset.x, within.x), mix(offset.y, within.y)};
+    });
+    if (ends) {
+        s.zoomAnimation_.reset();
+        endZoom(view);
+    }
+}
+
+void ScrollView::endZoom(const std::shared_ptr<View> &view) {
+    // A finger that stays drags on from here.
+    if (storage_->tracking_) {
+        rebaseDragging();
+    }
+    notifyObservers([&](ScrollViewDelegate &observer) {
+        observer.scrollViewDidEndZooming(*this, view, storage_->zoom_);
+    });
+}
+
+void ScrollView::handlePinch() {
+    auto &s = *storage_;
+    const auto lifetime = shared_from_this();
+    const auto view = zoomedView();
+    const auto state = s.pinch_->state();
+    if (!view) {
+        s.zooming_ = false;
+        return;
+    }
+    // Between the fingers, in the viewport.
+    auto location = s.pinch_->locationInView(shared_from_this()).value_or(contentOffset());
+    location = {location.x - contentOffset().x, location.y - contentOffset().y};
+    if (state == GestureState::Began) {
+        s.zoomAnimation_.reset();
+        s.zooming_ = true;
+        stopScrollingNotify(true, false);
+        const auto origin = originOf(*view, s.zoom_);
+        s.pinchStart_ = pinchedZoom(s.zoom_, s.minimumZoom_, s.maximumZoom_);
+        s.pinchAnchor_ = {
+            (contentOffset().x + location.x - origin.x) / s.zoom_,
+            (contentOffset().y + location.y - origin.y) / s.zoom_
+        };
+        notifyObservers([&](ScrollViewDelegate &observer) {
+            observer.scrollViewWillBeginZooming(*this, view);
+        });
+    }
+    if (!s.zooming_) {
+        return;
+    }
+    const auto place = [&](double scale) {
+        return ipr::Point{s.pinchAnchor_.x * scale - location.x, s.pinchAnchor_.y * scale - location.y};
+    };
+    if (state == GestureState::Began || state == GestureState::Changed) {
+        const double wanted = s.pinchStart_ * s.pinch_->scale();
+        const double scale = s.bouncesZoom_ ? overshotZoom(wanted, s.minimumZoom_, s.maximumZoom_)
+                                            : std::clamp(wanted, s.minimumZoom_, s.maximumZoom_);
+        const auto placed = place(scale);
+        applyZoom(view, scale, [&](ipr::Point origin) {
+            return ipr::Point{origin.x + placed.x, origin.y + placed.y};
+        });
+        return;
+    }
+    s.zooming_ = false;
+    const double scale = std::clamp(s.zoom_, s.minimumZoom_, s.maximumZoom_);
+    const auto offset = contentOffset();
+    const auto within = clamp(offset, minimumContentOffset(), maximumContentOffset());
+    if (scale == s.zoom_ && (within == offset || s.tracking_)) {
+        endZoom(view);
+        return;
+    }
+    // What is seen in the middle of the fingers stays there.
+    const auto origin = originOf(*view, s.zoom_);
+    const double ratio = scale / s.zoom_;
+    settleZoom(
+        view,
+        scale,
+        {(offset.x - origin.x + location.x) * ratio - location.x,
+         (offset.y - origin.y + location.y) * ratio - location.y},
+        scale != s.zoom_
+    );
+}
+
 double ScrollView::decelerationRate() const {
     return storage_->rate_;
 }
@@ -1468,8 +1786,8 @@ void ScrollView::ensurePanGestureRecognizer() {
     knob->addTarget(self, &ScrollView::knobPressChanged);
     const std::weak_ptr<GestureRecognizer> weakPan = pan;
     const std::weak_ptr<GestureRecognizer> weakKnob = knob;
-    pan->setSimultaneousRecognition([weakKnob](const std::shared_ptr<GestureRecognizer> &other) {
-        return other == weakKnob.lock();
+    pan->setSimultaneousRecognition([this, weakKnob](const std::shared_ptr<GestureRecognizer> &other) {
+        return other == weakKnob.lock() || (storage_->pinch_ && other == storage_->pinch_);
     });
     knob->setSimultaneousRecognition([weakPan](const std::shared_ptr<GestureRecognizer> &other) {
         return other == weakPan.lock();
@@ -1619,6 +1937,21 @@ void ScrollView::handlePan() {
     // already ended the drag through cancelTouchTracking.
     auto &s = *storage_;
     const auto state = s.pan_->state();
+    if (zoomHoldsContent()) {
+        // The pinch moves the content with its fingers, and what follows it puts it in place.
+        if (state == GestureState::Ended || state == GestureState::Cancelled) {
+            const bool dragged = std::exchange(s.dragging_, false);
+            s.tracking_ = false;
+            s.velocity_ = {};
+            scheduleScrollIndicatorHiding(indicatorHideDelay, indicatorHideDuration);
+            if (dragged) {
+                notifyObservers([&](ScrollViewDelegate &observer) {
+                    observer.scrollViewDidEndDragging(*this, false);
+                });
+            }
+        }
+        return;
+    }
     if (state == GestureState::Ended || state == GestureState::Cancelled) {
         if (s.dragging_ && s.paging_) {
             ipr::Point pagingVelocity = s.velocity_;
@@ -2259,9 +2592,14 @@ bool ScrollView::scrollViewWillEndDragging(bool willDecelerate) {
 bool ScrollView::advanceAnimations(double timestamp) {
     auto &s = *storage_;
     if (!std::isfinite(timestamp)) {
-        return (s.decelerating_ && !s.decelerationPaused_) || s.animating_ || s.hideDelay_.has_value();
+        return (s.decelerating_ && !s.decelerationPaused_) || s.animating_ || s.zoomAnimation_ ||
+               s.hideDelay_.has_value();
     }
     advanceScrollIndicators(timestamp);
+    if (s.zoomAnimation_) {
+        advanceZoom(timestamp);
+        return s.zoomAnimation_ || s.decelerating_ || s.animating_ || s.hideDelay_.has_value();
+    }
     if ((!s.decelerating_ || s.decelerationPaused_) && !s.animating_) {
         return s.hideDelay_.has_value();
     }
@@ -2480,6 +2818,9 @@ void ScrollView::layoutSubviews() {
 }
 
 void ScrollView::adjustContentOffsetIfNecessary() {
+    if (zoomHoldsContent()) {
+        return;
+    }
     applyContentOffset(clamp(contentOffset(), minimumContentOffset(), maximumContentOffset()));
 }
 

@@ -14,6 +14,7 @@
 #include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
 
 namespace uiui {
+class PinchGestureRecognizer;
 class RefreshControl;
 class ScrollView;
 class NavigationContentPopGestureRecognizer;
@@ -64,6 +65,19 @@ class ScrollViewDelegate {
     virtual void scrollViewDidEndScrollingAnimation(ScrollView &) {}
 
     virtual void scrollViewDidChangeAdjustedContentInset(ScrollView &) {}
+
+    // The subview a pinch makes larger and smaller. Without one the scroll view does not zoom.
+    virtual std::shared_ptr<View> viewForZooming(ScrollView &) {
+        return nullptr;
+    }
+
+    virtual void scrollViewWillBeginZooming(ScrollView &, const std::shared_ptr<View> &) {}
+
+    // The zoom scale changed, with the content size: the time to center what is smaller than the scroll view.
+    virtual void scrollViewDidZoom(ScrollView &) {}
+
+    // A pinch or an animated zoom ended, and settled within the limits.
+    virtual void scrollViewDidEndZooming(ScrollView &, const std::shared_ptr<View> &, double scale) {}
 
     // Queried on scroll observers only: extra padding above the top inset where a release may settle
     // so a collapsed bar can be revealed again, and the extra range short content may scroll so an
@@ -187,6 +201,39 @@ class ScrollView : public View {
     bool delaysContentTouches() const;
 
     void setDelaysContentTouches(bool delays);
+
+    // The limits of the zoom, 1 and 1 at first: with room between them, a pinch scales the view the delegate
+    // gives.
+    double minimumZoomScale() const;
+
+    void setMinimumZoomScale(double scale);
+
+    double maximumZoomScale() const;
+
+    void setMaximumZoomScale(double scale);
+
+    // The scale of the delegate's view, 1 without one.
+    double zoomScale() const;
+
+    // Zooms about the middle of what is seen. It stays within the limits.
+    void setZoomScale(double scale, bool animated = false);
+
+    // Shows a rectangle of the zoomed view, in its own coordinates, as large as it fits.
+    void zoomToRect(ipr::Rect rect, bool animated = false);
+
+    // Whether a pinch goes past the limits, with less and less effect, and comes back (true by default).
+    bool bouncesZoom() const;
+
+    void setBouncesZoom(bool bounces);
+
+    // Whether a pinch is changing the scale.
+    bool isZooming() const;
+
+    // Whether the scale is coming back from beyond its limits.
+    bool isZoomBouncing() const;
+
+    // Null while the limits leave no room to zoom.
+    std::shared_ptr<PinchGestureRecognizer> pinchGestureRecognizer() const;
 
     double decelerationRate() const;
 
@@ -398,6 +445,30 @@ class ScrollView : public View {
     friend struct ScrollEdgeEffectReference;
     struct Storage;
     std::unique_ptr<Storage> storage_;
+
+    std::shared_ptr<View> zoomedView() const;
+
+    void setZoomLimits(double minimum, double maximum);
+
+    void handlePinch();
+
+    // Scales the view and the content, and puts the point of the view `place` gives at the origin of the
+    // viewport.
+    void applyZoom(
+        const std::shared_ptr<View> &view,
+        double scale,
+        const std::function<ipr::Point(ipr::Point origin)> &place
+    );
+
+    // Goes to a scale with a point of the view, in its scaled coordinates, at the origin of the viewport.
+    void settleZoom(const std::shared_ptr<View> &view, double scale, ipr::Point place, bool bounces);
+
+    void advanceZoom(double timestamp);
+
+    void endZoom(const std::shared_ptr<View> &view);
+
+    // Whether a pinch or its end has the content, and the drag of the same fingers waits.
+    bool zoomHoldsContent() const;
 
     // Whether scrolling is possible on each axis: the content plus insets exceeds the viewport, or
     // always-bounce is enabled on that axis.
