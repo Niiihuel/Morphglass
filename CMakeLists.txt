@@ -242,6 +242,7 @@ add_library(UiUi
     Source/Views/View/MonochromaticTreatment.cpp
     Source/Views/Control/Control.cpp
     Source/Views/Button/Button.cpp
+    Source/Views/Button/ButtonMenu.cpp
     Source/Views/Button/Internal/Text.cpp
     Source/Views/Button/Internal/ContentTransition.cpp
     Source/Views/TabBar/TabBar.cpp
@@ -512,6 +513,7 @@ if(UIUI_BUILD_TESTS)
     uiui_add_component_test(DatePicker Views/DatePicker/DatePickerTests.cpp)
     uiui_add_component_test(ContentUnavailable Views/ContentUnavailable/ContentUnavailableTests.cpp)
     uiui_add_component_test(PopoverPresentation Controllers/PopoverPresentationTests.cpp)
+    uiui_add_component_test(ButtonMenu Views/Button/ButtonMenuTests.cpp)
     uiui_add_component_test(SearchBar Views/SearchBar/SearchBarTests.cpp)
     uiui_add_component_test(TextView Views/TextView/TextViewTests.cpp)
     add_executable(UiUiTextEditorTests Tests/Text/TextEditorTests.cpp)

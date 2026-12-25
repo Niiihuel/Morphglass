@@ -11,6 +11,7 @@
 namespace uiui {
 class Action;
 class BarButtonItem;
+class Button;
 
 enum class MenuOptions : uint32_t {
     None = 0,
@@ -121,6 +122,7 @@ class Menu final : public MenuElement {
     private:
     friend class Action;
     friend class BarButtonItem;
+    friend class Button;
     Menu(std::string title, std::shared_ptr<const Image> image);
 
     void observeChildren();

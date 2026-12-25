@@ -7,6 +7,7 @@
 #include "UiUi/Configuration/BehaviorSettings/BehaviorSettings.h"
 #include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "UiUi/Interactions/PointerInteraction/PointerInteraction.h"
+#include "UiUi/Menus/Action/Action.h"
 #include "Source/Views/Button/Internal/Text.h"
 #include "Source/Views/Button/Internal/ContentTransition.h"
 #include "Scene/ImageContent.h"
@@ -301,10 +302,16 @@ std::optional<std::string> Button::titleForState(ControlState state) const {
 }
 
 std::optional<std::string> Button::currentTitle() const {
+    if (menuSelection_) {
+        return menuSelection_->title();
+    }
     return titleForState(state());
 }
 
 std::optional<std::string> Button::displayedTitle() const {
+    if (menuSelection_) {
+        return currentTitle();
+    }
     if (storage_->configuration && storage_->configuration->title) {
         return storage_->configuration->title;
     }
@@ -373,10 +380,16 @@ std::shared_ptr<const Image> Button::imageForState(ControlState state) const {
 }
 
 std::shared_ptr<const Image> Button::currentImage() const {
+    if (menuSelection_ && menuSelection_->image()) {
+        return menuSelection_->image();
+    }
     return imageForState(state());
 }
 
 std::shared_ptr<const Image> Button::displayedImage() const {
+    if (menuSelection_ && menuSelection_->image()) {
+        return menuSelection_->image();
+    }
     if (storage_->configuration && storage_->configuration->image) {
         return storage_->configuration->image;
     }
@@ -708,10 +721,10 @@ void Button::layoutSubviews() {
     const auto lifetime = shared_from_this();
     if (storage_->configuration && storage_->needsLegacyContentUpdate) {
         storage_->needsLegacyContentUpdate = false;
-        if (const auto title = currentTitle()) {
+        if (const auto title = titleForState(state())) {
             storage_->configuration->title = title;
         }
-        if (const auto image = currentImage()) {
+        if (const auto image = imageForState(state())) {
             storage_->configuration->image = image;
         }
     }
@@ -888,6 +901,9 @@ void Button::traitCollectionDidChange(const TraitCollection &previous) {
 
 void Button::stateDidChange() {
     Control::stateDidChange();
+    if (!isEnabled() && menu_) {
+        dismissMenu();
+    }
     updatePressFeedback();
     storage_->needsLegacyContentUpdate = true;
     invalidateContent();
@@ -1012,6 +1028,11 @@ bool Button::pointMostlyInside(ipr::Point point, const Event *event) const {
 
 void Button::sendActionsForEvents(ControlEvent events, const Event *event) {
     const auto lifetime = shared_from_this();
+    if (primaryMenu_ && menu_ &&
+        (includes(events, ControlEvent::TouchUpInside) || includes(events, ControlEvent::PrimaryActionTriggered))) {
+        showMenu();
+        return;
+    }
     if (storage_->toggles && includes(controlEventsForActionTriggered(), events)) {
         setSelected(!isSelected());
     }
@@ -1087,6 +1108,7 @@ void Button::tintColorDidChange() {
 
 void Button::setChangesSelectionAsPrimaryAction(bool value) {
     storage_->toggles = value;
+    updateMenuSelection();
     invalidateContent();
 }
 

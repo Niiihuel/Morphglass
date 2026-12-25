@@ -12,6 +12,9 @@
 #include <map>
 
 namespace uiui {
+class Menu;
+class Action;
+
 // Visual and behavioral style of a button. Custom and System build their respective appearances; Close
 // enables its pointer interaction and otherwise draws as a custom button (no built-in close glyph).
 enum class ButtonType { Custom, System, Close };
@@ -50,7 +53,6 @@ struct ButtonConfiguration {
 };
 
 // Interactive button control with per-state content resolution and explicit view-owned composition.
-// Menus, symbol configurations, and attributed text require separate facilities.
 class Button : public Control {
     public:
     using ConfigurationUpdateHandler = std::function<void(std::shared_ptr<Button>)>;
@@ -126,6 +128,27 @@ class Button : public Control {
     void setChangesSelectionAsPrimaryAction(bool enabled);
 
     bool changesSelectionAsPrimaryAction() const;
+
+    // A secondary menu opens on a long press. A primary menu opens on a tap and, with
+    // changesSelectionAsPrimaryAction, mirrors its selected action as a pop-up button.
+    void setMenu(std::shared_ptr<Menu> menu);
+
+    std::shared_ptr<Menu> menu() const {
+        return menu_;
+    }
+
+    void setShowsMenuAsPrimaryAction(bool shows);
+
+    bool showsMenuAsPrimaryAction() const {
+        return primaryMenu_;
+    }
+
+    bool showMenu();
+
+    void dismissMenu();
+
+    void didMoveFromWindow(const std::shared_ptr<View> &fromWindow,
+                           const std::shared_ptr<View> &toWindow) override;
 
     void setConfiguration(std::optional<ButtonConfiguration> configuration);
 
@@ -238,6 +261,8 @@ class Button : public Control {
 
     void applyFeedbackAlpha();
 
+    void updateMenuSelection();
+
     std::optional<std::string> displayedTitle() const;
 
     std::shared_ptr<const Image> displayedImage() const;
@@ -252,5 +277,10 @@ class Button : public Control {
     ipr::Size titleSize() const;
 
     std::unique_ptr<Storage> storage_;
+    class MenuPresentation;
+    std::shared_ptr<MenuPresentation> menuPresentation_;
+    std::shared_ptr<Menu> menu_;
+    std::shared_ptr<uiui::Action> menuSelection_;
+    bool primaryMenu_ = false;
 };
 } // namespace uiui
