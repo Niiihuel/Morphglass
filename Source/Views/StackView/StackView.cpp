@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/StackView/StackView.h"
+#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "UiUi/Views/Label/Label.h"
 #include <algorithm>
 #include <cmath>
@@ -329,7 +330,8 @@ ipr::Size StackView::sizeThatFits(ipr::Size size) const {
 
 void StackView::layoutSubviews() {
     View::layoutSubviews();
-    const auto bounds = this->bounds();
+    // The view lays itself out during its own animations, so it goes by where they end.
+    const auto bounds = detail::ViewAnimationState::finalBounds(*this);
     const auto margins = marginsRelative_ ? layoutMargins() : EdgeInsets{};
     const ipr::Rect area{
         bounds.origin.x + margins.left,
