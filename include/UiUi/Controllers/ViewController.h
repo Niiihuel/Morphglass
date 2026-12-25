@@ -11,6 +11,7 @@
 
 namespace uiui {
 class BarButtonItem;
+class ContentConfiguration;
 class NavigationItem;
 class ScrollView;
 class NavigationController;
@@ -48,6 +49,14 @@ class ViewController : public Responder {
     }
 
     void setToolbarItems(std::vector<std::shared_ptr<BarButtonItem>> items);
+
+    // What covers the view while it has nothing to show, such as a ContentUnavailableConfiguration; null
+    // uncovers it.
+    void setContentUnavailableConfiguration(std::shared_ptr<const ContentConfiguration> configuration);
+
+    std::shared_ptr<const ContentConfiguration> contentUnavailableConfiguration() const {
+        return contentUnavailable_;
+    }
 
     std::shared_ptr<NavigationController> navigationController() const;
 
@@ -371,6 +380,11 @@ class ViewController : public Responder {
     TraitCollection traitCollection_;
     std::shared_ptr<NavigationItem> navigationItem_;
     std::vector<std::shared_ptr<BarButtonItem>> toolbarItems_;
+    // Keeps the cover over the view, after the view laid out its subviews.
+    void layoutContentUnavailableView();
+
+    std::shared_ptr<const ContentConfiguration> contentUnavailable_;
+    std::shared_ptr<View> contentUnavailableView_;
     std::shared_ptr<View> view_;
     std::weak_ptr<ViewController> parent_;
     std::vector<std::shared_ptr<ViewController>> children_;

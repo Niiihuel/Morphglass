@@ -184,9 +184,7 @@ void View::setMask(std::shared_ptr<View> mask) {
     }
     // Reject re-entrant mask updates triggered while applying the previous mask change.
     if (settingMask_) {
-        throw std::logic_error(
-            "Cannot change a view's mask while a previous mask update is in progress"
-        );
+        throw std::logic_error("Cannot change a view's mask while a previous mask update is in progress");
     }
     // Validate the candidate mask before mutating any state or removing the previous mask.
     if (mask && (std::dynamic_pointer_cast<Window>(mask) || isDescendantOfView(mask))) {
@@ -922,6 +920,7 @@ void View::layoutIfNeeded(const EdgeInsets *superviewInsets) {
             ++statistics.layoutSubviewsCalls;
             layoutSubviews();
             if (controller) {
+                controller->layoutContentUnavailableView();
                 controller->viewDidLayoutSubviews();
                 if (controller->appearance_ == AppearanceState::Appearing &&
                     !controller->appearanceNotified_) {

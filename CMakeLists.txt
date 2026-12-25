@@ -260,6 +260,8 @@ add_library(UiUi
     Source/Views/CollectionViewList/Internal/SwipeDismissalGestureRecognizer/SwipeDismissalGestureRecognizer.cpp
     Source/Views/CollectionView/Internal/CollectionViewContextMenuInteraction/CollectionViewContextMenuInteraction.cpp
     Source/Views/CollectionView/CollectionView.cpp
+    Source/Views/ContentUnavailable/ContentUnavailableConfiguration.cpp
+    Source/Views/ContentUnavailable/ContentUnavailableView.cpp
     Source/Views/CollectionView/CollectionViewUpdates.cpp
     Source/Views/CollectionView/CollectionViewSelection.cpp
     Source/Views/CollectionView/CollectionViewPrefetching.cpp
@@ -521,6 +523,10 @@ if(UIUI_BUILD_TESTS)
     target_link_libraries(UiUiDatePickerTests PRIVATE UiUi::UiUi)
     target_include_directories(UiUiDatePickerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME UiUiDatePickerTests COMMAND UiUiDatePickerTests)
+    add_executable(UiUiContentUnavailableTests Tests/Views/ContentUnavailable/ContentUnavailableTests.cpp)
+    target_link_libraries(UiUiContentUnavailableTests PRIVATE UiUi::UiUi)
+    target_include_directories(UiUiContentUnavailableTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME UiUiContentUnavailableTests COMMAND UiUiContentUnavailableTests)
     add_executable(UiUiTextFieldTests Tests/Views/TextField/TextFieldTests.cpp)
     target_link_libraries(UiUiTextFieldTests PRIVATE UiUi::UiUi)
     add_test(NAME UiUiTextFieldTests COMMAND UiUiTextFieldTests)

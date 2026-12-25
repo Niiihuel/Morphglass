@@ -8,6 +8,7 @@
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Application/Window.h"
 #include "UiUi/Application/WindowScene.h"
+#include "UiUi/Views/ContentConfiguration/ContentConfiguration.h"
 #include <cmath>
 #include <stdexcept>
 #include "UiUi/Views/NavigationItem/NavigationItem.h"
@@ -95,8 +96,7 @@ std::shared_ptr<ViewController> ViewController::childForHomeIndicatorAutoHidden(
     return nullptr;
 }
 
-std::shared_ptr<const ViewController>
-ViewController::effectiveHomeIndicatorAutoHiddenViewController() const {
+std::shared_ptr<const ViewController> ViewController::effectiveHomeIndicatorAutoHiddenViewController() const {
     auto current = std::static_pointer_cast<const ViewController>(shared_from_this());
     std::unordered_set<const ViewController *> visited;
     while (current && visited.insert(current.get()).second) {
@@ -248,6 +248,36 @@ void ViewController::setToolbarItems(std::vector<std::shared_ptr<BarButtonItem>>
     if (const auto navigation = navigationController(); navigation && navigation->isViewLoaded()) {
         navigation->view()->setNeedsLayout();
     }
+}
+
+void ViewController::setContentUnavailableConfiguration(
+    std::shared_ptr<const ContentConfiguration> configuration
+) {
+    contentUnavailable_ = std::move(configuration);
+    const auto content = std::dynamic_pointer_cast<ContentView>(contentUnavailableView_);
+    if (contentUnavailable_ && content && content->supportsConfiguration(*contentUnavailable_)) {
+        content->setConfiguration(contentUnavailable_);
+    } else if (contentUnavailableView_) {
+        contentUnavailableView_->removeFromSuperview();
+        contentUnavailableView_.reset();
+    }
+    if (view_) {
+        view_->setNeedsLayout();
+    }
+}
+
+void ViewController::layoutContentUnavailableView() {
+    if (!contentUnavailable_) {
+        return;
+    }
+    if (!contentUnavailableView_) {
+        contentUnavailableView_ = contentUnavailable_->makeContentView();
+    }
+    if (contentUnavailableView_->superview() != view_) {
+        view_->addSubview(contentUnavailableView_);
+    }
+    // The view may scroll, and the cover stays.
+    contentUnavailableView_->setFrame(view_->bounds());
 }
 
 std::shared_ptr<TabBarController> ViewController::tabBarController() const {
