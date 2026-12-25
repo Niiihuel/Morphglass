@@ -34,6 +34,8 @@ SDL covers what a host needs and would otherwise be written twice: Wayland, X11 
 
 **Known limit: input methods on Wayland cannot see the text around the caret.** SDL never sends `set_surrounding_text` and ignores `delete_surrounding_text` (checked in the sources of 3.4.22 and of the 3.5.2 preview). Composing Chinese, Japanese, Korean and accents works. What does not work is an input method that edits text already committed, such as reconverting a word, or predictions that depend on what precedes the caret. If that matters, the way out is to bind `zwp_text_input_v3` on SDL's `wl_display` for that one feature, or to contribute it to SDL. It is no reason to write a second host.
 
+**Title bars.** The host draws no title bar and leaves it to the compositor. One that extends the window's first row of pixels into its bar would smear whatever touches the top edge, so the content keeps `SDLHost::Options::safeAreaInsets` free, 10 points in the gallery.
+
 ### Text on Linux: Pango and Cairo
 
 Typeset needs shaping, line breaking, bidirectional text, font fallback, hit testing, carets and truncation. Pango has all of it and maps onto `TextLayout` almost one to one; Cairo rasterizes both text and vector paths. They are linked dynamically (Pango is LGPL-2.0-or-later, Cairo LGPL-2.1 or MPL-1.1) and are present on any desktop Linux. HarfBuzz, FreeType, FriBidi and ICU directly would mean writing the paragraph layout by hand.
@@ -72,7 +74,7 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | 1 | Linux window: SDL3 host, IPR's Vulkan on Linux, pointer, touch, wheel and keys | A scene of controls draws and responds under a Wayland compositor with Vulkan validation clean | Done |
 | 2 | Linux text, images, paths and resources | The whole gallery runs on Linux and the two tests that fail there for lack of text and resources pass | Done |
 | 3 | Windows: the same host, DirectWrite, Direct2D and WIC | The gallery compiles in CI and runs on a Windows machine | Pending |
-| 4 | Text input: `TextField`, clipboard, input methods, focus | Typing, selecting, copying and composing work on Linux and the web, then on Windows, Android and Apple | Pending |
+| 4 | Text input: `TextField`, clipboard, input methods, focus | Typing, selecting, copying and composing work on Linux and the web, then on Windows, Android and Apple | Done on Linux and the web; what is left is below |
 | 5 | `TextView` and `SearchBar` | Built on stage 4's editing core | Pending |
 | 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Pending |
 | 7 | More components, below | One gallery page each | Pending |
@@ -81,9 +83,22 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 
 For stage 9: LeakSanitizer cannot follow the offsets Fontconfig keeps instead of pointers and reports its patterns as leaks, so the Linux job needs the suppression `leak:fontconfig`. The text engine's memory does not grow between 500 and 4,000 layouts.
 
+### Text input (stage 4)
+
+`TextField` edits through `Source/Text/TextEditing/TextEditor`, which knows nothing of views, so that `TextView` can use it too. The first responder says it takes text by being a `TextInput`; each host then turns on its system's text input, places it at the caret and sends what is typed or composed. Keys that type nothing keep arriving as key events. The browser host does it with an invisible `<input>` at the caret, because browsers type, compose and open their keyboards only for an element.
+
+Left to do:
+
+- The keyboards of Android, iOS and macOS: their hosts do not look at `WindowScene::textInput` yet, so a field there only takes shortcuts and arrows. Windows shares the SDL host and is not tried.
+- Selecting with a finger: handles, the magnifier and the edit menu. A finger places the caret and selects as a mouse does.
+- Undo, which comes with `UndoManager` in stage 7.
+- Composing with a real input method. The tests send the events one produces, and Chromium's own composition was driven, but none was run on Linux.
+- The rounded field's radius, insets and height are Apple's as remembered, not measured.
+- The marks `shortcut:` in `TextEditor.cpp` and `TextField.cpp`: words in scripts without spaces, bullets for emoji, and the selection of text that mixes directions.
+
 ### Components missing from UiUi (stage 7)
 
-In order: `Pasteboard` and `EditMenu` (they come with stage 4), `TabBarController`, `StackView`, `RefreshControl`, `Popover`, `SearchController`, `DatePicker`, `ColorPicker`, `PageViewController`, `UndoManager`, key commands, a focus system, drag and drop. The reduce motion and reduce transparency settings come with stage 6.
+In order: `EditMenu`, `TabBarController`, `StackView`, `RefreshControl`, `Popover`, `SearchController`, `DatePicker`, `ColorPicker`, `PageViewController`, `UndoManager`, key commands, a focus system, drag and drop. The reduce motion and reduce transparency settings come with stage 6.
 
 ### Performance (stage 8)
 
@@ -92,6 +107,9 @@ A switch uses about 33 layers at rest, so 40 switches are about 1,345 layers and
 1. The Vulkan backend redraws the whole frame every time: it is the only one that does not override `retainsFrameTarget`. Retaining the target helps every page, not only this one.
 2. Then fewer layers in a switch at rest.
 3. The first launch. With an empty driver shader cache the gallery's window stays black for 5.6 s on an NVIDIA RTX 5060 (debug build); with it, content shows after 0.6 s. Every new binary starts with an empty cache.
+4. Timers. While only a timer is due, such as a blinking caret's, the SDL host sleeps until it fires (`WindowScene::pendingTimerDate`), which took the gallery from 4 % of a core to under 2 %. The other hosts still update every frame.
+
+IPR reports two things on Linux that nobody has looked into: `Portal unnamed layer cannot find source` when a menu closes, and on the Pointer page a backdrop filter that draws beyond its input margin. Neither showed in the captures.
 
 ## Platforms
 
@@ -100,6 +118,6 @@ A switch uses about 33 layers at rest, so 40 switches are about 1,345 layers and
 | Web, WebGL 2 | UiUi's | Yes | Yes, in Chromium |
 | Web, WebGPU | UiUi's | Not tried | Not tried |
 | Android | UiUi's | Yes, arm64 gallery library with our IPR patches | Not tried |
-| Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer and keyboard; the host's test and parts of the gallery also with AMD, and under the address and undefined behavior sanitizers. Not on a physical display, X11 or GNOME |
+| Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer and keyboard; the host's test and parts of the gallery also with AMD, and under the address and undefined behavior sanitizers. Also on a physical display under another Wayland compositor, before the text field. Not on X11 or GNOME |
 | Windows | SDL3 | Not tried | Not tried |
 | macOS, iOS | UiUi's | Not tried, needs a Mac | Not tried |
