@@ -206,8 +206,6 @@ class CollectionViewCompositionalLayout : public CollectionViewLayout {
     // Attributes the visible items handlers changed, applied over the solved ones.
     std::map<ElementKey, std::shared_ptr<CollectionViewLayoutAttributes>> mutatedAttributes_;
     ipr::Rect solvedBounds_;
-    // Latched once the collection view resolves right to left.
-    bool layoutRTL_ = false;
     bool needsFullResolve_ = true;
     std::optional<Color> listBackgroundColor_;
     bool hasSwipeActions_ = false;

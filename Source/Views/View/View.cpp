@@ -552,7 +552,11 @@ EdgeInsets View::safeAreaInsets(const EdgeInsets *superviewInsets) const {
         result = overlap(scene->safeAreaInsets(), scene->layer()->bounds());
     }
     if (auto controller = controller_.lock()) {
-        const auto overlay = controller->contentOverlayInsets_;
+        auto overlay = controller->contentOverlayInsets_;
+        // It comes in the space of the superview.
+        if (flipsHorizontalAxis()) {
+            std::swap(overlay.left, overlay.right);
+        }
         if (controller->usesContentOverlayInsets_) {
             result = {};
         }

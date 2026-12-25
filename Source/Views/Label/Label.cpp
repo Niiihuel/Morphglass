@@ -86,6 +86,14 @@ void Label::setTextAlignment(TextAlignment alignment) {
     setNeedsDisplay();
 }
 
+void Label::setSemanticContentAttribute(SemanticContentAttribute attribute) {
+    const bool changes = attribute != semanticContentAttribute();
+    View::setSemanticContentAttribute(attribute);
+    if (changes) {
+        setNeedsDisplay();
+    }
+}
+
 void Label::setLineBreakMode(LineBreakMode mode) {
     if (mode == lineBreakMode_) {
         return;
@@ -202,7 +210,12 @@ TextAttributes Label::defaultAttributes() const {
         attributes.foregroundColor = textColor_;
     }
     ParagraphStyle paragraph;
-    paragraph.alignment = textAlignment_;
+    // Natural follows the interface, not the language of the text.
+    paragraph.alignment =
+        textAlignment_ == TextAlignment::Natural &&
+                effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft
+            ? TextAlignment::Right
+            : textAlignment_;
     paragraph.lineBreakMode = lineBreakMode_;
     attributes.paragraphStyle = paragraph;
     return attributes;
@@ -403,7 +416,8 @@ void Label::traitCollectionDidChange(const TraitCollection &previous) {
         invalidateIntrinsicContentSize();
         return;
     }
-    if (previous.hasDifferentColorAppearance(traits) || previous.displayScale != traits.displayScale) {
+    if (previous.hasDifferentColorAppearance(traits) || previous.displayScale != traits.displayScale ||
+        previous.layoutDirection != traits.layoutDirection) {
         setNeedsDisplay();
     }
 }

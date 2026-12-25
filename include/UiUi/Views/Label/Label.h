@@ -51,6 +51,8 @@ class Label : public View {
 
     void setTextAlignment(TextAlignment alignment);
 
+    void setSemanticContentAttribute(SemanticContentAttribute attribute) override;
+
     LineBreakMode lineBreakMode() const {
         return lineBreakMode_;
     }

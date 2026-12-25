@@ -635,7 +635,11 @@ void NavigationBarContentView::layoutSubviews() {
     // margins (or 0 without one), centering secondary split-view titles to the right of the sidebar.
     const auto controller = bar->viewControllerForAncestor();
     const double contentMargin = controller ? controller->systemMinimumLayoutMargins().leading : 0;
-    const auto safe = safeAreaInsets();
+    auto safe = safeAreaInsets();
+    // The layout runs from the leading edge, and its frames are mirrored at the end.
+    if (rtl) {
+        std::swap(safe.left, safe.right);
+    }
     const double layoutMinX = std::min(safe.left + contentMargin, size.width / 2);
     const double layoutMaxX = std::max(layoutMinX, size.width - safe.right - contentMargin);
 

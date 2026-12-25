@@ -606,6 +606,25 @@ void CollectionView::updateFlipsHorizontalAxisForView(View &view) const {
     }
 }
 
+void CollectionView::setFlipsHorizontalAxis(bool flips) {
+    const bool previous = flipsHorizontalAxis();
+    ScrollView::setFlipsHorizontalAxis(flips);
+    if (flips == previous) {
+        return;
+    }
+    // A compositional layout mirrors its view only once it is solved, when the views are already there.
+    View::performWithoutAnimation([&] {
+        subviewManager_->visibleViews().enumerate(
+            [&](CollectionElementCategory, const std::string &, const IndexPath &, const auto &view) {
+                updateFlipsHorizontalAxisForView(*view);
+            }
+        );
+        if (backgroundView_) {
+            updateFlipsHorizontalAxisForView(*backgroundView_);
+        }
+    });
+}
+
 void CollectionView::layoutDirectionTraitDidChange() {
     updateFlipsHorizontalAxisForView(*this);
 }

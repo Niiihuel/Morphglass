@@ -109,4 +109,12 @@ void CollectionReusableView::updateMaskingUsingAttributes(const CollectionViewLa
     }
 }
 
+void CollectionReusableView::traitCollectionDidChange(const TraitCollection &previous) {
+    View::traitCollectionDidChange(previous);
+    const auto owner = collectionView();
+    if (owner && previous.layoutDirection != traitCollection().layoutDirection) {
+        View::performWithoutAnimation([&] { owner->updateFlipsHorizontalAxisForView(*this); });
+    }
+}
+
 } // namespace uiui

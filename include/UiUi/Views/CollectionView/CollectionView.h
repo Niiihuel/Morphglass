@@ -578,6 +578,9 @@ class CollectionView : public ScrollView {
     // and reloads.
     void setSemanticContentAttribute(SemanticContentAttribute attribute) override;
 
+    // The displayed views mirror back.
+    void setFlipsHorizontalAxis(bool flips) override;
+
     private:
     // The collection view mirrors again for its new effective direction.
     void layoutDirectionTraitDidChange();

@@ -127,12 +127,9 @@ void CollectionViewCompositionalLayout::fullResolve() {
     if (!view) {
         return;
     }
-    // The layout solves right to left once the collection view does; the solver itself runs left to
-    // right, and the collection view mirrors the solution (below).
-    if (!layoutRTL_ &&
-        view->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft) {
-        layoutRTL_ = true;
-    }
+    // The solver itself runs left to right, and the collection view mirrors the solution (below).
+    const bool mirrors =
+        view->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     const auto bounds = view->bounds();
     const Axis axis = layoutAxisForDirection(configuration_.scrollDirection);
     // Build the layout container from the collection view: content inset is excluded while safe area
@@ -242,7 +239,7 @@ void CollectionViewCompositionalLayout::fullResolve() {
     mutatedAttributes_.clear();
     solver_->updatePinnedItems(visibleRect());
     updateVisibleItems(visibleRect());
-    if (layoutRTL_) {
+    if (mirrors) {
         setWantsRightToLeftHorizontalMirroringIfNeeded(true);
         view->setFlipsHorizontalAxis(true);
     }

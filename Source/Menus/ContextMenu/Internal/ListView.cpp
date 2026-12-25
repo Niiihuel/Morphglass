@@ -989,6 +989,10 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
     };
     // A text raster, as a template in `color` when the color draws as a material; `flat` keeps the
     // rendered color (the submenu's title row, which cross-fades and stretches its titles).
+    const auto alignment =
+        effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft
+            ? TextAlignment::Right
+            : TextAlignment::Natural;
     const auto placeText = [&](const Text &text,
                                double x,
                                double baseline,
@@ -1073,7 +1077,8 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
                 textColor(secondaryLabelColor),
                 width - l.contentLeading - l.contentTrailing,
                 l.accessibility ? 0 : 20,
-                pixel
+                pixel,
+                alignment
             );
             const double top = menuTitle ? l.menuTitleTop : l.headerTop;
             placeText(
@@ -1123,7 +1128,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
                 width - leading.textLeading - trailing,
                 l.titleLines,
                 pixel,
-                TextAlignment::Natural,
+                alignment,
                 metrics::titleMinimumScaleFactor
             );
             const auto titleView = placeText(text, leading.textLeading, l.topToFirstBaseline, color, flat);
@@ -1151,7 +1156,8 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
                     flat ? subtitleColor.components(traits) : textColor(subtitleColor),
                     width - leading.textLeading - trailing,
                     l.titleLines,
-                    pixel
+                    pixel,
+                    alignment
                 );
                 placeText(
                     subtitle,
