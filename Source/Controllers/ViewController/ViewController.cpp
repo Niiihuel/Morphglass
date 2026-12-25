@@ -13,6 +13,7 @@
 #include "UiUi/Views/NavigationItem/NavigationItem.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/SplitViewController/SplitViewController.h"
+#include "UiUi/Controllers/TabBarController/TabBarController.h"
 #include "Source/Controllers/Transition/Internal/TransitionRequest.h"
 #include <algorithm>
 #include "UiUi/Controllers/Transition/TransitionContext.h"
@@ -240,6 +241,15 @@ std::shared_ptr<NavigationItem> ViewController::navigationItem() {
         navigationItem_ = std::make_shared<NavigationItem>(title_);
     }
     return navigationItem_;
+}
+
+std::shared_ptr<TabBarController> ViewController::tabBarController() const {
+    for (auto parent = parentViewController(); parent; parent = parent->parentViewController()) {
+        if (auto tabs = std::dynamic_pointer_cast<TabBarController>(parent)) {
+            return tabs;
+        }
+    }
+    return nullptr;
 }
 
 std::shared_ptr<NavigationController> ViewController::navigationController() const {

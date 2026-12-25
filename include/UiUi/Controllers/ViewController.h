@@ -14,6 +14,7 @@ class NavigationItem;
 class ScrollView;
 class NavigationController;
 class SplitViewController;
+class TabBarController;
 class TransitionContext;
 class TransitionCoordinator;
 class AnimatedTransitioning;
@@ -41,6 +42,9 @@ class ViewController : public Responder {
     std::shared_ptr<NavigationItem> navigationItem();
 
     std::shared_ptr<NavigationController> navigationController() const;
+
+    // The nearest tab bar controller that contains this one.
+    std::shared_ptr<TabBarController> tabBarController() const;
 
     // The nearest split view controller among the controller's ancestors.
     std::shared_ptr<SplitViewController> splitViewController() const;
@@ -293,6 +297,7 @@ class ViewController : public Responder {
     friend class Window;
     friend class NavigationController;
     friend class SplitViewController;
+    friend class TabBarController;
     friend class View;
 
     void updateHierarchyAppearance(bool visible);

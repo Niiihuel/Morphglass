@@ -380,6 +380,7 @@ class ScrollView : public View {
     ipr::Point scrollingVelocity() const;
 
     friend class NavigationController;
+    friend class TabBarController;
     // Test harness (Tests/Reference/ScrollEdgeEffect) that configures top edge bar metrics directly
     // without drawing a NavigationBar.
     friend struct ScrollEdgeEffectReference;

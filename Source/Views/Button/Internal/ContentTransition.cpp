@@ -4,42 +4,11 @@
 //
 
 #include "Source/Views/Button/Internal/ContentTransition.h"
+#include "Source/Images/Internal/PixelImageSource.h"
 #include <algorithm>
 #include <cmath>
 
 namespace uiui::detail::button {
-namespace {
-class TransitionPixels final : public ipr::ImageSource {
-    public:
-    TransitionPixels(ipr::Size size, std::vector<uint8_t> pixels) : size_(size), pixels_(std::move(pixels)) {}
-
-    ipr::Size pixelSize() const override {
-        return size_;
-    }
-
-    bool rasterize(size_t width, size_t height, ipr::Size, std::vector<uint8_t> &output) const override {
-        const auto sourceWidth = static_cast<size_t>(size_.width);
-        const auto sourceHeight = static_cast<size_t>(size_.height);
-        if (width == 0 || height == 0 || width > 16384 || height > 16384 || width > 16777216 / height) {
-            return false;
-        }
-        output.resize(width * height * 4);
-        for (size_t y = 0; y < height; ++y) {
-            for (size_t x = 0; x < width; ++x) {
-                const size_t source =
-                    ((y * sourceHeight / height) * sourceWidth + x * sourceWidth / width) * 4;
-                std::copy_n(pixels_.data() + source, 4, output.data() + (y * width + x) * 4);
-            }
-        }
-        return true;
-    }
-
-    private:
-    ipr::Size size_;
-    std::vector<uint8_t> pixels_;
-};
-} // namespace
-
 void ContentTransition::begin(const std::shared_ptr<const Image> &from, std::shared_ptr<const Image> to) {
     clear();
     target_ = std::move(to);
@@ -72,7 +41,7 @@ std::shared_ptr<const Image> ContentTransition::image(double progress) const {
     for (size_t i = 0; i < pixels.size(); ++i) {
         pixels[i] = static_cast<uint8_t>(std::lround(std::lerp(double(from_[i]), double(to_[i]), progress)));
     }
-    return Image::fromSource(std::make_shared<TransitionPixels>(pixelSize_, std::move(pixels)), scale_);
+    return Image::fromSource(std::make_shared<PixelImageSource>(pixelSize_, std::move(pixels)), scale_);
 }
 
 void ContentTransition::clear() {

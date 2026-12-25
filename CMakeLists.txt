@@ -161,6 +161,9 @@ add_library(UiUi
     Source/Controllers/AlertController/AlertController.cpp
     Source/Controllers/RoutePickerController/RoutePickerController.cpp
     Source/Controllers/PageViewController/PageViewController.cpp
+    Source/Controllers/TabBarController/Tab.cpp
+    Source/Controllers/TabBarController/TabBarController.cpp
+    Source/Controllers/TabBarController/Internal/TabItemContent.cpp
     Source/Text/CalendarLocale/CalendarLocale.cpp
     Source/Controllers/CollectionViewController/CollectionViewController.cpp
     Source/Controllers/NavigationController/NavigationController.cpp
@@ -491,6 +494,10 @@ if(UIUI_BUILD_TESTS)
     target_link_libraries(UiUiPageViewControllerTests PRIVATE UiUi::UiUi)
     target_include_directories(UiUiPageViewControllerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME UiUiPageViewControllerTests COMMAND UiUiPageViewControllerTests)
+    add_executable(UiUiTabBarControllerTests Tests/Controllers/TabBarControllerTests.cpp)
+    target_link_libraries(UiUiTabBarControllerTests PRIVATE UiUi::UiUi)
+    target_include_directories(UiUiTabBarControllerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME UiUiTabBarControllerTests COMMAND UiUiTabBarControllerTests)
     add_executable(UiUiTextFieldTests Tests/Views/TextField/TextFieldTests.cpp)
     target_link_libraries(UiUiTextFieldTests PRIVATE UiUi::UiUi)
     add_test(NAME UiUiTextFieldTests COMMAND UiUiTextFieldTests)

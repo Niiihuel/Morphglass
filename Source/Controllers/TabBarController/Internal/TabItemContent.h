@@ -1,0 +1,16 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#pragma once
+
+#include "UiUi/Images/Image.h"
+#include <string>
+
+namespace uiui::detail {
+// The 94 x 54 point template a TabBarItem draws: the image above the title, or either one centered alone.
+std::shared_ptr<ipr::ImageContent> tabItemContent(
+    const std::shared_ptr<const Image> &image, const std::string &title, bool selected, double displayScale
+);
+} // namespace uiui::detail
