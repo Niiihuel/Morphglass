@@ -44,8 +44,14 @@ class BackgroundExtensionView final : public View {
     private:
     class Extension;
 
+    // The extension goes with the content, frame by frame while it animates.
+    void followContent();
+
+    void placeExtension();
+
     std::shared_ptr<View> contentView_;
     std::shared_ptr<Extension> extension_;
+    std::shared_ptr<ipr::Layer> followed_;
     bool automaticallyPlacesContentView_ = true;
 };
 } // namespace uiui

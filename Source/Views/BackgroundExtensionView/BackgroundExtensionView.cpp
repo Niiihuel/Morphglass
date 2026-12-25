@@ -4,8 +4,10 @@
 //
 
 #include "UiUi/Views/BackgroundExtensionView/BackgroundExtensionView.h"
+#include "Path/Path.h"
 #include "Scene/BlurFilter.h"
 #include "Scene/PortalLayer.h"
+#include "Scene/ShapeLayer.h"
 #include <algorithm>
 #include <array>
 
@@ -46,6 +48,8 @@ class BackgroundExtensionView::Extension final : public View {
         blur_->setRadius(blurRadius);
         blur_->setHardEdges(true);
         layer()->setFilters({blur_});
+        around_->setFillRule(ipr::path::FillRule::EvenOdd);
+        layer()->setMask(around_);
     }
 
     void install() {
@@ -67,6 +71,12 @@ class BackgroundExtensionView::Extension final : public View {
 
     void place(ipr::Rect content) {
         const auto size = bounds().size;
+        // All but the content.
+        auto around = ipr::Path::rectangle({0, 0, size.width, size.height});
+        around.appendPath(ipr::Path::rectangle(content));
+        around_->setBounds({0, 0, size.width, size.height});
+        around_->setPosition({size.width / 2, size.height / 2});
+        around_->setPath(around.data());
         const std::array<bool, 3> columns{
             content.origin.x > 0, true, content.origin.x + content.size.width < size.width
         };
@@ -89,11 +99,16 @@ class BackgroundExtensionView::Extension final : public View {
     private:
     std::array<std::shared_ptr<Copy>, 9> copies_;
     std::shared_ptr<ipr::BlurFilter> blur_ = std::make_shared<ipr::BlurFilter>();
+    std::shared_ptr<ipr::ShapeLayer> around_ = std::make_shared<ipr::ShapeLayer>();
 };
 
 BackgroundExtensionView::BackgroundExtensionView() = default;
 
-BackgroundExtensionView::~BackgroundExtensionView() = default;
+BackgroundExtensionView::~BackgroundExtensionView() {
+    if (followed_) {
+        followed_->removeChangeObserver(this);
+    }
+}
 
 std::shared_ptr<BackgroundExtensionView>
 BackgroundExtensionView::create(const std::shared_ptr<View> &contentView) {
@@ -115,10 +130,31 @@ void BackgroundExtensionView::setContentView(const std::shared_ptr<View> &view) 
     }
     contentView_ = view;
     if (view) {
-        addSubview(view);
+        // A portal draws nothing of a layer that is drawn after it.
+        insertSubview(view, 0);
     }
-    extension_->setSource(view);
+    followContent();
     setNeedsLayout();
+}
+
+void BackgroundExtensionView::followContent() {
+    // A view changes its outermost layer when it takes a material.
+    const auto layer = contentView_ ? contentView_->outermostLayer() : nullptr;
+    if (layer == followed_) {
+        return;
+    }
+    if (followed_) {
+        followed_->removeChangeObserver(this);
+    }
+    followed_ = layer;
+    if (layer) {
+        layer->addChangeObserver(this, [this](ipr::LayerChange change) {
+            if (change == ipr::LayerChange::Layout) {
+                placeExtension();
+            }
+        });
+    }
+    extension_->setSource(contentView_);
 }
 
 void BackgroundExtensionView::setAutomaticallyPlacesContentView(bool places) {
@@ -137,12 +173,9 @@ void BackgroundExtensionView::safeAreaInsetsDidChange() {
 
 void BackgroundExtensionView::layoutSubviews() {
     View::layoutSubviews();
-    const auto size = bounds().size;
-    extension_->setFrame({0, 0, size.width, size.height});
-    if (!contentView_) {
-        return;
-    }
-    if (automaticallyPlacesContentView_) {
+    followContent();
+    if (contentView_ && automaticallyPlacesContentView_) {
+        const auto size = bounds().size;
         const auto safe = safeAreaInsets();
         contentView_->setFrame(
             {safe.left,
@@ -151,6 +184,15 @@ void BackgroundExtensionView::layoutSubviews() {
              std::max(0.0, size.height - safe.top - safe.bottom)}
         );
     }
+    placeExtension();
+}
+
+void BackgroundExtensionView::placeExtension() {
+    if (!contentView_) {
+        extension_->setHidden(true);
+        return;
+    }
+    const auto size = bounds().size;
     const auto content = contentView_->bounds().size;
     const auto center = contentView_->center();
     const ipr::Rect frame{
@@ -159,8 +201,11 @@ void BackgroundExtensionView::layoutSubviews() {
     const bool fills = frame.origin.x <= 0 && frame.origin.y <= 0 &&
                        frame.origin.x + frame.size.width >= size.width &&
                        frame.origin.y + frame.size.height >= size.height;
-    // Nothing is drawn, nor blurred, while there is nothing to extend.
-    extension_->setHidden(fills || content.width <= 0 || content.height <= 0);
-    extension_->place(frame);
+    View::performWithoutAnimation([&] {
+        // Nothing is drawn, nor blurred, while there is nothing to extend.
+        extension_->setHidden(fills || content.width <= 0 || content.height <= 0);
+        extension_->setFrame({0, 0, size.width, size.height});
+        extension_->place(frame);
+    });
 }
 } // namespace uiui

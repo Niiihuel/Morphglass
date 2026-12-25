@@ -120,6 +120,7 @@ enum class GalleryComponent : size_t {
     ScrollEdges,
     BackgroundExtension,
     Corners,
+    SplitViewController,
     Count
 };
 

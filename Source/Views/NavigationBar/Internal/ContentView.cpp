@@ -640,8 +640,9 @@ void NavigationBarContentView::layoutSubviews() {
     if (rtl) {
         std::swap(safe.left, safe.right);
     }
-    const double layoutMinX = std::min(safe.left + contentMargin, size.width / 2);
-    const double layoutMaxX = std::max(layoutMinX, size.width - safe.right - contentMargin);
+    double layoutMinX = std::min(safe.left + contentMargin, size.width / 2);
+    double layoutMaxX = std::max(layoutMinX, size.width - safe.right - contentMargin);
+    const double layoutMidX = (layoutMinX + layoutMaxX) / 2;
 
     struct Slot {
         std::shared_ptr<View> view;
@@ -713,6 +714,7 @@ void NavigationBarContentView::layoutSubviews() {
             active.insert(group->representativeItem());
         }
     }
+    active.insert(bar->containerItem_);
     for (const auto &value : item->leftBarButtonItems()) {
         active.insert(value);
     }
@@ -817,6 +819,15 @@ void NavigationBarContentView::layoutSubviews() {
         }
         return cursor;
     };
+    // The container's button takes its end of the row, and the item has the rest.
+    if (bar->containerItem_) {
+        const std::vector<BarSection> section{{bar->containerItem_}};
+        if (bar->containerItemTrailing_) {
+            layoutMaxX = std::max(layoutMinX, layoutBar(section, false, layoutMaxX, 300) - elementSpacing);
+        } else {
+            layoutMinX = std::min(layoutMaxX, layoutBar(section, true, layoutMinX, 50) + elementSpacing);
+        }
+    }
     const bool showsBack = items_.size() > 1 && !item->hidesBackButton() &&
                            (item->leftBarButtonItems().empty() || item->leftItemsSupplementBackButton());
     // From the title out, the trailing side first, until the rest leaves room for the title.
@@ -1163,7 +1174,6 @@ void NavigationBarContentView::layoutSubviews() {
             std::min(available, std::ceil(shownSubtitle->sizeThatFits({unbounded, subtitleHeight}).width));
     }
     const double centerY = rowY + platterHeight / 2;
-    const double layoutMidX = (layoutMinX + layoutMaxX) / 2;
     const auto fitsCentered = [&](double width) {
         const double centered = layoutMidX - width / 2;
         return centered >= titleGapMinX && titleGapMaxX >= centered + width;

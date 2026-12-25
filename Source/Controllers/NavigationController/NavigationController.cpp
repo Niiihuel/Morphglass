@@ -782,7 +782,8 @@ void NavigationController::updateTopEdgeBar() {
     // A change of the item can change what the bar reports; it lays the controller's view out again.
     item->observe(view());
     const bool hasTitle = !item->title().empty() || !top->title().empty() || item->titleView();
-    const bool hasButtons = !item->leftBarButtonItems().empty() || !item->rightBarButtonItems().empty() ||
+    const bool hasButtons = navigationBar_->containerItem_ || !item->leftBarButtonItems().empty() ||
+                            !item->rightBarButtonItems().empty() ||
                             (stack_.size() > 1 && !item->hidesBackButton());
     const bool showsInlineTitle = hasTitle && largeTitleHeight_ <= 0;
     ScrollView::TopEdgeBar bar;

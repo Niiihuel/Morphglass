@@ -59,7 +59,7 @@ enum class MonochromaticTreatment { None = 0, TintColor = 1, VibrantColorMatrix 
 // assigns 1 to its primary column and 4 to its secondary column, while a collapsed split view
 // assigns 0 to every column. Triple-column primary (2), supplementary (3), and inspector (5)
 // columns are not modeled.
-enum class SplitViewControllerContext { None = 0, Primary = 1, Secondary = 4 };
+enum class SplitViewControllerContext { None = 0, Primary = 1, Supplementary = 2, Secondary = 4 };
 
 // Where a tab bar's bottom accessory is: in a row of its own above the bar, or beside the minimized bar.
 enum class TabAccessoryEnvironment { None, Regular, Inline };

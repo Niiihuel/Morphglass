@@ -59,8 +59,15 @@ Color defaultBackgroundColor(CollectionLayoutListAppearance appearance) {
         case Appearance::Grouped:
         case Appearance::InsetGrouped:
             return Color::systemGroupedBackground();
-        case Appearance::Sidebar:
-            return Color::secondarySystemBackground();
+        case Appearance::Sidebar: {
+            // A split view's sidebar has a material of its own behind the list.
+            static const Color color = Color::dynamic([](const TraitCollection &traits) {
+                return traits.splitViewControllerContext == SplitViewControllerContext::Primary
+                           ? Color::clear()
+                           : Color::secondarySystemBackground();
+            });
+            return color;
+        }
     }
     return Color::systemBackground();
 }

@@ -952,6 +952,17 @@ void NavigationBar::navigationItemUpdatedScrollEdgeProgress(const NavigationItem
     }
 }
 
+void NavigationBar::setContainerItem(
+    const std::shared_ptr<BarButtonItem> &item, bool trailing, bool animated
+) {
+    if (item == containerItem_ && trailing == containerItemTrailing_) {
+        return;
+    }
+    containerItem_ = item;
+    containerItemTrailing_ = trailing;
+    updateContentForTopItem(animated);
+}
+
 void NavigationBar::updateContentForTopItem(bool animated) {
     buttonAnimation_->animated = animated;
     if (content_) {
@@ -1130,10 +1141,8 @@ bool NavigationBar::presentMenu(
                              )
                            : std::nullopt;
                 const double pixel = traitCollection().displayScale > 0 ? traitCollection().displayScale : 1;
-                const double width =
-                    std::round(frame->second.size.width * transform.m11 * pixel) / pixel;
-                const double height =
-                    std::floor(frame->second.size.height * transform.m22 * pixel) / pixel;
+                const double width = std::round(frame->second.size.width * transform.m11 * pixel) / pixel;
+                const double height = std::floor(frame->second.size.height * transform.m22 * pixel) / pixel;
                 if (windowCenter && width > 0 && height > 0) {
                     source.presentedGroupRect = {
                         windowCenter->x - width / 2, windowCenter->y - height / 2, width, height

@@ -21,6 +21,7 @@ set(UIUI_GALLERY_SOURCES
     KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.cpp
     KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.cpp
     KitGallery/Darwin/KitGallery/Components/Button/ButtonDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/SplitViewController/SplitViewControllerDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Corners/CornersDemo.cpp
     KitGallery/Darwin/KitGallery/Components/BackgroundExtension/BackgroundExtensionDemo.cpp
     KitGallery/Darwin/KitGallery/Components/ScrollEdges/ScrollEdgesDemo.cpp

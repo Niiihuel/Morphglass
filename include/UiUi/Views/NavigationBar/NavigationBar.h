@@ -90,6 +90,13 @@ class NavigationBar : public View {
     friend class NavigationController;
     friend class NavigationBarContentView;
     friend class NavigationItem;
+    friend class SplitViewController;
+
+    // A button of the container's, which every item shows: before the back button, or after the last one.
+    void setContainerItem(const std::shared_ptr<BarButtonItem> &item, bool trailing, bool animated);
+
+    std::shared_ptr<BarButtonItem> containerItem_;
+    bool containerItemTrailing_ = false;
 
     void navigationItemUpdatedLeftBarButtonItems(const NavigationItem &item, bool animated);
 
