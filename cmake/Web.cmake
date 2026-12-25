@@ -66,6 +66,7 @@ add_executable(KitGalleryWeb
     KitGallery/Darwin/KitGallery/Components/LiquidLens/LiquidLensDemo.cpp
     KitGallery/Darwin/KitGallery/Components/SegmentedControl/SegmentedControlDemo.cpp
     KitGallery/Darwin/KitGallery/Components/PickerView/PickerViewDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/RoutePicker/RoutePickerDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Pointer/PointerDemo.cpp
 )
 target_include_directories(KitGalleryWeb PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

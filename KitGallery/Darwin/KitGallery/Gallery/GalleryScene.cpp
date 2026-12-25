@@ -13,6 +13,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/Navigation/NavigationDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/PickerView/PickerViewDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/Pointer/PointerDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/RoutePicker/RoutePickerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/ScrollView/ScrollViewDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/SegmentedControl/SegmentedControlDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/TabBar/TabBarDemo.h"
@@ -37,7 +38,7 @@
 #include <vector>
 
 namespace {
-const std::array<std::string_view, 22> names = {
+const std::array<std::string_view, 23> names = {
     "Tab Bar",
     "Segmented Control",
     "Switch",
@@ -59,9 +60,10 @@ const std::array<std::string_view, 22> names = {
     "Page Control",
     "Pointer",
     "Picker View",
-    "Context Menu"
+    "Context Menu",
+    "Route Picker"
 };
-const std::array<std::string_view, 22> descriptions = {
+const std::array<std::string_view, 23> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
     "Selection, disabled segments, sizing and momentary interaction.",
     "Tap or drag. Left: enabled off/on. Right: disabled off/on.",
@@ -86,7 +88,8 @@ const std::array<std::string_view, 22> descriptions = {
     "click and pointer lock.",
     "Choose a column count and row style, then spin a wheel or tap a row.",
     "Long-press or right-click targets for rich previews, compact menus, layouts, submenus, deferred loading "
-    "and collection items."
+    "and collection items.",
+    "Tap the AirPlay button, choose an output, and drag the selected one to change its volume."
 };
 
 class GalleryButton : public uiui::Control {
@@ -1497,6 +1500,9 @@ std::shared_ptr<uiui::View> makeGalleryPreview(size_t index) {
             break;
         case 21:
             preview = makeContextMenuDemo();
+            break;
+        case 22:
+            preview = makeRoutePickerDemo();
             break;
         default:
             preview = makeFoundationScene(index == 5);

@@ -28,6 +28,7 @@ add_library(UiUiGallery STATIC
     KitGallery/Darwin/KitGallery/Gallery/Drawing/GalleryCanvas.mm
     KitGallery/Darwin/KitGallery/Components/SegmentedControl/SegmentedControlDemo.cpp
     KitGallery/Darwin/KitGallery/Components/PickerView/PickerViewDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/RoutePicker/RoutePickerDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Pointer/PointerDemo.cpp
     KitGallery/Darwin/KitGallery/Components/LiquidLens/LiquidLensDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Interactions/FlexDemo.cpp

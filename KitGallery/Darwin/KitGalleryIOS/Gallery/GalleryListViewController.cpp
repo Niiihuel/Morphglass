@@ -70,7 +70,7 @@ const std::vector<GalleryCatalogSection> &galleryCatalogSections() {
     static const std::vector<GalleryCatalogSection> sections = {
         {"Controls", {13, 2, 1, 7, 17, 18, 4, 19, 20}},
         {"Materials & Effects", {14, 3}},
-        {"Bars & Presentation", {10, 0, 12, 21}},
+        {"Bars & Presentation", {10, 0, 12, 21, 22}},
         {"Content & Indicators", {8, 5, 15, 16}},
         {"Layout & Containers", {6, 9, 11}},
     };
@@ -78,7 +78,7 @@ const std::vector<GalleryCatalogSection> &galleryCatalogSections() {
 }
 
 std::string_view galleryComponentSymbolName(size_t component) {
-    static constexpr std::array<std::string_view, 22> symbols = {
+    static constexpr std::array<std::string_view, 23> symbols = {
         "dock.rectangle",                    // 0: Tab Bar
         "rectangle.split.3x1",               // 1: Segmented Control
         "switch.2",                          // 2: Switch
@@ -101,6 +101,7 @@ std::string_view galleryComponentSymbolName(size_t component) {
         "location.fill",                     // 19: Pointer
         "slider.horizontal.3",               // 20: Picker View
         "ellipsis",                          // 21: Context Menu
+        "speaker.wave.3.fill",               // 22: Route Picker
     };
     return component < symbols.size() ? symbols[component] : "square.on.square";
 }

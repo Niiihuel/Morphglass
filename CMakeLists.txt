@@ -150,6 +150,7 @@ add_library(UiUi
     Source/Controllers/Presentation/SheetPresentationController.cpp
     Source/Controllers/Presentation/Internal/SheetLayout.cpp
     Source/Controllers/AlertController/AlertController.cpp
+    Source/Controllers/RoutePickerController/RoutePickerController.cpp
     Source/Controllers/CollectionViewController/CollectionViewController.cpp
     Source/Controllers/NavigationController/NavigationController.cpp
     Source/Controllers/SplitViewController/SplitViewController.cpp
@@ -450,6 +451,10 @@ if(UIUI_BUILD_TESTS)
     target_link_libraries(UiUiGlassTintAmountTests PRIVATE UiUi::UiUi)
     target_include_directories(UiUiGlassTintAmountTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME UiUiGlassTintAmountTests COMMAND UiUiGlassTintAmountTests)
+    add_executable(UiUiRoutePickerControllerTests Tests/Controllers/RoutePickerControllerTests.cpp)
+    target_link_libraries(UiUiRoutePickerControllerTests PRIVATE UiUi::UiUi)
+    target_include_directories(UiUiRoutePickerControllerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME UiUiRoutePickerControllerTests COMMAND UiUiRoutePickerControllerTests)
     add_executable(UiUiGestureTests Tests/Gestures/GestureTests.cpp)
     target_link_libraries(UiUiGestureTests PRIVATE UiUi::UiUi)
     add_test(NAME UiUiGestureTests COMMAND UiUiGestureTests)
