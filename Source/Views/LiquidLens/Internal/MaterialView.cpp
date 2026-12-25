@@ -104,7 +104,6 @@ struct MaterialView::Storage {
     SDFKeyFillHighlightEffect highlightEffect_ = glass::makeHighlight();
     // The lifted content's warp map, whose height follows the lens's.
     std::shared_ptr<SDFLayer> contentMap_;
-    bool dispersion_ = true;
     // The material warp's map: the content lensing height of the resolved glass.
     std::shared_ptr<SDFLayer> materialMap_;
 
@@ -358,11 +357,6 @@ void MaterialView::setRestingBackgroundColor(std::optional<uiui::Color> color) {
     storage_->appliedResting_.reset();
 }
 
-void MaterialView::setDispersionEnabled(bool enabled) {
-    storage_->dispersion_ = enabled;
-    storage_->appliedAppearance_.reset();
-}
-
 void MaterialView::setRestingShadow(std::optional<LiquidLensRestingShadow> shadow) {
     storage_->restingShadow_ = std::move(shadow);
     storage_->appliedResting_.reset();
@@ -451,12 +445,9 @@ void MaterialView::update(
         s.backgroundWarp_->setOpacity(warpsBelow ? snapped(lift) : 0);
         // Material parameters interpolate independently of expansion geometry. In particular,
         // face opacity is already part of the filter: fading the layer again would square progress.
-        auto lifted = glass::GlassMaterialProvider::resolve(
+        const auto lifted = glass::GlassMaterialProvider::resolve(
             {small ? glass::GlassVariant::Slider : glass::GlassVariant::Control, lens.size, style, tint}
         );
-        if (!s.dispersion_) {
-            lifted.aberrationAmount = 0;
-        }
         const auto material =
             glass::ResolvedGlass::interpolated(glass::ResolvedGlass::identity(), lifted, lift);
         glass::applyBackground(*s.glassFilter_, material);

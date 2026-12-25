@@ -89,12 +89,6 @@ class LiquidLensView : public View {
 
     bool warpsContentBelow() const;
 
-    // Whether a lifted Large lens splits what crosses its rim into colors, which shows on neutral content. On
-    // by default.
-    void setDispersionEnabled(bool enabled);
-
-    bool isDispersionEnabled() const;
-
     // Defaults to the window. The external portal escapes ancestor clipping.
     void setLiftedContainerView(const std::shared_ptr<View> &container);
 

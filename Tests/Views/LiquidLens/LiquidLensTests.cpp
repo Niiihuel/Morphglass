@@ -9,7 +9,6 @@
 #include "UiUi/Application/WindowScene.h"
 #include "UiUi/Controllers/ViewController.h"
 #include "UiUi/Views/LiquidLens/LiquidLensView.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
 #include "Scene/BackdropLayer.h"
 #include "Scene/DisplacementMapFilter.h"
 #include "Scene/GlassForegroundFilter.h"
@@ -62,13 +61,19 @@ std::shared_ptr<LiquidLensView> makeLens(const std::shared_ptr<View> &parent, do
     return lens;
 }
 
-// The rim that bends the content is as thick for the lens's height in a short lens as in a tall one, so that
-// it stays off a symbol in the middle.
-void contentWarpFollowsTheHeight(const std::shared_ptr<View> &parent) {
+// The rim that bends and colors the content is as thick for the lens's height in a short lens as in a tall
+// one, so that it stays off a symbol in the middle.
+void rimFollowsTheHeight(const std::shared_ptr<View> &parent) {
     for (const double height : {28.0, 44.0, 70.0}) {
-        const auto warp =
-            filterOf<ipr::DisplacementMapFilter>(makeLens(parent, height), "LiquidLensContentWarp");
+        const auto lens = makeLens(parent, height);
+        const auto warp = filterOf<ipr::DisplacementMapFilter>(lens, "LiquidLensContentWarp");
+        const auto glass = filterOf<ipr::GlassForegroundFilter>(lens, "LiquidLensForeground");
         expect(warp && std::abs(warp->amount() + height / 4) < 1e-9, "The warp does not follow the height");
+        expect(
+            glass && std::abs(glass->inputs().edgeStart + height / 5) < 1e-9,
+            "The dispersion's band does not follow the height"
+        );
+        expect(glass && glass->inputs().aberrationAmount > 0, "A lifted lens does not disperse at its rim");
     }
 }
 
@@ -78,22 +83,6 @@ void replaysShareTheirBackdrop(const std::shared_ptr<View> &parent) {
     const auto second = groupOf(makeLens(parent, 44), "LiquidLensGlass");
     expect(first && second, "The lens's glass takes a backdrop for each replay");
     expect(first != second, "Two lenses share a backdrop");
-}
-
-void segmentsKeepTheirColors(const std::shared_ptr<View> &parent) {
-    const auto dispersion = [](const std::shared_ptr<LiquidLensView> &lens) {
-        const auto glass = filterOf<ipr::GlassForegroundFilter>(lens, "LiquidLensForeground");
-        return glass ? glass->inputs().aberrationAmount : -1;
-    };
-    expect(dispersion(makeLens(parent, 44)) > 0, "A lens does not disperse by default");
-    const auto control = std::make_shared<SegmentedControl>();
-    control->setSegments({{"One"}, {"Two"}});
-    parent->addSubview(control);
-    control->setFrame({0, 0, 300, 32});
-    control->setSelectedSegmentIndex(0, false);
-    control->layoutIfNeeded();
-    control->liquidLensView()->setLifted(true, false);
-    expect(dispersion(control->liquidLensView()) == 0, "A segmented control's lens disperses its content");
 }
 } // namespace
 
@@ -105,9 +94,8 @@ int main() {
     scene->addWindow(window);
     window->setFrame({0, 0, 400, 300});
     window->setRootViewController(controller);
-    contentWarpFollowsTheHeight(controller->view());
+    rimFollowsTheHeight(controller->view());
     replaysShareTheirBackdrop(controller->view());
-    segmentsKeepTheirColors(controller->view());
     if (failures == 0) {
         std::cout << "Liquid lens tests passed\n";
     }

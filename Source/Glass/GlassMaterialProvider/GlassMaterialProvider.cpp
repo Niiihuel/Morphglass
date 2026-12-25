@@ -188,9 +188,11 @@ resolveLens(ipr::Size size, bool control, bool dark, std::optional<ipr::Color> c
     result.aberrationAmount = control ? m / 19 : 0;
     result.aberrationOffset = m / 1.8;
     result.aberrationAngle = -pi / 12;
-    // Foreground edge band (edge -14 to 0, opacity 1 to 0) fades dispersion in over the outer 14 points;
-    // the slider lens has no aberration or foreground refraction, so this band has no visible effect there.
-    result.foregroundEdgeStart = -14;
+    // Foreground edge band (opacity 1 to 0 from the start to the edge) fades dispersion in over the outer 14
+    // points of a lifted tab bar's lens of 70, and in proportion in others: the same 14 would reach the middle
+    // of a segmented control's and color a symbol at rest there. The slider lens has no aberration or
+    // foreground refraction, so this band has no visible effect there.
+    result.foregroundEdgeStart = -0.2 * m;
     result.contentLensingAmount = control ? -0.2 * m : 0;
     result.contentLensingHeight = control ? 0.16 * m : 0;
     return result;
