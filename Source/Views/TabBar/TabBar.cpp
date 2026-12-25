@@ -10,6 +10,7 @@
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Source/Views/TabBar/Internal/ContentView.h"
 #include "UiUi/Views/LiquidLens/LiquidLensView.h"
+#include "UiUi/Views/Label/Label.h"
 #include "UiUi/Application/Window.h"
 #include <algorithm>
 #include <cmath>
@@ -113,10 +114,58 @@ void TabBar::setItems(std::vector<TabBarItem> items) {
     }
     contentView_->setItems(items_);
     buttons_ = contentView_->itemViews();
+    for (const auto &badge : badges_) {
+        if (badge) {
+            badge->removeFromSuperview();
+        }
+    }
+    badges_.assign(items_.size(), nullptr);
+    for (size_t index = 0; index < items_.size(); ++index) {
+        updateBadge(index);
+    }
     configured_ = false;
     synchronizeSelection();
     setNeedsLayout();
     bindGesture();
+}
+
+void TabBar::setBadgeValue(size_t index, std::optional<std::string> value) {
+    items_.at(index).badgeValue = std::move(value);
+    updateBadge(index);
+}
+
+void TabBar::setBadgeColor(size_t index, std::optional<Color> color) {
+    items_.at(index).badgeColor = std::move(color);
+    updateBadge(index);
+}
+
+void TabBar::updateBadge(size_t index) {
+    const auto &item = items_[index];
+    auto &badge = badges_[index];
+    if (!item.badgeValue) {
+        if (badge) {
+            badge->removeFromSuperview();
+            badge.reset();
+        }
+        return;
+    }
+    if (!badge) {
+        // Keep the color above the lens. Its vibrant templates consume only alpha.
+        badge = std::make_shared<Label>();
+        badge->layer()->setName("TabBarBadge");
+        badge->setUserInteractionEnabled(false);
+        badge->setFont(Font::systemFont(12, FontWeight::Medium));
+        badge->setTextAlignment(TextAlignment::Center);
+        badge->setTextColor(Color::white());
+        badge->setAdjustsFontSizeToFitWidth(true);
+        badge->setMinimumScaleFactor(0.7);
+        badge->setClipsToBounds(true);
+        itemPlatterView_->addSubview(badge);
+    }
+    badge->setText(*item.badgeValue);
+    badge->setBackgroundColor(item.badgeColor.value_or(Color::systemRed()));
+    badge->setAlpha(item.enabled ? 1 : 0.35);
+    setNeedsLayout();
 }
 
 void TabBar::setSelectedIndex(size_t index, bool animated) {
@@ -289,6 +338,17 @@ void TabBar::layoutSubviews() {
             itemCenter(i) - frame.origin.x - width / 2, 4, width, std::max(0.0, rect.size.height - 8)
         };
         frames.push_back(local);
+        if (const auto &badge = badges_[i]) {
+            const bool dot = badge->text().empty();
+            const double h = dot ? 9 : 18;
+            const double w = dot ? h : std::clamp(std::ceil(badge->sizeThatFits({0, 0}).width) + 9,
+                                                  h, std::max(h, width * 0.62));
+            const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+            const double center = local.origin.x + width / 2;
+            const double offset = std::clamp(width / 2 - w / 2 - 3, 0.0, 10 + w / 2);
+            badge->layer()->setCornerRadius(h / 2);
+            badge->setFrame({std::round(center + (rtl ? -offset : offset) - w / 2), 15 - h / 2, w, h});
+        }
     }
     contentView_->layoutItems(frames);
     if (!configured_ || layoutBounds_ != frame) {

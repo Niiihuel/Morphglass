@@ -23,6 +23,7 @@ class GlassGroupView;
 } // namespace detail::glass
 class TabBar;
 class LiquidLensView;
+class Label;
 
 struct TabBarItem {
     std::string identifier;
@@ -32,6 +33,9 @@ struct TabBarItem {
     bool enabled = true;
     // Optional selected-state template content using a different image or title weight.
     std::shared_ptr<ipr::LayerContent> selectedContent;
+    // No value hides the badge. An empty value shows a dot.
+    std::optional<std::string> badgeValue = std::nullopt;
+    std::optional<Color> badgeColor = std::nullopt;
 };
 
 class TabBarDelegate {
@@ -52,6 +56,11 @@ class TabBar : public View {
     ~TabBar() override;
 
     void setItems(std::vector<TabBarItem> items);
+
+    // Updates one badge in place, preserving the current selection and any in-flight gesture.
+    void setBadgeValue(size_t index, std::optional<std::string> value);
+
+    void setBadgeColor(size_t index, std::optional<Color> color);
 
     std::vector<TabBarItem> items() const {
         return items_;
@@ -144,6 +153,8 @@ class TabBar : public View {
 
     void synchronizeSelection();
 
+    void updateBadge(size_t index);
+
     void synchronizeLensContent();
 
     double itemCenter(size_t index) const;
@@ -163,6 +174,7 @@ class TabBar : public View {
     std::shared_ptr<View> itemPlatterView_;
     std::vector<TabBarItem> items_;
     std::vector<std::shared_ptr<Control>> buttons_;
+    std::vector<std::shared_ptr<Label>> badges_;
     std::shared_ptr<detail::glass::GlassGroupView> glassGroupView_;
     std::unique_ptr<detail::Subscription> glassTintSubscription_;
     std::shared_ptr<detail::tabBar::ContentView> contentView_;

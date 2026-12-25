@@ -37,5 +37,9 @@ class ItemView : public Control {
     private:
     std::shared_ptr<ipr::Layer> normalTemplate_;
     std::shared_ptr<ipr::Layer> selectedTemplate_;
+    std::string title_;
+    ipr::Size titleSize_;
+    double titleScale_ = 0;
+    bool hasSelectedContent_ = false;
 };
 } // namespace uiui::detail::tabBar
