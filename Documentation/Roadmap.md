@@ -40,7 +40,7 @@ Typeset needs shaping, line breaking, bidirectional text, font fallback, hit tes
 
 The browser build already lays out lines over nine functions of the page's canvas (measure, segment, draw). Linux implements those nine with Pango and Cairo and shares everything above them, so both break lines alike and a fix reaches both. What that costs, to be settled with `TextView` (stage 5): a long paragraph is measured again for each line (16,000 characters take about 0.7 s in a debug build), a line of several styles places its runs in logical order even in right-to-left text, and justified text is set flush left. `Font::named` finds no face on Linux or the web.
 
-The system font is Inter where installed, else the desktop's UI font.
+The system font is Inter where installed, else Adwaita Sans, which derives from it, else the desktop's UI font. Neither is bundled.
 
 ### Text on Windows: DirectWrite
 

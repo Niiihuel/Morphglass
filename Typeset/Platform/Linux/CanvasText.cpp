@@ -19,8 +19,9 @@
 // unit, and nothing is hinted or rounded: text has the same metrics at every scale.
 namespace typeset::detail::canvas {
 namespace {
-// Inter, where installed, is the free face closest to Apple's system font; the desktop's UI font otherwise.
-constexpr const char *systemFamilies = "Inter Variable,Inter,system-ui,sans-serif";
+// Inter, or Adwaita Sans, which derives from it, where installed: the free faces closest to Apple's system
+// font. The desktop's UI font otherwise.
+constexpr const char *systemFamilies = "Inter Variable,Inter,Adwaita Sans,system-ui,sans-serif";
 constexpr size_t maximumCachedTextLength = 128;
 constexpr size_t maximumCachedTexts = 4096;
 
