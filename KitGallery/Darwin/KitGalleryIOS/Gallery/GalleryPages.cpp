@@ -404,6 +404,52 @@ std::shared_ptr<Switch> makeSwitch(bool on, bool enabled) {
     return control;
 }
 
+std::shared_ptr<Switch> makeCheckbox(std::string title, bool on) {
+    auto box = std::make_shared<Switch>();
+    box->setPreferredStyle(SwitchStyle::Checkbox);
+    box->setTitle(std::move(title));
+    box->setOn(on);
+    return box;
+}
+
+// One box for all, mixed while they are not alike.
+GallerySection checkboxSection() {
+    const auto all = makeCheckbox("All notifications", false);
+    const std::vector boxes{makeCheckbox("Sounds", true), makeCheckbox("Badges", false)};
+    const auto update = [all = std::weak_ptr(all), boxes](bool animated) {
+        const auto on =
+            std::count_if(boxes.begin(), boxes.end(), [](const auto &box) { return box->isOn(); });
+        if (const auto view = all.lock()) {
+            view->setOn(on != 0, animated);
+            view->setMixed(on != 0 && on != static_cast<std::ptrdiff_t>(boxes.size()), animated);
+        }
+    };
+    all->addAction(
+        [boxes](const std::shared_ptr<Control> &sender) {
+            for (const auto &box : boxes) {
+                box->setOn(std::static_pointer_cast<Switch>(sender)->isOn(), true);
+            }
+        },
+        ControlEvent::ValueChanged
+    );
+    for (const auto &box : boxes) {
+        box->addAction(
+            [update](const std::shared_ptr<Control> &) { update(true); }, ControlEvent::ValueChanged
+        );
+    }
+    update(false);
+    const auto disabled = makeCheckbox("Previews", true);
+    disabled->setEnabled(false);
+    return {
+        "Checkbox",
+        {GalleryRow::sample(all),
+         GalleryRow::sample(boxes[0]),
+         GalleryRow::sample(boxes[1]),
+         GalleryRow::sample(disabled)},
+        "A switch with the checkbox style, for lists on a desktop."
+    };
+}
+
 std::vector<GallerySection> switchSections() {
     return {
         {"Enabled",
@@ -412,6 +458,7 @@ std::vector<GallerySection> switchSections() {
         {"Disabled",
          {GalleryRow::value("Off", makeSwitch(false, false)),
           GalleryRow::value("On", makeSwitch(true, false))}},
+        checkboxSection(),
     };
 }
 

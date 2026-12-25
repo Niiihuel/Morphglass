@@ -5,6 +5,7 @@
 
 #include "Source/Views/Control/Internal/ArrowStep.h"
 #include "UiUi/Views/Switch/Switch.h"
+#include "Source/Views/Switch/Internal/CheckboxVisualElement.h"
 #include "Source/Views/Switch/Internal/SwitchModernVisualElement.h"
 
 namespace uiui {
@@ -27,9 +28,59 @@ void Switch::setOnTintColor(std::optional<Color> color) {
     if (visualElement_) {
         visualElement_->setOnTintColor(onTintColor_);
     }
+    if (checkbox_) {
+        checkbox_->setOnTintColor(onTintColor_);
+    }
+}
+
+void Switch::setPreferredStyle(SwitchStyle style) {
+    preferredStyle_ = style;
+    const bool boxed = style == SwitchStyle::Checkbox;
+    if (boxed == (checkbox_ != nullptr)) {
+        return;
+    }
+    if (boxed) {
+        if (visualElement_) {
+            visualElement_->removeFromSuperview();
+            visualElement_.reset();
+        }
+        checkbox_ = detail::CheckboxVisualElement::create();
+        checkbox_->setTitle(title_);
+        checkbox_->setOnTintColor(onTintColor_);
+        checkbox_->setAlpha(isEnabled() ? 1 : 0.5);
+        addSubview(checkbox_);
+        updateCheckbox(false);
+    } else {
+        checkbox_->removeFromSuperview();
+        checkbox_.reset();
+    }
+    setNeedsLayout();
+}
+
+void Switch::setTitle(std::string title) {
+    title_ = std::move(title);
+    if (checkbox_) {
+        checkbox_->setTitle(title_);
+        setNeedsLayout();
+    }
+}
+
+void Switch::setMixed(bool mixed, bool animated) {
+    mixed_ = mixed;
+    updateCheckbox(animated);
+}
+
+void Switch::updateCheckbox(bool animated) {
+    using Mark = detail::CheckboxVisualElement::Mark;
+    if (checkbox_) {
+        checkbox_->setMark(mixed_ ? Mark::Dash : on_ ? Mark::Check : Mark::None, animated);
+    }
 }
 
 std::shared_ptr<LiquidLensView> Switch::liquidLensView() const {
+    if (checkbox_) {
+        return nullptr;
+    }
     const_cast<Switch *>(this)->ensureVisualElement();
     return visualElement_->knobView();
 }
@@ -47,7 +98,10 @@ void Switch::ensureVisualElement() {
     visualElement_->setSemanticContentAttribute(semanticContentAttribute());
 }
 
-ipr::Size Switch::sizeThatFits(ipr::Size) const {
+ipr::Size Switch::sizeThatFits(ipr::Size availableSize) const {
+    if (checkbox_) {
+        return checkbox_->sizeThatFits(availableSize);
+    }
     return {63, 28};
 }
 
@@ -56,6 +110,13 @@ void Switch::setOn(bool on, bool animated) {
 }
 
 void Switch::setOn(bool on, bool animated, bool notifyingVisualElement) {
+    if (checkbox_) {
+        on_ = on;
+        mixed_ = false;
+        updateCheckbox(animated);
+        return;
+    }
+    mixed_ = false;
     if (on_ == on) {
         return;
     }
@@ -77,7 +138,9 @@ void Switch::visualElementHadTouchUpInside(detail::SwitchModernVisualElement &) 
 
 void Switch::setSemanticContentAttribute(SemanticContentAttribute attribute) {
     Control::setSemanticContentAttribute(attribute);
-    if (visualElement_) {
+    if (checkbox_) {
+        setNeedsLayout();
+    } else if (visualElement_) {
         visualElement_->setSemanticContentAttribute(attribute);
     } else {
         ensureVisualElement();
@@ -85,6 +148,11 @@ void Switch::setSemanticContentAttribute(SemanticContentAttribute attribute) {
 }
 
 void Switch::layoutSubviews() {
+    if (checkbox_) {
+        const auto size = bounds().size;
+        checkbox_->setFrame({0, 0, size.width, size.height});
+        return;
+    }
     ensureVisualElement();
     const auto rect = bounds();
     visualElement_->setFrame(
@@ -99,15 +167,37 @@ void Switch::stateDidChange() {
     if (visualElement_ && visualElement_->isEnabled() != isEnabled()) {
         visualElement_->setEnabled(isEnabled());
     }
+    if (checkbox_) {
+        checkbox_->setAlpha(isEnabled() ? 1 : 0.5);
+        checkbox_->setPressed(isHighlighted());
+    }
 }
 
 std::optional<FocusEffect> Switch::focusEffect() const {
+    if (checkbox_) {
+        const auto box = checkbox_->boxFrame();
+        return FocusEffect{box, box.size.width * 0.26};
+    }
     return detail::capsuleFocusEffect(*this);
 }
 
 void Switch::performPress() {
-    setOn(!on_, true);
+    setOn(mixed_ || !on_, true);
     sendActionsForEvents(ControlEvent::ValueChanged, nullptr);
+}
+
+void Switch::sendActionsForEvents(ControlEvent events, const Event *event) {
+    const auto lifetime = shared_from_this();
+    // The knob tells of its own taps; the box is a plain control.
+    const bool pressed =
+        checkbox_ && (static_cast<unsigned>(events) & static_cast<unsigned>(ControlEvent::TouchUpInside));
+    if (pressed) {
+        setOn(mixed_ || !on_, true);
+    }
+    Control::sendActionsForEvents(events, event);
+    if (pressed) {
+        Control::sendActionsForEvents(ControlEvent::ValueChanged, event);
+    }
 }
 
 } // namespace uiui

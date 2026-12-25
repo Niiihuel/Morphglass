@@ -10,7 +10,11 @@
 namespace uiui {
 namespace detail {
 class SwitchModernVisualElement;
-}
+class CheckboxVisualElement;
+} // namespace detail
+
+// A knob that slides, which is what Automatic is, or a box with a mark.
+enum class SwitchStyle { Automatic, Checkbox, Sliding };
 
 // Binary toggle control. Its visual element draws the switch and recognizes its gestures; the
 // switch sends ValueChanged when the element reports a committed change and TouchUpInside when
@@ -29,7 +33,29 @@ class Switch : public Control {
 
     void setOn(bool on, bool animated = false);
 
+    // Null for a checkbox.
     std::shared_ptr<LiquidLensView> liquidLensView() const;
+
+    void setPreferredStyle(SwitchStyle style);
+
+    SwitchStyle preferredStyle() const {
+        return preferredStyle_;
+    }
+
+    // What a checkbox says beside its box. A sliding switch shows none.
+    void setTitle(std::string title);
+
+    const std::string &title() const {
+        return title_;
+    }
+
+    // A checkbox that stands for several things, only some of them on, shows a dash. A press turns them all
+    // on, and any change of the state takes the dash away.
+    void setMixed(bool mixed, bool animated = false);
+
+    bool isMixed() const {
+        return mixed_;
+    }
 
     ipr::Size sizeThatFits(ipr::Size availableSize) const override;
 
@@ -48,6 +74,8 @@ class Switch : public Control {
 
     void stateDidChange() override;
 
+    void sendActionsForEvents(ControlEvent events, const Event *event) override;
+
     private:
     friend class detail::SwitchModernVisualElement;
 
@@ -59,7 +87,13 @@ class Switch : public Control {
 
     void visualElementHadTouchUpInside(detail::SwitchModernVisualElement &visualElement);
 
+    void updateCheckbox(bool animated);
+
     std::shared_ptr<detail::SwitchModernVisualElement> visualElement_;
+    std::shared_ptr<detail::CheckboxVisualElement> checkbox_;
+    SwitchStyle preferredStyle_ = SwitchStyle::Automatic;
+    std::string title_;
+    bool mixed_ = false;
     bool on_ = false;
     std::optional<Color> onTintColor_;
 };
