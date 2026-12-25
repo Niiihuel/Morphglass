@@ -1,0 +1,36 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "UiUi/Text/CalendarLocale/CalendarLocale.h"
+
+namespace uiui {
+std::string CalendarLocale::monthAndYear(std::chrono::year_month month) const {
+    return months[static_cast<unsigned>(month.month()) - 1] + " " +
+           std::to_string(static_cast<int>(month.year()));
+}
+
+std::string CalendarLocale::mediumDate(CalendarDay day) const {
+    const auto &month = shortMonths[static_cast<unsigned>(day.month()) - 1];
+    const auto number = std::to_string(static_cast<unsigned>(day.day()));
+    const auto year = std::to_string(static_cast<int>(day.year()));
+    switch (dateOrder) {
+        case DateOrder::DayMonthYear:
+            return number + " " + month + " " + year;
+        case DateOrder::YearMonthDay:
+            return year + " " + month + " " + number;
+        case DateOrder::MonthDayYear:
+            break;
+    }
+    return month + " " + number + ", " + year;
+}
+
+std::string CalendarLocale::time(int hour, int minute) const {
+    const auto minutes = (minute < 10 ? ":0" : ":") + std::to_string(minute);
+    if (uses24HourClock) {
+        return std::to_string(hour) + minutes;
+    }
+    return std::to_string((hour + 11) % 12 + 1) + minutes + " " + (hour < 12 ? am : pm);
+}
+} // namespace uiui

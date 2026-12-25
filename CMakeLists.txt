@@ -160,6 +160,8 @@ add_library(UiUi
     Source/Controllers/Presentation/Internal/SheetLayout.cpp
     Source/Controllers/AlertController/AlertController.cpp
     Source/Controllers/RoutePickerController/RoutePickerController.cpp
+    Source/Controllers/PageViewController/PageViewController.cpp
+    Source/Text/CalendarLocale/CalendarLocale.cpp
     Source/Controllers/CollectionViewController/CollectionViewController.cpp
     Source/Controllers/NavigationController/NavigationController.cpp
     Source/Controllers/SplitViewController/SplitViewController.cpp
@@ -485,6 +487,10 @@ if(UIUI_BUILD_TESTS)
     add_executable(UiUiStackViewTests Tests/Views/StackView/StackViewTests.cpp)
     target_link_libraries(UiUiStackViewTests PRIVATE UiUi::UiUi)
     add_test(NAME UiUiStackViewTests COMMAND UiUiStackViewTests)
+    add_executable(UiUiPageViewControllerTests Tests/Controllers/PageViewControllerTests.cpp)
+    target_link_libraries(UiUiPageViewControllerTests PRIVATE UiUi::UiUi)
+    target_include_directories(UiUiPageViewControllerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME UiUiPageViewControllerTests COMMAND UiUiPageViewControllerTests)
     add_executable(UiUiTextFieldTests Tests/Views/TextField/TextFieldTests.cpp)
     target_link_libraries(UiUiTextFieldTests PRIVATE UiUi::UiUi)
     add_test(NAME UiUiTextFieldTests COMMAND UiUiTextFieldTests)

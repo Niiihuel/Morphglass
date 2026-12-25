@@ -13,6 +13,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/RoutePicker/RoutePickerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/TabBar/TabBarDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/StackView/StackViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/PageViewController/PageViewControllerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -65,7 +66,8 @@ enum class Component : size_t {
     ContextMenu,
     RoutePicker,
     TextField,
-    StackView
+    StackView,
+    PageViewController
 };
 
 // Places a view at a size inside a row: at its fitting size, centered, unless a size is given.
@@ -1553,6 +1555,13 @@ std::shared_ptr<ViewController> routePickerPage(std::string title) {
 }
 } // namespace
 
+namespace {
+std::shared_ptr<ViewController> titled(std::string title, std::shared_ptr<ViewController> page) {
+    page->setTitle(std::move(title));
+    return page;
+}
+} // namespace
+
 std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
     std::string title(galleryComponentName(component));
     switch (static_cast<Component>(component)) {
@@ -1609,6 +1618,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return listPage(std::move(title), textFieldSections());
         case Component::StackView:
             return listPage(std::move(title), stackViewDemoSections());
+        case Component::PageViewController:
+            return titled(std::move(title), makePageViewControllerDemo());
     }
     return nullptr;
 }
