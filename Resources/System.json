@@ -98,6 +98,8 @@
     "text.alignleft",
     "text.aligncenter",
     "text.alignright",
-    "printer"
+    "printer",
+    "arrow.uturn.backward",
+    "arrow.uturn.forward"
   ]
 }

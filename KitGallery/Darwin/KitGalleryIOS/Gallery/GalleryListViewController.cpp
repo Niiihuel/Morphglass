@@ -68,11 +68,11 @@ class GallerySplitViewController final : public SplitViewController {
 
 const std::vector<GalleryCatalogSection> &galleryCatalogSections() {
     static const std::vector<GalleryCatalogSection> sections = {
-        {"Controls", {13, 2, 1, 7, 23, 17, 18, 4, 19, 20, 27, 28, 30, 36}},
+        {"Controls", {13, 2, 1, 7, 23, 17, 18, 4, 19, 20, 27, 28, 30, 36, 39}},
         {"Materials & Effects", {14, 3}},
         {"Bars & Presentation", {10, 34, 0, 26, 29, 12, 32, 21, 22}},
-        {"Content & Indicators", {8, 33, 5, 15, 16, 31}},
-        {"Layout & Containers", {6, 24, 9, 11, 25, 35}},
+        {"Content & Indicators", {8, 33, 5, 15, 16, 31, 37}},
+        {"Layout & Containers", {6, 24, 9, 11, 25, 35, 38}},
     };
     return sections;
 }
@@ -116,6 +116,9 @@ std::string_view galleryComponentSymbolName(size_t component) {
         "magnifyingglass",                   // 34: Search Bar
         "list.bullet",                       // 35: Table View
         "paintpalette",                      // 36: Color Well
+        "gauge",                             // 37: Gauge
+        "list.bullet.indent",                // 38: Disclosure Group
+        "rectangle.stack",                   // 39: Control Group
     };
     return component < symbols.size() ? symbols[component] : "square.on.square";
 }

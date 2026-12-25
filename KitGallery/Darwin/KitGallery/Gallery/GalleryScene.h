@@ -92,6 +92,9 @@ enum class GalleryComponent : size_t {
     SearchBar,
     TableView,
     ColorWell,
+    Gauge,
+    DisclosureGroup,
+    ControlGroup,
     Count
 };
 

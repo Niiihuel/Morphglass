@@ -493,6 +493,11 @@ EM_JS(void, uiui_canvas_read_clipboard, (int request), {
     });
 });
 
+EM_JS(int, uiui_canvas_open_url, (const char *url), {
+    // The browser may refuse a window that no touch asked for.
+    return window.open(UTF8ToString(url), "_blank", "noopener") !== undefined ? 1 : 0;
+});
+
 EM_JS(int, uiui_canvas_frame_log_enabled, (), {
     return typeof URLSearchParams == "function" && globalThis.location &&
         new URLSearchParams(globalThis.location.search).has("frameLog") ? 1 : 0;
@@ -1435,6 +1440,9 @@ std::shared_ptr<CanvasHost> CanvasHost::start(
         uiui_canvas_request_drawn_pointer(pointerOwner->selector.c_str(), prefers ? 1 : 0);
     });
     if (uiui_canvas_has_clipboard()) {
+        Application::setURLOpener([](const std::string &url) {
+            return uiui_canvas_open_url(url.c_str()) != 0;
+        });
         Pasteboard::general().setSystem(
             [](const std::string &text) { uiui_canvas_write_clipboard(text.c_str()); },
             [](Pasteboard::Completion completion) {

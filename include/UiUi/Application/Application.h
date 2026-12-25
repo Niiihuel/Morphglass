@@ -42,6 +42,12 @@ class Application : public Responder {
     // Creates performers for feedback generators that have no view in a window scene (generators
     // created without a view or whose view is not in a window). Hosts set this from the platform;
     // until then such generators play nothing. Process-wide state of the owning thread.
+    // Opens an address where the platform opens them, such as the browser. False when nothing can.
+    static bool openURL(const std::string &url);
+
+    // The host sets how addresses open.
+    static void setURLOpener(std::function<bool(const std::string &)> opener);
+
     static const FeedbackPerformerProvider &feedbackPerformerProvider();
 
     static void setFeedbackPerformerProvider(FeedbackPerformerProvider provider);

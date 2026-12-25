@@ -43,6 +43,8 @@ SYMBOLS = {
     "clock": ("clock", False, 1),
     "doc.badge.plus": ("file-plus", False, 1),
     "doc.on.clipboard": ("clipboard-text", False, 1),
+    "arrow.uturn.backward": ("arrow-u-up-left", False, 1),
+    "arrow.uturn.forward": ("arrow-u-up-right", False, 1),
     "doc.on.doc": ("files", False, 1),
     "dock.rectangle": ("square-half-bottom", False, 1),
     "drop.halffull": ("drop-half-bottom", False, 1),

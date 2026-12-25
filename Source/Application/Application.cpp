@@ -84,6 +84,21 @@ void Application::setBaseFallbackTraitCollection(TraitCollection traits) {
     baseFallbackTraits() = traits;
 }
 
+namespace {
+std::function<bool(const std::string &)> &urlOpener() {
+    static std::function<bool(const std::string &)> opener;
+    return opener;
+}
+} // namespace
+
+bool Application::openURL(const std::string &url) {
+    return !url.empty() && urlOpener() && urlOpener()(url);
+}
+
+void Application::setURLOpener(std::function<bool(const std::string &)> opener) {
+    urlOpener() = std::move(opener);
+}
+
 const FeedbackPerformerProvider &Application::feedbackPerformerProvider() {
     return applicationFeedbackPerformerProvider();
 }

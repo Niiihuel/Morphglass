@@ -162,6 +162,7 @@ struct SDLHost::State {
         SDL_RemoveEventWatch(&State::eventWatch, this);
         if (initialized) {
             Pasteboard::general().setSystem({}, {});
+            Application::setURLOpener({});
             SDL_DestroyCursor(textCursor);
         }
         renderer.reset();
@@ -218,6 +219,13 @@ struct SDLHost::State {
         }
         initialized = true;
         textCursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_TEXT);
+        Application::setURLOpener([](const std::string &url) {
+            if (SDL_OpenURL(url.c_str())) {
+                return true;
+            }
+            IPR_REPORT_ERROR(logCategory, "SDL cannot open an address: ", SDL_GetError());
+            return false;
+        });
         Pasteboard::general().setSystem(
             [](const std::string &text) {
                 if (!SDL_SetClipboardText(text.c_str())) {
