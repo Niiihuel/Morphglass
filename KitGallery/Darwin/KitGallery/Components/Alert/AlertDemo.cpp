@@ -7,6 +7,7 @@
 #include "UiUi/Colors/Color.h"
 #include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/Label/Label.h"
+#include "UiUi/Views/TextField/TextField.h"
 #include <algorithm>
 
 using namespace uiui;
@@ -109,23 +110,41 @@ const std::vector<AlertDemoSample> &alertDemoSamples() {
          {{"Cancel", Style::Cancel}, {"Continue", Style::Default, false}}},
         {"Text", "Title Only", "Turn Off Notifications?", "", {{"Cancel", Style::Cancel}, {"Turn Off"}}},
         {"Text", "Message Only", "", "A message without a title is set in the body style.", {{"OK"}}},
+        {"Text", "Text Field", "New Folder", "Enter a name for this folder.",
+         {{"Cancel", Style::Cancel}, {"Create", Style::Default, true, true}},
+         AlertController::Style::Alert, "Folder name"},
+        {"Presentation", "Action Sheet", "Photo", "Choose what to do with this photo.",
+         {{"Share"}, {"Duplicate"}, {"Delete", Style::Destructive}, {"Cancel", Style::Cancel}},
+         AlertController::Style::ActionSheet},
     };
     return samples;
 }
 
 std::shared_ptr<AlertController>
 makeDemoAlert(const AlertDemoSample &sample, std::function<void(const std::string &)> chose) {
-    auto alert = AlertController::create(sample.title, sample.message);
+    auto alert = AlertController::create(sample.title, sample.message, sample.style);
+    const auto field = sample.fieldPlaceholder.empty() ? nullptr : alert->addTextField();
+    if (field) {
+        field->setPlaceholder(sample.fieldPlaceholder);
+    }
     for (const auto &item : sample.actions) {
-        auto action = AlertAction::create(item.title, item.style, [chose](AlertAction &action) {
+        auto action = AlertAction::create(item.title, item.style, [chose, field](AlertAction &action) {
             if (chose) {
-                chose(action.title());
+                chose(field && action.style() != Style::Cancel ? action.title() + " “" + field->text() + "”" : action.title());
             }
         });
         action->setEnabled(item.enabled);
         alert->addAction(action);
         if (item.preferred) {
             alert->setPreferredAction(action);
+            if (field) {
+                action->setEnabled(false);
+                field->addAction([weak = std::weak_ptr(action)](const auto &control) {
+                    if (const auto target = weak.lock()) {
+                        target->setEnabled(!std::static_pointer_cast<TextField>(control)->text().empty());
+                    }
+                }, ControlEvent::EditingChanged);
+            }
         }
     }
     return alert;

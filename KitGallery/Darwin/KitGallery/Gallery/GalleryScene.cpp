@@ -33,6 +33,9 @@
 #include "UiUi/Views/Switch/Switch.h"
 #include "UiUi/Views/TextField/TextField.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "UiUi/Views/TextView/TextView.h"
+#include "UiUi/Views/SearchBar/SearchBar.h"
+#include "UiUi/Controllers/TabBarController/TabBarController.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -40,7 +43,7 @@
 #include <vector>
 
 namespace {
-const std::array<std::string_view, 33> names = {
+const std::array<std::string_view, galleryCatalogSize> names = {
     "Tab Bar",
     "Segmented Control",
     "Switch",
@@ -73,9 +76,11 @@ const std::array<std::string_view, 33> names = {
     "Toolbar",
     "Date Picker",
     "Content Unavailable",
-    "Popover"
+    "Popover",
+    "Text View",
+    "Search Bar"
 };
-const std::array<std::string_view, 33> descriptions = {
+const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
     "Selection, disabled segments, sizing and momentary interaction.",
     "Tap or drag. Left: enabled off/on. Right: disabled off/on.",
@@ -111,7 +116,9 @@ const std::array<std::string_view, 33> descriptions = {
     "Actions on floating glass, grouped, prominent or in a menu.",
     "Dates, times and durations, on wheels or a calendar.",
     "What a screen says when it has nothing to show.",
-    "Content on glass, next to the control it came from."
+    "Content on glass, next to the control it came from.",
+    "Edit a note with multiple paragraphs and scroll to the selection.",
+    "Filter places and collections, choose a scope and submit a query."
 };
 
 class GalleryButton : public uiui::Control {
@@ -1579,6 +1586,12 @@ std::shared_ptr<uiui::View> makeGalleryPreview(size_t index) {
             break;
         case 23:
             preview = TextFieldStandalonePreview::create();
+            break;
+        case 33:
+            preview = makeTextViewDemo();
+            break;
+        case 34:
+            preview = makeSearchBarDemo();
             break;
         case 5:
         case 6:

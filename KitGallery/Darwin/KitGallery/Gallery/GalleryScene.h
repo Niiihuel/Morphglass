@@ -54,6 +54,47 @@ class VisualEffectShowcaseView final : public uiui::View {
     std::unique_ptr<Impl> impl_;
 };
 
+enum class GalleryComponent : size_t {
+    TabBar,
+    SegmentedControl,
+    Switch,
+    LiquidLens,
+    ControlAndFlex,
+    ImageView,
+    View,
+    Button,
+    Text,
+    ScrollView,
+    Navigation,
+    CollectionView,
+    Alert,
+    Slider,
+    VisualEffect,
+    ProgressView,
+    ActivityIndicator,
+    Stepper,
+    PageControl,
+    Pointer,
+    PickerView,
+    ContextMenu,
+    RoutePicker,
+    TextField,
+    StackView,
+    PageViewController,
+    TabBarController,
+    RefreshControl,
+    CalendarView,
+    Toolbar,
+    DatePicker,
+    ContentUnavailable,
+    Popover,
+    TextView,
+    SearchBar,
+    Count
+};
+
+inline constexpr size_t galleryCatalogSize = static_cast<size_t>(GalleryComponent::Count);
+
 class GalleryScene : public uiui::View {
     public:
     static std::shared_ptr<GalleryScene> create();
@@ -77,7 +118,7 @@ class GalleryScene : public uiui::View {
     std::shared_ptr<uiui::Label> title_;
     std::shared_ptr<uiui::Label> detail_;
     std::shared_ptr<uiui::Control> reset_;
-    std::array<std::shared_ptr<uiui::Control>, 24> items_;
+    std::array<std::shared_ptr<uiui::Control>, galleryCatalogSize> items_;
     std::shared_ptr<uiui::View> preview_;
 };
 

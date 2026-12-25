@@ -7,3 +7,5 @@
 #include "UiUi/Views/View/View.h"
 
 std::shared_ptr<uiui::View> makeTextDemo();
+std::shared_ptr<uiui::View> makeTextViewDemo();
+std::shared_ptr<uiui::View> makeSearchBarDemo();

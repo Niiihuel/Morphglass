@@ -25,6 +25,8 @@
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
 #include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
+#include "UiUi/Menus/Action/Action.h"
+#include "UiUi/Menus/Menu/Menu.h"
 #include "UiUi/Views/ActivityIndicatorView/ActivityIndicatorView.h"
 #include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Views/Button/Button.h"
@@ -40,6 +42,9 @@
 #include "UiUi/Views/Switch/Switch.h"
 #include "UiUi/Views/TextField/TextField.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "KitGallery/Darwin/KitGallery/Components/Text/TextDemo.h"
+#include "UiUi/Views/TextView/TextView.h"
+#include "UiUi/Views/SearchBar/SearchBar.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -48,41 +53,7 @@
 using namespace uiui;
 
 namespace {
-enum class Component : size_t {
-    TabBar,
-    SegmentedControl,
-    Switch,
-    LiquidLens,
-    ControlAndFlex,
-    ImageView,
-    View,
-    Button,
-    Text,
-    ScrollView,
-    Navigation,
-    CollectionView,
-    Alert,
-    Slider,
-    VisualEffect,
-    ProgressView,
-    ActivityIndicator,
-    Stepper,
-    PageControl,
-    Pointer,
-    PickerView,
-    ContextMenu,
-    RoutePicker,
-    TextField,
-    StackView,
-    PageViewController,
-    TabBarController,
-    RefreshControl,
-    CalendarView,
-    Toolbar,
-    DatePicker,
-    ContentUnavailable,
-    Popover
-};
+using Component = GalleryComponent;
 
 // Places a view at a size inside a row: at its fitting size, centered, unless a size is given.
 class AlignedSample final : public uiui::View {
@@ -735,6 +706,29 @@ std::vector<GallerySection> buttonSections() {
     });
     auto disabled = makeConfiguredButton(ButtonConfiguration::Style::Filled, "Disabled");
     disabled->setEnabled(false);
+    auto sort = makeConfiguredButton(ButtonConfiguration::Style::Tinted, "Sort");
+    sort->setShowsMenuAsPrimaryAction(true);
+    sort->setChangesSelectionAsPrimaryAction(true);
+    sort->setMenu(Menu::create({Action::create("Name"), Action::create("Date Modified"), Action::create("Size")}));
+    auto more = makeConfiguredButton(ButtonConfiguration::Style::Gray, "Actions");
+    for (const auto &button : {sort, more}) {
+        auto config = *button->configuration();
+        config.image = Image::systemNamed(button == sort ? "chevron.up.chevron.down" : "chevron.down");
+        config.imagePlacement = ButtonImagePlacement::Trailing;
+        config.imagePadding = 8;
+        button->setConfiguration(config);
+    }
+    auto result = std::make_shared<Label>();
+    result->setText("Choose an action");
+    result->setTextColor(Color::secondaryLabel());
+    const auto chose = [weak = std::weak_ptr(result)](Action &action) {
+        if (const auto label = weak.lock()) {
+            label->setText(action.title());
+        }
+    };
+    more->setShowsMenuAsPrimaryAction(true);
+    more->setMenu(Menu::create({Action::create("Share", chose), Action::create("Duplicate", chose),
+                                Action::create("Move", chose)}));
     return {
         {"System", {GalleryRow::sample(aligned(system))}},
         {"Custom",
@@ -745,6 +739,8 @@ std::vector<GallerySection> buttonSections() {
          {GalleryRow::sample(toggle, 44)},
          "The button toggles its selection as its primary action."},
         {"Disabled", {GalleryRow::sample(disabled, 44)}},
+        {"Menus", {GalleryRow::sample(aligned(sort, ipr::Size{212,44})), GalleryRow::sample(aligned(more, ipr::Size{160,44})), GalleryRow::sample(result)},
+         "The pop-up button shows the current sort order. The pull-down button performs an action."},
     };
 }
 
@@ -1230,8 +1226,8 @@ std::vector<GallerySection> textFieldSections() {
         {"Alignment & Font", {RowField::row(centered), RowField::row(right), RowField::row(large, 60)}},
         {"Text",
          {RowField::row(longText), RowField::row(languages)},
-         "Click twice to select a word and three times to select everything, or open the menu with a "
-         "secondary click."},
+         "Double-tap a word and drag the handles, or hold to place the caret with the magnifier. "
+         "A secondary click opens the edit menu."},
         {"Last Change", {GalleryRow::value("Text", text), GalleryRow::value("Event", event)}},
     };
 }
@@ -1567,6 +1563,37 @@ std::shared_ptr<ViewController> routePickerPage(std::string title) {
     *presenter = page;
     return page;
 }
+
+std::vector<GallerySection> textViewSections() {
+    auto editor = makeTextViewDemo();
+    auto readOnly = std::make_shared<TextView>();
+    readOnly->setText("Select a few words to copy them. The text stays the same, even if you press Delete.");
+    readOnly->setEditable(false);
+    readOnly->setTextColor(Color::secondaryLabel());
+    auto journal = std::make_shared<TextView>();
+    journal->setFont(Font::systemFont(19, FontWeight::Medium));
+    journal->setTintColor(Color::systemPink());
+    journal->setText("Córdoba, Argentina 🇦🇷\nBuenos Aires · Montevideo\n東京 · 京都");
+    return {
+        {"Notes", {GalleryRow::sample(editor, 140)}, "Press Return to add a line. Hold to move the insertion point."},
+        {"Read Only", {GalleryRow::sample(readOnly, 95)}},
+        {"Font & Tint", {GalleryRow::sample(journal, 110)}},
+    };
+}
+
+std::vector<GallerySection> searchBarSections() {
+    auto plain = std::make_shared<SearchBar>();
+    auto tinted = std::make_shared<SearchBar>();
+    tinted->setPlaceholder("Look up a contact");
+    tinted->setTintColor(Color::systemPink());
+    tinted->setText("Martina");
+    return {
+        {"Search Library", {GalleryRow::sample(makeSearchBarDemo(), 282)},
+         "Filter as you type. Return finishes the search and Cancel clears it."},
+        {"Default", {GalleryRow::sample(plain)}},
+        {"Custom Tint", {GalleryRow::sample(tinted)}},
+    };
+}
 } // namespace
 
 namespace {
@@ -1648,6 +1675,12 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return titled(std::move(title), makeContentUnavailableDemoController());
         case Component::Popover:
             return titled(std::move(title), makePopoverDemoController());
+        case Component::TextView:
+            return listPage(std::move(title), textViewSections());
+        case Component::SearchBar:
+            return listPage(std::move(title), searchBarSections());
+        case Component::Count:
+            break;
     }
     return nullptr;
 }

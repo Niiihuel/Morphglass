@@ -5,8 +5,11 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/Text/TextDemo.h"
 #include "UiUi/Views/Label/Label.h"
+#include "UiUi/Views/SearchBar/SearchBar.h"
+#include "UiUi/Views/TextView/TextView.h"
 #include <algorithm>
 #include <array>
+#include <cctype>
 
 namespace {
 using namespace uiui;
@@ -118,6 +121,96 @@ class TextDemo final : public View {
 
 std::shared_ptr<View> makeTextDemo() {
     auto view = std::make_shared<TextDemo>();
+    view->configure();
+    return view;
+}
+
+std::shared_ptr<View> makeTextViewDemo() {
+    const auto view = std::make_shared<TextView>();
+    view->setText("Weekend plans\n\nMeet at the station at 9:30. Take the trail past the river, then stop for lunch at the old mill.\n\nBring a camera, a water bottle and a spare jacket.\n\nLast bus home at 18:45.");
+    return view;
+}
+
+namespace {
+class LibrarySearch final : public View, public SearchBarDelegate {
+    public:
+    void configure() {
+        bar_->setDelegate(std::static_pointer_cast<LibrarySearch>(shared_from_this()));
+        bar_->setPlaceholder("Search the library");
+        bar_->setScopeButtonTitles({"All", "Places", "Albums"});
+        bar_->setShowsScopeBar(true);
+        bar_->setShowsCancelButton(true);
+        addSubview(bar_);
+        for (auto &row : rows_) {
+            row = std::make_shared<Label>();
+            row->setFont(Font::preferredFont(FontTextStyle::Body));
+            addSubview(row);
+        }
+        update();
+    }
+
+    void searchBarTextDidChange(SearchBar &, const std::string &) override {
+        update();
+    }
+
+    void searchBarSelectedScopeButtonIndexDidChange(SearchBar &, size_t) override {
+        update();
+    }
+
+    void searchBarCancelButtonClicked(SearchBar &bar) override {
+        bar.setText({});
+        bar.setSelectedScopeButtonIndex(0, true);
+        bar.searchTextField()->resignFirstResponder();
+        update();
+    }
+
+    void searchBarSearchButtonClicked(SearchBar &bar) override {
+        bar.searchTextField()->resignFirstResponder();
+    }
+
+    protected:
+    void layoutSubviews() override {
+        View::layoutSubviews();
+        const auto width = bounds().size.width;
+        bar_->setFrame({0,0,width,84});
+        for (size_t i=0;i<rows_.size();++i) {
+            rows_[i]->setFrame({4,94 + 37.0*i,std::max(0.,width-8),36});
+        }
+    }
+
+    private:
+    void update() {
+        const std::array<std::string,5> entries{"Buenos Aires","Lisbon","Mendoza","Family photos","Summer in Lisbon"};
+        const size_t scope = bar_->selectedScopeButtonIndex();
+        const auto query = bar_->text();
+        size_t count = 0;
+        for (size_t i=0; i<entries.size(); ++i) {
+            if (scope && scope != (i<3 ? 1 : 2)) {
+                continue;
+            }
+            const auto &entry = entries[i];
+            if (std::search(entry.begin(), entry.end(), query.begin(), query.end(), [](unsigned char a, unsigned char b) {
+                    return std::tolower(a) == std::tolower(b);
+                }) != entry.end()) {
+                rows_[count++]->setText(entry);
+            }
+        }
+        rows_[0]->setTextColor(count ? Color::label() : Color::secondaryLabel());
+        if (!count) {
+            rows_[count++]->setText("No results");
+        }
+        for (size_t i=0; i<rows_.size(); ++i) {
+            rows_[i]->setHidden(i>=count);
+        }
+    }
+
+    std::shared_ptr<SearchBar> bar_ = std::make_shared<SearchBar>();
+    std::array<std::shared_ptr<Label>,5> rows_;
+};
+} // namespace
+
+std::shared_ptr<View> makeSearchBarDemo() {
+    auto view = std::make_shared<LibrarySearch>();
     view->configure();
     return view;
 }

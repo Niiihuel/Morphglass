@@ -73,6 +73,20 @@ std::shared_ptr<TabBarDemoScene> TabBarDemoScene::create() {
     return result;
 }
 
+std::vector<uiui::TabBarItem> makeDemoTabItems() {
+    return {{"home", "Home", tabContent("Home", "house.fill"), true, tabContent("Home", "house.fill", true)},
+         {"search",
+          "Search",
+          tabContent("Search", "magnifyingglass"),
+          true,
+          tabContent("Search", "magnifyingglass", true)},
+         {"profile",
+          "Profile",
+          tabContent("Profile", "person.crop.circle"),
+          true,
+          tabContent("Profile", "person.crop.circle", true), "3"}};
+}
+
 void TabBarDemoScene::configure() {
     setBackgroundColor(uiui::Color::systemBackground());
     wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Waves);
@@ -88,19 +102,7 @@ void TabBarDemoScene::configure() {
     caption_->setUserInteractionEnabled(false);
     captionCard_->addSubview(caption_);
     tabBar_ = std::make_shared<uiui::TabBar>();
-    tabBar_->setItems(
-        {{"home", "Home", tabContent("Home", "house.fill"), true, tabContent("Home", "house.fill", true)},
-         {"search",
-          "Search",
-          tabContent("Search", "magnifyingglass"),
-          true,
-          tabContent("Search", "magnifyingglass", true)},
-         {"profile",
-          "Profile",
-          tabContent("Profile", "person.crop.circle"),
-          true,
-          tabContent("Profile", "person.crop.circle", true)}}
-    );
+    tabBar_->setItems(makeDemoTabItems());
     addSubview(tabBar_);
     std::weak_ptr<TabBarDemoScene> weak = std::static_pointer_cast<TabBarDemoScene>(shared_from_this());
     tabBar_->setSelectionChanged([weak](auto, size_t) {

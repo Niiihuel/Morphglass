@@ -26,6 +26,8 @@ struct AlertDemoSample {
     std::string title;
     std::string message;
     std::vector<Action> actions;
+    uiui::AlertController::Style style = uiui::AlertController::Style::Alert;
+    std::string fieldPlaceholder = {};
 };
 
 const std::vector<AlertDemoSample> &alertDemoSamples();

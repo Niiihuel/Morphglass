@@ -6,6 +6,10 @@ Native platform applications for previewing and exercising UIKit components.
 - `Web`: the gallery running in a browser over IPR's WebGPU or WebGL 2 backend. Build, serve, and watch it with `./script/run_web.sh` or `./script/build_and_run.sh --web` ([Web/README.md](Web/README.md)).
 - `Android`: the gallery on Android 8.0 or later, rendered by IPR's Vulkan backend ([Android/README.md](Android/README.md)).
 
+## Component checks
+
+The shared gallery includes Text View, Search Bar, Stack View, Toolbar, Tab Bar Controller and Popover. Edit the note, filter the search results, hide the middle view of a stack and pick an action from a toolbar. In Tab Bar Controller, edit the Home note, change the badge in Profile and revisit Home. Popover shows automatic placement, a restricted arrow direction and an anchored action sheet. Alert, Button, Text Field and Tab Bar also have updated examples.
+
 ## macOS gallery
 
 Open `Darwin/KitGallery.xcodeproj`, select the **KitGallery** scheme and **My Mac**, and run (⌘R). Select a component in the sidebar and use **Reset Preview** to recreate its state.

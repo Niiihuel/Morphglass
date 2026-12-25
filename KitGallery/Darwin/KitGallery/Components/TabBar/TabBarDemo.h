@@ -12,6 +12,8 @@ namespace ipr {
 class ImageContent;
 }
 
+std::vector<uiui::TabBarItem> makeDemoTabItems();
+
 class TabBarDemoScene : public uiui::View {
     public:
     static std::shared_ptr<TabBarDemoScene> create();

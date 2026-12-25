@@ -5,6 +5,7 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/Popover/PopoverDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
+#include "UiUi/Controllers/AlertController/AlertController.h"
 #include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/Label/Label.h"
@@ -60,7 +61,7 @@ class PopoverDemoController final : public ViewController {
         wallpaper_->setContentGravity(ipr::ContentGravity::ResizeAspectFill);
         wallpaper_->setClipsToBounds(true);
         view()->addSubview(wallpaper_);
-        for (const auto *title : {"Top", "Leading", "Center", "Trailing", "Bottom"}) {
+        for (const auto *title : {"Top", "Leading", "Actions", "Trailing", "Bottom"}) {
             auto button = std::make_shared<Button>(ButtonType::System);
             ButtonConfiguration configuration;
             configuration.style = ButtonConfiguration::Style::Filled;
@@ -101,8 +102,18 @@ class PopoverDemoController final : public ViewController {
 
     private:
     void open(const std::shared_ptr<View> &source) {
-        auto content = std::make_shared<BrightnessController>();
-        content->setPreferredContentSize({260, 150});
+        std::shared_ptr<ViewController> content;
+        if (source == buttons_[2]) {
+            auto sheet = AlertController::create("Photo", "Choose an action", AlertController::Style::ActionSheet);
+            sheet->addAction(AlertAction::create("Share", AlertAction::Style::Default));
+            sheet->addAction(AlertAction::create("Duplicate", AlertAction::Style::Default));
+            sheet->addAction(AlertAction::create("Delete", AlertAction::Style::Destructive));
+            sheet->addAction(AlertAction::create("Cancel", AlertAction::Style::Cancel));
+            content = sheet;
+        } else {
+            content = std::make_shared<BrightnessController>();
+            content->setPreferredContentSize({260, 150});
+        }
         content->setModalPresentationStyle(PresentationStyle::Popover);
         const auto popover = content->popoverPresentationController();
         popover->setSourceView(source);
