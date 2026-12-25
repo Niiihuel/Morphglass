@@ -79,6 +79,8 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | 8 | Performance | Measured before and after on a page of 40 switches | Pending |
 | 9 | Continuous integration | GitHub Actions builds every platform and runs the tests on Linux, Windows and macOS | Pending |
 
+For stage 9: LeakSanitizer cannot follow the offsets Fontconfig keeps instead of pointers and reports its patterns as leaks, so the Linux job needs the suppression `leak:fontconfig`. The text engine's memory does not grow between 500 and 4,000 layouts.
+
 ### Components missing from UiUi (stage 7)
 
 In order: `Pasteboard` and `EditMenu` (they come with stage 4), `TabBarController`, `StackView`, `RefreshControl`, `Popover`, `SearchController`, `DatePicker`, `ColorPicker`, `PageViewController`, `UndoManager`, key commands, a focus system, drag and drop. The reduce motion and reduce transparency settings come with stage 6.
@@ -98,6 +100,6 @@ A switch uses about 33 layers at rest, so 40 switches are about 1,345 layers and
 | Web, WebGL 2 | UiUi's | Yes | Yes, in Chromium |
 | Web, WebGPU | UiUi's | Not tried | Not tried |
 | Android | UiUi's | Yes, arm64 gallery library with our IPR patches | Not tried |
-| Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer; the host's test also with AMD. Not on a physical display, X11 or GNOME |
+| Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer and keyboard; the host's test and parts of the gallery also with AMD, and under the address and undefined behavior sanitizers. Not on a physical display, X11 or GNOME |
 | Windows | SDL3 | Not tried | Not tried |
 | macOS, iOS | UiUi's | Not tried, needs a Mac | Not tried |
