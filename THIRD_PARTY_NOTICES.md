@@ -55,6 +55,26 @@ IPR bundles Clipper2 (Boost Software License 1.0), RTree (Public Domain / MIT), 
 
 ---
 
+## stb_image (Linux build)
+
+- **Location:** `ThirdParty/stb/stb_image.h` (v2.34, commit 21866938dc8288aec83f31bb02e655a0d3847cd7), used by `Platform/Web/Images/ImageDecoder.cpp`
+- **Upstream:** https://github.com/nothings/stb
+- **Author:** Sean Barrett
+- **License:** Dual-licensed under MIT License or Public Domain (Unlicense); the full text is at the end of the file
+
+---
+
+## System libraries (Linux build)
+
+The Linux build links these shared libraries of the system and distributes none of them. An application that ships copies must follow their licenses.
+
+- **SDL 3** (https://libsdl.org): zlib License
+- **Pango** (https://gitlab.gnome.org/GNOME/pango) and **GLib** (https://gitlab.gnome.org/GNOME/glib): LGPL 2.1 or later
+- **Cairo** (https://cairographics.org): LGPL 2.1 or MPL 1.1
+- **Vulkan loader** (https://github.com/KhronosGroup/Vulkan-Loader): Apache License 2.0
+
+---
+
 ## Vector Symbols & Apple SF Symbols Notice
 
 UiUi does not commit, bundle, or extract Apple SF Symbols artwork. `UIUI_BUILD_SYSTEM_RESOURCES` defaults to `OFF` so `Image::systemNamed` returns null and controls fall back to text labels unless you supply your own vector symbol outlines via `UIUI_SYSTEM_SYMBOLS_DIR`.

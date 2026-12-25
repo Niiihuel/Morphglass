@@ -13,8 +13,8 @@
 // The browser decodes images only asynchronously, so the browser build decodes PNG and JPEG data
 // itself with the stb_image that ships in the Emscripten SDK (third_party/stb_image.h, cmake/Web.cmake
 // adds its directory). That decoder is old (v2.08) and is meant for the application's own resources:
-// UiUi.resources and the built-in archive. Pixels are taken as sRGB; embedded color profiles and gamma
-// are ignored.
+// UiUi.resources and the built-in archive. The Linux build uses this file with ThirdParty/stb. Pixels are
+// taken as sRGB; embedded color profiles and gamma are ignored.
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_STATIC
 #define STBI_ONLY_PNG

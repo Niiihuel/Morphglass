@@ -339,6 +339,18 @@ elseif(EMSCRIPTEN)
     set_source_files_properties(Platform/Web/Images/ImageDecoder.cpp PROPERTIES
         INCLUDE_DIRECTORIES "${EMSCRIPTEN_ROOT_PATH}/third_party"
         COMPILE_OPTIONS "$<$<NOT:$<CONFIG:Debug>>:-O2>")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # Vector glyphs through Cairo, which Typeset finds with Pango, and images through stb_image, as in the
+    # browser build.
+    target_sources(UiUi PRIVATE
+        Platform/Linux/Application/DefaultWritingDirection.cpp
+        Platform/Linux/Images/PathRasterizer.cpp
+        Platform/Web/Images/ImageDecoder.cpp
+        Platform/Android/Resources/ResourceLocation.cpp
+    )
+    set_source_files_properties(Platform/Web/Images/ImageDecoder.cpp PROPERTIES
+        INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/stb")
+    target_link_libraries(UiUi PRIVATE PkgConfig::PANGOCAIRO)
 else()
     target_sources(UiUi PRIVATE
         Source/Application/Internal/UnsupportedDefaultWritingDirection.cpp
