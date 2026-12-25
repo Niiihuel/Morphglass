@@ -481,7 +481,8 @@ void ColorSlider::setColors(std::vector<ipr::Color> colors, ipr::Color shown) {
 
 void ColorSlider::commitField() {
     const auto text = field_->text();
-    double value = 0;
+    // It shows whole numbers, and Android's standard library reads no others here.
+    int value = 0;
     const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
     if (result.ec == std::errc()) {
         value_ = std::clamp(value / scale_, 0.0, 1.0);
