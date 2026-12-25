@@ -90,7 +90,8 @@ const std::array<std::string_view, galleryCatalogSize> names = {
     "Mesh Gradient",
     "Form",
     "Outline",
-    "Edit Menu & Tool Tips"
+    "Edit Menu & Tool Tips",
+    "Table & Inspector"
 };
 const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
@@ -142,7 +143,8 @@ const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Smooth colors between the points of a grid.",
     "Controls for entering data, with every kind of picker.",
     "A list whose rows expand to show what is inside.",
-    "Commands beside a point, and help under the pointer."
+    "Commands beside a point, and help under the pointer.",
+    "Rows of several values, with the details of one beside them."
 };
 
 class GalleryButton : public uiui::Control {

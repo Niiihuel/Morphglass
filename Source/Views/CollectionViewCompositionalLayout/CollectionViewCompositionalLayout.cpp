@@ -517,7 +517,9 @@ bool CollectionViewCompositionalLayout::shouldInvalidateLayoutForPreferredLayout
         return false;
     }
     const auto preferred = preferredAttributes->size();
-    if (preferred.width <= 0 || preferred.height <= 0) {
+    // A list without room yet has no width to give, which is no fault of its cells.
+    if ((element->estimatedWidth && preferred.width <= 0) ||
+        (element->estimatedHeight && preferred.height <= 0)) {
         throw std::logic_error(
             "CollectionViewCompositionalLayout received an empty preferred size from a self-sizing view"
         );

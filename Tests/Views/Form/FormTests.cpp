@@ -71,6 +71,11 @@ void fillsForms() {
          "Below"},
         {"Second", FormRow::inlinePicker(flavors, 1, say("inline")), ""}
     };
+    const auto early = Form::create(sections);
+    f.root->view()->addSubview(early);
+    f.advance();
+    require(near(early->bounds().size.width, 0), "A form may be laid out before it has room");
+    early->removeFromSuperview();
     page->form = Form::create(sections);
     const auto navigation = std::make_shared<NavigationController>();
     navigation->setViewControllers({page}, false);
