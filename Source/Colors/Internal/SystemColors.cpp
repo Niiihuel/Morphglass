@@ -4,6 +4,7 @@
 //
 
 #include "Source/Colors/Internal/SystemColors.h"
+#include <cstddef>
 
 namespace uiui::detail {
 namespace {
