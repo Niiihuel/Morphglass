@@ -300,13 +300,15 @@ bool WindowScene::dispatchKey(KeyEvent event) {
 
 std::shared_ptr<TextInput> WindowScene::textInput() const {
     const auto window = keyWindow();
-    return window ? std::dynamic_pointer_cast<TextInput>(window->firstResponder()) : nullptr;
+    const auto input = window ? std::dynamic_pointer_cast<TextInput>(window->firstResponder()) : nullptr;
+    return input && input->isEditable() ? input : nullptr;
 }
 
 bool WindowScene::hasTextInputAt(ipr::Point location) {
     const auto window = windowAt(location);
     const auto point = window ? window->convertPointFromSuperview(location) : std::nullopt;
-    return point && std::dynamic_pointer_cast<TextInput>(window->hitTest(*point));
+    const auto hit = point ? window->hitTest(*point) : nullptr;
+    return std::dynamic_pointer_cast<TextInput>(hit) && hit->canBecomeFirstResponder();
 }
 
 // Route a scroll sequence to the hit-tested window when the sequence begins (MayBegin or Began)

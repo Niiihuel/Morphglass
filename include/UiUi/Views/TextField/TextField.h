@@ -1,6 +1,6 @@
 //
 //  Created by niihuel on 2026/12/25.
-//  Copyright (c) 2026 ktiays. All rights reserved.
+//  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
 #pragma once
@@ -20,6 +20,8 @@ class StringLayout;
 
 namespace detail {
 class TextEditor;
+class TextSelection;
+template <class Input> class TextEditMenu;
 }
 
 enum class TextFieldBorderStyle { None, RoundedRect };
@@ -112,6 +114,8 @@ class TextField : public Control, public TextInput {
 
     // MARK: Responder
 
+    bool pointInside(ipr::Point point) const override;
+
     bool canBecomeFirstResponder() const override;
 
     bool handleKeyEvent(const KeyEvent &event) override;
@@ -142,6 +146,8 @@ class TextField : public Control, public TextInput {
 
     bool continueTracking(const std::shared_ptr<Touch> &touch, const Event &event) override;
 
+    void endTracking(const std::shared_ptr<Touch> &touch, const Event &event) override;
+
     void stateDidChange() override;
 
     void layoutSubviews() override;
@@ -155,7 +161,7 @@ class TextField : public Control, public TextInput {
     }
 
     private:
-    class MenuDelegate;
+    friend class detail::TextEditMenu<TextField>;
 
     // What is on screen: the text, or a bullet for each of its UTF-16 units when it is secret.
     std::string displayedText() const;
@@ -181,8 +187,6 @@ class TextField : public Control, public TextInput {
     // Lays out the caret and selection again, and shows the caret at once.
     void selectionDidChange();
 
-    bool handleShortcut(std::string_view characters);
-
     std::unique_ptr<detail::TextEditor> editor_;
     std::shared_ptr<View> borderView_;
     std::shared_ptr<View> backgroundView_;
@@ -194,7 +198,7 @@ class TextField : public Control, public TextInput {
     std::shared_ptr<View> markedLineView_;
     std::shared_ptr<View> caretView_;
     std::shared_ptr<Button> clearButton_;
-    std::shared_ptr<MenuDelegate> menuDelegate_;
+    std::shared_ptr<detail::TextEditMenu<TextField>> menuDelegate_;
     std::shared_ptr<ContextMenuInteraction> menuInteraction_;
     std::shared_ptr<Timer> blinkTimer_;
     mutable std::shared_ptr<const StringLayout> layout_;
@@ -203,9 +207,7 @@ class TextField : public Control, public TextInput {
     TextFieldViewMode clearButtonMode_ = TextFieldViewMode::Never;
     // Where the text begins within clipView_, negative once it scrolls.
     double textOrigin_ = 0;
-    // What a drag's first press selected, which the drag extends.
-    TextRange dragOrigin_;
-    bool dragsWords_ = false;
+    std::shared_ptr<detail::TextSelection> selection_;
     bool secure_ = false;
     bool editing_ = false;
     // The field's own menu takes the keyboard while it shows, which does not end editing.

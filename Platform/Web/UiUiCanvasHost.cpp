@@ -1268,10 +1268,10 @@ struct CanvasHost::State {
             entry.pointer = pointer;
             entry.contact.identifier = ++nextIdentifier;
             // UiUi design: while UiUi does not draw the pointer, a primary-button press of the mouse is a
-            // touch, so click-and-drag scrolls and drags as a finger does; other buttons stay pointer
-            // presses (a secondary click).
+            // touch, except over text where a mouse drag selects, even in a scroll view.
             const bool simulatesTouch = kind == PointerKind::Mouse && !windowScene->drawsPointer() &&
-                                        static_cast<EventButtonMask>(buttonBits) == EventButtonMask::Primary;
+                                        static_cast<EventButtonMask>(buttonBits) == EventButtonMask::Primary &&
+                                        !windowScene->hasTextInputAt(location);
             entry.contact.kind = simulatesTouch ? PointerKind::Touch : kind;
             if (entry.contact.kind == PointerKind::Mouse) {
                 entry.contact.pathIndex = 0;

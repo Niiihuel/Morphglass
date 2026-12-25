@@ -1,19 +1,16 @@
 //
 //  Created by niihuel on 2026/12/25.
-//  Copyright (c) 2026 ktiays. All rights reserved.
+//  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
 #include "UiUi/Views/TextField/TextField.h"
 #include "Source/Text/TextEditing/TextEditor.h"
-#include "UiUi/Application/Pasteboard.h"
+#include "Source/Text/TextEditing/TextEditMenu.h"
+#include "Source/Text/TextEditing/TextSelection.h"
 #include "UiUi/Application/Window.h"
-#include "UiUi/Events/EventDispatcher.h"
 #include "UiUi/Events/Timer/Timer.h"
 #include "UiUi/Events/Touch.h"
 #include "UiUi/Interactions/PointerInteraction/PointerStyle.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/ContextMenuInteraction/ContextMenuInteraction.h"
-#include "UiUi/Menus/Menu/Menu.h"
 #include "UiUi/Text/StringLayout/StringLayout.h"
 #include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/Label/Label.h"
@@ -32,24 +29,8 @@ constexpr double roundedRectRadius = 5;
 constexpr double roundedRectInset = 7;
 constexpr double roundedRectVerticalInset = 6;
 constexpr double caretWidth = 2;
-constexpr double blinkInterval = 0.5;
 constexpr float selectionAlpha = 0.2f;
 constexpr double clearButtonSide = 28;
-
-#if defined(__APPLE__)
-constexpr uint32_t shortcutModifiers = Command;
-constexpr uint32_t wordModifiers = Option;
-constexpr uint32_t lineModifiers = Command;
-#elif defined(__EMSCRIPTEN__)
-// The page may be on either kind of keyboard.
-constexpr uint32_t shortcutModifiers = Command | ControlModifier;
-constexpr uint32_t wordModifiers = Option | ControlModifier;
-constexpr uint32_t lineModifiers = Command;
-#else
-constexpr uint32_t shortcutModifiers = ControlModifier;
-constexpr uint32_t wordModifiers = ControlModifier;
-constexpr uint32_t lineModifiers = 0;
-#endif
 
 std::u16string singleLine(std::string_view text) {
     auto result = detail::utf16FromUTF8(text);
@@ -71,94 +52,7 @@ std::u16string singleLine(std::string_view text) {
     return result;
 }
 
-// The menu of a secondary click. A long press keeps its place in selecting with a held button.
-class SecondaryClickMenuInteraction final : public ContextMenuInteraction {
-    public:
-    using ContextMenuInteraction::ContextMenuInteraction;
-
-    protected:
-    std::vector<detail::contextMenu::ClickInteractionDriverKind> interactionDrivers() const override {
-        return {detail::contextMenu::ClickInteractionDriverKind::SecondaryClick};
-    }
-};
 } // namespace
-
-class TextField::MenuDelegate final : public ContextMenuInteractionDelegate {
-    public:
-    explicit MenuDelegate(TextField &field) : field_(&field) {}
-
-    void detach() {
-        field_ = nullptr;
-    }
-
-    std::shared_ptr<ContextMenuConfiguration>
-    configurationForMenuAtLocation(ContextMenuInteraction &, ipr::Point location) override {
-        if (!field_ || !field_->isEnabled()) {
-            return nullptr;
-        }
-        const auto field = std::static_pointer_cast<TextField>(field_->shared_from_this());
-        if (!field->isFirstResponder() && !field->becomeFirstResponder()) {
-            return nullptr;
-        }
-        // A click outside the selection moves the caret there first.
-        const size_t offset = field->offsetAt(location);
-        const auto selection = field->selectedTextRange();
-        if (selection.length == 0 || offset < selection.location || offset > selection.end()) {
-            field->setSelectedTextRange({offset, 0});
-        }
-        return ContextMenuConfiguration::create({}, [weak = std::weak_ptr<TextField>(field)](const auto &) {
-            const auto field = weak.lock();
-            if (!field) {
-                return std::shared_ptr<Menu>();
-            }
-            const auto item = [&](std::string title, std::string_view symbol, std::string action) {
-                auto element = uiui::Action::create(
-                    std::move(title),
-                    symbol.empty() ? nullptr : Image::systemNamed(symbol),
-                    {},
-                    [weak, action](auto &&...) {
-                        if (const auto field = weak.lock()) {
-                            field->performAction(action, field, nullptr);
-                        }
-                    }
-                );
-                if (!field->canPerformAction(action, field)) {
-                    element->setAttributes(MenuElementAttributes::Disabled);
-                }
-                return element;
-            };
-            return Menu::create({
-                item("Cut", "scissors", "cut"),
-                item("Copy", "doc.on.doc", "copy"),
-                item("Paste", "doc.on.clipboard", "paste"),
-                Menu::create(
-                    {}, nullptr, {}, MenuOptions::DisplayInline, {item("Select All", {}, "selectAll")}
-                ),
-            });
-        });
-    }
-
-    void willDisplayMenu(ContextMenuInteraction &, const ContextMenuConfiguration &) override {
-        if (field_) {
-            field_->showsMenu_ = true;
-        }
-    }
-
-    void willEnd(ContextMenuInteraction &, const ContextMenuConfiguration &) override {
-        if (!field_ || !field_->showsMenu_) {
-            return;
-        }
-        const auto field = std::static_pointer_cast<TextField>(field_->shared_from_this());
-        const bool returned = field->isFirstResponder() || field->becomeFirstResponder();
-        field->showsMenu_ = false;
-        if (!returned) {
-            field->endEditing();
-        }
-    }
-
-    private:
-    TextField *field_;
-};
 
 TextField::TextField()
     : editor_(std::make_unique<detail::TextEditor>()), borderView_(std::make_shared<View>()),
@@ -202,9 +96,6 @@ TextField::TextField()
 TextField::~TextField() {
     if (blinkTimer_) {
         blinkTimer_->invalidate();
-    }
-    if (menuDelegate_) {
-        menuDelegate_->detach();
     }
 }
 
@@ -278,7 +169,9 @@ TextRange TextField::selectedTextRange() const {
 }
 
 void TextField::setSelectedTextRange(TextRange range) {
-    editor_->select(range.location, range.end());
+    const size_t length = editor_->text().size();
+    const size_t start = std::min(range.location, length);
+    editor_->select(start, start + std::min(range.length, length - start));
     selectionDidChange();
 }
 
@@ -395,6 +288,9 @@ void TextField::endEditing() {
         return;
     }
     editing_ = false;
+    if (selection_) {
+        selection_->dismiss();
+    }
     editor_->unmark();
     label_->setLineBreakMode(LineBreakMode::TruncatingTail);
     selectionDidChange();
@@ -418,44 +314,25 @@ void TextField::stateDidChange() {
     }
 }
 
-bool TextField::handleShortcut(std::string_view characters) {
-    static constexpr std::pair<std::string_view, std::string_view> shortcuts[] = {
-        {"a", "selectAll"}, {"c", "copy"}, {"v", "paste"}, {"x", "cut"}
-    };
-    for (const auto &[character, action] : shortcuts) {
-        if (characters == character) {
-            if (canPerformAction(action, nullptr)) {
-                performAction(action, nullptr, nullptr);
-            }
-            return true;
-        }
-    }
-    return false;
-}
-
 bool TextField::handleKeyEvent(const KeyEvent &event) {
     if (!event.pressed) {
         return Control::handleKeyEvent(event);
+    }
+    if (selection_) {
+        selection_->dismiss();
     }
     // An input method is composing: these keys are its own.
     if (editor_->markedRange() && event.key != Key::Unknown && event.key != Key::Tab) {
         return true;
     }
-    // Option (AltGr) types characters.
-    if ((event.modifiers & shortcutModifiers) && !(event.modifiers & Option)) {
-        std::string characters = event.characters;
-        std::transform(characters.begin(), characters.end(), characters.begin(), [](char character) {
-            return character >= 'A' && character <= 'Z' ? static_cast<char>(character + 32) : character;
-        });
-        if (handleShortcut(characters)) {
-            return true;
-        }
+    if (detail::handleEditingShortcut(*this, event)) {
+        return true;
     }
     const bool extends = (event.modifiers & Shift) != 0;
     // The words of a secret are secret too.
     const Unit word = secure_ ? Unit::Everything : Unit::Word;
-    const Unit unit = (event.modifiers & lineModifiers)   ? Unit::Everything
-                      : (event.modifiers & wordModifiers) ? word
+    const Unit unit = (event.modifiers & detail::lineModifiers)   ? Unit::Everything
+                      : (event.modifiers & detail::wordModifiers) ? word
                                                           : Unit::Character;
     const auto moveTo = [&](size_t offset) {
         editor_->select(extends ? editor_->anchor() : offset, offset);
@@ -508,25 +385,7 @@ bool TextField::canPerformAction(std::string_view action, const std::shared_ptr<
 void TextField::performAction(
     std::string_view action, const std::shared_ptr<Responder> &sender, const Event *event
 ) {
-    if (action == "cut" || action == "copy") {
-        if (!canPerformAction(action, sender)) {
-            return;
-        }
-        Pasteboard::general().setString(selectedText());
-        if (action == "cut") {
-            insertText({});
-        }
-    } else if (action == "paste") {
-        const std::weak_ptr<TextField> weak = std::static_pointer_cast<TextField>(shared_from_this());
-        Pasteboard::general().loadString([weak](const std::string &text) {
-            if (const auto field = weak.lock(); field && field->isEnabled() && !text.empty()) {
-                field->insertText(text);
-            }
-        });
-    } else if (action == "selectAll") {
-        editor_->select(0, editor_->text().size());
-        selectionDidChange();
-    } else {
+    if (!detail::performEditingAction(*this, action, sender)) {
         Control::performAction(action, sender, event);
     }
 }
@@ -540,41 +399,22 @@ TextField::pointerInteractionStyleForRegion(PointerInteraction &, const std::sha
 
 // MARK: Touches
 
+bool TextField::pointInside(ipr::Point point) const {
+    return Control::pointInside(point) || (selection_ && selection_->containsHandle(point));
+}
+
 bool TextField::beginTracking(const std::shared_ptr<Touch> &touch, const Event &event) {
-    const auto location = touch->locationInView(shared_from_this());
-    if (!location || (!isFirstResponder() && !becomeFirstResponder())) {
-        return false;
-    }
-    const size_t offset = offsetAt(*location);
-    dragsWords_ = touch->tapCount() == 2 && !secure_;
-    if ((event.modifierFlags() & KeyModifierFlags::Shift) != KeyModifierFlags::None &&
-        touch->tapCount() < 2) {
-        dragOrigin_ = {editor_->anchor(), 0};
-        editor_->select(editor_->anchor(), offset);
-    } else {
-        dragOrigin_ = touch->tapCount() >= 3 || (touch->tapCount() == 2 && secure_)
-                          ? TextRange{0, editor_->text().size()}
-                      : dragsWords_ ? editor_->wordAt(offset)
-                                    : TextRange{offset, 0};
-        editor_->select(dragOrigin_.location, dragOrigin_.end());
-    }
-    selectionDidChange();
-    return true;
+    return selection_ && selection_->begin(touch, event);
 }
 
 bool TextField::continueTracking(const std::shared_ptr<Touch> &touch, const Event &) {
-    if (const auto location = touch->locationInView(shared_from_this())) {
-        const size_t offset = offsetAt(*location);
-        const auto reached = dragsWords_ ? editor_->wordAt(offset) : TextRange{offset, 0};
-        // The drag extends what its press selected, to either side.
-        if (reached.location < dragOrigin_.location) {
-            editor_->select(dragOrigin_.end(), reached.location);
-        } else {
-            editor_->select(dragOrigin_.location, std::max(dragOrigin_.end(), reached.end()));
-        }
-        selectionDidChange();
-    }
+    selection_->move(touch);
     return true;
+}
+
+void TextField::endTracking(const std::shared_ptr<Touch> &touch, const Event &event) {
+    selection_->end();
+    Control::endTracking(touch, event);
 }
 
 // MARK: Layout
@@ -635,6 +475,9 @@ int TextField::logicalDirection(int screenDirection) const {
 }
 
 void TextField::textDidChange(bool byUser) {
+    if (selection_) {
+        selection_->dismiss();
+    }
     layout_.reset();
     label_->setText(displayedText());
     selectionDidChange();
@@ -645,21 +488,7 @@ void TextField::textDidChange(bool byUser) {
 
 void TextField::selectionDidChange() {
     setNeedsLayout();
-    if (blinkTimer_) {
-        blinkTimer_->invalidate();
-        blinkTimer_.reset();
-    }
-    caretView_->setAlpha(1);
-    const auto owner = editing_ ? window() : nullptr;
-    if (!owner) {
-        return;
-    }
-    blinkTimer_ = Timer::create(blinkInterval, true, [weak = std::weak_ptr<View>(caretView_)](Timer &) {
-        if (const auto caret = weak.lock()) {
-            caret->setAlpha(caret->alpha() > 0 ? 0 : 1);
-        }
-    });
-    owner->eventDispatcher()->addTimer(blinkTimer_);
+    detail::resetCaretBlink(blinkTimer_, caretView_, editing_ && !editor_->selection().length ? window() : nullptr);
 }
 
 void TextField::layoutSubviews() {
@@ -670,9 +499,20 @@ void TextField::layoutSubviews() {
         addSubview(backgroundView_);
         addSubview(clipView_);
         addSubview(clearButton_);
-        menuDelegate_ = std::make_shared<MenuDelegate>(*this);
-        menuInteraction_ = std::make_shared<SecondaryClickMenuInteraction>(menuDelegate_);
+        menuDelegate_ = std::make_shared<detail::TextEditMenu<TextField>>(std::static_pointer_cast<TextField>(shared_from_this()));
+        menuInteraction_ = std::make_shared<detail::SecondaryClickMenuInteraction>(menuDelegate_);
         addInteraction(menuInteraction_);
+        selection_ = std::make_shared<detail::TextSelection>(
+            *editor_,
+            [this](size_t offset) {
+                const auto area = textRect();
+                const double height = std::ceil(font().lineHeight());
+                return ipr::Rect{area.origin.x + textOrigin_ + positionOf(offset),
+                                 (area.size.height - height) / 2, caretWidth, height};
+            },
+            [this](ipr::Point point) { return offsetAt(point); },
+            [this] { selectionDidChange(); });
+        selection_->install(shared_from_this());
     }
     const auto size = bounds().size;
     const auto area = textRect();
@@ -743,6 +583,7 @@ void TextField::layoutSubviews() {
     }
     caretView_->setHidden(!editing_ || selection.length > 0);
     caretView_->setFrame({std::round((textOrigin_ + caret) * scale) / scale, top, caretWidth, height});
+    selection_->layout();
 }
 
 void TextField::traitCollectionDidChange(const TraitCollection &previous) {

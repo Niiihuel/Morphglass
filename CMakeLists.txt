@@ -84,6 +84,7 @@ add_library(UiUi
     Source/Text/AttributedString/AttributedString.cpp
     Source/Text/StringLayout/StringLayout.cpp
     Source/Text/TextEditing/TextEditor.cpp
+    Source/Text/TextEditing/TextSelection.cpp
     Source/Configuration/BehaviorSettings/BehaviorSettings.cpp
     Source/Images/Image.cpp
     Source/Images/ImageConfiguration.cpp

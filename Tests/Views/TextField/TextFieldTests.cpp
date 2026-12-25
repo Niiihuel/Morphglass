@@ -1,6 +1,6 @@
 //
 //  Created by niihuel on 2026/12/25.
-//  Copyright (c) 2026 ktiays. All rights reserved.
+//  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
 // A text field driven as a host drives it: touches, keys, typed text and compositions go through the scene.
@@ -10,6 +10,8 @@
 #include "UiUi/Application/WindowScene.h"
 #include "UiUi/Controllers/ViewController.h"
 #include "UiUi/Views/TextField/TextField.h"
+#include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include <iostream>
 #include <string>
 
@@ -227,6 +229,68 @@ void testPointerSelection() {
     expect(stage.field->selectedTextRange() == TextRange{3, 7}, "A drag did not select backwards");
 }
 
+void testTouchSelection() {
+    Stage stage;
+    stage.field->setFrame({60, 130, 280, 44});
+    stage.field->setText("First second third");
+    stage.window->layoutIfNeeded();
+    const auto find = [](const std::shared_ptr<View> &parent, std::string name) -> std::shared_ptr<View> {
+        for (const auto &child : parent->subviews()) {
+            if (child->layer()->name() == name && !child->isHidden()) {
+                return child;
+            }
+        }
+        return nullptr;
+    };
+    const auto second = stage.pointAt(9);
+    const auto end = stage.pointAt(18);
+    stage.touch(PointerPhase::Began, second);
+    stage.pause();
+    expect(find(stage.window, "TextLoupe") != nullptr, "A held touch must show the loupe");
+    stage.touch(PointerPhase::Moved, end);
+    stage.touch(PointerPhase::Ended, end);
+    expect(!find(stage.window, "TextLoupe") && find(stage.window, "TextEditMenu"), "Lifting replaces the loupe with the menu");
+    expect(stage.field->selectedTextRange() == TextRange{18, 0}, "A held drag places the caret");
+    stage.pause();
+    stage.click(second);
+    stage.click(second);
+    auto handle = find(stage.field, "TextSelectionEnd");
+    expect(handle && find(stage.field, "TextSelectionStart") && stage.field->selectedText() == "second",
+           "A double tap selects a word and shows both handles");
+    if (!handle) {
+        return;
+    }
+    const auto knob = handle->convertPointToView({1, handle->bounds().size.height + 3}, stage.window).value();
+    stage.touch(PointerPhase::Began, knob);
+    stage.touch(PointerPhase::Moved, {end.x + 2, knob.y});
+    stage.touch(PointerPhase::Ended, {end.x + 2, knob.y});
+    expect(stage.field->selectedText() == "second third", "Dragging the end handle moves one boundary");
+    const auto menu = std::dynamic_pointer_cast<VisualEffectView>(find(stage.window, "TextEditMenu"));
+    expect(menu != nullptr, "The menu returns after a handle moves");
+    if (menu) {
+        for (auto &child : menu->contentView()->subviews()) {
+            if (const auto button = std::dynamic_pointer_cast<Button>(child); button && button->currentTitle() == "Cut") {
+                stage.click(menu->contentView()->convertPointToView(child->center(), stage.window).value());
+                break;
+            }
+        }
+        expect(stage.field->text() == "First " && stage.field->isFirstResponder(), "The edit menu cuts without stealing focus");
+    }
+    stage.field->setSecureTextEntry(true);
+    stage.pause();
+    stage.click(second);
+    stage.click(second);
+    if (const auto secure = std::dynamic_pointer_cast<VisualEffectView>(find(stage.window, "TextEditMenu"))) {
+        for (const auto &child : secure->contentView()->subviews()) {
+            const auto button = std::dynamic_pointer_cast<Button>(child);
+            expect(!button || (button->currentTitle() != "Copy" && button->currentTitle() != "Cut"),
+                   "A secret offers no clipboard export");
+        }
+    }
+    stage.field->removeFromSuperview();
+    expect(!find(stage.window, "TextEditMenu"), "No overlay outlives its field");
+}
+
 void testComposition() {
     Stage stage;
     stage.field->setText("a");
@@ -271,6 +335,7 @@ int main() {
     testKeys();
     testPasteboard();
     testPointerSelection();
+    testTouchSelection();
     testComposition();
     testScrolling();
     if (failures == 0) {

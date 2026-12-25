@@ -1,6 +1,6 @@
 //
 //  Created by niihuel on 2026/12/25.
-//  Copyright (c) 2026 ktiays. All rights reserved.
+//  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
 #include "Platform/SDL/include/UiUiSDLHost.h"
@@ -650,9 +650,9 @@ struct SDLHost::State {
             entry.pointer = pointer;
             entry.contact.identifier = ++nextIdentifier;
             // As in the browser host: while UiUi does not draw the pointer, a press of the mouse's primary
-            // button is a touch, so click-and-drag scrolls and drags as a finger does.
+            // button is a touch, except over text where a mouse drag selects, even in a scroll view.
             const bool simulatesTouch = kind == PointerKind::Mouse && !windowScene->drawsPointer() &&
-                                        pressed == EventButtonMask::Primary;
+                                        pressed == EventButtonMask::Primary && !windowScene->hasTextInputAt(location);
             entry.contact.kind = simulatesTouch ? PointerKind::Touch : kind;
             if (entry.contact.kind == PointerKind::Mouse) {
                 entry.contact.pathIndex = 0;

@@ -1,6 +1,6 @@
 //
 //  Created by niihuel on 2026/12/25.
-//  Copyright (c) 2026 ktiays. All rights reserved.
+//  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
 #pragma once
@@ -48,6 +48,11 @@ class TextInput {
 
     // Whether the text is secret: the host asks for an input without suggestions or history.
     virtual bool isSecureTextEntry() const = 0;
+
+    // A read-only text view can take focus for selection without opening the keyboard.
+    virtual bool isEditable() const {
+        return true;
+    }
 
     // Where the caret is, in the window's coordinates: input methods show their candidates beside it.
     virtual ipr::Rect caretRect() const = 0;
