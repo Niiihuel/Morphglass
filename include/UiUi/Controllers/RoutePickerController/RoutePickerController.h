@@ -48,7 +48,8 @@ class RoutePickerController final : public ViewController {
         return selectedIndex_;
     }
 
-    // Replaces the outputs, as when one is discovered or disconnects.
+    // Replaces the outputs, as when one is discovered or disconnects. The user goes on dragging the volume of
+    // an output that stays, by name, and selected: until they lift, theirs replaces the one in `routes`.
     void setRoutes(std::vector<AudioRoute> routes, size_t selectedIndex);
 
     void setNowPlaying(std::shared_ptr<const Image> artwork, std::string title, std::string artist);

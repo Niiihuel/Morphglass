@@ -156,6 +156,99 @@ void selectionAndVolume() {
     require(pans > 0, "A drag over another output must be free for other pans");
 }
 
+// Drags the volume of the selected one of `before` by 72 points after the slop, in ten steps, and gives the
+// picker `after` once `step` of them have passed.
+struct ChangingDrag {
+    Fixture f;
+    size_t volumeIndex = 99;
+    double volume = -1;
+
+    ChangingDrag(
+        std::vector<AudioRoute> before,
+        size_t selectedBefore,
+        int step,
+        std::vector<AudioRoute> after,
+        size_t selectedAfter
+    ) {
+        f.picker->setRoutes(std::move(before), selectedBefore);
+        f.advance(1);
+        f.picker->setVolumeHandler([this](size_t index, double value) {
+            volumeIndex = index;
+            volume = value;
+        });
+        const ipr::Point start{150, Fixture::rowY(selectedBefore)};
+        f.send(PointerPhase::Began, start);
+        for (int moved = 0; moved <= 10; ++moved) {
+            if (moved > 0) {
+                f.send(PointerPhase::Moved, {start.x + 8 * moved, start.y});
+            }
+            if (moved == step) {
+                f.picker->setRoutes(after, selectedAfter);
+                f.advance(0.05);
+            }
+        }
+        f.send(PointerPhase::Ended, {start.x + 80, start.y});
+        f.advance(0.5);
+    }
+};
+
+// The list can change under a finger: the drag goes on while its output is there and selected.
+void changingRoutes() {
+    const AudioRoute phone{"Phone", nullptr, std::nullopt, 0.25};
+    const AudioRoute earbuds{"Earbuds", nullptr, 0.93, 0.5};
+    const AudioRoute tv{"TV", nullptr};
+    const double interrupted = 0.25 + 32.0 / 316;
+    const double complete = 0.25 + 72.0 / 316;
+
+    // An output appears above the dragged one, whose volume in the new list is the one before the drag.
+    ChangingDrag moved({phone, earbuds, tv}, 0, 5, {tv, earbuds, phone}, 2);
+    require(near(moved.volume, complete), "A new list must not cut the volume's drag");
+    require(moved.volumeIndex == 2, "The volume must be reported for the output's new index");
+    const auto &routes = moved.f.picker->routes();
+    require(near(routes[2].volume, complete), "The dragged output must keep the finger's volume");
+    require(routes[0].volume == 0.5 && routes[1].volume == 0.5, "The other outputs must keep their volumes");
+    std::vector<size_t> selections;
+    moved.f.picker->setSelectionHandler([&](size_t index) { selections.push_back(index); });
+    moved.f.drag({200, Fixture::rowY(0)}, 0);
+    moved.f.drag({200, Fixture::rowY(2)}, 0);
+    require(selections == std::vector<size_t>{0, 2}, "A tap must choose the output at its new index");
+
+    const ChangingDrag pressed({phone, earbuds}, 0, 0, {tv, phone}, 1);
+    require(near(pressed.volume, complete), "A list that changes before the drag starts must not stop it");
+    const ChangingDrag idle({phone, earbuds}, 0, 5, {phone, earbuds}, 0);
+    require(near(idle.volume, complete) && idle.volumeIndex == 0, "The same list must not cut the drag");
+    // Eight outputs scroll, and change the card's glass.
+    const ChangingDrag scrolling({phone, earbuds}, 0, 5, {phone, tv, tv, tv, tv, tv, tv, tv}, 0);
+    require(near(scrolling.volume, complete), "A list that starts to scroll must not cut the drag");
+    const ChangingDrag charged({phone, tv}, 0, 5, {{"Phone", nullptr, 0.5, 0.25}, tv}, 0);
+    require(near(charged.volume, complete), "A battery that appears must not cut the drag");
+    // Of several outputs with one name, the selected one is the dragged one.
+    const ChangingDrag twins({tv, {"TV", nullptr, std::nullopt, 0.25}}, 1, 5, {phone, tv, tv}, 2);
+    require(near(twins.volume, complete) && twins.volumeIndex == 2, "The selected namesake must go on");
+
+    const ChangingDrag removed({phone, earbuds}, 0, 5, {earbuds, tv}, 0);
+    require(near(removed.volume, interrupted), "The drag must end with its output");
+    require(removed.f.picker->routes()[0].volume == 0.5, "The drag must not pass to the output in its place");
+    const ChangingDrag deselected({phone, earbuds}, 0, 5, {phone, earbuds}, 1);
+    require(near(deselected.volume, interrupted), "The drag must end when its output is not selected");
+    require(deselected.f.picker->routes()[1].volume == 0.5, "The selected output must keep its volume");
+}
+
+// An application that answers each change of the volume with a new list, as from its own model.
+void routesFromVolumeHandler() {
+    Fixture f;
+    f.advance(1);
+    double volume = -1;
+    f.picker->setVolumeHandler([&](size_t index, double value) {
+        volume = value;
+        auto routes = f.picker->routes();
+        routes[index].batteryLevel = value;
+        f.picker->setRoutes(std::move(routes), index);
+    });
+    f.drag({150, Fixture::rowY(0)}, 80);
+    require(near(volume, 0.25 + 72.0 / 316), "A list set by the volume's handler must not cut the drag");
+}
+
 // A long list scrolls from the selected output, which keeps its selection and volume.
 void scrolling() {
     Fixture f;
@@ -252,6 +345,8 @@ int main() {
     try {
         transitions();
         selectionAndVolume();
+        changingRoutes();
+        routesFromVolumeHandler();
         scrolling();
         fittingTitle();
         if (typeset::TextLayout::isSupported()) {

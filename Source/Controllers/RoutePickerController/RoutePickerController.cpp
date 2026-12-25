@@ -35,6 +35,7 @@
 #include <array>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 namespace uiui {
 namespace detail::routePicker {
@@ -440,10 +441,12 @@ class VolumeView final : public View {
 // horizontal drag changes.
 class RouteRow final : public Control {
     public:
-    std::function<void()> chosen;
-    std::function<void(double)> volumeChanged;
+    // The output's place in the list, which a new list can change.
+    size_t index = 0;
+    std::function<void(size_t index)> chosen;
+    std::function<void(size_t index, double volume)> volumeChanged;
 
-    explicit RouteRow(const AudioRoute &route) : volume_(std::clamp(route.volume, 0.0, 1.0)) {
+    RouteRow() {
         layer()->setCornerRadius(rowHeight / 2);
         setClipsToBounds(true);
         fade_->setColors({{0, 0, 0, 0}, {0, 0, 0, 1}, {0, 0, 0, 1}, {0, 0, 0, 0}});
@@ -456,25 +459,10 @@ class RouteRow final : public Control {
         setVibrancy(*track_, 0.63f, 1.13f, 0.1f, 0.357f);
         setVibrancy(*fill_, 0.27f, 0.97f, 0.735f, 0.735f);
         draggedFill_->setAlpha(0);
-        icon_ = std::make_shared<ImageView>(
-            route.image ? route.image->withRenderingMode(ImageRenderingMode::AlwaysTemplate) : nullptr
-        );
+        icon_ = std::make_shared<ImageView>();
         icon_->setContentGravity(ipr::ContentGravity::ResizeAspect);
         name_ = std::make_shared<Label>();
         name_->setFont(Font::preferredFont(FontTextStyle::Body).withWeight(FontWeight::Medium));
-        name_->setText(route.name);
-        if (route.batteryLevel) {
-            batteryLevel_ = std::clamp(*route.batteryLevel, 0.0, 1.0);
-            percentage_ = std::make_shared<Label>();
-            percentage_->setFont(Font::preferredFont(FontTextStyle::Caption1).withWeight(FontWeight::Medium));
-            percentage_->setText(std::to_string(std::lround(*batteryLevel_ * 100)) + "%");
-            for (auto *part : {&batteryBody_, &batteryCharge_, &batteryTerminal_}) {
-                *part = std::make_shared<View>();
-            }
-            batteryBody_->layer()->setCornerRadius(2.3);
-            batteryBody_->setClipsToBounds(true);
-            batteryTerminal_->layer()->setCornerRadius(0.7);
-        }
         checkmark_ = makeCheckmark();
         accessory_ = std::make_shared<View>();
         volumeView_ = std::make_shared<VolumeView>();
@@ -490,12 +478,6 @@ class RouteRow final : public Control {
         addSubview(draggedFill_);
         addSubview(icon_);
         addSubview(name_);
-        if (batteryLevel_) {
-            batteryBody_->addSubview(batteryCharge_);
-            addSubview(batteryBody_);
-            addSubview(batteryTerminal_);
-            addSubview(percentage_);
-        }
         accessory_->addSubview(checkmark_);
         accessory_->addSubview(volumeView_);
         addSubview(accessory_);
@@ -505,12 +487,45 @@ class RouteRow final : public Control {
         addAction(
             [this](auto) {
                 if (!isSelected() && chosen) {
-                    chosen();
+                    chosen(index);
                 }
             },
             ControlEvent::TouchUpInside
         );
+    }
+
+    // Shows the output, which can change while a finger is on the row.
+    void setRoute(const AudioRoute &route) {
+        volume_ = std::clamp(route.volume, 0.0, 1.0);
+        icon_->setImage(
+            route.image ? route.image->withRenderingMode(ImageRenderingMode::AlwaysTemplate) : nullptr
+        );
+        name_->setText(route.name);
+        batteryLevel_ = route.batteryLevel;
+        if (batteryLevel_) {
+            if (!battery_) {
+                installBattery();
+            }
+            batteryLevel_ = std::clamp(*batteryLevel_, 0.0, 1.0);
+            percentage_->setText(std::to_string(std::lround(*batteryLevel_ * 100)) + "%");
+        }
+        if (battery_) {
+            battery_->setHidden(!batteryLevel_);
+        }
+        setNeedsLayout();
         updateStyle();
+    }
+
+    const std::string &name() const {
+        return name_->text();
+    }
+
+    double volume() const {
+        return volume_;
+    }
+
+    bool isDragging() const {
+        return dragging_;
     }
 
     // Fades the output out from the second and third `locations` to the ends of `area`, in its coordinates.
@@ -529,6 +544,7 @@ class RouteRow final : public Control {
         const double textWidth = size.width - rowTextX - 2 * rowCheckmarkTrailing;
         layoutLine(*name_, rowTextX, batteryLevel_ ? rowNameCenterY : size.height / 2, textWidth);
         if (batteryLevel_) {
+            battery_->setFrame({0, 0, size.width, size.height});
             const double top = rowBatteryCenterY - batterySize.height / 2;
             batteryBody_->setFrame({rowTextX, top, batterySize.width, batterySize.height});
             batteryCharge_->setFrame({0, 0, batterySize.width * *batteryLevel_, batterySize.height});
@@ -551,16 +567,21 @@ class RouteRow final : public Control {
 
     void stateDidChange() override {
         Control::stateDidChange();
+        // Only the selected output's volume follows the finger, also when another one becomes it.
+        if (!isSelected()) {
+            setDragging(false);
+        }
         updateStyle();
     }
 
     bool beginTracking(const std::shared_ptr<Touch> &touch, const Event &event) override {
-        dragOrigin_ = touch->locationInView(shared_from_this()).value_or(ipr::Point{});
+        // In the list, as a new one can move the row under the finger.
+        dragOrigin_ = touch->locationInView(superview()).value_or(ipr::Point{});
         return Control::beginTracking(touch, event);
     }
 
     bool continueTracking(const std::shared_ptr<Touch> &touch, const Event &event) override {
-        const auto location = touch->locationInView(shared_from_this());
+        const auto location = touch->locationInView(superview());
         if (isSelected() && location && bounds().size.width > 0) {
             const double distance = std::abs(location->x - dragOrigin_.x);
             if (!dragging_ && distance > volumeDragSlop && distance > std::abs(location->y - dragOrigin_.y)) {
@@ -581,7 +602,7 @@ class RouteRow final : public Control {
                     layoutFill();
                     volumeView_->setVolume(volume);
                     if (volumeChanged) {
-                        volumeChanged(volume);
+                        volumeChanged(index, volume);
                     }
                 }
             }
@@ -617,6 +638,24 @@ class RouteRow final : public Control {
     }
 
     private:
+    void installBattery() {
+        battery_ = std::make_shared<View>();
+        battery_->setUserInteractionEnabled(false);
+        percentage_ = std::make_shared<Label>();
+        percentage_->setFont(Font::preferredFont(FontTextStyle::Caption1).withWeight(FontWeight::Medium));
+        for (auto *part : {&batteryBody_, &batteryCharge_, &batteryTerminal_}) {
+            *part = std::make_shared<View>();
+        }
+        batteryBody_->layer()->setCornerRadius(2.3);
+        batteryBody_->setClipsToBounds(true);
+        batteryTerminal_->layer()->setCornerRadius(0.7);
+        batteryBody_->addSubview(batteryCharge_);
+        battery_->addSubview(batteryBody_);
+        battery_->addSubview(batteryTerminal_);
+        battery_->addSubview(percentage_);
+        addSubview(battery_);
+    }
+
     static std::shared_ptr<View> makeCheckmark() {
         const double size = Font::preferredFont(FontTextStyle::Body).pointSize();
         const auto configuration = ImageSymbolConfiguration::withPointSize(size, ImageSymbolWeight::Medium);
@@ -680,7 +719,7 @@ class RouteRow final : public Control {
     }
 
     std::shared_ptr<ipr::GradientLayer> fade_ = std::make_shared<ipr::GradientLayer>();
-    double volume_;
+    double volume_ = 0;
     std::optional<double> batteryLevel_;
     bool dragging_ = false;
     ipr::Point dragOrigin_;
@@ -691,6 +730,8 @@ class RouteRow final : public Control {
     std::shared_ptr<View> draggedFill_;
     std::shared_ptr<ImageView> icon_;
     std::shared_ptr<Label> name_;
+    // Created with the output's first battery level.
+    std::shared_ptr<View> battery_;
     std::shared_ptr<Label> percentage_;
     std::shared_ptr<View> batteryBody_;
     std::shared_ptr<View> batteryCharge_;
@@ -773,27 +814,40 @@ class RoutePickerView final : public View, public ScrollViewDelegate {
         if (!controller) {
             return;
         }
-        for (const auto &row : rows_) {
-            row->removeFromSuperview();
+        auto &routes = controller->routes_;
+        const size_t selectedIndex = controller->selectedIndex_;
+        auto previous = std::exchange(rows_, std::vector<std::shared_ptr<RouteRow>>(routes.size()));
+        // An output keeps its row, as a finger may be on it.
+        // shortcut: outputs are told apart by name, so of several with one name only the selected one is sure
+        // to keep its row. Give AudioRoute an identifier when applications list such outputs.
+        const auto keepRow = [&](size_t index, bool onlySelected) {
+            const auto row = std::ranges::find_if(previous, [&](const auto &row) {
+                return row->name() == routes[index].name && (row->isSelected() || !onlySelected);
+            });
+            if (row != previous.end()) {
+                rows_[index] = *row;
+                previous.erase(row);
+            }
+        };
+        keepRow(selectedIndex, true);
+        for (size_t index = 0; index < routes.size(); ++index) {
+            auto &row = rows_[index];
+            if (!row) {
+                keepRow(index, false);
+            }
+            if (!row) {
+                row = makeRow();
+            }
+            if (row->isDragging()) {
+                // The finger is ahead of the volume the new list was made with.
+                routes[index].volume = row->volume();
+            }
+            row->index = index;
+            row->setRoute(routes[index]);
+            row->setSelected(index == selectedIndex);
         }
-        rows_.clear();
-        for (size_t index = 0; index < controller->routes_.size(); ++index) {
-            auto row = std::make_shared<RouteRow>(controller->routes_[index]);
-            const auto weak = controller_;
-            row->chosen = [weak, index] {
-                if (const auto controller = weak.lock()) {
-                    controller->selectRoute(index);
-                }
-            };
-            row->volumeChanged = [weak, index](double volume) {
-                if (const auto controller = weak.lock()) {
-                    controller->changeVolume(index, volume);
-                }
-            };
-            row->install();
-            row->setSelected(index == controller->selectedIndex_);
-            list_->addSubview(row);
-            rows_.push_back(row);
+        for (const auto &row : previous) {
+            row->removeFromSuperview();
         }
         setNeedsLayout();
     }
@@ -867,6 +921,24 @@ class RoutePickerView final : public View, public ScrollViewDelegate {
     }
 
     private:
+    std::shared_ptr<RouteRow> makeRow() {
+        auto row = std::make_shared<RouteRow>();
+        const auto weak = controller_;
+        row->chosen = [weak](size_t index) {
+            if (const auto controller = weak.lock()) {
+                controller->selectRoute(index);
+            }
+        };
+        row->volumeChanged = [weak](size_t index, double volume) {
+            if (const auto controller = weak.lock()) {
+                controller->changeVolume(index, volume);
+            }
+        };
+        row->install();
+        list_->addSubview(row);
+        return row;
+    }
+
     static std::shared_ptr<GlassEffect> makeGlass(bool interactive) {
         const auto glass = GlassEffect::effectWithStyle(GlassEffectStyle::Regular);
         glass->setInteractive(interactive);
