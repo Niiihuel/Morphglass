@@ -13,6 +13,9 @@ namespace uiui::detail::pointerInteraction {
 // instances of this class so the innermost pointer interaction under the pointer wins.
 class PointerInteractionHoverGestureRecognizer final : public HoverGestureRecognizer {
     public:
+    // Not while the platform draws the pointer: the interaction's effects reshape the drawn one.
+    bool shouldReceiveTouch(const Touch &touch, const Event &event) const override;
+
     // Another pointer interaction hover recognizer, while this one has not ended.
     bool canPrevent(const std::shared_ptr<GestureRecognizer> &other) const override;
 

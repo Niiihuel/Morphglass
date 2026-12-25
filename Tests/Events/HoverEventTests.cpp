@@ -3,10 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
+#include "UiUi/Application/Window.h"
+#include "UiUi/Application/WindowScene.h"
+#include "UiUi/Controllers/ViewController.h"
 #include "UiUi/Events/EventDispatcher.h"
 #include "UiUi/Events/Internal/HoverEvent/HoverEvent.h"
 #include "UiUi/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
 #include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "UiUi/Interactions/PointerInteraction/PointerInteraction.h"
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -286,6 +290,46 @@ void cachedPropertiesAndExitLocation() {
     f.exit({10, 10});
     require(endLocation && endLocation->x == 0 && endLocation->y == 0, "The exited hover kept its location");
 }
+
+struct RegionCounter final : PointerInteractionDelegate {
+    void willEnterRegion(
+        PointerInteraction &, const std::shared_ptr<PointerRegion> &, PointerInteractionAnimator &
+    ) override {
+        ++entered;
+    }
+
+    int entered = 0;
+};
+
+// A scene hovers under the platform's cursor too, as a menu's rows need. Pointer interactions, which reshape
+// the drawn pointer, wait until the scene draws it.
+void platformCursorHoversWithoutPointerInteractions() {
+    const auto scene = std::make_shared<WindowScene>();
+    const auto window = std::make_shared<Window>();
+    const auto controller = std::make_shared<ViewController>();
+    scene->setBounds({0, 0, 400, 400});
+    scene->addWindow(window);
+    window->setFrame({0, 0, 400, 400});
+    window->setRootViewController(controller);
+    window->makeKeyAndVisible();
+    const auto view = std::make_shared<View>();
+    controller->view()->addSubview(view);
+    view->setFrame({0, 0, 200, 200});
+    const auto hover = std::make_shared<HoverGestureRecognizer>();
+    view->addGestureRecognizer(hover);
+    const auto regions = std::make_shared<RegionCounter>();
+    view->addInteraction(std::make_shared<PointerInteraction>(regions));
+
+    scene->dispatchHover({{10, 10}, false, 0, 1});
+    require(hover->state() == GestureState::Began, "The platform's cursor did not hover");
+    require(regions->entered == 0, "A pointer interaction followed the platform's cursor");
+    scene->setDrawsPointer(true);
+    scene->dispatchHover({{12, 10}, false, 0, 1.1});
+    require(hover->state() == GestureState::Began, "The drawn pointer did not hover");
+    require(regions->entered == 1, "The pointer interaction did not follow the drawn pointer");
+    scene->dispatchHover({{300, 300}, false, 0, 1.2});
+    require(hover->state() == GestureState::Possible, "The hover did not end outside its view");
+}
 } // namespace
 
 int main() {
@@ -296,6 +340,7 @@ int main() {
         {"eventTypesStaySeparate", eventTypesStaySeparate},
         {"pressPausesHover", pressPausesHover},
         {"cachedPropertiesAndExitLocation", cachedPropertiesAndExitLocation},
+        {"platformCursorHoversWithoutPointerInteractions", platformCursorHoversWithoutPointerInteractions},
     };
     int failures = 0;
     for (const auto &[name, test] : tests) {

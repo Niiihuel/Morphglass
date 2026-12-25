@@ -4,8 +4,20 @@
 //
 
 #include "Source/Interactions/PointerInteraction/Internal/PointerInteractionHoverGestureRecognizer/PointerInteractionHoverGestureRecognizer.h"
+#include "UiUi/Application/Window.h"
+#include "UiUi/Application/WindowScene.h"
+#include "UiUi/Views/View/View.h"
 
 namespace uiui::detail::pointerInteraction {
+
+bool PointerInteractionHoverGestureRecognizer::shouldReceiveTouch(
+    const Touch &touch, const Event &event
+) const {
+    const auto container = view();
+    const auto window = container ? container->window() : nullptr;
+    const auto scene = window ? window->windowScene() : nullptr;
+    return scene && scene->drawsPointer() && HoverGestureRecognizer::shouldReceiveTouch(touch, event);
+}
 
 bool PointerInteractionHoverGestureRecognizer::canPrevent(
     const std::shared_ptr<GestureRecognizer> &other

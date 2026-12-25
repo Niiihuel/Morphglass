@@ -366,9 +366,6 @@ void WindowScene::dispatchHover(HoverFrame event) {
         throw std::invalid_argument("Hover input must be finite");
     }
     const auto lifetime = shared_from_this();
-    if (!drawsPointer_ && !event.exited) {
-        return;
-    }
     lastHoverFrame_ = event;
     auto window = event.exited ? nullptr : windowAt(event.location);
     auto previous = hoveredWindow_.lock();
@@ -424,7 +421,8 @@ void WindowScene::setDrawsPointer(bool draws) {
     }
     const auto lifetime = shared_from_this();
     drawsPointer_ = draws;
-    if (!draws && !hoveredWindow_.expired()) {
+    // Pointer interactions take part only while the pointer is drawn: the next hover enters them again.
+    if (!hoveredWindow_.expired()) {
         auto exit = lastHoverFrame_;
         exit.exited = true;
         exit.timestamp = currentMediaTime().value_or(exit.timestamp);

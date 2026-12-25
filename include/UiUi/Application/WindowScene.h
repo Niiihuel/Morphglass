@@ -148,8 +148,9 @@ class WindowScene : public Responder {
     // the sequence's frames.
     void dispatchScroll(ScrollFrame frame);
 
-    // While the host draws the pointer, route hover in scene coordinates to the window under it.
-    // Leaving a window or switching back to touch input ends the current hover.
+    // Routes the hover of a mouse or trackpad, in scene coordinates, to the window under it. Leaving a window
+    // ends its hover, and so does a change of who draws the pointer (setDrawsPointer): pointer interactions
+    // restyle a drawn pointer only, other hover recognizers follow the platform's cursor too.
     void dispatchHover(HoverFrame frame);
 
     // The scene's pointer lock state: each window's hover event learns of the change and cancels
