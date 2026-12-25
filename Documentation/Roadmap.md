@@ -79,9 +79,11 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Pending |
 | 7 | More components, below | One gallery page each | Pending |
 | 8 | Performance | Measured before and after on a page of 40 switches | Pending |
-| 9 | Continuous integration | GitHub Actions builds every platform and runs the tests on Linux, Windows and macOS | Pending |
+| 9 | Continuous integration | GitHub Actions builds every platform and runs the tests on Linux, Windows and macOS | Written in `.github/workflows/build.yml`; only its Linux job was rehearsed, in a container |
 
-For stage 9: LeakSanitizer cannot follow the offsets Fontconfig keeps instead of pointers and reports its patterns as leaks, so the Linux job needs the suppression `leak:fontconfig`. The text engine's memory does not grow between 500 and 4,000 layouts.
+For stage 9: LeakSanitizer cannot follow the offsets Fontconfig keeps instead of pointers and reports its patterns as leaks, so the Linux job needs the suppression `leak:fontconfig`. The text engine's memory does not grow between 500 and 4,000 layouts. On a machine with an NVIDIA card its driver's own leaks show too.
+
+The workflow's Windows job builds only the core, whose text and images do nothing there until stage 3. Its Apple job opens the iOS gallery in the simulator and keeps captures of three pages.
 
 ### Text input (stage 4)
 
@@ -116,8 +118,8 @@ IPR reports two things on Linux that nobody has looked into: `Portal unnamed lay
 | Platform | Host | Compiled | Run |
 | --- | --- | --- | --- |
 | Web, WebGL 2 | UiUi's | Yes | Yes, in Chromium |
-| Web, WebGPU | UiUi's | Not tried | Not tried |
+| Web, WebGPU | UiUi's | Yes | Not verified: Chromium without a display loses the device on the development machine, and does so too with a page that only clears its canvas |
 | Android | UiUi's | Yes, arm64 gallery library with our IPR patches | Not tried |
-| Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer and keyboard; the host's test and parts of the gallery also with AMD, and under the address and undefined behavior sanitizers. Also on a physical display under another Wayland compositor, before the text field. Not on X11 or GNOME |
+| Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer and keyboard; the host's test and parts of the gallery also with AMD, and under the address and undefined behavior sanitizers. Also on a physical display under another Wayland compositor, before the text field. The tests also pass in a clean Arch Linux container with Mesa's software driver. Not on X11 or GNOME |
 | Windows | SDL3 | Not tried | Not tried |
 | macOS, iOS | UiUi's | Not tried, needs a Mac | Not tried |
