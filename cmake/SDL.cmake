@@ -20,6 +20,8 @@ add_executable(KitGallery
 target_include_directories(KitGallery PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(KitGallery PRIVATE UiUi::SDL PkgConfig::PANGOCAIRO)
 set_target_properties(KitGallery PROPERTIES CXX_EXTENSIONS OFF)
+# Found beside the executable.
+uiui_add_system_resources(KitGallery)
 
 if(UIUI_BUILD_TESTS)
     # Runs in SDL's offscreen video driver, which needs a Vulkan driver but no display.
