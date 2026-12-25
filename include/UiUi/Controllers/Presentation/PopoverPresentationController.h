@@ -127,7 +127,7 @@ class PopoverPresentationController final : public PresentationController {
     void invalidateLayout();
 
     // From closed, at zero, to open.
-    void apply(double scale, double alpha);
+    void apply(double progress);
 
     void dismissFromOutside();
 
@@ -138,6 +138,7 @@ class PopoverPresentationController final : public PresentationController {
     bool adaptsToSheet_ = true;
     std::weak_ptr<Delegate> delegate_;
     mutable std::shared_ptr<detail::popover::PopoverView> view_;
+    double progress_ = 1;
     std::shared_ptr<detail::popover::BackdropView> backdrop_;
 };
 } // namespace uiui

@@ -23,11 +23,18 @@ constexpr double cornerRadius = 26;
 // Between the source and the popover.
 constexpr double sourceGap = 8;
 constexpr ipr::Size defaultSize{320, 480};
-constexpr double closedScale = 0.2;
-constexpr double openingResponse = 0.4;
-constexpr double openingDampingRatio = 0.8;
-constexpr double openingDuration = 0.6;
-constexpr double closingDuration = 0.25;
+// Measured from UIKit in iOS 26.2: the popover grows out of the source's edge from almost nothing, and from
+// the same length whatever its own, while it appears.
+constexpr double closedScale = 0.01;
+constexpr double closedLength = 100;
+constexpr double openingDuration = 0.4937;
+constexpr double closingDuration = 0.51566;
+
+const Spring &transitionSpring(bool presenting) {
+    static const Spring opening = Spring::fromPhysical(331.901, 29.149);
+    static const Spring closing = Spring::fromPhysical(283.973, 28.648);
+    return presenting ? opening : closing;
+}
 
 std::shared_ptr<AlertController> actionSheet(const std::shared_ptr<ViewController> &controller) {
     auto alert = std::dynamic_pointer_cast<AlertController>(controller);
@@ -78,9 +85,15 @@ class PopoverView final : public View {
         clip_->addSubview(content_);
     }
 
+    // The content keeps its size while the popover grows, and shows as much as there is room for.
+    void setContentSize(ipr::Size size) {
+        contentSize_ = size;
+        setNeedsLayout();
+    }
+
     protected:
     void layoutSubviews() override {
-        content_->setFrame(bounds());
+        content_->setFrame({0, 0, contentSize_.width, contentSize_.height});
         clip_->setFrame(bounds());
         if (glass_) {
             glass_->setFrame(bounds());
@@ -90,6 +103,7 @@ class PopoverView final : public View {
     private:
     std::shared_ptr<View> content_;
     std::shared_ptr<View> clip_ = std::make_shared<View>();
+    ipr::Size contentSize_;
     std::shared_ptr<VisualEffectView> glass_;
 };
 
@@ -109,16 +123,9 @@ class TransitionAnimator final : public AnimatedTransitioning {
                 if (!presentation) {
                     return;
                 }
-                const auto ease = [](double fraction) {
-                    return ViewAnimation::progress(AnimationCurve::EaseInOut, std::min(1.0, fraction));
-                };
-                if (presenting) {
-                    static const Spring spring = Spring::fromResponse(openingResponse, openingDampingRatio);
-                    const double fraction = progress >= 1 ? 1 : spring.value(1.0, progress * openingDuration);
-                    presentation->apply(std::lerp(closedScale, 1.0, fraction), ease(progress * 4));
-                } else {
-                    presentation->apply(std::lerp(1.0, closedScale, ease(progress)), 1 - ease(progress));
-                }
+                const double time = progress * (presenting ? openingDuration : closingDuration);
+                const double fraction = progress >= 1 ? 1 : transitionSpring(presenting).value(1.0, time);
+                presentation->apply(presenting ? fraction : 1 - fraction);
             }
         );
     }
@@ -303,18 +310,18 @@ void PopoverPresentationController::presentationTransitionWillBegin() {
     }
     containerView()->insertSubview(backdrop_, 0);
     backdrop_->setFrame(containerView()->bounds());
-    apply(closedScale, 0);
+    apply(0);
 }
 
 void PopoverPresentationController::presentationTransitionDidEnd(bool completed) {
-    apply(1, 1);
+    apply(1);
     if (!completed && backdrop_) {
         backdrop_->removeFromSuperview();
     }
 }
 
 void PopoverPresentationController::dismissalTransitionDidEnd(bool completed) {
-    apply(1, 1);
+    apply(1);
     if (completed && backdrop_) {
         backdrop_->removeFromSuperview();
     }
@@ -326,35 +333,57 @@ void PopoverPresentationController::containerViewWillLayoutSubviews() {
         backdrop_->setFrame(container->bounds());
     }
     if (view_ && view_->superview() == container) {
-        const auto transform = view_->transform();
-        view_->setTransform({});
-        view_->setFrame(frameOfPresentedViewInContainerView());
-        view_->setTransform(transform);
+        apply(progress_);
     }
 }
 
-void PopoverPresentationController::apply(double scale, double alpha) {
+void PopoverPresentationController::apply(double progress) {
+    progress_ = progress;
     if (!view_ || !containerView()) {
         return;
     }
-    // Out of the source's edge the popover is at.
     const auto source = sourceFrame();
     const auto &[frame, direction] = placement();
+    const double right = frame.origin.x + frame.size.width;
+    const double bottom = frame.origin.y + frame.size.height;
+    // The point of the source's edge that the popover comes out of.
     ipr::Point anchor{
-        std::clamp(
-            source.origin.x + source.size.width / 2, frame.origin.x, frame.origin.x + frame.size.width
-        ),
-        std::clamp(
-            source.origin.y + source.size.height / 2, frame.origin.y, frame.origin.y + frame.size.height
-        )
+        std::clamp(source.origin.x + source.size.width / 2, frame.origin.x, right),
+        std::clamp(source.origin.y + source.size.height / 2, frame.origin.y, bottom)
     };
-    const ipr::Point center{frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2};
-    const auto offset = ipr::Transform3D::translation(
-        (anchor.x - center.x) * (1 - scale), (anchor.y - center.y) * (1 - scale)
-    );
+    // The edge at the source stays, and the opposite one goes out with the length.
+    auto shown = frame;
+    const auto length = [&](double full) { return std::max(0.0, std::lerp(closedLength, full, progress)); };
+    switch (direction) {
+        case PopoverArrowDirection::Down:
+            anchor.y = source.origin.y;
+            shown.size.height = length(frame.size.height);
+            shown.origin.y = bottom - shown.size.height;
+            break;
+        case PopoverArrowDirection::Left:
+            anchor.x = source.origin.x + source.size.width;
+            shown.size.width = length(frame.size.width);
+            break;
+        case PopoverArrowDirection::Right:
+            anchor.x = source.origin.x;
+            shown.size.width = length(frame.size.width);
+            shown.origin.x = right - shown.size.width;
+            break;
+        default:
+            anchor.y = source.origin.y + source.size.height;
+            shown.size.height = length(frame.size.height);
+            break;
+    }
+    const double scale = std::lerp(closedScale, 1.0, progress);
     View::performWithoutAnimation([&] {
-        view_->setTransform(ipr::Transform3D::scale(scale, scale).concatenated(offset));
-        view_->setAlpha(static_cast<float>(alpha));
+        view_->setContentSize(frame.size);
+        view_->setBounds({0, 0, shown.size.width, shown.size.height});
+        view_->setCenter(
+            {std::lerp(anchor.x, shown.origin.x + shown.size.width / 2, scale),
+             std::lerp(anchor.y, shown.origin.y + shown.size.height / 2, scale)}
+        );
+        view_->setTransform(progress == 1 ? ipr::Transform3D{} : ipr::Transform3D::scale(scale, scale));
+        view_->setAlpha(static_cast<float>(std::clamp(progress, 0.0, 1.0)));
     });
 }
 
