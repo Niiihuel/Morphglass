@@ -1,0 +1,135 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "UiUi/Views/AsyncImageView/AsyncImageView.h"
+#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "UiUi/Views/ImageView/ImageView.h"
+
+namespace uiui {
+namespace {
+constexpr double fadeDuration = 0.25;
+
+AsyncImageView::Loader &sharedLoader() {
+    static AsyncImageView::Loader loader;
+    return loader;
+}
+
+void loadFile(const std::string &url, const AsyncImageView::Completion &completion) {
+    constexpr std::string_view scheme = "file://";
+    completion(Image::fromFile(url.starts_with(scheme) ? url.substr(scheme.size()) : url));
+}
+} // namespace
+
+void AsyncImageView::setLoader(Loader loader) {
+    sharedLoader() = std::move(loader);
+}
+
+std::shared_ptr<AsyncImageView> AsyncImageView::create(std::string url) {
+    auto view = std::make_shared<AsyncImageView>();
+    view->install();
+    view->setURL(std::move(url));
+    return view;
+}
+
+void AsyncImageView::install() {
+    setClipsToBounds(true);
+    auto placeholder = std::make_shared<View>();
+    placeholder->setBackgroundColor(Color::secondarySystemFill());
+    setPlaceholder(placeholder);
+    image_ = std::make_shared<ImageView>();
+    image_->setContentGravity(ipr::ContentGravity::ResizeAspectFill);
+    image_->setAlpha(0);
+    addSubview(image_);
+}
+
+void AsyncImageView::setURL(std::string url) {
+    if (url == url_) {
+        return;
+    }
+    url_ = std::move(url);
+    reload();
+}
+
+void AsyncImageView::reload() {
+    const unsigned request = ++request_;
+    if (phase_ != AsyncImagePhase::Empty) {
+        phase_ = AsyncImagePhase::Empty;
+        update(false);
+    }
+    if (url_.empty()) {
+        return;
+    }
+    const auto weak = std::weak_ptr(std::static_pointer_cast<AsyncImageView>(shared_from_this()));
+    const Completion completion = [weak, request](std::shared_ptr<const Image> image) {
+        if (const auto self = weak.lock(); self && self->request_ == request) {
+            self->finish(std::move(image));
+        }
+    };
+    const auto &loader = sharedLoader();
+    loader ? loader(url_, completion) : loadFile(url_, completion);
+}
+
+void AsyncImageView::finish(std::shared_ptr<const Image> image) {
+    phase_ = image ? AsyncImagePhase::Success : AsyncImagePhase::Failure;
+    image_->setImage(std::move(image));
+    invalidateIntrinsicContentSize();
+    update(window() != nullptr);
+}
+
+void AsyncImageView::update(bool animated) {
+    const auto change = [this] {
+        const bool failed = phase_ == AsyncImagePhase::Failure && failure_;
+        image_->setAlpha(phase_ == AsyncImagePhase::Success ? 1 : 0);
+        placeholder_->setAlpha(phase_ == AsyncImagePhase::Success || failed ? 0 : 1);
+        if (failure_) {
+            failure_->setAlpha(failed ? 1 : 0);
+            failure_->setUserInteractionEnabled(failed);
+        }
+    };
+    if (animated) {
+        View::animate(fadeDuration, change);
+    } else {
+        View::performWithoutAnimation(change);
+    }
+    if (phaseChanged_) {
+        phaseChanged_(*this);
+    }
+}
+
+void AsyncImageView::setPlaceholder(std::shared_ptr<View> placeholder) {
+    if (placeholder_) {
+        placeholder_->removeFromSuperview();
+    }
+    placeholder_ = placeholder ? std::move(placeholder) : std::make_shared<View>();
+    placeholder_->setAlpha(phase_ == AsyncImagePhase::Success ? 0 : 1);
+    insertSubview(placeholder_, 0);
+    setNeedsLayout();
+}
+
+void AsyncImageView::setFailureView(std::shared_ptr<View> view) {
+    if (failure_) {
+        failure_->removeFromSuperview();
+    }
+    failure_ = std::move(view);
+    if (failure_) {
+        addSubview(failure_);
+    }
+    update(false);
+    setNeedsLayout();
+}
+
+ipr::Size AsyncImageView::sizeThatFits(ipr::Size size) const {
+    return phase_ == AsyncImagePhase::Success ? image_->sizeThatFits(size) : placeholder_->sizeThatFits(size);
+}
+
+void AsyncImageView::layoutSubviews() {
+    View::layoutSubviews();
+    // The view lays itself out during its own animations, so it goes by where they end.
+    const auto size = detail::ViewAnimationState::finalBounds(*this).size;
+    for (const auto &view : subviews()) {
+        view->setFrame({0, 0, size.width, size.height});
+    }
+}
+} // namespace uiui

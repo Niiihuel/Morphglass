@@ -27,6 +27,9 @@
 #include "KitGallery/Darwin/KitGallery/Components/DisclosureGroup/DisclosureGroupDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/ControlGroup/ControlGroupDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/SearchController/SearchControllerDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/GridView/GridViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/AsyncImageView/AsyncImageViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/MeshGradientView/MeshGradientViewDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -1771,6 +1774,12 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return listPage(std::move(title), controlGroupDemoSections());
         case Component::SearchController:
             return titled(std::move(title), makeSearchControllerDemo());
+        case Component::GridView:
+            return listPage("Grid", gridViewDemoSections());
+        case Component::AsyncImageView:
+            return listPage("Async Image", asyncImageViewDemoSections());
+        case Component::MeshGradientView:
+            return listPage("Mesh Gradient", meshGradientViewDemoSections());
         case Component::Count:
             break;
     }

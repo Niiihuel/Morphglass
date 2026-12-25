@@ -21,6 +21,9 @@ set(UIUI_GALLERY_SOURCES
     KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.cpp
     KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.cpp
     KitGallery/Darwin/KitGallery/Components/Button/ButtonDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/MeshGradientView/MeshGradientViewDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/AsyncImageView/AsyncImageViewDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/GridView/GridViewDemo.cpp
     KitGallery/Darwin/KitGallery/Components/SearchController/SearchControllerDemo.cpp
     KitGallery/Darwin/KitGallery/Components/ControlGroup/ControlGroupDemo.cpp
     KitGallery/Darwin/KitGallery/Components/DisclosureGroup/DisclosureGroupDemo.cpp

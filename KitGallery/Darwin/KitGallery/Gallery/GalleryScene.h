@@ -96,6 +96,9 @@ enum class GalleryComponent : size_t {
     DisclosureGroup,
     ControlGroup,
     SearchController,
+    GridView,
+    AsyncImageView,
+    MeshGradientView,
     Count
 };
 
