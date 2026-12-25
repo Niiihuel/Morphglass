@@ -9,9 +9,11 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.os.Build;
+import android.text.InputType;
 import android.view.Choreographer;
 import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
+import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.PointerIcon;
@@ -21,6 +23,10 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
 
 public class UiUiHostView extends SurfaceView implements SurfaceHolder.Callback, Choreographer.FrameCallback {
     public interface HostDelegate {
@@ -68,6 +74,13 @@ public class UiUiHostView extends SurfaceView implements SurfaceHolder.Callback,
             int modifierBits,
             double eventTimeSeconds
         );
+        // key: UiUi's Key. characters: what the key types with its modifiers, empty for none.
+        void onKeyEvent(
+            long nativeHandle, int key, boolean pressed, boolean repeats, int modifierBits, String characters
+        );
+        void onInsertText(long nativeHandle, String text);
+        void onSetMarkedText(long nativeHandle, String text, int caret);
+        void onUnmarkText(long nativeHandle);
         void onStatusBarStyleChanged(int statusBarStyle);
         void onHomeIndicatorAutoHiddenChanged(boolean autoHidden);
     }
@@ -75,6 +88,11 @@ public class UiUiHostView extends SurfaceView implements SurfaceHolder.Callback,
     private final HostDelegate delegate;
     private long nativeHandle;
     private boolean frameCallbackPosted;
+
+    private boolean textInputActive;
+    private boolean textInputSecure;
+    // The accent a dead key typed, waiting for its letter.
+    private int pendingAccent;
 
     private double safeTopPt;
     private double safeLeftPt;
@@ -169,6 +187,208 @@ public class UiUiHostView extends SurfaceView implements SurfaceHolder.Callback,
         setPointerIcon(draws ? PointerIcon.getSystemIcon(getContext(), PointerIcon.TYPE_NULL) : null);
     }
 
+    // A responder began to take text (active), or stopped, or needs the keyboard to start over.
+    public void setTextInputFromNative(boolean active, boolean secure) {
+        textInputActive = active;
+        textInputSecure = secure;
+        pendingAccent = 0;
+        final InputMethodManager manager = getContext().getSystemService(InputMethodManager.class);
+        if (manager == null) {
+            return;
+        }
+        if (active) {
+            requestFocus();
+        }
+        manager.restartInput(this);
+        if (active) {
+            manager.showSoftInput(this, 0);
+        } else {
+            manager.hideSoftInputFromWindow(getWindowToken(), 0);
+        }
+    }
+
+    @Override
+    public boolean onCheckIsTextEditor() {
+        return textInputActive;
+    }
+
+    @Override
+    public InputConnection onCreateInputConnection(EditorInfo info) {
+        if (!textInputActive) {
+            return null;
+        }
+        info.inputType = InputType.TYPE_CLASS_TEXT |
+            (textInputSecure ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_VARIATION_NORMAL);
+        info.imeOptions = EditorInfo.IME_ACTION_NONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI |
+            EditorInfo.IME_FLAG_NO_FULLSCREEN;
+        // shortcut: the keyboard is not told the text around the caret, so it neither capitalizes sentences nor
+        // corrects a word already typed; give TextInput the text around its caret when that matters.
+        info.initialSelStart = 0;
+        info.initialSelEnd = 0;
+        return new Connection();
+    }
+
+    // What the keyboard sends. The text lives in UiUi, not in this connection.
+    private final class Connection extends BaseInputConnection {
+        Connection() {
+            super(UiUiHostView.this, true);
+        }
+
+        @Override
+        public boolean commitText(CharSequence text, int newCursorPosition) {
+            if (nativeHandle == 0) {
+                return false;
+            }
+            if ("\n".contentEquals(text)) {
+                delegate.onUnmarkText(nativeHandle);
+                sendKey(KEY_RETURN);
+            } else {
+                delegate.onInsertText(nativeHandle, text.toString());
+            }
+            return true;
+        }
+
+        @Override
+        public boolean setComposingText(CharSequence text, int newCursorPosition) {
+            if (nativeHandle == 0) {
+                return false;
+            }
+            // Positive positions count from the text's end, the others from its start.
+            final int caret = newCursorPosition > 0 ? text.length() + newCursorPosition - 1 : newCursorPosition;
+            delegate.onSetMarkedText(
+                nativeHandle, text.toString(), Math.max(0, Math.min(caret, text.length()))
+            );
+            return true;
+        }
+
+        @Override
+        public boolean finishComposingText() {
+            if (nativeHandle != 0) {
+                delegate.onUnmarkText(nativeHandle);
+            }
+            return true;
+        }
+
+        @Override
+        public boolean setComposingRegion(int start, int end) {
+            return false;
+        }
+
+        // shortcut: erases as many characters as a person counts, which is more than asked for where one takes
+        // several UTF-16 units; it needs the text around the caret too.
+        @Override
+        public boolean deleteSurroundingText(int before, int after) {
+            if (nativeHandle == 0) {
+                return false;
+            }
+            for (int index = 0; index < before; ++index) {
+                sendKey(KEY_DELETE);
+            }
+            for (int index = 0; index < after; ++index) {
+                sendKey(KEY_FORWARD_DELETE);
+            }
+            return true;
+        }
+
+        @Override
+        public boolean deleteSurroundingTextInCodePoints(int before, int after) {
+            return deleteSurroundingText(before, after);
+        }
+
+        @Override
+        public boolean performEditorAction(int action) {
+            sendKey(KEY_RETURN);
+            return true;
+        }
+    }
+
+    private static final int KEY_RETURN = 2;
+    private static final int KEY_DELETE = 9;
+    private static final int KEY_FORWARD_DELETE = 10;
+
+    private void sendKey(int key) {
+        delegate.onKeyEvent(nativeHandle, key, true, false, 0, "");
+        delegate.onKeyEvent(nativeHandle, key, false, false, 0, "");
+    }
+
+    // UiUi's Key for a key code; 0 for a key that has none.
+    private static int keyForKeyCode(int keyCode) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_ESCAPE:
+                return 1;
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                return KEY_RETURN;
+            case KeyEvent.KEYCODE_SPACE:
+                return 3;
+            case KeyEvent.KEYCODE_TAB:
+                return 4;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                return 5;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                return 6;
+            case KeyEvent.KEYCODE_DPAD_UP:
+                return 7;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                return 8;
+            case KeyEvent.KEYCODE_DEL:
+                return KEY_DELETE;
+            case KeyEvent.KEYCODE_FORWARD_DEL:
+                return KEY_FORWARD_DELETE;
+            case KeyEvent.KEYCODE_MOVE_HOME:
+                return 11;
+            case KeyEvent.KEYCODE_MOVE_END:
+                return 12;
+            default:
+                return 0;
+        }
+    }
+
+    private boolean handleKey(KeyEvent event) {
+        if (nativeHandle == 0) {
+            return false;
+        }
+        final int key = keyForKeyCode(event.getKeyCode());
+        final boolean shortcut = event.isCtrlPressed() || event.isMetaPressed();
+        // A shortcut names its key without the modifiers that make it one.
+        final int typed = event.getUnicodeChar(shortcut ? 0 : event.getMetaState());
+        if (key == 0 && typed == 0) {
+            return false;
+        }
+        final boolean pressed = event.getAction() == KeyEvent.ACTION_DOWN;
+        final boolean accent = (typed & KeyCharacterMap.COMBINING_ACCENT) != 0;
+        final boolean prints = !accent && !Character.isISOControl(typed);
+        delegate.onKeyEvent(
+            nativeHandle,
+            key,
+            pressed,
+            event.getRepeatCount() > 0,
+            extractModifiers(event.getMetaState()),
+            prints ? new String(Character.toChars(typed)) : ""
+        );
+        if (!pressed || shortcut || !textInputActive) {
+            return true;
+        }
+        if (accent) {
+            pendingAccent = typed & KeyCharacterMap.COMBINING_ACCENT_MASK;
+        } else if (prints) {
+            final int composed = pendingAccent != 0 ? KeyCharacterMap.getDeadChar(pendingAccent, typed) : 0;
+            pendingAccent = 0;
+            delegate.onInsertText(nativeHandle, new String(Character.toChars(composed != 0 ? composed : typed)));
+        }
+        return true;
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        return handleKey(event) || super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        return handleKey(event) || super.onKeyUp(keyCode, event);
+    }
+
     public void onStatusBarStyleFromNative(int style) {
         delegate.onStatusBarStyleChanged(style);
     }
@@ -189,7 +409,8 @@ public class UiUiHostView extends SurfaceView implements SurfaceHolder.Callback,
         final double density = currentDensity();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             final Insets bars = insets.getInsets(
-                WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
+                // The keyboard covers the page's bottom like a bar.
+                WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime()
             );
             safeTopPt = bars.top / density;
             safeLeftPt = bars.left / density;
@@ -415,6 +636,10 @@ public class UiUiHostView extends SurfaceView implements SurfaceHolder.Callback,
                 modifiers,
                 event.getEventTime() * 1e-3
             );
+            if (textInputActive) {
+                // The user may have put the keyboard away while the field kept its focus.
+                getContext().getSystemService(InputMethodManager.class).showSoftInput(this, 0);
+            }
             return true;
         }
 

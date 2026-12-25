@@ -11,6 +11,7 @@
 #include "Platform/Android/Internal/AndroidGraphicsBridge.h"
 #include "Platform/Android/include/UiUiAndroidHost.h"
 #include "Source/Resources/Internal/ResourceLocation.h"
+#include "Source/Text/TextEditing/TextEditor.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/LayerRenderer.h"
 #include <android/native_window_jni.h>
@@ -38,6 +39,7 @@ struct Session {
     jmethodID statusBarStyleMethod = nullptr;
     jmethodID homeIndicatorMethod = nullptr;
     jmethodID drawsPointerMethod = nullptr;
+    jmethodID textInputMethod = nullptr;
     std::string pendingAlertName;
     std::optional<size_t> pendingComponentIndex;
     bool alertPresented = false;
@@ -64,6 +66,18 @@ std::string toStdString(JNIEnv *env, jstring str) {
     std::string result(utf);
     env->ReleaseStringUTFChars(str, utf);
     return result;
+}
+
+// What the user typed. JNI's own UTF-8 spells emoji in a way of its own.
+std::string typedText(JNIEnv *env, jstring str) {
+    if (!env || !str) {
+        return {};
+    }
+    std::u16string units(static_cast<size_t>(env->GetStringLength(str)), 0);
+    env->GetStringRegion(
+        str, 0, static_cast<jsize>(units.size()), reinterpret_cast<jchar *>(units.data())
+    );
+    return uiui::detail::utf8FromUTF16(units);
 }
 
 bool equalsIgnoreCase(std::string_view a, std::string_view b) {
@@ -194,6 +208,7 @@ JNIEXPORT jlong JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeCreateSessi
             session->hapticMethod = env->GetMethodID(viewClass, "performUiUiHaptic", "(ID)V");
             session->statusBarStyleMethod = env->GetMethodID(viewClass, "onStatusBarStyleFromNative", "(I)V");
             session->drawsPointerMethod = env->GetMethodID(viewClass, "setDrawsPointer", "(Z)V");
+            session->textInputMethod = env->GetMethodID(viewClass, "setTextInputFromNative", "(ZZ)V");
             session->homeIndicatorMethod =
                 env->GetMethodID(viewClass, "onHomeIndicatorAutoHiddenFromNative", "(Z)V");
             env->DeleteLocalRef(viewClass);
@@ -250,6 +265,19 @@ JNIEXPORT jlong JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeCreateSessi
                 rawSession->hapticMethod,
                 static_cast<jint>(kind),
                 static_cast<jdouble>(intensity)
+            );
+            uiui::android::clearJNIException(cbEnv);
+        }
+    });
+
+    session->host->setTextInputCallback([rawSession](bool active, bool secure) {
+        JNIEnv *cbEnv = uiui::android::currentJNIEnv();
+        if (cbEnv && rawSession->hostViewGlobalRef && rawSession->textInputMethod) {
+            cbEnv->CallVoidMethod(
+                rawSession->hostViewGlobalRef,
+                rawSession->textInputMethod,
+                active ? JNI_TRUE : JNI_FALSE,
+                secure ? JNI_TRUE : JNI_FALSE
             );
             uiui::android::clearJNIException(cbEnv);
         }
@@ -467,6 +495,55 @@ JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeScrollWheelE
     session->host->scrollWheelEvent(
         {xPoints, yPoints}, {deltaXPoints, deltaYPoints}, modifierBits, eventTimeSeconds
     );
+}
+
+JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeKeyEvent(
+    JNIEnv *env,
+    jclass,
+    jlong handle,
+    jint key,
+    jboolean pressed,
+    jboolean repeats,
+    jint modifierBits,
+    jstring characters
+) {
+    Session *session = sessionFromHandle(handle);
+    if (!session || !session->host || key < 0 || key > static_cast<jint>(uiui::Key::End)) {
+        return;
+    }
+    session->host->keyEvent(
+        {static_cast<uiui::Key>(key),
+         pressed == JNI_TRUE,
+         repeats == JNI_TRUE,
+         static_cast<uint32_t>(modifierBits),
+         typedText(env, characters)}
+    );
+}
+
+JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeInsertText(
+    JNIEnv *env, jclass, jlong handle, jstring text
+) {
+    Session *session = sessionFromHandle(handle);
+    if (session && session->host) {
+        session->host->insertText(typedText(env, text));
+    }
+}
+
+JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeSetMarkedText(
+    JNIEnv *env, jclass, jlong handle, jstring text, jint caret
+) {
+    Session *session = sessionFromHandle(handle);
+    if (session && session->host && caret >= 0) {
+        session->host->setMarkedText(typedText(env, text), {static_cast<size_t>(caret), 0});
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_me_ktiays_kitgallery_MainActivity_nativeUnmarkText(JNIEnv *, jclass, jlong handle) {
+    Session *session = sessionFromHandle(handle);
+    if (session && session->host) {
+        session->host->unmarkText();
+    }
 }
 
 JNIEXPORT jboolean JNICALL

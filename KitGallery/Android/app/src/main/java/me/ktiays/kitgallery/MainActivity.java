@@ -274,6 +274,28 @@ public final class MainActivity extends Activity implements UiUiHostView.HostDel
     }
 
     @Override
+    public void onKeyEvent(
+        long nativeHandle, int key, boolean pressed, boolean repeats, int modifierBits, String characters
+    ) {
+        nativeKeyEvent(nativeHandle, key, pressed, repeats, modifierBits, characters);
+    }
+
+    @Override
+    public void onInsertText(long nativeHandle, String text) {
+        nativeInsertText(nativeHandle, text);
+    }
+
+    @Override
+    public void onSetMarkedText(long nativeHandle, String text, int caret) {
+        nativeSetMarkedText(nativeHandle, text, caret);
+    }
+
+    @Override
+    public void onUnmarkText(long nativeHandle) {
+        nativeUnmarkText(nativeHandle);
+    }
+
+    @Override
     public void onStatusBarStyleChanged(int statusBarStyle) {
         requestedStatusBarStyle = statusBarStyle;
         runOnUiThread(this::applyStatusBarAppearance);
@@ -353,6 +375,12 @@ public final class MainActivity extends Activity implements UiUiHostView.HostDel
         int modifierBits,
         double eventTimeSeconds
     );
+    private static native void nativeKeyEvent(
+        long handle, int key, boolean pressed, boolean repeats, int modifierBits, String characters
+    );
+    private static native void nativeInsertText(long handle, String text);
+    private static native void nativeSetMarkedText(long handle, String text, int caret);
+    private static native void nativeUnmarkText(long handle);
     private static native boolean nativeHandleBackPressed(long handle);
     private static native void nativeShowComponent(long handle, String componentName);
 }

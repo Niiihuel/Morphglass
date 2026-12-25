@@ -13,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace ipr::vulkan {
 class Device;
@@ -49,6 +50,10 @@ class AndroidHost final {
     void setHomeIndicatorAutoHiddenCallback(std::function<void(bool)> callback);
     void setHapticCallback(std::function<void(int kind, double intensity)> callback);
 
+    // Called when the system's keyboard should show, hide or start over: another responder takes text, or the
+    // one that does left a composition by itself.
+    void setTextInputCallback(std::function<void(bool active, bool secure)> callback);
+
     void updateEnvironment(
         double displayScale,
         bool systemDarkMode,
@@ -82,6 +87,13 @@ class AndroidHost final {
     void scrollWheelEvent(
         ipr::Point locationPoints, ipr::Point deltaPoints, int modifierBits, double eventTimeSeconds
     );
+
+    void keyEvent(const KeyEvent &event);
+
+    // What the user types and composes in the keyboard, in UTF-8, for the responder that takes text.
+    void insertText(std::string_view text);
+    void setMarkedText(std::string_view text, TextRange selection);
+    void unmarkText();
 
     void cancelAllInput();
 

@@ -164,6 +164,12 @@ struct AndroidHost::State {
     std::function<void(StatusBarStyle)> statusBarStyleCallback;
     std::function<void(bool)> homeIndicatorAutoHiddenCallback;
     std::function<void(int, double)> hapticCallback;
+    std::function<void(bool, bool)> textInputCallback;
+    std::weak_ptr<TextInput> textInput;
+    bool textInputActive = false;
+    bool textInputSecure = false;
+    // The keyboard has unfinished text in the responder.
+    bool composing = false;
 
     double displayScale = 2.625;
     bool systemDarkMode = false;
@@ -191,6 +197,37 @@ struct AndroidHost::State {
     uint64_t nextIdentifier = 0;
     EventButtonMask buttons = EventButtonMask::None;
     KeyModifierFlags modifiers = KeyModifierFlags::None;
+
+    void updateTextInput() {
+        const auto input = windowScene->textInput();
+        const bool secure = input && input->isSecureTextEntry();
+        const bool leftComposition = composing && input && !input->hasMarkedText();
+        if (textInputActive == (input != nullptr) && textInput.lock() == input && secure == textInputSecure &&
+            !leftComposition) {
+            return;
+        }
+        textInput = input;
+        textInputActive = input != nullptr;
+        textInputSecure = secure;
+        composing = false;
+        if (textInputCallback) {
+            textInputCallback(textInputActive, secure);
+        }
+    }
+
+    void type(const std::function<void(TextInput &)> &action) {
+        const auto input = windowScene->textInput();
+        if (!input) {
+            return;
+        }
+        try {
+            action(*input);
+            composing = input->hasMarkedText();
+        } catch (const std::exception &error) {
+            IPR_REPORT_ERROR(kLogCategory, "Text input failed: ", error.what());
+        }
+        wake();
+    }
 
     void wake() {
         if (!frameScheduled && wakeCallback) {
@@ -431,6 +468,10 @@ void AndroidHost::setHapticCallback(std::function<void(int, double)> callback) {
     state_->hapticCallback = std::move(callback);
 }
 
+void AndroidHost::setTextInputCallback(std::function<void(bool, bool)> callback) {
+    state_->textInputCallback = std::move(callback);
+}
+
 void AndroidHost::updateEnvironment(
     double displayScale,
     bool systemDarkMode,
@@ -582,6 +623,7 @@ bool AndroidHost::tick(double frameTimeSeconds) {
         }
         const double t1 = logFrame ? monotonicTimeSeconds() : 0.0;
         state.windowScene->update(updateInfo);
+        state.updateTextInput();
         const double t2 = logFrame ? monotonicTimeSeconds() : 0.0;
         for (const auto &window : state.windowScene->windows()) {
             if (window->windowScene() == state.windowScene) {
@@ -802,6 +844,28 @@ void AndroidHost::scrollWheelEvent(
         IPR_REPORT_ERROR(kLogCategory, "Scroll dispatch failed: ", error.what());
     }
     state.wake();
+}
+
+void AndroidHost::keyEvent(const KeyEvent &event) {
+    State &state = *state_;
+    try {
+        state.windowScene->dispatchKey(event);
+    } catch (const std::exception &error) {
+        IPR_REPORT_ERROR(kLogCategory, "Key dispatch failed: ", error.what());
+    }
+    state.wake();
+}
+
+void AndroidHost::insertText(std::string_view text) {
+    state_->type([&](TextInput &input) { input.insertText(text); });
+}
+
+void AndroidHost::setMarkedText(std::string_view text, TextRange selection) {
+    state_->type([&](TextInput &input) { input.setMarkedText(text, selection); });
+}
+
+void AndroidHost::unmarkText() {
+    state_->type([](TextInput &input) { input.unmarkText(); });
 }
 
 void AndroidHost::cancelAllInput() {
