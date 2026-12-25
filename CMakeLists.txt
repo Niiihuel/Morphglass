@@ -248,6 +248,7 @@ add_library(UiUi
     Source/Views/TabBar/Internal/ContentView.cpp
     Source/Views/TabBar/Internal/ItemView.cpp
     Source/Views/ScrollView/ScrollView.cpp
+    Source/Views/SearchBar/SearchBar.cpp
     Source/Views/ScrollView/ScrollEdgeEffect.cpp
     Source/Views/ScrollView/Internal/ScrollPhysics.cpp
     Source/Views/ScrollView/Internal/ScrollViewPanGestureRecognizer.cpp
@@ -511,6 +512,7 @@ if(UIUI_BUILD_TESTS)
     uiui_add_component_test(DatePicker Views/DatePicker/DatePickerTests.cpp)
     uiui_add_component_test(ContentUnavailable Views/ContentUnavailable/ContentUnavailableTests.cpp)
     uiui_add_component_test(PopoverPresentation Controllers/PopoverPresentationTests.cpp)
+    uiui_add_component_test(SearchBar Views/SearchBar/SearchBarTests.cpp)
     uiui_add_component_test(TextView Views/TextView/TextViewTests.cpp)
     add_executable(UiUiTextEditorTests Tests/Text/TextEditorTests.cpp)
     target_link_libraries(UiUiTextEditorTests PRIVATE UiUi::UiUi)

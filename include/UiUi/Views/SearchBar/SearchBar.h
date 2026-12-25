@@ -1,0 +1,99 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#pragma once
+
+#include "UiUi/Views/TextField/TextField.h"
+
+namespace uiui {
+class SearchBar;
+class SegmentedControl;
+class ImageView;
+
+class SearchBarDelegate {
+    public:
+    virtual ~SearchBarDelegate() = default;
+
+    virtual void searchBarTextDidBeginEditing(SearchBar &) {}
+
+    virtual void searchBarTextDidEndEditing(SearchBar &) {}
+
+    virtual void searchBarTextDidChange(SearchBar &, const std::string &) {}
+
+    virtual void searchBarSearchButtonClicked(SearchBar &) {}
+
+    virtual void searchBarCancelButtonClicked(SearchBar &) {}
+
+    virtual void searchBarSelectedScopeButtonIndexDidChange(SearchBar &, size_t) {}
+};
+
+// The delegate performs the search and decides what Cancel does with the query.
+class SearchBar : public View {
+    public:
+    SearchBar();
+
+    void setDelegate(const std::shared_ptr<SearchBarDelegate> &delegate) {
+        delegate_ = delegate;
+    }
+
+    std::shared_ptr<SearchBarDelegate> delegate() const {
+        return delegate_.lock();
+    }
+
+    const std::shared_ptr<TextField> &searchTextField() const {
+        return field_;
+    }
+
+    std::string text() const {
+        return field_->text();
+    }
+
+    void setText(std::string_view text) {
+        field_->setText(text);
+    }
+
+    const std::string &placeholder() const {
+        return field_->placeholder();
+    }
+
+    void setPlaceholder(std::string placeholder) {
+        field_->setPlaceholder(std::move(placeholder));
+    }
+
+    bool showsCancelButton() const;
+    void setShowsCancelButton(bool shows);
+
+    bool showsScopeBar() const {
+        return showsScopeBar_;
+    }
+
+    void setShowsScopeBar(bool shows);
+
+    const std::vector<std::string> &scopeButtonTitles() const {
+        return titles_;
+    }
+
+    void setScopeButtonTitles(std::vector<std::string> titles);
+    size_t selectedScopeButtonIndex() const;
+    void setSelectedScopeButtonIndex(size_t index, bool animated = false);
+
+    std::shared_ptr<View> hitTest(ipr::Point point) override;
+    ipr::Size sizeThatFits(ipr::Size size) const override;
+
+    protected:
+    void layoutSubviews() override;
+
+    private:
+    void installActions();
+    std::weak_ptr<SearchBarDelegate> delegate_;
+    std::shared_ptr<TextField> field_;
+    std::shared_ptr<View> background_;
+    std::shared_ptr<ImageView> searchIcon_;
+    std::shared_ptr<Button> cancel_;
+    std::shared_ptr<SegmentedControl> scope_;
+    std::vector<std::string> titles_;
+    bool showsScopeBar_ = false;
+};
+} // namespace uiui
