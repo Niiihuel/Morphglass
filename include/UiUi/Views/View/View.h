@@ -619,9 +619,21 @@ class View : public Responder {
     // crossfades from the displayed image to `contents` over the scope's duration and curve.
     void setLayerContents(std::shared_ptr<ipr::LayerContent> contents);
 
+    // Numbers a subclass draws itself from. Set inside an animation scope they go from the ones before to
+    // these, and animatableDataDidChange tells of each step. As many as before, or they change at once.
+    void setAnimatableData(std::vector<double> data);
+
+    // The numbers to draw now, which a running animation moves.
+    const std::vector<double> &animatableData() const {
+        return animatableData_;
+    }
+
+    virtual void animatableDataDidChange();
+
     virtual void ancestorVisualEffectTintModeDidChange();
 
     private:
+    std::vector<double> animatableData_;
     bool textShouldRenderWithTintColor_ = false;
     friend class detail::ViewAnimationState;
     std::vector<std::shared_ptr<detail::ViewAnimationState>> propertyAnimations_;

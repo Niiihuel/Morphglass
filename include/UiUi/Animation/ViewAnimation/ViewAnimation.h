@@ -19,7 +19,7 @@ class ViewAnimationState;
 // (0.25, 0.1) and (0.25, 1.0).
 enum class AnimationCurve { EaseInOut, EaseIn, EaseOut, Linear, Default };
 
-enum class AnimatableProperty { Bounds, Center, Alpha, BackgroundColor, Transform, Contents };
+enum class AnimatableProperty { Bounds, Center, Alpha, BackgroundColor, Transform, Contents, Data };
 
 class AnimationOptions {
     public:

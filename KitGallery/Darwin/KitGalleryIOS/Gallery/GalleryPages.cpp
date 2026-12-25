@@ -36,6 +36,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/Table/TableDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/Document/DocumentDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/DragAndDrop/DragAndDropDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Shapes/ShapesDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -1798,6 +1799,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return titled("Document", makeDocumentDemo());
         case Component::DragAndDrop:
             return titled("Drag & Drop", makeDragAndDropDemo());
+        case Component::Shapes:
+            return listPage("Shapes & Gradients", shapesDemoSections());
         case Component::Count:
             break;
     }

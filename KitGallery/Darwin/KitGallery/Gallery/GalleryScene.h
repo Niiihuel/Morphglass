@@ -105,6 +105,7 @@ enum class GalleryComponent : size_t {
     Table,
     Document,
     DragAndDrop,
+    Shapes,
     Count
 };
 

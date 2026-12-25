@@ -27,7 +27,8 @@ using AnimatedValue = std::variant<
     ipr::Color,
     ipr::Transform3D,
     Color,
-    std::shared_ptr<ipr::LayerContent>>;
+    std::shared_ptr<ipr::LayerContent>,
+    std::vector<double>>;
 
 class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationState> {
     public:

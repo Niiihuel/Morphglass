@@ -154,6 +154,12 @@ interpolate(const detail::AnimatedValue &from, const detail::AnimatedValue &to, 
             } else if constexpr (std::is_same_v<T, std::shared_ptr<ipr::LayerContent>>) {
                 // An animation of `contents` shows the images' interpolation.
                 return ipr::interpolateContents(a, b, progress);
+            } else if constexpr (std::is_same_v<T, std::vector<double>>) {
+                auto result = b;
+                for (size_t index = 0; index < std::min(a.size(), b.size()); ++index) {
+                    result[index] = std::lerp(a[index], b[index], progress);
+                }
+                return result;
             } else if constexpr (std::is_same_v<T, ipr::Color>) {
                 const auto channel = [&](float x, float y) {
                     return static_cast<float>(
@@ -188,6 +194,8 @@ std::vector<double> components(const detail::AnimatedValue &value) {
                 return {a.x, a.y};
             } else if constexpr (std::is_same_v<T, ipr::Rect>) {
                 return {a.origin.x, a.origin.y, a.size.width, a.size.height};
+            } else if constexpr (std::is_same_v<T, std::vector<double>>) {
+                return a;
             } else if constexpr (std::is_same_v<T, ipr::Color>) {
                 return {a.red, a.green, a.blue, a.alpha};
             } else if constexpr (std::is_same_v<T, ipr::Transform3D>) {
@@ -211,6 +219,8 @@ detail::AnimatedValue composed(const detail::AnimatedValue &like, const std::vec
                 return ipr::Point{c[0], c[1]};
             } else if constexpr (std::is_same_v<T, ipr::Rect>) {
                 return ipr::Rect{c[0], c[1], c[2], c[3]};
+            } else if constexpr (std::is_same_v<T, std::vector<double>>) {
+                return c;
             } else if constexpr (std::is_same_v<T, ipr::Color>) {
                 const auto channel = [](double x) { return static_cast<float>(std::clamp(x, 0.0, 1.0)); };
                 return ipr::Color{channel(c[0]), channel(c[1]), channel(c[2]), channel(c[3])};
@@ -463,6 +473,24 @@ void View::setLayerContents(std::shared_ptr<ipr::LayerContent> contents) {
     detail::ViewAnimationState::presentRunningAnimation(*this, detail::AnimatedProperty::Contents);
 }
 
+void View::setAnimatableData(std::vector<double> data) {
+    const auto lifetime = shared_from_this();
+    // Another count of numbers means something else: there is nothing in between.
+    const auto change = [&] {
+        detail::ViewAnimationState::record(*this, detail::AnimatedProperty::Data, animatableData_, data);
+    };
+    if (data.size() == animatableData_.size()) {
+        change();
+    } else {
+        detail::ViewAnimationState::withoutAnimation(change);
+    }
+    animatableData_ = std::move(data);
+    animatableDataDidChange();
+    detail::ViewAnimationState::presentRunningAnimation(*this, detail::AnimatedProperty::Data);
+}
+
+void View::animatableDataDidChange() {}
+
 void View::setBackgroundColor(Color color) {
     const auto lifetime = shared_from_this();
     // An interrupted animation continues from the displayed color, which is fixed; otherwise the
@@ -597,10 +625,11 @@ std::shared_ptr<ViewAnimationState> ViewAnimationState::capture(
 bool ViewAnimationState::shouldAnimateAdditively(
     const View &view, AnimatedProperty property, const AnimatedValue &to
 ) {
-    // Bounds, center, and affine transforms support additive animation.
+    // Bounds, center, affine transforms and the numbers of a view support additive animation.
     switch (property) {
         case AnimatedProperty::Bounds:
         case AnimatedProperty::Center:
+        case AnimatedProperty::Data:
             break;
         case AnimatedProperty::Transform:
             if (!isAffine(std::get<ipr::Transform3D>(to))) {
@@ -662,7 +691,7 @@ void ViewAnimationState::applyAdditive(const Track &track) const {
     for (const auto &[candidate, progress] : running) {
         const auto from = components(candidate->from_);
         const auto to = components(candidate->to_);
-        for (size_t index = 0; index < sum.size(); ++index) {
+        for (size_t index = 0; index < std::min({sum.size(), from.size(), to.size()}); ++index) {
             double delta = from[index] - to[index];
             if (track.property_ == AnimatedProperty::Transform && index == 0) {
                 delta = std::remainder(delta, 2 * std::numbers::pi);
@@ -1125,6 +1154,9 @@ void ViewAnimationState::apply(const Track &track, const AnimatedValue &value, b
             break;
         case AnimatedProperty::Contents:
             view->layer_->setContent(std::get<std::shared_ptr<ipr::LayerContent>>(value));
+            break;
+        case AnimatedProperty::Data:
+            view->setAnimatableData(std::get<std::vector<double>>(value));
             break;
     }
 }

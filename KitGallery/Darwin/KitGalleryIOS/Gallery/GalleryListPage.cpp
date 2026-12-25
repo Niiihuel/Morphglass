@@ -103,7 +103,8 @@ class SampleContentView final : public View, public ContentView {
     protected:
     void layoutSubviews() override {
         View::layoutSubviews();
-        if (!configuration_) {
+        // The sample may have gone on to another cell.
+        if (!configuration_ || configuration_->sample()->superview().get() != this) {
             return;
         }
         const auto size = bounds().size;
