@@ -677,6 +677,8 @@ void ScrollView::setContentOffset(ipr::Point offset, bool animated) {
     s.animationDuration_ = 0.3;
     s.animationForDiscreteScroll_ = false;
     s.animating_ = true;
+    // The time of an earlier scroll would count toward this one.
+    s.timestamp_.reset();
     setNeedsAnimationUpdate();
 }
 
@@ -721,6 +723,8 @@ void ScrollView::setContentOffset(
     s.animationDuration_ = duration;
     s.animationForDiscreteScroll_ = forDiscreteScroll;
     s.animating_ = true;
+    // The time of an earlier scroll would count toward this one.
+    s.timestamp_.reset();
     setNeedsAnimationUpdate();
 }
 
