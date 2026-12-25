@@ -20,6 +20,7 @@ namespace {
 thread_local std::vector<detail::ViewAnimationState *> captureStack;
 thread_local bool applyingValues = false;
 thread_local bool captureDisabled = false;
+thread_local View *layoutView = nullptr;
 
 // The model value of a property animated additively: the value last set, in a block or not. Running
 // additive animations add their offsets to it.
@@ -1079,6 +1080,33 @@ void ViewAnimationState::presentRunningAnimation(View &view, AnimatedProperty pr
     }
 }
 
+ViewAnimationState::Layout::Layout(View &view) : previous_(std::exchange(layoutView, &view)) {}
+
+ViewAnimationState::Layout::~Layout() {
+    layoutView = previous_;
+}
+
+std::shared_ptr<ViewAnimationState>
+ViewAnimationState::animationAlongLayout(const View &view, AnimatedProperty property) {
+    if (!layoutView || layoutView == &view ||
+        (property != AnimatedProperty::Bounds && property != AnimatedProperty::Center)) {
+        return nullptr;
+    }
+    for (const auto &state : layoutView->propertyAnimations_) {
+        if (!state->running_ || state->inProcess_ || !state->affects(view, property)) {
+            continue;
+        }
+        if (std::any_of(state->tracks_.begin(), state->tracks_.end(), [](const Track &track) {
+                return track.property_ == AnimatedProperty::Bounds &&
+                       track.view_.lock().get() == layoutView &&
+                       std::get<ipr::Rect>(track.from_).size != std::get<ipr::Rect>(track.to_).size;
+            })) {
+            return state;
+        }
+    }
+    return nullptr;
+}
+
 void ViewAnimationState::record(View &view, AnimatedProperty property, AnimatedValue from, AnimatedValue to) {
     if (applyingValues) {
         return;
@@ -1088,6 +1116,24 @@ void ViewAnimationState::record(View &view, AnimatedProperty property, AnimatedV
     if (!disabled && !captureStack.empty() && property == AnimatedProperty::Transform &&
         (!isAffine(std::get<ipr::Transform3D>(from)) || !isAffine(std::get<ipr::Transform3D>(to)))) {
         throw std::invalid_argument("View animations support finite 2D affine transforms");
+    }
+    // The layout of a view that changes size places its subviews for the size it has in this frame. One that
+    // changes in the same animation already goes to its place for the final size: it would move twice.
+    if (const auto state =
+            captureDisabled || !captureStack.empty() ? nullptr : animationAlongLayout(view, property)) {
+        const bool additive =
+            std::any_of(state->tracks_.begin(), state->tracks_.end(), [&](const Track &track) {
+                return track.additive_ && track.property_ == property && track.view_.lock().get() == &view;
+            });
+        if (additive && !additiveModel(view, property)) {
+            setAdditiveModel(view, property, *targetValue(view, property));
+        }
+        if (std::none_of(state->heldLayouts_.begin(), state->heldLayouts_.end(), [](const auto &held) {
+                return held.lock().get() == layoutView;
+            })) {
+            state->heldLayouts_.push_back(layoutView->weak_from_this());
+        }
+        return;
     }
     if (disabled || captureStack.empty()) {
         bool additiveAnimationStays = false;
@@ -1454,6 +1500,15 @@ void ViewAnimationState::stop(bool finished) {
     complete(finished);
 }
 
+void ViewAnimationState::viewWasDestroyed() {
+    // The tracks of a view that is gone are skipped, not erased here: this may run while they advance.
+    if (std::all_of(tracks_.begin(), tracks_.end(), [](const Track &track) {
+            return track.view_.expired();
+        })) {
+        stop(false);
+    }
+}
+
 void ViewAnimationState::complete(bool finished) {
     running_ = false;
     const auto lifetime = shared_from_this();
@@ -1463,6 +1518,11 @@ void ViewAnimationState::complete(bool finished) {
         }
     }
     tracks_.clear();
+    for (const auto &held : std::exchange(heldLayouts_, {})) {
+        if (const auto view = held.lock()) {
+            view->setNeedsLayout();
+        }
+    }
     auto completion = std::move(completion_);
     if (completion) {
         CaptureSuspension suspension;

@@ -32,25 +32,37 @@ struct Fixture : ComponentScene {
 
 void cornersShareTheirCenter() {
     Fixture f;
-    near(f.card->layer()->cornerRadius(), 40, 1e-6);
+    require(near(f.card->layer()->cornerRadius(), 40, 1e-6), "f.card->layer()->cornerRadius(), 40, 1e-6");
     f.inner->setCornerConfiguration(CornerConfiguration::corners(CornerRadius::containerConcentric(6)));
     f.advance();
     const auto radii = f.inner->layer()->cornerRadii();
-    near(radii.topLeft, 30, 1e-6);
-    near(radii.topRight, 30, 1e-6);
+    require(near(radii.topLeft, 30, 1e-6), "radii.topLeft, 30, 1e-6");
+    require(near(radii.topRight, 30, 1e-6), "radii.topRight, 30, 1e-6");
     // Far from the bottom of the card.
-    near(radii.bottomLeft, 6, 1e-6);
-    near(f.inner->effectiveRadius(CornerMask::Bottom), 6, 1e-6);
-    near(f.inner->effectiveRadius(CornerMask::All), 30, 1e-6);
+    require(near(radii.bottomLeft, 6, 1e-6), "radii.bottomLeft, 6, 1e-6");
+    require(
+        near(f.inner->effectiveRadius(CornerMask::Bottom), 6, 1e-6),
+        "f.inner->effectiveRadius(CornerMask::Bottom), 6, 1e-6"
+    );
+    require(
+        near(f.inner->effectiveRadius(CornerMask::All), 30, 1e-6),
+        "f.inner->effectiveRadius(CornerMask::All), 30, 1e-6"
+    );
 
     // Only what is between them moves.
     f.between->setFrame({10, 10, 300, 300});
     f.advance();
-    near(f.inner->layer()->cornerRadii().topLeft, 20, 1e-6);
+    require(
+        near(f.inner->layer()->cornerRadii().topLeft, 20, 1e-6),
+        "f.inner->layer()->cornerRadii().topLeft, 20, 1e-6"
+    );
     f.card->setCornerConfiguration(CornerConfiguration::corners(60));
     f.advance();
     f.advance();
-    near(f.inner->layer()->cornerRadii().topLeft, 40, 1e-6);
+    require(
+        near(f.inner->layer()->cornerRadii().topLeft, 40, 1e-6),
+        "f.inner->layer()->cornerRadii().topLeft, 40, 1e-6"
+    );
 }
 
 void groupsAreAsRoundAsTheirRoundest() {
@@ -58,12 +70,18 @@ void groupsAreAsRoundAsTheirRoundest() {
     const auto concentric = CornerRadius::containerConcentric();
     f.inner->setCornerConfiguration(CornerConfiguration::uniformCorners(concentric));
     f.advance();
-    near(f.inner->layer()->cornerRadius(), 30, 1e-6);
+    require(near(f.inner->layer()->cornerRadius(), 30, 1e-6), "f.inner->layer()->cornerRadius(), 30, 1e-6");
     f.inner->setFrame({10, 10, 100, 280});
     f.inner->setCornerConfiguration(CornerConfiguration::uniformEdges(concentric, 5));
     f.advance();
-    near(f.inner->layer()->cornerRadii().topRight, 30, 1e-6);
-    near(f.inner->layer()->cornerRadii().bottomRight, 5, 1e-6);
+    require(
+        near(f.inner->layer()->cornerRadii().topRight, 30, 1e-6),
+        "f.inner->layer()->cornerRadii().topRight, 30, 1e-6"
+    );
+    require(
+        near(f.inner->layer()->cornerRadii().bottomRight, 5, 1e-6),
+        "f.inner->layer()->cornerRadii().bottomRight, 5, 1e-6"
+    );
 }
 
 void capsulesStayCapsules() {
@@ -71,10 +89,10 @@ void capsulesStayCapsules() {
     f.inner->setCornerConfiguration(CornerConfiguration::capsule(26));
     f.inner->setFrame({10, 10, 280, 44});
     f.advance();
-    near(f.inner->layer()->cornerRadius(), 22, 1e-6);
+    require(near(f.inner->layer()->cornerRadius(), 22, 1e-6), "f.inner->layer()->cornerRadius(), 22, 1e-6");
     f.inner->setFrame({10, 10, 280, 200});
     f.advance();
-    near(f.inner->layer()->cornerRadius(), 26, 1e-6);
+    require(near(f.inner->layer()->cornerRadius(), 26, 1e-6), "f.inner->layer()->cornerRadius(), 26, 1e-6");
 }
 
 void otherContainersCount() {
@@ -91,11 +109,11 @@ void otherContainersCount() {
     glass->contentView()->addSubview(button);
     f.advance();
     f.advance();
-    near(button->layer()->cornerRadius(), 42, 1e-6);
+    require(near(button->layer()->cornerRadius(), 42, 1e-6), "button->layer()->cornerRadius(), 42, 1e-6");
     button->setCornerConfiguration(std::nullopt);
     glass->setContinuousCornerRadius(20);
     f.advance();
-    near(button->layer()->cornerRadius(), 42, 1e-6);
+    require(near(button->layer()->cornerRadius(), 42, 1e-6), "button->layer()->cornerRadius(), 42, 1e-6");
 
     bool threw = false;
     try {

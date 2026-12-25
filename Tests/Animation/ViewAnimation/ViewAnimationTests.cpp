@@ -323,6 +323,7 @@ void springAnimationBehaviors() {
         double velocity;
         bool expectsOvershoot;
     };
+
     const std::array<SpringCase, 8> cases{{
         {false, 0.5, 1.0, 0.0, false},
         {false, 0.5, 0.6, 0.0, true},
@@ -336,22 +337,10 @@ void springAnimationBehaviors() {
     for (const auto &entry : cases) {
         auto view = std::make_shared<View>();
         const auto changes = [&] { view->setCenter({1, 0}); };
-        auto animation = entry.modern ? View::animateSpring(
-                                            entry.duration,
-                                            entry.dampingOrBounce,
-                                            entry.velocity,
-                                            0,
-                                            {},
-                                            changes
-                                        )
-                                      : View::animate(
-                                            entry.duration,
-                                            0,
-                                            entry.dampingOrBounce,
-                                            entry.velocity,
-                                            {},
-                                            changes
-                                        );
+        auto animation =
+            entry.modern
+                ? View::animateSpring(entry.duration, entry.dampingOrBounce, entry.velocity, 0, {}, changes)
+                : View::animate(entry.duration, 0, entry.dampingOrBounce, entry.velocity, {}, changes);
         view->updateAnimations(0);
         near(view->center().x, 0.0, "Spring starts at initial value");
         bool sawOvershoot = false;
@@ -374,7 +363,9 @@ void springAnimationBehaviors() {
         if (entry.expectsOvershoot) {
             require(sawOvershoot, "Underdamped or positive-impulse spring should overshoot target");
         } else if (entry.velocity <= 0.0) {
-            require(!sawOvershoot, "Critically or overdamped spring without positive impulse should not overshoot");
+            require(
+                !sawOvershoot, "Critically or overdamped spring without positive impulse should not overshoot"
+            );
         }
     }
 }
@@ -442,7 +433,7 @@ void nestedScopesAndDestruction() {
     near(b->alpha(), 0.25, "b ends at the value set without animation");
     inner.finish();
     near(a->alpha(), 0.5, "Nested endpoint");
-    int interrupted = 0;
+    int endings = 0;
     auto group = View::animate(
         1,
         [&] {
@@ -450,14 +441,21 @@ void nestedScopesAndDestruction() {
             b->setAlpha(0);
         },
         [&](bool finished) {
-            require(!finished, "Target destruction interrupts the group");
-            ++interrupted;
+            require(finished, "The last target's end is the group's");
+            ++endings;
         }
     );
+    std::weak_ptr<View> destroyed = a;
     a.reset();
-    require(!group.isRunning() && interrupted == 1, "Destruction completes once without retaining targets");
-    b->updateAnimations(0);
-    near(b->alpha(), 0.25, "Remaining target freezes after group cancellation");
+    // As UIKit, where every layer has its own animations.
+    require(
+        destroyed.expired() && group.isRunning() && endings == 0,
+        "Destruction ends the target's own part without retaining it"
+    );
+    group.finish();
+    require(endings == 1, "The group completes once");
+    near(b->alpha(), 0, "The remaining target arrives");
+    b->setAlpha(0.25);
 
     ViewAnimation replacement;
     auto first = View::animate(
@@ -725,9 +723,7 @@ void inProcessSpringsRetarget() {
     view->updateAnimations(0.1);
     alpha.advance(0.05, SpringTolerance::colorChannel());
     x.advance(0.05, SpringTolerance::pixel(1.0));
-    near(
-        view->alpha(), std::clamp(alpha.value(), 0.0, 1.0), "The retarget keeps value and velocity", 1e-9
-    );
+    near(view->alpha(), std::clamp(alpha.value(), 0.0, 1.0), "The retarget keeps value and velocity", 1e-9);
     near(view->center().x, x.value(), "The first animation's other property keeps springing", 1e-9);
     require(firstCompletions == 0, "The first animation completes when its remaining property settles");
     for (double time = 0.1; time < 3; time += 1.0 / 60) {

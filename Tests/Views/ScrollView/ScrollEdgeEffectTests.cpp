@@ -78,14 +78,18 @@ void theContentFadesUnderWhatFloats() {
     f.advance();
     auto shown = effects(*f.scrollView);
     require(shown.size() == 1, "the bottom edge has an effect");
-    near(shown[0].bottom - shown[0].top, 70 + 40, 0.5);
-    near(shown[0].alpha, 1, 0.01);
+    require(
+        near(shown[0].bottom - shown[0].top, 70 + 40, 0.5), "shown[0].bottom - shown[0].top, 70 + 40, 0.5"
+    );
+    require(near(shown[0].alpha, 1, 0.01), "shown[0].alpha, 1, 0.01");
 
     f.container->setFrame({0, 500, 400, 200});
     f.advance();
     f.advance();
     shown = effects(*f.scrollView);
-    near(shown[0].bottom - shown[0].top, 170 + 40, 0.5);
+    require(
+        near(shown[0].bottom - shown[0].top, 170 + 40, 0.5), "shown[0].bottom - shown[0].top, 170 + 40, 0.5"
+    );
     f.advance();
     require(!f.root->view()->hasPendingAnimations(), "nothing is left to do");
 
@@ -94,7 +98,10 @@ void theContentFadesUnderWhatFloats() {
     f.advance();
     f.advance();
     // The container itself is all there is.
-    near(effects(*f.scrollView)[0].bottom - effects(*f.scrollView)[0].top, 300 + 40, 0.5);
+    require(
+        near(effects(*f.scrollView)[0].bottom - effects(*f.scrollView)[0].top, 300 + 40, 0.5),
+        "effects(*f.scrollView)[0].bottom - effects(*f.scrollView)[0].top, 300 + 40, 0.5"
+    );
 }
 
 void nothingFadesAtTheEnd() {
@@ -104,13 +111,13 @@ void nothingFadesAtTheEnd() {
     f.scrollView->setContentInset({0, 0, 100, 0});
     f.scrollView->setContentOffset({0, 2000 + 100 - 800}, false);
     f.advance();
-    near(bottomAlpha(*f.scrollView), 0, 0.01);
+    require(near(bottomAlpha(*f.scrollView), 0, 0.01), "bottomAlpha(*f.scrollView), 0, 0.01");
     f.scrollView->setContentOffset({0, 1000}, false);
     f.advance();
-    near(effects(*f.scrollView)[0].alpha, 1, 0.01);
+    require(near(effects(*f.scrollView)[0].alpha, 1, 0.01), "effects(*f.scrollView)[0].alpha, 1, 0.01");
     f.scrollView->bottomEdgeEffect().setHidden(true);
     f.advance();
-    near(effects(*f.scrollView)[0].alpha, 0, 0.01);
+    require(near(effects(*f.scrollView)[0].alpha, 0, 0.01), "effects(*f.scrollView)[0].alpha, 0, 0.01");
 }
 
 void anInteractionLeavesNothingBehind() {
@@ -122,7 +129,7 @@ void anInteractionLeavesNothingBehind() {
     f.container->removeInteraction(interaction);
     f.advance();
     f.advance();
-    near(effects(*f.scrollView)[0].alpha, 0, 0.01);
+    require(near(effects(*f.scrollView)[0].alpha, 0, 0.01), "effects(*f.scrollView)[0].alpha, 0, 0.01");
     bool threw = false;
     try {
         interaction->setEdge(ScreenEdge::Left);

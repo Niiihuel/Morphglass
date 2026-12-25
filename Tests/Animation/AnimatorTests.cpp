@@ -325,6 +325,115 @@ void phases() {
 }
 } // namespace
 
+// One of its views goes away half way.
+void destroyedViews() {
+    Fixture f;
+    auto other = std::make_shared<View>();
+    f.root->view()->addSubview(other);
+    int endings = 0;
+    bool finished = false;
+    Animation::linear(1).perform(
+        [&] {
+            f.view->setAlpha(1);
+            f.view->setCenter({200, 25});
+            other->setCenter({100, 100});
+        },
+        [&](bool ended) {
+            ++endings;
+            finished = ended;
+        }
+    );
+    f.advance(0.5);
+    other->removeFromSuperview();
+    other.reset();
+    require(endings == 0, "A view that goes away ends the animation of the others");
+    f.advance(0.25);
+    f.expect(0.75, "The others stop");
+    f.advance(0.5);
+    f.expect(1, "They do not arrive");
+    require(near(f.view->center().x, 200), "Nor where they move");
+    require(endings == 1 && finished, "It does not end once, finished");
+
+    // The last one ends it.
+    endings = 0;
+    auto last = std::make_shared<View>();
+    f.root->view()->addSubview(last);
+    Animation::linear(1).perform(
+        [&] { last->setAlpha(0); },
+        [&](bool ended) {
+            ++endings;
+            finished = ended;
+        }
+    );
+    f.advance(0.25);
+    last->removeFromSuperview();
+    last.reset();
+    require(endings == 1 && !finished, "An animation without views goes on");
+}
+
+// Lays its subview out from its bounds, which are the presented ones while they animate.
+class Filled final : public View {
+    public:
+    std::shared_ptr<View> content = std::make_shared<View>();
+    double margin = 10;
+
+    protected:
+    void layoutSubviews() override {
+        View::layoutSubviews();
+        const auto size = bounds().size;
+        content->setFrame({margin, margin, size.width - 2 * margin, size.height - 2 * margin});
+    }
+};
+
+// The content is animated in the block, and laid out again in every frame.
+void laidOutWhileAnimating() {
+    for (const bool keyframes : {false, true}) {
+        Fixture f;
+        const auto box = std::make_shared<Filled>();
+        box->addSubview(box->content);
+        box->setFrame({0, 0, 100, 100});
+        f.root->view()->addSubview(box);
+        f.advance();
+        const auto widen = [&](double width) {
+            box->setFrame({0, 0, width, 100});
+            box->layoutIfNeeded();
+        };
+        if (keyframes) {
+            View::animateKeyframes(1, 0, {}, KeyframeCalculationMode::Linear, [&] {
+                View::addKeyframe(0, 1, [&] { widen(300); });
+            });
+        } else {
+            // One beside the other.
+            View::animate(1, [&] { widen(500); });
+            f.advance(0.01);
+            View::animate(1, [&] { widen(300); });
+        }
+        for (int step = 0; step < 5; ++step) {
+            f.advance(0.1);
+            const double width = box->bounds().size.width;
+            require(width > 100 && width < 400, "The box does not animate: " + std::to_string(width));
+            require(
+                near(box->content->bounds().size.width, width - 20) &&
+                    near(box->content->center().x, width / 2),
+                "The content moves twice: " + std::to_string(box->content->bounds().size.width) + " in " +
+                    std::to_string(width)
+            );
+        }
+        // What the layout says at the end counts.
+        box->margin = 20;
+        box->setNeedsLayout();
+        f.advance(2);
+        require(
+            near(box->content->bounds().size.width, 260),
+            "It does not end where it is laid out: " + std::to_string(box->content->bounds().size.width)
+        );
+        // Nothing of the animation is left.
+        box->setFrame({0, 0, 200, 100});
+        f.advance();
+        require(near(box->content->bounds().size.width, 160), "It keeps where it was going");
+    }
+}
+
 int main() {
     try {
         animations();
@@ -334,6 +443,8 @@ int main() {
         endings();
         tracks();
         phases();
+        destroyedViews();
+        laidOutWhileAnimating();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

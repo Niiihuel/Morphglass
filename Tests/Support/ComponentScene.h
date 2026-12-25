@@ -19,7 +19,7 @@ inline void require(bool condition, const std::string &message) {
     }
 }
 
-inline bool near(double a, double b, double tolerance = 0.001) {
+[[nodiscard]] inline bool near(double a, double b, double tolerance = 0.001) {
     return std::abs(a - b) <= tolerance;
 }
 
@@ -65,7 +65,10 @@ struct ComponentScene {
     void drag(ipr::Point from, ipr::Point to) {
         send(PointerPhase::Began, from);
         for (int step = 1; step <= 10; ++step) {
-            send(PointerPhase::Moved, {from.x + (to.x - from.x) * step / 10, from.y + (to.y - from.y) * step / 10});
+            send(
+                PointerPhase::Moved,
+                {from.x + (to.x - from.x) * step / 10, from.y + (to.y - from.y) * step / 10}
+            );
         }
         send(PointerPhase::Ended, to);
     }

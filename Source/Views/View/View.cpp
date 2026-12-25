@@ -98,7 +98,7 @@ View::~View() {
 
     for (const auto &animation : animations) {
         try {
-            animation->stop(false);
+            animation->viewWasDestroyed();
         } catch (...) {
             // A completion must not unwind through View destruction.
         }
@@ -1032,6 +1032,7 @@ void View::layoutIfNeeded(const EdgeInsets *superviewInsets) {
         }
         if (needsLayout_) {
             needsLayout_ = false;
+            const detail::ViewAnimationState::Layout layout(*this);
             auto controller = controller_.lock();
             if (controller) {
                 controller->viewWillLayoutSubviews();

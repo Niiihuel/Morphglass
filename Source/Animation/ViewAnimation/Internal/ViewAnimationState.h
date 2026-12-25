@@ -98,6 +98,20 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
 
     static void withoutAnimation(const std::function<void()> &changes);
 
+    // While `view` lays its subviews out, from bounds that may be animating.
+    class Layout {
+        public:
+        explicit Layout(View &view);
+
+        Layout(const Layout &) = delete;
+        Layout &operator=(const Layout &) = delete;
+
+        ~Layout();
+
+        private:
+        View *previous_;
+    };
+
     // Whether supported property setters currently record animations inside an active animation block.
     static bool isCapturing();
 
@@ -120,6 +134,9 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
     void advance(double timestamp);
 
     void stop(bool finished);
+
+    // A destroyed view ends its own part: the animation goes on while it has other views.
+    void viewWasDestroyed();
 
     bool isRunning() const;
 
@@ -181,8 +198,14 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
     // stores separately, such as the background color.
     static void apply(const Track &track, const AnimatedValue &value, bool updatesModel = false);
 
+    // The animation of `view` that also resizes the view being laid out.
+    static std::shared_ptr<ViewAnimationState>
+    animationAlongLayout(const View &view, AnimatedProperty property);
+
     void complete(bool finished);
 
+    // The views whose layout gave way to this animation. They are laid out again when it ends.
+    std::vector<std::weak_ptr<View>> heldLayouts_;
     std::vector<Track> tracks_;
     double duration_ = 0;
     double delay_ = 0;
