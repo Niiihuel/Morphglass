@@ -11,6 +11,16 @@ target_include_directories(UiUiSDL PUBLIC Platform/SDL/include PRIVATE "${CMAKE_
 target_link_libraries(UiUiSDL PUBLIC UiUi::UiUi IPRVulkan PRIVATE SDL3::SDL3)
 set_target_properties(UiUiSDL PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 
+include(cmake/Gallery.cmake)
+add_executable(KitGallery
+    KitGallery/Desktop/main.cpp
+    KitGallery/Linux/Drawing/GalleryCanvas.cpp
+    ${UIUI_GALLERY_SOURCES}
+)
+target_include_directories(KitGallery PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(KitGallery PRIVATE UiUi::SDL PkgConfig::PANGOCAIRO)
+set_target_properties(KitGallery PROPERTIES CXX_EXTENSIONS OFF)
+
 if(UIUI_BUILD_TESTS)
     # Runs in SDL's offscreen video driver, which needs a Vulkan driver but no display.
     add_executable(UiUiSDLHostTests Tests/Platform/SDLHostTests.cpp)
