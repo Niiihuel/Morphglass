@@ -40,4 +40,5 @@ set(UIUI_GALLERY_SOURCES
     KitGallery/Darwin/KitGallery/Components/TabBarController/TabBarControllerDemo.cpp
     KitGallery/Darwin/KitGallery/Components/RefreshControl/RefreshControlDemo.cpp
     KitGallery/Darwin/KitGallery/Components/CalendarView/CalendarViewDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/Toolbar/ToolbarDemo.cpp
 )

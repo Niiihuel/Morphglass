@@ -243,6 +243,13 @@ std::shared_ptr<NavigationItem> ViewController::navigationItem() {
     return navigationItem_;
 }
 
+void ViewController::setToolbarItems(std::vector<std::shared_ptr<BarButtonItem>> items) {
+    toolbarItems_ = std::move(items);
+    if (const auto navigation = navigationController(); navigation && navigation->isViewLoaded()) {
+        navigation->view()->setNeedsLayout();
+    }
+}
+
 std::shared_ptr<TabBarController> ViewController::tabBarController() const {
     for (auto parent = parentViewController(); parent; parent = parent->parentViewController()) {
         if (auto tabs = std::dynamic_pointer_cast<TabBarController>(parent)) {

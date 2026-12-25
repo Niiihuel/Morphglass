@@ -10,6 +10,7 @@
 #include <functional>
 
 namespace uiui {
+class BarButtonItem;
 class NavigationItem;
 class ScrollView;
 class NavigationController;
@@ -40,6 +41,13 @@ class ViewController : public Responder {
     void setTitle(std::string title);
 
     std::shared_ptr<NavigationItem> navigationItem();
+
+    // The items of the navigation controller's toolbar while this controller is its top one.
+    const std::vector<std::shared_ptr<BarButtonItem>> &toolbarItems() const {
+        return toolbarItems_;
+    }
+
+    void setToolbarItems(std::vector<std::shared_ptr<BarButtonItem>> items);
 
     std::shared_ptr<NavigationController> navigationController() const;
 
@@ -362,6 +370,7 @@ class ViewController : public Responder {
     TraitCollection parentTraitOverrides_;
     TraitCollection traitCollection_;
     std::shared_ptr<NavigationItem> navigationItem_;
+    std::vector<std::shared_ptr<BarButtonItem>> toolbarItems_;
     std::shared_ptr<View> view_;
     std::weak_ptr<ViewController> parent_;
     std::vector<std::shared_ptr<ViewController>> children_;

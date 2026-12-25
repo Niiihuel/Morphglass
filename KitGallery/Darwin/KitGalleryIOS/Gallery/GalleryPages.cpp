@@ -17,6 +17,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/TabBarController/TabBarControllerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/RefreshControl/RefreshControlDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/CalendarView/CalendarViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Toolbar/ToolbarDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -73,7 +74,8 @@ enum class Component : size_t {
     PageViewController,
     TabBarController,
     RefreshControl,
-    CalendarView
+    CalendarView,
+    Toolbar
 };
 
 // Places a view at a size inside a row: at its fitting size, centered, unless a size is given.
@@ -1632,6 +1634,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return makeRefreshControlDemo(std::move(title));
         case Component::CalendarView:
             return listPage(std::move(title), calendarViewDemoSections());
+        case Component::Toolbar:
+            return listPage(std::move(title), toolbarDemoSections());
     }
     return nullptr;
 }

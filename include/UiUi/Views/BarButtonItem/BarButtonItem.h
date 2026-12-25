@@ -15,6 +15,7 @@ namespace uiui {
 class NavigationItem;
 class NavigationBar;
 class NavigationBarContentView;
+class Toolbar;
 
 // The order of menu elements relative to the menu's presentation source.
 enum class MenuElementOrder { Automatic, Priority, Fixed };
@@ -23,6 +24,23 @@ class BarButtonItem : public std::enable_shared_from_this<BarButtonItem> {
     public:
     using Action = std::function<void()>;
     explicit BarButtonItem(std::string title = {}, Action action = {});
+
+    // Empty room in a Toolbar, which also separates the glass of the items beside it. Flexible spaces share
+    // the room the items leave.
+    static std::shared_ptr<BarButtonItem> flexibleSpace();
+
+    static std::shared_ptr<BarButtonItem> fixedSpace(double width);
+
+    bool isSpace() const {
+        return space_.has_value();
+    }
+
+    // Whether a Toolbar fills the item's glass with the tint color. A navigation bar draws it as any other.
+    bool isProminent() const {
+        return prominent_;
+    }
+
+    void setProminent(bool prominent);
 
     const std::string &title() const {
         return title_;
@@ -106,15 +124,17 @@ class BarButtonItem : public std::enable_shared_from_this<BarButtonItem> {
 
     void setSharesBackground(bool shares);
 
-    // The item takes a platter of its own when it hides the shared background, does not share it, or shows
-    // a title without an image or a custom view. UiUi items have no prominent style or close system item,
-    // the other two cases, and an empty title is no title.
+    // The item takes a platter of its own when it is prominent, hides the shared background, does not share
+    // it, or shows a title without an image or a custom view. UiUi items have no close system item, the
+    // other case, and an empty title is no title.
     bool requiresOwnSection() const;
 
     private:
     friend class NavigationItem;
     friend class NavigationBar;
     friend class NavigationBarContentView;
+    friend class Toolbar;
+
     struct MenuObserver {
         std::weak_ptr<View> owner;
         std::function<void(const std::shared_ptr<Menu> &)> handler;
@@ -123,8 +143,7 @@ class BarButtonItem : public std::enable_shared_from_this<BarButtonItem> {
     void observe(const std::shared_ptr<View> &view);
 
     void observeMenu(
-        const std::shared_ptr<View> &owner,
-        std::function<void(const std::shared_ptr<Menu> &)> handler
+        const std::shared_ptr<View> &owner, std::function<void(const std::shared_ptr<Menu> &)> handler
     );
 
     void invalidate();
@@ -144,6 +163,9 @@ class BarButtonItem : public std::enable_shared_from_this<BarButtonItem> {
     std::shared_ptr<View> customView_;
     std::vector<std::weak_ptr<View>> observers_;
     std::vector<MenuObserver> menuObservers_;
+    // The width of a space, negative for a flexible one.
+    std::optional<double> space_;
+    bool prominent_ = false;
     bool enabled_ = true;
     bool hidesSharedBackground_ = false;
     bool sharesBackground_ = true;

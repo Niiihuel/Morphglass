@@ -10,6 +10,25 @@ namespace uiui {
 BarButtonItem::BarButtonItem(std::string title, Action action)
     : title_(std::move(title)), action_(std::move(action)) {}
 
+std::shared_ptr<BarButtonItem> BarButtonItem::flexibleSpace() {
+    auto item = std::make_shared<BarButtonItem>();
+    item->space_ = -1;
+    return item;
+}
+
+std::shared_ptr<BarButtonItem> BarButtonItem::fixedSpace(double width) {
+    auto item = std::make_shared<BarButtonItem>();
+    item->space_ = std::max(0.0, width);
+    return item;
+}
+
+void BarButtonItem::setProminent(bool prominent) {
+    if (prominent_ != prominent) {
+        prominent_ = prominent;
+        invalidate();
+    }
+}
+
 void BarButtonItem::setTitle(std::string title) {
     title_ = std::move(title);
 
@@ -53,7 +72,8 @@ void BarButtonItem::setSharesBackground(bool shares) {
 }
 
 bool BarButtonItem::requiresOwnSection() const {
-    return hidesSharedBackground_ || !sharesBackground_ || (!title_.empty() && !image_ && !customView_);
+    return hidesSharedBackground_ || !sharesBackground_ || prominent_ ||
+           (!title_.empty() && !image_ && !customView_);
 }
 
 void BarButtonItem::setAction(Action action) {
@@ -155,8 +175,7 @@ void BarButtonItem::observe(const std::shared_ptr<View> &view) {
 }
 
 void BarButtonItem::observeMenu(
-    const std::shared_ptr<View> &owner,
-    std::function<void(const std::shared_ptr<Menu> &)> handler
+    const std::shared_ptr<View> &owner, std::function<void(const std::shared_ptr<Menu> &)> handler
 ) {
     std::erase_if(menuObservers_, [](const MenuObserver &entry) { return entry.owner.expired(); });
     for (auto &entry : menuObservers_) {

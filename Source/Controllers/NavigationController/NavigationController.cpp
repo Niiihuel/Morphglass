@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
+#include "UiUi/Views/Toolbar/Toolbar.h"
 #include "Source/Controllers/NavigationController/Internal/LargeTitleView.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Application/Window.h"
@@ -19,6 +20,11 @@
 #include <unordered_set>
 
 namespace uiui {
+namespace {
+// The room below the toolbar's glass on a display without a safe area there.
+constexpr double toolbarMargin = 21;
+} // namespace
+
 namespace {
 // The bar's height without a large title: its 54-point content row, the minimum of the intrinsic height
 // range.
@@ -102,6 +108,7 @@ void NavigationController::viewDidLoad() {
     view()->addSubview(contentView_);
 
     view()->addSubview(navigationBar());
+    view()->addSubview(toolbar());
 
     if (auto top = topViewController()) {
         contentView_->addSubview(top->view());
@@ -168,6 +175,51 @@ void NavigationController::beginInteractivePop() {
     startingInteractivePop_ = false;
 }
 
+std::shared_ptr<Toolbar> NavigationController::toolbar() {
+    if (!toolbar_) {
+        toolbar_ = std::make_shared<Toolbar>();
+    }
+    return toolbar_;
+}
+
+void NavigationController::setToolbarHidden(bool hidden, bool animated) {
+    if (hidden == toolbarHidden_) {
+        return;
+    }
+    toolbarHidden_ = hidden;
+    if (!isViewLoaded()) {
+        return;
+    }
+    if (animated) {
+        View::animateSpring(0.4, 0, 0, 0, {}, [this] {
+            layoutToolbar();
+            if (const auto top = topViewController(); top && top->isViewLoaded()) {
+                frameForChild(top);
+            }
+        });
+    } else {
+        view()->setNeedsLayout();
+    }
+}
+
+double NavigationController::toolbarCoverage() {
+    if (toolbarHidden_ || !toolbar_) {
+        return 0;
+    }
+    const double margin = std::max(toolbarMargin, view()->safeAreaInsets().bottom);
+    return toolbar_->sizeThatFits(view()->bounds().size).height + margin;
+}
+
+void NavigationController::layoutToolbar() {
+    const auto top = topViewController();
+    if (top && top->toolbarItems() != toolbar_->items()) {
+        toolbar_->setItems(top->toolbarItems(), !toolbarHidden_);
+    }
+    const auto size = view()->bounds().size;
+    const double height = toolbar_->sizeThatFits(size).height;
+    toolbar_->setFrame({0, size.height - toolbarCoverage(), size.width, height});
+}
+
 void NavigationController::setNavigationBarHidden(bool hidden) {
     navigationBarHidden_ = hidden;
     if (isViewLoaded()) {
@@ -232,7 +284,10 @@ ipr::Rect NavigationController::frameForChild(const std::shared_ptr<ViewControll
     const bool overlays =
         extendsTop && (navigationBar_->isTranslucent() || controller->extendedLayoutIncludesOpaqueBars());
     controller->setContentOverlayInsets(
-        {overlays ? height : 0, inherited.left, inherited.bottom, inherited.right}
+        {overlays ? height : 0,
+         inherited.left,
+         std::max(inherited.bottom, toolbarCoverage()),
+         inherited.right}
     );
     if (!overlays) {
         frame.origin.y += height;
@@ -269,6 +324,7 @@ void NavigationController::viewWillLayoutSubviews() {
         {bounds.origin.x, bounds.origin.y + view()->safeAreaInsets().top, bounds.size.width, height + stretch}
     );
     contentView_->setFrame(bounds);
+    layoutToolbar();
     updateTopEdgeBar();
 
     if (auto coordinator = transitionCoordinator()) {

@@ -1,0 +1,76 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#pragma once
+
+#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
+#include "UiUi/Views/View/View.h"
+#include <memory>
+#include <vector>
+
+namespace uiui {
+class VisualEffectView;
+
+namespace detail::contextMenu {
+class ContextMenuView;
+} // namespace detail::contextMenu
+
+namespace detail::navigationBar {
+class ItemButton;
+} // namespace detail::navigationBar
+
+// A row of bar button items on floating glass. Items next to each other share their glass; a space, a title
+// and an item that does not share its background separate it.
+class Toolbar : public View {
+    public:
+    Toolbar();
+
+    ~Toolbar() override;
+
+    const std::vector<std::shared_ptr<BarButtonItem>> &items() const {
+        return items_;
+    }
+
+    void setItems(std::vector<std::shared_ptr<BarButtonItem>> items, bool animated = false);
+
+    ipr::Size sizeThatFits(ipr::Size availableSize) const override;
+
+    // Only its items take touches.
+    std::shared_ptr<View> hitTest(ipr::Point point) override;
+
+    protected:
+    void layoutSubviews() override;
+
+    void tintColorDidChange() override;
+
+    void traitCollectionDidChange(const TraitCollection &previous) override;
+
+    private:
+    // The items that share a glass capsule.
+    struct Group {
+        std::vector<std::shared_ptr<BarButtonItem>> items;
+        std::shared_ptr<VisualEffectView> glass;
+        // Where the group begins and how wide it is, set by the layout.
+        double width = 0;
+    };
+
+    void rebuild();
+
+    std::shared_ptr<View> itemView(const std::shared_ptr<BarButtonItem> &item);
+
+    bool presentMenu(
+        const std::shared_ptr<BarButtonItem> &item,
+        const std::shared_ptr<detail::navigationBar::ItemButton> &button
+    );
+
+    std::vector<std::shared_ptr<BarButtonItem>> items_;
+    // The groups and the widths of the spaces between them, in order; a negative one is flexible.
+    std::vector<Group> groups_;
+    std::vector<std::pair<size_t, double>> spaces_;
+    std::vector<std::pair<std::shared_ptr<BarButtonItem>, std::shared_ptr<detail::navigationBar::ItemButton>>>
+        buttons_;
+    std::weak_ptr<detail::contextMenu::ContextMenuView> menuView_;
+};
+} // namespace uiui

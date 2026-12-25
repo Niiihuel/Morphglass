@@ -1,0 +1,126 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Tests/Support/ComponentScene.h"
+#include "UiUi/Controllers/NavigationController/NavigationController.h"
+#include "UiUi/Views/Toolbar/Toolbar.h"
+#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include <iostream>
+
+using namespace uiui;
+using namespace uiui::testing;
+
+namespace {
+std::shared_ptr<BarButtonItem> box(double width) {
+    class Box final : public View {
+        public:
+        double width = 0;
+
+        ipr::Size sizeThatFits(ipr::Size) const override {
+            return {width, 36};
+        }
+    };
+
+    auto view = std::make_shared<Box>();
+    view->width = width;
+    auto item = std::make_shared<BarButtonItem>();
+    item->setCustomView(view);
+    return item;
+}
+
+struct Stage : ComponentScene {
+    std::shared_ptr<Toolbar> bar = std::make_shared<Toolbar>();
+
+    Stage() {
+        root->view()->addSubview(bar);
+        bar->setFrame({0, 700, 400, 44});
+        advance();
+    }
+
+    // The glass capsules, from the left.
+    std::vector<ipr::Rect> capsules() const {
+        std::vector<ipr::Rect> result;
+        for (const auto &view : bar->subviews()) {
+            const auto size = view->bounds().size;
+            result.push_back({view->center().x - size.width / 2, 0, size.width, size.height});
+        }
+        return result;
+    }
+};
+
+void groupsItems() {
+    Stage stage;
+    stage.bar->setItems({box(40), box(40), BarButtonItem::flexibleSpace(), box(60)});
+    stage.advance();
+    auto capsules = stage.capsules();
+    require(capsules.size() == 2, "A space separates the glass");
+    require(near(capsules[0].origin.x, 16) && near(capsules[0].size.width, 104), "Neighbors share theirs");
+    require(near(capsules[1].origin.x + capsules[1].size.width, 384), "A flexible space fills the row");
+    stage.bar->setItems({box(40), BarButtonItem::fixedSpace(30), box(40)});
+    stage.advance();
+    capsules = stage.capsules();
+    require(near(capsules[1].origin.x, 16 + 48 + 30), "A fixed space has its width");
+    const auto alone = box(40);
+    alone->setProminent(true);
+    stage.bar->setItems({box(40), alone, box(40)});
+    stage.advance();
+    require(stage.capsules().size() == 3, "A prominent item has its own glass");
+    stage.bar->setItems({BarButtonItem::flexibleSpace(), box(40), BarButtonItem::flexibleSpace()});
+    stage.advance();
+    require(near(stage.capsules()[0].origin.x + 24, 200), "Between two flexible spaces an item is centered");
+}
+
+void performsActions() {
+    Stage stage;
+    int performed = 0;
+    const auto item = std::make_shared<BarButtonItem>("Edit", [&] { ++performed; });
+    stage.bar->setItems({item});
+    stage.advance();
+    const auto button = stage.capsules()[0];
+    const ipr::Point point{button.origin.x + button.size.width / 2, 722};
+    stage.tap(point);
+    require(performed == 1, "A tap performs the action");
+    item->setEnabled(false);
+    stage.advance();
+    stage.tap(point);
+    require(performed == 1, "Not a disabled one's");
+}
+
+void belongsToNavigation() {
+    ComponentScene scene;
+    const auto navigation = std::make_shared<NavigationController>();
+    const auto first = std::make_shared<ViewController>();
+    const auto second = std::make_shared<ViewController>();
+    first->setToolbarItems({box(40)});
+    navigation->setViewControllers({first}, false);
+    scene.window->setRootViewController(navigation);
+    scene.advance();
+    require(near(first->view()->safeAreaInsets().bottom, 0), "Hidden at first");
+    navigation->setToolbarHidden(false, true);
+    scene.advance(1);
+    const double covered = first->view()->safeAreaInsets().bottom;
+    require(covered >= 44, "It insets the page");
+    require(navigation->toolbar()->items() == first->toolbarItems(), "With the page's items");
+    second->setToolbarItems({box(40), box(40)});
+    navigation->pushViewController(second, true);
+    scene.advance(2);
+    require(navigation->toolbar()->items() == second->toolbarItems(), "Then the next page's");
+    navigation->setToolbarHidden(true);
+    scene.advance();
+    require(near(second->view()->safeAreaInsets().bottom, 0), "Hidden, it insets nothing");
+}
+} // namespace
+
+int main() {
+    try {
+        groupsItems();
+        performsActions();
+        belongsToNavigation();
+    } catch (const std::exception &error) {
+        std::cerr << "FAILED: " << error.what() << '\n';
+        return 1;
+    }
+    return 0;
+}

@@ -16,6 +16,7 @@ class LargeTitleScrollObserver;
 } // namespace uiui::detail::navigationController
 
 namespace uiui {
+class Toolbar;
 class ScrollView;
 class NavigationController;
 class NavigationInteractionController;
@@ -62,6 +63,15 @@ class NavigationController : public ViewController {
     }
 
     void setNavigationBarHidden(bool hidden);
+
+    // The bar at the bottom, with the top controller's toolbarItems. Hidden at first.
+    std::shared_ptr<Toolbar> toolbar();
+
+    bool isToolbarHidden() const {
+        return toolbarHidden_;
+    }
+
+    void setToolbarHidden(bool hidden, bool animated = false);
 
     std::shared_ptr<ScreenEdgePanGestureRecognizer> interactivePopGestureRecognizer();
 
@@ -204,6 +214,12 @@ class NavigationController : public ViewController {
 
     ipr::Rect frameForChild(const std::shared_ptr<ViewController> &controller);
 
+    // Places the toolbar with the top controller's items.
+    void layoutToolbar();
+
+    // How much of the bottom the toolbar covers.
+    double toolbarCoverage();
+
     bool canBeginInteractivePop() const;
     void beginInteractivePop();
 
@@ -220,6 +236,8 @@ class NavigationController : public ViewController {
     std::vector<std::shared_ptr<ViewController>> previousStack_;
     std::weak_ptr<NavigationControllerDelegate> delegate_;
     std::shared_ptr<NavigationBar> navigationBar_;
+    std::shared_ptr<Toolbar> toolbar_;
+    bool toolbarHidden_ = true;
     std::shared_ptr<View> contentView_;
     std::shared_ptr<NavigationInteractionController> interaction_;
     std::shared_ptr<ViewController> appearanceTop_;
