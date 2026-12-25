@@ -1,0 +1,320 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "UiUi/Views/Form/Form.h"
+#include "UiUi/Controllers/NavigationController/NavigationController.h"
+#include "UiUi/Controllers/ViewController.h"
+#include "UiUi/Views/ContentConfiguration/HostingConfiguration.h"
+#include "UiUi/Views/LabeledContent/LabeledContent.h"
+#include "UiUi/Views/ListContent/ListContentConfiguration.h"
+#include "UiUi/Views/Switch/Switch.h"
+
+namespace uiui {
+// The rows of a picker share what is selected.
+struct FormChoices {
+    std::vector<PickerOption> options;
+    size_t selected = 0;
+    std::function<void(size_t)> changed;
+};
+
+FormRow FormRow::content(std::shared_ptr<View> view) {
+    FormRow row;
+    row.view = std::move(view);
+    return row;
+}
+
+FormRow FormRow::labeled(std::string title, std::shared_ptr<View> view) {
+    return content(LabeledContent::create(std::move(title), std::move(view)));
+}
+
+FormRow FormRow::labeled(std::string title, std::string value) {
+    return content(LabeledContent::create(std::move(title), std::move(value)));
+}
+
+FormRow FormRow::toggle(std::string title, bool isOn, std::function<void(bool)> changed) {
+    auto control = std::make_shared<Switch>();
+    control->setOn(isOn);
+    control->addAction(
+        [changed = std::move(changed)](const std::shared_ptr<Control> &sender) {
+            if (changed) {
+                changed(std::static_pointer_cast<Switch>(sender)->isOn());
+            }
+        },
+        ControlEvent::ValueChanged
+    );
+    return labeled(std::move(title), std::shared_ptr<View>(control));
+}
+
+FormRow FormRow::button(std::string title, std::function<void()> handler, bool isDestructive) {
+    FormRow row;
+    row.kind = Kind::Button;
+    row.title = std::move(title);
+    row.handler = std::move(handler);
+    row.isDestructive = isDestructive;
+    return row;
+}
+
+FormRow FormRow::link(std::string title, std::string value, std::function<void()> handler) {
+    FormRow row;
+    row.kind = Kind::Link;
+    row.title = std::move(title);
+    row.value = std::move(value);
+    row.handler = std::move(handler);
+    return row;
+}
+
+FormRow FormRow::picker(
+    std::string title,
+    std::vector<PickerOption> options,
+    size_t selected,
+    std::function<void(size_t)> changed,
+    PickerStyle style
+) {
+    auto picker = Picker::create(std::move(options), style);
+    picker->setSelectedIndex(selected);
+    if (style == PickerStyle::Menu) {
+        picker->setTintColor(Color::secondaryLabel());
+    }
+    picker->addAction(
+        [changed = std::move(changed)](const std::shared_ptr<Control> &sender) {
+            const auto index = std::static_pointer_cast<Picker>(sender)->selectedIndex();
+            if (changed && index) {
+                changed(*index);
+            }
+        },
+        ControlEvent::ValueChanged
+    );
+    // Segments and wheels take the row.
+    const bool alone = title.empty() || style == PickerStyle::Segmented || style == PickerStyle::Wheel;
+    return alone ? content(picker) : labeled(std::move(title), std::shared_ptr<View>(picker));
+}
+
+std::vector<FormRow> FormRow::inlinePicker(
+    std::vector<PickerOption> options, size_t selected, std::function<void(size_t)> changed
+) {
+    const auto choices =
+        std::make_shared<FormChoices>(FormChoices{std::move(options), selected, std::move(changed)});
+    std::vector<FormRow> rows;
+    for (size_t index = 0; index < choices->options.size(); ++index) {
+        FormRow row;
+        row.kind = Kind::Choice;
+        row.choices = choices;
+        row.choice = index;
+        rows.push_back(std::move(row));
+    }
+    return rows;
+}
+
+FormRow FormRow::navigationPicker(
+    std::string title, std::vector<PickerOption> options, size_t selected, std::function<void(size_t)> changed
+) {
+    FormRow row;
+    row.kind = Kind::NavigationPicker;
+    row.title = std::move(title);
+    row.choices =
+        std::make_shared<FormChoices>(FormChoices{std::move(options), selected, std::move(changed)});
+    return row;
+}
+
+namespace {
+const std::string cellIdentifier = "FormRow";
+
+// The options of a picker on a screen of their own.
+class ChoicesController final : public ViewController {
+    public:
+    ChoicesController(const std::string &title, std::vector<FormSection> sections)
+        : sections_(std::move(sections)) {
+        setTitle(title);
+    }
+
+    protected:
+    void loadView() override {
+        setView(Form::create(std::move(sections_)));
+    }
+
+    private:
+    std::vector<FormSection> sections_;
+};
+} // namespace
+
+class Form::Content final : public TableViewDataSource, public TableViewDelegate {
+    public:
+    std::vector<FormSection> sections;
+
+    size_t numberOfSections(TableView &) override {
+        return sections.size();
+    }
+
+    size_t numberOfRowsInSection(TableView &, size_t section) override {
+        return sections[section].rows.size();
+    }
+
+    std::string titleForHeaderInSection(TableView &, size_t section) override {
+        return sections[section].header;
+    }
+
+    std::string titleForFooterInSection(TableView &, size_t section) override {
+        return sections[section].footer;
+    }
+
+    std::shared_ptr<TableViewCell>
+    cellForRowAtIndexPath(TableView &tableView, const IndexPath &indexPath) override {
+        const auto cell = tableView.dequeueReusableCell(cellIdentifier, indexPath);
+        configure(*cell, rowAt(indexPath));
+        return cell;
+    }
+
+    bool shouldHighlightRowAtIndexPath(TableView &, const IndexPath &indexPath) override {
+        return rowAt(indexPath).kind != FormRow::Kind::Content;
+    }
+
+    std::optional<IndexPath> willSelectRowAtIndexPath(TableView &, const IndexPath &indexPath) override {
+        return rowAt(indexPath).kind == FormRow::Kind::Content ? std::nullopt : std::optional(indexPath);
+    }
+
+    void didSelectRowAtIndexPath(TableView &tableView, const IndexPath &indexPath) override {
+        // Its handler may replace the sections.
+        const auto row = rowAt(indexPath);
+        tableView.deselectRowAtIndexPath(indexPath, true);
+        switch (row.kind) {
+            case FormRow::Kind::Content:
+                break;
+            case FormRow::Kind::Button:
+            case FormRow::Kind::Link:
+                if (row.handler) {
+                    row.handler();
+                }
+                break;
+            case FormRow::Kind::Choice:
+                choose(tableView, row);
+                break;
+            case FormRow::Kind::NavigationPicker:
+                showChoices(tableView, row);
+                break;
+        }
+    }
+
+    // The rows that show what the choices have selected.
+    void updateChoices(TableView &tableView, const std::shared_ptr<FormChoices> &choices) {
+        for (const auto &indexPath : tableView.indexPathsForVisibleRows()) {
+            const auto &row = rowAt(indexPath);
+            if (row.choices == choices) {
+                if (const auto cell = tableView.cellForRowAtIndexPath(indexPath)) {
+                    configure(*cell, row);
+                }
+            }
+        }
+    }
+
+    private:
+    const FormRow &rowAt(const IndexPath &indexPath) const {
+        return sections[indexPath.section].rows[indexPath.item];
+    }
+
+    static void configure(TableViewCell &cell, const FormRow &row) {
+        cell.setAccessoryType(TableViewCellAccessoryType::None);
+        if (row.kind == FormRow::Kind::Content) {
+            cell.setSelectionStyle(TableViewCellSelectionStyle::None);
+            cell.setContentConfiguration(std::make_shared<HostingConfiguration>(row.view));
+            return;
+        }
+        cell.setSelectionStyle(TableViewCellSelectionStyle::Default);
+        auto content = row.kind == FormRow::Kind::Link || row.kind == FormRow::Kind::NavigationPicker
+                           ? ListContentConfiguration::valueCell()
+                           : ListContentConfiguration::cell();
+        content.text = row.title;
+        switch (row.kind) {
+            case FormRow::Kind::Button:
+                content.textProperties.color = row.isDestructive ? Color::systemRed() : Color::tintColor();
+                break;
+            case FormRow::Kind::Link:
+                if (!row.value.empty()) {
+                    content.secondaryText = row.value;
+                }
+                cell.setAccessoryType(TableViewCellAccessoryType::DisclosureIndicator);
+                break;
+            case FormRow::Kind::NavigationPicker:
+                if (row.choices->selected < row.choices->options.size()) {
+                    content.secondaryText = row.choices->options[row.choices->selected].title;
+                }
+                cell.setAccessoryType(TableViewCellAccessoryType::DisclosureIndicator);
+                break;
+            default: {
+                const auto &option = row.choices->options[row.choice];
+                content.text = option.title;
+                content.image = option.image;
+                if (row.choice == row.choices->selected) {
+                    cell.setAccessoryType(TableViewCellAccessoryType::Checkmark);
+                }
+                break;
+            }
+        }
+        cell.setContentConfiguration(std::make_shared<ListContentConfiguration>(std::move(content)));
+    }
+
+    void choose(TableView &tableView, const FormRow &row) {
+        if (row.choices->selected == row.choice) {
+            return;
+        }
+        row.choices->selected = row.choice;
+        updateChoices(tableView, row.choices);
+        if (const auto changed = row.choices->changed) {
+            changed(row.choice);
+        }
+    }
+
+    void showChoices(TableView &tableView, const FormRow &row) {
+        const auto controller = tableView.viewControllerForAncestor();
+        const auto navigation = controller ? controller->navigationController() : nullptr;
+        if (!navigation) {
+            return;
+        }
+        const auto form = std::weak_ptr(std::static_pointer_cast<Form>(tableView.shared_from_this()));
+        auto rows = FormRow::inlinePicker(
+            row.choices->options,
+            row.choices->selected,
+            [form, choices = row.choices, weak = std::weak_ptr(navigation)](size_t index) {
+                choices->selected = index;
+                if (const auto self = form.lock()) {
+                    self->formContent_->updateChoices(*self, choices);
+                }
+                if (choices->changed) {
+                    choices->changed(index);
+                }
+                if (const auto navigation = weak.lock()) {
+                    navigation->popViewController(true);
+                }
+            }
+        );
+        navigation->pushViewController(
+            std::make_shared<ChoicesController>(
+                row.title, std::vector<FormSection>{{std::string{}, std::move(rows), std::string{}}}
+            ),
+            true
+        );
+    }
+};
+
+std::shared_ptr<Form> Form::create(std::vector<FormSection> sections) {
+    auto form = std::make_shared<Form>();
+    form->registerCell(cellIdentifier, [] { return std::make_shared<TableViewCell>(); });
+    form->formContent_ = std::make_shared<Content>();
+    form->formContent_->sections = std::move(sections);
+    form->setDataSource(form->formContent_);
+    form->setDelegate(form->formContent_);
+    return form;
+}
+
+Form::~Form() = default;
+
+const std::vector<FormSection> &Form::sections() const {
+    return formContent_->sections;
+}
+
+void Form::setSections(std::vector<FormSection> sections) {
+    formContent_->sections = std::move(sections);
+    reloadData();
+}
+} // namespace uiui

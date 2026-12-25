@@ -30,6 +30,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/GridView/GridViewDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/AsyncImageView/AsyncImageViewDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/MeshGradientView/MeshGradientViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Form/FormDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -1780,6 +1781,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return listPage("Async Image", asyncImageViewDemoSections());
         case Component::MeshGradientView:
             return listPage("Mesh Gradient", meshGradientViewDemoSections());
+        case Component::Form:
+            return titled("Form", makeFormDemo());
         case Component::Count:
             break;
     }
