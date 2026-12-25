@@ -1,0 +1,124 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Tests/Support/ComponentScene.h"
+#include "UiUi/Interactions/EditMenuInteraction/EditMenuInteraction.h"
+#include "UiUi/Interactions/ToolTipInteraction/ToolTipInteraction.h"
+#include "UiUi/Menus/Action/Action.h"
+#include "UiUi/Menus/Menu/Menu.h"
+#include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include <iostream>
+
+namespace {
+using namespace uiui;
+using namespace uiui::testing;
+
+std::shared_ptr<View> named(const std::shared_ptr<View> &parent, const std::string &name) {
+    for (const auto &child : parent->subviews()) {
+        if (child->layer()->name() == name) {
+            return child;
+        }
+    }
+    return nullptr;
+}
+
+struct Commands final : EditMenuInteractionDelegate {
+    std::vector<std::string> titles{"Bold", "Italic"};
+    std::vector<std::string> performed;
+    int dismissed = 0;
+
+    std::shared_ptr<Menu>
+    menuForConfiguration(EditMenuInteraction &, const EditMenuConfiguration &) override {
+        std::vector<std::shared_ptr<MenuElement>> elements;
+        for (const auto &title : titles) {
+            elements.push_back(Action::create(title, [this, title](auto &) { performed.push_back(title); }));
+        }
+        return Menu::create(std::move(elements));
+    }
+
+    void willDismissMenu(EditMenuInteraction &, const EditMenuConfiguration &) override {
+        ++dismissed;
+    }
+};
+
+void editsBesideAPoint() {
+    ComponentScene f;
+    const auto view = std::make_shared<View>();
+    view->setFrame({0, 0, 400, 800});
+    f.root->view()->addSubview(view);
+    const auto commands = std::make_shared<Commands>();
+    const auto interaction = std::make_shared<EditMenuInteraction>(commands);
+    view->addInteraction(interaction);
+    f.advance();
+    interaction->presentEditMenu({"", {200, 300}});
+    f.advance(1);
+    auto bar = std::static_pointer_cast<VisualEffectView>(named(f.window, "EditMenu"));
+    require(bar != nullptr && interaction->isMenuVisible(), "The commands are shown");
+    require(near(bar->center().x, 200) && bar->center().y < 300 - 22, "Above the point, in its middle");
+    f.tap(f.centerOf(bar->contentView()->subviews()[1]));
+    f.advance(1);
+    require(commands->performed == std::vector<std::string>{"Italic"}, "A command does what it says");
+    require(!named(f.window, "EditMenu") && commands->dismissed == 1, "And the menu leaves");
+    interaction->presentEditMenu({"", {10, 20}});
+    f.advance(1);
+    bar = std::static_pointer_cast<VisualEffectView>(named(f.window, "EditMenu"));
+    require(near(bar->center().x - bar->bounds().size.width / 2, 6), "It stays in the window");
+    require(bar->center().y > 20, "And goes below without room above");
+    f.tap({300, 600});
+    f.advance(1);
+    require(!interaction->isMenuVisible() && commands->performed.size() == 1, "A tap elsewhere dismisses it");
+    commands->titles = {"Cut", "Copy", "Paste", "Select All", "Look Up", "Translate", "Search Web", "Share"};
+    interaction->presentEditMenu({"", {200, 300}});
+    f.advance(1);
+    bar = std::static_pointer_cast<VisualEffectView>(named(f.window, "EditMenu"));
+    require(bar->bounds().size.width <= 388, "Many commands take one row");
+    const auto more = std::static_pointer_cast<Button>(bar->contentView()->subviews().back());
+    require(
+        more->layer()->name() == "EditMenuMore" && more->menu()->children().size() == 8, "With all in a menu"
+    );
+    view->removeFromSuperview();
+    require(!named(f.window, "EditMenu"), "It does not outlive its view");
+}
+
+void tellsWhatAViewDoes() {
+    ComponentScene f;
+    const auto view = std::make_shared<View>();
+    view->setFrame({100, 100, 100, 40});
+    f.root->view()->addSubview(view);
+    const auto interaction = std::make_shared<ToolTipInteraction>("Sends the message");
+    view->addInteraction(interaction);
+    f.advance();
+    const auto hover = [&](ipr::Point point) {
+        HoverFrame frame;
+        frame.location = point;
+        frame.timestamp = f.time;
+        f.scene->dispatchHover(frame);
+        f.advance();
+    };
+    hover({150, 120});
+    f.advance(0.5);
+    hover({152, 120});
+    f.advance(0.7);
+    require(!interaction->isToolTipVisible(), "A moving pointer gets no help");
+    f.advance(0.5);
+    const auto tip = named(f.window, "ToolTip");
+    require(interaction->isToolTipVisible() && tip, "One that rests does");
+    require(tip->center().y > 120 + 12 && tip->center().x > 150, "Beside it");
+    hover({300, 400});
+    f.advance(0.5);
+    require(!interaction->isToolTipVisible() && !named(f.window, "ToolTip"), "Until it leaves");
+}
+} // namespace
+
+int main() {
+    try {
+        editsBesideAPoint();
+        tellsWhatAViewDoes();
+    } catch (const std::exception &error) {
+        std::cerr << "FAILED: " << error.what() << '\n';
+        return 1;
+    }
+}

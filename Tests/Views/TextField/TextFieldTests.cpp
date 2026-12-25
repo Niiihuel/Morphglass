@@ -237,7 +237,9 @@ void testTouchSelection() {
     stage.window->layoutIfNeeded();
     const auto find = [](const std::shared_ptr<View> &parent, std::string name) -> std::shared_ptr<View> {
         for (const auto &child : parent->subviews()) {
-            if (child->layer()->name() == name && !child->isHidden()) {
+            // A menu that is leaving takes no touches. The loupe never does.
+            const bool leaving = name == "EditMenu" && !child->isUserInteractionEnabled();
+            if (child->layer()->name() == name && !child->isHidden() && !leaving) {
                 return child;
             }
         }
@@ -251,7 +253,7 @@ void testTouchSelection() {
     stage.touch(PointerPhase::Moved, end);
     stage.touch(PointerPhase::Ended, end);
     expect(
-        !find(stage.window, "TextLoupe") && find(stage.window, "TextEditMenu"),
+        !find(stage.window, "TextLoupe") && find(stage.window, "EditMenu"),
         "Lifting replaces the loupe with the menu"
     );
     expect(stage.field->selectedTextRange() == TextRange{18, 0}, "A held drag places the caret");
@@ -271,9 +273,10 @@ void testTouchSelection() {
     stage.touch(PointerPhase::Moved, {end.x + 2, knob.y});
     stage.touch(PointerPhase::Ended, {end.x + 2, knob.y});
     expect(stage.field->selectedText() == "second third", "Dragging the end handle moves one boundary");
-    const auto menu = std::dynamic_pointer_cast<VisualEffectView>(find(stage.window, "TextEditMenu"));
+    const auto menu = std::dynamic_pointer_cast<VisualEffectView>(find(stage.window, "EditMenu"));
     expect(menu != nullptr, "The menu returns after a handle moves");
     if (menu) {
+        stage.pause();
         for (auto &child : menu->contentView()->subviews()) {
             if (const auto button = std::dynamic_pointer_cast<Button>(child);
                 button && button->currentTitle() == "Cut") {
@@ -290,7 +293,7 @@ void testTouchSelection() {
     stage.pause();
     stage.click(second);
     stage.click(second);
-    if (const auto secure = std::dynamic_pointer_cast<VisualEffectView>(find(stage.window, "TextEditMenu"))) {
+    if (const auto secure = std::dynamic_pointer_cast<VisualEffectView>(find(stage.window, "EditMenu"))) {
         for (const auto &child : secure->contentView()->subviews()) {
             const auto button = std::dynamic_pointer_cast<Button>(child);
             expect(
@@ -300,7 +303,7 @@ void testTouchSelection() {
         }
     }
     stage.field->removeFromSuperview();
-    expect(!find(stage.window, "TextEditMenu"), "No overlay outlives its field");
+    expect(!find(stage.window, "EditMenu"), "No overlay outlives its field");
 }
 
 void testComposition() {

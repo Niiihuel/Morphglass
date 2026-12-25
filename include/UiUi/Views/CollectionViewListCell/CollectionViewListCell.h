@@ -35,6 +35,15 @@ class CollectionViewListCell : public CollectionViewCell {
 
     void setAccessories(std::vector<CellAccessory> accessories);
 
+    // Whether the children of its item are shown, which turns the chevron of an outline disclosure accessory.
+    bool isExpanded() const {
+        return expanded_;
+    }
+
+    void setExpanded(bool expanded);
+
+    CellConfigurationState configurationState() const override;
+
     size_t indentationLevel() const {
         return indentationLevel_;
     }
@@ -94,6 +103,7 @@ class CollectionViewListCell : public CollectionViewCell {
     std::vector<AccessorySlot> slots_;
     std::shared_ptr<const ListLayoutAttributes> list_;
     bool editing_ = false;
+    bool expanded_ = false;
     size_t indentationLevel_ = 0;
     double indentationWidth_ = 10;
 };

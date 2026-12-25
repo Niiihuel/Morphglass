@@ -100,6 +100,8 @@ enum class GalleryComponent : size_t {
     AsyncImageView,
     MeshGradientView,
     Form,
+    Outline,
+    Interactions,
     Count
 };
 

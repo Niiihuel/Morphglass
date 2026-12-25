@@ -27,6 +27,9 @@ class AccessoryView final : public View {
     // A selection circle is filled while its cell is selected.
     void setSelected(bool selected);
 
+    // The chevron of an outline turns down while its item is expanded.
+    void setExpanded(bool expanded);
+
     ipr::Size sizeThatFits(ipr::Size size) const override;
 
     protected:

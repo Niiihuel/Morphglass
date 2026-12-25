@@ -67,6 +67,21 @@ void CollectionViewListCell::setAccessories(std::vector<CellAccessory> accessori
     rebuildAccessories();
 }
 
+void CollectionViewListCell::setExpanded(bool expanded) {
+    if (std::exchange(expanded_, expanded) != expanded) {
+        for (const auto &slot : slots_) {
+            slot.view->setExpanded(expanded);
+        }
+        setNeedsUpdateConfiguration();
+    }
+}
+
+CellConfigurationState CollectionViewListCell::configurationState() const {
+    auto state = CollectionViewCell::configurationState();
+    state.isExpanded = expanded_;
+    return state;
+}
+
 void CollectionViewListCell::setIndentationLevel(size_t level) {
     indentationLevel_ = level;
     setNeedsLayout();
@@ -86,6 +101,7 @@ void CollectionViewListCell::rebuildAccessories() {
         auto view = std::make_shared<detail::list::AccessoryView>(accessory);
         addSubview(view);
         view->configure();
+        view->setExpanded(expanded_);
         const bool displayed = accessory.isDisplayed(editing_);
         view->setAlpha(displayed ? 1 : 0);
         slots_.push_back({view, accessory.placement == CellAccessoryPlacement::Leading, displayed});

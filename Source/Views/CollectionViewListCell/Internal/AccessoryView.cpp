@@ -6,6 +6,7 @@
 #include "Source/Views/CollectionViewListCell/Internal/AccessoryView.h"
 #include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include <algorithm>
+#include <numbers>
 
 namespace uiui::detail::list {
 namespace {
@@ -115,6 +116,15 @@ void AccessoryView::setSelected(bool selected) {
     }
 }
 
+void AccessoryView::setExpanded(bool expanded) {
+    if (accessory_.kind() == Kind::OutlineDisclosure) {
+        const bool reversed =
+            effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+        const double angle = expanded ? (reversed ? -1 : 1) * std::numbers::pi / 2 : 0;
+        image_->setTransform(ipr::Transform3D::rotation(angle, 0, 0, 1));
+    }
+}
+
 void AccessoryView::updateImage() {
     auto system = symbol(accessory_.kind());
     if (!image_ || !system) {
@@ -181,7 +191,9 @@ void AccessoryView::layoutSubviews() {
     for (const std::shared_ptr<View> &view :
          {std::shared_ptr<View>(image_), std::shared_ptr<View>(label_), accessory_.view}) {
         if (view) {
-            view->setFrame({0, 0, size.width, size.height});
+            // It may be turned.
+            view->setBounds({0, 0, size.width, size.height});
+            view->setCenter({size.width / 2, size.height / 2});
         }
     }
 }

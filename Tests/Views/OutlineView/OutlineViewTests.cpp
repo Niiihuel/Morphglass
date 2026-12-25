@@ -1,0 +1,69 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Tests/Support/ComponentScene.h"
+#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "UiUi/Views/OutlineView/OutlineView.h"
+#include <iostream>
+
+namespace {
+using namespace uiui;
+using namespace uiui::testing;
+
+void expandsNodes() {
+    ComponentScene f;
+    const auto outline = OutlineView::create({
+        {.title = "Documents",
+         .children = {{.title = "Letters", .children = {{.title = "To Ada"}}}, {.title = "Notes"}}},
+        {.title = "Music", .children = {{.title = "Songs"}}, .isExpanded = true},
+        {.title = "Trash"},
+    });
+    outline->setFrame({0, 0, 400, 800});
+    f.root->view()->addSubview(outline);
+    std::vector<OutlineView::Path> selected;
+    int toggles = 0;
+    outline->setSelectionHandler([&](const auto &path) { selected.push_back(path); });
+    outline->setExpansionHandler([&](const auto &, bool) { ++toggles; });
+    f.advance(0.1);
+    require(outline->numberOfItemsInSection(0) == 4, "Only expanded nodes show their children");
+    require(outline->cellForNode({1, 0})->indentationLevel() == 1, "One level inside");
+    require(!outline->cellForNode({0, 0}), "The others have no cell");
+    const double trash = f.centerOf(outline->cellForNode({2})).y;
+    f.tap(f.centerOf(outline->cellForNode({0})));
+    require(toggles == 1 && outline->node({0}).isExpanded, "A tap expands");
+    f.advance(0.05);
+    const double moving = f.centerOf(outline->cellForNode({2})).y;
+    f.advance(1);
+    const double moved = f.centerOf(outline->cellForNode({2})).y;
+    require(moving > trash && moving < moved, "The rows below make room little by little");
+    require(outline->numberOfItemsInSection(0) == 6, "For its children, but not for theirs");
+    require(outline->cellForNode({0})->isExpanded(), "Its chevron turns");
+    f.tap(f.centerOf(outline->cellForNode({0, 1})));
+    require(selected == std::vector<OutlineView::Path>{{0, 1}}, "A node without children is selected");
+    outline->setExpanded({0, 0}, true);
+    f.advance(0.1);
+    require(outline->numberOfItemsInSection(0) == 7 && toggles == 1, "By code too, without telling");
+    outline->setExpanded({0}, false);
+    outline->setExpanded({0}, true);
+    f.advance(0.1);
+    require(outline->cellForNode({0, 0, 0}) != nullptr, "What was inside stays expanded");
+    bool threw = false;
+    try {
+        outline->node({7});
+    } catch (const std::out_of_range &) {
+        threw = true;
+    }
+    require(threw, "There is no such node");
+}
+} // namespace
+
+int main() {
+    try {
+        expandsNodes();
+    } catch (const std::exception &error) {
+        std::cerr << "FAILED: " << error.what() << '\n';
+        return 1;
+    }
+}

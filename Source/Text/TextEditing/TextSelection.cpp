@@ -5,12 +5,12 @@
 
 #include "Source/Text/TextEditing/TextSelection.h"
 #include "Scene/PortalLayer.h"
+#include "UiUi/Menus/Menu/Menu.h"
+#include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Application/Window.h"
 #include "UiUi/Events/Event.h"
 #include "UiUi/Events/Touch.h"
 #include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include <algorithm>
 #include <cmath>
@@ -80,7 +80,6 @@ TextSelection::TextSelection(
     : editor_(editor), caret_(std::move(caret)), offset_(std::move(offset)), changed_(std::move(changed)) {}
 
 TextSelection::~TextSelection() {
-    hideMenu();
     hideLoupe();
 }
 
@@ -90,14 +89,12 @@ void TextSelection::install(const std::shared_ptr<View> &owner) {
     press_->setDelegate(shared_from_this());
     press_->addTarget(shared_from_this(), &TextSelection::held);
     owner->addGestureRecognizer(press_);
+    menu_ = std::make_shared<EditMenuInteraction>(weak_from_this());
+    owner->addInteraction(menu_);
 }
 
-bool TextSelection::shouldReceiveTouch(const GestureRecognizer &gesture, const Touch &touch) {
-    if (&gesture == press_.get()) {
-        return touch.type() == PointerKind::Touch && touch.view() == owner_.lock() && touch.tapCount() < 2;
-    }
-    const auto hit = touch.view();
-    return menu_ && hit && hit != menu_ && !hit->isDescendantOfView(menu_);
+bool TextSelection::shouldReceiveTouch(const GestureRecognizer &, const Touch &touch) {
+    return touch.type() == PointerKind::Touch && touch.view() == owner_.lock() && touch.tapCount() < 2;
 }
 
 bool TextSelection::begin(const std::shared_ptr<Touch> &touch, const Event &event) {
@@ -112,8 +109,8 @@ bool TextSelection::begin(const std::shared_ptr<Touch> &touch, const Event &even
     }
     const size_t offset = offset_(*location);
     const bool secret = dynamic_cast<TextInput &>(*view).isSecureTextEntry();
-    repeatTap_ = focused && !menu_ && editor_.selection() == TextRange{offset, 0};
-    hideMenu();
+    repeatTap_ = focused && !menu_->isMenuVisible() && editor_.selection() == TextRange{offset, 0};
+    menu_->dismissMenu();
     direct_ = touch->type() == PointerKind::Touch;
     dragsWords_ = touch->tapCount() == 2 && !secret;
     if ((event.modifierFlags() & KeyModifierFlags::Shift) != KeyModifierFlags::None &&
@@ -156,7 +153,7 @@ void TextSelection::end() {
 
 void TextSelection::dismiss() {
     direct_ = false;
-    hideMenu();
+    menu_->dismissMenu();
     hideLoupe();
     for (const auto &handle : handles_) {
         if (handle) {
@@ -174,7 +171,7 @@ void TextSelection::held(LongPressGestureRecognizer &gesture) {
         const auto location = gesture.locationInView(owner);
         if (location && (owner->isFirstResponder() || owner->becomeFirstResponder())) {
             direct_ = true;
-            hideMenu();
+            menu_->dismissMenu();
             const size_t caret = offset_(*location);
             editor_.select(caret, caret);
             changed_();
@@ -200,7 +197,7 @@ void TextSelection::dragged(LongPressGestureRecognizer &gesture) {
         }
         const bool start = gesture.view() == handles_[0];
         if (gesture.state() == GestureState::Began) {
-            hideMenu();
+            menu_->dismissMenu();
             const auto range = editor_.selection();
             const auto rect = caret_(start ? range.location : range.end());
             handleOffset_ = {rect.origin.x - point->x, rect.origin.y + rect.size.height / 2 - point->y};
@@ -260,15 +257,7 @@ void TextSelection::layout() {
             handle->setFrame(frame);
         }
     }
-    if (menu_ && owner->window()) {
-        const auto start = caret_(range.location);
-        const auto end = caret_(range.end());
-        ipr::Rect anchor = start;
-        if (start.origin.y == end.origin.y) {
-            anchor.origin.x = (start.origin.x + end.origin.x) / 2;
-        }
-        menu_->setFrame(frameBeside(*owner, anchor, menu_->bounds().size));
-    }
+    menu_->updateVisibleMenuPosition();
     if (loupe_) {
         showLoupe(caret_(editor_.head()));
     }
@@ -318,76 +307,43 @@ void TextSelection::hideLoupe() {
 
 void TextSelection::showMenu() {
     const auto owner = owner_.lock();
-    if (!owner || !owner->window() || !owner->isFirstResponder() || editor_.markedRange()) {
-        return;
+    if (owner && owner->window() && owner->isFirstResponder() && !editor_.markedRange()) {
+        menu_->presentEditMenu({});
     }
-    hideMenu();
-    const auto window = owner->window();
-    const auto safe = window->safeAreaInsets();
-    const double available = std::max(1.0, window->bounds().size.width - safe.left - safe.right - 12);
-    auto menu = std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
-    menu->layer()->setName("TextEditMenu");
-    menu->setContinuousCornerRadius(22);
-    double x = 6;
-    double y = 3;
-    double width = 0;
-    const auto add = [&](std::string title, std::string action) {
-        if (!owner->canPerformAction(action, owner)) {
-            return;
+}
+
+std::shared_ptr<Menu>
+TextSelection::menuForConfiguration(EditMenuInteraction &, const EditMenuConfiguration &) {
+    const auto owner = owner_.lock();
+    std::vector<std::shared_ptr<MenuElement>> elements;
+    const auto add = [&](std::string title, const std::string &action) {
+        if (owner->canPerformAction(action, owner)) {
+            elements.push_back(Action::create(std::move(title), [weak = weak_from_this(), action](auto &) {
+                if (const auto selection = weak.lock()) {
+                    selection->perform(action);
+                }
+            }));
         }
-        auto button = std::make_shared<Button>(ButtonType::System);
-        button->setTitle(std::move(title));
-        button->setTitleColor(Color::label());
-        button->setTitleFontSize(15);
-        button->setAction([weak = weak_from_this(), action](const auto &) {
-            if (const auto selection = weak.lock()) {
-                selection->perform(action);
-            }
-        });
-        const double w = std::min(
-            std::max(1.0, available - 12), std::max(44.0, std::ceil(button->sizeThatFits({}).width) + 16)
-        );
-        if (x > 6 && x + w + 6 > available) {
-            x = 6;
-            y += 38;
-        }
-        button->setFrame({x, y, w, 38});
-        menu->contentView()->addSubview(button);
-        x += w;
-        width = std::max(width, x + 6);
     };
     add("Cut", "cut");
     add("Copy", "copy");
     add("Paste", "paste");
     add("Select All", "selectAll");
-    if (width == 0) {
-        return;
-    }
-    menu_ = menu;
-    menu_->setFrame({0, 0, width, y + 41});
-    window->addSubview(menu_);
-    outside_ = std::make_shared<TapGestureRecognizer>();
-    outside_->setCancelsTouchesInView(false);
-    outside_->setSimultaneousRecognition([](const auto &) { return true; });
-    outside_->setDelegate(shared_from_this());
-    outside_->addTarget(shared_from_this(), &TextSelection::hideMenu);
-    window->addGestureRecognizer(outside_);
-    layout();
+    return Menu::create(std::move(elements));
 }
 
-void TextSelection::hideMenu() {
-    if (menu_) {
-        if (const auto host = outside_->view()) {
-            host->removeGestureRecognizer(outside_);
-        }
-        outside_.reset();
-        menu_->removeFromSuperview();
-        menu_.reset();
+std::optional<ipr::Rect>
+TextSelection::targetRectForConfiguration(EditMenuInteraction &, const EditMenuConfiguration &) {
+    const auto range = editor_.selection();
+    auto anchor = caret_(range.location);
+    const auto end = caret_(range.end());
+    if (anchor.origin.y == end.origin.y) {
+        anchor.origin.x = (anchor.origin.x + end.origin.x) / 2;
     }
+    return anchor;
 }
 
 void TextSelection::perform(std::string action) {
-    hideMenu();
     const auto owner = owner_.lock();
     if (owner && owner->isFirstResponder() && owner->canPerformAction(action, owner)) {
         owner->performAction(action, owner, nullptr);

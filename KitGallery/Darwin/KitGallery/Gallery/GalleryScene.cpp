@@ -88,7 +88,9 @@ const std::array<std::string_view, galleryCatalogSize> names = {
     "Grid",
     "Async Image",
     "Mesh Gradient",
-    "Form"
+    "Form",
+    "Outline",
+    "Edit Menu & Tool Tips"
 };
 const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
@@ -138,7 +140,9 @@ const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Cells that line up in columns, and views that fit the room.",
     "An image that loads, with a placeholder in the meantime.",
     "Smooth colors between the points of a grid.",
-    "Controls for entering data, with every kind of picker."
+    "Controls for entering data, with every kind of picker.",
+    "A list whose rows expand to show what is inside.",
+    "Commands beside a point, and help under the pointer."
 };
 
 class GalleryButton : public uiui::Control {
