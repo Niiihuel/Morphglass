@@ -138,6 +138,10 @@ bool Button::showMenu() {
     source.groupRect = source.presentedGroupRect = source.itemRect = layout->itemRect;
     source.groupContent = source.itemContent = self;
     source.groupContentOrigin = bounds().origin;
+    if (const auto &config = configuration();
+        config && (config->style != ButtonConfiguration::Style::Plain || config->backgroundColor)) {
+        source.groupCornerRadius = config->cornerRadius;
+    }
     source.alignment = MenuAlignment::Center;
     source.rightToLeft = layoutsRightToLeft();
     source.sender = self;

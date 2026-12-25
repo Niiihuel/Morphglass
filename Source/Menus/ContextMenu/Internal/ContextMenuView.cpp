@@ -25,11 +25,24 @@
 #include "Scene/PortalLayer.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
 namespace uiui::detail::contextMenu {
 namespace {
+// The nearest container of the view that nothing clips. The closing menu is drawn there, beside the view it
+// returns to, and it is larger than the card or scroll view that may hold that view.
+std::shared_ptr<View> unclippedContainer(const std::shared_ptr<View> &view) {
+    auto container = view->superview();
+    for (auto ancestor = container; ancestor; ancestor = ancestor->superview()) {
+        if (ancestor->clipsToBounds() && ancestor->superview()) {
+            container = ancestor->superview();
+        }
+    }
+    return container;
+}
+
 constexpr double scrollingSelectionAllowableMovement = 10;
 constexpr double autoNavigationDelay = 0.5;
 constexpr double unhighlightDelay = 0.1;
@@ -127,22 +140,25 @@ void contextMenuItemLayoutApply(const auto &layout, View &view) {
     }
 }
 
+constexpr std::array glassOpacities{
+    &glass::ResolvedGlass::outerRefractionOpacity,
+    &glass::ResolvedGlass::blurOpacity0,
+    &glass::ResolvedGlass::blurOpacity1,
+    &glass::ResolvedGlass::blurOpacity2,
+    &glass::ResolvedGlass::blurOpacity3,
+    &glass::ResolvedGlass::blurFillDarkenOpacity,
+    &glass::ResolvedGlass::blurFillLightenOpacity,
+    &glass::ResolvedGlass::blurFillNormalOpacity,
+    &glass::ResolvedGlass::faceFillOpacity,
+    &glass::ResolvedGlass::faceOpacity,
+    &glass::ResolvedGlass::bleedOpacity,
+    &glass::ResolvedGlass::ringShadowOpacity,
+    &glass::ResolvedGlass::shadowOpacity
+};
+
 // Clamp glass material opacities at 0 while letting radii and amounts follow spring undershoot.
 glass::ResolvedGlass clampedOpacities(glass::ResolvedGlass glass) {
-    for (auto member :
-         {&glass::ResolvedGlass::outerRefractionOpacity,
-          &glass::ResolvedGlass::blurOpacity0,
-          &glass::ResolvedGlass::blurOpacity1,
-          &glass::ResolvedGlass::blurOpacity2,
-          &glass::ResolvedGlass::blurOpacity3,
-          &glass::ResolvedGlass::blurFillDarkenOpacity,
-          &glass::ResolvedGlass::blurFillLightenOpacity,
-          &glass::ResolvedGlass::blurFillNormalOpacity,
-          &glass::ResolvedGlass::faceFillOpacity,
-          &glass::ResolvedGlass::faceOpacity,
-          &glass::ResolvedGlass::bleedOpacity,
-          &glass::ResolvedGlass::ringShadowOpacity,
-          &glass::ResolvedGlass::shadowOpacity}) {
+    for (const auto member : glassOpacities) {
         glass.*member = std::max(0.0, glass.*member);
     }
     return glass;
@@ -612,6 +628,12 @@ void ContextMenuView::resolveGlass() {
     sourceGlass_ = glass::GlassMaterialProvider::resolve(
         {glass::GlassVariant::Regular, source_.groupRect.size, style, std::nullopt, displayScale}
     );
+    if (!source_.setGlassHidden) {
+        // A source without glass, such as a filled button: the menu's glass fades away as it returns.
+        for (const auto member : glassOpacities) {
+            sourceGlass_.*member = 0;
+        }
+    }
 }
 
 void ContextMenuView::refreshGlassMaterials() {
@@ -641,7 +663,8 @@ void ContextMenuView::startMorph(bool expanding) {
     collapsed.scale = fromPresentedGroup && source_.groupRect.size.width > 0
                           ? presented.size.width / source_.groupRect.size.width
                           : 1;
-    collapsed.cornerRadius = std::min(source_.groupRect.size.width, source_.groupRect.size.height) / 2;
+    const double capsuleRadius = std::min(source_.groupRect.size.width, source_.groupRect.size.height) / 2;
+    collapsed.cornerRadius = std::min(source_.groupCornerRadius.value_or(capsuleRadius), capsuleRadius);
     if (const auto group = source_.groupContent.lock()) {
         collapsed.content = {
             group->outermostLayer(),
@@ -652,7 +675,7 @@ void ContextMenuView::startMorph(bool expanding) {
             true
         };
         collapsed.coordinator = std::make_shared<MorphableCoordinator>(
-            group, group->superview(), source_.groupReparentingContainer
+            group, unclippedContainer(group), source_.groupReparentingContainer
         );
     }
     morph::MorphItem expanded;
@@ -1195,6 +1218,10 @@ void ContextMenuView::updateGlass() {
     root.list->setFrame({0, listOffsetY, menuFrame_.size.width, menuFrame_.size.height});
     glass_->setFrame(menuView_->bounds());
     glass_->setHidden(morphing_);
+    if (root.flex && root.flex->isGlowEnabled() == morphing_) {
+        // The glow blends with what is behind the menu, so the morph's shape cannot hold it.
+        root.flex->setGlowEnabled(!morphing_);
+    }
     updateMorphGlass();
     // The glass matches the content under its level scale and flex.
     glass_->setGaussianRadius(0);

@@ -58,6 +58,8 @@ struct ContextMenuSource {
     // The tapped item's bounds: the pivot the morph passes through. Its height sets the circle
     // the menu grows out of.
     ipr::Rect itemRect;
+    // The group's corner radius; empty for a capsule.
+    std::optional<double> groupCornerRadius;
     // The horizontal offset of a back button's menu from the group's leading edge; 0 for other items.
     double backButtonOffset = 0;
     // The view that draws the group's content, and the group's origin in its coordinates. The

@@ -112,6 +112,10 @@ class FlexInteraction : public Interaction {
 
     void setGlowEnabled(bool enabled);
 
+    bool isGlowEnabled() const {
+        return glowEnabled_;
+    }
+
     void setGlowConfiguration(FlexGlowConfiguration configuration);
 
     FlexUpdate currentUpdate() const;

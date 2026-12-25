@@ -113,6 +113,33 @@ void opensMenus() {
     require(stage.bar->viewForItem(add) && !stage.bar->viewForItem(sort), "Only for its own items");
 }
 
+bool holdsClosingMenu(const std::shared_ptr<View> &view) {
+    return view->layer()->name() == "ReparentingView" ||
+           std::ranges::any_of(view->subviews(), holdsClosingMenu);
+}
+
+void closesMenusBeyondTheirCard() {
+    Stage stage;
+    const auto card = std::make_shared<View>();
+    card->setClipsToBounds(true);
+    stage.root->view()->addSubview(card);
+    card->setFrame({0, 100, 400, 60});
+    card->addSubview(stage.bar);
+    stage.bar->setFrame({0, 8, 400, 44});
+    const auto sort = std::make_shared<BarButtonItem>();
+    sort->setMenu(Menu::create({Action::create("Name"), Action::create("Date")}));
+    stage.bar->setItems({sort});
+    stage.advance();
+    stage.tap(stage.centerOf(stage.bar->viewForItem(sort)));
+    stage.advance(0.6);
+    stage.key(Key::Escape);
+    stage.advance(0.05);
+    require(holdsClosingMenu(stage.root->view()), "The menu returns to its item");
+    require(!holdsClosingMenu(card), "And the card does not cut it");
+    stage.advance(3);
+    require(!holdsClosingMenu(stage.root->view()), "Until it has closed");
+}
+
 void belongsToNavigation() {
     ComponentScene scene;
     const auto navigation = std::make_shared<NavigationController>();
@@ -143,6 +170,7 @@ int main() {
         groupsItems();
         performsActions();
         opensMenus();
+        closesMenusBeyondTheirCard();
         belongsToNavigation();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

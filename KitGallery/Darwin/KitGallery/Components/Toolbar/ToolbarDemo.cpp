@@ -51,21 +51,34 @@ std::vector<GallerySection> toolbarDemoSections() {
         item->setImage(Image::systemNamed(symbol));
         return item;
     };
+    const auto choice = [say](const char *title, const char *image) {
+        return Action::create(title, image ? Image::systemNamed(image) : nullptr, {}, [say, title](Action &) {
+            say(title);
+        });
+    };
+    auto adjust = std::make_shared<BarButtonItem>();
+    adjust->setImage(Image::systemNamed("slider.horizontal.3"));
+    adjust->setMenu(
+        Menu::create(
+            {},
+            nullptr,
+            {},
+            {},
+            {choice("Crop", nullptr), choice("Rotate", nullptr), choice("Filters", nullptr)}
+        )
+    );
     const auto photo = ToolbarCard::create(GalleryWallpaper::Coast);
     photo->bar->setItems(
         {symbol("square.and.arrow.up", "Share"),
          BarButtonItem::flexibleSpace(),
          symbol("heart", "Favorite"),
          symbol("info.circle", "Info"),
-         symbol("slider.horizontal.3", "Adjust"),
+         adjust,
          BarButtonItem::flexibleSpace(),
          symbol("trash", "Delete")}
     );
 
     const auto mail = ToolbarCard::create(GalleryWallpaper::Waves);
-    const auto choice = [say](const char *title, const char *image) {
-        return Action::create(title, Image::systemNamed(image), {}, [say, title](Action &) { say(title); });
-    };
     auto withMenu = std::make_shared<BarButtonItem>();
     withMenu->setImage(Image::systemNamed("ellipsis"));
     withMenu->setMenu(
@@ -102,7 +115,7 @@ std::vector<GallerySection> toolbarDemoSections() {
         ControlEvent::ValueChanged
     );
     return {
-        {"Grouped Items", {GalleryRow::card(photo, 200)}, "Items next to each other share their glass."},
+        {"Grouped Items", {GalleryRow::card(photo, 200)}, "Items next to each other share their glass, and a menu grows out of all of it."},
         {"Menu & Prominent Item",
          {GalleryRow::card(mail, 200), GalleryRow::value("Select Messages", selects)},
          "The switch replaces the items."},
