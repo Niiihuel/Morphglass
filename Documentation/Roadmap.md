@@ -110,6 +110,7 @@ A switch uses about 33 layers at rest, so 40 switches are about 1,345 layers and
 2. Then fewer layers in a switch at rest.
 3. The first launch. With an empty driver shader cache the gallery's window stays black for 5.6 s on an NVIDIA RTX 5060 (debug build); with it, content shows after 0.6 s. Every new binary starts with an empty cache.
 4. Timers. While only a timer is due, such as a blinking caret's, the SDL host sleeps until it fires (`WindowScene::pendingTimerDate`), which took the gallery from 4 % of a core to under 2 %. The other hosts still update every frame.
+5. High refresh rates. Dragging a segmented control in a window of 2560x1600 pixels on a 120 Hz output, a Release build draws 118 frames per second with an NVIDIA RTX 5060 and 81 with the AMD integrated GPU of the same machine, which is not enough for 120. A Debug build draws 92 and 80, and a display that waits for its refresh shows a late frame at half the rate: judge motion only in Release.
 
 IPR reports two things on Linux that nobody has looked into: `Portal unnamed layer cannot find source` when a menu closes, and on the Pointer page a backdrop filter that draws beyond its input margin. Neither showed in the captures.
 

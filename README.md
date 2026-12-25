@@ -81,7 +81,7 @@ spring.update(position, velocity, 100, 1.0 / 60.0);
   ```sh
   cmake -G Ninja -S . -B .build/linux -DCMAKE_BUILD_TYPE=Release -DUIUI_BUILD_SDL=ON
   cmake --build .build/linux
-  .build/linux/KitGallery                  # or with a page: KitGallery "Route Picker"
+  .build/linux/KitGallery                  # or with a page: KitGallery "Route Picker"; a Debug build misses frames at 120 Hz
   ```
 - **Android (Vulkan)**: Build and install the Vulkan-backed Android gallery from `KitGallery/Android/`. See [KitGallery/Android/README.md](KitGallery/Android/README.md).
 
