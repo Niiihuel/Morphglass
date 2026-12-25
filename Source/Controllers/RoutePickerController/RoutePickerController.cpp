@@ -284,13 +284,15 @@ class MarqueeLabel final : public View {
         const double fade = std::min(0.5, marqueeFade / size.width);
         fade_->setLocations(std::vector<double>{0, fade, 1 - fade, 1});
         textWidth_ = std::ceil(labels_[0]->intrinsicContentSize().width);
+        // The next copy would show beside a title that leaves room for it.
+        labels_[1]->setHidden(!scrolls());
         place(0);
         setNeedsAnimationUpdate();
     }
 
     bool advanceAnimations(double timestamp) override {
         const bool pending = View::advanceAnimations(timestamp);
-        if (!window() || textWidth_ <= bounds().size.width - 2 * marqueeFade) {
+        if (!window() || !scrolls()) {
             return pending;
         }
         const double elapsed = timestamp - start_.value_or(timestamp);
@@ -301,6 +303,10 @@ class MarqueeLabel final : public View {
     }
 
     private:
+    bool scrolls() const {
+        return textWidth_ > bounds().size.width - 2 * marqueeFade;
+    }
+
     void place(double offset) {
         View::performWithoutAnimation([&] {
             const double height = bounds().size.height;

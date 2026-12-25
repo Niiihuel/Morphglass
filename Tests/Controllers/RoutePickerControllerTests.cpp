@@ -185,6 +185,27 @@ std::shared_ptr<Label> findLabel(const View &view, const std::string &text) {
     return nullptr;
 }
 
+// How many labels show `text` under `view`.
+int visibleLabels(const View &view, const std::string &text) {
+    int count = 0;
+    for (const auto &subview : view.subviews()) {
+        if (subview->isHidden()) {
+            continue;
+        }
+        const auto label = std::dynamic_pointer_cast<Label>(subview);
+        count += (label && label->text() == text) + visibleLabels(*subview, text);
+    }
+    return count;
+}
+
+// The copy that follows a scrolling title must not show beside one that fits.
+void fittingTitle() {
+    Fixture f;
+    f.picker->setNowPlaying(nullptr, "Solaris", "Artist");
+    f.advance(1);
+    require(visibleLabels(*f.picker->view(), "Solaris") == 1, "A title that fits must show once");
+}
+
 // A title that does not fit rests, scrolls, and rests again once its copy has taken its place.
 void scrollingTitle() {
     Fixture f;
@@ -199,14 +220,21 @@ void scrollingTitle() {
     f.advance(5);
     // A title starts after the header's fade.
     require(near(x(*fitting), 4), "A title that fits must stay");
-    const auto label = show("A song whose title is far too long for the card's header");
+    const std::string longTitle = "A song whose title is far too long for the card's header";
+    const auto label = show(longTitle);
     f.advance(2);
+    require(visibleLabels(*f.picker->view(), longTitle) == 2, "A long title must show its next copy");
     require(near(x(*label), 4), "A long title must rest first");
     f.advance(2);
     require(x(*label) < -20 && x(*label) > -40, "A long title must scroll");
     // The rest of the turn, whose length is the title's and the gap's, and a second of the next one.
     f.advance((label->bounds().size.width + 40) / 30 - 1 + 1);
     require(near(x(*label), 4), "The title must rest after each turn");
+    show("Song");
+    f.advance(1);
+    require(
+        visibleLabels(*f.picker->view(), "Song") == 1, "A title that fits must show once after a long one"
+    );
 }
 
 void invalidSelection() {
@@ -225,6 +253,7 @@ int main() {
         transitions();
         selectionAndVolume();
         scrolling();
+        fittingTitle();
         if (typeset::TextLayout::isSupported()) {
             scrollingTitle();
         }
