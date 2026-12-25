@@ -40,7 +40,7 @@
 #include <vector>
 
 namespace {
-const std::array<std::string_view, 30> names = {
+const std::array<std::string_view, 32> names = {
     "Tab Bar",
     "Segmented Control",
     "Switch",
@@ -70,9 +70,11 @@ const std::array<std::string_view, 30> names = {
     "Tab Bar Controller",
     "Refresh Control",
     "Calendar View",
-    "Toolbar"
+    "Toolbar",
+    "Date Picker",
+    "Content Unavailable"
 };
-const std::array<std::string_view, 30> descriptions = {
+const std::array<std::string_view, 32> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
     "Selection, disabled segments, sizing and momentary interaction.",
     "Tap or drag. Left: enabled off/on. Right: disabled off/on.",
@@ -105,7 +107,9 @@ const std::array<std::string_view, 30> descriptions = {
     "Switch pages, hide the bar and show an accessory above it.",
     "Pull a list down to refresh it.",
     "Browse months and select decorated days.",
-    "Actions on floating glass, grouped, prominent or in a menu."
+    "Actions on floating glass, grouped, prominent or in a menu.",
+    "Dates, times and durations, on wheels or a calendar.",
+    "What a screen says when it has nothing to show."
 };
 
 class GalleryButton : public uiui::Control {

@@ -41,4 +41,6 @@ set(UIUI_GALLERY_SOURCES
     KitGallery/Darwin/KitGallery/Components/RefreshControl/RefreshControlDemo.cpp
     KitGallery/Darwin/KitGallery/Components/CalendarView/CalendarViewDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Toolbar/ToolbarDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/DatePicker/DatePickerDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/ContentUnavailable/ContentUnavailableDemo.cpp
 )
