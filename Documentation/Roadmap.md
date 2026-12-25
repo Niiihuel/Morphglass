@@ -38,13 +38,21 @@ SDL covers what a host needs and would otherwise be written twice: Wayland, X11 
 
 Typeset needs shaping, line breaking, bidirectional text, font fallback, hit testing, carets and truncation. Pango has all of it and maps onto `TextLayout` almost one to one; Cairo rasterizes both text and vector paths. They are linked dynamically (Pango is LGPL-2.0-or-later, Cairo LGPL-2.1 or MPL-1.1) and are present on any desktop Linux. HarfBuzz, FreeType, FriBidi and ICU directly would mean writing the paragraph layout by hand.
 
+The browser build already lays out lines over nine functions of the page's canvas (measure, segment, draw). Linux implements those nine with Pango and Cairo and shares everything above them, so both break lines alike and a fix reaches both. What that costs, to be settled with `TextView` (stage 5): a long paragraph is measured again for each line (16,000 characters take about 0.7 s in a debug build), a line of several styles places its runs in logical order even in right-to-left text, and justified text is set flush left. `Font::named` finds no face on Linux or the web.
+
+The system font is Inter where installed, else the desktop's UI font.
+
 ### Text on Windows: DirectWrite
 
 DirectWrite, Direct2D and WIC come with the system, so Windows adds no text or image dependency.
 
 ### Images on Linux: stb_image
 
-The web build already decodes with `stb_image`; Linux uses the same decoder so both accept the same files.
+The web build already decodes with `stb_image`; Linux uses the same code, with the current version of the library in `ThirdParty/stb`.
+
+### Icons: Phosphor
+
+`Image::systemNamed` takes Apple's symbol names, and Apple's license forbids its artwork outside its platforms. Phosphor (MIT) draws them everywhere: its strokes at the size of a text symbol match the weights of Apple's. `script/resources/import_phosphor.py` holds the correspondence. The gallery's wallpapers are drawn by `script/resources/make_wallpapers.py`.
 
 ### Accessibility: AccessKit
 
@@ -62,7 +70,7 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | --- | --- | --- | --- |
 | 0 | Route picker, product name, web gallery | The picker's page follows the gallery's design | Done |
 | 1 | Linux window: SDL3 host, IPR's Vulkan on Linux, pointer, touch, wheel and keys | A scene of controls draws and responds under a Wayland compositor with Vulkan validation clean | Done |
-| 2 | Linux text, images, paths and resources | The whole gallery runs on Linux and the two tests that fail there for lack of text and resources pass | Pending |
+| 2 | Linux text, images, paths and resources | The whole gallery runs on Linux and the two tests that fail there for lack of text and resources pass | Done |
 | 3 | Windows: the same host, DirectWrite, Direct2D and WIC | The gallery compiles in CI and runs on a Windows machine | Pending |
 | 4 | Text input: `TextField`, clipboard, input methods, focus | Typing, selecting, copying and composing work on Linux and the web, then on Windows, Android and Apple | Pending |
 | 5 | `TextView` and `SearchBar` | Built on stage 4's editing core | Pending |
@@ -81,6 +89,7 @@ A switch uses about 33 layers at rest, so 40 switches are about 1,345 layers and
 
 1. The Vulkan backend redraws the whole frame every time: it is the only one that does not override `retainsFrameTarget`. Retaining the target helps every page, not only this one.
 2. Then fewer layers in a switch at rest.
+3. The first launch. With an empty driver shader cache the gallery's window stays black for 5.6 s on an NVIDIA RTX 5060 (debug build); with it, content shows after 0.6 s. Every new binary starts with an empty cache.
 
 ## Platforms
 
@@ -89,6 +98,6 @@ A switch uses about 33 layers at rest, so 40 switches are about 1,345 layers and
 | Web, WebGL 2 | UiUi's | Yes | Yes, in Chromium |
 | Web, WebGPU | UiUi's | Not tried | Not tried |
 | Android | UiUi's | Yes, arm64 gallery library with our IPR patches | Not tried |
-| Linux | SDL3 | Yes, Clang | Host test on Wayland (sway, headless) with NVIDIA and AMD, and off screen with AMD; not on a physical display |
+| Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer; the host's test also with AMD. Not on a physical display, X11 or GNOME |
 | Windows | SDL3 | Not tried | Not tried |
 | macOS, iOS | UiUi's | Not tried, needs a Mac | Not tried |
