@@ -16,8 +16,11 @@
 namespace uiui {
 class Control;
 class ImageView;
+class HoverGestureRecognizer;
 class Label;
+class PanGestureRecognizer;
 class TableView;
+class TapGestureRecognizer;
 
 struct TableColumn {
     std::string title;
@@ -26,9 +29,12 @@ struct TableColumn {
     // Columns without a width share what is left.
     std::optional<double> width = std::nullopt;
     double minimumWidth = 60;
+    std::optional<double> maximumWidth = std::nullopt;
     TextAlignment alignment = TextAlignment::Natural;
     // Whether its title sorts the rows.
     bool isSortable = false;
+    // Whether a drag of its edge makes it wider or narrower, if the column on the other side is too.
+    bool isResizable = true;
 };
 
 struct TableSort {
@@ -39,8 +45,8 @@ struct TableSort {
 };
 
 // Rows of several values, in columns with titles. Where the width is compact, as in a phone, only the first
-// column is shown, and its titles are not. shortcut: columns do not change width by dragging their edges,
-// until tables need it.
+// column is shown, and its titles are not. The edges between the titles drag, and two taps on one fit the
+// column before it to its text.
 class Table : public View {
     public:
     static std::shared_ptr<Table> create(std::vector<TableColumn> columns, size_t rowCount = 0);
@@ -87,6 +93,15 @@ class Table : public View {
     // The place of every column that is shown, in this view.
     std::vector<ipr::Rect> columnFrames() const;
 
+    // Makes a column as wide as its title and the rows in sight need. The next one gives or takes the
+    // difference.
+    void sizeColumnToFit(size_t column);
+
+    // Called when the user changes the width of a column.
+    void setColumnResizeHandler(std::function<void()> handler) {
+        resizeHandler_ = std::move(handler);
+    }
+
     protected:
     void layoutSubviews() override;
 
@@ -101,6 +116,26 @@ class Table : public View {
         std::shared_ptr<Label> label;
         std::shared_ptr<ImageView> chevron;
     };
+
+    // The edge between a column and the next.
+    struct Edge {
+        std::shared_ptr<View> view;
+        std::shared_ptr<View> line;
+    };
+
+    // Whether the edge after a column drags.
+    bool resizes(size_t column) const;
+
+    size_t columnOf(const std::shared_ptr<View> &edge) const;
+
+    // Moves the edge after a column, both columns within their limits.
+    void setWidth(size_t column, double width);
+
+    void edgeDragged(PanGestureRecognizer &pan);
+
+    void edgeTapped(TapGestureRecognizer &tap);
+
+    void headerHovered(HoverGestureRecognizer &hover);
 
     void rebuildTitles();
 
@@ -118,5 +153,10 @@ class Table : public View {
     std::shared_ptr<View> header_;
     std::shared_ptr<View> separator_;
     std::vector<Title> titles_;
+    std::vector<Edge> edges_;
+    // How the columns without a width share what is left.
+    std::vector<double> shares_;
+    double draggedWidth_ = 0;
+    std::function<void()> resizeHandler_;
 };
 } // namespace uiui

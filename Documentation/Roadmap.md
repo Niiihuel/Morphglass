@@ -126,6 +126,8 @@ Every component has an implementation, a public header, tests and a page of the 
 | `Animation`, `View::animateKeyframes`, `PropertyAnimator`, `KeyframeAnimator` and `PhaseAnimator` | No |
 | `Canvas` with `GraphicsContext`, and `TimelineView` with its schedules | No |
 | `ScrollTransitionInteraction`: views that change as they are scrolled in and out | No |
+| `SplitView`: panes with dividers that drag, side by side or one above the other | No |
+| `Table` columns that change width by dragging their edges, or fit their text with two taps | No |
 | `Tip`, `TipView`, `TipPopoverController`: advice that shows until it is of no use | No |
 | Lists that measure a cell again when its content changes (`selfSizingInvalidation`) | No |
 | `Switch` as a checkbox: title, mixed state | No |

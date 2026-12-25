@@ -61,6 +61,56 @@ void sortsRows() {
     require(table->columnFrames().size() == 1, "A compact width shows the first column");
 }
 
+void resizesColumns() {
+    ComponentScene f({900, 700});
+    const auto table = Table::create(
+        {{.title = "Name", .value = [](size_t) { return "Lanín"; }, .maximumWidth = 500},
+         {.title = "Height", .value = [](size_t) { return "3776"; }, .width = 120},
+         {.title = "Notes", .value = [](size_t) { return "None"; }},
+         {.title = "Fixed", .value = [](size_t) { return "x"; }, .width = 80, .isResizable = false}},
+        3
+    );
+    TraitCollection regular;
+    regular.horizontalSizeClass = UserInterfaceSizeClass::Regular;
+    f.root->setTraitOverrides(regular);
+    table->setFrame({0, 0, 900, 700});
+    f.root->view()->addSubview(table);
+    int changes = 0;
+    table->setColumnResizeHandler([&] { ++changes; });
+    f.advance(0.1);
+    const auto width = [&](size_t column) { return table->columnFrames()[column].size.width; };
+    const auto edge = [&](size_t column) {
+        const auto frame = table->columnFrames()[column];
+        return ipr::Point{frame.origin.x + frame.size.width + 6, 16};
+    };
+    const double first = width(0);
+    const double third = width(2);
+    f.drag(edge(0), {edge(0).x + 40, 16});
+    f.advance(0.1);
+    require(changes > 0 && width(0) > first + 30 && width(1) < 90, "An edge does not drag");
+    require(near(width(0) + width(1), first + 120), "The columns do not make up for each other");
+    require(near(width(2), third) && near(width(3), 80), "The others change");
+    f.drag(edge(0), {edge(0).x + 400, 16});
+    require(near(width(1), 60), "A column goes under its minimum");
+
+    // The shares stay when the table does not.
+    const double share = width(0) / width(2);
+    table->setFrame({0, 0, 1100, 700});
+    f.advance(0.1);
+    require(near(width(0) / width(2), share, 0.01), "A new width forgets what was dragged");
+
+    // Two taps fit it to its text.
+    f.tap(edge(0));
+    f.tap(edge(0));
+    f.advance(0.1);
+    require(near(width(0), 60, 1), "Two taps do not fit the column: " + std::to_string(width(0)));
+
+    // The one after Notes is fixed.
+    const int before = changes;
+    f.drag(edge(2), {edge(2).x + 40, 16});
+    require(changes == before && near(width(3), 80), "A fixed column changes");
+}
+
 void inspects() {
     ComponentScene f({900, 700});
     const auto content = std::make_shared<ViewController>();
@@ -100,6 +150,7 @@ void inspects() {
 int main() {
     try {
         sortsRows();
+        resizesColumns();
         inspects();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

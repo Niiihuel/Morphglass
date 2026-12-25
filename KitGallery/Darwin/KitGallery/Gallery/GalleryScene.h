@@ -114,6 +114,7 @@ enum class GalleryComponent : size_t {
     ZoomTransition,
     Zooming,
     Tips,
+    SplitView,
     Count
 };
 

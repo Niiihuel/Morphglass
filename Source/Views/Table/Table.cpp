@@ -5,6 +5,9 @@
 
 #include "UiUi/Views/Table/Table.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "UiUi/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
+#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "UiUi/Views/ContentConfiguration/HostingConfiguration.h"
 #include "UiUi/Views/Control/Control.h"
 #include "UiUi/Views/ImageView/ImageView.h"
@@ -18,6 +21,8 @@ namespace {
 constexpr double headerHeight = 32;
 constexpr double rowHeight = 44;
 constexpr double columnSpacing = 12;
+constexpr double edgeWidth = 16;
+constexpr double edgeLineHeight = 16;
 const std::string cellIdentifier = "TableRow";
 
 ipr::Size finalSize(const View &view) {
@@ -65,6 +70,10 @@ class Table::Row final : public View {
 
     ipr::Size sizeThatFits(ipr::Size size) const override {
         return {size.width, rowHeight};
+    }
+
+    double textWidth(size_t column) const {
+        return column < labels_.size() ? std::ceil(labels_[column]->sizeThatFits({}).width) : 0;
     }
 
     protected:
@@ -144,6 +153,9 @@ std::shared_ptr<Table> Table::create(std::vector<TableColumn> columns, size_t ro
     table->separator_->setBackgroundColor(Color::separator());
     table->header_->addSubview(table->separator_);
     table->addSubview(table->header_);
+    auto hover = std::make_shared<HoverGestureRecognizer>();
+    hover->addTarget(table, &Table::headerHovered);
+    table->header_->addGestureRecognizer(hover);
     table->rebuildTitles();
     return table;
 }
@@ -194,6 +206,11 @@ void Table::rebuildTitles() {
         title.control->removeFromSuperview();
     }
     titles_.clear();
+    for (const auto &edge : edges_) {
+        edge.view->removeFromSuperview();
+    }
+    edges_.clear();
+    shares_.assign(columns_.size(), 1);
     for (size_t index = 0; index < columns_.size(); ++index) {
         Title title;
         title.control = std::make_shared<Control>();
@@ -221,7 +238,114 @@ void Table::rebuildTitles() {
         header_->addSubview(title.control);
         titles_.push_back(std::move(title));
     }
+    const auto self = std::static_pointer_cast<Table>(shared_from_this());
+    for (size_t index = 0; index + 1 < columns_.size(); ++index) {
+        Edge edge{std::make_shared<View>(), std::make_shared<View>()};
+        edge.line->setBackgroundColor(Color::separator());
+        edge.line->setUserInteractionEnabled(false);
+        edge.line->setAlpha(0);
+        edge.view->addSubview(edge.line);
+        auto pan = std::make_shared<PanGestureRecognizer>();
+        pan->setHysteresis(2);
+        pan->addTarget(self, &Table::edgeDragged);
+        edge.view->addGestureRecognizer(pan);
+        auto tap = std::make_shared<TapGestureRecognizer>();
+        tap->setNumberOfTapsRequired(2);
+        tap->addTarget(self, &Table::edgeTapped);
+        edge.view->addGestureRecognizer(tap);
+        // Above the titles, which take the taps next to it.
+        header_->addSubview(edge.view);
+        edges_.push_back(std::move(edge));
+    }
     updateTitles();
+}
+
+bool Table::resizes(size_t column) const {
+    return !isCompact() && column + 1 < columns_.size() && columns_[column].isResizable &&
+           columns_[column + 1].isResizable;
+}
+
+size_t Table::columnOf(const std::shared_ptr<View> &edge) const {
+    const auto found = std::ranges::find(edges_, edge, &Edge::view);
+    return static_cast<size_t>(found - edges_.begin());
+}
+
+void Table::setWidth(size_t column, double width) {
+    const auto frames = columnFrames();
+    if (!resizes(column) || column + 1 >= frames.size()) {
+        return;
+    }
+    const auto &first = columns_[column];
+    const auto &second = columns_[column + 1];
+    const double both = frames[column].size.width + frames[column + 1].size.width;
+    const double least = std::max(first.minimumWidth, second.maximumWidth ? both - *second.maximumWidth : 0);
+    const double most = std::min(both - second.minimumWidth, first.maximumWidth.value_or(both));
+    if (least > most) {
+        return;
+    }
+    width = std::clamp(width, least, most);
+    // The widths they have now are the shares of the ones without a width of their own.
+    for (size_t index = 0; index < frames.size(); ++index) {
+        shares_[index] = frames[index].size.width;
+    }
+    for (const auto &[index, value] : {std::pair{column, width}, std::pair{column + 1, both - width}}) {
+        shares_[index] = std::max(value, 1.0);
+        if (columns_[index].width) {
+            columns_[index].width = value;
+        }
+    }
+    setNeedsLayout();
+    if (resizeHandler_) {
+        const auto handler = resizeHandler_;
+        handler();
+    }
+}
+
+void Table::sizeColumnToFit(size_t column) {
+    if (column >= titles_.size()) {
+        return;
+    }
+    double width = std::ceil(titles_[column].label->sizeThatFits({}).width);
+    if (const auto image = titles_[column].chevron->image()) {
+        width += image->size().width + 4;
+    }
+    for (const auto &indexPath : tableView_->indexPathsForVisibleRows()) {
+        const auto cell = tableView_->cellForRowAtIndexPath(indexPath);
+        if (const auto row = cell ? Content::rowOf(*cell) : nullptr) {
+            width = std::max(width, row->textWidth(column));
+        }
+    }
+    setWidth(column, width);
+}
+
+void Table::edgeDragged(PanGestureRecognizer &pan) {
+    const size_t column = columnOf(pan.view());
+    if (!resizes(column)) {
+        return;
+    }
+    if (pan.state() == GestureState::Began) {
+        draggedWidth_ = columnFrames()[column].size.width;
+    }
+    if (pan.state() != GestureState::Began && pan.state() != GestureState::Changed) {
+        return;
+    }
+    const double way = pan.translationInView(shared_from_this()).value_or(ipr::Point{}).x;
+    const bool reversed =
+        effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    setWidth(column, draggedWidth_ + (reversed ? -way : way));
+}
+
+void Table::edgeTapped(TapGestureRecognizer &tap) {
+    sizeColumnToFit(columnOf(tap.view()));
+}
+
+void Table::headerHovered(HoverGestureRecognizer &hover) {
+    const bool shown = hover.state() == GestureState::Began || hover.state() == GestureState::Changed;
+    View::animate(0.15, [&] {
+        for (size_t index = 0; index < edges_.size(); ++index) {
+            edges_[index].line->setAlpha(shown && resizes(index) ? 1 : 0);
+        }
+    });
 }
 
 void Table::updateTitles() {
@@ -263,10 +387,15 @@ std::vector<ipr::Rect> Table::columnFrames() const {
     }
     // Those that need more than their share take it first.
     std::ranges::sort(flexible, std::ranges::greater{}, [&](size_t index) {
-        return columns_[index].minimumWidth;
+        return columns_[index].minimumWidth / shares_[index];
     });
-    for (size_t rest = flexible.size(); const auto index : flexible) {
-        widths[index] = std::max(columns_[index].minimumWidth, left / static_cast<double>(rest--));
+    double rest = 0;
+    for (const auto index : flexible) {
+        rest += shares_[index];
+    }
+    for (const auto index : flexible) {
+        widths[index] = std::max(columns_[index].minimumWidth, left * shares_[index] / rest);
+        rest -= shares_[index];
         left -= widths[index];
     }
     const bool reversed =
@@ -320,6 +449,23 @@ void Table::layoutSubviews() {
         title.label->setFrame({reversed ? x + room : x, 0, width, titles});
         title.chevron->setFrame(
             {reversed ? x : x + width + 4, (titles - chevron.height) / 2, chevron.width, chevron.height}
+        );
+    }
+    for (size_t index = 0; index < edges_.size(); ++index) {
+        const auto &edge = edges_[index];
+        edge.view->setHidden(!resizes(index));
+        if (index + 1 >= frames.size()) {
+            continue;
+        }
+        // In the middle of the room between both.
+        const auto &a = frames[index];
+        const auto &b = frames[index + 1];
+        const double middle = (std::max(a.origin.x, b.origin.x) +
+                               std::min(a.origin.x + a.size.width, b.origin.x + b.size.width)) /
+                              2;
+        edge.view->setFrame({middle - edgeWidth / 2, top, edgeWidth, titles});
+        edge.line->setFrame(
+            {(edgeWidth - hairline) / 2, (titles - edgeLineHeight) / 2, hairline, edgeLineHeight}
         );
     }
     for (const auto &indexPath : tableView_->indexPathsForVisibleRows()) {
