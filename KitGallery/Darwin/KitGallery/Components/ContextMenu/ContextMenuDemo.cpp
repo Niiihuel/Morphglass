@@ -574,7 +574,7 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
         heroPill_->addSubview(heroPillLabel_);
         heroCard_->addSubview(heroPill_);
 
-        heroTitle_ = makeGalleryLabel("iPadOS Waves", 19, true);
+        heroTitle_ = makeGalleryLabel("Waves", 19, true);
         heroTitle_->setTextColor(Color::white());
         heroTitle_->setUserInteractionEnabled(false);
         heroCard_->addSubview(heroTitle_);
@@ -934,7 +934,7 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
         topBadge->addSubview(topBadgeLabel);
         container->addSubview(topBadge);
 
-        auto title = makeGalleryLabel("iPadOS Waves", 18, true);
+        auto title = makeGalleryLabel("Waves", 18, true);
         title->setFrame({16, 208, previewWidth - 32, 22});
         container->addSubview(title);
 
@@ -1068,7 +1068,7 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
         remove->setAttributes(MenuElementAttributes::Destructive);
 
         return Menu::create(
-            "iPadOS Waves",
+            "Waves",
             {quickRow,
              Menu::create({}, nullptr, {}, MenuOptions::DisplayInline, {favorite, pin, download}),
              Menu::create({}, nullptr, {}, MenuOptions::DisplayInline, {archive, remove})}

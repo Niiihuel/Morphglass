@@ -160,8 +160,7 @@ std::shared_ptr<ipr::ImageContent> TabBarDemoScene::captionContent(size_t index,
     uiui::AttributedString text("Tab Bar\n", style(28, uiui::FontWeight::Bold, primary));
     text.append(std::string("Selected: ") + selected + "\n", style(15, uiui::FontWeight::Semibold, primary));
     text.append(
-        "Tap a tab, or hold and slide across the Liquid Glass lens. Switching tabs cycles iPadOS "
-        "wallpapers.",
+        "Tap a tab, or hold and slide across the Liquid Glass lens. Switching tabs changes the wallpaper.",
         style(13, uiui::FontWeight::Regular, secondary)
     );
     const ipr::Size size{width, 126};

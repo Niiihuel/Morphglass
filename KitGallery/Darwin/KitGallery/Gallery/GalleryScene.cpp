@@ -69,7 +69,7 @@ const std::array<std::string_view, 23> descriptions = {
     "Tap or drag. Left: enabled off/on. Right: disabled off/on.",
     "Shared liquid material in switches and the tab bar. Hold and drag to lift.",
     "Press and drag to inspect deformation and spring recovery.",
-    "iPadOS wallpaper: resize, aspect fit and aspect fill (left to right).",
+    "Wallpaper: resize, aspect fit and aspect fill (left to right).",
     "Hierarchy, corner radii and clipping. Left allows its child to overflow.",
     "Stateful titles, configurations, selection toggles and disabled appearance.",
     "Native text layout: multilingual runs, wrapping, truncation and baselines. Resize to reflow.",
@@ -633,7 +633,7 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     d.inspectorSecondaryVibrancy->contentView()->addSubview(d.wallpaperHeading);
 
     d.wallpaperPicker = std::make_shared<uiui::SegmentedControl>();
-    d.wallpaperPicker->setSegments({{"Circles"}, {"Waves"}, {"Pink"}, {"Mini"}});
+    d.wallpaperPicker->setSegments({{"Circles"}, {"Waves"}, {"Pink"}, {"Purple"}});
     d.wallpaperPicker->setSelectedSegmentIndex(0);
     const std::weak_ptr<GalleryWallpaperView> weakWallpaper = d.wallpaper;
     const std::weak_ptr<uiui::SegmentedControl> weakPicker = d.wallpaperPicker;

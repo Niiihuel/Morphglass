@@ -244,7 +244,7 @@ const std::vector<RoutePickerDemoSample> &routePickerDemoSamples() {
 }
 
 std::string_view routePickerDemoArtist() {
-    return "iPadOS Waves";
+    return "Waves";
 }
 
 std::shared_ptr<const Image> routePickerDemoSymbol() {

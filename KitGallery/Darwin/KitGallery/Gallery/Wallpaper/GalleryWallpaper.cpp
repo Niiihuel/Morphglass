@@ -21,7 +21,7 @@ WallpaperNames namesForWallpaper(GalleryWallpaper wallpaper) {
     switch (wallpaper) {
         case GalleryWallpaper::Waves:
             return {
-                "iPadOS Waves",
+                "Waves",
                 "Wallpapers/WavesLight",
                 "Wallpapers/WavesDark",
                 uiui::Color(0.18f, 0.56f, 0.68f, 1.0f),
@@ -45,7 +45,7 @@ WallpaperNames namesForWallpaper(GalleryWallpaper wallpaper) {
             };
         case GalleryWallpaper::MiniPurple:
             return {
-                "iPad mini",
+                "Purple Folds",
                 "Wallpapers/MiniPurpleLight",
                 "Wallpapers/MiniPurpleDark",
                 uiui::Color(0.32f, 0.16f, 0.42f, 1.0f),
