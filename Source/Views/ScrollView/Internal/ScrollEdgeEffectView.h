@@ -33,6 +33,9 @@ struct ScrollEdgeEffectConfiguration {
     double barHeight = 54;
     // A thin film without a bar (the hard style) blurs its pocket evenly.
     bool ramps = true;
+    // Whether a wide blur fills the pocket. It reaches past the content, so where the effect begins inside a
+    // surface, and not at its edge, it would end in a line.
+    bool fills = true;
     // The scroll view's background, which tints the content; none for a clear background.
     std::optional<ipr::Color> tint;
     bool dark = false;

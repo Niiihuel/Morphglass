@@ -890,8 +890,9 @@ class RoutePickerView final : public View, public ScrollViewDelegate {
         const double textWidth = waveformX - waveformSpacing - textX;
         layoutLine(*title_, textX - marqueeFade, titleCenterY, textWidth + marqueeFade);
         layoutLine(*artist_, textX, artistCenterY, textWidth);
-        // The list starts at the artwork's bottom, so that outputs fade out in the gap below it.
-        const double listY = headerInset + artworkSide;
+        // The list starts a row's spacing above its first output's resting place, so that outputs fade out
+        // clear of the artwork.
+        const double listY = 2 * headerInset + artworkSide - rowSpacing;
         const ipr::Size listSize{size.width, std::max(0.0, size.height - listY)};
         list_->setFrame({0, listY, listSize.width, listSize.height});
         edgeEffect_->setFrame({0, listY, listSize.width, edgeFadeHeight});
@@ -900,10 +901,11 @@ class RoutePickerView final : public View, public ScrollViewDelegate {
         effect.variant = ScrollEdgeEffectVariant::Soft;
         effect.width = listSize.width;
         effect.barHeight = 0;
+        effect.fills = false;
         effect.dark = traits.userInterfaceStyle == UserInterfaceStyle::Dark;
         effect.displayScale = traits.displayScale > 0 ? traits.displayScale : 1;
         edgeEffect_->configure(effect, false);
-        double y = headerInset;
+        double y = rowSpacing;
         for (const auto &row : rows_) {
             row->setFrame({rowInset, y, size.width - 2 * rowInset, rowHeight});
             y += rowHeight + rowSpacing;
@@ -954,7 +956,7 @@ class RoutePickerView final : public View, public ScrollViewDelegate {
         }
         const double above = list_->contentOffset().y;
         const double below = list_->contentSize().height - height - above;
-        const double top = std::clamp(headerInset + above, headerInset, edgeFadeHeight);
+        const double top = std::clamp(rowSpacing + above, rowSpacing, edgeFadeHeight);
         const double bottom = std::clamp(rowInset + below, rowInset, edgeFadeHeight);
         // Over glass the edge effect has no background color to fade the outputs into, so masks fade them.
         // Only the outputs at an edge have one: inside a mask vibrancy misses the glass while the card

@@ -203,9 +203,9 @@ void ScrollEdgeEffectView::applyFilters() {
     const auto &c = configuration_;
     const double height = pocketHeight(c);
     const size_t maskLength = pocketMaskImageLength(c.displayScale);
-    blur_->setFillLightenOpacity(c.dark ? 0.4 : 0.6);
-    blur_->setFillDarkenOpacity(c.dark ? 0.6 : 0.4);
-    blur_->setFillNormalOpacity(c.dark ? 0 : 0.25);
+    blur_->setFillLightenOpacity(!c.fills ? 0 : c.dark ? 0.4 : 0.6);
+    blur_->setFillDarkenOpacity(!c.fills ? 0 : c.dark ? 0.6 : 0.4);
+    blur_->setFillNormalOpacity(!c.fills || c.dark ? 0 : 0.25);
     blur_->setFade(c.variant == ScrollEdgeEffectVariant::Soft);
     keyline_->setContent(nullptr);
     replay_->setContent(nullptr);
