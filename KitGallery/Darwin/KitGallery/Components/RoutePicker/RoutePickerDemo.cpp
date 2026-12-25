@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/RoutePicker/RoutePickerDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "UiUi/Application/Window.h"
 #include "UiUi/Events/EventDispatcher.h"
 #include "UiUi/Events/Timer/Timer.h"
@@ -19,8 +20,8 @@ using namespace uiui;
 namespace {
 constexpr double imageScale = 3;
 
-// An image drawn by a function from a point, in points, to its color. The gallery ships no symbol artwork,
-// so the demo's icons and artwork are drawn here.
+// An image drawn by a function from a point, in points, to its color. The gallery ships no symbols for
+// audio outputs, so the demo's icons are drawn here.
 class DrawnImageSource final : public ipr::ImageSource {
     public:
     using Shader = std::function<ipr::Color(double x, double y)>;
@@ -113,26 +114,11 @@ std::shared_ptr<const Image> televisionIcon() {
     });
 }
 
-// The gallery's Waves wallpaper in small.
-std::shared_ptr<const Image> artwork() {
-    return Image::fromSource(
-        std::make_shared<DrawnImageSource>(
-            ipr::Size{64, 64},
-            [](double x, double y) {
-                double shade = 1;
-                for (const double top : {22.0, 34.0, 46.0}) {
-                    shade -= y > top + 5 * std::sin(x / 9 + top) ? 0.18 : 0;
-                }
-                return ipr::Color{
-                    static_cast<float>(0.36 * shade),
-                    static_cast<float>(0.78 * shade),
-                    static_cast<float>(0.90 * shade),
-                    1
-                };
-            }
-        ),
-        imageScale
-    );
+// The photograph of the page's card.
+std::shared_ptr<const Image> artwork(const TraitCollection &traits) {
+    const auto bundle = galleryResourceBundle();
+    const bool dark = traits.userInterfaceStyle == UserInterfaceStyle::Dark;
+    return bundle ? Image::named(dark ? "Wallpapers/WavesDark" : "Wallpapers/WavesLight", *bundle) : nullptr;
 }
 
 std::vector<AudioRoute> demoRoutes(size_t count) {
@@ -265,7 +251,6 @@ std::shared_ptr<const Image> routePickerDemoSymbol() {
 std::shared_ptr<RoutePickerController>
 makeDemoRoutePicker(const RoutePickerDemoSample &sample, std::function<void(const AudioRoute &)> changed) {
     const auto picker = RoutePickerController::create(demoRoutes(sample.outputs));
-    picker->setNowPlaying(artwork(), sample.song, std::string(routePickerDemoArtist()));
     const std::weak_ptr<RoutePickerController> weak = picker;
     const auto report = [weak, changed = std::move(changed)](size_t index) {
         if (const auto picker = weak.lock()) {
@@ -294,6 +279,9 @@ bool presentDemoRoutePicker(
     if (root->presentedViewController() || root->isTransitioning()) {
         return false;
     }
+    picker->setNowPlaying(
+        artwork(presenter->view()->traitCollection()), sample.song, std::string(routePickerDemoArtist())
+    );
     picker->setSourceView(source);
     presenter->present(picker, true);
     if (sample.changes) {

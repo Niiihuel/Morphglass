@@ -57,7 +57,8 @@ class RoutePickerController final : public ViewController {
     // Whether the waveform beside the title moves.
     void setPlaying(bool playing);
 
-    // The button that opens the picker: the card centers on it horizontally, within the container's margins.
+    // The button that opens the picker: the card centers on it horizontally, within the container's margins,
+    // where the width is compact. Where it is regular the card is in the middle of the container.
     void setSourceView(const std::shared_ptr<View> &view) {
         sourceView_ = view;
     }

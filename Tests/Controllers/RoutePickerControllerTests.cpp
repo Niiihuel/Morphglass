@@ -117,6 +117,33 @@ void transitions() {
     require(view->alpha() == 1 && near(view->transform().m11, 1), "The card must open again");
 }
 
+// A wide window shows the card in its middle, wherever the button is, and it still comes from outside.
+void wideWindow() {
+    Fixture f;
+    f.advance(1);
+    f.picker->dismiss(false);
+    f.advance(0.1);
+    TraitCollection traits;
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Regular;
+    f.scene->setTraitCollection(traits);
+    f.scene->setBounds({0, 0, 1200, 800});
+    f.window->setFrame({0, 0, 1200, 800});
+    const auto button = std::make_shared<View>();
+    button->setFrame({1100, 20, 44, 44});
+    f.root->view()->addSubview(button);
+    f.picker->setSourceView(button);
+    f.root->present(f.picker, true);
+    f.advance(0.02);
+    const auto view = f.picker->view();
+    const auto &transform = view->transform();
+    require(
+        view->center().y + transform.m42 - transform.m22 * 160 > 700,
+        "The card must come from the window's edge"
+    );
+    f.advance(1);
+    require(near(view->center().x, 600) && near(view->center().y, 400), "The card must rest in the middle");
+}
+
 void selectionAndVolume() {
     Fixture f;
     f.advance(1);
@@ -344,6 +371,7 @@ void invalidSelection() {
 int main() {
     try {
         transitions();
+        wideWindow();
         selectionAndVolume();
         changingRoutes();
         routesFromVolumeHandler();

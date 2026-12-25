@@ -1033,7 +1033,8 @@ class RoutePickerBackdropView final : public View {
     std::shared_ptr<ipr::VariableBlurFilter> blur_ = std::make_shared<ipr::VariableBlurFilter>();
 };
 
-// The card at the bottom of the container's safe area, centered on the source view.
+// The card at the bottom of the container's safe area, centered on the source view; where the width is
+// regular, in the middle of the container.
 class RoutePickerPresentationController final : public PresentationController {
     public:
     using PresentationController::PresentationController;
@@ -1048,9 +1049,17 @@ class RoutePickerPresentationController final : public PresentationController {
         const double left = std::max(minimumMargin, safe.left);
         const double right = std::max(minimumMargin, safe.right);
         const double top = std::max(minimumMargin, safe.top);
-        const double bottom = std::max(minimumMargin, safe.bottom);
+        const double bottom = restingMargin();
         const double width = std::clamp(bounds.width - left - right, 0.0, cardSize.width);
         const double height = std::clamp(bounds.height - top - bottom, 0.0, cardSize.height);
+        if (centersInContainer()) {
+            return {
+                (left + bounds.width - right - width) / 2,
+                (top + bounds.height - bottom - height) / 2,
+                width,
+                height
+            };
+        }
         const double x =
             std::clamp(sourceCenterX() - width / 2, left, std::max(left, bounds.width - right - width));
         return {x, bounds.height - bottom - height, width, height};
@@ -1111,16 +1120,31 @@ class RoutePickerPresentationController final : public PresentationController {
         apply(ipr::Transform3D::scale(scale, scale), alpha, contentBlur, blurOpacity);
     }
 
-    // Scales the card around the source's center line, below the card.
+    // Scales the card around the source's center line, below the container.
     void applyRise(double scale, double blurOpacity) {
         const auto view = presentedView();
-        const double anchorX = view && containerView() ? sourceCenterX() - view->center().x : 0;
-        const double anchorY = view ? view->bounds().size.height / 2 + anchorDistance : 0;
+        const auto container = containerView();
+        const double anchorX =
+            view && container && !centersInContainer() ? sourceCenterX() - view->center().x : 0;
+        const double anchorY = view && container ? container->bounds().size.height - view->center().y -
+                                                       restingMargin() + anchorDistance
+                                                 : 0;
         const auto offset = ipr::Transform3D::translation(anchorX * (1 - scale), anchorY * (1 - scale));
         apply(ipr::Transform3D::scale(scale, scale).concatenated(offset), 1, 0, blurOpacity);
     }
 
     private:
+    bool centersInContainer() const {
+        const auto container = containerView();
+        return container &&
+               container->traitCollection().horizontalSizeClass == UserInterfaceSizeClass::Regular;
+    }
+
+    // Between the card at the bottom and the container's edge.
+    double restingMargin() const {
+        return std::max(minimumMargin, containerView()->safeAreaInsets().bottom);
+    }
+
     void apply(const ipr::Transform3D &transform, double alpha, double contentBlur, double blurOpacity) {
         const auto view = std::dynamic_pointer_cast<RoutePickerView>(presentedView());
         if (!view) {

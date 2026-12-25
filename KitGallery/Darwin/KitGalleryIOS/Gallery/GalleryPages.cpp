@@ -1399,7 +1399,8 @@ class RoutePickerHeroCard final : public uiui::View {
         const double textWidth = std::max(0.0, platterWidth - 18 - 68);
         song_->setFrame({18, 16, textWidth, 24});
         artist_->setFrame({18, 41, textWidth, 18});
-        button_->setFrame({platterWidth - 60, 16, 44, 44});
+        // The icon, half as wide as the button, ends as far from the edge as the text begins.
+        button_->setFrame({platterWidth - 51, 16, 44, 44});
     }
 
     private:
@@ -1443,7 +1444,7 @@ std::shared_ptr<ViewController> routePickerPage(std::string title) {
             presentDemoRoutePicker(presenter->lock(), sample, picker);
         }));
     }
-    sections.front().footer = "The picker centers on the button that presents it.";
+    sections.front().footer = "On a phone the picker opens over the button that presents it, and in a wide window in the middle.";
     sections.back().footer =
         "Drag the selected output to change its volume. In the changing list an output joins or "
         "leaves two seconds after the picker opens, also during a drag.";
