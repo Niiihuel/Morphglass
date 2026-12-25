@@ -18,6 +18,7 @@
 
 namespace uiui {
 namespace {
+constexpr double macRingAlpha = 0.55;
 constexpr double ringWidth = 3;
 constexpr double scrollMargin = 12;
 // How much two views may share of an axis and still be one after the other.
@@ -189,7 +190,11 @@ class FocusSystem::Ring final : public View {
         );
         // The app's color, which a bar's buttons do not have.
         const auto owner = window();
-        shape_->setStrokeColor((owner ? owner->tintColor() : tintColor()).components(traitCollection()));
+        auto color = (owner ? owner->tintColor() : tintColor()).components(traitCollection());
+        if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac) {
+            color.alpha *= macRingAlpha;
+        }
+        shape_->setStrokeColor(color);
     }
 
     std::shared_ptr<ipr::ShapeLayer> shape_;
@@ -247,6 +252,19 @@ bool FocusSystem::focus(const std::shared_ptr<View> &view) {
 void FocusSystem::removeFocus(const View &view) {
     if (focused_.lock().get() == &view) {
         setFocused(nullptr);
+    }
+}
+
+void FocusSystem::firstResponderDidChange(const std::shared_ptr<View> &view) {
+    if (const auto ring = std::exchange(fieldRing_, nullptr)) {
+        ring->removeFromSuperview();
+    }
+    if (!isTextInput(view) || view->traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac) {
+        return;
+    }
+    if (const auto effect = view->focusEffect()) {
+        fieldRing_ = std::make_shared<Ring>();
+        fieldRing_->show(view, *effect);
     }
 }
 

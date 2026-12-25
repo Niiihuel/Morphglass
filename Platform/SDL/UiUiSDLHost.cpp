@@ -334,8 +334,8 @@ struct SDLHost::State {
         windowScene->setMaximumFramesPerSecond(static_cast<int>(std::lround(rate)));
     }
 
-    // From 700 points wide the scene has the pad idiom and a regular width, and the phone's when narrower, as
-    // in the browser host: UiUi's components choose their compact layouts from the idiom.
+    // From 700 points wide the scene has the Mac's idiom, as in the AppKit host, and a regular width, and the
+    // phone's when narrower: UiUi's components choose their compact layouts from the idiom.
     void updateTraits() {
         TraitCollection traits;
         traits.userInterfaceStyle = appearanceOverride.value_or(
@@ -349,7 +349,7 @@ struct SDLHost::State {
         traits.horizontalSizeClass =
             regularWidth ? UserInterfaceSizeClass::Regular : UserInterfaceSizeClass::Compact;
         traits.verticalSizeClass = UserInterfaceSizeClass::Regular;
-        traits.userInterfaceIdiom = regularWidth ? UserInterfaceIdiom::Pad : UserInterfaceIdiom::Phone;
+        traits.userInterfaceIdiom = regularWidth ? UserInterfaceIdiom::Mac : UserInterfaceIdiom::Phone;
         traits.preferredContentSizeCategory = ContentSizeCategory::Large;
         traits.legibilityWeight = LegibilityWeight::Regular;
         traits.layoutDirection = TraitEnvironmentLayoutDirection::LeftToRight;

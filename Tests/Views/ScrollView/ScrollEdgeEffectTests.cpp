@@ -38,8 +38,6 @@ std::vector<Effect> effects(const ScrollView &scrollView) {
         }
     };
     search(search, *scrollView.outermostLayer());
-    for (auto &effect : found) {
-    }
     return found;
 }
 

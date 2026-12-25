@@ -294,6 +294,7 @@ bool Window::setFirstResponder(const std::shared_ptr<Responder> &responder) {
     if (std::dynamic_pointer_cast<TextInput>(responder)) {
         focusSystem_.focus(nullptr);
     }
+    focusSystem_.firstResponderDidChange(std::dynamic_pointer_cast<View>(responder));
     if (previous) {
         previous->firstResponderStatusDidChange(false);
     }

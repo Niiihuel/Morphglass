@@ -24,6 +24,8 @@ class TextSelection;
 template <class Input> class TextEditMenu;
 } // namespace detail
 
+class ShapeView;
+
 enum class TextFieldBorderStyle { None, RoundedRect };
 
 // When a text field shows an accessory, such as its clear button.
@@ -152,6 +154,9 @@ class TextField : public Control, public TextInput {
         PointerInteraction &interaction, const std::shared_ptr<PointerRegion> &region
     ) override;
 
+    // The ring of a Mac's field while it is edited. A field without a border has none.
+    std::optional<FocusEffect> focusEffect() const override;
+
     void didMoveFromWindow(
         const std::shared_ptr<View> &fromWindow, const std::shared_ptr<View> &toWindow
     ) override;
@@ -214,8 +219,7 @@ class TextField : public Control, public TextInput {
     void selectionDidChange();
 
     std::unique_ptr<detail::TextEditor> editor_;
-    std::shared_ptr<View> borderView_;
-    std::shared_ptr<View> backgroundView_;
+    std::shared_ptr<ShapeView> boxView_;
     // Clips what scrolls within textRect.
     std::shared_ptr<View> clipView_;
     std::vector<std::shared_ptr<View>> selectionBands_;

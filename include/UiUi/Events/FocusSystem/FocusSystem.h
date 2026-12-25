@@ -49,6 +49,9 @@ class FocusSystem {
 
     void setFocused(const std::shared_ptr<View> &view);
 
+    // On the Mac a field shows the ring as long as it takes the keys, however it was reached.
+    void firstResponderDidChange(const std::shared_ptr<View> &view);
+
     // The views that can be focused, in reading order.
     std::vector<std::shared_ptr<View>> candidates() const;
 
@@ -57,5 +60,6 @@ class FocusSystem {
     // Where Tab goes on from without a focused view.
     std::weak_ptr<View> last_;
     std::shared_ptr<Ring> ring_;
+    std::shared_ptr<Ring> fieldRing_;
 };
 } // namespace uiui

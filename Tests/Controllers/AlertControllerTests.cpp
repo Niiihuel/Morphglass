@@ -88,9 +88,61 @@ void fields() {
     f.advance(0.6);
     require(!f.root->presentedViewController() && submitted == 1, "Escape cancels");
 }
+
+const ipr::Layer *layerNamed(const ipr::Layer &layer, std::string_view name) {
+    for (const auto &sublayer : layer.sublayers()) {
+        if (sublayer->name() == name) {
+            return sublayer.get();
+        }
+        if (const auto *found = layerNamed(*sublayer, name)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+// Small, with its default action above the others.
+void mac() {
+    ComponentScene f({1000, 720});
+    TraitCollection traits;
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Mac;
+    f.window->setTraitOverrides(traits);
+    f.advance();
+    auto alert = AlertController::create("New Folder", "Enter a name for this folder.");
+    auto name = alert->addTextField([](const auto &field) { field->setPlaceholder("Folder name"); });
+    int created = 0;
+    auto create = AlertAction::create("Create", AlertAction::Style::Default, [&](auto &) { ++created; });
+    alert->addAction(AlertAction::create("Cancel", AlertAction::Style::Cancel));
+    alert->addAction(AlertAction::create("Other", AlertAction::Style::Default));
+    alert->addAction(create);
+    alert->setPreferredAction(create);
+    f.root->present(alert, false);
+    f.advance();
+    f.advance();
+    const auto card = alert->view();
+    require(near(card->bounds().size.width, 260), "A Mac's alert is narrower");
+    require(near(card->layer()->cornerRadius(), 26), "And less round");
+    require(near(name->bounds().size.height, 24, 1), "Its field is as low as a Mac's");
+    require(name->font().pointSize() == 13, "With the Mac's text");
+    require(name->focusEffect().has_value() && !name->subviews().empty(), "A field has a ring");
+
+    const auto *group = layerNamed(*card->outermostLayer(), "AlertActionGroup");
+    require(group && group->sublayers().size() == 3, "Three actions");
+    for (const auto &action : group->sublayers()) {
+        require(near(action->position().x, 130), "Each action has its own row");
+        require(action->sublayers().back()->bounds().size.height >= 16, "The row has room for its title");
+    }
+    // The first row is the default action's.
+    const double top = card->center().y - card->bounds().size.height / 2 + group->position().y -
+                       group->bounds().size.height / 2;
+    f.tap({card->center().x, top + 16 + 14});
+    f.advance(0.6);
+    require(created == 1, "The default action is on top");
+}
 } // namespace
 
 int main() {
     sheet();
     fields();
+    mac();
 }

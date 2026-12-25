@@ -94,7 +94,7 @@ Left to do:
 - The keyboards of iOS and macOS: their hosts do not look at `WindowScene::textInput` yet, so a field there only takes shortcuts and arrows. Android's works, tried in an emulator but not on a device. Windows shares the SDL host and is not tried.
 - Verify selection handles, magnifier and edit menu on physical touch devices. The shared selection logic has scene tests. SDL and the browser keep a primary mouse press over selectable text as a pointer so dragging selects within a scroll view.
 - Composing with a real input method. The tests send the events one produces, and Chromium's own composition was driven, but none was run on Linux.
-- The rounded field's radius, insets and height are Apple's as remembered, not measured.
+- The rounded field's radius, hairline and height are those in Apple's guidelines for the Mac. Its height of 34 points on a phone is as remembered, and no picture shows the field of an iOS 26 alert.
 - The marks `shortcut:` in `TextEditor.cpp` and `TextField.cpp`: words in scripts without spaces, and bullets for emoji.
 - `Application::openURL` and the system's clipboard, which only the Linux and web hosts provide.
 
@@ -104,7 +104,7 @@ Left to do:
 
 `StackView` uses fitting sizes and five distributions. It responds to changes to arranged views and their visibility. `Toolbar` observes bar items and uses the existing glass effect and menu presentation. `TabBarController` keeps its children alive and forwards appearance to the selected one. `TabBar` now supports badges and title-only items. Buttons support both primary and secondary menus and automatic selection.
 
-Alerts accept text fields. Action sheets use the alert controller with vertically arranged actions. Set the modal presentation style to `Popover` and supply a source view for an anchored sheet. Tapping outside triggers its cancel action. Regular popovers take a preferred size, a source rectangle and allowed arrow directions. The Linux gallery exercises these components. Other platforms still need a new build and interaction pass.
+Alerts accept text fields. Their text is at the leading side, and with the Mac's idiom, which the Linux host has from 700 points wide, they are 260 points wide with stacked actions, the default one first; these sizes were taken from the pictures of Apple's guidelines. A Mac's field shows the focus ring while it is edited. Action sheets use the alert controller with vertically arranged actions. Set the modal presentation style to `Popover` and supply a source view for an anchored sheet. Tapping outside triggers its cancel action. Regular popovers take a preferred size, a source rectangle and allowed arrow directions. The Linux gallery exercises these components. Other platforms still need a new build and interaction pass.
 
 ### Components (stage 7)
 

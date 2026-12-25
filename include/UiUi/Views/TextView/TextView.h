@@ -137,6 +137,10 @@ class TextView : public ScrollView, public TextInput {
     void touchesCancelled(const Touches &touches, const Event &event) override;
     void didMoveFromWindow(const std::shared_ptr<View> &from, const std::shared_ptr<View> &to) override;
 
+    std::optional<FocusEffect> focusEffect() const override {
+        return std::nullopt;
+    }
+
     protected:
     void firstResponderStatusDidChange(bool focused) override;
     void layoutSubviews() override;

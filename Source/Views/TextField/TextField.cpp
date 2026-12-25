@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/TextField/TextField.h"
+#include "UiUi/Views/ShapeView/ShapeView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Source/Text/TextEditing/TextEditMenu.h"
@@ -27,9 +28,22 @@ using Unit = detail::TextEditor::Unit;
 
 constexpr double unlimited = 1000000;
 constexpr double roundedRectHeight = 34;
-constexpr double roundedRectRadius = 5;
 constexpr double roundedRectInset = 7;
 constexpr double roundedRectVerticalInset = 6;
+constexpr double macVerticalInset = 4;
+
+// A quarter of the height, as in the pictures of Apple's guidelines.
+double roundedRectRadius(double height) {
+    return height / 4;
+}
+
+// In the dark it is as what is behind it, which can be glass.
+Color boxColor() {
+    return Color::dynamic([](const TraitCollection &traits) {
+        return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? Color::clear() : Color::white();
+    });
+}
+
 constexpr double caretWidth = 2;
 constexpr double clearButtonSide = 28;
 
@@ -56,8 +70,8 @@ std::u16string singleLine(std::string_view text) {
 } // namespace
 
 TextField::TextField()
-    : editor_(std::make_unique<detail::TextEditor>()), borderView_(std::make_shared<View>()),
-      backgroundView_(std::make_shared<View>()), clipView_(std::make_shared<View>()),
+    : editor_(std::make_unique<detail::TextEditor>()),
+      boxView_(ShapeView::create(Shape::rectangle(), boxColor())), clipView_(std::make_shared<View>()),
       label_(std::make_shared<Label>()), placeholderLabel_(std::make_shared<Label>()),
       caretView_(std::make_shared<View>()), clearButton_(std::make_shared<Button>()) {
     editor_->didUndo = [this] { textDidChange(true); };
@@ -65,12 +79,9 @@ TextField::TextField()
         const auto &lines = layout();
         return !lines || lines->typesetLayout().caretOffsets(0, offset).has_value();
     };
-    for (const auto &view : {borderView_, backgroundView_, clipView_}) {
-        view->setUserInteractionEnabled(false);
-    }
-    borderView_->layer()->setCornerRadius(roundedRectRadius);
-    borderView_->setBackgroundColor(Color::separator());
-    backgroundView_->setBackgroundColor(Color::systemBackground());
+    boxView_->setUserInteractionEnabled(false);
+    clipView_->setUserInteractionEnabled(false);
+    boxView_->setStroke(Color::separator());
     clipView_->setClipsToBounds(true);
     placeholderLabel_->setTextColor(Color::placeholderText());
     caretView_->layer()->setCornerRadius(caretWidth / 2);
@@ -144,10 +155,17 @@ void TextField::setTextAlignment(TextAlignment alignment) {
     setNeedsLayout();
 }
 
+std::optional<FocusEffect> TextField::focusEffect() const {
+    if (borderStyle_ == TextFieldBorderStyle::None) {
+        return std::nullopt;
+    }
+    const auto size = bounds().size;
+    return FocusEffect{{0, 0, size.width, size.height}, roundedRectRadius(size.height)};
+}
+
 void TextField::setBorderStyle(TextFieldBorderStyle style) {
     borderStyle_ = style;
-    borderView_->setHidden(style == TextFieldBorderStyle::None);
-    backgroundView_->setHidden(style == TextFieldBorderStyle::None);
+    boxView_->setHidden(style == TextFieldBorderStyle::None);
     setNeedsLayout();
 }
 
@@ -227,7 +245,9 @@ ipr::Size TextField::sizeThatFits(ipr::Size) const {
     const double trailing = clearButtonMode_ != TextFieldViewMode::Never ? clearButtonSide : roundedRectInset;
     return {
         measured.width + caretWidth + std::max(left, roundedRectInset) + std::max(right, trailing),
-        std::max(roundedRectHeight, line + 2 * roundedRectVerticalInset)
+        traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac
+            ? line + 2 * macVerticalInset
+            : std::max(roundedRectHeight, line + 2 * roundedRectVerticalInset)
     };
 }
 
@@ -537,8 +557,7 @@ void TextField::layoutSubviews() {
     Control::layoutSubviews();
     if (!menuInteraction_) {
         // They need shared ownership, which a constructor does not have.
-        addSubview(borderView_);
-        addSubview(backgroundView_);
+        addSubview(boxView_);
         addSubview(clipView_);
         addSubview(clearButton_);
         menuDelegate_ = std::make_shared<detail::TextEditMenu<TextField>>(
@@ -567,12 +586,9 @@ void TextField::layoutSubviews() {
     const auto size = detail::ViewAnimationState::finalBounds(*this).size;
     const auto area = textRect();
     const double scale = std::max(1.0, traitCollection().displayScale);
-    const double line = 1 / scale;
-    borderView_->setFrame({0, 0, size.width, size.height});
-    backgroundView_->setFrame(
-        {line, line, std::max(0.0, size.width - 2 * line), std::max(0.0, size.height - 2 * line)}
-    );
-    backgroundView_->layer()->setCornerRadius(roundedRectRadius - line);
+    boxView_->setFrame({0, 0, size.width, size.height});
+    boxView_->setShape(Shape::roundedRectangle(roundedRectRadius(size.height)));
+    boxView_->setStrokeStyle({.lineWidth = 1 / scale, .isInside = true});
 
     const bool empty = editor_->text().empty();
     const bool mirrored =
