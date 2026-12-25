@@ -83,6 +83,24 @@ The Linux build links these shared libraries of the system and distributes none 
 
 ---
 
+## KitGallery Wallpapers
+
+- **Location:** `KitGallery/Resources/KitGallery/Wallpapers`, resized and cropped; compiled only into KitGallery
+- **License:** CC0 1.0 Universal (public domain dedication), as recorded on Wikimedia Commons
+
+| File | Photograph | Author |
+| --- | --- | --- |
+| `waves_light.jpg` | [Big ocean surf wave](https://commons.wikimedia.org/wiki/File:Big_ocean_surf_wave_(Unsplash).jpg) | Austin Schmid |
+| `waves_dark.jpg` | [Ocean waves rippling](https://commons.wikimedia.org/wiki/File:Ocean_waves_rippling_(Unsplash).jpg) | Tim Marshall |
+| `coast_light.jpg` | [Na Pali Coast](https://commons.wikimedia.org/w/index.php?curid=62061974) | Christian Joudrey |
+| `coast_dark.jpg` | [Milky Way Big Sur](https://commons.wikimedia.org/w/index.php?curid=61886423) | Robson Hatsukami Morgan |
+| `sunset_light.jpg` | [Sunset in Vancouver](https://commons.wikimedia.org/wiki/File:Sunset_in_Vancouver_(Unsplash).jpg) | Ferdinand Stöhr |
+| `sunset_dark.jpg` | [Purple and pink cloudy sky](https://commons.wikimedia.org/wiki/File:Purple_and_pink_cloudy_sky_(Unsplash).jpg) | Jeremy Bishop |
+| `mountains_light.jpg` | [Open Water During Sunset](https://commons.wikimedia.org/wiki/File:Open_Water_During_Sunset_(Unsplash).jpg) | Ruston Youngblood |
+| `mountains_dark.jpg` | [Purple Milky Way Silverthorne](https://commons.wikimedia.org/w/index.php?curid=61917048) | Nathan Anderson |
+
+---
+
 ## Vector Symbols & Apple SF Symbols Notice
 
 UIKit does not commit, bundle, or extract Apple SF Symbols artwork: its system symbols are Phosphor's outlines, and `UIUI_SYSTEM_SYMBOLS_DIR` replaces them.

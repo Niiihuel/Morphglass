@@ -11,33 +11,33 @@
       "scale": 2
     },
     {
-      "name": "Wallpapers/CirclesBlueLight",
-      "path": "Wallpapers/circles_blue_light.jpg",
+      "name": "Wallpapers/CoastLight",
+      "path": "Wallpapers/coast_light.jpg",
       "scale": 2
     },
     {
-      "name": "Wallpapers/CirclesBlueDark",
-      "path": "Wallpapers/circles_blue_dark.jpg",
+      "name": "Wallpapers/CoastDark",
+      "path": "Wallpapers/coast_dark.jpg",
       "scale": 2
     },
     {
-      "name": "Wallpapers/CirclesPinkLight",
-      "path": "Wallpapers/circles_pink_light.jpg",
+      "name": "Wallpapers/SunsetLight",
+      "path": "Wallpapers/sunset_light.jpg",
       "scale": 2
     },
     {
-      "name": "Wallpapers/CirclesPinkDark",
-      "path": "Wallpapers/circles_pink_dark.jpg",
+      "name": "Wallpapers/SunsetDark",
+      "path": "Wallpapers/sunset_dark.jpg",
       "scale": 2
     },
     {
-      "name": "Wallpapers/MiniPurpleLight",
-      "path": "Wallpapers/mini_purple_light.jpg",
+      "name": "Wallpapers/MountainsLight",
+      "path": "Wallpapers/mountains_light.jpg",
       "scale": 2
     },
     {
-      "name": "Wallpapers/MiniPurpleDark",
-      "path": "Wallpapers/mini_purple_dark.jpg",
+      "name": "Wallpapers/MountainsDark",
+      "path": "Wallpapers/mountains_dark.jpg",
       "scale": 2
     }
   ],

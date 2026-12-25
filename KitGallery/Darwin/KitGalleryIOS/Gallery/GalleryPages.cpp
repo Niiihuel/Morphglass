@@ -255,8 +255,8 @@ class ScrollViewPage final : public ViewController, public ScrollViewDelegate {
 
         constexpr std::array<GalleryWallpaper, 3> wallpapers = {
             GalleryWallpaper::Waves,
-            GalleryWallpaper::CirclesBlue,
-            GalleryWallpaper::CirclesPink,
+            GalleryWallpaper::Coast,
+            GalleryWallpaper::Sunset,
         };
         for (size_t index = 0; index < wallpapers.size(); ++index) {
             auto page = std::make_shared<GalleryWallpaperView>(wallpapers[index]);
@@ -417,7 +417,7 @@ class LiquidLensHeroCard final : public uiui::View {
     public:
     static std::shared_ptr<LiquidLensHeroCard> create() {
         auto card = std::make_shared<LiquidLensHeroCard>();
-        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::CirclesBlue);
+        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
         card->addSubview(card->wallpaper_);
 
         card->glass_ =
@@ -469,7 +469,7 @@ std::vector<GallerySection> liquidLensSections() {
     return {
         {"Refraction Backdrop",
          {GalleryRow::card(LiquidLensHeroCard::create(), 204)},
-         "Sharp overlapping color discs highlight real-time glass refraction and rim highlights."},
+         "The photograph behind the glass shows its real-time refraction and rim highlights."},
     };
 }
 
@@ -568,7 +568,7 @@ class ControlAndFlexView final : public uiui::View {
 };
 
 std::shared_ptr<uiui::View> makeWallpaperImageSample(ipr::ContentGravity gravity) {
-    auto image = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::MiniPurple);
+    auto image = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Mountains);
     image->setContentGravity(gravity);
     image->setBackgroundColor(Color::tertiarySystemFill());
     image->layer()->setCornerRadius(12);
@@ -914,7 +914,7 @@ class ProgressHeroCard final : public uiui::View {
     public:
     static std::shared_ptr<ProgressHeroCard> create() {
         auto card = std::make_shared<ProgressHeroCard>();
-        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::CirclesPink);
+        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Sunset);
         card->addSubview(card->wallpaper_);
 
         card->platter_ = std::make_shared<VisualEffectView>(
@@ -1027,7 +1027,7 @@ class ActivityHeroCard final : public uiui::View {
     public:
     static std::shared_ptr<ActivityHeroCard> create() {
         auto card = std::make_shared<ActivityHeroCard>();
-        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::CirclesBlue);
+        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
         card->addSubview(card->wallpaper_);
 
         card->platter_ = std::make_shared<VisualEffectView>(
@@ -1210,9 +1210,9 @@ class PageControlCarouselCard final : public uiui::View, public ScrollViewDelega
 
         constexpr std::array<GalleryWallpaper, 4> wallpapers = {
             GalleryWallpaper::Waves,
-            GalleryWallpaper::CirclesBlue,
-            GalleryWallpaper::CirclesPink,
-            GalleryWallpaper::MiniPurple,
+            GalleryWallpaper::Coast,
+            GalleryWallpaper::Sunset,
+            GalleryWallpaper::Mountains,
         };
         for (const auto wallpaper : wallpapers) {
             auto slide = std::make_shared<GalleryWallpaperView>(wallpaper);

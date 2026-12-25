@@ -210,7 +210,7 @@ class ProgressStandalonePreview final : public uiui::View {
     public:
     static std::shared_ptr<ProgressStandalonePreview> create() {
         auto view = std::make_shared<ProgressStandalonePreview>();
-        view->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::CirclesPink);
+        view->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Sunset);
         view->addSubview(view->wallpaper_);
 
         view->platter_ = std::make_shared<uiui::VisualEffectView>(
@@ -295,7 +295,7 @@ class ActivityStandalonePreview final : public uiui::View {
     public:
     static std::shared_ptr<ActivityStandalonePreview> create() {
         auto view = std::make_shared<ActivityStandalonePreview>();
-        view->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::CirclesBlue);
+        view->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
         view->addSubview(view->wallpaper_);
 
         view->platter_ = std::make_shared<uiui::VisualEffectView>(
@@ -450,7 +450,7 @@ class PageControlStandalonePreview final : public uiui::View {
     public:
     static std::shared_ptr<PageControlStandalonePreview> create() {
         auto view = std::make_shared<PageControlStandalonePreview>();
-        view->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::MiniPurple);
+        view->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Mountains);
         view->addSubview(view->wallpaper_);
 
         view->prominent_ = std::make_shared<uiui::PageControl>();
@@ -598,7 +598,7 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     auto showcase = std::make_shared<VisualEffectShowcaseView>();
     auto &d = *showcase->impl_;
 
-    d.wallpaper = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::CirclesBlue);
+    d.wallpaper = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
     showcase->addSubview(d.wallpaper);
 
     d.scroll = std::make_shared<uiui::ScrollView>();
@@ -633,7 +633,7 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     d.inspectorSecondaryVibrancy->contentView()->addSubview(d.wallpaperHeading);
 
     d.wallpaperPicker = std::make_shared<uiui::SegmentedControl>();
-    d.wallpaperPicker->setSegments({{"Circles"}, {"Waves"}, {"Pink"}, {"Purple"}});
+    d.wallpaperPicker->setSegments({{"Coast"}, {"Waves"}, {"Sunset"}, {"Mountains"}});
     d.wallpaperPicker->setSelectedSegmentIndex(0);
     const std::weak_ptr<GalleryWallpaperView> weakWallpaper = d.wallpaper;
     const std::weak_ptr<uiui::SegmentedControl> weakPicker = d.wallpaperPicker;
@@ -644,10 +644,10 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
             return;
         }
         constexpr std::array<GalleryWallpaper, 4> choices = {
-            GalleryWallpaper::CirclesBlue,
+            GalleryWallpaper::Coast,
             GalleryWallpaper::Waves,
-            GalleryWallpaper::CirclesPink,
-            GalleryWallpaper::MiniPurple,
+            GalleryWallpaper::Sunset,
+            GalleryWallpaper::Mountains,
         };
         const size_t idx = std::min(*picker->selectedSegmentIndex(), choices.size() - 1);
         wallpaper->setWallpaper(choices[idx]);

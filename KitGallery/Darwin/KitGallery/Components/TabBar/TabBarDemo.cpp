@@ -60,9 +60,9 @@ GalleryWallpaper wallpaperForTab(size_t index) {
         case 0:
             return GalleryWallpaper::Waves;
         case 1:
-            return GalleryWallpaper::CirclesBlue;
+            return GalleryWallpaper::Coast;
         default:
-            return GalleryWallpaper::CirclesPink;
+            return GalleryWallpaper::Sunset;
     }
 }
 } // namespace

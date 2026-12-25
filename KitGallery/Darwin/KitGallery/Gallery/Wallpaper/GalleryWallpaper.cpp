@@ -24,32 +24,32 @@ WallpaperNames namesForWallpaper(GalleryWallpaper wallpaper) {
                 "Waves",
                 "Wallpapers/WavesLight",
                 "Wallpapers/WavesDark",
-                uiui::Color(0.18f, 0.56f, 0.68f, 1.0f),
-                uiui::Color(0.06f, 0.16f, 0.28f, 1.0f),
+                uiui::Color(0.50f, 0.62f, 0.74f, 1.0f),
+                uiui::Color(0.30f, 0.39f, 0.41f, 1.0f),
             };
-        case GalleryWallpaper::CirclesBlue:
+        case GalleryWallpaper::Coast:
             return {
-                "Circles Blue",
-                "Wallpapers/CirclesBlueLight",
-                "Wallpapers/CirclesBlueDark",
-                uiui::Color(0.76f, 0.88f, 0.99f, 1.0f),
-                uiui::Color(0.03f, 0.06f, 0.26f, 1.0f),
+                "Coast",
+                "Wallpapers/CoastLight",
+                "Wallpapers/CoastDark",
+                uiui::Color(0.42f, 0.41f, 0.39f, 1.0f),
+                uiui::Color(0.22f, 0.25f, 0.27f, 1.0f),
             };
-        case GalleryWallpaper::CirclesPink:
+        case GalleryWallpaper::Sunset:
             return {
-                "Circles Pink",
-                "Wallpapers/CirclesPinkLight",
-                "Wallpapers/CirclesPinkDark",
-                uiui::Color(0.96f, 0.78f, 0.86f, 1.0f),
-                uiui::Color(0.24f, 0.05f, 0.16f, 1.0f),
+                "Sunset",
+                "Wallpapers/SunsetLight",
+                "Wallpapers/SunsetDark",
+                uiui::Color(0.69f, 0.52f, 0.62f, 1.0f),
+                uiui::Color(0.52f, 0.24f, 0.45f, 1.0f),
             };
-        case GalleryWallpaper::MiniPurple:
+        case GalleryWallpaper::Mountains:
             return {
-                "Purple Folds",
-                "Wallpapers/MiniPurpleLight",
-                "Wallpapers/MiniPurpleDark",
-                uiui::Color(0.32f, 0.16f, 0.42f, 1.0f),
-                uiui::Color(0.12f, 0.06f, 0.22f, 1.0f),
+                "Mountains",
+                "Wallpapers/MountainsLight",
+                "Wallpapers/MountainsDark",
+                uiui::Color(0.43f, 0.37f, 0.42f, 1.0f),
+                uiui::Color(0.22f, 0.10f, 0.15f, 1.0f),
             };
     }
     return namesForWallpaper(GalleryWallpaper::Waves);

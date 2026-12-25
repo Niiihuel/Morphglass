@@ -27,8 +27,8 @@ class ScrollViewDemo final : public uiui::View {
         scroll_->addSubview(pages_);
         constexpr std::array<GalleryWallpaper, 3> wallpapers = {
             GalleryWallpaper::Waves,
-            GalleryWallpaper::CirclesBlue,
-            GalleryWallpaper::CirclesPink,
+            GalleryWallpaper::Coast,
+            GalleryWallpaper::Sunset,
         };
         for (unsigned i = 0; i < 3; ++i) {
             auto page = std::make_shared<GalleryWallpaperView>(wallpapers[i]);

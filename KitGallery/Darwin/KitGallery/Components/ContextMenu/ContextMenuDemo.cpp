@@ -1539,9 +1539,9 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
     void resetPhotoGrid(bool report = true) {
         photos_ = {
             {1, "Waves", GalleryWallpaper::Waves, true},
-            {2, "Circles Blue", GalleryWallpaper::CirclesBlue, false},
-            {3, "Circles Pink", GalleryWallpaper::CirclesPink, false},
-            {4, "Mini Purple", GalleryWallpaper::MiniPurple, false},
+            {2, "Coast", GalleryWallpaper::Coast, false},
+            {3, "Sunset", GalleryWallpaper::Sunset, false},
+            {4, "Mountains", GalleryWallpaper::Mountains, false},
         };
         nextPhotoId_ = 5;
         clearPhotoSelection(false);
@@ -1554,9 +1554,9 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
     void addPhotoItem() {
         constexpr std::array<GalleryWallpaper, 4> wallpapers{
             GalleryWallpaper::Waves,
-            GalleryWallpaper::CirclesBlue,
-            GalleryWallpaper::CirclesPink,
-            GalleryWallpaper::MiniPurple,
+            GalleryWallpaper::Coast,
+            GalleryWallpaper::Sunset,
+            GalleryWallpaper::Mountains,
         };
         const auto wallpaper = wallpapers[(nextPhotoId_ - 1) % wallpapers.size()];
         photos_.push_back({nextPhotoId_, "Photo " + std::to_string(nextPhotoId_), wallpaper, false});

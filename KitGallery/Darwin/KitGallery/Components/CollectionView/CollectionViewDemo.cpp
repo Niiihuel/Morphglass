@@ -234,9 +234,9 @@ class CollectionViewDemo final : public View, public CollectionViewDelegate {
                     case 0: {
                         constexpr GalleryWallpaper wallpapers[] = {
                             GalleryWallpaper::Waves,
-                            GalleryWallpaper::CirclesBlue,
-                            GalleryWallpaper::CirclesPink,
-                            GalleryWallpaper::MiniPurple,
+                            GalleryWallpaper::Coast,
+                            GalleryWallpaper::Sunset,
+                            GalleryWallpaper::Mountains,
                         };
                         const auto wallpaper = wallpapers[static_cast<size_t>(item) % 4];
                         cell.configureFeatured(

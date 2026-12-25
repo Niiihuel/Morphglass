@@ -154,8 +154,8 @@ function(uiui_add_system_resources target)
 endfunction()
 
 # KitGallery's wallpaper archive, separate from UiUi.resources so non-gallery binaries stay lean.
-# script/resources/make_wallpapers.py draws the wallpapers; when absent, an empty archive is emitted and
-# GalleryWallpaperView falls back to solid colors.
+# When the wallpapers are absent, an empty archive is emitted and GalleryWallpaperView falls back to solid
+# colors.
 set(UIUI_GALLERY_RESOURCES "${CMAKE_CURRENT_BINARY_DIR}/KitGallery.resources")
 set(UIUI_GALLERY_RESOURCE_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/KitGallery/Resources/KitGallery.json")
 uiui_resource_inputs("${UIUI_GALLERY_RESOURCE_MANIFEST}" UIUI_GALLERY_RESOURCE_INPUTS --allow-missing-images)

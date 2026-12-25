@@ -13,7 +13,7 @@ std::shared_ptr<uiui::View> makeFoundationScene(bool images) {
     for (int index = 0; index < 3; ++index) {
         std::shared_ptr<uiui::View> view;
         if (images) {
-            auto imageView = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::MiniPurple);
+            auto imageView = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Mountains);
             imageView->setBackgroundColor(uiui::Color::tertiarySystemFill());
             imageView->layer()->setCornerRadius(12);
             imageView->layer()->setCornerCurve(ipr::CornerCurve::Continuous);

@@ -12,9 +12,9 @@
 
 enum class GalleryWallpaper {
     Waves,
-    CirclesBlue,
-    CirclesPink,
-    MiniPurple,
+    Coast,
+    Sunset,
+    Mountains,
 };
 
 // KitGallery.resources, shipped alongside the gallery application.
