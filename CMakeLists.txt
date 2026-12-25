@@ -266,6 +266,7 @@ add_library(UiUi
     Source/Views/CollectionView/CollectionView.cpp
     Source/Views/ContentUnavailable/ContentUnavailableConfiguration.cpp
     Source/Views/ContentUnavailable/ContentUnavailableView.cpp
+    Source/Animation/MatchedGeometry.cpp
     Source/Views/SplitView/SplitView.cpp
     Source/Controllers/TipPopoverController/TipPopoverController.cpp
     Source/Views/TipView/TipView.cpp
@@ -613,6 +614,7 @@ if(UIUI_BUILD_TESTS)
     uiui_add_component_test(TipView Views/TipView/TipViewTests.cpp)
     uiui_add_component_test(SelfSizing Views/CollectionView/SelfSizingTests.cpp)
     uiui_add_component_test(SplitView Views/SplitView/SplitViewTests.cpp)
+    uiui_add_component_test(MatchedGeometry Animation/MatchedGeometryTests.cpp)
     uiui_add_component_test(ContentUnavailable Views/ContentUnavailable/ContentUnavailableTests.cpp)
     uiui_add_component_test(PopoverPresentation Controllers/PopoverPresentationTests.cpp)
     uiui_add_component_test(AlertController Controllers/AlertControllerTests.cpp)

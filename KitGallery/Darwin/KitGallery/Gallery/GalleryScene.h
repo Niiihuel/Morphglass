@@ -115,6 +115,7 @@ enum class GalleryComponent : size_t {
     Zooming,
     Tips,
     SplitView,
+    MatchedGeometry,
     Count
 };
 

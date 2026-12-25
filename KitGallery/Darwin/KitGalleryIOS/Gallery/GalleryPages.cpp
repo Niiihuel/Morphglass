@@ -46,6 +46,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/Zooming/ZoomingDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/Tips/TipsDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/SplitView/SplitViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/MatchedGeometry/MatchedGeometryDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -1875,6 +1876,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return listPage(std::move(title), tipsDemoSections());
         case Component::SplitView:
             return listPage(std::move(title), splitViewDemoSections());
+        case Component::MatchedGeometry:
+            return listPage(std::move(title), matchedGeometryDemoSections());
         case Component::Count:
             break;
     }
