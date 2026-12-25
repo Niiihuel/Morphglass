@@ -16,6 +16,10 @@ class AnimatedTransitioning;
 class InteractiveTransitioning;
 class TransitionView;
 
+namespace detail {
+class ZoomTransitionAnimator;
+}
+
 // A single transition. All access is confined to the owning UI thread.
 class TransitionContext : public std::enable_shared_from_this<TransitionContext> {
     public:
@@ -96,6 +100,7 @@ class TransitionContext : public std::enable_shared_from_this<TransitionContext>
     friend class TransitionCoordinator;
     friend class NavigationTransitionAnimator;
     friend class NavigationInteractionController;
+    friend class detail::ZoomTransitionAnimator;
 
     TransitionContext() = default;
 

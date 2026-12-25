@@ -10,6 +10,13 @@
 #include <cmath>
 
 namespace uiui {
+bool NavigationInteractionController::canPop(const NavigationController &navigation) {
+    // A controller that zooms is dragged back by its own gesture.
+    const auto top = navigation.topViewController();
+    const auto &zoom = top ? top->preferredTransition() : std::nullopt;
+    return navigation.canBeginInteractivePop() && !(zoom && zoom->sourceView(*top));
+}
+
 NavigationInteractionController::NavigationInteractionController(
     std::weak_ptr<NavigationController> navigation
 )
@@ -51,7 +58,7 @@ void NavigationInteractionController::attach(const std::shared_ptr<View> &view) 
     gesture_->setShouldBegin([weakSelf] {
         auto self = weakSelf.lock();
         auto navigation = self ? self->navigation_.lock() : nullptr;
-        return navigation && navigation->canBeginInteractivePop() &&
+        return navigation && canPop(*navigation) &&
                self->direction_ *
                        self->gesture_->translationInView(self->gesture_->view()).value_or(ipr::Point{}).x >=
                    0;
@@ -64,7 +71,7 @@ void NavigationInteractionController::attach(const std::shared_ptr<View> &view) 
     contentGesture_->setShouldBegin([weakSelf] {
         auto self = weakSelf.lock();
         auto navigation = self ? self->navigation_.lock() : nullptr;
-        return navigation && navigation->canBeginInteractivePop() &&
+        return navigation && canPop(*navigation) &&
                self->direction_ * self->contentGesture_->translationInView(self->contentGesture_->view())
                                       .value_or(ipr::Point{})
                                       .x >=

@@ -34,6 +34,8 @@ class NavigationInteractionController final
     void startInteractiveTransition(const std::shared_ptr<TransitionContext> &context) override;
 
     private:
+    static bool canPop(const NavigationController &navigation);
+
     // The edge and the content pop recognizers' actions.
     void handleEdgePop(NavigationPopGestureRecognizer &gesture);
 

@@ -71,6 +71,14 @@ void ViewController::setContentOverlayInsets(EdgeInsets insets) {
     }
 }
 
+void ViewController::clearContentOverlayInsets() {
+    contentOverlayInsets_ = {};
+    usesContentOverlayInsets_ = false;
+    if (view_) {
+        view_->setEnvironmentNeedsUpdate();
+    }
+}
+
 void ViewController::viewSafeAreaInsetsDidChange() {}
 
 StatusBarStyle ViewController::preferredStatusBarStyle() const {
@@ -499,12 +507,8 @@ void ViewController::removeFromParent() {
 
     parent_.reset();
 
-    contentOverlayInsets_ = {};
-    usesContentOverlayInsets_ = false;
     parentTraitOverrides_ = {};
-    if (view_) {
-        view_->setEnvironmentNeedsUpdate();
-    }
+    clearContentOverlayInsets();
     std::erase(parent->children_, self);
 
     didMoveToParent(nullptr);

@@ -137,6 +137,7 @@ class NavigationController : public ViewController {
     private:
     friend class TabBarController;
     friend class NavigationInteractionController;
+    friend class detail::ZoomInteraction;
     friend class detail::navigationController::LargeTitleScrollObserver;
 
     // MARK: Large titles

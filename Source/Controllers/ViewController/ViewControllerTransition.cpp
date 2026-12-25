@@ -11,6 +11,7 @@
 #include "UiUi/Controllers/Transition/TransitionCoordinator.h"
 #include "Source/Controllers/Transition/Internal/TransitionView.h"
 #include "Source/Controllers/Transition/Internal/DefaultTransitionAnimator.h"
+#include "Source/Controllers/Transition/Internal/ZoomTransitionAnimator.h"
 #include "UiUi/Application/Window.h"
 #include <algorithm>
 #include "Source/Controllers/Transition/Internal/TransitionRequest.h"
@@ -252,6 +253,37 @@ void ViewController::runTransition(
     }
 }
 
+void ViewController::setPreferredTransition(std::optional<ZoomTransition> transition) {
+    if (transition && !transition->sourceView) {
+        throw std::invalid_argument("A zoom needs a way to find the view it grows from");
+    }
+    preferredTransition_ = std::move(transition);
+    if (!preferredTransition_ && zoomInteraction_) {
+        zoomInteraction_->detach();
+        zoomInteraction_.reset();
+    }
+}
+
+std::shared_ptr<AnimatedTransitioning> ViewController::preferredAnimator(bool opens) {
+    const auto source = preferredTransition_ ? preferredTransition_->sourceView(*this) : nullptr;
+    if (!source) {
+        return nullptr;
+    }
+    if (!zoomInteraction_) {
+        zoomInteraction_ = std::make_shared<detail::ZoomInteraction>(
+            std::static_pointer_cast<ViewController>(shared_from_this())
+        );
+    }
+    zoomInteraction_->attach(view());
+    auto animator = std::make_shared<detail::ZoomTransitionAnimator>(*preferredTransition_, source, opens);
+    zoomInteraction_->setAnimator(animator);
+    return animator;
+}
+
+std::shared_ptr<InteractiveTransitioning> ViewController::preferredInteractor() const {
+    return zoomInteraction_ && zoomInteraction_->isStarting() ? zoomInteraction_ : nullptr;
+}
+
 void ViewController::present(
     const std::shared_ptr<ViewController> &controller, bool animated, Completion completion
 ) {
@@ -336,6 +368,9 @@ void ViewController::presentFrom(
                         : nullptr;
     auto interactor =
         delegate && animator ? delegate->interactionControllerForPresentation(animator) : nullptr;
+    if (!animator && (style == PresentationStyle::FullScreen || style == PresentationStyle::OverFullScreen)) {
+        animator = controller->preferredAnimator(true);
+    }
     if (!animator) {
         animator = presentation->preferredAnimationController(true);
     }
@@ -477,6 +512,12 @@ void ViewController::dismiss(bool animated, Completion completion) {
 
     auto animator = delegate ? delegate->animationControllerForDismissedController(dismissed) : nullptr;
     auto interactor = delegate && animator ? delegate->interactionControllerForDismissal(animator) : nullptr;
+    const auto style = dismissed->modalPresentationStyle();
+    if (!animator && chain.size() == 1 &&
+        (style == PresentationStyle::FullScreen || style == PresentationStyle::OverFullScreen)) {
+        animator = dismissed->preferredAnimator(false);
+        interactor = animator ? dismissed->preferredInteractor() : nullptr;
+    }
     if (!animator) {
         animator = presentation->preferredAnimationController(false);
     }

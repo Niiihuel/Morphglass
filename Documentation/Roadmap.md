@@ -126,6 +126,7 @@ Every component has an implementation, a public header, tests and a page of the 
 | `Animation`, `View::animateKeyframes`, `PropertyAnimator`, `KeyframeAnimator` and `PhaseAnimator` | No |
 | `Canvas` with `GraphicsContext`, and `TimelineView` with its schedules | No |
 | `ScrollTransitionInteraction`: views that change as they are scrolled in and out | No |
+| `ZoomTransition`: pages that grow from a view, pushed or full screen, and are dragged back to it | No |
 | `GridView`, `ViewThatFits`, `AsyncImageView`, `MeshGradientView` | No |
 | `EditMenuInteraction`, `ToolTipInteraction`, `FindInteraction` | No |
 | `DragInteraction`, `DropInteraction`: lifted previews, piles, badges, drops from other applications (SDL) | No |

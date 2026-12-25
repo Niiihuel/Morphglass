@@ -725,10 +725,16 @@ void NavigationController::changeStack(
                             ? delegate->animationController(*this, operation, from, to)
                             : nullptr;
         auto interactor = delegate && animator ? delegate->interactionController(*this, animator) : nullptr;
+        const auto &zoomed = operation == TransitionOperation::Push ? to : from;
+        if (animated && !animator) {
+            animator = zoomed->preferredAnimator(operation == TransitionOperation::Push);
+            interactor = animator ? zoomed->preferredInteractor() : nullptr;
+        }
+        const bool zooms = animator && zoomed->preferredTransition();
         if (!animator) {
             animator = std::make_shared<NavigationTransitionAnimator>(shouldReverseLayoutDirection_);
         }
-        if (startingInteractivePop_) {
+        if (startingInteractivePop_ && !zooms) {
             interactor = interaction_;
         }
         transition(from, to, animated, animator, interactor, finish, operation);

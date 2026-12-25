@@ -7,6 +7,7 @@
 
 #include "UiUi/Views/View/View.h"
 #include "UiUi/Controllers/Transition/TransitionTypes.h"
+#include "UiUi/Controllers/Transition/ZoomTransition.h"
 #include "UiUi/Events/KeyCommand/KeyCommand.h"
 #include <functional>
 
@@ -18,6 +19,11 @@ class ScrollView;
 class NavigationController;
 class SplitViewController;
 class TabBarController;
+
+namespace detail {
+class ZoomInteraction;
+class ZoomTransitionAnimator;
+} // namespace detail
 class TransitionContext;
 class TransitionCoordinator;
 class AnimatedTransitioning;
@@ -273,6 +279,15 @@ class ViewController : public Responder {
 
     void setTransitioningDelegate(const std::shared_ptr<TransitioningDelegate> &delegate);
 
+    // How the controller comes and goes when it is pushed in a navigation controller or presented in the full
+    // screen, unless a delegate has another transition. Throws std::invalid_argument without a way to find a
+    // source.
+    void setPreferredTransition(std::optional<ZoomTransition> transition);
+
+    const std::optional<ZoomTransition> &preferredTransition() const {
+        return preferredTransition_;
+    }
+
     std::shared_ptr<TransitioningDelegate> transitioningDelegate() const {
         return delegate_.lock();
     }
@@ -339,8 +354,15 @@ class ViewController : public Responder {
     friend class SplitViewController;
     friend class TabBarController;
     friend class View;
+    friend class detail::ZoomTransitionAnimator;
 
     void updateHierarchyAppearance(bool visible);
+
+    // The transition the controller prefers, or null without a source.
+    std::shared_ptr<AnimatedTransitioning> preferredAnimator(bool opens);
+
+    // The drag that starts that transition, if it does.
+    std::shared_ptr<InteractiveTransitioning> preferredInteractor() const;
 
     // The root view reads its insets and margins again (a container changed what it gives the child).
     void setEnvironmentNeedsUpdate();
@@ -363,6 +385,9 @@ class ViewController : public Responder {
     // Sets the insets a container's bars overlay on the view; the view's safe area replaces its
     // inherited insets with them.
     void setContentOverlayInsets(EdgeInsets insets);
+
+    // The view takes the safe area of where it is again.
+    void clearContentOverlayInsets();
 
     void presentFrom(
         const std::shared_ptr<ViewController> &controller,
@@ -391,6 +416,8 @@ class ViewController : public Responder {
         Completion completion,
         std::function<void()> willBegin = {}
     );
+    std::optional<ZoomTransition> preferredTransition_;
+    std::shared_ptr<detail::ZoomInteraction> zoomInteraction_;
     ScreenEdge extendedEdges_ = ScreenEdge::All;
     bool includesOpaqueBars_ = false;
     EdgeInsets additionalSafeAreaInsets_;
