@@ -22,6 +22,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/ContentUnavailable/ContentUnavailableDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/Popover/PopoverDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/TableView/TableViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/ColorWell/ColorWellDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -1695,6 +1696,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return listPage(std::move(title), searchBarSections());
         case Component::TableView:
             return titled(std::move(title), makeTableViewDemoController());
+        case Component::ColorWell:
+            return listPage(std::move(title), colorWellDemoSections());
         case Component::Count:
             break;
     }

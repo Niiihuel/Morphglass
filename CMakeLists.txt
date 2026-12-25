@@ -266,6 +266,9 @@ add_library(UiUi
     Source/Views/CollectionView/CollectionView.cpp
     Source/Views/ContentUnavailable/ContentUnavailableConfiguration.cpp
     Source/Views/ContentUnavailable/ContentUnavailableView.cpp
+    Source/Views/ColorWell/ColorWell.cpp
+    Source/Controllers/ColorPickerViewController/Internal/ColorViews.cpp
+    Source/Controllers/ColorPickerViewController/ColorPickerViewController.cpp
     Source/Controllers/TableViewController/TableViewController.cpp
     Source/Views/TableView/Internal/IndexView.cpp
     Source/Views/TableView/TableViewCell.cpp
@@ -516,6 +519,7 @@ if(UIUI_BUILD_TESTS)
     uiui_add_component_test(Toolbar Views/Toolbar/ToolbarTests.cpp)
     uiui_add_component_test(DatePicker Views/DatePicker/DatePickerTests.cpp)
     uiui_add_component_test(TableView Views/TableView/TableViewTests.cpp)
+    uiui_add_component_test(ColorWell Views/ColorWell/ColorWellTests.cpp)
     uiui_add_component_test(ContentUnavailable Views/ContentUnavailable/ContentUnavailableTests.cpp)
     uiui_add_component_test(PopoverPresentation Controllers/PopoverPresentationTests.cpp)
     uiui_add_component_test(AlertController Controllers/AlertControllerTests.cpp)

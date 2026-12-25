@@ -79,7 +79,8 @@ const std::array<std::string_view, galleryCatalogSize> names = {
     "Popover",
     "Text View",
     "Search Bar",
-    "Table View"
+    "Table View",
+    "Color Well"
 };
 const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
@@ -120,7 +121,8 @@ const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Content on glass, next to the control it came from.",
     "Edit a note with multiple paragraphs and scroll to the selection.",
     "Filter places and collections, choose a scope and submit a query.",
-    "Rows in sections, edited, moved and indexed"
+    "Rows in sections, edited, moved and indexed",
+    "A color, and the picker it opens"
 };
 
 class GalleryButton : public uiui::Control {

@@ -1,0 +1,240 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "UiUi/Controllers/ColorPickerViewController/ColorPickerViewController.h"
+#include "Source/Controllers/ColorPickerViewController/Internal/ColorViews.h"
+#include "UiUi/Images/Image.h"
+#include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/Label/Label.h"
+#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+#include <algorithm>
+
+namespace uiui {
+using namespace detail::colorPicker;
+
+namespace {
+constexpr double margin = 16;
+constexpr double headerHeight = 60;
+constexpr double closeSide = 30;
+constexpr double modesHeight = 32;
+constexpr double gap = 16;
+constexpr double opacityHeight = 22 + 36;
+constexpr double swatchHeight = 76;
+constexpr double defaultWidth = 375;
+
+double heightForWidth(double width, bool opacity) {
+    const double area = (width - margin * 2) / 12 * 10;
+    return headerHeight + modesHeight + gap + area + gap + (opacity ? opacityHeight + gap : 0) + 1 + gap +
+           swatchHeight + margin;
+}
+} // namespace
+
+ColorPickerViewController::ColorPickerViewController() {
+    setTitle("Colors");
+    setPreferredContentSize({defaultWidth, heightForWidth(defaultWidth, true)});
+}
+
+ColorPickerViewController::~ColorPickerViewController() = default;
+
+void ColorPickerViewController::setSupportsAlpha(bool supports) {
+    if (std::exchange(supportsAlpha_, supports) == supports) {
+        return;
+    }
+    setPreferredContentSize({defaultWidth, heightForWidth(defaultWidth, supports)});
+    setSelectedColor(color_);
+    if (isViewLoaded()) {
+        view()->setNeedsLayout();
+    }
+}
+
+void ColorPickerViewController::setSelectedColor(Color color) {
+    color_ = std::move(color);
+    if (isViewLoaded()) {
+        showColor();
+    }
+}
+
+void ColorPickerViewController::viewDidLoad() {
+    ViewController::viewDidLoad();
+    const auto weak = std::weak_ptr(std::static_pointer_cast<ColorPickerViewController>(shared_from_this()));
+    scroll_ = std::make_shared<ScrollView>();
+    view()->addSubview(scroll_);
+
+    auto title = std::make_shared<Label>();
+    title->setText(this->title());
+    title->setFont(Font::systemFont(17, FontWeight::Semibold));
+    title->setTextAlignment(TextAlignment::Center);
+    title_ = title;
+    scroll_->addSubview(title_);
+
+    auto close = std::make_shared<Button>(ButtonType::System);
+    ButtonConfiguration cross;
+    cross.style = ButtonConfiguration::Style::Gray;
+    cross.image =
+        Image::systemNamed("xmark", ImageSymbolConfiguration::withPointSize(13, ImageSymbolWeight::Semibold));
+    cross.foregroundColor = Color::secondaryLabel();
+    cross.contentInsets = {0, 0, 0, 0};
+    cross.cornerRadius = closeSide / 2;
+    close->setConfiguration(cross);
+    close->addAction(
+        [weak](const std::shared_ptr<Control> &) {
+            if (const auto self = weak.lock()) {
+                self->dismiss();
+            }
+        },
+        ControlEvent::TouchUpInside
+    );
+    close_ = close;
+    scroll_->addSubview(close_);
+
+    modes_ = std::make_shared<SegmentedControl>();
+    modes_->setSegments({{"Grid"}, {"Spectrum"}, {"Sliders"}});
+    modes_->setSelectedSegmentIndex(0);
+    modes_->addAction(
+        [weak](const std::shared_ptr<Control> &) {
+            if (const auto self = weak.lock()) {
+                self->showMode();
+            }
+        },
+        ControlEvent::ValueChanged
+    );
+    scroll_->addSubview(modes_);
+
+    grid_ = makeColorGrid();
+    spectrum_ = makeColorSpectrum();
+    for (const auto &shown : {grid_, spectrum_}) {
+        shown->addAction(
+            [weak](const std::shared_ptr<Control> &sender) {
+                if (const auto self = weak.lock()) {
+                    const auto &area = static_cast<const ColorArea &>(*sender);
+                    auto color = area.color();
+                    color.alpha = self->color_.components(self->traitCollection()).alpha;
+                    self->choose(Color(color), area.isContinuous());
+                }
+            },
+            ControlEvent::ValueChanged
+        );
+        scroll_->addSubview(shown);
+    }
+    sliders_ = SlidersView::create();
+    sliders_->addAction(
+        [weak](const std::shared_ptr<Control> &sender) {
+            if (const auto self = weak.lock()) {
+                const auto &sliders = static_cast<const SlidersView &>(*sender);
+                self->choose(Color(sliders.color()), sliders.isContinuous());
+            }
+        },
+        ControlEvent::ValueChanged
+    );
+    scroll_->addSubview(sliders_);
+
+    auto opacityTitle = std::make_shared<Label>();
+    opacityTitle->setText("OPACITY");
+    opacityTitle->setFont(Font::systemFont(13, FontWeight::Semibold));
+    opacityTitle->setTextColor(Color::secondaryLabel());
+    opacityTitle_ = opacityTitle;
+    scroll_->addSubview(opacityTitle_);
+    opacity_ = ColorSlider::create(100, "%", true);
+    opacity_->addAction(
+        [weak](const std::shared_ptr<Control> &sender) {
+            if (const auto self = weak.lock()) {
+                const auto &slider = static_cast<const ColorSlider &>(*sender);
+                auto color = self->color_.components(self->traitCollection());
+                color.alpha = static_cast<float>(slider.value());
+                self->choose(Color(color), slider.isContinuous());
+            }
+        },
+        ControlEvent::ValueChanged
+    );
+    scroll_->addSubview(opacity_);
+    line_ = std::make_shared<View>();
+    line_->setBackgroundColor(Color::separator());
+    scroll_->addSubview(line_);
+    swatches_ = SwatchView::create();
+    swatches_->addAction(
+        [weak](const std::shared_ptr<Control> &sender) {
+            if (const auto self = weak.lock()) {
+                self->choose(Color(static_cast<const SwatchView &>(*sender).color()), false);
+            }
+        },
+        ControlEvent::ValueChanged
+    );
+    scroll_->addSubview(swatches_);
+    showMode();
+    showColor();
+}
+
+void ColorPickerViewController::showMode() {
+    const size_t mode = modes_->selectedSegmentIndex().value_or(0);
+    grid_->setHidden(mode != 0);
+    spectrum_->setHidden(mode != 1);
+    sliders_->setHidden(mode != 2);
+}
+
+void ColorPickerViewController::showColor() {
+    auto color = color_.components(traitCollection());
+    if (!supportsAlpha_) {
+        color.alpha = 1;
+    }
+    for (const auto &shown : {grid_, spectrum_}) {
+        if (!shown->isTracking()) {
+            shown->setColor(color);
+        }
+    }
+    sliders_->setColor(color);
+    auto clear = color;
+    clear.alpha = 0;
+    auto full = color;
+    full.alpha = 1;
+    opacity_->setValue(color.alpha);
+    opacity_->setColors({clear, full}, color);
+    swatches_->setColor(color);
+}
+
+void ColorPickerViewController::choose(Color color, bool continuously) {
+    setSelectedColor(std::move(color));
+    if (const auto receiver = delegate_.lock()) {
+        receiver->colorPickerViewControllerDidSelectColor(*this, color_, continuously);
+    }
+}
+
+void ColorPickerViewController::viewDidLayoutSubviews() {
+    ViewController::viewDidLayoutSubviews();
+    const auto size = view()->bounds().size;
+    scroll_->setFrame({0, 0, size.width, size.height});
+    // A sheet can be wider than the picker needs.
+    const double width = std::min(size.width, 500.0) - margin * 2;
+    const double left = (size.width - width) / 2;
+    title_->setFrame({left, 0, width, headerHeight});
+    close_->setFrame({left + width - closeSide, (headerHeight - closeSide) / 2, closeSide, closeSide});
+    double y = headerHeight;
+    modes_->setFrame({left, y, width, modesHeight});
+    y += modesHeight + gap;
+    const ipr::Rect area{left, y, width, width / 12 * 10};
+    grid_->setFrame(area);
+    spectrum_->setFrame(area);
+    sliders_->setFrame(area);
+    y += area.size.height + gap;
+    opacityTitle_->setHidden(!supportsAlpha_);
+    opacity_->setHidden(!supportsAlpha_);
+    if (supportsAlpha_) {
+        opacityTitle_->setFrame({left, y, width, 18});
+        opacity_->setFrame({left, y + 22, width, 36});
+        y += opacityHeight + gap;
+    }
+    line_->setFrame({left, y, width, 1 / std::max(1.0, traitCollection().displayScale)});
+    y += 1 + gap;
+    swatches_->setFrame({left, y, width, swatchHeight});
+    scroll_->setContentSize({size.width, y + swatchHeight + margin});
+}
+
+void ColorPickerViewController::viewDidDisappear(bool animated) {
+    ViewController::viewDidDisappear(animated);
+    if (const auto receiver = delegate_.lock(); receiver && isBeingDismissed()) {
+        receiver->colorPickerViewControllerDidFinish(*this);
+    }
+}
+} // namespace uiui

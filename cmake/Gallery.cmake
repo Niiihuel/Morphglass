@@ -21,6 +21,7 @@ set(UIUI_GALLERY_SOURCES
     KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.cpp
     KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.cpp
     KitGallery/Darwin/KitGallery/Components/Button/ButtonDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/ColorWell/ColorWellDemo.cpp
     KitGallery/Darwin/KitGallery/Components/TableView/TableViewDemo.cpp
     KitGallery/Darwin/KitGallery/Components/CollectionView/CollectionViewDemo.cpp
     KitGallery/Darwin/KitGallery/Components/ContextMenu/ContextMenuDemo.cpp
