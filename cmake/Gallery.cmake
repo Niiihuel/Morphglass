@@ -1,5 +1,5 @@
 # Created by niihuel on 2026/12/25.
-# Copyright (c) 2026 ktiays. All rights reserved.
+# Copyright (c) 2026 niihuel. All rights reserved.
 
 # What KitGallery shares between the browser, Android and desktop builds: the split-view gallery with the
 # scenes its pages use, and KitGallery.resources compiled into static storage, which is read in place instead

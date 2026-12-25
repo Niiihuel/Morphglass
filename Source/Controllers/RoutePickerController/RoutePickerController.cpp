@@ -1,6 +1,6 @@
 //
 //  Created by niihuel on 2026/12/24.
-//  Copyright (c) 2026 ktiays. All rights reserved.
+//  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
 #include "UiUi/Controllers/RoutePickerController/RoutePickerController.h"

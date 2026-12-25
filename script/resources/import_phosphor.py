@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Created by niihuel on 2026/12/25.
-# Copyright (c) 2026 ktiays. All rights reserved.
+# Copyright (c) 2026 niihuel. All rights reserved.
 """Writes Resources/Symbols: the system symbols' outlines, drawn by the Phosphor icon set (MIT License).
 
     import_phosphor.py <checkout of https://github.com/phosphor-icons/core> [--output Resources/Symbols]

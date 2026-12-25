@@ -1,5 +1,5 @@
 # Created by niihuel on 2026/12/25.
-# Copyright (c) 2026 ktiays. All rights reserved.
+# Copyright (c) 2026 niihuel. All rights reserved.
 
 # The desktop host for Linux and Windows: UiUi in an SDL 3 window over IPR's Vulkan backend
 # (Documentation/Roadmap.md). It needs SDL 3.4, Vulkan's headers and loader, and glslc.

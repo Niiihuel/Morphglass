@@ -1,5 +1,5 @@
 # Created by niihuel on 2026/12/25.
-# Copyright (c) 2026 ktiays. All rights reserved.
+# Copyright (c) 2026 niihuel. All rights reserved.
 
 # Builds every platform, and runs what a hosted runner can run. Each build fetches IPR with the
 # patches in Patches/IPR.

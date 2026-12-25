@@ -1,6 +1,6 @@
 //
 //  Created by niihuel on 2026/12/25.
-//  Copyright (c) 2026 ktiays. All rights reserved.
+//  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
 #include "Source/Text/TextEditing/TextEditor.h"
