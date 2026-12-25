@@ -2,12 +2,12 @@
   "images": [
     {
       "name": "Wallpapers/WavesLight",
-      "path": "Wallpapers/ipados17_waves_light.jpg",
+      "path": "Wallpapers/waves_light.jpg",
       "scale": 2
     },
     {
       "name": "Wallpapers/WavesDark",
-      "path": "Wallpapers/ipados17_waves_dark.jpg",
+      "path": "Wallpapers/waves_dark.jpg",
       "scale": 2
     },
     {
