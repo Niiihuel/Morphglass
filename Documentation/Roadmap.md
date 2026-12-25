@@ -40,7 +40,7 @@ SDL covers what a host needs and would otherwise be written twice: Wayland, X11 
 
 Typeset needs shaping, line breaking, bidirectional text, font fallback, hit testing, carets and truncation. Pango has all of it and maps onto `TextLayout` almost one to one; Cairo rasterizes both text and vector paths. They are linked dynamically (Pango is LGPL-2.0-or-later, Cairo LGPL-2.1 or MPL-1.1) and are present on any desktop Linux. HarfBuzz, FreeType, FriBidi and ICU directly would mean writing the paragraph layout by hand.
 
-The browser build already lays out lines over nine functions of the page's canvas (measure, segment, draw). Linux implements those nine with Pango and Cairo and shares everything above them, so both break lines alike and a fix reaches both. What that costs, to be settled with `TextView` (stage 5): a long paragraph is measured again for each line (16,000 characters take about 0.7 s in a debug build), a line of several styles places its runs in logical order even in right-to-left text, and justified text is set flush left. `Font::named` finds no face on Linux or the web.
+The browser build already lays out lines over nine functions of the page's canvas (measure, segment, draw). Linux implements those nine with Pango and Cairo and shares everything above them, so both break lines alike and a fix reaches both. Line breaking now bounds the search by probing progressively longer runs at grapheme boundaries. A 16,000-character paragraph of repeated words at 320 points went from 773 ms to 11 ms locally in a Linux debug build, with identical line breaks. Mixed styles in right-to-left text still place runs in logical order and justified text is set flush left. `Font::named` finds no face on Linux or the web.
 
 The system font is Inter where installed, else Adwaita Sans, which derives from it, else the desktop's UI font. Neither is bundled.
 
@@ -74,10 +74,10 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | 1 | Linux window: SDL3 host, IPR's Vulkan on Linux, pointer, touch, wheel and keys | A scene of controls draws and responds under a Wayland compositor with Vulkan validation clean | Done |
 | 2 | Linux text, images, paths and resources | The whole gallery runs on Linux and the two tests that fail there for lack of text and resources pass | Done |
 | 3 | Windows: the same host, DirectWrite, Direct2D and WIC | The gallery compiles in CI and runs on a Windows machine | Pending |
-| 4 | Text input: `TextField`, clipboard, input methods, focus | Typing, selecting, copying and composing work on Linux and the web, then on Windows, Android and Apple | Done on Linux and the web; what is left is below |
-| 5 | `TextView` and `SearchBar` | Built on stage 4's editing core | Pending |
+| 4 | Text input: `TextField`, clipboard, input methods, focus | Typing, selecting, copying and composing work on Linux and the web, then on Windows, Android and Apple | Done on Linux and the web, tried in Android's emulator; what is left is below |
+| 5 | `TextView` and `SearchBar` | Built on stage 4's editing core | Done on Linux; typing also tried on Android's emulator |
 | 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Pending |
-| 7 | More components, below | One gallery page each | Pending |
+| 7 | More components, below | One gallery page each | In progress |
 | 8 | Performance | Measured before and after on a page of 40 switches | Pending |
 | 9 | Continuous integration | GitHub Actions builds every platform and runs the tests on Linux, Windows and macOS | Written in `.github/workflows/build.yml`; only its Linux job was rehearsed, in a container |
 
@@ -91,16 +91,45 @@ The workflow's Windows job builds only the core, whose text and images do nothin
 
 Left to do:
 
-- The keyboards of Android, iOS and macOS: their hosts do not look at `WindowScene::textInput` yet, so a field there only takes shortcuts and arrows. Windows shares the SDL host and is not tried.
-- Selecting with a finger: handles, the magnifier and the edit menu. A finger places the caret and selects as a mouse does.
-- Undo, which comes with `UndoManager` in stage 7.
+- The keyboards of iOS and macOS: their hosts do not look at `WindowScene::textInput` yet, so a field there only takes shortcuts and arrows. Android's works, tried in an emulator but not on a device. Windows shares the SDL host and is not tried.
+- Verify selection handles, magnifier and edit menu on physical touch devices. The shared selection logic has scene tests. SDL and the browser keep a primary mouse press over selectable text as a pointer so dragging selects within a scroll view.
 - Composing with a real input method. The tests send the events one produces, and Chromium's own composition was driven, but none was run on Linux.
 - The rounded field's radius, insets and height are Apple's as remembered, not measured.
-- The marks `shortcut:` in `TextEditor.cpp` and `TextField.cpp`: words in scripts without spaces, bullets for emoji, and the selection of text that mixes directions.
+- The marks `shortcut:` in `TextEditor.cpp` and `TextField.cpp`: words in scripts without spaces, and bullets for emoji.
+- `Application::openURL` and the system's clipboard, which only the Linux and web hosts provide.
 
-### Components missing from UiUi (stage 7)
+### Text editing and controls (stages 5 and 7)
 
-In order: `EditMenu`, `TabBarController`, `StackView`, `RefreshControl`, `Popover`, `SearchController`, `DatePicker`, `ColorPicker`, `PageViewController`, `UndoManager`, key commands, a focus system, drag and drop. The reduce motion and reduce transparency settings come with stage 6.
+`TextView` shares `TextEditor`, text selection, clipboard commands and the secondary-click menu with `TextField`. Its plain text uses a single Typeset layout for drawing through IPR, hit testing, line movement and visible selection bands. `SearchBar` combines the field with a cancel button and optional scope control.
+
+`StackView` uses fitting sizes and five distributions. It responds to changes to arranged views and their visibility. `Toolbar` observes bar items and uses the existing glass effect and menu presentation. `TabBarController` keeps its children alive and forwards appearance to the selected one. `TabBar` now supports badges and title-only items. Buttons support both primary and secondary menus and automatic selection.
+
+Alerts accept text fields. Action sheets use the alert controller with vertically arranged actions. Set the modal presentation style to `Popover` and supply a source view for an anchored sheet. Tapping outside triggers its cancel action. Regular popovers take a preferred size, a source rectangle and allowed arrow directions. The Linux gallery exercises these components. Other platforms still need a new build and interaction pass.
+
+### Components (stage 7)
+
+Every component has an implementation, a public header, tests and a page of the gallery. They were looked at on Linux, mostly in dark mode. "Measured" means that its numbers come from recordings of Apple's own; the others are from the documentation and from memory until they are compared.
+
+| Done | Measured on iOS 26.2 |
+| --- | --- |
+| `RefreshControl`, `PageViewController`, `ContentUnavailable`, `StackView`, `Toolbar` | No |
+| `CalendarView`, `DatePicker` | Paging, titles and wheels |
+| `TableView`: sections, index, editing, moving, swiping, animated updates, diffable data source | Moving and swiping |
+| Popovers | Opening and closing |
+| `SearchBar`, `SearchController` with tokens, scopes and suggestions | No |
+| `TabBarController`: accessory, minimizing on scroll, search tab, groups and sidebar | No |
+| `ColorPickerViewController`, `ColorWell`, glass buttons, `Gauge`, `DisclosureGroup`, `GroupBox`, `ControlGroup`, `Link`, `PasteControl` | No |
+| `Form`, `Picker`, `LabeledContent`, `HostingConfiguration`, `OutlineView`, `Table`, `InspectorController` | No |
+| `GridView`, `ViewThatFits`, `AsyncImageView`, `MeshGradientView` | No |
+| `EditMenuInteraction`, `ToolTipInteraction`, `FindInteraction` | No |
+| `UndoManager`, `KeyCommand` with the shortcuts of controls, bar items and menus | They have no look but the menu's |
+| `ActivityViewController`, `ShareLink`, `HelpLink`, `NavigationTitleControl`, `RenameButton` | No |
+
+The measurements are those that Meta published with Astryx, and `script/reference` records the rest in the simulator of one of GitHub's Macs. No recording has finished yet.
+
+Left to do: `BarButtonItemGroup`, `FontPickerViewController`, text formatting, drag and drop, large content viewer, the focus system, and what belongs to each system: pickers of images and documents, printing, custom keyboards and web views. The reduce motion and reduce transparency settings come with stage 6.
+
+Known limits: `SearchController` is not placed in a toolbar and its bar does not hide on scroll; `ColorPickerViewController` has no eyedropper; `AsyncImageView` only reads files unless the app gives it a loader; the columns of `Table` do not resize by dragging; `ActivityViewController` offers copying, opening and mail, and not the apps of the system; the tabs of the bar at the top are all as wide.
 
 ### Performance (stage 8)
 
@@ -112,15 +141,17 @@ A switch uses about 33 layers at rest, so 40 switches are about 1,345 layers and
 4. Timers. While only a timer is due, such as a blinking caret's, the SDL host sleeps until it fires (`WindowScene::pendingTimerDate`), which took the gallery from 4 % of a core to under 2 %. The other hosts still update every frame.
 5. High refresh rates. Dragging a segmented control in a window of 2560x1600 pixels on a 120 Hz output, a Release build draws 118 frames per second with an NVIDIA RTX 5060 and 81 with the AMD integrated GPU of the same machine, which is not enough for 120. A Debug build draws 92 and 80, and a display that waits for its refresh shows a late frame at half the rate: judge motion only in Release.
 
-IPR reports two things on Linux that nobody has looked into: `Portal unnamed layer cannot find source` when a menu closes, and on the Pointer page a backdrop filter that draws beyond its input margin. Neither showed in the captures.
+6. While a view animates, its `bounds` and `center` are the ones being drawn and the engine lays it out again in every frame. Views that lay out their subviews by them would move them twice, so they ask `detail::ViewAnimationState` where the animation ends. Laying out once, at the start, would save the work and that trap.
+
+IPR warns about two things on Linux, neither of which is a fault. `Portal unnamed layer cannot find source` comes when a menu closes: the container of its morph is drawn first, before the layers its portals show. The backdrop filter that draws beyond its margin is the lens of the glass, cropped to its shape on purpose.
 
 ## Platforms
 
 | Platform | Host | Compiled | Run |
 | --- | --- | --- | --- |
-| Web, WebGL 2 | UiUi's | Yes | Yes, in Chromium |
-| Web, WebGPU | UiUi's | Yes | Not verified: Chromium without a display loses the device on the development machine, and does so too with a page that only clears its canvas |
-| Android | UiUi's | Yes, arm64 gallery library with our IPR patches | Not tried |
+| Web, WebGL 2 | UiUi's | Yes, on 2026-12-25 with everything but the tab controller's sidebar | Yes, in Chromium |
+| Web, WebGPU | UiUi's | Yes, the same | Yes, in Chromium on Linux with an AMD card. With NVIDIA's the browser loses the device, also with a page that only clears its canvas |
+| Android | UiUi's | Yes, x86_64, the same | In an emulator. Not on a device |
 | Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer and keyboard; the host's test and parts of the gallery also with AMD, and under the address and undefined behavior sanitizers. Also on a physical display under another Wayland compositor, before the text field. The tests also pass in a clean Arch Linux container with Mesa's software driver. Not on X11 or GNOME |
-| Windows | SDL3 | Not tried | Not tried |
-| macOS, iOS | UiUi's | Not tried, needs a Mac | Not tried |
+| Windows | SDL3 | No: its job in Actions failed for the line endings of our patches, fixed since and not tried again | Not tried |
+| macOS, iOS | UiUi's | Not known: its job in Actions was cancelled, as a test hung | Not tried |
