@@ -8,16 +8,16 @@
 #include "Typeset/Color.h"
 #include <cstddef>
 #include <cstdint>
-#include <string>
 #include <vector>
 
 // The browser's text engine as Typeset reaches it: fonts, measurement and drawing through a 2D
 // canvas (OffscreenCanvas), and text segmentation through Intl.Segmenter. Text crosses the bridge as
 // UTF-16. Every function runs on the thread that owns the page, the only thread of the browser build.
+// The Linux build implements the same functions with Pango and Cairo (Platform/Linux/CanvasText.cpp).
 namespace typeset::detail::canvas {
-// A font by its CSS font shorthand (for example `600 17px system-ui`); the same shorthand gives the
+// The system UI font at a size in points, with a CSS weight (100 to 900); the same description gives the
 // same index.
-int fontIndex(const std::string &shorthand);
+int fontIndex(double pointSize, int weight, bool italic);
 
 // Vertical metrics in points (one CSS pixel is one point): the font's ascent and descent from its
 // bounding box, positive, and the ink heights of a capital H and a lowercase x.
@@ -74,8 +74,20 @@ std::vector<uint8_t> finishDrawing(size_t width, size_t height);
 
 // Whether the code point is a strong right-to-left character (Hebrew, Arabic and their presentation
 // forms), for the paragraph direction a natural base direction resolves to.
-bool isRightToLeft(char32_t character);
+inline bool isRightToLeft(char32_t character) {
+    return (character >= 0x0590 && character <= 0x08FF) || (character >= 0xFB1D && character <= 0xFDFF) ||
+           (character >= 0xFE70 && character <= 0xFEFF) || (character >= 0x10800 && character <= 0x10FFF) ||
+           (character >= 0x1E800 && character <= 0x1EFFF);
+}
 
 // Whether the code point is a strong left-to-right letter.
-bool isLeftToRight(char32_t character);
+inline bool isLeftToRight(char32_t character) {
+    if ((character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z')) {
+        return true;
+    }
+    // Letters of the other scripts, short of the punctuation, symbol and emoji blocks.
+    return character >= 0x00C0 && !isRightToLeft(character) &&
+           !(character >= 0x2000 && character <= 0x2BFF) && !(character >= 0x3000 && character <= 0x303F) &&
+           !(character >= 0xFE00 && character <= 0xFE0F) && !(character >= 0x1F000 && character <= 0x1FFFF);
+}
 } // namespace typeset::detail::canvas

@@ -11,7 +11,7 @@
 #include <cmath>
 #include <thread>
 
-// The browser build's typesetter. The canvas measures and draws runs; this file breaks lines and
+// The browser and Linux builds' typesetter. The canvas measures and draws runs; this file breaks lines and
 // stacks them. Lines break greedily at the opportunities the canvas bridge reports (after spaces,
 // around ideographs, after hyphens), and an overlong word breaks between composed characters. Lines
 // are stacked and the last visible line truncated using the shared Typeset layout rules.
@@ -730,14 +730,14 @@ TextLayout::rasterize(Size canvasSize, double scale, Point offset, PixelRect reg
         canvasSize.width,
         canvasSize.height
     );
-    // Only the lines that can reach the region: a line's ascent and descent, with half its height
-    // more for marks and antialiasing.
+    // Only the lines that can reach the region: a line's ascent and descent, with its height more on each
+    // side for stacked marks and antialiasing.
     const double regionTop = static_cast<double>(region.y) / scale;
     const double regionBottom = static_cast<double>(region.y + region.height) / scale;
     for (size_t index = 0; index < storage_->metrics.size(); ++index) {
         const auto &line = storage_->metrics[index];
         const double baseline = offset.y + line.baseline.y;
-        const double pad = (line.ascent + line.descent) / 2;
+        const double pad = line.ascent + line.descent;
         if (baseline + line.descent + pad < regionTop || baseline - line.ascent - pad > regionBottom) {
             continue;
         }

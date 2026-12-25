@@ -38,6 +38,16 @@ elseif(EMSCRIPTEN)
         $<$<NOT:$<CONFIG:Debug>>:-fvisibility=hidden>)
     target_link_options(Typeset PUBLIC -fwasm-exceptions
         $<$<NOT:$<CONFIG:Debug>>:-flto>)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # Pango and Cairo behind the browser build's interface, with its fonts and line layout.
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(PANGOCAIRO REQUIRED IMPORTED_TARGET GLOBAL pangocairo>=1.50)
+    target_sources(Typeset PRIVATE
+        Platform/Web/Font.cpp
+        Platform/Web/TextLayout.cpp
+        Platform/Linux/CanvasText.cpp
+    )
+    target_link_libraries(Typeset PRIVATE PkgConfig::PANGOCAIRO)
 else()
     target_sources(Typeset PRIVATE
         Platform/Unsupported/Font.cpp

@@ -95,7 +95,8 @@ class TextLayout final {
     std::shared_ptr<const Bitmap> rasterize(Size canvasSize, double scale, Point offset = {}) const;
 
     // The pixels of `region` of that canvas: the bitmap `rasterize` draws, cut to the region, for a
-    // canvas of any size (color emoji bitmaps within one level where the region cuts them); only
+    // canvas of any size (color emoji bitmaps within one level where the region cuts them, and any
+    // pixel with Cairo); only
     // the region's pixels are allocated, and only the lines that can reach the region are drawn. Null when
     // the region is empty, reaches outside the canvas pixels, or exceeds the bitmap limits.
     std::shared_ptr<const Bitmap>

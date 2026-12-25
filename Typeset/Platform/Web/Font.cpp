@@ -7,11 +7,11 @@
 #include "Typeset/Platform/Web/WebFont.h"
 #include "Typeset/Source/Validation.h"
 #include <bit>
-#include <cstdio>
+#include <mutex>
 #include <stdexcept>
 #include <unordered_map>
 
-// The browser build's fonts: the page's system UI font family, through the canvas. Named faces are
+// The browser and Linux builds' fonts: the system UI font family, through the canvas. Named faces are
 // not looked up: the browser cannot report synchronously whether a local face exists.
 namespace typeset {
 namespace {
@@ -88,6 +88,8 @@ makeStorage(double pointSize, FontWeight weight, bool italic, std::optional<doub
         leading ? normalizedDoubleBits(*leading) : 0,
     };
     static std::unordered_map<FontStorageKey, std::shared_ptr<const Font::Storage>, FontStorageKeyHash> cache;
+    static std::mutex mutex;
+    const std::lock_guard lock(mutex);
     if (const auto found = cache.find(key); found != cache.end()) {
         return found->second;
     }
@@ -99,18 +101,11 @@ makeStorage(double pointSize, FontWeight weight, bool italic, std::optional<doub
     storage->weight = weight;
     storage->italic = italic;
     storage->leading = leading;
+    storage->canvasFont = detail::canvas::fontIndex(validated, cssWeight(weight), italic);
     cache.emplace(key, storage);
     return storage;
 }
 } // namespace
-
-std::string Font::Storage::shorthand() const {
-    char size[32];
-    std::snprintf(size, sizeof(size), "%.4fpx", pointSize);
-    return std::string(italic ? "italic " : "") + std::to_string(cssWeight(weight)) + " " + size +
-           " system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", "
-           "sans-serif";
-}
 
 Font::Font() : Font(system(17)) {}
 

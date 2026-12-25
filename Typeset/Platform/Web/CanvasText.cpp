@@ -8,8 +8,10 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cstdio>
 #include <cstring>
 #include <optional>
+#include <string>
 #include <unordered_map>
 
 // The JavaScript half keeps its state in `globalThis.typesetCanvas`: the registered fonts, a 1 x 1
@@ -263,8 +265,15 @@ void install() {
 }
 } // namespace
 
-int fontIndex(const std::string &shorthand) {
+int fontIndex(double pointSize, int weight, bool italic) {
     install();
+    // The CSS font shorthand: the system UI family, with the platform font names as fallbacks.
+    char size[32];
+    std::snprintf(size, sizeof(size), "%.4fpx", pointSize);
+    const std::string shorthand =
+        std::string(italic ? "italic " : "") + std::to_string(weight) + " " + size +
+        " system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", "
+        "sans-serif";
     static std::unordered_map<std::string, int> fonts;
     if (const auto found = fonts.find(shorthand); found != fonts.end()) {
         return found->second;
@@ -405,21 +414,5 @@ std::vector<uint8_t> finishDrawing(size_t width, size_t height) {
     std::vector<uint8_t> pixels(width * height * 4);
     typeset_canvas_finish(static_cast<int>(width), static_cast<int>(height), pixels.data());
     return pixels;
-}
-
-bool isRightToLeft(char32_t character) {
-    return (character >= 0x0590 && character <= 0x08FF) || (character >= 0xFB1D && character <= 0xFDFF) ||
-           (character >= 0xFE70 && character <= 0xFEFF) || (character >= 0x10800 && character <= 0x10FFF) ||
-           (character >= 0x1E800 && character <= 0x1EFFF);
-}
-
-bool isLeftToRight(char32_t character) {
-    if ((character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z')) {
-        return true;
-    }
-    // Letters of the other scripts, short of the punctuation, symbol and emoji blocks.
-    return character >= 0x00C0 && !isRightToLeft(character) &&
-           !(character >= 0x2000 && character <= 0x2BFF) && !(character >= 0x3000 && character <= 0x303F) &&
-           !(character >= 0xFE00 && character <= 0xFE0F) && !(character >= 0x1F000 && character <= 0x1FFFF);
 }
 } // namespace typeset::detail::canvas
