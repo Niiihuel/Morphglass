@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: niihuel <231069043+Niiihuel@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 11:00:59 -0300
-Subject: [PATCH 16/51] Draw turned vibrant layers in scenes with portals
+Subject: [PATCH 16/57] Draw turned vibrant layers in scenes with portals
 
 The rule that defers a projection until the pixels beneath it are drawn was written three times,
 and the two copies used in scenes with portals or culled layers left out the layers that read
