@@ -32,6 +32,8 @@ struct OutlineNode {
     std::string badge = {};
     // On the first level, begins a section with this title.
     std::string header = {};
+    // On the first level, with children: the header of a section with them, which are not indented.
+    bool isGroup = false;
 };
 
 // A list of nodes whose children show below them once expanded, by tapping them.

@@ -89,7 +89,7 @@ void AccessoryView::configure() {
         label_ = std::make_shared<Label>();
         label_->setFont(Font::preferredFont(FontTextStyle::Body));
         label_->setAdjustsFontForContentSizeCategory(true);
-        label_->setTextColor(accessory_.tintColor.value_or(Color::secondaryLabel()));
+        label_->setTextColor(color(Color::secondaryLabel()));
         label_->setText(accessory_.text);
         addSubview(label_);
     } else {
@@ -117,6 +117,20 @@ void AccessoryView::setSelected(bool selected) {
     if (std::exchange(selected_, selected) != selected && accessory_.kind() == Kind::Multiselect) {
         updateImage();
     }
+}
+
+void AccessoryView::setEmphasized(bool emphasized) {
+    if (std::exchange(emphasized_, emphasized) == emphasized) {
+        return;
+    }
+    if (label_) {
+        label_->setTextColor(color(Color::secondaryLabel()));
+    }
+    updateImage();
+}
+
+Color AccessoryView::color(const Color &standard) const {
+    return emphasized_ ? Color::white() : accessory_.tintColor.value_or(standard);
 }
 
 void AccessoryView::setExpanded(bool expanded) {
@@ -152,7 +166,7 @@ void AccessoryView::updateImage() {
     image_->setImage(
         Image::systemNamed(name, ImageSymbolConfiguration::withPointSize(size, system->weight, system->scale))
     );
-    image_->setTintColor(accessory_.tintColor.value_or(system->color));
+    image_->setTintColor(color(system->color));
     // The other direction's chevron turns the other way.
     turnImage();
     setNeedsLayout();

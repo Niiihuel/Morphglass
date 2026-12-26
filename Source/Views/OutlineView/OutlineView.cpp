@@ -13,19 +13,28 @@
 
 namespace uiui {
 namespace {
-using Headers = std::vector<std::string>;
+struct Section {
+    std::string header;
+    // Its first row is the header.
+    bool isGroup = false;
+};
+
+using Sections = std::vector<Section>;
 
 // A list whose sections have a header where they are given one.
 class OutlineLayout final : public CollectionViewCompositionalLayout {
     public:
-    OutlineLayout(const CollectionLayoutListConfiguration &configuration, std::shared_ptr<Headers> headers)
-        : CollectionViewCompositionalLayout([configuration, headers = std::move(headers)](
+    OutlineLayout(const CollectionLayoutListConfiguration &configuration, std::shared_ptr<Sections> sections)
+        : CollectionViewCompositionalLayout([configuration, sections = std::move(sections)](
                                                 size_t section, const CollectionLayoutEnvironment &environment
                                             ) {
               auto own = configuration;
-              const bool titled = section < headers->size() && !(*headers)[section].empty();
+              const auto shown = section < sections->size() ? (*sections)[section] : Section{};
+              const bool titled = !shown.header.empty();
               if (titled) {
                   own.headerMode = CollectionLayoutListHeaderMode::Supplementary;
+              } else if (shown.isGroup) {
+                  own.headerMode = CollectionLayoutListHeaderMode::FirstItemInSection;
               }
               // Those of the system with headers, such as the fonts, are tables.
               const bool mac = environment.traitCollection.userInterfaceIdiom == UserInterfaceIdiom::Mac;
@@ -48,8 +57,8 @@ class OutlineView::Content final : public CollectionViewDelegate {
     public:
     using DataSource = CollectionViewDiffableDataSource<int, size_t>;
 
-    Content(OutlineView &owner, std::shared_ptr<Headers> headers)
-        : headers_(std::move(headers)), owner_(owner) {}
+    Content(OutlineView &owner, std::shared_ptr<Sections> sections)
+        : shownSections_(std::move(sections)), owner_(owner) {}
 
     void install(const std::shared_ptr<OutlineView> &view) {
         CollectionView::CellRegistration<CollectionViewListCell, size_t> cells(
@@ -66,10 +75,11 @@ class OutlineView::Content final : public CollectionViewDelegate {
         );
         CollectionView::SupplementaryRegistration<CollectionViewListCell> headers(
             CollectionElementKindSectionHeader,
-            [headers =
-                 headers_](CollectionViewListCell &cell, const std::string &, const IndexPath &indexPath) {
+            [sections = shownSections_](
+                CollectionViewListCell &cell, const std::string &, const IndexPath &indexPath
+            ) {
                 auto content = cell.defaultContentConfiguration();
-                content.text = headers->at(indexPath.section);
+                content.text = sections->at(indexPath.section).header;
                 cell.setContentConfiguration(std::make_shared<ListContentConfiguration>(std::move(content)));
             }
         );
@@ -84,12 +94,14 @@ class OutlineView::Content final : public CollectionViewDelegate {
         nodes_ = std::move(nodes);
         paths_.clear();
         sections_.clear();
-        headers_->clear();
+        shownSections_->clear();
         std::vector<DataSource::SectionSnapshot> snapshots;
         for (size_t index = 0; index < nodes_.size(); ++index) {
-            if (snapshots.empty() || !nodes_[index].header.empty()) {
+            const auto &header = nodes_[index].header;
+            const bool group = isGroup(index);
+            if (snapshots.empty() || !header.empty() || group || shownSections_->back().isGroup) {
                 snapshots.emplace_back();
-                headers_->push_back(nodes_[index].header);
+                shownSections_->push_back({header, group});
             }
             sections_.push_back(static_cast<int>(snapshots.size()) - 1);
             append(snapshots.back(), nodes_[index], {index}, std::nullopt);
@@ -169,26 +181,46 @@ class OutlineView::Content final : public CollectionViewDelegate {
         }
     }
 
-    void didSelectItemAtIndexPath(CollectionView &view, const IndexPath &indexPath) override {
+    // A node with others inside opens and closes, and leaves the selection as it is.
+    bool shouldSelectItemAtIndexPath(CollectionView &, const IndexPath &indexPath) override {
         const auto index = dataSource_->itemIdentifierForIndexPath(indexPath);
-        if (!index) {
-            return;
+        return index && node(paths_[*index]).children.empty();
+    }
+
+    void didSelectItemAtIndexPath(CollectionView &, const IndexPath &indexPath) override {
+        if (const auto index = dataSource_->itemIdentifierForIndexPath(indexPath); index && selected) {
+            selected(Path(paths_[*index]));
         }
-        const auto path = paths_[*index];
-        if (node(path).children.empty()) {
-            if (selected) {
-                selected(path);
-            }
-            return;
+    }
+
+    bool implementsPrimaryAction() const override {
+        return true;
+    }
+
+    std::optional<bool>
+    canPerformPrimaryActionForItemAtIndexPath(CollectionView &view, const IndexPath &indexPath) override {
+        return !shouldSelectItemAtIndexPath(view, indexPath);
+    }
+
+    void performPrimaryActionForItemAtIndexPath(CollectionView &view, const IndexPath &indexPath) override {
+        const auto index = dataSource_->itemIdentifierForIndexPath(indexPath);
+        if (index && !shouldSelectItemAtIndexPath(view, indexPath)) {
+            toggle(Path(paths_[*index]));
         }
-        view.deselectItemAtIndexPath(indexPath, true);
-        toggle(path);
     }
 
     std::function<void(const Path &)> selected;
     std::function<void(const Path &, bool)> toggled;
 
     private:
+    bool isGroup(size_t index) const {
+        return nodes_[index].isGroup && !nodes_[index].children.empty();
+    }
+
+    size_t indentationLevel(const Path &path) const {
+        return path.size() - (path.size() > 1 && isGroup(path.front()) ? 2 : 1);
+    }
+
     void append(
         DataSource::SectionSnapshot &snapshot,
         const OutlineNode &node,
@@ -237,7 +269,7 @@ class OutlineView::Content final : public CollectionViewDelegate {
             content.secondaryText = shown.detail;
         }
         cell.setContentConfiguration(std::make_shared<ListContentConfiguration>(std::move(content)));
-        cell.setIndentationLevel(path.size() - 1);
+        cell.setIndentationLevel(indentationLevel(path));
         cell.setExpanded(shown.isExpanded);
         std::vector<CellAccessory> accessories;
         if (!shown.badge.empty()) {
@@ -250,7 +282,7 @@ class OutlineView::Content final : public CollectionViewDelegate {
             accessories.push_back(CellAccessory::outlineDisclosure([this, path] { toggle(path); }));
         } else if (
             owner_.traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac &&
-            std::ranges::any_of(paths_, [](const auto &other) { return other.size() > 1; })
+            std::ranges::any_of(paths_, [&](const auto &other) { return indentationLevel(other) > 0; })
         ) {
             // Its content is as far as that of those with an arrow.
             accessories.push_back(CellAccessory::outlineDisclosure());
@@ -259,8 +291,8 @@ class OutlineView::Content final : public CollectionViewDelegate {
         cell.setAccessories(std::move(accessories));
     }
 
-    // Of each section, shared with the layout.
-    std::shared_ptr<Headers> headers_;
+    // Shared with the layout.
+    std::shared_ptr<Sections> shownSections_;
     OutlineView &owner_;
     std::vector<OutlineNode> nodes_;
     // Of each node of the first level.
@@ -277,10 +309,10 @@ std::shared_ptr<OutlineView> OutlineView::create(
 ) {
     CollectionLayoutListConfiguration configuration(appearance);
     configuration.backgroundColor = std::move(backgroundColor);
-    const auto headers = std::make_shared<Headers>();
-    auto view = std::make_shared<OutlineView>(std::make_shared<OutlineLayout>(configuration, headers));
+    const auto sections = std::make_shared<Sections>();
+    auto view = std::make_shared<OutlineView>(std::make_shared<OutlineLayout>(configuration, sections));
     view->unrollsRows_ = true;
-    view->outline_ = std::make_shared<Content>(*view, headers);
+    view->outline_ = std::make_shared<Content>(*view, sections);
     view->outline_->install(view);
     view->setDelegate(view->outline_);
     view->setNodes(std::move(nodes));
@@ -292,7 +324,11 @@ OutlineView::~OutlineView() = default;
 void OutlineView::traitCollectionDidChange(const TraitCollection &previous) {
     CollectionView::traitCollectionDidChange(previous);
     if (outline_ && previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom) {
+        const auto selected = indexPathsForSelectedItems();
         reloadData();
+        for (const auto &indexPath : selected) {
+            selectItemAtIndexPath(indexPath, false, CollectionViewScrollPosition::None);
+        }
     }
 }
 

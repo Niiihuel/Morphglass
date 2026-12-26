@@ -55,19 +55,23 @@ bool resolveVisibility(ListSeparatorVisibility visibility, bool automatic) {
 Color defaultBackgroundColor(CollectionLayoutListAppearance appearance) {
     switch (appearance) {
         case Appearance::Plain:
-        case Appearance::SidebarPlain:
             return surfaceColor();
         case Appearance::Grouped:
         case Appearance::InsetGrouped:
             return surfaceColor(true);
-        case Appearance::Sidebar: {
+        case Appearance::Sidebar:
+        case Appearance::SidebarPlain: {
             // A split view's sidebar has a material of its own behind the list.
-            static const Color color = Color::dynamic([](const TraitCollection &traits) {
-                return traits.splitViewControllerContext == SplitViewControllerContext::Primary
-                           ? Color::clear()
-                           : Color::secondarySystemBackground();
-            });
-            return color;
+            const auto elsewhere = [](const Color &color) {
+                return Color::dynamic([color](const TraitCollection &traits) {
+                    return traits.splitViewControllerContext == SplitViewControllerContext::Primary
+                               ? Color::clear()
+                               : color;
+                });
+            };
+            static const Color inset = elsewhere(Color::secondarySystemBackground());
+            static const Color plain = elsewhere(surfaceColor());
+            return appearance == Appearance::Sidebar ? inset : plain;
         }
     }
     return Color::systemBackground();
@@ -277,6 +281,16 @@ void ListLayoutSection::enrichLayoutAttributes(
             } else {
                 list->maskedCorners = CornerMask::All;
             }
+            if (headerItem && appearance == Appearance::SidebarPlain) {
+                // As a header view: from edge to edge, with the space of 8 points below it.
+                auto frame = attributes.frame();
+                frame.origin.x = 0;
+                frame.origin.y -= 8;
+                frame.size.width += boundaryMargins_.leading - cellMargins_.leading +
+                                    boundaryMargins_.trailing - cellMargins_.trailing;
+                attributes.setFrame(frame);
+                list->layoutMargins = boundaryMargins_;
+            }
             break;
         }
         case CollectionElementCategory::SupplementaryView:
@@ -311,19 +325,20 @@ void ListLayoutSection::configureSeparator(
                               ? item == 1
                               : item == 0;
     const bool footer = configuration_.footerMode == CollectionLayoutListFooterMode::Supplementary;
+    const bool closes = !footer && (appearance == Appearance::Plain ||
+                                    (appearance == Appearance::SidebarPlain &&
+                                     configuration_.headerMode != CollectionLayoutListHeaderMode::None));
     // The first section's header, or the end of the section before, takes the place of the separator above.
     const bool opens =
         indexPath.section == 0 && configuration_.headerMode != CollectionLayoutListHeaderMode::Supplementary;
 
     // At rest, rows are separated from each other; a plain list also closes its last row when no footer
-    // follows, and a grouped list draws its edges full width. Plain lists open with an inset top
-    // separator, grouped lists with a full-width one; inset grouped lists and sidebars omit edge
-    // separators.
-    const bool rests =
-        !headerItem &&
-        (bottom
-             ? !last || (isPlain(appearance) && !footer) || appearance == Appearance::Grouped
-             : firstRow && (appearance == Appearance::Grouped || (appearance == Appearance::Plain && opens)));
+    // follows, and in a sidebar only that of a section with a header, and a grouped list draws its edges full
+    // width. Plain lists open with an inset top separator, grouped lists with a full-width one; inset grouped
+    // lists and sidebars omit edge separators.
+    const bool rests = !headerItem && (bottom ? !last || closes || appearance == Appearance::Grouped
+                                              : firstRow && (appearance == Appearance::Grouped ||
+                                                             (appearance == Appearance::Plain && opens)));
     // A row with a highlighted or selected fill hides the separators around it; two adjacent filled rows
     // keep the separator between them. Only rows of the same section count.
     const auto hasFill = [&](size_t row) {

@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/BackgroundConfiguration/Internal/SystemBackgroundView.h"
+#include "Source/Colors/Internal/MaterialFill.h"
 #include <algorithm>
 
 namespace uiui::detail {
@@ -46,7 +47,8 @@ void SystemBackgroundView::updateFill() {
         fill_->setUserInteractionEnabled(false);
         addSubview(fill_);
     }
-    fill_->setBackgroundColor(configuration_.resolvedBackgroundColor(Color::tintColor()));
+    const auto color = configuration_.resolvedBackgroundColor(Color::tintColor());
+    fillWithMaterial(*fill_, color == Color::tintColor() ? tintColor() : color);
 }
 
 void SystemBackgroundView::layoutSubviews() {
@@ -94,6 +96,11 @@ void SystemBackgroundView::layoutSubviews() {
 
 void SystemBackgroundView::traitCollectionDidChange(const TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
+    updateFill();
+}
+
+void SystemBackgroundView::tintColorDidChange() {
+    View::tintColorDidChange();
     updateFill();
 }
 } // namespace uiui::detail

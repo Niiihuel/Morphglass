@@ -139,6 +139,20 @@ void TabBar::setItems(std::vector<TabBarItem> items) {
     bindGesture();
 }
 
+void TabBar::setLeadingView(std::shared_ptr<View> view, double width) {
+    ensureSubviews();
+    const auto previous = std::exchange(leadingView_, std::move(view));
+    leadingWidth_ = leadingView_ ? width : 0;
+    if (previous && previous != leadingView_) {
+        previous->removeFromSuperview();
+    }
+    if (leadingView_) {
+        itemPlatterView_->addSubview(leadingView_);
+    }
+    configured_ = false;
+    setNeedsLayout();
+}
+
 void TabBar::setBadgeValue(size_t index, std::optional<std::string> value) {
     items_.at(index).badgeValue = std::move(value);
     updateBadge(index);
@@ -236,7 +250,10 @@ ipr::Point TabBar::layoutLocation(ipr::Point platterLocation) const {
 
 ipr::Size TabBar::sizeThatFits(ipr::Size available) const {
     if (hasItemWidths()) {
-        return {std::min(std::max(0.0, available.width), itemWidths() + 2 * itemInset), titleRowHeight};
+        return {
+            std::min(std::max(0.0, available.width), leadingWidth() + itemWidths() + 2 * itemInset),
+            titleRowHeight
+        };
     }
     if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone) {
         const double width = superview() ? superview()->bounds().size.width : available.width;
@@ -304,7 +321,7 @@ double TabBar::itemWidth(size_t index) const {
     }
     const double width = expandedPlatterFrame().size.width;
     if (hasItemWidths()) {
-        const double room = std::max(0.0, width - 2 * itemInset);
+        const double room = std::max(0.0, width - 2 * itemInset - leadingWidth());
         return items_[index].width * std::min(1.0, room / itemWidths());
     }
     if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone && items_.size() > 3) {
@@ -327,7 +344,7 @@ double TabBar::itemCenter(size_t index) const {
         reverse ? static_cast<double>(items_.size() - 1 - index) : static_cast<double>(index);
     const auto platter = expandedPlatterFrame();
     if (hasItemWidths()) {
-        double before = itemInset + itemWidth(index) / 2;
+        double before = itemInset + leadingWidth() + itemWidth(index) / 2;
         for (size_t other = 0; other < index; ++other) {
             before += itemWidth(other);
         }
@@ -445,6 +462,14 @@ void TabBar::layoutSubviews() {
         }
     }
     contentView_->layoutItems(frames, minimization);
+    if (leadingView_) {
+        leadingView_->setFrame(
+            {rtl ? rect.size.width - itemInset - leadingWidth() : itemInset,
+             itemInset,
+             leadingWidth(),
+             std::max(0.0, rect.size.height - 2 * itemInset)}
+        );
+    }
     if (!configured_ || layoutBounds_ != expanded) {
         configured_ = true;
         layoutBounds_ = expanded;
@@ -613,8 +638,11 @@ void TabBar::handleSelection(ContinuousSelectionGestureRecognizer &recognizer) {
     // Preserve the contact's relative position within the initially touched item.
     // Moving beyond the row retains the last highlighted item rather than choosing a neighbor.
     const double width = itemWidthAt(point->x);
-    const double minimum = platterFrame().origin.x + width / 2;
-    const double maximum = std::max(minimum, platterFrame().origin.x + platterFrame().size.width - width / 2);
+    const auto platter = platterFrame();
+    const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    const double minimum = platter.origin.x + (rtl ? 0 : leadingWidth()) + width / 2;
+    const double maximum =
+        std::max(minimum, platter.origin.x + platter.size.width - (rtl ? leadingWidth() : 0) - width / 2);
     position_.setTarget(std::clamp(point->x + (0.5 - selectionAnchor_) * width, minimum, maximum));
     setNeedsAnimationUpdate();
     if (state != GestureState::Ended) {

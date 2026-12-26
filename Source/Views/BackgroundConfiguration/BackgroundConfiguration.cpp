@@ -70,9 +70,10 @@ BackgroundConfiguration BackgroundConfiguration::updated(const CellConfiguration
         case Style::ListAccompaniedSidebarCell:
             // A selected sidebar row fills with quaternarySystemFill in a 26-point rounded shape,
             // capped at half the row's height.
-            result.backgroundColor = state.isDesktopDropTarget() ? strong
-                                     : emphasized                ? Color::quaternarySystemFill()
-                                                                 : Color::clear();
+            result.backgroundColor = state.isDesktopDropTarget()         ? strong
+                                     : state.isSelectedInTabletSidebar() ? Color::tintColor()
+                                     : emphasized                        ? Color::quaternarySystemFill()
+                                                                         : Color::clear();
             result.cornerRadius = 26;
             break;
     }

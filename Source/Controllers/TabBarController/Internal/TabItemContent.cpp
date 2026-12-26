@@ -16,6 +16,7 @@ constexpr double titleHeight = 12;
 constexpr double topCellHeight = 36;
 constexpr double topTitleHeight = 20;
 constexpr double topTitleMargin = 16;
+constexpr double topImageMargin = 14;
 constexpr double maximumImageHeight = 30;
 
 struct Canvas {
@@ -103,6 +104,16 @@ itemImage(const std::shared_ptr<const Image> &image, double scale) {
     }
     return {std::move(drawn), size};
 }
+
+// In place of a title, with its size and weight.
+std::shared_ptr<const Image>
+topTabImage(const std::shared_ptr<const Image> &image, bool selected, double scale) {
+    const auto weight = selected ? ImageSymbolWeight::Semibold : ImageSymbolWeight::Medium;
+    return image->withConfiguration(
+        ImageSymbolConfiguration::withPointSize(17, weight, ImageSymbolScale::Medium)
+            .applying(ImageSymbolConfiguration::withDisplayScale(scale))
+    );
+}
 } // namespace
 
 double tabItemImageWidth(const std::shared_ptr<const Image> &image, double displayScale) {
@@ -126,7 +137,11 @@ std::shared_ptr<ipr::ImageContent> tabItemContent(
     return canvas.content();
 }
 
-double topTabItemWidth(const std::string &title, double displayScale) {
+double
+topTabItemWidth(const std::shared_ptr<const Image> &image, const std::string &title, double displayScale) {
+    if (image) {
+        return topTabImage(image, false, displayScale)->size().width + 2 * topImageMargin;
+    }
     TextAttributes style;
     style.font = Font::systemFont(17, FontWeight::Medium);
     const auto layout = StringLayout::create(AttributedString(title, style), {}, {});
@@ -134,10 +149,17 @@ double topTabItemWidth(const std::string &title, double displayScale) {
     return (layout ? std::ceil(layout->size().width * scale) / scale : 0) + 2 * topTitleMargin;
 }
 
-std::shared_ptr<ipr::ImageContent>
-topTabItemContent(const std::string &title, bool selected, double displayScale) {
-    const ipr::Size cell{topTabItemWidth(title, displayScale), topCellHeight};
+std::shared_ptr<ipr::ImageContent> topTabItemContent(
+    const std::shared_ptr<const Image> &image, const std::string &title, bool selected, double displayScale
+) {
+    const ipr::Size cell{topTabItemWidth(image, title, displayScale), topCellHeight};
     auto canvas = Canvas::create(cell, displayScale);
+    if (image) {
+        const auto drawn = topTabImage(image, selected, canvas.scale);
+        const auto size = drawn->size();
+        canvas.draw(*drawn, size, cell.width / 2, (cell.height - size.height) / 2);
+        return canvas.content();
+    }
     const auto font = Font::systemFont(17, selected ? FontWeight::Semibold : FontWeight::Medium);
     canvas.draw(title, font, {cell.width, topTitleHeight}, (cell.height - topTitleHeight) / 2);
     return canvas.content();

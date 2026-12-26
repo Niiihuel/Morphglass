@@ -170,6 +170,7 @@ add_library(UiUi
     Source/Controllers/TabBarController/Tab.cpp
     Source/Controllers/TabBarController/TabBarController.cpp
     Source/Controllers/TabBarController/Internal/MoreController.cpp
+    Source/Controllers/TabBarController/Internal/SidebarMorph.cpp
     Source/Controllers/TabBarController/Internal/TabItemContent.cpp
     Source/Text/CalendarLocale/CalendarLocale.cpp
     Source/Controllers/CollectionViewController/CollectionViewController.cpp
@@ -381,6 +382,7 @@ add_library(UiUi
     Source/VisualEffects/VibrancyEffect.cpp
     Source/VisualEffects/GlassEffect.cpp
     Source/VisualEffects/GlassContainerEffect.cpp
+    Source/Views/VisualEffectView/SidebarMaterial.cpp
     Source/Views/VisualEffectView/VisualEffectView.cpp
     Source/Views/Slider/Slider.cpp
     Source/Views/StackView/StackView.cpp

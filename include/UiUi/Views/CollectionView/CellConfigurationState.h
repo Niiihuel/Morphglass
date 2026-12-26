@@ -34,6 +34,11 @@ struct CellConfigurationState {
                traitCollection.userInterfaceIdiom == UserInterfaceIdiom::Mac;
     }
 
+    // An iPad's sidebar fills the row that is selected with the tint color, with white on it.
+    bool isSelectedInTabletSidebar() const {
+        return isSelected && isInSidebar && traitCollection.userInterfaceIdiom == UserInterfaceIdiom::Pad;
+    }
+
     bool operator==(const CellConfigurationState &) const = default;
 };
 

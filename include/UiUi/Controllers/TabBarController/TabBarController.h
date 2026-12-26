@@ -15,7 +15,8 @@ class VisualEffectView;
 
 namespace detail {
 class MoreController;
-}
+class SidebarMorph;
+} // namespace detail
 class Button;
 class ScrollView;
 class ScrollEdgeElementContainerInteraction;
@@ -115,9 +116,8 @@ class TabBarController : public ViewController, public TabBarDelegate {
 
     void setMode(TabBarControllerMode mode);
 
-    bool isSidebarHidden() const {
-        return sidebarHidden_;
-    }
+    // Until it is set, hidden on a tablet that is taller than it is wide: it covers the page there.
+    bool isSidebarHidden() const;
 
     void setSidebarHidden(bool hidden, bool animated = false);
 
@@ -173,7 +173,15 @@ class TabBarController : public ViewController, public TabBarDelegate {
     // Whether the bar is at the top, with the titles alone: beside a sidebar, and wherever a tablet has room.
     bool showsBarAtTop() const;
 
+    // Whether it covers the page, dimmed, instead of taking its room.
+    bool sidebarOverlaps() const;
+
+    bool dimsForSidebar() const;
+
     void updateSidebar();
+
+    // As the person does.
+    void toggleSidebar();
 
     void chooseFromSidebar(const std::shared_ptr<Tab> &tab);
 
@@ -270,9 +278,11 @@ class TabBarController : public ViewController, public TabBarDelegate {
     bool accessoryInline_ = false;
     bool growsForSearch_ = false;
     TabBarControllerMode mode_ = TabBarControllerMode::TabBar;
-    bool sidebarHidden_ = false;
+    std::optional<bool> sidebarHidden_;
     std::shared_ptr<Sidebar> sidebar_;
-    std::shared_ptr<Button> sidebarButton_;
+    std::shared_ptr<View> sidebarDimming_;
+    // While the bar becomes the sidebar, or the other way round.
+    std::shared_ptr<detail::SidebarMorph> sidebarMorph_;
     TabBarMinimizeBehavior minimizeBehavior_ = TabBarMinimizeBehavior::Automatic;
     bool barHidden_ = false;
     // What the bar's items were made for.

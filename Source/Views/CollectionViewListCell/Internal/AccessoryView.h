@@ -27,6 +27,9 @@ class AccessoryView final : public View {
     // A selection circle is filled while its cell is selected.
     void setSelected(bool selected);
 
+    // White, on a strong color.
+    void setEmphasized(bool emphasized);
+
     // The chevron of an outline turns down while its item is expanded.
     void setExpanded(bool expanded);
 
@@ -42,12 +45,16 @@ class AccessoryView final : public View {
     void performAction();
 
     void updateImage();
+
+    Color color(const Color &standard) const;
+
     // Points the arrow of a row down while the row is open.
     void turnImage();
 
     CellAccessory accessory_;
     bool selected_ = false;
     bool expanded_ = false;
+    bool emphasized_ = false;
     std::shared_ptr<ImageView> image_;
     std::shared_ptr<Label> label_;
 };

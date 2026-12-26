@@ -122,6 +122,40 @@ void unrollsRows() {
     require(near(f.centerOf(trash).y, closed, 0.01), "Closed");
     require(outline->subviews().size() <= children.size(), "And nothing else stays");
 }
+
+// A sidebar's rows as iPadOS 27's, with a group whose arrow is at the end.
+void looksLikeATabletSidebar() {
+    for (const auto appearance :
+         {CollectionLayoutListAppearance::Sidebar, CollectionLayoutListAppearance::SidebarPlain}) {
+        ComponentScene f({834, 1210});
+        f.becomePad();
+        const auto outline = OutlineView::create(
+            {{.title = "Home"},
+             {.title = "Photos"},
+             {.title = "Library", .children = {{.title = "Shared"}}, .isExpanded = true, .isGroup = true}},
+            appearance
+        );
+        f.root->view()->addSubview(outline);
+        outline->setFrame({0, 0, 320, 800});
+        outline->setSelectedNode(OutlineView::Path{0});
+        f.advance(0.5);
+        const auto fill = [&](size_t node) {
+            const auto cell = outline->cellForNode({node});
+            return cell->defaultBackgroundConfiguration()
+                .updated(cell->configurationState())
+                .resolvedBackgroundColor(Color::tintColor());
+        };
+        require(fill(0) == Color::tintColor() && fill(1) != Color::tintColor(), "The chosen row is tinted");
+        require(outline->numberOfSections() == 2, "A group is a section");
+        const auto group = outline->cellForNode({2});
+        const double below = f.centerOf(outline->cellForNode({2, 0})).y;
+        require(below > f.centerOf(group).y, "Its nodes are under its title");
+        f.tap(f.centerOf(group));
+        f.advance(1);
+        require(!outline->node({2}).isExpanded && !outline->cellForNode({2, 0}), "Which closes it");
+        require(fill(0) == Color::tintColor(), "And is not chosen");
+    }
+}
 } // namespace
 
 int main() {
@@ -129,6 +163,7 @@ int main() {
         expandsNodes();
         unrollsRows();
         showsSections();
+        looksLikeATabletSidebar();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

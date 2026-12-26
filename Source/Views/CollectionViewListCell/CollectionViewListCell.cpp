@@ -53,6 +53,12 @@ ListContentConfiguration CollectionViewListCell::defaultContentConfiguration() c
 BackgroundConfiguration CollectionViewListCell::defaultBackgroundConfiguration() const {
     const auto appearance = list_ ? list_->appearance : Appearance::Plain;
     const bool headerOrFooter = list_ && (list_->styledAsHeader || list_->styledAsFooter);
+    const auto idiom = traitCollection().userInterfaceIdiom;
+    // The material of a sidebar shows through its rows.
+    const bool wide = idiom == UserInterfaceIdiom::Pad || idiom == UserInterfaceIdiom::Mac;
+    if (appearance == Appearance::SidebarPlain && wide && !headerOrFooter) {
+        return BackgroundConfiguration::listSidebarCell();
+    }
     switch (appearance) {
         case Appearance::Plain:
         case Appearance::SidebarPlain:
@@ -123,12 +129,13 @@ void CollectionViewListCell::rebuildAccessories() {
 }
 
 void CollectionViewListCell::placeAccessories() {
-    // The Mac has the arrow of an outline before its content.
-    const bool mac = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+    // The Mac has the arrow of an outline before its content, but for the header of a section.
+    const bool before =
+        traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac && !(list_ && list_->styledAsHeader);
     for (auto &slot : slots_) {
         const auto &accessory = slot.view->accessory();
         slot.leading = accessory.placement == CellAccessoryPlacement::Leading ||
-                       (mac && accessory.kind() == CellAccessory::Kind::OutlineDisclosure);
+                       (before && accessory.kind() == CellAccessory::Kind::OutlineDisclosure);
     }
     setNeedsLayout();
 }
@@ -147,12 +154,14 @@ void CollectionViewListCell::updateConfiguration(const CellConfigurationState &s
     }
     for (const auto &slot : slots_) {
         slot.view->setSelected(state.isSelected);
+        slot.view->setEmphasized(state.isSelectedInTabletSidebar());
     }
 }
 
 void CollectionViewListCell::applyLayoutAttributes(const CollectionViewLayoutAttributes &attributes) {
     CollectionViewCell::applyLayoutAttributes(attributes);
     list_ = attributes.listAttributes();
+    placeAccessories();
     if (list_) {
         applyListLayoutMargins();
         // Sidebars indent by 20 points per level; other lists indent by 10.

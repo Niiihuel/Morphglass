@@ -203,6 +203,10 @@ ListContentConfiguration::updated(const CellConfigurationState &state) const {
     if (state.isInSidebar) {
         result->adaptToSidebar();
     }
+    if (state.isSelectedInTabletSidebar()) {
+        result->isEmphasized = true;
+        result->textProperties.font = result->textProperties.font.withWeight(FontWeight::Medium);
+    }
     return result;
 }
 } // namespace uiui

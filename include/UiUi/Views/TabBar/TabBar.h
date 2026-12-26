@@ -145,6 +145,9 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
         return minimization_.value();
     }
 
+    // Within the platter before its items, if these have their own widths, and as high as they are.
+    void setLeadingView(std::shared_ptr<View> view, double width = 0);
+
     void setMinimizationChanged(std::function<void()> callback) {
         minimizationChanged_ = std::move(callback);
     }
@@ -214,6 +217,11 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
     // Of the items with their own widths together, without the margins around them.
     double itemWidths() const;
 
+    // What the leading view takes of the platter.
+    double leadingWidth() const {
+        return hasItemWidths() ? leadingWidth_ : 0;
+    }
+
     // The item platter's frame in the bar without its Flex transform. Item centers, the lens and
     // the selection target are positioned in these layout coordinates.
     ipr::Rect platterFrame() const;
@@ -231,6 +239,8 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
     std::vector<TabBarItem> items_;
     std::vector<std::shared_ptr<Control>> buttons_;
     std::vector<std::shared_ptr<Label>> badges_;
+    std::shared_ptr<View> leadingView_;
+    double leadingWidth_ = 0;
     std::shared_ptr<detail::glass::GlassGroupView> glassGroupView_;
     std::unique_ptr<detail::Subscription> glassTintSubscription_;
     std::shared_ptr<detail::tabBar::ContentView> contentView_;

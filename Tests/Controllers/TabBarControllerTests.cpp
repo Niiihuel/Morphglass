@@ -431,7 +431,7 @@ void showsASidebar() {
     const auto page = tabs->selectedViewController()->view();
     const double left = page->safeAreaInsets().left;
     require(left > 200, "The page is under the sidebar");
-    require(tabs->tabBar()->alpha() < 0.01, "The bar shows along with the sidebar");
+    require(tabs->tabBar()->isHidden(), "The bar shows along with the sidebar");
 
     // The rows are the home, the group's title and its tabs.
     std::vector<ipr::Point> rows;
@@ -461,13 +461,92 @@ void showsASidebar() {
     const auto songs = tabs->selectedViewController()->view();
     require(songs->safeAreaInsets().left < 1, "The page keeps the room of the sidebar");
     require(songs->safeAreaInsets().top >= 44, "The page is under the bar at the top");
-    require(tabs->tabBar()->alpha() > 0.99 && tabs->tabBar()->center().y < 60, "The bar is not at the top");
+    require(!tabs->tabBar()->isHidden() && tabs->tabBar()->center().y < 60, "The bar is not at the top");
 
     traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
     scene.scene->setTraitCollection(traits);
     scene.advance(0.5);
     require(tabs->tabBar()->center().y > 600, "A compact width has no bar at the bottom");
     require(songs->safeAreaInsets().top < 1, "The room of the bar at the top stayed");
+}
+
+std::vector<std::shared_ptr<CollectionViewListCell>> rowsIn(const std::shared_ptr<View> &view) {
+    std::vector<std::shared_ptr<CollectionViewListCell>> rows;
+    for (const auto &subview : view->subviews()) {
+        if (const auto row = std::dynamic_pointer_cast<CollectionViewListCell>(subview);
+            row && !row->isHidden()) {
+            rows.push_back(row);
+        }
+        std::ranges::copy(rowsIn(subview), std::back_inserter(rows));
+    }
+    return rows;
+}
+
+// Taller than wide, a tablet has it over the page, which darkens, and only until a tab is chosen.
+void opensTheSidebarOverThePageOfATablet() {
+    ComponentScene scene({834, 1210});
+    scene.becomePad();
+    const auto library = std::make_shared<TabGroup>(
+        "library",
+        nullptr,
+        "library",
+        std::vector<std::shared_ptr<Tab>>{tabNamed("albums"), tabNamed("songs")}
+    );
+    const auto tabs = std::make_shared<TabBarController>(std::vector<std::shared_ptr<Tab>>{
+        tabNamed("home"), library, std::make_shared<SearchTab>([](Tab &) { return std::make_shared<Page>(); })
+    });
+    tabs->setMode(TabBarControllerMode::TabSidebar);
+    scene.window->setRootViewController(tabs);
+    scene.advance();
+    const auto bar = tabs->tabBar();
+    require(tabs->isSidebarHidden() && !bar->isHidden(), "The sidebar covers the page by itself");
+    const auto page = tabs->selectedViewController()->view();
+    const double before = page->safeAreaInsets().left;
+    const size_t views = tabs->view()->subviews().size();
+
+    // The button before the first tab.
+    const auto first = scene.centerOf(bar->itemViews().front());
+    const ipr::Point button{bar->center().x - bar->bounds().size.width / 2 + 32, first.y};
+    require(button.x < first.x - bar->itemViews().front()->bounds().size.width / 2, "It has no room");
+    scene.tap(button);
+    scene.advance(0.05);
+    require(!tabs->isSidebarHidden(), "The button does not open it");
+    require(tabs->view()->subviews().size() == views + 1, "The bar does not become the sidebar");
+    scene.advance(1.5);
+    require(tabs->view()->subviews().size() == views, "What it moved with stays");
+    require(near(page->safeAreaInsets().left, before), "The page moved, although it is covered");
+    const auto rows = rowsIn(tabs->view());
+    require(rows.size() == 5, "The rows are the tabs, the group and those in it");
+    require(rows.front()->isSelected(), "The selected tab is not marked");
+    std::vector<ipr::Point> places;
+    for (const auto &row : rows) {
+        places.push_back(scene.centerOf(row));
+    }
+    std::ranges::sort(places, {}, &ipr::Point::y);
+    require(near(places[0].y, 32 + 54 + 9 + 22), "The first row is not below the bar of the sidebar");
+    require(
+        near(places[2].y - places[1].y, 54) && near(places[3].y - places[2].y, 44),
+        "The group is not a section after the search"
+    );
+
+    scene.tap(places[4]);
+    scene.advance(1.5);
+    require(tabs->selectedTab()->identifier() == "songs", "The row does not select its tab");
+    require(tabs->isSidebarHidden() && !bar->isHidden(), "The sidebar stays over the tab that was chosen");
+    require(bar->selectedIndex() == 1, "The bar does not have its group selected");
+
+    tabs->setSidebarHidden(false, true);
+    scene.advance(1.5);
+    scene.tap({600, 800});
+    scene.advance(0.1);
+    // Again before it is over.
+    tabs->setSidebarHidden(false, true);
+    scene.advance(1.5);
+    require(!tabs->isSidebarHidden() && bar->isHidden(), "It does not turn back halfway");
+    scene.tap({600, 800});
+    scene.advance(1.5);
+    require(tabs->isSidebarHidden() && !bar->isHidden(), "The darkened page does not close it");
+    require(tabs->view()->subviews().size() == views, "What it moved with stays");
 }
 
 void showsTitlesAtTheTopOfATablet() {
@@ -539,6 +618,7 @@ int main() {
         keepsItsMarginOnAPhone();
         groupsTabs();
         showsASidebar();
+        opensTheSidebarOverThePageOfATablet();
         showsTitlesAtTheTopOfATablet();
         listsTheTabsWithoutRoom();
         insetsPagesAboveTheBar();

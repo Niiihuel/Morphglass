@@ -7,10 +7,14 @@
 #include "Source/Colors/Internal/ControlColors.h"
 #include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
 #include "Source/Controllers/TabBarController/Internal/MoreController.h"
+#include "Source/Controllers/TabBarController/Internal/SidebarMorph.h"
+#include "Source/Views/VisualEffectView/SidebarMaterial.h"
 #include "Source/Controllers/TabBarController/Internal/TabItemContent.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
+#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "UiUi/Controllers/SearchController/SearchController.h"
 #include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/NavigationBar/NavigationBar.h"
 #include "UiUi/Views/NavigationItem/NavigationItem.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Views/SearchBar/SearchBar.h"
@@ -35,6 +39,16 @@ constexpr double searchRowWidth = 420;
 constexpr double sidebarWidth = 270;
 constexpr double sidebarMargin = 10;
 constexpr double sidebarRadius = 28;
+constexpr double tabletSidebarWidth = 280;
+// Its rows are this much farther from the edge of the window than from the page.
+constexpr double tabletSidebarOutset = 4;
+// Between the bar of the sidebar and its first row.
+constexpr double sidebarBarSpacing = 9;
+// Its bar ends before the panel does.
+constexpr double sidebarBarTrailing = 6;
+constexpr double sidebarDimming = 0.2;
+constexpr double sidebarDimmingResponse = 0.25;
+constexpr double sidebarButtonWidth = 56;
 constexpr double topBarHeight = 44;
 // A navigation bar's, which has the bar in its middle.
 constexpr double topRowHeight = 54;
@@ -58,18 +72,20 @@ ipr::Rect mix(const ipr::Rect &from, const ipr::Rect &to, double fraction) {
 }
 } // namespace
 
-// A floating panel with the tabs, those of a group below its title.
+// A panel with the tabs, those of a group below its title.
 class TabBarController::Sidebar final : public View {
     public:
     void install(const std::shared_ptr<TabBarController> &owner) {
-        glass_ = std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
-        glass_->setContinuousCornerRadius(sidebarRadius);
-        addSubview(glass_);
+        content_ = std::make_shared<View>();
+        content_->setClipsToBounds(true);
+        content_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        TraitCollection traits;
+        detail::setSidebarMaterialTraits(traits);
+        content_->setTraitOverrides(traits);
+        addSubview(content_);
         outline_ = OutlineView::create({}, CollectionLayoutListAppearance::Sidebar, Color::clear());
         outline_->setBackgroundColor(Color::clear());
-        outline_->setClipsToBounds(true);
-        outline_->layer()->setCornerRadius(sidebarRadius);
-        outline_->setContentInset({topBarHeight + 16, 0, 16, 0});
+        outline_->setContentInset({topRowHeight + sidebarBarSpacing, 0, sidebarBarSpacing, 0});
         outline_->setSelectionHandler([this, weak = std::weak_ptr(owner)](const OutlineView::Path &path) {
             if (const auto controller = weak.lock()) {
                 controller->chooseFromSidebar(tabAt(path));
@@ -84,7 +100,36 @@ class TabBarController::Sidebar final : public View {
             }
             select(selected_);
         });
-        addSubview(outline_);
+        content_->addSubview(outline_);
+        bar_ = std::make_shared<NavigationBar>();
+        const auto item = std::make_shared<NavigationItem>();
+        bar_->setItems({item});
+        content_->addSubview(bar_);
+        close_ = std::make_shared<BarButtonItem>("", [weak = std::weak_ptr(owner)] {
+            if (const auto controller = weak.lock()) {
+                controller->toggleSidebar();
+            }
+        });
+        item->setRightBarButtonItem(close_);
+        updateIdiom();
+    }
+
+    double cornerRadius() const {
+        return content_->layer()->cornerRadius();
+    }
+
+    void setCornerRadius(double radius) {
+        background_->setContinuousCornerRadius(radius);
+        content_->layer()->setCornerRadius(radius);
+    }
+
+    const std::shared_ptr<View> &content() const {
+        return content_;
+    }
+
+    // Whether it has the material of a sidebar at the edge, and not that of a panel over the page.
+    bool isFlat() const {
+        return flat_;
     }
 
     void setTabs(const std::vector<std::shared_ptr<Tab>> &tabs) {
@@ -110,10 +155,15 @@ class TabBarController::Sidebar final : public View {
                 }
                 // The title of a group is a header.
                 node.image = nullptr;
+                node.isGroup = true;
                 node.isExpanded = !collapsed_.contains(tab->identifier());
             }
-            nodes.push_back(std::move(node));
-            tabs_.push_back(std::move(entry));
+            // The search is with the tabs above the groups.
+            const auto place = std::dynamic_pointer_cast<SearchTab>(tab)
+                                   ? std::ranges::find(nodes, true, &OutlineNode::isGroup) - nodes.begin()
+                                   : static_cast<std::ptrdiff_t>(nodes.size());
+            nodes.insert(nodes.begin() + place, std::move(node));
+            tabs_.insert(tabs_.begin() + place, std::move(entry));
         }
         outline_->setNodes(std::move(nodes));
         select(selected_);
@@ -134,19 +184,52 @@ class TabBarController::Sidebar final : public View {
         outline_->setSelectedNode(path);
     }
 
-    const std::shared_ptr<OutlineView> &outline() const {
-        return outline_;
-    }
-
     protected:
     void layoutSubviews() override {
         View::layoutSubviews();
         const ipr::Rect frame{0, 0, bounds().size.width, bounds().size.height};
-        glass_->setFrame(frame);
-        outline_->setFrame(frame);
+        background_->setFrame(frame);
+        content_->setFrame(frame);
+        const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+        const double leading = flat_ ? tabletSidebarOutset : 0;
+        outline_->setFrame({rtl ? 0 : leading, 0, frame.size.width - leading, frame.size.height});
+        bar_->setFrame(
+            {rtl ? sidebarBarTrailing : 0,
+             safeAreaInsets().top,
+             std::max(0.0, frame.size.width - sidebarBarTrailing),
+             topRowHeight}
+        );
+    }
+
+    void traitCollectionDidChange(const TraitCollection &previous) override {
+        View::traitCollectionDidChange(previous);
+        if (close_ && previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom) {
+            updateIdiom();
+        }
     }
 
     private:
+    void updateIdiom() {
+        const bool pad = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Pad;
+        if (pad) {
+            outline_->setDirectionalLayoutMargins({0, 16, 0, 16});
+        }
+        if (!background_ || pad != flat_) {
+            flat_ = pad;
+            if (const auto previous = std::exchange(background_, nullptr)) {
+                previous->removeFromSuperview();
+            }
+            background_ = pad ? detail::makeSidebarMaterial()
+                              : std::make_shared<VisualEffectView>(
+                                    GlassEffect::effectWithStyle(GlassEffectStyle::Regular)
+                                );
+            background_->setContinuousCornerRadius(cornerRadius());
+            insertSubview(background_, 0);
+            setNeedsLayout();
+        }
+        close_->setImage(Image::systemNamed(pad ? "rectangle.line.horizontal.inset.top" : "sidebar.left"));
+    }
+
     struct Entry {
         std::shared_ptr<Tab> tab;
         std::vector<std::shared_ptr<Tab>> children;
@@ -160,8 +243,12 @@ class TabBarController::Sidebar final : public View {
     std::vector<Entry> tabs_;
     std::unordered_set<std::string> collapsed_;
     std::shared_ptr<Tab> selected_;
-    std::shared_ptr<VisualEffectView> glass_;
+    std::shared_ptr<VisualEffectView> background_;
+    bool flat_ = false;
+    std::shared_ptr<View> content_;
     std::shared_ptr<OutlineView> outline_;
+    std::shared_ptr<NavigationBar> bar_;
+    std::shared_ptr<BarButtonItem> close_;
 };
 
 namespace {
@@ -390,15 +477,16 @@ void TabBarController::updateItems() {
         TabBarItem item;
         item.identifier = tab->identifier();
         item.title = tab->title();
+        const auto alone = std::dynamic_pointer_cast<SearchTab>(tab) ? tab->image() : nullptr;
         const auto draw = [&](bool selected) {
-            return top ? detail::topTabItemContent(tab->title(), selected, scale)
+            return top ? detail::topTabItemContent(alone, tab->title(), selected, scale)
                        : detail::tabItemContent(tab->image(), tab->title(), selected, scale);
         };
         item.content = draw(false);
         item.selectedContent = draw(true);
         item.enabled = tab->isEnabled();
         item.badgeValue = shownBadge(*tab);
-        item.width = top ? detail::topTabItemWidth(tab->title(), scale) : 0;
+        item.width = top ? detail::topTabItemWidth(alone, tab->title(), scale) : 0;
         if (tab->image()) {
             item.minimizedContent = detail::tabItemContent(tab->image(), {}, true, scale);
             item.largeContentImage = tab->image();
@@ -468,19 +556,71 @@ void TabBarController::setMode(TabBarControllerMode mode) {
     }
 }
 
+bool TabBarController::sidebarOverlaps() const {
+    // By the page's, which has the size of the view.
+    const auto size = pageView_ ? pageView_->bounds().size : ipr::Size{};
+    return traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Pad && size.width < size.height;
+}
+
+bool TabBarController::isSidebarHidden() const {
+    return sidebarHidden_.value_or(sidebarOverlaps());
+}
+
+void TabBarController::toggleSidebar() {
+    setSidebarHidden(!isSidebarHidden(), true);
+    if (const auto delegate = delegate_.lock()) {
+        delegate->sidebarVisibilityDidChange(*this);
+    }
+}
+
 void TabBarController::setSidebarHidden(bool hidden, bool animated) {
-    if (hidden == sidebarHidden_) {
-        return;
+    const bool animates = animated && sidebar_ && isViewLoaded() && view()->window();
+    if (animates) {
+        // As it is, before what follows changes it within an animation.
+        view()->layoutIfNeeded();
+        sidebar_->layoutIfNeeded();
+        bar_->layoutIfNeeded();
     }
+    const bool changes = hidden != isSidebarHidden();
     sidebarHidden_ = hidden;
-    if (!isViewLoaded()) {
+    if (!changes || !isViewLoaded()) {
         return;
     }
-    if (animated && view()->window()) {
-        animateBars([this] { layoutBars(); });
-    } else {
+    if (!animates) {
         view()->setNeedsLayout();
+        return;
     }
+    if (!sidebarMorph_) {
+        sidebarMorph_ = std::make_shared<detail::SidebarMorph>();
+        view()->addSubview(sidebarMorph_);
+    }
+    const auto place = [](const View &shown) {
+        const auto size = shown.bounds().size;
+        return ipr::Rect{
+            shown.center().x - size.width / 2, shown.center().y - size.height / 2, size.width, size.height
+        };
+    };
+    const auto weak = std::weak_ptr(std::static_pointer_cast<TabBarController>(shared_from_this()));
+    sidebarMorph_->setFrame(view()->bounds());
+    sidebarMorph_->start(
+        {place(*bar_), topBarHeight / 2, bar_->itemPlatterView()},
+        {place(*sidebar_), sidebar_->cornerRadius(), sidebar_->content(), sidebar_->isFlat()},
+        !hidden,
+        [weak] {
+            if (const auto controller = weak.lock(); controller && controller->sidebarMorph_) {
+                std::exchange(controller->sidebarMorph_, nullptr)->removeFromSuperview();
+                controller->layoutBars();
+            }
+        }
+    );
+    View::animateSpring(sidebarDimmingResponse, 0, 0, 0, {}, [this] {
+        sidebarDimming_->setAlpha(dimsForSidebar() ? 1 : 0);
+    });
+    animateBars([this] { layoutBars(); });
+}
+
+bool TabBarController::dimsForSidebar() const {
+    return sidebar_ && sidebarOverlaps() && !isSidebarHidden();
 }
 
 void TabBarController::updateSidebar() {
@@ -490,32 +630,40 @@ void TabBarController::updateSidebar() {
     if (!adaptsToSidebar()) {
         if (const auto previous = std::exchange(sidebar_, nullptr)) {
             previous->removeFromSuperview();
-            std::exchange(sidebarButton_, nullptr)->removeFromSuperview();
+            std::exchange(sidebarDimming_, nullptr)->removeFromSuperview();
+            bar_->setLeadingView(nullptr);
+        }
+        if (const auto previous = std::exchange(sidebarMorph_, nullptr)) {
+            previous->removeFromSuperview();
         }
         return;
     }
     const auto self = std::static_pointer_cast<TabBarController>(shared_from_this());
     if (!sidebar_) {
+        sidebarDimming_ = std::make_shared<View>();
+        sidebarDimming_->setBackgroundColor(Color::black().withAlphaComponent(sidebarDimming));
+        const auto tap = std::make_shared<TapGestureRecognizer>();
+        tap->addTarget(self, &TabBarController::toggleSidebar);
+        sidebarDimming_->addGestureRecognizer(tap);
+        view()->addSubview(sidebarDimming_);
         sidebar_ = std::make_shared<Sidebar>();
         sidebar_->install(self);
         view()->addSubview(sidebar_);
-        sidebarButton_ = std::make_shared<Button>(ButtonType::System);
-        auto configuration = ButtonConfiguration::glass();
+        const auto open = std::make_shared<Button>(ButtonType::System);
+        ButtonConfiguration configuration;
         configuration.image = Image::systemNamed(
-            "sidebar.left", ImageSymbolConfiguration::withPointSize(17, ImageSymbolWeight::Medium)
+            "sidebar.left",
+            ImageSymbolConfiguration::withPointSize(17, ImageSymbolWeight::Medium, ImageSymbolScale::Medium)
         );
         configuration.foregroundColor = Color::label();
         configuration.contentInsets = {};
-        sidebarButton_->setConfiguration(std::move(configuration));
-        sidebarButton_->setAction([weak = std::weak_ptr(self)](const auto &) {
+        open->setConfiguration(std::move(configuration));
+        open->setAction([weak = std::weak_ptr(self)](const auto &) {
             if (const auto controller = weak.lock()) {
-                controller->setSidebarHidden(!controller->isSidebarHidden(), true);
-                if (const auto delegate = controller->delegate()) {
-                    delegate->sidebarVisibilityDidChange(*controller);
-                }
+                controller->toggleSidebar();
             }
         });
-        view()->addSubview(sidebarButton_);
+        bar_->setLeadingView(open, sidebarButtonWidth);
     }
     sidebar_->select(selected_);
     sidebar_->setTabs(tabs_);
@@ -536,6 +684,9 @@ void TabBarController::chooseFromSidebar(const std::shared_ptr<Tab> &tab) {
     if (tab->isEnabled() && (!delegate || delegate->shouldSelectTab(*this, tab))) {
         choose(tab);
         updateBarSelection();
+        if (dimsForSidebar()) {
+            toggleSidebar();
+        }
     }
     // Back to the one that shows, if it was refused.
     if (sidebar_) {
@@ -989,6 +1140,7 @@ void TabBarController::layoutBars() {
     const auto size = view()->bounds().size;
     const auto safe = view()->safeAreaInsets();
     const ipr::Rect bounds{0, 0, size.width, size.height};
+    pageView_->setFrame(bounds);
     const bool phone = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone;
     const bool rtl =
         view()->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
@@ -1078,8 +1230,8 @@ void TabBarController::layoutBars() {
     double contentTop = safe.top;
     if (atTop) {
         const bool pad = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Pad;
-        const bool sidebarShown = sidebar_ && !sidebarHidden_;
-        const double panel = safe.left + sidebarMargin + sidebarWidth;
+        const bool sidebarShown = sidebar_ && !isSidebarHidden();
+        const bool overlaps = sidebarOverlaps();
         const double row = safe.top + (pad ? 0 : (topRowHeight - topBarHeight) / 2);
         const auto fromLeading = [&](ipr::Rect frame) {
             if (rtl) {
@@ -1087,46 +1239,42 @@ void TabBarController::layoutBars() {
             }
             return frame;
         };
-        const double barWidth = std::min(fitted.width, safeWidth - 2 * (barMargin + topBarHeight + spacing));
+        const double barWidth = std::min(fitted.width, safeWidth - 2 * barMargin);
         const double barLeft = safe.left + (safeWidth - barWidth) / 2;
         const bool showsBar = !sidebarShown && !barHidden_;
-        // It comes down as the sidebar leaves.
-        bar_->setFrame(fromLeading({barLeft, showsBar ? row : row - topBarTravel, barWidth, topBarHeight}));
-        bar_->setAlpha(showsBar ? 1 : 0);
+        bar_->setFrame(fromLeading({barLeft, barHidden_ ? row - topBarTravel : row, barWidth, topBarHeight}));
+        bar_->setAlpha(barHidden_ ? 0 : 1);
         bar_->setUserInteractionEnabled(showsBar);
+        // Its glass becomes the sidebar's.
+        bar_->setHidden(sidebarShown || sidebarMorph_);
         if (sidebar_) {
-            sidebar_->setTransform({});
-            sidebar_->setUserInteractionEnabled(sidebarShown);
-            sidebar_->setFrame(fromLeading(
-                {safe.left + sidebarMargin,
-                 sidebarMargin,
-                 sidebarWidth,
-                 std::max(0.0, size.height - 2 * sidebarMargin)}
-            ));
-            if (!sidebarShown) {
-                // A frame beyond the edge would inset the rows by what is out.
-                sidebar_->setTransform(
-                    ipr::Transform3D::translation((rtl ? 1 : -1) * (panel + sidebarMargin), 0)
-                );
+            const double margin = pad ? 0 : sidebarMargin;
+            const ipr::Rect panel{
+                (pad ? 0 : safe.left) + margin,
+                margin,
+                pad ? safe.left + tabletSidebarWidth : sidebarWidth,
+                std::max(0.0, size.height - 2 * margin)
+            };
+            sidebar_->setFrame(fromLeading(panel));
+            sidebar_->setCornerRadius(pad ? 0 : sidebarRadius);
+            sidebar_->setHidden(!sidebarShown || sidebarMorph_);
+            sidebarDimming_->setFrame(bounds);
+            sidebarDimming_->setAlpha(dimsForSidebar() ? 1 : 0);
+            sidebarDimming_->setUserInteractionEnabled(dimsForSidebar());
+            if (sidebarShown && !overlaps) {
+                contentLeft = panel.origin.x + panel.size.width;
             }
-            sidebarButton_->setFrame(fromLeading(
-                {sidebarShown ? panel - spacing - topBarHeight
-                 : showsBar   ? barLeft - spacing - topBarHeight
-                              : safe.left + barMargin,
-                 row + (sidebarShown ? sidebarMargin : 0),
-                 topBarHeight,
-                 topBarHeight}
-            ));
         }
-        contentLeft = sidebarShown ? panel : safe.left;
         const auto navigation = std::dynamic_pointer_cast<NavigationController>(shown_);
         const bool sharesRow = navigation && !navigation->isNavigationBarHidden();
         if (navigation) {
-            navigation->setInlineTitleCovered(showsBar);
+            // The title does not take the bar's place only to be covered again.
+            navigation->setInlineTitleCovered(!barHidden_ && (!sidebarShown || overlaps));
         }
         contentTop = showsBar && !sharesRow ? safe.top + topRowHeight : safe.top;
     } else {
         bar_->setUserInteractionEnabled(!hidden);
+        bar_->setHidden(false);
         if (const auto navigation = std::dynamic_pointer_cast<NavigationController>(shown_)) {
             navigation->setInlineTitleCovered(false);
         }
@@ -1157,7 +1305,6 @@ void TabBarController::layoutBars() {
         accessory_->contentView()->setFrame(content);
         coverage = above;
     }
-    pageView_->setFrame(bounds);
     if (shown_) {
         shown_->view()->setFrame(bounds);
         // The page keeps its insets while the bar is minimized, or it would move under the finger.

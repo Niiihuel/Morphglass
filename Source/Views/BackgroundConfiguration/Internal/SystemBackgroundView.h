@@ -31,6 +31,8 @@ class SystemBackgroundView final : public View {
 
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
+    void tintColorDidChange() override;
+
     private:
     void updateFill();
 

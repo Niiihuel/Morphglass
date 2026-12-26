@@ -6,15 +6,13 @@
 #include "UiUi/Controllers/SplitViewController/SplitViewController.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Views/VisualEffectView/SidebarMaterial.h"
 #include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "UiUi/Images/Image.h"
 #include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/GradientView/GradientView.h"
 #include "UiUi/Views/NavigationBar/NavigationBar.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
-#include "UiUi/VisualEffects/BlurEffect.h"
 #include <algorithm>
 #include <stdexcept>
 
@@ -24,65 +22,23 @@ constexpr double secondaryMinimumWidth = 448;
 // What a column that covers the secondary one leaves of it.
 constexpr double uncoveredWidth = 44;
 constexpr double handleWidth = 13;
-constexpr double shadeWidth = 8;
 // A finger that brings a column begins this close to the edge. The hosts do not tell a screen's edges.
 constexpr double edgeRegionWidth = 24;
-constexpr double backgroundBlurRadius = 15;
-
-// Measured in the pictures of Apple's guidelines: a sidebar over a picture and over nothing, in light and
-// dark mode, and the one of a Mac's window, which is grayer.
-Color sidebarTint() {
-    static const Color color = Color::dynamic([](const TraitCollection &traits) {
-        const bool mac = traits.userInterfaceIdiom == UserInterfaceIdiom::Mac;
-        if (traits.userInterfaceStyle == UserInterfaceStyle::Dark) {
-            const float value = mac ? 51 / 255.f : 35 / 255.f;
-            return Color(value, value, value, 0.72f);
-        }
-        const float value = mac ? 212 / 255.f : 1;
-        return Color(value, value, value, 0.68f);
-    });
-    return color;
-}
-
-// A Mac's sidebar has no edge but where its color ends.
-Color edgeColor(UserInterfaceStyle style, float white, float alpha) {
-    return Color::dynamic([=](const TraitCollection &traits) {
-        const bool shows =
-            traits.userInterfaceIdiom != UserInterfaceIdiom::Mac &&
-            (traits.userInterfaceStyle == UserInterfaceStyle::Dark) == (style == UserInterfaceStyle::Dark);
-        return shows ? Color(white, white, white, alpha) : Color(white, white, white, 0);
-    });
-}
 } // namespace
 
-// Where a column ends. A sidebar, which has a material of its own, has a line in dark mode and a shade over
-// the next column in light mode, and nothing on the Mac; the others have a separator. It takes the drags at
-// both sides of it.
+// Where a column ends. A sidebar, which has a material of its own, has nothing there, and the others have a
+// separator. It takes the drags at both sides of it.
 class SplitViewController::Edge final : public View {
     public:
     void install() {
-        shade_ = GradientView::create(
-            Gradient::linear(
-                Gradient::evenly(
-                    {edgeColor(UserInterfaceStyle::Light, 0, 0.04f),
-                     edgeColor(UserInterfaceStyle::Light, 0, 0)}
-                ),
-                {0, 0.5},
-                {1, 0.5}
-            )
-        );
         line_ = std::make_shared<View>();
-        for (const std::shared_ptr<View> &view : {std::static_pointer_cast<View>(shade_), line_}) {
-            view->setUserInteractionEnabled(false);
-            addSubview(view);
-        }
+        line_->setUserInteractionEnabled(false);
+        line_->setBackgroundColor(Color::separator());
+        addSubview(line_);
     }
 
     void setSidebar(bool sidebar) {
-        shade_->setHidden(!sidebar);
-        line_->setBackgroundColor(
-            sidebar ? edgeColor(UserInterfaceStyle::Dark, 1, 0.16f) : Color::separator()
-        );
+        line_->setHidden(sidebar);
     }
 
     // Its center is where the column ends.
@@ -91,18 +47,12 @@ class SplitViewController::Edge final : public View {
         const double line = 1 / std::max(1.0, traitCollection().displayScale);
         const double middle = handleWidth / 2;
         line_->setFrame({reversed ? middle : middle - line, 0, line, height});
-        shade_->setTransform({});
-        shade_->setFrame({reversed ? middle - shadeWidth : middle, 0, shadeWidth, height});
-        if (reversed) {
-            shade_->setTransform(ipr::Transform3D::scale(-1, 1));
-        }
     }
 
     // When the drag began.
     double startWidth = 0;
 
     private:
-    std::shared_ptr<GradientView> shade_;
     std::shared_ptr<View> line_;
 };
 
@@ -377,6 +327,7 @@ void SplitViewController::setPrimaryBackgroundStyle(BackgroundStyle style) {
     if (background_) {
         background_->setHidden(collapsed_ || style == BackgroundStyle::None);
         slot(Column::Primary).edge->setSidebar(style == BackgroundStyle::Sidebar);
+        updateColumnTraits();
     }
 }
 
@@ -743,10 +694,8 @@ void SplitViewController::viewDidLoad() {
     auto swipe = std::make_shared<PanGestureRecognizer>();
     swipe->addTarget(interaction_, &Interaction::present);
     dimming_->addGestureRecognizer(swipe);
-    background_ = std::make_shared<VisualEffectView>(BlurEffect::effectWithBlurRadius(backgroundBlurRadius));
-    background_->setUserInteractionEnabled(false);
+    background_ = detail::makeSidebarMaterial();
     background_->setHidden(backgroundStyle_ == BackgroundStyle::None);
-    background_->contentView()->setBackgroundColor(sidebarTint());
     edgePan_ = std::make_shared<PanGestureRecognizer>();
     edgePan_->setMaximumNumberOfTouches(1);
     edgePan_->setDelegate(interaction_);
@@ -857,6 +806,9 @@ void SplitViewController::updateColumnTraits() {
         traits.splitViewControllerContext = collapsed_ ? SplitViewControllerContext::None : context;
         if (!collapsed_ && column != Column::Secondary) {
             traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+        }
+        if (!collapsed_ && column == Column::Primary && backgroundStyle_ == BackgroundStyle::Sidebar) {
+            detail::setSidebarMaterialTraits(traits);
         }
         setOverrideTraitCollection(traits, navigation);
         if (column != Column::Secondary) {

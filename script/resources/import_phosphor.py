@@ -168,6 +168,13 @@ TRAY = [
              *arc(208, 184, 22, 0, 90), *arc(48, 184, 22, 90, 180), (26, 134)]),
     *stroke([(26, 134), (96, 134), *arc(128, 138, 30, 175, 5), (160, 134), (230, 134)]),
 ]
+# A window with a list at its side, and one with a bar at its top.
+WINDOW = stroke([(33, 80), *arc(59, 82, 26, 180, 270), *arc(197, 82, 26, 270, 360), *arc(197, 174, 26, 0, 90),
+                 *arc(59, 174, 26, 90, 180), (33, 80)])
+SIDEBAR = [*WINDOW, ((99, 56), (99, 200)), *(((57, y), (75, y), 0.68) for y in (90, 113, 136))]
+PHOTO = [*WINDOW, ((82, 97), (82.1, 97), 1.75),
+         solid([(42, 178), (88, 146), (118, 166), (162, 124), (214, 166), (212, 188), (196, 194), (60, 194)])]
+TAB_BAR = [*WINDOW, ((90, 83), (166, 83), 0.75)]
 # A head over shoulders that close at the bottom.
 PERSON = [
     *stroke(arc(128, 72, 40, 0, 360)),
@@ -252,7 +259,7 @@ SYMBOLS = {
     "minus.circle.fill": ("minus-circle", True, 1),
     "nosign": ("prohibit", False, 1),
     "person.crop.circle": ("user-circle", False, 1),
-    "photo": ("image", False, 1),
+    "photo": (PHOTO, False, 1.15),
     "pin": ("push-pin", False, 1),
     "play.fill": ("play", True, 1),
     "pause.fill": ("pause", True, 1),
@@ -266,7 +273,8 @@ SYMBOLS = {
     "questionmark": ("question-mark", False, 1),
     "rectangle.split.3x1": ("columns", False, 1),
     "scissors": ("scissors", False, 1.24),
-    "sidebar.left": ("sidebar-simple", False, 1),
+    "rectangle.line.horizontal.inset.top": (TAB_BAR, False, 1.15),
+    "sidebar.left": (SIDEBAR, False, 1.15),
     "slider.horizontal.3": ("sliders-horizontal", False, 1),
     "sparkles": ("sparkle", False, 1.05),
     "speaker.fill": ("speaker-none", True, 0.86),
