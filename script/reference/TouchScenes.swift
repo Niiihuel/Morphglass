@@ -358,7 +358,7 @@ extension Driver {
             await record("sheettouch-\(name)", 0.8) {
                 let finger = Finger(point)
                 await finger.hold(0.5)
-                if name == "row" { await self.snap("sheettouch-row-held") }
+                if name == "row" { await snap("sheettouch-row-held") }
                 finger.lift()
             }
         }
