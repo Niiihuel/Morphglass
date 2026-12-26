@@ -396,7 +396,7 @@ struct SplitScene: View {
                 let scenes: [(String, () async -> Void)] = [
                     ("outlines", outlines), ("disclosures", disclosures), ("splits", splits), ("more", more), ("tables", tables),
                     ("grid", grid), ("popover", popover), ("fields", fields), ("scrolling", scrolling), ("sampler", sampler),
-                    ("clicks", clicks), ("rings", rings),
+                    ("clicks", clicks), ("rings", rings), ("alerts", alerts),
                 ]
                 for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) { await scene() }
             }
@@ -430,7 +430,7 @@ struct SplitScene: View {
 
     // From the top left of the screen, like the mouse's events.
     func onScreen(_ view: NSView, _ rect: NSRect) -> CGRect {
-        let frame = window.convertToScreen(view.convert(rect, to: nil))
+        let frame = (view.window ?? window).convertToScreen(view.convert(rect, to: nil))
         return CGRect(x: frame.minX, y: (NSScreen.screens.first?.frame.height ?? 0) - frame.maxY, width: frame.width, height: frame.height)
     }
 
@@ -873,6 +873,69 @@ struct SplitScene: View {
     }
 
     // The ring around the controls that take the keyboard, over what they are drawn on.
+    // Attached to their window, and one on its own, over bands of color.
+    func alerts() async {
+        let kinds: [(String, String, String, [String], Int)] = [
+            ("one", "Title", "A message of one line.", ["OK"], 0),
+            ("two", "Delete Photo?", "It will be removed from every device.", ["Delete", "Cancel"], 0),
+            ("three", "Save Changes?", "They will be lost if you do not save them, and there is no way to bring them back.", ["Save", "Discard", "Cancel"], 0),
+            ("wide", "Allow Access?", "Two long titles do not fit side by side.", ["Allow While Using the App", "Do Not Allow This Time"], 0),
+            ("title", "Title Only", "", ["OK"], 0),
+            ("fields", "Sign In", "Enter your account.", ["Continue", "Cancel"], 2),
+        ]
+        let colors: [NSColor] = [.systemRed, .systemGreen, .systemBlue, .systemOrange]
+        await show((0..<11).map { index in
+            let band = NSBox(frame: .zero)
+            band.boxType = .custom
+            band.borderWidth = 0
+            band.fillColor = colors[index % 4]
+            return (band, NSRect(x: 0, y: 8 + 38 * Double(index), width: 320, height: 26))
+        })
+        func make(_ kind: (String, String, String, [String], Int)) -> NSAlert {
+            let alert = NSAlert()
+            alert.messageText = kind.1
+            alert.informativeText = kind.2
+            for title in kind.3 {
+                let button = alert.addButton(withTitle: title)
+                button.hasDestructiveAction = title == "Delete" || title == "Discard"
+            }
+            if kind.4 > 0 {
+                let stack = NSStackView(frame: NSRect(x: 0, y: 0, width: 230, height: 56))
+                stack.orientation = .vertical
+                for name in ["Name", "Password"] {
+                    let field = name == "Name" ? NSTextField() : NSSecureTextField()
+                    field.placeholderString = name
+                    field.widthAnchor.constraint(equalToConstant: 230).isActive = true
+                    stack.addArrangedSubview(field)
+                }
+                alert.accessoryView = stack
+            }
+            return alert
+        }
+        for kind in kinds {
+            let alert = make(kind)
+            alert.beginSheetModal(for: window) { _ in }
+            await pause(1)
+            capture([folder.appendingPathComponent("alert-\(kind.0).png").path]).waitUntilExit()
+            lines = ["window \(numbers(alert.window.frame)) of \(numbers(window.frame))"] + describe(alert.window.contentView!.superview!)
+            save("alert-\(kind.0)")
+            window.endSheet(alert.window)
+            await pause(0.7)
+        }
+        let film = make(kinds[1])
+        await record("alert-present", 1, extra: film.window) { film.beginSheetModal(for: window) { _ in } }
+        await record("alert-dismiss", 1, extra: film.window) { film.buttons[1].performClick(nil) }
+        // Its loop of events does not let the main queue go on unless it starts out of it.
+        let free = make(kinds[1])
+        RunLoop.main.perform { free.runModal() }
+        await pause(1.2)
+        capture([folder.appendingPathComponent("alert-free.png").path]).waitUntilExit()
+        lines = ["window \(numbers(free.window.frame))"] + describe(free.window.contentView!.superview!)
+        save("alert-free")
+        free.buttons[1].performClick(nil)
+        await pause(0.7)
+    }
+
     func rings() async {
         UserDefaults.standard.set(2, forKey: "AppleKeyboardUIMode")
         let segments = NSSegmentedControl(labels: ["One", "Two"], trackingMode: .selectOne, target: nil, action: nil)
