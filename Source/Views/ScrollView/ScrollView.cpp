@@ -2656,7 +2656,6 @@ bool ScrollView::advanceAnimations(double timestamp) {
     }
     const double elapsed = timestamp - *s.timestamp_;
     s.timestamp_ = timestamp;
-    const auto revision = s.revision_;
     const bool toTop = s.scrollingToTop_;
     ipr::Point offset;
     bool finished = false;
@@ -2677,13 +2676,13 @@ bool ScrollView::advanceAnimations(double timestamp) {
         };
         finished = t == 1.0;
     }
-    if (finished) {
-        s.animating_ = false;
-        s.springing_ = false;
-    }
+    // The view still moves while the last offset is applied: what that changes around the content, as a title
+    // that unfolds, does not move it further. A scroll that starts meanwhile has no time yet.
     s.skipsStartOffsetAdjustment_ = true;
     applyContentOffset(offset);
-    if (revision == s.revision_ && finished) {
+    if (finished && s.animating_ && s.timestamp_ == timestamp) {
+        s.animating_ = false;
+        s.springing_ = false;
         // The indicators hide, and a scroll to the top tells scrollViewDidScrollToTop instead.
         if (toTop) {
             s.scrollingToTop_ = false;

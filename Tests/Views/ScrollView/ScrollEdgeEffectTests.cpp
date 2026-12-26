@@ -278,10 +278,54 @@ void whatIsPinnedIsPartOfTheEdge() {
     f.advance();
     require(shown().size() == 1, "The effect of the header stayed");
 }
+
+// The large title unfolds as the content comes back, and the content does not move with it whatever the frame
+// it unfolds in is.
+void anAnimatedScrollEndsWhereItWasSent() {
+    for (const double frame : {1.0 / 60, 2.0}) {
+        struct Observer : ScrollViewDelegate {
+            int ends = 0;
+
+            void scrollViewDidEndScrollingAnimation(ScrollView &) override {
+                ++ends;
+            }
+        };
+
+        ComponentScene f;
+        const auto observer = std::make_shared<Observer>();
+        const auto content = std::make_shared<ScrollView>();
+        content->setContentSize({400, 2000});
+        content->setDelegate(observer);
+        const auto page = std::make_shared<ViewController>();
+        page->setTitle("Library");
+        page->setView(content);
+        const auto navigation = std::make_shared<NavigationController>();
+        navigation->navigationBar()->setPrefersLargeTitles(true);
+        navigation->setViewControllers({page}, false);
+        f.window->setRootViewController(navigation);
+        f.advance(0.5);
+        const double unfolded = content->adjustedContentInset().top_;
+        content->setContentOffset({0, 200}, false);
+        f.advance(0.5);
+        const double folded = content->adjustedContentInset().top_;
+        require(folded < unfolded, "The large title stayed over a scrolled content");
+
+        content->setContentOffset({0, -unfolded}, true);
+        f.advance();
+        for (const double end = f.time + 2; f.time < end;) {
+            f.time += frame;
+            f.scene->update(f.time);
+        }
+        require(content->adjustedContentInset().top_ == unfolded, "The large title did not come back");
+        require(content->contentOffset().y == -unfolded, "The title that unfolded moved the content");
+        require(observer->ends == 1, "The end of the scroll is told once");
+    }
+}
 } // namespace
 
 int main() {
     try {
+        anAnimatedScrollEndsWhereItWasSent();
         theContentFadesUnderWhatFloats();
         nothingFadesAtTheEnd();
         anInteractionLeavesNothingBehind();
