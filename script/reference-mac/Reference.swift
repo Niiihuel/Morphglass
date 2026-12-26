@@ -904,6 +904,24 @@ struct SplitScene: View {
             "increase contrast \(workspace.accessibilityDisplayShouldIncreaseContrast)",
             "accent \(NSColor.controlAccentColor.usingColorSpace(.sRGB)!) blue \(NSColor.systemBlue.usingColorSpace(.sRGB)!)",
         ]
+        let named: [(String, NSColor)] = [
+            ("label", .labelColor), ("secondaryLabel", .secondaryLabelColor), ("tertiaryLabel", .tertiaryLabelColor),
+            ("quaternaryLabel", .quaternaryLabelColor), ("quinaryLabel", .quinaryLabel), ("text", .textColor), ("placeholder", .placeholderTextColor),
+            ("link", .linkColor), ("separator", .separatorColor), ("grid", .gridColor), ("header", .headerTextColor),
+            ("window", .windowBackgroundColor), ("control", .controlBackgroundColor), ("underPage", .underPageBackgroundColor),
+            ("textBackground", .textBackgroundColor), ("controlColor", .controlColor), ("disabledControlText", .disabledControlTextColor),
+            ("selectedContent", .selectedContentBackgroundColor), ("unemphasizedSelectedContent", .unemphasizedSelectedContentBackgroundColor),
+            ("selectedText", .selectedTextBackgroundColor), ("focus", .keyboardFocusIndicatorColor), ("fill", .systemFill),
+            ("secondaryFill", .secondarySystemFill), ("tertiaryFill", .tertiarySystemFill), ("quaternaryFill", .quaternarySystemFill),
+            ("quinaryFill", .quinarySystemFill), ("red", .systemRed), ("green", .systemGreen), ("orange", .systemOrange), ("gray", .systemGray),
+        ]
+        NSApp.effectiveAppearance.performAsCurrentDrawingAppearance {
+            for (name, color) in named {
+                guard let rgb = color.usingColorSpace(.sRGB) else { continue }
+                let parts = [rgb.redComponent, rgb.greenComponent, rgb.blueComponent].map { Int(($0 * 255).rounded()) }
+                lines.append("color \(name) \(parts) \(String(format: "%.3f", rgb.alphaComponent))")
+            }
+        }
         for domain in ["-g", "com.apple.universalaccess", "com.apple.Accessibility", "com.apple.WindowManager"] {
             let process = Process(), pipe = Pipe()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
