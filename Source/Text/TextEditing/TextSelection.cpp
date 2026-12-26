@@ -4,14 +4,13 @@
 //
 
 #include "Source/Text/TextEditing/TextSelection.h"
-#include "Scene/PortalLayer.h"
 #include "UiUi/Menus/Menu/Menu.h"
 #include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Application/Window.h"
 #include "UiUi/Events/Event.h"
 #include "UiUi/Events/Touch.h"
 #include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "UiUi/Interactions/TextLoupeSession/TextLoupeSession.h"
 #include <algorithm>
 #include <cmath>
 
@@ -48,27 +47,6 @@ class Handle final : public View {
     bool leading_;
     std::shared_ptr<ipr::Layer> dot_;
 };
-
-// Keep a floating item within the safe area, moving it under the line when it can't fit above.
-ipr::Rect frameBeside(const View &owner, ipr::Rect caret, ipr::Size size) {
-    const auto window = owner.window();
-    const auto bounds = window->bounds();
-    const auto safe = window->safeAreaInsets();
-    const double left = bounds.origin.x + safe.left + 6;
-    const double right = bounds.origin.x + bounds.size.width - safe.right - 6;
-    const double top = bounds.origin.y + safe.top + 6;
-    const double bottom = bounds.origin.y + bounds.size.height - safe.bottom - 6;
-    const auto point = owner.convertPointToView(caret.origin, window).value_or(caret.origin);
-    const double x = point.x + (caret.size.width - size.width) / 2;
-    const double above = point.y - size.height - 14;
-    const double y = above < top ? point.y + caret.size.height + 14 : above;
-    return {
-        std::clamp(x, left, std::max(left, right - size.width)),
-        std::clamp(y, top, std::max(top, bottom - size.height)),
-        size.width,
-        size.height
-    };
-}
 } // namespace
 
 TextSelection::TextSelection(
@@ -264,45 +242,17 @@ void TextSelection::layout() {
 }
 
 void TextSelection::showLoupe(ipr::Rect caret) {
-    const auto owner = owner_.lock();
-    if (!owner || !owner->window()) {
-        return;
-    }
+    const ipr::Point point{caret.origin.x, caret.origin.y + caret.size.height / 2};
     if (!loupe_) {
-        loupe_ = std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
-        loupe_->layer()->setName("TextLoupe");
-        loupe_->setContinuousCornerRadius(25);
-        loupe_->setUserInteractionEnabled(false);
-        auto viewport = std::make_shared<View>();
-        viewport->setFrame({3, 3, 94, 44});
-        viewport->setClipsToBounds(true);
-        viewport->layer()->setCornerRadius(22);
-        viewport->setBackgroundColor(Color::systemBackground());
-        loupe_->contentView()->addSubview(viewport);
-        portal_ = std::make_shared<ipr::PortalLayer>();
-        portal_->setSourceLayer(owner->layer());
-        portal_->setAnchorPoint({0, 0});
-        portal_->setTransform(ipr::Transform3D::scale(1.45, 1.45));
-        viewport->layer()->addSublayer(portal_);
-        owner->window()->addSubview(loupe_);
+        loupe_ = TextLoupeSession::begin(point, owner_.lock());
     }
-    // Replay the actual field layers, including the caret, selection and any secure bullets.
-    const auto bounds = owner->bounds();
-    portal_->setBounds({0, 0, bounds.size.width, bounds.size.height});
-    portal_->setPosition(
-        {47 - 1.45 * (caret.origin.x - bounds.origin.x),
-         22 - 1.45 * (caret.origin.y + caret.size.height / 2 - bounds.origin.y)}
-    );
-    loupe_->setFrame(frameBeside(*owner, caret, {100, 50}));
+    if (loupe_) {
+        loupe_->moveTo(point, caret, true);
+    }
 }
 
 void TextSelection::hideLoupe() {
-    if (loupe_) {
-        loupe_->removeFromSuperview();
-        portal_->setSourceLayer(nullptr);
-        portal_.reset();
-        loupe_.reset();
-    }
+    loupe_.reset();
 }
 
 void TextSelection::showMenu() {

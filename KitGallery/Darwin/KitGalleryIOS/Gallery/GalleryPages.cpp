@@ -53,6 +53,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/Corners/CornersDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/SplitViewController/SplitViewControllerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/GlassTransitions/GlassTransitionsDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/TextLoupe/TextLoupeDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -1897,6 +1898,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return titled(std::move(title), makeSplitViewControllerDemo());
         case Component::GlassTransitions:
             return listPage(std::move(title), glassTransitionsDemoSections());
+        case Component::TextLoupe:
+            return listPage(std::move(title), textLoupeDemoSections());
         case Component::Count:
             break;
     }

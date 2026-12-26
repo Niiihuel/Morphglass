@@ -110,7 +110,8 @@ const std::array<std::string_view, galleryCatalogSize> names = {
     "Background Extension",
     "Corners",
     "Split View Controller",
-    "Glass Transitions"
+    "Glass Transitions",
+    "Text Loupe"
 };
 const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
@@ -182,7 +183,8 @@ const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "A picture that goes on under the sidebar.",
     "Corners that follow those around them.",
     "Columns that hide, cover, or push each other",
-    "Glass that parts, joins and turns into other glass"
+    "Glass that parts, joins and turns into other glass",
+    "A loupe over any view while a finger moves"
 };
 
 class GalleryButton : public uiui::Control {

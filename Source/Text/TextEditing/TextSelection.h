@@ -16,7 +16,7 @@ class PortalLayer;
 
 namespace uiui {
 class LongPressGestureRecognizer;
-class VisualEffectView;
+class TextLoupeSession;
 } // namespace uiui
 
 namespace uiui::detail {
@@ -66,8 +66,7 @@ class TextSelection final : public GestureRecognizerDelegate,
     std::weak_ptr<View> owner_;
     std::shared_ptr<LongPressGestureRecognizer> press_;
     std::array<std::shared_ptr<View>, 2> handles_;
-    std::shared_ptr<VisualEffectView> loupe_;
-    std::shared_ptr<ipr::PortalLayer> portal_;
+    std::shared_ptr<TextLoupeSession> loupe_;
     std::shared_ptr<EditMenuInteraction> menu_;
     TextRange dragOrigin_;
     ipr::Point handleOffset_;

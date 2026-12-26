@@ -137,7 +137,7 @@ Every component has an implementation, a public header, tests and a page of the 
 | `ScrollView` zooming: pinch, `zoomToRect`, limits that give way, as measured on iOS 26.2 | No |
 | `ZoomTransition`: pages that grow from a view, pushed or full screen, and are dragged back to it | No |
 | `GridView`, `ViewThatFits`, `AsyncImageView`, `MeshGradientView` | No |
-| `EditMenuInteraction`, `ToolTipInteraction`, `FindInteraction` | No |
+| `EditMenuInteraction`, `ToolTipInteraction`, `FindInteraction`, `TextLoupeSession` | No |
 | `DragInteraction`, `DropInteraction`: lifted previews, piles, badges, drops from other applications (SDL) | No |
 | `BarButtonItemGroup`, spaces and prominent items in the navigation bar | No |
 | `LargeContentViewerInteraction`, in the tab bar, the toolbar and the navigation bar | No |

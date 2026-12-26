@@ -252,12 +252,10 @@ void testTouchSelection() {
     expect(find(stage.window, "TextLoupe") != nullptr, "A held touch must show the loupe");
     stage.touch(PointerPhase::Moved, end);
     stage.touch(PointerPhase::Ended, end);
-    expect(
-        !find(stage.window, "TextLoupe") && find(stage.window, "EditMenu"),
-        "Lifting replaces the loupe with the menu"
-    );
+    expect(find(stage.window, "EditMenu") != nullptr, "Lifting replaces the loupe with the menu");
     expect(stage.field->selectedTextRange() == TextRange{18, 0}, "A held drag places the caret");
     stage.pause();
+    expect(!find(stage.window, "TextLoupe"), "The loupe stays after the touch");
     stage.click(second);
     stage.click(second);
     auto handle = find(stage.field, "TextSelectionEnd");
