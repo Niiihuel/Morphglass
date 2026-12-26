@@ -3,14 +3,70 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Source/Glass/GlassGroupView/GlassGroupView.h"
+#include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Menus/Menu/Menu.h"
 #include "UiUi/Views/Button/Button.h"
 
+namespace {
+using namespace uiui;
+using namespace uiui::testing;
+
+// Places its only subview by its own margin.
+struct Shelf final : View {
+    double margin = 20;
+
+    void layoutSubviews() override {
+        const auto child = subviews().front();
+        const auto size = child->bounds().size;
+        child->setFrame({margin, 0, size.width, size.height});
+    }
+};
+
+// A menu goes back into its button also when what was chosen moves the views the button is in, which
+// happens only once these are laid out.
+void followsItsButton() {
+    ComponentScene f;
+    const auto outer = std::make_shared<Shelf>();
+    const auto inner = std::make_shared<Shelf>();
+    const auto button = std::make_shared<Button>(ButtonType::System);
+    auto configuration = ButtonConfiguration::glass();
+    configuration.title = "Go";
+    button->setConfiguration(configuration);
+    outer->setFrame({0, 200, 400, 60});
+    inner->setFrame({0, 0, 150, 60});
+    button->setFrame({0, 0, 44, 44});
+    inner->addSubview(button);
+    outer->addSubview(inner);
+    f.root->view()->addSubview(outer);
+    const auto move = Action::create("Move", [&](Action &) {
+        outer->margin = 200;
+        inner->margin = 80;
+        outer->setNeedsLayout();
+        inner->setNeedsLayout();
+    });
+    button->setMenu(Menu::create({move, Action::create("Stay")}));
+    button->setShowsMenuAsPrimaryAction(true);
+    f.advance(0.1);
+    f.tap(f.centerOf(button));
+    f.advance(1);
+    const auto menu =
+        std::dynamic_pointer_cast<detail::contextMenu::ContextMenuView>(f.window->subviews().back());
+    require(menu != nullptr, "The menu does not open");
+    menu->selectElement(move);
+    f.advance(0.4);
+    require(near(f.centerOf(button).x, 302), "The button does not move");
+    const auto &shapes = menu->morphGlassView()->shapes();
+    require(!shapes.empty(), "The menu has no glass on its way");
+    const auto rect = shapes.front().extent();
+    require(near(rect.origin.x + rect.size.width / 2, 302, 30), "The menu goes where its button was");
+}
+} // namespace
+
 int main() {
-    using namespace uiui;
-    using namespace uiui::testing;
+    followsItsButton();
     ComponentScene f;
     auto button = std::make_shared<Button>(ButtonType::System);
     button->setTitle("Sort");

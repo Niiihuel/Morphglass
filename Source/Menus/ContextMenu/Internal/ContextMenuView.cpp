@@ -951,6 +951,10 @@ void ContextMenuView::retargetDismissalToSourceLayout() {
     if (!dismissing_ || dismissed_ || !morphing_) {
         return;
     }
+    // What the action changed may have moved the source, and the views that it is in, only in part.
+    if (const auto window = this->window()) {
+        window->layoutIfNeeded();
+    }
     if (targetedPreviewForDismissalAnimation()) {
         startMorph(false);
         setNeedsLayout();
