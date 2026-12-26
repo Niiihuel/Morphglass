@@ -6,7 +6,7 @@ name: Build
 
 on:
   push:
-    branches: [uikit]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -39,6 +39,11 @@ jobs:
           cmake --build .build/linux
       - name: Test
         run: ctest --test-dir .build/linux --output-on-failure -j 4
+      - name: Build an application that uses it
+        run: |
+          cmake -G Ninja -S Example/Hello -B .build/hello -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++
+          cmake --build .build/hello
+          test -f .build/hello/Morphglass.resources
 
   windows:
     name: Windows (core)

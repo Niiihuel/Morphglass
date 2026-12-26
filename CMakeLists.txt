@@ -2,7 +2,7 @@
 # Copyright (c) 2026 ktiays. All rights reserved.
 
 cmake_minimum_required(VERSION 3.20)
-project(Morphglass VERSION 0.1.0 LANGUAGES CXX)
+project(Morphglass VERSION 0.0.1 LANGUAGES CXX)
 
 set(MORPHGLASS_LIGHTMORPH_DEFAULT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/External/Lightmorph")
 set(MORPHGLASS_LIGHTMORPH_SOURCE_DIR "${MORPHGLASS_LIGHTMORPH_DEFAULT_DIR}" CACHE PATH
@@ -64,10 +64,11 @@ elseif(NOT EXISTS "${MORPHGLASS_LIGHTMORPH_SOURCE_DIR}/CMakeLists.txt")
     endif()
 endif()
 
-# The tests are native executables; the browser build has none.
-set(MORPHGLASS_TESTS_DEFAULT ON)
-if(EMSCRIPTEN)
-    set(MORPHGLASS_TESTS_DEFAULT OFF)
+# The tests are native executables; the browser build has none, and an application that adds this project
+# does not want them.
+set(MORPHGLASS_TESTS_DEFAULT OFF)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND NOT EMSCRIPTEN)
+    set(MORPHGLASS_TESTS_DEFAULT ON)
 endif()
 
 # Typeset is Morphglass's text engine, a separate module with no UI dependency.

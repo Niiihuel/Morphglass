@@ -2,7 +2,7 @@
 
 ![Morphglass controls with Liquid Glass lenses lifted on the tab bar, switch, and slider](Documentation/Images/Morphglass.webp)
 
-**Morphglass** is a cross-platform C++20 UI framework in the style of Apple's UIKit, bringing its programming model, interaction feel, and visual craft to **iOS, macOS, Android, and the Web**.
+**Morphglass** is a cross-platform C++20 UI framework in the style of Apple's UIKit, bringing its programming model, interaction feel, and visual craft to **iOS, macOS, Android, the Web, and Linux**, with Windows on the way.
 
 It is based on [UiUi](https://github.com/ktiays/UiUi) by ktiays, has been developed on its own since, and is not affiliated with Apple.
 
@@ -70,6 +70,25 @@ double position = 0;
 double velocity = 0;
 spring.update(position, velocity, 100, 1.0 / 60.0);
 ```
+
+## Using it in an application
+
+[`Example/Hello`](Example/Hello) is the smallest application for the desktop. In a project of its own, CMake 3.28 or later fetches Morphglass and the engine:
+
+```cmake
+include(FetchContent)
+set(MORPHGLASS_BUILD_SDL ON) # The host for Linux and Windows, Morphglass::SDL.
+FetchContent_Declare(morphglass GIT_REPOSITORY https://github.com/Niiihuel/Morphglass.git GIT_TAG v0.0.1 EXCLUDE_FROM_ALL)
+FetchContent_MakeAvailable(morphglass)
+
+add_executable(Hello main.cpp)
+target_link_libraries(Hello PRIVATE Morphglass::SDL)
+morphglass_add_system_resources(Hello) # The icons, beside the executable.
+```
+
+The other platforms have a host each: `Morphglass::AppKit`, `Morphglass::UIKit`, `Morphglass::Android` and `Morphglass::Web`. KitGallery shows how to use every one. The web and Android builds carry only the icons that the code names; `MORPHGLASS_SYMBOL_SCAN_DIRS`, set before Morphglass is added, lists the application's folders to look in too.
+
+Until 1.0 any version may change the API.
 
 ## Platform hosts and KitGallery
 

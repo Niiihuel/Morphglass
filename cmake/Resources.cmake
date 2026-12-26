@@ -59,6 +59,7 @@ if(MORPHGLASS_BUILD_SYSTEM_RESOURCES)
         DEPENDS "${MORPHGLASS_SYSTEM_RESOURCE_MANIFEST}" ${MORPHGLASS_SYSTEM_RESOURCE_INPUTS} "${MORPHGLASS_RESOURCE_COMPILER}"
         VERBATIM)
     add_custom_target(MorphglassSystemResources ALL DEPENDS "${MORPHGLASS_SYSTEM_RESOURCES}")
+    set_target_properties(MorphglassSystemResources PROPERTIES MORPHGLASS_ARCHIVE "${MORPHGLASS_SYSTEM_RESOURCES}")
     if(EMSCRIPTEN)
         # The browser build compiles only the symbols referenced by Morphglass and KitGallery, at the three
         # weights they request, directly into static storage (ResourceArchive::vectorGlyph falls back to
@@ -70,6 +71,7 @@ if(MORPHGLASS_BUILD_SYSTEM_RESOURCES)
             "${CMAKE_CURRENT_SOURCE_DIR}/KitGallery/Web"
             "${CMAKE_CURRENT_SOURCE_DIR}/KitGallery/Darwin/KitGallery"
             "${CMAKE_CURRENT_SOURCE_DIR}/KitGallery/Darwin/KitGalleryIOS/Gallery"
+            ${MORPHGLASS_SYMBOL_SCAN_DIRS}
         )
         file(GLOB_RECURSE MORPHGLASS_WEB_SYMBOL_SCAN_SOURCES CONFIGURE_DEPENDS
             "${CMAKE_CURRENT_SOURCE_DIR}/Source/*.cpp"
@@ -108,6 +110,7 @@ if(MORPHGLASS_BUILD_SYSTEM_RESOURCES)
             "${CMAKE_CURRENT_SOURCE_DIR}/KitGallery/Android/jni"
             "${CMAKE_CURRENT_SOURCE_DIR}/KitGallery/Darwin/KitGallery"
             "${CMAKE_CURRENT_SOURCE_DIR}/KitGallery/Darwin/KitGalleryIOS/Gallery"
+            ${MORPHGLASS_SYMBOL_SCAN_DIRS}
         )
         file(GLOB_RECURSE MORPHGLASS_ANDROID_SYMBOL_SCAN_SOURCES CONFIGURE_DEPENDS
             "${CMAKE_CURRENT_SOURCE_DIR}/Source/*.cpp"
@@ -144,12 +147,18 @@ else()
     add_custom_target(MorphglassSystemResources)
 endif()
 
-# Adds Morphglass.resources to an application bundle's Resources directory.
+# Adds Morphglass.resources to an application bundle's Resources directory, or puts it beside a plain
+# executable. An application that adds this project calls it too, from outside of this scope.
 function(morphglass_add_system_resources target)
-    if(MORPHGLASS_BUILD_SYSTEM_RESOURCES)
+    get_target_property(archive MorphglassSystemResources MORPHGLASS_ARCHIVE)
+    if(archive)
         add_dependencies(${target} MorphglassSystemResources)
-        target_sources(${target} PRIVATE "${MORPHGLASS_SYSTEM_RESOURCES}")
-        set_source_files_properties("${MORPHGLASS_SYSTEM_RESOURCES}" PROPERTIES GENERATED TRUE MACOSX_PACKAGE_LOCATION Resources)
+        target_sources(${target} PRIVATE "${archive}")
+        set_source_files_properties("${archive}" PROPERTIES GENERATED TRUE MACOSX_PACKAGE_LOCATION Resources)
+        if(NOT APPLE)
+            add_custom_command(TARGET ${target} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${archive}" "$<TARGET_FILE_DIR:${target}>" VERBATIM)
+        endif()
     endif()
 endfunction()
 
