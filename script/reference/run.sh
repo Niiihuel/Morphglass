@@ -1,8 +1,8 @@
 #!/bin/bash
-# run.sh <output> [scenes]: builds the Swift files beside it, runs it in the simulator in light and dark and collects its
+# run.sh <output> [scenes] [device]: builds the Swift files beside it, runs it in the simulator in light and dark and collects its
 # hierarchies, screenshots and videos. Needs a Mac; .github/workflows/reference.yml runs it on GitHub's.
 set -euo pipefail
-output=$1 scenes=${2:-}
+output=$1 scenes=${2:-} model=${3:-iPhone 17}
 here=$(cd "$(dirname "$0")" && pwd)
 bundle=me.niihuel.reference
 
@@ -42,7 +42,7 @@ cat > "$app/Info.plist" <<PLIST
 PLIST
 codesign --force --sign - "$app"
 
-device=$(xcrun simctl list devices available | grep 'iPhone 17 (' | tail -1 | grep -oE '[0-9A-F-]{36}')
+device=$(xcrun simctl list devices available | grep "$model (" | tail -1 | grep -oE '[0-9A-F-]{36}')
 echo "booting $device"
 within 600 xcrun simctl bootstatus "$device" -b
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 || true

@@ -12,7 +12,9 @@ import UIKit
 // MARK: - Description
 
 func number(_ value: CGFloat) -> Double {
-    value.isFinite ? (Double(value) * 1000).rounded() / 1000 : -1
+    // The largest number, which UIKit uses for no limit, overflows; JSON has no infinity.
+    let rounded = (Double(value) * 1000).rounded() / 1000
+    return rounded.isFinite ? rounded : -1
 }
 
 func numbers(_ rect: CGRect) -> [Double] {

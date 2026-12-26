@@ -7,6 +7,9 @@ on:
       scenes:
         description: Scenes of script/reference/Reference.swift, separated by commas; all when empty
         default: ''
+      device:
+        description: The simulator's device
+        default: iPhone 17
   push:
     paths: [script/reference/**, .github/workflows/reference.yml]
 
@@ -14,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.device }}
   cancel-in-progress: true
 
 jobs:
@@ -28,11 +31,12 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
-      - run: script/reference/run.sh .build/reference "$SCENES"
+      - run: script/reference/run.sh .build/reference "$SCENES" "$DEVICE"
         # Before the job's own limit, so that what there is gets uploaded.
         timeout-minutes: 65
         env:
           SCENES: ${{ inputs.scenes }}
+          DEVICE: ${{ inputs.device || 'iPhone 17' }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
