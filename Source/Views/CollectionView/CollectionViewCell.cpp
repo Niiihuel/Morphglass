@@ -233,7 +233,15 @@ ipr::Point CollectionViewCell::centerForLayoutInsets() const {
 void CollectionViewCell::setSwiped(bool swiped) {
     if (swiped_ != swiped) {
         swiped_ = swiped;
+        swipeReturns_ = false;
         setNeedsUpdateConfiguration();
+    }
+}
+
+void CollectionViewCell::setSwipeReturns(bool returns) {
+    if (swipeReturns_ != returns) {
+        swipeReturns_ = returns;
+        animateCellState(true, [&] { setNeedsUpdateConfiguration(); });
     }
 }
 
@@ -278,7 +286,7 @@ CellConfigurationState CollectionViewCell::configurationState() const {
     state.isSelected = selected_;
     state.isFocused = isFocused();
     state.isEditing = editing_;
-    state.isSwiped = swiped_;
+    state.isSwiped = swiped_ && !swipeReturns_;
     state.cellDragState = dragState_;
     state.cellDropState = dropState_;
     return state;

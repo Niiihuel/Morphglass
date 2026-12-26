@@ -268,6 +268,22 @@ void inserts() {
     require(stage.fruits->inserted == std::vector<IndexPath>{{0, 2}}, "The plus inserts at once");
 }
 
+void swipesAndGoesBack() {
+    Stage stage;
+    const auto cell = stage.cell(0, 0);
+    const double rest = cell->center().x;
+    stage.drag(stage.at(0, 0, 380), stage.at(0, 0, 280));
+    stage.advance(1);
+    require(cell->configurationState().isSwiped, "The row does not stay open");
+    const double open = cell->center().x;
+    stage.tap({200, 700});
+    stage.advance(0.05);
+    require(!cell->configurationState().isSwiped, "The row looks swiped until it rests");
+    require(cell->center().x > open && cell->center().x < rest - 5, "It jumps back");
+    stage.advance(1.5);
+    require(near(cell->center().x, rest, 1), "It does not go back");
+}
+
 void swipesToDelete() {
     Stage stage;
     stage.drag(stage.at(0, 0, 380), stage.at(0, 0, 10));
@@ -451,6 +467,7 @@ int main() {
         {"content", movesTheContentOnce},
         {"insert", inserts},
         {"swipe", swipesToDelete},
+        {"swipe back", swipesAndGoesBack},
         {"wheel", scrollsWithTheWheel},
         {"autoscroll", scrollsWhileARowMoves},
         {"move", movesRows},

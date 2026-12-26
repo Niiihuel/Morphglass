@@ -155,6 +155,9 @@ class CollectionViewCell : public CollectionReusableView {
 
     void setSwiped(bool swiped);
 
+    // Whether it is on its way back to its place: it no longer looks swiped.
+    void setSwipeReturns(bool returns);
+
     ipr::Point centerForLayoutInsets() const override;
 
     // The cell is highlighted or selected and its fill differs from the fill of its normal state, or its
@@ -190,6 +193,7 @@ class CollectionViewCell : public CollectionReusableView {
     std::optional<Color> normalFill_;
     ConfigurationUpdateHandler configurationUpdateHandler_;
     bool swiped_ = false;
+    bool swipeReturns_ = false;
     CellDragState dragState_ = CellDragState::None;
     CellDropState dropState_ = CellDropState::None;
     bool selected_ = false;

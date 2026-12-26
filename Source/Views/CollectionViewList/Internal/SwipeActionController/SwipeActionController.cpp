@@ -359,6 +359,9 @@ void SwipeActionController::moveTo(double offset, bool tracking) {
         Spring::fromResponse(tracking && offset != 0 ? trackingSpringResponse : settlingSpringResponse, 1.0);
     // From the velocity of the row, not of the finger.
     offset_.retarget(offset, spring);
+    if (const auto row = cell()) {
+        row->setSwipeReturns(!tracking && offset == 0);
+    }
     setNeedsAnimationUpdate();
 }
 
