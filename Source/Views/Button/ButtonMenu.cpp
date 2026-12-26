@@ -129,22 +129,15 @@ bool Button::showMenu() {
     const auto self = std::static_pointer_cast<Button>(shared_from_this());
     source.resolveLayout = [weak = std::weak_ptr(self)]() -> std::optional<ContextMenuSourceLayout> {
         const auto button = weak.lock();
-        if (!button || !button->window()) {
-            return std::nullopt;
-        }
-        const auto area = button->bounds();
-        const auto origin = button->convertPointToView(area.origin, button->window());
-        if (!origin) {
-            return std::nullopt;
-        }
-        const ipr::Rect rect{origin->x, origin->y, area.size.width, area.size.height};
-        return ContextMenuSourceLayout{rect, rect};
+        const auto rect = button ? detail::contextMenu::frameInWindow(*button) : std::nullopt;
+        return rect ? std::optional(ContextMenuSourceLayout{*rect, *rect}) : std::nullopt;
     };
     const auto layout = source.resolveLayout();
     if (!layout) {
         return false;
     }
-    source.groupRect = source.presentedGroupRect = source.itemRect = layout->itemRect;
+    source.groupRect = source.itemRect = layout->itemRect;
+    source.presentedGroupRect = detail::contextMenu::frameInWindow(*this, true).value_or(source.groupRect);
     source.groupContent = source.itemContent = self;
     source.groupContentOrigin = bounds().origin;
     if (const auto &config = configuration();

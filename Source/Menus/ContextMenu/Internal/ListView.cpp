@@ -4,6 +4,7 @@
 //
 
 #include "Source/Menus/ContextMenu/Internal/ListView.h"
+#include "Source/Menus/ContextMenu/Internal/SelectionView.h"
 #include "Source/Animation/ViewAnimation/InProcessAnimationHost.h"
 #include "Source/Menus/ContextMenu/Internal/SymbolFallback.h"
 #include "UiUi/Menus/Action/Action.h"
@@ -246,53 +247,6 @@ MenuElementState stateOf(const MenuElement &element) {
     }
     return MenuElementState::Off;
 }
-
-class SelectionView final : public View {
-    public:
-    SelectionView() {
-        setUserInteractionEnabled(false);
-        layer()->setName("ContextMenuSelection");
-        layer()->setCornerCurve(ipr::CornerCurve::Continuous);
-        // View backgrounds do not follow the layer's corner radius; clipping rounds them.
-        setClipsToBounds(true);
-        layer()->setOpacity(0);
-    }
-
-    void moveTo(ipr::Rect frame, double cornerRadius) {
-        const auto place = [&] {
-            setFrame(frame);
-            // Clamp the corner radius to half the shorter side (a 42 pt row becomes a capsule); corner
-            // radius changes apply immediately since view animations do not animate corner radius.
-            const double limit = std::max(0.0, std::min(frame.size.width, frame.size.height) / 2);
-            layer()->setCornerRadius(std::clamp(cornerRadius, 0.0, limit));
-        };
-        if (alpha() < 0.01) {
-            View::performWithoutAnimation(place);
-        } else {
-            detail::animateUsingSpringBehavior({1.0, 0.12}, false, place);
-        }
-        shown_ = true;
-        detail::animateUsingSpringBehavior({1.0, 0.3}, false, [&] { setAlpha(1); });
-    }
-
-    void hide() {
-        shown_ = false;
-        detail::animateUsingSpringBehavior({1.0, 0.3}, false, [&] { setAlpha(0); });
-    }
-
-    // Clears the highlight immediately without a fade (used during dismissal).
-    void hideImmediately() {
-        shown_ = false;
-        View::performWithoutAnimation([&] { setAlpha(0); });
-    }
-
-    bool isShown() const {
-        return shown_;
-    }
-
-    private:
-    bool shown_ = false;
-};
 } // namespace
 
 struct ListView::Row {
@@ -573,7 +527,6 @@ void ListView::ensureViews() {
     contentView_->setUserInteractionEnabled(false);
     contentView_->setTraitOverrides(rowContentTraits());
     selectionView_ = std::make_shared<SelectionView>();
-    selectionView_->setBackgroundColor(Color::tertiarySystemFill());
     selectionView_->setAlpha(0);
     contentView_->addSubview(selectionView_);
     addSubview(contentView_);

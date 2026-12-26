@@ -1128,26 +1128,10 @@ bool NavigationBar::presentMenu(
             frame != content_->platterFrames().end()) {
             source.groupRect = toWindow(self, frame->second);
             source.presentedGroupRect = source.groupRect;
-            // The group as presented now, flex included, captured once (resolvedSourcePreview):
-            // its model size scaled about its presented centre, the width rounded and the height
-            // floored to pixels.
+            // The group as presented now, flex included, captured once (resolvedSourcePreview).
             if (const auto platter = platters_.find(*key); platter != platters_.end()) {
-                const auto transform = platter->second->outermostLayer()->transform();
-                const auto center = platter->second->center();
-                const auto parent = platter->second->superview();
-                const auto windowCenter =
-                    parent ? parent->convertPointToView(
-                                 {center.x + transform.m41, center.y + transform.m42}, window
-                             )
-                           : std::nullopt;
-                const double pixel = traitCollection().displayScale > 0 ? traitCollection().displayScale : 1;
-                const double width = std::round(frame->second.size.width * transform.m11 * pixel) / pixel;
-                const double height = std::floor(frame->second.size.height * transform.m22 * pixel) / pixel;
-                if (windowCenter && width > 0 && height > 0) {
-                    source.presentedGroupRect = {
-                        windowCenter->x - width / 2, windowCenter->y - height / 2, width, height
-                    };
-                }
+                source.presentedGroupRect =
+                    detail::contextMenu::frameInWindow(*platter->second, true).value_or(source.groupRect);
             }
             if (backButton) {
                 source.itemRect = source.groupRect;

@@ -172,14 +172,15 @@ class GlowCoverage final : public ipr::ImageSource {
 // The composited child supplies the coverage in the vibrant layer's coordinates.
 class GlowView final : public View {
     public:
-    explicit GlowView(bool localized, const FlexGlowConfiguration &configuration = {}, bool dark = false)
+    explicit GlowView(bool localized, const FlexGlowConfiguration &configuration = {})
         : localized_(localized) {
         backdrop_ = std::make_shared<ipr::Layer>();
         matrix_ = std::make_shared<ipr::VibrantColorMatrixFilter>();
         matrix_->setBackdropAware(true);
         ipr::ColorMatrix color;
         if (localized) {
-            double white = dark ? 0.75 : 0.4;
+            // Over a regular glass it is white, on the content as well.
+            double white = 1;
             if (configuration.tintLuminance) {
                 white = std::lerp(0.7, 0.25, std::pow(*configuration.tintLuminance, 1.25));
             } else if (configuration.clearGlass) {
@@ -204,6 +205,10 @@ class GlowView final : public View {
         } else {
             color = ipr::ColorMatrix::saturation(1.2f);
             color.m15 = color.m25 = color.m35 = 0.05f;
+        }
+        if (localized && !configuration.tintLuminance && !configuration.clearGlass &&
+            !configuration.backdropLuminance) {
+            color.m15 = color.m25 = color.m35 = 1;
         }
         matrix_->setColorMatrix(color);
         // Clamp mapped color channels to standard range [0, 1] before mixing with the backdrop so
@@ -652,9 +657,7 @@ void FlexInteraction::showGlow(ipr::Point location) {
         tailScale.setTarget(4.0);
         glowTails_.push_back({littleGlow_, tailOpacity, tailScale});
     }
-    littleGlow_ = std::make_shared<GlowView>(
-        true, glowConfiguration_, host->traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark
-    );
+    littleGlow_ = std::make_shared<GlowView>(true, glowConfiguration_);
     littleGlow_->setAlpha(0);
     glow_->addSubview(littleGlow_);
     littleOpacity_.snap(0.0);

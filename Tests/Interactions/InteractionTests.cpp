@@ -59,11 +59,11 @@ void editsBesideAPoint() {
     require(bar != nullptr && interaction->isMenuVisible(), "The commands are shown");
     require(near(bar->center().x, 204) && near(bar->center().y, 300 - 15 - 22), "Above the point");
     const auto parts = bar->contentView()->subviews();
-    require(parts.size() == 3 && near(parts[1]->bounds().size.width, 1), "A line is between two commands");
-    f.send(PointerPhase::Began, f.centerOf(parts[2]));
+    require(parts.size() == 4 && near(parts[2]->bounds().size.width, 1), "A line is between two commands");
+    f.send(PointerPhase::Began, f.centerOf(parts[3]));
     f.advance(0.1);
-    require(near(parts[1]->alpha(), 0), "It leaves while one of them is held");
-    f.send(PointerPhase::Ended, f.centerOf(parts[2]));
+    require(near(parts[2]->alpha(), 0) && parts[0]->alpha() > 0, "It leaves while one of them is held");
+    f.send(PointerPhase::Ended, f.centerOf(parts[3]));
     f.advance(1);
     require(commands->performed == std::vector<std::string>{"Italic"}, "A command does what it says");
     require(!named(f.window, "EditMenu") && commands->dismissed == 1, "And the menu leaves");

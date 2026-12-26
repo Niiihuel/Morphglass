@@ -6,6 +6,7 @@
 #include "UiUi/Interactions/EditMenuInteraction/EditMenuInteraction.h"
 #include "Source/Animation/ViewAnimation/InProcessAnimationHost.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
+#include "Source/Menus/ContextMenu/Internal/SelectionView.h"
 #include "UiUi/Application/Window.h"
 #include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "UiUi/Menus/Action/Action.h"
@@ -46,12 +47,11 @@ void collect(const Menu &menu, std::vector<std::shared_ptr<MenuElement>> &elemen
     }
 }
 
-// A part of the bar that a capsule fills, and that has no separators beside it, while it is held.
-std::shared_ptr<Button> makeItem(ButtonConfiguration configuration, std::optional<Color> resting) {
-    configuration.foregroundColor = Color::label();
-    configuration.backgroundColor = resting;
+std::shared_ptr<Button> makeItem(ButtonConfiguration configuration, bool enabled) {
+    configuration.foregroundColor = enabled ? Color::label() : Color::tertiaryLabel();
     configuration.cornerRadius = ButtonConfiguration::capsule;
     auto button = std::make_shared<Button>();
+    button->setEnabled(enabled);
     button->setAutomaticallyUpdatesConfiguration(false);
     button->setConfiguration(std::move(configuration));
     return button;
@@ -156,12 +156,11 @@ bool EditMenuInteraction::showBar() {
         } else {
             configuration.title = element->title();
         }
-        const auto button = makeItem(std::move(configuration), std::nullopt);
+        const auto button = makeItem(std::move(configuration), element->canBeHighlighted());
         if (const auto inner = std::dynamic_pointer_cast<Menu>(element)) {
             button->setMenu(inner);
             button->setShowsMenuAsPrimaryAction(true);
         } else {
-            button->setEnabled(element->canBeHighlighted());
             button->setAction([weak, element](const auto &) {
                 if (const auto self = weak.lock()) {
                     self->perform(element);
@@ -179,7 +178,8 @@ bool EditMenuInteraction::showBar() {
         configuration.image =
             Image::systemNamed("chevron.forward", ImageSymbolConfiguration::withPointSize(15));
         configuration.contentInsets = {};
-        more = makeItem(std::move(configuration), Color::quaternarySystemFill());
+        configuration.backgroundColor = Color::quaternarySystemFill();
+        more = makeItem(std::move(configuration), true);
         more->layer()->setName("EditMenuMore");
         more->setBounds({0, 0, itemHeight, itemHeight});
         more->setAction([weak, menu](const auto &sender) {
@@ -209,6 +209,8 @@ bool EditMenuInteraction::showBar() {
         );
         bar_->contentView()->addSubview(view);
     };
+    const auto selection = std::make_shared<detail::contextMenu::SelectionView>();
+    bar_->contentView()->addSubview(selection);
     double x = barPadding;
     std::vector<std::shared_ptr<View>> separators;
     for (const auto &button : buttons) {
@@ -229,17 +231,29 @@ bool EditMenuInteraction::showBar() {
         const auto separator = [&](size_t index) {
             return index < separators.size() ? separators[index] : nullptr;
         };
-        const auto update = [resting = buttons[index]->configuration()->backgroundColor,
+        // The highlight fills a held command, and the lines beside it leave.
+        const auto update = [selection = std::weak_ptr(selection),
                              before = std::weak_ptr(index > 0 ? separator(index - 1) : nullptr),
-                             after = std::weak_ptr(separator(index))](const std::shared_ptr<Button> &button) {
-            auto configuration = *button->configuration();
-            configuration.backgroundColor =
-                button->isHighlighted() ? std::optional(Color::tertiarySystemFill()) : resting;
-            configuration.foregroundColor = button->isEnabled() ? Color::label() : Color::tertiaryLabel();
-            button->setConfiguration(std::move(configuration));
+                             after = std::weak_ptr(separator(index)),
+                             held = false](const std::shared_ptr<Button> &button) mutable {
+            const auto highlight = selection.lock();
+            if (!highlight || held == button->isHighlighted()) {
+                return;
+            }
+            held = button->isHighlighted();
+            if (held) {
+                const auto center = button->center();
+                const auto size = button->bounds().size;
+                highlight->moveTo(
+                    {center.x - size.width / 2, center.y - size.height / 2, size.width, size.height},
+                    size.height / 2
+                );
+            } else {
+                highlight->hide();
+            }
             for (const auto &beside : {before.lock(), after.lock()}) {
                 if (beside) {
-                    beside->setAlpha(button->isHighlighted() ? 0 : 1);
+                    beside->setAlpha(held ? 0 : 1);
                 }
             }
         };

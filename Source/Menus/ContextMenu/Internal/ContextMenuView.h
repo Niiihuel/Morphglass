@@ -101,6 +101,9 @@ struct ContextMenuSource {
     std::function<void()> onPreviewAction;
 };
 
+// The frame of a view in its window: as laid out, or as presented now, its flex included.
+std::optional<ipr::Rect> frameInWindow(const View &view, bool presented = false);
+
 // The source of a menu that a glass grows into through an item in it; empty outside a window.
 std::optional<ContextMenuSource>
 sourceInGlass(const std::shared_ptr<VisualEffectView> &glass, const std::shared_ptr<View> &item);

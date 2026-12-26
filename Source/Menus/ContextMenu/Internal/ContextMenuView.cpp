@@ -258,6 +258,30 @@ class ContextMenuView::PanDelegate final : public ContextMenuPanControllerDelega
     ContextMenuView *owner_ = nullptr;
 };
 
+std::optional<ipr::Rect> frameInWindow(const View &view, bool presented) {
+    const auto parent = view.superview();
+    const auto window = view.window();
+    if (!parent || !window) {
+        return std::nullopt;
+    }
+    auto size = view.bounds().size;
+    auto center = view.center();
+    if (presented) {
+        // The width is rounded and the height floored to pixels.
+        const double pixel = std::max(1.0, view.traitCollection().displayScale);
+        const auto &m = view.outermostLayer()->transform();
+        center = {center.x + m.m41, center.y + m.m42};
+        size = {
+            std::round(size.width * m.m11 * pixel) / pixel, std::floor(size.height * m.m22 * pixel) / pixel
+        };
+    }
+    const auto middle = parent->convertPointToView(center, window);
+    if (!middle) {
+        return std::nullopt;
+    }
+    return ipr::Rect{middle->x - size.width / 2, middle->y - size.height / 2, size.width, size.height};
+}
+
 std::optional<ContextMenuSource>
 sourceInGlass(const std::shared_ptr<VisualEffectView> &glass, const std::shared_ptr<View> &item) {
     ContextMenuSource source;
@@ -265,21 +289,16 @@ sourceInGlass(const std::shared_ptr<VisualEffectView> &glass, const std::shared_
                             weakItem = std::weak_ptr(item)]() -> std::optional<ContextMenuSourceLayout> {
         const auto glass = weakGlass.lock();
         const auto item = weakItem.lock();
-        const auto window = item ? item->window() : nullptr;
-        if (!glass || !window) {
-            return std::nullopt;
-        }
-        const auto rect = [&](const std::shared_ptr<View> &view) {
-            const auto origin = view->convertPointToView({0, 0}, window).value_or(ipr::Point{});
-            return ipr::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
-        };
-        return ContextMenuSourceLayout{rect(glass), rect(item)};
+        const auto group = glass ? frameInWindow(*glass) : std::nullopt;
+        const auto part = item ? frameInWindow(*item) : std::nullopt;
+        return group && part ? std::optional(ContextMenuSourceLayout{*group, *part}) : std::nullopt;
     };
     const auto layout = source.resolveLayout();
     if (!layout) {
         return std::nullopt;
     }
-    source.groupRect = source.presentedGroupRect = layout->groupRect;
+    source.groupRect = layout->groupRect;
+    source.presentedGroupRect = frameInWindow(*glass, true).value_or(layout->groupRect);
     source.itemRect = layout->itemRect;
     source.groupContent = glass->contentView();
     source.itemContent = item;
