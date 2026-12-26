@@ -221,6 +221,74 @@ private struct ZoomPage: View {
     }
 }
 
+private struct AllEffectsPage: View {
+    @ObservedObject var model: ReferenceModel
+
+    func cell(_ content: some View) -> some View { content.frame(width: 120, height: 64) }
+
+    func swapped(_ off: String, _ on: String) -> Image { Image(systemName: model.expanded ? on : off) }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                Group {
+                    cell(Image(systemName: "star.fill").symbolEffect(.bounce.down, value: model.value))
+                    cell(Image(systemName: "star.fill").symbolEffect(.bounce, options: .repeat(2), value: model.value))
+                    cell(Image(systemName: "bell.fill").symbolEffect(.wiggle.clockwise, value: model.value))
+                    cell(Image(systemName: "bell.fill").symbolEffect(.wiggle, value: model.value))
+                    cell(Image(systemName: "arrow.up").symbolEffect(.wiggle.up, value: model.value))
+                    cell(Image(systemName: "arrow.left").symbolEffect(.wiggle.left, value: model.value))
+                }
+                Group {
+                    cell(Image(systemName: "star.fill").symbolEffect(.wiggle.counterClockwise, value: model.value))
+                    cell(Image(systemName: "heart.fill").symbolEffect(.breathe.plain, isActive: model.expanded))
+                    cell(Image(systemName: "heart.fill").symbolEffect(.breathe.pulse, isActive: model.expanded))
+                    cell(Image(systemName: "arrow.clockwise").symbolEffect(.rotate.counterClockwise, value: model.value))
+                    cell(Image(systemName: "arrow.clockwise").symbolEffect(.rotate, isActive: model.expanded))
+                    cell(Image(systemName: "arrow.clockwise").symbolEffect(.rotate, options: .repeat(.continuous), isActive: model.expanded))
+                }
+            }
+            VStack(spacing: 0) {
+                Group {
+                    cell(Image(systemName: "star.fill").symbolEffect(.scale.up, isActive: model.expanded))
+                    cell(Image(systemName: "star.fill").symbolEffect(.scale.down, isActive: model.expanded))
+                    cell(Image(systemName: "star.fill").symbolEffect(.scale, isActive: model.expanded))
+                    cell(Image(systemName: "star.fill").symbolEffect(.disappear, isActive: model.expanded))
+                    cell(Image(systemName: "star.fill").symbolEffect(.disappear.up, isActive: model.expanded))
+                    cell(Image(systemName: "star.fill").symbolEffect(.disappear.down, isActive: model.expanded))
+                }
+                Group {
+                    cell(swapped("play.fill", "pause.fill").contentTransition(.symbolEffect(.replace.upUp)))
+                    cell(swapped("play.fill", "pause.fill").contentTransition(.symbolEffect(.replace.offUp)))
+                    cell(swapped("play.fill", "pause.fill").contentTransition(.symbolEffect(.replace.downUp)))
+                    cell(swapped("mic", "mic.slash").contentTransition(.symbolEffect(.replace)))
+                    cell(Group { if model.expanded { Image(systemName: "star.fill").transition(.symbolEffect(.appear)) } })
+                    cell(Group { if model.expanded { Image(systemName: "star.fill").transition(.symbolEffect(.appear.up)) } })
+                }
+            }
+            VStack(spacing: 0) {
+                Group {
+                    cell(Image(systemName: "wifi").symbolEffect(.variableColor, isActive: model.expanded))
+                    cell(Image(systemName: "wifi").symbolEffect(.variableColor.cumulative, isActive: model.expanded))
+                    cell(Image(systemName: "wifi").symbolEffect(.variableColor.iterative.reversing, isActive: model.expanded))
+                    cell(Image(systemName: "wifi").symbolEffect(.variableColor.cumulative.reversing, isActive: model.expanded))
+                    cell(Image(systemName: "wifi").symbolEffect(.variableColor.iterative.hideInactiveLayers, isActive: model.expanded))
+                    cell(Image(systemName: "wifi").symbolEffect(.variableColor.cumulative.hideInactiveLayers, isActive: model.expanded))
+                }
+                Group {
+                    cell(Image(systemName: "checkmark").symbolEffect(.drawOff, isActive: model.expanded))
+                    cell(Image(systemName: "scribble").symbolEffect(.drawOn, isActive: model.expanded))
+                    cell(Image(systemName: "heart.fill").symbolEffect(.variableColor, isActive: model.expanded))
+                    cell(Image(systemName: "speaker.wave.3.fill").symbolEffect(.variableColor, isActive: model.expanded))
+                    cell(Image(systemName: "star.fill").symbolEffect(.bounce, options: .speed(2), value: model.value))
+                    cell(Image(systemName: "chevron.right").symbolEffect(.wiggle.forward, value: model.value))
+                }
+            }
+        }
+        .font(.largeTitle)
+    }
+}
+
 private struct EffectsPage: View {
     @ObservedObject var model: ReferenceModel
 
@@ -285,6 +353,16 @@ extension Driver {
         await snap("effects")
         await record("effects", 2.4) { withAnimation { model.value = 128; model.expanded = true } }
         await record("effects-back", 1.6) { withAnimation { model.value = 9; model.expanded = false } }
+    }
+
+    // Every variant, in cells of one size.
+    func allEffects() async {
+        let model = ReferenceModel()
+        await show(UIHostingController(rootView: AllEffectsPage(model: model)))
+        await snap("alleffects")
+        await record("alleffects", 4.6) { withAnimation { model.value = 128; model.expanded = true } }
+        await snap("alleffects-on")
+        await record("alleffects-back", 2.6) { withAnimation { model.value = 9; model.expanded = false } }
     }
 
     func swiftUI() async {
