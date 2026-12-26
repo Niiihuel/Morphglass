@@ -162,6 +162,20 @@ BOLD = [
     *stroke([(76, 124), *arc(144, 163, 39, 270, 450), (76, 202)], 1.4),
 ]
 
+# A roof that reaches beyond its walls, and an open door.
+HOUSE = [
+    ((26, 122), (128, 32), (230, 122)),
+    *stroke([(52, 100), *arc(70, 200, 18, 180, 90), *arc(186, 200, 18, 90, 0), (204, 100)]),
+    solid([(104, 152), (152, 152), (152, 214), (104, 214)]),
+]
+WAVES = [
+    ((128, 128), (128.1, 128), 2),
+    *(line for radius in (54, 88, 122) for first in (-42, 138) for line in stroke(arc(128, 128, radius, first, first + 84), 0.85)),
+]
+MUSIC_LIST = [
+    ((28, 70), (126, 70), 0.8), ((28, 114), (126, 114), 0.8), ((28, 158), (108, 158), 0.8),
+    ((172, 48), (172, 196)), solid([(172, 48), (230, 34), (230, 68), (172, 82)]), ((145, 199), (154, 195), 2.7),
+]
 
 XMARK = [((56.5, 56.5), (199.5, 199.5)), ((56.5, 199.5), (199.5, 56.5))]
 MINUS = [((53, 128), (203, 128))]
@@ -269,8 +283,8 @@ SYMBOLS = {
     "star.fill": ("star", True, 1),
     "lightbulb.fill": ("lightbulb", True, 1),
     "person.2.fill": ("users", True, 1),
-    "music.note.list": ("playlist", False, 1.09),
-    "house": ("house", False, 1.17),
+    "music.note.list": (MUSIC_LIST, False, 1.02),
+    "house": (HOUSE, False, 1.1),
     "person": ("user", False, 0.91),
     "person.fill": ("user", True, 0.91),
     "paintpalette": ("palette", False, 1),
@@ -319,7 +333,7 @@ SYMBOLS = {
     "person.2": ("users", False, 1),
     "hand.draw": ("hand-swipe-right", False, 1),
     "books.vertical": ("books", False, 1.17),
-    "dot.radiowaves.left.and.right": ("broadcast", False, 1.17),
+    "dot.radiowaves.left.and.right": (WAVES, False, 1.02),
     "mic": ("microphone", False, 0.92),
     "photo.fill": ("image", True, 1.09),
     "pin.fill": ("push-pin", True, 1),
