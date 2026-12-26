@@ -6,7 +6,6 @@
 #pragma once
 
 #include "Scene/Layer.h"
-#include "UiUi/Animation/SpringState.h"
 #include "UiUi/Images/SymbolEffect.h"
 #include <functional>
 #include <memory>
@@ -68,10 +67,29 @@ class SymbolEffectPlayer {
         size_t fixed = 0;
     };
 
+    // A value that goes to another one in a quarter of a second.
+    struct Moving {
+        double from = 1;
+        double to = 1;
+        double duration = 0;
+        double time = 0;
+
+        bool isRunning() const {
+            return time < duration;
+        }
+
+        // How far it is with the timing of a size, and with that of an opacity.
+        double value() const;
+
+        double faded() const;
+
+        void go(double target, double speed, bool animated);
+    };
+
     struct Pose {
         double scale = 1;
         double angle = 0;
-        // In heights of the view.
+        // In sizes of the font.
         double x = 0;
         double y = 0;
         double opacity = 1;
@@ -85,10 +103,20 @@ class SymbolEffectPlayer {
         Completion completion;
     };
 
+    // One turn after another, without a rest between them.
+    static bool turnsSteadily(const Playing &playing);
+
+    // How long one time takes, without the rest after it.
     double cycle(const Playing &playing) const;
 
+    // How long all of them take, once their number is known.
+    double length(const Playing &playing) const;
+
+    // The parts that colors go through.
+    size_t partCount() const;
+
     // How lit each part is while colors go through them.
-    double partOpacity(const Playing &playing, size_t index, size_t count) const;
+    double partOpacity(const Playing &playing, size_t index) const;
 
     void pose(const Playing &playing, Pose &pose) const;
 
@@ -97,13 +125,14 @@ class SymbolEffectPlayer {
     std::vector<Playing> playing_;
     std::optional<Replacement> replacement_;
     // 1 when the symbol is there, and the size it leaves to or comes from.
-    SpringState presence_{1};
-    double absentScale_ = 0.5;
-    SpringState scale_{1};
+    Moving presence_;
+    double absentScale_ = 1;
+    Moving scale_;
     Completion presenceCompletion_;
     Completion scaleCompletion_;
     Drawing drawing_;
     ipr::Size size_;
+    double fontSize_ = 0;
     std::optional<double> timestamp_;
 };
 } // namespace detail

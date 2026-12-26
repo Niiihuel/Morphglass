@@ -111,7 +111,7 @@ std::vector<GallerySection> symbolEffectsDemoSections() {
          {GalleryRow::card(
              row(
                  {{"Pulse", "location.fill", toggled(SymbolEffect::pulse())},
-                  {"Breathe", "drop.halffull", toggled(SymbolEffect::breathe(true))},
+                  {"Breathe", "drop.halffull", toggled(SymbolEffect::breathe())},
                   {"Rotate", "arrow.clockwise", toggled(SymbolEffect::rotate())},
                   {"Scale", "hand.tap", toggled(SymbolEffect::scale())},
                   {"Disappear", "sun.max.fill", toggled(SymbolEffect::disappear())}}
@@ -122,7 +122,7 @@ std::vector<GallerySection> symbolEffectsDemoSections() {
         {"Variable Color",
          {GalleryRow::card(
              row(
-                 {{"Iterative", "wifi", toggled(SymbolEffect::variableColor())},
+                 {{"Iterative", "wifi", toggled(SymbolEffect::variableColor(false))},
                   {"Cumulative", "wifi", toggled(SymbolEffect::variableColor(true))},
                   {"Reversing", "wifi", toggled(SymbolEffect::variableColor(true, true))},
                   {"Hiding", "speaker.wave.3.fill", toggled(SymbolEffect::variableColor(true, false, true))},

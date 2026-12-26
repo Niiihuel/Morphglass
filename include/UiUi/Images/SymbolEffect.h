@@ -30,15 +30,16 @@ struct SymbolEffect {
     // Fades out and in.
     static SymbolEffect pulse();
 
-    // Lights the parts of the symbol one after the other. Cumulative parts stay lit until the last one is;
-    // reversing goes back the way it came. The parts that are not lit are dimmed or hidden.
+    // Lights the parts of the symbol one after the other. Cumulative parts stay lit until the last one is,
+    // and otherwise one is lit at a time; reversing goes back the way it came. The parts that are not lit are
+    // dimmed or hidden.
     static SymbolEffect
-    variableColor(bool cumulative = false, bool reversing = false, bool hidesInactiveParts = false);
+    variableColor(bool cumulative = true, bool reversing = false, bool hidesInactiveParts = false);
 
     static SymbolEffect wiggle(Wiggle direction = Wiggle::Clockwise);
 
-    // Grows and shrinks, and may fade with it.
-    static SymbolEffect breathe(bool pulses = false);
+    // Grows and shrinks, and fades with it when it pulses.
+    static SymbolEffect breathe(bool pulses = true);
 
     static SymbolEffect rotate(bool clockwise = true);
 

@@ -7,7 +7,9 @@
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Views/ImageView/ImageView.h"
 #include <cmath>
+#include <initializer_list>
 #include <iostream>
+#include <numbers>
 
 namespace {
 using namespace uiui;
@@ -84,8 +86,8 @@ void playingOnce() {
     f.view->addSymbolEffect(SymbolEffect::bounce(), {}, true, [&](bool done) { finished = done; });
     f.advance(0.16);
     require(f.scale() > 1.1, "A bounce does not grow");
-    f.advance(0.22);
-    require(f.scale() < 1, "A bounce does not come back past its size");
+    f.advance(0.28);
+    require(f.scale() < 0.95, "A bounce does not come back past its size");
     f.advance(1);
     require(finished && f.atRest(), "A bounce does not end");
 
@@ -119,10 +121,29 @@ void repeating() {
     f.view->addSymbolEffect(SymbolEffect::rotate(), {.speed = 2, .repeatCount = 2}, true, [&](bool) {
         ++ends;
     });
-    f.advance(0.9);
-    require(ends == 0, "Two turns end after one");
-    f.advance(0.7);
+    f.advance(1.26);
+    const auto turned = f.drawing()->transform();
+    require(
+        ends == 0 && std::abs(turned.m12) < 0.2 && turned.m11 > 0.9,
+        "The first of two turns takes another time"
+    );
+    f.advance(1.3);
     require(ends == 1 && f.atRest(), "Two turns do not end");
+
+    // Without a number it goes on at one speed, and ends with a whole turn when it is removed.
+    f.view->addSymbolEffect(SymbolEffect::rotate());
+    const auto angle = [&] { return std::atan2(f.drawing()->transform().m12, f.drawing()->transform().m11); };
+    f.advance(3);
+    const double before = angle();
+    f.advance(0.5);
+    require(
+        near(std::remainder(angle() - before, 2 * std::numbers::pi), std::numbers::pi / 2, 0.05), "It turns"
+    );
+    f.view->removeSymbolEffect(SymbolEffect::Kind::Rotate);
+    f.advance(0.5);
+    require(!f.atRest(), "It stops at once");
+    f.advance(4);
+    require(f.atRest(), "It does not stop");
 
     f.view->addSymbolEffect(SymbolEffect::breathe());
     f.advance(1.2);
@@ -144,20 +165,33 @@ void colors() {
         return count;
     };
     require(f.drawing()->sublayers().size() == 4, "The parts are not in layers of their own");
-    f.advance(0.5);
-    const size_t first = lit();
-    f.advance(0.6);
-    require(first < lit() && lit() == 4, "The parts do not light one after the other");
+    // A third of a second for each step: all go out, they light in order, stay, and go out together.
+    constexpr double step = 1.0 / 3;
+    const auto goesThrough = [&](const char *what, std::initializer_list<size_t> counts) {
+        f.advance(1.0 / 60);
+        for (const size_t count : counts) {
+            f.advance(step);
+            require(lit() == count, std::string(what) + ": " + std::to_string(lit()) + " parts are lit");
+        }
+    };
+    goesThrough("Cumulative", {0, 1, 2, 3, 4, 4, 0, 0, 1});
+    f.view->addSymbolEffect(SymbolEffect::variableColor(true, true));
+    goesThrough("Back and forth", {0, 1, 2, 3, 4, 4, 3, 2, 1, 0, 0, 1});
     f.view->addSymbolEffect(SymbolEffect::variableColor(false, false, true));
-    f.advance(0.45);
-    require(lit() == 1, "More than one part is lit at a time");
+    goesThrough("One at a time", {0, 1, 1, 1, 1, 0, 0, 1});
+    f.view->addSymbolEffect(SymbolEffect::variableColor(false, true));
+    goesThrough("One, back and forth", {1, 1, 1, 1, 1, 1, 1, 1});
+    require(f.drawing()->sublayers()[1]->opacity() > 0.9, "The light is not over the part it went back to");
+    f.view->removeSymbolEffect(SymbolEffect::Kind::VariableColor);
+    f.advance(6 * step);
+    require(f.atRest(), "The colors do not end after the cycle they are in");
 }
 
 void staying() {
     Fixture f;
     f.view->addSymbolEffect(SymbolEffect::scale());
     f.advance(2);
-    require(near(f.scale(), 1.15, 0.01), "A larger scale does not stay");
+    require(near(f.scale(), 1.25, 0.01), "A larger scale does not stay");
     f.view->removeSymbolEffect(SymbolEffect::Kind::Scale);
     f.advance(2);
     require(f.atRest(), "The scale does not go back");
@@ -186,7 +220,11 @@ void replacing() {
         layers[0]->opacity() > 0.4 && layers[1]->opacity() == 0,
         "The new symbol does not wait for the old one"
     );
-    f.advance(1.2);
+    f.advance(0.25);
+    require(
+        layers[0]->opacity() == 0 && layers[1]->opacity() == 1, "One does not take the place of the other"
+    );
+    f.advance(0.3);
     require(finished && f.atRest() && f.view->image() == symbol("star"), "The new symbol does not stay");
 }
 
