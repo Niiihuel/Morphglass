@@ -976,7 +976,21 @@ size_t CollectionView::updateVisibleCellsNow(bool createViews) {
         --updateVisibleCellsRecursionCount_;
     }
     if (updateVisibleCellsRecursionCount_ == 0) {
-        subviewManager_->viewsPreparingForDisplay().clear();
+        const auto preparing = std::exchange(subviewManager_->viewsPreparingForDisplay(), {});
+        if (!preparing.empty() && detail::ViewAnimationState::isCapturing()) {
+            // What is in a view that appears takes its place at once, also when the list is laid out in an
+            // animation.
+            const auto visible = subviewManager_->visibleViews();
+            View::performWithoutAnimation([&] {
+                visible.enumerate(
+                    [&](CollectionElementCategory, const std::string &, const IndexPath &, const auto &view) {
+                        if (preparing.count(view.get()) != 0) {
+                            view->layoutIfNeeded();
+                        }
+                    }
+                );
+            });
+        }
     }
     auto &dequeued = subviewManager_->dequeuedViews();
     if (!dequeued.empty()) {

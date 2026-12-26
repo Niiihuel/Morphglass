@@ -85,11 +85,48 @@ void growing() {
     f.advance(0.1);
     require(height(1) == kept, "The row follows its content when it should not");
 }
+
+// Rows that appear in an animation have their size at once: they do not grow to it.
+void appearing() {
+    ComponentScene f;
+    auto rows = std::make_shared<Rows>();
+    auto table = std::make_shared<TableView>(TableViewStyle::InsetGrouped);
+    table->registerCell("row", [] { return std::make_shared<TableViewCell>(); });
+    table->setDataSource(rows);
+    table->setFrame({0, 0, 400, 800});
+    f.root->view()->addSubview(table);
+    f.advance(0.2);
+    View::animate(0.4, [&] {
+        table->reloadData();
+        table->layoutIfNeeded();
+    });
+    for (int frame = 0; frame < 4; ++frame) {
+        double bottom = 0;
+        for (size_t row = 0; row < 4; ++row) {
+            const auto cell = table->cellForRowAtIndexPath({0, row});
+            const double height = cell->bounds().size.height;
+            require(near(height, 60, 1), "A row grows to its size as it appears");
+            const auto background = cell->backgroundView();
+            require(
+                background && near(background->bounds().size.height, 60, 1) &&
+                    near(background->subviews().front()->bounds().size.height, 60, 1),
+                "The background of a row grows as it appears"
+            );
+            require(
+                row == 0 || near(cell->center().y - height / 2, bottom, 1), "There is a gap between two rows"
+            );
+            bottom = cell->center().y + height / 2;
+        }
+        f.advance(0.05);
+    }
+}
+
 } // namespace
 
 int main() {
     try {
         growing();
+        appearing();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;
