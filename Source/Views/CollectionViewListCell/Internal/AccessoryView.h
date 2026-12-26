@@ -42,9 +42,12 @@ class AccessoryView final : public View {
     void performAction();
 
     void updateImage();
+    // Points the arrow of a row down while the row is open.
+    void turnImage();
 
     CellAccessory accessory_;
     bool selected_ = false;
+    bool expanded_ = false;
     std::shared_ptr<ImageView> image_;
     std::shared_ptr<Label> label_;
 };

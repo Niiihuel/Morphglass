@@ -117,10 +117,15 @@ void AccessoryView::setSelected(bool selected) {
 }
 
 void AccessoryView::setExpanded(bool expanded) {
+    expanded_ = expanded;
+    turnImage();
+}
+
+void AccessoryView::turnImage() {
     if (accessory_.kind() == Kind::OutlineDisclosure) {
         const bool reversed =
             effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-        const double angle = expanded ? (reversed ? -1 : 1) * std::numbers::pi / 2 : 0;
+        const double angle = expanded_ ? (reversed ? -1 : 1) * std::numbers::pi / 2 : 0;
         image_->setTransform(ipr::Transform3D::rotation(angle, 0, 0, 1));
     }
 }
@@ -149,6 +154,8 @@ void AccessoryView::updateImage() {
         Image::systemNamed(name, ImageSymbolConfiguration::withPointSize(size, system->weight, system->scale))
     );
     image_->setTintColor(accessory_.tintColor.value_or(system->color));
+    // The other direction's chevron turns the other way.
+    turnImage();
     setNeedsLayout();
 }
 

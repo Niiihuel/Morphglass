@@ -3,12 +3,14 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Source/Views/CollectionViewListCell/Internal/AccessoryView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Controllers/CollectionViewController/CollectionViewController.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/TableView/TableView.h"
 #include <iostream>
+#include <numbers>
 
 namespace {
 using namespace uiui;
@@ -76,6 +78,26 @@ void changingDirection() {
     require(page->table->safeAreaInsets().right == 200, "The safe area stays mirrored");
 }
 
+// The arrow of an open row points down in both directions, also when the direction changes while it is open.
+void openArrow() {
+    ComponentScene scene;
+    const auto accessory =
+        std::make_shared<detail::list::AccessoryView>(CellAccessory::outlineDisclosure());
+    scene.window->addSubview(accessory);
+    accessory->configure();
+    accessory->setExpanded(true);
+    const auto turned = [&] {
+        const auto quarter = ipr::Transform3D::rotation(std::numbers::pi / 2, 0, 0, 1);
+        return accessory->subviews().front()->transform() == quarter;
+    };
+    require(turned(), "The arrow of an open row does not turn");
+    TraitCollection traits;
+    traits.layoutDirection = TraitEnvironmentLayoutDirection::RightToLeft;
+    scene.window->setTraitOverrides(traits);
+    scene.advance(0.2);
+    require(!turned(), "The arrow of an open row points up from right to left");
+}
+
 // Natural alignment follows the direction of the interface.
 void naturalAlignment() {
     ComponentScene scene;
@@ -108,6 +130,7 @@ int main() {
     try {
         changingDirection();
         naturalAlignment();
+        openArrow();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;
