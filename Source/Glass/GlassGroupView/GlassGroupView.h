@@ -20,6 +20,11 @@ struct GlassShape {
     ipr::CornerCurve cornerCurve = ipr::CornerCurve::Continuous;
     // Per-corner radii in place of `cornerRadius`.
     std::optional<ipr::CornerRadii> cornerRadii;
+    // Turns the rectangle about its middle. Identity leaves it along the axes.
+    ipr::Transform3D transform;
+
+    // Around the rectangle once it is turned.
+    ipr::Rect extent() const;
 
     bool operator==(const GlassShape &) const = default;
 };
@@ -45,6 +50,9 @@ class GlassGroupView final : public View {
     void addTrackedElement(const std::shared_ptr<View> &view);
 
     void removeTrackedElement(const std::shared_ptr<View> &view);
+
+    // The tracked elements with the same identifier are one shape around all of them.
+    void setTrackedElementUnion(const std::shared_ptr<View> &view, std::optional<std::string> identifier);
 
     // The shapes the contour is made of: the explicit shapes, then the tracked elements.
     const std::vector<GlassShape> &contourShapes() const {

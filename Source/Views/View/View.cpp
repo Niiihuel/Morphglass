@@ -1578,6 +1578,13 @@ void View::setHidden(bool hidden) {
     }
 }
 
+void View::setLeaving(bool leaving) {
+    if (leaving != leaving_) {
+        leaving_ = leaving;
+        invalidateIntrinsicContentSize();
+    }
+}
+
 namespace {
 
 std::optional<ipr::Point> mapLayerPoint(

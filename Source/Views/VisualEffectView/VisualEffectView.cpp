@@ -10,6 +10,7 @@
 #include "Scene/ColorMatrix.h"
 #include "Scene/ColorMatrixFilter.h"
 #include "Scene/LuminanceCurveMapFilter.h"
+#include "Source/Animation/Internal/PlacedGeometry.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Application/Internal/GlobalState.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
@@ -22,10 +23,13 @@
 #include <cmath>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace uiui {
 namespace {
+// That of the items of the navigation bar.
+constexpr double contentTransitionBlurRadius = 10;
 
 // Hosts the backdrop layer without intercepting hit testing or adapting to materials.
 class BackdropHostView final : public View {
@@ -541,6 +545,14 @@ struct VisualEffectView::Storage {
     ipr::Size lastResolvedGlassSize{-1.0, -1.0};
     detail::Subscription glassTintSubscription;
 
+    // Coming and going: which of the times this is, where the view belongs while it leaves, and the effect it
+    // is without meanwhile.
+    std::optional<std::string> glassUnionIdentifier;
+    uint64_t glassTurn = 0;
+    std::optional<detail::placed::Geometry> glassRest;
+    std::shared_ptr<VisualEffect> withheldGlass;
+    std::shared_ptr<ipr::BlurFilter> contentBlur;
+
     // Corner state.
     std::optional<ExplicitCornerConfiguration> explicitCornerConfig;
     ipr::CornerRadii lastSyncedLayerRadii;
@@ -617,6 +629,197 @@ std::optional<double> VisualEffectView::glassTintAmountOverride() const {
 
 // Lazily allocates contentView (userInteractionEnabled = true, clipsToBounds = false) and places it above
 // backdrop and tint overlay subviews.
+const std::optional<std::string> &VisualEffectView::glassUnionIdentifier() const {
+    return storage_->glassUnionIdentifier;
+}
+
+void VisualEffectView::setGlassUnionIdentifier(std::optional<std::string> identifier) {
+    storage_->glassUnionIdentifier = std::move(identifier);
+    if (const auto group = storage_->registeredGlassGroup.lock()) {
+        group->setTrackedElementUnion(shared_from_this(), storage_->glassUnionIdentifier);
+    }
+}
+
+std::shared_ptr<VisualEffectView> VisualEffectView::glassNear(ipr::Rect frame) const {
+    using namespace detail::placed;
+    const auto *container = ancestorGlassContainerView();
+    const auto *glass = dynamic_cast<const GlassEffect *>(storage_->effect.get());
+    if (!container || !glass) {
+        return nullptr;
+    }
+    double nearest = dynamic_cast<const GlassContainerEffect &>(*container->storage_->effect).spacing();
+    std::shared_ptr<VisualEffectView> result;
+    for (const auto &entry : container->storage_->trackedDescendants) {
+        const auto view = entry.lock();
+        const auto *other = view ? dynamic_cast<const GlassEffect *>(view->storage_->effect.get()) : nullptr;
+        // The glass of others is drawn apart from this one's.
+        if (!other || view.get() == this || view->isHidden() || view->isLeaving() ||
+            other->style() != glass->style() || other->tintColor() != glass->tintColor()) {
+            continue;
+        }
+        const auto geometry = converted(finalGeometry(*view), *view, *this);
+        if (!geometry) {
+            continue;
+        }
+        const auto [center, size] = *geometry;
+        const double x = std::abs(center.x - (frame.origin.x + frame.size.width / 2)) -
+                         (size.width + frame.size.width) / 2;
+        const double y = std::abs(center.y - (frame.origin.y + frame.size.height / 2)) -
+                         (size.height + frame.size.height) / 2;
+        if (const double distance = std::hypot(std::max(0.0, x), std::max(0.0, y)); distance <= nearest) {
+            nearest = distance;
+            result = view;
+        }
+    }
+    return result;
+}
+
+void VisualEffectView::animatableDataDidChange() {
+    View::animatableDataDidChange();
+    const double radius = animatableData().empty() ? 0 : std::max(0.0, animatableData().front());
+    auto &blur = storage_->contentBlur;
+    if (radius < 0.01) {
+        if (std::exchange(blur, nullptr)) {
+            contentView()->layer()->setFilters({});
+        }
+        return;
+    }
+    if (!blur) {
+        blur = std::make_shared<ipr::BlurFilter>();
+        contentView()->layer()->setFilters({blur});
+    }
+    blur->setRadius(radius);
+}
+
+void VisualEffectView::setGlassHidden(
+    bool hidden,
+    GlassEffectTransition transition,
+    const Animation &animation,
+    const std::function<void()> &changes,
+    std::function<void(bool)> completion
+) {
+    using namespace detail::placed;
+    ensureConfigured();
+    auto &s = *storage_;
+    if (hidden == (isHidden() || isLeaving())) {
+        animation.perform(changes ? changes : [] {}, std::move(completion));
+        return;
+    }
+    const auto self = std::static_pointer_cast<VisualEffectView>(shared_from_this());
+    const auto turn = ++s.glassTurn;
+    const auto content = contentView();
+    const bool fades = transition != GlassEffectTransition::Identity;
+    const auto frameOf = [](const Geometry &geometry) {
+        return ipr::Rect{
+            geometry.center.x - geometry.size.width / 2,
+            geometry.center.y - geometry.size.height / 2,
+            geometry.size.width,
+            geometry.size.height
+        };
+    };
+    const auto focus = [&](bool sharp) {
+        content->setAlpha(sharp ? 1 : 0);
+        setAnimatableData({sharp ? 0 : contentTransitionBlurRadius});
+    };
+    const auto rearrange = [&] {
+        if (changes) {
+            changes();
+        }
+        if (const auto parent = superview()) {
+            parent->setNeedsLayout();
+        }
+        if (const auto window = this->window()) {
+            window->layoutIfNeeded();
+        }
+    };
+
+    if (!hidden) {
+        const bool returns = isLeaving();
+        View::performWithoutAnimation([&] {
+            if (!returns && fades) {
+                focus(false);
+            }
+            setLeaving(false);
+            setHidden(false);
+        });
+        const auto before = shownGeometry(*this);
+        animation.perform([&] {
+            if (const auto rest = std::exchange(s.glassRest, std::nullopt)) {
+                place(*this, *rest);
+            }
+            rearrange();
+        });
+        const auto end = finalGeometry(*this);
+        const auto source = !returns && transition == GlassEffectTransition::MatchedGeometry
+                                ? glassNear(frameOf(end))
+                                : nullptr;
+        if (!returns) {
+            const auto start = source ? converted(shownGeometry(*source), *source, *this) : std::nullopt;
+            beginAt(*this, start.value_or(end), before, end);
+            if (fades && !source) {
+                View::performWithoutAnimation([&] {
+                    s.withheldGlass = effect();
+                    setEffect(nullptr);
+                });
+            }
+        }
+        animation.perform(
+            [&] {
+                place(*this, end);
+                focus(true);
+                if (const auto glass = std::exchange(s.withheldGlass, nullptr)) {
+                    setEffect(glass);
+                }
+            },
+            std::move(completion)
+        );
+        return;
+    }
+
+    const auto rest = finalGeometry(*this);
+    const auto target =
+        transition == GlassEffectTransition::MatchedGeometry ? glassNear(frameOf(rest)) : nullptr;
+    setLeaving(true);
+    s.glassRest = rest;
+    animation.perform(rearrange);
+    animation.perform(
+        [&] {
+            if (target) {
+                place(*this, converted(finalGeometry(*target), *target, *this).value_or(rest));
+            } else if (fades) {
+                s.withheldGlass = effect();
+                setEffect(nullptr);
+            }
+            if (fades) {
+                focus(false);
+            } else {
+                View::performWithoutAnimation([&] { setHidden(true); });
+            }
+        },
+        [weak = std::weak_ptr(self), turn, completion = std::move(completion)](bool finished) {
+            const auto view = weak.lock();
+            if (view && view->storage_->glassTurn == turn) {
+                View::performWithoutAnimation([&] {
+                    auto &s = *view->storage_;
+                    view->setHidden(true);
+                    view->setLeaving(false);
+                    if (const auto rest = std::exchange(s.glassRest, std::nullopt)) {
+                        place(*view, *rest);
+                    }
+                    if (const auto glass = std::exchange(s.withheldGlass, nullptr)) {
+                        view->setEffect(glass);
+                    }
+                    view->contentView()->setAlpha(1);
+                    view->setAnimatableData({0});
+                });
+            }
+            if (completion) {
+                completion(finished);
+            }
+        }
+    );
+}
+
 const std::shared_ptr<View> &VisualEffectView::contentView() {
     ensureConfigured();
     if (!storage_->contentView) {
@@ -755,15 +958,21 @@ void VisualEffectView::setEffect(std::shared_ptr<const VisualEffect> effect) {
 
         const auto *prevGlass = dynamic_cast<const GlassEffect *>(previousEffect.get());
         const auto *nextGlass = dynamic_cast<const GlassEffect *>(nextEffect.get());
-        const bool isStandaloneGlassTransition = (prevGlass != nullptr || previousEffect == nullptr) &&
-                                                 (nextGlass != nullptr || nextEffect == nullptr) &&
-                                                 (prevGlass != nullptr || nextGlass != nullptr) &&
-                                                 (ancestorGlassContainerView() == nullptr);
+        const bool isStandaloneGlassTransition =
+            (prevGlass != nullptr || previousEffect == nullptr) &&
+            (nextGlass != nullptr || nextEffect == nullptr) &&
+            (prevGlass != nullptr || nextGlass != nullptr) &&
+            // A container draws the glass of its views as one: each has
+            // its own only while it appears or disappears.
+            (ancestorGlassContainerView() == nullptr || prevGlass == nullptr || nextGlass == nullptr);
 
         if (isStandaloneGlassTransition) {
-            const detail::glass::ResolvedGlass startGlass = storage_->hasPresentedGlass
-                                                                ? storage_->presentedGlass
-                                                                : detail::glass::ResolvedGlass::identity();
+            detail::glass::ResolvedGlass startGlass = detail::glass::ResolvedGlass::identity();
+            if (storage_->hasPresentedGlass) {
+                startGlass = storage_->presentedGlass;
+            } else if (const auto group = storage_->registeredGlassGroup.lock()) {
+                startGlass = group->resolvedGlass();
+            }
             const detail::glass::ResolvedGlass endGlass =
                 nextGlass ? detail::glass::GlassMaterialProvider::resolve(makeGlassConfiguration(
                                 nextGlass->style() == GlassEffectStyle::Clear
@@ -792,6 +1001,10 @@ void VisualEffectView::setEffect(std::shared_ptr<const VisualEffect> effect) {
                     storage_->tintOverlayView->removeFromSuperview();
                 }
                 storage_->presentedBlur = BlurRecipe{};
+                if (const auto group = storage_->registeredGlassGroup.lock();
+                    group && group != storage_->standaloneGlassGroupView) {
+                    group->removeTrackedElement(shared_from_this());
+                }
 
                 if (!storage_->standaloneGlassGroupView) {
                     storage_->standaloneGlassGroupView =
@@ -1417,6 +1630,10 @@ void VisualEffectView::refreshGlassContainerAttachment() {
     if (!glass) {
         return;
     }
+    // It has its own until it has appeared.
+    if (storage_->transitionKind == Storage::TransitionKind::Glass && storage_->standaloneGlassGroupView) {
+        return;
+    }
 
     auto *ancestorContainer = ancestorGlassContainerView();
     const auto ancestorGroup =
@@ -1433,6 +1650,7 @@ void VisualEffectView::refreshGlassContainerAttachment() {
             storage_->standaloneGlassGroupView.reset();
         }
         ancestorGroup->addTrackedElement(shared_from_this());
+        ancestorGroup->setTrackedElementUnion(shared_from_this(), storage_->glassUnionIdentifier);
         storage_->registeredGlassGroup = ancestorGroup;
         storage_->hasPresentedGlass = false;
 

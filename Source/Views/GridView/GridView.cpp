@@ -121,7 +121,8 @@ std::vector<double> GridView::columnWidths(double width) const {
             size_t column = 0;
             for (const auto &cell : row.cells) {
                 const size_t span = row.spansAll ? count : cell.span;
-                if (cell.view && !cell.view->isHidden() && (span > 1) == spanning) {
+                if (cell.view && !cell.view->isHidden() && !cell.view->isLeaving() &&
+                    (span > 1) == spanning) {
                     const double length = wanted(cell);
                     if (isFlexible(length)) {
                         // Across several columns it takes the width that the others give them.
@@ -170,7 +171,7 @@ double GridView::rowHeight(const Row &row, const std::vector<double> &widths) co
     size_t column = 0;
     for (const auto &cell : row.cells) {
         const size_t span = row.spansAll ? widths.size() : cell.span;
-        if (cell.view && !cell.view->isHidden()) {
+        if (cell.view && !cell.view->isHidden() && !cell.view->isLeaving()) {
             const double wanted =
                 std::ceil(cell.view->sizeThatFits({spanWidth(widths, column, span), unlimited}).height);
             height = std::max(height, isFlexible(wanted) ? 0 : wanted);

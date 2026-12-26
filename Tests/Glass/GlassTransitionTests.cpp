@@ -1,0 +1,178 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Source/Glass/GlassGroupView/GlassGroupView.h"
+#include "Tests/Support/ComponentScene.h"
+#include "UiUi/Views/StackView/StackView.h"
+#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "UiUi/VisualEffects/GlassContainerEffect.h"
+#include "UiUi/VisualEffects/GlassEffect.h"
+#include <iostream>
+
+namespace {
+using namespace uiui;
+using namespace uiui::testing;
+
+std::shared_ptr<VisualEffectView> glass() {
+    return std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
+}
+
+// Three circles of 40 in a row, 10 apart, the last one hidden.
+struct Fixture : ComponentScene {
+    std::shared_ptr<VisualEffectView> container =
+        std::make_shared<VisualEffectView>(GlassContainerEffect::effectWithSpacing(20));
+    std::vector<std::shared_ptr<VisualEffectView>> circles{glass(), glass(), glass()};
+
+    Fixture() {
+        container->setFrame({0, 0, 300, 100});
+        root->view()->addSubview(container);
+        for (size_t index = 0; index < circles.size(); ++index) {
+            circles[index]->setFrame({10 + 50.0 * static_cast<double>(index), 30, 40, 40});
+            circles[index]->setCornerRadius(20, true);
+            container->contentView()->addSubview(circles[index]);
+        }
+        circles[2]->setHidden(true);
+        advance();
+    }
+
+    std::vector<detail::glass::GlassShape> shapes() const {
+        const auto group = container->glassGroupViewForTesting();
+        return group ? group->contourShapes() : std::vector<detail::glass::GlassShape>{};
+    }
+
+    static double left(const View &view) {
+        return view.center().x - view.bounds().size.width / 2;
+    }
+};
+
+void outOfTheNearest() {
+    Fixture f;
+    const auto &star = f.circles[2];
+    require(f.shapes().size() == 2, "A hidden view has glass");
+    star->setGlassHidden(false, GlassEffectTransition::MatchedGeometry, Animation::linear(1));
+    require(near(f.left(*star), 60), "It does not begin at its neighbor: " + std::to_string(f.left(*star)));
+    require(f.shapes().size() == 3, "Its glass is not the container's");
+    require(near(star->contentView()->alpha(), 0), "Its content does not fade in");
+    f.advance(0.5);
+    require(near(f.left(*star), 85, 1), "It does not come out of it: " + std::to_string(f.left(*star)));
+    f.advance(1);
+    require(near(f.left(*star), 110) && near(star->contentView()->alpha(), 1), "It does not arrive");
+
+    int endings = 0;
+    star->setGlassHidden(true, GlassEffectTransition::MatchedGeometry, Animation::linear(1), {}, [&](bool) {
+        ++endings;
+    });
+    f.advance(0.5);
+    require(near(f.left(*star), 85, 1) && !star->isHidden(), "It does not go back");
+    // It changes its mind, from where it is.
+    star->setGlassHidden(false, GlassEffectTransition::MatchedGeometry, Animation::linear(1));
+    require(near(f.left(*star), 85, 1), "It jumps: " + std::to_string(f.left(*star)));
+    f.advance(2);
+    require(near(f.left(*star), 110) && !star->isHidden(), "It does not stay");
+
+    star->setGlassHidden(true, GlassEffectTransition::MatchedGeometry, Animation::linear(1));
+    f.advance(2);
+    require(star->isHidden() && f.shapes().size() == 2, "It does not go");
+    require(near(f.left(*star), 110) && near(star->contentView()->alpha(), 1), "It does not keep its place");
+    require(endings == 1, "The first one does not say that it ended");
+}
+
+void materializes() {
+    for (const bool far : {false, true}) {
+        Fixture f;
+        const auto &star = f.circles[2];
+        if (far) {
+            // Beyond the spacing there is nothing to come out of.
+            star->setFrame({200, 30, 40, 40});
+        }
+        star->setGlassHidden(
+            false,
+            far ? GlassEffectTransition::MatchedGeometry : GlassEffectTransition::Materialize,
+            Animation::linear(1)
+        );
+        const double place = far ? 200 : 110;
+        f.advance(0.5);
+        require(near(f.left(*star), place), "It moves");
+        require(f.shapes().size() == 2, "Its glass appears at once");
+        require(star->glassGroupViewForTesting() != nullptr, "It has no glass of its own meanwhile");
+        const double alpha = star->contentView()->alpha();
+        require(alpha > 0.3 && alpha < 0.7, "Its content does not fade");
+        f.advance(1);
+        require(f.shapes().size() == 3, "Its glass does not end in the container");
+        star->setGlassHidden(true, GlassEffectTransition::Materialize, Animation::linear(1));
+        f.advance(0.5);
+        require(near(f.left(*star), place) && f.shapes().size() == 2, "It does not go alone");
+        f.advance(1);
+        require(star->isHidden() && star->effect() != nullptr, "It loses its glass");
+        star->setGlassHidden(false, GlassEffectTransition::Identity);
+        require(
+            near(star->contentView()->alpha(), 1) && f.shapes().size() == 3, "It does not appear at once"
+        );
+        star->setGlassHidden(true, GlassEffectTransition::Identity);
+        require(star->isHidden(), "Nor go");
+    }
+}
+
+void inAStack() {
+    Fixture f;
+    const auto stack = StackView::create({});
+    stack->setSpacing(10);
+    f.container->contentView()->addSubview(stack);
+    stack->setFrame({0, 0, 300, 40});
+    stack->setDistribution(StackViewDistribution::FillEqually);
+    for (const auto &circle : f.circles) {
+        circle->setHidden(false);
+        stack->addArrangedSubview(circle);
+    }
+    f.circles[1]->setHidden(true);
+    f.advance();
+    require(near(f.circles[0]->bounds().size.width, 145), "Two share the row");
+    f.circles[1]->setGlassHidden(false, GlassEffectTransition::MatchedGeometry, Animation::linear(1));
+    f.advance(0.5);
+    const double width = f.circles[0]->bounds().size.width;
+    require(width > 95 && width < 143, "The others do not make room: " + std::to_string(width));
+    f.advance(1);
+    require(
+        near(f.circles[1]->bounds().size.width, 280.0 / 3, 1),
+        "It has no room: " + std::to_string(f.circles[1]->bounds().size.width)
+    );
+    f.circles[1]->setGlassHidden(true, GlassEffectTransition::MatchedGeometry, Animation::linear(1));
+    f.advance(0.5);
+    require(
+        f.circles[1]->isLeaving() && f.circles[0]->bounds().size.width > 100, "The room is not given back"
+    );
+    f.advance(1);
+    require(near(f.circles[0]->bounds().size.width, 145) && !f.circles[1]->isLeaving(), "Not all of it");
+}
+
+void unions() {
+    Fixture f;
+    f.circles[2]->setHidden(false);
+    f.circles[0]->setGlassUnionIdentifier("pair");
+    f.circles[1]->setGlassUnionIdentifier("pair");
+    f.advance();
+    const auto shapes = f.shapes();
+    require(shapes.size() == 2, "The two are not one: " + std::to_string(shapes.size()));
+    const auto &pair = shapes.front().rect;
+    require(
+        near(pair.origin.x, 10) && near(pair.size.width, 90) && near(pair.size.height, 40), "Around both"
+    );
+    require(near(shapes.front().cornerRadius, 20), "With their corners");
+    f.circles[1]->setGlassUnionIdentifier(std::nullopt);
+    require(f.shapes().size() == 3, "They do not part");
+}
+} // namespace
+
+int main() {
+    try {
+        outOfTheNearest();
+        materializes();
+        inAStack();
+        unions();
+    } catch (const std::exception &error) {
+        std::cerr << "FAILED: " << error.what() << '\n';
+        return 1;
+    }
+}

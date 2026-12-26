@@ -258,6 +258,14 @@ class View : public Responder {
 
     virtual void setHidden(bool hidden);
 
+    // Whether the view is on its way out: it is still seen, and those that lay it out among others, as a
+    // stack does, already leave it out.
+    bool isLeaving() const {
+        return leaving_;
+    }
+
+    void setLeaving(bool leaving);
+
     bool isUserInteractionEnabled() const {
         return userInteractionEnabled_;
     }
@@ -666,6 +674,7 @@ class View : public Responder {
     friend class Window;
     friend class detail::ViewAnimationState;
     std::vector<std::shared_ptr<detail::ViewAnimationState>> propertyAnimations_;
+    bool leaving_ = false;
 
     friend class ViewController;
     friend class Interaction;

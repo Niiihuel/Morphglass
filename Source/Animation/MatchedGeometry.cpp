@@ -4,47 +4,15 @@
 //
 
 #include "UiUi/Animation/MatchedGeometry.h"
-#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Animation/Internal/PlacedGeometry.h"
 #include "UiUi/Application/Window.h"
 #include "UiUi/Views/View/View.h"
 #include <algorithm>
-#include <optional>
 #include <stdexcept>
 #include <utility>
 
 namespace uiui {
-namespace {
-struct Geometry {
-    ipr::Point center;
-    ipr::Size size;
-};
-
-// The place as the superview of another view has it.
-std::optional<Geometry> converted(const Geometry &geometry, const View &from, const View &to) {
-    const auto source = from.superview();
-    const auto target = to.superview();
-    const auto center = source && target ? source->convertPointToView(geometry.center, target) : std::nullopt;
-    return center ? std::optional(Geometry{*center, geometry.size}) : std::nullopt;
-}
-
-Geometry shownGeometry(const View &view) {
-    return {view.center(), view.bounds().size};
-}
-
-Geometry finalGeometry(const View &view) {
-    return {
-        detail::ViewAnimationState::finalCenter(view), detail::ViewAnimationState::finalBounds(view).size
-    };
-}
-
-void place(View &view, const Geometry &geometry) {
-    const auto origin = view.bounds().origin;
-    view.setBounds(
-        {origin.x, origin.y, std::max(0.0, geometry.size.width), std::max(0.0, geometry.size.height)}
-    );
-    view.setCenter(geometry.center);
-}
-} // namespace
+using namespace detail::placed;
 
 std::shared_ptr<MatchedGeometry>
 MatchedGeometry::create(std::vector<std::shared_ptr<View>> views, size_t shown) {
@@ -106,17 +74,8 @@ void MatchedGeometry::show(
     const auto rest = finalGeometry(*from);
     rests_[left] = Rest{rest.center, rest.size};
     if (start) {
-        // It is seen where the other is: the animations of its place that run already add to this one.
-        View::performWithoutAnimation([&] {
-            place(
-                *to,
-                {{end.center.x + start->center.x - before.center.x,
-                  end.center.y + start->center.y - before.center.y},
-                 matchesSize_ ? ipr::Size{end.size.width + start->size.width - before.size.width,
-                                          end.size.height + start->size.height - before.size.height}
-                              : end.size}
-            );
-        });
+        // It is seen where the other is.
+        beginAt(*to, {start->center, matchesSize_ ? start->size : before.size}, before, end);
     }
     animation.perform(
         [&] {

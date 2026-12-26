@@ -12,6 +12,7 @@
 #include "UiUi/Views/View/MultiLayer.h"
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <optional>
 
 namespace uiui::detail::glass {
@@ -56,9 +57,12 @@ struct Contour {
                 return std::min(std::max(0.0, radius), std::min(width, height) / 2);
             };
             auto &element = *elements[index];
-            element.setFrame(
-                {shape.rect.origin.x - extent.origin.x, shape.rect.origin.y - extent.origin.y, width, height}
+            element.setBounds({0, 0, width, height});
+            element.setPosition(
+                {shape.rect.origin.x - extent.origin.x + width / 2,
+                 shape.rect.origin.y - extent.origin.y + height / 2}
             );
+            element.setTransform(shape.transform);
             if (shape.cornerRadii) {
                 const auto &radii = *shape.cornerRadii;
                 element.setCornerRadii(
@@ -122,6 +126,19 @@ std::optional<GlassShape> trackedElementShape(const View &group, const std::shar
     const double length = std::max(std::hypot(b, d), std::hypot(a, c));
     const double scale = length > 0 ? std::abs(a * d - b * c) / length : 0;
     GlassShape shape{{minX, minY, maxX - minX, maxY - minY}, 0, layer->cornerCurve()};
+    // Along the axes the rectangle around it is the element itself.
+    constexpr double turned = 1e-6;
+    if (scale > 0 && std::max(std::abs(a), std::abs(d)) > turned * length &&
+        std::max(std::abs(b), std::abs(c)) > turned * length) {
+        const ipr::Size size{bounds.size.width * scale, bounds.size.height * scale};
+        shape.rect = {
+            (minX + maxX - size.width) / 2, (minY + maxY - size.height) / 2, size.width, size.height
+        };
+        shape.transform.m11 = a / scale;
+        shape.transform.m12 = b / scale;
+        shape.transform.m21 = c / scale;
+        shape.transform.m22 = d / scale;
+    }
     if (layer->hasExplicitCornerRadii()) {
         const auto &radii = layer->cornerRadii();
         shape.cornerRadii = ipr::CornerRadii{
@@ -132,7 +149,49 @@ std::optional<GlassShape> trackedElementShape(const View &group, const std::shar
     }
     return shape;
 }
+
+// The rectangle around both, with the larger radii.
+void unite(GlassShape &shape, const GlassShape &other) {
+    const auto a = shape.extent();
+    const auto b = other.extent();
+    shape.transform = {};
+    const double minX = std::min(a.origin.x, b.origin.x);
+    const double minY = std::min(a.origin.y, b.origin.y);
+    const double maxX = std::max(a.origin.x + a.size.width, b.origin.x + b.size.width);
+    const double maxY = std::max(a.origin.y + a.size.height, b.origin.y + b.size.height);
+    shape.rect = {minX, minY, maxX - minX, maxY - minY};
+    if (shape.cornerRadii || other.cornerRadii) {
+        const auto radiiOf = [](const GlassShape &of) {
+            return of.cornerRadii.value_or(
+                ipr::CornerRadii{of.cornerRadius, of.cornerRadius, of.cornerRadius, of.cornerRadius}
+            );
+        };
+        const auto first = radiiOf(shape);
+        const auto second = radiiOf(other);
+        shape.cornerRadii = ipr::CornerRadii{
+            std::max(first.topLeft, second.topLeft),
+            std::max(first.bottomLeft, second.bottomLeft),
+            std::max(first.bottomRight, second.bottomRight),
+            std::max(first.topRight, second.topRight)
+        };
+    } else {
+        shape.cornerRadius = std::max(shape.cornerRadius, other.cornerRadius);
+    }
+}
 } // namespace
+
+ipr::Rect GlassShape::extent() const {
+    const double width =
+        std::abs(transform.m11) * rect.size.width + std::abs(transform.m21) * rect.size.height;
+    const double height =
+        std::abs(transform.m12) * rect.size.width + std::abs(transform.m22) * rect.size.height;
+    return {
+        rect.origin.x + (rect.size.width - width) / 2,
+        rect.origin.y + (rect.size.height - height) / 2,
+        width,
+        height
+    };
+}
 
 struct GlassGroupView::Storage {
     struct TrackedElement {
@@ -141,6 +200,7 @@ struct GlassGroupView::Storage {
         std::shared_ptr<ipr::Layer> tracker;
         // Moves the geometry match to the view's new outermost layer.
         std::shared_ptr<MultiLayerObserver> observer;
+        std::optional<std::string> unionIdentifier;
     };
 
     class OutermostLayerObserver final : public MultiLayerObserver {
@@ -237,7 +297,7 @@ void GlassGroupView::addTrackedElement(const std::shared_ptr<View> &view) {
     tracker->addChangeObserver(this, [this](ipr::LayerChange) { updateTrackedElements(); });
     auto observer = std::make_shared<Storage::OutermostLayerObserver>(tracker);
     view->addMultiLayerObserver(observer);
-    s.trackedElements_.push_back({view, tracker, observer});
+    s.trackedElements_.push_back({view, tracker, observer, std::nullopt});
     updateTrackedElements();
 }
 
@@ -265,6 +325,18 @@ void GlassGroupView::removeTrackedElement(const std::shared_ptr<View> &view) {
     }
 }
 
+void GlassGroupView::setTrackedElementUnion(
+    const std::shared_ptr<View> &view, std::optional<std::string> identifier
+) {
+    for (auto &element : storage_->trackedElements_) {
+        if (element.view.lock() == view && element.unionIdentifier != identifier) {
+            element.unionIdentifier = std::move(identifier);
+            updateTrackedElements();
+            return;
+        }
+    }
+}
+
 void GlassGroupView::layoutSubviews() {
     View::layoutSubviews();
     // The group's own placement relative to the tracked views.
@@ -273,12 +345,21 @@ void GlassGroupView::layoutSubviews() {
 
 void GlassGroupView::updateTrackedElements() {
     std::vector<GlassShape> shapes = shapes_;
+    std::map<std::string, size_t> unions;
     for (const auto &element : storage_->trackedElements_) {
         if (const auto view = element.view.lock()) {
             if (const auto shape = trackedElementShape(*this, view)) {
-                if (shape->rect.size.width > 0 && shape->rect.size.height > 0) {
-                    shapes.push_back(*shape);
+                if (!(shape->rect.size.width > 0) || !(shape->rect.size.height > 0)) {
+                    continue;
                 }
+                if (element.unionIdentifier) {
+                    const auto [found, isFirst] = unions.try_emplace(*element.unionIdentifier, shapes.size());
+                    if (!isFirst) {
+                        unite(shapes[found->second], *shape);
+                        continue;
+                    }
+                }
+                shapes.push_back(*shape);
             }
         }
     }
@@ -334,15 +415,16 @@ void GlassGroupView::updateGeometry() {
     if (!visible) {
         return;
     }
-    double minX = contourShapes_.front().rect.origin.x;
-    double minY = contourShapes_.front().rect.origin.y;
+    double minX = contourShapes_.front().extent().origin.x;
+    double minY = contourShapes_.front().extent().origin.y;
     double maxX = minX;
     double maxY = minY;
     for (const auto &shape : contourShapes_) {
-        minX = std::min(minX, shape.rect.origin.x);
-        minY = std::min(minY, shape.rect.origin.y);
-        maxX = std::max(maxX, shape.rect.origin.x + shape.rect.size.width);
-        maxY = std::max(maxY, shape.rect.origin.y + shape.rect.size.height);
+        const auto rect = shape.extent();
+        minX = std::min(minX, rect.origin.x);
+        minY = std::min(minY, rect.origin.y);
+        maxX = std::max(maxX, rect.origin.x + rect.size.width);
+        maxY = std::max(maxY, rect.origin.y + rect.size.height);
     }
     // Stages extend beyond the contour so refraction, bleed and shadow have room.
     const ipr::Rect extent{

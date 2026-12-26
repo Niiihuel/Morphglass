@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "UiUi/Animation/Animation.h"
 #include "UiUi/Views/View/View.h"
 #include "UiUi/VisualEffects/BlurEffect.h"
 #include "UiUi/VisualEffects/GlassContainerEffect.h"
@@ -12,6 +13,7 @@
 #include "UiUi/VisualEffects/VibrancyEffect.h"
 #include "UiUi/VisualEffects/VisualEffect.h"
 #include <memory>
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -24,6 +26,11 @@ class GlassGroupView;
 } // namespace uiui::detail::glass
 
 namespace uiui {
+
+// How the glass of a container comes and goes. With MatchedGeometry it comes out of the nearest glass, and
+// goes back into it, if there is one within the container's spacing; otherwise, and with Materialize, the
+// material itself appears in its place. The content fades and focuses with both.
+enum class GlassEffectTransition { Identity, MatchedGeometry, Materialize };
 
 // Hosts a BlurEffect, VibrancyEffect, GlassEffect, or GlassContainerEffect and places client
 // subviews inside its lazily created contentView.
@@ -50,6 +57,22 @@ class VisualEffectView : public View {
     void setGlassTintAmountOverride(std::optional<double> amount);
 
     std::optional<double> glassTintAmountOverride() const;
+
+    // The glass of the views of a container with the same identifier, style and tint is one shape around all
+    // of them. For glass that turns into another one, SwiftUI's glassEffectID, see MatchedGeometry.
+    const std::optional<std::string> &glassUnionIdentifier() const;
+
+    void setGlassUnionIdentifier(std::optional<std::string> identifier);
+
+    // Shows or hides this view's glass and its content. The rest of `changes` happen in the same animation,
+    // and the window is laid out after them: a stack makes room for the view, or takes it back, meanwhile.
+    void setGlassHidden(
+        bool hidden,
+        GlassEffectTransition transition = GlassEffectTransition::MatchedGeometry,
+        const Animation &animation = Animation::smooth(),
+        const std::function<void()> &changes = {},
+        std::function<void(bool finished)> completion = {}
+    );
 
     // Lazily creates and attaches the content container view above internal backdrop and overlay views.
     const std::shared_ptr<View> &contentView();
@@ -84,7 +107,12 @@ class VisualEffectView : public View {
 
     bool advanceAnimations(double timestamp) override;
 
+    void animatableDataDidChange() override;
+
     private:
+    // The glass nearest to a frame of this view's superview, within the container's spacing.
+    std::shared_ptr<VisualEffectView> glassNear(ipr::Rect frame) const;
+
     void ensureConfigured();
 
     void applyEffectImmediate();

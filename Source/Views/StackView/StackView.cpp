@@ -162,7 +162,7 @@ ipr::Size StackView::fittingSize(View &view, ipr::Size available) const {
 std::vector<StackView::Item> StackView::arrange(std::optional<double> length, double breadth) const {
     std::vector<Item> items;
     for (const auto &view : arranged_) {
-        if (view->isHidden()) {
+        if (view->isHidden() || view->isLeaving()) {
             continue;
         }
         const auto size = fittingSize(*view, sizeOf(unlimited, breadth, axis_));

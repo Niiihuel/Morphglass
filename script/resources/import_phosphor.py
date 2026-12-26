@@ -10,6 +10,7 @@ circle of 208, which at `UNIT` match the light, regular and bold strokes of the 
 medium and semibold weights lie between its regular and bold outlines.
 """
 import argparse
+import bisect
 import json
 import math
 import pathlib
@@ -148,6 +149,7 @@ SYMBOLS = {
     "checklist": ("list-checks", False, 1),
     "lightbulb": ("lightbulb", False, 1),
     "camera": ("camera", False, 1),
+    "camera.fill": ("camera", True, 1),
     "map": ("map-trifold", False, 1),
     "lock": ("lock-simple", False, 1),
     "person.2": ("users", False, 1),
@@ -346,6 +348,12 @@ def main():
             "variants": [variant(path, weight, scale, size) for weight, path in weights.items() for scale in SCALES],
         }
         (arguments.output / f"{name}.json").write_text(json.dumps(symbol, separators=(",", ":")) + "\n")
+    # The bundle only has what its catalog names.
+    path = arguments.output.parent / "System.json"
+    catalog = json.loads(path.read_text())
+    for name in sorted(set(SYMBOLS) - set(catalog["symbols"])):
+        bisect.insort(catalog["symbols"], name)
+    path.write_text(json.dumps(catalog, indent=2) + "\n")
     print(f"{len(SYMBOLS)} symbols; {len(uneven)} without intermediate weights: {', '.join(uneven)}")
 
 
