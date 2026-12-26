@@ -90,7 +90,95 @@ private final class ConfiguredRows: UITableViewController {
     }
 }
 
+// Rows with a selection, and a section that folds under its header.
+private final class SidebarRows: UIViewController {
+    let list: UICollectionView
+    private var source: UICollectionViewDiffableDataSource<Int, String>!
+
+    init(_ appearance: UICollectionLayoutListConfiguration.Appearance) {
+        list = UICollectionView(frame: .zero, collectionViewLayout: UICollectionViewCompositionalLayout { section, environment in
+            var configuration = UICollectionLayoutListConfiguration(appearance: appearance)
+            configuration.headerMode = section == 1 ? .firstItemInSection : .none
+            return .list(using: configuration, layoutEnvironment: environment)
+        })
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        list.frame = view.bounds
+        list.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(list)
+        let cell = UICollectionView.CellRegistration<UICollectionViewListCell, String> { cell, path, name in
+            var content = cell.defaultContentConfiguration()
+            content.text = name
+            if path.section == 0 || path.item > 0 {
+                content.image = UIImage(systemName: ["house", "photo", "star"][path.item % 3])
+            }
+            cell.contentConfiguration = content
+            if name == "Library" {
+                cell.accessories = [.outlineDisclosure(options: .init(style: .header))]
+            } else if name == "Photos" {
+                cell.accessories = [.label(text: "3")]
+            }
+        }
+        source = UICollectionViewDiffableDataSource(collectionView: list) { list, path, name in
+            list.dequeueConfiguredReusableCell(using: cell, for: path, item: name)
+        }
+        var first = NSDiffableDataSourceSectionSnapshot<String>()
+        first.append(["Home", "Photos", "Starred"])
+        source.apply(first, to: 0, animatingDifferences: false)
+        var second = NSDiffableDataSourceSectionSnapshot<String>()
+        second.append(["Library"])
+        second.append(["Favorites", "Shared", "Documents"], to: "Library")
+        second.expand(["Library"])
+        source.apply(second, to: 1, animatingDifferences: false)
+    }
+
+    func fold(_ folds: Bool) {
+        var second = source.snapshot(for: 1)
+        folds ? second.collapse(["Library"]) : second.expand(["Library"])
+        source.apply(second, to: 1, animatingDifferences: true)
+    }
+}
+
 extension Driver {
+    // A split view and its sidebar, in both orientations.
+    func splitsidebar() async {
+        for (name, appearance) in [("sidebar", UICollectionLayoutListConfiguration.Appearance.sidebar), ("plain", .sidebarPlain)] {
+            let split = UISplitViewController(style: .doubleColumn)
+            let rows = SidebarRows(appearance)
+            rows.title = "Mail"
+            let content = Rows()
+            content.title = "Content"
+            split.setViewController(rows, for: .primary)
+            split.setViewController(content, for: .secondary)
+            await show(split)
+            await snap("split-\(name)-portrait")
+            await record("split-\(name)-show", 1.2) { split.show(.primary) }
+            rows.list.selectItem(at: IndexPath(item: 0, section: 0), animated: false, scrollPosition: [])
+            await pause(0.5)
+            await snap("split-\(name)-shown")
+            await record("split-\(name)-hide", 1.2) { split.hide(.primary) }
+            guard let scene = split.view.window?.windowScene else { return }
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
+            await pause(2)
+            split.show(.primary)
+            await pause(1)
+            await snap("split-\(name)-landscape")
+            await record("split-\(name)-fold", 1) { rows.fold(true) }
+            await snap("split-\(name)-folded")
+            await record("split-\(name)-unfold", 1) { rows.fold(false) }
+            await record("split-\(name)-close", 1.2) { split.hide(.primary) }
+            await snap("split-\(name)-closed")
+            await record("split-\(name)-open", 1.2) { split.show(.primary) }
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { _ in }
+            await pause(2)
+        }
+    }
+
     func configurations() async {
         for (name, style) in [("plain", UITableView.Style.plain), ("inset", .insetGrouped)] {
             let rows = ConfiguredRows(style: style)
