@@ -16,6 +16,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace ipr {
 class BackdropLayer;
@@ -112,6 +113,11 @@ class VisualEffectView : public View {
     private:
     // The glass nearest to a frame of this view's superview, within the container's spacing.
     std::shared_ptr<VisualEffectView> glassNear(ipr::Rect frame) const;
+    // The container's glass that is on its way into `goal`, or into any other. A goal is always one that
+    // stays.
+    std::vector<std::shared_ptr<VisualEffectView>> glassLeavingInto(const VisualEffectView *goal) const;
+    // It ends where its goal ends.
+    void placeLeavingGlass() const;
 
     void ensureConfigured();
 

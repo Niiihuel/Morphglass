@@ -79,6 +79,32 @@ void outOfTheNearest() {
     require(endings == 1, "The first one does not say that it ended");
 }
 
+// What leaves with its neighbor goes into one that stays, and not where the neighbor was.
+void leaveTogether() {
+    Fixture f;
+    f.circles[2]->setHidden(false);
+    f.advance();
+    for (const size_t index : {1, 2}) {
+        f.circles[index]->setGlassHidden(true, GlassEffectTransition::MatchedGeometry, Animation::linear(1));
+    }
+    f.advance(0.99);
+    for (const size_t index : {1, 2}) {
+        const double left = f.left(*f.circles[index]);
+        require(near(left, 10, 4), "It does not go into the one that stays: " + std::to_string(left));
+    }
+    f.advance(0.1);
+    require(f.shapes().size() == 1, "They do not go");
+    // In the other order, the first one had chosen the second.
+    f.circles[1]->setHidden(false);
+    f.circles[2]->setHidden(false);
+    f.advance();
+    for (const size_t index : {2, 1}) {
+        f.circles[index]->setGlassHidden(true, GlassEffectTransition::MatchedGeometry, Animation::linear(1));
+    }
+    f.advance(0.99);
+    require(near(f.left(*f.circles[2]), 10, 3), "It stays where its neighbor was");
+}
+
 void materializes() {
     for (const bool far : {false, true}) {
         Fixture f;
@@ -179,6 +205,7 @@ int main() {
     try {
         onTopOfGlass();
         outOfTheNearest();
+        leaveTogether();
         materializes();
         inAStack();
         unions();
