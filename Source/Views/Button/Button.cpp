@@ -660,6 +660,9 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
     if (config) {
         const auto indicator = indicatorImage();
         const auto indicatorSize = indicator ? indicator->size() : ipr::Size{};
+        // It is at the end of the button, and the rest is laid out in the room that leaves.
+        const double indicatorX =
+            content.origin.x + (layoutsRightToLeft() ? 0 : content.size.width - indicatorSize.width);
         if (indicator) {
             content.size.width = std::max(0.0, content.size.width - indicatorSize.width - indicatorGap);
             if (layoutsRightToLeft()) {
@@ -702,7 +705,7 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
             y = content.origin.y + content.size.height - group.height;
         }
         result.indicator = {
-            layoutsRightToLeft() ? x - indicatorGap - indicatorSize.width : x + group.width + indicatorGap,
+            indicatorX,
             floorToViewScale(y + (group.height - indicatorSize.height) / 2, traitCollection().displayScale),
             indicatorSize.width,
             indicatorSize.height

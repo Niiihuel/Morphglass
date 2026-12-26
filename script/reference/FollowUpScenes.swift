@@ -134,6 +134,52 @@ extension Driver {
         await snap("color-grid")
     }
 
+    // The corners of buttons taller than their contents, of every size, style and corner style.
+    func buttonShapes() async {
+        let styles: [UIButton.Configuration] = [.gray(), .filled(), .glass(), .prominentGlass()]
+        let sizes: [UIButton.Configuration.Size] = [.mini, .small, .medium, .large]
+        var page = await page()
+        for (row, size) in sizes.enumerated() {
+            for (column, style) in styles.enumerated() {
+                var configuration = style
+                configuration.title = "Go"
+                configuration.buttonSize = size
+                let button = UIButton(configuration: configuration)
+                button.frame = CGRect(x: 10 + 98 * CGFloat(column), y: 80 + 170 * CGFloat(row), width: 88, height: 150)
+                page.view.addSubview(button)
+            }
+        }
+        await pause(0.4)
+        await snap("button-shapes")
+        page = await self.page()
+        let corners: [UIButton.Configuration.CornerStyle] = [.dynamic, .small, .medium, .large, .capsule, .fixed]
+        for (row, corner) in corners.enumerated() {
+            for (column, style) in styles.enumerated() {
+                var configuration = style
+                configuration.title = "Go"
+                configuration.cornerStyle = corner
+                let button = UIButton(configuration: configuration)
+                button.frame = CGRect(x: 10 + 98 * CGFloat(column), y: 80 + 120 * CGFloat(row), width: 88, height: 100)
+                page.view.addSubview(button)
+            }
+        }
+        await pause(0.4)
+        await snap("button-corners")
+        page = await self.page()
+        for (row, category) in [UIContentSizeCategory.extraSmall, .large, .extraExtraExtraLarge, .accessibilityLarge].enumerated() {
+            for (column, style) in styles.enumerated() {
+                var configuration = style
+                configuration.title = "Go"
+                let button = UIButton(configuration: configuration)
+                button.traitOverrides.preferredContentSizeCategory = category
+                button.frame = CGRect(x: 10 + 98 * CGFloat(column), y: 80 + 170 * CGFloat(row), width: 88, height: 150)
+                page.view.addSubview(button)
+            }
+        }
+        await pause(0.4)
+        await snap("button-shapes-text")
+    }
+
     // What is behind a search bar, and how wide its scopes are.
     func searchStyles() async {
         let page = await page(.systemTeal)

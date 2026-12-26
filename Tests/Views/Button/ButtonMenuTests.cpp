@@ -188,11 +188,14 @@ void showsTheIndicatorOfAPopup() {
         const auto start = view->convertPointToView({0, 0}, button)->x;
         return std::pair{start, start + view->bounds().size.width};
     };
-    require(near(indicator().first, title().second + 4, 0.5), "It follows the title");
-    require(near(title().first, 200 - indicator().second, 1), "And both are in the middle");
+    require(near(indicator().second, 200 - 12, 0.5), "It is at the end");
+    require(
+        near(title().first - 12, indicator().first - 4 - title().second, 1),
+        "And the title in the middle of the rest"
+    );
     button->setSemanticContentAttribute(SemanticContentAttribute::ForceRightToLeft);
     f.advance();
-    require(near(indicator().second, title().first - 4, 0.5), "On the other side from right to left");
+    require(near(indicator().first, 12, 0.5), "On the other side from right to left");
     configuration.indicator = ButtonConfiguration::Indicator::None;
     button->setConfiguration(configuration);
     require(near(button->sizeThatFits({}).width, alone), "It goes when it is not wanted");
