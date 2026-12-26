@@ -269,6 +269,18 @@ std::shared_ptr<Tab> tabNamed(const std::string &name) {
     return std::make_shared<Tab>(name, nullptr, name, [](Tab &) { return std::make_shared<Page>(); });
 }
 
+// The gallery in a window as narrow as a phone, which has nothing below its bar.
+void keepsItsMarginOnAPhone() {
+    Stage stage;
+    TraitCollection traits = stage.window->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    stage.window->setTraitOverrides(traits);
+    stage.advance();
+    const auto platter = stage.tabs->tabBar()->itemPlatterView();
+    const double bottom = stage.centerOf(platter).y + platter->bounds().size.height / 2;
+    require(near(bottom, stage.window->bounds().size.height - 21), "The bar is cut at the bottom");
+}
+
 void groupsTabs() {
     ComponentScene scene({1000, 700});
     const auto songs = tabNamed("songs");
@@ -366,6 +378,7 @@ void showsASidebar() {
 int main() {
     try {
         selectsTabs();
+        keepsItsMarginOnAPhone();
         groupsTabs();
         showsASidebar();
         insetsPagesAboveTheBar();

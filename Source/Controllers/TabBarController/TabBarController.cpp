@@ -914,10 +914,11 @@ void TabBarController::layoutBars() {
     // A phone's bar includes the safe area below it, and draws its platter from its top.
     const bool sidebar = adaptsToSidebar();
     const bool hidden = barHidden_ || sidebar;
-    const double top =
-        hidden ? size.height
-               : size.height - (phone ? fitted.height : barHeight + std::max(barMargin, safe.bottom));
-    auto platter = place(0, top, platterWidth, phone ? fitted.height : barHeight);
+    // Without a home indicator a phone's bar has the same margin below it.
+    const double height =
+        phone ? std::max(fitted.height, barHeight + barMargin) : barHeight + std::max(barMargin, safe.bottom);
+    const double top = hidden ? size.height : size.height - height;
+    auto platter = place(0, top, platterWidth, phone ? height : barHeight);
     if (phone) {
         // It keeps the margins within the bar.
         platter.origin.x -= barMargin;

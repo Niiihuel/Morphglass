@@ -130,6 +130,9 @@ class Panel final : public Stage {
         plus->setFrame({18, 18, toolSize - 36, toolSize - 36});
         button->contentView()->addSubview(plus);
         const auto panel = glass(30);
+        // What the panel has no room for yet does not show.
+        panel->contentView()->setClipsToBounds(true);
+        panel->contentView()->layer()->setCornerRadius(30);
         double left = 24;
         for (const auto *name : {"camera", "photo", "doc", "location.fill"}) {
             const auto image = symbol(name);
