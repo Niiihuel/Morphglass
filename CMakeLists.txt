@@ -48,6 +48,10 @@ if(NOT TARGET IPRCore)
                 "Run `python3 script/fetch_ipr.py` or set UIUI_IPR_SOURCE_DIR to an existing IPR checkout.")
         endif()
     endif()
+    if(WIN32)
+        # The C library keeps M_PI and M_E to itself otherwise, and names min and max as macros.
+        add_compile_definitions(_USE_MATH_DEFINES NOMINMAX)
+    endif()
     # IPR is a dependency here and is excluded from the default build, so its test executables
     # would be listed by CTest without being built. IPR's tests run from IPR's own build tree.
     set(BUILD_TESTING OFF)
