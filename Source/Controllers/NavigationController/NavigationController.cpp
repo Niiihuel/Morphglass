@@ -16,6 +16,8 @@
 #include "Source/Controllers/NavigationController/Internal/NavigationInteractionController.h"
 #include "Source/Controllers/NavigationController/Internal/NavigationTransitionAnimator.h"
 #include "Source/Views/NavigationBar/Internal/LargeTitlePresentation.h"
+#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
+#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
 #include "Source/Controllers/Transition/Internal/TransitionView.h"
 #include <algorithm>
 #include <numbers>
@@ -31,6 +33,8 @@ constexpr double searchMargin = 16;
 constexpr double searchBottomSpacing = 10;
 constexpr double searchTopSpacing = 5;
 constexpr double toolbarMargin = 21;
+// Above the bar of a sheet, whose buttons are then as far from its top as from its sides.
+constexpr double sheetTopMargin = 16;
 } // namespace
 
 namespace {
@@ -431,6 +435,10 @@ void NavigationController::viewWillLayoutSubviews() {
     if (!contentView_) {
         return;
     }
+    const auto presentation = activePresentation();
+    const bool inSheet = std::dynamic_pointer_cast<SheetPresentationController>(presentation) ||
+                         std::dynamic_pointer_cast<PopoverPresentationController>(presentation);
+    setMinimumTopInset(inSheet && !navigationBarHidden_ ? sheetTopMargin : 0);
     // Interactive and animated transitions follow the container view's effective layout direction.
     // Layout direction changes trigger a relayout; an in-flight transition keeps its initial direction.
     const bool reverse =
@@ -755,9 +763,9 @@ void NavigationController::changeStack(
 }
 
 void NavigationController::updateTopEdgeBar() {
-    // The bar reports its 54-point row to the top controller's content scroll view while the row shows
-    // items, with floating elements while the inline title shows. A large title bar hides its title
-    // elements while it is unfolded, so without buttons it reports nothing then.
+    // The bar reports its 54-point row, and the search bar below it, to the top controller's content scroll
+    // view while the row shows items, with floating elements while the inline title shows. A large title bar
+    // hides its title elements while it is unfolded, so without buttons it reports nothing then.
     const auto top = topViewController();
     if (!top || !top->isViewLoaded()) {
         return;
@@ -785,11 +793,14 @@ void NavigationController::updateTopEdgeBar() {
     const bool hasButtons = navigationBar_->containerItem_ || !item->leftBarButtonItems().empty() ||
                             !item->rightBarButtonItems().empty() ||
                             (stack_.size() > 1 && !item->hidesBackButton());
-    const bool showsInlineTitle = hasTitle && largeTitleHeight_ <= 0;
+    const bool searching = searchReplacesBar();
+    const bool showsInlineTitle = searching || (hasTitle && largeTitleHeight_ <= 0);
     ScrollView::TopEdgeBar bar;
-    bar.statusBarInset = barTop->y - viewportTop->y;
-    bar.barHeight = navigationBar_->bounds().size.height;
-    bar.barBottom = bar.statusBarInset + std::min(bar.barHeight, 54.0);
+    const double height = navigationBar_->bounds().size.height;
+    const double search = showsInlineTitle ? searchCoverage() : 0;
+    bar.statusBarInset = barTop->y + (searching ? height : 0) - viewportTop->y;
+    bar.barHeight = (searching ? searchTopSpacing : height) + search;
+    bar.barBottom = bar.statusBarInset + (searching ? searchTopSpacing : std::min(height, 54.0)) + search;
     // A large title bar with a button reports its row in every state; a titleless bar with only a
     // button does not.
     bar.reportsRow = showsInlineTitle || (hasButtons && hasTitle);

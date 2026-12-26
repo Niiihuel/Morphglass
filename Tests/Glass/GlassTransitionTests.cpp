@@ -165,8 +165,19 @@ void unions() {
 }
 } // namespace
 
+void onTopOfGlass() {
+    Fixture f;
+    const auto inner = glass();
+    inner->setFrame({30, 10, 20, 20});
+    f.circles[0]->contentView()->addSubview(inner);
+    f.advance();
+    require(f.shapes().size() == 2, "The glass inside another one joins the container's");
+    require(inner->glassGroupViewForTesting() != nullptr, "And has none of its own");
+}
+
 int main() {
     try {
+        onTopOfGlass();
         outOfTheNearest();
         materializes();
         inAStack();

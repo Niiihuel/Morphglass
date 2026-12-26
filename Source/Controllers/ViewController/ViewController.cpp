@@ -71,6 +71,12 @@ void ViewController::setContentOverlayInsets(EdgeInsets insets) {
     }
 }
 
+void ViewController::setMinimumTopInset(double inset) {
+    if (std::exchange(minimumTopInset_, inset) != inset && view_) {
+        view_->setEnvironmentNeedsUpdate();
+    }
+}
+
 void ViewController::clearContentOverlayInsets() {
     contentOverlayInsets_ = {};
     usesContentOverlayInsets_ = false;
@@ -697,17 +703,24 @@ void ViewController::setPreferredContentSize(ipr::Size size) {
     }
 }
 
-void ViewController::changePreferredContentSize(const std::function<void()> &change) {
+std::shared_ptr<PresentationController> ViewController::activePresentation() const {
     std::shared_ptr<ViewController> ancestor;
     for (auto *controller = this; controller; controller = ancestor.get()) {
-        if (const auto presentation = controller->presentation_;
+        if (const auto &presentation = controller->presentation_;
             presentation && presentation->containerView()) {
-            presentation->changePreferredContentSize(change);
-            return;
+            return presentation;
         }
         ancestor = controller->parent_.lock();
     }
-    change();
+    return nullptr;
+}
+
+void ViewController::changePreferredContentSize(const std::function<void()> &change) {
+    if (const auto presentation = activePresentation()) {
+        presentation->changePreferredContentSize(change);
+    } else {
+        change();
+    }
 }
 
 void ViewController::setTransitioningDelegate(const std::shared_ptr<TransitioningDelegate> &delegate) {

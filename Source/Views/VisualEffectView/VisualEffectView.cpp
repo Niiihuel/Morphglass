@@ -1742,6 +1742,10 @@ VisualEffectView *VisualEffectView::ancestorGlassContainerView() const {
             if (dynamic_cast<const GlassContainerEffect *>(vev->storage_->effect.get()) != nullptr) {
                 return vev;
             }
+            if (dynamic_cast<const GlassEffect *>(vev->storage_->effect.get()) != nullptr) {
+                // Glass on top of glass is not beside it, to join it.
+                return nullptr;
+            }
         }
     }
     return nullptr;

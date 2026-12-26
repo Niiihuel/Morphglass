@@ -10,8 +10,10 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace uiui {
+using FontFace = typeset::FontFace;
 using FontWeight = typeset::FontWeight;
 
 // Semantic text styles for adaptive text sizing.
@@ -50,6 +52,19 @@ class Font {
 
     // A face by PostScript name, or nothing when the platform has none.
     static std::optional<Font> named(std::string_view fontName, double pointSize);
+
+    // The regular face of a family, or nothing when the platform has no such family.
+    static std::optional<Font> ofFamily(std::string_view familyName, double pointSize);
+
+    // The families of the platform, in alphabetical order (typeset::Font::familyNames).
+    static std::vector<std::string> familyNames() {
+        return typeset::Font::familyNames();
+    }
+
+    // The faces of a family, which `withWeight` and `withItalic` select.
+    static std::vector<FontFace> faces(std::string_view familyName) {
+        return typeset::Font::faces(familyName);
+    }
 
     // Returns the font for `style` at the traits' preferred content size category (Large when
     // unspecified), with the style's line spacing and a heavier weight when legibility weight is
@@ -95,6 +110,10 @@ class Font {
 
     FontWeight weight() const {
         return font_.weight();
+    }
+
+    bool isItalic() const {
+        return font_.isItalic();
     }
 
     std::string familyName() const {

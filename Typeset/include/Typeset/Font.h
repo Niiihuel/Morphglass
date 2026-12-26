@@ -9,11 +9,20 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace typeset {
 // The weights of the system font, from UltraLight (-0.8) to Black (0.62) on the platform's weight
 // axis.
 enum class FontWeight { UltraLight, Thin, Light, Regular, Medium, Semibold, Bold, Heavy, Black };
+
+// A face of a family, by the name the family gives it, such as "Bold Italic". `Font::withWeight` and
+// `Font::withItalic` select it.
+struct FontFace {
+    std::string name;
+    FontWeight weight = FontWeight::Regular;
+    bool italic = false;
+};
 
 // An immutable font of one size: the system font or a named face. Copies share the
 // platform font. Fonts can be used from any thread.
@@ -26,6 +35,17 @@ class Font {
 
     // A face by its PostScript name, or nothing when the platform has no such face.
     static std::optional<Font> named(std::string_view postScriptName, double pointSize);
+
+    // The regular face of a family, or nothing when the platform has no such family.
+    static std::optional<Font> ofFamily(std::string_view familyName, double pointSize);
+
+    // The families of the platform, in alphabetical order. A browser does not list its own: they are the
+    // well-known ones that it has.
+    static std::vector<std::string> familyNames();
+
+    // The faces of a family from the lightest one, each weight's upright one first; those that only differ
+    // in their width once. Empty without the family.
+    static std::vector<FontFace> faces(std::string_view familyName);
 
     // The same face at another size. Sizes that are not finite and positive are rejected.
     Font withSize(double pointSize) const;

@@ -54,6 +54,37 @@ std::optional<Font> Font::named(std::string_view postScriptName, double pointSiz
     return Font(makeStorage(std::move(name), pointSize, FontWeight::Regular, false));
 }
 
+std::optional<Font> Font::ofFamily(std::string_view familyName, double pointSize) {
+    return named(familyName, pointSize);
+}
+
+std::vector<std::string> Font::familyNames() {
+    // Of Android's own names, those that are not another one's weight. An app cannot ask for the family of
+    // any other font file.
+    return {
+        "casual",
+        "cursive",
+        "monospace",
+        "sans-serif",
+        "sans-serif-condensed",
+        "sans-serif-smallcaps",
+        "serif",
+        "serif-monospace",
+    };
+}
+
+std::vector<FontFace> Font::faces(std::string_view familyName) {
+    if (familyName.empty() || !detail::android::hasNamedFont(std::string(familyName))) {
+        return {};
+    }
+    return {
+        {"Regular", FontWeight::Regular, false},
+        {"Italic", FontWeight::Regular, true},
+        {"Bold", FontWeight::Bold, false},
+        {"Bold Italic", FontWeight::Bold, true},
+    };
+}
+
 Font Font::withSize(double pointSize) const {
     return Font(makeStorage(storage_->family, pointSize, storage_->weight, storage_->italic));
 }

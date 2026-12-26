@@ -562,7 +562,7 @@ EdgeInsets View::safeAreaInsets(const EdgeInsets *superviewInsets) const {
         }
         const auto additional = controller->additionalSafeAreaInsets_;
         result = {
-            std::max(0.0, std::max(result.top, overlay.top) + additional.top),
+            std::max(0.0, std::max({result.top, overlay.top, controller->minimumTopInset_}) + additional.top),
             std::max(0.0, std::max(result.left, overlay.left) + additional.left),
             std::max(0.0, std::max(result.bottom, overlay.bottom) + additional.bottom),
             std::max(0.0, std::max(result.right, overlay.right) + additional.right)

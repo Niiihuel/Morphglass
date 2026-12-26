@@ -21,6 +21,7 @@ set(UIUI_GALLERY_SOURCES
     KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.cpp
     KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.cpp
     KitGallery/Darwin/KitGallery/Components/Button/ButtonDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/FontPicker/FontPickerDemo.cpp
     KitGallery/Darwin/KitGallery/Components/TextLoupe/TextLoupeDemo.cpp
     KitGallery/Darwin/KitGallery/Components/GlassTransitions/GlassTransitionsDemo.cpp
     KitGallery/Darwin/KitGallery/Components/SplitViewController/SplitViewControllerDemo.cpp

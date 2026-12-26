@@ -83,10 +83,17 @@ class PopoverView final : public View {
         balloon_ = std::make_shared<VisualEffectView>(material);
         balloon_->setContinuousCornerRadius(cornerRadius);
         arrow_ = std::make_shared<VisualEffectView>(material);
-        arrow_->layer()->setCornerRadius(arrowRadius);
+        for (const auto &square : {std::static_pointer_cast<View>(arrow_), arrow_->contentView()}) {
+            square->layer()->setCornerRadius(arrowRadius);
+        }
         clip_->setClipsToBounds(true);
         clip_->layer()->setCornerRadius(cornerRadius);
         clip_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        // What is above other content has the lighter backgrounds in dark mode.
+        TraitCollection elevated;
+        elevated.userInterfaceLevel = UserInterfaceLevel::Elevated;
+        clip_->setTraitOverrides(elevated);
+        arrow_->contentView()->setTraitOverrides(elevated);
     }
 
     void install() {
@@ -171,6 +178,8 @@ class PopoverView final : public View {
                 body.origin.y = popover::arrowLength;
                 break;
         }
+        // The content's background goes on in the arrow.
+        arrow_->contentView()->setBackgroundColor(content_->backgroundColor());
         arrow_->setBounds({0, 0, arrowSide, arrowSide});
         arrow_->setCenter(middle);
         arrow_->setTransform(

@@ -18,6 +18,7 @@
 #include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "UiUi/Views/Label/Label.h"
+#include "UiUi/Views/ShapeView/ShapeView.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -174,6 +175,8 @@ class SheetPresentationState {
 
     std::optional<double> latestUserChosenOffset;
     std::shared_ptr<View> dropShadowView;
+    // The line around a Mac's sheet.
+    std::shared_ptr<ShapeView> outline;
     std::shared_ptr<View> clippingView;
     // Sheet glass behind the content below the large detent: the sheet's own glass group, whose element
     // follows the clipping view's rounded shape.
@@ -473,6 +476,10 @@ void SheetPresentationController::ensureViews() {
     const auto presented = presentedViewController();
     auto dropShadowView = std::make_shared<detail::sheet::SheetDropShadowView>();
     state.dropShadowView = dropShadowView;
+    // What is above other content has the lighter backgrounds in dark mode.
+    TraitCollection elevated;
+    elevated.userInterfaceLevel = UserInterfaceLevel::Elevated;
+    state.dropShadowView->setTraitOverrides(elevated);
     state.dropShadowView->layer()->setName("SheetDropShadowView");
     state.clippingView = std::make_shared<View>();
     state.clippingView->layer()->setName("SheetDropShadowClippingView");
@@ -488,6 +495,14 @@ void SheetPresentationController::ensureViews() {
         // The content fills the drop shadow view.
         state.clippingView->addSubview(presented->view());
     }
+    state.outline = ShapeView::create(Shape::rectangle(), std::nullopt);
+    // Measured, as the radius, in the picture of Apple's guidelines.
+    state.outline->setStroke(Color::dynamic([](const TraitCollection &traits) {
+        return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? Color(1, 1, 1, 0.144f)
+                                                                     : Color(0, 0, 0, 0.24f);
+    }));
+    state.outline->setUserInteractionEnabled(false);
+    state.dropShadowView->addSubview(state.outline);
     state.dimmingView = std::make_shared<detail::sheet::SheetDimmingView>();
     state.dimmingView->layer()->setName("SheetDimmingView");
     auto tap = std::make_shared<TapGestureRecognizer>();
@@ -646,6 +661,16 @@ void SheetPresentationController::applyAppearance(const detail::sheet::SheetAppe
         sheet.setTransform(transform);
         state.clippingView->setFrame({0, 0, frame.size.width, frame.size.height});
         state.clippingView->layer()->setCornerRadii(appearance.radii);
+        const bool mac = sheet.traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+        state.outline->setHidden(!mac);
+        if (mac) {
+            const double line = 1 / std::max(1.0, sheet.traitCollection().displayScale);
+            state.outline->setFrame({line / 2, line / 2, frame.size.width - line, frame.size.height - line});
+            state.outline->setStrokeStyle({.lineWidth = line});
+            state.outline->setShape(
+                Shape::roundedRectangle(std::max(0.0, appearance.radii.topLeft - line / 2))
+            );
+        }
         // Near full height, use the opaque large background (systemBackground); otherwise use the sheet's
         // glass, resolved for the sheet's size.
         state.glassGroup->setFrame({0, 0, frame.size.width, frame.size.height});

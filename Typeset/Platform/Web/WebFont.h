@@ -10,9 +10,11 @@
 #include <optional>
 
 namespace typeset {
-// A font of the browser and Linux builds: the system UI family at a size, weight and slant, drawn and
-// measured by the canvas.
+// A font of the browser and Linux builds: a family at a size, weight and slant, drawn and measured by the
+// canvas.
 struct Font::Storage {
+    // Empty for the system UI family.
+    std::string family;
     double pointSize = 17;
     FontWeight weight = FontWeight::Regular;
     bool italic = false;

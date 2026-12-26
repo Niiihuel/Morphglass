@@ -7,6 +7,7 @@
 
 #include "UiUi/Images/Image.h"
 #include "UiUi/Views/CollectionView/CollectionView.h"
+#include "UiUi/Text/Font/Font.h"
 #include "UiUi/Views/CollectionViewList/ListLayoutAttributes.h"
 #include <functional>
 #include <memory>
@@ -23,6 +24,10 @@ struct OutlineNode {
     std::string detail = {};
     std::vector<OutlineNode> children = {};
     bool isExpanded = false;
+    // The title's own, or that of every row.
+    std::optional<Font> font = std::nullopt;
+    // Marked at its end, without being the selected node.
+    bool isChecked = false;
 };
 
 // A list of nodes whose children show below them once expanded, by tapping them.

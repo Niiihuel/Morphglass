@@ -266,6 +266,7 @@ add_library(UiUi
     Source/Views/CollectionView/CollectionView.cpp
     Source/Views/ContentUnavailable/ContentUnavailableConfiguration.cpp
     Source/Views/ContentUnavailable/ContentUnavailableView.cpp
+    Source/Controllers/FontPickerViewController/FontPickerViewController.cpp
     Source/Interactions/TextLoupeSession/TextLoupeSession.cpp
     Source/Views/BackgroundExtensionView/BackgroundExtensionView.cpp
     Source/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.cpp
@@ -626,6 +627,7 @@ if(UIUI_BUILD_TESTS)
     uiui_add_component_test(SplitViewController Controllers/SplitViewController/SplitViewControllerTests.cpp)
     uiui_add_component_test(GlassTransition Glass/GlassTransitionTests.cpp)
     uiui_add_component_test(TextLoupeSession Interactions/TextLoupeSessionTests.cpp)
+    uiui_add_component_test(FontPickerViewController Controllers/FontPickerViewControllerTests.cpp)
     uiui_add_component_test(ContentUnavailable Views/ContentUnavailable/ContentUnavailableTests.cpp)
     uiui_add_component_test(PopoverPresentation Controllers/PopoverPresentationTests.cpp)
     uiui_add_component_test(AlertController Controllers/AlertControllerTests.cpp)

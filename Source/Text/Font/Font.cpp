@@ -34,6 +34,11 @@ std::optional<Font> Font::named(std::string_view fontName, double pointSize) {
     return Font(std::move(*font));
 }
 
+std::optional<Font> Font::ofFamily(std::string_view familyName, double pointSize) {
+    auto font = typeset::Font::ofFamily(familyName, pointSize);
+    return font ? std::optional(Font(std::move(*font))) : std::nullopt;
+}
+
 namespace {
 // Bold Text steps a text style's weight up: regular to semibold, semibold to heavy, bold to black.
 FontWeight legibleWeight(FontWeight weight, LegibilityWeight legibility) {

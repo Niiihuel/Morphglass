@@ -100,9 +100,18 @@ CTFontRef createSystemFont(double pointSize, FontWeight weight) {
     return font ? font : base.release();
 }
 
+CFStringRef createString(std::string_view text) {
+    return CFStringCreateWithBytes(
+        kCFAllocatorDefault,
+        reinterpret_cast<const UInt8 *>(text.data()),
+        static_cast<CFIndex>(text.size()),
+        kCFStringEncodingUTF8,
+        false
+    );
+}
+
 // The face of a family nearest to a weight.
-CTFontRef createFamilyFont(CTFontRef font, FontWeight weight, double pointSize) {
-    CFHandle family(CTFontCopyFamilyName(font));
+CTFontRef createFamilyFont(CFStringRef family, FontWeight weight, double pointSize) {
     const double value = detail::weightValue(weight);
     CFHandle number(CFNumberCreate(kCFAllocatorDefault, kCFNumberDoubleType, &value));
     const void *traitKeys[] = {kCTFontWeightTrait};
@@ -116,7 +125,7 @@ CTFontRef createFamilyFont(CTFontRef font, FontWeight weight, double pointSize) 
         &kCFTypeDictionaryValueCallBacks
     ));
     const void *keys[] = {kCTFontFamilyNameAttribute, kCTFontTraitsAttribute};
-    const void *values[] = {family.get(), traits.get()};
+    const void *values[] = {family, traits.get()};
     CFHandle attributes(CFDictionaryCreate(
         kCFAllocatorDefault, keys, values, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks
     ));
@@ -136,13 +145,7 @@ Font Font::system(double pointSize, FontWeight weight) {
 
 std::optional<Font> Font::named(std::string_view postScriptName, double pointSize) {
     validPointSize(pointSize);
-    CFHandle name(CFStringCreateWithBytes(
-        kCFAllocatorDefault,
-        reinterpret_cast<const UInt8 *>(postScriptName.data()),
-        static_cast<CFIndex>(postScriptName.size()),
-        kCFStringEncodingUTF8,
-        false
-    ));
+    CFHandle name(createString(postScriptName));
     if (!name || postScriptName.empty()) {
         return std::nullopt;
     }
@@ -157,6 +160,69 @@ std::optional<Font> Font::named(std::string_view postScriptName, double pointSiz
     }
     const auto weight = weightOf(font.get());
     return Font(std::make_shared<Storage>(font.release(), weight, false));
+}
+
+std::optional<Font> Font::ofFamily(std::string_view familyName, double pointSize) {
+    validPointSize(pointSize);
+    CFHandle name(createString(familyName));
+    if (!name || familyName.empty()) {
+        return std::nullopt;
+    }
+    CFHandle font(createFamilyFont(name.get(), FontWeight::Regular, pointSize));
+    if (!font) {
+        return std::nullopt;
+    }
+    // CoreText substitutes a default face for unknown families.
+    CFHandle actual(CTFontCopyFamilyName(font.get()));
+    if (!actual ||
+        CFStringCompare(actual.get(), name.get(), kCFCompareCaseInsensitive) != kCFCompareEqualTo) {
+        return std::nullopt;
+    }
+    const auto weight = weightOf(font.get());
+    return Font(std::make_shared<Storage>(font.release(), weight, false));
+}
+
+std::vector<std::string> Font::familyNames() {
+    CFHandle list(CTFontManagerCopyAvailableFontFamilyNames());
+    std::vector<std::string> names;
+    for (CFIndex index = 0; list && index < CFArrayGetCount(list.get()); ++index) {
+        auto name = detail::stringFromCF(static_cast<CFStringRef>(CFArrayGetValueAtIndex(list.get(), index)));
+        // The system's private families begin with a dot.
+        if (!name.empty() && name.front() != '.') {
+            names.push_back(std::move(name));
+        }
+    }
+    return detail::sortedFamilies(std::move(names));
+}
+
+std::vector<FontFace> Font::faces(std::string_view familyName) {
+    CFHandle name(createString(familyName));
+    if (!name || familyName.empty()) {
+        return {};
+    }
+    const void *keys[] = {kCTFontFamilyNameAttribute};
+    const void *values[] = {name.get()};
+    CFHandle attributes(CFDictionaryCreate(
+        kCFAllocatorDefault, keys, values, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks
+    ));
+    CFHandle family(CTFontDescriptorCreateWithAttributes(attributes.get()));
+    CFHandle descriptors(CTFontDescriptorCreateMatchingFontDescriptors(family.get(), nullptr));
+    std::vector<FontFace> normal;
+    std::vector<FontFace> others;
+    for (CFIndex index = 0; descriptors && index < CFArrayGetCount(descriptors.get()); ++index) {
+        const auto descriptor =
+            static_cast<CTFontDescriptorRef>(CFArrayGetValueAtIndex(descriptors.get(), index));
+        CFHandle font(CTFontCreateWithFontDescriptor(descriptor, 17, nullptr));
+        CFHandle style(CTFontCopyName(font.get(), kCTFontStyleNameKey));
+        const auto traits = CTFontGetSymbolicTraits(font.get());
+        const bool otherWidth = (traits & (kCTFontTraitCondensed | kCTFontTraitExpanded)) != 0;
+        (otherWidth ? others : normal)
+            .push_back(
+                {detail::stringFromCF(style.get()), weightOf(font.get()), (traits & kCTFontTraitItalic) != 0}
+            );
+    }
+    normal.insert(normal.end(), others.begin(), others.end());
+    return detail::sortedFaces(std::move(normal));
 }
 
 Font Font::withSize(double pointSize) const {
@@ -178,7 +244,8 @@ Font Font::withWeight(FontWeight weight) const {
         font = isItalic() ? font.withItalic() : font;
         return storage_->leading ? font.withLeading(*storage_->leading) : font;
     }
-    CTFontRef font = createFamilyFont(storage_->font.get(), weight, pointSize());
+    CFHandle family(CTFontCopyFamilyName(storage_->font.get()));
+    CTFontRef font = createFamilyFont(family.get(), weight, pointSize());
     if (!font) {
         return *this;
     }

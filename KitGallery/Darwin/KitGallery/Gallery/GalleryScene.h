@@ -123,6 +123,7 @@ enum class GalleryComponent : size_t {
     SplitViewController,
     GlassTransitions,
     TextLoupe,
+    FontPicker,
     Count
 };
 

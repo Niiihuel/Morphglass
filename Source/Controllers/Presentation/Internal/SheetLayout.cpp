@@ -12,6 +12,8 @@ namespace uiui::detail::sheet {
 namespace {
 constexpr double minimumSidePadding = 25;
 constexpr double metricsCornerRadius = 10;
+// Measured in the picture of a Mac's sheet in Apple's guidelines.
+constexpr double macCornerRadius = 26;
 constexpr double metricsTopOffset = 10;
 constexpr double topOffsetInCompactHeight = 8;
 constexpr double perspectiveRatio = 0.5;
@@ -42,8 +44,9 @@ SheetLayout::SheetLayout(SheetLayoutInput input) : input_(std::move(input)) {
     // IsForcedFullScreen with none of the floating preferences; isFunctionallyFullScreen adds
     // wantsFullScreen, which a client sheet does not set.
     functionallyFullScreen_ = vC_ && !input_.wantsEdgeAttachedInCompactHeight;
-    effectiveFloatingChrome_ =
-        input_.floatingChrome && traits.userInterfaceIdiom != UserInterfaceIdiom::Mac && !functionallyFullScreen_;
+    effectiveFloatingChrome_ = input_.floatingChrome &&
+                               traits.userInterfaceIdiom != UserInterfaceIdiom::Mac &&
+                               !functionallyFullScreen_;
     edgeAttached_ = computeEdgeAttached();
     stackFrame_ = computeStackAlignmentFrame();
     const auto &bounds = input_.containerBounds;
@@ -428,7 +431,8 @@ ipr::CornerRadii SheetLayout::cornerRadii() const {
     }
     if (!effectiveFloatingChrome_) {
         // Without floating chrome every corner uses the metrics' radius; a full-screen sheet has none.
-        const double r = functionallyFullScreen_ ? 0 : metricsCornerRadius;
+        const bool mac = input_.traits.userInterfaceIdiom == UserInterfaceIdiom::Mac;
+        const double r = functionallyFullScreen_ ? 0 : mac ? macCornerRadius : metricsCornerRadius;
         return {r, r, r, r};
     }
     const auto b = bracket(currentOffset_);
@@ -453,7 +457,9 @@ ipr::CornerRadii SheetLayout::cornerRadii() const {
 }
 
 bool SheetLayout::usesLargeBackground() const {
-    return percentFullHeight().second > 0.5 && (percentDimmed() > 0 || edgeAttached_);
+    // A Mac's sheets are opaque.
+    return input_.traits.userInterfaceIdiom == UserInterfaceIdiom::Mac ||
+           (percentFullHeight().second > 0.5 && (percentDimmed() > 0 || edgeAttached_));
 }
 
 double SheetLayout::grabberAlpha() const {

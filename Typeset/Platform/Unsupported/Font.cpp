@@ -39,6 +39,19 @@ std::optional<Font> Font::named(std::string_view, double pointSize) {
     return std::nullopt;
 }
 
+std::optional<Font> Font::ofFamily(std::string_view, double pointSize) {
+    validPointSize(pointSize);
+    return std::nullopt;
+}
+
+std::vector<std::string> Font::familyNames() {
+    return {};
+}
+
+std::vector<FontFace> Font::faces(std::string_view) {
+    return {};
+}
+
 Font Font::withSize(double pointSize) const {
     return Font(
         std::make_shared<Storage>(Storage{validPointSize(pointSize), storage_->weight, storage_->italic})

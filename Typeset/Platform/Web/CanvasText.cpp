@@ -87,6 +87,24 @@ EM_JS(int, typeset_canvas_register_font, (const char *shorthand), {
     return state.fonts.length - 1;
 });
 
+// A browser gives a family's name its place in a font even without the family: its text is then as wide as the
+// next family's, whichever that is.
+EM_JS(int, typeset_canvas_has_family, (const char *family), {
+    var state = globalThis.typesetCanvas;
+    var context = state.measurer();
+    var name = JSON.stringify(UTF8ToString(family));
+    var width = function(font) {
+        context.font = "72px " + font;
+        return context.measureText("mmmmmmmmmmlli").width;
+    };
+    context["letterSpacing"] = "0px";
+    state.measureFont = -1;
+    state.measureSpacing = "0px";
+    return ["monospace", "serif", "sans-serif"].some(function(other) {
+        return width(name + ", " + other) != width(other);
+    }) ? 1 : 0;
+});
+
 EM_JS(void, typeset_canvas_font_metrics, (int font, double *out), {
     var state = globalThis.typesetCanvas;
     var context = state.measurer();
@@ -265,14 +283,123 @@ void install() {
 }
 } // namespace
 
-int fontIndex(double pointSize, int weight, bool italic) {
+namespace {
+// A family's name between quotes, in CSS.
+std::string quoted(const std::string &name) {
+    std::string result = "\"";
+    for (const char character : name) {
+        if (character == '"' || character == '\\') {
+            result += '\\';
+        }
+        result += character;
+    }
+    return result + '"';
+}
+
+bool hasFamily(const std::string &name) {
     install();
-    // The CSS font shorthand: the system UI family, with the platform font names as fallbacks.
+    static std::unordered_map<std::string, bool> known;
+    const auto [entry, isNew] = known.try_emplace(name, false);
+    if (isNew) {
+        entry->second = !name.empty() && typeset_canvas_has_family(name.c_str()) != 0;
+    }
+    return entry->second;
+}
+} // namespace
+
+std::vector<std::string> families() {
+    std::vector<std::string> found;
+    for (const char *name :
+         {"American Typewriter",
+          "Andale Mono",
+          "Arial",
+          "Arial Black",
+          "Avenir",
+          "Avenir Next",
+          "Baskerville",
+          "Bodoni 72",
+          "Bradley Hand",
+          "Brush Script MT",
+          "Calibri",
+          "Cambria",
+          "Candara",
+          "Cantarell",
+          "Chalkboard SE",
+          "Cochin",
+          "Comic Sans MS",
+          "Consolas",
+          "Constantia",
+          "Copperplate",
+          "Corbel",
+          "Courier New",
+          "DejaVu Sans",
+          "DejaVu Sans Mono",
+          "DejaVu Serif",
+          "Didot",
+          "Franklin Gothic Medium",
+          "Futura",
+          "Garamond",
+          "Georgia",
+          "Gill Sans",
+          "Helvetica",
+          "Helvetica Neue",
+          "Hoefler Text",
+          "Impact",
+          "Inter",
+          "Liberation Mono",
+          "Liberation Sans",
+          "Liberation Serif",
+          "Lucida Console",
+          "Lucida Sans Unicode",
+          "Marker Felt",
+          "Menlo",
+          "Monaco",
+          "Noteworthy",
+          "Noto Sans",
+          "Noto Serif",
+          "Optima",
+          "Palatino",
+          "Palatino Linotype",
+          "Papyrus",
+          "Roboto",
+          "Rockwell",
+          "Segoe UI",
+          "Snell Roundhand",
+          "Tahoma",
+          "Times New Roman",
+          "Trebuchet MS",
+          "Ubuntu",
+          "Verdana",
+          "Zapfino"}) {
+        if (hasFamily(name)) {
+            found.emplace_back(name);
+        }
+    }
+    return found;
+}
+
+std::vector<FontFace> faces(const std::string &family) {
+    if (!hasFamily(family)) {
+        return {};
+    }
+    // What a browser gives of every family, slanting and thickening the regular face where it has no other.
+    return {
+        {"Regular", FontWeight::Regular, false},
+        {"Italic", FontWeight::Regular, true},
+        {"Bold", FontWeight::Bold, false},
+        {"Bold Italic", FontWeight::Bold, true},
+    };
+}
+
+int fontIndex(const std::string &family, double pointSize, int weight, bool italic) {
+    install();
+    // The CSS font shorthand: the family, or the system UI family, with the platform font names as fallbacks.
     char size[32];
     std::snprintf(size, sizeof(size), "%.4fpx", pointSize);
     const std::string shorthand =
-        std::string(italic ? "italic " : "") + std::to_string(weight) + " " + size +
-        " system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", "
+        std::string(italic ? "italic " : "") + std::to_string(weight) + " " + size + " " +
+        (family.empty() ? "" : quoted(family) + ", ") +
+        "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", "
         "sans-serif";
     static std::unordered_map<std::string, int> fonts;
     if (const auto found = fonts.find(shorthand); found != fonts.end()) {

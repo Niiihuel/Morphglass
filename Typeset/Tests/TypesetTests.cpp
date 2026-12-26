@@ -57,6 +57,26 @@ void fonts() {
     );
     require(named->withItalic().isItalic(), "Italic face missing");
 #endif
+    require(!Font::ofFamily("No Such Family", 12), "An unknown family was substituted");
+    require(Font::faces("No Such Family").empty(), "An unknown family has faces");
+    const auto families = Font::familyNames();
+    require(std::ranges::adjacent_find(families) == families.end(), "A family is there twice");
+    for (const auto &family : families) {
+        const auto font = Font::ofFamily(family, 12);
+        require(font && font->familyName() == family && font->pointSize() == 12, "A family is missing");
+        const auto faces = Font::faces(family);
+        require(!faces.empty(), "A family has no faces");
+        for (size_t index = 1; index < faces.size(); ++index) {
+            require(
+                std::pair(faces[index - 1].weight, faces[index - 1].italic) <
+                    std::pair(faces[index].weight, faces[index].italic),
+                "The faces of a family are not in order"
+            );
+        }
+        const auto black = font->withWeight(FontWeight::Bold).withItalic().withSize(20);
+        require(black.familyName() == family && !(black == *font), "A face left its family");
+        require(!(*font == Font::system(12)), "A family is the system font");
+    }
     bool rejected = false;
     try {
         Font::system(-1);

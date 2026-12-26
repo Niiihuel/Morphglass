@@ -7,8 +7,11 @@
 
 #include "Typeset/AttributedString.h"
 #include "Typeset/Geometry.h"
+#include "Typeset/Font.h"
+#include <algorithm>
 #include <cmath>
 #include <optional>
+#include <tuple>
 
 namespace typeset::detail {
 // Limits shared by every backend.
@@ -104,6 +107,27 @@ inline FontWeight nearestWeight(double value) {
         }
     }
     return nearest;
+}
+
+inline std::vector<std::string> sortedFamilies(std::vector<std::string> names) {
+    const auto folded = [](std::string name) {
+        std::ranges::transform(name, name.begin(), [](char letter) {
+            return letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter;
+        });
+        return name;
+    };
+    std::ranges::sort(names, {}, [&](const std::string &name) { return std::pair(folded(name), name); });
+    names.erase(std::unique(names.begin(), names.end()), names.end());
+    return names;
+}
+
+// One face of every weight and slant, the first of those given.
+inline std::vector<FontFace> sortedFaces(std::vector<FontFace> faces) {
+    const auto place = [](const FontFace &face) { return std::tuple(face.weight, face.italic); };
+    std::ranges::stable_sort(faces, {}, place);
+    const auto repeated = std::ranges::unique(faces, {}, place);
+    faces.erase(repeated.begin(), repeated.end());
+    return faces;
 }
 
 // The pixels of a canvas: each side rounded up, as a bitmap of the canvas has them.

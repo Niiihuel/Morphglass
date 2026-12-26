@@ -6,8 +6,10 @@
 #pragma once
 
 #include "Typeset/Color.h"
+#include "Typeset/Font.h"
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 // The browser's text engine as Typeset reaches it: fonts, measurement and drawing through a 2D
@@ -15,9 +17,15 @@
 // UTF-16. Every function runs on the thread that owns the page, the only thread of the browser build.
 // The Linux build implements the same functions with Pango and Cairo (Platform/Linux/CanvasText.cpp).
 namespace typeset::detail::canvas {
-// The system UI font at a size in points, with a CSS weight (100 to 900); the same description gives the
-// same index.
-int fontIndex(double pointSize, int weight, bool italic);
+// A family's font, or the system UI font without one, at a size in points, with a CSS weight (100 to 900);
+// the same description gives the same index.
+int fontIndex(const std::string &family, double pointSize, int weight, bool italic);
+
+// The families, in any order.
+std::vector<std::string> families();
+
+// The faces of a family, in any order. Empty without the family.
+std::vector<FontFace> faces(const std::string &family);
 
 // Vertical metrics in points (one CSS pixel is one point): the font's ascent and descent from its
 // bounding box, positive, and the ink heights of a capital H and a lowercase x.

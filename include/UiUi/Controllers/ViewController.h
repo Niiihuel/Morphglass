@@ -391,6 +391,12 @@ class ViewController : public Responder {
     // inherited insets with them.
     void setContentOverlayInsets(EdgeInsets insets);
 
+    // The least that the view's safe area leaves at its top.
+    void setMinimumTopInset(double inset);
+
+    // The presentation that this controller, or one that contains it, is shown with. Null outside of one.
+    std::shared_ptr<PresentationController> activePresentation() const;
+
     // The view takes the safe area of where it is again.
     void clearContentOverlayInsets();
 
@@ -428,6 +434,7 @@ class ViewController : public Responder {
     EdgeInsets additionalSafeAreaInsets_;
     EdgeInsets contentOverlayInsets_;
     bool usesContentOverlayInsets_ = false;
+    double minimumTopInset_ = 0;
     std::string title_;
     TraitCollection traitOverrides_;
     // The overrides the parent gives this controller (setOverrideTraitCollection).

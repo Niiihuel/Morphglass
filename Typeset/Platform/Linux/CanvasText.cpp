@@ -74,7 +74,7 @@ struct Engine {
     std::recursive_mutex mutex;
     PangoContext *context;
     std::vector<Face> faces;
-    std::map<std::tuple<double, int, bool>, int> indices;
+    std::map<std::tuple<std::string, double, int, bool>, int> indices;
     std::unordered_map<Key, std::shared_ptr<const ShapedText>, KeyHash> texts;
 
     Engine() {
@@ -207,20 +207,75 @@ struct Drawing {
 thread_local Drawing drawing;
 } // namespace
 
-int fontIndex(double pointSize, int weight, bool italic) {
+int fontIndex(const std::string &family, double pointSize, int weight, bool italic) {
     Engine &shared = engine();
     const std::lock_guard lock(shared.mutex);
-    const auto [entry, isNew] =
-        shared.indices.try_emplace({pointSize, weight, italic}, static_cast<int>(shared.faces.size()));
+    const auto [entry, isNew] = shared.indices.try_emplace(
+        {family, pointSize, weight, italic}, static_cast<int>(shared.faces.size())
+    );
     if (isNew) {
         PangoFontDescription *description = pango_font_description_new();
-        pango_font_description_set_family_static(description, systemFamilies);
+        pango_font_description_set_family(description, family.empty() ? systemFamilies : family.c_str());
         pango_font_description_set_absolute_size(description, pointSize * PANGO_SCALE);
         pango_font_description_set_weight(description, static_cast<PangoWeight>(weight));
         pango_font_description_set_style(description, italic ? PANGO_STYLE_ITALIC : PANGO_STYLE_NORMAL);
         shared.faces.push_back({description, std::nullopt});
     }
     return entry->second;
+}
+
+std::vector<std::string> families() {
+    Engine &shared = engine();
+    const std::lock_guard lock(shared.mutex);
+    PangoFontFamily **list = nullptr;
+    int count = 0;
+    pango_context_list_families(shared.context, &list, &count);
+    std::vector<std::string> names;
+    for (int index = 0; index < count; ++index) {
+        const std::string name = pango_font_family_get_name(list[index]);
+        // Pango's names for whatever family is set up for each, not families of their own.
+        if (name != "Sans" && name != "Serif" && name != "Monospace" && name != "System-ui") {
+            names.push_back(name);
+        }
+    }
+    g_free(list);
+    return names;
+}
+
+std::vector<FontFace> faces(const std::string &family) {
+    Engine &shared = engine();
+    const std::lock_guard lock(shared.mutex);
+    PangoFontFamily **list = nullptr;
+    int count = 0;
+    pango_context_list_families(shared.context, &list, &count);
+    std::vector<FontFace> found;
+    for (int index = 0; index < count && found.empty(); ++index) {
+        if (g_ascii_strcasecmp(pango_font_family_get_name(list[index]), family.c_str()) != 0) {
+            continue;
+        }
+        PangoFontFace **members = nullptr;
+        int memberCount = 0;
+        pango_font_family_list_faces(list[index], &members, &memberCount);
+        for (const bool normalWidth : {true, false}) {
+            for (int member = 0; member < memberCount; ++member) {
+                PangoFontDescription *description = pango_font_face_describe(members[member]);
+                if ((pango_font_description_get_stretch(description) == PANGO_STRETCH_NORMAL) ==
+                        normalWidth &&
+                    !pango_font_face_is_synthesized(members[member])) {
+                    const int weight = (pango_font_description_get_weight(description) + 50) / 100;
+                    found.push_back({
+                        pango_font_face_get_face_name(members[member]),
+                        static_cast<FontWeight>(std::clamp(weight, 1, 9) - 1),
+                        pango_font_description_get_style(description) != PANGO_STYLE_NORMAL,
+                    });
+                }
+                pango_font_description_free(description);
+            }
+        }
+        g_free(members);
+    }
+    g_free(list);
+    return found;
 }
 
 FontMetrics fontMetrics(int font) {

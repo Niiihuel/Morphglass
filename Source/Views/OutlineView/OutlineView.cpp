@@ -153,17 +153,23 @@ class OutlineView::Content final : public CollectionViewDelegate {
         auto content = cell.defaultContentConfiguration();
         content.text = shown.title;
         content.image = shown.image;
+        if (shown.font) {
+            content.textProperties.font = *shown.font;
+        }
         if (!shown.detail.empty()) {
             content.secondaryText = shown.detail;
         }
         cell.setContentConfiguration(std::make_shared<ListContentConfiguration>(std::move(content)));
         cell.setIndentationLevel(path.size() - 1);
         cell.setExpanded(shown.isExpanded);
-        cell.setAccessories(
-            shown.children.empty()
-                ? std::vector<CellAccessory>{}
-                : std::vector{CellAccessory::outlineDisclosure([this, path] { toggle(path); })}
-        );
+        std::vector<CellAccessory> accessories;
+        if (shown.isChecked) {
+            accessories.push_back(CellAccessory::checkmark());
+        }
+        if (!shown.children.empty()) {
+            accessories.push_back(CellAccessory::outlineDisclosure([this, path] { toggle(path); }));
+        }
+        cell.setAccessories(std::move(accessories));
     }
 
     OutlineView &owner_;

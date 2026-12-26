@@ -11,8 +11,7 @@
 #include <stdexcept>
 #include <unordered_map>
 
-// The browser and Linux builds' fonts: the system UI font family, through the canvas. Named faces are
-// not looked up: the browser cannot report synchronously whether a local face exists.
+// The browser and Linux builds' fonts: families, through the canvas, which does not tell PostScript names.
 namespace typeset {
 namespace {
 double validPointSize(double pointSize) {
@@ -48,6 +47,7 @@ int cssWeight(FontWeight weight) {
 }
 
 struct FontStorageKey {
+    std::string family;
     uint64_t pointSizeBits = 0;
     FontWeight weight = FontWeight::Regular;
     bool italic = false;
@@ -59,7 +59,7 @@ struct FontStorageKey {
 
 struct FontStorageKeyHash {
     size_t operator()(const FontStorageKey &key) const noexcept {
-        uint64_t hash = 14695981039346656037ULL;
+        uint64_t hash = 14695981039346656037ULL ^ std::hash<std::string>()(key.family);
         const auto mix = [&](uint64_t value) {
             hash ^= value;
             hash *= 1099511628211ULL;
@@ -77,10 +77,16 @@ uint64_t normalizedDoubleBits(double value) {
     return std::bit_cast<uint64_t>(value == 0.0 ? 0.0 : value);
 }
 
-std::shared_ptr<const Font::Storage>
-makeStorage(double pointSize, FontWeight weight, bool italic, std::optional<double> leading = {}) {
+std::shared_ptr<const Font::Storage> makeStorage(
+    const std::string &family,
+    double pointSize,
+    FontWeight weight,
+    bool italic,
+    std::optional<double> leading = {}
+) {
     const double validated = validPointSize(pointSize);
     const FontStorageKey key{
+        family,
         normalizedDoubleBits(validated),
         weight,
         italic,
@@ -97,11 +103,12 @@ makeStorage(double pointSize, FontWeight weight, bool italic, std::optional<doub
         cache.clear();
     }
     auto storage = std::make_shared<Font::Storage>();
+    storage->family = family;
     storage->pointSize = validated;
     storage->weight = weight;
     storage->italic = italic;
     storage->leading = leading;
-    storage->canvasFont = detail::canvas::fontIndex(validated, cssWeight(weight), italic);
+    storage->canvasFont = detail::canvas::fontIndex(family, validated, cssWeight(weight), italic);
     cache.emplace(key, storage);
     return storage;
 }
@@ -112,7 +119,7 @@ Font::Font() : Font(system(17)) {}
 Font::Font(std::shared_ptr<const Storage> storage) : storage_(std::move(storage)) {}
 
 Font Font::system(double pointSize, FontWeight weight) {
-    return Font(makeStorage(pointSize, weight, false));
+    return Font(makeStorage({}, pointSize, weight, false));
 }
 
 std::optional<Font> Font::named(std::string_view, double pointSize) {
@@ -120,23 +127,46 @@ std::optional<Font> Font::named(std::string_view, double pointSize) {
     return std::nullopt;
 }
 
+std::optional<Font> Font::ofFamily(std::string_view familyName, double pointSize) {
+    validPointSize(pointSize);
+    const std::string name(familyName);
+    if (detail::canvas::faces(name).empty()) {
+        return std::nullopt;
+    }
+    return Font(makeStorage(name, pointSize, FontWeight::Regular, false));
+}
+
+std::vector<std::string> Font::familyNames() {
+    return detail::sortedFamilies(detail::canvas::families());
+}
+
+std::vector<FontFace> Font::faces(std::string_view familyName) {
+    return detail::sortedFaces(detail::canvas::faces(std::string(familyName)));
+}
+
 Font Font::withSize(double pointSize) const {
-    return Font(makeStorage(pointSize, storage_->weight, storage_->italic));
+    return Font(makeStorage(storage_->family, pointSize, storage_->weight, storage_->italic));
 }
 
 Font Font::withWeight(FontWeight weight) const {
-    return Font(makeStorage(storage_->pointSize, weight, storage_->italic, storage_->leading));
+    return Font(
+        makeStorage(storage_->family, storage_->pointSize, weight, storage_->italic, storage_->leading)
+    );
 }
 
 Font Font::withItalic() const {
-    return Font(makeStorage(storage_->pointSize, storage_->weight, true, storage_->leading));
+    return Font(
+        makeStorage(storage_->family, storage_->pointSize, storage_->weight, true, storage_->leading)
+    );
 }
 
 Font Font::withLeading(double leading) const {
     if (!std::isfinite(leading)) {
         throw std::invalid_argument("A font's leading must be finite");
     }
-    return Font(makeStorage(storage_->pointSize, storage_->weight, storage_->italic, leading));
+    return Font(
+        makeStorage(storage_->family, storage_->pointSize, storage_->weight, storage_->italic, leading)
+    );
 }
 
 double Font::pointSize() const {
@@ -152,7 +182,7 @@ bool Font::isItalic() const {
 }
 
 std::string Font::familyName() const {
-    return "system-ui";
+    return storage_->family.empty() ? "system-ui" : storage_->family;
 }
 
 std::string Font::postScriptName() const {
@@ -184,8 +214,9 @@ double Font::lineHeight() const {
 }
 
 bool Font::operator==(const Font &other) const {
-    return storage_->pointSize == other.storage_->pointSize && storage_->weight == other.storage_->weight &&
-           storage_->italic == other.storage_->italic && storage_->leading == other.storage_->leading;
+    return storage_->family == other.storage_->family && storage_->pointSize == other.storage_->pointSize &&
+           storage_->weight == other.storage_->weight && storage_->italic == other.storage_->italic &&
+           storage_->leading == other.storage_->leading;
 }
 
 const void *Font::platformFont() const {
