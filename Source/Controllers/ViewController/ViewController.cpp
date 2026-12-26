@@ -30,6 +30,10 @@ ViewController::~ViewController() {
         // traitCollectionDidChange may throw; the view's next layout visit runs it instead.
         view_->traitCollectionNeedsUpdate_ = true;
     }
+    // Their margins came from this one.
+    for (const auto &child : children_) {
+        child->setEnvironmentNeedsUpdate();
+    }
 }
 
 void ViewController::detachView(View &view) {
