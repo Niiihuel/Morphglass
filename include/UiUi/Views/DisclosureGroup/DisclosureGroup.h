@@ -13,6 +13,7 @@
 namespace uiui {
 class Control;
 class ImageView;
+class Label;
 
 // A label that shows or hides its content when touched. In a stack view, the views below follow its size.
 class DisclosureGroup : public View {
@@ -49,18 +50,20 @@ class DisclosureGroup : public View {
 
     void tintColorDidChange() override;
 
-    void traitCollectionDidChange(const TraitCollection &previous) override;
+    void didMoveToWindow() override;
 
     void subviewIntrinsicContentSizeDidChange(View &view) override;
 
     private:
     void install(std::shared_ptr<View> label, std::shared_ptr<View> content);
 
-    void updateChevron();
+    void updateColors();
 
     double headerHeight(double width) const;
 
     std::shared_ptr<View> label_;
+    // The label, where the group made it.
+    std::shared_ptr<Label> title_;
     std::shared_ptr<View> content_;
     std::shared_ptr<Control> header_;
     std::shared_ptr<ImageView> chevron_;

@@ -12,10 +12,13 @@ std::shared_ptr<PasteControl> PasteControl::create(Handler handler, PasteControl
     control->displayMode_ = displayMode;
     ButtonConfiguration configuration;
     configuration.style = ButtonConfiguration::Style::Filled;
-    configuration.cornerRadius = ButtonConfiguration::capsule;
+    // Measured from UIKit in iOS 27.
+    configuration.cornerRadius = 6;
     if (displayMode != PasteControlDisplayMode::LabelOnly) {
-        configuration.image = Image::systemNamed("doc.on.clipboard");
-        configuration.imagePadding = 6;
+        configuration.image = Image::systemNamed(
+            "doc.on.clipboard", ImageSymbolConfiguration::withScale(ImageSymbolScale::Medium)
+        );
+        configuration.imagePadding = 4.5;
     }
     if (displayMode != PasteControlDisplayMode::IconOnly) {
         configuration.title = "Paste";

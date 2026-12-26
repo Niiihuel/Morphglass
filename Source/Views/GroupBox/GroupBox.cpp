@@ -14,9 +14,10 @@ namespace uiui {
 namespace {
 // No limit to the height that content may ask for.
 constexpr double unlimited = 1e9;
+// Measured from SwiftUI in iOS 27.
 constexpr double padding = 16;
-constexpr double spacing = 8;
-constexpr double cornerRadius = 26;
+constexpr double spacing = 10.5;
+constexpr double cornerRadius = 8;
 } // namespace
 
 std::shared_ptr<GroupBox> GroupBox::create(std::string title, std::shared_ptr<View> content) {
@@ -50,14 +51,17 @@ void GroupBox::setTitle(std::string title) {
 }
 
 double GroupBox::titleHeight(double width) const {
-    return title_.empty() ? 0 : std::ceil(label_->sizeThatFits({width, unlimited}).height) + spacing;
+    return title_.empty() ? 0 : label_->sizeThatFits({width, unlimited}).height + spacing;
 }
 
 ipr::Size GroupBox::sizeThatFits(ipr::Size size) const {
     const double width = size.width > 0 ? size.width : 320;
     const double inner = std::max(0.0, width - padding * 2);
+    const auto content = content_->sizeThatFits({inner, unlimited});
+    const double title = title_.empty() ? 0 : label_->sizeThatFits({inner, unlimited}).width;
     return {
-        width, titleHeight(inner) + std::ceil(content_->sizeThatFits({inner, unlimited}).height) + padding * 2
+        std::min(width, std::max(title, content.width) + padding * 2),
+        titleHeight(inner) + content.height + padding * 2
     };
 }
 

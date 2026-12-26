@@ -54,8 +54,10 @@ std::shared_ptr<ShareLink> ShareLink::create(SharedItem item, std::string title)
     auto link = std::make_shared<ShareLink>();
     ButtonConfiguration configuration;
     configuration.title = title.empty() ? "Share\u2026" : std::move(title);
-    configuration.image = Image::systemNamed("square.and.arrow.up");
-    configuration.imagePadding = 6;
+    configuration.image = Image::systemNamed(
+        "square.and.arrow.up", ImageSymbolConfiguration::withScale(ImageSymbolScale::Medium)
+    );
+    configuration.imagePadding = 8;
     configuration.contentInsets = {};
     link->setConfiguration(std::move(configuration));
     link->setItems({std::move(item)});

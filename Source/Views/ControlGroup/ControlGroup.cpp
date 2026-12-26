@@ -11,8 +11,34 @@
 
 namespace uiui {
 namespace {
-constexpr double height = 44;
-constexpr double separatorInset = 12;
+// Measured from SwiftUI in iOS 27, which draws it as a segmented control.
+constexpr double height = 32;
+constexpr double fontSize = 13;
+
+// A plain button looks like a segment, but for what the app chose.
+void restyle(Button &button) {
+    if (!button.configuration()) {
+        return;
+    }
+    auto configuration = *button.configuration();
+    if (configuration.style != ButtonConfiguration::Style::Plain || configuration.backgroundColor) {
+        return;
+    }
+    if (!configuration.foregroundColor) {
+        configuration.foregroundColor = Color::label();
+    }
+    if (!configuration.titleFont) {
+        configuration.titleFont = Font::systemFont(fontSize);
+    }
+    if (configuration.image && configuration.image->symbolConfiguration()) {
+        // The symbols of segments are smaller than those of buttons.
+        configuration.image = configuration.image->withConfiguration(
+            ImageSymbolConfiguration::withScale(ImageSymbolScale::Medium)
+                .applying(*configuration.image->symbolConfiguration())
+        );
+    }
+    button.setConfiguration(std::move(configuration));
+}
 } // namespace
 
 std::shared_ptr<ControlGroup> ControlGroup::create(std::vector<std::shared_ptr<Button>> buttons) {
@@ -26,17 +52,12 @@ void ControlGroup::install(std::vector<std::shared_ptr<Button>> buttons) {
         throw std::invalid_argument("A control group's buttons must exist");
     }
     buttons_ = std::move(buttons);
-    setBackgroundColor(Color::secondarySystemFill());
+    setBackgroundColor(Color::tertiarySystemFill());
     layer()->setCornerCurve(ipr::CornerCurve::Continuous);
     setClipsToBounds(true);
     for (const auto &button : buttons_) {
+        restyle(*button);
         addSubview(button);
-    }
-    for (size_t index = 1; index < buttons_.size(); ++index) {
-        separators_.push_back(std::make_shared<View>());
-        separators_.back()->setUserInteractionEnabled(false);
-        separators_.back()->setBackgroundColor(Color::separator());
-        addSubview(separators_.back());
     }
 }
 
@@ -45,10 +66,7 @@ void ControlGroup::setSpacing(double spacing) {
         throw std::invalid_argument("The spacing of a control group cannot be negative");
     }
     spacing_ = spacing;
-    setBackgroundColor(spacing > 0 ? Color::clear() : Color::secondarySystemFill());
-    for (const auto &separator : separators_) {
-        separator->setHidden(spacing > 0);
-    }
+    setBackgroundColor(spacing > 0 ? Color::clear() : Color::tertiarySystemFill());
     setNeedsLayout();
 }
 
@@ -70,18 +88,9 @@ void ControlGroup::layoutSubviews() {
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     layer()->setCornerRadius(std::min(size.width, size.height) / 2);
     const double width = (size.width + spacing_) / static_cast<double>(buttons_.size());
-    const double line = 1 / std::max(1.0, traitCollection().displayScale);
     for (size_t index = 0; index < buttons_.size(); ++index) {
         const double x = width * static_cast<double>(reversed ? buttons_.size() - 1 - index : index);
         buttons_[index]->setFrame({x, 0, width - spacing_, size.height});
-        if (index > 0) {
-            separators_[index - 1]->setFrame(
-                {width * static_cast<double>(index) - line / 2,
-                 separatorInset,
-                 line,
-                 std::max(0.0, size.height - separatorInset * 2)}
-            );
-        }
     }
 }
 } // namespace uiui

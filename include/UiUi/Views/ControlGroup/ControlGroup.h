@@ -12,8 +12,8 @@
 namespace uiui {
 class Button;
 
-// Related buttons joined in one capsule, in equal parts. The group draws their background, so they keep a
-// plain style.
+// Related buttons joined in one capsule, in equal parts, like the segments of a segmented control. The group
+// draws their background, so they keep a plain style.
 class ControlGroup : public View {
     public:
     static std::shared_ptr<ControlGroup> create(std::vector<std::shared_ptr<Button>> buttons);
@@ -22,8 +22,7 @@ class ControlGroup : public View {
         return buttons_;
     }
 
-    // Between buttons that draw their own background, in place of a line over the group's: it lets see what
-    // is behind.
+    // Between buttons that draw their own background, in place of the group's: it lets see what is behind.
     double spacing() const {
         return spacing_;
     }
@@ -39,7 +38,6 @@ class ControlGroup : public View {
     void install(std::vector<std::shared_ptr<Button>> buttons);
 
     std::vector<std::shared_ptr<Button>> buttons_;
-    std::vector<std::shared_ptr<View>> separators_;
     double spacing_ = 0;
 };
 } // namespace uiui
