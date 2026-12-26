@@ -36,14 +36,18 @@ bool FlexAnimation::retarget(const FlexUpdate &target, const Spring &spring, dou
 
 bool FlexAnimation::advance(double interval) {
     bool settled = true;
-    for (auto &channel : channels_) {
-        settled &= !channel.advance(interval, SpringTolerance::fine());
+    for (size_t i = 0; i < 4; ++i) {
+        // The scales multiply hundreds of points; the translations are points.
+        settled &=
+            !channels_[i].advance(interval, i < 2 ? SpringTolerance::fine() : SpringTolerance::standard());
     }
     return settled;
 }
 
 FlexUpdate FlexAnimation::output() const {
-    return {{channels_[0].value(), channels_[1].value()}, {channels_[2].value(), channels_[3].value()}, false};
+    return {
+        {channels_[0].value(), channels_[1].value()}, {channels_[2].value(), channels_[3].value()}, false
+    };
 }
 
 bool FlexAnimation::isSettled() const {

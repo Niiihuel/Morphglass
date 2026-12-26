@@ -779,17 +779,16 @@ bool FlexInteraction::advanceAnimations(double timestamp) {
             if (!movementSampleTime_ || timestamp - *movementSampleTime_ >= minimumSampleInterval) {
                 movement = integrator_.sample(*center, timestamp);
                 movementSampleTime_ = timestamp;
-                // The integrator's smoothing decays toward zero without reaching it. Residue below a
-                // thousandth of a point per second (or per second squared) cannot move the target
-                // visibly; treating it as rest lets the springs land on identity exactly, so a held,
-                // motionless view stops reporting changed output every tick.
-                const auto rest = [](ipr::Point &value) {
-                    if (std::abs(value.x) < 1e-3 && std::abs(value.y) < 1e-3) {
-                        value = {};
-                    }
+                // The flex moves the centre it is measured by, so what is left of a movement feeds itself
+                // for seconds. An acceleration of a point per second squared moves an edge less than a
+                // hundredth of a point: taking it as rest lets the springs land on identity exactly, so a
+                // held, motionless view stops reporting changed output every tick.
+                const auto still = [](ipr::Point value, double limit) {
+                    return std::abs(value.x) < limit && std::abs(value.y) < limit;
                 };
-                rest(movement.velocity);
-                rest(movement.acceleration);
+                if (still(movement.velocity, 0.1) && still(movement.acceleration, 1)) {
+                    movement = {};
+                }
                 lastMovement_ = movement;
             } else {
                 movement = lastMovement_;

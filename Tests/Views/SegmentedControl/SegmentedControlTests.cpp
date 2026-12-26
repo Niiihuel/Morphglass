@@ -3,7 +3,9 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Scene/BackdropLayer.h"
 #include "Tests/Support/ComponentScene.h"
+#include "UiUi/Views/LiquidLens/LiquidLensView.h"
 #include "UiUi/Views/SegmentedControl/SegmentedControl.h"
 #include <iostream>
 
@@ -30,6 +32,40 @@ double middleOf(const ipr::Layer *layer, const ipr::Layer *control) {
         x += layer->position().x - layer->bounds().size.width / 2 - layer->bounds().origin.x;
     }
     return x;
+}
+
+// A lens held still comes to rest instead of trembling on what it refracts, and its rim shows what lies
+// outside it.
+void restsWhileHeld() {
+    ComponentScene f;
+    const auto control = std::make_shared<SegmentedControl>();
+    control->setSegments({{.title = "One"}, {.title = "Two"}, {.title = "Three"}});
+    control->setSelectedSegmentIndex(1);
+    control->setFrame({0, 0, 300, 32});
+    f.root->view()->addSubview(control);
+    f.advance(0.1);
+    f.send(PointerPhase::Began, {150, 16});
+    f.advance(0.3);
+    for (int step = 1; step <= 20; ++step) {
+        f.send(PointerPhase::Moved, {150.0 - 3 * step, 16});
+        f.advance(1.0 / 60);
+    }
+    const auto lens = control->liquidLensView();
+    const auto rests = [&] {
+        const auto flex = lens->flexOutput();
+        return flex.scale == ipr::Point{1, 1} && flex.translation == ipr::Point{};
+    };
+    require(!rests(), "A dragged lens flexes");
+    const auto *warp = dynamic_cast<const ipr::BackdropLayer *>(
+        layerNamed(*control->outermostLayer(), "LiquidLensBackgroundWarp")
+    );
+    require(warp && warp->marginWidth() > 8, "The rim reaches what is beside the lens");
+    int frames = 0;
+    while (!rests() && frames < 600) {
+        f.advance(1.0 / 60);
+        ++frames;
+    }
+    require(frames < 100, "A held lens comes to rest");
 }
 
 // The selected segment keeps its part of the control while an animation changes the control's width.
@@ -69,6 +105,7 @@ void followsItsWidth() {
 
 int main() {
     try {
+        restsWhileHeld();
         followsItsWidth();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

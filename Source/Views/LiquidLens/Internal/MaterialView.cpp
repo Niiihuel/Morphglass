@@ -443,7 +443,12 @@ void MaterialView::update(
     const auto tint = tintColor().components(traitCollection());
     const Storage::AppearanceInputs appearance{lens.size, lift, expansion, small, warpsBelow, style, tint};
     if (s.appliedAppearance_ != appearance) {
-        s.backgroundDisplacement_->setAmount(small ? 50 - 41 * expansion : 9 * expansion);
+        const double displacement = small ? 50 - 41 * expansion : 9 * expansion;
+        s.backgroundDisplacement_->setAmount(displacement);
+        // The rim shows what is that far outside the lens. Without the margin it repeats the capture's last
+        // column of pixels, another one for each hundredth of a point the lens moves over a pixel's edge. A
+        // knob keeps to its own rows: past them there is the page around the track.
+        s.backgroundWarp_->setMarginWidth(small ? 0 : displacement);
         s.backgroundBlur_->setRadius(small ? std::max(0.0, 6 * (1 - expansion)) : 0);
         // The lifted content wrapper's displacement, 11.2 and 17.5 pt in a lifted tab bar's lens of 70 pt. In
         // proportion to the lens like the rest of its recipe, or it would reach the middle of a shorter one.
