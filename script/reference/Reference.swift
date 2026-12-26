@@ -309,7 +309,7 @@ final class Rows: UITableViewController {
             ("sheet", actionSheet), ("button", buttons), ("swiftui", swiftUI), ("table", table),
             ("controls", controls), ("alert", alerts), ("menu", menus), ("navigation", navigation), ("detents", detents), ("sheettouch", sheetTouches),
             ("list", lists), ("text", texts), ("tabtouch", tabTouches), ("glass", glass), ("zoom", zoom), ("effects", effects),
-            ("sources", glassSources), ("configurations", configurations), ("styles", styles), ("dimming", dimming),
+            ("sources", glassSources), ("barsources", barSources), ("configurations", configurations), ("styles", styles), ("dimming", dimming),
             ("editing", editing), ("pulling", pulling), ("opened", opened), ("moretab", moretab), ("weights", weights), ("compact", compactPlaces), ("remaining", remaining),
             ("material", material), ("menuheld", menuheld), ("editpages", editpages), ("selections", selections), ("pullshort", pullshort), ("tints", tinted),
         ]
@@ -790,6 +790,43 @@ final class Rows: UITableViewController {
                 $0.delegate = self
             }
             button.removeFromSuperview()
+        }
+    }
+
+    // Out of the glass of a bar's items: alone, one of a group, and at the bottom.
+    func barSources() async {
+        let page = Page()
+        page.background = .systemGroupedBackground
+        page.title = "Sources"
+        let alone = UIBarButtonItem(systemItem: .action)
+        let group = [UIBarButtonItem(systemItem: .add), UIBarButtonItem(systemItem: .trash)]
+        let bottom = [UIBarButtonItem(systemItem: .bookmarks), UIBarButtonItem(systemItem: .flexibleSpace), UIBarButtonItem(systemItem: .compose)]
+        page.navigationItem.leftBarButtonItem = alone
+        page.navigationItem.rightBarButtonItems = group
+        page.toolbarItems = bottom
+        let navigation = UINavigationController(rootViewController: page)
+        navigation.isToolbarHidden = false
+        await show(navigation)
+        await snap("bar-sources")
+        for (name, item, size) in [
+            ("alone", alone, CGSize(width: 220, height: 160)),
+            ("group", group[1], CGSize(width: 220, height: 160)),
+            ("bottom", bottom[0], CGSize(width: 220, height: 160)),
+            ("compose", bottom[2], CGSize(width: 300, height: 400)),
+        ] {
+            let content = UIViewController()
+            content.preferredContentSize = size
+            content.modalPresentationStyle = .popover
+            content.popoverPresentationController?.sourceItem = item
+            content.popoverPresentationController?.delegate = self
+            let label = UILabel()
+            label.text = "Popover"
+            label.sizeToFit()
+            label.frame.origin = CGPoint(x: 20, y: 20)
+            content.view.addSubview(label)
+            await record("popover-bar-\(name)-present", 1.2) { page.present(content, animated: true) }
+            await snap("popover-bar-\(name)")
+            await record("popover-bar-\(name)-dismiss", 1) { page.dismiss(animated: true) }
         }
     }
 
