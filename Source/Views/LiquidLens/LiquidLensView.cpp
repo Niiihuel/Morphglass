@@ -533,8 +533,6 @@ void LiquidLensView::setHidden(bool hidden) {
     }
 }
 
-void LiquidLensView::updatePrivateSubviewGeometry(ipr::Rect) {}
-
 void LiquidLensView::layoutSubviews() {
     ensureMaterial();
     updateMaterial();

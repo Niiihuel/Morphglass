@@ -457,24 +457,23 @@ void SplitViewController::animateColumns(double duration) {
     changingColumns_ = true;
     updateButtons(true);
     const auto weak = std::weak_ptr(std::static_pointer_cast<SplitViewController>(shared_from_this()));
-    View::animateSpring(
-        duration,
-        0,
-        0,
-        0,
-        AnimationOptions(),
-        [this] {
-            layoutColumns();
-            view_->layoutIfNeeded();
-        },
-        [weak, change = ++change_](bool) {
-            // The columns that left are taken out, unless another change goes on.
-            if (const auto self = weak.lock(); self && self->change_ == change) {
-                self->changingColumns_ = false;
-                self->view_->setNeedsLayout();
-            }
+    const auto change = [this] {
+        layoutColumns();
+        view_->layoutIfNeeded();
+    };
+    const auto finish = [weak, change = ++change_](bool) {
+        // The columns that left are taken out, unless another change goes on.
+        if (const auto self = weak.lock(); self && self->change_ == change) {
+            self->changingColumns_ = false;
+            self->view_->setNeedsLayout();
         }
-    );
+    };
+    if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac) {
+        // As a split view of AppKit.
+        View::animate(0.25, 0, AnimationOptions(), change, finish);
+    } else {
+        View::animateSpring(duration, 0, 0, 0, AnimationOptions(), change, finish);
+    }
 }
 
 void SplitViewController::layoutColumns() {

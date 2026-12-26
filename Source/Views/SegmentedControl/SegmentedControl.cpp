@@ -648,7 +648,10 @@ void SegmentedControl::updateAppearance() {
         // the lens's own lift, so the lens is given one size.
         // The lens's -bounds is the size last set alongside its lift, while the size shown animates.
         s.lens_->setModelSize(ipr::Size{std::max(0.0, s.width_.target()), std::max(0.0, s.height_.target())});
-        s.lens_->setLensGeometry({s.centerX_.value(), bounds().size.height / 2}, size, size);
+        // An animation of the control's size does not carry the lens: the layout of each frame places it.
+        View::performWithoutAnimation([&] {
+            s.lens_->setLensGeometry({s.centerX_.value(), bounds().size.height / 2}, size, size);
+        });
     }
     updatePointerPlatters();
 }
@@ -852,7 +855,10 @@ void SegmentedControl::updateSelectionToSegment(
         }
         s.lens_->setLifted(false, shouldAnimate, alongside(resting));
     }
-    if (!shouldAnimate) {
+    if (sameSegment && !highlight && !s.selectionIndicatorDragged_) {
+        // The control has another size, which the indicator follows as its segments do.
+        s.centerX_.shiftTarget(x);
+    } else if (!shouldAnimate) {
         // A running center animation is retargeted; otherwise the center changes immediately.
         if (s.centerX_.isSettled(indicatorTolerance)) {
             s.centerX_.snap(x);

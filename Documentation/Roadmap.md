@@ -120,7 +120,8 @@ Every component has an implementation, a public header, tests and a page of the 
 | `SearchBar`, `SearchController` with tokens, scopes and suggestions | No |
 | `TabBarController`: accessory, minimizing on scroll, search tab, groups and sidebar | No |
 | `ColorPickerViewController`, `ColorWell`, glass buttons, `Gauge`, `DisclosureGroup`, `GroupBox`, `ControlGroup`, `Link`, `PasteControl` | No |
-| `Form`, `Picker`, `LabeledContent`, `HostingConfiguration`, `OutlineView`, `Table`, `InspectorController` | No |
+| `Form`, `Picker`, `LabeledContent`, `HostingConfiguration`, `Table`, `InspectorController` | No |
+| `OutlineView`: on the desktop the rows of a node slide out from beneath it, cut at its edge, with the arrow before the icon | On macOS 27: the 0.2 s, the cut, the arrow and the space around it |
 | `Shape`, `ShapeView` with trims and dashes, `Gradient`, `GradientView`, and numbers of a view that animate (`setAnimatableData`) | No |
 | `SymbolEffect` in `ImageView`, and symbols that replace one another | No |
 | `ContentTransition` in `Label`: numbers that roll and texts that fade | No |
@@ -149,7 +150,7 @@ Every component has an implementation, a public header, tests and a page of the 
 | `ScrollEdgeEffect` at the bottom, `ScrollEdgeElementContainerInteraction` | No |
 | `BackgroundExtensionView`: mirrors and blurs its content under the bars and the sidebar | No |
 | `CornerConfiguration`: fixed, capsule and concentric corners | No |
-| `SplitViewController`: up to three columns that tile, overlay or displace, with widths that drag, the sidebar's material and its button | Colors, measured on Apple's pictures |
+| `SplitViewController`: up to three columns that tile, overlay or displace, with widths that drag, the sidebar's material and its button | Colors, measured on Apple's pictures; the 0.25 s of the desktop, on macOS 27. The Mac's titles are at the leading side of the bar and ours in the middle, as on iPad |
 
 The measurements are those that Meta published with Astryx, and `script/reference` records the rest in the simulator of one of GitHub's Macs. No recording of the simulator has finished yet. `script/reference-mac` records AppKit and SwiftUI on one of them with a real pointer, and does finish.
 

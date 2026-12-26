@@ -120,8 +120,6 @@ class LiquidLensView : public View {
 
     void tintColorDidChange() override;
 
-    void updatePrivateSubviewGeometry(ipr::Rect) override;
-
     private:
     void ensureMaterial();
 

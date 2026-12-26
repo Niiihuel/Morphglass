@@ -416,8 +416,13 @@ void Label::layoutSubviews() {
         layouts_.clear();
         needsDisplay_ = true;
     }
-    // The label draws for its target model bounds; while bounds animate, the rendered image stretches
-    // across the animated presentation bounds via the layer's Resize content gravity.
+    // The label draws for the bounds where an animation ends, and that text keeps its shape on the way.
+    const double anchor = alignmentAnchor();
+    layer()->setContentGravity(
+        anchor == 0   ? ipr::ContentGravity::Left
+        : anchor == 1 ? ipr::ContentGravity::Right
+                      : ipr::ContentGravity::Center
+    );
     const auto size = detail::ViewAnimationState::targetBounds(*this).value_or(bounds()).size;
     const double scale = pixelScale();
     if (!needsDisplay_ && size == drawnSize_ && scale == drawnScale_) {

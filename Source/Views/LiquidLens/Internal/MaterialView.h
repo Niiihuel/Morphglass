@@ -60,6 +60,9 @@ class MaterialView : public View {
     protected:
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
+    // It covers the lens, which its owner places, not the view it is in.
+    void updatePrivateSubviewGeometry(ipr::Rect) override {}
+
     private:
     void updateLocalPortalAttachment();
 
