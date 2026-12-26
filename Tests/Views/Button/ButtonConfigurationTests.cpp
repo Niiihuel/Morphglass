@@ -8,6 +8,8 @@
 #include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/ImageView/ImageView.h"
 #include "UiUi/Views/Label/Label.h"
+#include <tuple>
+#include <vector>
 
 namespace {
 using namespace uiui;
@@ -97,6 +99,49 @@ void marksTheSelectedState() {
     require(color(Style::Tinted, true) == white, "A selected tinted button is not filled");
     require(color(Style::Glass, true) == white, "A selected glass is not prominent");
 }
+
+// Measured on iOS 27: a button taller than a line keeps the corners of one that is not, and glass is a
+// capsule.
+void keepsItsCorners() {
+    ComponentScene f({402, 874});
+    auto traits = f.scene->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    traits.displayScale = 3;
+    f.scene->setTraitCollection(traits);
+    const auto button = std::make_shared<Button>();
+    f.root->view()->addSubview(button);
+    button->setFrame({10, 100, 88, 150});
+    const auto radius = [&](Size size, Style style = Style::Gray) {
+        auto configuration = titled(style);
+        configuration.setButtonSize(size);
+        button->setConfiguration(configuration);
+        f.advance();
+        double result = button->layer()->cornerRadius();
+        for (const auto &child : button->subviews()) {
+            result = std::max(result, static_cast<double>(child->layer()->cornerRadius()));
+        }
+        return result;
+    };
+    require(near(radius(Size::Mini), 14), "Mini");
+    require(near(radius(Size::Small), 14), "Small");
+    require(near(radius(Size::Medium), 17), "Medium");
+    require(near(radius(Size::Large), 25), "Large");
+    require(near(radius(Size::Medium, Style::Glass), 44), "Glass");
+    const std::vector<std::tuple<ContentSizeCategory, double, double>> measured{
+        {ContentSizeCategory::ExtraSmall, 14.667, 14},
+        {ContentSizeCategory::ExtraExtraExtraLarge, 22.333, 23},
+        {ContentSizeCategory::AccessibilityLarge, 31, 33}
+    };
+    for (const auto &[category, corner, size] : measured) {
+        traits.preferredContentSizeCategory = category;
+        f.scene->setTraitCollection(traits);
+        f.advance();
+        require(near(radius(Size::Medium), corner, 0.34), "The corners follow the text's size");
+        require(
+            near(button->titleLabel()->font().pointSize(), size), "The title is that of the text style's size"
+        );
+    }
+}
 } // namespace
 
 int main() {
@@ -104,6 +149,7 @@ int main() {
         hasTheSizesOfTheSystem();
         fitsSymbolsToTheTitle();
         marksTheSelectedState();
+        keepsItsCorners();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

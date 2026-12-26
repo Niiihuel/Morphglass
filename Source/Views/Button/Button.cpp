@@ -201,6 +201,7 @@ struct Button::Geometry {
 };
 
 void ButtonConfiguration::setButtonSize(Size size) {
+    buttonSize = size;
     fontSize = size == Size::Mini || size == Size::Small ? 15 : 17;
     switch (size) {
         case Size::Mini:
@@ -460,15 +461,31 @@ std::shared_ptr<const Image> Button::displayedImage() const {
         return image;
     }
     // A symbol goes with the title unless it has a size of its own.
-    if (s.sizedImageSource != image || s.sizedImageFontSize != s.configuration->fontSize) {
+    const double size = scaledFontSize(s.configuration->fontSize);
+    if (s.sizedImageSource != image || s.sizedImageFontSize != size) {
         const auto preferred = ImageSymbolConfiguration::withPointSize(
-            s.configuration->fontSize, ImageSymbolWeight::Regular, ImageSymbolScale::Large
+            size, ImageSymbolWeight::Regular, ImageSymbolScale::Large
         );
         s.sizedImage = image->withConfiguration(preferred.applying(*own));
         s.sizedImageSource = image;
-        s.sizedImageFontSize = s.configuration->fontSize;
+        s.sizedImageFontSize = size;
     }
     return s.sizedImage;
+}
+
+double Button::scaledFontSize(double size) const {
+    const auto &traits = traitCollection();
+    const auto category = traits.preferredContentSizeCategory;
+    if (category == ContentSizeCategory::Unspecified || category == ContentSizeCategory::Large) {
+        return size;
+    }
+    const auto style = size <= 13   ? FontTextStyle::Footnote
+                       : size <= 15 ? FontTextStyle::Subheadline
+                                    : FontTextStyle::Body;
+    if (size == Font::preferredFont(style).pointSize()) {
+        return Font::preferredFont(style, traits).pointSize();
+    }
+    return FontMetrics(style).scaledFont(Font::systemFont(size), traits).pointSize();
 }
 
 std::shared_ptr<const Image> Button::indicatorImage() const {
@@ -481,7 +498,7 @@ std::shared_ptr<const Image> Button::indicatorImage() const {
     return Image::systemNamed(
         "chevron.up.chevron.down",
         ImageSymbolConfiguration::withPointSize(
-            config->fontSize, ImageSymbolWeight::Regular, ImageSymbolScale::Small
+            scaledFontSize(config->fontSize), ImageSymbolWeight::Regular, ImageSymbolScale::Small
         )
     );
 }
@@ -642,7 +659,7 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
     auto title = titleSize();
     auto subtitle = config ? textSize(
                                  config->subtitle,
-                                 config->subtitleFontSize,
+                                 scaledFontSize(config->subtitleFontSize),
                                  FontWeight::Regular,
                                  traitCollection().displayScale
                              )
@@ -831,7 +848,10 @@ ipr::Size Button::sizeThatFits(ipr::Size) const {
     ButtonInsets insets = config ? config->contentInsets : storage_->contentInsets;
     if (config) {
         const auto subtitle = textSize(
-            config->subtitle, config->subtitleFontSize, FontWeight::Regular, traitCollection().displayScale
+            config->subtitle,
+            scaledFontSize(config->subtitleFontSize),
+            FontWeight::Regular,
+            traitCollection().displayScale
         );
         const ipr::Size text{
             std::max(title.width, subtitle.width),
@@ -844,7 +864,7 @@ ipr::Size Button::sizeThatFits(ipr::Size) const {
         const auto *symbol = image ? image->symbolConfiguration() : nullptr;
         if (symbol && traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac) {
             const double scale = std::max(1.0, traitCollection().displayScale);
-            const auto font = Font::systemFont(symbol->pointSize.value_or(config->fontSize));
+            const auto font = Font::systemFont(symbol->pointSize.value_or(scaledFontSize(config->fontSize)));
             lineHeight = std::ceil(font.lineHeight() * scale) / scale;
         }
         const bool stacked = config->imagePlacement == ButtonImagePlacement::Top ||
@@ -964,7 +984,7 @@ void Button::layoutSubviews() {
             title,
             config && config->titleFont ? *config->titleFont
                                         : Font::systemFont(
-                                              config ? config->fontSize : storage_->fontSize,
+                                              config ? scaledFontSize(config->fontSize) : storage_->fontSize,
                                               config ? FontWeight::Regular : storage_->fontWeight
                                           ),
             color
@@ -975,7 +995,7 @@ void Button::layoutSubviews() {
         updateTextLabel(
             *storage_->subtitle,
             config ? config->subtitle : std::nullopt,
-            Font::systemFont(config ? config->subtitleFontSize : storage_->fontSize),
+            Font::systemFont(config ? scaledFontSize(config->subtitleFontSize) : storage_->fontSize),
             color
         );
         storage_->subtitleRasterSize = geometry.subtitle.size;
@@ -1078,9 +1098,22 @@ double Button::configuredCornerRadius() const {
     if (!storage_->configuration) {
         return 0;
     }
-    const bool mac = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
-    const double radius =
-        storage_->configuration->cornerRadius.value_or(mac ? 6 : ButtonConfiguration::capsule);
+    const auto &config = *storage_->configuration;
+    double radius = ButtonConfiguration::capsule;
+    if (config.cornerRadius) {
+        radius = *config.cornerRadius;
+    } else if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac) {
+        radius = 6;
+    } else if (!glassStyle(config.style)) {
+        // Half the height of one with a single line, in one that is taller too.
+        using Size = ButtonConfiguration::Size;
+        radius = FontMetrics().scaledValue(
+            config.buttonSize == Size::Large    ? 25
+            : config.buttonSize == Size::Medium ? 17
+                                                : 14,
+            traitCollection()
+        );
+    }
     return std::min(radius, std::min(bounds().size.width, bounds().size.height) / 2);
 }
 
@@ -1164,7 +1197,8 @@ void Button::traitCollectionDidChange(const TraitCollection &previous) {
         invalidateContent();
     } else if (
         previous.layoutDirection != traitCollection().layoutDirection ||
-        previous.displayScale != traitCollection().displayScale
+        previous.displayScale != traitCollection().displayScale ||
+        previous.preferredContentSizeCategory != traitCollection().preferredContentSizeCategory
     ) {
         // Title sizes are rounded to the display's pixels.
         invalidateContent();
@@ -1433,7 +1467,7 @@ ipr::Size Button::titleSize() const {
     const auto &config = storage_->configuration;
     return textSize(
         displayedTitle(),
-        config ? config->fontSize : storage_->fontSize,
+        config ? scaledFontSize(config->fontSize) : storage_->fontSize,
         config ? FontWeight::Regular : storage_->fontWeight,
         traitCollection().displayScale,
         storage_->title ? storage_->title->numberOfLines() : 1,

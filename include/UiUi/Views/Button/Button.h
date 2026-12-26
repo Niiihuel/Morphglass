@@ -54,7 +54,7 @@ struct ButtonConfiguration {
         return configuration;
     }
 
-    // Sets the insets and the font to those of the size.
+    // Sets the insets, the font and the corners to those of the size.
     void setButtonSize(Size size);
 
     Style style = Style::Plain;
@@ -67,13 +67,16 @@ struct ButtonConfiguration {
     double titlePadding = 0;
     ButtonTitleAlignment titleAlignment = ButtonTitleAlignment::Automatic;
     Indicator indicator = Indicator::Automatic;
+    // For the Large content size category: they follow that of the traits, and a title font does not.
     double fontSize = 17;
     double subtitleFontSize = 13;
-    // By default a capsule, and nearly square corners on the Mac.
+    // By default a capsule as tall as one line, which keeps its corners when it is taller, one of any height
+    // in glass, and nearly square corners on the Mac.
     std::optional<double> cornerRadius;
     std::optional<Color> foregroundColor;
     std::optional<Color> backgroundColor;
     std::optional<Font> titleFont;
+    Size buttonSize = Size::Medium;
 };
 
 // Interactive button control with per-state content resolution and explicit view-owned composition.
@@ -292,6 +295,8 @@ class Button : public Control {
     private:
     // The configuration's corner radius, at most half the button's shorter side.
     double configuredCornerRadius() const;
+
+    double scaledFontSize(double size) const;
 
     // The glass of a glass style, once it is laid out.
     std::shared_ptr<VisualEffectView> glassView() const;
