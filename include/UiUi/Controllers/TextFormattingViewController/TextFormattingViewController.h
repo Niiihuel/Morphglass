@@ -58,12 +58,15 @@ struct TextFormattingStyle {
 };
 
 struct TextFormattingConfiguration {
-    // The rows, from top to bottom.
+    // Each begins a row, and goes on in others when it is wider than the panel.
     std::vector<std::vector<TextFormattingComponent>> groups = {
-        {TextFormattingComponent::FontAttributes},
-        {TextFormattingComponent::FontPicker, TextFormattingComponent::FontSize},
-        {TextFormattingComponent::ListStyles, TextFormattingComponent::TextIndentation},
-        {TextFormattingComponent::TextAlignmentAndJustification, TextFormattingComponent::TextColor},
+        {TextFormattingComponent::FontAttributes,
+         TextFormattingComponent::TextColor,
+         TextFormattingComponent::FontPicker,
+         TextFormattingComponent::FontSize,
+         TextFormattingComponent::Highlight,
+         TextFormattingComponent::TextAlignment,
+         TextFormattingComponent::ListStyles},
     };
     std::vector<TextFormattingStyle> styles = {};
     FontPickerConfiguration fontPicker = {};
@@ -86,22 +89,22 @@ struct TextFormattingDescriptor {
 // One change that was asked for, with its new value.
 struct TextFormattingChange {
     enum class Kind {
-        Bold, // bool
-        Italic, // bool
-        Underline, // bool
+        Bold,          // bool
+        Italic,        // bool
+        Underline,     // bool
         Strikethrough, // bool
         DecreaseFontSize,
         IncreaseFontSize,
-        FontSize, // double
-        Font, // Font
-        Style, // std::string, its key
+        FontSize,  // double
+        Font,      // Font
+        Style,     // std::string, its key
         Highlight, // TextHighlight, or nothing to remove it
         DecreaseIndentation,
         IncreaseIndentation,
         LineHeight, // double
-        Alignment, // TextAlignment
-        TextColor, // Color
-        List, // TextListStyle, or nothing to remove it
+        Alignment,  // TextAlignment
+        TextColor,  // Color
+        List,       // TextListStyle, or nothing to remove it
     };
 
     Kind kind;
@@ -140,7 +143,8 @@ class TextFormattingViewControllerDelegate {
 };
 
 // A panel with the formatting of the selected text. It shows the formatting it is given and tells its
-// delegate what to change. Present it as a popover or as a sheet of its preferred height.
+// delegate what to change. Present it as a popover or as a sheet, which is as tall as the panel and has its
+// title and a button to close it.
 class TextFormattingViewController : public ViewController {
     public:
     explicit TextFormattingViewController(TextFormattingConfiguration configuration = {});
@@ -173,20 +177,33 @@ class TextFormattingViewController : public ViewController {
 
     void viewDidDisappear(bool animated) override;
 
+    void prepareSheet(SheetPresentationController &sheet) override;
+
     private:
     class Receiver;
+
+    class Well;
 
     struct Group {
         std::shared_ptr<View> view;
         // Its width, in buttons.
         size_t columns = 1;
+        // The first of its row in any width.
+        bool begins = false;
     };
+
+    // The groups of each row of the width, by their first index.
+    std::vector<size_t> rows(double width) const;
+
+    // Of what is under the header, with its margins.
+    double contentHeight(double width) const;
+
+    void makeGroups();
 
     Group makeStyles();
 
     // Adds the buttons of a component to those of its capsule and answers how many columns they take.
-    size_t
-    addButtons(TextFormattingComponent component, std::vector<std::shared_ptr<Button>> &buttons);
+    size_t addButtons(TextFormattingComponent component, std::vector<std::shared_ptr<Button>> &buttons);
 
     void scrollToStyle(bool animated);
 
@@ -202,8 +219,6 @@ class TextFormattingViewController : public ViewController {
 
     void openFontPicker(const std::shared_ptr<View> &source);
 
-    void openColorPicker(const std::shared_ptr<View> &source);
-
     TextFormattingConfiguration configuration_;
     TextFormattingDescriptor descriptor_;
     bool bold_ = false;
@@ -214,7 +229,7 @@ class TextFormattingViewController : public ViewController {
     std::shared_ptr<ScrollView> scroll_;
     std::shared_ptr<View> title_;
     std::shared_ptr<View> close_;
-    std::vector<std::vector<Group>> rows_;
+    std::vector<Group> groups_;
     std::shared_ptr<ScrollView> styles_;
     std::vector<std::shared_ptr<Button>> styleButtons_;
     bool showedStyle_ = false;

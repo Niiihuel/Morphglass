@@ -330,6 +330,10 @@ class ViewController : public Responder {
 
     virtual void viewWillAppear(bool animated);
 
+    // Gives the sheet that will present the controller, also in place of a popover, its own defaults, such as
+    // detents. Whoever presents it may change them.
+    virtual void prepareSheet(SheetPresentationController &) {}
+
     virtual void viewIsAppearing(bool animated);
 
     virtual void viewDidAppear(bool animated);

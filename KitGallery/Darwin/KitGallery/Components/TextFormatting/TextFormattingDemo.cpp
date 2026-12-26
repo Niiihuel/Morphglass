@@ -64,16 +64,7 @@ class Document final : public View, public TextFormattingViewControllerDelegate 
             panel->popoverPresentationController()->setSourceView(source);
         } else {
             const auto sheet = panel->sheetPresentationController();
-            using Sheet = SheetPresentationController;
-            sheet->setDetents(
-                {Sheet::Detent::custom(
-                    "panel",
-                    [height = panel->preferredContentSize().height](const Sheet::DetentResolutionContext &) {
-                        return height;
-                    }
-                )}
-            );
-            sheet->setLargestUndimmedDetentIdentifier("panel");
+            sheet->setLargestUndimmedDetentIdentifier(sheet->detents().front().identifier());
         }
         window()->rootViewController()->present(panel, true);
     }
@@ -85,14 +76,11 @@ class Document final : public View, public TextFormattingViewControllerDelegate 
         auto &font = formatting_.fonts.front();
         switch (change.kind) {
             case Kind::Bold:
-                font = font.withWeight(
-                    std::get<bool>(change.value) ? FontWeight::Bold : FontWeight::Regular
-                );
+                font = font.withWeight(std::get<bool>(change.value) ? FontWeight::Bold : FontWeight::Regular);
                 break;
             case Kind::Italic:
-                font = std::get<bool>(change.value)
-                           ? font.withItalic()
-                           : Font::systemFont(font.pointSize(), font.weight());
+                font = std::get<bool>(change.value) ? font.withItalic()
+                                                    : Font::systemFont(font.pointSize(), font.weight());
                 break;
             case Kind::Style:
                 for (const auto &style : panel.configuration().styles) {

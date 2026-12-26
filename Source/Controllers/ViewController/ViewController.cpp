@@ -685,9 +685,11 @@ std::shared_ptr<PresentationController> ViewController::presentationController()
         !temporaryPresentation_ &&
         (style == PresentationStyle::PageSheet || style == PresentationStyle::FormSheet)) {
         // The provider's class for the style, made with no presenting controller until the presentation.
-        temporaryPresentation_ = std::make_shared<SheetPresentationController>(
+        auto sheet = std::make_shared<SheetPresentationController>(
             std::static_pointer_cast<ViewController>(shared_from_this()), nullptr, style
         );
+        prepareSheet(*sheet);
+        temporaryPresentation_ = std::move(sheet);
     } else if (!temporaryPresentation_ && style == PresentationStyle::Popover) {
         temporaryPresentation_ = std::make_shared<PopoverPresentationController>(
             std::static_pointer_cast<ViewController>(shared_from_this()), nullptr

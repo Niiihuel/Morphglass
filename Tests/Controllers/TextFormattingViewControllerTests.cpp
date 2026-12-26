@@ -6,7 +6,10 @@
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Controllers/TextFormattingViewController/TextFormattingViewController.h"
 #include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/ColorWell/ColorWell.h"
 #include "UiUi/Views/ControlGroup/ControlGroup.h"
+#include <cmath>
+#include <set>
 
 namespace {
 using namespace uiui;
@@ -41,6 +44,11 @@ template <typename T> void find(const std::shared_ptr<View> &view, std::vector<s
 int main() {
     using namespace uiui::testing;
     ComponentScene f({393, 852});
+    auto traits = f.window->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    f.scene->setTraitCollection(traits);
+    f.advance();
     const auto receiver = std::make_shared<Receiver>();
     const auto panel = std::make_shared<TextFormattingViewController>(TextFormattingConfiguration{
         .groups =
@@ -55,7 +63,7 @@ int main() {
     f.advance(1);
     std::vector<std::shared_ptr<ControlGroup>> groups;
     find(panel->view(), groups);
-    require(groups.size() == 5, "Each component has a group");
+    require(groups.size() == 4, "Each component of buttons has a group");
     const auto &attributes = groups[0]->buttons();
     require(attributes.size() == 4 && attributes[0]->isSelected(), "Bold text shows its button on");
     require(!attributes[1]->isSelected(), "And the others off");
@@ -86,16 +94,17 @@ int main() {
     require(receiver->changes.back().kind == Kind::IncreaseIndentation, "The indentation has no state");
     std::vector<std::shared_ptr<Button>> buttons;
     find(panel->view(), buttons);
-    const auto title =
-        *std::ranges::find_if(buttons, [](const auto &button) {
-            return button->configuration()->title == "Title";
-        });
+    const auto title = *std::ranges::find_if(buttons, [](const auto &button) {
+        return button->configuration()->title == "Title";
+    });
     f.tap(f.centerOf(title));
     require(
         title->isSelected() && std::get<std::string>(receiver->changes.back().value) == "title",
         "A style is chosen by its key"
     );
-    f.tap(f.centerOf(groups[4]->buttons()[0]));
+    std::vector<std::shared_ptr<ColorWell>> wells;
+    find(panel->view(), wells);
+    f.tap(f.centerOf(wells.at(0)));
     f.advance(1);
     require(panel->presentedViewController() != nullptr, "The color opens a picker");
     panel->presentedViewController()->dismiss();
@@ -105,4 +114,23 @@ int main() {
     panel->dismiss();
     f.advance(1);
     require(receiver->finished == 1, "It tells that it closed");
+    f.advance(1);
+
+    // The panel of iOS: as tall as its rows, which are fewer in a sheet than in a popover.
+    const auto usual = std::make_shared<TextFormattingViewController>();
+    require(usual->preferredContentSize() == ipr::Size{320, 313}, "Five rows in a popover");
+    f.root->present(usual, true);
+    f.advance(2);
+    const auto rows = [&](const auto &shown) {
+        std::vector<std::shared_ptr<ControlGroup>> capsules;
+        find(shown->view(), capsules);
+        std::set<double> tops;
+        for (const auto &capsule : capsules) {
+            tops.insert(std::round(f.centerOf(capsule).y));
+        }
+        return tops.size();
+    };
+    require(rows(usual) == 3, "Three rows in a sheet");
+    const auto height = usual->view()->bounds().size.height;
+    require(near(height, 247 + f.window->safeAreaInsets().bottom, 1), "The sheet is as tall as the panel");
 }

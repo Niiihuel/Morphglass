@@ -648,7 +648,11 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
         const ipr::Size text{
             std::max(title.width, subtitle.width), title.height + subtitle.height + titleGap
         };
-        const double imageGap = image && text.height > 0 ? config->imagePadding : 0;
+        double imageGap = image && text.height > 0 ? config->imagePadding : 0;
+        if (horizontal == ButtonHorizontalAlignment::Fill && !stacked && image && text.height > 0) {
+            // The title goes to one end and the image to the other.
+            imageGap = std::max(imageGap, content.size.width - imageSize.width - text.width);
+        }
         ipr::Size group{
             stacked ? std::max(imageSize.width, text.width) : imageSize.width + text.width + imageGap,
             stacked ? imageSize.height + text.height + imageGap : std::max(imageSize.height, text.height)

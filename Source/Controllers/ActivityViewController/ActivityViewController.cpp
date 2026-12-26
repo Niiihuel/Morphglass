@@ -376,6 +376,12 @@ void ActivityViewController::viewDidDisappear(bool animated) {
     }
 }
 
+void ActivityViewController::prepareSheet(SheetPresentationController &sheet) {
+    using Detent = SheetPresentationController::Detent;
+    sheet.setDetents({Detent::medium(), Detent::large()});
+    sheet.setPrefersGrabberVisible(true);
+}
+
 void ActivityViewController::presentFromView(
     const std::shared_ptr<ActivityViewController> &controller, View &source
 ) {
@@ -393,12 +399,6 @@ void ActivityViewController::presentFromView(
     controller->setModalPresentationStyle(PresentationStyle::Popover);
     const auto popover = controller->popoverPresentationController();
     popover->setSourceView(std::static_pointer_cast<View>(source.shared_from_this()));
-    popover->setSheetConfiguration([](SheetPresentationController &sheet) {
-        sheet.setDetents(
-            {SheetPresentationController::Detent::medium(), SheetPresentationController::Detent::large()}
-        );
-        sheet.setPrefersGrabberVisible(true);
-    });
     presenter->present(controller);
 }
 } // namespace uiui

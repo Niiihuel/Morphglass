@@ -79,6 +79,8 @@ class ActivityViewController : public ViewController {
 
     void viewDidDisappear(bool animated) override;
 
+    void prepareSheet(SheetPresentationController &sheet) override;
+
     private:
     std::vector<Activity> available(Activity::Category category) const;
 

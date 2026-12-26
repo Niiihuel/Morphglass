@@ -201,7 +201,7 @@ void ColorWell::endTracking(const std::shared_ptr<Touch> &touch, const Event &ev
     const bool inside = isTouchInside();
     Control::endTracking(touch, event);
     if (inside) {
-        openPicker();
+        performPress();
     }
 }
 

@@ -4,12 +4,14 @@
 //
 
 #include "UiUi/Controllers/TextFormattingViewController/TextFormattingViewController.h"
-#include "UiUi/Controllers/ColorPickerViewController/ColorPickerViewController.h"
+#include "UiUi/Application/Window.h"
 #include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
+#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
 #include "UiUi/Images/Image.h"
 #include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Menus/Menu/Menu.h"
 #include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/ColorWell/ColorWell.h"
 #include "UiUi/Views/ControlGroup/ControlGroup.h"
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
@@ -24,12 +26,17 @@ using Component = TextFormattingComponent;
 using Kind = TextFormattingChange::Kind;
 
 constexpr double margin = 16;
-constexpr double headerHeight = 58;
-constexpr double headerGap = 8;
-constexpr double rowHeight = 44;
+// Measured in iOS 27.
+constexpr double headerHeight = 68;
+constexpr double closeTop = 14;
+constexpr double rowHeight = 45;
 constexpr double gap = 14;
 constexpr double closeSide = 44;
-constexpr double defaultWidth = 375;
+constexpr double popoverWidth = 320;
+constexpr double leastColumn = 58;
+constexpr double fontInset = 17;
+constexpr double wellScale = 1.5;
+constexpr double symbolSize = 20;
 constexpr double stylePadding = 12;
 constexpr std::array fontSizes{9.0, 10.0, 11.0, 12.0, 14.0, 18.0, 24.0, 36.0, 48.0, 64.0, 72.0, 96.0};
 constexpr std::array lineHeights{1.0, 1.15, 1.5, 2.0};
@@ -73,8 +80,7 @@ void paint(Button &button, bool on) {
 } // namespace
 
 // The panel's own pickers report to it.
-class TextFormattingViewController::Receiver final : public FontPickerViewControllerDelegate,
-                                                     public ColorPickerViewControllerDelegate {
+class TextFormattingViewController::Receiver final : public FontPickerViewControllerDelegate {
     public:
     explicit Receiver(TextFormattingViewController &panel) : panel_(panel) {}
 
@@ -85,24 +91,33 @@ class TextFormattingViewController::Receiver final : public FontPickerViewContro
         panel_.change({Kind::Font, font});
     }
 
-    void
-    colorPickerViewControllerDidSelectColor(ColorPickerViewController &, const Color &color, bool) override {
-        const auto lifetime = panel_.shared_from_this();
-        panel_.change({Kind::TextColor, color});
+    private:
+    // The panel owns this and the pickers hold it weakly.
+    TextFormattingViewController &panel_;
+};
+
+// It opens the picker only when the delegate lets it.
+class TextFormattingViewController::Well final : public ColorWell {
+    public:
+    explicit Well(TextFormattingViewController &panel) : panel_(panel) {}
+
+    void performPress() override {
+        const auto receiver = panel_.delegate();
+        if (!receiver || receiver->textFormattingViewControllerShouldPresentColorPicker(panel_)) {
+            ColorWell::performPress();
+        }
     }
 
     private:
-    // The panel owns this and the pickers hold it weakly.
+    // The well is in the panel's view.
     TextFormattingViewController &panel_;
 };
 
 TextFormattingViewController::TextFormattingViewController(TextFormattingConfiguration configuration)
     : configuration_(std::move(configuration)), receiver_(std::make_shared<Receiver>(*this)) {
     setTitle("Format");
-    const double rows = static_cast<double>(configuration_.groups.size());
-    setPreferredContentSize(
-        {defaultWidth, headerHeight + headerGap + rows * (rowHeight + gap) - gap + margin}
-    );
+    makeGroups();
+    setPreferredContentSize({popoverWidth, margin + contentHeight(popoverWidth)});
 }
 
 TextFormattingViewController::~TextFormattingViewController() = default;
@@ -198,8 +213,13 @@ TextFormattingViewController::makeButton(std::string symbol, std::function<void(
     auto button = std::make_shared<Button>(ButtonType::System);
     ButtonConfiguration configuration;
     if (!symbol.empty()) {
-        configuration.image =
-            Image::systemNamed(symbol, ImageSymbolConfiguration::withPointSize(17, ImageSymbolWeight::Medium));
+        configuration.image = Image::systemNamed(
+            symbol,
+            ImageSymbolConfiguration::withPointSize(
+                symbolSize, ImageSymbolWeight::Unspecified, ImageSymbolScale::Medium
+            )
+                .applying(ImageSymbolConfiguration::withRenderingMode(ImageSymbolRenderingMode::Hierarchical))
+        );
     }
     configuration.contentInsets = {0, 0, 0, 0};
     configuration.cornerRadius = 0;
@@ -255,9 +275,8 @@ TextFormattingViewController::Group TextFormattingViewController::makeStyles() {
     return {styles_};
 }
 
-size_t TextFormattingViewController::addButtons(
-    Component component, std::vector<std::shared_ptr<Button>> &buttons
-) {
+size_t
+TextFormattingViewController::addButtons(Component component, std::vector<std::shared_ptr<Button>> &buttons) {
     size_t columns = 1;
     const auto flag = [&](std::string symbol, Kind kind, std::function<bool()> isOn) {
         buttons.push_back(makeToggle(std::move(symbol), isOn, [this, kind, isOn] {
@@ -266,14 +285,6 @@ size_t TextFormattingViewController::addButtons(
     };
     const auto step = [&](std::string symbol, Kind kind) {
         buttons.push_back(makeButton(std::move(symbol), [this, kind] { change({kind}); }));
-    };
-    // A letter of the size it leads to.
-    const auto letter = [&](double size, Kind kind) {
-        step({}, kind);
-        auto configuration = *buttons.back()->configuration();
-        configuration.title = "A";
-        configuration.titleFont = Font::systemFont(size, FontWeight::Medium);
-        buttons.back()->setConfiguration(std::move(configuration));
     };
     const auto alignment = [&](std::string symbol, TextAlignment value) {
         buttons.push_back(makeToggle(
@@ -307,29 +318,39 @@ size_t TextFormattingViewController::addButtons(
     };
     switch (component) {
         case Component::FormattingStyles:
+        case Component::TextColor:
             break;
         case Component::FontAttributes:
+            columns = 5;
             flag("bold", Kind::Bold, [this] { return bold_; });
             flag("italic", Kind::Italic, [this] { return italic_; });
             flag("underline", Kind::Underline, [this] { return descriptor_.underline; });
             flag("strikethrough", Kind::Strikethrough, [this] { return descriptor_.strikethrough; });
             break;
         case Component::FontPicker: {
-            const auto button = makeButton({}, {});
+            const auto button = makeButton("chevron.forward", {});
+            auto shape = *button->configuration();
+            if (shape.image) {
+                shape.image = shape.image->withTintColor(Color::secondaryLabel());
+            }
+            shape.imagePlacement = ButtonImagePlacement::Trailing;
+            shape.contentInsets = {0, fontInset, 0, fontInset};
+            button->setConfiguration(std::move(shape));
+            button->setContentHorizontalAlignment(ButtonHorizontalAlignment::Fill);
             button->setAction([this](const std::shared_ptr<Control> &sender) { openFontPicker(sender); });
             updates_.push_back([this, button = std::weak_ptr(button)] {
                 if (const auto self = button.lock()) {
                     auto configuration = *self->configuration();
                     const auto font = onlyOne(descriptor_.fonts);
                     const auto family = font ? font->familyName() : "Font";
-                    configuration.title = family == Font().familyName() ? "System" : family;
+                    configuration.title =
+                        descriptor_.fonts.empty() || family == Font().familyName() ? "Default Font" : family;
                     configuration.titleFont = font ? font->withSize(Font::labelFontSize) : Font();
-                    configuration.contentInsets = {0, stylePadding, 0, stylePadding};
                     self->setConfiguration(std::move(configuration));
                 }
             });
             buttons.push_back(button);
-            columns = 4;
+            columns = 3;
             break;
         }
         case Component::FontPointSize: {
@@ -354,8 +375,8 @@ size_t TextFormattingViewController::addButtons(
             break;
         }
         case Component::FontSize:
-            letter(15, Kind::DecreaseFontSize);
-            letter(22, Kind::IncreaseFontSize);
+            step("minus", Kind::DecreaseFontSize);
+            step("plus", Kind::IncreaseFontSize);
             break;
         case Component::Highlight:
             buttons.push_back(makeToggle(
@@ -425,20 +446,6 @@ size_t TextFormattingViewController::addButtons(
                 alignment("text.justify", TextAlignment::Justified);
             }
             break;
-        case Component::TextColor: {
-            const auto button = makeButton("circle.fill", {});
-            button->setAction([this](const std::shared_ptr<Control> &sender) { openColorPicker(sender); });
-            updates_.push_back([this, button = std::weak_ptr(button)] {
-                if (const auto self = button.lock()) {
-                    auto configuration = *self->configuration();
-                    configuration.foregroundColor =
-                        onlyOne(descriptor_.textColors).value_or(Color::label());
-                    self->setConfiguration(std::move(configuration));
-                }
-            });
-            buttons.push_back(button);
-            break;
-        }
         case Component::TextIndentation:
             step("decrease.indent", Kind::DecreaseIndentation);
             step("increase.indent", Kind::IncreaseIndentation);
@@ -447,48 +454,113 @@ size_t TextFormattingViewController::addButtons(
     return std::max(columns, buttons.size());
 }
 
+void TextFormattingViewController::makeGroups() {
+    for (const auto &components : configuration_.groups) {
+        for (size_t index = 0; index < components.size(); ++index) {
+            const auto component = components[index];
+            Group group;
+            if (component == Component::FormattingStyles) {
+                group = makeStyles();
+            } else if (component == Component::TextColor) {
+                const auto well = std::make_shared<Well>(*this);
+                well->setTransform(ipr::Transform3D::scale(wellScale, wellScale));
+                well->addAction(
+                    [this](const std::shared_ptr<Control> &sender) {
+                        change({Kind::TextColor, *static_cast<ColorWell &>(*sender).selectedColor()});
+                    },
+                    ControlEvent::ValueChanged
+                );
+                updates_.push_back([this, well = std::weak_ptr(well)] {
+                    if (const auto self = well.lock()) {
+                        self->setSelectedColor(onlyOne(descriptor_.textColors).value_or(Color::label()));
+                    }
+                });
+                group = {well};
+            } else {
+                std::vector<std::shared_ptr<Button>> buttons;
+                group.columns = addButtons(component, buttons);
+                // The highlight and its color share a capsule.
+                if (component == Component::Highlight && index + 1 < components.size() &&
+                    components[index + 1] == Component::HighlightPicker) {
+                    group.columns = addButtons(components[++index], buttons);
+                }
+                const auto capsule = ControlGroup::create(std::move(buttons));
+                capsule->setSpacing(1);
+                group.view = capsule;
+            }
+            group.begins = &component == &components.front();
+            groups_.push_back(std::move(group));
+        }
+    }
+    showFormatting();
+}
+
+std::vector<size_t> TextFormattingViewController::rows(double width) const {
+    const auto room = static_cast<size_t>(std::max(1.0, (width - 2 * margin + gap) / leastColumn));
+    std::vector<size_t> rows;
+    size_t columns = 0;
+    for (size_t index = 0; index < groups_.size(); ++index) {
+        const auto &group = groups_[index];
+        const bool alone = group.view == styles_ || (index > 0 && groups_[index - 1].view == styles_);
+        if (rows.empty() || group.begins || alone || columns + group.columns > room) {
+            rows.push_back(index);
+            columns = 0;
+        }
+        columns += group.columns;
+    }
+    return rows;
+}
+
+double TextFormattingViewController::contentHeight(double width) const {
+    return static_cast<double>(rows(width).size()) * (rowHeight + gap) - gap + margin;
+}
+
+void TextFormattingViewController::prepareSheet(SheetPresentationController &sheet) {
+    using Sheet = SheetPresentationController;
+    const double height = contentHeight(popoverWidth);
+    if (preferredContentSize() == ipr::Size{popoverWidth, margin + height}) {
+        // Where it is not as wide as the screen.
+        setPreferredContentSize({popoverWidth, headerHeight + height});
+    }
+    sheet.setDetents({Sheet::Detent::custom(
+        "panel",
+        [weak = std::weak_ptr(std::static_pointer_cast<TextFormattingViewController>(shared_from_this()))](
+            const Sheet::DetentResolutionContext &
+        ) -> std::optional<double> {
+            const auto self = weak.lock();
+            if (!self || !self->view()) {
+                return std::nullopt;
+            }
+            const auto window = self->view()->window();
+            const double width = self->view()->bounds().size.width;
+            return headerHeight +
+                   self->contentHeight(width > 0 || !window ? width : window->bounds().size.width);
+        }
+    )});
+}
+
 void TextFormattingViewController::viewDidLoad() {
     ViewController::viewDidLoad();
     scroll_ = std::make_shared<ScrollView>();
     view()->addSubview(scroll_);
     auto title = std::make_shared<Label>();
     title->setText(this->title());
-    title->setFont(Font::systemFont(20, FontWeight::Medium));
+    title->setFont(Font::systemFont(21, FontWeight::Semibold));
     title_ = title;
     scroll_->addSubview(title_);
     auto close = std::make_shared<Button>(ButtonType::System);
-    ButtonConfiguration cross;
-    cross.style = ButtonConfiguration::Style::Gray;
+    auto cross = ButtonConfiguration::glass();
     cross.image =
         Image::systemNamed("xmark", ImageSymbolConfiguration::withPointSize(17, ImageSymbolWeight::Medium));
-    cross.foregroundColor = Color::label();
     cross.contentInsets = {0, 0, 0, 0};
     cross.cornerRadius = ButtonConfiguration::capsule;
     close->setConfiguration(std::move(cross));
     close->setAction([this](const auto &) { dismiss(); });
     close_ = close;
     scroll_->addSubview(close_);
-    for (const auto &components : configuration_.groups) {
-        auto &row = rows_.emplace_back();
-        for (size_t index = 0; index < components.size(); ++index) {
-            if (components[index] == Component::FormattingStyles) {
-                row.push_back(makeStyles());
-            } else {
-                std::vector<std::shared_ptr<Button>> buttons;
-                size_t columns = addButtons(components[index], buttons);
-                // The highlight and its color share a capsule.
-                if (components[index] == Component::Highlight && index + 1 < components.size() &&
-                    components[index + 1] == Component::HighlightPicker) {
-                    columns = addButtons(components[++index], buttons);
-                }
-                const auto group = ControlGroup::create(std::move(buttons));
-                group->setSpacing(1);
-                row.push_back({group, columns});
-            }
-            scroll_->addSubview(row.back().view);
-        }
+    for (const auto &group : groups_) {
+        scroll_->addSubview(group.view);
     }
-    showFormatting();
 }
 
 void TextFormattingViewController::viewDidLayoutSubviews() {
@@ -501,22 +573,33 @@ void TextFormattingViewController::viewDidLayoutSubviews() {
     const auto place = [&](View &shown, double x, double y, double extent, double height) {
         shown.setFrame({reversed ? size.width - x - extent : x, y, extent, height});
     };
-    const double top = headerHeight - closeSide;
-    place(*title_, margin, top, width - closeSide, closeSide);
-    place(*close_, margin + width - closeSide, top, closeSide, closeSide);
-    double y = headerHeight + headerGap;
-    for (const auto &row : rows_) {
+    // A popover says what it is for by where it comes from, and closes with a tap outside.
+    const bool headed = !popoverPresentationController();
+    title_->setHidden(!headed);
+    close_->setHidden(!headed);
+    place(*title_, margin, closeTop, width - closeSide, closeSide);
+    place(*close_, margin + width - closeSide, closeTop, closeSide, closeSide);
+    double y = headed ? headerHeight : margin;
+    const auto starts = rows(size.width);
+    for (size_t row = 0; row < starts.size(); ++row) {
+        const size_t end = row + 1 < starts.size() ? starts[row + 1] : groups_.size();
         size_t columns = 0;
-        for (const auto &group : row) {
-            columns += group.columns;
+        for (size_t index = starts[row]; index < end; ++index) {
+            columns += groups_[index].columns;
         }
         // The columns of a row are as wide in every group, with the gaps between them taken from their ends.
         const double column = (width + gap) / static_cast<double>(std::max<size_t>(1, columns));
         double x = margin;
-        for (const auto &group : row) {
+        for (size_t index = starts[row]; index < end; ++index) {
+            const auto &group = groups_[index];
             const double extent = column * static_cast<double>(group.columns);
             if (group.view == styles_) {
                 styles_->setFrame({0, y, size.width, rowHeight});
+            } else if (std::dynamic_pointer_cast<ColorWell>(group.view)) {
+                const auto fitting = group.view->sizeThatFits({});
+                const double center = x + (extent - gap) / 2;
+                group.view->setBounds({0, 0, fitting.width, fitting.height});
+                group.view->setCenter({reversed ? size.width - center : center, y + rowHeight / 2});
             } else {
                 place(*group.view, x, y, extent - gap, rowHeight);
             }
@@ -566,21 +649,6 @@ void TextFormattingViewController::openFontPicker(const std::shared_ptr<View> &s
     }
     const auto picker = std::make_shared<FontPickerViewController>(configuration_.fontPicker);
     picker->setSelectedFont(onlyOne(descriptor_.fonts));
-    picker->setDelegate(receiver_);
-    picker->setModalPresentationStyle(PresentationStyle::Popover);
-    picker->popoverPresentationController()->setSourceView(source);
-    present(picker);
-}
-
-void TextFormattingViewController::openColorPicker(const std::shared_ptr<View> &source) {
-    const auto receiver = delegate_.lock();
-    if (receiver && !receiver->textFormattingViewControllerShouldPresentColorPicker(*this)) {
-        return;
-    }
-    const auto picker = std::make_shared<ColorPickerViewController>();
-    if (const auto color = onlyOne(descriptor_.textColors)) {
-        picker->setSelectedColor(*color);
-    }
     picker->setDelegate(receiver_);
     picker->setModalPresentationStyle(PresentationStyle::Popover);
     picker->popoverPresentationController()->setSourceView(source);

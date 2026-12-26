@@ -356,6 +356,7 @@ void ViewController::presentFrom(
                 auto sheet = std::make_shared<SheetPresentationController>(
                     controller, presenter, PresentationStyle::PageSheet
                 );
+                controller->prepareSheet(*sheet);
                 if (const auto &configure = popover->sheetConfiguration()) {
                     configure(*sheet);
                 }
