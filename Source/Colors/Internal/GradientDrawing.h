@@ -11,6 +11,14 @@
 #include <vector>
 
 namespace uiui::detail {
+struct ColorStop {
+    double location;
+    ipr::Color color;
+};
+
+// Gives a layer the colors, which it mixes as SwiftUI does, by how they look: more of them go in between.
+void setColorStops(ipr::GradientLayer &layer, const std::vector<ColorStop> &stops);
+
 // What a gradient draws, in numbers that can be animated: its geometry, and the location and the four
 // components of each stop.
 void appendGradientData(std::vector<double> &data, const Gradient &gradient, const TraitCollection &traits);

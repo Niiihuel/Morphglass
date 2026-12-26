@@ -95,12 +95,13 @@ void strokingAWave() {
         int index;
         double scale;
     };
+
     for (const Frame frame : {Frame{567, 1}, Frame{887, 1}, Frame{694, 2}}) {
         ipr::Path path;
         for (int index = 0; index <= 160; ++index) {
             const double x = 300.0 * index / 160;
-            const double y =
-                80 + std::sin(x / 300 * 6.283 + frame.index / 120.0 * 1.2) * std::sin(x / 300 * 3.1416) * 57.6;
+            const double y = 80 + std::sin(x / 300 * 6.283 + frame.index / 120.0 * 1.2) *
+                                      std::sin(x / 300 * 3.1416) * 57.6;
             index == 0 ? path.moveToPoint({x, y}) : path.addLineToPoint({x, y});
         }
         ipr::path::TopologyRequest request;
@@ -225,8 +226,11 @@ void gradients() {
     require(
         near(layer.bounds().size.width, layer.bounds().size.height), "The angles are not measured in a square"
     );
+    const auto &locations = *layer.locations();
     require(
-        layer.locations() == std::vector<double>({0, 0.5, 0.75, 0.75}) && layer.colors().back().red == 1,
+        locations.front() == 0 && std::ranges::count(locations, 0.5) == 1 &&
+            std::ranges::count(locations, 0.75) == 2 && locations.back() == 0.75 &&
+            layer.colors().back().red == 1,
         "What the sweep leaves does not take the nearer color"
     );
 

@@ -7,7 +7,9 @@
 #include "Path/Path.h"
 #include "Scene/GradientLayer.h"
 #include "Scene/ShapeLayer.h"
+#include "Source/Colors/Internal/GradientDrawing.h"
 #include "UiUi/Views/Label/Label.h"
+#include "UiUi/Views/ProgressView/ProgressView.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -15,18 +17,33 @@
 
 namespace uiui {
 namespace {
+// Measured from SwiftUI in iOS 27.
 constexpr double diameter = 58;
-constexpr double ringWidth = 6;
-// The open ring leaves a quarter of the turn at the bottom.
+constexpr double ringWidth = diameter / 10.5;
+// The open ring leaves more of the turn at the bottom to the texts of its ends than to its title.
 constexpr double openTurn = 0.75;
-// The room between the marker and the bar it cuts.
-constexpr double markerGap = 2;
+constexpr double endedTurn = 2.0 / 3;
 constexpr double textSpacing = 8;
+// Around a bar between its title and its value.
+constexpr double aboveBar = 10.5;
+constexpr double belowBar = 6.5;
+constexpr double smallSpacing = 4;
+// Of the texts in the ring's opening, from its top.
+constexpr double endsTop = 42;
+// What is left to fill of a ring is a faint trace of it.
+constexpr float restOpacity = 0.35f;
 
 enum Text : size_t { Title, Value, Minimum, Maximum };
 
 double barHeight(GaugeStyle style) {
-    return style == GaugeStyle::LinearCapacity ? 4 : 6;
+    switch (style) {
+        case GaugeStyle::LinearCapacity:
+            return 16;
+        case GaugeStyle::AccessoryLinear:
+            return 8;
+        default:
+            return 4;
+    }
 }
 
 // Part of a turn, clockwise from the start angle, both as fractions of it.
@@ -65,11 +82,23 @@ class Gauge::Track final : public View {
             shape->setFillColor({0, 0, 0, 0});
             shape->setStrokeColor({0, 0, 0, 1});
         }
-        rest_->setMask(restShape_);
+        hole_->setBackgroundColor({0, 0, 0, 1});
+        hole_->setCompositingMode(ipr::CompositingMode::DestinationOut);
+        cut_->addSublayer(restShape_);
+        cut_->addSublayer(hole_);
+        rest_->setMask(cut_);
         fill_->setMask(fillShape_);
+        shade_->setBackgroundColor({0, 0, 0, 1});
+        shade_->setShadowColor(ipr::Color{0, 0, 0, 1});
+        shade_->setShadowOpacity(0.9f);
+        shade_->setShadowOffset({0, 0});
+        shade_->setShadowRadius(1);
+        rest_->addSublayer(shade_);
     }
 
-    void show(GaugeStyle style, double fraction, std::vector<ipr::Color> colors) {
+    // `rest` is the color of what a bar has left to fill, and `turn` how much of a turn a ring takes.
+    void
+    show(GaugeStyle style, double fraction, double turn, std::vector<ipr::Color> colors, ipr::Color rest) {
         const bool circular =
             style == GaugeStyle::AccessoryCircular || style == GaugeStyle::AccessoryCircularCapacity;
         const bool marks = style == GaugeStyle::AccessoryCircular || style == GaugeStyle::AccessoryLinear;
@@ -77,12 +106,12 @@ class Gauge::Track final : public View {
             colors.push_back(colors.front());
         }
         const auto size = bounds().size;
-        const double width = circular ? ringWidth : size.height;
-        const double turn = style == GaugeStyle::AccessoryCircular ? openTurn : 1;
+        const double side = std::min(size.width, size.height);
+        const double width = circular ? side / diameter * ringWidth : size.height;
         // Straight down is a quarter of a turn, and the closed ring starts at the top.
-        const double start = style == GaugeStyle::AccessoryCircular ? 0.25 + (1 - openTurn) / 2 : 0.75;
+        const double start = turn < 1 ? 0.25 + (1 - turn) / 2 : 0.75;
         const ipr::Point center{size.width / 2, size.height / 2};
-        const double radius = std::max(0.0, std::min(size.width, size.height) / 2 - width / 2);
+        const double radius = std::max(0.0, side / 2 - width / 2);
         // The caps' halves lie within the bar.
         const double length = std::max(0.0, size.width - width);
         const auto part = [&](double from, double to) {
@@ -94,19 +123,17 @@ class Gauge::Track final : public View {
             path.addLineToPoint({width / 2 + std::max(to, from + 1e-4) * length, center.y});
             return path;
         };
+        const auto at = [&](double fraction) {
+            const double angle = (start + fraction * turn) * 2 * std::numbers::pi;
+            return circular
+                       ? ipr::Point{center.x + std::cos(angle) * radius, center.y + std::sin(angle) * radius}
+                       : ipr::Point{width / 2 + fraction * length, center.y};
+        };
+        // An open ring's colors start in the middle of its opening, away from the round ends.
+        const double lead = (1 - turn) / 2;
         for (const auto &gradient : {rest_, fill_}) {
             gradient->setBounds({0, 0, size.width, size.height});
             gradient->setPosition(center);
-            gradient->setColors(colors);
-            // An open ring's colors start in the middle of its opening, away from the round ends.
-            const double lead = (1 - turn) / 2;
-            std::vector<double> locations;
-            for (size_t index = 0; index < colors.size(); ++index) {
-                locations.push_back(
-                    lead + static_cast<double>(index) * turn / static_cast<double>(colors.size() - 1)
-                );
-            }
-            gradient->setLocations(std::move(locations));
             gradient->setType(circular ? ipr::GradientType::Conic : ipr::GradientType::Axial);
             const double angle = (start - lead) * 2 * std::numbers::pi;
             gradient->setStartPoint(circular ? ipr::Point{0.5, 0.5} : ipr::Point{0, 0.5});
@@ -115,33 +142,57 @@ class Gauge::Track final : public View {
                          : ipr::Point{1, 0.5}
             );
         }
-        // What is left to fill is a faint trace of it; a marker has all of the bar at its full color.
-        rest_->setOpacity(marks ? 1 : 0.2f);
+        std::vector<detail::ColorStop> stops;
+        for (size_t index = 0; index < colors.size(); ++index) {
+            const double location = static_cast<double>(index) / static_cast<double>(colors.size() - 1);
+            stops.push_back({lead + location * turn, colors[index]});
+        }
+        detail::setColorStops(*fill_, stops);
+        if (!marks) {
+            for (auto &[location, color] : stops) {
+                if (circular) {
+                    color.alpha *= restOpacity;
+                } else {
+                    color = rest;
+                }
+            }
+        }
+        detail::setColorStops(*rest_, stops);
         const ipr::path::StrokeStyle stroke{.width = width, .cap = ipr::path::LineCap::Round};
         for (const auto &shape : {restShape_, fillShape_}) {
             shape->setBounds({0, 0, size.width, size.height});
             shape->setPosition(center);
             shape->setStroke(stroke);
         }
-        if (!marks) {
-            restShape_->setPath(part(0, 1).data());
+        cut_->setBounds({0, 0, size.width, size.height});
+        cut_->setPosition(center);
+        restShape_->setPath(part(0, 1).data());
+        // The end of a ring casts a shade on what is left of it.
+        shade_->setOpacity(circular && !marks && fraction > 0 ? 1 : 0);
+        shade_->setBounds({0, 0, width, width});
+        shade_->setCornerRadius(width / 2);
+        shade_->setPosition(at(fraction));
+        const double cut = circular ? width * 0.9 : width;
+        hole_->setOpacity(marks ? 1 : 0);
+        hole_->setBounds({0, 0, 2 * cut, 2 * cut});
+        hole_->setCornerRadius(cut);
+        hole_->setPosition(at(fraction));
+        fill_->setOpacity(marks || fraction > 0 ? 1 : 0);
+        if (marks) {
+            fillShape_->setPath(part(fraction, fraction).data());
+        } else if (circular) {
             fillShape_->setPath(part(0, fraction).data());
-            fill_->setOpacity(fraction > 0 ? 1 : 0);
-            return;
+        } else {
+            // A whole bar comes in from the start, which the ends of this one cut.
+            ipr::Path path;
+            const double end = fraction * size.width - width / 2;
+            path.moveToPoint({end - length, center.y});
+            path.addLineToPoint({end, center.y});
+            fillShape_->setPath(path.data());
         }
-        // The bar stops short of the marker at both sides, and their round ends follow its circle.
-        const double whole = circular ? radius * 2 * std::numbers::pi * turn : length;
-        const double reach = whole > 0 ? (width + markerGap) / whole : 1;
-        ipr::Path bar;
-        if (fraction - reach > 0) {
-            bar.appendPath(part(0, fraction - reach));
-        }
-        if (fraction + reach < 1) {
-            bar.appendPath(part(fraction + reach, 1));
-        }
-        restShape_->setPath(bar.data());
-        fillShape_->setPath(part(fraction, fraction).data());
-        fill_->setOpacity(1);
+        setClipsToBounds(!marks && !circular);
+        layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        layer()->setCornerRadius(!marks && !circular ? width / 2 : 0);
     }
 
     private:
@@ -149,6 +200,9 @@ class Gauge::Track final : public View {
     std::shared_ptr<ipr::GradientLayer> fill_ = std::make_shared<ipr::GradientLayer>();
     std::shared_ptr<ipr::ShapeLayer> restShape_ = std::make_shared<ipr::ShapeLayer>();
     std::shared_ptr<ipr::ShapeLayer> fillShape_ = std::make_shared<ipr::ShapeLayer>();
+    std::shared_ptr<ipr::Layer> cut_ = std::make_shared<ipr::Layer>();
+    std::shared_ptr<ipr::Layer> hole_ = std::make_shared<ipr::Layer>();
+    std::shared_ptr<ipr::Layer> shade_ = std::make_shared<ipr::Layer>();
 };
 
 Gauge::Gauge() {
@@ -165,7 +219,10 @@ void Gauge::install() {
     }
     track_ = std::make_shared<Track>();
     track_->install();
+    bar_ = std::make_shared<ProgressView>();
+    bar_->setProgress(static_cast<float>(fraction()), false);
     addSubview(track_);
+    addSubview(bar_);
     for (const auto &label : labels_) {
         addSubview(label);
     }
@@ -174,18 +231,19 @@ void Gauge::install() {
 
 void Gauge::updateFonts() {
     const bool circular = isCircular();
-    const bool full = style_ == GaugeStyle::LinearCapacity;
-    labels_[Title]->setFont(Font::systemFont(circular ? 11 : full ? 17 : 13));
+    const bool small = style_ == GaugeStyle::AccessoryLinearCapacity;
+    const auto ends = circular                                ? Font::systemFont(11, FontWeight::Medium)
+                      : style_ == GaugeStyle::AccessoryLinear ? Font::systemFont(17, FontWeight::Semibold)
+                                                              : Font::systemFont(17);
+    labels_[Title]->setFont(circular ? ends : Font::systemFont(17));
     labels_[Value]->setFont(
-        circular ? Font::systemFont(20, FontWeight::Medium) : Font::systemFont(full ? 15 : 12)
+        circular ? Font::systemFont(24, FontWeight::Medium) : Font::systemFont(small ? 12 : 17)
     );
-    labels_[Value]->setTextColor(circular ? Color::label() : Color::secondaryLabel());
-    for (const auto index : {Minimum, Maximum}) {
-        labels_[index]->setFont(Font::systemFont(circular ? 11 : full ? 15 : 12));
-        labels_[index]->setTextColor(circular ? Color::label() : Color::secondaryLabel());
-    }
+    labels_[Value]->setTextColor(small ? Color::secondaryLabel() : Color::label());
+    labels_[Minimum]->setFont(ends);
+    labels_[Maximum]->setFont(ends);
     for (const auto &label : labels_) {
-        label->setTextAlignment(circular ? TextAlignment::Center : TextAlignment::Natural);
+        label->setTextAlignment(small ? TextAlignment::Natural : TextAlignment::Center);
         label->setAdjustsFontSizeToFitWidth(circular);
         label->setMinimumScaleFactor(circular ? 0.5 : 0);
     }
@@ -210,6 +268,9 @@ void Gauge::setValue(double value, bool animated) {
         throw std::invalid_argument("A gauge's value must be finite");
     }
     value_ = std::clamp(value, minimum_, maximum_);
+    if (bar_) {
+        bar_->setProgress(static_cast<float>(fraction()), animated && window());
+    }
     if (animated && window()) {
         shown_.setTarget(fraction());
         setNeedsAnimationUpdate();
@@ -279,13 +340,29 @@ ipr::Size Gauge::sizeThatFits(ipr::Size size) const {
     if (isCircular()) {
         return {diameter, diameter};
     }
-    double total = std::max({barHeight(style_), textHeight(Minimum), textHeight(Maximum)});
-    if (style_ != GaugeStyle::AccessoryLinear) {
-        for (const auto index : {Title, Value}) {
-            total += texts_[index].empty() ? 0 : textHeight(index) + textSpacing / 2;
-        }
+    const double width = size.width > 0 ? size.width : 200;
+    const double bar = barHeight(style_);
+    const double ends = std::max(textHeight(Minimum), textHeight(Maximum));
+    const double title = textHeight(Title);
+    const double value = textHeight(Value);
+    switch (style_) {
+        case GaugeStyle::LinearCapacity:
+            return {
+                width,
+                std::max(bar, ends) + (title > 0 ? title + aboveBar : 0) + (value > 0 ? value + belowBar : 0)
+            };
+        case GaugeStyle::AccessoryLinear:
+            // The texts at its ends are taller, and take no room, as in SwiftUI.
+            return {width, bar};
+        default:
+            return {
+                width,
+                std::max(
+                    ends,
+                    bar + (title > 0 ? title + smallSpacing : 0) + (value > 0 ? value + smallSpacing : 0)
+                )
+            };
     }
-    return {size.width > 0 ? size.width : 200, total};
 }
 
 void Gauge::layoutSubviews() {
@@ -297,76 +374,113 @@ void Gauge::layoutSubviews() {
     for (size_t index = 0; index < labels_.size(); ++index) {
         labels_[index]->setHidden(texts_[index].empty());
     }
+    const auto place = [&](const std::shared_ptr<View> &view, ipr::Rect frame) {
+        if (reversed) {
+            frame.origin.x = size.width - frame.origin.x - frame.size.width;
+        }
+        view->setFrame(frame);
+    };
+    const bool ended = !texts_[Minimum].empty() || !texts_[Maximum].empty();
+    track_->setTransform({});
+    bar_->setHidden(style_ != GaugeStyle::AccessoryLinearCapacity);
+    track_->setHidden(!bar_->isHidden());
     if (isCircular()) {
         const double side = std::min(size.width, size.height);
         const double left = (size.width - side) / 2;
         const double top = (size.height - side) / 2;
         const double scale = side / diameter;
         track_->setFrame({left, top, side, side});
-        const double inner = std::max(0.0, side - (ringWidth + 5) * 2);
-        const double value = labels_[Value]->sizeThatFits({}).height;
-        labels_[Value]->setFrame({left + (side - inner) / 2, top + (side - value) / 2, inner, value});
         const bool open = style_ == GaugeStyle::AccessoryCircular;
-        const bool ends = !texts_[Minimum].empty() || !texts_[Maximum].empty();
-        labels_[Title]->setHidden(!open || ends || texts_[Title].empty());
+        const double inner = std::max(0.0, side - (ringWidth * scale + 5) * 2);
+        const double value = labels_[Value]->sizeThatFits({}).height;
+        const double lift = open ? 2.0 / 3 : 0;
+        place(labels_[Value], {left + (side - inner) / 2, top + (side - value) / 2 - lift, inner, value});
+        labels_[Title]->setHidden(!open || ended || texts_[Title].empty());
         labels_[Minimum]->setHidden(!open || texts_[Minimum].empty());
         labels_[Maximum]->setHidden(!open || texts_[Maximum].empty());
         // The texts below lie in the ring's opening.
-        const double line = std::max({textHeight(Title), textHeight(Minimum), textHeight(Maximum)});
-        const double bottom = top + side - line + 2 * scale;
-        labels_[Title]->setFrame({left + side * 0.25, bottom, side * 0.5, line});
-        const double half = side * 0.24;
-        const double first = left + side / 2 - half - 1;
-        const double second = left + side / 2 + 1;
-        labels_[Minimum]->setFrame({reversed ? second : first, bottom, half, line});
-        labels_[Maximum]->setFrame({reversed ? first : second, bottom, half, line});
+        const double below = top + endsTop * scale;
+        const double room = side * 0.56;
+        place(labels_[Title], {left + (side - room) / 2, below, room, textHeight(Title)});
+        std::array<double, 2> widths{};
+        for (size_t end = 0; end < 2; ++end) {
+            widths[end] = texts_[Minimum + end].empty() ? 0 : labels_[Minimum + end]->sizeThatFits({}).width;
+        }
+        const double spacing = widths[0] > 0 && widths[1] > 0 ? textSpacing : 0;
+        const double fitting = std::min(1.0, room / std::max(1.0, widths[0] + widths[1] + spacing));
+        double x = left + (side - fitting * (widths[0] + widths[1] + spacing)) / 2;
+        for (size_t end = 0; end < 2; ++end) {
+            place(labels_[Minimum + end], {x, below, fitting * widths[end], textHeight(Minimum + end)});
+            x += fitting * (widths[end] + spacing);
+        }
     } else {
-        double top = 0;
-        const auto line = [&](Text index) {
-            if (texts_[index].empty() || style_ == GaugeStyle::AccessoryLinear) {
-                labels_[index]->setHidden(true);
-                return;
-            }
-            const double height = labels_[index]->sizeThatFits({}).height;
-            top += index == Value ? textSpacing / 2 : 0;
-            labels_[index]->setFrame({0, top, size.width, height});
-            top += height + (index == Title ? textSpacing / 2 : 0);
-        };
-        line(Title);
-        const double thickness = barHeight(style_);
-        double row = thickness;
-        double leading = 0;
-        double trailing = 0;
-        for (const auto index : {Minimum, Maximum}) {
-            if (!texts_[index].empty()) {
-                const auto fitting = labels_[index]->sizeThatFits({});
-                row = std::max(row, fitting.height);
-                (index == Minimum ? leading : trailing) = fitting.width + textSpacing;
+        const double bar = barHeight(style_);
+        const bool small = style_ == GaugeStyle::AccessoryLinearCapacity;
+        const double title = textHeight(Title);
+        const double value = textHeight(Value);
+        const double ends = std::max(textHeight(Minimum), textHeight(Maximum));
+        const double height = sizeThatFits(size).height;
+        std::array<double, 2> room{};
+        for (size_t end = 0; end < 2; ++end) {
+            if (!texts_[Minimum + end].empty()) {
+                room[end] = labels_[Minimum + end]->sizeThatFits({}).width + textSpacing;
             }
         }
-        const auto place = [&](const std::shared_ptr<View> &view, double x, double width, double height) {
-            view->setFrame({reversed ? size.width - x - width : x, top + (row - height) / 2, width, height});
-        };
-        place(labels_[Minimum], 0, std::max(0.0, leading - textSpacing), row);
-        place(
-            labels_[Maximum], size.width - trailing + textSpacing, std::max(0.0, trailing - textSpacing), row
-        );
-        place(track_, leading, std::max(0.0, size.width - leading - trailing), thickness);
-        track_->setTransform(ipr::Transform3D::scale(reversed ? -1 : 1, 1));
-        top += row;
-        line(Value);
-    }
-    if (isCircular()) {
-        track_->setTransform({});
+        const double inner = std::max(0.0, size.width - room[0] - room[1]);
+        // The bar's middle, which is that of the texts at its ends but where they are beside all of it.
+        double middle = height / 2;
+        if (style_ == GaugeStyle::LinearCapacity) {
+            middle = (title > 0 ? title + aboveBar : 0) + std::max(bar, ends) / 2;
+            place(labels_[Title], {0, 0, size.width, title});
+            place(labels_[Value], {0, height - value, size.width, value});
+        } else if (small) {
+            const double all =
+                bar + (title > 0 ? title + smallSpacing : 0) + (value > 0 ? value + smallSpacing : 0);
+            const double top = (height - all) / 2;
+            middle = top + (title > 0 ? title + smallSpacing : 0) + bar / 2;
+            place(labels_[Title], {room[0], top, inner, title});
+            place(labels_[Value], {room[0], middle + bar / 2 + smallSpacing, inner, value});
+        } else {
+            labels_[Title]->setHidden(true);
+            labels_[Value]->setHidden(true);
+        }
+        const double beside = small ? height / 2 : middle;
+        for (size_t end = 0; end < 2; ++end) {
+            const double line = textHeight(Minimum + end);
+            const double width = std::max(0.0, room[end] - textSpacing);
+            place(
+                labels_[Minimum + end], {end == 0 ? 0 : size.width - width, beside - line / 2, width, line}
+            );
+        }
+        place(small ? bar_ : std::static_pointer_cast<View>(track_), {room[0], middle - bar / 2, inner, bar});
+        if (small) {
+            // shortcut: its bar has one color, use the track for more when SwiftUI's are known.
+            bar_->setProgressTintColor(
+                colors_.empty() ? std::nullopt : std::optional<Color>(colors_.front())
+            );
+            return;
+        }
+        if (reversed) {
+            track_->setTransform(ipr::Transform3D::scale(-1, 1));
+        }
     }
     std::vector<ipr::Color> colors;
     for (const auto &color : colors_) {
         colors.push_back(color.components(traitCollection()));
     }
     if (colors.empty()) {
-        colors.push_back(tintColor().components(traitCollection()));
+        const bool tinted = style_ == GaugeStyle::LinearCapacity;
+        colors.push_back((tinted ? tintColor() : Color::label()).components(traitCollection()));
     }
-    track_->show(style_, std::clamp(shown_.value(), 0.0, 1.0), std::move(colors));
+    track_->show(
+        style_,
+        std::clamp(shown_.value(), 0.0, 1.0),
+        style_ != GaugeStyle::AccessoryCircular ? 1
+        : ended                                 ? endedTurn
+                                                : openTurn,
+        std::move(colors),
+        Color::tertiarySystemFill().components(traitCollection())
+    );
 }
 
 bool Gauge::advanceAnimations(double timestamp) {

@@ -16,6 +16,7 @@
 
 namespace uiui {
 class Label;
+class ProgressView;
 
 enum class GaugeStyle {
     // A bar that fills up to the value, with the title above and the value below.
@@ -131,7 +132,9 @@ class Gauge : public View {
     std::array<std::shared_ptr<Label>, 4> labels_;
     std::vector<Color> colors_;
     std::shared_ptr<Track> track_;
-    SpringState shown_{0, Spring::fromResponse(0.5, 1)};
+    // The bar of AccessoryLinearCapacity.
+    std::shared_ptr<ProgressView> bar_;
+    SpringState shown_{0, Spring::fromResponse(0.55, 1)};
     std::optional<double> timestamp_;
 };
 } // namespace uiui
