@@ -131,37 +131,9 @@ enum class GalleryComponent : size_t {
 
 inline constexpr size_t galleryCatalogSize = static_cast<size_t>(GalleryComponent::Count);
 
-class GalleryScene : public morphglass::View {
-    public:
-    static std::shared_ptr<GalleryScene> create();
-
-    size_t selectedIndex() const;
-
-    std::shared_ptr<morphglass::View> preview() const;
-
-    void selectComponent(size_t index);
-
-    protected:
-    void layoutSubviews() override;
-
-    private:
-    void configure();
-
-    size_t selectedIndex_ = 0;
-    std::shared_ptr<morphglass::View> sidebar_;
-    std::shared_ptr<morphglass::ScrollView> sidebarScroll_;
-    std::shared_ptr<morphglass::Label> heading_;
-    std::shared_ptr<morphglass::Label> title_;
-    std::shared_ptr<morphglass::Label> detail_;
-    std::shared_ptr<morphglass::Control> reset_;
-    std::array<std::shared_ptr<morphglass::Control>, galleryCatalogSize> items_;
-    std::shared_ptr<morphglass::View> preview_;
-};
-
 size_t galleryComponentCount();
 
 std::string_view galleryComponentName(size_t index);
 
+// What the website says of a component.
 std::string_view galleryComponentDescription(size_t index);
-
-std::shared_ptr<morphglass::View> makeGalleryPreview(size_t index);

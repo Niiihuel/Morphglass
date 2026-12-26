@@ -4,7 +4,21 @@
 //
 #import <AppKit/AppKit.h>
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
+#include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListViewController.h"
 #import "Platform/AppKit/include/MorphglassHostView.h"
+
+namespace {
+// `-component <name>`: the page to open instead of the overview.
+std::optional<size_t> launchComponent() {
+    const auto name = [NSUserDefaults.standardUserDefaults stringForKey:@"component"];
+    for (size_t component = 0; name && component < galleryComponentCount(); ++component) {
+        if (galleryComponentName(component) == name.UTF8String) {
+            return component;
+        }
+    }
+    return std::nullopt;
+}
+} // namespace
 
 @interface GalleryAppDelegate : NSObject <NSApplicationDelegate>
 @end
@@ -21,21 +35,19 @@
     appItem.submenu = appMenu;
     [menu addItem:appItem];
     NSApp.mainMenu = menu;
+    const auto frame = NSMakeRect(0, 0, 1000, 720);
     window_ =
-        [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 920, 620)
+        [[NSWindow alloc] initWithContentRect:frame
                                     styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                                               NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
                                       backing:NSBackingStoreBuffered
                                         defer:NO];
     window_.title = @"Morphglass Gallery";
-    window_.contentMinSize = NSMakeSize(920, 620);
+    window_.contentMinSize = NSMakeSize(360, 480);
     window_.releasedWhenClosed = NO;
-    auto scene = GalleryScene::create();
-    if ([NSProcessInfo.processInfo.arguments containsObject:@"--navigation"]) {
-        scene->selectComponent(10);
-    }
-    auto host = [[MorphglassHostView alloc] initWithFrame:NSMakeRect(0, 0, 920, 620) rootView:scene];
-    window_.contentView = host;
+    window_.contentView =
+        [[MorphglassHostView alloc] initWithFrame:frame
+                               rootViewController:makeGallerySplitViewController(launchComponent())];
     [window_ center];
     [window_ makeKeyAndOrderFront:nil];
     [NSApp activateIgnoringOtherApps:YES];
