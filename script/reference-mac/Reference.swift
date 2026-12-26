@@ -356,6 +356,28 @@ struct DisclosureScene: View {
     }
 }
 
+final class AlertState: ObservableObject {
+    @Published var shown = false
+    var fields = 1
+}
+
+struct AlertView: View {
+    @ObservedObject var state: AlertState
+    @State var name = ""
+    @State var password = ""
+
+    var body: some View {
+        Color.orange.opacity(0.4).alert("Sign In", isPresented: $state.shown) {
+            TextField("Name", text: $name)
+            if state.fields > 1 { SecureField("Password", text: $password) }
+            Button("Cancel", role: .cancel) {}
+            Button("Continue") {}
+        } message: {
+            Text("Enter your account.")
+        }
+    }
+}
+
 struct SplitScene: View {
     @State var selection: String? = "Drafts"
 
@@ -882,6 +904,11 @@ struct SplitScene: View {
             ("wide", "Allow Access?", "Two long titles do not fit side by side.", ["Allow While Using the App", "Do Not Allow This Time"], 0),
             ("title", "Title Only", "", ["OK"], 0),
             ("fields", "Sign In", "Enter your account.", ["Continue", "Cancel"], 2),
+            ("short-two", "Delete It?", "Only one line.", ["Delete", "Cancel"], 0),
+            ("title-two", "Delete It?", "", ["Continue", "Cancel"], 0),
+            ("long-one", "Title", "A message that needs two lines of the alert.", ["OK"], 0),
+            ("short-three", "Save It?", "Only one line.", ["Save", "Discard", "Cancel"], 0),
+            ("long-title", "A Title That Needs Two Lines of the Alert", "Only one line.", ["OK"], 0),
         ]
         let colors: [NSColor] = [.systemRed, .systemGreen, .systemBlue, .systemOrange]
         await show((0..<11).map { index in
@@ -923,8 +950,34 @@ struct SplitScene: View {
             await pause(0.7)
         }
         let film = make(kinds[1])
-        await record("alert-present", 1, extra: film.window) { film.beginSheetModal(for: window) { _ in } }
-        await record("alert-dismiss", 1, extra: film.window) { film.buttons[1].performClick(nil) }
+        await record("alert-present", 2, extra: film.window) {
+            film.beginSheetModal(for: window) { _ in }
+            await pause(1)
+        }
+        await record("alert-dismiss", 2, extra: film.window) {
+            film.buttons[1].performClick(nil)
+            await pause(1)
+        }
+        // SwiftUI's, which has fields of its own.
+        let state = AlertState()
+        await show([(NSHostingView(rootView: AlertView(state: state)), NSRect(x: 0, y: 0, width: 640, height: 420))])
+        for (index, count) in [1, 2].enumerated() {
+            state.fields = count
+            await record("alert-swiftui-\(count)-present", 2) {
+                state.shown = true
+                await pause(1)
+            }
+            capture([folder.appendingPathComponent("alert-swiftui-\(count).png").path]).waitUntilExit()
+            if let sheet = window.attachedSheet ?? NSApp.windows.first(where: { $0.isVisible && $0 !== window }) {
+                lines = ["window \(numbers(sheet.frame)) of \(numbers(window.frame))"] + describe(sheet.contentView!.superview!)
+                save("alert-swiftui-\(count)")
+            }
+            await record("alert-swiftui-\(count)-dismiss", 2) {
+                state.shown = false
+                await pause(1)
+            }
+            if index == 0 { await pause(0.5) }
+        }
         // Its loop of events does not let the main queue go on unless it starts out of it.
         let free = make(kinds[1])
         RunLoop.main.perform { free.runModal() }
