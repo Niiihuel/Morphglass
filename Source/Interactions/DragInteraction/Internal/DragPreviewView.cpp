@@ -8,6 +8,7 @@
 #include "UiUi/Application/Window.h"
 #include "UiUi/Views/ImageView/ImageView.h"
 #include "UiUi/Views/Label/Label.h"
+#include "UiUi/Views/ShapeView/ShapeView.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -36,7 +37,34 @@ ipr::Transform3D scaled(double scale, double angle = 0) {
     transform.m22 = transform.m11;
     return transform;
 }
+
+// How much what is `from` grows to fit what is `to`. Rows of one list keep their scale.
+double fit(ipr::Size from, ipr::Size to) {
+    const double horizontal = to.width / from.width;
+    return std::abs(horizontal - 1) < 0.01 ? 1 : std::min(horizontal, to.height / from.height);
+}
 } // namespace
+
+class DragPreviewView::RoundedView final : public View {
+    public:
+    static std::shared_ptr<RoundedView> create(ipr::Size size, double radius) {
+        auto view = std::make_shared<RoundedView>();
+        view->setFrame({0, 0, size.width, size.height});
+        view->setRadius(radius);
+        return view;
+    }
+
+    void setRadius(double radius) {
+        setAnimatableData({radius});
+    }
+
+    protected:
+    void animatableDataDidChange() override {
+        const double radius = std::max(0.0, animatableData().front());
+        layer()->setCornerRadius(radius);
+        layer()->setClipToBounds(radius > 0);
+    }
+};
 
 std::shared_ptr<DragPreviewView> DragPreviewView::create(
     const std::shared_ptr<Window> &window, const std::vector<TargetedPreview> &previews, ipr::Point location
@@ -74,22 +102,44 @@ void DragPreviewView::add(const TargetedPreview &preview) {
     item.shadow->layer()->setShadowRadius(shadowRadius);
     item.shadow->layer()->setShadowOffset({0, shadowRadius / 2});
     item.shadow->layer()->setShadowOpacity(shadowOpacity);
-    item.shadow->layer()->setShadowPathIsBounds(true);
-    item.shadow->layer()->setCornerRadii(source->layer()->cornerRadii());
+    const double radius = preview.parameters().liftedCornerRadius;
+    item.content = RoundedView::create(size, 0);
+    const auto &visible = preview.parameters().visiblePath;
+    if (visible) {
+        const auto box = visible->boundingBox().value_or(ipr::Rect{});
+        item.shadow->setCenter({size.width / 2 - box.origin.x, size.height / 2 - box.origin.y});
+        item.shadow->layer()->setShadowPath(visible->data());
+    } else {
+        item.shadow->layer()->setShadowPathIsBounds(true);
+        item.shadow->layer()->setCornerRadii(
+            radius > 0 ? ipr::CornerRadii{radius, radius, radius, radius} : source->layer()->cornerRadii()
+        );
+    }
     item.platter->addSubview(item.shadow);
     if (const auto &color = preview.parameters().backgroundColor) {
-        const auto background = std::make_shared<View>();
-        background->setFrame({0, 0, size.width, size.height});
-        background->layer()->setCornerRadii(source->layer()->cornerRadii());
-        background->setBackgroundColor(*color);
-        item.platter->addSubview(background);
+        std::shared_ptr<View> background;
+        if (visible) {
+            background = ShapeView::create(
+                Shape::custom("DragPreview", [path = *visible](ipr::Rect, const auto &) { return path; }),
+                *color
+            );
+            background->setBounds({0, 0, size.width, size.height});
+            background->setCenter(item.shadow->center());
+        } else {
+            background = std::make_shared<View>();
+            background->setFrame({0, 0, size.width, size.height});
+            background->layer()->setCornerRadii(source->layer()->cornerRadii());
+            background->setBackgroundColor(*color);
+        }
+        item.content->addSubview(background);
     }
+    item.platter->addSubview(item.content);
     if (preview.sourceViewIsInViewHierarchy()) {
         item.portal = std::make_shared<PointerEffectPlatterView>(preview);
         item.portal->setUp();
-        item.platter->addSubview(item.portal);
+        item.content->addSubview(item.portal);
     } else {
-        item.platter->addSubview(source);
+        item.content->addSubview(source);
         source->setFrame({0, 0, size.width, size.height});
     }
     // The first one is on top.
@@ -111,6 +161,7 @@ void DragPreviewView::lift() {
         for (const auto &item : items_) {
             item.platter->setTransform(scaled(item.liftedScale));
             item.shadow->setAlpha(1);
+            item.content->setRadius(item.preview.parameters().liftedCornerRadius);
         }
     });
 }
@@ -221,6 +272,7 @@ void DragPreviewView::returnToSources(std::function<void()> completion) {
             item.platter->setTransform({});
             item.platter->setAlpha(center ? 1 : 0);
             item.shadow->setAlpha(0);
+            item.content->setRadius(0);
         }
     });
 }
@@ -228,12 +280,31 @@ void DragPreviewView::returnToSources(std::function<void()> completion) {
 void DragPreviewView::dropInto(
     const std::vector<std::optional<TargetedPreview>> &places, std::function<void()> completion
 ) {
-    View::performWithoutAnimation([this] {
-        for (const auto &item : items_) {
+    // What appears where each one goes. It comes from under it, no larger than it is, and takes its place.
+    std::vector<std::shared_ptr<RoundedView>> arrivals(items_.size());
+    View::performWithoutAnimation([&] {
+        for (size_t index = 0; index < items_.size(); ++index) {
+            const auto &item = items_[index];
+            const auto place = index < places.size() ? places[index] : std::nullopt;
+            if (item.portal && place && place->view() == item.source) {
+                item.portal->setHidesSource(true);
+            } else if (place && place->sourceViewIsInViewHierarchy()) {
+                const double scale = fit(place->size(), item.platter->bounds().size);
+                const auto arrival =
+                    RoundedView::create(place->size(), item.preview.parameters().liftedCornerRadius / scale);
+                arrival->setCenter(item.platter->center());
+                arrival->setTransform(scaled(item.liftedScale * scale));
+                const auto portal = std::make_shared<PointerEffectPlatterView>(*place);
+                portal->setUp();
+                portal->setMatchesSourceOpacity(false);
+                arrival->addSubview(portal);
+                insertSubview(arrival, 0);
+                arrivals[index] = arrival;
+            }
             // A layer that is in no window is not drawn by others.
             if (item.portal && !item.preview.sourceViewIsInViewHierarchy() && !item.source->superview()) {
                 item.portal->removeFromSuperview();
-                item.platter->addSubview(item.source);
+                item.content->addSubview(item.source);
                 const auto size = item.platter->bounds().size;
                 item.source->setFrame({0, 0, size.width, size.height});
             }
@@ -250,11 +321,18 @@ void DragPreviewView::dropInto(
                 item.platter->setTransform(scaled(0.5));
                 continue;
             }
-            const auto size = item.platter->bounds().size;
-            const auto target = place->sizeRespectingTransforms(place->size());
+            if (const auto &arrival = arrivals[index]) {
+                arrival->setCenter(*center);
+                arrival->setTransform({});
+                arrival->setRadius(0);
+            }
+            if (place->view() != item.source) {
+                item.platter->setAlpha(0);
+            }
+            item.content->setRadius(0);
             item.platter->setCenter(*center);
             item.platter->setTransform(
-                scaled(std::min(target.width / size.width, target.height / size.height))
+                scaled(fit(item.platter->bounds().size, place->sizeRespectingTransforms(place->size())))
             );
         }
     });

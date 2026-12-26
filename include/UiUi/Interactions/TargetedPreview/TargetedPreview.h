@@ -16,11 +16,12 @@ class View;
 
 // Parameters controlling how a targeted preview renders its view: the visible path (the region of
 // the view shown by the preview, in the view's coordinates), the shadow path, and the background
-// color.
+// color. What is dragged can also have its corners rounded as it lifts, and straight again where it lands.
 struct PreviewParameters {
     std::optional<ipr::Path> visiblePath;
     std::optional<ipr::Path> shadowPath;
     std::optional<Color> backgroundColor;
+    double liftedCornerRadius = 0;
 };
 
 // Target placement for a preview. `center` is in the container's coordinates; `a`, `b`, `c`, `d`

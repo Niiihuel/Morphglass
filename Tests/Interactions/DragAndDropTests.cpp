@@ -80,6 +80,14 @@ struct Destination final : DropInteractionDelegate {
         }
     }
 
+    // Where the item goes, with what shows it there.
+    std::shared_ptr<View> arrival;
+
+    std::optional<TargetedPreview>
+    previewForDroppingItem(DropInteraction &, const DragItem &, const DragSession &) override {
+        return arrival ? std::optional(TargetedPreview(arrival)) : std::nullopt;
+    }
+
     void concludeDrop(DropInteraction &, const DragSession &) override {
         calls.push_back("conclude");
     }
@@ -162,6 +170,28 @@ void dropping() {
         "The drop does not conclude"
     );
     require(stage.source->calls.back() == "end 2" && !stage.preview(), "The drag does not end");
+}
+
+// What is dropped turns into what appears in its place.
+void turningIntoAnother() {
+    Stage stage;
+    const auto tile = std::make_shared<View>();
+    tile->setFrame({10, 10, 20, 80});
+    stage.well->addSubview(tile);
+    stage.destination->arrival = tile;
+    stage.lift();
+    stage.send(PointerPhase::Moved, {150, 450});
+    const auto dragged = stage.preview()->subviews().back();
+    const size_t views = stage.preview()->subviews().size();
+    stage.send(PointerPhase::Ended, {150, 450});
+    const auto shown = stage.preview()->subviews();
+    require(shown.size() == views + 1 && shown.back() == dragged, "It does not come from under it");
+    const auto arriving = shown[shown.size() - 2];
+    stage.advance(0.1);
+    require(dragged->alpha() < 0.95 && arriving->alpha() == 1, "The one does not give way to the other");
+    require(arriving->transform().m11 == arriving->transform().m22, "It is squeezed");
+    stage.advance(1);
+    require(!stage.preview(), "Something stays");
 }
 
 void moving() {
@@ -281,6 +311,7 @@ int main() {
     try {
         lifting();
         dropping();
+        turningIntoAnother();
         moving();
         goingBack();
         draggingWithAPointer();

@@ -48,12 +48,16 @@ class DragPreviewView final : public View {
     dropInto(const std::vector<std::optional<TargetedPreview>> &places, std::function<void()> completion);
 
     private:
+    // Clips its content to corners whose radius animates.
+    class RoundedView;
+
     struct Item {
         // Alive while it is dragged, although whoever has it removes it.
         std::shared_ptr<View> source;
         TargetedPreview preview;
         std::shared_ptr<View> platter;
         std::shared_ptr<View> shadow;
+        std::shared_ptr<RoundedView> content;
         std::shared_ptr<PointerEffectPlatterView> portal;
         double liftedScale = 1;
     };

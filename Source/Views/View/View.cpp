@@ -1093,6 +1093,10 @@ void View::layoutIfNeeded(const EdgeInsets *superviewInsets) {
                 ++statistics.skippedSubviews;
             }
         }
+        // The mask is not one of the subviews.
+        if (const auto mask = retainedMaskView_; mask && mask->needsLayoutVisit(*this)) {
+            mask->layoutIfNeeded(&current);
+        }
     } catch (...) {
         needsLayout_ = true;
         environmentNeedsUpdate_ = true;

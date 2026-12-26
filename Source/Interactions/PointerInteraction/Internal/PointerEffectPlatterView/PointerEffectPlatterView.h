@@ -105,6 +105,9 @@ class PointerEffectPlatterView final : public View {
     // Whether what it shows is seen only here.
     void setHidesSource(bool hides);
 
+    // Whether it is seen through as its source is, which may be appearing.
+    void setMatchesSourceOpacity(bool matches);
+
     bool isPortalSuppressed() const {
         return portalSuppressed_;
     }

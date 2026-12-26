@@ -242,9 +242,31 @@ void animations() {
 
 } // namespace
 
+// It is laid out with the masked view, although it is not among the subviews.
+void layout() {
+    struct Mask final : uiui::View {
+        int layouts = 0;
+
+        void layoutSubviews() override {
+            ++layouts;
+        }
+    };
+
+    const auto view = makeView({0, 0, 100, 100});
+    const auto mask = std::make_shared<Mask>();
+    mask->setFrame({0, 0, 10, 10});
+    view->setMask(mask);
+    view->layoutIfNeeded();
+    require(mask->layouts == 1, "the mask view is not laid out");
+    mask->setFrame({0, 0, 20, 10});
+    view->layoutIfNeeded();
+    require(mask->layouts == 2, "the mask view is not laid out again");
+}
+
 int main() {
     try {
         installation();
+        layout();
         replacementAndRemoval();
         moving();
         ownership();

@@ -112,6 +112,15 @@ struct List final : TableViewDataSource, CollectionViewDragDelegate, CollectionV
     }
 };
 
+// The largest radius of the corners of a view and what is in it.
+double roundest(const View &view) {
+    double radius = view.layer()->cornerRadii().topLeft;
+    for (const auto &child : view.subviews()) {
+        radius = std::max(radius, roundest(*child));
+    }
+    return radius;
+}
+
 struct Fixture : ComponentScene {
     std::shared_ptr<List> list = std::make_shared<List>();
     std::shared_ptr<TableView> table = std::make_shared<TableView>(TableViewStyle::Plain);
@@ -169,6 +178,11 @@ void movesWithinTheList(bool drops, bool reloads) {
     f.lift(1);
     require(f.table->hasActiveDrag(), "A long press does not lift the row");
     f.go(1, 4);
+    const auto preview = f.window->subviews().back();
+    require(
+        preview->layer()->name() == "DragPreview" && near(roundest(*preview), 25, 1),
+        "The corners of the row are not round while it is dragged"
+    );
     require(f.table->hasActiveDrop(), "The list does not take its own row");
     require(
         near(f.top("2"), 50, 1) && near(f.top("4"), 150, 1) && near(f.top("5"), 250, 1), "It opens no room"
@@ -193,6 +207,7 @@ void movesWithinTheList(bool drops, bool reloads) {
         f.advance(0.03);
     }
     f.advance(1);
+    require(!preview->superview(), "Something of the row that was dragged stays");
     require(
         (std::vector(f.list->rows.begin(), f.list->rows.begin() + 6) == std::vector{0, 2, 3, 4, 1, 5}),
         "The data does not move"

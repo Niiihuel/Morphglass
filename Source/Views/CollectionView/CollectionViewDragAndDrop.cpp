@@ -16,6 +16,8 @@ namespace {
 constexpr double draggedAlpha = 0.5;
 // A drag this near an edge scrolls.
 constexpr double scrollZone = 44;
+// Of a row while it is dragged: that of the inset grouped lists.
+constexpr double liftedRowRadius = 26;
 // Rows without anything to compare with.
 constexpr double defaultGap = 44;
 
@@ -127,11 +129,6 @@ void CollectionView::DragAndDrop::dress(CollectionViewCell &cell, const IndexPat
                     ? 0
                     : draggedAlpha;
     }
-    if (std::ranges::any_of(landings, [&](const auto &landing) {
-            return landing && !landing->rect && landing->indexPath == indexPath;
-        })) {
-        alpha = 0;
-    }
     cell.dragAlpha_ = alpha;
     if (const auto &attributes = cell.layoutAttributes()) {
         cell.setAlpha(attributes->alpha() * alpha);
@@ -204,11 +201,14 @@ CollectionView::DragAndDrop::previewForLiftingItem(DragInteraction &interaction,
     auto parameters =
         delegate ? delegate->dragPreviewParametersForItemAtIndexPath(view, sources[index]) : std::nullopt;
     if (!parameters && std::dynamic_pointer_cast<CollectionViewListCell>(cell)) {
+        parameters = PreviewParameters{
+            .liftedCornerRadius = std::min(liftedRowRadius, cell->bounds().size.height / 2)
+        };
         // A row that draws no background would be seen through.
         const auto &own = cell->backgroundConfiguration();
         const auto background = own ? own : cell->automaticBackgroundConfiguration();
         if (!background || !background->backgroundColor) {
-            parameters = PreviewParameters{.backgroundColor = view.backgroundColor()};
+            parameters->backgroundColor = view.backgroundColor();
         }
     }
     return TargetedPreview(cell, parameters.value_or(PreviewParameters{}));
@@ -449,10 +449,13 @@ std::optional<TargetedPreview> CollectionView::DragAndDrop::previewForDroppingIt
     }
     const auto frame = attributes->frame();
     const auto rect = landing->rect.value_or(ipr::Rect{0, 0, frame.size.width, frame.size.height});
+    std::shared_ptr<View> place = cell;
+    if (landing->rect) {
+        place = std::make_shared<View>();
+        place->setBounds({0, 0, rect.size.width, rect.size.height});
+        landingViews.push_back(place);
+    }
     // The cell may be on its way there.
-    const auto place = std::make_shared<View>();
-    place->setBounds({0, 0, rect.size.width, rect.size.height});
-    landingViews.push_back(place);
     return TargetedPreview(
         place,
         {},

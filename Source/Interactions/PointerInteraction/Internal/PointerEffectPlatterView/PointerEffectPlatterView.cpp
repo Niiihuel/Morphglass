@@ -88,6 +88,12 @@ void PointerEffectPlatterView::setHidesSource(bool hides) {
     }
 }
 
+void PointerEffectPlatterView::setMatchesSourceOpacity(bool matches) {
+    if (portal_) {
+        portal_->setMatchesOpacity(matches);
+    }
+}
+
 void PointerEffectPlatterView::setTargetedPreview(const TargetedPreview &preview) {
     if (preview == targetedPreview_) {
         return;
