@@ -119,6 +119,15 @@ class VisualEffectView : public View {
     // It ends where its goal ends.
     void placeLeavingGlass() const;
 
+    void updateContentBlur();
+
+    // Has it come or go: out of other glass or into it, or materializing.
+    void appear(bool matched);
+
+    // Has it grow for an instant because of the glass that comes out of `source` or goes into it, whose
+    // place is `other`.
+    void pulseGlass(const VisualEffectView &source, ipr::Rect other, bool blurs);
+
     void ensureConfigured();
 
     void applyEffectImmediate();

@@ -206,6 +206,7 @@ add_library(UiUi
     Source/Interactions/PointerInteraction/Internal/PointerArbiter/PointerArbiter.cpp
     Source/Interactions/PointerInteraction/Internal/DrawnPointerView/DrawnPointerView.cpp
     Source/Glass/GlassLayers/GlassLayers.cpp
+    Source/Glass/GlassContainerResolver.cpp
     Source/Glass/GlassGroupView/GlassGroupView.cpp
     Source/Menus/MenuElement/MenuElement.cpp
     Source/Menus/Action/Action.cpp
@@ -240,7 +241,6 @@ add_library(UiUi
     Source/Views/NavigationBar/Internal/ContentView.cpp
     Source/Views/NavigationBar/Internal/PlatterContainerView.cpp
     Source/Views/NavigationBar/Internal/PlatformGlassInteractionView.cpp
-    Source/Views/NavigationBar/Internal/GlassContainerResolver.cpp
     Source/Views/NavigationBar/Internal/GlassItemID.cpp
     Source/Views/NavigationBar/Internal/LargeTitlePresentation.cpp
     Source/Views/NavigationBar/Internal/ItemButton.cpp

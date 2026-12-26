@@ -80,6 +80,37 @@ void outOfTheNearest() {
     require(endings == 1, "The first one does not say that it ended");
 }
 
+// What comes out of its neighbor begins small, and both grow for an instant; so does the one that takes it
+// back.
+void growsOutOfIt() {
+    Fixture f;
+    const auto width = [&](size_t index) { return f.shapes()[index].rect.size.width; };
+    const auto blurred = [&] { return !f.circles[1]->contentView()->layer()->filters().empty(); };
+    const auto &star = f.circles[2];
+    star->setGlassHidden(false, GlassEffectTransition::MatchedGeometry, Animation::bouncy(0.5));
+    require(near(width(2), 8, 1), "It does not begin small: " + std::to_string(width(2)));
+    f.advance(0.15);
+    require(width(1) > 46, "Its neighbor does not grow: " + std::to_string(width(1)));
+    require(near(f.shapes()[1].rect.origin.x + width(1) / 2, 80, 0.5), "In the middle, it moves");
+    require(blurred(), "Nor does its content lose its focus");
+    require(near(width(0), 40), "The other one has nothing to do with it");
+    f.advance(1.5);
+    require(near(width(1), 40) && near(width(2), 40) && !blurred(), "They do not end as they are");
+
+    star->setGlassHidden(true, GlassEffectTransition::MatchedGeometry, Animation::bouncy(0.5));
+    f.advance(0.15);
+    require(width(1) > 46 && width(2) < 35, "It does not go into it");
+    f.advance(1.5);
+    require(near(width(1), 40) && !blurred(), "It does not end as it was");
+
+    f.circles[0]->setHidden(true);
+    f.advance();
+    star->setGlassHidden(false, GlassEffectTransition::MatchedGeometry, Animation::bouncy(0.5));
+    f.advance(0.15);
+    require(width(0) > 46, "It does not grow again");
+    require(near(f.shapes()[0].rect.origin.x, 60, 0.5), "At an end, its far side moves");
+}
+
 // What leaves with its neighbor goes into one that stays, and not where the neighbor was.
 void leaveTogether() {
     Fixture f;
@@ -241,6 +272,7 @@ int main() {
     try {
         onTopOfGlass();
         outOfTheNearest();
+        growsOutOfIt();
         leaveTogether();
         losesItsFocus();
         materializes();

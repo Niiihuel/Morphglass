@@ -5,11 +5,12 @@
 
 #pragma once
 
+#include "Scene/Layer.h"
 #include "UiUi/Animation/SpringState.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::navigationBar {
+namespace uiui::detail::glass {
 class ScalePulse {
     public:
     ScalePulse() {
@@ -53,7 +54,8 @@ class ScalePulse {
             }
             if (elapsed_ >= delay) {
                 returning.retarget(1 / std::sqrt(1.2), spring);
-                pending |= returning.advance(elapsed_ - std::max(previous, delay), SpringTolerance::precise());
+                pending |=
+                    returning.advance(elapsed_ - std::max(previous, delay), SpringTolerance::precise());
             } else {
                 pending = true;
             }
@@ -66,7 +68,8 @@ class ScalePulse {
         }
         if (elapsed_ >= .142) {
             blur_.setTarget(0);
-            pending |= blur_.advance(elapsed_ - std::max(previous, .142), blurSpring, SpringTolerance::precise());
+            pending |=
+                blur_.advance(elapsed_ - std::max(previous, .142), blurSpring, SpringTolerance::precise());
         } else {
             pending = true;
         }
@@ -102,4 +105,20 @@ class ScalePulse {
     double elapsed_ = 0;
     bool active_ = false;
 };
-} // namespace uiui::detail::navigationBar
+
+// The transform of glass of `size`: the pulse about the anchor of its transition, times the scale with which
+// it comes or goes, plus a translation.
+inline ipr::Transform3D pulseTransform(
+    const ScalePulse &pulse, ipr::Point anchor, ipr::Size size, ipr::Point appearance, ipr::Point kick = {}
+) {
+    const double pulseX = pulse.scale(0, size.width);
+    const double pulseY = pulse.scale(1, size.height);
+    ipr::Transform3D transform;
+    transform.m11 = pulseX * appearance.x;
+    transform.m22 = pulseY * appearance.y;
+    // Scaling about the anchor instead of the centre keeps the anchored edges in place.
+    transform.m41 = (0.5 - anchor.x) * size.width * (pulseX - 1) + kick.x;
+    transform.m42 = (0.5 - anchor.y) * size.height * (pulseY - 1) + kick.y;
+    return transform;
+}
+} // namespace uiui::detail::glass

@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Rendering/RectGeometry.h"
 #include "Scene/BackdropLayer.h"
 #include "Scene/BlurFilter.h"
 #include "Scene/ColorBrightnessFilter.h"
@@ -14,14 +15,17 @@
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Application/Internal/GlobalState.h"
 #include "Source/Glass/AppearanceScale.h"
+#include "Source/Glass/GlassContainerResolver.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
+#include "Source/Glass/ScalePulse.h"
 #include "UiUi/Application/Window.h"
 #include "UiUi/Application/WindowScene.h"
 #include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -32,13 +36,51 @@ namespace {
 // That of the items of the navigation bar.
 constexpr double contentTransitionBlurRadius = 10;
 
-// Scales glass about its centre while it comes or goes, whatever its own transform and that of its flex.
+// Scales glass while it comes or goes, and pulses it when other glass comes out of it or goes into it,
+// whatever its own transform and that of its flex.
 class AppearanceInteraction final : public Interaction {
     public:
-    void scale(ipr::Point scale) {
-        const auto transform = ipr::Transform3D::scale(scale.x, scale.y);
+    explicit AppearanceInteraction(std::function<void()> blurDidChange)
+        : blurDidChange_(std::move(blurDidChange)) {}
+
+    void setScale(ipr::Point scale) {
+        scale_ = scale;
+        updateTransform();
+    }
+
+    void pulse(ipr::Point anchor, bool blurs) {
+        anchor_ = anchor;
+        pulse_.start(blurs);
+        timestamp_.reset();
+        setNeedsAnimationUpdate();
+    }
+
+    double blurRadius() const {
+        return pulse_.blurRadius();
+    }
+
+    protected:
+    bool advanceAnimations(double timestamp) override {
+        const bool pending = pulse_.advance(timestamp_ ? timestamp - *timestamp_ : 0);
+        timestamp_ = timestamp;
+        updateTransform();
+        blurDidChange_();
+        return pending;
+    }
+
+    private:
+    void updateTransform() {
+        const auto host = view();
+        const auto transform =
+            detail::glass::pulseTransform(pulse_, anchor_, host ? host->bounds().size : ipr::Size{}, scale_);
         setTransformContribution(transform == ipr::Transform3D{} ? std::nullopt : std::optional(transform));
     }
+
+    std::function<void()> blurDidChange_;
+    detail::glass::ScalePulse pulse_;
+    ipr::Point anchor_{0.5, 0.5};
+    ipr::Point scale_{1, 1};
+    std::optional<double> timestamp_;
 };
 
 // Hosts the backdrop layer without intercepting hit testing or adapting to materials.
@@ -565,7 +607,8 @@ struct VisualEffectView::Storage {
     std::shared_ptr<VisualEffect> withheldGlass;
     std::shared_ptr<ipr::BlurFilter> contentBlur;
     std::shared_ptr<AppearanceInteraction> appearance;
-    bool materializes = false;
+    // Whether it comes out of other glass, or goes into it, and does not materialize.
+    bool matches = false;
 
     // Corner state.
     std::optional<ExplicitCornerConfiguration> explicitCornerConfig;
@@ -737,13 +780,16 @@ void VisualEffectView::animatableDataDidChange() {
     const double hidden =
         animatableData().empty() ? 0 : animatableData().front() / contentTransitionBlurRadius;
     if (const auto &appearance = storage_->appearance) {
-        appearance->scale(
-            detail::glass::appearanceScale(
-                storage_->materializes ? 1 - hidden : 1, bounds().size.width, false
-            )
+        appearance->setScale(
+            detail::glass::appearanceScale(1 - hidden, bounds().size.width, storage_->matches)
         );
     }
-    const double radius = std::max(0.0, hidden * contentTransitionBlurRadius);
+    updateContentBlur();
+}
+
+void VisualEffectView::updateContentBlur() {
+    const double hidden = animatableData().empty() ? 0 : std::max(0.0, animatableData().front());
+    const double radius = std::hypot(hidden, storage_->appearance ? storage_->appearance->blurRadius() : 0);
     auto &blur = storage_->contentBlur;
     if (radius < 0.01) {
         if (std::exchange(blur, nullptr)) {
@@ -756,6 +802,44 @@ void VisualEffectView::animatableDataDidChange() {
         contentView()->layer()->setFilters({blur});
     }
     blur->setRadius(radius);
+}
+
+void VisualEffectView::appear(bool matched) {
+    auto &s = *storage_;
+    s.matches = matched;
+    if (!s.appearance) {
+        s.appearance = std::make_shared<AppearanceInteraction>([this] { updateContentBlur(); });
+        addInteraction(s.appearance);
+    }
+}
+
+void VisualEffectView::pulseGlass(const VisualEffectView &source, ipr::Rect other, bool blurs) {
+    using namespace detail::placed;
+    const auto rect = [](const Geometry &geometry) {
+        const auto [center, size] = geometry;
+        return ipr::Rect{center.x - size.width / 2, center.y - size.height / 2, size.width, size.height};
+    };
+    // Of all the glass that there will be, whose nearest side stays where it is.
+    std::optional<ipr::Rect> all;
+    for (const auto &entry : ancestorGlassContainerView()->storage_->trackedDescendants) {
+        const auto view = entry.lock();
+        if (!view || view->isHidden() || view->isLeaving()) {
+            continue;
+        }
+        if (const auto geometry = converted(finalGeometry(*view), *view, source)) {
+            all = ipr::rendering::united(all, rect(*geometry));
+        }
+    }
+    auto place = rect(finalGeometry(source));
+    const bool blurred = blurs && detail::glass::blursContent(place, other);
+    if (all) {
+        place.origin.x -= all->origin.x;
+        place.origin.y -= all->origin.y;
+    }
+    appear(storage_->matches);
+    storage_->appearance->pulse(
+        detail::glass::transitionAnchor(place, all ? all->size : place.size), blurred
+    );
 }
 
 void VisualEffectView::setGlassHidden(
@@ -787,13 +871,6 @@ void VisualEffectView::setGlassHidden(
     const auto focus = [&](bool sharp) {
         content->setAlpha(sharp ? 1 : 0);
         setAnimatableData({sharp ? 0 : contentTransitionBlurRadius});
-    };
-    const auto materialize = [&] {
-        s.materializes = true;
-        if (!s.appearance) {
-            s.appearance = std::make_shared<AppearanceInteraction>();
-            addInteraction(s.appearance);
-        }
     };
     const auto rearrange = [&] {
         if (changes) {
@@ -831,13 +908,14 @@ void VisualEffectView::setGlassHidden(
         if (!returns) {
             const auto start = source ? converted(shownGeometry(*source), *source, *this) : std::nullopt;
             beginAt(*this, start.value_or(end), before, end);
-            s.materializes = false;
-            if (fades && !source) {
+            if (fades) {
                 View::performWithoutAnimation([&] {
-                    materialize();
+                    appear(source != nullptr);
                     animatableDataDidChange();
-                    s.withheldGlass = effect();
-                    setEffect(nullptr);
+                    if (!source) {
+                        s.withheldGlass = effect();
+                        setEffect(nullptr);
+                    }
                 });
             }
         }
@@ -852,6 +930,10 @@ void VisualEffectView::setGlassHidden(
             },
             std::move(completion)
         );
+        if (source) {
+            source->pulseGlass(*source, frameOf(end), true);
+            pulseGlass(*source, frameOf(end), false);
+        }
         return;
     }
 
@@ -872,8 +954,11 @@ void VisualEffectView::setGlassHidden(
     }
     s.glassRest = rest;
     s.glassGoal = target;
-    if (!target && fades) {
-        materialize();
+    if (fades) {
+        appear(target != nullptr);
+    }
+    if (target) {
+        target->pulseGlass(*target, frameOf(rest), true);
     }
     if (animatableData().empty()) {
         View::performWithoutAnimation([&] { focus(true); });

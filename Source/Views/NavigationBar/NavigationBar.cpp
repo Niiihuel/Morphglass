@@ -7,12 +7,12 @@
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "UiUi/Controllers/ViewController.h"
 #include "Source/Glass/AppearanceScale.h"
+#include "Source/Glass/GlassContainerResolver.h"
+#include "Source/Glass/ScalePulse.h"
 #include "Source/Views/NavigationBar/Internal/ContentView.h"
 #include "Source/Views/NavigationBar/Internal/PlatterContainerView.h"
 #include "Source/Views/NavigationBar/Internal/PlatformGlassInteractionView.h"
-#include "Source/Views/NavigationBar/Internal/ScalePulse.h"
 #include "Source/Views/NavigationBar/Internal/TranslationKick.h"
-#include "Source/Views/NavigationBar/Internal/GlassContainerResolver.h"
 #include "Source/Views/NavigationBar/Internal/GlassItemID.h"
 #include "Source/Views/NavigationBar/Internal/ItemButton.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
@@ -61,7 +61,7 @@ struct NavigationBar::ButtonAnimation {
     struct Platter {
         std::array<SpringState, 4> frame;
         SpringState opacity;
-        detail::navigationBar::ScalePulse pulse;
+        detail::glass::ScalePulse pulse;
         ipr::Point pulseAnchor{0.5, 0.5};
         detail::navigationBar::TranslationKick kick;
         bool matched = false;
@@ -245,30 +245,6 @@ void NavigationBar::endButtonInteraction(bool cancelled) {
 }
 
 namespace {
-// The platter transform: the pulse about the platter's transition anchor, times the appearance scale about
-// its centre, moved by the translation kick.
-ipr::Transform3D platterTransform(
-    const detail::navigationBar::ScalePulse &pulse,
-    ipr::Point anchor,
-    ipr::Size size,
-    ipr::Point appearance,
-    ipr::Point kick
-) {
-    const double pulseX = pulse.scale(0, size.width);
-    const double pulseY = pulse.scale(1, size.height);
-    ipr::Transform3D transform;
-    transform.m11 = pulseX * appearance.x;
-    transform.m22 = pulseY * appearance.y;
-    // Scaling about the anchor instead of the centre keeps the anchored edges in place.
-    transform.m41 = (0.5 - anchor.x) * size.width * (pulseX - 1) + kick.x;
-    transform.m42 = (0.5 - anchor.y) * size.height * (pulseY - 1) + kick.y;
-    return transform;
-}
-
-double area(const ipr::Rect &rect) {
-    return std::max(0.0, rect.size.width) * std::max(0.0, rect.size.height);
-}
-
 ipr::Rect unionRect(const ipr::Rect &a, const ipr::Rect &b) {
     const double minX = std::min(a.origin.x, b.origin.x);
     const double minY = std::min(a.origin.y, b.origin.y);
@@ -406,9 +382,11 @@ bool NavigationBar::advanceAnimations(double timestamp) {
             platter->setAlpha(std::clamp(animation.opacity.value(), 0.0, 1.0));
             const auto appearance =
                 detail::glass::appearanceScale(animation.opacity.value(), size.width, animation.matched);
-            platter->setTransform(platterTransform(
-                animation.pulse, animation.pulseAnchor, size, appearance, animation.kick.translation()
-            ));
+            platter->setTransform(
+                detail::glass::pulseTransform(
+                    animation.pulse, animation.pulseAnchor, size, appearance, animation.kick.translation()
+                )
+            );
             updatePlatterContentTransform(it->first);
             ++it;
         }
@@ -482,6 +460,7 @@ void NavigationBar::layoutSubviews() {
 }
 
 void NavigationBar::layoutPlatters() {
+    using namespace detail::glass;
     using namespace detail::navigationBar;
     platterContainer_->setFrame(bounds());
     for (const auto &content : buttonAnimation_->contents) {
@@ -536,13 +515,7 @@ void NavigationBar::layoutPlatters() {
     constexpr double maxMatchDistance = 12;
     const double pixelScale = window() ? window()->traitCollection().displayScale : 0;
     bool changed = false;
-    // The matched source pulses about its transition anchor; its content blurs when the two shapes' areas
-    // differ by less than a factor of 3.
-    const auto blursContent = [](const ipr::Rect &a, const ipr::Rect &b) {
-        const double larger = std::max(area(a), area(b));
-        const double smaller = std::min(area(a), area(b));
-        return larger == 0 || smaller == 0 || larger / smaller < 3;
-    };
+    // The matched source pulses about its transition anchor.
     // One pulse per platter and update: the first request wins.
     std::set<unsigned> pulsed;
     const auto startPulse = [&](unsigned key, ipr::Point anchor, bool blur) {
@@ -861,9 +834,11 @@ void NavigationBar::layoutPlatters() {
         } else if (created) {
             const auto appearance =
                 detail::glass::appearanceScale(animation.opacity.value(), size.width, animation.matched);
-            platter->setTransform(platterTransform(
-                animation.pulse, animation.pulseAnchor, size, appearance, animation.kick.translation()
-            ));
+            platter->setTransform(
+                detail::glass::pulseTransform(
+                    animation.pulse, animation.pulseAnchor, size, appearance, animation.kick.translation()
+                )
+            );
         }
         platter->setAlpha(animation.opacity.value());
     }

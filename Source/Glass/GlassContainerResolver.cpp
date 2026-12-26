@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "Source/Views/NavigationBar/Internal/GlassContainerResolver.h"
+#include "Source/Glass/GlassContainerResolver.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace uiui::detail::navigationBar {
+namespace uiui::detail::glass {
 namespace {
 double area(const ipr::Rect &rect) {
     return std::max(0.0, rect.size.width) * std::max(0.0, rect.size.height);
@@ -65,6 +65,12 @@ bool isUnmatchable(const GeometryResult &result, const ipr::Rect &candidate, con
     return result.loose && smaller > 0 && larger / smaller >= 3 && area(candidate) >= area(target);
 }
 
+bool blursContent(const ipr::Rect &a, const ipr::Rect &b) {
+    const double larger = std::max(area(a), area(b));
+    const double smaller = std::min(area(a), area(b));
+    return larger == 0 || smaller == 0 || larger / smaller < 3;
+}
+
 // Computes the unit anchor point for scaling a source shape: per axis, 0 if its center precedes the
 // container's center, 1 if it follows, and 0.5 at the center (or for empty geometry).
 ipr::Point transitionAnchor(const ipr::Rect &source, ipr::Size containerSize) {
@@ -104,4 +110,4 @@ std::optional<double> resolvedScheduledDelay(
     const double scaled = container > 0 ? delayFactor * offset / container : 0;
     return minDelay + std::min(maxDelay, scaled);
 }
-} // namespace uiui::detail::navigationBar
+} // namespace uiui::detail::glass

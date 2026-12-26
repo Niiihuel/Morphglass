@@ -10,7 +10,7 @@
 #include <limits>
 #include <optional>
 
-namespace uiui::detail::navigationBar {
+namespace uiui::detail::glass {
 // Geometric relationship between a candidate platter/item shape and a target shape.
 struct GeometryResult {
     // The distance between the shapes: the per-axis gaps, 0 where they overlap, rounded to the pixel.
@@ -92,6 +92,10 @@ std::optional<Key> sourceElement(
                : std::nullopt;
 }
 
+// Whether the content of a source blurs during its pulse: when the areas of the two shapes differ by less
+// than a factor of 3.
+bool blursContent(const ipr::Rect &a, const ipr::Rect &b);
+
 // The unit point a source's pulse scales about.
 ipr::Point transitionAnchor(const ipr::Rect &source, ipr::Size containerSize);
 
@@ -100,4 +104,4 @@ ipr::Point transitionAnchor(const ipr::Rect &source, ipr::Size containerSize);
 std::optional<double> resolvedScheduledDelay(
     const GeometryResult &sourceResult, bool isRemoval, bool sourceChanges, ipr::Size containerSize
 );
-} // namespace uiui::detail::navigationBar
+} // namespace uiui::detail::glass
