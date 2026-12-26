@@ -12,18 +12,24 @@ target_link_libraries(UiUiSDL PUBLIC UiUi::UiUi IPRVulkan PRIVATE SDL3::SDL3)
 set_target_properties(UiUiSDL PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 
 include(cmake/Gallery.cmake)
-add_executable(KitGallery
-    KitGallery/Desktop/main.cpp
-    KitGallery/Linux/Drawing/GalleryCanvas.cpp
-    ${UIUI_GALLERY_SOURCES}
-)
-target_include_directories(KitGallery PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(KitGallery PRIVATE UiUi::SDL PkgConfig::PANGOCAIRO)
+add_library(KitGalleryPages OBJECT KitGallery/Linux/Drawing/GalleryCanvas.cpp ${UIUI_GALLERY_SOURCES})
+target_include_directories(KitGalleryPages PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(KitGalleryPages PUBLIC UiUi::UiUi PkgConfig::PANGOCAIRO)
+set_target_properties(KitGalleryPages PROPERTIES CXX_EXTENSIONS OFF)
+add_executable(KitGallery KitGallery/Desktop/main.cpp)
+target_link_libraries(KitGallery PRIVATE KitGalleryPages UiUi::SDL)
 set_target_properties(KitGallery PROPERTIES CXX_EXTENSIONS OFF)
 # Found beside the executable.
 uiui_add_system_resources(KitGallery)
 
 if(UIUI_BUILD_TESTS)
+    add_executable(UiUiGalleryTests Tests/Gallery/GalleryTests.cpp)
+    target_link_libraries(UiUiGalleryTests PRIVATE KitGalleryPages)
+    uiui_add_system_resources(UiUiGalleryTests)
+    foreach(first RANGE 0 60 10)
+        math(EXPR end "${first} + 10")
+        add_test(NAME UiUiGallery${first}Tests COMMAND UiUiGalleryTests ${first} ${end})
+    endforeach()
     # Runs in SDL's offscreen video driver, which needs a Vulkan driver but no display.
     add_executable(UiUiSDLHostTests Tests/Platform/SDLHostTests.cpp)
     target_link_libraries(UiUiSDLHostTests PRIVATE UiUi::SDL SDL3::SDL3)

@@ -428,12 +428,16 @@ std::shared_ptr<Switch> makeCheckbox(std::string title, bool on) {
 GallerySection checkboxSection() {
     const auto all = makeCheckbox("All notifications", false);
     const std::vector boxes{makeCheckbox("Sounds", true), makeCheckbox("Badges", false)};
-    const auto update = [all = std::weak_ptr(all), boxes](bool animated) {
-        const auto on =
-            std::count_if(boxes.begin(), boxes.end(), [](const auto &box) { return box->isOn(); });
+    // The boxes keep this: it cannot keep them.
+    const auto update = [all = std::weak_ptr(all),
+                         weak = std::vector<std::weak_ptr<Switch>>(boxes.begin(), boxes.end())](bool animated) {
+        const auto on = std::ranges::count_if(weak, [](const auto &box) {
+            const auto view = box.lock();
+            return view && view->isOn();
+        });
         if (const auto view = all.lock()) {
             view->setOn(on != 0, animated);
-            view->setMixed(on != 0 && on != static_cast<std::ptrdiff_t>(boxes.size()), animated);
+            view->setMixed(on != 0 && on != static_cast<std::ptrdiff_t>(weak.size()), animated);
         }
     };
     all->addAction(

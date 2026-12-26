@@ -171,6 +171,8 @@ A switch uses about 33 layers at rest, so 40 switches are about 1,345 layers and
 7. While a view animates, its `bounds` and `center` are the ones being drawn and the engine lays it out again in every frame. Views that lay out their subviews by them would move them twice, so they ask `detail::ViewAnimationState` where the animation ends. Laying out once, at the start, would save the work and that trap.
 8. A stroke costs a boolean union on the CPU in every frame its path changes: 2.3 ms for a line of 160 segments, and in 3 of every 1000 frames the union fails (`proper crossing`) and the line is not drawn. Drawing the pieces of a line with coverage, as fills of one color need no union, would solve both.
 
+Memory: every test and every page of the gallery run without leaks, memory errors or undefined behavior under Clang's sanitizers (`-fsanitize=address,undefined`); what is left is D-Bus's and the graphics driver's. `UiUiGalleryTests <first page> <end> [seed]` opens each page, uses it at random and closes it while it moves, and fails if anything throws or stays in memory. It found that views out of their window kept their animations, and what those retained, for good, and that a second request during a transition ended the application.
+
 IPR warns about two things on Linux, neither of which is a fault. `Portal unnamed layer cannot find source` comes when a menu closes: the container of its morph is drawn first, before the layers its portals show. The backdrop filter that draws beyond its margin is the lens of the glass, cropped to its shape on purpose.
 
 ## Platforms
