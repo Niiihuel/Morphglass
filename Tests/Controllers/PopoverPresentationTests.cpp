@@ -243,6 +243,47 @@ void isOnePieceOfGlass() {
     require(background() == 1, "And the list has its background again");
 }
 
+// A sheet of glass follows a finger, and an opaque one does not.
+void flexesWhileItIsGlass() {
+    ComponentScene scene({402, 874});
+    TraitCollection traits = scene.window->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    scene.scene->setTraitCollection(traits);
+    const auto content = std::make_shared<ViewController>();
+    const auto sheet = content->sheetPresentationController();
+    sheet->setDetents(
+        {SheetPresentationController::Detent::medium(), SheetPresentationController::Detent::large()}
+    );
+    scene.root->present(content, false);
+    scene.advance(1);
+    // What an interaction adds is in the layers alone.
+    const auto scale = [&] {
+        double result = 1;
+        for (const ipr::Layer *layer = content->view()->layer().get(); layer; layer = layer->superlayer()) {
+            result *= layer->transform().m11;
+        }
+        return result;
+    };
+    const double resting = scale();
+    const auto hold = [&](double y) {
+        scene.send(PointerPhase::Began, {201, y});
+        scene.advance(0.4);
+        const double held = scale();
+        scene.send(PointerPhase::Ended, {201, y});
+        scene.advance(1.5);
+        return held;
+    };
+    require(hold(600) > resting + 0.005, "Glass grows under a finger");
+    require(near(scale(), resting, 1e-4), "And comes back");
+    sheet->animateChanges([&] {
+        sheet->setSelectedDetentIdentifier(SheetPresentationController::largeDetentIdentifier);
+    });
+    scene.advance(1);
+    const double large = scale();
+    require(near(hold(600), large, 1e-4), "What is opaque stays as it is");
+}
+
 void anchorsAnActionSheet() {
     Stage stage;
     stage.source->setFrame({400, 100, 60, 40});
@@ -315,6 +356,7 @@ int main() {
         adaptsToASheet();
         animatesTheSizeOfASheet();
         isOnePieceOfGlass();
+        flexesWhileItIsGlass();
         anchorsAnActionSheet();
         opensFromAnother();
     } catch (const std::exception &error) {

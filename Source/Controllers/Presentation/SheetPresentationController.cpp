@@ -16,6 +16,7 @@
 #include "UiUi/Controllers/ViewController.h"
 #include "UiUi/Animation/Spring.h"
 #include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
 #include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/ShapeView/ShapeView.h"
@@ -59,6 +60,8 @@ struct SheetAppearance {
     double grabberAlpha = 0;
     ipr::Size grabberSize;
     bool largeBackground = true;
+    // How much of that background covers the glass.
+    double background = 1;
 
     static SheetAppearance of(const SheetLayout &layout) {
         return {
@@ -70,6 +73,7 @@ struct SheetAppearance {
             layout.grabberAlpha(),
             layout.grabberSize(),
             layout.usesLargeBackground(),
+            layout.usesLargeBackground() ? 1.0 : 0.0,
         };
     }
 
@@ -223,6 +227,18 @@ class SheetPresentationState {
     };
 
     std::optional<Change> change;
+
+    // The glass of a floating sheet gives under a finger and shines. A sheet of the full height does not.
+    struct FlexDelegate final : FlexInteractionDelegate {
+        bool floats = false;
+
+        bool shouldBeginAtPoint(const FlexInteraction &, ipr::Point) override {
+            return floats;
+        }
+    };
+
+    std::shared_ptr<FlexInteraction> flex = std::make_shared<FlexInteraction>();
+    std::shared_ptr<FlexDelegate> flexDelegate = std::make_shared<FlexDelegate>();
 };
 
 // The drop shadow view, which also ticks the interaction's settle.
@@ -393,7 +409,11 @@ detail::sheet::SheetAppearance SheetPresentationController::currentChangeAppeara
     const double fraction = state.change->elapsed >= spring.settlingDuration(1, 0, 0.001)
                                 ? 1
                                 : spring.value(1.0, 0, state.change->elapsed);
-    return detail::sheet::SheetAppearance::interpolated(state.change->from, to, fraction);
+    auto result = detail::sheet::SheetAppearance::interpolated(state.change->from, to, fraction);
+    // What is on the sheet has the new background at once, and the glass around it turns into it.
+    result.background =
+        std::lerp(state.change->from.background, to.background, std::clamp(fraction, 0.0, 1.0));
+    return result;
 }
 
 detail::sheet::SheetLayoutInput SheetPresentationController::layoutInput() const {
@@ -524,6 +544,9 @@ void SheetPresentationController::ensureViews() {
     handler->sheet = weak;
     state.panHandler = handler;
     state.pan->addTarget(handler, &detail::sheet::SheetPanHandler::handlePan);
+    state.flex->setDelegate(state.flexDelegate);
+    state.dropShadowView->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    state.dropShadowView->addInteraction(state.flex);
     dropShadowView->tick = [weak](double timestamp) {
         const auto sheet = weak.lock();
         return sheet ? sheet->advanceSettle(timestamp) : false;
@@ -664,6 +687,8 @@ void SheetPresentationController::applyAppearance(const detail::sheet::SheetAppe
         sheet.setTransform(transform);
         state.clippingView->setFrame({0, 0, frame.size.width, frame.size.height});
         state.clippingView->layer()->setCornerRadii(appearance.radii);
+        // The shine takes its shape from here.
+        sheet.layer()->setCornerRadii(appearance.radii);
         const bool mac = sheet.traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
         state.outline->setHidden(!mac);
         if (mac) {
@@ -677,9 +702,14 @@ void SheetPresentationController::applyAppearance(const detail::sheet::SheetAppe
         // Near full height, use the opaque large background (systemBackground); otherwise use the sheet's
         // glass, resolved for the sheet's size.
         state.glassGroup->setFrame({0, 0, frame.size.width, frame.size.height});
-        state.glassGroup->setHidden(appearance.largeBackground);
+        const bool covered = appearance.background >= 1;
+        state.glassGroup->setHidden(covered);
+        state.flexDelegate->floats = !appearance.largeBackground && !mac;
+        if (!state.flexDelegate->floats) {
+            state.flex->cancelContact();
+        }
         state.clippingView->setBackgroundColor(
-            appearance.largeBackground ? Color::systemBackground() : Color(0, 0, 0, 0)
+            Color::systemBackground().withAlphaComponent(static_cast<float>(appearance.background))
         );
         // The content knows what it is on.
         TraitCollection surface;
@@ -688,7 +718,7 @@ void SheetPresentationController::applyAppearance(const detail::sheet::SheetAppe
             surface.userInterfaceRenderingMode = UserInterfaceRenderingMode::Materials;
         }
         state.clippingView->setTraitOverrides(surface);
-        if (!appearance.largeBackground && state.glassSize != frame.size) {
+        if (!covered && state.glassSize != frame.size) {
             state.glassSize = frame.size;
             state.resolveGlass();
         }
