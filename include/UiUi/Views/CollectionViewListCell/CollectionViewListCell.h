@@ -114,5 +114,7 @@ class CollectionViewListCell : public CollectionViewCell {
     bool expanded_ = false;
     size_t indentationLevel_ = 0;
     double indentationWidth_ = 10;
+    // Otherwise the list's appearance decides it.
+    bool setsIndentationWidth_ = false;
 };
 } // namespace uiui

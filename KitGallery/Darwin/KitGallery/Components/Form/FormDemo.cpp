@@ -55,7 +55,18 @@ class FormDemo final : public ViewController {
                  {FormRow::content(name),
                   FormRow::toggle("Public", true, [say](bool on) { say(on ? "Public: on" : "Public: off"); }),
                   FormRow::labeled("Volume", std::shared_ptr<View>(slider)),
-                  FormRow::labeled("Version", "26.2")},
+                  FormRow::labeled("Version", "26.2"),
+                  FormRow::disclosure(
+                      "Advanced",
+                      {FormRow::toggle(
+                           "Analytics",
+                           false,
+                           [say](bool on) { say(on ? "Analytics: on" : "Analytics: off"); }
+                       ),
+                       FormRow::labeled("Build", "26C101")},
+                      false,
+                      [say](bool open) { say(open ? "Advanced: open" : "Advanced: closed"); }
+                  )},
                  "Any view may be in a row."},
                 {"Pickers",
                  {FormRow::picker("Appearance", appearances, 0, chosen("Appearance", appearances)),

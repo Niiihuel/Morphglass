@@ -109,7 +109,7 @@ std::vector<Activity> standardActivities() {
          .canPerform = hasText},
         {.identifier = Activity::openIdentifier,
          .title = "Open in Browser",
-         .image = Image::systemNamed("globe"),
+         .image = Image::systemNamed("safari"),
          .perform = [](const auto &items) { Application::openURL(firstURL(items)); },
          .canPerform = [](const auto &items) { return !firstURL(items).empty(); }},
         {.identifier = Activity::mailIdentifier,
@@ -166,6 +166,11 @@ class ActivityCell final : public Control {
         label_->setTextAlignment(TextAlignment::Center);
         label_->setNumberOfLines(2);
         addSubview(label_);
+    }
+
+    // Of an action.
+    static double heightWithOneLine() {
+        return iconSide + actionLabelGap + Font::systemFont(12).lineHeight();
     }
 
     ipr::Size sizeThatFits(ipr::Size size) const override {
@@ -258,7 +263,7 @@ void ActivityViewController::viewDidLoad() {
     previewImage_->setImage(
         item.image ? item.image
                    : Image::systemNamed(
-                         item.url.empty() ? "character.cursor.ibeam" : "link",
+                         item.url.empty() ? "character.cursor.ibeam" : "safari",
                          ImageSymbolConfiguration::withPointSize(28)
                      )
     );
@@ -272,15 +277,22 @@ void ActivityViewController::viewDidLoad() {
     preview_->addSubview(previewImage_);
     title_ = std::make_shared<Label>();
     title_->setText(item.text.empty() ? hostOf(item.url) : item.text);
-    title_->setFont(Font::systemFont(15, FontWeight::Semibold));
+    // Only a title of something else stands out: a text, or the address of a link without one, is its
+    // preview.
+    const bool titled = !item.text.empty() && (!item.url.empty() || item.image);
+    title_->setFont(Font::systemFont(15, titled ? FontWeight::Semibold : FontWeight::Regular));
+    if (!titled) {
+        title_->setTextColor(Color::secondaryLabel());
+        title_->setAdjustsFontSizeToFitWidth(true);
+        title_->setMinimumScaleFactor(0.85);
+    }
     subtitle_ = std::make_shared<Label>();
     subtitle_->setText(
-        items_.size() > 1   ? std::to_string(items_.size()) + " Items"
-        : item.url.empty()  ? std::string()
-        : item.text.empty() ? item.url
-                            : hostOf(item.url)
+        items_.size() > 1                       ? std::to_string(items_.size()) + " Items"
+        : item.url.empty() || item.text.empty() ? std::string()
+                                                : hostOf(item.url)
     );
-    subtitle_->setFont(Font::systemFont(13));
+    subtitle_->setFont(Font::systemFont(15));
     subtitle_->setTextColor(Color::secondaryLabel());
 
     for (auto &line : lines_) {
@@ -379,7 +391,9 @@ double ActivityViewController::layoutContent(double width) {
         place(more_, columns - 1);
     }
     const size_t shown = showsAll_ || !more_ ? actionCells_.size() : columns;
-    return y + (height + rowGap) * static_cast<double>((shown + columns - 1) / columns) - rowGap;
+    // The second line of a title reaches into the margin below the sheet's content.
+    const double below = inSheet_ && height > 0 ? height - ActivityCell::heightWithOneLine() : 0;
+    return y + (height + rowGap) * static_cast<double>((shown + columns - 1) / columns) - rowGap - below;
 }
 
 double ActivityViewController::contentScale() {
@@ -442,6 +456,10 @@ void ActivityViewController::viewDidDisappear(bool animated) {
 
 void ActivityViewController::prepareSheet(SheetPresentationController &sheet) {
     inSheet_ = true;
+    if (isViewLoaded()) {
+        // It was measured for a popover.
+        updatePreferredSize();
+    }
     using Detent = SheetPresentationController::Detent;
     const auto weak = std::weak_ptr(std::static_pointer_cast<ActivityViewController>(shared_from_this()));
     sheet.setDetents({Detent::custom("content", [weak](const auto &context) -> std::optional<double> {

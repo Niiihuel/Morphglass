@@ -113,10 +113,62 @@ void fillsForms() {
     f.advance();
     require(form->numberOfSections() == 1, "Other sections replace them");
 }
+
+void opensRows() {
+    ComponentScene f;
+    std::vector<bool> changes;
+    const auto text = [](std::string title) { return FormRow::labeled(std::move(title), "Value"); };
+    const auto form = Form::create(
+        {{"",
+          {text("Above"),
+           FormRow::disclosure(
+               "Outer",
+               {text("First"), FormRow::disclosure("Inner", {text("Deep")}, true), text("Last")},
+               false,
+               [&](bool expanded) { changes.push_back(expanded); }
+           ),
+           text("Below")},
+          ""}}
+    );
+    form->setFrame({0, 0, 400, 800});
+    f.root->view()->addSubview(form);
+    f.advance();
+    const auto cell = [&](size_t row) { return form->cellForRowAtIndexPath({0, row}); };
+    const auto level = [&](size_t row) { return cell(row)->indentationLevel(); };
+    require(form->numberOfRowsInSection(0) == 3 && level(1) == 0, "What is inside shows from the start");
+    const double height = cell(1)->bounds().size.height;
+    const auto below = cell(2);
+    const double y = below->center().y;
+    f.tap(f.centerOf(cell(1)));
+    f.advance(1);
+    require(changes == std::vector<bool>{true}, "It does not tell that it opened");
+    require(form->numberOfRowsInSection(0) == 7, "What is inside does not show, with what is open in it");
+    require(level(2) == 1 && level(3) == 1 && level(4) == 2 && level(5) == 1, "The rows' levels");
+    const auto x = [&](size_t row) {
+        const auto content = cell(row)->contentView()->subviews().front();
+        return content->convertPointToView({}, form)->x;
+    };
+    require(near(x(2) - x(0), 20) && near(x(4) - x(0), 40) && near(x(6), x(0)), "Nor are they indented");
+    require(
+        near(cell(1)->bounds().size.height, height) && near(below->center().y, y + 4 * height),
+        "The rows below do not make room"
+    );
+    f.tap(f.centerOf(cell(3)));
+    f.advance(1);
+    require(form->numberOfRowsInSection(0) == 6 && changes.size() == 1, "The inner one does not close");
+    f.tap(f.centerOf(cell(1)));
+    f.advance(1);
+    require(form->numberOfRowsInSection(0) == 3 && near(below->center().y, y), "It does not close");
+    f.tap(f.centerOf(cell(1)));
+    f.tap(f.centerOf(cell(1)));
+    f.advance(1);
+    require(form->numberOfRowsInSection(0) == 3 && near(below->center().y, y), "It loses its rows");
+}
 } // namespace
 
 int main() {
     try {
+        opensRows();
         picks();
         fillsForms();
     } catch (const std::exception &error) {

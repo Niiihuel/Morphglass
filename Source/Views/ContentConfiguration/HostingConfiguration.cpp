@@ -5,6 +5,7 @@
 
 #include "UiUi/Views/ContentConfiguration/HostingConfiguration.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
 #include "UiUi/Views/View/View.h"
 #include <algorithm>
 #include <cmath>
@@ -86,7 +87,15 @@ class HostingView final : public View, public ContentView {
         if (configuration_->ignoresMargins) {
             return {0, 0, size.width, size.height};
         }
-        const auto margins = layoutMargins();
+        auto margins = layoutMargins();
+        const auto cell = std::dynamic_pointer_cast<CollectionViewListCell>(superview());
+        if (cell && cell->indentationLevel() > 0) {
+            // An indented view keeps the margin of the cell besides.
+            const bool reversed =
+                effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+            const auto side = reversed ? &EdgeInsets::right : &EdgeInsets::left;
+            margins.*side = std::max(margins.*side, cell->layoutMargins().*side);
+        }
         const double vertical = configuration_->verticalMargin;
         return {
             margins.left,

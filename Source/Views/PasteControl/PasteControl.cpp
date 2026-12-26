@@ -16,7 +16,7 @@ std::shared_ptr<PasteControl> PasteControl::create(Handler handler, PasteControl
     configuration.cornerRadius = 6;
     if (displayMode != PasteControlDisplayMode::LabelOnly) {
         configuration.image = Image::systemNamed(
-            "doc.on.clipboard", ImageSymbolConfiguration::withScale(ImageSymbolScale::Medium)
+            "doc.on.clipboard.fill", ImageSymbolConfiguration::withScale(ImageSymbolScale::Medium)
         );
         configuration.imagePadding = 4.5;
     }

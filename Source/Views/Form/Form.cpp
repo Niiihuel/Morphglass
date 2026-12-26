@@ -115,6 +115,25 @@ std::vector<FormRow> FormRow::inlinePicker(
     return rows;
 }
 
+FormRow FormRow::disclosure(
+    std::string title, std::vector<FormRow> rows, bool isExpanded, std::function<void(bool)> changed
+) {
+    // The group is the row that opens and closes, and the table has what is inside.
+    const auto group = DisclosureGroup::create(std::move(title), std::make_shared<View>());
+    group->setExpanded(isExpanded);
+    FormRow row = content(group);
+    row.kind = Kind::Disclosure;
+    row.rows = std::move(rows);
+    if (changed) {
+        row.handler = [weak = std::weak_ptr(group), changed = std::move(changed)] {
+            if (const auto group = weak.lock()) {
+                changed(group->isExpanded());
+            }
+        };
+    }
+    return row;
+}
+
 FormRow FormRow::navigationPicker(
     std::string title, std::vector<PickerOption> options, size_t selected, std::function<void(size_t)> changed
 ) {
@@ -128,6 +147,45 @@ FormRow FormRow::navigationPicker(
 
 namespace {
 const std::string cellIdentifier = "FormRow";
+// What a row inside another one moves in.
+constexpr double indentation = 20;
+
+// The rows that a row shows below it.
+size_t shownInside(const FormRow &row) {
+    if (row.kind != FormRow::Kind::Disclosure ||
+        !static_cast<const DisclosureGroup &>(*row.view).isExpanded()) {
+        return 0;
+    }
+    size_t count = row.rows.size();
+    for (const auto &inside : row.rows) {
+        count += shownInside(inside);
+    }
+    return count;
+}
+
+struct ShownRow {
+    const FormRow *row = nullptr;
+    size_t level = 0;
+};
+
+ShownRow shownRow(const std::vector<FormRow> &rows, size_t index, size_t level = 0) {
+    for (const auto &row : rows) {
+        if (index == 0) {
+            return {&row, level};
+        }
+        const size_t inside = shownInside(row);
+        if (index <= inside) {
+            return shownRow(row.rows, index - 1, level + 1);
+        }
+        index -= inside + 1;
+    }
+    throw std::out_of_range("The form has no such row");
+}
+
+// Only a touch on what it shows does something.
+bool hasOnlyContent(const FormRow &row) {
+    return row.kind == FormRow::Kind::Content || row.kind == FormRow::Kind::Disclosure;
+}
 
 // Above and below a row's content, measured from SwiftUI in iOS 27. A control that goes beside a label takes
 // no more than a row of text does.
@@ -173,7 +231,11 @@ class Form::Content final : public TableViewDataSource, public TableViewDelegate
     }
 
     size_t numberOfRowsInSection(TableView &, size_t section) override {
-        return sections[section].rows.size();
+        size_t count = sections[section].rows.size();
+        for (const auto &row : sections[section].rows) {
+            count += shownInside(row);
+        }
+        return count;
     }
 
     std::string titleForHeaderInSection(TableView &, size_t section) override {
@@ -187,16 +249,22 @@ class Form::Content final : public TableViewDataSource, public TableViewDelegate
     std::shared_ptr<TableViewCell>
     cellForRowAtIndexPath(TableView &tableView, const IndexPath &indexPath) override {
         const auto cell = tableView.dequeueReusableCell(cellIdentifier, indexPath);
-        configure(*cell, rowAt(indexPath));
+        const auto shown = shownRow(sections[indexPath.section].rows, indexPath.item);
+        cell->setIndentationWidth(indentation);
+        cell->setIndentationLevel(shown.level);
+        configure(*cell, *shown.row);
+        if (shown.row->kind == FormRow::Kind::Disclosure) {
+            follow(tableView, *shown.row);
+        }
         return cell;
     }
 
     bool shouldHighlightRowAtIndexPath(TableView &, const IndexPath &indexPath) override {
-        return rowAt(indexPath).kind != FormRow::Kind::Content;
+        return !hasOnlyContent(rowAt(indexPath));
     }
 
     std::optional<IndexPath> willSelectRowAtIndexPath(TableView &, const IndexPath &indexPath) override {
-        return rowAt(indexPath).kind == FormRow::Kind::Content ? std::nullopt : std::optional(indexPath);
+        return hasOnlyContent(rowAt(indexPath)) ? std::nullopt : std::optional(indexPath);
     }
 
     void didSelectRowAtIndexPath(TableView &tableView, const IndexPath &indexPath) override {
@@ -205,6 +273,7 @@ class Form::Content final : public TableViewDataSource, public TableViewDelegate
         tableView.deselectRowAtIndexPath(indexPath, true);
         switch (row.kind) {
             case FormRow::Kind::Content:
+            case FormRow::Kind::Disclosure:
                 break;
             case FormRow::Kind::Button:
             case FormRow::Kind::Link:
@@ -235,12 +304,52 @@ class Form::Content final : public TableViewDataSource, public TableViewDelegate
 
     private:
     const FormRow &rowAt(const IndexPath &indexPath) const {
-        return sections[indexPath.section].rows[indexPath.item];
+        return *shownRow(sections[indexPath.section].rows, indexPath.item).row;
+    }
+
+    // Shows or hides the rows of a group as it opens and closes.
+    void follow(TableView &tableView, const FormRow &row) {
+        const auto form = std::weak_ptr(std::static_pointer_cast<Form>(tableView.shared_from_this()));
+        auto &group = static_cast<DisclosureGroup &>(*row.view);
+        group.setExpansionHandler([form, &group, changed = row.handler](bool expanded) {
+            if (const auto self = form.lock()) {
+                self->formContent_->didToggle(*self, group, expanded);
+            }
+            if (changed) {
+                changed();
+            }
+        });
+    }
+
+    void didToggle(TableView &tableView, const DisclosureGroup &group, bool expanded) {
+        for (size_t section = 0; section < sections.size(); ++section) {
+            const size_t count = numberOfRowsInSection(tableView, section);
+            for (size_t index = 0; index < count; ++index) {
+                const auto &row = rowAt({section, index});
+                if (row.view.get() != &group) {
+                    continue;
+                }
+                std::vector<IndexPath> inside;
+                size_t amount = row.rows.size();
+                for (const auto &each : row.rows) {
+                    amount += shownInside(each);
+                }
+                for (size_t offset = 1; offset <= amount; ++offset) {
+                    inside.push_back({section, index + offset});
+                }
+                if (expanded) {
+                    tableView.insertRowsAtIndexPaths(inside);
+                } else {
+                    tableView.deleteRowsAtIndexPaths(inside);
+                }
+                return;
+            }
+        }
     }
 
     static void configure(TableViewCell &cell, const FormRow &row) {
         cell.setAccessoryType(TableViewCellAccessoryType::None);
-        if (row.kind == FormRow::Kind::Content) {
+        if (hasOnlyContent(row)) {
             cell.setSelectionStyle(TableViewCellSelectionStyle::None);
             auto hosting = std::make_shared<HostingConfiguration>(row.view);
             hosting->verticalMargin = verticalMargin(*row.view);

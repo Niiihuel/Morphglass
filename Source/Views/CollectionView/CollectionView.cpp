@@ -1204,6 +1204,10 @@ void CollectionView::contentSizeDidChange(CollectionReusableView &view) {
     if (performingLayout_ || updatingLayout_ || !view.displayed_) {
         return;
     }
+    // One that is leaving has no place in the layout anymore.
+    if (!subviewManager_->visibleViews().containsView(&view)) {
+        return;
+    }
     const auto context = layout_->makeInvalidationContext();
     switch (attributes->representedElementCategory()) {
         case CollectionElementCategory::Cell:

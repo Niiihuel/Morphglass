@@ -180,8 +180,10 @@ std::shared_ptr<RenameButton> RenameButton::create(const std::shared_ptr<Navigat
     auto button = std::make_shared<RenameButton>();
     ButtonConfiguration configuration;
     configuration.title = "Rename";
-    configuration.image = Image::systemNamed("pencil");
-    configuration.imagePadding = 6;
+    configuration.image =
+        Image::systemNamed("pencil", ImageSymbolConfiguration::withScale(ImageSymbolScale::Medium));
+    configuration.imagePadding = 8;
+    configuration.contentInsets = {};
     button->setConfiguration(std::move(configuration));
     button->setAction([weak = std::weak_ptr(title)](const auto &) {
         if (const auto control = weak.lock()) {

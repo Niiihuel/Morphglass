@@ -58,7 +58,15 @@ struct FormRow {
         std::string title = {}
     );
 
-    enum class Kind { Content, Button, Link, NavigationPicker, Choice };
+    // A title that shows and hides more rows below it, which may have rows of their own.
+    static FormRow disclosure(
+        std::string title,
+        std::vector<FormRow> rows,
+        bool isExpanded = false,
+        std::function<void(bool isExpanded)> changed = {}
+    );
+
+    enum class Kind { Content, Button, Link, NavigationPicker, Choice, Disclosure };
 
     Kind kind = Kind::Content;
     std::string title;
@@ -68,6 +76,7 @@ struct FormRow {
     bool isDestructive = false;
     std::shared_ptr<FormChoices> choices;
     size_t choice = 0;
+    std::vector<FormRow> rows;
 };
 
 struct FormSection {

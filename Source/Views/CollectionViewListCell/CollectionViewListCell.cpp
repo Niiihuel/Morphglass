@@ -100,6 +100,7 @@ void CollectionViewListCell::setIndentationLevel(size_t level) {
 }
 
 void CollectionViewListCell::setIndentationWidth(double width) {
+    setsIndentationWidth_ = true;
     indentationWidth_ = width;
     setNeedsLayout();
 }
@@ -155,7 +156,9 @@ void CollectionViewListCell::applyLayoutAttributes(const CollectionViewLayoutAtt
     if (list_) {
         applyListLayoutMargins();
         // Sidebars indent by 20 points per level; other lists indent by 10.
-        indentationWidth_ = list_->appearance == Appearance::Sidebar ? 20 : 10;
+        if (!setsIndentationWidth_) {
+            indentationWidth_ = list_->appearance == Appearance::Sidebar ? 20 : 10;
+        }
     }
     setNeedsUpdateConfiguration();
     setNeedsLayout();
@@ -277,6 +280,8 @@ ipr::Rect CollectionViewListCell::separatorLayoutFrame() const {
             leading = std::max(leading - accessoryWidths().first, detail::list::tableMargin);
         }
         (reverse ? right : left) = leading;
+    } else {
+        (reverse ? right : left) += indentationLevel_ * indentationWidth_;
     }
     return {left, size.height - hairline, std::max(0.0, size.width - left - right), hairline};
 }
