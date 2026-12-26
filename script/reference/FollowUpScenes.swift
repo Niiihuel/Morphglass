@@ -176,6 +176,54 @@ extension Driver {
         await snap("weights")
     }
 
+    // An iPad's: the bar at the top under a finger, its search, and the sidebar with a group.
+    func tabsidebar() async {
+        func make(_ title: String, _ symbol: String) -> UITab {
+            UITab(title: title, image: UIImage(systemName: symbol), identifier: title) { _ in
+                let rows = Rows()
+                rows.title = title
+                return UINavigationController(rootViewController: rows)
+            }
+        }
+        let tabs = UITabBarController()
+        let library = UITabGroup(title: "Library", image: UIImage(systemName: "folder"), identifier: "Library", children: [
+            make("Favorites", "star"), make("Shared", "globe"), make("Documents", "doc"),
+        ])
+        let search = UISearchTab { _ in
+            let rows = Rows()
+            rows.title = "Search"
+            rows.navigationItem.searchController = UISearchController(searchResultsController: nil)
+            return UINavigationController(rootViewController: rows)
+        }
+        tabs.tabs = [make("Home", "house"), make("Photos", "photo"), library, search]
+        tabs.tabs[1].badgeValue = "3"
+        await show(tabs)
+        await snap("tabbar")
+        await record("tabbar-tap", 1) { await tap("Photos") }
+        await snap("tabbar-tapped")
+        if let from = text("Photos"), let to = text("Home") {
+            await record("tabbar-drag", 1.8) {
+                let finger = Finger(from)
+                await finger.hold(0.3)
+                await finger.move(to: to, 0.5)
+                await ask("shot tabbar-drag-held")
+                finger.lift()
+            }
+        }
+        await record("tabbar-search", 1.4) { tabs.selectedTab = search }
+        await snap("tabbar-searching")
+        await record("tabbar-search-end", 1.4) { tabs.selectedTab = tabs.tabs[0] }
+        tabs.mode = .tabSidebar
+        await pause(1)
+        await snap("tabsidebar")
+        await record("tabsidebar-show", 1.4) { tabs.sidebar.isHidden = false }
+        await snap("tabsidebar-shown")
+        await record("tabsidebar-tap", 1) { await tap("Shared") }
+        await snap("tabsidebar-tapped")
+        await record("tabsidebar-hide", 1.4) { tabs.sidebar.isHidden = true }
+        await snap("tabsidebar-hidden")
+    }
+
     func moretab() async {
         let tabs = UITabBarController()
         tabs.viewControllers = ["house", "square.grid.2x2", "music.note.list", "star", "gear", "heart", "folder"].enumerated().map { index, symbol in
