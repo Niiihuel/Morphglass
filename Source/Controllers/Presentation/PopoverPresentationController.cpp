@@ -23,6 +23,7 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <tuple>
 
 namespace uiui {
 namespace {
@@ -524,10 +525,10 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
     }
     const auto safe = container->safeAreaInsets();
     const auto bounds = container->bounds().size;
-    const double left = safe.left + margins_.left;
-    const double top = safe.top + margins_.top;
-    const double right = std::max(left, bounds.width - safe.right - margins_.right);
-    const double bottom = std::max(top, bounds.height - safe.bottom - margins_.bottom);
+    const double left = std::max(safe.left, margins_.left);
+    const double top = std::max(safe.top, margins_.top);
+    const double right = std::max(left, bounds.width - std::max(safe.right, margins_.right));
+    const double bottom = std::max(top, bounds.height - std::max(safe.bottom, margins_.bottom));
 
     auto size = controller->preferredContentSize();
     if (size.width <= 0 || size.height <= 0) {
@@ -553,30 +554,43 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
 
     struct Side {
         PopoverArrowDirection direction;
+        bool vertical;
         ipr::Size room;
     };
 
     const std::array sides{
-        Side{PopoverArrowDirection::Up, {right - left, bottom - sourceBottom - arrowLength}},
-        Side{PopoverArrowDirection::Down, {right - left, source.origin.y - arrowLength - top}},
-        Side{PopoverArrowDirection::Left, {right - sourceRight - arrowLength, bottom - top}},
-        Side{PopoverArrowDirection::Right, {source.origin.x - arrowLength - left, bottom - top}},
+        Side{PopoverArrowDirection::Down, true, {right - left, source.origin.y - arrowLength - top}},
+        Side{PopoverArrowDirection::Up, true, {right - left, bottom - sourceBottom - arrowLength}},
+        Side{PopoverArrowDirection::Left, false, {right - sourceRight - arrowLength, bottom - top}},
+        Side{PopoverArrowDirection::Right, false, {source.origin.x - arrowLength - left, bottom - top}},
     };
-    // The first side with room for all of it, or the one that shows the most.
-    const Side *chosen = nullptr;
-    double most = -1;
-    for (const auto &side : sides) {
-        if ((static_cast<unsigned>(permitted_) & static_cast<unsigned>(side.direction)) == 0) {
-            continue;
-        }
+    // As measured in iOS 27, by what it shows, then whether its arrow is away from its corners, then how
+    // far it is moved to stay within the edges, and then the closest to the source.
+    const auto rank = [&](const Side &side) {
         const double shown =
             std::clamp(side.room.width, 0.0, size.width) * std::clamp(side.room.height, 0.0, size.height);
-        if (shown > most) {
+        const double length = side.vertical ? size.width : size.height;
+        const double middle = side.vertical ? source.origin.x + source.size.width / 2
+                                            : source.origin.y + source.size.height / 2;
+        const double least = side.vertical ? left : top;
+        const double start = std::clamp(
+            middle - length / 2, least, std::max(least, (side.vertical ? right : bottom) - length)
+        );
+        return std::tuple{
+            -shown,
+            std::min(middle - start, start + length - middle) < cornerRadius,
+            std::round(std::abs(start + length / 2 - middle)),
+            side.vertical ? source.size.height + size.height : source.size.width + size.width,
+        };
+    };
+    const Side *chosen = nullptr;
+    for (const auto &side : sides) {
+        if ((static_cast<unsigned>(permitted_) & static_cast<unsigned>(side.direction)) != 0 &&
+            (!chosen || rank(side) < rank(*chosen))) {
             chosen = &side;
-            most = shown;
         }
     }
-    const Side none{PopoverArrowDirection::None, {right - left, bottom - top}};
+    const Side none{PopoverArrowDirection::None, true, {right - left, bottom - top}};
     if (!chosen || !sourceView()) {
         chosen = &none;
     }

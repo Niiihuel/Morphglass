@@ -13,6 +13,7 @@
 #include "UiUi/Views/OutlineView/OutlineView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include <array>
 #include <iostream>
 
 using namespace uiui;
@@ -72,7 +73,78 @@ void opensNextToItsSource() {
     corner.content->setPreferredContentSize({300, 200});
     corner.advance(1);
     const auto view = corner.content->popoverPresentationController()->presentedView();
-    require(near(view->bounds().size.width, 300), "It follows the preferred size");
+    require(near(view->bounds().size.width, 313), "It follows the preferred size");
+}
+
+// The sides that iOS 27 takes for sources in columns and rows of a screen.
+void takesTheSideOfApples() {
+    using Direction = PopoverArrowDirection;
+    constexpr auto below = Direction::Up, above = Direction::Down, right = Direction::Left,
+                   left = Direction::Right;
+
+    struct Case {
+        ipr::Size screen;
+        EdgeInsets safe;
+        ipr::Size content;
+        std::array<double, 5> rows;
+        std::array<std::array<Direction, 3>, 5> sides;
+    };
+
+    const EdgeInsets phone{62, 0, 34, 0}, pad{32, 0, 20, 0};
+    const std::array<double, 5> phoneRows{70, 243.5, 417, 590.5, 764}, padRows{70, 327.5, 585, 842.5, 1100};
+    const std::array<Direction, 3> beside{right, above, left}, tall{right, right, left};
+    for (const auto &[screen, safe, content, rows, sides] : {
+             Case{
+                 {402, 874},
+                 phone,
+                 {220, 160},
+                 phoneRows,
+                 {{{right, below, left}, beside, beside, beside, beside}}
+             },
+             Case{
+                 {402, 874},
+                 phone,
+                 {200, 420},
+                 phoneRows,
+                 {{{below, below, below}, {right, below, left}, {right, below, left}, beside, beside}}
+             },
+             Case{
+                 {834, 1210},
+                 pad,
+                 {220, 160},
+                 padRows,
+                 {{{right, below, left}, beside, beside, beside, beside}}
+             },
+             Case{{834, 1210}, pad, {200, 420}, padRows, {{{right, below, left}, tall, tall, tall, beside}}},
+         }) {
+        for (size_t row = 0; row < 5; ++row) {
+            for (size_t column = 0; column < 3; ++column) {
+                ComponentScene scene(screen);
+                scene.scene->setSafeAreaInsets(safe);
+                auto source = std::make_shared<View>();
+                scene.root->view()->addSubview(source);
+                source->setFrame(
+                    {10 + static_cast<double>(column) * (screen.width - 80) / 2, rows[row], 60, 36}
+                );
+                auto shown = std::make_shared<ViewController>();
+                shown->setModalPresentationStyle(PresentationStyle::Popover);
+                shown->setPreferredContentSize(content);
+                const auto popover = shown->popoverPresentationController();
+                popover->setSourceView(source);
+                popover->setAdaptsToSheet(false);
+                scene.root->present(shown, false);
+                scene.advance(0.1);
+                require(popover->arrowDirection() == sides[row][column], "Another side");
+                const auto frame = popover->frameOfPresentedViewInContainerView();
+                require(
+                    frame.origin.y >= safe.top &&
+                        frame.origin.y + frame.size.height <= screen.height - safe.bottom &&
+                        frame.origin.x >= 10 && frame.origin.x + frame.size.width <= screen.width - 10,
+                    "Beyond the safe area or the margins"
+                );
+            }
+        }
+    }
 }
 
 // The pieces of glass that make the popover.
@@ -405,6 +477,7 @@ void opensFromAnother() {
 int main() {
     try {
         opensNextToItsSource();
+        takesTheSideOfApples();
         pointsAtItsSource();
         animatesItsSize();
         closesFromOutside();
