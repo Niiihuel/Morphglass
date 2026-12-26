@@ -83,6 +83,7 @@ spring.update(position, velocity, 100, 1.0 / 60.0);
   cmake --build .build/linux
   .build/linux/KitGallery                  # or with a page: KitGallery "Route Picker"; a Debug build misses frames at 120 Hz
   ```
+  To release, `script/build_release.sh record` makes a gallery that records which code runs. Use it for a while, quit it, and run `script/build_release.sh`: link-time optimization and that profile take about a tenth of the time and of the size away.
 - **Android (Vulkan)**: Build and install the Vulkan-backed Android gallery from `KitGallery/Android/`. See [KitGallery/Android/README.md](KitGallery/Android/README.md).
 
 ## Third-party components
