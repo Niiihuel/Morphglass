@@ -10,6 +10,8 @@ import SwiftUI
 @MainActor final class ReferenceModel: ObservableObject {
     @Published var value = 64.0
     @Published var expanded = false
+    @Published var asking = false
+    @Published var path: [Int] = []
 }
 
 private struct GaugePage: View {
@@ -118,7 +120,101 @@ private struct FormPage: View {
     }
 }
 
+// Glass that joins and splits, as a menu of buttons does.
+private struct GlassPage: View {
+    @ObservedObject var model: ReferenceModel
+    @Namespace private var names
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [.blue, .purple, .orange], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            GlassEffectContainer(spacing: 24) {
+                HStack(spacing: 24) {
+                    Image(systemName: "pencil").frame(width: 64, height: 64).glassEffect(.regular.interactive())
+                        .glassEffectID("first", in: names)
+                    if model.expanded {
+                        Image(systemName: "eraser").frame(width: 64, height: 64).glassEffect(.regular.interactive())
+                            .glassEffectID("second", in: names)
+                    }
+                }
+                .font(.title)
+            }
+        }
+        .confirmationDialog("Delete Photo?", isPresented: $model.asking, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {}
+            Button("Duplicate") {}
+        } message: { Text("It will be removed from every device.") }
+    }
+}
+
+private struct ZoomPage: View {
+    @ObservedObject var model: ReferenceModel
+    @Namespace private var names
+
+    var body: some View {
+        NavigationStack(path: $model.path) {
+            VStack {
+                RoundedRectangle(cornerRadius: 20).fill(.teal).frame(width: 140, height: 140)
+                    .matchedTransitionSource(id: 1, in: names)
+                Text("Card")
+            }
+            .navigationTitle("Cards")
+            .navigationDestination(for: Int.self) { id in
+                Color.teal.ignoresSafeArea().navigationTitle("Detail").navigationTransition(.zoom(sourceID: id, in: names))
+            }
+        }
+    }
+}
+
+private struct EffectsPage: View {
+    @ObservedObject var model: ReferenceModel
+
+    var body: some View {
+        VStack(spacing: 30) {
+            Image(systemName: "bell.fill").symbolEffect(.bounce, value: model.value)
+            Image(systemName: "heart.fill").symbolEffect(.pulse, isActive: model.expanded)
+            Image(systemName: "wifi").symbolEffect(.variableColor.iterative, isActive: model.expanded)
+            Image(systemName: "arrow.clockwise").symbolEffect(.rotate, value: model.value)
+            Image(systemName: "mic").symbolEffect(.wiggle, value: model.value)
+            Image(systemName: "lungs.fill").symbolEffect(.breathe, isActive: model.expanded)
+            Image(systemName: model.expanded ? "pause.fill" : "play.fill").contentTransition(.symbolEffect(.replace))
+            Text("\(Int(model.value))").contentTransition(.numericText(value: model.value)).monospacedDigit()
+        }
+        .font(.largeTitle)
+    }
+}
+
 extension Driver {
+    func glass() async {
+        let model = ReferenceModel()
+        await show(UIHostingController(rootView: GlassPage(model: model)))
+        await snap("glass")
+        await record("glass-split", 1.4) { withAnimation { model.expanded = true } }
+        await snap("glass-split")
+        await record("glass-join", 1.4) { withAnimation { model.expanded = false } }
+        await record("glass-press", 1) { await tap(CGPoint(x: window.bounds.midX, y: window.bounds.midY)) }
+        await record("dialog-present", 1.2) { model.asking = true }
+        await snap("dialog")
+        await record("dialog-dismiss", 1.2) { model.asking = false }
+    }
+
+    func zoom() async {
+        let model = ReferenceModel()
+        await show(UIHostingController(rootView: ZoomPage(model: model)))
+        await snap("zoom")
+        await record("zoom-in", 1.4) { model.path = [1] }
+        await snap("zoom-in")
+        await record("zoom-out", 1.4) { model.path = [] }
+    }
+
+    func effects() async {
+        let model = ReferenceModel()
+        await show(UIHostingController(rootView: EffectsPage(model: model)))
+        await snap("effects")
+        await record("effects", 2.4) { withAnimation { model.value = 128; model.expanded = true } }
+        await record("effects-back", 1.6) { withAnimation { model.value = 9; model.expanded = false } }
+    }
+
     func swiftUI() async {
         let model = ReferenceModel()
         await show(UIHostingController(rootView: GaugePage(model: model)))

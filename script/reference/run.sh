@@ -13,12 +13,17 @@ within() {
 
 app=$(mktemp -d)/Reference.app
 mkdir -p "$app" "$output"
+output=$(cd "$output" && pwd)
 
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
 # The simulator may be older than the SDK by a minor version.
 version=$(xcrun --sdk iphonesimulator --show-sdk-version | cut -d. -f1).0
+touches=$(mktemp -d)/Touches.o
+xcrun clang -fobjc-arc -O -isysroot "$sdk" -target "arm64-apple-ios$version-simulator" -c "$here/Touches.m" -o "$touches"
 xcrun swiftc -parse-as-library -O -module-name Reference -sdk "$sdk" -target "arm64-apple-ios$version-simulator" \
-    "$here"/*.swift -o "$app/Reference"
+    -import-objc-header "$here/Touches.h" "$here"/*.swift "$touches" -o "$app/Reference"
+# Each scene runs on its own, so that one that crashes does not take the rest with it.
+[ -n "$scenes" ] || scenes=$(sed -n '/let scenes:/,/^        \]/p' "$here/Reference.swift" | grep -oE '\("[a-z]+"' | tr -d '("' | paste -sd, -)
 cat > "$app/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -37,7 +42,7 @@ cat > "$app/Info.plist" <<PLIST
 PLIST
 codesign --force --sign - "$app"
 
-device=$(xcrun simctl list devices available | grep -m1 'iPhone 17 (' | grep -oE '[0-9A-F-]{36}')
+device=$(xcrun simctl list devices available | grep 'iPhone 17 (' | tail -1 | grep -oE '[0-9A-F-]{36}')
 echo "booting $device"
 within 600 xcrun simctl bootstatus "$device" -b
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 || true
@@ -47,42 +52,48 @@ for style in light dark; do
     xcrun simctl install "$device" "$app"
     files=$(xcrun simctl get_app_container "$device" "$bundle" data)/Documents
     mkdir -p "$output/$style"
-    xcrun simctl launch "$device" "$bundle" -scenes "$scenes" -AppleLocale en_US -AppleLanguages '(en)'
-    last='' recorder='' idle=0
-    while [ "$last" != finish ]; do
-        request=$(cat "$files/ask" 2>/dev/null || true)
-        if [ "$request" = "$last" ]; then
-            sleep 0.05
-            idle=$((idle + 1))
-            # A scene that crashed asks for nothing more.
-            [ $idle -lt 600 ] || { echo "no answer after: $last" >&2; break; }
-            continue
-        fi
-        last=$request idle=0
-        echo "$(date +%T) $style $request"
-        name=${request#* }
-        case $request in
-            shot\ *) within 30 xcrun simctl io "$device" screenshot "$output/$style/$name.png" >/dev/null 2>&1 || echo "no screenshot: $name" >&2 ;;
-            start\ *)
-                # Videos in light only: the motion is the same in dark.
-                if [ $style = light ]; then
-                    xcrun simctl io "$device" recordVideo --codec h264 --force "$output/$style/$name.mp4" 2>"$output/recorder" &
-                    recorder=$!
-                    for _ in $(seq 60); do grep -q 'Recording started' "$output/recorder" && break; sleep 0.05; done
-                fi ;;
-            stop\ *)
-                if [ -n "$recorder" ]; then
-                    kill -INT "$recorder" || true
-                    # It writes the end of the video, unless it does not listen.
-                    for _ in $(seq 100); do kill -0 "$recorder" 2>/dev/null || break; sleep 0.1; done
-                    kill -KILL "$recorder" 2>/dev/null && echo "recorder killed: $name" >&2
-                    wait "$recorder" || true
-                    recorder=''
-                fi ;;
-        esac
-        touch "$files/done-${request// /-}"
+    for scene in ${scenes//,/ }; do
+        rm -f "$files"/ask "$files"/done-*
+        xcrun simctl launch --terminate-running-process --stderr="$output/$style/$scene.log" --stdout="$output/$style/$scene.log" \
+            "$device" "$bundle" -scenes "$scene" -AppleLocale en_US -AppleLanguages '(en)' >/dev/null || continue
+        last='' recorder='' idle=0
+        while [ "$last" != finish ]; do
+            request=$(cat "$files/ask" 2>/dev/null || true)
+            if [ "$request" = "$last" ]; then
+                sleep 0.05
+                idle=$((idle + 1))
+                # A scene that crashed asks for nothing more.
+                [ $idle -lt 600 ] || { echo "no answer after: $last" >&2; break; }
+                continue
+            fi
+            last=$request idle=0
+            echo "$(date +%T) $style $request"
+            name=${request#* }
+            case $request in
+                shot\ *) within 30 xcrun simctl io "$device" screenshot "$output/$style/$name.png" >/dev/null 2>&1 || echo "no screenshot: $name" >&2 ;;
+                start\ *)
+                    # Videos in light only: the motion is the same in dark.
+                    if [ $style = light ]; then
+                        xcrun simctl io "$device" recordVideo --codec h264 --force "$output/$style/$name.mp4" 2>"$output/recorder" &
+                        recorder=$!
+                        for _ in $(seq 60); do grep -q 'Recording started' "$output/recorder" && break; sleep 0.05; done
+                    fi ;;
+                stop\ *)
+                    if [ -n "$recorder" ]; then
+                        kill -INT "$recorder" || true
+                        # It writes the end of the video, unless it does not listen.
+                        for _ in $(seq 100); do kill -0 "$recorder" 2>/dev/null || break; sleep 0.1; done
+                        kill -KILL "$recorder" 2>/dev/null && echo "recorder killed: $name" >&2
+                        wait "$recorder" || true
+                        recorder=''
+                    fi ;;
+            esac
+            touch "$files/done-${request// /-}"
+        done
+        [ -z "$recorder" ] || kill -KILL "$recorder" 2>/dev/null || true
     done
     cp "$files"/*.json "$output/$style/" || true
+    find "$output/$style" -name '*.log' -empty -delete
     echo "$style: $(ls "$output/$style" | wc -l) files, last request: $last"
 done
 rm -f "$output/recorder"

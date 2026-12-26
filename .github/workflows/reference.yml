@@ -19,18 +19,23 @@ concurrency:
 
 jobs:
   record:
-    runs-on: xcode-27
-    timeout-minutes: 40
+    # iOS 27, and iOS 26 on the machines that are always free.
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [xcode-27, macos-26]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - run: script/reference/run.sh .build/reference "$SCENES"
         # Before the job's own limit, so that what there is gets uploaded.
-        timeout-minutes: 30
+        timeout-minutes: 65
         env:
           SCENES: ${{ inputs.scenes }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: reference
+          name: reference-${{ matrix.system }}
           path: .build/reference
           include-hidden-files: true

@@ -226,11 +226,11 @@ func save(_ object: Any, _ name: String) {
     }
 }
 
-@MainActor func record(_ name: String, _ seconds: Double, _ action: () -> Void) async {
+@MainActor func record(_ name: String, _ seconds: Double, _ action: @MainActor () async -> Void) async {
     await ask("start " + name)
     let recorder = Recorder()
     recorder.begin()
-    action()
+    await action()
     await pause(seconds)
     save(recorder.end(), name + "-motion")
     await ask("stop " + name)
@@ -305,6 +305,8 @@ final class Rows: UITableViewController {
             ("tabs", tabs), ("popover", popover), ("refresh", refresh), ("date", dates), ("calendar", calendar),
             ("textview", textView), ("unavailable", unavailable), ("color", color), ("pages", pages),
             ("sheet", actionSheet), ("button", buttons), ("swiftui", swiftUI), ("table", table),
+            ("controls", controls), ("alert", alerts), ("menu", menus), ("navigation", navigation), ("detents", detents),
+            ("list", lists), ("text", texts), ("tabtouch", tabTouches), ("glass", glass), ("zoom", zoom), ("effects", effects),
         ]
         for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) {
             await scene()
