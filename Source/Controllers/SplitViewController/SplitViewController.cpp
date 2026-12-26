@@ -830,6 +830,8 @@ void SplitViewController::updateLayoutEnvironment() {
     }
     changingColumns_ = false;
     departed_ = 0;
+    // The next layout, which has the new width, finds out how the columns share it.
+    behavior_.reset();
     if (compact) {
         collapseColumns();
     } else {

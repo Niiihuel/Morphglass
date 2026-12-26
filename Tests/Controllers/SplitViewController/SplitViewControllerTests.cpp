@@ -298,6 +298,24 @@ void collapses() {
     );
 }
 
+// A window that was narrow learns that it is not before its views have their new width.
+void widensAgain() {
+    Fixture f({1000, 700}, false);
+    const auto resize = [&](UserInterfaceSizeClass sizeClass, double width) {
+        TraitCollection traits;
+        traits.horizontalSizeClass = sizeClass;
+        f.window->setTraitOverrides(traits);
+        f.window->setFrame({0, 0, width, 700});
+        f.advance(1);
+    };
+    resize(UserInterfaceSizeClass::Compact, 500);
+    require(f.split->isCollapsed(), "It collapses");
+    resize(UserInterfaceSizeClass::Regular, 1000);
+    require(f.split->displayMode() == DisplayMode::OneBesideSecondary, "Both columns are back");
+    f.tap({320 - 16 - 22, 22});
+    require(f.split->displayMode() == DisplayMode::SecondaryOnly, "And the button is in the sidebar");
+}
+
 // As on a phone, whose host says that everything is narrow before there is a controller.
 void startsCollapsed() {
     ComponentScene f({400, 800});
@@ -342,5 +360,6 @@ int main() {
     threeColumns();
     collapses();
     rightToLeft();
+    widensAgain();
     startsCollapsed();
 }
