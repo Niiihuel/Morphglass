@@ -146,11 +146,8 @@ Color styleForegroundColor(ButtonConfiguration::Style style, const Color &tint) 
 }
 
 // The material of a glass style.
-std::optional<GlassEffectStyle> glassStyle(const std::optional<ButtonConfiguration> &configuration) {
-    if (!configuration) {
-        return std::nullopt;
-    }
-    switch (configuration->style) {
+std::optional<GlassEffectStyle> glassStyle(ButtonConfiguration::Style style) {
+    switch (style) {
         case ButtonConfiguration::Style::Glass:
         case ButtonConfiguration::Style::ProminentGlass:
             return GlassEffectStyle::Regular;
@@ -198,6 +195,22 @@ struct Button::Geometry {
     ipr::Rect subtitle;
 };
 
+void ButtonConfiguration::setButtonSize(Size size) {
+    fontSize = size == Size::Mini || size == Size::Small ? 15 : 17;
+    switch (size) {
+        case Size::Mini:
+        case Size::Small:
+            contentInsets = {5, 10, 5, 10};
+            break;
+        case Size::Medium:
+            contentInsets = {7, 12, 7, 12};
+            break;
+        case Size::Large:
+            contentInsets = {15, 20, 15, 20};
+            break;
+    }
+}
+
 struct Button::Storage {
     ButtonType type;
     std::map<uint64_t, Content> contents;
@@ -214,6 +227,10 @@ struct Button::Storage {
     bool touchHasHighlighted = false;
     bool animateConfiguration = false;
     bool hasDisplayedContent = false;
+    // The configuration's image in the size of its title, and what it was made from.
+    std::shared_ptr<const Image> sizedImage;
+    std::shared_ptr<const Image> sizedImageSource;
+    double sizedImageFontSize = 0;
     double feedbackAlpha = 1;
     double feedbackFrom = 1;
     double feedbackTarget = 1;
@@ -364,8 +381,9 @@ std::optional<Color> Button::titleColorForState(ControlState state) const {
 ipr::Color Button::displayedTitleColor() const {
     const auto &traits = traitCollection();
     if (const auto &config = storage_->configuration) {
-        auto color = config->foregroundColor.value_or(styleForegroundColor(config->style, tintColor()))
-                         .components(traits);
+        const auto style = displayedStyle();
+        auto color =
+            config->foregroundColor.value_or(styleForegroundColor(style, tintColor())).components(traits);
         if (!storage_->automaticallyUpdates) {
             return color;
         }
@@ -374,14 +392,16 @@ ipr::Color Button::displayedTitleColor() const {
                 return Color::tertiaryLabel().components(traits);
             }
             color.alpha *= .3f;
-        } else if (isHighlighted() && !glassStyle(config)) {
+        } else if (isHighlighted() && style == ButtonConfiguration::Style::Glass) {
+            color.alpha *= isDark(traits) ? 1 : .75f;
+        } else if (isHighlighted() && !glassStyle(style)) {
             // In light appearance fade the foreground; in dark appearance lighten tinted foregrounds
             // while leaving Gray labels unchanged.
-            if (!isDark(traits) || config->style == ButtonConfiguration::Style::Filled) {
+            if (!isDark(traits) || style == ButtonConfiguration::Style::Filled) {
                 color.alpha *= .75f;
-            } else if (config->style == ButtonConfiguration::Style::Plain) {
+            } else if (style == ButtonConfiguration::Style::Plain) {
                 color = overlayingWhite(color, .2f);
-            } else if (config->style == ButtonConfiguration::Style::Tinted) {
+            } else if (style == ButtonConfiguration::Style::Tinted) {
                 color = overlayingWhite(color, .1f);
             }
         }
@@ -417,10 +437,46 @@ std::shared_ptr<const Image> Button::displayedImage() const {
     if (menuSelection_ && menuSelection_->image()) {
         return menuSelection_->image();
     }
-    if (storage_->configuration && storage_->configuration->image) {
-        return storage_->configuration->image;
+    auto &s = *storage_;
+    if (!s.configuration || !s.configuration->image) {
+        return imageForState(state());
     }
-    return imageForState(state());
+    const auto &image = s.configuration->image;
+    const auto *own = image->symbolConfiguration();
+    if (!own || traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac) {
+        return image;
+    }
+    // A symbol goes with the title unless it has a size of its own.
+    if (s.sizedImageSource != image || s.sizedImageFontSize != s.configuration->fontSize) {
+        const auto preferred = ImageSymbolConfiguration::withPointSize(
+            s.configuration->fontSize, ImageSymbolWeight::Regular, ImageSymbolScale::Large
+        );
+        s.sizedImage = image->withConfiguration(preferred.applying(*own));
+        s.sizedImageSource = image;
+        s.sizedImageFontSize = s.configuration->fontSize;
+    }
+    return s.sizedImage;
+}
+
+ButtonConfiguration::Style Button::displayedStyle() const {
+    using Style = ButtonConfiguration::Style;
+    const auto style = storage_->configuration->style;
+    if (!isSelected() || !storage_->automaticallyUpdates) {
+        return style;
+    }
+    switch (style) {
+        case Style::Plain:
+        case Style::Gray:
+            return Style::Tinted;
+        case Style::Tinted:
+            return Style::Filled;
+        case Style::Glass:
+            return Style::ProminentGlass;
+        case Style::ClearGlass:
+            return Style::ProminentClearGlass;
+        default:
+            return style;
+    }
 }
 
 void Button::setBackgroundImage(std::shared_ptr<const Image> image, ControlState state) {
@@ -729,11 +785,19 @@ ipr::Size Button::sizeThatFits(ipr::Size) const {
                 (title.height > 0 && subtitle.height > 0 ? config->titlePadding : 0)
         };
         const double gap = image && text.height > 0 ? config->imagePadding : 0;
+        // A symbol is as tall as a line of its size, so that a button is as tall with it as with a title.
+        double lineHeight = imageSize.height;
+        const auto *symbol = image ? image->symbolConfiguration() : nullptr;
+        if (symbol && traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac) {
+            const double scale = std::max(1.0, traitCollection().displayScale);
+            const auto font = Font::systemFont(symbol->pointSize.value_or(config->fontSize));
+            lineHeight = std::ceil(font.lineHeight() * scale) / scale;
+        }
         const bool stacked = config->imagePlacement == ButtonImagePlacement::Top ||
                              config->imagePlacement == ButtonImagePlacement::Bottom;
         result = {
             stacked ? std::max(text.width, imageSize.width) : text.width + imageSize.width + gap,
-            stacked ? text.height + imageSize.height + gap : std::max(text.height, imageSize.height)
+            stacked ? text.height + imageSize.height + gap : std::max(text.height, lineHeight)
         };
     } else {
         result = {title.width + imageSize.width, std::max(title.height, imageSize.height)};
@@ -795,19 +859,17 @@ void Button::layoutSubviews() {
     const auto previousBackground = storage_->background->backgroundColor().components(traits);
     const bool updatesContent = storage_->dirtyText || storage_->titleRasterSize != titleRect.size ||
                                 storage_->subtitleRasterSize != geometry.subtitle.size;
+    const auto style = config ? displayedStyle() : ButtonConfiguration::Style::Plain;
+    // Where a press fades the content, the image view fades as a whole.
+    const bool fades = config && isEnabled() && isHighlighted() && storage_->automaticallyUpdates &&
+                       (!isDark(traits) || style == ButtonConfiguration::Style::Filled);
     if (updatesContent) {
-        // Highlight dims the image view separately, so only the disabled state affects the tint.
         auto imageColor = tintColor().components(traits);
-        if (config) {
-            imageColor = config->foregroundColor.value_or(styleForegroundColor(config->style, tintColor()))
-                             .components(traits);
-            if (!isEnabled() && storage_->automaticallyUpdates) {
-                if (config->foregroundColor) {
-                    imageColor.alpha *= .3f;
-                } else {
-                    imageColor = Color::tertiaryLabel().components(traits);
-                }
-            }
+        if (fades) {
+            imageColor =
+                config->foregroundColor.value_or(styleForegroundColor(style, tintColor())).components(traits);
+        } else if (config) {
+            imageColor = displayedTitleColor();
         } else if (!isEnabled()) {
             imageColor = systemDisabledColor().components(traits);
         }
@@ -849,7 +911,7 @@ void Button::layoutSubviews() {
     applyFeedbackAlpha();
     ipr::Color background{0, 0, 0, 0};
     if (config) {
-        switch (config->style) {
+        switch (style) {
             case ButtonConfiguration::Style::Plain:
             case ButtonConfiguration::Style::Glass:
             case ButtonConfiguration::Style::ClearGlass:
@@ -871,30 +933,31 @@ void Button::layoutSubviews() {
             background = config->backgroundColor->components(traits);
         }
         if (storage_->automaticallyUpdates) {
-            const bool styled = config->style != ButtonConfiguration::Style::Plain && background.alpha > 0;
+            const bool styled = style != ButtonConfiguration::Style::Plain && background.alpha > 0;
             if (!isEnabled()) {
-                if (styled && !config->backgroundColor) {
+                if (glassStyle(style)) {
+                    // The glass keeps a tint without color.
+                    background = {.5f, .5f, .5f, styled ? .29f : 0};
+                } else if (styled && !config->backgroundColor) {
                     background = Color::secondarySystemFill().components(traits);
                     background.alpha *= .75f;
                 } else {
                     background.alpha *= .3f;
                 }
-            } else if (isHighlighted() && !glassStyle(config)) {
+            } else if (isHighlighted() && !glassStyle(style)) {
                 // Adjust highlight background opacity or lighten tinted surfaces by appearance style.
                 if (!isDark(traits)) {
-                    background.alpha *= config->style == ButtonConfiguration::Style::Tinted ? .65f : .75f;
-                } else if (config->style == ButtonConfiguration::Style::Tinted) {
+                    background.alpha *= style == ButtonConfiguration::Style::Tinted ? .65f : .75f;
+                } else if (style == ButtonConfiguration::Style::Tinted) {
                     background.alpha *= .7f;
                 } else if (styled) {
-                    background = overlayingWhite(
-                        background, config->style == ButtonConfiguration::Style::Gray ? .05f : .2f
-                    );
+                    background =
+                        overlayingWhite(background, style == ButtonConfiguration::Style::Gray ? .05f : .2f);
                 }
             }
         }
     }
-    const bool dims = config && !glassStyle(config) && storage_->automaticallyUpdates;
-    const double imageAlpha = dims && isHighlighted() && isEnabled() ? .75 : 1;
+    const double imageAlpha = fades && !glassStyle(style) ? .75 : 1;
     if (config && updatesContent && storage_->hasDisplayedContent && storage_->animateConfiguration) {
         storage_->titleTransition.begin(previousTitle, labelContentImage(*storage_->title));
         storage_->subtitleTransition.begin(previousSubtitle, labelContentImage(*storage_->subtitle));
@@ -937,7 +1000,7 @@ double Button::configuredCornerRadius() const {
 
 void Button::updateGlass() {
     auto &s = *storage_;
-    const auto style = glassStyle(s.configuration);
+    const auto style = s.configuration ? glassStyle(displayedStyle()) : std::nullopt;
     const auto move = [&](const std::shared_ptr<View> &destination) {
         for (const std::shared_ptr<View> view :
              {s.background,
@@ -1300,7 +1363,7 @@ std::optional<PointerStyle> Button::pointerInteractionStyleForRegion(
 PreviewParameters Button::pointerEffectPreviewParameters() {
     PreviewParameters parameters;
     if (const auto &config = storage_->configuration) {
-        if (config->style != ButtonConfiguration::Style::Plain || config->backgroundColor) {
+        if (displayedStyle() != ButtonConfiguration::Style::Plain || config->backgroundColor) {
             parameters.shadowPath = ipr::Path::roundedRectangle(bounds(), configuredCornerRadius());
         }
         return parameters;
@@ -1314,7 +1377,7 @@ PreviewParameters Button::pointerEffectPreviewParameters() {
 
 std::shared_ptr<PointerEffect> Button::pointerEffectWithPreview(TargetedPreview preview) {
     if (const auto &config = storage_->configuration) {
-        if (config->style != ButtonConfiguration::Style::Plain || config->backgroundColor) {
+        if (displayedStyle() != ButtonConfiguration::Style::Plain || config->backgroundColor) {
             return PointerLiftEffect::effectWithPreview(std::move(preview));
         }
         return PointerEffect::effectWithPreview(std::move(preview));
@@ -1339,7 +1402,7 @@ std::optional<PointerShape> Button::shapeInContainer(const std::shared_ptr<View>
     }
     double radius = -1;
     if (const auto &config = storage_->configuration) {
-        if (config->style != ButtonConfiguration::Style::Plain || config->backgroundColor) {
+        if (displayedStyle() != ButtonConfiguration::Style::Plain || config->backgroundColor) {
             radius = configuredCornerRadius();
         }
     } else if (layer()->cornerRadius() > 0) {

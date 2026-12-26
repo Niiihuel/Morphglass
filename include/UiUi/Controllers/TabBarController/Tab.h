@@ -8,6 +8,7 @@
 #include "UiUi/Images/Image.h"
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,13 @@ class Tab {
 
     void setImage(std::shared_ptr<const Image> image);
 
+    // Shown on the tab's item, as a red disc if it is empty. No value hides it.
+    const std::optional<std::string> &badgeValue() const {
+        return badgeValue_;
+    }
+
+    void setBadgeValue(std::optional<std::string> value);
+
     bool isEnabled() const {
         return enabled_;
     }
@@ -72,6 +80,7 @@ class Tab {
 
     std::string title_;
     std::shared_ptr<const Image> image_;
+    std::optional<std::string> badgeValue_;
     std::string identifier_;
     ViewControllerProvider provider_;
     std::shared_ptr<ViewController> viewController_;

@@ -37,7 +37,7 @@ int main() {
     );
     bar->setBadgeValue(0, "");
     f.advance();
-    require(badge->bounds().size.width < width && badge->text().empty(), "An empty badge is a dot");
+    require(near(badge->bounds().size.width, width) && badge->text().empty(), "An empty badge is a disc");
     bar->setBadgeValue(0, std::nullopt);
     require(!badge->superview() && !bar->items()[0].badgeValue, "Null removes the badge");
     bar->setBadgeValue(1, "1");

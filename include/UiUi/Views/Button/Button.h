@@ -38,6 +38,7 @@ struct ButtonConfiguration {
     // The glass styles lay the content on a glass that follows the touch: Regular or Clear, and with the tint
     // color when prominent.
     enum class Style { Plain, Gray, Tinted, Filled, Glass, ProminentGlass, ClearGlass, ProminentClearGlass };
+    enum class Size { Mini, Small, Medium, Large };
     // A corner radius that rounds the button to half its height.
     static constexpr double capsule = 1e4;
 
@@ -48,6 +49,9 @@ struct ButtonConfiguration {
         configuration.cornerRadius = capsule;
         return configuration;
     }
+
+    // Sets the insets and the font to those of the size.
+    void setButtonSize(Size size);
 
     Style style = Style::Plain;
     std::optional<std::string> title;
@@ -301,6 +305,9 @@ class Button : public Control {
     std::optional<std::string> displayedTitle() const;
 
     std::shared_ptr<const Image> displayedImage() const;
+
+    // The style of the configuration, which must exist, or the one that marks it as selected.
+    ButtonConfiguration::Style displayedStyle() const;
 
     ipr::Color displayedTitleColor() const;
 

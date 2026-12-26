@@ -99,6 +99,8 @@ class CollectionViewListCell : public CollectionViewCell {
     // Sets the layout margins from the list's directional margins.
     void applyListLayoutMargins();
 
+    double slotWidth(const AccessorySlot &slot) const;
+
     // The widths the displayed accessories take on each side, with the spacing between them.
     std::pair<double, double> accessoryWidths() const;
 

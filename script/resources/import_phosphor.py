@@ -5,9 +5,9 @@
 
     import_phosphor.py <checkout of https://github.com/phosphor-icons/core> [--output Resources/Symbols]
 
-Symbols keep the names UiUi asks for (Image::systemNamed). Phosphor's strokes are 12, 16 and 24 units for a
-circle of 208, which at `UNIT` match the light, regular and bold strokes of the platform's symbols; the
-medium and semibold weights lie between its regular and bold outlines.
+Symbols keep the names UiUi asks for (Image::systemNamed), and take the sizes, the strokes and the room around
+them that the platform's have, measured on it. Phosphor's strokes are 12, 16 and 24 units for a circle of 208;
+the weights lie between those outlines, so that a symbol drawn larger or smaller keeps its stroke.
 """
 import argparse
 import bisect
@@ -17,111 +17,132 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-# Font sizes per Phosphor unit: a circle of 208 units is 1.17 font sizes wide.
-UNIT = 1.17 / 208
+# Font sizes per Phosphor unit: a circle of 208 units is as wide as the font's size.
+UNIT = 1 / 208
+# The room beside and above the drawing, in font sizes.
+ROOM = 0.118, 0.078
+DRAWN = {"light": 12, "regular": 16, "bold": 24}
+# The width of each weight's stroke, in units, and what each scale makes of it. Lines of their own are heavier.
+STROKES = {"light": 12, "regular": 16, "medium": 18.9, "semibold": 24, "bold": 27}
+SCALE_STROKES = {"small": 1.12, "medium": 1, "large": 0.92}
+LINE_STROKE = 1.08
+# How far a point can be in another weight of the same outline, in units.
+MOVES = 20
 CAP_CENTER = 0.352
 SCALES = {"small": 0.78, "medium": 1.0, "large": 1.28}
-# Symbol: Phosphor icon, whether it is the filled one, and its size relative to Phosphor's.
+# Lines of two or three corners, for the signs whose strokes show the most.
+CHECKMARK = [((48, 132), (107, 207), (207, 48))]
+CHEVRONS = {
+    "forward": [((85, 46), (171, 128), (85, 210))],
+    "backward": [((171, 46), (85, 128), (171, 210))],
+    "down": [((46, 85), (128, 171), (210, 85))],
+    "up": [((46, 171), (128, 85), (210, 171))],
+    "up.down": [((67, 100), (128, 38), (189, 100)), ((67, 156), (128, 218), (189, 156))],
+}
+XMARK = [((54, 54), (202, 202)), ((54, 202), (202, 54))]
+# A ring, by its center and radius, and a handle that is heavier than it.
+MAGNIFIER = [((110, 110), 72.4), ((161, 161), (214, 214), 1.5)]
+# Symbol: Phosphor icon, or lines of its own, whether it is the filled one or the one style to take, and its size relative to Phosphor's.
 SYMBOLS = {
     "1.circle": ("number-circle-one", False, 1),
     "2.circle": ("number-circle-two", False, 1),
     "archivebox": ("archive", False, 1),
     "arrow.up.and.down.text.horizontal": ("arrows-out-line-vertical", False, 1),
-    "arrow.up.arrow.down": ("arrows-down-up", False, 1),
+    "arrow.up.arrow.down": ("arrows-down-up", False, 1.2),
     "bell.fill": ("bell", True, 1),
-    "bookmark": ("bookmark-simple", False, 1),
+    "bookmark": ("bookmark-simple", False, 1.03),
     "bubble.left": ("chat-circle", False, 1),
     "button.horizontal": ("rectangle", False, 1),
     "chart.bar.fill": ("chart-bar", True, 1),
-    "checkmark": ("check", False, 0.9),
-    "chevron.backward": ("caret-left", False, 1),
-    "chevron.down": ("caret-down", False, 1),
-    "chevron.forward": ("caret-right", False, 1),
-    "chevron.up.chevron.down": ("caret-up-down", False, 1),
+    "checkmark": (CHECKMARK, False, 1),
+    "chevron.backward": (CHEVRONS["backward"], False, 1),
+    "chevron.down": (CHEVRONS["down"], False, 1),
+    "chevron.forward": (CHEVRONS["forward"], False, 1),
+    "chevron.up.chevron.down": (CHEVRONS["up.down"], False, 1),
     "circle": ("circle", False, 1),
     "circle.fill": ("circle", True, 1),
-    "circlebadge.fill": ("circle", True, 0.55),
+    "circlebadge.fill": ("circle", True, 0.765),
     "clock": ("clock", False, 1),
     "decrease.indent": ("text-outdent", False, 1),
     "doc.badge.plus": ("file-plus", False, 1),
-    "doc.on.clipboard": ("clipboard-text", False, 1),
+    "doc.on.clipboard": ("clipboard-text", False, 1.19),
     "arrow.uturn.backward": ("arrow-u-up-left", False, 1),
     "arrow.uturn.forward": ("arrow-u-up-right", False, 1),
-    "doc.on.doc": ("files", False, 1),
+    "doc.on.doc": ("files", False, 1.19),
     "dock.rectangle": ("square-half-bottom", False, 1),
     "drop.halffull": ("drop-half-bottom", False, 1),
-    "ellipsis": ("dots-three-outline", True, 0.72),
+    "ellipsis": ("dots-three", "bold", 1.18),
     "exclamationmark.triangle": ("warning", False, 1),
     "flag": ("flag", False, 1),
-    "folder.badge.plus": ("folder-plus", False, 1),
+    "folder.badge.plus": ("folder-plus", False, 1.09),
     "hand.tap": ("hand-tap", False, 1),
     "heart": ("heart", False, 1),
     "heart.fill": ("heart", True, 1),
-    "house.fill": ("house", True, 1),
+    "house.fill": ("house", True, 1.17),
     "increase.indent": ("text-indent", False, 1),
     "info.circle": ("info", False, 1),
     "keyboard": ("keyboard", False, 1),
     "line.3.horizontal": ("list", False, 1),
-    "list.number": ("list-numbers", False, 1),
-    "list.dash": ("list-dashes", False, 1),
+    "list.number": ("list-numbers", False, 1.04),
+    "list.dash": ("list-dashes", False, 1.04),
     "location.fill": ("navigation-arrow", True, 1),
-    "magnifyingglass": ("magnifying-glass", False, 1),
-    "minus": ("minus", False, 0.9),
+    "magnifyingglass": (MAGNIFIER, False, 1),
+    "minus": ("minus", False, 0.98),
     "minus.circle.fill": ("minus-circle", True, 1),
     "nosign": ("prohibit", False, 1),
     "person.crop.circle": ("user-circle", False, 1),
     "photo": ("image", False, 1),
     "pin": ("push-pin", False, 1),
     "play.fill": ("play", True, 1),
-    "plus": ("plus", False, 0.9),
+    "plus": ("plus", False, 0.895),
     "plus.circle.fill": ("plus-circle", True, 1),
     "plus.square.on.square": ("stack-plus", False, 1),
     "plusminus": ("plus-minus", False, 1),
     "progress.indicator": ("spinner", False, 1),
     "questionmark": ("question-mark", False, 1),
     "rectangle.split.3x1": ("columns", False, 1),
-    "scissors": ("scissors", False, 1),
+    "scissors": ("scissors", False, 1.24),
     "sidebar.left": ("sidebar-simple", False, 1),
     "slider.horizontal.3": ("sliders-horizontal", False, 1),
-    "sparkles": ("sparkle", False, 0.9),
-    "speaker.fill": ("speaker-none", True, 1),
-    "speaker.wave.3.fill": ("speaker-high", True, 1),
-    "square.and.arrow.up": ("export", False, 1),
-    "square.grid.2x2": ("squares-four", False, 1),
+    "sparkles": ("sparkle", False, 1.05),
+    "speaker.fill": ("speaker-none", True, 0.86),
+    "speaker.wave.3.fill": ("speaker-high", True, 1.09),
+    "square.and.arrow.up": ("export", False, 1.11),
+    "square.grid.2x2": ("squares-four", False, 1.07),
     "square.on.square": ("copy", False, 1),
-    "star": ("star", False, 1),
+    "star": ("star", False, 1.02),
     "sun.max.fill": ("sun", True, 1),
     "sun.min": ("sun-dim", False, 1),
-    "switch.2": ("toggle-right", False, 0.87),
+    "switch.2": ("toggle-right", False, 1.02),
     "wifi": ("wifi-high", False, 1),
     "lightbulb": ("lightbulb", False, 1),
     "person.2": ("users", False, 1),
     "tag": ("tag", False, 1),
     "textformat": ("text-aa", False, 1),
-    "trash": ("trash", False, 1),
+    "trash": ("trash", False, 1.07),
     "waveform": ("waveform", False, 1),
     "xmark.circle.fill": ("x-circle", True, 1),
     "character.cursor.ibeam": ("cursor-text", False, 1),
     "square.stack": ("stack", False, 1),
     "calendar": ("calendar-blank", False, 1),
     "tray": ("tray", False, 1),
-    "xmark": ("x", False, 0.9),
-    "mic.fill": ("microphone", True, 1),
-    "star.fill": ("star", True, 1),
+    "xmark": (XMARK, False, 1),
+    "mic.fill": ("microphone", True, 0.92),
+    "star.fill": ("star", True, 1.02),
     "lightbulb.fill": ("lightbulb", True, 1),
     "person.2.fill": ("users", True, 1),
-    "music.note.list": ("playlist", False, 1),
-    "house": ("house", False, 1),
-    "person": ("user", False, 1),
-    "person.fill": ("user", True, 1),
+    "music.note.list": ("playlist", False, 1.09),
+    "house": ("house", False, 1.17),
+    "person": ("user", False, 0.91),
+    "person.fill": ("user", True, 0.91),
     "paintpalette": ("palette", False, 1),
     "eyedropper": ("eyedropper", False, 1),
     "arrow.clockwise": ("arrow-clockwise", False, 1),
-    "folder": ("folder", False, 1),
+    "folder": ("folder", False, 1.09),
     "envelope": ("envelope-simple", False, 1),
     "book": ("book-open", False, 1),
-    "square.and.pencil": ("note-pencil", False, 1),
-    "chevron.up": ("caret-up", False, 1),
+    "square.and.pencil": ("note-pencil", False, 1.1),
+    "chevron.up": (CHEVRONS["up"], False, 1),
     "bold": ("text-b", False, 1),
     "italic": ("text-italic", False, 1),
     "underline": ("text-underline", False, 1),
@@ -138,11 +159,11 @@ SYMBOLS = {
     "text.justify": ("text-align-justify", False, 1),
     "highlighter": ("highlighter", False, 1),
     "printer": ("printer", False, 1),
-    "list.bullet": ("list-bullets", False, 1),
+    "list.bullet": ("list-bullets", False, 1.04),
     "tablecells": ("table", False, 1),
     "gauge": ("gauge", False, 1),
     "link": ("link", False, 1),
-    "pencil": ("pencil-simple", False, 1),
+    "pencil": ("pencil-simple", False, 0.83),
     "questionmark.circle": ("question", False, 1),
     "globe": ("globe", False, 1),
     "paintbrush": ("paint-brush", False, 1),
@@ -154,9 +175,14 @@ SYMBOLS = {
     "camera": ("camera", False, 1),
     "camera.fill": ("camera", True, 1),
     "map": ("map-trifold", False, 1),
-    "lock": ("lock-simple", False, 1),
+    "lock": ("lock-simple", False, 0.82),
     "person.2": ("users", False, 1),
     "hand.draw": ("hand-swipe-right", False, 1),
+    "books.vertical": ("books", False, 1.17),
+    "dot.radiowaves.left.and.right": ("broadcast", False, 1.17),
+    "mic": ("microphone", False, 0.92),
+    "photo.fill": ("image", True, 1.09),
+    "pin.fill": ("push-pin", True, 1),
 }
 
 
@@ -287,9 +313,91 @@ def bounds(path):
     return min(xs), min(ys), max(xs), max(ys)
 
 
+def line(corners, width):
+    """The outline of a line of two or three corners, with round ends, and round outside the middle one. A number
+    at its end makes it heavier, or is the radius of a ring after its center."""
+    if len(corners) == 2 and not isinstance(corners[1], tuple):
+        return ring(*corners, width)
+    if not isinstance(corners[-1], tuple):
+        corners, width = corners[:-1], width * corners[-1]
+    half = width / 2
+
+    def normal(p, q):
+        length = math.dist(p, q)
+        return (q[1] - p[1]) / length * half, (p[0] - q[0]) / length * half
+
+    if len(corners) == 3:
+        a, b, c = corners
+        if (b[0] - a[0]) * (c[1] - b[1]) > (b[1] - a[1]) * (c[0] - b[0]):
+            a, c = c, a
+        (ux, uy), (vx, vy) = normal(a, b), normal(b, c)
+        # Where the inner sides meet.
+        scale = half * half * 2 / ((ux + vx) ** 2 + (uy + vy) ** 2)
+        middle = [("L", (b[0] + (ux + vx) * scale, b[1] + (uy + vy) * scale))]
+        corner = [("L", (b[0] - vx, b[1] - vy)), ("A", (b[0] - ux, b[1] - uy))]
+    else:
+        a, c = corners
+        ux, uy = vx, vy = normal(a, c)
+        middle = corner = []
+    path = [
+        ("M", (a[0] + ux, a[1] + uy)), *middle, ("L", (c[0] + vx, c[1] + vy)), ("A", (c[0] - vx, c[1] - vy)),
+        *corner, ("L", (a[0] - ux, a[1] - uy)), ("A", (a[0] + ux, a[1] + uy)), ("Z", ()),
+    ]
+    result = []
+    x = y = 0
+    for command, values in path:
+        if command == "A":
+            result += [("C", curve) for curve in arc_to_cubics(x, y, half, half, 0, False, True, *values)]
+        else:
+            result.append((command, values))
+        if values:
+            x, y = values
+    return result
+
+
+def ring(center, radius, width):
+    x, y = center
+    result = []
+    for r, sweep in ((radius + width / 2, True), (radius - width / 2, False)):
+        result.append(("M", (x - r, y)))
+        for start, end in ((x - r, x + r), (x + r, x - r)):
+            result += [("C", curve) for curve in arc_to_cubics(start, y, r, r, 0, False, sweep, end, y)]
+        result.append(("Z", ()))
+    return result
+
+
+def subpaths(path):
+    result = []
+    for command in path:
+        if command[0] == "M":
+            result.append([])
+        result[-1].append(command)
+    return result
+
+
 def between(light, bold, amount):
     """The outline between two of the same structure, or None."""
-    if [command for command, _ in light] != [command for command, _ in bold]:
+    # Two weights can have the same parts in another order.
+    parts = subpaths(bold)
+    ordered = []
+    for part in subpaths(light):
+        left, top, right, bottom = bounds(part)
+
+        def distance(other):
+            box = bounds(other)
+            return math.dist((left + right, top + bottom), (box[0] + box[2], box[1] + box[3]))
+
+        same = [other for other in parts if [command for command, _ in other] == [command for command, _ in part]]
+        if not same:
+            return None
+        nearest = min(same, key=distance)
+        parts.remove(nearest)
+        ordered += nearest
+    if parts:
+        return None
+    bold = ordered
+    # Nor do their outlines have to begin at the same corner.
+    if any(abs(a - b) > MOVES for (_, first), (_, second) in zip(light, bold) for a, b in zip(first, second)):
         return None
     return [
         (command, tuple(a + (b - a) * amount for a, b in zip(first, second)))
@@ -300,23 +408,24 @@ def between(light, bold, amount):
 def variant(path, weight, scale, size):
     left, top, right, bottom = bounds(path)
     unit = UNIT * size * SCALES[scale]
+    room_x, room_y = (value * SCALES[scale] for value in ROOM)
     number = lambda value: f"{round(value, 4) + 0:g}"
     # The archive's y points up from the outline's bottom-left corner.
     data = " ".join(
         command + " ".join(
-            number((value - left) * unit if index % 2 == 0 else (bottom - value) * unit)
+            number((value - left) * unit + room_x if index % 2 == 0 else (bottom - value) * unit + room_y)
             for index, value in enumerate(values)
         )
         for command, values in path
     )
-    width, height = round((right - left) * unit, 4), round((bottom - top) * unit, 4)
+    width, height = round((right - left) * unit + 2 * room_x, 4), round((bottom - top) * unit + 2 * room_y, 4)
     return {
         "weight": weight,
         "scale": scale,
         "contentSize": [width, height],
         "alignmentRect": [0, 0, width, height],
         # Icons are centered on the capitals beside them.
-        "baselineOffset": round((bottom - 128) * unit - CAP_CENTER, 4),
+        "baselineOffset": round((bottom - 128) * unit + room_y - CAP_CENTER, 4),
         "layers": [{"path": data, "operation": "fill", "fillRule": "nonZero"}],
     }
 
@@ -333,22 +442,36 @@ def main():
         text = (arguments.checkout / "assets" / style / f"{icon}{suffix}.svg").read_text()
         return [command for data in re.findall(r'<path d="([^"]+)"', text) for command in parse(data)]
 
-    uneven = []
+    uneven = set()
     for name, (icon, filled, size) in SYMBOLS.items():
         if filled:
-            weights = {"regular": outline(icon, "fill")}
-        else:
-            regular, bold = outline(icon, "regular"), outline(icon, "bold")
-            weights = {"light": outline(icon, "light"), "regular": regular}
-            weights["medium"] = between(regular, bold, 0.35) or regular
-            weights["semibold"] = between(regular, bold, 0.75) or bold
-            weights["bold"] = bold
-            if weights["medium"] is regular:
-                uneven.append(name)
+            drawn = {"regular": outline(icon, "fill" if filled is True else filled)}
+        elif isinstance(icon, str):
+            drawn = {style: outline(icon, style) for style in DRAWN}
+
+        def weighted(weight, scale):
+            if filled:
+                return drawn["regular"]
+            width = STROKES[weight] * SCALE_STROKES[scale] / size
+            if not isinstance(icon, str):
+                return [command for corners in icon for command in line(corners, width * LINE_STROKE)]
+            width = min(max(width, DRAWN["light"]), DRAWN["bold"])
+            lower, upper = ("light", "regular") if width < DRAWN["regular"] else ("regular", "bold")
+            amount = (width - DRAWN[lower]) / (DRAWN[upper] - DRAWN[lower])
+            path = between(drawn[lower], drawn[upper], amount)
+            if not path:
+                uneven.add(name)
+                path = drawn[min(DRAWN, key=lambda style: abs(DRAWN[style] - width))]
+            return path
+
         symbol = {
             "name": name,
-            "source": f"Phosphor Icons, {icon}",
-            "variants": [variant(path, weight, scale, size) for weight, path in weights.items() for scale in SCALES],
+            "source": f"Phosphor Icons, {icon}" if isinstance(icon, str) else "UIKit",
+            "variants": [
+                variant(weighted(weight, scale), weight, scale, size)
+                for weight in (["regular"] if filled else STROKES)
+                for scale in SCALES
+            ],
         }
         (arguments.output / f"{name}.json").write_text(json.dumps(symbol, separators=(",", ":")) + "\n")
     # The bundle only has what its catalog names.
@@ -357,7 +480,7 @@ def main():
     for name in sorted(set(SYMBOLS) - set(catalog["symbols"])):
         bisect.insort(catalog["symbols"], name)
     path.write_text(json.dumps(catalog, indent=2) + "\n")
-    print(f"{len(SYMBOLS)} symbols; {len(uneven)} without intermediate weights: {', '.join(uneven)}")
+    print(f"{len(SYMBOLS)} symbols; {len(uneven)} without intermediate weights: {', '.join(sorted(uneven))}")
 
 
 if __name__ == "__main__":

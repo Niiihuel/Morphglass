@@ -33,12 +33,13 @@ void validateSegment(const Segment &segment) {
     }
 }
 
-double naturalWidth(const Segment &segment) {
+double naturalWidth(const Segment &segment, bool overGlass) {
     // Natural width is content plus 9 pt padding on each side, and at least twice the corner radius.
-    const double content = segment.image ? segment.image->size().width
-                           : segment.title.empty()
-                               ? 0
-                               : std::ceil(detail::segmentedControl::titleSize(segment.title).width);
+    const double content =
+        segment.image ? segment.image->size().width
+        : segment.title.empty()
+            ? 0
+            : std::ceil(detail::segmentedControl::titleSize(segment.title, overGlass).width);
     return std::max(32.0, content + 18);
 }
 
@@ -56,10 +57,22 @@ constexpr double mostlyInsideMargin = 70;
 constexpr SpringTolerance indicatorTolerance{0.001, 0.001};
 } // namespace
 
+namespace {
+constexpr double defaultIndicatorInset = 2;
+constexpr double glassIndicatorInset = 4;
+} // namespace
+
 struct SegmentedControl::Storage {
     std::vector<Segment> segments_;
     // Physical frames in control-local coordinates, indexed by logical segment.
     std::vector<ipr::Rect> frames_;
+    // Whether the background is the glass of a bar.
+    bool overGlass_ = false;
+
+    double indicatorInset() const {
+        return overGlass_ ? glassIndicatorInset : defaultIndicatorInset;
+    }
+
     std::shared_ptr<View> background_;
     std::shared_ptr<View> wrapper_;
     std::shared_ptr<detail::segmentedControl::ContentView> content_;
@@ -136,7 +149,6 @@ SegmentedControl::SegmentedControl() : storage_(std::make_unique<Storage>()) {
 }
 
 namespace {
-constexpr double selectionIndicatorInset = 2;
 constexpr double dividerWidth = 0;
 constexpr const char *segmentIdentifierPrefix = "uiui.segmentedControl.segment.";
 
@@ -264,10 +276,10 @@ std::optional<PointerStyle> SegmentedControl::pointerInteractionStyleForRegion(
     const auto rect = bounds();
     // The control's corner radius (half its height, as the control draws it), less the indicator's inset for
     // the selected segment.
-    const double cornerRadius = rect.size.height * 0.5 - (selected ? selectionIndicatorInset : 0);
+    const double cornerRadius = rect.size.height * 0.5 - (selected ? s.indicatorInset() : 0);
     auto frame = s.frames_[index];
     if (selected) {
-        const auto inset = insetRect(frame, selectionIndicatorInset, selectionIndicatorInset);
+        const auto inset = insetRect(frame, s.indicatorInset(), s.indicatorInset());
         auto container = superview();
         if (container && container->clipsToBounds() && container->superview()) {
             container = container->superview();
@@ -302,17 +314,17 @@ std::optional<PointerStyle> SegmentedControl::pointerInteractionStyleForRegion(
     }
     double dx = 0;
     if (position == 3) {
-        dx = selectionIndicatorInset;
+        dx = s.indicatorInset();
     } else if (position == 2) {
         frame.origin.x -= dividerWidth;
-        frame.size.width -= selectionIndicatorInset - dividerWidth;
+        frame.size.width -= s.indicatorInset() - dividerWidth;
     } else if (position == 0) {
-        frame.origin.x += selectionIndicatorInset;
-        frame.size.width -= selectionIndicatorInset - dividerWidth;
+        frame.origin.x += s.indicatorInset();
+        frame.size.width -= s.indicatorInset() - dividerWidth;
     } else {
         dx = -dividerWidth;
     }
-    const auto adjusted = insetRect(frame, dx, selectionIndicatorInset);
+    const auto adjusted = insetRect(frame, dx, s.indicatorInset());
     TargetedPreview preview(segment);
     const auto container = preview.container();
     if (!container) {
@@ -352,10 +364,17 @@ void SegmentedControl::ensureSubviews() {
     s.lens_->setWarpsContentBelow(true);
     s.lens_->setHidden(true);
     s.wrapper_->addSubview(s.lens_);
-    s.content_->setSegments({});
+    s.content_->setSegments({}, s.overGlass_);
     s.lens_->setLiftedContent(s.content_->contentSource());
     s.lens_->setContentCutoutContainer(s.content_->layer());
     updateSegments();
+}
+
+void SegmentedControl::joinGlass() {
+    storage_->overGlass_ = true;
+    ensureSubviews();
+    storage_->background_->setBackgroundColor(Color::clear());
+    storage_->lens_->setRestingBackgroundColor(std::nullopt);
 }
 
 std::vector<Segment> SegmentedControl::segments() const {
@@ -447,7 +466,7 @@ void SegmentedControl::updateSegments() {
     s.hoveredSegment_.reset();
     s.animatingHoverOut_ = false;
     s.lensAnimating_ = false;
-    s.content_->setSegments(s.segments_);
+    s.content_->setSegments(s.segments_, s.overGlass_);
     const auto &views = s.content_->segmentViews();
     for (size_t index = 0; index < views.size(); ++index) {
         views[index]->setMomentary(s.momentary_);
@@ -560,12 +579,13 @@ ipr::Size SegmentedControl::sizeThatFits(ipr::Size) const {
     double widest = 0;
     for (const auto &segment : s.segments_) {
         if (segment.width == 0) {
-            widest = std::max(widest, naturalWidth(segment));
+            widest = std::max(widest, naturalWidth(segment, s.overGlass_));
         }
     }
     double width = 0;
     for (const auto &segment : s.segments_) {
-        width += segment.width > 0 ? segment.width : (s.byContent_ ? naturalWidth(segment) : widest);
+        width +=
+            segment.width > 0 ? segment.width : (s.byContent_ ? naturalWidth(segment, s.overGlass_) : widest);
     }
     return {width, 32};
 }
@@ -595,7 +615,7 @@ void SegmentedControl::layoutSubviews() {
             remaining -= segment.width;
         } else {
             automatic += 1;
-            idealSum += naturalWidth(segment);
+            idealSum += naturalWidth(segment, s.overGlass_);
         }
     }
     remaining = std::max(0.0, remaining);
@@ -612,7 +632,7 @@ void SegmentedControl::layoutSubviews() {
         if (segment.width > 0) {
             widths[position] = segment.width;
         } else if (s.byContent_) {
-            const double width = ratio * naturalWidth(segment);
+            const double width = ratio * naturalWidth(segment, s.overGlass_);
             widths[position] = last ? std::ceil(width) : std::floor(width);
         } else {
             widths[position] = last ? std::ceil(equal + carry) : std::floor(equal + carry);
@@ -830,9 +850,12 @@ void SegmentedControl::updateSelectionToSegment(
             x = dragged;
         }
     }
-    // Resting indicator bounds are the segment inset by 2 pt on each edge; lifting outsets them by
-    // 12 pt horizontally and 8 pt vertically.
-    const ipr::Size resting{std::max(0.0, frame.size.width - 4), std::max(0.0, frame.size.height - 4)};
+    // Resting indicator bounds are the segment inset by 2 pt on each edge, or 4 pt over glass; lifting
+    // outsets them by 12 pt horizontally and 8 pt vertically.
+    const double inset = 2 * s.indicatorInset();
+    const ipr::Size resting{
+        std::max(0.0, frame.size.width - inset), std::max(0.0, frame.size.height - inset)
+    };
     const ipr::Size lifted{resting.width + 24, resting.height + 16};
     std::weak_ptr<SegmentedControl> weak = std::static_pointer_cast<SegmentedControl>(shared_from_this());
     const auto alongside = [weak](ipr::Size size, bool smoothDraggedWidth = false) {

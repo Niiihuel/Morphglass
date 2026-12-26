@@ -362,6 +362,9 @@ class ViewController : public Responder {
 
     void updateHierarchyAppearance(bool visible);
 
+    // Its title and look for whether the controller edits.
+    void updateEditButtonItem();
+
     // Makes a change that may alter the preferred content size, along with what presents this controller or
     // the one it is in.
     void changePreferredContentSize(const std::function<void()> &change);

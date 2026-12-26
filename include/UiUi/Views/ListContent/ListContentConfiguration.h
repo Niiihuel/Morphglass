@@ -96,6 +96,8 @@ class ListContentConfiguration final : public ContentConfiguration {
     double textToSecondaryTextVerticalPadding = 4;
     double textToSecondaryTextHorizontalPadding = 8;
     bool prefersSideBySideTextAndSecondaryText = false;
+    // The width of a column at whose end the text is, on one line, with the secondary text after it.
+    std::optional<double> textColumnWidth;
     // Everything in white, on a strong color. `updated` sets it.
     bool isEmphasized = false;
 

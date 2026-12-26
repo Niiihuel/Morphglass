@@ -39,9 +39,18 @@ ListContentConfiguration TableViewCell::defaultContentConfiguration() const {
             content.textProperties.color = Color::tintColor();
             content.secondaryTextProperties.font = Font::preferredFont(FontTextStyle::Footnote);
             content.secondaryTextProperties.color = Color::label();
+            content.textProperties.numberOfLines = 1;
+            content.prefersSideBySideTextAndSecondaryText = false;
+            content.textColumnWidth = 91;
+            content.textToSecondaryTextHorizontalPadding = 6;
             break;
         case TableViewCellStyle::Subtitle:
             take(ListContentConfiguration::subtitleCell());
+            if (traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac) {
+                content.directionalLayoutMargins.top = 9;
+                content.directionalLayoutMargins.bottom = 11;
+                content.textToSecondaryTextVerticalPadding = 8.0 / 3;
+            }
             break;
     }
     return content;

@@ -159,7 +159,7 @@ void AccessoryView::updateImage() {
     setNeedsLayout();
 }
 
-double AccessoryView::slotWidth(bool sidebar) const {
+double AccessoryView::slotWidth(bool sidebar, bool table) const {
     // Resolve accessory slot width from reserved width, disclosure glyph size, intrinsic item width,
     // or the scaled standard slot width of 24 pt (28 pt in sidebars).
     const double item = sizeThatFits({0, 0}).width;
@@ -171,15 +171,17 @@ double AccessoryView::slotWidth(bool sidebar) const {
         case Kind::OutlineDisclosure:
         case Kind::PopUpMenu: {
             const auto size = sizeThatFits({0, 0});
-            return std::max(size.width, size.height);
+            return table ? size.width : std::max(size.width, size.height);
         }
         case Kind::Label:
         case Kind::CustomView:
             return item;
-        default:
-            return std::max(
-                item, FontMetrics::defaultMetrics().scaledValue(sidebar ? 28 : 24, traitCollection())
-            );
+        default: {
+            const double standard =
+                FontMetrics::defaultMetrics().scaledValue(sidebar ? 28 : 24, traitCollection());
+            // In a table only the reorder control takes more.
+            return table && accessory_.kind() != Kind::Reorder ? standard : std::max(item, standard);
+        }
     }
 }
 

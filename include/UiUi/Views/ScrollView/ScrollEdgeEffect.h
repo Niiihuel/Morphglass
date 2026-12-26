@@ -10,7 +10,8 @@ class ScrollView;
 
 // Visual style of the edge effect covering content scrolled under a bar.
 enum class ScrollEdgeEffectStyle {
-    // The system chooses: a thin film under a bar with a title, else a blur under the status bar.
+    // The system chooses: a thin film under a bar with a title, else a blur under the status bar, and nothing
+    // at the bottom.
     Automatic,
     // A soft fade into the background.
     Soft,

@@ -643,14 +643,21 @@ std::shared_ptr<TransitionCoordinator> ViewController::transitionCoordinator() c
 
 void ViewController::setEditing(bool editing, bool) {
     editing_ = editing;
+    updateEditButtonItem();
+}
+
+void ViewController::updateEditButtonItem() {
     if (editButtonItem_) {
-        editButtonItem_->setTitle(editing ? "Done" : "Edit");
+        editButtonItem_->setTitle(editing_ ? "Done" : "Edit");
+        editButtonItem_->setImage(editing_ ? Image::systemNamed("checkmark") : nullptr);
+        editButtonItem_->setProminent(editing_);
     }
 }
 
 std::shared_ptr<BarButtonItem> ViewController::editButtonItem() {
     if (!editButtonItem_) {
-        editButtonItem_ = std::make_shared<BarButtonItem>(editing_ ? "Done" : "Edit");
+        editButtonItem_ = std::make_shared<BarButtonItem>();
+        updateEditButtonItem();
         editButtonItem_->setAction([weak = weak_from_this()] {
             if (const auto self = std::static_pointer_cast<ViewController>(weak.lock())) {
                 self->setEditing(!self->isEditing(), true);

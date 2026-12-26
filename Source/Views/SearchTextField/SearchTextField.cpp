@@ -6,29 +6,39 @@
 #include "UiUi/Views/SearchTextField/SearchTextField.h"
 #include "UiUi/Views/ImageView/ImageView.h"
 #include "UiUi/Views/Label/Label.h"
+#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "UiUi/VisualEffects/GlassEffect.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
 namespace uiui {
 namespace {
-constexpr double iconSide = 20;
-constexpr double iconGap = 6;
-constexpr double tokenHeight = 26;
-constexpr double tokenPadding = 8;
+constexpr double fieldHeight = 44;
+// The room within the capsule, to the magnifying glass and to the clear button.
+constexpr double leadingInset = 12;
+constexpr double trailingInset = 10;
+constexpr double fontSize = 17;
+constexpr double iconWidth = 20;
+constexpr double iconGap = 7;
+constexpr double tokenHeight = 24;
+constexpr double tokenRadius = 4;
+constexpr double tokenPadding = 4;
 constexpr double tokenGap = 4;
-constexpr double tokenIconSide = 14;
+constexpr double tokenIconSide = 15;
 
 class TokenView final : public Control {
     public:
     explicit TokenView(const SearchToken &token) {
-        layer()->setCornerRadius(tokenHeight / 2);
+        layer()->setCornerRadius(tokenRadius);
         layer()->setCornerCurve(ipr::CornerCurve::Continuous);
         label_ = std::make_shared<Label>();
         label_->setText(token.text);
-        label_->setFont(Font::systemFont(15));
+        label_->setFont(Font::systemFont(fontSize));
+        label_->setTextColor(Color::white());
         icon_ = std::make_shared<ImageView>(token.icon);
         icon_->setContentGravity(ipr::ContentGravity::ResizeAspect);
+        icon_->setTintColor(Color::white());
         hasIcon_ = token.icon != nullptr;
     }
 
@@ -41,11 +51,7 @@ class TokenView final : public Control {
     }
 
     void show(bool chosen, const std::optional<Color> &color) {
-        const auto tint = color.value_or(tintColor());
-        setBackgroundColor(chosen ? tint : tint.withAlphaComponent(0.18f));
-        const auto text = chosen ? Color::white() : Color::label();
-        label_->setTextColor(text);
-        icon_->setTintColor(text);
+        setBackgroundColor(chosen ? tintColor() : color.value_or(Color::systemGray()));
     }
 
     ipr::Size sizeThatFits(ipr::Size) const override {
@@ -83,11 +89,18 @@ class TokenView final : public Control {
 class SearchTextField::LeadingView final : public View {
     public:
     void install() {
-        icon_ = std::make_shared<ImageView>(Image::systemNamed("magnifyingglass"));
-        icon_->setContentGravity(ipr::ContentGravity::ResizeAspect);
-        icon_->setTintColor(Color::secondaryLabel());
+        icon_ = std::make_shared<ImageView>();
+        setWeight(ImageSymbolWeight::Regular);
+        icon_->setContentGravity(ipr::ContentGravity::Center);
+        icon_->setTintColor(Color::label());
         icon_->setUserInteractionEnabled(false);
         addSubview(icon_);
+    }
+
+    void setWeight(ImageSymbolWeight weight) {
+        icon_->setImage(
+            Image::systemNamed("magnifyingglass", ImageSymbolConfiguration::withPointSize(fontSize, weight))
+        );
     }
 
     void setTokens(const std::vector<SearchToken> &tokens, std::function<void(size_t)> choose) {
@@ -121,11 +134,11 @@ class SearchTextField::LeadingView final : public View {
     }
 
     ipr::Size sizeThatFits(ipr::Size) const override {
-        double width = iconSide + iconGap;
+        double width = iconWidth + iconGap;
         for (const auto &view : views_) {
             width += view->sizeThatFits({}).width + tokenGap;
         }
-        return {width, std::max(iconSide, tokenHeight)};
+        return {width, tokenHeight};
     }
 
     protected:
@@ -137,8 +150,9 @@ class SearchTextField::LeadingView final : public View {
         const auto place = [&](View &view, double x, double width, double height) {
             view.setFrame({reversed ? size.width - x - width : x, (size.height - height) / 2, width, height});
         };
-        place(*icon_, 0, iconSide, iconSide);
-        double x = iconSide + iconGap;
+        const auto image = icon_->sizeThatFits({});
+        place(*icon_, 0, image.width, image.height);
+        double x = iconWidth + iconGap;
         for (const auto &view : views_) {
             const double width = view->sizeThatFits({}).width;
             place(*view, x, width, tokenHeight);
@@ -156,6 +170,46 @@ SearchTextField::SearchTextField() : leading_(std::make_shared<LeadingView>()) {
     setPlaceholder("Search");
     setClearButtonMode(TextFieldViewMode::WhileEditing);
     setLeftView(leading_, TextFieldViewMode::Always);
+    setContentInsets(leadingInset, trailingInset);
+    setBorderStyle(TextFieldBorderStyle::RoundedRect);
+}
+
+void SearchTextField::joinBar() {
+    setBorderStyle(TextFieldBorderStyle::None);
+    setFont(Font::systemFont(fontSize, FontWeight::Medium));
+    setPlaceholderColor(Color::secondaryLabel());
+    setClearButtonColor(Color::label());
+    leading_->setWeight(ImageSymbolWeight::Medium);
+}
+
+bool SearchTextField::hasGlass() const {
+    return borderStyle() == TextFieldBorderStyle::RoundedRect &&
+           traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac;
+}
+
+bool SearchTextField::drawsBorder() const {
+    return TextField::drawsBorder() && !hasGlass();
+}
+
+ipr::Size SearchTextField::sizeThatFits(ipr::Size size) const {
+    const auto fitted = TextField::sizeThatFits(size);
+    return {fitted.width, hasGlass() ? fieldHeight : fitted.height};
+}
+
+void SearchTextField::layoutSubviews() {
+    TextField::layoutSubviews();
+    const bool glass = hasGlass();
+    if (glass && !glass_) {
+        glass_ = std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
+        glass_->setUserInteractionEnabled(false);
+        insertSubview(glass_, 0);
+    }
+    if (glass_) {
+        const auto size = bounds().size;
+        glass_->setHidden(!glass);
+        glass_->setContinuousCornerRadius(size.height / 2);
+        glass_->setFrame({0, 0, size.width, size.height});
+    }
 }
 
 SearchTextField::~SearchTextField() = default;

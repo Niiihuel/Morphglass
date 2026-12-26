@@ -7,7 +7,9 @@
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Views/CollectionViewList/Internal/SwipeActionController/SwipeActionController.h"
 #include "Source/Views/ScrollView/Internal/Autoscroll.h"
+#include "Source/Views/CollectionViewList/Internal/ListLayoutSection.h"
 #include "Source/Views/TableView/Internal/IndexView.h"
+#include "UiUi/Application/WindowScene.h"
 #include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
 #include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
 #include <algorithm>
@@ -76,7 +78,11 @@ class TableLayout final : public CollectionViewCompositionalLayout {
     explicit TableLayout(std::shared_ptr<TableView *> table = std::make_shared<TableView *>(nullptr))
         : CollectionViewCompositionalLayout(
               [table](size_t section, const CollectionLayoutEnvironment &environment) {
-                  return CollectionLayoutSection::list((*table)->listConfiguration(section), environment);
+                  // The Mac's rows are those of its lists.
+                  const bool mac = environment.traitCollection.userInterfaceIdiom == UserInterfaceIdiom::Mac;
+                  return detail::list::ListLayoutSection::make(
+                      (*table)->listConfiguration(section), environment, !mac
+                  );
               }
           ),
           table_(std::move(table)) {}
@@ -661,6 +667,14 @@ void TableView::selectRowAtIndexPath(
     selectItemAtIndexPath(indexPath, animated, collectionPosition(position));
 }
 
+bool TableView::contentTakesTouch(ipr::Point point) const {
+    return isEditing() && std::ranges::any_of(visibleCells(), [&](const auto &cell) {
+               const auto row = std::dynamic_pointer_cast<CollectionViewListCell>(cell);
+               const auto inside = row ? convertPointToView(point, row) : std::nullopt;
+               return inside && row->reorderControlContains(*inside);
+           });
+}
+
 void TableView::setEditing(bool editing, bool animated) {
     if (editing == isEditing()) {
         // A row that shows its actions counts as being edited.
@@ -687,10 +701,7 @@ void TableView::setEditing(bool editing, bool animated) {
             const auto table = weak.lock();
             const auto gesture = weakGesture.lock();
             const auto point = table && gesture ? gesture->locationInView(table) : std::nullopt;
-            const auto indexPath = point ? table->indexPathForItemAtPoint(*point) : std::nullopt;
-            const auto cell = indexPath ? table->cellForRowAtIndexPath(*indexPath) : nullptr;
-            const auto inside = cell ? gesture->locationInView(cell) : std::nullopt;
-            return inside && cell->reorderControlContains(*inside);
+            return point && table->contentTakesTouch(*point);
         });
         addGestureRecognizer(reorder_);
     }
@@ -705,7 +716,7 @@ void TableView::setEditing(bool editing, bool animated) {
         layoutIfNeeded();
     };
     if (animated) {
-        View::animateSpring(0.4, 0, 0, 0, {}, change);
+        View::animateSpring(0.3, 0, 0, 0, {}, change);
     } else {
         change();
     }
@@ -866,15 +877,19 @@ void TableView::layoutSubviews() {
     // The index stays beside the visible rows while they scroll.
     const auto visible = bounds();
     const auto inset = adjustedContentInset();
-    const double room = std::max(0.0, visible.size.height - inset.top_ - inset.bottom_ - 16);
-    const auto size = index_->sizeThatFits({visible.size.width, room});
     const auto safe = safeAreaInsets();
+    // It keeps away from the round corners of the screen.
+    const auto scene = window() ? window()->windowScene() : nullptr;
+    const double bottom =
+        std::max(inset.bottom_, scene && safe.bottom > 0 ? scene->displayCornerRadius() : 0);
+    const double room = std::max(0.0, visible.size.height - inset.top_ - bottom);
+    const auto size = index_->sizeThatFits({visible.size.width, room});
     const bool reversed =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     const double x = reversed ? safe.left : visible.size.width - safe.right - size.width;
     index_->setFrame(
         {visible.origin.x + x,
-         visible.origin.y + inset.top_ + 8 + (room - size.height) / 2,
+         visible.origin.y + inset.top_ + (room - size.height) / 2,
          size.width,
          size.height}
     );

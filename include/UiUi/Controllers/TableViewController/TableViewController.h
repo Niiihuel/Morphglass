@@ -42,6 +42,9 @@ class TableViewController : public ViewController, public TableViewDataSource, p
 
     void viewWillAppear(bool animated) override;
 
+    // Flashes the scroll indicators.
+    void viewDidAppear(bool animated) override;
+
     private:
     TableViewStyle style_;
     bool clearsSelectionOnViewWillAppear_ = true;

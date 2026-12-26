@@ -86,12 +86,17 @@ class TabBarController::Sidebar final : public View {
             if (tab->isHidden()) {
                 continue;
             }
-            OutlineNode node{.title = tab->title(), .image = tab->image()};
+            const auto nodeOf = [](const Tab &shown) {
+                return OutlineNode{
+                    .title = shown.title(), .image = shown.image(), .badge = shown.badgeValue().value_or("")
+                };
+            };
+            auto node = nodeOf(*tab);
             Entry entry{tab, {}};
             if (const auto group = std::dynamic_pointer_cast<TabGroup>(tab)) {
                 for (const auto &child : group->children()) {
                     if (!child->isHidden()) {
-                        node.children.push_back({.title = child->title(), .image = child->image()});
+                        node.children.push_back(nodeOf(*child));
                         entry.children.push_back(child);
                     }
                 }
@@ -321,14 +326,25 @@ void TabBarController::updateItems() {
         item.content = draw(false);
         item.selectedContent = draw(true);
         item.enabled = tab->isEnabled();
+        item.badgeValue = tab->badgeValue();
         if (tab->image()) {
             item.minimizedContent = detail::tabItemContent(tab->image(), {}, true, scale);
             item.largeContentImage = tab->image();
+            item.imageWidth = detail::tabItemImageWidth(tab->image(), scale);
         }
         items.push_back(std::move(item));
     }
     bar_->setItems(std::move(items));
     updateBarSelection();
+}
+
+void TabBarController::badgeChanged(const Tab &tab) {
+    const auto visible = visibleTabs();
+    const auto found = std::ranges::find_if(visible, [&](const auto &other) { return other.get() == &tab; });
+    if (bar_ && found != visible.end()) {
+        bar_->setBadgeValue(static_cast<size_t>(found - visible.begin()), tab.badgeValue());
+    }
+    updateSidebar();
 }
 
 void TabBarController::updateBarSelection() {

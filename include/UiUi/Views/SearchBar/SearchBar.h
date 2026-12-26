@@ -27,6 +27,8 @@ class SearchBarDelegate {
 
     virtual void searchBarCancelButtonClicked(SearchBar &) {}
 
+    virtual void searchBarBookmarkButtonClicked(SearchBar &) {}
+
     virtual void searchBarSelectedScopeButtonIndexDidChange(SearchBar &, size_t) {}
 };
 
@@ -63,8 +65,16 @@ class SearchBar : public View {
         field_->setPlaceholder(std::move(placeholder));
     }
 
+    // It is enabled while the text is edited.
     bool showsCancelButton() const;
     void setShowsCancelButton(bool shows, bool animated = false);
+
+    // A book in the field, which gives way to the clear button.
+    bool showsBookmarkButton() const {
+        return field_->rightView() != nullptr;
+    }
+
+    void setShowsBookmarkButton(bool shows);
 
     bool showsScopeBar() const {
         return showsScopeBar_;
@@ -80,7 +90,6 @@ class SearchBar : public View {
     size_t selectedScopeButtonIndex() const;
     void setSelectedScopeButtonIndex(size_t index, bool animated = false);
 
-    std::shared_ptr<View> hitTest(ipr::Point point) override;
     ipr::Size sizeThatFits(ipr::Size size) const override;
 
     protected:
@@ -89,13 +98,23 @@ class SearchBar : public View {
     private:
     friend class SearchController;
     void installActions();
+
+    // For a bar in another one, which has the margins: the field fills it, and it can always be left.
+    void embed();
+
+    double scopeRoom() const;
+
+    void updateCancelButton();
+
     std::weak_ptr<SearchBarDelegate> delegate_;
     std::shared_ptr<SearchTextField> field_;
     std::shared_ptr<VisualEffectView> background_;
     std::shared_ptr<Button> cancel_;
+    std::shared_ptr<VisualEffectView> scopeGlass_;
     std::shared_ptr<SegmentedControl> scope_;
     std::vector<std::string> titles_;
     bool showsCancelButton_ = false;
     bool showsScopeBar_ = false;
+    bool embedded_ = false;
 };
 } // namespace uiui

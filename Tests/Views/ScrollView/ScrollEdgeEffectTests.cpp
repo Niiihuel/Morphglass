@@ -58,6 +58,7 @@ struct Fixture : ComponentScene {
     Fixture() {
         scrollView->setFrame({0, 0, 400, 800});
         scrollView->setContentSize({400, 2000});
+        scrollView->bottomEdgeEffect().setStyle(ScrollEdgeEffectStyle::Soft);
         root->view()->addSubview(scrollView);
         // Room around the button, which is not seen.
         container->setFrame({0, 600, 400, 200});
@@ -150,6 +151,10 @@ void theBarsCoverTheirEdge() {
     const auto tabs = std::make_shared<TabBarController>();
     tabs->setTabs({std::make_shared<Tab>("One", nullptr, "one", [&](Tab &) { return navigation; })});
     f.window->setRootViewController(tabs);
+    f.advance();
+    f.advance();
+    require(bottomAlpha(*scrollView) < 0.01, "the glass of the tab bar is enough");
+    scrollView->bottomEdgeEffect().setStyle(ScrollEdgeEffectStyle::Soft);
     f.advance();
     f.advance();
     require(bottomAlpha(*scrollView) > 0.99, "the content fades under the tab bar");

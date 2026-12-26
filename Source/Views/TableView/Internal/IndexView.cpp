@@ -14,7 +14,7 @@ namespace uiui::detail::tableView {
 namespace {
 constexpr double titleSize = 11;
 constexpr double lineHeight = 14;
-constexpr double width = 16;
+constexpr double width = 15;
 } // namespace
 
 void IndexView::setTitles(std::vector<std::string> titles) {

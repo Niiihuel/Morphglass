@@ -36,7 +36,7 @@ struct Stage : ComponentScene {
     std::shared_ptr<View>
     find(const std::shared_ptr<View> &view, const std::shared_ptr<BarButtonItem> &item) const {
         const auto button = std::dynamic_pointer_cast<detail::navigationBar::ItemButton>(view);
-        if (button && button->currentImage() == item->image() && button->currentTitle().value_or("").empty()) {
+        if (button && button->itemImage() == item->image() && button->currentTitle().value_or("").empty()) {
             return view;
         }
         for (const auto &child : view->subviews()) {

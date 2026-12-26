@@ -23,7 +23,7 @@ constexpr double defaultDividerWidth = 1.0;
 constexpr double dividerPillInsetY = 4.0;
 constexpr double dividerPillCornerRadius = 0.5;
 
-constexpr double defaultStepperSymbolPointSize = 17.0;
+constexpr double defaultStepperSymbolPointSize = 15.0;
 
 constexpr double highlightCenterOverlap = 1.0;
 constexpr double highlightRestingInset = 4.0;

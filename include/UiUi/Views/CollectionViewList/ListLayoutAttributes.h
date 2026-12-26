@@ -23,6 +23,8 @@ struct ListLayoutAttributes {
     double cornerRadius = 0;
     bool styledAsHeader = false;
     bool styledAsFooter = false;
+    // Whether the list is a table view, whose rows, headers and accessories have measurements of their own.
+    bool isTable = false;
     // Default directional layout margins assigned to the element by the list.
     DirectionalEdgeInsets layoutMargins;
     // Separator insets preferred by a list cell in its preferred attributes, aligned from its primary

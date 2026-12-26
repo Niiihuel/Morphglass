@@ -29,7 +29,10 @@ ImageSymbolConfiguration ImageSymbolConfiguration::withScale(ImageSymbolScale sc
 
 ImageSymbolConfiguration ImageSymbolConfiguration::withDisplayScale(double displayScale) {
     ImageSymbolConfiguration configuration;
-    configuration.displayScale = displayScale;
+    // The scale of a view without a window is 0, which is none.
+    if (displayScale != 0) {
+        configuration.displayScale = displayScale;
+    }
     return configuration;
 }
 

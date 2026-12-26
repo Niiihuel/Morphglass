@@ -123,6 +123,19 @@ ItemButton::pointerInteractionStyleForRegion(PointerInteraction &, const std::sh
     return PointerStyle::styleWithEffect(PointerHighlightEffect::effectWithPreview(preview), shape);
 }
 
+void ItemButton::setItemImage(const std::shared_ptr<const Image> &image) {
+    itemImage_ = image;
+    auto shown = image;
+    if (const auto *own = image ? image->symbolConfiguration() : nullptr) {
+        const auto bars =
+            ImageSymbolConfiguration::withPointSize(17, ImageSymbolWeight::Medium, ImageSymbolScale::Large);
+        shown = image->withConfiguration(bars.applying(*own));
+    }
+    if (currentImage() != shown) {
+        setImage(std::move(shown));
+    }
+}
+
 void ItemButton::setMenuTrigger(MenuTrigger trigger) {
     menuTrigger_ = trigger;
     updateContextMenuEnabled();

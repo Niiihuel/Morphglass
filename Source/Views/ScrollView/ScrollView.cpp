@@ -1235,6 +1235,9 @@ Axis ScrollView::scrubbingAxisForPoint(ipr::Point point) const {
     // Within 20 points of an indicator that shows, or faded less than 0.4 seconds ago; the vertical one
     // wins.
     const auto &s = *storage_;
+    if (contentTakesTouch(point)) {
+        return Axis::Neither;
+    }
     const bool recentlyFaded =
         s.lastFadeTime_ && s.indicatorClock_ && *s.indicatorClock_ - *s.lastFadeTime_ < indicatorScrubGrace;
     const auto reachable = [&](const std::shared_ptr<detail::ScrollIndicatorView> &indicator,
@@ -2982,8 +2985,10 @@ void ScrollView::updateBottomEdgeEffect() {
     }
     const double bottom = contentOffset().y + size.height;
     const bool underEdge = contentSize().height > bottom - inset + 1e-4 && bottom > 0;
-    const bool shown =
-        !effect.isHidden() && inset > 0 && (effect.style() == ScrollEdgeEffectStyle::Hard || underEdge);
+    // By default the glass of what floats at the bottom is enough, since iOS 27.
+    const bool shown = !effect.isHidden() && inset > 0 &&
+                       (effect.style() == ScrollEdgeEffectStyle::Hard ||
+                        (effect.style() == ScrollEdgeEffectStyle::Soft && underEdge));
     s.bottomEdgeEffectView_->setShown(shown, s.dragging_ || s.decelerating_ || s.animating_);
 }
 

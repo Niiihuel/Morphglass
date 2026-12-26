@@ -431,7 +431,8 @@ GallerySection checkboxSection() {
     const std::vector boxes{makeCheckbox("Sounds", true), makeCheckbox("Badges", false)};
     // The boxes keep this: it cannot keep them.
     const auto update = [all = std::weak_ptr(all),
-                         weak = std::vector<std::weak_ptr<Switch>>(boxes.begin(), boxes.end())](bool animated) {
+                         weak =
+                             std::vector<std::weak_ptr<Switch>>(boxes.begin(), boxes.end())](bool animated) {
         const auto on = std::ranges::count_if(weak, [](const auto &box) {
             const auto view = box.lock();
             return view && view->isOn();
@@ -1366,6 +1367,11 @@ std::vector<GallerySection> textFieldSections() {
     tinted->setClearButtonMode(TextFieldViewMode::Always);
     tinted->setTintColor(Color::systemPink());
 
+    auto lined = makeField("With a line");
+    lined->setBorderStyle(TextFieldBorderStyle::Line);
+    auto bezeled = makeField("With a bezel");
+    bezeled->setBorderStyle(TextFieldBorderStyle::Bezel);
+
     auto centered = makeField("Centered", "Centered");
     centered->setTextAlignment(TextAlignment::Center);
     auto right = makeField("Right", "Right");
@@ -1381,6 +1387,7 @@ std::vector<GallerySection> textFieldSections() {
     return {
         {"Account", {RowField::row(name), RowField::row(password)}, "Tab moves between the fields."},
         {"Rounded Border", {GalleryRow::sample(rounded), GalleryRow::sample(tinted)}},
+        {"Other Borders", {GalleryRow::sample(lined), GalleryRow::sample(bezeled)}},
         {"Alignment & Font", {RowField::row(centered), RowField::row(right), RowField::row(large, 60)}},
         {"Text",
          {RowField::row(longText), RowField::row(languages)},

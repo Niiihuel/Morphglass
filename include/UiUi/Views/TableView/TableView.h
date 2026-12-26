@@ -320,6 +320,9 @@ class TableView : public CollectionView {
 
     void dragRow(GestureRecognizer &recognizer);
 
+    // A reorder control is within the reach of the scroll indicator.
+    bool contentTakesTouch(ipr::Point point) const override;
+
     // Takes the row to the finger, and says how far each tick of the scrolling at an edge goes.
     double moveDraggedRow();
 

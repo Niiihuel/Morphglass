@@ -26,7 +26,7 @@ template <class Input> class TextEditMenu;
 
 class ShapeView;
 
-enum class TextFieldBorderStyle { None, RoundedRect };
+enum class TextFieldBorderStyle { None, Line, Bezel, RoundedRect };
 
 // When a text field shows an accessory, such as its clear button.
 enum class TextFieldViewMode { Never, WhileEditing, Always };
@@ -162,6 +162,18 @@ class TextField : public Control, public TextInput {
     ) override;
 
     protected:
+    // The room from the ends of the field to its side views, its clear button and its text.
+    void setContentInsets(double leading, double trailing);
+
+    void setPlaceholderColor(Color color);
+
+    void setClearButtonColor(Color color);
+
+    // Whether the field draws its border style itself.
+    virtual bool drawsBorder() const {
+        return borderStyle_ != TextFieldBorderStyle::None;
+    }
+
     void firstResponderStatusDidChange(bool isFirstResponder) override;
 
     bool beginTracking(const std::shared_ptr<Touch> &touch, const Event &event) override;
@@ -208,6 +220,9 @@ class TextField : public Control, public TextInput {
     // The direction in the text of a move to the left (-1) or right (1) on screen.
     int logicalDirection(int screenDirection) const;
 
+    // Its fill and its line, which are those of the style and the traits.
+    void updateBorder();
+
     void beginEditing();
 
     void endEditing();
@@ -239,6 +254,8 @@ class TextField : public Control, public TextInput {
     std::shared_ptr<View> rightView_;
     TextFieldViewMode leftViewMode_ = TextFieldViewMode::Never;
     TextFieldViewMode rightViewMode_ = TextFieldViewMode::Never;
+    double leadingInset_ = 0;
+    double trailingInset_ = 0;
     // Where the text begins within clipView_, negative once it scrolls.
     double textOrigin_ = 0;
     std::shared_ptr<detail::TextSelection> selection_;

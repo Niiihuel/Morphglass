@@ -30,6 +30,13 @@ class ItemButton final : public Button {
 
     ~ItemButton() override;
 
+    // Shows an item's image: a symbol in the size and weight of the bars', under its own configuration.
+    void setItemImage(const std::shared_ptr<const Image> &image);
+
+    const std::shared_ptr<const Image> &itemImage() const {
+        return itemImage_;
+    }
+
     // The trigger also decides the button's context menu interaction (updateContextMenuEnabled).
     void setMenuTrigger(MenuTrigger trigger);
 
@@ -37,7 +44,6 @@ class ItemButton final : public Button {
         return menuTrigger_;
     }
 
-    // The menu and the shortcut of its item.
     // What the button has of its item besides its look.
     void setItem(const BarButtonItem &item) {
         shortcutMenu_ = item.menu();
@@ -167,6 +173,7 @@ class ItemButton final : public Button {
     MenuTrigger menuTrigger_ = MenuTrigger::None;
     std::weak_ptr<Menu> shortcutMenu_;
     std::shared_ptr<LargeContentViewerInteraction> largeContent_;
+    std::shared_ptr<const Image> itemImage_;
     std::function<bool(ItemButton &)> presenter_;
     std::shared_ptr<ContextMenuInteractionDelegate> contextMenuDelegate_;
     std::shared_ptr<contextMenu::VariableGestureContextMenuInteraction> contextMenuInteraction_;

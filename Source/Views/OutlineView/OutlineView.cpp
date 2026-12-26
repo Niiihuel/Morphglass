@@ -163,6 +163,9 @@ class OutlineView::Content final : public CollectionViewDelegate {
         cell.setIndentationLevel(path.size() - 1);
         cell.setExpanded(shown.isExpanded);
         std::vector<CellAccessory> accessories;
+        if (!shown.badge.empty()) {
+            accessories.push_back(CellAccessory::label(shown.badge));
+        }
         if (shown.isChecked) {
             accessories.push_back(CellAccessory::checkmark());
         }

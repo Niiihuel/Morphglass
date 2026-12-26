@@ -15,8 +15,11 @@ inline const std::string backgroundElementKind = "CollectionViewListLayoutSectio
 // on each element's attributes, the list's corners, margins and separators.
 class ListLayoutSection final : public CollectionLayoutSection {
     public:
+    // A table view's rows and headers have measurements of their own.
     static std::shared_ptr<ListLayoutSection> make(
-        const CollectionLayoutListConfiguration &configuration, const CollectionLayoutEnvironment &environment
+        const CollectionLayoutListConfiguration &configuration,
+        const CollectionLayoutEnvironment &environment,
+        bool table = false
     );
 
     const CollectionLayoutListConfiguration &configuration() const {
@@ -53,6 +56,9 @@ class ListLayoutSection final : public CollectionLayoutSection {
     CollectionLayoutListConfiguration configuration_;
     Color backgroundColor_;
     DirectionalEdgeInsets cellMargins_;
+    // Those of headers, footers and the end of separators, which a table's cells exceed.
+    DirectionalEdgeInsets boundaryMargins_;
+    bool table_ = false;
     double cornerRadius_ = 0;
 };
 

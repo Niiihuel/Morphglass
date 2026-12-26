@@ -26,6 +26,13 @@ void TableViewController::viewWillAppear(bool animated) {
     }
 }
 
+void TableViewController::viewDidAppear(bool animated) {
+    ViewController::viewDidAppear(animated);
+    if (const auto table = tableView()) {
+        table->flashScrollIndicators();
+    }
+}
+
 void TableViewController::setEditing(bool editing, bool animated) {
     ViewController::setEditing(editing, animated);
     if (isViewLoaded()) {

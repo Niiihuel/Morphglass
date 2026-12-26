@@ -5,7 +5,7 @@ Copyright (c) 2026 ktiays. All rights reserved.
 
 # System Symbols (`UiUi.resources`)
 
-UIKit ships outlines for the symbols UiUi and KitGallery name, drawn by the [Phosphor](https://phosphoricons.com) icon set (MIT License), in [`Resources/Symbols`](../Resources/Symbols). [`script/resources/import_phosphor.py`](../script/resources/import_phosphor.py) maps each symbol to its Phosphor icon and writes them; to add a symbol, add it there and to [`Resources/System.json`](../Resources/System.json) and run the script again. With `UIUI_BUILD_SYSTEM_RESOURCES=OFF`, `Image::systemNamed(...)` returns null and controls fall back to text labels.
+UIKit ships outlines for the symbols UiUi and KitGallery name, drawn by the [Phosphor](https://phosphoricons.com) icon set (MIT License), in [`Resources/Symbols`](../Resources/Symbols). [`script/resources/import_phosphor.py`](../script/resources/import_phosphor.py) maps each symbol to its Phosphor icon and writes them; to add a symbol, add it there and to [`Resources/System.json`](../Resources/System.json) and run the script again. The script also gives each drawing the size and the stroke that a symbol of its name has next to text on Apple's platforms, which are measurements and not artwork, so that layouts made for one fit the other. A few that Phosphor lacks, or draws in other proportions, are simple shapes of our own. With `UIUI_BUILD_SYSTEM_RESOURCES=OFF`, `Image::systemNamed(...)` returns null and controls fall back to text labels.
 
 It does not commit, bundle, or extract Apple SF Symbols or any proprietary icon artwork.
 

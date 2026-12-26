@@ -60,7 +60,8 @@ constexpr double hiddenSelectionScale = 0.88;
 constexpr double highlightDuration = 0.47;
 } // namespace
 
-SegmentView::SegmentView(Segment segment) : segment_(std::move(segment)) {
+SegmentView::SegmentView(Segment segment, bool overGlass)
+    : segment_(std::move(segment)), overGlass_(overGlass) {
     setUserInteractionEnabled(false);
     setClipsToBounds(true);
     layer()->setName("SegmentView");
@@ -197,7 +198,7 @@ void SegmentView::updateTextColors() {
         const bool medium = selectionIndicatorDragged_ ? highlighted_ : selected_;
         if (medium != mediumFont_ || contentSize_ == ipr::Size{}) {
             mediumFont_ = medium;
-            title_->setFont(titleFont(medium));
+            title_->setFont(titleFont(medium, overGlass_));
             contentSize_ = title_->intrinsicContentSize();
         }
         title_->setTextColor(foregroundColor());

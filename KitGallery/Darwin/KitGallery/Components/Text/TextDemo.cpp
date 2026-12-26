@@ -142,6 +142,7 @@ class LibrarySearch final : public View, public SearchBarDelegate {
         bar_->setPlaceholder("Search the library");
         bar_->setScopeButtonTitles({"All", "Places", "Albums"});
         bar_->setShowsScopeBar(true);
+        bar_->setShowsBookmarkButton(true);
         bar_->setShowsCancelButton(true);
         addSubview(bar_);
         for (auto &row : rows_) {
@@ -175,9 +176,9 @@ class LibrarySearch final : public View, public SearchBarDelegate {
     void layoutSubviews() override {
         View::layoutSubviews();
         const auto width = bounds().size.width;
-        bar_->setFrame({0, 0, width, 84});
+        bar_->setFrame({-8, 0, width + 16, 111});
         for (size_t i = 0; i < rows_.size(); ++i) {
-            rows_[i]->setFrame({4, 94 + 37.0 * i, std::max(0., width - 8), 36});
+            rows_[i]->setFrame({4, 111 + 37.0 * i, std::max(0., width - 8), 36});
         }
     }
 

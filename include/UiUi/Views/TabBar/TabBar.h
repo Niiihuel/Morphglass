@@ -34,9 +34,11 @@ struct TabBarItem {
     bool enabled = true;
     // Optional selected-state template content using a different image or title weight.
     std::shared_ptr<ipr::LayerContent> selectedContent;
-    // No value hides the badge. An empty value shows a dot.
+    // No value hides the badge. An empty value shows a disc.
     std::optional<std::string> badgeValue = std::nullopt;
     std::optional<Color> badgeColor = std::nullopt;
+    // Of the image in the template, whose upper corner has the badge.
+    double imageWidth = 30;
     // The image alone, centered in the same template. The minimized bar shows it.
     std::shared_ptr<ipr::LayerContent> minimizedContent = nullptr;
     // Shown with the title while a finger rests on the item, with the text at an accessibility size.

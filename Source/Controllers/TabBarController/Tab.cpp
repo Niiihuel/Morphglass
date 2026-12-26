@@ -78,6 +78,13 @@ void Tab::setImage(std::shared_ptr<const Image> image) {
     }
 }
 
+void Tab::setBadgeValue(std::optional<std::string> value) {
+    badgeValue_ = std::move(value);
+    if (const auto owner = owner_.lock()) {
+        owner->badgeChanged(*this);
+    }
+}
+
 void Tab::setEnabled(bool enabled) {
     if (enabled != enabled_) {
         enabled_ = enabled;

@@ -238,6 +238,9 @@ class NavigationController : public ViewController {
     // The height that the search bar takes below the navigation bar.
     double searchCoverage() const;
 
+    // The room above the search while it takes the bar's place.
+    double searchTop();
+
     // While the search is active, whether its bar takes the navigation bar's place.
     bool searchReplacesBar() const;
 

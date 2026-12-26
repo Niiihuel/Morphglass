@@ -36,7 +36,7 @@ struct TimedValue {
 // per-segment selection indicator used by momentary controls and hovered selected segments.
 class SegmentView final : public View {
     public:
-    explicit SegmentView(Segment segment);
+    SegmentView(Segment segment, bool overGlass);
 
     ~SegmentView() override;
 
@@ -131,6 +131,7 @@ class SegmentView final : public View {
     void updateSelectionIndicatorGeometry();
 
     Segment segment_;
+    bool overGlass_ = false;
     std::shared_ptr<View> info_;
     std::shared_ptr<SegmentLabel> title_;
     std::shared_ptr<LiquidLensView> selectionIndicatorView_;

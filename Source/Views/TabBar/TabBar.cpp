@@ -19,6 +19,11 @@
 
 namespace uiui {
 namespace {
+constexpr double badgeHeight = 55.0 / 3;
+// Below the top of the item, and over the image's trailing edge.
+constexpr double badgeTop = 2;
+constexpr double badgeOverlap = 5;
+
 class SelectionDelegate : public GestureRecognizerDelegate {
     public:
     std::function<bool(const Touch &)> accepts_;
@@ -359,19 +364,15 @@ void TabBar::layoutSubviews() {
         };
         frames.push_back(local);
         if (const auto &badge = badges_[i]) {
-            const bool dot = badge->text().empty();
-            const double h = dot ? 9 : 18;
-            const double w =
-                dot ? h
-                    : std::clamp(
-                          std::ceil(badge->sizeThatFits({0, 0}).width) + 9, h, std::max(h, width * 0.62)
-                      );
-            const double center = local.origin.x + width / 2;
-            const double offset = std::clamp(width / 2 - w / 2 - 3, 0.0, 10 + w / 2);
-            badge->layer()->setCornerRadius(h / 2);
-            badge->setFrame(
-                {std::round(center + (rtl ? -offset : offset) - w / 2), local.origin.y + 11 - h / 2, w, h}
+            const double height = badgeHeight;
+            const double badgeWidth = std::clamp(
+                std::ceil(badge->sizeThatFits({0, 0}).width) + 8, height, std::max(height, width * 0.62)
             );
+            const double room = std::max(0.0, width / 2 - badgeWidth);
+            const double offset = std::min(room, items_[i].imageWidth / 2 - badgeOverlap) + badgeWidth / 2;
+            const double center = local.origin.x + width / 2 + (rtl ? -offset : offset);
+            badge->layer()->setCornerRadius(height / 2);
+            badge->setFrame({center - badgeWidth / 2, local.origin.y + badgeTop, badgeWidth, height});
             badge->setAlpha((items_[i].enabled ? 1 : 0.35) * std::clamp(1 - 2 * minimization, 0.0, 1.0));
         }
     }

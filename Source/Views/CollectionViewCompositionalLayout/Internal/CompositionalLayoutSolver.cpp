@@ -252,9 +252,25 @@ void AuxiliaryItemSolver::solve(
                 }
             }
         }
-        // The item reserves its whole space; its view takes the space less the content insets.
+        // The item reserves its whole space; its view takes the space less the spacing and the content
+        // insets.
+        const auto spacing = [](const std::optional<CollectionLayoutSpacing> &edge) {
+            return edge ? edge->spacing : 0;
+        };
+        const auto &edges = item->edgeSpacing();
+        const DirectionalEdgeInsets outer{
+            spacing(edges.top), spacing(edges.leading), spacing(edges.bottom), spacing(edges.trailing)
+        };
+        size.width += outer.leading + outer.trailing;
+        size.height += outer.top + outer.bottom;
         const auto space = containerAnchor.itemFrame(anchorRect, size, itemAnchor);
-        const auto frame = geometry::inset(space, insets.top, insets.leading, insets.bottom, insets.trailing);
+        const auto frame = geometry::inset(
+            space,
+            outer.top + insets.top,
+            outer.leading + insets.leading,
+            outer.bottom + insets.bottom,
+            outer.trailing + insets.trailing
+        );
         AuxiliaryFrame result;
         result.frame = frame;
         result.elementKind = item->elementKind();

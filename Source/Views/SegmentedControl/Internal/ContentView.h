@@ -11,11 +11,11 @@
 namespace uiui::detail::segmentedControl {
 class SegmentView;
 
-// The system font at 13 points, medium when selected.
-Font titleFont(bool selected);
+// The system font at 13 points, medium when selected, or a larger one over the glass of a bar.
+Font titleFont(bool selected, bool overGlass);
 
 // The title in the wider of its two fonts.
-ipr::Size titleSize(const std::string &title);
+ipr::Size titleSize(const std::string &title, bool overGlass);
 
 class ContentView : public View {
     public:
@@ -23,7 +23,7 @@ class ContentView : public View {
 
     ~ContentView() override;
 
-    void setSegments(const std::vector<Segment> &segments);
+    void setSegments(const std::vector<Segment> &segments, bool overGlass);
 
     void layoutSegments(const std::vector<ipr::Rect> &frames);
 

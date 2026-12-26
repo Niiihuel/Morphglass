@@ -27,12 +27,18 @@
 
 namespace uiui {
 namespace {
-// The room below the toolbar's glass on a display without a safe area there.
 // Around the search bar: its sides, the room below it, and the one above it while it takes the bar's place.
 constexpr double searchMargin = 16;
 constexpr double searchBottomSpacing = 10;
 constexpr double searchTopSpacing = 5;
+// The room below the toolbar's glass on a display without a safe area there.
 constexpr double toolbarMargin = 21;
+// The one on a display with it, whose corners the glass follows, with what it is further from the sides for
+// it.
+constexpr double toolbarScreenMargin = 28;
+constexpr double toolbarSideMargin = 12;
+// Between the toolbar and the content that ends above it.
+constexpr double toolbarSpacing = 10;
 // Above the bar of a sheet, whose buttons are then as far from its top as from its sides.
 constexpr double sheetTopMargin = 16;
 } // namespace
@@ -218,8 +224,8 @@ double NavigationController::toolbarCoverage() {
     if (toolbarHidden_ || !toolbar_) {
         return 0;
     }
-    const double margin = std::max(toolbarMargin, view()->safeAreaInsets().bottom);
-    return toolbar_->sizeThatFits(view()->bounds().size).height + margin;
+    const double margin = view()->safeAreaInsets().bottom > 0 ? toolbarScreenMargin : toolbarMargin;
+    return toolbar_->sizeThatFits(view()->bounds().size).height + margin + toolbarSpacing;
 }
 
 void NavigationController::layoutToolbar() {
@@ -229,7 +235,10 @@ void NavigationController::layoutToolbar() {
     }
     const auto size = view()->bounds().size;
     const double height = toolbar_->sizeThatFits(size).height;
-    toolbar_->setFrame({0, size.height - toolbarCoverage(), size.width, height});
+    const double side = view()->safeAreaInsets().bottom > 0 ? toolbarSideMargin : 0;
+    toolbar_->setFrame(
+        {side, size.height - toolbarCoverage() + toolbarSpacing, size.width - 2 * side, height}
+    );
     if (!toolbarElements_) {
         toolbarElements_ = std::make_shared<ScrollEdgeElementContainerInteraction>();
         toolbar_->addInteraction(toolbarElements_);
@@ -243,6 +252,10 @@ bool NavigationController::searchReplacesBar() const {
     return search_ && search_->isActive() && search_->hidesNavigationBarDuringPresentation();
 }
 
+double NavigationController::searchTop() {
+    return view()->safeAreaInsets().top > 0 ? 0 : searchTopSpacing;
+}
+
 double NavigationController::searchCoverage() const {
     return search_ && !navigationBarHidden_
                ? search_->searchBar()->sizeThatFits({}).height + searchBottomSpacing
@@ -253,8 +266,7 @@ double NavigationController::topBarsHeight(ipr::Size size) {
     if (navigationBarHidden_) {
         return 0;
     }
-    return (searchReplacesBar() ? searchTopSpacing : navigationBar_->sizeThatFits(size).height) +
-           searchCoverage();
+    return (searchReplacesBar() ? searchTop() : navigationBar_->sizeThatFits(size).height) + searchCoverage();
 }
 
 void NavigationController::updateSearch() {
@@ -802,8 +814,8 @@ void NavigationController::updateTopEdgeBar() {
     const double height = navigationBar_->bounds().size.height;
     const double search = showsInlineTitle ? searchCoverage() : 0;
     bar.statusBarInset = barTop->y + (searching ? height : 0) - viewportTop->y;
-    bar.barHeight = (searching ? searchTopSpacing : height) + search;
-    bar.barBottom = bar.statusBarInset + (searching ? searchTopSpacing : std::min(height, 54.0)) + search;
+    bar.barHeight = (searching ? searchTop() : height) + search;
+    bar.barBottom = bar.statusBarInset + (searching ? searchTop() : std::min(height, 54.0)) + search;
     // A large title bar with a button reports its row in every state; a titleless bar with only a
     // button does not.
     bar.reportsRow = showsInlineTitle || (hasButtons && hasTitle);

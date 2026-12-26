@@ -19,6 +19,7 @@
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <utility>
 
@@ -30,11 +31,54 @@ constexpr double unlimited = 1000000;
 constexpr double roundedRectHeight = 34;
 constexpr double roundedRectInset = 7;
 constexpr double roundedRectVerticalInset = 6;
+constexpr double roundedRectRadius = 5;
 constexpr double macVerticalInset = 4;
+constexpr double lineInset = 2;
 
 // A quarter of the height, as in the pictures of Apple's guidelines.
-double roundedRectRadius(double height) {
+double macRadius(double height) {
     return height / 4;
+}
+
+double insetOf(TextFieldBorderStyle style) {
+    switch (style) {
+        case TextFieldBorderStyle::None:
+            return 0;
+        case TextFieldBorderStyle::Line:
+            return lineInset;
+        default:
+            return roundedRectInset;
+    }
+}
+
+// A line that is wider at the top and the left, as if its light came from there.
+Shape bezel() {
+    return Shape::custom("bezel", [](ipr::Rect rect, const std::vector<double> &) {
+        constexpr double wide = 2;
+        constexpr double thin = 1;
+        const double right = rect.origin.x + rect.size.width;
+        const double bottom = rect.origin.y + rect.size.height;
+        const auto corners = [](ipr::Path &path, std::array<ipr::path::Vec2, 4> points) {
+            path.moveToPoint(points[0]);
+            std::for_each(points.begin() + 1, points.end(), [&](const auto &point) {
+                path.addLineToPoint(point);
+            });
+            path.closeSubpath();
+        };
+        ipr::Path path;
+        const double x = rect.origin.x;
+        const double y = rect.origin.y;
+        corners(path, {{{x, y}, {right, y}, {right, bottom}, {x, bottom}}});
+        // The other way around, so that it is a hole.
+        corners(
+            path,
+            {{{x + wide, y + wide},
+              {x + wide, bottom - thin},
+              {right - thin, bottom - thin},
+              {right - thin, y + wide}}}
+        );
+        return path;
+    });
 }
 
 // In the dark it is as what is behind it, which can be glass.
@@ -81,7 +125,6 @@ TextField::TextField()
     };
     boxView_->setUserInteractionEnabled(false);
     clipView_->setUserInteractionEnabled(false);
-    boxView_->setStroke(Color::separator());
     clipView_->setClipsToBounds(true);
     placeholderLabel_->setTextColor(Color::placeholderText());
     caretView_->layer()->setCornerRadius(caretWidth / 2);
@@ -160,13 +203,36 @@ std::optional<FocusEffect> TextField::focusEffect() const {
         return std::nullopt;
     }
     const auto size = bounds().size;
-    return FocusEffect{{0, 0, size.width, size.height}, roundedRectRadius(size.height)};
+    return FocusEffect{{0, 0, size.width, size.height}, macRadius(size.height)};
 }
 
 void TextField::setBorderStyle(TextFieldBorderStyle style) {
     borderStyle_ = style;
-    boxView_->setHidden(style == TextFieldBorderStyle::None);
+    updateBorder();
     setNeedsLayout();
+}
+
+void TextField::updateBorder() {
+    if (borderStyle_ == TextFieldBorderStyle::Bezel) {
+        boxView_->setShape(bezel());
+        boxView_->setFill(Color(0.5f, 0.5f, 0.5f, 1));
+        boxView_->setStroke(std::nullopt);
+        return;
+    }
+    const bool line = borderStyle_ == TextFieldBorderStyle::Line;
+    const auto traits = traitCollection();
+    if (line) {
+        boxView_->setShape(Shape::rectangle());
+    }
+    boxView_->setFill(line ? std::nullopt : std::optional<ShapeView::Paint>(boxColor()));
+    boxView_->setStroke(
+        line                                                   ? Color::label()
+        : traits.userInterfaceIdiom == UserInterfaceIdiom::Mac ? Color::separator()
+                                                               : Color::label().withAlphaComponent(0.2f)
+    );
+    boxView_->setStrokeStyle(
+        {.lineWidth = line ? 1 : 1 / std::max(1.0, traits.displayScale), .isInside = true}
+    );
 }
 
 void TextField::setClearButtonMode(TextFieldViewMode mode) {
@@ -192,6 +258,20 @@ void TextField::setRightView(std::shared_ptr<View> view, TextFieldViewMode mode)
     rightViewMode_ = mode;
     invalidateIntrinsicContentSize();
     setNeedsLayout();
+}
+
+void TextField::setContentInsets(double leading, double trailing) {
+    leadingInset_ = leading;
+    trailingInset_ = trailing;
+    setNeedsLayout();
+}
+
+void TextField::setPlaceholderColor(Color color) {
+    placeholderLabel_->setTextColor(std::move(color));
+}
+
+void TextField::setClearButtonColor(Color color) {
+    clearButton_->setTintColor(std::move(color));
 }
 
 bool TextField::showsClearButton() const {
@@ -223,11 +303,13 @@ void TextField::setSelectedTextRange(TextRange range) {
 ipr::Rect TextField::textRect() const {
     // It is laid out during animations of its size, so it goes by where they end.
     const auto size = detail::ViewAnimationState::finalBounds(*this).size;
-    const double inset = borderStyle_ == TextFieldBorderStyle::RoundedRect ? roundedRectInset : 0;
+    const double inset = insetOf(borderStyle_);
     const double left = widthOf(leftView_, leftViewMode_);
     const double right = widthOf(rightView_, rightViewMode_);
-    const double leading = left > 0 ? left : inset;
-    const double trailing = showsClearButton() ? clearButtonSide : right > 0 ? right : inset;
+    const double leading = leadingInset_ + (left > 0 ? left : inset);
+    const double trailing = trailingInset_ + (showsClearButton() ? clearButtonSide
+                                              : right > 0        ? right
+                                                                 : inset);
     const bool mirrored =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     return {mirrored ? trailing : leading, 0, std::max(0.0, size.width - leading - trailing), size.height};
@@ -240,7 +322,7 @@ ipr::Size TextField::sizeThatFits(ipr::Size) const {
     const double left = widthOf(leftView_, leftViewMode_);
     const double right = widthOf(rightView_, rightViewMode_);
     if (borderStyle_ == TextFieldBorderStyle::None) {
-        return {measured.width + caretWidth + left + right, line};
+        return {measured.width + caretWidth + left + right + leadingInset_ + trailingInset_, line};
     }
     const double trailing = clearButtonMode_ != TextFieldViewMode::Never ? clearButtonSide : roundedRectInset;
     return {
@@ -586,9 +668,12 @@ void TextField::layoutSubviews() {
     const auto size = detail::ViewAnimationState::finalBounds(*this).size;
     const auto area = textRect();
     const double scale = std::max(1.0, traitCollection().displayScale);
+    boxView_->setHidden(!drawsBorder());
     boxView_->setFrame({0, 0, size.width, size.height});
-    boxView_->setShape(Shape::roundedRectangle(roundedRectRadius(size.height)));
-    boxView_->setStrokeStyle({.lineWidth = 1 / scale, .isInside = true});
+    if (borderStyle_ == TextFieldBorderStyle::RoundedRect) {
+        const bool mac = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+        boxView_->setShape(Shape::roundedRectangle(mac ? macRadius(size.height) : roundedRectRadius));
+    }
 
     const bool empty = editor_->text().empty();
     const bool mirrored =
@@ -602,16 +687,20 @@ void TextField::layoutSubviews() {
             addSubview(view);
         }
         const double width = widthOf(view, mode);
+        const double inset = leading ? leadingInset_ : trailingInset_;
         view->setHidden(width <= 0 || (!leading && showsClearButton()));
         const double height = std::min(size.height, view->sizeThatFits({}).height);
         view->setFrame(
-            {leading != mirrored ? 0 : size.width - width, (size.height - height) / 2, width, height}
+            {leading != mirrored ? inset : size.width - inset - width,
+             (size.height - height) / 2,
+             width,
+             height}
         );
     };
     placeSide(leftView_, leftViewMode_, true);
     placeSide(rightView_, rightViewMode_, false);
     clearButton_->setFrame(
-        {mirrored ? 0 : size.width - clearButtonSide,
+        {mirrored ? trailingInset_ : size.width - trailingInset_ - clearButtonSide,
          (size.height - clearButtonSide) / 2,
          clearButtonSide,
          clearButtonSide}
@@ -685,6 +774,7 @@ void TextField::layoutSubviews() {
 
 void TextField::traitCollectionDidChange(const TraitCollection &previous) {
     Control::traitCollectionDidChange(previous);
+    updateBorder();
     layout_.reset();
     setNeedsLayout();
 }

@@ -170,6 +170,18 @@ void changesTabs() {
     require(rejected, "Identifiers are unique");
 }
 
+void showsBadges() {
+    Stage stage;
+    const auto bar = stage.tabs->tabBar();
+    const auto &tab = stage.tabs->tabs()[1];
+    tab->setBadgeValue("3");
+    require(bar->items()[1].badgeValue == "3", "The item of the tab has its badge");
+    stage.tabs->tab("home")->setHidden(true);
+    require(bar->items()[0].badgeValue == "3", "It stays with its tab");
+    tab->setBadgeValue(std::nullopt);
+    require(!bar->items()[0].badgeValue, "Without a value there is no badge");
+}
+
 void minimizesAsThePageScrolls() {
     Stage stage;
     const auto bar = stage.tabs->tabBar();
@@ -385,6 +397,7 @@ int main() {
         returnsToTheStart();
         changesTabs();
         minimizesAsThePageScrolls();
+        showsBadges();
         searchesFromItsOwnTab();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

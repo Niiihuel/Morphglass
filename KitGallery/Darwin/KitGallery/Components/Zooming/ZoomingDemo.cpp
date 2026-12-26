@@ -10,7 +10,7 @@
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include <algorithm>
-#include <format>
+#include <cstdio>
 
 using namespace uiui;
 
@@ -49,7 +49,9 @@ class PhotoView final : public View, public ScrollViewDelegate {
 
     void scrollViewDidZoom(ScrollView &) override {
         centerPicture();
-        said_->setText(std::format("{:.2f}×", scrollView_->zoomScale()));
+        char text[16];
+        std::snprintf(text, sizeof(text), "%.2f×", scrollView_->zoomScale());
+        said_->setText(text);
     }
 
     // Fills the view, or shows it whole again.

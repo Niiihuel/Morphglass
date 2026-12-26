@@ -61,7 +61,7 @@ void groupsItems() {
     stage.bar->setItems({box(40), BarButtonItem::fixedSpace(30), box(40)});
     stage.advance();
     capsules = stage.capsules();
-    require(near(capsules[1].origin.x, 16 + 48 + 30), "A fixed space has its width");
+    require(near(capsules[1].origin.x, 16 + 50 + 30 + 12), "A fixed space has its width");
     const auto alone = box(40);
     alone->setProminent(true);
     stage.bar->setItems({box(40), alone, box(40)});
@@ -69,7 +69,7 @@ void groupsItems() {
     require(stage.capsules().size() == 3, "A prominent item has its own glass");
     stage.bar->setItems({BarButtonItem::flexibleSpace(), box(40), BarButtonItem::flexibleSpace()});
     stage.advance();
-    require(near(stage.capsules()[0].origin.x + 24, 200), "Between two flexible spaces an item is centered");
+    require(near(stage.capsules()[0].origin.x + 25, 200), "Between two flexible spaces an item is centered");
 }
 
 void performsActions() {

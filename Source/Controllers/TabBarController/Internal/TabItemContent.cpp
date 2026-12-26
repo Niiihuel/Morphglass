@@ -87,7 +87,26 @@ struct Canvas {
         }
     }
 };
+
+// The image as it is drawn, with its size.
+std::pair<std::shared_ptr<const Image>, ipr::Size>
+itemImage(const std::shared_ptr<const Image> &image, double scale) {
+    const auto configuration =
+        ImageSymbolConfiguration::withPointSize(18, ImageSymbolWeight::Medium, ImageSymbolScale::Large)
+            .applying(ImageSymbolConfiguration::withDisplayScale(scale));
+    const auto *own = image->symbolConfiguration();
+    auto drawn = own ? image->withConfiguration(configuration.applying(*own)) : image;
+    auto size = drawn->size();
+    if (size.height > maximumImageHeight) {
+        size = {size.width * maximumImageHeight / size.height, maximumImageHeight};
+    }
+    return {std::move(drawn), size};
+}
 } // namespace
+
+double tabItemImageWidth(const std::shared_ptr<const Image> &image, double displayScale) {
+    return itemImage(image, displayScale).second.width;
+}
 
 std::shared_ptr<ipr::ImageContent> tabItemContent(
     const std::shared_ptr<const Image> &image, const std::string &title, bool selected, double displayScale
@@ -95,15 +114,7 @@ std::shared_ptr<ipr::ImageContent> tabItemContent(
     auto canvas = Canvas::create(cell, displayScale);
     const double scale = canvas.scale;
     if (image) {
-        const auto configuration =
-            ImageSymbolConfiguration::withPointSize(18, ImageSymbolWeight::Medium, ImageSymbolScale::Large)
-                .applying(ImageSymbolConfiguration::withDisplayScale(scale));
-        const auto *own = image->symbolConfiguration();
-        const auto drawn = own ? image->withConfiguration(configuration.applying(*own)) : image;
-        auto size = drawn->size();
-        if (size.height > maximumImageHeight) {
-            size = {size.width * maximumImageHeight / size.height, maximumImageHeight};
-        }
+        const auto [drawn, size] = itemImage(image, scale);
         const double center = title.empty() ? cell.height / 2 : 20;
         canvas.draw(*drawn, size, cell.width / 2, center - size.height / 2);
     }

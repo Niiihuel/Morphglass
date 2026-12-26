@@ -10,16 +10,17 @@
 #include <algorithm>
 
 namespace uiui::detail::segmentedControl {
-Font titleFont(bool selected) {
-    return Font::systemFont(13, selected ? FontWeight::Medium : FontWeight::Regular);
+Font titleFont(bool selected, bool overGlass) {
+    return overGlass ? Font::systemFont(15, FontWeight::Medium)
+                     : Font::systemFont(13, selected ? FontWeight::Medium : FontWeight::Regular);
 }
 
-ipr::Size titleSize(const std::string &title) {
+ipr::Size titleSize(const std::string &title, bool overGlass) {
     const auto label = std::make_shared<Label>();
     label->setText(title);
-    label->setFont(titleFont(false));
+    label->setFont(titleFont(false, overGlass));
     const auto regular = label->intrinsicContentSize();
-    label->setFont(titleFont(true));
+    label->setFont(titleFont(true, overGlass));
     const auto medium = label->intrinsicContentSize();
     return {std::max(regular.width, medium.width), std::max(regular.height, medium.height)};
 }
@@ -72,7 +73,7 @@ void ContentView::didMoveToWindow() {
     resetCapture();
 }
 
-void ContentView::setSegments(const std::vector<Segment> &segments) {
+void ContentView::setSegments(const std::vector<Segment> &segments, bool overGlass) {
     ensureRow();
     auto &s = *storage_;
     for (const auto &segment : s.segments_) {
@@ -80,7 +81,7 @@ void ContentView::setSegments(const std::vector<Segment> &segments) {
     }
     s.segments_.clear();
     for (const auto &segment : segments) {
-        auto view = std::make_shared<SegmentView>(segment);
+        auto view = std::make_shared<SegmentView>(segment, overGlass);
         s.row_->addSubview(view);
         view->setObjectValue();
         view->finishInitialSegmentSetup();

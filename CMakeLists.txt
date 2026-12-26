@@ -639,6 +639,7 @@ if(UIUI_BUILD_TESTS)
     uiui_add_component_test(PopoverPresentation Controllers/PopoverPresentationTests.cpp)
     uiui_add_component_test(AlertController Controllers/AlertControllerTests.cpp)
     uiui_add_component_test(ButtonMenu Views/Button/ButtonMenuTests.cpp)
+    uiui_add_component_test(ButtonConfiguration Views/Button/ButtonConfigurationTests.cpp)
     uiui_add_component_test(SearchBar Views/SearchBar/SearchBarTests.cpp)
     uiui_add_component_test(TabBar Views/TabBar/TabBarTests.cpp)
     uiui_add_component_test(TextView Views/TextView/TextViewTests.cpp)
@@ -767,7 +768,7 @@ if(UIUI_BUILD_TESTS)
             ControlGroup Form Interaction KeyCommand ActivityViewController
             NavigationTitleControl FindInteraction FocusSystem BarButtonItemGroup GridView
             ZoomTransition TipView TextFormattingViewController Checkbox ScrollEdgeEffect RightToLeft ContentUnavailable
-            PopoverPresentation SplitViewController ButtonMenu TabBar TextField
+            PopoverPresentation SplitViewController ButtonMenu ButtonConfiguration TabBar TextField
         )
             set_tests_properties(UiUi${name}Tests PROPERTIES DISABLED TRUE)
         endforeach()

@@ -366,9 +366,23 @@ void testKeyboard() {
     const auto caret = stage.second->caretRect();
     expect(caret.origin.y + caret.size.height <= 150, "The keyboard covers the text being typed");
 }
+
+void testBorders() {
+    Stage stage;
+    const auto left = [&](TextFieldBorderStyle style) {
+        stage.field->setBorderStyle(style);
+        return stage.field->textRect().origin.x;
+    };
+    expect(left(TextFieldBorderStyle::None) == 0, "Without a border the text begins at the edge");
+    expect(left(TextFieldBorderStyle::Line) == 2, "A line has a small margin");
+    expect(left(TextFieldBorderStyle::Bezel) == 7, "A bezel has the margin of the rounded border");
+    expect(left(TextFieldBorderStyle::RoundedRect) == 7, "The rounded border has its margin");
+}
+
 } // namespace
 
 int main() {
+    testBorders();
     testFocusAndTyping();
     testKeys();
     testPasteboard();

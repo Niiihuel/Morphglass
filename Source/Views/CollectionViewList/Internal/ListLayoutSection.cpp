@@ -84,7 +84,9 @@ double defaultRowHeight(CollectionLayoutListAppearance appearance, const TraitCo
 }
 
 std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
-    const CollectionLayoutListConfiguration &configuration, const CollectionLayoutEnvironment &environment
+    const CollectionLayoutListConfiguration &configuration,
+    const CollectionLayoutEnvironment &environment,
+    bool table
 ) {
     using Dimension = CollectionLayoutDimension;
     const auto appearance = configuration.appearance;
@@ -105,6 +107,8 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
     // a header view.
     DirectionalEdgeInsets insets;
     double metricsHeaderTopPadding = 0;
+    // The first header's, which a table never collapses.
+    double firstHeaderTopPadding = 0;
     switch (appearance) {
         case Appearance::Plain:
             insets.top = firstItemHeader ? 22 : 0;
@@ -113,6 +117,7 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
         case Appearance::Grouped:
         case Appearance::InsetGrouped:
             insets.top = header || firstItemHeader ? 0 : (first ? 35 : 17.5);
+            firstHeaderTopPadding = table ? 17.5 : 0;
             // 35 points above the first section, 17.5 between sections, and 20 below the last.
             insets.bottom = footer ? 0 : (last ? 20 : 17.5);
             break;
@@ -158,9 +163,15 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
         // value, or automatically none above the first section's header when the top spacing collapses,
         // else the metrics'.
         const double padding = configuration.headerTopPadding.value_or(
-            first && environment.wantsCollapsedTopSpacing ? 0 : metricsHeaderTopPadding
+            first && firstHeaderTopPadding > 0                        ? firstHeaderTopPadding
+            : first && environment.wantsCollapsedTopSpacing && !table ? 0
+                                                                      : metricsHeaderTopPadding
         );
-        item->setContentInsets({padding, 0, 0, 0});
+        if (table) {
+            item->setEdgeSpacing({.top = CollectionLayoutSpacing::fixed(padding)});
+        } else {
+            item->setContentInsets({padding, 0, 0, 0});
+        }
         item->setPinToVisibleBounds(pins);
         item->setZIndex(200);
         boundaries.push_back(item);
@@ -207,6 +218,15 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
                                       0,
                                       std::max(0.0, margins.trailing - safeArea.trailing)
                                   };
+    section->table_ = table;
+    section->boundaryMargins_ = section->cellMargins_;
+    if (table) {
+        section->cellMargins_.leading += 4;
+        section->cellMargins_.trailing += 4;
+        if (appearance == Appearance::InsetGrouped) {
+            section->boundaryMargins_ = section->cellMargins_;
+        }
+    }
     section->cornerRadius_ = appearance == Appearance::InsetGrouped ? 26 : 0;
     return section;
 }
@@ -225,7 +245,11 @@ void ListLayoutSection::enrichLayoutAttributes(
     list->appearance = appearance;
     list->backgroundColor = backgroundColor_;
     list->separatorColor = configuration_.separatorConfiguration.color;
-    list->layoutMargins = cellMargins_;
+    list->isTable = table_;
+    list->layoutMargins =
+        attributes.representedElementCategory() == CollectionElementCategory::SupplementaryView
+            ? boundaryMargins_
+            : cellMargins_;
     switch (attributes.representedElementCategory()) {
         case CollectionElementCategory::Cell: {
             attributes.setZIndex(10);
@@ -289,6 +313,8 @@ void ListLayoutSection::configureSeparator(
                               ? item == 1
                               : item == 0;
     const bool footer = configuration_.footerMode == CollectionLayoutListFooterMode::Supplementary;
+    // A plain table's header takes the place of the separator above the first row.
+    const bool opens = !table_ || configuration_.headerMode != CollectionLayoutListHeaderMode::Supplementary;
 
     // At rest, rows are separated from each other; a plain list also closes its last row when no footer
     // follows, and a grouped list draws its edges full width. Plain lists open with an inset top
@@ -296,8 +322,9 @@ void ListLayoutSection::configureSeparator(
     // separators.
     const bool rests =
         !headerItem &&
-        (bottom ? !last || (isPlain(appearance) && !footer) || appearance == Appearance::Grouped
-                : firstRow && (appearance == Appearance::Grouped || appearance == Appearance::Plain));
+        (bottom
+             ? !last || (isPlain(appearance) && !footer) || appearance == Appearance::Grouped
+             : firstRow && (appearance == Appearance::Grouped || (appearance == Appearance::Plain && opens)));
     // A row with a highlighted or selected fill hides the separators around it; two adjacent filled rows
     // keep the separator between them. Only rows of the same section count.
     const auto hasFill = [&](size_t row) {
@@ -319,9 +346,12 @@ void ListLayoutSection::configureSeparator(
     }
     if (!insets && state.preferredSeparatorInsets) {
         insets = state.preferredSeparatorInsets({indexPath.section, item});
+        if (insets) {
+            insets->trailing -= cellMargins_.trailing - boundaryMargins_.trailing;
+        }
     }
     if (!insets) {
-        insets = DirectionalEdgeInsets{0, cellMargins_.leading, 0, cellMargins_.trailing};
+        insets = DirectionalEdgeInsets{0, cellMargins_.leading, 0, boundaryMargins_.trailing};
     }
     auto frame = attributes.frame();
     // Leading is the left: a right-to-left collection view mirrors the whole solution.

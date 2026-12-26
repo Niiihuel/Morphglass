@@ -79,6 +79,10 @@ void systemSymbols() {
         "Applying a weight dropped the point size"
     );
     require(
+        image->withConfiguration(ImageSymbolConfiguration::withDisplayScale(0)) != nullptr,
+        "An unspecified scale has no image"
+    );
+    require(
         image->withConfiguration(ImageSymbolConfiguration::withDisplayScale(2))->scale() == 2,
         "The display scale was not applied"
     );

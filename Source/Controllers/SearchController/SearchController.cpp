@@ -36,6 +36,7 @@ void SearchController::install(std::shared_ptr<ViewController> results) {
         results_->didMoveToParent(std::static_pointer_cast<ViewController>(shared_from_this()));
     }
     bar_ = std::make_shared<SearchBar>();
+    bar_->embed();
     const auto weak = std::weak_ptr(std::static_pointer_cast<SearchController>(shared_from_this()));
     bar_->field_->addAction(
         [weak](const auto &) {

@@ -15,12 +15,11 @@ namespace uiui {
 using detail::navigationBar::ItemButton;
 
 namespace {
-// The navigation bar's measures.
-constexpr double glassHeight = 44;
-constexpr double itemGap = 8;
-constexpr double itemPadding = 4;
+constexpr double glassHeight = 48;
+constexpr double itemGap = 4;
+constexpr double itemPadding = 5;
 constexpr double groupGap = 12;
-constexpr double minimumItemWidth = 36;
+constexpr double minimumItemWidth = glassHeight - 2 * itemPadding;
 constexpr double sideMargin = 16;
 } // namespace
 
@@ -156,10 +155,10 @@ std::shared_ptr<View> Toolbar::itemView(const std::shared_ptr<BarButtonItem> &it
     );
     button->setTitleFontSize(Font::preferredFont(FontTextStyle::Body, traitCollection()).pointSize());
     button->setTitle(item->titleInBar());
-    button->setImage(item->image());
+    button->setItemImage(item->image());
     const double padding = item->hidesSharedBackground()                 ? 7
-                           : item->titleInBar().empty() && item->image() ? 2
-                                                                         : 12;
+                           : item->titleInBar().empty() && item->image() ? 8
+                                                                         : 11;
     button->setContentEdgeInsets({0, padding, 0, padding});
     button->setEnabled(item->isEnabled());
     button->setEnableMonochromaticTreatmentOnImageAndTitle(item->isEnabled() && !item->isProminent());
@@ -184,7 +183,7 @@ void Toolbar::layoutSubviews() {
     }
     for (size_t index = 1; index < groups_.size(); ++index) {
         // The glass of two groups never touches.
-        gaps[index] = std::max(gaps[index], groupGap);
+        gaps[index] += groupGap;
     }
     for (const double gap : gaps) {
         used += gap;
@@ -200,7 +199,11 @@ void Toolbar::layoutSubviews() {
                 group.glass->contentView()->addSubview(view);
             }
             const double natural = std::ceil(view->sizeThatFits({available, glassHeight}).width);
-            const double width = item->customView() ? natural : std::max(minimumItemWidth, natural);
+            // A symbol on its own is in a circle.
+            const bool circle = group.items.size() == 1 && item->image() && item->titleInBar().empty();
+            const double width = item->customView() ? natural
+                                 : circle           ? minimumItemWidth
+                                                    : std::max(minimumItemWidth, natural);
             group.width += (row.empty() ? 0 : itemGap) + width + 2 * itemPadding;
             row.emplace_back(view, width);
         }

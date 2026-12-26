@@ -22,8 +22,10 @@ struct SearchToken {
     std::any representedObject;
 };
 
-// A text field with a magnifying glass and tokens before its text. Deleting at the start of the text selects
-// the last token, and deleting again removes it. The app reads the tokens after EditingChanged.
+class VisualEffectView;
+
+// A capsule of glass with a magnifying glass and tokens before its text. Deleting at the start of the text
+// selects the last token, and deleting again removes it. The app reads the tokens after EditingChanged.
 class SearchTextField : public TextField {
     public:
     SearchTextField();
@@ -52,15 +54,29 @@ class SearchTextField : public TextField {
 
     void insertText(std::string_view text) override;
 
+    ipr::Size sizeThatFits(ipr::Size size) const override;
+
     protected:
     void firstResponderStatusDidChange(bool isFirstResponder) override;
 
+    void layoutSubviews() override;
+
+    bool drawsBorder() const override;
+
     private:
+    friend class SearchBar;
     class LeadingView;
+
+    // Those of a search bar's field, whose glass is the bar's.
+    void joinBar();
+
+    // Whether its border is the glass.
+    bool hasGlass() const;
 
     void tokensDidChange();
 
     std::shared_ptr<LeadingView> leading_;
+    std::shared_ptr<VisualEffectView> glass_;
     std::vector<SearchToken> tokens_;
     std::optional<size_t> selected_;
     std::optional<Color> tokenColor_;

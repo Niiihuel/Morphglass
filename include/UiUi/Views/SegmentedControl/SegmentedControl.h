@@ -137,6 +137,11 @@ class SegmentedControl : public Control {
     bool advanceAnimations(double timestamp) override;
 
     private:
+    friend class SearchBar;
+
+    // Its background is the glass that it is on, as in a bar.
+    void joinGlass();
+
     class ValueChangedDeferral;
 
     void ensureSubviews();

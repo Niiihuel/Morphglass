@@ -21,8 +21,8 @@ class AccessoryView final : public View {
     // Builds the content; views cannot add subviews while they are constructed.
     void configure();
 
-    // Returns the horizontal layout slot width in which this accessory is centered.
-    double slotWidth(bool sidebar) const;
+    // The width this accessory is centered in, which depends on the list.
+    double slotWidth(bool sidebar, bool table) const;
 
     // A selection circle is filled while its cell is selected.
     void setSelected(bool selected);

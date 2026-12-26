@@ -563,9 +563,7 @@ std::shared_ptr<View> NavigationBarContentView::itemView(const std::shared_ptr<B
         if (const auto title = item->titleInBar(); button->currentTitle() != title) {
             button->setTitle(title);
         }
-        if (button->currentImage() != item->image()) {
-            button->setImage(item->image());
-        }
+        button->setItemImage(item->image());
         const double padding = item->hidesSharedBackground()                 ? 7
                                : item->titleInBar().empty() && item->image() ? 2
                                                                              : 12;

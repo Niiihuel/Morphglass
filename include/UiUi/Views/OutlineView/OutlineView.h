@@ -28,6 +28,8 @@ struct OutlineNode {
     std::optional<Font> font = std::nullopt;
     // Marked at its end, without being the selected node.
     bool isChecked = false;
+    // At the row's end, such as a count.
+    std::string badge = {};
 };
 
 // A list of nodes whose children show below them once expanded, by tapping them.

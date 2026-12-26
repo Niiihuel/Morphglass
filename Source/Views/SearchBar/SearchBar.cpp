@@ -14,12 +14,17 @@
 
 namespace uiui {
 namespace {
-constexpr double barHeight = 44;
+constexpr double fieldHeight = 44;
+constexpr double sideMargin = 8;
+constexpr double verticalMargin = 6;
+// With the scopes, whose margin is below them.
+constexpr double scopeTopMargin = 10;
+constexpr double scopeBottomMargin = 8;
 constexpr double scopeHeight = 32;
-constexpr double gap = 8;
-// The field's room within its capsule: the magnifying glass and the clear button keep to its round ends.
-constexpr double leadingInset = 12;
-constexpr double trailingInset = 6;
+constexpr double scopeGap = 17;
+constexpr double cancelGap = 11;
+constexpr double bookmarkMargin = 6;
+constexpr double symbolSize = 17;
 } // namespace
 
 SearchBar::SearchBar()
@@ -28,16 +33,58 @@ SearchBar::SearchBar()
     auto effect = GlassEffect::effectWithStyle(GlassEffectStyle::Regular);
     effect->setInteractive(true);
     background_ = std::make_shared<VisualEffectView>(effect);
-    background_->setContinuousCornerRadius(barHeight / 2);
     background_->contentView()->addSubview(field_);
+    field_->joinBar();
     auto configuration = ButtonConfiguration::glass();
-    configuration.image = Image::systemNamed("xmark");
+    configuration.image = Image::systemNamed(
+        "xmark",
+        ImageSymbolConfiguration::withPointSize(
+            symbolSize, ImageSymbolWeight::Medium, ImageSymbolScale::Large
+        )
+    );
     configuration.contentInsets = {};
+    configuration.foregroundColor = Color::label();
     cancel_->setConfiguration(std::move(configuration));
     cancel_->setKeyboardShortcut(KeyCommand{.key = Key::Escape, .modifiers = 0});
     cancel_->setAlpha(0);
     cancel_->setHidden(true);
-    scope_->setHidden(true);
+    scope_->joinGlass();
+    scopeGlass_ = std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
+    scopeGlass_->setContinuousCornerRadius(scopeHeight / 2);
+    scopeGlass_->contentView()->addSubview(scope_);
+    scopeGlass_->setHidden(true);
+}
+
+void SearchBar::embed() {
+    embedded_ = true;
+    setNeedsLayout();
+}
+
+void SearchBar::updateCancelButton() {
+    cancel_->setEnabled(embedded_ || field_->isEditing());
+}
+
+void SearchBar::setShowsBookmarkButton(bool shows) {
+    if (shows == showsBookmarkButton()) {
+        return;
+    }
+    std::shared_ptr<Button> button;
+    if (shows) {
+        button = std::make_shared<Button>(ButtonType::System);
+        ButtonConfiguration configuration;
+        configuration.image = Image::systemNamed(
+            "book", ImageSymbolConfiguration::withPointSize(symbolSize, ImageSymbolWeight::Medium)
+        );
+        configuration.foregroundColor = Color::label();
+        configuration.contentInsets = {0, 0, 0, bookmarkMargin};
+        button->setConfiguration(std::move(configuration));
+        button->setAction([this](const auto &) {
+            if (const auto observer = delegate()) {
+                observer->searchBarBookmarkButtonClicked(*this);
+            }
+        });
+    }
+    field_->setRightView(std::move(button), TextFieldViewMode::Always);
 }
 
 void SearchBar::installActions() {
@@ -51,6 +98,14 @@ void SearchBar::installActions() {
             }
         };
     };
+    field_->addAction(
+        [weak](const auto &) {
+            if (const auto bar = weak.lock()) {
+                bar->updateCancelButton();
+            }
+        },
+        ControlEvent::EditingDidBegin | ControlEvent::EditingDidEnd
+    );
     field_->addAction(
         notify(&SearchBarDelegate::searchBarTextDidBeginEditing), ControlEvent::EditingDidBegin
     );
@@ -147,25 +202,16 @@ void SearchBar::setSelectedScopeButtonIndex(size_t index, bool animated) {
     }
 }
 
-std::shared_ptr<View> SearchBar::hitTest(ipr::Point point) {
-    const auto hit = View::hitTest(point);
-    if (hit.get() == this && field_->isEnabled() && point.y >= 0 && point.y <= barHeight) {
-        if (std::abs(point.x - background_->center().x) <= background_->bounds().size.width / 2) {
-            return field_;
-        }
-    }
-    // The glass around the field is part of it.
-    if (hit && (hit == background_ || hit == background_->contentView()) && field_->isEnabled()) {
-        return field_;
-    }
-    return hit;
+double SearchBar::scopeRoom() const {
+    return showsScopeBar_ && !titles_.empty() ? scopeGap + scopeHeight : 0;
 }
 
 ipr::Size SearchBar::sizeThatFits(ipr::Size size) const {
-    return {
-        std::isfinite(size.width) ? size.width : 320,
-        barHeight + (showsScopeBar_ && !titles_.empty() ? scopeHeight + gap : 0)
-    };
+    const double scope = scopeRoom();
+    const double margins = embedded_   ? 0
+                           : scope > 0 ? scopeTopMargin + scopeBottomMargin
+                                       : 2 * verticalMargin;
+    return {std::isfinite(size.width) ? size.width : 320, fieldHeight + scope + margins};
 }
 
 void SearchBar::layoutSubviews() {
@@ -173,21 +219,29 @@ void SearchBar::layoutSubviews() {
     if (!background_->superview()) {
         addSubview(background_);
         addSubview(cancel_);
-        addSubview(scope_);
+        addSubview(scopeGlass_);
         installActions();
     }
+    updateCancelButton();
     const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     // The bar lays itself out during its own animations, so it goes by where they end.
-    const double width = detail::ViewAnimationState::finalBounds(*this).size.width;
-    const double cancel = showsCancelButton_ ? barHeight + gap : 0;
-    const double fieldWidth = std::max(0., width - cancel);
-    background_->setFrame({rtl ? cancel : 0, 0, fieldWidth, barHeight});
-    const double inner = std::max(0., fieldWidth - leadingInset - trailingInset);
-    field_->setFrame({rtl ? trailingInset : leadingInset, 0, inner, barHeight});
+    const auto size = detail::ViewAnimationState::finalBounds(*this).size;
+    const double scope = scopeRoom();
+    const double side = embedded_ ? 0 : sideMargin;
+    const double top = embedded_ ? 0 : scope > 0 ? scopeTopMargin : verticalMargin;
+    const double height = embedded_ ? std::max(0.0, size.height - scope) : fieldHeight;
+    const double width = std::max(0.0, size.width - 2 * side);
+    const auto place = [&](double x, double y, double itemWidth, double itemHeight) {
+        return ipr::Rect{side + (rtl ? width - x - itemWidth : x), y, itemWidth, itemHeight};
+    };
+    const double fieldWidth = std::max(0.0, width - (showsCancelButton_ ? height + cancelGap : 0));
+    background_->setContinuousCornerRadius(height / 2);
+    background_->setFrame(place(0, top, fieldWidth, height));
+    field_->setFrame({0, 0, fieldWidth, height});
     // The way out comes from beyond the edge that the field leaves.
-    const double away = showsCancelButton_ ? 0 : barHeight / 2;
-    cancel_->setFrame({rtl ? -away : width - barHeight + away, 0, barHeight, barHeight});
-    scope_->setHidden(!showsScopeBar_ || titles_.empty());
-    scope_->setFrame({0, barHeight + gap, width, scopeHeight});
+    cancel_->setFrame(place(width - height + (showsCancelButton_ ? 0 : height / 2), top, height, height));
+    scopeGlass_->setHidden(scope <= 0);
+    scopeGlass_->setFrame(place(0, top + height + scopeGap, width, scopeHeight));
+    scope_->setFrame({0, 0, width, scopeHeight});
 }
 } // namespace uiui

@@ -186,8 +186,18 @@ ListContentView::computeLayout(double width, double proposedHeight, bool place) 
     };
     ipr::Size secondary;
     bool sideBySide = false;
-    if (hasSecondary && configuration_.prefersSideBySideTextAndSecondaryText && hasText &&
-        singleLine(*textLabel_, text.height)) {
+    const bool column = configuration_.textColumnWidth && hasSecondary;
+    if (column) {
+        text.width = std::min(*configuration_.textColumnWidth, textAvailable);
+        const double remaining =
+            std::max(0.0, textAvailable - text.width - configuration_.textToSecondaryTextHorizontalPadding);
+        secondary = secondaryTextLabel_->sizeThatFits({remaining, 0});
+        secondary.width = std::min(secondary.width, remaining);
+        sideBySide = true;
+    } else if (
+        hasSecondary && configuration_.prefersSideBySideTextAndSecondaryText && hasText &&
+        singleLine(*textLabel_, text.height)
+    ) {
         const double remaining =
             textAvailable - text.width - configuration_.textToSecondaryTextHorizontalPadding;
         if (remaining >= 0) {
@@ -239,7 +249,8 @@ ListContentView::computeLayout(double width, double proposedHeight, bool place) 
             textX, pixel(blockY + std::max(0.0, secondaryBaseline - textBaseline)), text.width, text.height
         };
         layout.secondaryText = {
-            width - margins.right - secondary.width,
+            column ? textX + text.width + configuration_.textToSecondaryTextHorizontalPadding
+                   : width - margins.right - secondary.width,
             pixel(blockY + std::max(0.0, textBaseline - secondaryBaseline)),
             secondary.width,
             secondary.height
@@ -278,6 +289,11 @@ void ListContentView::layoutSubviews() {
     const auto layout = computeLayout(size.width, size.height, true);
     if (!textLabel_) {
         return;
+    }
+    if (configuration_.textColumnWidth) {
+        const bool reverse =
+            effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+        textLabel_->setTextAlignment(reverse ? TextAlignment::Left : TextAlignment::Right);
     }
     imageView_->setFrame(layout.image);
     textLabel_->setFrame(layout.text);

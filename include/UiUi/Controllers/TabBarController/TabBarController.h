@@ -202,6 +202,8 @@ class TabBarController : public ViewController, public TabBarDelegate {
 
     void tabsChanged();
 
+    void badgeChanged(const Tab &tab);
+
     void updateItems();
 
     void updateBarSelection();

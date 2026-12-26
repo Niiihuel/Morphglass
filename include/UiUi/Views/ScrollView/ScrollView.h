@@ -510,6 +510,11 @@ class ScrollView : public View {
     // Whether a contact landing now catches a moving view: it is decelerating or out of range.
     bool catchesScrollingAtTouchDown() const;
 
+    // Whether the content there takes the touches that the scroll indicators would.
+    virtual bool contentTakesTouch(ipr::Point) const {
+        return false;
+    }
+
     // The axis of the indicator a press at `point` (bounds coordinates) would scrub, or Neither.
     Axis scrubbingAxisForPoint(ipr::Point point) const;
 

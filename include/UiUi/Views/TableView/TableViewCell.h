@@ -17,7 +17,7 @@ enum class TableViewCellStyle {
     Default,
     // A title, and a value beside it at the trailing edge.
     Value1,
-    // A small title in the tint color, and its value at the trailing edge.
+    // A small title in the tint color, at the end of a column, and its value after it.
     Value2,
     // A title, and a smaller subtitle below it.
     Subtitle
