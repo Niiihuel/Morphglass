@@ -372,6 +372,17 @@ extension Driver {
                 finger.lift()
             }
         }
+        // Where its glass turns into a background, on the way up and at rest there.
+        let finger = Finger(top)
+        for step in 1...8 {
+            await finger.move(to: CGPoint(x: top.x, y: top.y - 42 * CGFloat(step)), 0.2)
+            await finger.hold(0.6)
+            await snap("sheettouch-height-\(step)")
+        }
+        await finger.move(to: top, 0.4)
+        await finger.hold(0.3)
+        finger.lift()
+        await pause(1)
         await record("sheettouch-flick", 1.4) {
             let finger = Finger(top)
             await finger.move(to: CGPoint(x: top.x, y: top.y - 160), 0.12)
