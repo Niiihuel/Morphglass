@@ -514,7 +514,7 @@ void CollectionView::DragAndDrop::showMarker(
             marker->layer()->setName("DropMarker");
         }
         const auto tint = view.tintColor();
-        marker->setBackgroundColor(tint == Color::systemBlue() ? detail::selectedContentColor() : tint);
+        marker->setBackgroundColor(tint == Color::tintColor() ? detail::selectedContentColor() : tint);
         marker->setFrame(line);
         // Over the cells that came since.
         if (view.subviews().empty() || view.subviews().back() != marker) {

@@ -294,10 +294,17 @@ UIUI_SYSTEM_COLOR(secondarySystemFill, SecondarySystemFill)
 UIUI_SYSTEM_COLOR(tertiarySystemFill, TertiarySystemFill)
 UIUI_SYSTEM_COLOR(quaternarySystemFill, QuaternarySystemFill)
 
-UIUI_SYSTEM_COLOR(tintColor, SystemBlue)
 UIUI_SYSTEM_COLOR(groupTableViewBackground, SystemGroupedBackground)
 
 #undef UIUI_SYSTEM_COLOR
+
+Color Color::tintColor() {
+    // The Mac's accent, which is not its systemBlue. Measured in macOS 27 in both appearances.
+    static const Color color = Color::dynamic([](const TraitCollection &traits) {
+        return traits.userInterfaceIdiom == UserInterfaceIdiom::Mac ? Color(0, 122 / 255.f, 1) : systemBlue();
+    });
+    return color;
+}
 
 // Fixed legacy background colors.
 Color Color::scrollViewTexturedBackground() {

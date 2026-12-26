@@ -32,7 +32,7 @@ inline TextColors textColorsOf(const View &view) {
         return {tint, tint, tint.withAlphaComponent(0.2f)};
     }
     const float alpha = view.traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark ? 0.35f : 0.2f;
-    if (tint == Color::systemBlue()) {
+    if (tint == Color::tintColor()) {
         return {Color(0.259f, 0.42f, 0.949f), Color(0.078f, 0.435f, 0.882f), Color(0, 0.33f, 0.65f, alpha)};
     }
     return {tint, tint, tint.withAlphaComponent(alpha)};

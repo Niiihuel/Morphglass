@@ -365,7 +365,13 @@ void tints() {
     root->addSubview(tinted);
     tinted->addSubview(tintedChild);
     require(log.empty(), "Adding subviews with the same inherited tint notified them");
-    require(grandchild->tintColor() == Color::systemBlue(), "The default tint must be systemBlue");
+    require(grandchild->tintColor() == Color::tintColor(), "The default tint must be the system's");
+    TraitCollection device;
+    device.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    const auto phone = Color::tintColor().components(device);
+    require(phone.green == Color::systemBlue().components(device).green, "Which is systemBlue");
+    device.userInterfaceIdiom = UserInterfaceIdiom::Mac;
+    require(Color::tintColor().components(device).green == 122 / 255.f, "And a Mac's accent");
 
     tinted->setTintColor(Color::systemRed());
     require(log == Log{"tinted", "tintedChild"}, "Setting a tint did not notify the view and its subtree");
@@ -388,7 +394,7 @@ void tints() {
     auto plain = std::make_shared<View>();
     plain->addSubview(child);
     require(log == Log{"child", "grandchild"}, "Moving to a superview with another tint did not notify");
-    require(grandchild->tintColor() == Color::systemBlue(), "A moved subtree kept its old tint");
+    require(grandchild->tintColor() == Color::tintColor(), "A moved subtree kept its old tint");
     log.clear();
     std::make_shared<View>()->addSubview(child);
     require(log.empty(), "Moving between superviews with the same tint notified views");
@@ -428,7 +434,7 @@ void buttons() {
     require(!button->hasPendingAnimations(), "An appearance change must not animate the configuration");
     auto system = std::make_shared<Button>(ButtonType::System);
     system->setTitle("System");
-    require(system->currentTitleColor() == Color::systemBlue(), "System title must use the dynamic tint");
+    require(system->currentTitleColor() == Color::tintColor(), "System title must use the dynamic tint");
     system->setEnabled(false);
     require(
         system->currentTitleColor().components(dark) == ipr::Color{0.550f, 0.550f, 0.550f, 0.35f},

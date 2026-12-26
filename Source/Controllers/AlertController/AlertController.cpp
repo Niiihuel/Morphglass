@@ -41,17 +41,17 @@ constexpr double contentInsetSide = 24;
 constexpr double labelHorizontalInset = 30;
 constexpr double sequenceInset = 16;
 constexpr double actionContentMargin = 12;
+constexpr double rowSpacing = 8;
 constexpr double transitionDuration = 0.404;
 
-// An alert of the Mac is smaller, and its actions are always one above the other, the default one first. From
-// the pictures of Apple's guidelines for alerts.
+// An alert of the Mac is smaller. Measured from AppKit in macOS 27.
 struct Metrics {
     double width = alertWidth;
     double labelInset = labelHorizontalInset;
     double cornerRadius = 34;
     double actionHeight = 48;
     double actionMargin = 24;
-    double actionSpacing = 8;
+    double stackSpacing = 8;
     // From the top, and from one baseline to the next, on top of the line's height; and below the last one.
     double firstBaseline = 18;
     double nextBaseline = 8;
@@ -71,11 +71,11 @@ struct Metrics {
             .cornerRadius = 26,
             .actionHeight = 28,
             .actionMargin = 12,
-            .actionSpacing = 6,
+            .stackSpacing = 6,
             .firstBaseline = 17,
-            .nextBaseline = 11,
+            .nextBaseline = 10,
             .belowBaseline = 3,
-            .fieldInset = sequenceInset,
+            .fieldInset = 28,
             .fieldHeight = 24,
             .mac = true
         };
@@ -172,6 +172,9 @@ class AlertActionView final : public View {
         if (preferred_ && action_->isEnabled() && !destructive) {
             fill_->setContentEffects({});
             fill_->setBackgroundColor(tintColor());
+        } else if (destructive && action_->isEnabled() && Metrics::of(traits).mac) {
+            fill_->setContentEffects({});
+            fill_->setBackgroundColor(Color::systemRed().withAlphaComponent(0.26f));
         } else {
             detail::fillWithMaterial(*fill_, Color::tertiarySystemFill());
         }
@@ -355,8 +358,8 @@ class AlertView final : public View {
         setNeedsLayout();
     }
 
-    // The ordered actions: the cancel action first in a row, last in a stack, which on the Mac begins with
-    // the default one.
+    // The ordered actions: the cancel action first in a row, last in a stack. On the Mac a stack begins with
+    // the default one, and a row has the same actions from its end.
     static std::vector<std::shared_ptr<AlertAction>>
     orderedActions(const AlertController &controller, bool horizontal) {
         std::vector<std::shared_ptr<AlertAction>> actions;
@@ -369,16 +372,20 @@ class AlertView final : public View {
             }
         }
         const auto preferred = std::ranges::find(actions, controller.preferredAction());
-        if (preferred != actions.end() && Metrics::of(controller.traitCollection()).mac) {
+        const bool mac = Metrics::of(controller.traitCollection()).mac;
+        if (preferred != actions.end() && mac) {
             std::rotate(actions.begin(), preferred, preferred + 1);
         }
         // A tap outside of what comes out of a source is its cancel action.
         if (cancel && !controller.isAnchored()) {
-            if (horizontal) {
+            if (horizontal && !mac) {
                 actions.insert(actions.begin(), cancel);
             } else {
                 actions.push_back(cancel);
             }
+        }
+        if (horizontal && mac) {
+            std::ranges::reverse(actions);
         }
         return actions;
     }
@@ -467,9 +474,12 @@ class AlertView final : public View {
         if (!labels.empty()) {
             header = baseline + (hasActions ? metrics.belowBaseline : metrics.labelInset);
         }
-        // The text is at the leading side, except for one line on its own.
-        const bool alone =
-            labels.size() == 1 && std::round(sizes[0].height / labels[0]->font().lineHeight()) <= 1;
+        // The text is at the leading side, except for one line on its own. On the Mac both texts may have
+        // one, unless there are fields.
+        bool alone = metrics.mac ? controller->textFields().empty() : labels.size() == 1;
+        for (size_t i = 0; i < labels.size(); ++i) {
+            alone = alone && std::round(sizes[i].height / labels[i]->font().lineHeight()) <= 1;
+        }
         if (apply) {
             for (size_t i = 0; i < placed.size(); ++i) {
                 const auto &[label, top] = placed[i];
@@ -484,7 +494,7 @@ class AlertView final : public View {
             // A row of a phone has the field in its middle and a line below it, both as wide as the labels.
             const double inset = metrics.mac ? 0 : metrics.labelInset - metrics.fieldInset;
             const double margin = metrics.mac ? 0 : 6.5;
-            const double spacing = metrics.mac ? 6 : 0;
+            const double spacing = metrics.mac ? 8 : 0;
             double y = 0;
             size_t row = 0;
             for (const auto &field : controller->textFields()) {
@@ -511,21 +521,19 @@ class AlertView final : public View {
         // Arrange actions horizontally for fewer than three actions when every title fits the item width.
         const size_t count = actionViews_.size();
         const double inset = sequenceInset;
-        const double spacing = metrics.actionSpacing;
         const auto body = metrics.mac ? macFont(FontWeight::Medium, traitCollection())
                                       : Font::preferredFont(FontTextStyle::Body, traitCollection());
         const double rowHeight =
             std::max(metrics.actionHeight, std::ceil(body.lineHeight()) + metrics.actionMargin);
         const double itemWidth =
-            count > 0
-                ? (width - 2 * sequenceInset - (static_cast<double>(count) - 1) * metrics.actionSpacing) /
-                      count
-                : 0;
-        bool horizontal = controller->preferredStyle() == AlertController::Style::Alert && !metrics.mac &&
-                          count > 0 && count < 3;
+            count > 0 ? (width - 2 * sequenceInset - (static_cast<double>(count) - 1) * rowSpacing) / count
+                      : 0;
+        bool horizontal =
+            controller->preferredStyle() == AlertController::Style::Alert && count > 0 && count < 3;
         for (const auto &view : actionViews_) {
             horizontal = horizontal && view->fittingWidth() <= itemWidth;
         }
+        const double spacing = horizontal ? rowSpacing : metrics.stackSpacing;
         double height = header;
         if (count > 0) {
             const auto order = orderedActions(*controller, horizontal);
@@ -783,10 +791,12 @@ class AlertPresentationController final : public PresentationController {
         if (!container || !dimming_) {
             return;
         }
-        const bool dark = container->traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark;
+        const auto &traits = container->traitCollection();
+        const bool dark = traits.userInterfaceStyle == UserInterfaceStyle::Dark;
+        const bool mac = traits.userInterfaceIdiom == UserInterfaceIdiom::Mac;
         View::performWithoutAnimation([&] {
             dimming_->setFrame(container->bounds());
-            dimming_->setBackgroundColor(Color(0, 0, 0, dark ? 0.48 : 0.2));
+            dimming_->setBackgroundColor(Color(0, 0, 0, dark && !mac ? 0.48 : 0.2));
         });
     }
 

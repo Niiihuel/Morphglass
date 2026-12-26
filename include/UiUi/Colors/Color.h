@@ -105,8 +105,8 @@ class Color {
     static Color quaternarySystemFill();
 
     // Dynamic tint placeholder color. Because UiUi's traits carry no tint, it resolves to the
-    // default tint (systemBlue), and a view reads its own effective tint with View::tintColor().
-    // View::setTintColor stores it as an inherited tint.
+    // default tint (systemBlue, or the accent on a Mac), and a view reads its own effective tint with
+    // View::tintColor(). View::setTintColor stores it as an inherited tint.
     static Color tintColor();
 
     // Legacy background colors kept for compatibility: groupTableViewBackground resolves to

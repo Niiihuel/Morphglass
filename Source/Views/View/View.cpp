@@ -1556,12 +1556,11 @@ Color View::normalInheritedTintColor() const {
     return interactionTintColor_ ? *interactionTintColor_ : ancestorTint().first;
 }
 
-// The application's key color or systemBlue for the phone, pad and Mac idioms, and UiUi has no key color.
 std::pair<Color, TintAdjustmentMode> View::ancestorTint() const {
     if (const auto parent = superview()) {
         return {parent->normalInheritedTintColor(), parent->tintAdjustmentMode()};
     }
-    return {Color::systemBlue(), TintAdjustmentMode::Normal};
+    return {Color::tintColor(), TintAdjustmentMode::Normal};
 }
 
 // The tracking visitor enters the view's superview, the original visited view, without notifying it,
