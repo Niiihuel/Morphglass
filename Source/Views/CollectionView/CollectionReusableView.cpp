@@ -5,6 +5,7 @@
 
 #include "UiUi/Views/CollectionView/CollectionReusableView.h"
 #include "UiUi/Views/CollectionView/CollectionView.h"
+#include "UiUi/Views/CollectionViewList/ListLayoutAttributes.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -70,8 +71,23 @@ void CollectionReusableView::setLayoutAttributes(
     setBounds({0, 0, size.width, size.height});
     setAlpha(attributes->alpha() * dragAlpha_);
     setTransform(attributes->transform3D());
-    updateMaskingUsingAttributes(layoutAttributes_.get());
-    applyLayoutAttributes(*layoutAttributes_);
+    auto applied = layoutAttributes_;
+    if (joinsRowsBelow_) {
+        applied = applied->copy();
+        applied->setMaskedCorners(applied->maskedCorners() & CornerMask::Top);
+        if (applied->listAttributes()) {
+            const auto list = std::make_shared<ListLayoutAttributes>(*applied->listAttributes());
+            list->maskedCorners = list->maskedCorners & CornerMask::Top;
+            applied->setListAttributes(list);
+        }
+    }
+    updateMaskingUsingAttributes(applied.get());
+    applyLayoutAttributes(*applied);
+}
+
+void CollectionReusableView::setJoinsRowsBelow(bool joins) {
+    joinsRowsBelow_ = joins;
+    setLayoutAttributes(layoutAttributes_, true);
 }
 
 bool CollectionReusableView::appliesLayoutAttributesMaskingToReusableView() const {

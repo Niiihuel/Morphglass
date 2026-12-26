@@ -61,12 +61,42 @@ struct CollectionView::Unrolling {
     double height = 0;
     bool shown = false;
     size_t animationCount = 0;
+    // At the end of a section with round corners: the row above and the rows are one shape, whose lower
+    // corners go with its edge. The row shows what is inside of this shape.
+    std::shared_ptr<View> shape;
 
     void lay(double width) const {
-        clip->setBounds({0, top, width, height});
-        clip->setCenter({width / 2, top + height / 2});
-        rows->setBounds({0, top, width, height});
-        rows->setCenter({width / 2, top + height / 2 - (shown ? 0 : height)});
+        const auto row = above.lock();
+        const auto frame = shape && row ? row->layoutAttributes()->frame() : ipr::Rect{0, 0, width, 0};
+        const double middle = frame.origin.x + frame.size.width / 2;
+        clip->setBounds({frame.origin.x, top, frame.size.width, height});
+        clip->setCenter({middle, top + height / 2});
+        rows->setBounds({frame.origin.x, top, frame.size.width, height});
+        rows->setCenter({middle, top + height / 2 - (shown ? 0 : height)});
+        if (shape) {
+            shape->setFrame({0, 0, frame.size.width, frame.size.height + (shown ? height : 0)});
+        }
+    }
+
+    void roundLowerCorners(CollectionReusableView &row, double radius) {
+        const auto round = [&](View &view) {
+            view.layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+            view.layer()->setCornerRadii({0, radius, radius, 0});
+        };
+        shape = std::make_shared<View>();
+        shape->setBackgroundColor(Color::white());
+        round(*shape);
+        round(*rows);
+        rows->setClipsToBounds(true);
+        row.setMask(shape);
+        row.setJoinsRowsBelow(true);
+    }
+
+    void end() const {
+        if (const auto row = above.lock(); row && shape && row->mask() == shape) {
+            row->setMask(nullptr);
+            row->setJoinsRowsBelow(false);
+        }
     }
 };
 

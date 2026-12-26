@@ -849,6 +849,10 @@ class CollectionView : public ScrollView {
     // Gathers the rows an update inserts or deletes, so that they slide from beneath the one above them.
     void unrollRows(UpdateAnimationContext &context);
 
+    void keepNextToRows(
+        UpdateAnimationContext &context, const CollectionReusableView &above, bool inserts, double bottom
+    );
+
     void updateAnimationDidStop(const std::shared_ptr<UpdateAnimationContext> &context, bool finished);
 
     void reconfigureItem(const IndexPath &indexPath);

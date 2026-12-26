@@ -93,6 +93,10 @@ class CollectionReusableView : public View {
     std::string elementKind_;
     // The zIndex the collection view ordered the view with, while it is a controlled subview.
     std::optional<long> controlledZIndex_;
+    // Whether rows that come from beneath this one, or go there, have the round corners of its section.
+    bool joinsRowsBelow_ = false;
+
+    void setJoinsRowsBelow(bool joins);
     // Number of running batch-update animations on the view.
     size_t updateAnimationCount_ = 0;
     // The axes the layout fixes while the view sizes itself.

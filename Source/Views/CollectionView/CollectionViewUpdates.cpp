@@ -908,6 +908,10 @@ void CollectionView::buildViewAnimations(UpdateAnimationContext &context, ipr::R
     auto &newModel = update.newModel();
     const SubviewCollection oldVisible = subviewManager_->visibleViews();
     SubviewCollection newCollection;
+    if (unrollsRows_) {
+        // As far as the round corners under the last of the rows that come, so that they stop out of sight.
+        newVisibleBounds.size.height += 40;
+    }
     std::set<const CollectionReusableView *> survivors;
     oldVisible.enumerate([&](CollectionElementCategory category,
                              const std::string &kind,
@@ -1182,6 +1186,48 @@ void CollectionView::animateRows(const std::function<void()> &changes, std::func
     View::animateSpring(0.25, 0, 0, 0, {}, changes, std::move(completion));
 }
 
+// Only the rows in sight come or go. What is below the rest of them moves as far as those do, so that it
+// stays next to them.
+void CollectionView::keepNextToRows(
+    UpdateAnimationContext &context, const CollectionReusableView &above, bool inserts, double bottom
+) {
+    const auto &update = *currentUpdate_;
+    auto &open = inserts ? update.newModel() : update.oldModel();
+    // The row above still has the attributes it had before the update.
+    auto last = above.layoutAttributes()->indexPath();
+    if (inserts) {
+        last = update.finalIndexPathForInitialIndexPath(last).value_or(last);
+    }
+    const auto comesOrGoes = [&](const IndexPath &path) {
+        return path.item < open.numberOfItemsInSection(path.section) &&
+               !(inserts ? update.initialIndexPathForFinalIndexPath(path)
+                         : update.finalIndexPathForInitialIndexPath(path));
+    };
+    while (comesOrGoes({last.section, last.item + 1})) {
+        ++last.item;
+    }
+    const auto attributes = open.layoutAttributesForItemAtIndexPath(last);
+    const double end = attributes ? maxY(attributes->frame()) : bottom;
+    if (end <= bottom) {
+        return;
+    }
+    for (auto &animation : context.animations) {
+        const auto &placed = inserts ? animation.finalAttributes : animation.view->layoutAttributes();
+        // One that still moves has its place from the update before.
+        const bool stillMoves = !inserts && animation.view->updateAnimationCount_ > 0;
+        if (stillMoves || placed->frame().origin.y < end) {
+            continue;
+        }
+        const auto near = placed->copy();
+        near->setCenter({near->center().x, near->center().y - (end - bottom)});
+        if (inserts) {
+            animation.finalAttributes = near;
+        } else {
+            animation.view->setLayoutAttributes(near, false);
+        }
+    }
+}
+
 void CollectionView::unrollRows(UpdateAnimationContext &context) {
     const auto &update = *currentUpdate_;
     std::map<std::shared_ptr<CollectionReusableView>, std::vector<detail::collectionView::ViewAnimation *>>
@@ -1249,6 +1295,21 @@ void CollectionView::unrollRows(UpdateAnimationContext &context) {
                 }
             }
             unrolling->height = std::max(unrolling->height, bottom - unrolling->top);
+            keepNextToRows(context, *above, inserts, bottom);
+            if (!unrolling->shape) {
+                // The row as it is without them.
+                auto alone = above->layoutAttributes();
+                for (const auto &animation : context.animations) {
+                    if (!inserts && animation.view == above) {
+                        alone = animation.finalAttributes;
+                    }
+                }
+                if (contains(alone->maskedCorners(), CornerMask::Bottom) && alone->cornerRadius() > 0) {
+                    unrolling->roundLowerCorners(
+                        *above, std::min(alone->cornerRadius(), alone->size().height / 2)
+                    );
+                }
+            }
             unrolling->shown = !inserts;
             unrolling->lay(bounds().size.width);
             unrolling->shown = inserts;
@@ -1311,6 +1372,7 @@ void CollectionView::updateAnimationDidStop(
             }
         }
         unrolling->clip->removeFromSuperview();
+        unrolling->end();
     }
     setContentSizeFromLayout(collectionViewData_->collectionViewContentRect().size);
     if (context->completion) {
