@@ -4,19 +4,57 @@
 //
 
 #include "UiUi/Views/RefreshControl/RefreshControl.h"
+#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
 #include "UiUi/Feedback/ImpactFeedbackGenerator/ImpactFeedbackGenerator.h"
 #include "UiUi/Views/ActivityIndicatorView/ActivityIndicatorView.h"
 #include "UiUi/Views/Label/Label.h"
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace uiui {
 namespace {
 constexpr double controlHeight = 60;
-constexpr double titleHeight = 20;
-// The pull at which the first spoke shows, and the one that refreshes.
-constexpr double revealStart = 20;
+constexpr double titleHeight = 43.0 / 3;
+constexpr double titleSpacing = 7;
+constexpr double titleBottom = 47.0 / 6;
+// The pulls between which the spokes show, and the one that refreshes.
+constexpr double revealStart = 28;
+constexpr double revealEnd = 163;
 constexpr double refreshDistance = 110;
+constexpr double leavingDuration = 0.25;
+
+using Spokes = std::array<double, ActivityIndicatorView::kSpokeCount>;
+
+double easeInOut(double progress) {
+    return ViewAnimation::progress(AnimationCurve::EaseInOut, std::clamp(progress, 0.0, 1.0));
+}
+
+// As in iOS, the spokes show one after another as the content goes down.
+Spokes spokesWhenPulled(double distance) {
+    const double progress = easeInOut((distance - revealStart) / (revealEnd - revealStart));
+    Spokes spokes;
+    for (size_t index = 0; index < spokes.size(); ++index) {
+        spokes[index] = progress * std::max(0.0, 1 - (1 - 0.81 * progress) * static_cast<double>(index));
+    }
+    return spokes;
+}
+
+// They turn as they were pulled, and become a trail within a second.
+Spokes spokesWhenRefreshing(const Spokes &pulled, double elapsed) {
+    const double progress = easeInOut(elapsed);
+    Spokes spokes;
+    for (size_t index = 0; index < spokes.size(); ++index) {
+        const double trail = 0.1 * static_cast<double>((index + spokes.size() - 1) % spokes.size());
+        spokes[index] = std::lerp(pulled[index], trail, progress);
+    }
+    return spokes;
+}
+
+// Eight steps a second, over a slow turn.
+double turnWhenRefreshing(double elapsed) {
+    return std::floor(elapsed * 8) * std::numbers::pi / 4 + elapsed * std::numbers::pi / 2;
+}
 } // namespace
 
 RefreshControl::RefreshControl() {
@@ -27,7 +65,8 @@ RefreshControl::~RefreshControl() = default;
 
 void RefreshControl::attach(ScrollView *scrollView) {
     if (!spinner_) {
-        spinner_ = std::make_shared<ActivityIndicatorView>(ActivityIndicatorViewStyle::Large);
+        spinner_ = std::make_shared<ActivityIndicatorView>();
+        spinner_->setGear({.diameter = 30, .spokeLength = 10, .spokeThickness = 11.0 / 3});
         spinner_->setHidesWhenStopped(false);
         addSubview(spinner_);
         feedback_ = ImpactFeedbackGenerator::create(ImpactFeedbackStyle::Light, shared_from_this());
@@ -47,13 +86,14 @@ double RefreshControl::pulledDistance() const {
 }
 
 ipr::Size RefreshControl::sizeThatFits(ipr::Size available) const {
-    return {available.width, controlHeight + (title_ ? titleHeight : 0)};
+    return {available.width, controlHeight + (title_ ? titleSpacing + titleHeight : 0)};
 }
 
 void RefreshControl::setAttributedTitle(std::optional<AttributedString> title) {
     title_ = std::move(title);
     if (title_ && !label_) {
         label_ = std::make_shared<Label>();
+        label_->setFont(Font::systemFont(12));
         label_->setTextAlignment(TextAlignment::Center);
         addSubview(label_);
     }
@@ -81,14 +121,10 @@ void RefreshControl::layoutSubviews() {
         return;
     }
     const auto spinner = spinner_->sizeThatFits(size);
-    spinner_->setFrame(
-        {std::round((size.width - spinner.width) / 2),
-         std::round((controlHeight - spinner.height) / 2),
-         spinner.width,
-         spinner.height}
-    );
+    spinner_->setBounds({0, 0, spinner.width, spinner.height});
+    spinner_->setCenter({size.width / 2, size.height / 2});
     if (label_) {
-        label_->setFrame({0, controlHeight - 4, size.width, titleHeight});
+        label_->setFrame({0, size.height - titleBottom - titleHeight, size.width, titleHeight});
     }
 }
 
@@ -98,6 +134,9 @@ void RefreshControl::beginRefreshing() {
     }
     refreshing_ = true;
     armed_ = false;
+    pulled_ = spokesWhenPulled(std::max(pulledDistance(), refreshDistance));
+    changedAt_.reset();
+    setNeedsAnimationUpdate();
     if (const auto view = scrollView(); view && !view->isDragging()) {
         view->updateRefreshInset();
     }
@@ -109,6 +148,10 @@ void RefreshControl::endRefreshing() {
         return;
     }
     refreshing_ = false;
+    leaving_ = true;
+    leavingTurn_ = turn_;
+    changedAt_.reset();
+    setNeedsAnimationUpdate();
     if (const auto view = scrollView(); view && !view->isDragging()) {
         view->updateRefreshInset();
         if (pulledDistance() > 0) {
@@ -149,18 +192,51 @@ void RefreshControl::update() {
          std::max(0.0, view->bounds().size.width - safe.left - safe.right),
          height}
     );
-    if (refreshing_) {
-        spinner_->showSpokes(ActivityIndicatorView::kSpokeCount);
-        spinner_->startAnimating();
-    } else {
-        spinner_->stopAnimating();
-        const double progress =
-            std::clamp((pulled - revealStart) / (refreshDistance - revealStart), 0.0, 1.0);
-        // The last spoke completes the circle as the refresh begins.
-        spinner_->showSpokes(static_cast<size_t>(progress * (ActivityIndicatorView::kSpokeCount - 1)));
+    if (!refreshing_ && !leaving_) {
+        spinner_->showSpokes(spokesWhenPulled(pulled));
     }
     if (label_) {
         label_->setAlpha(refreshing_ ? 1 : std::clamp(pulled / refreshDistance, 0.0, 1.0));
     }
+}
+
+void RefreshControl::turnSpinner(double angle, double scale) {
+    turn_ = angle;
+    auto transform = ipr::Transform3D::rotation(angle, 0, 0, 1);
+    for (auto *value : {&transform.m11, &transform.m12, &transform.m21, &transform.m22}) {
+        *value *= scale;
+    }
+    spinner_->setTransform(transform);
+}
+
+void RefreshControl::didMoveToWindow() {
+    Control::didMoveToWindow();
+    if (window() && (refreshing_ || leaving_)) {
+        setNeedsAnimationUpdate();
+    }
+}
+
+bool RefreshControl::advanceAnimations(double timestamp) {
+    const bool more = Control::advanceAnimations(timestamp);
+    if (!spinner_ || (!refreshing_ && !leaving_)) {
+        return more;
+    }
+    const double elapsed = timestamp - changedAt_.value_or(timestamp);
+    changedAt_ = timestamp - elapsed;
+    if (refreshing_) {
+        leaving_ = false;
+        spinner_->showSpokes(spokesWhenRefreshing(pulled_, elapsed));
+        turnSpinner(turnWhenRefreshing(elapsed), 1);
+        return true;
+    }
+    const double progress = easeInOut(elapsed / leavingDuration);
+    if (progress < 1) {
+        turnSpinner(leavingTurn_ + progress * std::numbers::pi, 1 - progress);
+        return true;
+    }
+    leaving_ = false;
+    turnSpinner(0, 1);
+    update();
+    return more;
 }
 } // namespace uiui

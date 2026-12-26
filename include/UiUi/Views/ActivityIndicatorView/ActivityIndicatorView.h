@@ -65,10 +65,22 @@ class ActivityIndicatorView : public View {
     bool advanceAnimations(double timestamp) override;
 
     private:
+    friend class ContentUnavailableView;
     friend class RefreshControl;
 
-    // Shows the first spokes only, all as dark as the darkest. An animation shows them all.
-    void showSpokes(size_t count);
+    // The measures of an indicator inside another component.
+    struct Gear {
+        double diameter;
+        double spokeLength;
+        double spokeThickness;
+    };
+
+    void setGear(Gear gear);
+
+    ipr::Size gearSize() const;
+
+    // How opaque each spoke is, clockwise from the top one, in place of the animation's.
+    void showSpokes(const std::array<double, kSpokeCount> &alphas);
 
     static ipr::Size defaultSizeForStyle(ActivityIndicatorViewStyle style);
 
@@ -100,7 +112,8 @@ class ActivityIndicatorView : public View {
     std::optional<Color> color_;
     bool hidesWhenStopped_ = true;
     bool isAnimating_ = false;
-    size_t shownSpokes_ = kSpokeCount;
+    std::optional<Gear> gear_;
+    std::optional<std::array<double, kSpokeCount>> shownSpokes_;
     int currentStep_ = 0;
     int baseStep_ = 0;
     std::optional<double> startTimestamp_;

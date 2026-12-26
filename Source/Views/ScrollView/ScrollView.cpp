@@ -3122,7 +3122,8 @@ void ScrollView::setRefreshControl(const std::shared_ptr<RefreshControl> &contro
     if (control) {
         control->attach(this);
         addScrollObserver(control);
-        insertSubview(control, 0);
+        // Above the content, whose background would cover it.
+        addSubview(control);
         control->update();
     }
     updateRefreshInset();

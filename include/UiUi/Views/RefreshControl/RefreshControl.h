@@ -8,6 +8,7 @@
 #include "UiUi/Text/AttributedString/AttributedString.h"
 #include "UiUi/Views/Control/Control.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
+#include <array>
 
 namespace uiui {
 class ActivityIndicatorView;
@@ -57,6 +58,10 @@ class RefreshControl : public Control, public ScrollViewDelegate {
     protected:
     void layoutSubviews() override;
 
+    void didMoveToWindow() override;
+
+    bool advanceAnimations(double timestamp) override;
+
     private:
     friend class ScrollView;
 
@@ -70,6 +75,8 @@ class RefreshControl : public Control, public ScrollViewDelegate {
 
     void update();
 
+    void turnSpinner(double angle, double scale);
+
     std::shared_ptr<ActivityIndicatorView> spinner_;
     std::shared_ptr<Label> label_;
     std::shared_ptr<ImpactFeedbackGenerator> feedback_;
@@ -77,6 +84,13 @@ class RefreshControl : public Control, public ScrollViewDelegate {
     std::optional<Color> color_;
     std::weak_ptr<Responder> scrollView_;
     bool refreshing_ = false;
+    // The spinner is shrinking after a refresh.
+    bool leaving_ = false;
+    std::optional<double> changedAt_;
+    double turn_ = 0;
+    double leavingTurn_ = 0;
+    // The spokes as the refresh began.
+    std::array<double, 8> pulled_{};
     // One drag refreshes once.
     bool armed_ = true;
 };

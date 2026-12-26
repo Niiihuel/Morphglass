@@ -50,6 +50,7 @@ void ContentUnavailableView::rebuild() {
     };
     if (configuration_.showsActivityIndicator()) {
         auto indicator = std::make_shared<ActivityIndicatorView>();
+        indicator->setGear({.diameter = 32, .spokeLength = 10, .spokeThickness = 4});
         indicator->startAnimating();
         add(std::move(indicator), 0);
     } else if (configuration_.image) {

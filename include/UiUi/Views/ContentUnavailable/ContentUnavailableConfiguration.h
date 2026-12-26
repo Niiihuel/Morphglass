@@ -41,10 +41,10 @@ class ContentUnavailableConfiguration final : public ContentConfiguration {
     ListContentTextProperties secondaryTextProperties;
 
     DirectionalEdgeInsets directionalLayoutMargins;
-    double imageToTextPadding = 15;
-    double textToSecondaryTextPadding = 8;
+    double imageToTextPadding = 17;
+    double textToSecondaryTextPadding = 3;
     double textToButtonPadding = 20;
-    double buttonToSecondaryButtonPadding = 15;
+    double buttonToSecondaryButtonPadding = 8;
 
     bool showsActivityIndicator() const {
         return loading_;

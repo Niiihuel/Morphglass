@@ -58,6 +58,11 @@ void refreshesOncePerDrag() {
     stage.advance(2);
     require(near(stage.offset(), -30), "The content returns when it ends");
     require(near(stage.scrollView->adjustedContentInset().top_, 30), "And the room goes");
+    const auto turn = stage.control->subviews()[0]->transform();
+    stage.advance();
+    require(
+        turn == ipr::Transform3D{} && turn == stage.control->subviews()[0]->transform(), "Its spinner rests"
+    );
     stage.pull(500);
     require(stage.refreshes == 2, "Another drag refreshes again");
     const double held = stage.offset();

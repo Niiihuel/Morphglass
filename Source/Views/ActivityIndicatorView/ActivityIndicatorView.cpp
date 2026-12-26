@@ -201,7 +201,19 @@ void ActivityIndicatorView::stopAnimating() {
 }
 
 ipr::Size ActivityIndicatorView::sizeThatFits(ipr::Size) const {
-    return defaultSizeForStyle(activityIndicatorViewStyle_);
+    return gearSize();
+}
+
+void ActivityIndicatorView::setGear(Gear gear) {
+    gear_ = gear;
+    updateSubviewFramesWithBounds(bounds());
+    updateGearGeometry();
+    setNeedsLayout();
+}
+
+ipr::Size ActivityIndicatorView::gearSize() const {
+    return gear_ ? ipr::Size{gear_->diameter, gear_->diameter}
+                 : defaultSizeForStyle(activityIndicatorViewStyle_);
 }
 
 void ActivityIndicatorView::setBounds(ipr::Rect bounds) {
@@ -269,7 +281,7 @@ bool ActivityIndicatorView::advanceAnimations(double timestamp) {
 }
 
 ipr::Rect ActivityIndicatorView::animatingImageViewFrameForBounds(ipr::Rect bounds) const {
-    const ipr::Size gearBoxSize = defaultSizeForStyle(activityIndicatorViewStyle_);
+    const ipr::Size gearBoxSize = gearSize();
     return {
         std::floor((bounds.size.width - gearBoxSize.width) * 0.5),
         std::floor((bounds.size.height - gearBoxSize.height) * 0.5),
@@ -298,12 +310,11 @@ void ActivityIndicatorView::tearDownAnimation() {
 // Configures the 8 spoke capsules around the active gear center (10.0, 10.0 for Medium; 17.5, 17.5 for
 // Large).
 void ActivityIndicatorView::updateGearGeometry() {
-    const ipr::Size boxSize = defaultSizeForStyle(activityIndicatorViewStyle_);
-    const double activeGearWidth = widthForGearWidth(boxSize.width);
-    const double outerRadius = activeGearWidth * 0.5;
-    const double spokeHalfWidth = spokeWidthForGearWidth(boxSize.width);
+    const double gearWidth = gearSize().width;
+    const double outerRadius = (gear_ ? gearWidth : widthForGearWidth(gearWidth)) * 0.5;
+    const double spokeHalfWidth = gear_ ? gear_->spokeThickness * 0.5 : spokeWidthForGearWidth(gearWidth);
     const double spokeThickness = 2.0 * spokeHalfWidth;
-    const double spokeLength = spokeLengthForGearWidth(boxSize.width);
+    const double spokeLength = gear_ ? gear_->spokeLength : spokeLengthForGearWidth(gearWidth);
     const double radialCenter = outerRadius - spokeLength * 0.5;
 
     for (size_t cw = 0; cw < kSpokeCount; ++cw) {
@@ -322,21 +333,23 @@ void ActivityIndicatorView::updateGearGeometry() {
     }
 }
 
-void ActivityIndicatorView::showSpokes(size_t count) {
-    if (count != shownSpokes_) {
-        shownSpokes_ = count;
+void ActivityIndicatorView::showSpokes(const std::array<double, kSpokeCount> &alphas) {
+    if (shownSpokes_ != alphas) {
+        shownSpokes_ = alphas;
         applyStep(currentStep_);
     }
 }
 
 void ActivityIndicatorView::applyStep(int step) {
     const ipr::Color resolved = color().components(traitCollection());
-    const double baseOpacity = static_cast<double>(resolved.alpha) * kSpokeBlendAlpha;
+    // The spokes start at nine o'clock.
+    constexpr size_t top = 2;
     for (size_t cw = 0; cw < kSpokeCount; ++cw) {
         const int spokeStep = (step + kStepCount - 2 * static_cast<int>(cw)) % kStepCount;
         spokeLayers_[cw]->setBackgroundColor({resolved.red, resolved.green, resolved.blue, 1.0f});
-        const double alpha = shownSpokes_ == kSpokeCount ? alphaValueForStep(spokeStep) : cw < shownSpokes_;
-        spokeLayers_[cw]->setOpacity(baseOpacity * alpha);
+        const double alpha = shownSpokes_ ? (*shownSpokes_)[(cw + kSpokeCount - top) % kSpokeCount]
+                                          : kSpokeBlendAlpha * alphaValueForStep(spokeStep);
+        spokeLayers_[cw]->setOpacity(static_cast<double>(resolved.alpha) * alpha);
     }
 }
 

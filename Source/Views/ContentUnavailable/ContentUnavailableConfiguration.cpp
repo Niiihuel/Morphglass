@@ -16,8 +16,6 @@ ContentUnavailableConfiguration ContentUnavailableConfiguration::empty() {
     result.secondaryTextProperties.font = Font::systemFont(15);
     result.secondaryTextProperties.color = Color::secondaryLabel();
     result.secondaryTextProperties.alignment = TextAlignment::Center;
-    result.button.configuration.fontSize = 15;
-    result.secondaryButton.configuration.fontSize = 15;
     result.directionalLayoutMargins = {16, 16, 16, 16};
     return result;
 }
@@ -25,6 +23,7 @@ ContentUnavailableConfiguration ContentUnavailableConfiguration::empty() {
 ContentUnavailableConfiguration ContentUnavailableConfiguration::loading() {
     auto result = empty();
     result.loading_ = true;
+    result.imageToTextPadding = 8;
     result.text = "Loading…";
     result.textProperties.font = Font::systemFont(15);
     result.textProperties.color = Color::secondaryLabel();
@@ -35,7 +34,7 @@ ContentUnavailableConfiguration ContentUnavailableConfiguration::search(const st
     auto result = empty();
     result.image = Image::systemNamed("magnifyingglass");
     result.text = query.empty() ? "No Results" : "No Results for “" + query + "”";
-    result.secondaryText = query.empty() ? "Try a new search." : "Check the spelling or try a new search.";
+    result.secondaryText = "Check the spelling or try a new search.";
     return result;
 }
 
