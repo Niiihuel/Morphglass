@@ -15,6 +15,12 @@
 #include <map>
 
 namespace uiui::detail {
+// A row's view that grows inside the selection band, as the rows with a title do.
+class PickerRowView : public View {
+    public:
+    virtual void setMagnified(bool magnified) = 0;
+};
+
 class PickerWheel final : public ScrollView, private ScrollViewDelegate {
     public:
     static std::shared_ptr<PickerWheel> create(const std::shared_ptr<PickerView> &picker, int component);

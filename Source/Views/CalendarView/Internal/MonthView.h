@@ -11,6 +11,8 @@
 namespace uiui::detail::calendar {
 constexpr int columns = 7;
 constexpr int rows = 6;
+// Months of fewer weeks have days as tall as those of this many.
+constexpr int leastRows = 5;
 
 // A day's number in the circle of the selection, with its decoration below.
 class DayView final : public Control {
@@ -18,6 +20,8 @@ class DayView final : public Control {
     struct State {
         std::string number;
         bool today = false;
+        // Whether today has a circle although it is not selected.
+        bool marked = false;
         bool selected = false;
         bool available = true;
         // Whether a tap does anything.
@@ -26,7 +30,8 @@ class DayView final : public Control {
 
     static std::shared_ptr<DayView> create();
 
-    void show(const State &state, const std::optional<CalendarDecoration> &decoration);
+    // Without room for decorations the number takes all of it.
+    void show(const State &state, bool decorated, const std::optional<CalendarDecoration> &decoration);
 
     CalendarDay day{};
 
@@ -39,6 +44,7 @@ class DayView final : public Control {
     void showDecoration(const std::optional<CalendarDecoration> &decoration);
 
     State state_;
+    bool decorated_ = false;
     std::shared_ptr<View> circle_;
     std::shared_ptr<Label> number_;
     std::shared_ptr<View> decoration_;

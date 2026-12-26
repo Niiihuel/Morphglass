@@ -12,8 +12,7 @@
 namespace uiui::detail::calendar {
 namespace {
 constexpr double circleDiameter = 44;
-constexpr double decorationHeight = 16;
-constexpr float unavailableAlpha = 0.3F;
+constexpr double decorationHeight = 17.0 + 1.0 / 3;
 constexpr float highlightedAlpha = 0.5F;
 } // namespace
 
@@ -28,19 +27,23 @@ std::shared_ptr<DayView> DayView::create() {
     return view;
 }
 
-void DayView::show(const State &state, const std::optional<CalendarDecoration> &decoration) {
+void DayView::show(const State &state, bool decorated, const std::optional<CalendarDecoration> &decoration) {
     state_ = state;
+    decorated_ = decorated;
     number_->setText(state.number);
-    number_->setFont(
-        Font::systemFont(state.selected ? 24 : 20, state.selected ? FontWeight::Medium : FontWeight::Regular)
-    );
-    circle_->setHidden(!state.selected);
+    number_->setFont(Font::systemFont(20, state.selected ? FontWeight::Semibold : FontWeight::Regular));
+    circle_->setHidden(!state.selected && !(state.today && state.marked));
     const auto tint = tintColor();
-    circle_->setBackgroundColor(state.today ? tint : tint.withAlphaComponent(0.12F));
     if (state.selected) {
-        number_->setTextColor(state.today ? Color::white() : tint);
+        circle_->setBackgroundColor(state.today ? tint : Color::label());
+        number_->setTextColor(state.today ? Color::white() : Color::systemBackground());
     } else {
-        number_->setTextColor(state.today ? tint : Color::label());
+        circle_->setBackgroundColor(tint.withAlphaComponent(0.12F));
+        number_->setTextColor(
+            !state.available ? Color::quaternaryLabel()
+            : state.today    ? tint
+                             : Color::label()
+        );
     }
     setEnabled(state.selectable);
     setUserInteractionEnabled(state.selectable);
@@ -57,7 +60,7 @@ void DayView::showDecoration(const std::optional<CalendarDecoration> &decoration
     if (!decoration) {
         return;
     }
-    const auto color = decoration->color.value_or(Color::systemGray3());
+    const auto color = decoration->color.value_or(Color::systemFill());
     const auto size = static_cast<size_t>(decoration->size);
     if (decoration->customView) {
         decoration_ = decoration->customView();
@@ -65,7 +68,7 @@ void DayView::showDecoration(const std::optional<CalendarDecoration> &decoration
             decoration_ ? decoration_->sizeThatFits({bounds().size.width, decorationHeight}) : ipr::Size{};
     } else if (decoration->image) {
         const auto configuration = ImageSymbolConfiguration::withPointSize(
-            std::array{10.0, 12.0, 14.0}[size], ImageSymbolWeight::Semibold
+            std::array{8.7, 11.1, 14.4}[size], ImageSymbolWeight::Regular
         );
         const auto *own = decoration->image->symbolConfiguration();
         const auto image =
@@ -75,7 +78,7 @@ void DayView::showDecoration(const std::optional<CalendarDecoration> &decoration
         decoration_ = view;
         decorationSize_ = image->size();
     } else {
-        const double diameter = std::array{6.0, 8.0, 10.0}[size];
+        const double diameter = std::array{6.5, 8.0, 10.5}[size];
         decoration_ = std::make_shared<View>();
         decoration_->setBackgroundColor(color);
         decoration_->layer()->setCornerRadius(diameter / 2);
@@ -90,18 +93,17 @@ void DayView::showDecoration(const std::optional<CalendarDecoration> &decoration
 void DayView::layoutSubviews() {
     const auto size = bounds().size;
     const double diameter = std::min({circleDiameter, size.width, size.height});
-    // The number and its decoration are centered together where both fit.
-    const double below = size.height >= diameter + decorationHeight ? decorationHeight : 0;
-    const double top = std::round((size.height - diameter - below) / 2);
-    const ipr::Rect circle{std::round((size.width - diameter) / 2), top, diameter, diameter};
+    const double below = decorated_ && size.height >= diameter + decorationHeight ? decorationHeight : 0;
+    const double top = (size.height - diameter - below) / 2;
+    const ipr::Rect circle{(size.width - diameter) / 2, top, diameter, diameter};
     circle_->setFrame(circle);
     circle_->layer()->setCornerRadius(diameter / 2);
     number_->setFrame({0, circle.origin.y, size.width, diameter});
     if (decoration_) {
-        const double center = below > 0 ? top + diameter + below / 2 : size.height - 4;
+        const double center = below > 0 ? size.height - below / 2 : size.height - 4;
         decoration_->setFrame(
-            {std::round((size.width - decorationSize_.width) / 2),
-             std::round(center - decorationSize_.height / 2),
+            {(size.width - decorationSize_.width) / 2,
+             center - decorationSize_.height / 2,
              decorationSize_.width,
              decorationSize_.height}
         );
@@ -110,7 +112,7 @@ void DayView::layoutSubviews() {
 
 void DayView::stateDidChange() {
     Control::stateDidChange();
-    setAlpha(!state_.available ? unavailableAlpha : isHighlighted() ? highlightedAlpha : 1);
+    setAlpha(isHighlighted() ? highlightedAlpha : 1);
 }
 
 std::shared_ptr<MonthView> MonthView::create(const std::shared_ptr<CalendarView> &calendar) {
@@ -165,21 +167,22 @@ std::shared_ptr<DayView> MonthView::dayView(CalendarDay day) const {
 
 void MonthView::layoutSubviews() {
     const auto size = bounds().size;
-    const double width = size.width / columns;
-    const double height = size.height / rows;
+    const double scale = std::max(1.0, traitCollection().displayScale);
+    const auto floored = [&](double length) { return std::floor(length * scale + 1e-6) / scale; };
+    int weeks = leastRows;
+    if (month_) {
+        const auto last = static_cast<int>(static_cast<unsigned>((*month_ / std::chrono::last).day()));
+        weeks = std::max(weeks, (offset_ + last + columns - 1) / columns);
+    }
+    const double width = floored(size.width / columns);
+    const double height = floored(size.height / weeks);
     const bool reversed =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     for (size_t index = 0; index < days_.size(); ++index) {
         const int cell = offset_ + static_cast<int>(index);
         const int column = reversed ? columns - 1 - cell % columns : cell % columns;
-        const double left = std::round(column * width);
-        const double top = std::round(cell / columns * height);
-        days_[index]->setFrame(
-            {left,
-             top,
-             std::round((column + 1) * width) - left,
-             std::round((cell / columns + 1) * height) - top}
-        );
+        const double left = reversed ? size.width - (columns - column) * width : column * width;
+        days_[index]->setFrame({left, cell / columns * height, width, height});
     }
 }
 } // namespace uiui::detail::calendar

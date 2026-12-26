@@ -165,6 +165,9 @@ void PickerWheel::configureRow(Row &row, int index, bool center) {
             row.label_->removeFromSuperview();
             row.label_.reset();
         }
+        if (const auto view = std::dynamic_pointer_cast<PickerRowView>(custom)) {
+            view->setMagnified(center);
+        }
         if (custom->superview() != row.holder_) {
             row.holder_->addSubview(custom);
         }

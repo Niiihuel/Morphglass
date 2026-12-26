@@ -120,14 +120,14 @@ void DatePicker::ensureElement() {
         return;
     }
     const auto self = std::static_pointer_cast<DatePicker>(shared_from_this());
-    // Only a calendar can be inline, and a count down only fits on wheels.
-    if (mode_ == DatePickerMode::CountDownTimer || style() == DatePickerStyle::Wheels) {
+    // A count down only fits on wheels, and so do a month and its year unless they are compact.
+    if (mode_ == DatePickerMode::CountDownTimer || style() == DatePickerStyle::Wheels ||
+        (mode_ == DatePickerMode::YearAndMonth && style() == DatePickerStyle::Inline)) {
         element_ = detail::datePicker::makeWheels(self);
     } else if (style() == DatePickerStyle::Compact) {
         element_ = detail::datePicker::makeCompact(self);
     } else {
-        element_ = mode_ == DatePickerMode::Date ? detail::datePicker::makeInlineCalendar(self)
-                                                 : detail::datePicker::makeWheels(self);
+        element_ = detail::datePicker::makeInline(self);
     }
     addSubview(element_);
     stateDidChange();

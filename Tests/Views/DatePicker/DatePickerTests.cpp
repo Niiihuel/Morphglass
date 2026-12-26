@@ -38,10 +38,8 @@ struct Stage : ComponentScene {
 
     std::string title(int component) const {
         const auto view = wheels();
-        const auto text = view->delegate()->attributedTitleForRow(
-            *view, view->selectedRowInComponent(component), component
-        );
-        return text ? text->string() : "";
+        const auto row = view->viewForRow(view->selectedRowInComponent(component), component);
+        return std::dynamic_pointer_cast<Label>(row->subviews()[0])->text();
     }
 
     // As if the person turned a wheel by some rows.
@@ -142,9 +140,31 @@ void showsACalendar() {
     // December 2026 begins on a Tuesday, so the 16th is a Wednesday of the third week.
     const auto calendar = stage.picker->subviews()[0]->subviews()[0];
     const auto size = calendar->bounds().size;
-    stage.tap({15 + size.width / 2, 100 + 64 + (size.height - 64) * 2.4 / 6});
+    stage.tap({15 + size.width / 2, 100 + 86 + (size.height - 102) * 2.5 / 5});
     require(stage.picker->date() == local_days(2026y / December / 16) + 9h + 41min, "A tap keeps the time");
     require(stage.changes == 1, "And tells it");
+}
+
+void showsTheTimeBelowACalendar() {
+    Stage both(DatePickerMode::DateAndTime, DatePickerStyle::Inline);
+    const auto parts = both.picker->subviews()[0]->subviews();
+    require(parts.size() == 3, "A calendar, the time and its title");
+    require(both.centerOf(parts[0]).y < both.centerOf(parts[1]).y, "The time is below");
+    const auto pills = parts[1]->subviews();
+    require(pills.size() == 1, "Without the date, which the calendar shows");
+    require(
+        near(
+            both.centerOf(pills[0]).x + pills[0]->bounds().size.width / 2,
+            both.centerOf(parts[1]).x + parts[1]->bounds().size.width / 2
+        ),
+        "At the trailing edge"
+    );
+    both.tap(both.centerOf(pills[0]));
+    both.advance(1);
+    require(both.root->presentedViewController() != nullptr, "A tap opens the time's wheels");
+
+    Stage time(DatePickerMode::Time, DatePickerStyle::Inline);
+    require(time.picker->subviews()[0]->subviews().size() == 1, "A time alone has no calendar");
 }
 
 void opensInAPopover() {
@@ -177,6 +197,7 @@ int main() {
         staysInRange();
         countsDown();
         showsACalendar();
+        showsTheTimeBelowACalendar();
         opensInAPopover();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

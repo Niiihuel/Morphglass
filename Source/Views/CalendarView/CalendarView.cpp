@@ -19,10 +19,17 @@ using detail::calendar::DayView;
 using detail::calendar::MonthView;
 
 namespace {
-constexpr double headerHeight = 44;
-constexpr double weekdayHeight = 20;
+constexpr double topMargin = 16;
+constexpr double headerHeight = 37.0 + 2.0 / 3;
+constexpr double weekdaysTop = 69.0 + 2.0 / 3;
+constexpr double weekdayHeight = 15.0 + 2.0 / 3;
+constexpr double daysTop = 86.0 + 1.0 / 3;
 constexpr double dayHeight = 44;
-constexpr double margin = 16;
+constexpr double bottomMargin = 16;
+constexpr double titleMargin = 12;
+// From the trailing edge to the centers of the chevrons.
+constexpr double nextCenter = 47.0 / 3;
+constexpr double previousCenter = 59;
 constexpr int firstPickerYear = 1;
 constexpr int lastPickerYear = 9999;
 
@@ -78,7 +85,7 @@ void CalendarView::ensureSubviews() {
     for (int column = 0; column < detail::calendar::columns; ++column) {
         auto label = std::make_shared<Label>();
         label->setFont(Font::systemFont(13, FontWeight::Semibold));
-        label->setTextColor(Color::tertiaryLabel());
+        label->setTextColor(Color::secondaryLabel());
         label->setTextAlignment(TextAlignment::Center);
         addSubview(label);
         weekdays_.push_back(std::move(label));
@@ -108,6 +115,13 @@ void CalendarView::didMoveToWindow() {
 void CalendarView::setDelegate(const std::shared_ptr<CalendarViewDelegate> &delegate) {
     delegate_ = delegate;
     reloadDays();
+}
+
+void CalendarView::setWantsDecorations(bool wants) {
+    if (wants != wantsDecorations_) {
+        wantsDecorations_ = wants;
+        reloadDays();
+    }
 }
 
 void CalendarView::setLocale(CalendarLocale locale) {
@@ -187,13 +201,15 @@ void CalendarView::configureDay(DayView &view, CalendarDay day) {
     DayView::State state;
     state.number = std::to_string(static_cast<unsigned>(day.day()));
     state.today = day == today_;
+    state.marked = selectionMode_ == CalendarSelectionMode::SingleDay;
     state.selected = std::ranges::binary_search(selected_, day);
     const bool inRange = (!first_ || day >= *first_) && (!last_ || day <= *last_);
     const bool selects = selectionMode_ != CalendarSelectionMode::None;
     state.available =
         inRange && (!selects || !delegate || state.selected || delegate->canSelectDay(*this, day));
     state.selectable = state.available && selects;
-    view.show(state, delegate ? delegate->decorationForDay(*this, day) : std::nullopt);
+    const bool decorated = wantsDecorations_ && delegate;
+    view.show(state, decorated, decorated ? delegate->decorationForDay(*this, day) : std::nullopt);
 }
 
 void CalendarView::tapDay(CalendarDay day) {
@@ -463,7 +479,7 @@ void CalendarView::didSelectRow(PickerView &picker, int, int) {
 }
 
 ipr::Size CalendarView::sizeThatFits(ipr::Size available) const {
-    const double height = headerHeight + weekdayHeight + detail::calendar::rows * dayHeight;
+    const double height = daysTop + detail::calendar::rows * dayHeight + bottomMargin;
     return {available.width > 0 && std::isfinite(available.width) ? available.width : 320, height};
 }
 
@@ -480,35 +496,31 @@ void CalendarView::layoutSubviews() {
         view->setBounds({0, 0, frame.size.width, frame.size.height});
         view->setCenter({frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2});
     };
-    const auto label = titleLabel_->sizeThatFits({size.width - 2 * margin - 100, headerHeight});
+    const auto label = titleLabel_->sizeThatFits({size.width - 2 * titleMargin - 100, headerHeight});
     const double titleWidth = std::ceil(label.width);
-    place(title_, {margin, 0, titleWidth + 24, headerHeight});
+    place(title_, {titleMargin, topMargin, titleWidth + 24, headerHeight});
     const double inner = titleWidth + 24;
     titleLabel_->setFrame({reversed ? inner - titleWidth : 0, 0, titleWidth, headerHeight});
     const auto mark = titleChevron_->sizeThatFits({24, 24});
     titleChevron_->setBounds({0, 0, mark.width, mark.height});
     const double markCenter = titleWidth + 4 + mark.width / 2;
     titleChevron_->setCenter({reversed ? inner - markCenter : markCenter, headerHeight / 2});
-    place(previous_, {size.width - margin - 84, 0, 44, headerHeight});
-    place(next_, {size.width - margin - 34, 0, 44, headerHeight});
+    const double button = previousCenter - nextCenter;
+    place(previous_, {size.width - previousCenter - button / 2, topMargin, button, headerHeight});
+    place(next_, {size.width - nextCenter - button / 2, topMargin, button, headerHeight});
     const double column = size.width / detail::calendar::columns;
     for (size_t index = 0; index < weekdays_.size(); ++index) {
-        place(
-            weekdays_[index], {std::round(index * column), headerHeight, std::round(column), weekdayHeight}
-        );
+        place(weekdays_[index], {index * column, weekdaysTop, column, weekdayHeight});
     }
-    const ipr::Rect days{
-        0, headerHeight + weekdayHeight, size.width, std::max(0.0, size.height - headerHeight - weekdayHeight)
-    };
+    const ipr::Rect days{0, daysTop, size.width, std::max(0.0, size.height - daysTop - bottomMargin)};
     if (scrollView_->bounds().size != days.size) {
         scrollView_->setFrame(days);
         layoutMonths(0);
     }
     if (monthPicker_) {
-        const double height = std::min(216.0, size.height - headerHeight);
-        monthPicker_->setFrame(
-            {0, headerHeight + (size.height - headerHeight - height) / 2, size.width, height}
-        );
+        const double top = topMargin + headerHeight;
+        const double height = std::min(216.0, size.height - top);
+        monthPicker_->setFrame({0, top + (size.height - top - height) / 2, size.width, height});
     }
 }
 } // namespace uiui

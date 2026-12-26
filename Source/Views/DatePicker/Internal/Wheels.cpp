@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/DatePicker/Internal/Element.h"
+#include "Source/Views/PickerView/Internal/PickerWheel.h"
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/PickerView/PickerView.h"
 #include <algorithm>
@@ -17,7 +18,9 @@ using namespace std::chrono;
 // `Hour` wraps around the whole day, so it carries `Period` along.
 enum class Column { Month, MonthDay, Year, Day, Hour, Minute, Period, CountDownHours, CountDownMinutes };
 
-constexpr double fontSize = 21;
+constexpr double countDownWidth = 80;
+constexpr double unitSpacing = 104.0 / 3;
+constexpr double dayMargin = 22.0 / 3;
 // A wheel that wraps around repeats its values, and returns to the middle while no one sees it.
 constexpr int repeats = 200;
 constexpr local_days firstDay{1900y / January / 1};
@@ -28,6 +31,65 @@ constexpr int lastYear = 9999;
 int remainder(int value, int count) {
     return ((value % count) + count) % count;
 }
+
+// A value in its column. Numbers are flush right inside the room of two digits.
+class ValueView final : public PickerRowView {
+    public:
+    static std::shared_ptr<ValueView> create() {
+        auto view = std::make_shared<ValueView>();
+        view->addSubview(view->label_);
+        return view;
+    }
+
+    void show(Column column, const std::string &text, const Color &color) {
+        column_ = column;
+        label_->setText(text);
+        label_->setTextColor(color);
+        setNeedsLayout();
+    }
+
+    void setMagnified(bool magnified) override {
+        numberWidth_ = magnified ? 29 : 76.0 / 3;
+        label_->setFont(Font::systemFont(magnified ? 23.5 : 21));
+        setNeedsLayout();
+    }
+
+    protected:
+    void layoutSubviews() override {
+        const auto size = bounds().size;
+        const double width = std::min(size.width, label_->sizeThatFits(size).width);
+        const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+        double x = (size.width - width) / 2;
+        switch (column_) {
+            case Column::Month:
+                x = rtl ? size.width - width : 0;
+                break;
+            case Column::Day:
+                x = rtl ? dayMargin : size.width - dayMargin - width;
+                break;
+            case Column::MonthDay:
+            case Column::Hour:
+            case Column::CountDownHours:
+                x = rtl ? size.width - width : numberWidth_ - width;
+                break;
+            case Column::Minute:
+                x = rtl ? (size.width + numberWidth_) / 2 - width
+                        : std::ceil((size.width - numberWidth_) / 2);
+                break;
+            case Column::CountDownMinutes:
+                x = rtl ? size.width - width : 0;
+                break;
+            default:
+                break;
+        }
+        label_->setFrame({std::max(0.0, x), 0, width, size.height});
+    }
+
+    private:
+    std::shared_ptr<Label> label_ = std::make_shared<Label>();
+    Column column_ = Column::Month;
+    double numberWidth_ = 0;
+};
 
 class Wheels final : public Element, public PickerViewDataSource, public PickerViewDelegate {
     public:
@@ -113,44 +175,45 @@ class Wheels final : public Element, public PickerViewDataSource, public PickerV
     }
 
     std::optional<double> widthForComponent(PickerView &, int component) override {
+        const bool withDay = columns_.front() == Column::Day;
         switch (columns_[static_cast<size_t>(component)]) {
             case Column::Month:
-                return 134;
+                return 133;
             case Column::Year:
-                return 74;
+                return 75;
             case Column::Day:
-                return 144;
+                return 135;
             case Column::MonthDay:
+                return 49;
             case Column::Hour:
+                return withDay ? 45 : 55;
             case Column::Minute:
                 return 50;
             case Column::Period:
-                return 54;
+                return withDay ? 51 : 65;
             case Column::CountDownHours:
             case Column::CountDownMinutes:
-                return 140;
+                return countDownWidth;
         }
         return std::nullopt;
     }
 
-    std::optional<AttributedString> attributedTitleForRow(PickerView &, int row, int component) override {
-        const auto owner = picker();
-        if (!owner) {
-            return std::nullopt;
+    std::shared_ptr<View>
+    viewForRow(PickerView &, int row, int component, const std::shared_ptr<View> &reusableView) override {
+        auto view = std::dynamic_pointer_cast<ValueView>(reusableView);
+        if (!view) {
+            view = ValueView::create();
         }
-        const auto column = columns_[static_cast<size_t>(component)];
-        ParagraphStyle paragraph;
-        paragraph.alignment = column == Column::Month ? TextAlignment::Natural
-                              : column == Column::Day ? TextAlignment::Right
-                                                      : TextAlignment::Center;
-        paragraph.lineBreakMode = LineBreakMode::TruncatingTail;
-        TextAttributes attributes;
-        attributes.font = Font::systemFont(fontSize);
-        attributes.paragraphStyle = paragraph;
-        const int value = remainder(row, valueCount(column));
-        attributes.foregroundColor =
-            isAvailable(column, value, *owner) ? Color::label() : Color::tertiaryLabel();
-        return AttributedString(title(column, value, owner->locale()), attributes);
+        if (const auto owner = picker()) {
+            const auto column = columns_[static_cast<size_t>(component)];
+            const int value = remainder(row, valueCount(column));
+            view->show(
+                column,
+                title(column, value, owner->locale()),
+                isAvailable(column, value, *owner) ? Color::label() : Color::tertiaryLabel()
+            );
+        }
+        return view;
     }
 
     void didSelectRow(PickerView &, int, int component) override {
@@ -207,11 +270,11 @@ class Wheels final : public Element, public PickerViewDataSource, public PickerV
         view_->setFrame({(size.width - width) / 2, (size.height - wheels.height) / 2, width, wheels.height});
         for (size_t index = 0; index < units_.size(); ++index) {
             const auto label = units_[index]->sizeThatFits(size);
-            // After the wheel's number, which is centered in its column.
-            const double center = size.width / 2 + (index == 0 ? -72.5 : 72.5);
+            // After the wheel's number.
+            const double column = size.width / 2 + (index == 0 ? -countDownWidth - 2.5 : 2.5);
             units_[index]->setFrame(
-                {std::round(center + 18),
-                 std::round((size.height - label.height) / 2),
+                {column + unitSpacing,
+                 std::round((size.height - label.height) / 2) + 1,
                  label.width,
                  label.height}
             );

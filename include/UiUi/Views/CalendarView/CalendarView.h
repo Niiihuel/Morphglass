@@ -83,6 +83,13 @@ class CalendarView : public View,
         return delegate_.lock();
     }
 
+    // Whether days leave room for the decorations a delegate gives them. True by default.
+    bool wantsDecorations() const {
+        return wantsDecorations_;
+    }
+
+    void setWantsDecorations(bool wants);
+
     void setLocale(CalendarLocale locale);
 
     const CalendarLocale &locale() const {
@@ -203,6 +210,7 @@ class CalendarView : public View,
     CalendarSelectionMode selectionMode_ = CalendarSelectionMode::None;
     std::vector<CalendarDay> selected_;
     std::weak_ptr<CalendarViewDelegate> delegate_;
+    bool wantsDecorations_ = true;
     std::shared_ptr<Control> title_;
     std::shared_ptr<Label> titleLabel_;
     std::shared_ptr<ImageView> titleChevron_;

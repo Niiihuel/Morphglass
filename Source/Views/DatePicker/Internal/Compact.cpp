@@ -14,16 +14,17 @@ namespace uiui::detail::datePicker {
 namespace {
 using namespace std::chrono;
 
-constexpr double pillHeight = 34;
+// Around the text.
+constexpr double datePadding = 7;
+constexpr double timePadding = 23.0 / 3;
 constexpr double pillPadding = 12;
-constexpr double pillSpacing = 6;
+constexpr double pillSpacing = 4;
 
 // A date or a time in a capsule, tinted while its popover is open.
 class Pill final : public Control {
     public:
     Pill() {
         layer()->setName("DatePickerPill");
-        layer()->setCornerRadius(pillHeight / 2);
         layer()->setCornerCurve(ipr::CornerCurve::Continuous);
         label_->setFont(Font::systemFont(17));
         label_->setUserInteractionEnabled(false);
@@ -39,19 +40,18 @@ class Pill final : public Control {
         setNeedsLayout();
     }
 
+    double verticalPadding = datePadding;
+
     ipr::Size sizeThatFits(ipr::Size) const override {
-        return {std::ceil(label_->sizeThatFits({1000, pillHeight}).width) + 2 * pillPadding, pillHeight};
+        const auto text = label_->sizeThatFits({1000, 100});
+        return {text.width + 2 * pillPadding, text.height + 2 * verticalPadding};
     }
 
     protected:
     void layoutSubviews() override {
-        const auto size = label_->sizeThatFits(bounds().size);
-        label_->setFrame(
-            {pillPadding,
-             std::round((bounds().size.height - size.height) / 2),
-             std::max(0.0, bounds().size.width - 2 * pillPadding),
-             size.height}
-        );
+        const auto size = bounds().size;
+        layer()->setCornerRadius(size.height / 2);
+        label_->setFrame({pillPadding, 0, std::max(0.0, size.width - 2 * pillPadding), size.height});
     }
 
     void stateDidChange() override {
@@ -80,7 +80,7 @@ class PopoverController final : public ViewController {
         margin_ = calendar ? 16 : 0;
         const double width = calendar ? 320 : 200;
         const auto size = picker->sizeThatFits({width, 0});
-        setPreferredContentSize({width + 2 * margin_, size.height + 2 * margin_});
+        setPreferredContentSize({width + 2 * margin_, size.height});
     }
 
     protected:
@@ -91,12 +91,7 @@ class PopoverController final : public ViewController {
 
     void viewDidLayoutSubviews() override {
         const auto size = view()->bounds().size;
-        picker->setFrame(
-            {margin_,
-             margin_,
-             std::max(0.0, size.width - 2 * margin_),
-             std::max(0.0, size.height - 2 * margin_)}
-        );
+        picker->setFrame({margin_, 0, std::max(0.0, size.width - 2 * margin_), size.height});
     }
 
     void viewWillDisappear(bool animated) override {
@@ -112,15 +107,20 @@ class PopoverController final : public ViewController {
 
 class Compact final : public Element {
     public:
-    using Element::Element;
+    Compact(const std::shared_ptr<DatePicker> &picker, bool onlyTime)
+        : Element(picker), onlyTime_(onlyTime) {}
 
     void install() override {
-        const auto mode = picker()->mode();
+        const auto mode = onlyTime_ ? DatePickerMode::Time : picker()->mode();
         if (mode != DatePickerMode::Time) {
             date_ = addPill(mode == DatePickerMode::YearAndMonth ? mode : DatePickerMode::Date);
         }
         if (mode == DatePickerMode::Time || mode == DatePickerMode::DateAndTime) {
             time_ = addPill(DatePickerMode::Time);
+            time_->verticalPadding = timePadding;
+            if (date_) {
+                date_->verticalPadding = timePadding;
+            }
         }
         update(false);
     }
@@ -154,30 +154,32 @@ class Compact final : public Element {
     }
 
     ipr::Size sizeThatFits(ipr::Size size) const override {
-        double width = 0;
+        ipr::Size result;
         for (const auto &pill : {date_, time_}) {
             if (pill) {
-                width += pill->sizeThatFits(size).width + (width > 0 ? pillSpacing : 0);
+                const auto fitting = pill->sizeThatFits(size);
+                result.width += fitting.width + (result.width > 0 ? pillSpacing : 0);
+                result.height = std::max(result.height, fitting.height);
             }
         }
-        return {width, pillHeight};
+        return result;
     }
 
     protected:
     void layoutSubviews() override {
         const auto size = bounds().size;
         const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-        double leading = 0;
-        for (const auto &pill : {date_, time_}) {
+        double trailing = 0;
+        for (const auto &pill : {time_, date_}) {
             if (pill) {
-                const double width = pill->sizeThatFits(size).width;
+                const auto fitting = pill->sizeThatFits(size);
                 pill->setFrame(
-                    {rtl ? size.width - leading - width : leading,
-                     (size.height - pillHeight) / 2,
-                     width,
-                     pillHeight}
+                    {rtl ? trailing : size.width - trailing - fitting.width,
+                     (size.height - fitting.height) / 2,
+                     fitting.width,
+                     fitting.height}
                 );
-                leading += width + pillSpacing;
+                trailing += fitting.width + pillSpacing;
             }
         }
     }
@@ -246,14 +248,15 @@ class Compact final : public Element {
         presenter->present(controller);
     }
 
+    bool onlyTime_;
     std::shared_ptr<Pill> date_;
     std::shared_ptr<Pill> time_;
     std::weak_ptr<PopoverController> opened_;
 };
 } // namespace
 
-std::shared_ptr<Element> makeCompact(const std::shared_ptr<DatePicker> &picker) {
-    auto element = std::make_shared<Compact>(picker);
+std::shared_ptr<Element> makeCompact(const std::shared_ptr<DatePicker> &picker, bool onlyTime) {
+    auto element = std::make_shared<Compact>(picker, onlyTime);
     element->install();
     return element;
 }
