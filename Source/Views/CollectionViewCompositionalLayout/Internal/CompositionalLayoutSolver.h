@@ -245,13 +245,14 @@ class SectionSolution {
     double lastGroupExtent_ = 0;
     size_t fixedGroupCount_ = 0;
 
-    // Estimated sections: one solution per group instance.
+    // Estimated sections: the groups without a measured item share one solution, so that a list of thousands
+    // of rows solves and stores only those it has shown.
     struct EstimatedGroup {
         size_t firstItem = 0;
         size_t itemCount = 0;
         double offset = 0;
         double extent = 0;
-        ItemSolution solution;
+        std::shared_ptr<const ItemSolution> solution;
         std::map<std::string, size_t> kindBase;
     };
 

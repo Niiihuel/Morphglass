@@ -501,6 +501,20 @@ void SectionSolution::solve(const SectionSolveInput &input, const std::set<size_
         size_t item = 0;
         std::map<std::string, size_t> kindBase;
         double cross = 0;
+        // How many of a group's items the solver asks the measured size of.
+        size_t asked = 0;
+        auto unmeasuredParameters = parameters;
+        unmeasuredParameters.preferredSizes = [&asked](size_t index) -> std::optional<ipr::Size> {
+            asked = std::max(asked, index + 1);
+            return std::nullopt;
+        };
+        const auto unmeasured = std::make_shared<const ItemSolution>(
+            solveItem(group, groupContainer, unmeasuredParameters, unlimitedFrameCount, 0)
+        );
+        const auto preferredSize = [&](size_t index) {
+            return input.preferredItemSize && index < itemCount_ ? input.preferredItemSize(index)
+                                                                 : std::nullopt;
+        };
         auto resized = resizedItems ? resizedItems->begin() : std::set<size_t>::const_iterator{};
         for (size_t index = 0; item < itemCount_; ++index) {
             const bool existed = index < estimatedGroups_.size();
@@ -511,42 +525,46 @@ void SectionSolution::solve(const SectionSolveInput &input, const std::set<size_
                 }
                 if (resized == resizedItems->end() || *resized >= item + group.itemCount) {
                     group.offset = offset;
-                    cross = std::max(cross, component(group.solution.layoutSize, crossSolverAxis));
+                    cross = std::max(cross, component(group.solution->layoutSize, crossSolverAxis));
                     offset += group.extent + interGroupSpacing_;
                     item += group.itemCount;
                     continue;
                 }
                 kindBase = group.kindBase;
             }
-            auto groupParameters = parameters;
-            if (input.preferredItemSize) {
-                groupParameters.preferredSizes =
-                    [preferred = input.preferredItemSize, item, count = itemCount_](size_t index) {
-                        return item + index < count ? preferred(item + index) : std::nullopt;
-                    };
-            }
             EstimatedGroup instance;
-            instance.solution = solveItem(group, groupContainer, groupParameters, unlimitedFrameCount, 0);
-            if (!instance.solution.error.empty() || instance.solution.itemFrameCount == 0) {
-                error_ = instance.solution.error;
+            instance.solution = unmeasured;
+            for (size_t offsetInGroup = 0; offsetInGroup < asked; ++offsetInGroup) {
+                if (!preferredSize(item + offsetInGroup)) {
+                    continue;
+                }
+                auto groupParameters = parameters;
+                groupParameters.preferredSizes = [&](size_t index) { return preferredSize(item + index); };
+                instance.solution = std::make_shared<const ItemSolution>(
+                    solveItem(group, groupContainer, groupParameters, unlimitedFrameCount, 0)
+                );
+                break;
+            }
+            const auto &solution = *instance.solution;
+            if (!solution.error.empty() || solution.itemFrameCount == 0) {
+                error_ = solution.error;
                 estimatedGroups_.resize(index);
                 break;
             }
             instance.firstItem = item;
-            instance.itemCount = std::min(instance.solution.itemFrameCount, itemCount_ - item);
+            instance.itemCount = std::min(solution.itemFrameCount, itemCount_ - item);
             instance.offset = offset;
-            instance.extent = component(instance.solution.layoutSize, solverAxis_);
-            if (instance.itemCount < instance.solution.itemFrameCount &&
-                !isContainerSize(group.layoutSize())) {
-                instance.extent = partialExtent(instance.solution, instance.itemCount, solverAxis_);
+            instance.extent = component(solution.layoutSize, solverAxis_);
+            if (instance.itemCount < solution.itemFrameCount && !isContainerSize(group.layoutSize())) {
+                instance.extent = partialExtent(solution, instance.itemCount, solverAxis_);
             }
             instance.kindBase = kindBase;
-            for (const auto &frame : instance.solution.frames) {
+            for (const auto &frame : solution.frames) {
                 if (frame.kind == FrameResult::Kind::Supplementary) {
                     ++kindBase[frame.elementKind];
                 }
             }
-            cross = std::max(cross, component(instance.solution.layoutSize, crossSolverAxis));
+            cross = std::max(cross, component(solution.layoutSize, crossSolverAxis));
             offset += instance.extent + interGroupSpacing_;
             item += instance.itemCount;
             if (existed && estimatedGroups_[index].itemCount == instance.itemCount) {
@@ -609,7 +627,7 @@ SectionSolution::GroupInstance SectionSolution::groupAt(size_t index) const {
         group.firstItem = instance.firstItem;
         group.itemCount = instance.itemCount;
         group.offset = instance.offset;
-        group.solution = &instance.solution;
+        group.solution = instance.solution.get();
         return group;
     }
     group.firstItem = index * itemsPerGroup_;

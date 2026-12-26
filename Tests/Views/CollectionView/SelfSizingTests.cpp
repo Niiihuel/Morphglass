@@ -184,7 +184,16 @@ void solvingWhatChanged() {
         rowsChangedLength = rowsChangedLength || solver.item({1, 59})->frame.origin.x != before.origin.x;
         CompositionalLayoutSolver whole;
         whole.solve(input);
+        // Rows measured at their estimated size solve one by one what the unmeasured ones share.
+        auto apart = input;
+        apart.preferredItemSize = [&](const IndexPath &indexPath) {
+            const auto found = items.find(indexPath);
+            return std::optional(found == items.end() ? ipr::Size{90, 40} : found->second);
+        };
+        CompositionalLayoutSolver separate;
+        separate.solve(apart);
         require(solver.contentSize() == whole.contentSize(), "The content has another size");
+        require(separate.contentSize() == whole.contentSize(), "The shared rows have another size");
         for (size_t index = 0; index < 3; ++index) {
             require(
                 solver.supplementary("header", {index, 0})->frame ==
@@ -195,6 +204,10 @@ void solvingWhatChanged() {
                 require(
                     solver.item({index, item})->frame == whole.item({index, item})->frame,
                     "An item is elsewhere"
+                );
+                require(
+                    separate.item({index, item})->frame == whole.item({index, item})->frame,
+                    "A shared row is elsewhere"
                 );
             }
         }
