@@ -1,19 +1,64 @@
+<div align="center">
+
 # Morphglass
+
+**Interfaces with the look, the feel and the motion of Apple's, in C++20, for desktop, mobile and the web.**
+
+[![Build](https://img.shields.io/github/actions/workflow/status/Niiihuel/Morphglass/build.yml?branch=main&label=build)](https://github.com/Niiihuel/Morphglass/actions/workflows/build.yml)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-0088ff?logo=cplusplus&logoColor=white)](CMakeLists.txt)
+[![Platforms](https://img.shields.io/badge/platforms-iOS%20%7C%20macOS%20%7C%20Android%20%7C%20Web%20%7C%20Linux-6155f5)](#platform-hosts-and-kitgallery)
+[![MIT License](https://img.shields.io/github/license/Niiihuel/Morphglass?color=34c759)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/Niiihuel/Morphglass?style=flat&logo=github&color=ffcc00)](https://github.com/Niiihuel/Morphglass/stargazers)
+[![Sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-ff2d55?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/Niiihuel)
 
 ![Morphglass controls with Liquid Glass lenses lifted on the tab bar, switch, and slider](Documentation/Images/Morphglass.webp)
 
-**Morphglass** is a cross-platform C++20 UI framework in the style of Apple's UIKit, bringing its programming model, interaction feel, and visual craft to **iOS, macOS, Android, the Web, and Linux**, with Windows on the way.
+</div>
 
-It is based on [UiUi](https://github.com/ktiays/UiUi) by ktiays, has been developed on its own since, and is not affiliated with Apple.
+**Morphglass** is a cross-platform C++20 UI framework in the style of Apple's UIKit, bringing its programming model, interaction feel, and visual craft to **iOS, macOS, Android, the Web, and Linux**, with Windows on the way.
 
 Designed around the familiar architecture of Apple's UIKit — views, view controllers, responder chains, gesture arbitration, spring-driven animations, Dynamic Type, trait propagation, and glass/vibrancy materials — it pairs directly with [Lightmorph](https://github.com/Niiihuel/Lightmorph) for layer-tree GPU rendering (Metal, Vulkan, WebGPU, and WebGL 2) with no intermediate rendering abstraction:
 
 - **UIKit-shaped hierarchy & navigation**: `View`, `Window`, `WindowScene`, `ViewController`, `NavigationController`, `SplitViewController`, `SheetPresentationController`, `AlertController`, `RoutePickerController`, and `CollectionView` (flow, compositional, list, and diffable data sources).
 - **Native-feeling controls & materials**: `Button`, `Switch`, `Slider`, `Stepper`, `SegmentedControl`, `TabBar`, `PageControl`, `PickerView`, `TextField`, `TextView`, `SearchBar`, `StackView`, `Toolbar`, `TabBarController`, `PopoverPresentationController`, `TableView`, `Form`, `Table`, `CalendarView`, `DatePicker`, `SearchController`, `ColorPickerViewController`, `ScrollView`, `ContextMenuInteraction`, `PointerInteraction`, `FlexInteraction`, `LiquidLens`, and `VisualEffectView` (blur, vibrancy, and glass effects).
 - **Fluid motion & gesture arbitration**: UIKit-style multi-touch and pointer routing, gesture recognizer failure dependencies and exclusions, in-process spring animations, and rubber-band scroll physics.
-- **Cross-platform hosts & gallery**: ships with `KitGallery` running the same C++ UI across AppKit (macOS), UIKit (iOS), Android (Vulkan), and WebAssembly (WebGPU / WebGL 2).
+- **Cross-platform hosts & gallery**: ships with `KitGallery` running the same C++ UI across AppKit (macOS), UIKit (iOS), Android and Linux (Vulkan), and WebAssembly (WebGPU / WebGL 2).
 
-## Dependencies and quick start
+## Using it in an application
+
+[`Example/Hello`](Example/Hello) is the smallest application for the desktop. In a project of its own, CMake 3.28 or later fetches Morphglass and the engine:
+
+```cmake
+include(FetchContent)
+set(MORPHGLASS_BUILD_SDL ON) # The host for Linux and Windows, Morphglass::SDL.
+FetchContent_Declare(morphglass GIT_REPOSITORY https://github.com/Niiihuel/Morphglass.git GIT_TAG v0.0.1 EXCLUDE_FROM_ALL)
+FetchContent_MakeAvailable(morphglass)
+
+add_executable(Hello main.cpp)
+target_link_libraries(Hello PRIVATE Morphglass::SDL)
+morphglass_add_system_resources(Hello) # The icons, beside the executable.
+```
+
+The other platforms have a host each: `Morphglass::AppKit`, `Morphglass::UIKit`, `Morphglass::Android` and `Morphglass::Web`. KitGallery shows how to use every one. The web and Android builds carry only the icons that the code names; `MORPHGLASS_SYMBOL_SCAN_DIRS`, set before Morphglass is added, lists the application's folders to look in too.
+
+Until 1.0 any version may change the API.
+
+## Platform hosts and KitGallery
+
+`KitGallery` is the cross-platform component gallery exercising the full Morphglass catalog:
+
+- **macOS & iOS**: Open [`KitGallery/Darwin/KitGallery.xcodeproj`](KitGallery/Darwin/KitGallery.xcodeproj), select **KitGallery** (macOS) or **KitGalleryIOS** (iPhone / iPad), and run (**⌘R**). Or build and launch on macOS with `./script/build_and_run.sh`. See [KitGallery/README.md](KitGallery/README.md).
+- **Web (WebGPU & WebGL 2)**: Build, serve, and watch the WebAssembly gallery with `./script/run_web.sh` (or `./script/build_and_run.sh --web`). See [KitGallery/Web/README.md](KitGallery/Web/README.md).
+- **Linux (Vulkan)**: The gallery runs in an SDL 3 window, with text and paths drawn by Pango and Cairo. On Arch Linux the packages are `cmake ninja clang python sdl3 pango vulkan-headers vulkan-icd-loader shaderc`, and `inter-font` or `adwaita-fonts` for the typeface closest to Apple's. GNOME also needs `libdecor` for the window's title bar.
+  ```sh
+  cmake -G Ninja -S . -B .build/linux -DCMAKE_BUILD_TYPE=Release -DMORPHGLASS_BUILD_SDL=ON
+  cmake --build .build/linux
+  .build/linux/KitGallery                  # or with a page: KitGallery "Route Picker"; a Debug build misses frames at 120 Hz
+  ```
+  To release, `script/build_release.sh record` makes a gallery that records which code runs. Use it for a while, quit it, and run `script/build_release.sh`: link-time optimization and that profile take about a tenth of the time and of the size away.
+- **Android (Vulkan)**: Build and install the Vulkan-backed Android gallery from `KitGallery/Android/`. See [KitGallery/Android/README.md](KitGallery/Android/README.md).
+
+## Building it
 
 Morphglass depends on [Lightmorph](https://github.com/Niiihuel/Lightmorph) for layer-tree rendering. You only need to clone this repository — the build fetches Lightmorph automatically into the git-ignored `External/Lightmorph` directory on first configure:
 
@@ -71,44 +116,19 @@ double velocity = 0;
 spring.update(position, velocity, 100, 1.0 / 60.0);
 ```
 
-## Using it in an application
+## Support
 
-[`Example/Hello`](Example/Hello) is the smallest application for the desktop. In a project of its own, CMake 3.28 or later fetches Morphglass and the engine:
+If Morphglass is useful to you, a star helps others find it, and [a sponsorship](https://github.com/sponsors/Niiihuel) helps me keep working on it.
 
-```cmake
-include(FetchContent)
-set(MORPHGLASS_BUILD_SDL ON) # The host for Linux and Windows, Morphglass::SDL.
-FetchContent_Declare(morphglass GIT_REPOSITORY https://github.com/Niiihuel/Morphglass.git GIT_TAG v0.0.1 EXCLUDE_FROM_ALL)
-FetchContent_MakeAvailable(morphglass)
+## Star history
 
-add_executable(Hello main.cpp)
-target_link_libraries(Hello PRIVATE Morphglass::SDL)
-morphglass_add_system_resources(Hello) # The icons, beside the executable.
-```
-
-The other platforms have a host each: `Morphglass::AppKit`, `Morphglass::UIKit`, `Morphglass::Android` and `Morphglass::Web`. KitGallery shows how to use every one. The web and Android builds carry only the icons that the code names; `MORPHGLASS_SYMBOL_SCAN_DIRS`, set before Morphglass is added, lists the application's folders to look in too.
-
-Until 1.0 any version may change the API.
-
-## Platform hosts and KitGallery
-
-`KitGallery` is the cross-platform component gallery exercising the full Morphglass catalog:
-
-- **macOS & iOS**: Open [`KitGallery/Darwin/KitGallery.xcodeproj`](KitGallery/Darwin/KitGallery.xcodeproj), select **KitGallery** (macOS) or **KitGalleryIOS** (iPhone / iPad), and run (**⌘R**). Or build and launch on macOS with `./script/build_and_run.sh`. See [KitGallery/README.md](KitGallery/README.md).
-- **Web (WebGPU & WebGL 2)**: Build, serve, and watch the WebAssembly gallery with `./script/run_web.sh` (or `./script/build_and_run.sh --web`). See [KitGallery/Web/README.md](KitGallery/Web/README.md).
-- **Linux (Vulkan)**: The gallery runs in an SDL 3 window, with text and paths drawn by Pango and Cairo. On Arch Linux the packages are `cmake ninja clang python sdl3 pango vulkan-headers vulkan-icd-loader shaderc`, and `inter-font` or `adwaita-fonts` for the typeface closest to Apple's. GNOME also needs `libdecor` for the window's title bar.
-  ```sh
-  cmake -G Ninja -S . -B .build/linux -DCMAKE_BUILD_TYPE=Release -DMORPHGLASS_BUILD_SDL=ON
-  cmake --build .build/linux
-  .build/linux/KitGallery                  # or with a page: KitGallery "Route Picker"; a Debug build misses frames at 120 Hz
-  ```
-  To release, `script/build_release.sh record` makes a gallery that records which code runs. Use it for a while, quit it, and run `script/build_release.sh`: link-time optimization and that profile take about a tenth of the time and of the size away.
-- **Android (Vulkan)**: Build and install the Vulkan-backed Android gallery from `KitGallery/Android/`. See [KitGallery/Android/README.md](KitGallery/Android/README.md).
-
-## Third-party components
-
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party license notices (Respring, Lightmorph, `stb_image`, and vector symbol licensing notes).
+<a href="https://www.star-history.com/?repos=Niiihuel%2FMorphglass&type=date&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=Niiihuel%2FMorphglass&type=date&legend=top-left&theme=dark">
+    <img alt="Morphglass's stars over time" src="https://api.star-history.com/chart?repos=Niiihuel%2FMorphglass&type=date&legend=top-left" width="640">
+  </picture>
+</a>
 
 ## License
 
-Morphglass is released under the [MIT License](LICENSE), as UiUi is.
+Morphglass is released under the [MIT License](LICENSE). [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) credits the work it builds on, with the licenses of its components and symbols. It is not affiliated with Apple.

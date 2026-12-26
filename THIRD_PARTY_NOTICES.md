@@ -4,6 +4,15 @@ Morphglass uses or adapts the following third-party software components and asse
 
 ---
 
+## UiUi
+
+- **Location:** Morphglass is based on it: files that came from it name their author at the top
+- **Upstream:** https://github.com/ktiays/UiUi at `02fb4205e49ebdb05eb595f1b6b293a667ec7e55`
+- **Copyright:** Copyright (c) 2026 ktiays
+- **License:** MIT License (`LICENSE`)
+
+---
+
 ## Respring
 
 - **Location:** `include/Morphglass/Animation/Spring.h`, `Source/Animation/Spring.cpp`
