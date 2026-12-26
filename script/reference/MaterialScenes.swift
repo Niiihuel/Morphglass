@@ -186,4 +186,39 @@ extension Driver {
             rows.refreshControl?.endRefreshing()
         }
     }
+
+    // Tinted glass, in many tints over five grays, and the colors that are missing from the plain glass.
+    func tints() async {
+        func rgb(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> UIColor { UIColor(red: red, green: green, blue: blue, alpha: 1) }
+        let tints: [UIColor] = [
+            .systemRed, .systemOrange, .systemYellow, .systemGreen, .systemMint, .systemTeal, .systemCyan, .systemBlue,
+            .systemIndigo, .systemPurple, .systemPink, .systemBrown, .systemGray, .white, .black, UIColor(white: 0.5, alpha: 1),
+            rgb(1, 0, 0), rgb(0, 1, 0), rgb(0, 0, 1), rgb(0.5, 0.25, 0.75), rgb(0.25, 0.5, 0.25), rgb(0.75, 0.5, 0.25),
+            UIColor(white: 0.25, alpha: 1), UIColor(white: 0.75, alpha: 1), rgb(0.5, 0, 0), rgb(0, 0, 0.5), rgb(1, 0.5, 0.5),
+            rgb(0.5, 0.5, 1), rgb(1, 1, 0), rgb(0, 1, 1),
+        ]
+        for gray in [0.0, 64, 128, 192, 255] {
+            let page = await page(UIColor(white: gray / 255, alpha: 1))
+            for (index, tint) in tints.enumerated() {
+                for (style, top) in [(UIGlassEffect.Style.regular, 80.0), (.clear, 460.0)] {
+                    let effect = UIGlassEffect(style: style)
+                    effect.tintColor = tint
+                    let view = UIVisualEffectView(effect: effect)
+                    view.frame = CGRect(x: 20 + 62 * Double(index % 6), y: top + 62 * Double(index / 6), width: 48, height: 48)
+                    view.cornerConfiguration = .capsule()
+                    page.view.addSubview(view)
+                }
+            }
+            await pause(1)
+            await ask("shot tints-\(Int(gray))")
+        }
+        for (name, color) in [
+            ("red", rgb(1, 0, 0)), ("green", rgb(0, 1, 0)), ("blue", rgb(0, 0, 1)), ("orange", rgb(0.8, 0.4, 0.2)),
+            ("teal", rgb(0.2, 0.5, 0.6)), ("purple", rgb(0.6, 0.3, 0.7)),
+        ] {
+            glasses(await page(color))
+            await pause(1)
+            await ask("shot tints-over-" + name)
+        }
+    }
 }
