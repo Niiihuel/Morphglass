@@ -152,11 +152,57 @@ void fadesAroundPlainButton() {
     }
     require(!menu->window(), "The menu stays after it is back");
 }
+
+// A button that shows its menu's choice has chevrons after it, measured on iOS 27.
+void showsTheIndicatorOfAPopup() {
+    ComponentScene f({402, 874});
+    auto traits = f.scene->traitCollection();
+    traits.displayScale = 3;
+    f.scene->setTraitCollection(traits);
+    const auto button = std::make_shared<Button>();
+    f.root->view()->addSubview(button);
+    ButtonConfiguration configuration;
+    configuration.title = "Medium";
+    button->setConfiguration(configuration);
+    const double alone = button->sizeThatFits({}).width;
+    std::vector<std::shared_ptr<MenuElement>> choices;
+    for (const auto *title : {"Small", "Medium", "Large"}) {
+        choices.push_back(Action::create(title, [](auto &&...) {}));
+    }
+    std::static_pointer_cast<Action>(choices[1])->setState(MenuElementState::On);
+    button->setChangesSelectionAsPrimaryAction(true);
+    require(near(button->sizeThatFits({}).width, alone), "One that toggles has none");
+    button->setMenu(Menu::create("", choices));
+    button->setShowsMenuAsPrimaryAction(true);
+    const auto size = button->sizeThatFits({});
+    require(near(size.width - alone, 16.333, 1), "It is as wide as Apple's with it");
+    button->setFrame({16, 100, 200, size.height});
+    f.advance();
+    const auto indicator = [&] {
+        const auto view = button->subviews().back();
+        const auto start = view->convertPointToView({0, 0}, button)->x;
+        return std::pair{start, start + view->bounds().size.width};
+    };
+    const auto title = [&] {
+        const auto view = button->titleLabel();
+        const auto start = view->convertPointToView({0, 0}, button)->x;
+        return std::pair{start, start + view->bounds().size.width};
+    };
+    require(near(indicator().first, title().second + 4, 0.5), "It follows the title");
+    require(near(title().first, 200 - indicator().second, 1), "And both are in the middle");
+    button->setSemanticContentAttribute(SemanticContentAttribute::ForceRightToLeft);
+    f.advance();
+    require(near(indicator().second, title().first - 4, 0.5), "On the other side from right to left");
+    configuration.indicator = ButtonConfiguration::Indicator::None;
+    button->setConfiguration(configuration);
+    require(near(button->sizeThatFits({}).width, alone), "It goes when it is not wanted");
+}
 } // namespace
 
 int main() {
     fadesAroundPlainButton();
     followsItsButton();
+    showsTheIndicatorOfAPopup();
     ordersItsElements();
     ComponentScene f;
     auto button = std::make_shared<Button>(ButtonType::System);

@@ -40,6 +40,9 @@ struct ButtonConfiguration {
     // color when prominent.
     enum class Style { Plain, Gray, Tinted, Filled, Glass, ProminentGlass, ClearGlass, ProminentClearGlass };
     enum class Size { Mini, Small, Medium, Large };
+    // The chevrons after the title of a button that opens a menu. By itself, one whose title is the menu's
+    // choice has them.
+    enum class Indicator { Automatic, None, Popup };
     // A corner radius that rounds the button to half its height.
     static constexpr double capsule = 1e4;
 
@@ -63,6 +66,7 @@ struct ButtonConfiguration {
     double imagePadding = 0;
     double titlePadding = 0;
     ButtonTitleAlignment titleAlignment = ButtonTitleAlignment::Automatic;
+    Indicator indicator = Indicator::Automatic;
     double fontSize = 17;
     double subtitleFontSize = 13;
     // By default a capsule, and nearly square corners on the Mac.
@@ -330,6 +334,9 @@ class Button : public Control {
     struct Geometry;
     struct Storage;
     Geometry contentGeometry(ipr::Rect content) const;
+
+    // Null without one.
+    std::shared_ptr<const Image> indicatorImage() const;
 
     ipr::Size titleSize() const;
 

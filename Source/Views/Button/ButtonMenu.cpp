@@ -90,6 +90,7 @@ void Button::setShowsMenuAsPrimaryAction(bool shows) {
 
 void Button::updateMenuSelection() {
     menuSelection_.reset();
+    invalidateContent();
     if (menu_) {
         menuPresentation_->press->setMinimumPressDuration(primaryMenu_ ? 0.2 : 0.5);
         menuPresentation_->secondary->setPresentOnTouchDown(primaryMenu_);

@@ -271,7 +271,9 @@ void ContextMenuView::buildHierarchy() {
     menuView_->layer()->setName("ContextMenuView");
     if (isRichPresentation_) {
         dimmingView_ = std::make_shared<VisualEffectView>();
-        dimmingView_->setBackgroundColor(Color::withWhite(0, 0.2));
+        dimmingView_->setBackgroundColor(Color::dynamic([](const TraitCollection &traits) {
+            return Color::withWhite(0, traits.userInterfaceStyle == UserInterfaceStyle::Dark ? 0.48f : 0.2f);
+        }));
         addSubview(dimmingView_);
         platterTransition_ = std::make_shared<View>();
         platterTransition_->layer()->setName("ContextMenuPlatterTransitionView");

@@ -446,10 +446,15 @@ ipr::CornerRadii SheetLayout::cornerRadii() const {
         lerp(b.fraction, from.topRight, to.topRight),
     };
     // Post-processing at depth 0: a full-width edge-attached sheet's bottom corners approach the display's
-    // as its bottom inset goes from 8 points to none.
+    // as its bottom inset goes from 8 points to none, where the display itself cuts them.
     const auto &bounds = input_.containerBounds;
     if (edgeAttached_ && fullFrame_.size.width == bounds.size.width) {
-        const double factor = 1 - clamp01(insetTransform().bottomGap / mediumSheetInset);
+        const double gap = insetTransform().bottomGap;
+        if (gap <= 0) {
+            radii.bottomLeft = radii.bottomRight = 0;
+            return radii;
+        }
+        const double factor = 1 - clamp01(gap / mediumSheetInset);
         radii.bottomLeft = lerp(factor, radii.bottomLeft, input_.displayCornerRadius);
         radii.bottomRight = lerp(factor, radii.bottomRight, input_.displayCornerRadius);
     }

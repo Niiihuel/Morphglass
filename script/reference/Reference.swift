@@ -849,6 +849,26 @@ final class Rows: UITableViewController {
         }
         await pause(0.4)
         await snap("button-menus")
+        // Wide ones, with an image, a subtitle and in other sizes.
+        let wide = await self.page()
+        for index in 0..<8 {
+            var configuration = UIButton.Configuration.gray()
+            configuration.title = "Actions"
+            configuration.indicator = .popup
+            if index == 1 || index == 3 { configuration.image = UIImage(systemName: "star.fill"); configuration.imagePadding = 6 }
+            if index == 2 || index == 3 { configuration.subtitle = "A longer subtitle" }
+            if index == 4 { configuration.buttonSize = .mini }
+            if index == 5 { configuration.buttonSize = .large }
+            let button = UIButton(configuration: configuration)
+            button.menu = UIMenu(children: choices)
+            button.showsMenuAsPrimaryAction = true
+            if index == 6 { button.contentHorizontalAlignment = .leading }
+            if index == 7 { button.contentHorizontalAlignment = .fill }
+            button.frame = CGRect(x: 16, y: 90 + 80 * CGFloat(index), width: 300, height: 60)
+            wide.view.addSubview(button)
+        }
+        await pause(0.4)
+        await snap("button-popups")
     }
 }
 

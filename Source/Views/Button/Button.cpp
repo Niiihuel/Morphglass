@@ -21,6 +21,9 @@
 
 namespace uiui {
 namespace {
+// Between the title and the indicator of a menu.
+constexpr double indicatorGap = 4;
+
 uint64_t contentKey(ControlState state) {
     auto value = static_cast<uint64_t>(state);
     constexpr auto highlightedBit = static_cast<uint64_t>(ControlState::Highlighted);
@@ -194,6 +197,7 @@ struct Button::Geometry {
     ipr::Rect title;
     ipr::Rect image;
     ipr::Rect subtitle;
+    ipr::Rect indicator;
 };
 
 void ButtonConfiguration::setButtonSize(Size size) {
@@ -246,6 +250,7 @@ struct Button::Storage {
     detail::button::ContentTransition titleTransition;
     detail::button::ContentTransition subtitleTransition;
     detail::button::ContentTransition imageTransition;
+    detail::button::ContentTransition indicatorTransition;
     double imageAlphaFrom = 1;
     double imageAlphaTarget = 1;
     ipr::Color backgroundFrom;
@@ -265,6 +270,8 @@ struct Button::Storage {
     std::shared_ptr<FlexInteraction> flex;
     std::shared_ptr<ImageView> backgroundImage;
     std::shared_ptr<ImageView> image;
+    // From the first time that there is one.
+    std::shared_ptr<ImageView> indicator;
     std::shared_ptr<Label> title;
     std::shared_ptr<Label> subtitle;
     ipr::Size titleRasterSize;
@@ -464,6 +471,21 @@ std::shared_ptr<const Image> Button::displayedImage() const {
     return s.sizedImage;
 }
 
+std::shared_ptr<const Image> Button::indicatorImage() const {
+    using Indicator = ButtonConfiguration::Indicator;
+    const auto &config = storage_->configuration;
+    if (!config || config->indicator == Indicator::None ||
+        (config->indicator == Indicator::Automatic && !(storage_->toggles && primaryMenu_ && menu_))) {
+        return nullptr;
+    }
+    return Image::systemNamed(
+        "chevron.up.chevron.down",
+        ImageSymbolConfiguration::withPointSize(
+            config->fontSize, ImageSymbolWeight::Regular, ImageSymbolScale::Small
+        )
+    );
+}
+
 bool Button::looksEnabled() const {
     return isEnabled() && tintAdjustmentMode() != TintAdjustmentMode::Dimmed;
 }
@@ -536,6 +558,7 @@ void Button::setConfiguration(std::optional<ButtonConfiguration> configuration) 
         storage_->titleTransition.clear();
         storage_->subtitleTransition.clear();
         storage_->imageTransition.clear();
+        storage_->indicatorTransition.clear();
         updatePressFeedback();
     }
     storage_->needsLegacyContentUpdate = false;
@@ -635,6 +658,14 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
             layoutsRightToLeft() ? ButtonHorizontalAlignment::Left : ButtonHorizontalAlignment::Right;
     }
     if (config) {
+        const auto indicator = indicatorImage();
+        const auto indicatorSize = indicator ? indicator->size() : ipr::Size{};
+        if (indicator) {
+            content.size.width = std::max(0.0, content.size.width - indicatorSize.width - indicatorGap);
+            if (layoutsRightToLeft()) {
+                content.origin.x += indicatorSize.width + indicatorGap;
+            }
+        }
         const bool stacked = config->imagePlacement == ButtonImagePlacement::Top ||
                              config->imagePlacement == ButtonImagePlacement::Bottom;
         // A title that does not fit is cut short, but not for a rounding error.
@@ -670,6 +701,12 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
         } else if (storage_->vertical == ButtonVerticalAlignment::Bottom) {
             y = content.origin.y + content.size.height - group.height;
         }
+        result.indicator = {
+            layoutsRightToLeft() ? x - indicatorGap - indicatorSize.width : x + group.width + indicatorGap,
+            floorToViewScale(y + (group.height - indicatorSize.height) / 2, traitCollection().displayScale),
+            indicatorSize.width,
+            indicatorSize.height
+        };
         double textX = x;
         double textY = y;
         result.image = {x, y, imageSize.width, imageSize.height};
@@ -813,6 +850,9 @@ ipr::Size Button::sizeThatFits(ipr::Size) const {
             stacked ? std::max(text.width, imageSize.width) : text.width + imageSize.width + gap,
             stacked ? text.height + imageSize.height + gap : std::max(text.height, lineHeight)
         };
+        if (const auto indicator = indicatorImage()) {
+            result.width += indicatorGap + indicator->size().width;
+        }
     } else {
         result = {title.width + imageSize.width, std::max(title.height, imageSize.height)};
         if (!image && !currentBackgroundImage() && title.height > 0 && insets == ButtonInsets{}) {
@@ -865,9 +905,20 @@ void Button::layoutSubviews() {
     storage_->backgroundImage->setFrame(backgroundRectForBounds(bounds()));
     storage_->backgroundImage->setImage(config ? nullptr : currentBackgroundImage());
     storage_->image->setFrame(imageRect);
+    const auto indicator = indicatorImage();
+    if (indicator && !storage_->indicator) {
+        storage_->indicator = std::make_shared<ImageView>();
+        storage_->title->superview()->addSubview(storage_->indicator);
+    }
+    const auto &indicatorView = storage_->indicator;
+    if (indicatorView) {
+        indicatorView->setHidden(!indicator);
+        indicatorView->setFrame(geometry.indicator);
+    }
     const auto previousTitle = labelContentImage(*storage_->title);
     const auto previousSubtitle = labelContentImage(*storage_->subtitle);
     const auto previousImage = storage_->image->image();
+    const auto previousIndicator = indicatorView ? indicatorView->image() : nullptr;
     const double previousImageAlpha = storage_->image->alpha();
     const auto &traits = traitCollection();
     const auto previousBackground = storage_->displayedBackground;
@@ -893,6 +944,12 @@ void Button::layoutSubviews() {
             storage_->image->shouldRenderWithMonochromatic() ? displayedImage()
                                                              : storage_->tinted(displayedImage(), imageColor)
         );
+        if (indicator) {
+            indicatorView->setImage(
+                indicatorView->shouldRenderWithMonochromatic() ? indicator
+                                                               : indicator->withTintColor(Color(imageColor))
+            );
+        }
     }
     storage_->title->setFrame(titleRect);
     storage_->subtitle->setFrame(geometry.subtitle);
@@ -979,6 +1036,11 @@ void Button::layoutSubviews() {
         storage_->titleTransition.begin(previousTitle, labelContentImage(*storage_->title));
         storage_->subtitleTransition.begin(previousSubtitle, labelContentImage(*storage_->subtitle));
         storage_->imageTransition.begin(previousImage, storage_->image->image());
+        if (indicatorView) {
+            storage_->indicatorTransition.begin(previousIndicator, indicatorView->image());
+            indicatorView->setImage(storage_->indicatorTransition.image(0));
+            indicatorView->setAlpha(previousImageAlpha);
+        }
         storage_->imageAlphaFrom = previousImageAlpha;
         storage_->imageAlphaTarget = imageAlpha;
         storage_->image->setAlpha(previousImageAlpha);
@@ -995,9 +1057,13 @@ void Button::layoutSubviews() {
         storage_->titleTransition.clear();
         storage_->subtitleTransition.clear();
         storage_->imageTransition.clear();
+        storage_->indicatorTransition.clear();
         displayBackground(background);
         if (config) {
             storage_->image->setAlpha(imageAlpha);
+        }
+        if (indicatorView) {
+            indicatorView->setAlpha(imageAlpha);
         }
     }
     storage_->hasDisplayedContent = true;
@@ -1023,9 +1089,12 @@ void Button::updateGlass() {
              {s.background,
               std::static_pointer_cast<View>(s.backgroundImage),
               std::static_pointer_cast<View>(s.image),
+              std::static_pointer_cast<View>(s.indicator),
               std::static_pointer_cast<View>(s.title),
               std::static_pointer_cast<View>(s.subtitle)}) {
-            destination->addSubview(view);
+            if (view) {
+                destination->addSubview(view);
+            }
         }
     };
     if (!style) {
@@ -1203,6 +1272,10 @@ bool Button::advanceAnimations(double timestamp) {
         setLabelContentImage(*s.subtitle, s.subtitleTransition.image(progress));
         s.image->setImage(s.imageTransition.image(progress));
         s.image->setAlpha(std::lerp(s.imageAlphaFrom, s.imageAlphaTarget, progress));
+        if (s.indicator) {
+            s.indicator->setImage(s.indicatorTransition.image(progress));
+            s.indicator->setAlpha(s.image->alpha());
+        }
         const auto from = s.backgroundFrom;
         const auto to = s.backgroundTarget;
         displayBackground(
@@ -1216,6 +1289,7 @@ bool Button::advanceAnimations(double timestamp) {
             s.titleTransition.clear();
             s.subtitleTransition.clear();
             s.imageTransition.clear();
+            s.indicatorTransition.clear();
         }
     }
     return s.feedbackAnimating || s.configurationAnimating;
