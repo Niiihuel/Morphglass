@@ -159,9 +159,21 @@ void belongsToNavigation() {
     navigation->pushViewController(second, true);
     scene.advance(2);
     require(navigation->toolbar()->items() == second->toolbarItems(), "Then the next page's");
-    navigation->setToolbarHidden(true);
-    scene.advance();
+    const auto glass = navigation->toolbar()->subviews().front();
+    const auto place = glass->center();
+    navigation->setToolbarHidden(true, true);
+    scene.advance(0.15);
+    require(!glass->isHidden(), "It goes little by little");
+    scene.advance(1);
     require(near(second->view()->safeAreaInsets().bottom, 0), "Hidden, it insets nothing");
+    require(glass->isHidden() && near(glass->center().y, place.y), "Its glass goes in its place");
+    // What changes meanwhile does not bring it back.
+    navigation->popViewController(false);
+    scene.advance(1);
+    require(navigation->toolbar()->subviews().front()->isHidden(), "Nor do other items");
+    navigation->setToolbarHidden(false, true);
+    scene.advance(1);
+    require(!navigation->toolbar()->subviews().front()->isHidden(), "Until it is shown");
 }
 } // namespace
 

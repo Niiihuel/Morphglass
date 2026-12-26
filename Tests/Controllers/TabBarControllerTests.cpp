@@ -125,9 +125,12 @@ void insetsPagesAboveTheBar() {
     require(near(page->view()->safeAreaInsets().bottom, covered + 56), "So does the accessory");
     stage.tabs->setBottomAccessory(nullptr, true);
     stage.advance(1);
+    const double shown = top();
     stage.tabs->setTabBarHidden(true, true);
+    stage.advance(0.1);
+    require(near(top(), shown) && bar->alpha() > 0 && bar->alpha() < 1, "A hidden bar fades in its place");
     stage.advance(1);
-    require(top() >= 800, "A hidden bar leaves the screen");
+    require(near(bar->alpha(), 0) && !bar->hitTest({200, 30}), "And takes no touches");
     require(near(page->view()->safeAreaInsets().bottom, 0), "And insets nothing");
 }
 

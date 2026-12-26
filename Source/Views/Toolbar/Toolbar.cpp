@@ -21,6 +21,11 @@ constexpr double itemPadding = 5;
 constexpr double groupGap = 12;
 constexpr double minimumItemWidth = glassHeight - 2 * itemPadding;
 constexpr double sideMargin = 16;
+
+// That of the platters of the navigation bar.
+Animation materialization() {
+    return Animation::smooth(0.4, 0.25);
+}
 } // namespace
 
 Toolbar::Toolbar() {
@@ -44,36 +49,43 @@ void Toolbar::setItems(std::vector<std::shared_ptr<BarButtonItem>> items, bool a
     buttons_.clear();
     rebuild();
     setNeedsLayout();
-    if (!animated || !window()) {
+    const bool materializes = animated && shown_ && window();
+    for (const auto &group : groups_) {
+        group.glass->setHidden(materializes || !shown_);
+    }
+    if (!materializes) {
         for (const auto &group : previous) {
             group.glass->removeFromSuperview();
         }
         return;
     }
     layoutIfNeeded();
-    for (const auto &group : groups_) {
-        group.glass->setAlpha(0);
+    for (const auto &group : previous) {
+        group.glass->setUserInteractionEnabled(false);
+        group.glass->setGlassHidden(
+            true, GlassEffectTransition::Materialize, materialization(), {}, [glass = group.glass](bool) {
+                glass->removeFromSuperview();
+            }
+        );
     }
-    View::animateSpring(
-        0.4,
-        0,
-        0,
-        0,
-        {},
-        [&] {
-            for (const auto &group : groups_) {
-                group.glass->setAlpha(1);
-            }
-            for (const auto &group : previous) {
-                group.glass->setAlpha(0);
-            }
-        },
-        [previous](bool) {
-            for (const auto &group : previous) {
-                group.glass->removeFromSuperview();
-            }
+    for (const auto &group : groups_) {
+        group.glass->setGlassHidden(false, GlassEffectTransition::Materialize, materialization());
+    }
+}
+
+void Toolbar::setShown(bool shown, bool animated) {
+    if (std::exchange(shown_, shown) == shown) {
+        return;
+    }
+    setUserInteractionEnabled(shown);
+    layoutIfNeeded();
+    for (const auto &group : groups_) {
+        if (animated) {
+            group.glass->setGlassHidden(!shown, GlassEffectTransition::Materialize, materialization());
+        } else {
+            group.glass->setHidden(!shown);
         }
-    );
+    }
 }
 
 void Toolbar::rebuild() {

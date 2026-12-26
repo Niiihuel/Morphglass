@@ -13,6 +13,7 @@
 #include "Source/Animation/Internal/PlacedGeometry.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Application/Internal/GlobalState.h"
+#include "Source/Glass/AppearanceScale.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "UiUi/Application/Window.h"
@@ -30,6 +31,15 @@ namespace uiui {
 namespace {
 // That of the items of the navigation bar.
 constexpr double contentTransitionBlurRadius = 10;
+
+// Scales glass about its centre while it comes or goes, whatever its own transform and that of its flex.
+class AppearanceInteraction final : public Interaction {
+    public:
+    void scale(ipr::Point scale) {
+        const auto transform = ipr::Transform3D::scale(scale.x, scale.y);
+        setTransformContribution(transform == ipr::Transform3D{} ? std::nullopt : std::optional(transform));
+    }
+};
 
 // Hosts the backdrop layer without intercepting hit testing or adapting to materials.
 class BackdropHostView final : public View {
@@ -554,6 +564,8 @@ struct VisualEffectView::Storage {
     std::weak_ptr<VisualEffectView> glassGoal;
     std::shared_ptr<VisualEffect> withheldGlass;
     std::shared_ptr<ipr::BlurFilter> contentBlur;
+    std::shared_ptr<AppearanceInteraction> appearance;
+    bool materializes = false;
 
     // Corner state.
     std::optional<ExplicitCornerConfiguration> explicitCornerConfig;
@@ -722,7 +734,16 @@ void VisualEffectView::placeLeavingGlass() const {
 
 void VisualEffectView::animatableDataDidChange() {
     View::animatableDataDidChange();
-    const double radius = animatableData().empty() ? 0 : std::max(0.0, animatableData().front());
+    const double hidden =
+        animatableData().empty() ? 0 : animatableData().front() / contentTransitionBlurRadius;
+    if (const auto &appearance = storage_->appearance) {
+        appearance->scale(
+            detail::glass::appearanceScale(
+                storage_->materializes ? 1 - hidden : 1, bounds().size.width, false
+            )
+        );
+    }
+    const double radius = std::max(0.0, hidden * contentTransitionBlurRadius);
     auto &blur = storage_->contentBlur;
     if (radius < 0.01) {
         if (std::exchange(blur, nullptr)) {
@@ -767,6 +788,13 @@ void VisualEffectView::setGlassHidden(
         content->setAlpha(sharp ? 1 : 0);
         setAnimatableData({sharp ? 0 : contentTransitionBlurRadius});
     };
+    const auto materialize = [&] {
+        s.materializes = true;
+        if (!s.appearance) {
+            s.appearance = std::make_shared<AppearanceInteraction>();
+            addInteraction(s.appearance);
+        }
+    };
     const auto rearrange = [&] {
         if (changes) {
             changes();
@@ -803,8 +831,11 @@ void VisualEffectView::setGlassHidden(
         if (!returns) {
             const auto start = source ? converted(shownGeometry(*source), *source, *this) : std::nullopt;
             beginAt(*this, start.value_or(end), before, end);
+            s.materializes = false;
             if (fades && !source) {
                 View::performWithoutAnimation([&] {
+                    materialize();
+                    animatableDataDidChange();
                     s.withheldGlass = effect();
                     setEffect(nullptr);
                 });
@@ -841,6 +872,12 @@ void VisualEffectView::setGlassHidden(
     }
     s.glassRest = rest;
     s.glassGoal = target;
+    if (!target && fades) {
+        materialize();
+    }
+    if (animatableData().empty()) {
+        View::performWithoutAnimation([&] { focus(true); });
+    }
     animation.perform(rearrange);
     animation.perform(
         [&] {

@@ -41,6 +41,10 @@ constexpr double toolbarSideMargin = 12;
 constexpr double toolbarSpacing = 10;
 // Above the bar of a sheet, whose buttons are then as far from its top as from its sides.
 constexpr double sheetTopMargin = 16;
+
+double toolbarBottomMargin(const View &view) {
+    return view.safeAreaInsets().bottom > 0 ? toolbarScreenMargin : toolbarMargin;
+}
 } // namespace
 
 namespace {
@@ -196,6 +200,7 @@ void NavigationController::beginInteractivePop() {
 std::shared_ptr<Toolbar> NavigationController::toolbar() {
     if (!toolbar_) {
         toolbar_ = std::make_shared<Toolbar>();
+        toolbar_->setShown(!toolbarHidden_, false);
     }
     return toolbar_;
 }
@@ -205,12 +210,15 @@ void NavigationController::setToolbarHidden(bool hidden, bool animated) {
         return;
     }
     toolbarHidden_ = hidden;
+    if (isViewLoaded()) {
+        View::performWithoutAnimation([this] { layoutToolbar(); });
+    }
+    toolbar()->setShown(!hidden, animated);
     if (!isViewLoaded()) {
         return;
     }
     if (animated) {
         View::animateSpring(0.4, 0, 0, 0, {}, [this] {
-            layoutToolbar();
             if (const auto top = topViewController(); top && top->isViewLoaded()) {
                 frameForChild(top);
             }
@@ -224,8 +232,8 @@ double NavigationController::toolbarCoverage() {
     if (toolbarHidden_ || !toolbar_) {
         return 0;
     }
-    const double margin = view()->safeAreaInsets().bottom > 0 ? toolbarScreenMargin : toolbarMargin;
-    return toolbar_->sizeThatFits(view()->bounds().size).height + margin + toolbarSpacing;
+    return toolbar_->sizeThatFits(view()->bounds().size).height + toolbarBottomMargin(*view()) +
+           toolbarSpacing;
 }
 
 void NavigationController::layoutToolbar() {
@@ -237,7 +245,7 @@ void NavigationController::layoutToolbar() {
     const double height = toolbar_->sizeThatFits(size).height;
     const double side = view()->safeAreaInsets().bottom > 0 ? toolbarSideMargin : 0;
     toolbar_->setFrame(
-        {side, size.height - toolbarCoverage() + toolbarSpacing, size.width - 2 * side, height}
+        {side, size.height - toolbarBottomMargin(*view()) - height, size.width - 2 * side, height}
     );
     if (!toolbarElements_) {
         toolbarElements_ = std::make_shared<ScrollEdgeElementContainerInteraction>();

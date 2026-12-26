@@ -469,7 +469,7 @@ void TabBarController::setSelectedTab(const std::shared_ptr<Tab> &tab) {
     }
     select(leaf);
     if (bar_ && found != visible.end()) {
-        bar_->setSelectedIndex(static_cast<size_t>(found - visible.begin()));
+        bar_->setSelectedIndex(static_cast<size_t>(found - visible.begin()), bar_->window() != nullptr);
     }
 }
 
@@ -824,7 +824,7 @@ void TabBarController::setTabBarHidden(bool hidden, bool animated) {
         return;
     }
     if (animated) {
-        animateBars([this] { layoutBars(); });
+        View::animateSpring(0.3, 0, 0, 0, {}, [this] { layoutBars(); });
     } else {
         view()->setNeedsLayout();
     }
@@ -931,10 +931,12 @@ void TabBarController::layoutBars() {
     // A phone's bar includes the safe area below it, and draws its platter from its top.
     const bool sidebar = adaptsToSidebar();
     const bool hidden = barHidden_ || sidebar;
+    // It fades in its place.
+    const double presence = hidden ? 0 : 1;
     // Without a home indicator a phone's bar has the same margin below it.
     const double height =
         phone ? std::max(fitted.height, barHeight + barMargin) : barHeight + std::max(barMargin, safe.bottom);
-    const double top = hidden ? size.height : size.height - height;
+    const double top = size.height - height;
     auto platter = place(0, top, platterWidth, phone ? height : barHeight);
     if (phone) {
         // It keeps the margins within the bar.
@@ -951,10 +953,11 @@ void TabBarController::layoutBars() {
                 place(width - circle, row, circle, circle),
                 minimization)
         );
-        searchButton_->setAlpha(search_ ? 0 : 1);
+        searchButton_->setAlpha(search_ ? 0 : presence);
+        searchButton_->setUserInteractionEnabled(!hidden);
     }
     const bool searches = search_ && search_->isActive();
-    bar_->setAlpha(searches ? 0 : 1);
+    bar_->setAlpha(searches ? 0 : presence);
     if (search_) {
         // At once in the row it is going to.
         const double current = std::exchange(width, rowWidth(1));
@@ -967,7 +970,7 @@ void TabBarController::layoutBars() {
         search_->searchBar()->setCenter(
             {field.origin.x + field.size.width / 2, field.origin.y + field.size.height / 2}
         );
-        search_->searchBar()->setAlpha(1);
+        search_->searchBar()->setAlpha(presence);
         // Along with the changes around it, if they are animated.
         search_->searchBar()->layoutIfNeeded();
     }
@@ -1019,13 +1022,13 @@ void TabBarController::layoutBars() {
         }
         contentTop = showsBar && !sharesRow ? safe.top + topRowHeight : safe.top;
     } else {
-        bar_->setUserInteractionEnabled(true);
+        bar_->setUserInteractionEnabled(!hidden);
         if (const auto navigation = std::dynamic_pointer_cast<NavigationController>(shown_)) {
             navigation->setInlineTitleCovered(false);
         }
     }
 
-    double coverage = top;
+    double coverage = hidden ? size.height : top;
     if (accessoryView_) {
         // Without a bar the accessory takes its place.
         const double above = hidden ? size.height - std::max(barMargin, safe.bottom) - accessoryHeight

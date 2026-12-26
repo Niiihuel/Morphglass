@@ -51,6 +51,11 @@ class Toolbar : public View {
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
     private:
+    friend class NavigationController;
+
+    // Its glass comes and goes in its place.
+    void setShown(bool shown, bool animated);
+
     // The items that share a glass capsule.
     struct Group {
         std::vector<std::shared_ptr<BarButtonItem>> items;
@@ -71,6 +76,7 @@ class Toolbar : public View {
     std::vector<std::shared_ptr<BarButtonItem>> items_;
     // The groups and the widths of the spaces between them, in order; a negative one is flexible.
     std::vector<Group> groups_;
+    bool shown_ = true;
     std::vector<std::pair<size_t, double>> spaces_;
     std::vector<std::pair<std::shared_ptr<BarButtonItem>, std::shared_ptr<detail::navigationBar::ItemButton>>>
         buttons_;

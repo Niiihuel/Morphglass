@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/NavigationBar/NavigationBar.h"
+#include "Source/Glass/AppearanceScale.h"
 #include "Source/Views/NavigationBar/Internal/ContentView.h"
 #include "Source/Views/NavigationBar/Internal/PlatterContainerView.h"
 #include "Source/Views/NavigationBar/Internal/PlatformGlassInteractionView.h"
@@ -224,18 +225,6 @@ void NavigationBar::endButtonInteraction(bool cancelled) {
 }
 
 namespace {
-// Computes the appearance scale for a group at visibility `shown`: 1 + (1 - shown) * (s - 1).
-// A materializing group starts up to 1.2x taller and at most 16 points wider when hidden; a group
-// merging with a neighbor scales toward 0.2x.
-ipr::Point appearanceScale(double shown, double width, bool matched) {
-    const double hidden = 1 - shown;
-    if (matched) {
-        return {1 + (0.2 - 1) * hidden, 1 + (0.2 - 1) * hidden};
-    }
-    const double horizontal = width > 0 ? std::min(1.2, (width + 16) / width) : 1.2;
-    return {1 + (horizontal - 1) * hidden, 1 + 0.2 * hidden};
-}
-
 // The platter transform: the pulse about the platter's transition anchor, times the appearance scale about
 // its centre, moved by the translation kick.
 ipr::Transform3D platterTransform(
@@ -395,7 +384,8 @@ bool NavigationBar::advanceAnimations(double timestamp) {
                 {animation.frame[0].value() + size.width / 2, animation.frame[1].value() + size.height / 2}
             );
             platter->setAlpha(std::clamp(animation.opacity.value(), 0.0, 1.0));
-            const auto appearance = appearanceScale(animation.opacity.value(), size.width, animation.matched);
+            const auto appearance =
+                detail::glass::appearanceScale(animation.opacity.value(), size.width, animation.matched);
             platter->setTransform(platterTransform(
                 animation.pulse, animation.pulseAnchor, size, appearance, animation.kick.translation()
             ));
@@ -849,7 +839,8 @@ void NavigationBar::layoutPlatters() {
         if (!state.animated) {
             platter->setTransform({});
         } else if (created) {
-            const auto appearance = appearanceScale(animation.opacity.value(), size.width, animation.matched);
+            const auto appearance =
+                detail::glass::appearanceScale(animation.opacity.value(), size.width, animation.matched);
             platter->setTransform(platterTransform(
                 animation.pulse, animation.pulseAnchor, size, appearance, animation.kick.translation()
             ));

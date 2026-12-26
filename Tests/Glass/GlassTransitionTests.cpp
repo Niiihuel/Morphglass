@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Scene/BlurFilter.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Views/StackView/StackView.h"
@@ -103,6 +104,17 @@ void leaveTogether() {
     }
     f.advance(0.99);
     require(near(f.left(*f.circles[2]), 10, 3), "It stays where its neighbor was");
+}
+
+// Its content loses its focus little by little from the first time.
+void losesItsFocus() {
+    Fixture f;
+    const auto &circle = f.circles[1];
+    circle->setGlassHidden(true, GlassEffectTransition::Materialize, Animation::linear(1));
+    f.advance(0.5);
+    const auto &filters = circle->contentView()->layer()->filters();
+    const auto blur = filters.empty() ? nullptr : std::dynamic_pointer_cast<ipr::BlurFilter>(filters[0]);
+    require(blur && near(blur->radius(), 5, 1), "It is not halfway");
 }
 
 void materializes() {
@@ -230,6 +242,7 @@ int main() {
         onTopOfGlass();
         outOfTheNearest();
         leaveTogether();
+        losesItsFocus();
         materializes();
         leavesWithItsContent();
         inAStack();
