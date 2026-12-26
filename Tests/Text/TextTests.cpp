@@ -203,6 +203,73 @@ void textImageRegions() {
     require(!drawn, "A region was drawn on another thread than the layout's");
 }
 
+void decorations() {
+    TraitCollection traits;
+    const Color red(1, 0, 0);
+    const Color blue(0, 0, 1);
+    // Spaces, so that only what decorates them is drawn: a band, an underline and a strikethrough.
+    AttributedString string("n", {.font = Font::systemFont(20), .foregroundColor = red});
+    string.append("    ", {.font = Font::systemFont(20), .backgroundColor = blue});
+    string.append("    ", {.font = Font::systemFont(20), .foregroundColor = red, .underline = true});
+    string.append("    ", {.font = Font::systemFont(20), .foregroundColor = red, .strikethrough = true});
+    string.append("n", {.font = Font::systemFont(20), .foregroundColor = red});
+    const auto layout = StringLayout::create(string, traits);
+    const auto &line = layout->lines().front();
+    const auto caret = [&](size_t offset) { return layout->typesetLayout().caretOffsets(0, offset)->primary; };
+    constexpr double scale = 2;
+    const auto image = layout->image({200, 40}, scale);
+    const auto &source = *image->source();
+    std::vector<uint8_t> pixels;
+    require(source.rasterize(400, 80, {400, 80}, pixels), "Decorated text is not drawn");
+    // The painted rows of a column, and whether they are blue.
+    const auto rows = [&](double x) {
+        std::vector<size_t> result;
+        for (size_t y = 0; y < 80; ++y) {
+            if (pixels[(y * 400 + static_cast<size_t>(x * scale)) * 4 + 3] > 0) {
+                result.push_back(y);
+            }
+        }
+        return result;
+    };
+    const auto band = rows((caret(1) + caret(5)) / 2);
+    near(band.size() / scale, line.ascent + line.descent, "A background is not as tall as its line", 1);
+    const auto under = rows((caret(5) + caret(9)) / 2);
+    const auto through = rows((caret(9) + caret(13)) / 2);
+    require(under.size() == 2 && through.size() == 2, "A line is not one point thick");
+    require(under.front() / scale > line.baseline.y + 1, "An underline touches its text");
+    near(
+        through.front() / scale + 0.5,
+        line.baseline.y - Font::systemFont(20).xHeight() / 2,
+        "A strikethrough is not in the middle of the letters",
+        0.6
+    );
+    // A region draws the same pixels as the whole.
+    std::vector<uint8_t> region;
+    require(source.rasterizeRegion({20, 10, 100, 50}, region), "A region of decorated text is not drawn");
+    for (size_t y = 0; y < 50; ++y) {
+        for (size_t x = 0; x < 100; ++x) {
+            const auto whole = pixels[((y + 10) * 400 + x + 20) * 4 + 3];
+            require(std::abs(region[(y * 100 + x) * 4 + 3] - whole) <= 1, "A region moves a decoration");
+        }
+    }
+}
+
+// The space where a line wraps is not underlined.
+void wrappedDecorations() {
+    typeset::LayoutConstraints constraints;
+    constraints.size = {60, 1000};
+    const auto layout = StringLayout::create(
+        AttributedString("nnnn nnnn", {.font = Font::systemFont(20), .underline = true}), {}, constraints
+    );
+    require(layout->lines().size() == 2, "The text does not wrap");
+    std::vector<uint8_t> pixels;
+    require(layout->image({80, 60}, 1)->source()->rasterize(80, 60, {80, 60}, pixels), "It is not drawn");
+    const size_t row = static_cast<size_t>(std::round(layout->lines()[0].baseline.y + 2));
+    const double end = layout->typesetLayout().caretOffsets(0, 4)->primary;
+    const auto drawn = [&](double x) { return pixels[(row * 80 + static_cast<size_t>(x)) * 4 + 3] > 0; };
+    require(drawn(end - 2) && !drawn(end + 2), "An underline does not end with the words of its line");
+}
+
 struct Hierarchy {
     std::shared_ptr<WindowScene> scene = std::make_shared<WindowScene>();
     std::shared_ptr<Window> window = std::make_shared<Window>();
@@ -332,6 +399,8 @@ int main() {
         stringLayout();
         naturalAlignment();
         textImageRegions();
+        decorations();
+        wrappedDecorations();
         label();
         std::cout << "Text tests passed\n";
     } catch (const std::exception &error) {

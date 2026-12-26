@@ -8,8 +8,17 @@
 #include "Scene/ImageContent.h"
 #include "Typeset/TextLayout.h"
 #include <memory>
+#include <vector>
 
 namespace uiui::detail {
+// A band behind the text of a run or a line over it, in the layout's coordinates.
+struct TextDecoration {
+    typeset::Point origin;
+    typeset::Size size;
+    typeset::Color color;
+    bool isBehind = false;
+};
+
 // Hands laid-out text to IPR without drawing it in advance: it keeps the finished layout, and
 // draws the pixels IPR asks for when it asks, the whole canvas or one region of it. The lines are
 // set once, so no region changes wrapping, truncation or baselines. Drawing runs on the thread that
@@ -21,10 +30,11 @@ class TextImageSource final : public ipr::ImageSource {
         typeset::Size canvasSize,
         double scale,
         typeset::Point offset,
-        typeset::PixelSize pixelSize
+        typeset::PixelSize pixelSize,
+        std::vector<TextDecoration> decorations
     )
         : layout_(std::move(layout)), canvasSize_(canvasSize), scale_(scale), offset_(offset),
-          pixelSize_(pixelSize) {}
+          pixelSize_(pixelSize), decorations_(std::move(decorations)) {}
 
     ipr::Size pixelSize() const override;
 
@@ -39,10 +49,14 @@ class TextImageSource final : public ipr::ImageSource {
     bool rasterizesOnOwningThread() const override;
 
     private:
+    // Draws the decorations into the pixels of a region of the canvas, which hold its text.
+    void decorate(std::vector<uint8_t> &pixels, const typeset::PixelRect &region) const;
+
     std::shared_ptr<const typeset::TextLayout> layout_;
     typeset::Size canvasSize_;
     double scale_;
     typeset::Point offset_;
     typeset::PixelSize pixelSize_;
+    std::vector<TextDecoration> decorations_;
 };
 } // namespace uiui::detail

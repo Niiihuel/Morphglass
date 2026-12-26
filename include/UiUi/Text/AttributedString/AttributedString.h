@@ -26,6 +26,11 @@ struct TextAttributes {
     std::optional<Color> foregroundColor;
     std::optional<ParagraphStyle> paragraphStyle;
     double kern = 0;
+    // A band behind the text, of the height of its line.
+    std::optional<Color> backgroundColor = {};
+    // Lines of the text's color.
+    bool underline = false;
+    bool strikethrough = false;
 
     bool operator==(const TextAttributes &) const = default;
 };

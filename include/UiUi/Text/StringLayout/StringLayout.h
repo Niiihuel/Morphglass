@@ -10,8 +10,13 @@
 #include "UiUi/Traits/TraitCollection.h"
 #include "Typeset/TextLayout.h"
 #include <memory>
+#include <vector>
 
 namespace uiui {
+namespace detail {
+struct TextDecoration;
+}
+
 // An attributed string laid out into lines for one trait collection: colors are resolved against
 // the traits and Typeset performs the line layout. Measurement and drawing share the laid-out
 // lines. Immutable; drawing must run on the creating thread.
@@ -25,6 +30,8 @@ class StringLayout {
         const typeset::LayoutConstraints &constraints = {},
         const TextAttributes &defaults = {}
     );
+
+    ~StringLayout();
 
     ipr::Size size() const;
 
@@ -48,5 +55,6 @@ class StringLayout {
     explicit StringLayout(std::shared_ptr<const typeset::TextLayout> layout);
 
     std::shared_ptr<const typeset::TextLayout> layout_;
+    std::vector<detail::TextDecoration> decorations_;
 };
 } // namespace uiui

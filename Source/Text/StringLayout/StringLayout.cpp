@@ -5,6 +5,9 @@
 
 #include "UiUi/Text/StringLayout/StringLayout.h"
 #include "Source/Text/StringLayout/Internal/TextImageSource.h"
+#include "Source/Text/TextEditing/TextEditor.h"
+#include "Source/Text/TextEditing/TextSpans.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -27,7 +30,8 @@ bool TextImageSource::rasterize(
         return false;
     }
     pixels.assign(width * height * 4, 0);
-    const auto &source = bitmap->pixels();
+    auto source = bitmap->pixels();
+    decorate(source, {0, 0, pixelSize_.width, pixelSize_.height});
     for (size_t y = 0; y < pixelSize_.height; ++y) {
         std::memcpy(
             pixels.data() + y * width * 4, source.data() + y * pixelSize_.width * 4, pixelSize_.width * 4
@@ -52,7 +56,45 @@ bool TextImageSource::rasterizeRegion(ipr::Rect region, std::vector<uint8_t> &pi
         return false;
     }
     pixels = bitmap->pixels();
+    decorate(pixels, pixelRegion);
     return true;
+}
+
+void TextImageSource::decorate(std::vector<uint8_t> &pixels, const typeset::PixelRect &region) const {
+    for (const auto &decoration : decorations_) {
+        // Whole pixels keep the lines sharp and the bands of neighboring runs without a seam.
+        const auto edge = [&](double value, double offset, size_t start, size_t length) {
+            const double pixel = std::round((value + offset) * scale_) - static_cast<double>(start);
+            return static_cast<size_t>(std::clamp(pixel, 0.0, static_cast<double>(length)));
+        };
+        const auto &[origin, size, color, isBehind] = decoration;
+        const size_t left = edge(origin.x, offset_.x, region.x, region.width);
+        const size_t right = edge(origin.x + size.width, offset_.x, region.x, region.width);
+        const size_t top = edge(origin.y, offset_.y, region.y, region.height);
+        // A line has a pixel at least.
+        const double thickness = std::max(size.height, 1 / scale_);
+        const size_t bottom = edge(
+            std::round((origin.y + offset_.y) * scale_) / scale_ - offset_.y + thickness,
+            offset_.y,
+            region.y,
+            region.height
+        );
+        const double source[] = {
+            color.blue * color.alpha, color.green * color.alpha, color.red * color.alpha, color.alpha
+        };
+        for (size_t y = top; y < bottom; ++y) {
+            for (size_t x = left; x < right; ++x) {
+                uint8_t *pixel = pixels.data() + (y * region.width + x) * 4;
+                const double kept = isBehind ? 1 : 1 - color.alpha;
+                const double drawn = isBehind ? 1 - pixel[3] / 255.0 : 1;
+                for (size_t channel = 0; channel < 4; ++channel) {
+                    pixel[channel] = static_cast<uint8_t>(
+                        std::lround(std::min(255.0, pixel[channel] * kept + source[channel] * drawn * 255))
+                    );
+                }
+            }
+        }
+    }
 }
 
 bool TextImageSource::rasterizesOnOwningThread() const {
@@ -65,9 +107,68 @@ typeset::Color resolve(const Color &color, const TraitCollection &traits) {
     const auto components = color.components(traits);
     return {components.red, components.green, components.blue, components.alpha};
 }
+
+// The place of an underline and the thickness of both lines, in font sizes, as the platform's fonts ask for.
+constexpr double underlinePosition = 0.1;
+constexpr double lineThickness = 0.05;
+
+// Adds the decorations of the text between two offsets to those of the runs before it.
+void decorate(
+    std::vector<detail::TextDecoration> &decorations,
+    const typeset::TextLayout &layout,
+    std::u16string_view text,
+    TextRange range,
+    const TextAttributes &attributes,
+    const Font &font,
+    const typeset::Color &color,
+    const TraitCollection &traits
+) {
+    for (size_t index = 0; index < layout.lines().size(); ++index) {
+        const auto &line = layout.lines()[index];
+        size_t lineEnd = line.location + line.length;
+        // The spaces where a line wraps are not shown.
+        while (index + 1 < layout.lines().size() && lineEnd > line.location && text[lineEnd - 1] == u' ') {
+            --lineEnd;
+        }
+        const size_t start = std::max(range.location, line.location);
+        const size_t end = std::min(range.end(), lineEnd);
+        if (start >= end) {
+            continue;
+        }
+        std::vector<std::pair<double, double>> spans;
+        if (line.truncated) {
+            // shortcut: a truncated line has no positions, so only a run that fills it is decorated; give
+            // truncated lines their carets when that shows.
+            if (start == line.location && end == lineEnd) {
+                spans.emplace_back(line.baseline.x, line.baseline.x + line.width);
+            }
+        } else {
+            spans = detail::spansOfRange(layout, index, {start, end - start}, text);
+        }
+        for (const auto &[left, right] : spans) {
+            const auto add = [&](double y, double height, const typeset::Color &fill, bool isBehind) {
+                decorations.push_back(
+                    {{left, line.baseline.y + y}, {right - left, height}, fill, isBehind}
+                );
+            };
+            const double size = font.pointSize();
+            if (attributes.backgroundColor) {
+                add(-line.ascent, line.ascent + line.descent, resolve(*attributes.backgroundColor, traits), true);
+            }
+            if (attributes.underline) {
+                add(size * underlinePosition, size * lineThickness, color, false);
+            }
+            if (attributes.strikethrough) {
+                add(-(font.xHeight() + size * lineThickness) / 2, size * lineThickness, color, false);
+            }
+        }
+    }
+}
 } // namespace
 
 StringLayout::StringLayout(std::shared_ptr<const typeset::TextLayout> layout) : layout_(std::move(layout)) {}
+
+StringLayout::~StringLayout() = default;
 
 std::shared_ptr<const StringLayout> StringLayout::create(
     const AttributedString &string,
@@ -91,7 +192,28 @@ std::shared_ptr<const StringLayout> StringLayout::create(
     if (!layout) {
         return nullptr;
     }
-    return std::shared_ptr<const StringLayout>(new StringLayout(std::move(layout)));
+    auto result = std::shared_ptr<StringLayout>(new StringLayout(std::move(layout)));
+    if (std::ranges::any_of(string.runs(), [](const AttributedRun &run) {
+            return run.attributes.backgroundColor || run.attributes.underline || run.attributes.strikethrough;
+        })) {
+        const auto text = detail::utf16FromUTF8(string.string());
+        size_t location = 0;
+        for (const auto &run : string.runs()) {
+            const TextRange range{location, detail::utf16FromUTF8(run.text).size()};
+            location = range.end();
+            decorate(
+                result->decorations_,
+                *result->layout_,
+                text,
+                range,
+                run.attributes,
+                run.attributes.font.value_or(font),
+                resolve(run.attributes.foregroundColor.value_or(color), traits),
+                traits
+            );
+        }
+    }
+    return result;
 }
 
 ipr::Size StringLayout::size() const {
@@ -122,7 +244,7 @@ StringLayout::image(ipr::Size canvasSize, double scale, ipr::Point offset) const
     // draws show.
     return Image::fromSource(
         std::make_shared<detail::TextImageSource>(
-            layout_, canvas, scale, typeset::Point{offset.x, offset.y}, *pixelSize
+            layout_, canvas, scale, typeset::Point{offset.x, offset.y}, *pixelSize, decorations_
         ),
         scale
     );
