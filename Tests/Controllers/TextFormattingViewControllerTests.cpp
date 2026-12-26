@@ -133,4 +133,19 @@ int main() {
     require(rows(usual) == 3, "Three rows in a sheet");
     const auto height = usual->view()->bounds().size.height;
     require(near(height, 247 + f.window->safeAreaInsets().bottom, 1), "The sheet is as tall as the panel");
+
+    // Whoever keeps the views may use them when nobody has the controller.
+    auto gone = std::make_shared<TextFormattingViewController>();
+    gone->setDelegate(receiver);
+    std::vector<std::shared_ptr<Button>> orphans;
+    find(gone->view(), orphans);
+    const auto left = gone->view();
+    const auto controller = std::weak_ptr(gone);
+    gone = nullptr;
+    require(controller.expired() && orphans.size() > 10, "Something keeps the controller");
+    const int before = receiver->finished;
+    for (const auto &button : orphans) {
+        button->sendActionsForControlEvents(ControlEvent::TouchUpInside);
+    }
+    require(receiver->finished == before, "And its buttons do nothing");
 }

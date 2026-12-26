@@ -329,9 +329,11 @@ void NavigationController::layoutSearchButton(const ipr::Rect *frame) {
             configuration.contentInsets = {};
             configuration.foregroundColor = Color::label();
             searchButton_->setConfiguration(std::move(configuration));
-            searchButton_->setAction([this](const auto &) {
-                if (search_) {
-                    search_->setActive(true);
+            const auto weakSelf =
+                std::weak_ptr(std::static_pointer_cast<NavigationController>(shared_from_this()));
+            searchButton_->setAction([weakSelf](const auto &) {
+                if (const auto self = weakSelf.lock(); self && self->search_) {
+                    self->search_->setActive(true);
                 }
             });
             view()->addSubview(searchButton_);

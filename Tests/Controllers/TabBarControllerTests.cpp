@@ -317,6 +317,22 @@ void minimizesAsThePageScrolls() {
     require(!bar->isMinimized(), "Another page starts with the whole bar");
 }
 
+// Whoever keeps the views may use them when nobody has the controller.
+void leavesItsViewsWithoutIt() {
+    Stage stage;
+    const auto view = stage.tabs->view();
+    const auto bar = stage.tabs->tabBar();
+    const auto controller = std::weak_ptr(stage.tabs);
+    stage.window->setRootViewController(std::make_shared<ViewController>());
+    stage.tabs = nullptr;
+    stage.advance(1);
+    require(controller.expired(), "Something keeps the controller");
+    stage.window->addSubview(view);
+    bar->setMinimized(true, true);
+    stage.advance(1);
+    require(bar->isMinimized(), "The bar still works");
+}
+
 void searchesFromItsOwnTab() {
     Stage stage;
     TraitCollection traits = stage.window->traitCollection();
@@ -698,6 +714,7 @@ int main() {
         returnsToTheStart();
         changesTabs();
         minimizesAsThePageScrolls();
+        leavesItsViewsWithoutIt();
         showsBadges();
         searchesFromItsOwnTab();
     } catch (const std::exception &error) {

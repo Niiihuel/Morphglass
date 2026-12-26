@@ -228,7 +228,12 @@ TextFormattingViewController::makeButton(std::string symbol, std::function<void(
     button->setConfiguration(std::move(configuration));
     paint(*button, false);
     if (action) {
-        button->setAction([action = std::move(action)](const auto &) { action(); });
+        // Made before the panel can be shared: what it owns tells whether it is still there.
+        button->setAction([alive = std::weak_ptr(receiver_), action = std::move(action)](const auto &) {
+            if (!alive.expired()) {
+                action();
+            }
+        });
     }
     return button;
 }
@@ -313,11 +318,16 @@ TextFormattingViewController::addButtons(Component component, std::vector<std::s
         buttons.push_back(button);
         return button;
     };
-    const auto choice = [](std::string title, bool isOn, std::function<void()> choose) {
-        auto action = Action::create(std::move(title), [choose = std::move(choose)](Action &) { choose(); });
-        action->setState(isOn ? MenuElementState::On : MenuElementState::Off);
-        return action;
-    };
+    const auto choice =
+        [alive = std::weak_ptr(receiver_)](std::string title, bool isOn, std::function<void()> choose) {
+            auto action = Action::create(std::move(title), [alive, choose = std::move(choose)](Action &) {
+                if (!alive.expired()) {
+                    choose();
+                }
+            });
+            action->setState(isOn ? MenuElementState::On : MenuElementState::Off);
+            return action;
+        };
     switch (component) {
         case Component::FormattingStyles:
         case Component::TextColor:
@@ -339,7 +349,12 @@ TextFormattingViewController::addButtons(Component component, std::vector<std::s
             shape.contentInsets = {0, fontInset, 0, fontInset};
             button->setConfiguration(std::move(shape));
             button->setContentHorizontalAlignment(ButtonHorizontalAlignment::Fill);
-            button->setAction([this](const std::shared_ptr<Control> &sender) { openFontPicker(sender); });
+            button->setAction([this,
+                               alive = std::weak_ptr(receiver_)](const std::shared_ptr<Control> &sender) {
+                if (!alive.expired()) {
+                    openFontPicker(sender);
+                }
+            });
             updates_.push_back([this, button = std::weak_ptr(button)] {
                 if (const auto self = button.lock()) {
                     auto configuration = *self->configuration();
@@ -467,8 +482,10 @@ void TextFormattingViewController::makeGroups() {
                 const auto well = std::make_shared<Well>(*this);
                 well->setTransform(ipr::Transform3D::scale(wellScale, wellScale));
                 well->addAction(
-                    [this](const std::shared_ptr<Control> &sender) {
-                        change({Kind::TextColor, *static_cast<ColorWell &>(*sender).selectedColor()});
+                    [this, alive = std::weak_ptr(receiver_)](const std::shared_ptr<Control> &sender) {
+                        if (!alive.expired()) {
+                            change({Kind::TextColor, *static_cast<ColorWell &>(*sender).selectedColor()});
+                        }
                     },
                     ControlEvent::ValueChanged
                 );
@@ -557,7 +574,11 @@ void TextFormattingViewController::viewDidLoad() {
     cross.contentInsets = {0, 0, 0, 0};
     cross.cornerRadius = ButtonConfiguration::capsule;
     close->setConfiguration(std::move(cross));
-    close->setAction([this](const auto &) { dismiss(); });
+    close->setAction([weak = weak_from_this()](const auto &) {
+        if (const auto self = weak.lock()) {
+            static_cast<TextFormattingViewController &>(*self).dismiss();
+        }
+    });
     close_ = close;
     scroll_->addSubview(close_);
     for (const auto &group : groups_) {

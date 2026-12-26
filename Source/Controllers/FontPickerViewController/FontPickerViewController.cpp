@@ -132,7 +132,12 @@ class FontPickerViewController::List final : public ViewController, public Searc
             std::erase_if(families_, [&](const std::string &name) { return !filter(name); });
         }
         navigationItem()->setTitle("Choose Font");
-        auto cancel = std::make_shared<BarButtonItem>("Cancel", [this] { picker_.dismiss(); });
+        const auto weak = picker_.weak_from_this();
+        auto cancel = std::make_shared<BarButtonItem>("Cancel", [weak] {
+            if (const auto picker = weak.lock()) {
+                static_cast<FontPickerViewController &>(*picker).dismiss();
+            }
+        });
         cancel->setImage(Image::systemNamed("xmark"));
         navigationItem()->setLeftBarButtonItem(cancel);
         const auto search = SearchController::create();
@@ -141,11 +146,19 @@ class FontPickerViewController::List final : public ViewController, public Searc
         navigationItem()->setSearchController(search);
         navigationItem()->setPreferredSearchBarPlacement(SearchBarPlacement::Stacked);
         outline_ = OutlineView::create({}, CollectionLayoutListAppearance::InsetGrouped);
-        outline_->setSelectionHandler([this](const OutlineView::Path &path) {
+        outline_->setSelectionHandler([this, weak](const OutlineView::Path &path) {
+            const auto picker = weak.lock();
+            if (!picker) {
+                return;
+            }
             outline_->setSelectedNode(std::nullopt);
             picker_.pick(fonts_[path[0]][path.size() > 1 ? path[1] : 0]);
         });
-        outline_->setExpansionHandler([this](const OutlineView::Path &path, bool expanded) {
+        outline_->setExpansionHandler([this, weak](const OutlineView::Path &path, bool expanded) {
+            const auto picker = weak.lock();
+            if (!picker) {
+                return;
+            }
             const auto name = outline_->node(path).title;
             expanded ? void(expanded_.insert(name)) : void(expanded_.erase(name));
         });

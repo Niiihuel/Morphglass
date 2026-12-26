@@ -432,7 +432,12 @@ void TabBarController::viewDidLoad() {
     view()->addSubview(pageView_);
     bar_ = std::make_shared<TabBar>();
     bar_->setDelegate(std::shared_ptr<TabBarDelegate>(shared_from_this(), this));
-    bar_->setMinimizationChanged([this] { layoutBars(); });
+    const auto weak = std::weak_ptr(std::static_pointer_cast<TabBarController>(shared_from_this()));
+    bar_->setMinimizationChanged([weak] {
+        if (const auto self = weak.lock()) {
+            self->layoutBars();
+        }
+    });
     view()->addSubview(bar_);
     if (const auto accessory = std::exchange(accessory_, nullptr)) {
         setBottomAccessory(accessory);

@@ -80,7 +80,14 @@ void SearchController::loadView() {
     dimming_->setBackgroundColor(Color(0, 0, 0, 0.2f));
     dimming_->setAlpha(0);
     dimming_->setHidden(true);
-    dimming_->addAction([this](const auto &) { setActive(false); }, ControlEvent::TouchUpInside);
+    dimming_->addAction(
+        [weak = std::weak_ptr(std::static_pointer_cast<SearchController>(shared_from_this()))](const auto &) {
+            if (const auto search = weak.lock()) {
+                search->setActive(false);
+            }
+        },
+        ControlEvent::TouchUpInside
+    );
     view()->addSubview(dimming_);
     if (results_) {
         results_->view()->setHidden(true);
