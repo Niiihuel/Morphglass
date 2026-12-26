@@ -188,6 +188,8 @@ class TextView : public ScrollView, public TextInput {
     std::vector<std::shared_ptr<Label>> liftedViews_;
     bool lifts_ = false;
     std::shared_ptr<FindInteraction> find_;
+    // The size for which the bar to find was placed.
+    ipr::Size findSize_;
     std::shared_ptr<Timer> blinkTimer_;
     mutable std::shared_ptr<const StringLayout> layout_;
     mutable double layoutWidth_ = -1;

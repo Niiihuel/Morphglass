@@ -71,6 +71,13 @@ void finding() {
     scene.key(Key::Return, Shift);
     require(session.currentResult() == 2, "Shift does not go back");
 
+    const auto bar = scene.root->view()->subviews().back();
+    text->setFrame({0, 0, 300, 500});
+    scene.advance(1);
+    require(
+        near(bar->bounds().size.width, 268) && near(bar->center().y, 500 - 16 - 22),
+        "The bar does not follow the text"
+    );
     scene.key(Key::Escape);
     scene.advance(1);
     require(
@@ -112,6 +119,42 @@ void replacing() {
     find->presentFindNavigator();
     require(!find->isFindNavigatorVisible(), "It shows without a view");
 }
+
+void docking() {
+    ComponentScene scene({402, 874});
+    auto traits = scene.scene->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    scene.scene->setTraitCollection(traits);
+    scene.scene->setSafeAreaInsets({62, 0, 300, 0});
+    const auto text = std::make_shared<TextView>();
+    text->setFrame({16, 160, 370, 120});
+    text->setText("red green red");
+    scene.root->view()->addSubview(text);
+    const auto find = FindInteraction::forTextView(text);
+    text->addInteraction(find);
+    const auto subviews = scene.window->subviews().size();
+    find->presentFindNavigator();
+    scene.advance(1);
+    require(scene.window->subviews().size() == subviews + 1, "The bar is not over the window");
+    const auto bar = scene.window->subviews().back();
+    // It goes on below, under the keyboard.
+    const auto top = [&] { return bar->center().y - bar->bounds().size.height / 2; };
+    require(near(bar->bounds().size.width, 368), "The bar's width");
+    require(near(top(), 561 - 48), "The bar is not above the keyboard");
+    require(near(text->contentInset().bottom_, 0), "The bar makes room where it does not cover the text");
+    find->setSearchText("red");
+    require(find->session()->resultCount() == 2, "Nothing was found");
+    find->presentFindNavigator(true);
+    scene.advance(1);
+    require(near(top(), 561 - 91), "There is no row to replace");
+    scene.scene->setSafeAreaInsets({62, 0, 34, 0});
+    scene.advance(1);
+    require(near(top(), 827 - 91), "The bar does not follow the keyboard");
+    find->dismissFindNavigator();
+    scene.advance(1);
+    require(scene.window->subviews().size() == subviews, "The bar stayed");
+}
 } // namespace
 
 int main() {
@@ -119,6 +162,7 @@ int main() {
         searching();
         finding();
         replacing();
+        docking();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

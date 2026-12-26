@@ -89,6 +89,9 @@ class FindInteraction final : public Interaction {
     // The content is not the one that was searched.
     void contentDidChange();
 
+    // The content moved, or has another size.
+    void contentDidLayout();
+
     // Find, find and replace, and going to the next result and to the previous one.
     std::vector<KeyCommand> keyCommands() const;
 

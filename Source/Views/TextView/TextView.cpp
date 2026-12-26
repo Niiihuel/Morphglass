@@ -711,6 +711,9 @@ void TextView::layoutSubviews() {
     if (layoutWidth_ != bounds().size.width - inset_.left - inset_.right) {
         visualLine_.reset();
     }
+    if (find_ && std::exchange(findSize_, bounds().size) != bounds().size) {
+        find_->contentDidLayout();
+    }
     const auto &lines = layout();
     const double h = height(lines, font_);
     const ipr::Size size{layoutWidth_, h};

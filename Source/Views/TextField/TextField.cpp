@@ -774,7 +774,10 @@ void TextField::layoutSubviews() {
     );
     caretView_->setHidden(!editing_ || selection.length > 0);
     caretView_->setBackgroundColor(detail::textColorsOf(*this).caret);
-    caretView_->setFrame(detail::caretFrame(*this, line));
+    // Whole at the ends of the text too.
+    auto caretFrame = detail::caretFrame(*this, line);
+    caretFrame.origin.x = std::clamp(caretFrame.origin.x, 0.0, room);
+    caretView_->setFrame(caretFrame);
     selection_->layout();
 }
 

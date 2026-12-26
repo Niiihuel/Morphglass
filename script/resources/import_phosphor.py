@@ -124,6 +124,9 @@ SYMBOLS = {
     "list.dash": ([((36, y), (52.5, y), 1.2) for y in ROWS], False, 1),
     "location.fill": ("navigation-arrow", True, 1),
     "magnifyingglass": (MAGNIFIER, False, 1),
+    "magnifyingglass.and.chevron.down": (
+        [*MAGNIFIER, ((221.2, 109.8), (262, 152.7), (302.9, 109.8), 0.92)], False, 1
+    ),
     "minus": (MINUS, False, 1),
     "minus.circle.fill": ("minus-circle", True, 1),
     "nosign": ("prohibit", False, 1),
