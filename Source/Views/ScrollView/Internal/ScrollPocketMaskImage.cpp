@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/ScrollView/Internal/ScrollPocketMaskImage.h"
+#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -16,58 +17,6 @@ constexpr double softPocketGradientHeight = 120.0;
 constexpr double thinFilmBlurAmountAtBottomWithGlass = 0.25;
 constexpr double thinFilmBlurAmountAtBottomWithFloating = 0.4;
 constexpr double thinFilmBlurRampMaxHeight = 64.0;
-
-double evaluateCubicBezier(double x1, double y1, double x2, double y2, double x, double epsilon) {
-    if (x <= 0.0) {
-        return 0.0;
-    }
-    if (x >= 1.0) {
-        return 1.0;
-    }
-    const double cx = 3.0 * x1;
-    const double bx = 3.0 * (x2 - x1) - cx;
-    const double ax = 1.0 - cx - bx;
-
-    const auto sampleX = [&](double t) { return ((ax * t + bx) * t + cx) * t; };
-    const auto sampleXDerivative = [&](double t) { return (3.0 * ax * t + 2.0 * bx) * t + cx; };
-
-    double t = x;
-    bool converged = false;
-    for (int step = 0; step < 8; ++step) {
-        const double error = sampleX(t) - x;
-        if (std::abs(error) < epsilon) {
-            converged = true;
-            break;
-        }
-        const double slope = sampleXDerivative(t);
-        if (std::abs(slope) < 1e-6) {
-            break;
-        }
-        t -= error / slope;
-    }
-    if (!converged) {
-        double low = 0.0;
-        double high = 1.0;
-        t = x;
-        for (int step = 0; step < 32 && low < high; ++step) {
-            const double error = sampleX(t) - x;
-            if (std::abs(error) < epsilon) {
-                break;
-            }
-            if (error < 0.0) {
-                low = t;
-            } else {
-                high = t;
-            }
-            t = 0.5 * (low + high);
-        }
-    }
-
-    const double cy = 3.0 * y1;
-    const double by = 3.0 * (y2 - y1) - cy;
-    const double ay = 1.0 - cy - by;
-    return ((ay * t + by) * t + cy) * t;
-}
 
 double pocketMaskRampValue(const PocketMaskGradient &gradient, double t) {
     if (t <= gradient.start) {
@@ -153,7 +102,7 @@ class PocketMaskImageSource final : public ipr::ImageSource {
 } // namespace
 
 float pocketMaskImageEasing(float input) {
-    return static_cast<float>(evaluateCubicBezier(0.42, 0.0, 0.58, 1.0, static_cast<double>(input), 1e-5));
+    return static_cast<float>(ViewAnimation::progress(AnimationCurve::EaseInOut, input));
 }
 
 size_t pocketMaskImageLength(double displayScale) {

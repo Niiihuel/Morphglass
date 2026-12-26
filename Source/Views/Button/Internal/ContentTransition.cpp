@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/Button/Internal/ContentTransition.h"
+#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
 #include "Source/Images/Internal/PixelImageSource.h"
 #include <algorithm>
 #include <cmath>
@@ -51,25 +52,6 @@ void ContentTransition::clear() {
 }
 
 double feedbackProgress(double fraction) {
-    fraction = std::clamp(fraction, 0.0, 1.0);
-    if (fraction == 0 || fraction == 1) {
-        return fraction;
-    }
-    // Evaluates the default cubic Bezier timing curve (control points (0.25, 0.1) and (0.25, 1.0)).
-    double low = 0;
-    double high = 1;
-    for (int i = 0; i < 40; ++i) {
-        const double t = (low + high) / 2;
-        const double inverse = 1 - t;
-        const double x = .75 * inverse * inverse * t + .75 * inverse * t * t + t * t * t;
-        if (x < fraction) {
-            low = t;
-        } else {
-            high = t;
-        }
-    }
-    const double t = (low + high) / 2;
-    const double inverse = 1 - t;
-    return .3 * inverse * inverse * t + 3 * inverse * t * t + t * t * t;
+    return ViewAnimation::progress(AnimationCurve::Default, fraction);
 }
 } // namespace uiui::detail::button
