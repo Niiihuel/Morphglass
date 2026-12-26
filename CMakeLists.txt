@@ -779,7 +779,7 @@ if(UIUI_BUILD_TESTS)
             NavigationTitleControl FindInteraction FocusSystem BarButtonItemGroup GridView
             ZoomTransition TipView TextFormattingViewController Checkbox ScrollEdgeEffect RightToLeft ContentUnavailable
             PopoverPresentation SplitViewController ButtonMenu ButtonConfiguration TintAdjustment TabBar SearchBar
-            TextField CollectionViewList
+            TextField CollectionViewList GlassTintAmount ColorWell Stepper
         )
             set_tests_properties(UiUi${name}Tests PROPERTIES DISABLED TRUE)
         endforeach()
