@@ -154,5 +154,19 @@ extension Driver {
         await snap("more-opened")
         await record("more-push", 1) { await tap("Tab 6") }
         await snap("more-pushed")
+        await record("more-pop", 1) { await tap(CGPoint(x: 38, y: 84)) }
+        // The page that chooses the tabs of the bar.
+        await record("more-edit", 1.2) { await tap(CGPoint(x: 355, y: 84)) }
+        await snap("more-editing")
+        if let folder = text("Tab 7") {
+            await record("more-edit-drag", 2) {
+                let finger = Finger(CGPoint(x: folder.x, y: folder.y - 24))
+                await finger.hold(0.3)
+                await finger.move(to: CGPoint(x: 132, y: 815), 0.5)
+                await finger.hold(0.5)
+                finger.lift()
+            }
+            await snap("more-edited")
+        }
     }
 }
