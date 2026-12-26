@@ -131,6 +131,7 @@ class TextView : public ScrollView, public TextInput {
         std::string_view action, const std::shared_ptr<Responder> &sender, const Event *event
     ) override;
 
+    bool pointInside(ipr::Point point) const override;
     void touchesBegan(const Touches &touches, const Event &event) override;
     void touchesMoved(const Touches &touches, const Event &event) override;
     void touchesEnded(const Touches &touches, const Event &event) override;

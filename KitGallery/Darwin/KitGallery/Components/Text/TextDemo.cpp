@@ -140,6 +140,7 @@ class LibrarySearch final : public View, public SearchBarDelegate {
     void configure() {
         bar_->setDelegate(std::static_pointer_cast<LibrarySearch>(shared_from_this()));
         bar_->setPlaceholder("Search the library");
+        bar_->setSearchBarStyle(SearchBarStyle::Minimal);
         bar_->setScopeButtonTitles({"All", "Places", "Albums"});
         bar_->setShowsScopeBar(true);
         bar_->setShowsBookmarkButton(true);

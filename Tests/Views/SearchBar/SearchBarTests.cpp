@@ -44,9 +44,43 @@ struct Delegate : SearchBarDelegate {
         scope = index;
     }
 };
+
+// Measured on iPadOS 27.
+void adaptsToATablet() {
+    ComponentScene f({834, 1210});
+    f.becomePad();
+    auto bar = std::make_shared<SearchBar>();
+    bar->setScopeButtonTitles({"All", "Songs", "Albums"});
+    bar->setShowsScopeBar(true);
+    bar->setShowsCancelButton(true);
+    bar->setFrame({0, 80, 834, 111});
+    f.root->view()->addSubview(bar);
+    f.advance();
+    require(near(bar->searchTextField()->bounds().size.width, 818, 0.1), "It has no way out");
+    require(bar->showsCancelButton(), "Although it was asked for");
+    const auto scopes = [&] {
+        for (const auto &child : bar->subviews()) {
+            if (near(child->bounds().size.height, 32, 0.1)) {
+                return child;
+            }
+        }
+        return std::shared_ptr<View>();
+    }();
+    require(scopes && near(scopes->bounds().size.width, 534, 0.1), "The scopes are not as wide as the bar");
+    require(near(scopes->center().x, 417, 0.6), "They are in the middle");
+    bar->setFrame({0, 80, 500, 111});
+    f.advance();
+    require(near(scopes->bounds().size.width, 484, 0.1), "Nor wider than it");
+    auto traits = f.scene->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    f.scene->setTraitCollection(traits);
+    f.advance();
+    require(near(bar->searchTextField()->bounds().size.width, 429, 0.1), "A phone has one");
+}
 } // namespace
 
 int main() {
+    adaptsToATablet();
     ComponentScene f;
     auto bar = std::make_shared<SearchBar>();
     const auto delegate = std::make_shared<Delegate>();

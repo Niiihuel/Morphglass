@@ -168,6 +168,12 @@ TRAY = [
              *arc(208, 184, 22, 0, 90), *arc(48, 184, 22, 90, 180), (26, 134)]),
     *stroke([(26, 134), (96, 134), *arc(128, 138, 30, 175, 5), (160, 134), (230, 134)]),
 ]
+# A head over shoulders that close at the bottom.
+PERSON = [
+    *stroke(arc(128, 72, 40, 0, 360)),
+    *stroke([*((128 - 88 * math.cos(math.radians(t)), 206 - 54 * math.sin(math.radians(t))) for t in range(0, 181, 10)),
+             *arc(202, 208, 14, 0, 90), *arc(54, 208, 14, 90, 180)]),
+]
 # A roof that reaches beyond its walls, and an open door.
 HOUSE = [
     ((26, 122), (128, 32), (230, 122)),
@@ -291,7 +297,7 @@ SYMBOLS = {
     "person.2.fill": ("users", True, 1),
     "music.note.list": (MUSIC_LIST, False, 1.02),
     "house": (HOUSE, False, 1.1),
-    "person": ("user", False, 0.91),
+    "person": (PERSON, False, 0.95),
     "person.fill": ("user", True, 0.91),
     "paintpalette": ("palette", False, 1),
     "eyedropper": ("eyedropper", False, 1),

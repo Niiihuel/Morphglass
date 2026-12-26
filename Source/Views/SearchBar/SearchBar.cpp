@@ -23,12 +23,16 @@ constexpr double scopeTopMargin = 10;
 constexpr double scopeBottomMargin = 8;
 constexpr double scopeHeight = 32;
 constexpr double scopeGap = 17;
+constexpr double maximumScopeWidth = 178;
+constexpr double barOpacity = 0.96;
 // Of the field's height.
 constexpr double cancelGap = 0.25;
 // How large the way out of a floating bar comes and goes.
 constexpr double materializationScale = 1.2;
 constexpr double bookmarkMargin = 6;
 constexpr double symbolSize = 17;
+// Of the way out while there is nothing to leave.
+constexpr float disabledOpacity = 0.25f;
 } // namespace
 
 SearchBar::SearchBar()
@@ -47,7 +51,7 @@ SearchBar::SearchBar()
         )
     );
     configuration.contentInsets = {};
-    configuration.foregroundColor = Color::label();
+    cancel_->setAutomaticallyUpdatesConfiguration(false);
     cancel_->setConfiguration(std::move(configuration));
     cancel_->setKeyboardShortcut(KeyCommand{.key = Key::Escape, .modifiers = 0});
     cancel_->setAlpha(0);
@@ -61,6 +65,7 @@ SearchBar::SearchBar()
 
 void SearchBar::embed() {
     embedded_ = true;
+    displayCancelButton(false);
     setNeedsLayout();
 }
 
@@ -70,14 +75,21 @@ void SearchBar::setFloating(bool floating) {
     }
     floating_ = floating;
     field_->setFloating(floating);
-    if (!showsCancelButton_) {
+    if (!cancelDisplayed_) {
         const double scale = floating ? materializationScale : 1;
         cancel_->setTransform(ipr::Transform3D::scale(scale, scale, 1));
     }
 }
 
 void SearchBar::updateCancelButton() {
-    cancel_->setEnabled(embedded_ || field_->isEditing());
+    const bool enabled = embedded_ || field_->isEditing();
+    auto configuration = *cancel_->configuration();
+    if (configuration.foregroundColor && cancel_->isEnabled() == enabled) {
+        return;
+    }
+    cancel_->setEnabled(enabled);
+    configuration.foregroundColor = Color::label().withAlphaComponent(enabled ? 1 : disabledOpacity);
+    cancel_->setConfiguration(std::move(configuration));
 }
 
 void SearchBar::setShowsBookmarkButton(bool shows) {
@@ -89,7 +101,10 @@ void SearchBar::setShowsBookmarkButton(bool shows) {
         button = std::make_shared<Button>(ButtonType::System);
         ButtonConfiguration configuration;
         configuration.image = Image::systemNamed(
-            "book", ImageSymbolConfiguration::withPointSize(symbolSize, ImageSymbolWeight::Medium)
+            "book",
+            ImageSymbolConfiguration::withPointSize(
+                symbolSize, ImageSymbolWeight::Regular, ImageSymbolScale::Medium
+            )
         );
         configuration.foregroundColor = Color::label();
         configuration.contentInsets = {0, 0, 0, bookmarkMargin};
@@ -159,13 +174,24 @@ bool SearchBar::showsCancelButton() const {
 }
 
 void SearchBar::setShowsCancelButton(bool shows, bool animated) {
-    if (showsCancelButton_ == shows) {
+    showsCancelButton_ = shows;
+    displayCancelButton(animated);
+}
+
+bool SearchBar::displaysCancelButton() const {
+    return showsCancelButton_ &&
+           (embedded_ || traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Pad);
+}
+
+void SearchBar::displayCancelButton(bool animated) {
+    const bool shows = displaysCancelButton();
+    if (cancelDisplayed_ == shows) {
         return;
     }
-    showsCancelButton_ = shows;
+    cancelDisplayed_ = shows;
     const auto change = [this] {
-        cancel_->setAlpha(showsCancelButton_ ? 1 : 0);
-        const double scale = floating_ && !showsCancelButton_ ? materializationScale : 1;
+        cancel_->setAlpha(cancelDisplayed_ ? 1 : 0);
+        const double scale = floating_ && !cancelDisplayed_ ? materializationScale : 1;
         cancel_->setTransform(ipr::Transform3D::scale(scale, scale, 1));
         setNeedsLayout();
         layoutIfNeeded();
@@ -178,7 +204,7 @@ void SearchBar::setShowsCancelButton(bool shows, bool animated) {
     cancel_->setHidden(false);
     const auto finish = [weak =
                              std::weak_ptr(std::static_pointer_cast<SearchBar>(shared_from_this()))](bool) {
-        if (const auto bar = weak.lock(); bar && !bar->showsCancelButton_) {
+        if (const auto bar = weak.lock(); bar && !bar->cancelDisplayed_) {
             bar->cancel_->setHidden(true);
         }
     };
@@ -189,6 +215,19 @@ void SearchBar::setShowsCancelButton(bool shows, bool animated) {
     } else {
         View::animate(0.4, 0, {}, change, finish);
     }
+}
+
+void SearchBar::traitCollectionDidChange(const TraitCollection &previous) {
+    View::traitCollectionDidChange(previous);
+    if (previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom) {
+        displayCancelButton(false);
+        setNeedsLayout();
+    }
+}
+
+void SearchBar::setSearchBarStyle(SearchBarStyle style) {
+    style_ = style;
+    setNeedsLayout();
 }
 
 void SearchBar::setShowsScopeBar(bool shows) {
@@ -237,6 +276,16 @@ ipr::Size SearchBar::sizeThatFits(ipr::Size size) const {
 void SearchBar::layoutSubviews() {
     View::layoutSubviews();
     if (!background_->superview()) {
+        barBackground_ = std::make_shared<View>();
+        barBackground_->setUserInteractionEnabled(false);
+        barBackground_->setBackgroundColor(Color::systemBackground().withAlphaComponent(barOpacity));
+        addSubview(barBackground_);
+        for (auto &line : lines_) {
+            line = std::make_shared<View>();
+            line->setUserInteractionEnabled(false);
+            line->setBackgroundColor(Color::separator());
+            addSubview(line);
+        }
         addSubview(background_);
         addSubview(cancel_);
         addSubview(scopeGlass_);
@@ -254,7 +303,7 @@ void SearchBar::layoutSubviews() {
     const auto place = [&](double x, double y, double itemWidth, double itemHeight) {
         return ipr::Rect{side + (rtl ? width - x - itemWidth : x), y, itemWidth, itemHeight};
     };
-    const double fieldWidth = std::max(0.0, width - (showsCancelButton_ ? height * (1 + cancelGap) : 0));
+    const double fieldWidth = std::max(0.0, width - (cancelDisplayed_ ? height * (1 + cancelGap) : 0));
     background_->setContinuousCornerRadius(height / 2);
     background_->setFrame(place(0, top, fieldWidth, height));
     field_->setFrame({0, 0, fieldWidth, height});
@@ -262,7 +311,20 @@ void SearchBar::layoutSubviews() {
     cancel_->setBounds({0, 0, height, height});
     cancel_->setCenter({cancel.origin.x + height / 2, cancel.origin.y + height / 2});
     scopeGlass_->setHidden(scope <= 0);
-    scopeGlass_->setFrame(place(0, top + height + scopeGap, width, scopeHeight));
-    scope_->setFrame({0, 0, width, scopeHeight});
+    const double scopeWidth = std::min(width, maximumScopeWidth * static_cast<double>(titles_.size()));
+    scopeGlass_->setFrame(
+        place(std::floor((width - scopeWidth) / 2), top + height + scopeGap, scopeWidth, scopeHeight)
+    );
+    scope_->setFrame({0, 0, scopeWidth, scopeHeight});
+    const bool barred = !embedded_ && style_ != SearchBarStyle::Minimal &&
+                        traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac;
+    const double line = 1 / std::max(1.0, traitCollection().displayScale);
+    barBackground_->setHidden(!barred);
+    barBackground_->setFrame({0, line, size.width, std::max(0.0, size.height - (scope > 0 ? 1 : 2) * line)});
+    for (size_t index = 0; index < lines_.size(); ++index) {
+        // The scopes go on into what is below the bar.
+        lines_[index]->setHidden(!barred || (index == 1 && scope > 0));
+        lines_[index]->setFrame({0, index == 0 ? 0 : size.height - line, size.width, line});
+    }
 }
 } // namespace uiui

@@ -21,10 +21,14 @@ constexpr double trailingInset = 10;
 constexpr double fontSize = 17;
 constexpr double iconGap = 7;
 constexpr double floatingIconGap = 8;
-constexpr double tokenHeight = 24;
 constexpr double tokenRadius = 4;
 constexpr double tokenPadding = 4;
 constexpr double tokenGap = 4;
+// Beyond its text above and below.
+constexpr double tokenMargin = 2;
+// Of the room that a token has among the text.
+constexpr double tokenLeading = 5.0 / 3;
+constexpr double tokenTrailing = 4.0 / 3;
 constexpr double tokenIconSide = 15;
 
 class TokenView final : public Control {
@@ -55,9 +59,12 @@ class TokenView final : public Control {
     }
 
     ipr::Size sizeThatFits(ipr::Size) const override {
-        const double text = std::ceil(label_->sizeThatFits({}).width);
+        const auto text = label_->sizeThatFits({});
         return {
-            std::min(160.0, text + tokenPadding * 2 + (hasIcon_ ? tokenIconSide + tokenGap : 0)), tokenHeight
+            std::min(
+                160.0, std::ceil(text.width) + tokenPadding * 2 + (hasIcon_ ? tokenIconSide + tokenGap : 0)
+            ),
+            text.height + 2 * tokenMargin
         };
     }
 
@@ -139,11 +146,14 @@ class SearchTextField::LeadingView final : public View {
     }
 
     ipr::Size sizeThatFits(ipr::Size) const override {
-        double width = icon_->sizeThatFits({}).width + gap_;
+        const auto icon = icon_->sizeThatFits({});
+        ipr::Size size{icon.width + gap_, icon.height};
         for (const auto &view : views_) {
-            width += view->sizeThatFits({}).width + tokenGap;
+            const auto token = view->sizeThatFits({});
+            size.width += tokenLeading + token.width + tokenTrailing;
+            size.height = std::max(size.height, token.height);
         }
-        return {width, tokenHeight};
+        return size;
     }
 
     protected:
@@ -159,9 +169,10 @@ class SearchTextField::LeadingView final : public View {
         place(*icon_, 0, image.width, image.height);
         double x = image.width + gap_;
         for (const auto &view : views_) {
-            const double width = view->sizeThatFits({}).width;
-            place(*view, x, width, tokenHeight);
-            x += width + tokenGap;
+            const auto token = view->sizeThatFits({});
+            x += tokenLeading;
+            place(*view, x, token.width, token.height);
+            x += token.width + tokenTrailing;
         }
     }
 

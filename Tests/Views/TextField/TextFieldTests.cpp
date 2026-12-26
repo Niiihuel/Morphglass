@@ -239,7 +239,7 @@ void testTouchSelection() {
     stage.field->setText("First second third");
     stage.window->layoutIfNeeded();
     const auto find = [](const std::shared_ptr<View> &parent, std::string name) -> std::shared_ptr<View> {
-        for (const auto &child : parent->subviews()) {
+        for (const auto &child : parent->allSubviews()) {
             // A menu that is leaving takes no touches. The loupe never does.
             const bool leaving = name == "EditMenu" && !child->isUserInteractionEnabled();
             if (child->layer()->name() == name && !child->isHidden() && !leaving) {

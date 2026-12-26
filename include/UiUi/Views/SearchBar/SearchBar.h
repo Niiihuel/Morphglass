@@ -6,12 +6,22 @@
 #pragma once
 
 #include "UiUi/Views/SearchTextField/SearchTextField.h"
+#include <array>
 
 namespace uiui {
 class SearchBar;
 class SegmentedControl;
 class VisualEffectView;
 class SearchController;
+
+// What is behind the field of a bar that is not in another one. On a desktop there is nothing in any style.
+enum class SearchBarStyle {
+    // A bar of the system background, with a line at each end.
+    Default,
+    Prominent,
+    // Nothing.
+    Minimal
+};
 
 class SearchBarDelegate {
     public:
@@ -65,7 +75,13 @@ class SearchBar : public View {
         field_->setPlaceholder(std::move(placeholder));
     }
 
-    // It is enabled while the text is edited.
+    SearchBarStyle searchBarStyle() const {
+        return style_;
+    }
+
+    void setSearchBarStyle(SearchBarStyle style);
+
+    // It is enabled while the text is edited. A tablet does not show it.
     bool showsCancelButton() const;
     void setShowsCancelButton(bool shows, bool animated = false);
 
@@ -94,6 +110,7 @@ class SearchBar : public View {
 
     protected:
     void layoutSubviews() override;
+    void traitCollectionDidChange(const TraitCollection &previous) override;
 
     private:
     friend class SearchController;
@@ -110,14 +127,22 @@ class SearchBar : public View {
 
     void updateCancelButton();
 
+    bool displaysCancelButton() const;
+
+    void displayCancelButton(bool animated);
+
     std::weak_ptr<SearchBarDelegate> delegate_;
     std::shared_ptr<SearchTextField> field_;
+    std::shared_ptr<View> barBackground_;
+    std::array<std::shared_ptr<View>, 2> lines_;
     std::shared_ptr<VisualEffectView> background_;
     std::shared_ptr<Button> cancel_;
     std::shared_ptr<VisualEffectView> scopeGlass_;
     std::shared_ptr<SegmentedControl> scope_;
     std::vector<std::string> titles_;
+    SearchBarStyle style_ = SearchBarStyle::Default;
     bool showsCancelButton_ = false;
+    bool cancelDisplayed_ = false;
     bool showsScopeBar_ = false;
     bool embedded_ = false;
     bool floating_ = false;

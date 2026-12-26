@@ -349,6 +349,10 @@ void TextView::performAction(
     }
 }
 
+bool TextView::pointInside(ipr::Point point) const {
+    return ScrollView::pointInside(point) || (selection_ && selection_->containsHandle(point));
+}
+
 void TextView::touchesBegan(const Touches &touches, const Event &event) {
     const auto touch = event.firstTouchForView(*this);
     selecting_ = selectable_ && selection_ && touch && selection_->begin(touch, event);

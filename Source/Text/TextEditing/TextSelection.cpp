@@ -54,6 +54,11 @@ class Handle final : public View {
         setNeedsLayout();
     }
 
+    // It is placed by the selection, and its knob is seen beyond the text.
+    void updatePrivateSubviewGeometry(ipr::Rect) override {}
+
+    void updatePrivateSubviewClipping(const std::shared_ptr<ipr::Layer> &) override {}
+
     void traitCollectionDidChange(const TraitCollection &previous) override {
         View::traitCollectionDidChange(previous);
         setNeedsLayout();
@@ -314,7 +319,7 @@ void TextSelection::layout() {
             auto drag = std::make_shared<LongPressGestureRecognizer>(0);
             drag->addTarget(shared_from_this(), &TextSelection::dragged);
             handle->addGestureRecognizer(drag);
-            owner->addSubview(handle);
+            owner->addPrivateSubview(handle);
         }
         if (handle) {
             const auto frame = edge_(i == 0);
@@ -324,7 +329,9 @@ void TextSelection::layout() {
                 point.y + frame.size.height < bounds.origin.y ||
                 point.y > bounds.origin.y + bounds.size.height
             );
-            handle->setFrame(frame);
+            handle->setFrame(
+                {point.x - bounds.origin.x, point.y - bounds.origin.y, frame.size.width, frame.size.height}
+            );
         }
     }
     menu_->updateVisibleMenuPosition();

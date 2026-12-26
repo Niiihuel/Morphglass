@@ -32,9 +32,48 @@ struct Delegate : TextViewDelegate {
         ++selections;
     }
 };
+
+// The knob of a selection that starts in the first line is over the edge of the text, and takes touches
+// there.
+void reachesBeyondItsEdge() {
+    ComponentScene f({402, 874});
+    auto traits = f.scene->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    f.scene->setTraitCollection(traits);
+    auto view = std::make_shared<TextView>();
+    view->setFrame({20, 100, 300, 90});
+    f.root->view()->addSubview(view);
+    view->setText("One two three\nFour\nFive\nSix\nSeven\nEight");
+    f.advance();
+    require(view->becomeFirstResponder(), "It is edited");
+    view->setSelectedTextRange({4, 3});
+    f.advance();
+    const auto handle = [&](const char *name) {
+        for (const auto &child : view->allSubviews()) {
+            if (child->layer()->name() == name) {
+                return child;
+            }
+        }
+        return std::shared_ptr<View>();
+    };
+    const auto start = handle("TextSelectionStart");
+    require(start && !start->isHidden(), "It has handles");
+    require(start->layer()->superlayer() != view->layer().get(), "The text's edge does not cut them");
+    const auto stem = start->convertPointToView({1, 0}, view).value();
+    require(near(stem.y, 7, 2), "In the first line");
+    require(view->hitTest({stem.x, -3}) == start, "The knob takes touches beyond the edge");
+    require(!view->hitTest({stem.x + 60, -3}), "And nothing else does");
+    view->setContentOffset({0, 10});
+    f.advance();
+    const auto scrolled = start->convertPointToView({1, 0}, f.window).value();
+    require(near(scrolled.y, 100 + stem.y - 10, 0.5), "It scrolls with the text");
+}
 } // namespace
 
 int main() {
+    if (typeset::TextLayout::isSupported()) {
+        reachesBeyondItsEdge();
+    }
     ComponentScene f;
     auto view = std::make_shared<TextView>();
     auto delegate = std::make_shared<Delegate>();
