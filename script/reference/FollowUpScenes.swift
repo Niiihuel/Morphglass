@@ -529,24 +529,7 @@ extension Driver {
             await pause(1)
             await snap("searchtab-\(name)-accessory-cancelled")
         }
-        struct Pages: View {
-            @State var text = ""
-            @State var chosen = 0
-            var body: some View {
-                TabView(selection: $chosen) {
-                    ForEach(0..<3, id: \.self) { index in
-                        Tab("Page \(index)", systemImage: "star", value: index) {
-                            NavigationStack { List(0..<40, id: \.self) { Text("Row \($0)") } }
-                        }
-                    }
-                    Tab(value: 9, role: .search) {
-                        NavigationStack { List(0..<40, id: \.self) { Text("Found \($0)") }.navigationTitle("Search") }
-                    }
-                }
-                .searchable(text: $text)
-            }
-        }
-        await show(UIHostingController(rootView: Pages()))
+        await show(searchTabPage())
         await snap("searchtab-swift-whole")
         await snapAndTap("swift-chosen", CGPoint(x: 328, y: 822))
         await snapAndTap("swift-field", CGPoint(x: 230, y: 822))
