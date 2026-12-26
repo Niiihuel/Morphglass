@@ -1317,6 +1317,24 @@ double ViewAnimationState::currentAnimationDuration() {
     return isCapturing() ? captureStack.back()->duration_ : 0;
 }
 
+std::function<double(double)> ViewAnimationState::currentAnimationCurve() {
+    if (currentAnimationDuration() <= 0) {
+        return {};
+    }
+    const auto &state = *captureStack.back();
+    return [spring = state.spring_,
+            velocity = state.velocity_,
+            options = state.options_,
+            delay = state.delay_,
+            duration = state.duration_](double time) {
+        const double elapsed = time - delay;
+        return elapsed <= 0          ? 0
+               : elapsed >= duration ? 1
+               : spring              ? springProgress(*spring, velocity, elapsed)
+                                     : options.progress(elapsed / duration);
+    };
+}
+
 std::optional<AnimatedValue> ViewAnimationState::targetValue(const View &view, AnimatedProperty property) {
     // The newest running animation's target, or the model value of an additively animated property.
     if (const auto *model = additiveModel(view, property)) {

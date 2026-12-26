@@ -119,6 +119,10 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
 
     static double currentAnimationDuration();
 
+    // How far the animation that is being captured is at each time since now, for what is not drawn from a
+    // property of a view: from 0 to 1, or past it on a spring, and 1 when it ends. Empty without one.
+    static std::function<double(double time)> currentAnimationCurve();
+
     // The target value a running animation of the view's `property` ends at (the stored model value
     // while the presentation animates). Empty when no animation is running.
     static std::optional<AnimatedValue> targetValue(const View &view, AnimatedProperty property);

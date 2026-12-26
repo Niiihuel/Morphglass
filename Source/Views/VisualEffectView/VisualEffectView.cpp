@@ -575,12 +575,29 @@ struct VisualEffectView::Storage {
 
     TransitionKind transitionKind = TransitionKind::None;
     std::optional<double> transitionStartTime;
-    double transitionDuration = 0.0;
+    // That of the animation it is part of, and how far it is.
+    std::function<double(double)> transitionCurve;
+    double transitionProgress = 0;
     BlurRecipe blurFrom;
     BlurRecipe blurTo;
     bool blurForceBrightness = false;
     detail::glass::ResolvedGlass glassFrom;
     detail::glass::ResolvedGlass glassTo;
+
+    void beginTransition(TransitionKind kind, const View &view) {
+        transitionKind = kind;
+        transitionCurve = detail::ViewAnimationState::currentAnimationCurve();
+        transitionProgress = 0;
+        const auto window = view.window();
+        const auto scene = window ? window->windowScene() : nullptr;
+        transitionStartTime = scene ? scene->currentMediaTime() : std::nullopt;
+    }
+
+    void endTransition() {
+        transitionKind = TransitionKind::None;
+        transitionCurve = {};
+        transitionStartTime.reset();
+    }
 };
 
 VisualEffectView::VisualEffectView(
@@ -929,11 +946,7 @@ void VisualEffectView::setEffect(std::shared_ptr<const VisualEffect> effect) {
             }
             const BlurRecipe endRecipe = nextBlur ? targetRecipe : identityBlurRecipeFor(startRecipe);
 
-            storage_->transitionKind = Storage::TransitionKind::Blur;
-            storage_->transitionDuration = duration;
-            const auto win = window();
-            const auto scene = win ? win->windowScene() : nullptr;
-            storage_->transitionStartTime = scene ? scene->currentMediaTime() : std::nullopt;
+            storage_->beginTransition(Storage::TransitionKind::Blur, *this);
             storage_->blurFrom = startRecipe;
             storage_->blurTo = endRecipe;
             storage_->blurForceBrightness = (startRecipe.brightness != 0.0) || (endRecipe.brightness != 0.0);
@@ -1035,11 +1048,7 @@ void VisualEffectView::setEffect(std::shared_ptr<const VisualEffect> effect) {
                             ))
                           : detail::glass::ResolvedGlass::identity();
 
-            storage_->transitionKind = Storage::TransitionKind::Glass;
-            storage_->transitionDuration = duration;
-            const auto win = window();
-            const auto scene = win ? win->windowScene() : nullptr;
-            storage_->transitionStartTime = scene ? scene->currentMediaTime() : std::nullopt;
+            storage_->beginTransition(Storage::TransitionKind::Glass, *this);
             storage_->glassFrom = startGlass;
             storage_->glassTo = endGlass;
 
@@ -1095,9 +1104,7 @@ void VisualEffectView::setEffect(std::shared_ptr<const VisualEffect> effect) {
         }
     }
 
-    storage_->transitionKind = Storage::TransitionKind::None;
-    storage_->transitionStartTime.reset();
-    storage_->transitionDuration = 0.0;
+    storage_->endTransition();
     View::performWithoutAnimation([this] { applyEffectImmediate(); });
 }
 
@@ -1310,11 +1317,7 @@ void VisualEffectView::traitCollectionDidChange(const TraitCollection &previous)
             const double duration = detail::ViewAnimationState::currentAnimationDuration();
             if (duration > 0.0 && storage_->presentedBlur.order != BlurFilterOrder::None) {
                 const BlurRecipe target = resolveBlurRecipe(*blur, current);
-                storage_->transitionKind = Storage::TransitionKind::Blur;
-                storage_->transitionDuration = duration;
-                const auto win = window();
-                const auto scene = win ? win->windowScene() : nullptr;
-                storage_->transitionStartTime = scene ? scene->currentMediaTime() : std::nullopt;
+                storage_->beginTransition(Storage::TransitionKind::Blur, *this);
                 storage_->blurFrom = storage_->presentedBlur;
                 storage_->blurTo = target;
                 storage_->blurForceBrightness =
@@ -1362,11 +1365,7 @@ void VisualEffectView::refreshGlass(const GlassEffect &glass) {
             glass.tintColor(),
             storage_->glassTintAmountOverride
         ));
-        storage_->transitionKind = Storage::TransitionKind::Glass;
-        storage_->transitionDuration = duration;
-        const auto win = window();
-        const auto scene = win ? win->windowScene() : nullptr;
-        storage_->transitionStartTime = scene ? scene->currentMediaTime() : std::nullopt;
+        storage_->beginTransition(Storage::TransitionKind::Glass, *this);
         storage_->glassFrom = storage_->presentedGlass;
         storage_->glassTo = target;
         setNeedsAnimationUpdate();
@@ -1450,18 +1449,20 @@ bool VisualEffectView::advanceAnimations(double timestamp) {
     if (!storage_->transitionStartTime.has_value()) {
         storage_->transitionStartTime = timestamp;
     }
+    // It does not turn around where a spring goes past its end: what is gone does not come back.
     const double elapsed = std::max(0.0, timestamp - *storage_->transitionStartTime);
-    const double rawFraction =
-        (storage_->transitionDuration > 0.0 && elapsed + 1e-9 < storage_->transitionDuration)
-            ? std::clamp(elapsed / storage_->transitionDuration, 0.0, 1.0)
-            : 1.0;
-    const double progress = ViewAnimation::progress(AnimationCurve::EaseInOut, rawFraction);
+    const double progress = std::clamp(
+        std::max(
+            storage_->transitionProgress, storage_->transitionCurve ? storage_->transitionCurve(elapsed) : 1
+        ),
+        0.0,
+        1.0
+    );
+    storage_->transitionProgress = progress;
 
     if (storage_->transitionKind == Storage::TransitionKind::Blur) {
-        if (rawFraction >= 1.0) {
-            storage_->transitionKind = Storage::TransitionKind::None;
-            storage_->transitionStartTime.reset();
-            storage_->transitionDuration = 0.0;
+        if (progress >= 1.0) {
+            storage_->endTransition();
             View::performWithoutAnimation([this] { applyEffectImmediate(); });
             return false;
         }
@@ -1485,10 +1486,8 @@ bool VisualEffectView::advanceAnimations(double timestamp) {
     }
 
     if (storage_->transitionKind == Storage::TransitionKind::Glass) {
-        if (rawFraction >= 1.0) {
-            storage_->transitionKind = Storage::TransitionKind::None;
-            storage_->transitionStartTime.reset();
-            storage_->transitionDuration = 0.0;
+        if (progress >= 1.0) {
+            storage_->endTransition();
             View::performWithoutAnimation([this] { applyEffectImmediate(); });
             return false;
         }

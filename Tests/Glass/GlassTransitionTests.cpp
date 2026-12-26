@@ -141,6 +141,30 @@ void materializes() {
     }
 }
 
+// On a spring, whose motion is over long before it rests, the glass goes when its content does.
+void leavesWithItsContent() {
+    Fixture f;
+    const auto &star = f.circles[2];
+    star->setHidden(false);
+    f.advance();
+    star->setGlassHidden(true, GlassEffectTransition::Materialize, Animation::bouncy(0.5));
+    bool gone = false;
+    double full = 0;
+    for (double time = 0; time < 0.6; time += 0.02) {
+        f.advance(0.02);
+        const double content = star->contentView()->alpha();
+        const auto group = star->glassGroupViewForTesting();
+        double glass = group ? group->resolvedGlass().faceOpacity : 0;
+        full = full > 0 ? full : glass / content;
+        require(full > 0, "It has no glass");
+        glass /= full;
+        require(!gone || glass == 0, "The glass comes back");
+        gone = gone || glass == 0;
+        require(gone || std::abs(glass - content) < 0.1, "The glass stays without its content");
+    }
+    require(gone, "The glass does not go");
+}
+
 void inAStack() {
     Fixture f;
     const auto stack = StackView::create({});
@@ -207,6 +231,7 @@ int main() {
         outOfTheNearest();
         leaveTogether();
         materializes();
+        leavesWithItsContent();
         inAStack();
         unions();
     } catch (const std::exception &error) {
