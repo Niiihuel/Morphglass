@@ -34,5 +34,8 @@ if(UIUI_BUILD_TESTS)
     add_executable(UiUiSDLHostTests Tests/Platform/SDLHostTests.cpp)
     target_link_libraries(UiUiSDLHostTests PRIVATE UiUi::SDL SDL3::SDL3)
     add_test(NAME UiUiSDLHostTests COMMAND UiUiSDLHostTests)
-    set_tests_properties(UiUiSDLHostTests PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen" SKIP_RETURN_CODE 77)
+    set_tests_properties(UiUiSDLHostTests PROPERTIES
+        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;XDG_CACHE_HOME=${CMAKE_CURRENT_BINARY_DIR}/TestCache"
+        SKIP_RETURN_CODE 77
+    )
 endif()

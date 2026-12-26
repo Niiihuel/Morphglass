@@ -1,0 +1,274 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 00:24:40 -0300
+Subject: [PATCH 8/9] Compile the pipelines on several threads
+
+`LayerRenderer::prepare` compiled some 120 pipelines one after the other, which is most of a first launch,
+with the driver's cache still empty. The groups share only the encoder's render passes and the device's
+pipeline cache, which synchronizes itself, so they compile at once. The window shows its first frame after
+0.9 seconds and not 2.8 on an NVIDIA GPU, and after 0.22 and not 0.52 on an AMD one.
+---
+ Source/Platform/Vulkan/Composite.cpp     | 93 ++++++++++++------------
+ Source/Platform/Vulkan/Composite.h       |  3 +
+ Source/Platform/Vulkan/FrameEncoder.cpp  |  1 +
+ Source/Platform/Vulkan/FrameEncoder.h    |  3 +
+ Source/Platform/Vulkan/LayerRenderer.cpp | 42 ++++++-----
+ 5 files changed, 76 insertions(+), 66 deletions(-)
+
+diff --git a/Source/Platform/Vulkan/Composite.cpp b/Source/Platform/Vulkan/Composite.cpp
+index f8e0419..13c6c7f 100644
+--- a/Source/Platform/Vulkan/Composite.cpp
++++ b/Source/Platform/Vulkan/Composite.cpp
+@@ -16,6 +16,7 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <cstring>
++#include <future>
+ #include <memory>
+ #include <span>
+ 
+@@ -431,59 +432,39 @@ bool CompositePipelines::ensureInitialized() {
+ }
+ 
+ bool CompositePipelines::prepare(VkFormat format) {
+-    bool prepared = true;
+-    for (const CompositingMode mode : {CompositingMode::SourceOver, CompositingMode::DestinationOut}) {
+-        for (size_t variant = 0; variant < rendering::kCompositeVariantCount; ++variant) {
+-            for (const bool solid : {false, true}) {
+-                prepared = pipeline(format, mode, static_cast<CompositeVariant>(variant), solid, false, false) != VK_NULL_HANDLE &&
+-                    prepared;
+-            }
+-        }
+-    }
+-    for (const bool solid : {false, true}) {
+-        prepared = pipeline(format, CompositingMode::SourceOver, CompositeVariant::Plain, solid, true, false) != VK_NULL_HANDLE &&
+-            prepared;
+-    }
+-    // Prewarm mipmapped pipelines (wallpapers/photos) and common extended composite pipelines.
+-    for (size_t variant = 0; variant < rendering::kCompositeVariantCount; ++variant) {
+-        pipeline(format, CompositingMode::SourceOver, static_cast<CompositeVariant>(variant), false, false, true);
+-    }
+-    pipeline(format, CompositingMode::SourceOver, CompositeVariant::Plain, false, true, true);
+-    pipeline(format, CompositingMode::DestinationIn, CompositeVariant::Plain, false, false, false);
+-    pipeline(format, CompositingMode::Multiply, CompositeVariant::Plain, false, false, false);
+-    shadowPipeline(format, CompositingMode::SourceOver, false);
+-    shadowPipeline(format, CompositingMode::SourceOver, true);
+-    colorMatrixPipeline(format, CompositingMode::SourceOver, false);
+-    colorMatrixPipeline(format, CompositingMode::SourceOver, true);
+-    gradientPipeline(format, CompositingMode::SourceOver);
+-    gradientPipeline(format, CompositingMode::DestinationIn);
+-    maskedPipeline(format, CompositingMode::SourceOver, false);
+-    maskedPipeline(format, CompositingMode::SourceOver, true);
+-    for (uint32_t kind = 0; kind < 4; ++kind) {
+-        sdfEffectPipeline(format, CompositingMode::SourceOver, kind);
++    if (!ensureInitialized()) {
++        return false;
+     }
++    std::vector<RenderPassMode> passModes{RenderPassMode::standard};
+     if (device_.capabilities().supportsRasterizationOrderColorAttachmentAccess) {
+-        std::vector<RenderPassMode> modes{RenderPassMode::programmableBlend};
++        passModes.push_back(RenderPassMode::programmableBlend);
+         if (device_.capabilities().supportsIndependentBlend) {
+-            modes.push_back(RenderPassMode::cornerMaskAttachment);
++            passModes.push_back(RenderPassMode::cornerMaskAttachment);
+         }
+-        for (const RenderPassMode passMode : modes) {
+-            for (const CompositingMode mode : {CompositingMode::SourceOver, CompositingMode::DestinationOut}) {
++    }
++    bool prepared = true;
++    for (const RenderPassMode passMode : passModes) {
++        // Half of the pipelines a first launch compiles are these, so they compile on several threads.
++        const auto variants = [this, format, passMode](CompositingMode mode, bool mipmapped) {
++            return std::async(std::launch::async, [this, format, passMode, mode, mipmapped] {
++                bool made = true;
+                 for (size_t variant = 0; variant < rendering::kCompositeVariantCount; ++variant) {
+                     for (const bool solid : {false, true}) {
+-                        pipeline(format, mode, static_cast<CompositeVariant>(variant), solid, false, false, passMode);
++                        if (solid && mipmapped) {
++                            continue;
++                        }
++                        made = pipeline(format, mode, static_cast<CompositeVariant>(variant), solid, false, mipmapped, passMode) !=
++                            VK_NULL_HANDLE && made;
+                     }
+                 }
+-            }
+-            for (const bool solid : {false, true}) {
+-                pipeline(format, CompositingMode::SourceOver, CompositeVariant::Plain, solid, true, false, passMode);
+-            }
+-            for (size_t variant = 0; variant < rendering::kCompositeVariantCount; ++variant) {
+-                pipeline(format, CompositingMode::SourceOver, static_cast<CompositeVariant>(variant), false, false, true, passMode);
+-            }
+-            pipeline(format, CompositingMode::SourceOver, CompositeVariant::Plain, false, true, true, passMode);
+-            pipeline(format, CompositingMode::DestinationIn, CompositeVariant::Plain, false, false, false, passMode);
+-            pipeline(format, CompositingMode::Multiply, CompositeVariant::Plain, false, false, false, passMode);
++                return made;
++            });
++        };
++        auto sourceOver = variants(CompositingMode::SourceOver, false);
++        auto destinationOut = variants(CompositingMode::DestinationOut, false);
++        // Prewarm mipmapped pipelines (wallpapers/photos) and common extended composite pipelines.
++        auto mipmapped = variants(CompositingMode::SourceOver, true);
++        auto extended = std::async(std::launch::async, [this, format, passMode] {
+             shadowPipeline(format, CompositingMode::SourceOver, false, passMode);
+             shadowPipeline(format, CompositingMode::SourceOver, true, passMode);
+             colorMatrixPipeline(format, CompositingMode::SourceOver, false, passMode);
+@@ -495,7 +476,19 @@ bool CompositePipelines::prepare(VkFormat format) {
+             for (uint32_t kind = 0; kind < 4; ++kind) {
+                 sdfEffectPipeline(format, CompositingMode::SourceOver, kind, passMode);
+             }
++        });
++        bool made = true;
++        for (const bool solid : {false, true}) {
++            made = pipeline(format, CompositingMode::SourceOver, CompositeVariant::Plain, solid, true, false, passMode) !=
++                VK_NULL_HANDLE && made;
+         }
++        pipeline(format, CompositingMode::SourceOver, CompositeVariant::Plain, false, true, true, passMode);
++        pipeline(format, CompositingMode::DestinationIn, CompositeVariant::Plain, false, false, false, passMode);
++        pipeline(format, CompositingMode::Multiply, CompositeVariant::Plain, false, false, false, passMode);
++        made = sourceOver.get() && made;
++        made = destinationOut.get() && made;
++        // Without a programmable blend frames are drawn the standard way.
++        prepared = prepared && (made || passMode != RenderPassMode::standard);
+     }
+     return prepared;
+ }
+@@ -511,9 +504,12 @@ VkPipeline CompositePipelines::pipeline(
+ ) {
+     const bool usesMipmap = !solid && mipmapped;
+     const uint64_t key = pipelineKey(format, mode, variant, solid, opaque, usesMipmap, passMode);
+-    const auto found = pipelines_.find(key);
+-    if (found != pipelines_.end()) {
+-        return found->second;
++    {
++        const std::lock_guard lock(pipelineMutex_);
++        const auto found = pipelines_.find(key);
++        if (found != pipelines_.end()) {
++            return found->second;
++        }
+     }
+     if (!ensureInitialized() || format == VK_FORMAT_UNDEFINED ||
+         !device_.capabilities().supportsFormat(format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, !opaque)) {
+@@ -620,6 +616,7 @@ VkPipeline CompositePipelines::pipeline(
+     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
+         return VK_NULL_HANDLE;
+     }
++    const std::lock_guard lock(pipelineMutex_);
+     pipelines_.emplace(key, created);
+     return created;
+ }
+diff --git a/Source/Platform/Vulkan/Composite.h b/Source/Platform/Vulkan/Composite.h
+index a900caa..bda30d8 100644
+--- a/Source/Platform/Vulkan/Composite.h
++++ b/Source/Platform/Vulkan/Composite.h
+@@ -16,6 +16,7 @@
+ #include <array>
+ #include <cstdint>
+ #include <memory>
++#include <mutex>
+ #include <span>
+ #include <unordered_map>
+ #include <vector>
+@@ -178,6 +179,8 @@ private:
+     VkDescriptorSetLayout clipLayout_ = VK_NULL_HANDLE;
+     VkDescriptorSetLayout sourceLayout_ = VK_NULL_HANDLE;
+     VkPipelineLayout layout_ = VK_NULL_HANDLE;
++    /// `prepare` fills the map from several threads.
++    std::mutex pipelineMutex_;
+     std::unordered_map<uint64_t, VkPipeline> pipelines_;
+ 
+     VkDescriptorSetLayout shadowSourceLayout_ = VK_NULL_HANDLE;
+diff --git a/Source/Platform/Vulkan/FrameEncoder.cpp b/Source/Platform/Vulkan/FrameEncoder.cpp
+index 0d7957c..1a20321 100644
+--- a/Source/Platform/Vulkan/FrameEncoder.cpp
++++ b/Source/Platform/Vulkan/FrameEncoder.cpp
+@@ -91,6 +91,7 @@ VkRenderPass FrameEncoder::renderPass(
+         return VK_NULL_HANDLE;
+     }
+     const RenderPassKey key{format, loadOp, storeOp, mode};
++    const std::lock_guard lock(renderPassMutex_);
+     const auto found = renderPasses_.find(key);
+     if (found != renderPasses_.end()) {
+         return found->second;
+diff --git a/Source/Platform/Vulkan/FrameEncoder.h b/Source/Platform/Vulkan/FrameEncoder.h
+index 4a95fff..8339e0c 100644
+--- a/Source/Platform/Vulkan/FrameEncoder.h
++++ b/Source/Platform/Vulkan/FrameEncoder.h
+@@ -15,6 +15,7 @@
+ #include <cstdint>
+ #include <functional>
+ #include <initializer_list>
++#include <mutex>
+ #include <span>
+ #include <unordered_map>
+ #include <vector>
+@@ -297,6 +298,8 @@ private:
+     MipmapGenerator mipmaps_;
+     rendering::FrameRecorder frame_;
+     std::vector<OperationBody> bodies_;
++    /// Pipelines that compile on several threads ask for their passes.
++    std::mutex renderPassMutex_;
+     std::unordered_map<RenderPassKey, VkRenderPass, RenderPassKeyHash> renderPasses_;
+     std::vector<std::shared_ptr<Image>> auxiliaryAttachments_;
+     VkCommandBuffer commandBuffer_ = VK_NULL_HANDLE;
+diff --git a/Source/Platform/Vulkan/LayerRenderer.cpp b/Source/Platform/Vulkan/LayerRenderer.cpp
+index 3faf556..35c4084 100644
+--- a/Source/Platform/Vulkan/LayerRenderer.cpp
++++ b/Source/Platform/Vulkan/LayerRenderer.cpp
+@@ -24,6 +24,7 @@
+ #include <chrono>
+ #include <cmath>
+ #include <cstring>
++#include <future>
+ 
+ namespace ipr::vulkan {
+ 
+@@ -2444,26 +2445,31 @@ Size LayerRenderer::pixelSize() const {
+ }
+ 
+ bool LayerRenderer::prepare(VkFormat format) {
++    // With an empty driver cache compiling is most of the first launch, so the groups, which share only
++    // the encoder's render passes, compile at once.
+     auto prepareFormat = [&](VkFormat targetFormat) -> bool {
+-        const bool prepared = composites_.prepare(targetFormat);
+-        projections_.pipeline(targetFormat);
+-        meshes_.pipeline(targetFormat);
+-        cornerMasks_.hasPipelines(targetFormat);
+-        if (device_->capabilities().supportsRasterizationOrderColorAttachmentAccess) {
+-            if (device_->capabilities().supportsIndependentBlend) {
+-                cornerMasks_.hasAliasedPipelines(targetFormat);
+-            }
+-            cornerMasks_.hasPackedPipelines(targetFormat, CornerMaskRestore::texture);
+-        }
+-        backdropCopies_.prepare(targetFormat);
+-        filters_.prepare(targetFormat);
+-        blurs_.prepare(targetFormat);
+-        variableBlurs_.prepare(targetFormat);
+-        glass_.prepare(targetFormat);
+-        sdfFields_.prepare(targetFormat);
+-        return prepared;
++        const auto prepare = [targetFormat](auto &pipelines) {
++            return std::async(std::launch::async, [&pipelines, targetFormat] { pipelines.prepare(targetFormat); });
++        };
++        const std::future<void> groups[] = {
++            prepare(blurs_), prepare(sdfFields_), prepare(glass_), prepare(filters_), prepare(variableBlurs_),
++            std::async(std::launch::async, [this, targetFormat] {
++                backdropLuma_.prepare();
++                backdropCopies_.prepare(targetFormat);
++                projections_.pipeline(targetFormat);
++                meshes_.pipeline(targetFormat);
++                cornerMasks_.hasPipelines(targetFormat);
++                if (device_->capabilities().supportsRasterizationOrderColorAttachmentAccess) {
++                    if (device_->capabilities().supportsIndependentBlend) {
++                        cornerMasks_.hasAliasedPipelines(targetFormat);
++                    }
++                    cornerMasks_.hasPackedPipelines(targetFormat, CornerMaskRestore::texture);
++                }
++            }),
++        };
++        // The futures wait for their groups when they go away.
++        return composites_.prepare(targetFormat);
+     };
+-    backdropLuma_.prepare();
+     const bool prepared = prepareFormat(format);
+     const VkFormat intermediate = imageFormat(
+         intermediatePixelFormat(destinationPrecision(format)),

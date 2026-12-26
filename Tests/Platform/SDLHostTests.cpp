@@ -15,8 +15,10 @@
 #include "UiUi/Views/TextField/TextField.h"
 #include "Vulkan/Device.h"
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <functional>
 #include <iostream>
 #include <string>
@@ -128,9 +130,24 @@ struct Scene {
         SDL_PushEvent(&value);
     }
 };
+
+// The pipelines a host compiled, in a folder of this test, where the next launch finds them.
+std::vector<std::filesystem::path> storedPipelines() {
+    const char *cache = std::getenv("XDG_CACHE_HOME");
+    std::vector<std::filesystem::path> files;
+    std::error_code error;
+    for (const auto &entry : std::filesystem::directory_iterator(std::string(cache ? cache : "") + "/uiui", error)) {
+        files.push_back(entry.path());
+    }
+    return files;
+}
 } // namespace
 
 int main() {
+    // A damaged file must be replaced, not used.
+    for (const auto &file : storedPipelines()) {
+        std::filesystem::resize_file(file, 100);
+    }
     Scene scene;
     SDLHost::Options options;
     options.title = "SDLHostTests";
@@ -153,6 +170,15 @@ int main() {
     if (!scene.host) {
         // CTest reads this as skipped: a machine without a Vulkan driver cannot run the host.
         return 77;
+    }
+    if (std::getenv("XDG_CACHE_HOME")) {
+        const auto files = storedPipelines();
+        expect(
+            std::ranges::any_of(
+                files, [](const auto &file) { return std::filesystem::file_size(file) > 1000; }
+            ),
+            "The compiled pipelines were not kept"
+        );
     }
 
     const auto offset = [&] { return scene.scroll->contentOffset().y; };

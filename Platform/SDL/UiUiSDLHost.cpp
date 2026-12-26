@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <filesystem>
 #include <variant>
 #include <vector>
 
@@ -32,6 +33,23 @@ constexpr const char *logCategory = "UiUiSDL";
 constexpr int64_t mousePointer = -1;
 
 // Seconds since SDL started, the timebase of SDL's event timestamps.
+// The user's folder for what can be made again, shared by every application of UiUi. Empty without one.
+std::filesystem::path cacheDirectory() {
+#if defined(_WIN32)
+    const char *base = std::getenv("LOCALAPPDATA");
+    const std::filesystem::path root = base ? base : "";
+#else
+    // The XDG specification ignores a relative path.
+    const char *base = std::getenv("XDG_CACHE_HOME");
+    std::filesystem::path root = base ? base : "";
+    if (!root.is_absolute()) {
+        const char *home = std::getenv("HOME");
+        root = home && *home ? std::filesystem::path(home) / ".cache" : "";
+    }
+#endif
+    return root.is_absolute() ? root / "uiui" : std::filesystem::path();
+}
+
 double now() {
     return static_cast<double>(SDL_GetTicksNS()) * 1e-9;
 }
@@ -340,6 +358,7 @@ struct SDLHost::State {
                            VK_SUCCESS &&
                        supported;
             };
+        deviceOptions.pipelineCacheDirectory = cacheDirectory();
         device = ipr::vulkan::Device::create(deviceOptions);
         if (!device) {
             return fail("No Vulkan device can present to the window");
