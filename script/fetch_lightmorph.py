@@ -6,9 +6,6 @@
 Usage:
     python3 script/fetch_lightmorph.py [--dest External/Lightmorph] [--repo URL] [--ref main] [--update]
 
-The changes to Lightmorph this project needs, in Patches/Lightmorph, are applied on top of the fetched commit; see
-Patches/Lightmorph/README.md.
-
 When `--dest` already contains `CMakeLists.txt`, the script exits immediately unless `--update` is
 passed. Environment variables `MORPHGLASS_LIGHTMORPH_GIT_REPOSITORY` and `MORPHGLASS_LIGHTMORPH_GIT_TAG` override the default
 repository URL and ref.
@@ -23,15 +20,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_REPO = "https://github.com/ktiays/IPR.git"
-# The commit Patches/Lightmorph applies to; CMakeLists.txt names the same one.
-DEFAULT_REF = "76ece46c9291313af4d88670a339e20ab226c6bd"
+DEFAULT_REPO = "https://github.com/Niiihuel/Lightmorph.git"
+# CMakeLists.txt names the same commit.
+DEFAULT_REF = "dd5efc0ee39a9d0ead273b412aed8c9810024161"
 DEFAULT_DEST = ROOT / "External/Lightmorph"
-PATCHES = ROOT / "Patches/Lightmorph"
 
 
 def run_git(arguments, cwd=None):
-    # Git for Windows would change the line endings, and the patches would not apply.
+    # Git for Windows would change the line endings, also those of the shaders' sources.
     return subprocess.run(
         ["git", "-c", "core.autocrlf=false", *[str(argument) for argument in arguments]],
         cwd=str(cwd) if cwd is not None else None,
@@ -41,14 +37,6 @@ def run_git(arguments, cwd=None):
 
 def is_full_sha(ref):
     return bool(re.fullmatch(r"[0-9a-fA-F]{40}", ref))
-
-
-def apply_patches(checkout):
-    patches = sorted(PATCHES.glob("*.patch"))
-    if patches and run_git(["apply", "--index", *patches], cwd=checkout) != 0:
-        print(f"the patches in {PATCHES} do not apply to this commit of Lightmorph", file=sys.stderr)
-        return 1
-    return 0
 
 
 def fetch_into(dest, repo, ref):
@@ -76,8 +64,6 @@ def fetch_into(dest, repo, ref):
         if not (staging / "CMakeLists.txt").is_file():
             print(f"fetched repository at {repo} ({ref}) does not contain CMakeLists.txt", file=sys.stderr)
             return 1
-        if apply_patches(staging) != 0:
-            return 1
         if dest.exists():
             # Another concurrent process may have completed the fetch first.
             if (dest / "CMakeLists.txt").is_file():
@@ -99,9 +85,7 @@ def update_existing(dest, repo, ref):
         return 1
     if run_git(["fetch", "--depth", "1", "origin", ref], cwd=dest) != 0:
         return 1
-    if run_git(["checkout", "--detach", "FETCH_HEAD"], cwd=dest) != 0:
-        return 1
-    return apply_patches(dest)
+    return run_git(["checkout", "--detach", "FETCH_HEAD"], cwd=dest)
 
 
 def parse_arguments(argv=None):

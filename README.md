@@ -1,12 +1,12 @@
-# UIKit
+# Morphglass
 
-![UIKit controls with Liquid Glass lenses lifted on the tab bar, switch, and slider](Documentation/Images/Morphglass.webp)
+![Morphglass controls with Liquid Glass lenses lifted on the tab bar, switch, and slider](Documentation/Images/Morphglass.webp)
 
-**UIKit** is a cross-platform C++20 UI framework in the style of Apple's UIKit, bringing its programming model, interaction feel, and visual craft to **iOS, macOS, Android, and the Web**.
+**Morphglass** is a cross-platform C++20 UI framework in the style of Apple's UIKit, bringing its programming model, interaction feel, and visual craft to **iOS, macOS, Android, and the Web**.
 
-It is based on [UiUi](https://github.com/ktiays/UiUi) by ktiays and is not affiliated with Apple. The code keeps UiUi's names — the `uiui` namespace, the `UiUi/` headers and the `UiUi::UiUi` CMake target — so that it does not clash with Apple's UIKit on iOS and changes move easily to and from UiUi.
+It is based on [UiUi](https://github.com/ktiays/UiUi) by ktiays, has been developed on its own since, and is not affiliated with Apple.
 
-Designed around the familiar architecture of Apple's UIKit — views, view controllers, responder chains, gesture arbitration, spring-driven animations, Dynamic Type, trait propagation, and glass/vibrancy materials — it pairs directly with [Lightmorph](https://github.com/ktiays/IPR) for layer-tree GPU rendering (Metal, Vulkan, WebGPU, and WebGL 2) with no intermediate rendering abstraction:
+Designed around the familiar architecture of Apple's UIKit — views, view controllers, responder chains, gesture arbitration, spring-driven animations, Dynamic Type, trait propagation, and glass/vibrancy materials — it pairs directly with [Lightmorph](https://github.com/Niiihuel/Lightmorph) for layer-tree GPU rendering (Metal, Vulkan, WebGPU, and WebGL 2) with no intermediate rendering abstraction:
 
 - **UIKit-shaped hierarchy & navigation**: `View`, `Window`, `WindowScene`, `ViewController`, `NavigationController`, `SplitViewController`, `SheetPresentationController`, `AlertController`, `RoutePickerController`, and `CollectionView` (flow, compositional, list, and diffable data sources).
 - **Native-feeling controls & materials**: `Button`, `Switch`, `Slider`, `Stepper`, `SegmentedControl`, `TabBar`, `PageControl`, `PickerView`, `TextField`, `TextView`, `SearchBar`, `StackView`, `Toolbar`, `TabBarController`, `PopoverPresentationController`, `TableView`, `Form`, `Table`, `CalendarView`, `DatePicker`, `SearchController`, `ColorPickerViewController`, `ScrollView`, `ContextMenuInteraction`, `PointerInteraction`, `FlexInteraction`, `LiquidLens`, and `VisualEffectView` (blur, vibrancy, and glass effects).
@@ -15,7 +15,7 @@ Designed around the familiar architecture of Apple's UIKit — views, view contr
 
 ## Dependencies and quick start
 
-UIKit depends on [Lightmorph](https://github.com/ktiays/IPR) for layer-tree rendering. You only need to clone this repository — the build fetches Lightmorph automatically into the git-ignored `External/Lightmorph` directory on first configure:
+Morphglass depends on [Lightmorph](https://github.com/Niiihuel/Lightmorph) for layer-tree rendering. You only need to clone this repository — the build fetches Lightmorph automatically into the git-ignored `External/Lightmorph` directory on first configure:
 
 ```sh
 cmake -S . -B .build/debug -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=OFF -DMORPHGLASS_BUILD_APPKIT=OFF
@@ -33,7 +33,7 @@ ctest --test-dir .build/release --output-on-failure
 
 ### Managing the Lightmorph dependency
 
-- **Automatic fetch (default)**: CMake, Xcode (`KitGallery.xcodeproj`), Android Gradle, and `script/web/build.py` all look for Lightmorph at `External/Lightmorph` and invoke `script/fetch_lightmorph.py` automatically when it is absent (shallow clone of `https://github.com/ktiays/IPR.git` at the commit [`Patches/Lightmorph`](Patches/Lightmorph/README.md) applies to, with those patches).
+- **Automatic fetch (default)**: CMake, Xcode (`KitGallery.xcodeproj`), Android Gradle, and `script/web/build.py` all look for Lightmorph at `External/Lightmorph` and invoke `script/fetch_lightmorph.py` automatically when it is absent (shallow clone of `https://github.com/Niiihuel/Lightmorph.git` at the commit `CMakeLists.txt` names).
 - **Manual fetch or update**:
   ```sh
   python3 script/fetch_lightmorph.py            # fetch External/Lightmorph if missing
@@ -41,11 +41,11 @@ ctest --test-dir .build/release --output-on-failure
   ```
 - **Pinning a branch, tag, or commit**: pass `-DMORPHGLASS_LIGHTMORPH_GIT_TAG=<ref>` (or set `MORPHGLASS_LIGHTMORPH_GIT_TAG`) and optionally `-DMORPHGLASS_LIGHTMORPH_GIT_REPOSITORY=<url>`.
 - **Using an existing local Lightmorph checkout** (for dual-repo development or offline builds): pass `-DMORPHGLASS_LIGHTMORPH_SOURCE_DIR=/path/to/Lightmorph` to CMake, or set the `MORPHGLASS_LIGHTMORPH_SOURCE_DIR` environment variable / Xcode build setting / `--lightmorph` flag. Pass `-DMORPHGLASS_FETCH_LIGHTMORPH=OFF` (or `--no-fetch` for Web) to disable automatic network fetching.
-- **Embedding UIKit in a parent CMake project**: add it with `add_subdirectory` and link `Morphglass::Morphglass`; if your project already defines a `LightmorphCore` target, UIKit reuses it without fetching another copy.
+- **Embedding Morphglass in a parent CMake project**: add it with `add_subdirectory` and link `Morphglass::Morphglass`; if your project already defines a `LightmorphCore` target, Morphglass reuses it without fetching another copy.
 
 ### Build options
 
-- `BUILD_TESTING` controls Lightmorph tests; `MORPHGLASS_BUILD_TESTS` controls UIKit tests.
+- `BUILD_TESTING` controls Lightmorph tests; `MORPHGLASS_BUILD_TESTS` controls Morphglass tests.
 - System symbols are [Phosphor](https://phosphoricons.com)'s outlines, compiled into `Morphglass.resources`. To use another set, pass `-DMORPHGLASS_SYSTEM_SYMBOLS_DIR=<path>`; with `-DMORPHGLASS_BUILD_SYSTEM_RESOURCES=OFF`, `Image::systemNamed` returns null and icons fall back to text (see [Documentation/SystemSymbols.md](Documentation/SystemSymbols.md) for format and licensing guidance).
 - To generate a `compile_commands.json` database for `clangd` on macOS:
   ```sh
@@ -58,8 +58,8 @@ ctest --test-dir .build/release --output-on-failure
 Public headers live under `include/Morphglass/` with matching component directories under `Source/`; each view component keeps its private helpers isolated in its directory.
 
 - **Ownership & threading**: Construct views and controls with `std::make_shared`. Views strongly own their subviews and backing Lightmorph layers with weak parent references. All UI, layout, layer, and event operations run serially on the owning UI thread.
-- **Layout**: UIKit uses direct frame-based layout (`layoutSubviews` and `sizeThatFits`) rather than Auto Layout. Bounds changes invalidate layout and request a Lightmorph redraw.
-- **Rendering boundary**: UIKit owns views, controls, traits, gestures, and in-process animations, committing each frame's values directly to Lightmorph layers. See [Lightmorph's architecture overview](https://github.com/ktiays/IPR/blob/main/Documentation/Architecture.md) for the rendering pipeline.
+- **Layout**: Morphglass uses direct frame-based layout (`layoutSubviews` and `sizeThatFits`) rather than Auto Layout. Bounds changes invalidate layout and request a Lightmorph redraw.
+- **Rendering boundary**: Morphglass owns views, controls, traits, gestures, and in-process animations, committing each frame's values directly to Lightmorph layers. See [Lightmorph's architecture overview](https://github.com/Niiihuel/Lightmorph/blob/main/Documentation/Architecture.md) for the rendering pipeline.
 - **Colors & traits**: `Color` supports fixed values and dynamic colors resolved against a `TraitCollection` (including light/dark mode and high contrast), propagating automatically from `WindowScene` down through windows, view controllers, and views.
 - **Events & gestures**: `WindowScene` manages multi-window hit testing, responder chains, touches, hover, scroll, transform, key events, and gesture recognizer arbitration (failure dependencies, exclusions, delayed delivery, and cancellation). Call `BehaviorSettings::setDesktopInteractionEnabled(true)` to opt into desktop interaction adaptations.
 - **Animations**: `morphglass::Spring` (`include/Morphglass/Animation/Spring.h`, adapted from [Respring](https://github.com/ktiays/Respring)) drives spring animations, `FlexInteraction`, lens motion, and view/controller transitions on each display frame.
@@ -73,7 +73,7 @@ spring.update(position, velocity, 100, 1.0 / 60.0);
 
 ## Platform hosts and KitGallery
 
-`KitGallery` is the cross-platform component gallery exercising the full UIKit catalog:
+`KitGallery` is the cross-platform component gallery exercising the full Morphglass catalog:
 
 - **macOS & iOS**: Open [`KitGallery/Darwin/KitGallery.xcodeproj`](KitGallery/Darwin/KitGallery.xcodeproj), select **KitGallery** (macOS) or **KitGalleryIOS** (iPhone / iPad), and run (**⌘R**). Or build and launch on macOS with `./script/build_and_run.sh`. See [KitGallery/README.md](KitGallery/README.md).
 - **Web (WebGPU & WebGL 2)**: Build, serve, and watch the WebAssembly gallery with `./script/run_web.sh` (or `./script/build_and_run.sh --web`). See [KitGallery/Web/README.md](KitGallery/Web/README.md).
@@ -92,4 +92,4 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party license not
 
 ## License
 
-UIKit is released under the [MIT License](LICENSE), as Morphglass is.
+Morphglass is released under the [MIT License](LICENSE), as UiUi is.

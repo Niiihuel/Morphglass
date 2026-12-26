@@ -724,7 +724,7 @@ def main():
             widths[name] = (right - left) * size
         symbol = {
             "name": name,
-            "source": f"Phosphor Icons, {icon}" if isinstance(icon, str) else "UIKit",
+            "source": f"Phosphor Icons, {icon}" if isinstance(icon, str) else "Morphglass",
             "variants": [
                 variant(weighted(weight, scale), weight, scale, size, ROOMS.get(name, ROOM))
                 for weight in (["regular"] if filled else STROKES)

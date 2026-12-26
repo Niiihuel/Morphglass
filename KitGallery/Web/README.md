@@ -1,6 +1,6 @@
 # KitGallery for the web
 
-The UIKit component gallery compiled to WebAssembly with Emscripten and rendered by Lightmorph's WebGPU or WebGL 2 backend into a canvas. Each backend compiles into its own `.js` and `.wasm` artifact (`KitGalleryWebGPU` and `KitGalleryWebGL`), and `KitGalleryWeb.html` probes WebGPU availability at startup to load WebGPU when available or fall back to WebGL 2 otherwise (`?backend=webgpu`, `?backend=webgl`, or `?backend=webgl2` overrides selection).
+The Morphglass component gallery compiled to WebAssembly with Emscripten and rendered by Lightmorph's WebGPU or WebGL 2 backend into a canvas. Each backend compiles into its own `.js` and `.wasm` artifact (`KitGalleryWebGPU` and `KitGalleryWebGL`), and `KitGalleryWeb.html` probes WebGPU availability at startup to load WebGPU when available or fall back to WebGL 2 otherwise (`?backend=webgpu`, `?backend=webgl`, or `?backend=webgl2` overrides selection).
 
 ## Build and run
 
@@ -44,7 +44,7 @@ The build fetches Lightmorph into `External/Lightmorph` and uses Emscripten and 
 
 ## Known limitations
 
-- **External filters**: External custom filters are not supported on Lightmorph's WebGPU/WebGL 2 backends (see Lightmorph's [Backends guide](https://github.com/ktiays/IPR/blob/main/Documentation/Backends.md)).
+- **External filters**: External custom filters are not supported on Lightmorph's WebGPU/WebGL 2 backends (see Lightmorph's [Backends guide](https://github.com/Niiihuel/Lightmorph/blob/main/Documentation/Backends.md)).
 - **Text**: Multi-run mixed-direction lines lay out runs in logical order, justified text is left-aligned, and browser font metrics can differ slightly from Core Text.
 - **Images**: `stb_image` ignores embedded color profiles and gamma.
 - **Platform features**: Haptics, accessibility, and system status bar contents are not provided in the browser host.

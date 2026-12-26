@@ -1,6 +1,6 @@
 # KitGallery
 
-Native platform applications for previewing and exercising UIKit components.
+Native platform applications for previewing and exercising Morphglass components.
 
 - `Darwin/KitGallery.xcodeproj`: AppKit application for macOS (`KitGallery`) and UIKit application for iOS (`KitGalleryIOS`).
 - `Web`: the gallery running in a browser over Lightmorph's WebGPU or WebGL 2 backend. Build, serve, and watch it with `./script/run_web.sh` or `./script/build_and_run.sh --web` ([Web/README.md](Web/README.md)).

@@ -39,7 +39,7 @@ SOFTWARE.
 ## Lightmorph
 
 - **Location:** Fetched automatically into `External/Lightmorph` during build
-- **Upstream:** https://github.com/ktiays/IPR
+- **Upstream:** https://github.com/Niiihuel/Lightmorph, based on https://github.com/ktiays/IPR
 - **License:** MIT License
 
 Lightmorph bundles Clipper2 (Boost Software License 1.0), RTree (Public Domain / MIT), and MaxRects (Public Domain). See Lightmorph's `THIRD_PARTY_NOTICES.md` for full license texts.
@@ -103,6 +103,6 @@ The Linux build links these shared libraries of the system and distributes none 
 
 ## Vector Symbols & Apple SF Symbols Notice
 
-UIKit does not commit, bundle, or extract Apple SF Symbols artwork: its system symbols are Phosphor's outlines, and `MORPHGLASS_SYSTEM_SYMBOLS_DIR` replaces them.
+Morphglass does not commit, bundle, or extract Apple SF Symbols artwork: its system symbols are Phosphor's outlines, and `MORPHGLASS_SYSTEM_SYMBOLS_DIR` replaces them.
 
 Apple's SF Symbols are subject to Apple's license terms, which prohibit redistribution and use on non-Apple platforms. Do not use Apple SF Symbols in commercial products, and avoid relying on extracted SF Symbols in formal or production projects. See [Documentation/SystemSymbols.md](Documentation/SystemSymbols.md) for details.
