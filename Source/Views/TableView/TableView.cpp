@@ -663,6 +663,10 @@ void TableView::selectRowAtIndexPath(
 
 void TableView::setEditing(bool editing, bool animated) {
     if (editing == isEditing()) {
+        // A row that shows its actions counts as being edited.
+        if (const auto &swipe = swipeActionController(); swipe && swipe->cell() && !editing) {
+            animated ? swipe->dismiss() : swipe->reset();
+        }
         return;
     }
     if (editing && !reorder_) {

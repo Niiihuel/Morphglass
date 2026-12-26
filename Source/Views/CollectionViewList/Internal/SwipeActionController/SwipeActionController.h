@@ -31,6 +31,9 @@ class SwipeActionController final : public Interaction {
 
     void reset();
 
+    // Slides the open row back.
+    void dismiss();
+
     void updateLayout();
 
     // Shows a row's trailing actions without a swipe, as its delete control does.
@@ -47,8 +50,6 @@ class SwipeActionController final : public Interaction {
     bool shouldBegin();
 
     void handlePan();
-
-    void dismiss();
 
     void
     showActions(const std::shared_ptr<CollectionViewCell> &cell, SwipeActionsConfiguration configuration);

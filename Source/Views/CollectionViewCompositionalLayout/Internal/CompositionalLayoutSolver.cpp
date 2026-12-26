@@ -627,8 +627,9 @@ void SectionSolution::appendGroupElements(
         }
         result.push_back(makeElement(frame, group, kindIndex, section, origin));
         if (frame.kind == FrameResult::Kind::Item) {
+            const size_t item = result.size() - 1;
             for (const auto &decoration : section_->itemDecorations()) {
-                auto element = itemDecorationElement(result.back(), decoration);
+                auto element = itemDecorationElement(result[item], decoration);
                 if (geometry::intersects(element.frame, globalRect)) {
                     result.push_back(std::move(element));
                 }

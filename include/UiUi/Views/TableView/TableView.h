@@ -289,6 +289,7 @@ class TableView : public CollectionView {
         deselectItemAtIndexPath(indexPath, animated);
     }
 
+    // Leaving editing also closes a row that shows its swipe actions.
     void setEditing(bool editing, bool animated = false);
 
     // MARK: Index

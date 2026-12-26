@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Source/Views/CollectionViewList/Internal/ListSeparatorView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Tests/Support/ScrollInput.h"
 #include "UiUi/Controllers/TableViewController/TableViewController.h"
@@ -177,6 +178,23 @@ void showsSections() {
     require(inset.frame(inset.cell(0, 0)).origin.x >= 16, "Rows of an inset one leave a margin");
 }
 
+void separatesRowsOnce() {
+    for (const auto style : {TableViewStyle::Plain, TableViewStyle::Grouped, TableViewStyle::InsetGrouped}) {
+        Stage stage(style);
+        stage.advance(1);
+        std::vector<double> lines;
+        for (const auto &view : stage.table()->subviews()) {
+            const auto line = std::dynamic_pointer_cast<detail::list::ListSeparatorView>(view);
+            if (line && !line->isHidden() && line->alpha() > 0) {
+                lines.push_back(line->center().y);
+            }
+        }
+        std::ranges::sort(lines);
+        require(lines.size() >= 2, "Lines between the rows");
+        require(std::ranges::adjacent_find(lines) == lines.end(), "Two lines are at the same place");
+    }
+}
+
 void selectsRows() {
     Stage stage;
     stage.tap(stage.at(0, 1, 100));
@@ -282,6 +300,14 @@ void swipesAndGoesBack() {
     require(cell->center().x > open && cell->center().x < rest - 5, "It jumps back");
     stage.advance(1.5);
     require(near(cell->center().x, rest, 1), "It does not go back");
+    const auto table = stage.table();
+    stage.drag(stage.at(0, 0, 380), stage.at(0, 0, 280));
+    stage.advance(1);
+    table->setEditing(false, true);
+    stage.advance(0.05);
+    require(cell->center().x > open && cell->center().x < rest - 5, "Leaving editing slides it back");
+    stage.advance(1.5);
+    require(near(cell->center().x, rest, 1) && !cell->configurationState().isSwiped, "To its place");
 }
 
 void swipesToDelete() {
@@ -460,6 +486,7 @@ void appliesSnapshots() {
 int main() {
     const std::pair<const char *, void (*)()> tests[] = {
         {"sections", showsSections},
+        {"separators", separatesRowsOnce},
         {"selection", selectsRows},
         {"details", tapsDetails},
         {"heights", sizesRows},
