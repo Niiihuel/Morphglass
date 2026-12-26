@@ -176,6 +176,8 @@ class SourceObserver final : public ScrollViewDelegate {
         for (const auto &scrollView : found) {
             scrollView->addScrollObserver(self());
         }
+        last_.reset();
+        remember();
     }
 
     const std::vector<std::weak_ptr<ScrollView>> &scrollViews() const {
@@ -183,7 +185,14 @@ class SourceObserver final : public ScrollViewDelegate {
     }
 
     void scrollViewDidScroll(ScrollView &) override {
+        remember();
         owner_.sourceDidMove();
+    }
+
+    // Where the source is in a list that removed its row, which it does out of sight.
+    std::optional<ipr::Rect> lastFrameIn(const std::shared_ptr<View> &container) const {
+        const auto scrollView = scrollViews_.empty() ? nullptr : scrollViews_.front().lock();
+        return scrollView && last_ ? frameIn(container, *scrollView, *last_) : std::nullopt;
     }
 
     private:
@@ -191,8 +200,18 @@ class SourceObserver final : public ScrollViewDelegate {
         return owner_.observer_;
     }
 
+    void remember() {
+        const auto source = owner_.sourceView();
+        const auto scrollView = scrollViews_.empty() ? nullptr : scrollViews_.front().lock();
+        if (scrollView && source && source->isDescendantOfView(scrollView)) {
+            last_ = frameIn(scrollView, *source, owner_.sourceRect_.value_or(source->bounds()));
+        }
+    }
+
     PopoverPresentationController &owner_;
     std::vector<std::weak_ptr<ScrollView>> scrollViews_;
+    // In the first of them.
+    std::optional<ipr::Rect> last_;
 };
 
 class PopoverView final : public View {
@@ -607,8 +626,12 @@ std::shared_ptr<View> PopoverPresentationController::presentedView() const {
 PopoverPresentationController::Source PopoverPresentationController::source() const {
     const auto container = containerView();
     const auto view = sourceView();
-    auto frame =
-        view && container ? frameIn(container, *view, sourceRect_.value_or(view->bounds())) : std::nullopt;
+    std::optional<ipr::Rect> frame;
+    if (view && container && view->window()) {
+        frame = frameIn(container, *view, sourceRect_.value_or(view->bounds()));
+    } else if (container && observer_) {
+        frame = observer_->lastFrameIn(container);
+    }
     if (!frame) {
         // Without a source it is in the middle.
         const auto bounds = container ? container->bounds() : ipr::Rect{};

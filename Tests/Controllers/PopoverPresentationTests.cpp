@@ -550,6 +550,11 @@ void letsAMacUseWhatIsBeneath() {
     stage.advance();
     require(popover->arrowDirection() == PopoverArrowDirection::None, "Nothing to point at");
     require(near(shownFrame().origin.y, 113, 1), "It stays where its source left");
+    source->removeFromSuperview();
+    scrollView->setContentOffset({0, 800}, false);
+    stage.advance();
+    require(near(shownFrame().origin.y, 113, 1), "Also when a list takes it away");
+    scrollView->addSubview(source);
     scrollView->setContentOffset({0, 0}, false);
     stage.advance(1);
     require(shownFrame() == frame, "And goes on with it when it is back");
