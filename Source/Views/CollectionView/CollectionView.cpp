@@ -1661,6 +1661,16 @@ void CollectionView::safeAreaInsetsDidChange() {
     invalidateLayoutForEnvironmentChange(CollectionViewLayoutInvalidationIntent::ScrollViewAdjustments);
 }
 
+void CollectionView::layoutMarginsDidChange() {
+    ScrollView::layoutMarginsDidChange();
+    // The vertical ones follow the bars, and the safe area tells of them.
+    const auto margins = layoutMargins();
+    if (margins.left != laidOutMargins_.first || margins.right != laidOutMargins_.second) {
+        laidOutMargins_ = {margins.left, margins.right};
+        invalidateLayoutForEnvironmentChange(CollectionViewLayoutInvalidationIntent::ScrollViewAdjustments);
+    }
+}
+
 void CollectionView::setAlwaysBounceHorizontal(bool enabled) {
     alwaysBounceSetExplicitly_ = true;
     ScrollView::setAlwaysBounceHorizontal(enabled);

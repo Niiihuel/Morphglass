@@ -129,6 +129,8 @@ class NavigationController : public ViewController {
 
     void viewWillLayoutSubviews() override;
 
+    void viewSafeAreaInsetsDidChange() override;
+
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
     void viewControllerTransitionWillBegin(const TransitionContext &context) override;
@@ -235,8 +237,22 @@ class NavigationController : public ViewController {
 
     void layoutSearch();
 
+    // Whether the search floats at the bottom, as an integrated one does on a phone.
+    // shortcut: with a tab bar or a toolbar's items there it stays below the title, until a toolbar can have
+    // the field among its items.
+    bool searchFloats() const;
+
+    // Whether the search is at the end of the navigation bar's row, as an integrated one is elsewhere.
+    bool searchJoinsBar() const;
+
+    // Of a floating search, from the bottom of the view.
+    double floatingSearchMargin();
+
     // The height that the search bar takes below the navigation bar.
     double searchCoverage() const;
+
+    // How much of the bottom the toolbar or the floating search covers.
+    double bottomCoverage();
 
     // The room above the search while it takes the bar's place.
     double searchTop();
@@ -265,6 +281,7 @@ class NavigationController : public ViewController {
     std::shared_ptr<NavigationBar> navigationBar_;
     std::shared_ptr<Toolbar> toolbar_;
     std::shared_ptr<ScrollEdgeElementContainerInteraction> toolbarElements_;
+    std::shared_ptr<ScrollEdgeElementContainerInteraction> searchElements_;
     bool toolbarHidden_ = true;
     std::shared_ptr<SearchController> search_;
     std::shared_ptr<View> contentView_;

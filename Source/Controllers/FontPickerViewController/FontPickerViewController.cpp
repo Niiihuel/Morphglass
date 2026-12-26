@@ -139,6 +139,7 @@ class FontPickerViewController::List final : public ViewController, public Searc
         search->setObscuresBackgroundDuringPresentation(false);
         search->setSearchResultsUpdater(std::static_pointer_cast<List>(shared_from_this()));
         navigationItem()->setSearchController(search);
+        navigationItem()->setPreferredSearchBarPlacement(SearchBarPlacement::Stacked);
         outline_ = OutlineView::create({}, CollectionLayoutListAppearance::InsetGrouped);
         outline_->setSelectionHandler([this](const OutlineView::Path &path) {
             outline_->setSelectedNode(std::nullopt);

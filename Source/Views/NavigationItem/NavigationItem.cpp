@@ -46,6 +46,14 @@ void NavigationItem::setSearchController(std::shared_ptr<SearchController> searc
     invalidate();
 }
 
+void NavigationItem::setPreferredSearchBarPlacement(SearchBarPlacement placement) {
+    if (placement == searchBarPlacement_) {
+        return;
+    }
+    searchBarPlacement_ = placement;
+    invalidate();
+}
+
 void NavigationItem::setBackButtonTitle(std::optional<std::string> title) {
     backButtonTitle_ = std::move(title);
 

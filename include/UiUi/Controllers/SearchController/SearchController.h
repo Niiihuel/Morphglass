@@ -118,5 +118,7 @@ class SearchController : public ViewController {
     bool hidesNavigationBar_ = true;
     bool obscuresBackground_ = true;
     bool showsResults_ = false;
+    // Its field is in the navigation bar, where nothing but its end and Escape leave it.
+    bool joinsBar_ = false;
 };
 } // namespace uiui

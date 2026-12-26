@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Controllers/SearchController/SearchController.h"
+#include "UiUi/Application/Window.h"
 #include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/SearchBar/SearchBar.h"
 #include "UiUi/Views/SegmentedControl/SegmentedControl.h"
@@ -45,6 +46,16 @@ void SearchController::install(std::shared_ptr<ViewController> results) {
             }
         },
         ControlEvent::EditingDidBegin
+    );
+    bar_->field_->addAction(
+        [weak](const auto &) {
+            const auto search = weak.lock();
+            if (search && search->joinsBar_ && search->bar_->text().empty() &&
+                search->bar_->field_->tokens().empty()) {
+                search->setActive(false);
+            }
+        },
+        ControlEvent::EditingDidEnd
     );
     const auto update = [weak](const auto &) {
         if (const auto search = weak.lock(); search && search->active_ && !search->changing_) {
@@ -142,8 +153,20 @@ void SearchController::setActive(bool active, bool animated) {
         bar_->setText({});
     }
     contentDidChange();
+    if (const auto window = bar_->window()) {
+        const auto leave = [weak = std::weak_ptr(lifetime)] {
+            if (const auto search = weak.lock()) {
+                search->setActive(false);
+            }
+        };
+        window->setKeyCommand(
+            this,
+            active && joinsBar_ ? KeyCommand{.key = Key::Escape, .modifiers = 0, .handler = leave}
+                                : KeyCommand{}
+        );
+    }
     const auto change = [this] {
-        bar_->setShowsCancelButton(active_, true);
+        bar_->setShowsCancelButton(active_ && !joinsBar_, true);
         updateContent();
         if (layout_) {
             layout_();
@@ -160,7 +183,7 @@ void SearchController::setActive(bool active, bool animated) {
     };
     changing_ = false;
     if (animated && bar_->window()) {
-        View::animateSpring(0.4, 0, 0, 0, {}, change, finish);
+        View::animateSpring(0.34, 0.2, 0, 0, {}, change, finish);
     } else {
         View::performWithoutAnimation(change);
         finish(true);

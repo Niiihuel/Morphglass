@@ -20,6 +20,11 @@ enum class BackButtonDisplayMode { Default, Generic, Minimal };
 // past its edge.
 enum class LargeTitleDisplayMode { Automatic, Always, Never, Inline };
 
+// Where a navigation controller shows an item's search: Stacked is below the title, Integrated is with the
+// bar's or the toolbar's items, which on a phone is a glass field of its own at the bottom. Automatic is
+// Integrated on a phone.
+enum class SearchBarPlacement { Automatic, Integrated, Stacked };
+
 class BarButtonItemGroup;
 
 class NavigationItem {
@@ -114,12 +119,18 @@ class NavigationItem {
 
     void setRightBarButtonItem(std::shared_ptr<BarButtonItem> item);
 
-    // The navigation controller shows its search bar below the title.
+    // The navigation controller shows its search bar where preferredSearchBarPlacement says.
     const std::shared_ptr<SearchController> &searchController() const {
         return searchController_;
     }
 
     void setSearchController(std::shared_ptr<SearchController> searchController);
+
+    SearchBarPlacement preferredSearchBarPlacement() const {
+        return searchBarPlacement_;
+    }
+
+    void setPreferredSearchBarPlacement(SearchBarPlacement placement);
 
     std::string resolvedBackButtonTitle() const;
 
@@ -164,6 +175,7 @@ class NavigationItem {
     LargeTitleDisplayMode largeTitleDisplayMode_ = LargeTitleDisplayMode::Automatic;
     bool leftItemsSupplementBackButton_ = false;
     std::shared_ptr<SearchController> searchController_;
+    SearchBarPlacement searchBarPlacement_ = SearchBarPlacement::Automatic;
     double manualScrollEdgeAppearanceProgress_ = 0;
 };
 } // namespace uiui

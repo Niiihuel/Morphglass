@@ -593,6 +593,8 @@ class CollectionView : public ScrollView {
     // Layouts that lay out within the safe area or margins, or read traits, are invalidated.
     void safeAreaInsetsDidChange() override;
 
+    void layoutMarginsDidChange() override;
+
     // The layout hears that the scroll view's layout adjustments changed.
     void layoutAdjustmentsDidChange() override;
 
@@ -771,8 +773,9 @@ class CollectionView : public ScrollView {
 
     // The collection view, the scroll view of the orthogonal section the element scrolls with, or what
     // unrolls the view.
-    std::shared_ptr<View>
-    controlledSubviewParent(const CollectionReusableView &view, const CollectionViewLayoutAttributes &attributes);
+    std::shared_ptr<View> controlledSubviewParent(
+        const CollectionReusableView &view, const CollectionViewLayoutAttributes &attributes
+    );
 
     // Creates, configures or removes the scroll views of orthogonal sections for the layout.
     void updateOrthogonalScrollViews();
@@ -936,6 +939,7 @@ class CollectionView : public ScrollView {
     std::weak_ptr<CollectionViewDataSource> dataSource_;
     std::weak_ptr<CollectionViewDataSourcePrefetching> prefetchDataSource_;
     std::shared_ptr<CollectionViewLayout> layout_;
+    std::pair<double, double> laidOutMargins_;
     std::shared_ptr<View> backgroundView_;
     std::unique_ptr<detail::collectionView::CollectionViewData> collectionViewData_;
     std::unique_ptr<detail::collectionView::SubviewManager> subviewManager_;

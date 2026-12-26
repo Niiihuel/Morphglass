@@ -19,8 +19,8 @@ constexpr double fieldHeight = 44;
 constexpr double leadingInset = 12;
 constexpr double trailingInset = 10;
 constexpr double fontSize = 17;
-constexpr double iconWidth = 20;
 constexpr double iconGap = 7;
+constexpr double floatingIconGap = 8;
 constexpr double tokenHeight = 24;
 constexpr double tokenRadius = 4;
 constexpr double tokenPadding = 4;
@@ -103,6 +103,11 @@ class SearchTextField::LeadingView final : public View {
         );
     }
 
+    void setGap(double gap) {
+        gap_ = gap;
+        setNeedsLayout();
+    }
+
     void setTokens(const std::vector<SearchToken> &tokens, std::function<void(size_t)> choose) {
         for (const auto &view : views_) {
             view->removeFromSuperview();
@@ -134,7 +139,7 @@ class SearchTextField::LeadingView final : public View {
     }
 
     ipr::Size sizeThatFits(ipr::Size) const override {
-        double width = iconWidth + iconGap;
+        double width = icon_->sizeThatFits({}).width + gap_;
         for (const auto &view : views_) {
             width += view->sizeThatFits({}).width + tokenGap;
         }
@@ -152,7 +157,7 @@ class SearchTextField::LeadingView final : public View {
         };
         const auto image = icon_->sizeThatFits({});
         place(*icon_, 0, image.width, image.height);
-        double x = iconWidth + iconGap;
+        double x = image.width + gap_;
         for (const auto &view : views_) {
             const double width = view->sizeThatFits({}).width;
             place(*view, x, width, tokenHeight);
@@ -163,6 +168,7 @@ class SearchTextField::LeadingView final : public View {
     private:
     std::shared_ptr<ImageView> icon_;
     std::vector<std::shared_ptr<TokenView>> views_;
+    double gap_ = iconGap;
 };
 
 SearchTextField::SearchTextField() : leading_(std::make_shared<LeadingView>()) {
@@ -180,6 +186,11 @@ void SearchTextField::joinBar() {
     setPlaceholderColor(Color::secondaryLabel());
     setClearButtonColor(Color::label());
     leading_->setWeight(ImageSymbolWeight::Medium);
+}
+
+void SearchTextField::setFloating(bool floating) {
+    leading_->setGap(floating ? floatingIconGap : iconGap);
+    setNeedsLayout();
 }
 
 bool SearchTextField::hasGlass() const {

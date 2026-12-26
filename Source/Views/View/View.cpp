@@ -915,7 +915,10 @@ EdgeInsets View::computeLayoutMargins(
     const auto position = centerForLayoutInsets();
     const double x = position.x - size.width * anchor.x - container.origin.x;
     const double y = position.y - size.height * anchor.y - container.origin.y;
-    const auto reach = [](double margin, double distance) { return std::max(0.0, margin - distance); };
+    // A controller's view has them as at rest while its container moves it out of its place.
+    const auto reach = [&](double margin, double distance) {
+        return std::max(0.0, margin - (controller ? std::max(0.0, distance) : distance));
+    };
     if (preserved & topEdge) {
         margins.top = std::max(margins.top, reach(inherited.top, y));
     }

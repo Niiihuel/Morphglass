@@ -70,6 +70,9 @@ class SearchTextField : public TextField {
     // Those of a search bar's field, whose glass is the bar's.
     void joinBar();
 
+    // In a floating bar the text begins farther from the glass's lens.
+    void setFloating(bool floating);
+
     // Whether its border is the glass.
     bool hasGlass() const;
 

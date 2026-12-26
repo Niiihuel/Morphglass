@@ -278,7 +278,11 @@ bool TextField::showsClearButton() const {
 }
 
 double TextField::widthOf(const std::shared_ptr<View> &view, TextFieldViewMode mode) const {
-    return view && shows(mode) ? std::ceil(view->sizeThatFits({}).width) : 0;
+    if (!view || !shows(mode)) {
+        return 0;
+    }
+    const double scale = std::max(1.0, static_cast<double>(traitCollection().displayScale));
+    return std::ceil(view->sizeThatFits({}).width * scale - 0.01) / scale;
 }
 
 void TextField::setSecureTextEntry(bool secure) {

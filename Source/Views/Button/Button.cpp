@@ -1250,6 +1250,9 @@ void Button::sendActionsForEvents(ControlEvent events, const Event *event) {
 
 void Button::setContentEdgeInsets(ButtonInsets value) {
     validate(value);
+    if (value == storage_->contentInsets) {
+        return;
+    }
     storage_->contentInsets = value;
     invalidateContent();
 }
@@ -1260,6 +1263,9 @@ ButtonInsets Button::contentEdgeInsets() const {
 
 void Button::setTitleEdgeInsets(ButtonInsets value) {
     validate(value);
+    if (value == storage_->titleInsets) {
+        return;
+    }
     storage_->titleInsets = value;
     invalidateContent();
 }
@@ -1270,6 +1276,9 @@ ButtonInsets Button::titleEdgeInsets() const {
 
 void Button::setImageEdgeInsets(ButtonInsets value) {
     validate(value);
+    if (value == storage_->imageInsets) {
+        return;
+    }
     storage_->imageInsets = value;
     invalidateContent();
 }

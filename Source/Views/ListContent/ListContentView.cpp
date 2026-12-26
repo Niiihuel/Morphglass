@@ -100,6 +100,8 @@ void ListContentView::applyConfiguration() {
     imageView_->layer()->setCornerRadius(configuration_.imageProperties.cornerRadius);
     imageView_->setClipsToBounds(configuration_.imageProperties.cornerRadius > 0);
     imageView_->setHidden(!image);
+    // It takes them itself, and has to hear of their changes, as when its list comes in from a side.
+    setPreservesSuperviewLayoutMargins(configuration_.axesPreservingSuperviewLayoutMargins != Axis::Neither);
     setNeedsLayout();
 }
 

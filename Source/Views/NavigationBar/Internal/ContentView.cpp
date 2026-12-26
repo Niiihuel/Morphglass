@@ -619,10 +619,8 @@ void NavigationBarContentView::layoutSubviews() {
     const double minimumTitleWidth = 75;
     const double buttonHeight = std::max(0.0, platterHeight - 2 * itemPadding);
     // The layout rect insets the bounds by the content view's layout margins plus any overlapped safe
-    // area. The content margin comes from the nearest ancestor view controller's system minimum layout
-    // margins (or 0 without one), centering secondary split-view titles to the right of the sidebar.
-    const auto controller = bar->viewControllerForAncestor();
-    const double contentMargin = controller ? controller->systemMinimumLayoutMargins().leading : 0;
+    // area, centering secondary split-view titles to the right of the sidebar.
+    const double contentMargin = bar->itemMargin();
     auto safe = safeAreaInsets();
     // The layout runs from the leading edge, and its frames are mirrored at the end.
     if (rtl) {
@@ -631,6 +629,9 @@ void NavigationBarContentView::layoutSubviews() {
     double layoutMinX = std::min(safe.left + contentMargin, size.width / 2);
     double layoutMaxX = std::max(layoutMinX, size.width - safe.right - contentMargin);
     const double layoutMidX = (layoutMinX + layoutMaxX) / 2;
+    if (bar->trailingReserve_ > 0) {
+        layoutMaxX = std::max(layoutMinX, layoutMaxX - bar->trailingReserve_ - elementSpacing);
+    }
 
     struct Slot {
         std::shared_ptr<View> view;
@@ -906,12 +907,13 @@ void NavigationBarContentView::layoutSubviews() {
         }
     }
     const auto applyBackTitle = [&](const std::string &value) {
-        if (backButton_->currentTitle() == value) {
-            return;
+        if (backButton_->currentTitle() != value) {
+            backButton_->setTitle(value);
         }
-        backButton_->setTitle(value);
         if (value.empty() || !indicator_) {
-            backButton_->setContentEdgeInsets({});
+            // A chevron alone leans a little towards where it points.
+            const double lean = indicator_ ? 2 * 1.33 : 0;
+            backButton_->setContentEdgeInsets({0, rtl ? lean : 0, 0, rtl ? 0 : lean});
             backButton_->setTitleEdgeInsets({});
             return;
         }

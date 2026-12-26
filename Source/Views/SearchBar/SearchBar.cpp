@@ -15,6 +15,7 @@
 namespace uiui {
 namespace {
 constexpr double fieldHeight = 44;
+constexpr double floatingFieldHeight = 48;
 constexpr double sideMargin = 8;
 constexpr double verticalMargin = 6;
 // With the scopes, whose margin is below them.
@@ -22,7 +23,10 @@ constexpr double scopeTopMargin = 10;
 constexpr double scopeBottomMargin = 8;
 constexpr double scopeHeight = 32;
 constexpr double scopeGap = 17;
-constexpr double cancelGap = 11;
+// Of the field's height.
+constexpr double cancelGap = 0.25;
+// How large the way out of a floating bar comes and goes.
+constexpr double materializationScale = 1.2;
 constexpr double bookmarkMargin = 6;
 constexpr double symbolSize = 17;
 } // namespace
@@ -58,6 +62,18 @@ SearchBar::SearchBar()
 void SearchBar::embed() {
     embedded_ = true;
     setNeedsLayout();
+}
+
+void SearchBar::setFloating(bool floating) {
+    if (floating == floating_) {
+        return;
+    }
+    floating_ = floating;
+    field_->setFloating(floating);
+    if (!showsCancelButton_) {
+        const double scale = floating ? materializationScale : 1;
+        cancel_->setTransform(ipr::Transform3D::scale(scale, scale, 1));
+    }
 }
 
 void SearchBar::updateCancelButton() {
@@ -149,6 +165,8 @@ void SearchBar::setShowsCancelButton(bool shows, bool animated) {
     showsCancelButton_ = shows;
     const auto change = [this] {
         cancel_->setAlpha(showsCancelButton_ ? 1 : 0);
+        const double scale = floating_ && !showsCancelButton_ ? materializationScale : 1;
+        cancel_->setTransform(ipr::Transform3D::scale(scale, scale, 1));
         setNeedsLayout();
         layoutIfNeeded();
     };
@@ -158,19 +176,19 @@ void SearchBar::setShowsCancelButton(bool shows, bool animated) {
         return;
     }
     cancel_->setHidden(false);
-    View::animateSpring(
-        0.4,
-        0,
-        0,
-        0,
-        {},
-        change,
-        [weak = std::weak_ptr(std::static_pointer_cast<SearchBar>(shared_from_this()))](bool) {
-            if (const auto bar = weak.lock(); bar && !bar->showsCancelButton_) {
-                bar->cancel_->setHidden(true);
-            }
+    const auto finish = [weak =
+                             std::weak_ptr(std::static_pointer_cast<SearchBar>(shared_from_this()))](bool) {
+        if (const auto bar = weak.lock(); bar && !bar->showsCancelButton_) {
+            bar->cancel_->setHidden(true);
         }
-    );
+    };
+    if (floating_) {
+        View::animateSpring(0.26, 0.1, 0, 0, {}, change, finish);
+    } else if (embedded_) {
+        View::animateSpring(0.34, 0.2, 0, 0, {}, change, finish);
+    } else {
+        View::animate(0.4, 0, {}, change, finish);
+    }
 }
 
 void SearchBar::setShowsScopeBar(bool shows) {
@@ -211,7 +229,9 @@ ipr::Size SearchBar::sizeThatFits(ipr::Size size) const {
     const double margins = embedded_   ? 0
                            : scope > 0 ? scopeTopMargin + scopeBottomMargin
                                        : 2 * verticalMargin;
-    return {std::isfinite(size.width) ? size.width : 320, fieldHeight + scope + margins};
+    // shortcut: a floating bar has its scopes below the field too, measure Apple's when one is needed.
+    const double field = floating_ ? floatingFieldHeight : fieldHeight;
+    return {std::isfinite(size.width) ? size.width : 320, field + scope + margins};
 }
 
 void SearchBar::layoutSubviews() {
@@ -234,12 +254,13 @@ void SearchBar::layoutSubviews() {
     const auto place = [&](double x, double y, double itemWidth, double itemHeight) {
         return ipr::Rect{side + (rtl ? width - x - itemWidth : x), y, itemWidth, itemHeight};
     };
-    const double fieldWidth = std::max(0.0, width - (showsCancelButton_ ? height + cancelGap : 0));
+    const double fieldWidth = std::max(0.0, width - (showsCancelButton_ ? height * (1 + cancelGap) : 0));
     background_->setContinuousCornerRadius(height / 2);
     background_->setFrame(place(0, top, fieldWidth, height));
     field_->setFrame({0, 0, fieldWidth, height});
-    // The way out comes from beyond the edge that the field leaves.
-    cancel_->setFrame(place(width - height + (showsCancelButton_ ? 0 : height / 2), top, height, height));
+    const auto cancel = place(width - height, top, height, height);
+    cancel_->setBounds({0, 0, height, height});
+    cancel_->setCenter({cancel.origin.x + height / 2, cancel.origin.y + height / 2});
     scopeGlass_->setHidden(scope <= 0);
     scopeGlass_->setFrame(place(0, top + height + scopeGap, width, scopeHeight));
     scope_->setFrame({0, 0, width, scopeHeight});

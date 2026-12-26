@@ -6,6 +6,7 @@
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/SearchController/SearchController.h"
+#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Views/SearchBar/SearchBar.h"
 #include <vector>
@@ -82,10 +83,114 @@ void tokens() {
     }
     require(refused, "A token that is not there is refused");
 }
+
+// On a phone the search floats at the bottom, above the keyboard, unless it is to be below the title.
+void floats() {
+    ComponentScene f({402, 874});
+    auto traits = f.scene->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    f.scene->setTraitCollection(traits);
+    f.scene->setSafeAreaInsets({62, 0, 34, 0});
+    auto page = std::make_shared<ViewController>();
+    page->setTitle("Mail");
+    auto scroll = std::make_shared<ScrollView>();
+    scroll->setContentSize({402, 2000});
+    page->setView(scroll);
+    const auto search = SearchController::create();
+    page->navigationItem()->setSearchController(search);
+    auto navigation = std::make_shared<NavigationController>();
+    navigation->setViewControllers({page});
+    f.window->setRootViewController(navigation);
+    f.advance(0.5);
+    const auto bar = search->searchBar();
+    const auto frame = [&] {
+        const auto origin = bar->convertPointToView({0, 0}, f.window).value();
+        return ipr::Rect{origin.x, origin.y, bar->bounds().size.width, bar->bounds().size.height};
+    };
+    require(frame() == ipr::Rect{28, 798, 346, 48}, "It floats above the screen's corner");
+    require(scroll->adjustedContentInset().top_ == 116, "The title has nothing below it");
+    require(scroll->adjustedContentInset().bottom_ == 86, "The content ends above it");
+
+    f.tap(f.centerOf(bar));
+    f.advance(1);
+    require(search->isActive() && navigation->navigationBar()->alpha() == 0, "The title leaves");
+    require(scroll->adjustedContentInset().top_ == 62, "The content takes the title's place");
+    require(bar->searchTextField()->bounds().size.width == 286, "The field makes room for the way out");
+    f.scene->setSafeAreaInsets({62, 0, 300, 0});
+    f.advance(0.05);
+    require(frame().origin.y == 516, "The keyboard pushes it up");
+    f.advance(1);
+    f.scene->setSafeAreaInsets({62, 0, 34, 0});
+    f.advance(1);
+    f.tap({350, 822});
+    f.advance(1);
+    require(!search->isActive() && frame().size.width == 346, "The way out is beside the field");
+
+    page->navigationItem()->setPreferredSearchBarPlacement(SearchBarPlacement::Stacked);
+    f.advance(1);
+    require(frame() == ipr::Rect{16, 116, 370, 44}, "It goes below the title");
+    require(scroll->adjustedContentInset().bottom_ == 34, "The bottom is the content's again");
+}
+
+// Elsewhere it is at the end of the bar's row, where it grows while it is active and the title stays.
+void joinsTheBar() {
+    ComponentScene f({834, 1210});
+    auto traits = f.scene->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Pad;
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Regular;
+    f.scene->setTraitCollection(traits);
+    f.scene->setSafeAreaInsets({32, 0, 20, 0});
+    auto page = std::make_shared<ViewController>();
+    page->setTitle("Mail");
+    auto scroll = std::make_shared<ScrollView>();
+    scroll->setContentSize({834, 3000});
+    page->setView(scroll);
+    const auto search = SearchController::create();
+    const auto item = std::make_shared<BarButtonItem>("Edit");
+    page->navigationItem()->setRightBarButtonItem(item);
+    page->navigationItem()->setSearchController(search);
+    auto navigation = std::make_shared<NavigationController>();
+    navigation->setViewControllers({page});
+    f.window->setRootViewController(navigation);
+    f.advance(0.5);
+    const auto bar = search->searchBar();
+    const auto place = [&](const std::shared_ptr<View> &view) {
+        const auto origin = view->convertPointToView({0, 0}, f.window).value();
+        return ipr::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
+    };
+    require(place(bar) == ipr::Rect{584, 32, 240, 44}, "It is at the end of the row");
+    require(scroll->adjustedContentInset().top_ == 86, "It takes no room below the title");
+    const auto edit = place(item->view());
+    require(edit.origin.x + edit.size.width < 584, "The items are before it");
+    f.tap(f.centerOf(bar));
+    f.advance(1);
+    require(search->isActive() && place(bar) == ipr::Rect{544, 32, 280, 44}, "It grows");
+    require(navigation->navigationBar()->alpha() == 1 && !bar->showsCancelButton(), "The title stays");
+    require(near(place(item->view()).origin.x, edit.origin.x - 40), "The items make room for it");
+    require(f.key(Key::Escape) && !search->isActive(), "Escape leaves it");
+    f.advance(1);
+    require(place(bar).size.width == 240, "It is itself again");
+    f.tap(f.centerOf(bar));
+    f.advance(1);
+    bar->searchTextField()->insertText("a");
+    bar->searchTextField()->resignFirstResponder();
+    require(search->isActive(), "A search with a text goes on");
+    bar->searchTextField()->becomeFirstResponder();
+    bar->setText("");
+    bar->searchTextField()->resignFirstResponder();
+    require(!search->isActive(), "One without it ends with its editing");
+    page->navigationItem()->setSearchController(nullptr);
+    f.advance(1);
+    const auto alone = place(item->view());
+    require(alone.origin.x + alone.size.width > 800, "The items have the end of the row again");
+}
 } // namespace
 
 int main() {
     tokens();
+    floats();
+    joinsTheBar();
     ComponentScene f;
     auto page = std::make_shared<ViewController>();
     page->setTitle("Mail");

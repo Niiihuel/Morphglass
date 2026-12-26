@@ -6,6 +6,7 @@
 #include "Source/Views/CollectionViewList/Internal/ListSeparatorView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Tests/Support/ScrollInput.h"
+#include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/TableViewController/TableViewController.h"
 #include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Views/Control/Control.h"
@@ -493,6 +494,23 @@ void appliesSnapshots() {
     require(table->numberOfRowsInSection(0) == 1, "And the next one");
     require(source->itemIdentifierForIndexPath({0, 0}) == "Two", "By item");
 }
+
+// Rows laid out outside of the window, whose safe area covers them, are laid out again on their way in.
+void comesInFromASide() {
+    ComponentScene f;
+    auto traits = f.scene->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    f.scene->setTraitCollection(traits);
+    const auto navigation = std::make_shared<NavigationController>();
+    navigation->setViewControllers({std::make_shared<ViewController>()});
+    f.window->setRootViewController(navigation);
+    f.advance(0.1);
+    const auto fruits = std::make_shared<Fruits>(TableViewStyle::Plain);
+    navigation->pushViewController(fruits);
+    f.advance(1.5);
+    const auto label = labelWithText(fruits->tableView(), "Apple");
+    require(label && label->bounds().size.width > 30, "The row shows its text");
+}
 } // namespace
 
 int main() {
@@ -508,6 +526,7 @@ int main() {
         {"swipe", swipesToDelete},
         {"swipe back", swipesAndGoesBack},
         {"wheel", scrollsWithTheWheel},
+        {"push", comesInFromASide},
         {"autoscroll", scrollsWhileARowMoves},
         {"move", movesRows},
         {"index", slidesOverTheIndex},

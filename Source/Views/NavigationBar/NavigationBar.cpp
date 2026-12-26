@@ -4,6 +4,8 @@
 //
 
 #include "UiUi/Views/NavigationBar/NavigationBar.h"
+#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "UiUi/Controllers/ViewController.h"
 #include "Source/Glass/AppearanceScale.h"
 #include "Source/Views/NavigationBar/Internal/ContentView.h"
 #include "Source/Views/NavigationBar/Internal/PlatterContainerView.h"
@@ -191,6 +193,24 @@ void NavigationBar::ensureContent() {
         barsSetAccessibilityLimits(*content_->titleTransitionView());
         buttonAnimation_->contents.push_back(content_);
     }
+}
+
+double NavigationBar::itemMargin() const {
+    // The nearest ancestor view controller's system minimum layout margins, or 0 without one. An iPad's
+    // items reach out of them.
+    const auto controller = viewControllerForAncestor();
+    const double margin = controller ? controller->systemMinimumLayoutMargins().leading : 0;
+    const bool pad = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Pad;
+    return pad ? std::max(0.0, margin - 10) : margin;
+}
+
+void NavigationBar::setTrailingReserve(double width) {
+    if (width == trailingReserve_) {
+        return;
+    }
+    trailingReserve_ = width;
+    // Within an animation, along with the search.
+    updateContentForTopItem(detail::ViewAnimationState::currentAnimationCurve() != nullptr);
 }
 
 bool NavigationBar::ownsButtonContent(const NavigationBarContentView *content) const {

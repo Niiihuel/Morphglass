@@ -97,10 +97,14 @@ class SearchBar : public View {
 
     private:
     friend class SearchController;
+    friend class NavigationController;
     void installActions();
 
     // For a bar in another one, which has the margins: the field fills it, and it can always be left.
     void embed();
+
+    // Whether it floats over the content, where its way out materializes.
+    void setFloating(bool floating);
 
     double scopeRoom() const;
 
@@ -116,5 +120,6 @@ class SearchBar : public View {
     bool showsCancelButton_ = false;
     bool showsScopeBar_ = false;
     bool embedded_ = false;
+    bool floating_ = false;
 };
 } // namespace uiui

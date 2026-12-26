@@ -31,6 +31,11 @@ namespace {
 constexpr double searchMargin = 16;
 constexpr double searchBottomSpacing = 10;
 constexpr double searchTopSpacing = 5;
+// In the navigation bar's row, at rest and active.
+constexpr double joinedSearchWidth = 240;
+constexpr double activeJoinedSearchWidth = 280;
+// The most that the bottom of a screen keeps for itself; more than that is the keyboard's.
+constexpr double homeIndicatorHeight = 34;
 // The room below the toolbar's glass on a display without a safe area there.
 constexpr double toolbarMargin = 21;
 // The one on a display with it, whose corners the glass follows, with what it is further from the sides for
@@ -257,17 +262,49 @@ void NavigationController::layoutToolbar() {
 }
 
 bool NavigationController::searchReplacesBar() const {
-    return search_ && search_->isActive() && search_->hidesNavigationBarDuringPresentation();
+    return search_ && search_->isActive() && search_->hidesNavigationBarDuringPresentation() &&
+           !searchJoinsBar();
+}
+
+bool NavigationController::searchFloats() const {
+    const auto top = topViewController();
+    return search_ && top && traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone &&
+           top->navigationItem()->preferredSearchBarPlacement() != SearchBarPlacement::Stacked &&
+           toolbarHidden_ && !tabBarController();
+}
+
+bool NavigationController::searchJoinsBar() const {
+    const auto top = topViewController();
+    const auto traits = traitCollection();
+    if (!search_ || !top || traits.userInterfaceIdiom == UserInterfaceIdiom::Phone) {
+        return false;
+    }
+    const auto placement = top->navigationItem()->preferredSearchBarPlacement();
+    return placement == SearchBarPlacement::Integrated ||
+           (placement == SearchBarPlacement::Automatic &&
+            traits.horizontalSizeClass == UserInterfaceSizeClass::Regular);
+}
+
+double NavigationController::floatingSearchMargin() {
+    const double safe = view()->safeAreaInsets().bottom;
+    return safe > homeIndicatorHeight ? safe + toolbarSpacing : toolbarBottomMargin(*view());
 }
 
 double NavigationController::searchTop() {
-    return view()->safeAreaInsets().top > 0 ? 0 : searchTopSpacing;
+    return view()->safeAreaInsets().top > 0 || searchFloats() ? 0 : searchTopSpacing;
 }
 
 double NavigationController::searchCoverage() const {
-    return search_ && !navigationBarHidden_
+    return search_ && !navigationBarHidden_ && !searchFloats() && !searchJoinsBar()
                ? search_->searchBar()->sizeThatFits({}).height + searchBottomSpacing
                : 0;
+}
+
+double NavigationController::bottomCoverage() {
+    if (!searchFloats()) {
+        return toolbarCoverage();
+    }
+    return floatingSearchMargin() + search_->searchBar()->sizeThatFits({}).height + toolbarSpacing;
 }
 
 double NavigationController::topBarsHeight(ipr::Size size) {
@@ -346,20 +383,51 @@ void NavigationController::updateSearch() {
 }
 
 void NavigationController::layoutSearch() {
+    double reserve = 0;
     if (!search_) {
+        navigationBar_->setTrailingReserve(reserve);
         return;
     }
     const auto bounds = view()->bounds();
     const auto safe = view()->safeAreaInsets();
-    const double height = search_->searchBar()->sizeThatFits(bounds.size).height;
+    const bool floats = searchFloats();
+    const auto bar = search_->searchBar();
+    bar->setFloating(floats);
+    if (!searchElements_) {
+        searchElements_ = std::make_shared<ScrollEdgeElementContainerInteraction>();
+    }
+    if (searchElements_->view() != bar) {
+        bar->addInteraction(searchElements_);
+    }
+    const auto top = topViewController();
+    searchElements_->setScrollView(
+        floats && top->isViewLoaded() ? top->contentOrObservableScrollView(ScreenEdge::Bottom) : nullptr
+    );
+    const double height = bar->sizeThatFits(bounds.size).height;
+    const bool joins = searchJoinsBar();
+    search_->joinsBar_ = joins;
     // The bar follows a large title that stretches past its height.
     const double stretch =
         searchReplacesBar() ? 0 : std::max(0.0, largeTitleHeight_ - largeTitleRestingHeight_);
-    const double bottom = safe.top + topBarsHeight(bounds.size) + stretch - searchBottomSpacing;
-    const double left = safe.left + searchMargin;
-    search_->searchBar()->setFrame(
-        {left, bottom - height, std::max(0.0, bounds.size.width - left - safe.right - searchMargin), height}
-    );
+    const double bottom = floats ? bounds.size.height - floatingSearchMargin()
+                                 : safe.top + topBarsHeight(bounds.size) + stretch - searchBottomSpacing;
+    const double margin = floats  ? searchMargin + (safe.bottom > 0 ? toolbarSideMargin : 0)
+                          : joins ? navigationBar_->itemMargin()
+                                  : systemMinimumLayoutMargins().leading;
+    const double left = safe.left + margin;
+    const double room = std::max(0.0, bounds.size.width - left - safe.right - margin);
+    if (joins) {
+        // shortcut: its scopes are not shown in the row, until there is a place for them below it.
+        const double width =
+            std::min(search_->isActive() ? activeJoinedSearchWidth : joinedSearchWidth, room / 2);
+        const bool rtl =
+            view()->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+        bar->setFrame({rtl ? left : left + room - width, safe.top, width, height});
+        reserve = width;
+    } else {
+        bar->setFrame({left, bottom - height, room, height});
+    }
+    navigationBar_->setTrailingReserve(reserve);
     if (contentView_->subviews().back() != search_->view()) {
         contentView_->addSubview(search_->view());
     }
@@ -367,7 +435,7 @@ void NavigationController::layoutSearch() {
     search_->setContentOverlayInsets(
         {safe.top + topBarsHeight(bounds.size),
          safe.left,
-         std::max(safe.bottom, toolbarCoverage()),
+         std::max(safe.bottom, bottomCoverage()),
          safe.right}
     );
 }
@@ -436,10 +504,7 @@ ipr::Rect NavigationController::frameForChild(const std::shared_ptr<ViewControll
     const bool overlays =
         extendsTop && (navigationBar_->isTranslucent() || controller->extendedLayoutIncludesOpaqueBars());
     controller->setContentOverlayInsets(
-        {overlays ? height : 0,
-         inherited.left,
-         std::max(inherited.bottom, toolbarCoverage()),
-         inherited.right}
+        {overlays ? height : 0, inherited.left, std::max(inherited.bottom, bottomCoverage()), inherited.right}
     );
     if (!overlays) {
         frame.origin.y += height;
@@ -502,6 +567,17 @@ void NavigationController::viewWillLayoutSubviews() {
     // The large title spans its scroll view, which now has its frame, and the bar's edge depends on it.
     updateLargeTitle();
     updateTopEdgeBar();
+}
+
+void NavigationController::viewSafeAreaInsetsDidChange() {
+    ViewController::viewSafeAreaInsetsDidChange();
+    if (searchFloats() && view()->window()) {
+        // The keyboard comes and goes below it.
+        View::animateSpring(0.4, 0, 0, 0, {}, [this] {
+            view()->setNeedsLayout();
+            view()->layoutIfNeeded();
+        });
+    }
 }
 
 void NavigationController::viewControllerTransitionWillBegin(const TransitionContext &context) {
