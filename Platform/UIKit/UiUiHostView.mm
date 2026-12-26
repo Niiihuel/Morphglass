@@ -178,6 +178,7 @@ double transformScaleValueForScale(double scale) {
 - (void)displayLinkDidFire:(CADisplayLink *)link;
 - (void)_wakeDisplayLink;
 - (void)_setDisplayLinkPaused:(BOOL)paused;
+- (void)_trimIdleResources;
 - (BOOL)_needsRedraw;
 - (void)_updateRenderThreadSuspension;
 @end
@@ -792,6 +793,14 @@ static void UiUiSetScrollToTopRegistration(UIWindow *window, UIView *view, BOOL 
     [self releaseTransientResources];
 }
 
+- (void)_trimIdleResources {
+    if (_renderThread) {
+        _renderThread->perform([](ipr::metal::LayerRenderer &renderer) { renderer.trimIdleResources(); });
+    } else if (_renderer) {
+        _renderer->trimIdleResources();
+    }
+}
+
 - (void)releaseTransientResources {
     if (_renderThread) {
         _renderThread->perform([](ipr::metal::LayerRenderer &renderer) {
@@ -860,14 +869,13 @@ static void UiUiSetScrollToTopRegistration(UIWindow *window, UIView *view, BOOL 
     return _fixedClock ? _windowScene->hasPendingUpdates() : _windowScene->hasPendingUpdatesBesidesTimers();
 }
 
-// While only a timer is due, the paused display link sleeps until then.
+// While only a timer is due, the paused display link sleeps until then. When nothing has moved for a while,
+// what the last animation needed goes back to the system.
 - (void)_wakeForTimer {
     const uint64_t wake = ++_timerWake;
     const auto date = _windowScene->pendingTimerDate();
-    if (!date) {
-        return;
-    }
-    const double delay = std::max(0.0, *date - CACurrentMediaTime());
+    constexpr double settlingTime = 2;
+    const double delay = date ? std::max(0.0, *date - CACurrentMediaTime()) : settlingTime;
     __weak UiUiHostView *weakSelf = self;
     dispatch_after(
         dispatch_time(DISPATCH_TIME_NOW, static_cast<int64_t>(delay * NSEC_PER_SEC)),
@@ -875,8 +883,13 @@ static void UiUiSetScrollToTopRegistration(UIWindow *window, UIView *view, BOOL 
         ^{
             UiUiHostView *view = weakSelf;
             // A later pause waits for a timer of its own.
-            if (view && view->_timerWake == wake) {
+            if (!view || view->_timerWake != wake) {
+                return;
+            }
+            if (date) {
                 [view _setDisplayLinkPaused:NO];
+            } else if (view->_displayLink.paused) {
+                [view _trimIdleResources];
             }
         }
     );

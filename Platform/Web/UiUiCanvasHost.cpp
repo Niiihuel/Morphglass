@@ -758,6 +758,8 @@ struct CanvasHost::State {
     detail::AnimationFrameLoop frameLoop;
     // The timeout that wakes the paused loop for a timer; 0 for none.
     int timerWake = 0;
+    // The timeout that frees what a resting page does not need; 0 for none.
+    int settling = 0;
 
     void report(const std::string &text, bool failure = false) const {
         uiui_canvas_status(text.c_str(), failure ? 1 : 0);
@@ -1102,6 +1104,9 @@ struct CanvasHost::State {
     // Requests the frame loop when it is paused; every source of change calls this (AnimationFrameLoop).
     void wake() {
         if (!failed && frameLoop.wake()) {
+            if (settling) {
+                emscripten_clear_timeout(std::exchange(settling, 0));
+            }
             emscripten_request_animation_frame_loop(&State::animationFrame, this);
         }
     }
@@ -1252,11 +1257,21 @@ struct CanvasHost::State {
         return continues;
     }
 
-    // While only a timer is due, the paused loop sleeps until then.
+    // While only a timer is due, the paused loop sleeps until then. When nothing has moved for a while, what
+    // the last animation needed goes back to the system.
     void wakeForTimer() {
         if (timerWake) {
             emscripten_clear_timeout(std::exchange(timerWake, 0));
         }
+        settling = emscripten_set_timeout(
+            [](void *data) {
+                auto &state = *static_cast<State *>(data);
+                state.settling = 0;
+                state.renderer->trimIdleResources();
+            },
+            2000,
+            this
+        );
         if (const auto date = windowScene->pendingTimerDate()) {
             timerWake = emscripten_set_timeout(
                 [](void *data) {

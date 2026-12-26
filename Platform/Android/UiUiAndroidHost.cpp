@@ -22,7 +22,9 @@
 #include <algorithm>
 #include <cmath>
 #include <exception>
+#include <limits>
 #include <mutex>
+#include <optional>
 #include <variant>
 #include <vector>
 
@@ -184,6 +186,8 @@ struct AndroidHost::State {
     detail::FrameTargetClock frameClock;
     double lastInputTime = 0.0;
     bool frameScheduled = false;
+    // When the resting host frees what it does not need: infinitely long ago once it has.
+    std::optional<double> settlingDate;
     bool frameLogEnabled = false;
     uint32_t frameLogCheckCounter = 0;
     VkFormat preparedFormat = VK_FORMAT_UNDEFINED;
@@ -721,11 +725,29 @@ double AndroidHost::tick(double frameTimeSeconds) {
                                       state.windowScene->hasPendingUpdatesBesidesTimers());
     if (keepRunning) {
         state.frameScheduled = true;
+        state.settlingDate.reset();
         return 0;
     }
     state.frameClock.markPaused();
-    const auto timerDate = state.output->hasWindow() ? state.windowScene->pendingTimerDate() : std::nullopt;
-    return timerDate ? std::max(0.001, *timerDate - monotonicTimeSeconds()) : -1;
+    if (!state.output->hasWindow()) {
+        return -1;
+    }
+    const double now = monotonicTimeSeconds();
+    if (const auto timerDate = state.windowScene->pendingTimerDate()) {
+        return std::max(0.001, *timerDate - now);
+    }
+    // When nothing has moved for a while, what the last animation needed goes back to the system.
+    if (!state.settlingDate) {
+        state.settlingDate = now + 2;
+    }
+    if (now < *state.settlingDate) {
+        return *state.settlingDate - now;
+    }
+    if (std::isfinite(*state.settlingDate)) {
+        state.settlingDate = -std::numeric_limits<double>::infinity();
+        state.renderer->trimIdleResources();
+    }
+    return -1;
 }
 
 void AndroidHost::pointerEvent(
