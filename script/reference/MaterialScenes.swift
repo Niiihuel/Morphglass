@@ -1,0 +1,110 @@
+//
+//  Created by niihuel on 2026/12/26.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+// What glass makes of the color behind it: every size over plain colors, over an edge and over stripes, at rest and under
+// a finger.
+
+import UIKit
+
+extension Driver {
+    // A glass of each size, regular in the two upper rows, clear and tinted in the lower ones.
+    @discardableResult private func glasses(_ page: Page, interactive: Bool = false) -> [UIVisualEffectView] {
+        let places: [(CGRect, UIGlassEffect.Style, UIColor?)] = [
+            (CGRect(x: 20, y: 90, width: 44, height: 44), .regular, nil),
+            (CGRect(x: 90, y: 90, width: 72, height: 72), .regular, nil),
+            (CGRect(x: 190, y: 90, width: 88, height: 88), .regular, nil),
+            (CGRect(x: 300, y: 90, width: 90, height: 104), .regular, nil),
+            (CGRect(x: 20, y: 220, width: 128, height: 128), .regular, nil),
+            (CGRect(x: 175, y: 220, width: 200, height: 200), .regular, nil),
+            (CGRect(x: 20, y: 460, width: 44, height: 44), .clear, nil),
+            (CGRect(x: 90, y: 460, width: 88, height: 88), .clear, nil),
+            (CGRect(x: 200, y: 460, width: 180, height: 180), .clear, nil),
+            (CGRect(x: 20, y: 680, width: 44, height: 44), .regular, .systemBlue),
+            (CGRect(x: 90, y: 680, width: 88, height: 88), .regular, .systemRed),
+            (CGRect(x: 200, y: 680, width: 60, height: 60), .regular, UIColor.systemGreen.withAlphaComponent(0.5)),
+            (CGRect(x: 290, y: 680, width: 88, height: 88), .clear, .systemBlue),
+        ]
+        return places.map { frame, style, tint in
+            let effect = UIGlassEffect(style: style)
+            effect.tintColor = tint
+            effect.isInteractive = interactive
+            let view = UIVisualEffectView(effect: effect)
+            view.frame = frame
+            view.cornerConfiguration = .corners(radius: .fixed(min(frame.width, frame.height) >= 104 ? 34 : min(frame.width, frame.height) / 2))
+            page.view.addSubview(view)
+            return view
+        }
+    }
+
+    func material() async {
+        var colors: [(String, UIColor)] = stride(from: 0, through: 255, by: 32).map { ("\($0)", UIColor(white: CGFloat($0) / 255, alpha: 1)) }
+        colors += [
+            ("255", .white), ("red", UIColor(red: 1, green: 0, blue: 0, alpha: 1)), ("green", UIColor(red: 0, green: 1, blue: 0, alpha: 1)),
+            ("blue", UIColor(red: 0, green: 0, blue: 1, alpha: 1)), ("orange", UIColor(red: 0.8, green: 0.4, blue: 0.2, alpha: 1)),
+            ("teal", UIColor(red: 0.2, green: 0.5, blue: 0.6, alpha: 1)),
+        ]
+        for (name, color) in colors {
+            glasses(await page(color))
+            await pause(0.6)
+            await ask("shot material-" + name)
+        }
+        // The edges of what is behind, through the middle of the glasses.
+        let split = await page(.black)
+        for (x, width) in [(42.0, 38.0), (126, 44), (234, 56), (345, 57)] { stripe(split, CGRect(x: x, y: 60, width: width, height: 140)) }
+        stripe(split, CGRect(x: 84, y: 200, width: 80, height: 170))
+        stripe(split, CGRect(x: 275, y: 200, width: 127, height: 240))
+        for y in stride(from: 450.0, to: 650, by: 40) { stripe(split, CGRect(x: 0, y: y, width: 402, height: 20)) }
+        glasses(split)
+        await pause(0.6)
+        await ask("shot material-edges")
+        for (name, color) in [("black", UIColor.black), ("gray", UIColor(white: 0.5, alpha: 1)), ("white", .white)] {
+            let views = glasses(await page(color), interactive: true)
+            await pause(0.4)
+            for (size, view) in [("small", views[0]), ("large", views[5])] {
+                let finger = Finger(CGPoint(x: view.frame.midX, y: view.frame.midY))
+                await finger.hold(0.8)
+                await ask("shot material-touched-\(name)-\(size)")
+                finger.lift()
+                await pause(0.8)
+            }
+        }
+    }
+
+    private func stripe(_ page: Page, _ frame: CGRect) {
+        let view = UIView(frame: frame)
+        view.backgroundColor = .white
+        page.view.addSubview(view)
+    }
+
+    // When a row of an open menu lights up, and what the glass does under the finger.
+    func menuheld() async {
+        for (name, color) in [("dark", UIColor(white: 0.1, alpha: 1)), ("light", UIColor(white: 0.9, alpha: 1))] {
+            let page = await page(color)
+            let button = UIButton(configuration: .glass())
+            button.setTitle("Menu", for: .normal)
+            button.menu = UIMenu(children: ["Share", "Rename", "Move", "Delete"].map { UIAction(title: $0) { _ in } })
+            button.showsMenuAsPrimaryAction = true
+            page.view.addSubview(button)
+            button.frame = CGRect(x: 60, y: 120, width: 100, height: 44)
+            await pause(0.4)
+            await tap(button)
+            await pause(1)
+            await snap("menuheld-\(name)-rest")
+            guard let share = text("Share"), let move = text("Move") else { print("no menu"); continue }
+            await record("menuheld-\(name)", 0.8) {
+                let finger = Finger(share)
+                await finger.hold(1)
+                await ask("shot menuheld-\(name)-held")
+                await finger.move(to: move, 0.4)
+                await finger.hold(0.4)
+                await ask("shot menuheld-\(name)-moved")
+                await finger.move(to: CGPoint(x: move.x, y: 760), 0.4)
+                finger.lift()
+            }
+            await tap(CGPoint(x: 330, y: 780))
+            await pause(1)
+        }
+    }
+}
