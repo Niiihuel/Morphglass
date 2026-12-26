@@ -137,6 +137,35 @@ void leaveTogether() {
     require(near(f.left(*f.circles[2]), 10, 3), "It stays where its neighbor was");
 }
 
+// What appears comes out of what was there, however far. What leaves goes into what is within reach, or into
+// what its neighbor goes into, and no farther.
+void reaches() {
+    Fixture f;
+    const auto fourth = glass();
+    fourth->setFrame({160, 30, 40, 40});
+    fourth->setCornerRadius(20, true);
+    fourth->setHidden(true);
+    f.container->contentView()->addSubview(fourth);
+    f.circles[1]->setHidden(true);
+    f.advance();
+    const std::vector coming{f.circles[1], f.circles[2], fourth};
+    for (const auto &circle : coming) {
+        circle->setGlassHidden(false, GlassEffectTransition::MatchedGeometry, Animation::linear(1));
+        require(near(f.left(*circle), 10), "It does not come out of the first one");
+    }
+    f.advance(0.1);
+    require(f.shapes().size() == 4 && f.shapes()[0].rect.size.width > 42, "Which does not grow");
+    f.advance(2);
+    for (const auto &circle : coming) {
+        circle->setGlassHidden(true, GlassEffectTransition::MatchedGeometry, Animation::linear(1));
+    }
+    f.advance(0.99);
+    require(near(f.left(*coming[0]), 10, 2) && near(f.left(*coming[1]), 10, 3), "They do not go into it");
+    require(near(f.left(*fourth), 160), "The last one goes too far: " + std::to_string(f.left(*fourth)));
+    f.advance(1);
+    require(f.shapes().size() == 1 && fourth->isHidden(), "They do not go");
+}
+
 // Its content loses its focus little by little from the first time.
 void losesItsFocus() {
     Fixture f;
@@ -153,14 +182,9 @@ void materializes() {
         Fixture f;
         const auto &star = f.circles[2];
         if (far) {
-            // Beyond the spacing there is nothing to come out of.
             star->setFrame({200, 30, 40, 40});
         }
-        star->setGlassHidden(
-            false,
-            far ? GlassEffectTransition::MatchedGeometry : GlassEffectTransition::Materialize,
-            Animation::linear(1)
-        );
+        star->setGlassHidden(false, GlassEffectTransition::Materialize, Animation::linear(1));
         const double place = far ? 200 : 110;
         f.advance(0.5);
         require(near(f.left(*star), place), "It moves");
@@ -170,7 +194,12 @@ void materializes() {
         require(alpha > 0.3 && alpha < 0.7, "Its content does not fade");
         f.advance(1);
         require(f.shapes().size() == 3, "Its glass does not end in the container");
-        star->setGlassHidden(true, GlassEffectTransition::Materialize, Animation::linear(1));
+        // Beyond the spacing there is nothing to go into.
+        star->setGlassHidden(
+            true,
+            far ? GlassEffectTransition::MatchedGeometry : GlassEffectTransition::Materialize,
+            Animation::linear(1)
+        );
         f.advance(0.5);
         require(near(f.left(*star), place) && f.shapes().size() == 2, "It does not go alone");
         f.advance(1);
@@ -274,6 +303,7 @@ int main() {
         outOfTheNearest();
         growsOutOfIt();
         leaveTogether();
+        reaches();
         losesItsFocus();
         materializes();
         leavesWithItsContent();

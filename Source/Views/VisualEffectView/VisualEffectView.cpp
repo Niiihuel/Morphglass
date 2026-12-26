@@ -26,6 +26,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -82,6 +83,11 @@ class AppearanceInteraction final : public Interaction {
     ipr::Point scale_{1, 1};
     std::optional<double> timestamp_;
 };
+
+ipr::Rect frameOf(const detail::placed::Geometry &geometry) {
+    const auto &[center, size] = geometry;
+    return {center.x - size.width / 2, center.y - size.height / 2, size.width, size.height};
+}
 
 // Hosts the backdrop layer without intercepting hit testing or adapting to materials.
 class BackdropHostView final : public View {
@@ -602,7 +608,7 @@ struct VisualEffectView::Storage {
     std::optional<std::string> glassUnionIdentifier;
     uint64_t glassTurn = 0;
     std::optional<detail::placed::Geometry> glassRest;
-    // The glass into which this one goes while it leaves.
+    // The glass into which this one goes while it leaves, or out of which it comes.
     std::weak_ptr<VisualEffectView> glassGoal;
     std::shared_ptr<VisualEffect> withheldGlass;
     std::shared_ptr<ipr::BlurFilter> contentBlur;
@@ -714,40 +720,65 @@ void VisualEffectView::setGlassUnionIdentifier(std::optional<std::string> identi
     }
 }
 
-std::shared_ptr<VisualEffectView> VisualEffectView::glassNear(ipr::Rect frame) const {
+std::shared_ptr<VisualEffectView> VisualEffectView::glassNear(ipr::Rect frame, bool appears) const {
     using namespace detail::placed;
     const auto *container = ancestorGlassContainerView();
     const auto *glass = dynamic_cast<const GlassEffect *>(storage_->effect.get());
     if (!container || !glass) {
         return nullptr;
     }
-    double nearest = dynamic_cast<const GlassContainerEffect &>(*container->storage_->effect).spacing();
+    // Where it is when nothing comes or goes.
+    const auto place = [this](const VisualEffectView &view) {
+        const auto geometry = converted(view.storage_->glassRest.value_or(finalGeometry(view)), view, *this);
+        return geometry ? std::optional(frameOf(*geometry)) : std::nullopt;
+    };
+    const auto distance = [](const ipr::Rect &a, const ipr::Rect &b) {
+        return detail::glass::geometryResult(a, b, 0).distance;
+    };
+    const double reach = dynamic_cast<const GlassContainerEffect &>(*container->storage_->effect).spacing();
+    double nearest = std::numeric_limits<double>::infinity();
+    double nearestOfAll = nearest;
     std::shared_ptr<VisualEffectView> result;
+    std::shared_ptr<VisualEffectView> any;
     for (const auto &entry : container->storage_->trackedDescendants) {
         const auto view = entry.lock();
         const auto *other = view ? dynamic_cast<const GlassEffect *>(view->storage_->effect.get()) : nullptr;
         // The glass of others is drawn apart from this one's.
-        // What is on its way into another one leads there.
-        const auto end = view && view->isLeaving() ? view->storage_->glassGoal.lock() : view;
-        if (!other || !end || view.get() == this || view->isHidden() || other->style() != glass->style() ||
+        if (!other || view.get() == this || view->isHidden() || other->style() != glass->style() ||
             other->tintColor() != glass->tintColor()) {
             continue;
         }
-        const auto geometry = converted(finalGeometry(*view), *view, *this);
-        if (!geometry) {
+        const auto here = place(*view);
+        if (!here) {
             continue;
         }
-        const auto [center, size] = *geometry;
-        const double x = std::abs(center.x - (frame.origin.x + frame.size.width / 2)) -
-                         (size.width + frame.size.width) / 2;
-        const double y = std::abs(center.y - (frame.origin.y + frame.size.height / 2)) -
-                         (size.height + frame.size.height) / 2;
-        if (const double distance = std::hypot(std::max(0.0, x), std::max(0.0, y)); distance <= nearest) {
-            nearest = distance;
-            result = end;
+        const double away = distance(*here, frame);
+        const auto goal = view->storage_->glassGoal.lock();
+        if (!goal || goal->isHidden() || goal->isLeaving()) {
+            if (view->isLeaving()) {
+                continue;
+            }
+            if (away < nearestOfAll) {
+                nearestOfAll = away;
+                any = view;
+            }
+            if (away <= reach && away < nearest) {
+                nearest = away;
+                result = view;
+            }
+            continue;
+        }
+        // What is on its way into another one leads there, and so does what comes out of it.
+        const auto there = place(*goal);
+        if (away <= reach && away < nearest && there && distance(*here, *there) <= reach) {
+            nearest = away;
+            result = goal;
         }
     }
-    return result;
+    // What goes away does it alone when nothing is within reach, but what appears always comes out of
+    // something. shortcut: iOS holds what is out of reach back for a quarter of a second when more glass
+    // appears nearer; do it when rows of four or more look hurried.
+    return result || !appears ? result : any;
 }
 
 std::vector<std::shared_ptr<VisualEffectView>>
@@ -815,10 +846,6 @@ void VisualEffectView::appear(bool matched) {
 
 void VisualEffectView::pulseGlass(const VisualEffectView &source, ipr::Rect other, bool blurs) {
     using namespace detail::placed;
-    const auto rect = [](const Geometry &geometry) {
-        const auto [center, size] = geometry;
-        return ipr::Rect{center.x - size.width / 2, center.y - size.height / 2, size.width, size.height};
-    };
     // Of all the glass that there will be, whose nearest side stays where it is.
     std::optional<ipr::Rect> all;
     for (const auto &entry : ancestorGlassContainerView()->storage_->trackedDescendants) {
@@ -827,10 +854,10 @@ void VisualEffectView::pulseGlass(const VisualEffectView &source, ipr::Rect othe
             continue;
         }
         if (const auto geometry = converted(finalGeometry(*view), *view, source)) {
-            all = ipr::rendering::united(all, rect(*geometry));
+            all = ipr::rendering::united(all, frameOf(*geometry));
         }
     }
-    auto place = rect(finalGeometry(source));
+    auto place = frameOf(finalGeometry(source));
     const bool blurred = blurs && detail::glass::blursContent(place, other);
     if (all) {
         place.origin.x -= all->origin.x;
@@ -860,14 +887,6 @@ void VisualEffectView::setGlassHidden(
     const auto turn = ++s.glassTurn;
     const auto content = contentView();
     const bool fades = transition != GlassEffectTransition::Identity;
-    const auto frameOf = [](const Geometry &geometry) {
-        return ipr::Rect{
-            geometry.center.x - geometry.size.width / 2,
-            geometry.center.y - geometry.size.height / 2,
-            geometry.size.width,
-            geometry.size.height
-        };
-    };
     const auto focus = [&](bool sharp) {
         content->setAlpha(sharp ? 1 : 0);
         setAnimatableData({sharp ? 0 : contentTransitionBlurRadius});
@@ -903,7 +922,7 @@ void VisualEffectView::setGlassHidden(
         });
         const auto end = finalGeometry(*this);
         const auto source = !returns && transition == GlassEffectTransition::MatchedGeometry
-                                ? glassNear(frameOf(end))
+                                ? glassNear(frameOf(end), true)
                                 : nullptr;
         if (!returns) {
             const auto start = source ? converted(shownGeometry(*source), *source, *this) : std::nullopt;
@@ -928,9 +947,17 @@ void VisualEffectView::setGlassHidden(
                     setEffect(glass);
                 }
             },
-            std::move(completion)
+            [weak = std::weak_ptr(self), turn, completion = std::move(completion)](bool finished) {
+                if (const auto view = weak.lock(); view && view->storage_->glassTurn == turn) {
+                    view->storage_->glassGoal.reset();
+                }
+                if (completion) {
+                    completion(finished);
+                }
+            }
         );
         if (source) {
+            s.glassGoal = source;
             source->pulseGlass(*source, frameOf(end), true);
             pulseGlass(*source, frameOf(end), false);
         }
@@ -943,10 +970,10 @@ void VisualEffectView::setGlassHidden(
     setLeaving(true);
     for (const auto &follower : followers) {
         const auto &place = follower->storage_->glassRest;
-        follower->storage_->glassGoal = place ? follower->glassNear(frameOf(*place)) : nullptr;
+        follower->storage_->glassGoal = place ? follower->glassNear(frameOf(*place), false) : nullptr;
     }
     const auto target =
-        transition == GlassEffectTransition::MatchedGeometry ? glassNear(frameOf(rest)) : nullptr;
+        transition == GlassEffectTransition::MatchedGeometry ? glassNear(frameOf(rest), false) : nullptr;
     for (const auto &follower : followers) {
         if (follower->storage_->glassGoal.expired()) {
             follower->storage_->glassGoal = target;

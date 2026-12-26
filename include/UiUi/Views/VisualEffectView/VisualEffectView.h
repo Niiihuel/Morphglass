@@ -111,8 +111,9 @@ class VisualEffectView : public View {
     void animatableDataDidChange() override;
 
     private:
-    // The glass nearest to a frame of this view's superview, within the container's spacing.
-    std::shared_ptr<VisualEffectView> glassNear(ipr::Rect frame) const;
+    // The glass out of which this one comes, or into which it goes, when its place is a frame of its
+    // superview.
+    std::shared_ptr<VisualEffectView> glassNear(ipr::Rect frame, bool appears) const;
     // The container's glass that is on its way into `goal`, or into any other. A goal is always one that
     // stays.
     std::vector<std::shared_ptr<VisualEffectView>> glassLeavingInto(const VisualEffectView *goal) const;
