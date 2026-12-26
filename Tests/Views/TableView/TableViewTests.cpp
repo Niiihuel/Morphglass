@@ -88,6 +88,13 @@ struct Fruits final : TableViewController {
         return indexPath.section == 0;
     }
 
+    std::optional<SwipeActionsConfiguration>
+    leadingSwipeActionsConfigurationForRowAtIndexPath(TableView &, const IndexPath &) override {
+        return SwipeActionsConfiguration{{std::make_shared<ContextualAction>(
+            ContextualActionStyle::Normal, "Pin", [](auto &, auto &, auto done) { done(true); }
+        )}};
+    }
+
     void commitEditingStyle(
         TableView &table, TableViewCellEditingStyle committed, const IndexPath &indexPath
     ) override {
@@ -306,8 +313,13 @@ void swipesAndGoesBack() {
     table->setEditing(false, true);
     stage.advance(0.05);
     require(cell->center().x > open && cell->center().x < rest - 5, "Leaving editing slides it back");
-    stage.advance(1.5);
-    require(near(cell->center().x, rest, 1) && !cell->configurationState().isSwiped, "To its place");
+    stage.advance(0.9);
+    require(near(cell->center().x, rest, 0.5) && !cell->configurationState().isSwiped, "To its place");
+    stage.drag(stage.at(0, 0, 80), stage.at(0, 0, 180));
+    stage.advance(1);
+    require(
+        cell->configurationState().isSwiped && cell->center().x > rest + 40, "The other way, the leading ones"
+    );
 }
 
 void swipesToDelete() {

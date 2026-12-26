@@ -896,17 +896,17 @@ void CollectionView::layoutSubviews() {
         }
     }
     const auto lifetime = shared_from_this();
+    // Update pending cell configurations before layout so highlight or selection styling changes, and the
+    // sizes they ask for, take effect in the same layout pass.
+    subviewManager_->visibleViews().enumerate(
+        [](CollectionElementCategory category, const std::string &, const IndexPath &, const auto &view) {
+            if (category == CollectionElementCategory::Cell) {
+                std::static_pointer_cast<CollectionViewCell>(view)->updateConfigurationIfNeeded();
+            }
+        }
+    );
     performingLayout_ = true;
     try {
-        // Update pending cell configurations before layout so highlight or selection styling changes
-        // take effect in the same layout pass.
-        subviewManager_->visibleViews().enumerate(
-            [](CollectionElementCategory category, const std::string &, const IndexPath &, const auto &view) {
-                if (category == CollectionElementCategory::Cell) {
-                    std::static_pointer_cast<CollectionViewCell>(view)->updateConfigurationIfNeeded();
-                }
-            }
-        );
         reloadDataIfNeeded();
         collectionViewData_->validateLayoutInRect(visibleBounds());
         if (scheduledUpdateVisibleCells_ && reloadingSuspendedCount_ == 0) {

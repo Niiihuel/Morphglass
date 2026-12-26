@@ -49,7 +49,7 @@ std::optional<Symbol> symbol(Kind kind) {
             return Symbol{
                 "line.3.horizontal",
                 ImageSymbolWeight::Regular,
-                ImageSymbolScale::Medium,
+                ImageSymbolScale::Large,
                 Color::tertiaryLabel()
             };
         case Kind::Multiselect:
@@ -58,7 +58,10 @@ std::optional<Symbol> symbol(Kind kind) {
             };
         case Kind::OutlineDisclosure:
             return Symbol{
-                "chevron.forward", ImageSymbolWeight::Semibold, ImageSymbolScale::Small, Color::tintColor()
+                "chevron.forward",
+                ImageSymbolWeight::Semibold,
+                ImageSymbolScale::Small,
+                Color::secondaryLabel()
             };
         case Kind::PopUpMenu:
             return Symbol{
@@ -138,10 +141,6 @@ void AccessoryView::updateImage() {
     if (selected_ && accessory_.kind() == Kind::Multiselect) {
         system->name = "checkmark.circle.fill";
         system->color = Color::tintColor();
-    }
-    if (accessory_.kind() == Kind::OutlineDisclosure &&
-        traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac) {
-        system->color = Color::secondaryLabel();
     }
     const double size = Font::preferredFont(FontTextStyle::Body, traitCollection()).pointSize();
     // A forward chevron is directional: right-to-left layouts select the backward chevron glyph.

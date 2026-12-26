@@ -598,6 +598,7 @@ if(UIUI_BUILD_TESTS)
     uiui_add_component_test(AsyncImageView Views/AsyncImageView/AsyncImageViewTests.cpp)
     uiui_add_component_test(Form Views/Form/FormTests.cpp)
     uiui_add_component_test(Interaction Interactions/InteractionTests.cpp)
+    uiui_add_component_test(CollectionViewList Views/CollectionViewList/CollectionViewListTests.cpp)
     uiui_add_component_test(OutlineView Views/OutlineView/OutlineViewTests.cpp)
     uiui_add_component_test(SegmentedControl Views/SegmentedControl/SegmentedControlTests.cpp)
     uiui_add_component_test(Table Views/Table/TableTests.cpp)
@@ -770,7 +771,7 @@ if(UIUI_BUILD_TESTS)
             NavigationTitleControl FindInteraction FocusSystem BarButtonItemGroup GridView
             ZoomTransition TipView TextFormattingViewController Checkbox ScrollEdgeEffect RightToLeft ContentUnavailable
             PopoverPresentation SplitViewController ButtonMenu ButtonConfiguration TintAdjustment TabBar SearchBar
-            TextField
+            TextField CollectionViewList
         )
             set_tests_properties(UiUi${name}Tests PROPERTIES DISABLED TRUE)
         endforeach()

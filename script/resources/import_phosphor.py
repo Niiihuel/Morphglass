@@ -40,6 +40,7 @@ CHEVRONS = {
     "up": [((46, 171), (128, 85), (210, 171))],
     "up.down": [((67, 100), (128, 38), (189, 100)), ((67, 156), (128, 218), (189, 156))],
 }
+LINES = [((31.5, y), (224.5, y), 0.9) for y in (82, 128, 174)]
 XMARK = [((54, 54), (202, 202)), ((54, 202), (202, 54))]
 # A ring, by its center and radius, and a handle that is heavier than it.
 MAGNIFIER = [((110, 110), 72.4), ((161, 161), (214, 214), 1.5)]
@@ -83,7 +84,7 @@ SYMBOLS = {
     "increase.indent": ("text-indent", False, 1),
     "info.circle": ("info", False, 1),
     "keyboard": ("keyboard", False, 1),
-    "line.3.horizontal": ("list", False, 1),
+    "line.3.horizontal": (LINES, False, 1),
     "list.number": ("list-numbers", False, 1.04),
     "list.dash": ("list-dashes", False, 1.04),
     "location.fill": ("navigation-arrow", True, 1),

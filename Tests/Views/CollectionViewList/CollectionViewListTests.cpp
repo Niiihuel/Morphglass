@@ -1,0 +1,112 @@
+//
+//  Created by niihuel on 2026/12/26.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Source/Views/CollectionViewList/Internal/ListSeparatorView.h"
+#include "Tests/Support/ComponentScene.h"
+#include "UiUi/Views/CollectionView/CollectionView.h"
+#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
+#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "UiUi/Views/Label/Label.h"
+#include <iostream>
+
+using namespace uiui;
+using namespace uiui::testing;
+
+namespace {
+using Appearance = CollectionLayoutListAppearance;
+
+struct Rows final : CollectionViewDataSource {
+    size_t numberOfItemsInSection(CollectionView &, size_t) override {
+        return 3;
+    }
+
+    std::shared_ptr<CollectionViewCell>
+    cellForItemAtIndexPath(CollectionView &view, const IndexPath &indexPath) override {
+        const auto cell =
+            std::static_pointer_cast<CollectionViewListCell>(view.dequeueReusableCell("cell", indexPath));
+        auto content = ListContentConfiguration::cell();
+        content.text = "Row " + std::to_string(indexPath.item);
+        cell->setContentConfiguration(std::make_shared<ListContentConfiguration>(content));
+        cell->setAccessories({CellAccessory::deletion(), CellAccessory::reorder()});
+        return cell;
+    }
+};
+
+struct Stage : ComponentScene {
+    std::shared_ptr<Rows> rows = std::make_shared<Rows>();
+    std::shared_ptr<CollectionView> list;
+
+    explicit Stage(Appearance appearance) : ComponentScene({400, 800}) {
+        list = std::make_shared<CollectionView>(std::make_shared<CollectionViewCompositionalLayout>(
+            [appearance](size_t, const CollectionLayoutEnvironment &environment) {
+                return CollectionLayoutSection::list(
+                    CollectionLayoutListConfiguration(appearance), environment
+                );
+            }
+        ));
+        list->registerCellClass<CollectionViewListCell>("cell");
+        list->setDataSource(rows);
+        root->view()->addSubview(list);
+        list->setFrame({0, 0, 400, 800});
+        advance(0.1);
+    }
+
+    double leading(const std::shared_ptr<View> &view) const {
+        return view->superview()->convertPointToView(view->center(), window)->x -
+               view->bounds().size.width / 2;
+    }
+
+    std::shared_ptr<View> find(const std::function<bool(const View &)> &matches) const {
+        std::vector<std::shared_ptr<View>> pending{list};
+        for (size_t index = 0; index < pending.size(); ++index) {
+            if (matches(*pending[index])) {
+                return pending[index];
+            }
+            for (const auto &child : pending[index]->subviews()) {
+                pending.push_back(child);
+            }
+        }
+        require(false, "The view is in the list");
+        return nullptr;
+    }
+
+    double text() const {
+        return leading(find([](const View &view) {
+            const auto *label = dynamic_cast<const Label *>(&view);
+            return label && label->text() == "Row 0";
+        }));
+    }
+
+    // Of the line below the first row.
+    double separator() const {
+        return leading(find([](const View &view) {
+            return dynamic_cast<const detail::list::ListSeparatorView *>(&view) && view.alpha() > 0 &&
+                   !view.isHidden();
+        }));
+    }
+};
+
+void separatorsFollowTheText() {
+    Stage stage(Appearance::InsetGrouped);
+    const double rest = stage.text();
+    require(near(stage.separator(), rest, 0.5), "They start at the text");
+    View::animate(0.3, [&] { stage.list->setEditing(true); });
+    stage.advance(1);
+    require(stage.text() > rest + 30, "The minus takes its room");
+    require(near(stage.separator(), stage.text(), 0.5), "The separators too");
+    stage.list->setEditing(false);
+    stage.advance(1);
+    require(near(stage.text(), rest) && near(stage.separator(), rest, 0.5), "And back");
+}
+} // namespace
+
+int main() {
+    try {
+        separatorsFollowTheText();
+    } catch (const std::exception &error) {
+        std::cerr << "FAILED: " << error.what() << '\n';
+        return 1;
+    }
+}

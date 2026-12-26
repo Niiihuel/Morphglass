@@ -38,7 +38,7 @@ void SwipeActionButtonView::configure(const ContextualAction &action) {
     configuration_.style = ButtonConfiguration::Style::Filled;
     configuration_.foregroundColor = Color::white();
     configuration_.backgroundColor = action.backgroundColor.value_or(
-        action.style() == ContextualActionStyle::Destructive ? Color::systemRed() : Color::systemGray()
+        action.style() == ContextualActionStyle::Destructive ? Color::systemRed() : Color::systemGray3()
     );
     configuration_.imagePadding = 4;
     button_ = std::make_shared<Button>();

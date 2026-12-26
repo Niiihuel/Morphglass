@@ -141,6 +141,8 @@ void CollectionViewListCell::updateConfiguration(const CellConfigurationState &s
             slot.view->setAlpha(slot.displayed ? 1 : 0);
         }
         setNeedsLayout();
+        // The separators start at the text, which the controls push, and it may need more lines.
+        subviewIntrinsicContentSizeDidChange(*this);
     }
     for (const auto &slot : slots_) {
         slot.view->setSelected(state.isSelected);

@@ -98,7 +98,9 @@ bool SwipeActionController::shouldBegin() {
         return false;
     }
     candidate_ = candidate;
-    if (candidate == cell()) {
+    // The end of a row's return is too slow to see: a swipe there is another one.
+    if (candidate == cell() && std::abs(offset_.value()) > 0.5) {
+        incoming_.reset();
         return true;
     }
     const bool right = velocity.x > 0;
@@ -118,7 +120,7 @@ void SwipeActionController::handlePan() {
     const auto state = pan_->state();
     const auto velocity = pan_->velocity().x;
     if (state == GestureState::Began) {
-        if (auto candidate = candidate_.lock(); candidate && candidate != cell() && incoming_) {
+        if (auto candidate = candidate_.lock(); candidate && incoming_) {
             auto configuration = std::move(*incoming_);
             reset();
             direction_ = velocity < 0 ? -1 : 1;
