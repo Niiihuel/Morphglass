@@ -124,6 +124,7 @@ enum class GalleryComponent : size_t {
     GlassTransitions,
     TextLoupe,
     FontPicker,
+    Sheet,
     Count
 };
 
