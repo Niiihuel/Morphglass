@@ -136,4 +136,34 @@ extension Driver {
             finger.lift()
         }
     }
+
+    // Selections of several lines, and the caret of several sizes.
+    func selections() async {
+        let words = "The quick brown fox jumps over the lazy dog, and the dog does not mind the fox at all.\nShort.\n\nThe last paragraph goes on for two lines as well, more or less."
+        for size in [12.0, 17, 28, 40] {
+            let page = await page()
+            let view = page.place(UITextView(), 300, width: 361, height: 420)
+            view.font = .systemFont(ofSize: size)
+            view.text = words
+            let field = page.place(UITextField(), 120, width: 361, height: 60)
+            field.borderStyle = .roundedRect
+            field.font = .systemFont(ofSize: size)
+            field.text = "Some words"
+            field.becomeFirstResponder()
+            await pause(0.8)
+            await snap("selections-\(Int(size))-field")
+            field.selectedTextRange = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument)
+            await pause(0.5)
+            await snap("selections-\(Int(size))-field-all")
+            view.becomeFirstResponder()
+            view.selectedRange = NSRange(location: 4, length: 0)
+            await pause(0.8)
+            await snap("selections-\(Int(size))-caret")
+            for (name, range) in [("two", NSRange(location: 4, length: 60)), ("breaks", NSRange(location: 70, length: 40)), ("break", NSRange(location: 80, length: 7))] {
+                view.selectedRange = range
+                await pause(0.5)
+                await snap("selections-\(Int(size))-" + name)
+            }
+        }
+    }
 }
