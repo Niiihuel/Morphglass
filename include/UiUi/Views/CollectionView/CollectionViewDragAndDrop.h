@@ -130,6 +130,12 @@ class CollectionViewDropDelegate {
         const std::optional<IndexPath> &destinationIndexPath
     ) = 0;
 
+    // On the desktop, what is seen of an item once it has been over the view for a moment, such as the cell
+    // that it would be. It needs a size; without a background it casts no shadow. Null leaves it as it is.
+    virtual std::shared_ptr<View> viewForDraggedItem(CollectionView &, const DragItem &) {
+        return nullptr;
+    }
+
     virtual void performDrop(CollectionView &collectionView, CollectionViewDropCoordinator &coordinator) = 0;
 
     virtual void dropSessionDidEnter(CollectionView &, const DragSession &) {}

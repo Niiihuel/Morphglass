@@ -18,6 +18,9 @@ Color disabledColorForColor(const Color &color);
 // none on a glass, which shows instead.
 Color surfaceColor(bool grouped = false);
 
+// What the Mac marks the place of a drop with: its selectedContentBackgroundColor, measured on macOS 27.
+Color selectedContentColor();
+
 // The disabled color derived from the default systemBlue tint across appearances.
 Color disabledColor();
 } // namespace uiui::detail

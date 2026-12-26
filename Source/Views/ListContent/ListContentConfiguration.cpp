@@ -157,7 +157,9 @@ std::shared_ptr<View> ListContentConfiguration::makeContentView() const {
 }
 
 std::shared_ptr<const ContentConfiguration>
-ListContentConfiguration::updated(const CellConfigurationState &) const {
-    return std::make_shared<ListContentConfiguration>(*this);
+ListContentConfiguration::updated(const CellConfigurationState &state) const {
+    auto result = std::make_shared<ListContentConfiguration>(*this);
+    result->isEmphasized = state.isDesktopDropTarget();
+    return result;
 }
 } // namespace uiui

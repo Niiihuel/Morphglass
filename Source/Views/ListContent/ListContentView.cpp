@@ -36,11 +36,12 @@ void applyText(
     const std::shared_ptr<Label> &label,
     const std::optional<std::string> &text,
     const std::optional<AttributedString> &attributedText,
-    const ListContentTextProperties &properties
+    const ListContentTextProperties &properties,
+    bool emphasized
 ) {
     label->setFont(properties.font);
     label->setAdjustsFontForContentSizeCategory(true);
-    label->setTextColor(properties.color);
+    label->setTextColor(emphasized ? Color::white() : properties.color);
     label->setTextAlignment(properties.alignment);
     label->setLineBreakMode(properties.lineBreakMode);
     label->setNumberOfLines(properties.numberOfLines);
@@ -64,12 +65,19 @@ void ListContentView::applyConfiguration() {
         addSubview(textLabel_);
         addSubview(secondaryTextLabel_);
     }
-    applyText(textLabel_, configuration_.text, configuration_.attributedText, configuration_.textProperties);
+    applyText(
+        textLabel_,
+        configuration_.text,
+        configuration_.attributedText,
+        configuration_.textProperties,
+        configuration_.isEmphasized
+    );
     applyText(
         secondaryTextLabel_,
         configuration_.secondaryText,
         configuration_.secondaryAttributedText,
-        configuration_.secondaryTextProperties
+        configuration_.secondaryTextProperties,
+        configuration_.isEmphasized
     );
     auto image = configuration_.image;
     if (image && image->isSymbolImage()) {
@@ -85,7 +93,10 @@ void ListContentView::applyConfiguration() {
         image = image->applyingSymbolConfiguration(symbol);
     }
     imageView_->setImage(image);
-    imageView_->setTintColor(configuration_.imageProperties.tintColor.value_or(Color::tintColor()));
+    imageView_->setTintColor(
+        configuration_.isEmphasized ? Color::white()
+                                    : configuration_.imageProperties.tintColor.value_or(Color::tintColor())
+    );
     imageView_->layer()->setCornerRadius(configuration_.imageProperties.cornerRadius);
     imageView_->setClipsToBounds(configuration_.imageProperties.cornerRadius > 0);
     imageView_->setHidden(!image);

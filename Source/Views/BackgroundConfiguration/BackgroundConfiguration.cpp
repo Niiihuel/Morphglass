@@ -47,19 +47,18 @@ BackgroundConfiguration BackgroundConfiguration::updated(const CellConfiguration
     auto result = *this;
     const bool emphasized =
         state.isHighlighted || state.isSelected || state.cellDropState == CellDropState::Targeted;
+    const auto strong = state.isDesktopDropTarget() ? detail::selectedContentColor() : Color::systemGray4();
     switch (style_) {
         case Style::Custom:
             break;
         case Style::ListPlainCell:
-            result.backgroundColor = state.isSwiped
-                                         ? Color::systemGray5()
-                                         : (emphasized ? Color::systemGray4() : detail::surfaceColor());
+            result.backgroundColor =
+                state.isSwiped ? Color::systemGray5() : (emphasized ? strong : detail::surfaceColor());
             break;
         case Style::ListGroupedCell:
-            result.backgroundColor =
-                state.isSwiped
-                    ? Color::systemGray5()
-                    : (emphasized ? Color::systemGray4() : Color::secondarySystemGroupedBackground());
+            result.backgroundColor = state.isSwiped
+                                         ? Color::systemGray5()
+                                         : (emphasized ? strong : Color::secondarySystemGroupedBackground());
             break;
         case Style::ListPlainHeaderFooter:
             result.backgroundColor = Color::systemBackground();
@@ -72,7 +71,9 @@ BackgroundConfiguration BackgroundConfiguration::updated(const CellConfiguration
         case Style::ListAccompaniedSidebarCell:
             // A selected sidebar row fills with quaternarySystemFill in a 26-point rounded shape,
             // capped at half the row's height.
-            result.backgroundColor = emphasized ? Color::quaternarySystemFill() : Color::clear();
+            result.backgroundColor = state.isDesktopDropTarget() ? strong
+                                     : emphasized                ? Color::quaternarySystemFill()
+                                                                 : Color::clear();
             result.cornerRadius = 26;
             break;
     }

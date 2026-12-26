@@ -26,6 +26,12 @@ struct CellConfigurationState {
     CellDragState cellDragState = CellDragState::None;
     CellDropState cellDropState = CellDropState::None;
 
+    // The desktop fills the item that would take a drop with a strong color, with white on it.
+    bool isDesktopDropTarget() const {
+        return cellDropState == CellDropState::Targeted &&
+               traitCollection.userInterfaceIdiom == UserInterfaceIdiom::Mac;
+    }
+
     bool operator==(const CellConfigurationState &) const = default;
 };
 

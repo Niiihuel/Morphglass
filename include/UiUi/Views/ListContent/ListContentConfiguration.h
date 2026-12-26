@@ -96,6 +96,8 @@ class ListContentConfiguration final : public ContentConfiguration {
     double textToSecondaryTextVerticalPadding = 4;
     double textToSecondaryTextHorizontalPadding = 8;
     bool prefersSideBySideTextAndSecondaryText = false;
+    // Everything in white, on a strong color. `updated` sets it.
+    bool isEmphasized = false;
 
     // Whether the content enforces a minimum list-row height (enabled for cell styles).
     bool enforcesMinimumHeight() const {

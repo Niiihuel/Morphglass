@@ -63,6 +63,14 @@ Color surfaceColor(bool grouped) {
     return grouped ? groupedColor : plainColor;
 }
 
+Color selectedContentColor() {
+    static const Color color = Color::dynamic([](const TraitCollection &traits) {
+        return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? Color(0, 89 / 255.f, 209 / 255.f)
+                                                                     : Color(0, 100 / 255.f, 225 / 255.f);
+    });
+    return color;
+}
+
 Color disabledColor() {
     static const Color color = disabledColorForColor(Color::tintColor());
     return color;

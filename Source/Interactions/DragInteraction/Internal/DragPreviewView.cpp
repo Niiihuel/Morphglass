@@ -28,6 +28,12 @@ constexpr double badgeSize = 26;
 constexpr size_t pileSize = 3;
 constexpr double pileOffset = 5;
 constexpr double pileAngle = 4 * std::numbers::pi / 180;
+constexpr double desktopAlpha = 0.9;
+constexpr double desktopShadowRadius = 8.5;
+constexpr double desktopShadowOffset = 3;
+constexpr double desktopReturnDuration = 0.3;
+constexpr double changeDelay = 0.5;
+constexpr double changeDuration = 0.28;
 
 ipr::Transform3D scaled(double scale, double angle = 0) {
     ipr::Transform3D transform;
@@ -73,6 +79,7 @@ std::shared_ptr<DragPreviewView> DragPreviewView::create(
     view->layer()->setName("DragPreview");
     view->setUserInteractionEnabled(false);
     view->start_ = location;
+    view->desktop_ = window->traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
     View::performWithoutAnimation([&] {
         view->setFrame(window->bounds());
         window->addSubview(view);
@@ -91,18 +98,21 @@ void DragPreviewView::add(const TargetedPreview &preview) {
         return;
     }
     Item item{.source = source, .preview = preview};
-    item.liftedScale = 1 + std::min(0.1, liftGrowth / std::max(size.width, size.height));
+    const auto &shadowPath = preview.parameters().shadowPath;
+    const bool castsShadow = !shadowPath || !shadowPath->empty();
+    if (desktop_) {
+        item.liftedAlpha = castsShadow ? desktopAlpha : 1;
+    } else {
+        item.liftedScale = 1 + std::min(0.1, liftGrowth / std::max(size.width, size.height));
+    }
+    item.center = *center;
     item.platter = std::make_shared<View>();
     item.platter->setBounds({0, 0, size.width, size.height});
     item.platter->setCenter(*center);
-    item.shadow = std::make_shared<View>();
-    item.shadow->setFrame({0, 0, size.width, size.height});
+    item.shadow = makeShadow(size);
     item.shadow->setAlpha(0);
-    item.shadow->layer()->setShadowColor({0, 0, 0, 1});
-    item.shadow->layer()->setShadowRadius(shadowRadius);
-    item.shadow->layer()->setShadowOffset({0, shadowRadius / 2});
-    item.shadow->layer()->setShadowOpacity(shadowOpacity);
-    const double radius = preview.parameters().liftedCornerRadius;
+    item.shadow->setHidden(!castsShadow);
+    const double radius = desktop_ ? 0 : preview.parameters().liftedCornerRadius;
     item.content = RoundedView::create(size, 0);
     const auto &visible = preview.parameters().visiblePath;
     if (visible) {
@@ -115,7 +125,8 @@ void DragPreviewView::add(const TargetedPreview &preview) {
             radius > 0 ? ipr::CornerRadii{radius, radius, radius, radius} : source->layer()->cornerRadii()
         );
     }
-    item.platter->addSubview(item.shadow);
+    // With the content, which is not clipped on the desktop, goes its shadow when something else is seen.
+    (desktop_ ? std::static_pointer_cast<View>(item.content) : item.platter)->addSubview(item.shadow);
     if (const auto &color = preview.parameters().backgroundColor) {
         std::shared_ptr<View> background;
         if (visible) {
@@ -147,6 +158,16 @@ void DragPreviewView::add(const TargetedPreview &preview) {
     items_.push_back(std::move(item));
 }
 
+std::shared_ptr<View> DragPreviewView::makeShadow(ipr::Size size) const {
+    auto shadow = std::make_shared<View>();
+    shadow->setFrame({0, 0, size.width, size.height});
+    shadow->layer()->setShadowColor({0, 0, 0, 1});
+    shadow->layer()->setShadowRadius(desktop_ ? desktopShadowRadius : shadowRadius);
+    shadow->layer()->setShadowOffset({0, desktop_ ? desktopShadowOffset : shadowRadius / 2});
+    shadow->layer()->setShadowOpacity(shadowOpacity);
+    return shadow;
+}
+
 std::optional<ipr::Point> DragPreviewView::centerOf(const PreviewTarget &target) const {
     const auto container = target.container.lock();
     const auto owner = superview();
@@ -157,13 +178,19 @@ std::optional<ipr::Point> DragPreviewView::centerOf(const PreviewTarget &target)
 }
 
 void DragPreviewView::lift() {
-    View::animateSpring(liftDuration, liftBounce, 0, 0, {}, [this] {
+    const auto changes = [this] {
         for (const auto &item : items_) {
             item.platter->setTransform(scaled(item.liftedScale));
+            item.platter->setAlpha(item.liftedAlpha);
             item.shadow->setAlpha(1);
-            item.content->setRadius(item.preview.parameters().liftedCornerRadius);
+            item.content->setRadius(desktop_ ? 0 : item.preview.parameters().liftedCornerRadius);
         }
-    });
+    };
+    if (desktop_) {
+        View::performWithoutAnimation(changes);
+    } else {
+        View::animateSpring(liftDuration, liftBounce, 0, 0, {}, changes);
+    }
 }
 
 void DragPreviewView::gather() {
@@ -183,7 +210,7 @@ void DragPreviewView::gather() {
             const double depth = static_cast<double>(std::min(index, pileSize - 1));
             item.platter->setCenter({center.x + side * pileOffset * depth, center.y + pileOffset * depth});
             item.platter->setTransform(scaled(item.liftedScale, side * pileAngle));
-            item.platter->setAlpha(index < pileSize ? 1 : 0);
+            item.platter->setAlpha(index < pileSize ? item.liftedAlpha : 0);
         }
     });
 }
@@ -193,6 +220,105 @@ void DragPreviewView::follow(ipr::Point location) {
     View::performWithoutAnimation([this] {
         setTransform(ipr::Transform3D::translation(translation_.x, translation_.y));
     });
+}
+
+void DragPreviewView::setViews(Views views) {
+    if (!desktop_) {
+        return;
+    }
+    if (std::ranges::any_of(items_, [](const auto &item) { return item.change != nullptr; })) {
+        show({});
+    }
+    views_ = std::move(views);
+    due_.reset();
+    if (views_) {
+        due_ = 0;
+        setNeedsAnimationUpdate();
+    }
+}
+
+void DragPreviewView::show(const std::vector<std::shared_ptr<View>> &views) {
+    auto gone = std::make_shared<std::vector<std::shared_ptr<View>>>();
+    View::animate(
+        changeDuration,
+        [&] {
+            for (size_t index = 0; index < items_.size(); ++index) {
+                gone->push_back(change(items_[index], index < views.size() ? views[index] : nullptr));
+            }
+        },
+        [gone](bool) {
+            for (const auto &view : *gone) {
+                if (view) {
+                    view->removeFromSuperview();
+                }
+            }
+        }
+    );
+}
+
+bool DragPreviewView::advanceAnimations(double timestamp) {
+    if (due_ && std::isfinite(timestamp)) {
+        // The first frame only starts the clock.
+        if (*due_ == 0) {
+            due_ = timestamp + changeDelay;
+        }
+        if (timestamp >= *due_) {
+            due_.reset();
+            show(std::exchange(views_, nullptr)());
+        }
+    }
+    return due_.has_value();
+}
+
+std::shared_ptr<View> DragPreviewView::change(Item &item, const std::shared_ptr<View> &view) {
+    const auto before = item.platter->bounds().size;
+    const auto lifted = item.preview.size();
+    const auto size = view ? view->bounds().size : lifted;
+    if ((!view && !item.change) || size.width <= 0 || size.height <= 0) {
+        return nullptr;
+    }
+    const auto previous = std::exchange(item.change, nullptr);
+    const bool isBare = view && view->backgroundColor().components(traitCollection()).alpha == 0;
+    if (view) {
+        View::performWithoutAnimation([&] {
+            item.change = std::make_shared<View>();
+            item.change->setBounds({0, 0, size.width, size.height});
+            item.change->setCenter({before.width / 2, before.height / 2});
+            item.change->setTransform(scaled(fit(size, before)));
+            item.change->setAlpha(0);
+            if (!isBare) {
+                const auto shadow = makeShadow(size);
+                shadow->layer()->setShadowPathIsBounds(true);
+                shadow->layer()->setCornerRadii(view->layer()->cornerRadii());
+                item.change->addSubview(shadow);
+            }
+            item.change->addSubview(view);
+            view->setFrame({0, 0, size.width, size.height});
+            item.platter->insertSubview(item.change, 1);
+        });
+        item.change->setTransform({});
+        item.change->setAlpha(1);
+    }
+    // Under the pointer stays the same part of it.
+    item.platter->setBounds({0, 0, size.width, size.height});
+    item.platter->setCenter(
+        {start_.x + (item.center.x - start_.x) * size.width / lifted.width,
+         start_.y + (item.center.y - start_.y) * size.height / lifted.height}
+    );
+    item.platter->setAlpha(view ? (isBare ? 1 : desktopAlpha) : item.liftedAlpha);
+    const ipr::Point middle{size.width / 2, size.height / 2};
+    if (item.change) {
+        item.change->setCenter(middle);
+    }
+    for (const auto &part : {std::static_pointer_cast<View>(item.content), previous}) {
+        if (part) {
+            const bool shows = !view && part != previous;
+            part->setCenter(middle);
+            part->setTransform(scaled(shows ? 1 : fit(part->bounds().size, size)));
+            part->setAlpha(shows ? 1 : 0);
+        }
+    }
+    return previous;
 }
 
 void DragPreviewView::setBadge(DropOperation operation, size_t count) {
@@ -262,8 +388,9 @@ void DragPreviewView::setBadge(DropOperation operation, size_t count) {
 }
 
 void DragPreviewView::returnToSources(std::function<void()> completion) {
-    remove(std::move(completion), [this] {
-        for (const auto &item : items_) {
+    remove(std::move(completion), true, [this] {
+        for (auto &item : items_) {
+            change(item, nullptr);
             // What it came from may be gone.
             const auto center = centerOf(item.preview.target());
             if (center) {
@@ -290,8 +417,9 @@ void DragPreviewView::dropInto(
                 item.portal->setHidesSource(true);
             } else if (place && place->sourceViewIsInViewHierarchy()) {
                 const double scale = fit(place->size(), item.platter->bounds().size);
-                const auto arrival =
-                    RoundedView::create(place->size(), item.preview.parameters().liftedCornerRadius / scale);
+                const auto arrival = RoundedView::create(
+                    place->size(), desktop_ ? 0 : item.preview.parameters().liftedCornerRadius / scale
+                );
                 arrival->setCenter(item.platter->center());
                 arrival->setTransform(scaled(item.liftedScale * scale));
                 const auto portal = std::make_shared<PointerEffectPlatterView>(*place);
@@ -310,7 +438,7 @@ void DragPreviewView::dropInto(
             }
         }
     });
-    remove(std::move(completion), [&] {
+    remove(std::move(completion), false, [&] {
         for (size_t index = 0; index < items_.size(); ++index) {
             const auto &item = items_[index];
             const auto *place = index < places.size() && places[index] ? &*places[index] : nullptr;
@@ -331,6 +459,9 @@ void DragPreviewView::dropInto(
             }
             item.content->setRadius(0);
             item.platter->setCenter(*center);
+            if (place->view() == item.source) {
+                item.platter->setAlpha(1);
+            }
             item.platter->setTransform(
                 scaled(fit(item.platter->bounds().size, place->sizeRespectingTransforms(place->size())))
             );
@@ -338,25 +469,26 @@ void DragPreviewView::dropInto(
     });
 }
 
-void DragPreviewView::remove(std::function<void()> completion, const std::function<void()> &animations) {
-    const auto lifetime = std::static_pointer_cast<DragPreviewView>(shared_from_this());
-    View::animateSpring(
-        settleDuration,
-        0,
-        0,
-        0,
-        {},
-        [&] {
-            animations();
-            if (badge_) {
-                badge_->setAlpha(0);
-                badge_->setTransform(scaled(0.2));
-            }
-        },
-        [lifetime, completion = std::move(completion)](bool) {
-            lifetime->removeFromSuperview();
-            completion();
+void DragPreviewView::remove(
+    std::function<void()> completion, bool returns, const std::function<void()> &animations
+) {
+    due_.reset();
+    const auto changes = [&] {
+        animations();
+        if (badge_) {
+            badge_->setAlpha(0);
+            badge_->setTransform(scaled(0.2));
         }
-    );
+    };
+    const auto lifetime = std::static_pointer_cast<DragPreviewView>(shared_from_this());
+    const auto finish = [lifetime, completion = std::move(completion)](bool) {
+        lifetime->removeFromSuperview();
+        completion();
+    };
+    if (desktop_ && returns) {
+        View::animate(desktopReturnDuration, 0, AnimationCurve::EaseOut, changes, finish);
+    } else {
+        View::animateSpring(settleDuration, 0, 0, 0, {}, changes, finish);
+    }
 }
 } // namespace uiui::detail

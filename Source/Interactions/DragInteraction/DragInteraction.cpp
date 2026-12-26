@@ -69,12 +69,19 @@ void DragInteraction::didMoveToView(const std::shared_ptr<View> &view) {
 
 bool DragInteraction::gestureRecognizerShouldBegin(const GestureRecognizer &gesture) {
     const auto delegate = delegate_.lock();
-    const auto location = gesture.locationInView(view());
+    const auto location = &gesture == pull_.get() ? std::optional(grabbed_) : gesture.locationInView(view());
     if (!delegate || !location || session_) {
         return false;
     }
     items_ = delegate->itemsForBeginningDrag(*this, *location);
     return !items_.empty();
+}
+
+bool DragInteraction::shouldReceiveTouch(const GestureRecognizer &gesture, const Touch &touch) {
+    if (&gesture == pull_.get()) {
+        grabbed_ = touch.locationInView(view()).value_or(grabbed_);
+    }
+    return true;
 }
 
 bool DragInteraction::shouldBeRequiredToFailBy(
@@ -102,7 +109,7 @@ void DragInteraction::pulled(PanGestureRecognizer &gesture) {
     const auto window = view() ? view()->window() : nullptr;
     const auto location = window ? gesture.locationInView(window) : std::nullopt;
     if (gesture.state() == GestureState::Began && location) {
-        lift(*location);
+        lift(view()->convertPointToView(grabbed_, window).value_or(*location));
         move(*location);
     } else if (gesture.state() == GestureState::Changed && location) {
         move(*location);
@@ -143,7 +150,19 @@ void DragInteraction::move(ipr::Point location) {
         delegate->sessionWillBegin(*this, *session_);
         preview_->gather();
     }
+    const auto previous = drop_->target();
     const auto operation = drop_->move(window, location);
+    if (const auto target = drop_->target(); target != previous) {
+        const auto show = [target, session = session_] {
+            std::vector<std::shared_ptr<View>> views;
+            const auto receiver = target->delegate();
+            for (const auto &item : session->items()) {
+                views.push_back(receiver ? receiver->viewForDraggedItem(*target, item, *session) : nullptr);
+            }
+            return views;
+        };
+        preview_->setViews(target ? show : detail::DragPreviewView::Views());
+    }
     preview_->follow(location);
     preview_->setBadge(operation, session_->items().size());
     delegate->sessionDidMove(*this, *session_);

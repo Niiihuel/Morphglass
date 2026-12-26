@@ -54,6 +54,8 @@ struct CollectionView::DragAndDrop final : DragInteractionDelegate, DropInteract
     void sessionDidEnter(DropInteraction &, const DragSession &session) override;
     DropOperation sessionDidUpdate(DropInteraction &, const DragSession &session) override;
     void sessionDidExit(DropInteraction &, const DragSession &session) override;
+    std::shared_ptr<View>
+    viewForDraggedItem(DropInteraction &, const DragItem &item, const DragSession &session) override;
     void performDrop(DropInteraction &, const DragSession &session) override;
     std::optional<TargetedPreview>
     previewForDroppingItem(DropInteraction &, const DragItem &item, const DragSession &session) override;
@@ -71,7 +73,28 @@ struct CollectionView::DragAndDrop final : DragInteractionDelegate, DropInteract
     // The displayed index path to insert at, or of the item under the drag.
     std::optional<IndexPath> destination(ipr::Point point) const;
 
+    // Between the items is where a line goes.
+    std::optional<IndexPath> nearestItem(ipr::Point point) const;
+
     void makeRoom(const IndexPath &indexPath, ipr::Point point);
+
+    // On the desktop the items stay where they are, and a line marks the place between them.
+    bool marksPlace() const;
+
+    void markPlace(const IndexPath &indexPath, ipr::Point point);
+
+    // Between the item and its neighbor, or at its edge without one.
+    void showMarker(ipr::Rect frame, const std::optional<ipr::Rect> &neighbor, bool vertical, bool after);
+
+    void unmarkPlace();
+
+    // One item of this view that moves, which leaves its place for the one it goes to.
+    bool movesOwnItem() const {
+        return isOwn(*over) && sources.size() == 1 && proposal.operation == DropOperation::Move;
+    }
+
+    // Where the delegate wants an item of this view that moves.
+    IndexPath retargeted(const IndexPath &indexPath) const;
 
     void update();
 
@@ -92,6 +115,9 @@ struct CollectionView::DragAndDrop final : DragInteractionDelegate, DropInteract
     // The drag over this view.
     const DragSession *over = nullptr;
     CollectionViewDropProposal proposal;
+    // Where the line is: to insert at once the item that moves is not where it was.
+    std::optional<IndexPath> marked;
+    std::shared_ptr<View> marker;
     // The item that would take the drag, as the data source has it.
     std::optional<IndexPath> into;
     std::vector<std::optional<CollectionViewDropCoordinator::Landing>> landings;

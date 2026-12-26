@@ -65,17 +65,10 @@ class ListDragAndDropDemo final : public ViewController,
 
     std::shared_ptr<TableViewCell>
     cellForRowAtIndexPath(TableView &table, const IndexPath &indexPath) override {
-        const auto &thing = rows_[indexPath.item];
         auto cell = table.dequeueReusableCell("row", indexPath);
-        auto content =
-            thing.count ? ListContentConfiguration::subtitleCell() : ListContentConfiguration::cell();
-        content.text = thing.name;
-        content.image = Image::systemNamed(thing.symbol, ImageSymbolConfiguration::withPointSize(18));
-        content.imageProperties.tintColor = thing.color;
-        if (thing.count) {
-            content.secondaryText = std::to_string(*thing.count) + (*thing.count == 1 ? " item" : " items");
-        }
-        cell->setContentConfiguration(std::make_shared<ListContentConfiguration>(content));
+        cell->setContentConfiguration(
+            std::make_shared<ListContentConfiguration>(contentOf(rows_[indexPath.item]))
+        );
         return cell;
     }
 
@@ -118,6 +111,24 @@ class ListDragAndDropDemo final : public ViewController,
         };
     }
 
+    // On the desktop, a row turns into a tile over the grid, and a tile into a row over the list.
+    std::shared_ptr<View> viewForDraggedItem(CollectionView &view, const DragItem &item) override {
+        const auto *thing = std::any_cast<Thing>(&item.localObject);
+        if (!thing || source_ == &view) {
+            return nullptr;
+        }
+        if (&view == grid_.get()) {
+            const auto tile = std::make_shared<TileCell>();
+            tile->setBounds({0, 0, tileSize, tileSize});
+            tile->show(*thing);
+            return tile;
+        }
+        const auto row = contentOf(*thing).makeContentView();
+        const double width = view.bounds().size.width - 40;
+        row->setBounds({0, 0, width, row->sizeThatFits({width, 0}).height});
+        return row;
+    }
+
     void performDrop(CollectionView &view, CollectionViewDropCoordinator &coordinator) override {
         const auto destination = coordinator.destinationIndexPath();
         const auto *dragged = std::any_cast<Thing>(&coordinator.items().front().item.localObject);
@@ -158,7 +169,7 @@ class ListDragAndDropDemo final : public ViewController,
         table_->registerCell("row", [] { return std::make_shared<TableViewCell>(); });
         table_->setDataSource(self);
         auto layout = std::make_shared<CollectionViewFlowLayout>();
-        layout->setItemSize({72, 72});
+        layout->setItemSize({tileSize, tileSize});
         layout->setMinimumLineSpacing(12);
         layout->setMinimumInteritemSpacing(12);
         layout->setSectionInset({20, 20, 20, 20});
@@ -192,6 +203,20 @@ class ListDragAndDropDemo final : public ViewController,
     }
 
     private:
+    static constexpr double tileSize = 72;
+
+    static ListContentConfiguration contentOf(const Thing &thing) {
+        auto content =
+            thing.count ? ListContentConfiguration::subtitleCell() : ListContentConfiguration::cell();
+        content.text = thing.name;
+        content.image = Image::systemNamed(thing.symbol, ImageSymbolConfiguration::withPointSize(18));
+        content.imageProperties.tintColor = thing.color;
+        if (thing.count) {
+            content.secondaryText = std::to_string(*thing.count) + (*thing.count == 1 ? " item" : " items");
+        }
+        return content;
+    }
+
     std::vector<Thing> &thingsOf(const CollectionView &view) {
         return &view == grid_.get() ? tiles_ : rows_;
     }

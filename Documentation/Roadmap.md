@@ -127,7 +127,7 @@ Every component has an implementation, a public header, tests and a page of the 
 | `Animation`, `View::animateKeyframes`, `PropertyAnimator`, `KeyframeAnimator` and `PhaseAnimator` | No |
 | `Canvas` with `GraphicsContext`, and `TimelineView` with its schedules | No |
 | `ScrollTransitionInteraction`: views that change as they are scrolled in and out | No |
-| Drag and drop in `CollectionView` and `TableView`: rows make room, take what is dropped, scroll at the edges, and change places without edit mode; what is dropped turns into the cell that takes its place. They behave as on iOS: a Mac table marks the place with a line instead of a gap (`draggingDestinationFeedbackStyle`), changes the dragged image to its own cell while it is over it, and shows it translucent | Turning into the cell, from memory |
+| Drag and drop in `CollectionView` and `TableView`: rows make room, take what is dropped, scroll at the edges, and change places without edit mode; what is dropped turns into the cell that takes its place. On the desktop they behave as AppKit's: a line marks the place, the row that would take it is filled, nothing moves until the drop, and the dragged image turns into what the list under it gives (`viewForDraggedItem`) | Turning into the cell on iOS, from memory. The desktop's was measured on macOS 27 |
 | `MatchedGeometry`: views in different places that are the same thing, and go from one to the other | No |
 | `SplitView`: panes with dividers that drag, side by side or one above the other | No |
 | `Table` columns that change width by dragging their edges, or fit their text with two taps | No |
@@ -151,7 +151,7 @@ Every component has an implementation, a public header, tests and a page of the 
 | `CornerConfiguration`: fixed, capsule and concentric corners | No |
 | `SplitViewController`: up to three columns that tile, overlay or displace, with widths that drag, the sidebar's material and its button | Colors, measured on Apple's pictures |
 
-The measurements are those that Meta published with Astryx, and `script/reference` records the rest in the simulator of one of GitHub's Macs. No recording has finished yet.
+The measurements are those that Meta published with Astryx, and `script/reference` records the rest in the simulator of one of GitHub's Macs. No recording of the simulator has finished yet. `script/reference-mac` records AppKit and SwiftUI on one of them with a real pointer, and does finish.
 
 Left to do: `FontPickerViewController`, text formatting, and what belongs to each system: pickers of images and documents, printing, custom keyboards and web views. The reduce motion and reduce transparency settings come with stage 6.
 

@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewDragAndDropState.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewState.h"
 #include "Source/Views/ScrollView/Internal/Autoscroll.h"
@@ -18,6 +19,8 @@ constexpr double draggedAlpha = 0.5;
 constexpr double scrollZone = 44;
 // Of a row while it is dragged: that of the inset grouped lists.
 constexpr double liftedRowRadius = 26;
+// Of the line that marks a place on the desktop, measured on macOS 27.
+constexpr double markerThickness = 2;
 // Rows without anything to compare with.
 constexpr double defaultGap = 44;
 
@@ -124,10 +127,15 @@ void CollectionView::DragAndDrop::dress(CollectionViewCell &cell, const IndexPat
     const bool dragged = std::ranges::find(sources, known) != sources.end();
     double alpha = 1;
     if (dragged && state == CellDragState::Dragging) {
-        // It is the room for itself, or stays where it was.
-        alpha = view.interactiveMovement_ && known == view.interactiveMovement_->originalIndexPath
-                    ? 0
-                    : draggedAlpha;
+        // It is the room for itself, or stays where it was. On the desktop rows stay as they are, and the
+        // items of a grid leave their place.
+        if (marksPlace()) {
+            alpha = dynamic_cast<CollectionViewListCell *>(&cell) ? 1 : 0;
+        } else {
+            alpha = view.interactiveMovement_ && known == view.interactiveMovement_->originalIndexPath
+                        ? 0
+                        : draggedAlpha;
+        }
     }
     cell.dragAlpha_ = alpha;
     if (const auto &attributes = cell.layoutAttributes()) {
@@ -200,6 +208,10 @@ CollectionView::DragAndDrop::previewForLiftingItem(DragInteraction &interaction,
     const auto delegate = dragDelegate.lock();
     auto parameters =
         delegate ? delegate->dragPreviewParametersForItemAtIndexPath(view, sources[index]) : std::nullopt;
+    if (!parameters && marksPlace() && std::dynamic_pointer_cast<CollectionViewListCell>(cell)) {
+        // Only what the row says.
+        return TargetedPreview(cell->contentView(), {.shadowPath = ipr::Path()});
+    }
     if (!parameters && std::dynamic_pointer_cast<CollectionViewListCell>(cell)) {
         parameters = PreviewParameters{
             .liftedCornerRadius = std::min(liftedRowRadius, cell->bounds().size.height / 2)
@@ -317,13 +329,34 @@ std::optional<IndexPath> CollectionView::DragAndDrop::destination(ipr::Point poi
     const bool below = point.y >= frame.origin.y + frame.size.height;
     const bool after = point.y >= frame.origin.y && point.x >= frame.origin.x + frame.size.width;
     if (!below && !after) {
-        return std::nullopt;
+        return marksPlace() ? nearestItem(point) : std::nullopt;
     }
     // The room is one of them already, and so is an item that moves within the section.
     const bool counted = view.interactiveMovement_
                              ? view.interactiveMovement_->currentIndexPath.section == section
                              : over && isOwn(*over) && !sources.empty() && sources.front().section == section;
     return IndexPath{section, counted ? count - 1 : count};
+}
+
+std::optional<IndexPath> CollectionView::DragAndDrop::nearestItem(ipr::Point point) const {
+    std::optional<IndexPath> nearest;
+    double least = 0;
+    for (const auto &cell : view.visibleCells()) {
+        const auto &attributes = cell->layoutAttributes();
+        if (!attributes) {
+            continue;
+        }
+        const auto frame = attributes->frame();
+        const double distance = std::hypot(
+            point.x - std::clamp(point.x, frame.origin.x, frame.origin.x + frame.size.width),
+            point.y - std::clamp(point.y, frame.origin.y, frame.origin.y + frame.size.height)
+        );
+        if (!nearest || distance < least) {
+            nearest = attributes->indexPath();
+            least = distance;
+        }
+    }
+    return nearest;
 }
 
 void CollectionView::DragAndDrop::update() {
@@ -347,9 +380,16 @@ void CollectionView::DragAndDrop::update() {
                           };
     const bool takes = proposal.operation == DropOperation::Copy || proposal.operation == DropOperation::Move;
     if (takes && target && proposal.intent == CollectionViewDropIntent::InsertAtDestinationIndexPath) {
-        makeRoom(*target, *point);
-    } else if (movement) {
-        view.cancelInteractiveMovement();
+        if (marksPlace()) {
+            markPlace(*target, *point);
+        } else {
+            makeRoom(*target, *point);
+        }
+    } else {
+        unmarkPlace();
+        if (movement) {
+            view.cancelInteractiveMovement();
+        }
     }
     into = takes && proposal.intent == CollectionViewDropIntent::InsertIntoDestinationIndexPath
                ? known
@@ -358,8 +398,8 @@ void CollectionView::DragAndDrop::update() {
 }
 
 void CollectionView::DragAndDrop::makeRoom(const IndexPath &indexPath, ipr::Point point) {
-    // One item of this view that moves is its own room.
-    const bool moves = isOwn(*over) && sources.size() == 1 && proposal.operation == DropOperation::Move;
+    // It is its own room.
+    const bool moves = movesOwnItem();
     if (view.interactiveMovement_ && view.interactiveMovement_->gap.has_value() == moves) {
         view.cancelInteractiveMovement();
     }
@@ -370,14 +410,7 @@ void CollectionView::DragAndDrop::makeRoom(const IndexPath &indexPath, ipr::Poin
         view.interactiveMovement_->currentIndexPath = sources.front();
     }
     if (view.interactiveMovement_) {
-        auto target = indexPath;
-        const auto observer = moves ? view.delegate() : nullptr;
-        if (const auto retargeted =
-                observer
-                    ? observer->targetIndexPathForMoveFromItemAtIndexPath(view, sources.front(), indexPath)
-                    : std::nullopt) {
-            target = *retargeted;
-        }
+        const auto target = moves ? retargeted(indexPath) : indexPath;
         if (target != view.interactiveMovement_->currentIndexPath) {
             view.moveInteractively(target, point, view.interactiveMovement_->targetPosition);
             view.interactiveMovement_->targetPosition = point;
@@ -393,11 +426,116 @@ void CollectionView::DragAndDrop::makeRoom(const IndexPath &indexPath, ipr::Poin
     view.openGap(indexPath, neighbor ? neighbor->size() : ipr::Size{0, defaultGap});
 }
 
+IndexPath CollectionView::DragAndDrop::retargeted(const IndexPath &indexPath) const {
+    const auto observer = view.delegate();
+    return observer ? observer->targetIndexPathForMoveFromItemAtIndexPath(view, sources.front(), indexPath)
+                          .value_or(indexPath)
+                    : indexPath;
+}
+
+bool CollectionView::DragAndDrop::marksPlace() const {
+    return view.traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+}
+
+void CollectionView::DragAndDrop::markPlace(const IndexPath &indexPath, ipr::Point point) {
+    const size_t section = indexPath.section;
+    const size_t count = view.collectionViewData_->numberOfItemsInSection(section);
+    const auto frameOf = [&](size_t item) -> std::optional<ipr::Rect> {
+        const auto attributes =
+            item < count ? view.collectionViewData_->layoutAttributesForItemAtIndexPath({section, item})
+                         : nullptr;
+        return attributes ? std::optional(attributes->frame()) : std::nullopt;
+    };
+    const size_t nearest = std::min(indexPath.item, count > 0 ? count - 1 : 0);
+    const auto frame = frameOf(nearest);
+    if (!frame) {
+        // There is nothing to be beside of.
+        unmarkPlace();
+        marked = IndexPath{section, 0};
+        return;
+    }
+    // Items beside each other have a vertical line between them.
+    const auto sharesLine = [&](const std::optional<ipr::Rect> &other) {
+        const double middle = frame->origin.y + frame->size.height / 2;
+        return other && middle > other->origin.y && middle < other->origin.y + other->size.height;
+    };
+    const auto previous = nearest > 0 ? frameOf(nearest - 1) : std::nullopt;
+    const auto next = frameOf(nearest + 1);
+    const bool vertical = sharesLine(previous) || sharesLine(next);
+    const bool after =
+        indexPath.item > nearest || (vertical ? point.x > frame->origin.x + frame->size.width / 2
+                                              : point.y > frame->origin.y + frame->size.height / 2);
+    size_t item = nearest + (after ? 1 : 0);
+    if (movesOwnItem()) {
+        const auto &source = sources.front();
+        const bool leaves = source.section == section && source.item < item;
+        const auto target = retargeted({section, item - (leaves ? 1 : 0)});
+        marked = target;
+        if (target != IndexPath{section, item - (leaves ? 1 : 0)}) {
+            // The line goes where the delegate says.
+            const bool precedes = source.section == target.section && source.item < target.item;
+            const auto other = view.collectionViewData_->layoutAttributesForItemAtIndexPath(
+                {target.section,
+                 std::min(target.item, view.collectionViewData_->numberOfItemsInSection(target.section) - 1)}
+            );
+            showMarker(other ? other->frame() : *frame, std::nullopt, vertical, precedes);
+            return;
+        }
+    } else {
+        marked = IndexPath{section, item};
+    }
+    showMarker(*frame, after ? next : previous, vertical, after);
+}
+
+void CollectionView::DragAndDrop::showMarker(
+    ipr::Rect frame, const std::optional<ipr::Rect> &neighbor, bool vertical, bool after
+) {
+    // Half way to the item on the other side, if there is one in the same line.
+    const auto between = [&](double start, double length, double otherStart, double otherLength) {
+        const double edge = after ? start + length : start;
+        const double other = after ? otherStart : otherStart + otherLength;
+        const bool follows = neighbor && (after ? other >= edge : other <= edge);
+        return (follows ? (edge + other) / 2 : edge) - markerThickness / 2;
+    };
+    const auto other = neighbor.value_or(ipr::Rect{});
+    auto line = frame;
+    if (vertical) {
+        line.origin.x = between(frame.origin.x, frame.size.width, other.origin.x, other.size.width);
+        line.size.width = markerThickness;
+    } else {
+        line.origin.y = between(frame.origin.y, frame.size.height, other.origin.y, other.size.height);
+        line.size.height = markerThickness;
+    }
+    // It jumps from one place to the next, as on the Mac.
+    View::performWithoutAnimation([&] {
+        if (!marker) {
+            marker = std::make_shared<View>();
+            marker->setUserInteractionEnabled(false);
+            marker->layer()->setName("DropMarker");
+        }
+        const auto tint = view.tintColor();
+        marker->setBackgroundColor(tint == Color::systemBlue() ? detail::selectedContentColor() : tint);
+        marker->setFrame(line);
+        // Over the cells that came since.
+        if (view.subviews().empty() || view.subviews().back() != marker) {
+            view.addSubview(marker);
+        }
+    });
+}
+
+void CollectionView::DragAndDrop::unmarkPlace() {
+    marked.reset();
+    if (marker) {
+        marker->removeFromSuperview();
+    }
+}
+
 void CollectionView::DragAndDrop::sessionDidExit(DropInteraction &, const DragSession &session) {
     over = nullptr;
     into.reset();
     tick.reset();
     proposal = {};
+    unmarkPlace();
     view.cancelInteractiveMovement();
     dressVisibleCells();
     if (const auto delegate = dropDelegate.lock()) {
@@ -405,13 +543,27 @@ void CollectionView::DragAndDrop::sessionDidExit(DropInteraction &, const DragSe
     }
 }
 
+std::shared_ptr<View> CollectionView::DragAndDrop::viewForDraggedItem(
+    DropInteraction &, const DragItem &item, const DragSession &
+) {
+    const auto delegate = dropDelegate.lock();
+    return delegate ? delegate->viewForDraggedItem(view, item) : nullptr;
+}
+
 void CollectionView::DragAndDrop::performDrop(DropInteraction &, const DragSession &session) {
     const auto lifetime = view.shared_from_this();
     const auto delegate = dropDelegate.lock();
+    if (!delegate && marked) {
+        // The rows make room now, as those of a delegate do when it changes them.
+        makeRoom(*marked, {});
+    }
     CollectionViewDropCoordinator coordinator(session);
     coordinator.proposal_ = proposal;
-    coordinator.destination_ =
-        view.interactiveMovement_ ? std::optional(view.interactiveMovement_->currentIndexPath) : into;
+    coordinator.destination_ = view.interactiveMovement_
+                                   ? std::optional(view.interactiveMovement_->currentIndexPath)
+                               : marked ? marked
+                                        : into;
+    unmarkPlace();
     for (size_t index = 0; index < session.items().size(); ++index) {
         coordinator.items_.push_back(
             {session.items()[index],
@@ -447,9 +599,20 @@ std::optional<TargetedPreview> CollectionView::DragAndDrop::previewForDroppingIt
     if (!cell || !attributes) {
         return std::nullopt;
     }
-    const auto frame = attributes->frame();
-    const auto rect = landing->rect.value_or(ipr::Rect{0, 0, frame.size.width, frame.size.height});
+    auto frame = attributes->frame();
     std::shared_ptr<View> place = cell;
+    if (!landing->rect && marksPlace() && std::dynamic_pointer_cast<CollectionViewListCell>(cell)) {
+        // The row is there already, for what it says.
+        place = cell->contentView();
+        const auto size = place->bounds().size;
+        frame = {
+            frame.origin.x + place->center().x - size.width / 2,
+            frame.origin.y + place->center().y - size.height / 2,
+            size.width,
+            size.height
+        };
+    }
+    const auto rect = landing->rect.value_or(ipr::Rect{0, 0, frame.size.width, frame.size.height});
     if (landing->rect) {
         place = std::make_shared<View>();
         place->setBounds({0, 0, rect.size.width, rect.size.height});
@@ -475,6 +638,7 @@ void CollectionView::DragAndDrop::concludeDrop(DropInteraction &, const DragSess
 
 void CollectionView::DragAndDrop::sessionDidEnd(DropInteraction &, const DragSession &session) {
     over = nullptr;
+    unmarkPlace();
     landings.clear();
     landingViews.clear();
     View::performWithoutAnimation([this] { dressVisibleCells(); });

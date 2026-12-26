@@ -5,6 +5,7 @@
 
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Interactions/DragInteraction/DragInteraction.h"
+#include "UiUi/Interactions/DropInteraction/DropInteraction.h"
 #include "UiUi/Views/CollectionView/CollectionViewCell.h"
 #include "UiUi/Views/CollectionView/CollectionViewDragAndDrop.h"
 #include "UiUi/Views/CollectionViewFlowLayout/CollectionViewFlowLayout.h"
@@ -14,6 +15,7 @@
 #include <iostream>
 #include <map>
 #include <numeric>
+#include <optional>
 
 namespace {
 using namespace uiui;
@@ -121,6 +123,18 @@ double roundest(const View &view) {
     return radius;
 }
 
+std::shared_ptr<View> layerNamed(const std::shared_ptr<View> &view, const std::string &name) {
+    if (view->layer()->name() == name) {
+        return view;
+    }
+    for (const auto &child : view->subviews()) {
+        if (const auto found = layerNamed(child, name)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
 struct Fixture : ComponentScene {
     std::shared_ptr<List> list = std::make_shared<List>();
     std::shared_ptr<TableView> table = std::make_shared<TableView>(TableViewStyle::Plain);
@@ -136,6 +150,46 @@ struct Fixture : ComponentScene {
         table->setFrame({0, 0, 400, 500});
         root->view()->addSubview(table);
         advance();
+    }
+
+    // With the pointer of a desktop, which drags at once.
+    void onDesktop() {
+        auto traits = scene->traitCollection();
+        traits.userInterfaceIdiom = UserInterfaceIdiom::Mac;
+        scene->setTraitCollection(traits);
+        advance();
+    }
+
+    void point(PointerPhase phase, ipr::Point point) {
+        PointerEvent event;
+        event.phase = phase;
+        event.kind = PointerKind::Mouse;
+        event.identifier = 1;
+        event.timestamp = time;
+        event.location = point;
+        sendTouch(scene, event);
+        advance();
+    }
+
+    void pull(ipr::Point from, ipr::Point to) {
+        point(PointerPhase::Began, from);
+        for (int step = 1; step <= 10; ++step) {
+            point(
+                PointerPhase::Moved,
+                {from.x + (to.x - from.x) * step / 10, from.y + (to.y - from.y) * step / 10}
+            );
+        }
+    }
+
+    // Where the line is, or nothing.
+    std::optional<ipr::Rect> line() const {
+        const auto marker = layerNamed(window, "DropMarker");
+        if (!marker) {
+            return std::nullopt;
+        }
+        const auto center = centerOf(marker);
+        const auto size = marker->bounds().size;
+        return ipr::Rect{center.x - size.width / 2, center.y - size.height / 2, size.width, size.height};
     }
 
     static ipr::Point row(double index) {
@@ -344,6 +398,102 @@ void movesTheSelected() {
     }
 }
 
+// Rows stay where they are on the desktop, and a line says where what is dragged goes.
+void marksThePlaceOnTheDesktop(bool drops) {
+    Fixture f(drops);
+    f.onDesktop();
+    f.pull(Fixture::row(1), Fixture::row(4.3));
+    require(f.table->hasActiveDrag() && f.table->hasActiveDrop(), "The pointer does not drag the row");
+    auto line = f.line();
+    require(line.has_value(), "No line marks the place");
+    require(
+        near(line->origin.y, 249) && near(line->size.height, 2) && near(line->size.width, 400),
+        "The line is not between the rows"
+    );
+    require(near(f.top("2"), 100) && near(f.top("5"), 250), "The rows make room");
+    require(f.cellShowing("1")->alpha() == 1, "The row that is dragged is not left as it was");
+    const auto preview = f.window->subviews().back();
+    require(preview->layer()->name() == "DragPreview", "Nothing is dragged");
+    require(
+        roundest(*preview) == 0 && preview->subviews().front()->alpha() == 1 &&
+            preview->subviews().front()->transform() == ipr::Transform3D(),
+        "A row grows or is seen through"
+    );
+    // At once, on the other half of the row.
+    f.point(PointerPhase::Moved, Fixture::row(3.7));
+    line = f.line();
+    require(line && near(line->origin.y, 199), "The line does not follow the pointer");
+    f.point(PointerPhase::Ended, Fixture::row(3.7));
+    require(!f.line(), "The line stays after the drop");
+    f.advance(1.2);
+    require(
+        std::vector(f.list->rows.begin(), f.list->rows.begin() + 5) == std::vector{0, 2, 3, 1, 4},
+        "The row goes to another place"
+    );
+    require(near(f.top("1"), 150) && near(f.top("4"), 200), "The rows are not in their places");
+    require(!preview->superview() && f.cellShowing("1")->contentView()->alpha() == 1, "Something stays");
+
+    // Up, and out of the list.
+    f.pull(Fixture::row(5), Fixture::row(1.8));
+    line = f.line();
+    require(line && near(line->origin.y, 49 + 50), "The line is not over the row");
+    f.point(PointerPhase::Moved, {200, 570});
+    require(!f.line(), "The line stays when the drag leaves");
+    f.point(PointerPhase::Ended, {200, 570});
+    f.advance(1);
+    require(f.list->rows[5] == 5 && !f.table->hasActiveDrag(), "It does not go back");
+}
+
+// What is dragged turns into what the view that would take it says, after a moment.
+void changesOverAnotherOnTheDesktop() {
+    struct Tiles final : DropInteractionDelegate {
+        std::shared_ptr<View> tile;
+
+        std::shared_ptr<View>
+        viewForDraggedItem(DropInteraction &, const DragItem &, const DragSession &) override {
+            tile = std::make_shared<View>();
+            tile->setBounds({0, 0, 60, 60});
+            tile->setBackgroundColor(Color::systemRed());
+            return tile;
+        }
+
+        void performDrop(DropInteraction &, const DragSession &) override {}
+    };
+
+    Fixture f;
+    f.onDesktop();
+    const auto tiles = std::make_shared<Tiles>();
+    const auto well = std::make_shared<View>();
+    well->setFrame({0, 500, 400, 100});
+    well->addInteraction(std::make_shared<DropInteraction>(tiles));
+    f.root->view()->addSubview(well);
+    f.pull({300, 75}, {300, 550});
+    f.advance(0.3);
+    require(!tiles->tile, "It changes at once");
+    f.advance(0.8);
+    require(tiles->tile && tiles->tile->window(), "It does not change");
+    // The pointer is on the same part of it: three quarters of its width.
+    const auto center = f.centerOf(tiles->tile);
+    require(near(center.x, 285, 0.5) && near(center.y, 550, 0.5), "It is not under the pointer");
+    const auto platter = tiles->tile->superview()->superview();
+    require(near(platter->alpha(), 0.9) && near(platter->bounds().size.width, 60), "It is not a copy");
+    f.point(PointerPhase::Moved, {300, 400});
+    f.advance(0.6);
+    require(!tiles->tile->window() && near(platter->bounds().size.width, 400), "It does not change back");
+    f.point(PointerPhase::Moved, {300, 590});
+    f.point(PointerPhase::Ended, {300, 590});
+    f.advance(1);
+    require(!platter->window(), "Something stays");
+
+    // One movement as long as several rows takes the one that was under the pointer.
+    f.point(PointerPhase::Began, Fixture::row(2));
+    f.point(PointerPhase::Moved, Fixture::row(6));
+    f.point(PointerPhase::Moved, Fixture::row(6.2));
+    f.point(PointerPhase::Ended, Fixture::row(6.2));
+    f.advance(1);
+    require(f.list->rows[6] == 2, "It takes another row");
+}
+
 // A grid whose delegate has a size for each item.
 struct Grid final : CollectionViewDataSource, CollectionViewDelegateFlowLayout, CollectionViewDropDelegate {
     size_t count = 0;
@@ -410,6 +560,9 @@ int main() {
         goesIntoARow();
         movesTheSelected();
         fillsAGrid();
+        marksThePlaceOnTheDesktop(true);
+        marksThePlaceOnTheDesktop(false);
+        changesOverAnotherOnTheDesktop();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

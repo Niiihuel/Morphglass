@@ -79,6 +79,8 @@ class DragInteraction final : public Interaction, public GestureRecognizerDelega
 
     bool gestureRecognizerShouldBegin(const GestureRecognizer &gesture) override;
 
+    bool shouldReceiveTouch(const GestureRecognizer &gesture, const Touch &touch) override;
+
     bool shouldBeRequiredToFailBy(const GestureRecognizer &gesture, const GestureRecognizer &other) override;
 
     protected:
@@ -105,6 +107,8 @@ class DragInteraction final : public Interaction, public GestureRecognizerDelega
     std::shared_ptr<detail::DragPreviewView> preview_;
     std::unique_ptr<detail::DropTracker> drop_;
     ipr::Point start_;
+    // Where the pointer went down, in the interaction's view: it takes what was there, however fast it moves.
+    ipr::Point grabbed_;
     bool enabled_ = true;
 };
 } // namespace uiui

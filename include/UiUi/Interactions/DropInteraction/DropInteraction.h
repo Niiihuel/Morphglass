@@ -29,6 +29,14 @@ class DropInteractionDelegate {
         return DropOperation::Copy;
     }
 
+    // On the desktop, what is seen of an item in place of what was lifted once it has been over this one for
+    // a moment, such as the cell that it would be. It needs a size; without a background it casts no shadow.
+    // Null leaves it as it is.
+    virtual std::shared_ptr<View>
+    viewForDraggedItem(DropInteraction &, const DragItem &, const DragSession &) {
+        return nullptr;
+    }
+
     virtual void sessionDidExit(DropInteraction &, const DragSession &) {}
 
     virtual void performDrop(DropInteraction &interaction, const DragSession &session) = 0;
