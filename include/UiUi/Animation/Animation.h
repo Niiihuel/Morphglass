@@ -14,8 +14,8 @@ namespace uiui {
 // How a change plays: the curve or the spring it follows, how long it takes and when it begins.
 class Animation {
     public:
-    // A spring that does not bounce, as the default of SwiftUI.
-    Animation() : Animation(Spring::smooth()) {}
+    // The default of SwiftUI: a spring that does not bounce, a little slower than the smooth one.
+    Animation() : Animation(Spring::fromResponse(0.55, 1)) {}
 
     // The velocity is that at the start, in the whole change per second.
     Animation(Spring spring, double velocity = 0);

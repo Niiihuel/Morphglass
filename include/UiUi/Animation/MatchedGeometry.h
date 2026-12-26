@@ -42,7 +42,7 @@ class MatchedGeometry : public std::enable_shared_from_this<MatchedGeometry> {
     // anew. It may be called while another one runs, and goes on from there.
     void show(
         size_t index,
-        const Animation &animation = Animation::smooth(),
+        const Animation &animation = {},
         const std::function<void()> &changes = {},
         std::function<void(bool finished)> completion = {}
     );
