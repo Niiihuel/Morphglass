@@ -370,6 +370,75 @@ extension Driver {
         await snap("tabmany-last")
     }
 
+    // How many tabs fit in the bar at the top, and how it goes through the rest.
+    func tabpaging() async {
+        func bar(_ count: Int, _ title: String, items: Bool = false) -> UITabBarController {
+            let tabs = UITabBarController()
+            tabs.tabs = (1...count).map { index in
+                UITab(title: "\(title)\(index)", image: UIImage(systemName: "star"), identifier: "\(index)") { _ in
+                    let rows = Rows()
+                    if items {
+                        rows.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .edit)
+                        rows.navigationItem.rightBarButtonItems = [UIBarButtonItem(systemItem: .add), UIBarButtonItem(systemItem: .search)]
+                    }
+                    return UINavigationController(rootViewController: rows)
+                }
+            }
+            return tabs
+        }
+        for (index, title) in ["A", "Abc", "Abcdef", "Abcdefghi", "Abcdefghijkl"].enumerated() {
+            await show(bar(40, title))
+            await snap("tabpaging-\(index)")
+        }
+        await show(bar(40, "Abc", items: true))
+        await snap("tabpaging-items")
+        let pinned = bar(40, "Abc")
+        pinned.tabs.append(UISearchTab { _ in UINavigationController(rootViewController: Rows()) })
+        pinned.mode = .tabSidebar
+        await show(pinned)
+        await snap("tabpaging-pinned")
+        await show(bar(20, "Section "))
+        func next(_ name: String, _ index: Int) async {
+            let buttons = named("FloatingTabBarPageButton")
+            guard buttons.indices.contains(index) else { return }
+            let button = buttons[index]
+            await record("tabpaging-\(name)", 1.4) { await tap(button) }
+            await snap("tabpaging-\(name)")
+        }
+        await next("second", 1)
+        await next("third", 1)
+        await next("back", 0)
+        await record("tabpaging-drag", 2) {
+            let finger = Finger(CGPoint(x: window.bounds.midX + 100, y: 54))
+            await finger.move(to: CGPoint(x: window.bounds.midX - 100, y: 54), 0.4)
+            finger.lift()
+        }
+        await snap("tabpaging-dragged")
+    }
+
+    // The bar of a phone with its accessory, while the page under it is scrolled with a finger.
+    func minimizing() async {
+        let tabs = UITabBarController()
+        tabs.tabs = ["Home", "Photos", "Library"].map { title in
+            UITab(title: title, image: UIImage(systemName: "star"), identifier: title) { _ in UINavigationController(rootViewController: Rows()) }
+        }
+        let label = UILabel()
+        label.text = "Now Playing"
+        label.textAlignment = .center
+        tabs.bottomAccessory = UITabAccessory(contentView: label)
+        tabs.tabBarMinimizeBehavior = .onScrollDown
+        await show(tabs)
+        await snap("minimizing-whole")
+        for (name, from, to) in [("down", 560.0, 260.0), ("up", 260.0, 560.0)] {
+            await record("minimizing-\(name)", 2.4) {
+                let finger = Finger(CGPoint(x: 200, y: from))
+                await finger.move(to: CGPoint(x: 200, y: to), 0.5)
+                finger.lift()
+            }
+            await snap("minimizing-\(name)")
+        }
+    }
+
     // The sidebar where it has room beside the content, and where it does not.
     func tabsidebarwide() async {
         let (tabs, _) = sidebarTabs()
