@@ -18,6 +18,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <variant>
@@ -105,6 +107,60 @@ EventButtonMask buttonMask(SDL_MouseButtonFlags buttons) {
         ((buttons & SDL_BUTTON_RMASK) ? static_cast<int>(EventButtonMask::Secondary) : 0)
     );
 }
+
+// Milliseconds and work of every frame, as comma-separated values in the file that UIUI_FRAME_LOG names.
+class FrameLog {
+    public:
+    explicit FrameLog(ipr::vulkan::LayerRenderer &renderer) {
+        const char *path = std::getenv("UIUI_FRAME_LOG");
+        file_.reset(path ? std::fopen(path, "w") : nullptr);
+        renderer.setRecordsFrameMetrics(file_ != nullptr);
+        if (!file_) {
+            return;
+        }
+        std::fputs(
+            "time,update,analysis,resources,atlas,compose,encode,gpu,layers,changed,pixels,draws,passes\n",
+            file_.get()
+        );
+        renderer.setRecordsGPUTimestamps(true);
+        renderer.setCompletedFrameMetricsHandler([this](const ipr::FrameMetrics &frame) { write(frame); });
+    }
+
+    void updated(double start) {
+        update_ = (now() - start) * 1000;
+    }
+
+    private:
+    struct Close {
+        void operator()(std::FILE *file) const {
+            std::fclose(file);
+        }
+    };
+
+    void write(const ipr::FrameMetrics &frame) {
+        std::fprintf(
+            file_.get(),
+            "%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%llu,%llu,%llu,%llu,%llu\n",
+            now(),
+            update_,
+            frame.analysisMS,
+            frame.resourcesMS,
+            frame.atlasMS,
+            frame.composeMS,
+            frame.encodeMS,
+            frame.gpuMS,
+            static_cast<unsigned long long>(frame.analyzedLayers),
+            static_cast<unsigned long long>(frame.recomputedLayers),
+            static_cast<unsigned long long>(frame.damageDrawnPixels),
+            static_cast<unsigned long long>(frame.compositeDrawCalls),
+            static_cast<unsigned long long>(frame.renderEncoders)
+        );
+    }
+
+    std::unique_ptr<std::FILE, Close> file_;
+    // Of the frame before the one that completes, at most.
+    double update_ = 0;
+};
 } // namespace
 
 struct SDLHost::State {
@@ -113,6 +169,7 @@ struct SDLHost::State {
     std::shared_ptr<ipr::vulkan::Device> device;
     VkSurfaceKHR surface = VK_NULL_HANDLE;
     std::shared_ptr<ipr::vulkan::WindowOutput> output;
+    std::unique_ptr<FrameLog> log;
     std::unique_ptr<ipr::vulkan::LayerRenderer> renderer;
     std::shared_ptr<WindowScene> windowScene;
     std::shared_ptr<Window> contentWindow;
@@ -310,6 +367,7 @@ struct SDLHost::State {
         renderer->setLayer(windowScene->layer());
         renderer->setOutput(output);
         renderer->setRedrawHandler([this] { wake(); });
+        log = std::make_unique<FrameLog>(*renderer);
         updateDisplay();
         updateGeometry(true);
         renderer->prepare(output->format());
@@ -455,6 +513,7 @@ struct SDLHost::State {
                 }
             }
             updateTextInput();
+            log->updated(time);
             if (renderer->needsRedraw()) {
                 presented = renderer->renderIfNeeded();
             } else if (renderer->hasPendingWork()) {

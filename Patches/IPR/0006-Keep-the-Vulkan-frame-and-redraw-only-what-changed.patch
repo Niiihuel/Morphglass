@@ -1,0 +1,114 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 23:31:07 -0300
+Subject: [PATCH 6/6] Keep the Vulkan frame and redraw only what changed
+
+Frames are drawn into a target of their own that is copied into the
+swapchain's image, so the target still holds the last frame. Tell the
+frame builder, as the Metal and WebGL backends do, and it draws the damaged
+region only.
+---
+ Source/Platform/Vulkan/LayerRenderer.cpp | 55 ++++++++++++++++++++++++
+ Source/Platform/Vulkan/LayerRenderer.h   |  2 +
+ 2 files changed, 57 insertions(+)
+
+diff --git a/Source/Platform/Vulkan/LayerRenderer.cpp b/Source/Platform/Vulkan/LayerRenderer.cpp
+index f235d09..3faf556 100644
+--- a/Source/Platform/Vulkan/LayerRenderer.cpp
++++ b/Source/Platform/Vulkan/LayerRenderer.cpp
+@@ -2238,6 +2238,7 @@ public:
+             descriptor.format = drawable->format();
+             descriptor.usage = usage;
+             renderer_.frameTargetImage_ = Image::create(*renderer_.device_, descriptor);
++            ++renderer_.frameTargetGeneration_;
+             if (renderer_.frameTargetImage_ && renderer_.activeMetrics_) {
+                 ++renderer_.activeMetrics_->textureAllocations;
+             }
+@@ -2284,6 +2285,58 @@ public:
+         renderer_.drawContents(request, layout);
+     }
+ 
++    // The drawable is another image each frame: frames are drawn into the frame target, which each frame
++    // copies into the drawable.
++    bool retainsFrameTarget() override {
++        const Image *drawable = image(renderer_.drawable_);
++        return drawable && (drawable->usage() & VK_IMAGE_USAGE_TRANSFER_DST_BIT) != 0;
++    }
++
++    uint64_t frameTargetGeneration() override {
++        return renderer_.frameTargetGeneration_;
++    }
++
++    // A pooled target covering the damage draw's placed region, in the frame target's format.
++    SurfaceRef acquireFrameSurface(size_t width, size_t height) override {
++        const Image *frame = renderer_.frameTargetImage_.get();
++        if (!frame || width == 0 || height == 0) {
++            return nullptr;
++        }
++        return renderer_.acquireSurface(
++            width,
++            height,
++            frame->format(),
++            TextureUsage::RenderTarget | TextureUsage::ShaderRead
++        );
++    }
++
++    void releaseFrameSurface(const SurfaceRef &surface) override {
++        renderer_.releaseSurface(surface);
++    }
++
++    void copyFrameRegion(
++        const SurfaceRef &from,
++        std::array<int32_t, 2> sourceOrigin,
++        const SurfaceRef &to,
++        PixelBounds destination
++    ) override {
++        const AttributionScope attribution(
++            &renderer_.encoder_.frameRecorder(),
++            RenderPassReason::copy,
++            renderer_.renderLayer().get()
++        );
++        renderer_.encoder_.appendBlit({BlitStep::copy(
++            from,
++            static_cast<uint32_t>(sourceOrigin[0]),
++            static_cast<uint32_t>(sourceOrigin[1]),
++            static_cast<uint32_t>(destination.width),
++            static_cast<uint32_t>(destination.height),
++            to,
++            static_cast<uint32_t>(destination.x),
++            static_cast<uint32_t>(destination.y)
++        )});
++    }
++
+     std::shared_ptr<Layer> rootLayer() override {
+         return renderer_.renderLayer();
+     }
+@@ -2428,6 +2481,7 @@ void LayerRenderer::releaseTransientResources() {
+     pool_.purge();
+     frameTarget_.reset();
+     frameTargetImage_.reset();
++    ++frameTargetGeneration_;
+     logicalTargetSurface_.reset();
+     logicalTargetImage_.reset();
+     frameBuilder_.rasterCache().clear();
+@@ -2836,6 +2890,7 @@ void LayerRenderer::reportEffectFailure(const char *effect, const std::string &f
+ }
+ 
+ void LayerRenderer::restoreUnsubmittedFrame() {
++    frameBuilder_.invalidateRetainedFrame();
+     frameBuilder_.discardBackdropBuffers();
+     frameBuilder_.contentAtlases().restoreFrameDirty();
+     frameBuilder_.rasterCache().clear();
+diff --git a/Source/Platform/Vulkan/LayerRenderer.h b/Source/Platform/Vulkan/LayerRenderer.h
+index 95871d5..5552d74 100644
+--- a/Source/Platform/Vulkan/LayerRenderer.h
++++ b/Source/Platform/Vulkan/LayerRenderer.h
+@@ -194,6 +194,8 @@ private:
+ 
+     std::shared_ptr<Image> frameTargetImage_;
+     rendering::SurfaceRef frameTarget_;
++    // Counts the frame targets made, none of which holds a frame yet.
++    uint64_t frameTargetGeneration_ = 0;
+     std::shared_ptr<Image> errorImage_;
+     rendering::SurfaceRef errorSurface_;
+     std::map<uint32_t, std::pair<std::shared_ptr<Image>, rendering::SurfaceRef>> transparentSurfaces_;
