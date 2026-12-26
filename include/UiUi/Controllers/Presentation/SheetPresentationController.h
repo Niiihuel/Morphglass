@@ -115,6 +115,16 @@ class SheetPresentationController : public PresentationController {
     // Detents up to this one leave the presenting view undimmed; nothing dims at every detent.
     void setLargestUndimmedDetentIdentifier(std::optional<std::string> identifier);
 
+    bool dimsPresentingView() const {
+        return dimsPresentingView_;
+    }
+
+    // Whether the presenting view darkens beneath a detent that dims. It takes no touches either way, and one
+    // on it dismisses the sheet.
+    void setDimsPresentingView(bool dims) {
+        dimsPresentingView_ = dims;
+    }
+
     bool prefersGrabberVisible() const {
         return prefersGrabberVisible_;
     }
@@ -238,6 +248,7 @@ class SheetPresentationController : public PresentationController {
     std::vector<Detent> detents_;
     std::optional<std::string> selectedDetentIdentifier_;
     std::optional<std::string> largestUndimmedDetentIdentifier_;
+    bool dimsPresentingView_ = true;
     bool prefersGrabberVisible_ = false;
     int mode_ = 1;
     bool prefersEdgeAttachedInCompactHeight_ = false;

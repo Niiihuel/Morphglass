@@ -73,6 +73,11 @@ XMARK = [((56.5, 56.5), (199.5, 199.5)), ((56.5, 199.5), (199.5, 56.5))]
 MINUS = [((53, 128), (203, 128))]
 PLUS = [*MINUS, ((128, 53), (128, 203))]
 # A ring, by its center and radius, and a handle that is heavier than it.
+# A letter beside the cursor.
+TYPING = [
+    ((46.4, 209), (98.8, 75.9), (151.4, 209)), ((70, 166), (128, 166), 0.84), ((203.1, 42.4), (203.1, 241.5), 0.84),
+    ((172, 42.4), (234, 42.4), 0.72), ((172, 241.5), (234, 241.5), 0.72),
+]
 MAGNIFIER = [((110, 110), 72.4), ((161, 161), (214, 214), 1.5)]
 # Symbol: Phosphor icon, or lines of its own, whether it is the filled one or the one style to take, and its size relative to Phosphor's.
 SYMBOLS = {
@@ -157,7 +162,7 @@ SYMBOLS = {
     "trash": ("trash", False, 1.07),
     "waveform": ("waveform", False, 1),
     "xmark.circle.fill": ("x-circle", True, 1),
-    "character.cursor.ibeam": ("cursor-text", False, 1),
+    "character.cursor.ibeam": (TYPING, False, 1),
     "square.stack": ("stack", False, 1),
     "calendar": ("calendar-blank", False, 1),
     "tray": ("tray", False, 1),

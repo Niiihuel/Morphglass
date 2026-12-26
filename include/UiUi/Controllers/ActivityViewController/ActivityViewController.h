@@ -9,6 +9,7 @@
 #include "UiUi/Colors/Color.h"
 #include "UiUi/Controllers/ViewController.h"
 #include "UiUi/Images/Image.h"
+#include <array>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -93,20 +94,28 @@ class ActivityViewController : public ViewController {
     // Places everything and gives the height it takes.
     double layoutContent(double width);
 
+    // Makes up for that of the sheet it is in.
+    double contentScale();
+
+    // Asks for the height of the content.
+    void updatePreferredSize();
+
     std::vector<SharedItem> items_;
     std::vector<Activity> activities_;
     std::vector<std::string> excluded_;
     CompletionHandler completion_;
     bool completed_ = false;
     bool showsAll_ = false;
+    bool inSheet_ = false;
+    double contentHeight_ = 0;
     std::shared_ptr<ScrollView> scroll_;
     std::shared_ptr<ScrollView> apps_;
     std::shared_ptr<View> preview_;
     std::shared_ptr<ImageView> previewImage_;
     std::shared_ptr<Label> title_;
     std::shared_ptr<Label> subtitle_;
-    std::shared_ptr<Control> close_;
-    std::shared_ptr<View> line_;
+    // Below the header and below the apps.
+    std::array<std::shared_ptr<View>, 2> lines_;
     std::vector<std::shared_ptr<Control>> appCells_;
     std::vector<std::shared_ptr<Control>> actionCells_;
     std::shared_ptr<Control> more_;

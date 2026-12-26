@@ -730,7 +730,7 @@ void SheetPresentationController::applyAppearance(const detail::sheet::SheetAppe
         const bool dark =
             state.confinedDimmingView->traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark;
         state.confinedDimmingView->setBackgroundColor(
-            Color(0, 0, 0, (dark ? 0.48 : 0.2) * appearance.percentDimmed)
+            Color(0, 0, 0, dimsPresentingView_ ? (dark ? 0.48 : 0.2) * appearance.percentDimmed : 0)
         );
     });
 }
@@ -803,7 +803,7 @@ bool SheetPresentationController::dimsTint() const {
     auto input = layoutInput();
     input.presented = true;
     input.currentOffset.reset();
-    return detail::sheet::SheetLayout(input).percentDimmed() > 0;
+    return dimsPresentingView_ && detail::sheet::SheetLayout(input).percentDimmed() > 0;
 }
 
 bool SheetPresentationController::dismissForEscape() {

@@ -8,7 +8,7 @@
 #include "UiUi/Application/Pasteboard.h"
 #include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "UiUi/Controllers/Presentation/SheetPresentationController.h"
-#include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/Control/Control.h"
 #include "UiUi/Views/ImageView/ImageView.h"
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
@@ -21,18 +21,43 @@ const std::string Activity::mailIdentifier = "uiui.activity.mail";
 
 namespace {
 constexpr double defaultWidth = 375;
-constexpr double margin = 20;
-constexpr double previewSide = 44;
-constexpr double headerHeight = 76;
-constexpr double closeSide = 44;
-constexpr double iconSide = 60;
-constexpr double appRadius = 14;
-constexpr double appWidth = 76;
-constexpr double labelGap = 8;
-constexpr double labelHeight = 30;
-constexpr double cellHeight = iconSide + labelGap + labelHeight;
+// Measured from the share sheet of iOS 27.
+constexpr double margin = 28;
+constexpr double previewSide = 64;
+constexpr double iconSide = 66;
+constexpr double appLabelGap = 8;
+constexpr double actionLabelGap = 6;
+constexpr double labelSpacing = 4;
 constexpr double rowGap = 16;
 constexpr size_t columns = 4;
+// On each side of a sheet that floats. What it shows is as large as in a popover, so it makes up for the
+// sheet's scale.
+constexpr double sheetInset = 8;
+
+double tileRadius(double side) {
+    return side * 0.2237;
+}
+
+// White in the dark too, over a soft shadow.
+std::shared_ptr<View> makeTile(double side) {
+    auto tile = std::make_shared<View>();
+    tile->setUserInteractionEnabled(false);
+    const auto &layer = tile->layer();
+    layer->setCornerRadius(tileRadius(side));
+    layer->setCornerCurve(ipr::CornerCurve::Continuous);
+    layer->setShadowPathIsBounds(true);
+    layer->setShadowColor(ipr::Color{0, 0, 0, 1});
+    layer->setShadowRadius(5);
+    layer->setShadowOpacity(0.056f);
+    return tile;
+}
+
+Color actionFill() {
+    return Color::dynamic([](const TraitCollection &traits) {
+        return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? Color(1, 1, 1, 0.134)
+                                                                     : Color(0, 0, 0, 0.075);
+    });
+}
 
 std::string textOf(const std::vector<SharedItem> &items) {
     std::string text;
@@ -111,34 +136,40 @@ class ActivityCell final : public Control {
     }
 
     void install(const Activity &activity) {
-        const bool app = activity.category == Activity::Category::Share;
-        icon_ = std::make_shared<View>();
-        icon_->setUserInteractionEnabled(false);
-        icon_->setClipsToBounds(true);
-        icon_->layer()->setCornerRadius(app ? appRadius : iconSide / 2);
-        icon_->setBackgroundColor(
-            activity.color.value_or(app ? Color::clear() : Color::tertiarySystemFill())
-        );
+        app_ = activity.category == Activity::Category::Share;
+        if (app_) {
+            icon_ = makeTile(iconSide);
+        } else {
+            icon_ = std::make_shared<View>();
+            icon_->setUserInteractionEnabled(false);
+            icon_->layer()->setCornerRadius(iconSide / 2);
+        }
+        icon_->setBackgroundColor(activity.color.value_or(app_ ? Color::white() : actionFill()));
         addSubview(icon_);
         image_ = std::make_shared<ImageView>();
-        fills_ = app && !activity.color;
+        fills_ = app_ && !activity.color;
+        if (fills_) {
+            image_->setClipsToBounds(true);
+            image_->layer()->setCornerRadius(tileRadius(iconSide));
+            image_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        }
         image_->setImage(
             activity.image && !fills_
-                ? activity.image->withConfiguration(ImageSymbolConfiguration::withPointSize(24))
+                ? activity.image->withConfiguration(ImageSymbolConfiguration::withPointSize(symbolSize))
                 : activity.image
         );
         image_->setTintColor(activity.color ? Color::white() : Color::label());
         icon_->addSubview(image_);
         label_ = std::make_shared<Label>();
         label_->setText(activity.title);
-        label_->setFont(Font::systemFont(11));
+        label_->setFont(Font::systemFont(12));
         label_->setTextAlignment(TextAlignment::Center);
         label_->setNumberOfLines(2);
         addSubview(label_);
     }
 
     ipr::Size sizeThatFits(ipr::Size size) const override {
-        return {size.width, cellHeight};
+        return {size.width, iconSide + labelGap() + label_->sizeThatFits({textWidth(size.width), 0}).height};
     }
 
     protected:
@@ -150,8 +181,10 @@ class ActivityCell final : public Control {
         image_->setFrame(
             {(iconSide - size.width) / 2, (iconSide - size.height) / 2, size.width, size.height}
         );
-        const auto text = label_->sizeThatFits({width, 0});
-        label_->setFrame({0, iconSide + labelGap, width, std::min(text.height, labelHeight)});
+        const double text = textWidth(width);
+        label_->setFrame(
+            {labelSpacing / 2, iconSide + labelGap(), text, label_->sizeThatFits({text, 0}).height}
+        );
     }
 
     void stateDidChange() override {
@@ -164,6 +197,17 @@ class ActivityCell final : public Control {
     }
 
     private:
+    static constexpr double symbolSize = 28;
+
+    static double textWidth(double width) {
+        return std::max(0.0, width - labelSpacing);
+    }
+
+    double labelGap() const {
+        return app_ ? appLabelGap : actionLabelGap;
+    }
+
+    bool app_ = false;
     std::shared_ptr<View> icon_;
     std::shared_ptr<ImageView> image_;
     std::shared_ptr<Label> label_;
@@ -176,10 +220,6 @@ ActivityViewController::ActivityViewController(
 )
     : items_(std::move(items)), activities_(std::move(activities)) {
     std::ranges::move(standardActivities(), std::back_inserter(activities_));
-    const bool hasApps = !available(Activity::Category::Share).empty();
-    setPreferredContentSize(
-        {defaultWidth, headerHeight + 1 + (hasApps ? 2 : 1) * (rowGap + cellHeight) + margin}
-    );
 }
 
 ActivityViewController::~ActivityViewController() = default;
@@ -212,21 +252,23 @@ void ActivityViewController::viewDidLoad() {
     view()->addSubview(scroll_);
 
     const auto item = items_.empty() ? SharedItem() : items_.front();
-    preview_ = std::make_shared<View>();
-    preview_->setClipsToBounds(true);
-    preview_->layer()->setCornerRadius(10);
-    preview_->setBackgroundColor(Color::tertiarySystemFill());
+    preview_ = makeTile(previewSide);
+    preview_->setBackgroundColor(Color::white());
     previewImage_ = std::make_shared<ImageView>();
     previewImage_->setImage(
         item.image ? item.image
                    : Image::systemNamed(
-                         item.url.empty() ? "textformat" : "link", ImageSymbolConfiguration::withPointSize(20)
+                         item.url.empty() ? "character.cursor.ibeam" : "link",
+                         ImageSymbolConfiguration::withPointSize(28)
                      )
     );
     previewImage_->setContentGravity(
         item.image ? ipr::ContentGravity::ResizeAspectFill : ipr::ContentGravity::Center
     );
-    previewImage_->setTintColor(Color::secondaryLabel());
+    previewImage_->setTintColor(Color(0.541, 0.541, 0.557, 1));
+    previewImage_->setClipsToBounds(true);
+    previewImage_->layer()->setCornerRadius(tileRadius(previewSide));
+    previewImage_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
     preview_->addSubview(previewImage_);
     title_ = std::make_shared<Label>();
     title_->setText(item.text.empty() ? hostOf(item.url) : item.text);
@@ -241,23 +283,13 @@ void ActivityViewController::viewDidLoad() {
     subtitle_->setFont(Font::systemFont(13));
     subtitle_->setTextColor(Color::secondaryLabel());
 
-    auto close = std::make_shared<Button>(ButtonType::System);
-    auto cross = ButtonConfiguration::glass();
-    cross.image =
-        Image::systemNamed("xmark", ImageSymbolConfiguration::withPointSize(17, ImageSymbolWeight::Medium));
-    cross.foregroundColor = Color::label();
-    cross.contentInsets = {};
-    close->setConfiguration(std::move(cross));
-    close->setAction([weak](const auto &) {
-        if (const auto self = weak.lock()) {
-            self->dismiss();
-        }
-    });
-    close_ = close;
-    line_ = std::make_shared<View>();
-    line_->setBackgroundColor(Color::separator());
+    for (auto &line : lines_) {
+        line = std::make_shared<View>();
+        line->setBackgroundColor(Color::separator());
+        scroll_->addSubview(line);
+    }
     for (const std::shared_ptr<View> &shown :
-         std::initializer_list<std::shared_ptr<View>>{preview_, title_, subtitle_, close_, line_}) {
+         std::initializer_list<std::shared_ptr<View>>{preview_, title_, subtitle_}) {
         scroll_->addSubview(shown);
     }
 
@@ -286,41 +318,57 @@ void ActivityViewController::viewDidLoad() {
         actionCells_[index]->setAlpha(0);
         actionCells_[index]->setUserInteractionEnabled(false);
     }
+    updatePreferredSize();
 }
 
 double ActivityViewController::layoutContent(double width) {
-    const double closeX = width - margin - closeSide;
-    preview_->setFrame({margin, (headerHeight - previewSide) / 2, previewSide, previewSide});
+    const double contentWidth = std::max(0.0, width - margin * 2);
+    preview_->setFrame({margin, margin, previewSide, previewSide});
     previewImage_->setFrame({0, 0, previewSide, previewSide});
-    const double textX = margin + previewSide + 12;
-    const double textWidth = std::max(0.0, closeX - 12 - textX);
+    const double textX = margin + previewSide + 15;
+    const double textWidth = std::max(0.0, width - margin - textX);
     const double titleHeight = title_->sizeThatFits({textWidth, 0}).height;
     const double subtitleHeight =
         subtitle_->text().empty() ? 0 : subtitle_->sizeThatFits({textWidth, 0}).height;
-    const double textY = (headerHeight - titleHeight - subtitleHeight) / 2;
+    const double textY = margin + (previewSide - titleHeight - subtitleHeight) / 2;
     title_->setFrame({textX, textY, textWidth, titleHeight});
     subtitle_->setFrame({textX, textY + titleHeight, textWidth, subtitleHeight});
-    close_->setFrame({closeX, (headerHeight - closeSide) / 2, closeSide, closeSide});
-    line_->setFrame({0, headerHeight, width, 1 / std::max(1.0, traitCollection().displayScale)});
-    double y = headerHeight + rowGap;
-    if (!appCells_.empty()) {
-        apps_->setFrame({0, y, width, cellHeight});
-        const double inset = margin - (appWidth - iconSide) / 2;
-        double x = inset;
-        for (const auto &cell : appCells_) {
-            cell->setFrame({x, 0, appWidth, cellHeight});
-            x += appWidth;
+
+    // The icons of a row go from one margin to the other, with their titles centered below.
+    const double pitch = std::max(iconSide, (contentWidth - iconSide) / (columns - 1));
+    const double start = margin - (pitch - iconSide) / 2;
+    const auto heightOf = [&](const auto &cells) {
+        double height = 0;
+        for (const auto &cell : cells) {
+            height = std::max(height, cell->sizeThatFits({pitch, 0}).height);
         }
-        apps_->setContentSize({x + inset, cellHeight});
-        y += cellHeight + rowGap;
+        return height;
+    };
+    double y = margin + previewSide + rowGap;
+    lines_[0]->setFrame({margin, y, contentWidth, 1});
+    lines_[1]->setHidden(appCells_.empty());
+    if (!appCells_.empty()) {
+        y += rowGap;
+        const double height = heightOf(appCells_);
+        // Their shadows show around them.
+        apps_->setFrame({0, y - rowGap / 2, width, height + rowGap});
+        double x = start;
+        for (const auto &cell : appCells_) {
+            cell->setFrame({x, rowGap / 2, pitch, height});
+            x += pitch;
+        }
+        apps_->setContentSize({x + start, height + rowGap});
+        y += std::ceil(height) + rowGap;
+        lines_[1]->setFrame({margin, y, contentWidth, 1});
     }
-    const double column = (width - margin * 2) / columns;
+    y += 1 + rowGap;
+    const double height = heightOf(actionCells_);
     const auto place = [&](const std::shared_ptr<Control> &cell, size_t index) {
         cell->setFrame(
-            {margin + column * static_cast<double>(index % columns),
-             y + (cellHeight + rowGap) * static_cast<double>(index / columns),
-             column,
-             cellHeight}
+            {start + pitch * static_cast<double>(index % columns),
+             y + (height + rowGap) * static_cast<double>(index / columns),
+             pitch,
+             height}
         );
     };
     for (size_t index = 0; index < actionCells_.size(); ++index) {
@@ -331,18 +379,34 @@ double ActivityViewController::layoutContent(double width) {
         place(more_, columns - 1);
     }
     const size_t shown = showsAll_ || !more_ ? actionCells_.size() : columns;
-    return y + (cellHeight + rowGap) * static_cast<double>((shown + columns - 1) / columns) - rowGap + margin;
+    return y + (height + rowGap) * static_cast<double>((shown + columns - 1) / columns) - rowGap;
+}
+
+double ActivityViewController::contentScale() {
+    const double width = isViewLoaded() ? view()->bounds().size.width : 0;
+    return inSheet_ && width > 2 * sheetInset ? width / (width - 2 * sheetInset) : 1;
+}
+
+void ActivityViewController::updatePreferredSize() {
+    const double width = view()->bounds().size.width / contentScale();
+    contentHeight_ = layoutContent(width > 0 ? width : defaultWidth);
+    setPreferredContentSize({defaultWidth, contentHeight_ + margin});
 }
 
 void ActivityViewController::viewDidLayoutSubviews() {
     ViewController::viewDidLayoutSubviews();
     const auto size = view()->bounds().size;
-    scroll_->setFrame({0, 0, size.width, size.height});
-    scroll_->setContentSize({size.width, layoutContent(size.width)});
+    const double scale = contentScale();
+    const ipr::Size shown{size.width / scale, size.height / scale};
+    scroll_->setBounds({0, scroll_->bounds().origin.y, shown.width, shown.height});
+    scroll_->setCenter({size.width / 2, size.height / 2});
+    scroll_->setTransform(ipr::Transform3D::scale(scale, scale, 1));
+    scroll_->setContentSize({shown.width, layoutContent(shown.width)});
 }
 
 void ActivityViewController::showAll() {
     showsAll_ = true;
+    updatePreferredSize();
     View::animateSpring(0.4, 0, 0, 0, {}, [this] {
         more_->setAlpha(0);
         more_->setUserInteractionEnabled(false);
@@ -377,9 +441,20 @@ void ActivityViewController::viewDidDisappear(bool animated) {
 }
 
 void ActivityViewController::prepareSheet(SheetPresentationController &sheet) {
+    inSheet_ = true;
     using Detent = SheetPresentationController::Detent;
-    sheet.setDetents({Detent::medium(), Detent::large()});
-    sheet.setPrefersGrabberVisible(true);
+    const auto weak = std::weak_ptr(std::static_pointer_cast<ActivityViewController>(shared_from_this()));
+    sheet.setDetents({Detent::custom("content", [weak](const auto &context) -> std::optional<double> {
+        const auto self = weak.lock();
+        if (!self) {
+            return std::nullopt;
+        }
+        // The sheet adds the safe area, which is enough of a margin. The content is measured as the view
+        // loads.
+        self->view();
+        return std::min(self->contentHeight_ * self->contentScale(), context.maximumDetentValue);
+    })});
+    sheet.setDimsPresentingView(false);
 }
 
 void ActivityViewController::presentFromView(
