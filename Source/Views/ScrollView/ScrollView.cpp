@@ -10,6 +10,7 @@
 #include "UiUi/Feedback/ClickFeedbackGenerator/ClickFeedbackGenerator.h"
 #include "UiUi/Application/WindowScene.h"
 #include "UiUi/Application/Window.h"
+#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Source/Controllers/NavigationController/Internal/VisualEffectBackdropView.h"
 #include "Source/Views/ScrollView/Internal/ScrollEdgeEffectView.h"
@@ -653,7 +654,8 @@ void ScrollView::applyContentOffset(ipr::Point offset) {
         storage_->skipsStartOffsetAdjustment_ = false;
         return;
     }
-    auto rect = bounds();
+    // Only the origin is new: the size stays the one it goes to, and not the one an animation shows now.
+    auto rect = detail::ViewAnimationState::finalBounds(*this);
     rect.origin = offset;
     View::performWithoutAnimation([&] { setBounds(rect); });
     storage_->skipsStartOffsetAdjustment_ = false;
@@ -668,7 +670,7 @@ void ScrollView::applyContentOffset(ipr::Point offset) {
 void ScrollView::setBounds(ipr::Rect rect) {
     auto &s = *storage_;
     const auto previous = bounds();
-    if (rect == previous) {
+    if (rect == previous && rect == detail::ViewAnimationState::finalBounds(*this)) {
         return;
     }
     const bool moving = s.dragging_ || s.decelerating_ || s.animating_;
@@ -2864,7 +2866,19 @@ void ScrollView::adjustContentOffsetIfNecessary() {
     if (zoomHoldsContent()) {
         return;
     }
-    applyContentOffset(clamp(contentOffset(), minimumContentOffset(), maximumContentOffset()));
+    // In an animation, it is the offset where it ends that has to fit, in the size it has there.
+    const auto rect = detail::ViewAnimationState::finalBounds(*this);
+    const auto inset = adjustedContentInset();
+    const auto minimum = minimumContentOffset();
+    const auto offset = clamp(
+        rect.origin,
+        minimum,
+        {std::max(minimum.x, storage_->contentSize_.width + inset.right_ - rect.size.width),
+         std::max(minimum.y, storage_->contentSize_.height + inset.bottom_ - rect.size.height)}
+    );
+    if (offset != rect.origin || rect == bounds()) {
+        applyContentOffset(offset);
+    }
 }
 
 ScrollEdgeEffect &ScrollView::topEdgeEffect() {

@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Controllers/PageViewController/PageViewController.h"
+#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "UiUi/Views/PageControl/PageControl.h"
 #include <algorithm>
@@ -68,7 +69,7 @@ double PageViewController::position() const {
 }
 
 void PageViewController::setPosition(double position) {
-    auto bounds = scrollView_->bounds();
+    auto bounds = detail::ViewAnimationState::finalBounds(*scrollView_);
     (orientation_ == Axis::Horizontal ? bounds.origin.x : bounds.origin.y) = position;
     // Unlike a new content offset, a new bounds origin carries a drag or a deceleration along.
     scrollView_->setBounds(bounds);

@@ -1256,6 +1256,10 @@ void ViewAnimationState::withoutAnimation(const std::function<void()> &changes) 
     captureDisabled = previous;
 }
 
+bool ViewAnimationState::isPresenting() {
+    return applyingValues;
+}
+
 bool ViewAnimationState::isCapturing() {
     return !captureDisabled && !captureStack.empty();
 }

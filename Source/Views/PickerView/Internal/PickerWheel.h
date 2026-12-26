@@ -80,6 +80,7 @@ class PickerWheel final : public ScrollView, private ScrollViewDelegate {
     std::shared_ptr<SelectionFeedbackGenerator> feedback_;
 
     void updateRows();
+    void placeRows();
 
     void configureRow(Row &row, int index, bool center);
 

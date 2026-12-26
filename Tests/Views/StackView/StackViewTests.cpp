@@ -3,6 +3,8 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Tests/Support/ComponentScene.h"
+#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/StackView/StackView.h"
 #include <cmath>
@@ -148,9 +150,27 @@ void rightToLeft() {
     stage.layout(300, 200);
     stage.expectFrames("right to left", {{260, 0, 40, 30}, {120, 0, 80, 50}, {0, 0, 60, 20}});
 }
+
+// Views without a size of their own keep the one they came with when the stack changes in an animation.
+void changesSizeInAnAnimation() {
+    testing::ComponentScene scene;
+    Stage stage(StackViewDistribution::Fill);
+    scene.root->view()->addSubview(stage.stack);
+    stage.layout(300, 60);
+    stage.expectFrames("before an animation", {{0, 0, 140, 60}, {150, 0, 80, 60}, {240, 0, 60, 60}});
+    for (const double width : {500.0, 300.0}) {
+        View::animateSpring(0.35, 0, 0, 0, {}, [&] { stage.layout(width, 60); });
+        for (int frame = 0; frame < 20; ++frame) {
+            scene.advance();
+        }
+        scene.advance(1);
+    }
+    stage.expectFrames("after two animations", {{0, 0, 140, 60}, {150, 0, 80, 60}, {240, 0, 60, 60}});
+}
 } // namespace
 
 int main() {
+    changesSizeInAnAnimation();
     distributions();
     fillFollowsPriorities();
     hiddenViewsTakeNoRoom();

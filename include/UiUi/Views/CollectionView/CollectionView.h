@@ -10,6 +10,7 @@
 #include "UiUi/Views/CollectionView/IndexPath.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Views/CollectionView/CollectionViewUpdateItem.h"
+#include <array>
 #include <functional>
 #include <map>
 #include <optional>
@@ -640,6 +641,8 @@ class CollectionView : public ScrollView {
     // Invalidates the layout with the intent when it has been prepared.
     void invalidateLayoutForEnvironmentChange(CollectionViewLayoutInvalidationIntent intent);
 
+    void layoutInsetsDidChange();
+
     // The content of a view asks for another size.
     void contentSizeDidChange(CollectionReusableView &view);
 
@@ -722,6 +725,10 @@ class CollectionView : public ScrollView {
     void setNeedsVisibleCellsUpdate(bool needsUpdate, bool withLayoutAttributes);
 
     size_t updateVisibleCellsNow(bool createViews);
+
+    // The bounds it is laid out for. Laid out in the animation of its size, it goes by where that ends: its
+    // content goes there with it, and is not laid out again for every size it is seen with.
+    ipr::Rect layoutBounds() const;
 
     // Current bounds, merged with the previous pass's rect while inside an animation scope.
     ipr::Rect visibleBounds() const;
@@ -946,7 +953,8 @@ class CollectionView : public ScrollView {
     std::weak_ptr<CollectionViewDataSource> dataSource_;
     std::weak_ptr<CollectionViewDataSourcePrefetching> prefetchDataSource_;
     std::shared_ptr<CollectionViewLayout> layout_;
-    std::pair<double, double> laidOutMargins_;
+    // The horizontal margins and the safe area it is laid out with.
+    std::array<double, 6> laidOutInsets_{};
     std::shared_ptr<View> backgroundView_;
     std::unique_ptr<detail::collectionView::CollectionViewData> collectionViewData_;
     std::unique_ptr<detail::collectionView::SubviewManager> subviewManager_;
@@ -960,6 +968,8 @@ class CollectionView : public ScrollView {
 
     // Visible bounds recorded during the previous visible-cells pass.
     ipr::Rect lastVisibleBounds_;
+    // The size it was laid out for in an animation.
+    std::optional<ipr::Size> animatedSize_;
     ipr::Point lastLayoutOffset_;
     std::vector<std::function<void()>> invalidationBlocks_;
     std::set<IndexPath> invalidatedItemIndexPaths_;

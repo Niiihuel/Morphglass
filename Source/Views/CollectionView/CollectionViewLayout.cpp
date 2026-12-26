@@ -185,7 +185,7 @@ CollectionViewLayout::targetContentOffsetForProposedContentOffset(ipr::Point pro
     }
     const auto content = collectionViewContentSize();
     const auto inset = view->adjustedContentInset();
-    const auto size = view->bounds().size;
+    const auto size = view->layoutBounds().size;
     if (axis == CollectionViewLayoutAxis::Vertical) {
         const double minimum = -inset.top_;
         const double maximum = std::max(minimum, content.height + inset.bottom_ - size.height);
@@ -254,8 +254,10 @@ void CollectionViewLayout::prepareForCollectionViewUpdates(
                     initial->setAlpha(0);
                     initialAnimationAttributes_[{CollectionElementCategory::Cell, {}, indexPath}] = initial;
                 }
-            } else if (item.updateAction() == CollectionUpdateAction::Delete ||
-                       item.updateAction() == CollectionUpdateAction::Reload) {
+            } else if (
+                item.updateAction() == CollectionUpdateAction::Delete ||
+                item.updateAction() == CollectionUpdateAction::Reload
+            ) {
                 const auto &indexPath = *item.indexPathBeforeUpdate();
                 const auto cell = visible.view(CollectionElementCategory::Cell, {}, indexPath);
                 if (cell && cell->layoutAttributes()) {

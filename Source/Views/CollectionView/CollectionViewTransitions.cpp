@@ -219,7 +219,7 @@ void CollectionView::transitionToLayout(
     }
 
     const auto apply = [&, proposed] {
-        auto rect = bounds();
+        auto rect = detail::ViewAnimationState::finalBounds(*this);
         rect.origin = proposed;
         ScrollView::setContentSize(newData->collectionViewContentRect().size);
         View::setBounds(rect);

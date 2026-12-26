@@ -209,6 +209,39 @@ void choosesAMonthWithWheels() {
     require(!stage.calendar->showsMonthPicker(), "And the title hides them");
 }
 
+// Another width in an animation, laid out in it, as a page gets when a sidebar leaves.
+void changesSizeInAnAnimation() {
+    Stage stage;
+    const auto resize = [&](double width) {
+        View::animateSpring(0.35, 0, 0, 0, {}, [&] {
+            stage.calendar->setFrame({15, 100, width, 328});
+            stage.calendar->layoutIfNeeded();
+        });
+        for (int frame = 0; frame < 30; ++frame) {
+            stage.advance();
+        }
+        stage.advance(1);
+        const double column = width / 7;
+        require(
+            near(stage.place(december / 10).x, 15 + 4.5 * column, 2) &&
+                near(stage.place(december / 13).x, 15 + 0.5 * column, 2),
+            "The month leaves its place with another width"
+        );
+    };
+    resize(240);
+    resize(371);
+    // The wheels turn their rows in three dimensions, which an animation does not take.
+    stage.tap({60, 122});
+    stage.advance(1);
+    stage.calendar->setFrame({15, 100, 371, 328});
+    View::animateSpring(0.35, 0, 0, 0, {}, [&] {
+        stage.calendar->setFrame({15, 100, 240, 328});
+        stage.calendar->layoutIfNeeded();
+    });
+    stage.advance(2);
+    require(near(stage.calendar->subviews().back()->bounds().size.width, 240, 1), "The wheels do not follow");
+}
+
 // August 2026 has six weeks. A day's number is centered over its decoration, in Apple's places.
 void makesRoomForDecorations() {
     Stage stage;
@@ -239,6 +272,7 @@ int main() {
         titlesMonths();
         staysInRange();
         choosesAMonthWithWheels();
+        changesSizeInAnAnimation();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

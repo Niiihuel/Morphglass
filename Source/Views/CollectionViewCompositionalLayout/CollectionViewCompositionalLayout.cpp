@@ -120,7 +120,7 @@ ipr::Rect CollectionViewCompositionalLayout::visibleRect() const {
         return {};
     }
     const auto inset = view->adjustedContentInset();
-    return geometry::inset(view->bounds(), inset.top_, inset.left_, inset.bottom_, inset.right_);
+    return geometry::inset(view->layoutBounds(), inset.top_, inset.left_, inset.bottom_, inset.right_);
 }
 
 void CollectionViewCompositionalLayout::fullResolve() {
@@ -131,7 +131,7 @@ void CollectionViewCompositionalLayout::fullResolve() {
     // The solver itself runs left to right, and the collection view mirrors the solution (below).
     const bool mirrors =
         view->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-    const auto bounds = view->bounds();
+    const auto bounds = view->layoutBounds();
     const Axis axis = layoutAxisForDirection(configuration_.scrollDirection);
     // Build the layout container from the collection view: content inset is excluded while safe area
     // and layout margins serve as reference insets. Safe area left/right map to leading/trailing for
@@ -269,7 +269,7 @@ void CollectionViewCompositionalLayout::resolveIfNeeded() {
     if (!view) {
         return;
     }
-    const auto size = view->bounds().size;
+    const auto size = view->layoutBounds().size;
     // Only solve when the collection view has non-zero bounds area.
     if (size.width * size.height <= 0) {
         return;
@@ -355,7 +355,7 @@ ipr::Size CollectionViewCompositionalLayout::collectionViewContentSize() {
         return {};
     }
     auto size = solver_->contentSize();
-    const auto bounds = view->bounds().size;
+    const auto bounds = view->layoutBounds().size;
     if (configuration_.scrollDirection == CollectionViewScrollDirection::Vertical) {
         size.width = std::max(size.width, bounds.width);
     } else {
@@ -442,7 +442,7 @@ void CollectionViewCompositionalLayout::invalidateLayoutWithContext(
         CollectionViewLayout::invalidateLayoutWithContext(context);
         return;
     }
-    const auto size = view->bounds().size;
+    const auto size = view->layoutBounds().size;
     if (size.width * size.height <= 0) {
         needsFullResolve_ = true;
         CollectionViewLayout::invalidateLayoutWithContext(context);

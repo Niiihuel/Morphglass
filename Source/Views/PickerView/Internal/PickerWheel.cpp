@@ -188,6 +188,12 @@ void PickerWheel::configureRow(Row &row, int index, bool center) {
 }
 
 void PickerWheel::updateRows() {
+    // The rows are where the wheel's place puts them in this frame, turned in three dimensions, which an
+    // animation does not take.
+    View::performWithoutAnimation([this] { placeRows(); });
+}
+
+void PickerWheel::placeRows() {
     if (configuring_ || rowHeight_ <= 0 || picker_.expired()) {
         return;
     }

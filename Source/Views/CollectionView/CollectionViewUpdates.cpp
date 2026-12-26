@@ -844,7 +844,7 @@ bool CollectionView::updateWithItems(
                     unrolling->lay(size.width);
                 }
                 if (offsetChanged || (!isDragging() && !isScrollAnimating())) {
-                    auto rect = bounds();
+                    auto rect = detail::ViewAnimationState::finalBounds(*this);
                     rect.origin = newOffset;
                     setBounds(rect);
                 }

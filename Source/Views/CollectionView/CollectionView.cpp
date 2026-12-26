@@ -817,6 +817,12 @@ CollectionView::createView(const std::shared_ptr<CollectionViewLayoutAttributes>
 
 // MARK: - Visible views
 
+ipr::Rect CollectionView::layoutBounds() const {
+    auto rect = bounds();
+    rect.size = animatedSize_.value_or(rect.size);
+    return rect;
+}
+
 ipr::Rect CollectionView::visibleBounds() const {
     // No overscan; inside an animation the rect of the previous pass is kept so views that animate out
     // stay alive.
@@ -899,6 +905,9 @@ void CollectionView::layoutSubviews() {
             }
         }
     );
+    if (detail::ViewAnimationState::isCapturing()) {
+        animatedSize_ = detail::ViewAnimationState::finalBounds(*this).size;
+    }
     performingLayout_ = true;
     try {
         reloadDataIfNeeded();
@@ -1320,7 +1329,7 @@ void CollectionView::checkForPreferredAttributes(
 // MARK: - Bounds and invalidation
 
 void CollectionView::setBounds(ipr::Rect bounds) {
-    if (bounds == this->bounds()) {
+    if (bounds == this->bounds() && bounds == detail::ViewAnimationState::finalBounds(*this)) {
         return;
     }
     setBoundsForLayout(bounds, [&] { ScrollView::setBounds(bounds); });
@@ -1341,7 +1350,12 @@ void CollectionView::setBoundsForLayout(ipr::Rect newBounds, const std::function
         apply();
         return;
     }
-    const auto oldBounds = bounds();
+    if (animatedSize_ && detail::ViewAnimationState::isPresenting()) {
+        newBounds.size = *animatedSize_;
+    } else if (animatedSize_ != newBounds.size) {
+        animatedSize_.reset();
+    }
+    const auto oldBounds = layoutBounds();
     const bool prepared = collectionViewData_->isLayoutPrepared();
     std::shared_ptr<CollectionViewLayoutInvalidationContext> context;
     if (prepared && layout_->shouldInvalidateLayoutForBoundsChange(newBounds)) {
@@ -1708,17 +1722,31 @@ bool CollectionView::contentScrollsAlongYAxis() const {
 
 void CollectionView::safeAreaInsetsDidChange() {
     ScrollView::safeAreaInsetsDidChange();
-    invalidateLayoutForEnvironmentChange(CollectionViewLayoutInvalidationIntent::ScrollViewAdjustments);
+    layoutInsetsDidChange();
 }
 
 void CollectionView::layoutMarginsDidChange() {
     ScrollView::layoutMarginsDidChange();
-    // The vertical ones follow the bars, and the safe area tells of them.
-    const auto margins = layoutMargins();
-    if (margins.left != laidOutMargins_.first || margins.right != laidOutMargins_.second) {
-        laidOutMargins_ = {margins.left, margins.right};
-        invalidateLayoutForEnvironmentChange(CollectionViewLayoutInvalidationIntent::ScrollViewAdjustments);
+    layoutInsetsDidChange();
+}
+
+void CollectionView::layoutInsetsDidChange() {
+    // On its way to the size it was laid out for, it already has the insets of its place there.
+    if (animatedSize_ && *animatedSize_ != bounds().size) {
+        return;
     }
+    // The vertical margins follow the bars, and the safe area tells of them.
+    const auto margins = layoutMargins();
+    const auto safe = safeAreaInsets();
+    const std::array insets{margins.left, margins.right, safe.top, safe.left, safe.bottom, safe.right};
+    // An animation ends a rounding error away from its end.
+    if (std::ranges::equal(insets, laidOutInsets_, [](double a, double b) {
+            return std::abs(a - b) < 0.01;
+        })) {
+        return;
+    }
+    laidOutInsets_ = insets;
+    invalidateLayoutForEnvironmentChange(CollectionViewLayoutInvalidationIntent::ScrollViewAdjustments);
 }
 
 void CollectionView::setAlwaysBounceHorizontal(bool enabled) {

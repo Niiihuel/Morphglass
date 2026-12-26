@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/NavigationBar/Internal/ContentView.h"
+#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "UiUi/Views/BarButtonItem/BarButtonItemGroup.h"
 #include <limits>
 #include "Source/Views/NavigationBar/Internal/HostedView.h"
@@ -438,7 +439,7 @@ void NavigationBarContentView::setInlineTitleHidden(bool hidden, std::optional<d
 void NavigationBarContentView::applyInlineTitleProgress() {
     const auto clipping = titleTransitionView();
     clipping->setAlpha(std::clamp(inlineTitleOpacity_.value(), 0.0, 1.0));
-    auto bounds = clipping->bounds();
+    auto bounds = detail::ViewAnimationState::finalBounds(*clipping);
     bounds.origin.y = -inlineTitleOffset_.value();
     clipping->setBounds(bounds);
     // Clamp the presented blur radius at zero or above.

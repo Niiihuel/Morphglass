@@ -122,6 +122,84 @@ void appearing() {
     }
 }
 
+// As tall as its text needs in the width it has.
+class Wrapping final : public View {
+    public:
+    ipr::Size sizeThatFits(ipr::Size size) const override {
+        return {size.width, std::ceil(20000 / std::max(1.0, size.width))};
+    }
+};
+
+class CountingCell final : public TableViewCell {
+    public:
+    static inline size_t asked = 0;
+
+    std::shared_ptr<CollectionViewLayoutAttributes> preferredLayoutAttributesFittingAttributes(
+        const std::shared_ptr<CollectionViewLayoutAttributes> &attributes
+    ) override {
+        ++asked;
+        return TableViewCell::preferredLayoutAttributesFittingAttributes(attributes);
+    }
+};
+
+class WrappingRows final : public TableViewDataSource {
+    public:
+    size_t numberOfRowsInSection(TableView &, size_t) override {
+        return 40;
+    }
+
+    std::shared_ptr<TableViewCell>
+    cellForRowAtIndexPath(TableView &table, const IndexPath &indexPath) override {
+        const auto cell = table.dequeueReusableCell("row", indexPath);
+        HostingConfiguration content(std::make_shared<Wrapping>());
+        content.verticalMargin = 0;
+        cell->setContentConfiguration(std::make_shared<HostingConfiguration>(content));
+        return cell;
+    }
+};
+
+// A list that is laid out in the animation of its width goes to that width once: it is not laid out again for
+// each one it is seen with, and nothing of those stays.
+void resizing() {
+    ComponentScene f({1000, 700});
+    const auto rows = std::make_shared<WrappingRows>();
+    const auto table = std::make_shared<TableView>();
+    table->registerCell("row", [] { return std::make_shared<CountingCell>(); });
+    table->setDataSource(rows);
+    table->setFrame({0, 0, 1000, 700});
+    f.root->view()->addSubview(table);
+    f.advance(0.2);
+    for (const double width : {500.0, 1000.0, 400.0}) {
+        View::animateSpring(0.35, 0, 0, 0, {}, [&] {
+            table->setFrame({1000 - width, 0, width, 700});
+            table->layoutIfNeeded();
+        });
+        f.advance();
+        const size_t asked = CountingCell::asked;
+        for (int frame = 0; frame < 10; ++frame) {
+            f.advance();
+        }
+        require(CountingCell::asked == asked, "The rows are measured again in every frame of an animation");
+        f.advance(2);
+        double bottom = 0;
+        for (size_t row = 0; row < 40; ++row) {
+            const auto cell = table->cellForRowAtIndexPath({0, row});
+            if (!cell) {
+                require(bottom >= 700, "Rows are missing at the end of the list");
+                break;
+            }
+            const auto size = cell->bounds().size;
+            require(near(size.width, width, 1), "A row keeps the width of before");
+            require(near(cell->center().y - size.height / 2, bottom, 1), "There is a gap between two rows");
+            bottom = cell->center().y + size.height / 2;
+        }
+        for (const auto &view : table->subviews()) {
+            const auto cell = std::dynamic_pointer_cast<TableViewCell>(view);
+            require(!cell || cell->isHidden() || near(cell->bounds().size.width, width, 1), "A row stays");
+        }
+    }
+}
+
 } // namespace
 
 // Sizes that change are solved into the same places as if everything were solved again.
@@ -220,6 +298,7 @@ int main() {
         solvingWhatChanged();
         growing();
         appearing();
+        resizing();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

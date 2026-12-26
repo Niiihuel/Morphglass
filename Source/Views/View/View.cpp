@@ -408,7 +408,7 @@ void View::setFrame(ipr::Rect frame) {
 
     // Setting the frame preserves the bounds origin (e.g. a scroll view's content offset) and
     // updates only the bounds size and center.
-    auto targetBounds = bounds();
+    auto targetBounds = detail::ViewAnimationState::finalBounds(*this);
     targetBounds.size = frame.size;
     detail::ViewAnimationState::record(*this, detail::AnimatedProperty::Bounds, bounds(), targetBounds);
 

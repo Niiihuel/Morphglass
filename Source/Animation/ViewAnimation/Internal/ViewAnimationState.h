@@ -126,6 +126,9 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
     // Whether supported property setters currently record animations inside an active animation block.
     static bool isCapturing();
 
+    // Whether what is set now is the frame of an animation, and not a new value.
+    static bool isPresenting();
+
     static bool areAnimationsEnabled();
 
     static double currentAnimationDuration();

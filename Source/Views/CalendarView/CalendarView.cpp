@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/CalendarView/CalendarView.h"
+#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/CalendarView/Internal/MonthView.h"
 #include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/ImageView/ImageView.h"
@@ -321,7 +322,8 @@ void CalendarView::layoutMonths(double offset) {
     if (!scrollView_) {
         return;
     }
-    const auto size = scrollView_->bounds().size;
+    // The size it goes to: what an animation shows between two sizes may be a hair below zero.
+    const auto size = detail::ViewAnimationState::finalBounds(*scrollView_).size;
     const bool placing = std::exchange(placing_, true);
     double origin = 0;
     double resting = 0;
@@ -523,7 +525,7 @@ void CalendarView::layoutSubviews() {
         place(weekdays_[index], {margin + index * column, weekdaysTop, column, weekdayHeight});
     }
     const ipr::Rect days{0, daysTop, size.width, std::max(0.0, size.height - daysTop - bottomMargin)};
-    if (scrollView_->bounds().size != days.size) {
+    if (detail::ViewAnimationState::finalBounds(*scrollView_).size != days.size) {
         scrollView_->setFrame(days);
         layoutMonths(0);
     }

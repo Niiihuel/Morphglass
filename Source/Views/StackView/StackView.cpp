@@ -146,7 +146,7 @@ void StackView::layoutMarginsDidChange() {
 ipr::Size StackView::fittingSize(View &view, ipr::Size available) const {
     auto &arrangement = arrangements_[&view];
     // A plain view answers with its bounds, which the last layout may have set.
-    if (arrangement.fixed && arrangement.assigned == view.bounds().size) {
+    if (arrangement.fixed && arrangement.assigned == detail::ViewAnimationState::finalBounds(view).size) {
         return *arrangement.fixed;
     }
     arrangement.fixed.reset();
@@ -396,7 +396,7 @@ void StackView::layoutSubviews() {
             pixel(area.origin.y + frame.origin.y + frame.size.height) - top
         };
         item.view->setFrame(frame);
-        arrangements_[item.view].assigned = item.view->bounds().size;
+        arrangements_[item.view].assigned = detail::ViewAnimationState::finalBounds(*item.view).size;
     }
 }
 } // namespace uiui

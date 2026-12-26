@@ -128,7 +128,7 @@ double CollectionViewFlowLayout::dimension() const {
     if (!view) {
         return 0;
     }
-    const auto size = view->bounds().size;
+    const auto size = view->layoutBounds().size;
     const auto inset = view->adjustedContentInset();
     if (scrollDirection_ == CollectionViewScrollDirection::Vertical) {
         return std::max(0.0, size.width - inset.left_ - inset.right_);
@@ -352,7 +352,7 @@ ipr::Rect CollectionViewFlowLayout::visibleRect() const {
     }
     const auto contentInset = view->adjustedContentInset();
     return inset(
-        view->bounds(), contentInset.top_, contentInset.left_, contentInset.bottom_, contentInset.right_
+        view->layoutBounds(), contentInset.top_, contentInset.left_, contentInset.bottom_, contentInset.right_
     );
 }
 
@@ -559,7 +559,7 @@ bool CollectionViewFlowLayout::shouldInvalidateLayoutForBoundsChange(ipr::Rect n
     if (!view) {
         return false;
     }
-    const auto old = view->bounds();
+    const auto old = view->layoutBounds();
     if ((sectionHeadersPinToVisibleBounds_ || sectionFootersPinToVisibleBounds_) && data_) {
         for (size_t index = 0; index < data_->sections.size(); ++index) {
             if (sectionHeadersPinToVisibleBounds_) {
@@ -599,7 +599,7 @@ CollectionViewFlowLayout::invalidationContextForBoundsChange(ipr::Rect newBounds
     if (!view) {
         return context;
     }
-    const auto old = view->bounds();
+    const auto old = view->layoutBounds();
     const bool crossChanged =
         scrollDirection_ == CollectionViewScrollDirection::Vertical
             ? newBounds.size.width != old.size.width || newBounds.origin.x != old.origin.x
