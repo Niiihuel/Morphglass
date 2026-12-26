@@ -6,6 +6,7 @@
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Tests/Support/ComponentScene.h"
+#include "Tests/Support/ScrollInput.h"
 #include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Menus/Menu/Menu.h"
 #include "UiUi/Views/Button/Button.h"
@@ -202,11 +203,69 @@ void showsTheIndicatorOfAPopup() {
 }
 } // namespace
 
+// On the desktop the menu stays and keeps what is behind it still, as AppKit's; elsewhere it closes and the
+// content scrolls.
+void scrollingBehindIt(UserInterfaceIdiom idiom) {
+    const bool mac = idiom == UserInterfaceIdiom::Mac;
+    ComponentScene f;
+    auto traits = f.scene->traitCollection();
+    traits.userInterfaceIdiom = idiom;
+    f.scene->setTraitCollection(traits);
+    const auto scroll = std::make_shared<ScrollView>();
+    scroll->setFrame({0, 0, 400, 600});
+    scroll->setContentSize({400, 2000});
+    const auto button = std::make_shared<Button>(ButtonType::System);
+    button->setTitle("Menu");
+    button->setFrame({20, 40, 100, 44});
+    button->setMenu(Menu::create({Action::create("One"), Action::create("Two")}));
+    button->setShowsMenuAsPrimaryAction(true);
+    scroll->addSubview(button);
+    int presses = 0;
+    const auto behind = std::make_shared<Button>(ButtonType::System);
+    behind->setTitle("Behind");
+    behind->setFrame({200, 440, 100, 44});
+    behind->setAction([&](auto) { ++presses; });
+    scroll->addSubview(behind);
+    f.root->view()->addSubview(scroll);
+    f.advance(0.1);
+    const auto isOpen = [&] {
+        const auto views = f.window->subviews();
+        return std::any_of(views.begin(), views.end(), [](const auto &view) {
+            return std::dynamic_pointer_cast<detail::contextMenu::ContextMenuView>(view) != nullptr;
+        });
+    };
+    const auto wheel = [&] {
+        for (const auto phase :
+             {InputPhase::Began, InputPhase::Changed, InputPhase::Changed, InputPhase::Ended}) {
+            const double distance = phase == InputPhase::Ended ? 0 : -20;
+            f.scene->dispatchScroll(trackpadScroll({300, 500}, {0, distance}, f.time, phase));
+            f.advance(0.03);
+        }
+        f.advance(1);
+    };
+    f.tap(f.centerOf(button));
+    f.advance(1);
+    require(isOpen(), "The menu does not open");
+    wheel();
+    require(isOpen() == mac, mac ? "The wheel closes a desktop's menu" : "The menu stays over what scrolls");
+    require((scroll->contentOffset().y > 0) == !mac, "What is behind the menu scrolls otherwise");
+    if (mac) {
+        f.tap(f.centerOf(behind));
+        f.advance(1);
+        require(!isOpen() && presses == 0, "A press outside only closes the menu");
+    }
+    wheel();
+    require(scroll->contentOffset().y > 0, "The content does not scroll after the menu");
+}
+
 int main() {
     fadesAroundPlainButton();
     followsItsButton();
     showsTheIndicatorOfAPopup();
     ordersItsElements();
+    for (const auto idiom : {UserInterfaceIdiom::Phone, UserInterfaceIdiom::Pad, UserInterfaceIdiom::Mac}) {
+        scrollingBehindIt(idiom);
+    }
     ComponentScene f;
     auto button = std::make_shared<Button>(ButtonType::System);
     button->setTitle("Sort");

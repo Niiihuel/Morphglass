@@ -1625,8 +1625,20 @@ std::shared_ptr<View> ContextMenuView::hitTest(ipr::Point point) {
     if (dimmingView_) {
         return dimmingView_;
     }
+    // On the desktop a menu takes everything while it is open: a press outside only closes it, and the
+    // wheel moves nothing.
+    if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac) {
+        return shared_from_this();
+    }
     lastHitTestPassedThrough_ = true;
     return nullptr;
+}
+
+void ContextMenuView::touchesBegan(const Touches &touches, const Event &event) {
+    View::touchesBegan(touches, event);
+    if (!touches.empty() && touches.front()->view().get() == this) {
+        dismissFromBackground();
+    }
 }
 
 void ContextMenuView::handleActionHandoffGesture() {

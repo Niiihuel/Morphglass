@@ -212,6 +212,8 @@ class ContextMenuView final : public View {
 
     bool handleKeyEvent(const KeyEvent &event) override;
 
+    void touchesBegan(const Touches &touches, const Event &event) override;
+
     protected:
     void layoutSubviews() override;
 

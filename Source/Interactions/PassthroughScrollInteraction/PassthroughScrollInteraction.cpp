@@ -16,6 +16,9 @@ PassthroughScrollInteraction::PassthroughScrollInteraction()
     };
     passthrough_->setShouldReceive(shouldReceive);
     gate_->setShouldReceive(shouldReceive);
+    passthrough_->setShouldReceiveScroll([this](ipr::Point location) {
+        return shouldInteract_ && shouldInteract_(location);
+    });
     passthrough_->setSimultaneousRecognition([](auto) { return true; });
     gate_->setSimultaneousRecognition([](auto) { return true; });
 }

@@ -4,6 +4,7 @@
 //
 
 #include "Source/Interactions/PassthroughScrollInteraction/PassthroughScrollGestureRecognizer.h"
+#include "UiUi/Events/Internal/ScrollEvent/ScrollEvent.h"
 #include "UiUi/Events/Touch.h"
 #include <cmath>
 
@@ -21,6 +22,22 @@ PassthroughScrollGestureRecognizer::PassthroughScrollGestureRecognizer() {
 
 bool PassthroughScrollGestureRecognizer::canBePreventedBy(const std::shared_ptr<GestureRecognizer> &) const {
     return false;
+}
+
+bool PassthroughScrollGestureRecognizer::shouldReceiveEvent(const Event &event) const {
+    if (event.type() != EventType::Scroll) {
+        return GestureRecognizer::shouldReceiveEvent(event);
+    }
+    const auto location = static_cast<const ScrollEvent &>(event).locationInView(nullptr);
+    return location && shouldReceiveScroll_ && shouldReceiveScroll_(*location);
+}
+
+void PassthroughScrollGestureRecognizer::scrollingChangedWithEvent(const ScrollEvent &event) {
+    const auto delta = event.adjustedDeltaForPan(true, true);
+    if (state() == GestureState::Possible && (delta.x != 0 || delta.y != 0)) {
+        start_ = event.locationInView(nullptr).value_or(ipr::Point{});
+        end(PassthroughEndReason::Drag);
+    }
 }
 
 void PassthroughScrollGestureRecognizer::touchesBegan(const Touches &touches, const Event &) {

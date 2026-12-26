@@ -6,6 +6,7 @@
 #pragma once
 
 #include "UiUi/Gestures/GestureRecognizer.h"
+#include <functional>
 
 namespace uiui::detail {
 // Why a passthrough contact ended.
@@ -39,6 +40,19 @@ class PassthroughScrollGestureRecognizer final : public GestureRecognizer {
         return false;
     }
 
+    // The wheel over the content behind counts as a drag of it.
+    void setShouldReceiveScroll(std::function<bool(ipr::Point)> callback) {
+        shouldReceiveScroll_ = std::move(callback);
+    }
+
+    bool shouldReceiveEvent(const Event &event) const override;
+
+    bool conformsToScrollEventRespondable() const override {
+        return true;
+    }
+
+    void scrollingChangedWithEvent(const ScrollEvent &event) override;
+
     protected:
     void touchesBegan(const Touches &touches, const Event &event) override;
 
@@ -56,6 +70,7 @@ class PassthroughScrollGestureRecognizer final : public GestureRecognizer {
     std::optional<uint64_t> identifier_;
     ipr::Point start_;
     double startTime_ = 0;
+    std::function<bool(ipr::Point)> shouldReceiveScroll_;
     PassthroughEndReason endReason_ = PassthroughEndReason::None;
 };
 } // namespace uiui::detail
