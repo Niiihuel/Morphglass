@@ -17,7 +17,7 @@ if [[ -n "${UIUI_IPR_SOURCE_DIR:-}" ]]; then
 fi
 xcodebuild -project "$UIUI_ROOT/KitGallery/Darwin/KitGallery.xcodeproj" -scheme KitGallery \
     -configuration "$UIUI_BUILD_TYPE" -derivedDataPath "$UIUI_DERIVED_DATA" \
-    "${UIUI_XCODE_ARGS[@]}" CODE_SIGNING_ALLOWED=NO build
+    ${UIUI_XCODE_ARGS[@]+"${UIUI_XCODE_ARGS[@]}"} CODE_SIGNING_ALLOWED=NO build
 UIUI_APP="$UIUI_DERIVED_DATA/Build/Products/$UIUI_BUILD_TYPE/KitGallery.app"
 case "$UIUI_MODE" in
     run) /usr/bin/open -n "$UIUI_APP" ;;

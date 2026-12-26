@@ -71,7 +71,8 @@ jobs:
         timeout-minutes: 40
         run: |
           cmake -S . -B .build/macos -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
-          cmake --build .build/macos --parallel
+          # Without a number, make starts every compiler at once and the machine runs out of memory.
+          cmake --build .build/macos --parallel "$(sysctl -n hw.ncpu)"
           ctest --test-dir .build/macos --output-on-failure --timeout 60 -j 3
       - name: Build the macOS gallery
         if: ${{ !cancelled() }}

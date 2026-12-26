@@ -12,12 +12,14 @@ fi
 UIUI_BUILD_TYPE="${UIUI_DEPENDENCIES_BUILD_TYPE:-$CONFIGURATION}"
 UIUI_CMAKE_DIR="$PROJECT_TEMP_DIR/UiUiDependencies/$UIUI_BUILD_TYPE-$PLATFORM_NAME"
 UIUI_METALLIB="$(xcrun --find metallib)"
-# Set UIUI_SYSTEM_RESOURCES=YES together with UIUI_SYSTEM_SYMBOLS_DIR to ship an optional
-# UiUi.resources vector symbol archive (see Documentation/SystemSymbols.md). Default is NO.
+# UIUI_SYSTEM_RESOURCES=YES ships UiUi.resources, the archive of vector symbols: those of Resources/Symbols, or
+# another set's with UIUI_SYSTEM_SYMBOLS_DIR (see Documentation/SystemSymbols.md). Default is NO.
 UIUI_SYMBOL_ARGS=()
-if [[ "${UIUI_SYSTEM_RESOURCES:-NO}" == YES && -n "${UIUI_SYSTEM_SYMBOLS_DIR:-}" ]]; then
+if [[ "${UIUI_SYSTEM_RESOURCES:-NO}" == YES ]]; then
     UIUI_SYSTEM_RESOURCES_OPTION=ON
-    UIUI_SYMBOL_ARGS+=("-DUIUI_SYSTEM_SYMBOLS_DIR=$UIUI_SYSTEM_SYMBOLS_DIR")
+    if [[ -n "${UIUI_SYSTEM_SYMBOLS_DIR:-}" ]]; then
+        UIUI_SYMBOL_ARGS+=("-DUIUI_SYSTEM_SYMBOLS_DIR=$UIUI_SYSTEM_SYMBOLS_DIR")
+    fi
 else
     UIUI_SYSTEM_RESOURCES_OPTION=OFF
 fi
@@ -39,7 +41,7 @@ cmake -S "$UIUI_ROOT" -B "$UIUI_CMAKE_DIR" \
     -DCMAKE_OSX_ARCHITECTURES="${ARCHS// /;}" \
     -DUIUI_IPR_SOURCE_DIR="$UIUI_IPR_SOURCE_DIR" -DUIUI_BUILD_TESTS=OFF \
     -DUIUI_BUILD_SYSTEM_RESOURCES="$UIUI_SYSTEM_RESOURCES_OPTION" \
-    "${UIUI_SYMBOL_ARGS[@]}"
+    ${UIUI_SYMBOL_ARGS[@]+"${UIUI_SYMBOL_ARGS[@]}"} # macOS's bash 3.2 takes an empty array for an unset one.
 cmake --build "$UIUI_CMAKE_DIR" --target "${UIUI_TARGETS[@]}" UiUiSystemResources UiUiGalleryResources --parallel 8
 mkdir -p "$BUILT_PRODUCTS_DIR/UiUiLibraries" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
 for library in libUiUi.a $UIUI_EXTRA_LIBRARIES \
