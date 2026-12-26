@@ -124,6 +124,8 @@ extension Driver {
             await record("editpages-\(number)", 0.9) { await tap(middle(next)) }
             await snap("editpages-\(number)")
         }
+        await record("editpages-away", 0.9) { await tap(CGPoint(x: 40, y: 480)) }
+        await snap("editpages-away")
         if let back = named("EditMenuPageButton").first(where: { $0.alpha > 0.5 }) {
             await record("editpages-back", 0.9) { await tap(middle(back)) }
             await snap("editpages-back")
@@ -188,7 +190,7 @@ extension Driver {
     }
 
     // Tinted glass, in many tints over five grays, and the colors that are missing from the plain glass.
-    func tints() async {
+    func tinted() async {
         func rgb(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> UIColor { UIColor(red: red, green: green, blue: blue, alpha: 1) }
         let tints: [UIColor] = [
             .systemRed, .systemOrange, .systemYellow, .systemGreen, .systemMint, .systemTeal, .systemCyan, .systemBlue,
