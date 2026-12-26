@@ -1,0 +1,116 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 14:54:09 -0300
+Subject: [PATCH 40/48] Prepare raster states only for a frame that rasters a
+ layer apart
+
+---
+ Source/Core/Rendering/FrameFilters.cpp  | 10 ++++++++++
+ Source/Core/Rendering/SceneSnapshot.cpp | 18 ++++++++++--------
+ Source/Core/Rendering/SceneSnapshot.h   | 10 +++++++---
+ 3 files changed, 27 insertions(+), 11 deletions(-)
+
+diff --git a/Source/Core/Rendering/FrameFilters.cpp b/Source/Core/Rendering/FrameFilters.cpp
+index 8a85984..cba7cd7 100644
+--- a/Source/Core/Rendering/FrameFilters.cpp
++++ b/Source/Core/Rendering/FrameFilters.cpp
+@@ -155,6 +155,16 @@ void FrameBuilder::prepareRasterCache(FrameBuildBackend &backend) {
+     rasterCache_.beginFrame([this](const std::shared_ptr<Layer> &layer) {
+         return scene_.nodeID(layer) != noNode;
+     });
++    // Only a layer drawn into a raster of its own reads its state.
++    const auto &nodes = scene_.composition().nodes;
++    bool rasters = false;
++    for (size_t node = 0; node < nodes.size() && !rasters; ++node) {
++        rasters = nodes[node].rastersOffscreen() && (culledNodes_.empty() || !culledNodes_[node]);
++    }
++    if (!rasters) {
++        scene_.clearRasterCaching();
++        return;
++    }
+     std::vector<NodeID> excludedNodes;
+     excludedNodes.reserve(unsupportedLayers_.size());
+     for (size_t node = 0; node < scene_.layers().size(); ++node) {
+diff --git a/Source/Core/Rendering/SceneSnapshot.cpp b/Source/Core/Rendering/SceneSnapshot.cpp
+index ccc5816..44b3e6e 100644
+--- a/Source/Core/Rendering/SceneSnapshot.cpp
++++ b/Source/Core/Rendering/SceneSnapshot.cpp
+@@ -697,7 +697,7 @@ void SceneSnapshot::releaseFrame() {
+     filterSources_.clear();
+     keepLayerShapes();
+     previousFrame_.reset();
+-    if (tableRetained_) {
++    if (tableRetained_ && retainedLayers_.empty()) { // A rebuilt table emptied it (`clearNodeTable`).
+         retainedLayers_.assign(layers_.begin(), layers_.end());
+     }
+     layers_.clear();
+@@ -1326,7 +1326,7 @@ bool SceneSnapshot::prepareLayersIncrementally(
+     // extents: any change may move it, so it is recomputed, and its ancestors only if it moves.
+     if (!pending.empty()) {
+         for (NodeID node = 0; node < count; ++node) {
+-            if (outputRegionReadsOtherLayers(*layers_[node])) {
++            if (walkNodes_[node].hasFilters && outputRegionReadsOtherLayers(*layers_[node])) {
+                 pending.insert(node);
+             }
+         }
+@@ -2949,15 +2949,11 @@ void SceneSnapshot::prepareRasterCaching(bool enabled, std::span<const NodeID> e
+             deterministic = deterministic && filter->allowsRasterCaching();
+             state.readsTargetPixelGrid = state.readsTargetPixelGrid || filter->readsTargetPixelGrid();
+         }
+-        auto drawnChildren = entry.children;
+-        if (entry.mask != noNode) {
+-            drawnChildren.push_back(entry.mask);
+-        }
+-        for (NodeID child : drawnChildren) {
++        const auto includeChild = [&](NodeID child) {
+             ends[node] = std::max(ends[node], ends[child]);
+             mix(rasterCacheStates_[child].routingSignature);
+             if (!composition_.nodes[child].live) {
+-                continue;
++                return;
+             }
+             deterministic = deterministic && rasterCacheStates_[child].reusable;
+             state.readsTargetPixelGrid =
+@@ -2970,6 +2966,12 @@ void SceneSnapshot::prepareRasterCaching(bool enabled, std::span<const NodeID> e
+                 include(descendantReaderMin, descendantReaderMax, readerMin[child]);
+                 include(descendantReaderMin, descendantReaderMax, readerMax[child]);
+             }
++        };
++        for (const NodeID child : entry.children) {
++            includeChild(child);
++        }
++        if (entry.mask != noNode) {
++            includeChild(entry.mask);
+         }
+         const bool readsInside =
+             sourceMin[node] == noNode || (sourceMin[node] >= node && sourceMax[node] < ends[node]);
+diff --git a/Source/Core/Rendering/SceneSnapshot.h b/Source/Core/Rendering/SceneSnapshot.h
+index 681b9cb..1c2fbfe 100644
+--- a/Source/Core/Rendering/SceneSnapshot.h
++++ b/Source/Core/Rendering/SceneSnapshot.h
+@@ -173,18 +173,22 @@ public:
+     // Backend preparation supplies nodes that cannot reuse a raster (for example,
+     // unsupported fields or standalone textures). Policy and revisions remain common.
+     void prepareRasterCaching(bool enabled, std::span<const NodeID> excludedNodes);
++    /// The frame reads no raster state.
++    void clearRasterCaching() { rasterCacheStates_.clear(); }
+     bool hasRasterCacheState(NodeID node) const { return node < rasterCacheStates_.size(); }
+     const RasterCacheState &rasterCacheState(NodeID node) const { return rasterCacheStates_[node]; }
+     /// The node's raster cannot be cached this frame: its own content failed.
+     void markRasterCacheIneligible(NodeID node) {
+-        rasterCacheStates_[node].eligible = false;
+-        rasterCacheStates_[node].reusable = false;
++        if (hasRasterCacheState(node)) {
++            rasterCacheStates_[node].eligible = false;
++            rasterCacheStates_[node].reusable = false;
++        }
+     }
+ 
+     /// Execution failures and non-deterministic child content exclude the parent. A child's
+     /// external references alone do not: those references may be internal to the parent.
+     void inheritRasterCacheEligibility(NodeID parent, NodeID child, bool childEntryFailed) {
+-        if (childEntryFailed || !rasterCacheStates_[child].reusable) {
++        if (hasRasterCacheState(child) && (childEntryFailed || !rasterCacheStates_[child].reusable)) {
+             markRasterCacheIneligible(parent);
+         }
+     }

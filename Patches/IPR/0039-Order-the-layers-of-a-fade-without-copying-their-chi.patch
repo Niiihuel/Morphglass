@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 14:54:09 -0300
+Subject: [PATCH 39/48] Order the layers of a fade without copying their
+ children
+
+---
+ Source/Core/Rendering/RenderDependencies.cpp |  7 ++++++-
+ Source/Core/Rendering/SceneComposition.cpp   | 11 +++++++++--
+ 2 files changed, 15 insertions(+), 3 deletions(-)
+
+diff --git a/Source/Core/Rendering/RenderDependencies.cpp b/Source/Core/Rendering/RenderDependencies.cpp
+index ca52f7e..40df60a 100644
+--- a/Source/Core/Rendering/RenderDependencies.cpp
++++ b/Source/Core/Rendering/RenderDependencies.cpp
+@@ -102,12 +102,17 @@ DependencyOrder orderRenderDependencies(const RenderDependencies &dependencies)
+             }
+         }
+     }
+-    std::vector<std::vector<size_t>> consumers(count);
+     std::vector<size_t> failures;
+     for (size_t node = 0; node < count; ++node) {
+         if (result.failed[node]) {
+             failures.push_back(node);
+         }
++    }
++    if (failures.empty()) {
++        return result;
++    }
++    std::vector<std::vector<size_t>> consumers(count);
++    for (size_t node = 0; node < count; ++node) {
+         for (size_t input : dependencies.inputs[node]) {
+             if (input < count) {
+                 consumers[input].push_back(node);
+diff --git a/Source/Core/Rendering/SceneComposition.cpp b/Source/Core/Rendering/SceneComposition.cpp
+index ed65035..02c84fa 100644
+--- a/Source/Core/Rendering/SceneComposition.cpp
++++ b/Source/Core/Rendering/SceneComposition.cpp
+@@ -310,14 +310,21 @@ SceneComposition buildSceneComposition(
+     }
+     RenderDependencies dependencies;
+     dependencies.inputs.reserve(nodes.size());
+-    for (const auto &node : composition.nodes) {
+-        dependencies.inputs.push_back(node.children);
++    // The lists of children are lent, not copied: this runs in every frame of a fade.
++    for (auto &node : composition.nodes) {
++        dependencies.inputs.push_back(std::move(node.children));
+         // The mask's entries are drawn when its layer is.
+         if (node.mask != noNode) {
+             dependencies.inputs.back().push_back(node.mask);
+         }
+     }
+     auto ordered = orderRenderDependencies(dependencies);
++    for (NodeID node = 0; node < nodes.size(); ++node) {
++        composition.nodes[node].children = std::move(dependencies.inputs[node]);
++        if (composition.nodes[node].mask != noNode) {
++            composition.nodes[node].children.pop_back();
++        }
++    }
+     composition.executionOrder = std::move(ordered.executionOrder);
+     std::erase_if(composition.executionOrder, [&](NodeID node) { return !composition.nodes[node].live; });
+     composition.valid = true;

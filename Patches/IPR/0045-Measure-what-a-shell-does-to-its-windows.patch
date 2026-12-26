@@ -1,0 +1,150 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 15:21:57 -0300
+Subject: [PATCH 45/48] Measure what a shell does to its windows
+
+---
+ Tests/Benchmark/FrameBenchmark.cpp | 114 +++++++++++++++++++++++++++++
+ 1 file changed, 114 insertions(+)
+
+diff --git a/Tests/Benchmark/FrameBenchmark.cpp b/Tests/Benchmark/FrameBenchmark.cpp
+index 711ad4a..eacedac 100644
+--- a/Tests/Benchmark/FrameBenchmark.cpp
++++ b/Tests/Benchmark/FrameBenchmark.cpp
+@@ -12,6 +12,7 @@
+ #include "Scene/BackdropLayer.h"
+ #include "Scene/BlurFilter.h"
+ #include "Scene/GlassBackgroundFilter.h"
++#include "Scene/ImageContent.h"
+ #include "Scene/SDFEffect.h"
+ #include "Scene/SDFElementLayer.h"
+ #include "Scene/SDFLayer.h"
+@@ -216,6 +217,57 @@ void measure(const char *name, const std::shared_ptr<vulkan::Device> &device, in
+     std::fflush(stdout);
+ }
+ 
++/// A frame of a video: every pixel is another one each time.
++class VideoFrame final : public ImageSource {
++public:
++    VideoFrame(size_t width, size_t height, uint8_t shade) : width_(width), height_(height), shade_(shade) {}
++    Size pixelSize() const override { return {static_cast<double>(width_), static_cast<double>(height_)}; }
++    bool isOpaque() const override { return true; }
++    bool rasterize(size_t width, size_t height, Size, std::vector<uint8_t> &pixels) const override {
++        pixels.assign(width * height * 4, shade_);
++        for (size_t index = 3; index < pixels.size(); index += 4) {
++            pixels[index] = 255;
++        }
++        return true;
++    }
++
++private:
++    size_t width_;
++    size_t height_;
++    uint8_t shade_;
++};
++
++/// A window that opens: a rounded clip with a title bar and rows in it.
++std::shared_ptr<Layer> addPanel(Layer &root) {
++    auto panel = box(Rect(460, 240, 1000, 600), {1, 1, 1, 1});
++    panel->setCornerRadius(16);
++    panel->setClipToBounds(true);
++    panel->addSublayer(box(Rect(0, 0, 1000, 40), {0.9, 0.9, 0.92, 1}));
++    auto content = std::make_shared<Layer>();
++    content->setFrame(Rect(0, 48, 1000, 552));
++    addRows(*content, 72);
++    panel->addSublayer(content);
++    root.addSublayer(panel);
++    return panel;
++}
++
++/// Windows that open and close: what each leaves behind.
++void measureReopening(const std::shared_ptr<vulkan::Device> &device) {
++    double settled = 0;
++    for (int index = 1; index <= 120; ++index) {
++        {
++            Window window(device, 1200, 800);
++            addRows(*window.root, 100);
++            window.renderer.renderIfNeeded();
++            device->waitUntilIdle();
++        }
++        if (index == 20) {
++            settled = privateMegabytes();
++        }
++    }
++    std::printf("reopen  %+6.2f MB private after 100 more windows opened and closed\n", privateMegabytes() - settled);
++}
++
+ /// A shell's surfaces: a bar and a dock on each of several screens, all in one process.
+ void measureWindows(const std::shared_ptr<vulkan::Device> &device) {
+     std::vector<std::unique_ptr<Window>> windows;
+@@ -323,8 +375,70 @@ int main(int argc, char **argv) {
+             return [moving](int frame) { moving->setPosition(Point(600 + frame % 600, 1000)); };
+         });
+     }
++    // A window fades in and out as one.
++    if (runs("fade")) {
++        measure("fade", device, frames, [](Window &window) {
++            addRows(*window.root, 240);
++            auto panel = addPanel(*window.root);
++            return [panel](int frame) { panel->setOpacity(0.2 + 0.01 * (frame % 60)); };
++        });
++    }
++    // A window grows as it opens.
++    if (runs("zoom")) {
++        measure("zoom", device, frames, [](Window &window) {
++            addRows(*window.root, 240);
++            auto panel = addPanel(*window.root);
++            return [panel](int frame) {
++                const double scale = 0.6 + 0.005 * (frame % 60);
++                panel->setTransform(Transform3D::scale(scale, scale));
++            };
++        });
++    }
++    // Rows go and others come, all new layers.
++    if (runs("churn")) {
++        measure("churn", device, frames, [](Window &window) {
++            addRows(*window.root, 228);
++            auto fresh = std::make_shared<std::shared_ptr<Layer>>();
++            return [&window, fresh](int) {
++                if (*fresh) {
++                    (*fresh)->removeFromSuperlayer();
++                }
++                *fresh = std::make_shared<Layer>();
++                (*fresh)->setFrame(Rect(0, 19 * 42, 1920, 60));
++                addRows(**fresh, 12);
++                window.root->addSublayer(*fresh);
++            };
++        });
++    }
++    // The picture of a layer is another one each frame.
++    if (runs("video")) {
++        measure("video", device, frames, [](Window &window) {
++            addRows(*window.root, 240);
++            auto video = box(Rect(320, 180, 1280, 720), {0, 0, 0, 1});
++            window.root->addSublayer(video);
++            return [video](int frame) {
++                video->setContent(std::make_shared<ImageContent>(
++                    std::make_shared<VideoFrame>(1280, 720, static_cast<uint8_t>(frame))));
++            };
++        });
++    }
++    // The border of the window is dragged.
++    if (runs("resize")) {
++        measure("resize", device, frames, [&device](Window &window) {
++            addRows(*window.root, 240);
++            return [&window, &device](int frame) {
++                const auto width = static_cast<uint32_t>(1920 - frame % 200), height = static_cast<uint32_t>(1080 - frame % 200);
++                window.output = std::make_shared<vulkan::OffscreenOutput>(*device, width, height);
++                window.renderer.setOutput(window.output);
++                window.root->setFrame(Rect(0, 0, width, height));
++            };
++        });
++    }
+     if (runs("windows")) {
+         measureWindows(device);
+     }
++    if (runs("reopen")) {
++        measureReopening(device);
++    }
+     return 0;
+ }

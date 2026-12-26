@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: niihuel <231069043+Niiihuel@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 11:00:59 -0300
-Subject: [PATCH 15/38] Keep the raster cache's test in the part of the frame
+Subject: [PATCH 15/48] Keep the raster cache's test in the part of the frame
  that is redrawn
 
 ---

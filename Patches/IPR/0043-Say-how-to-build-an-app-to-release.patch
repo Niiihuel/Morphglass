@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 15:09:00 -0300
+Subject: [PATCH 43/48] Say how to build an app to release
+
+---
+ README.md | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/README.md b/README.md
+index 362ca26..e900415 100644
+--- a/README.md
++++ b/README.md
+@@ -122,6 +122,22 @@ ctest --test-dir build --output-on-failure
+ 
+ This builds `IPRCore` and runs the portable native test suite (`Tests/Native`) with no graphics SDK dependency.
+ 
++#### An app to release
++
++An app that draws one frame and sleeps until the next runs mostly code that has left the caches, so where that code lies in the program counts for more than how many instructions it takes. Build the app and IPR together with Clang, link-time optimization and a profile of the app in use:
++
++```sh
++# 1. A build that records which code runs. Use it for a while, and quit it: it writes its profile on exit.
++cmake -S . -B build-record -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ \
++    -DCMAKE_CXX_FLAGS="-fprofile-generate" -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld"
++LLVM_PROFILE_FILE="$PWD/app-%p.profraw" ./build-record/YourApp
++llvm-profdata merge -o app.profdata app-*.profraw
++# 2. The build to release. Start from an empty folder when the profile changes.
++cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ \
++    -DCMAKE_CXX_FLAGS="-fprofile-use=$PWD/app.profdata -flto=thin -ffunction-sections -fdata-sections" \
++    -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld -flto=thin -Wl,--gc-sections -Wl,--icf=safe -Wl,-z,keep-text-section-prefix"
++```
++
+ ### Android (Vulkan)
+ 
+ The Android build compiles `IPRCore`, `IPRVulkan`, `IPRAndroid`, the native/GPU CTest suites, and the Android example app using CMake and the Android NDK (29+). See [Example/Android/README.md](Example/Android/README.md) and [Documentation/Backends.md](Documentation/Backends.md) for toolchain versions, Gradle commands, and Android test execution.

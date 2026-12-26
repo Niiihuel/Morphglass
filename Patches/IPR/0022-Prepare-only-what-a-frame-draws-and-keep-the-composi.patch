@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: niihuel <231069043+Niiihuel@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 11:30:21 -0300
-Subject: [PATCH 22/38] Prepare only what a frame draws, and keep the
+Subject: [PATCH 22/48] Prepare only what a frame draws, and keep the
  composition nothing changed
 
 A frame culls what lies outside its damage before preparing it, moves only the bounds that moved, and keeps the last frame's composition when nothing it reads changed. In a list of 1700 layers a small change takes 3.2 M instructions instead of 11.3 M. VulkanFrameBenchmark measures it.

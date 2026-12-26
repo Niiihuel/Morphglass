@@ -1,0 +1,506 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 14:54:09 -0300
+Subject: [PATCH 41/48] Keep the storage of the tables that every frame fills
+
+---
+ CMakeLists.txt                                |  1 +
+ Source/Core/Rendering/ContentAtlases.cpp      | 32 +++++----
+ Source/Core/Rendering/ContentAtlases.h        |  8 +--
+ Source/Core/Rendering/FrameBuilder.h          |  6 +-
+ Source/Core/Rendering/FrameContents.cpp       | 21 +++---
+ Source/Core/Rendering/PointerSet.h            | 66 +++++++++++++++++++
+ .../Native/Rendering/ContentAtlasesTests.cpp  |  8 +--
+ Tests/Native/Rendering/FrameFiltersTests.cpp  |  8 ++-
+ .../Native/Rendering/FrameGradientsTests.cpp  |  8 ++-
+ .../Native/Rendering/FrameTraversalTests.cpp  | 10 ++-
+ Tests/Native/Rendering/PointerSetTests.cpp    | 47 +++++++++++++
+ 11 files changed, 171 insertions(+), 44 deletions(-)
+ create mode 100644 Source/Core/Rendering/PointerSet.h
+ create mode 100644 Tests/Native/Rendering/PointerSetTests.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 722a1a7..84aa5f7 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -194,6 +194,7 @@ if(BUILD_TESTING)
+     ipr_add_native_test(SDFStateTests Tests/Native/Rendering/SDFStateTests.cpp)
+     ipr_add_native_test(AttachmentAccessLogTests Tests/Native/Rendering/AttachmentAccessLogTests.cpp)
+     ipr_add_native_test(OcclusionTests Tests/Native/Rendering/OcclusionTests.cpp)
++    ipr_add_native_test(PointerSetTests Tests/Native/Rendering/PointerSetTests.cpp)
+     ipr_add_native_test(FilterBindingsTests Tests/Native/Rendering/FilterBindingsTests.cpp)
+     ipr_add_native_test(FilterChainTests Tests/Native/Rendering/FilterChainTests.cpp)
+     ipr_add_native_test(SceneIncrementalTests Tests/Native/Rendering/SceneIncrementalTests.cpp)
+diff --git a/Source/Core/Rendering/ContentAtlases.cpp b/Source/Core/Rendering/ContentAtlases.cpp
+index 2cb2f40..47f8395 100644
+--- a/Source/Core/Rendering/ContentAtlases.cpp
++++ b/Source/Core/Rendering/ContentAtlases.cpp
+@@ -14,6 +14,8 @@
+ #include <algorithm>
+ #include <climits>
+ #include <cmath>
++#include <limits>
++#include <utility>
+ 
+ namespace ipr::rendering {
+ 
+@@ -25,7 +27,6 @@ void ContentAtlases::clear() {
+ 
+ void ContentAtlases::beginFrame() {
+     frameContents_.clear();
+-    solidFills_.clear();
+     standaloneSurfaces_.clear();
+     atlasContents_.clear();
+     contentRegions_.clear();
+@@ -40,7 +41,7 @@ void ContentAtlases::update(double renderScale, double maximumTextureDimension,
+     std::vector<AtlasSlotRequest> requests[kAtlasKindCount];
+     std::vector<ContentHandle> dedicatedContents[kAtlasKindCount];
+     std::vector<DedicatedAtlasRequest> dedicatedRequests[kAtlasKindCount];
+-    std::unordered_set<ContentHandle> seen;
++    seenContents_.clear();
+     std::unordered_set<ContentHandle> standaloneContents;
+     for (const auto &[layer, surface] : standaloneSurfaces_) {
+         standaloneContents.insert(backend.contentForLayer(layer));
+@@ -48,10 +49,10 @@ void ContentAtlases::update(double renderScale, double maximumTextureDimension,
+     size_t beyondLimit = 0;
+     Size largestBeyondLimit{0, 0};
+     for (const ContentHandle &content : frameContents_) {
+-        if (!seen.insert(content).second) {
++        if (!seenContents_.insert(content.get())) {
+             continue;
+         }
+-        if (!atlasContents_.count(content)) {
++        if (!atlasContents_.contains(content.get())) {
+             if (standaloneContents.count(content)) {
+                 continue;
+             }
+@@ -159,7 +160,7 @@ void ContentAtlases::update(double renderScale, double maximumTextureDimension,
+             for (size_t request = 0; request < kindRequests.size(); ++request) {
+                 const size_t slotIndex = atlas->indices.at(kindContents[request]);
+                 AtlasSlot &slot = atlas->slots[slotIndex];
+-                if (!atlasContents_.count(kindContents[request])) {
++                if (!atlasContents_.contains(kindContents[request].get())) {
+                     if (frameDirty_.count(kindContents[request]) ||
+                         (scaleChanged && !backend.isImageContent(kindContents[request]))) {
+                         slot.valid = false;
+@@ -214,13 +215,10 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
+     const int currentSize = atlas->surface ? static_cast<int>(atlas->surface->description().allocatedWidth) : 0;
+     const int sharedMaxDimension = std::min(kSharedAtlasMaxDimension, static_cast<int>(maximumTextureDimension));
+     std::vector<const AtlasSlot *> held(requests.size(), nullptr);
+-    // Copies of the held slots, restored when the texture this placement needs cannot be allocated.
+-    std::vector<std::optional<AtlasSlot>> previousSlots(requests.size());
+     for (size_t index = 0; index < requests.size(); ++index) {
+         const auto it = atlas->indices.find(contents[index]);
+         if (it != atlas->indices.end()) {
+             held[index] = &atlas->slots[it->second];
+-            previousSlots[index] = atlas->slots[it->second];
+         }
+     }
+     const auto placement = placeAtlasSlots(currentSize, requests, held, sharedMaxDimension);
+@@ -244,13 +242,19 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
+                 placement.rects[index], false, requests[index].encoding});
+         }
+     }
+-    const SurfaceRef previous = atlas->surface;
+-    atlas->clearShared();
++    const SurfaceRef previous = std::exchange(atlas->surface, nullptr);
++    // `held` points into the previous slots, restored when the texture this placement needs cannot be allocated.
++    const std::vector<AtlasSlot> previousSlots = std::exchange(atlas->slots, std::move(slots));
+     atlas->contents = contents;
+-    atlas->slots = std::move(slots);
++    // Most contents stay: their entries are renumbered in place.
++    constexpr size_t gone = std::numeric_limits<size_t>::max();
++    for (auto &[content, index] : atlas->indices) {
++        index = gone;
++    }
+     for (size_t index = 0; index < contents.size(); ++index) {
+         atlas->indices[contents[index]] = index;
+     }
++    std::erase_if(atlas->indices, [](const auto &entry) { return entry.second == gone; });
+     if (placement.size == 0) {
+         // Nothing is placed in a shared texture; every request takes a dedicated slot.
+         if (previous) {
+@@ -267,7 +271,7 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
+         rects.reserve(placement.placed.size());
+         for (const size_t index : placement.placed) {
+             const auto &content = contents[index];
+-            if (!atlasContents_.count(content) || !backend.overwritesFullAtlasSlot(content)) {
++            if (!atlasContents_.contains(content.get()) || !backend.overwritesFullAtlasSlot(content)) {
+                 rects.push_back(placement.rects[index]);
+             }
+         }
+@@ -283,7 +287,7 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
+             size_t moved = 0;
+             for (size_t index = 0; index < requests.size(); ++index) {
+                 AtlasSlot &slot = atlas->slots[index];
+-                const auto &old = previousSlots[index];
++                const AtlasSlot *old = held[index];
+                 if (previous && old && old->valid && old->width == requests[index].width && old->height == requests[index].height) {
+                     slot = *old;
+                 } else {
+@@ -451,7 +455,7 @@ void ContentAtlases::renderAtlasItems(const std::vector<size_t> &itemIndices, Co
+     for (const size_t itemIndex : itemIndices) {
+         AtlasSlot &slot = atlas->slots[itemIndex];
+         const auto &content = atlas->contents[itemIndex];
+-        if (!atlasContents_.count(content)) {
++        if (!atlasContents_.contains(content.get())) {
+             // Repacking can move a retained, invisible slot. Refill it only when it is used.
+             slot.valid = false;
+             continue;
+diff --git a/Source/Core/Rendering/ContentAtlases.h b/Source/Core/Rendering/ContentAtlases.h
+index f8e42dd..246356e 100644
+--- a/Source/Core/Rendering/ContentAtlases.h
++++ b/Source/Core/Rendering/ContentAtlases.h
+@@ -7,6 +7,7 @@
+ 
+ #include "Diagnostics/Diagnostics.h"
+ #include "Rendering/AtlasPolicy.h"
++#include "Rendering/PointerSet.h"
+ #include "Rendering/RenderContext.h"
+ #include "Rendering/RenderState.h"
+ #include "Scene/Color.h"
+@@ -149,11 +150,10 @@ public:
+     /// The contents drawn from rasters this frame, in preparation order (repeats possible).
+     std::vector<ContentHandle> &frameContents() { return frameContents_; }
+     /// The contents drawn from solid fills, with their premultiplied colors.
+-    std::unordered_map<ContentHandle, std::array<double, 4>> &solidFills() { return solidFills_; }
+     /// The layers drawn from standalone surfaces this frame.
+     std::unordered_map<std::shared_ptr<Layer>, SurfaceRef> &standaloneSurfaces() { return standaloneSurfaces_; }
+     /// The contents the atlases admit this frame.
+-    std::unordered_set<ContentHandle> &atlasContents() { return atlasContents_; }
++    PointerSet &atlasContents() { return atlasContents_; }
+     /// The raster region each content rendered by region is drawn by this frame.
+     std::unordered_map<ContentHandle, Rect> &contentRegions() { return contentRegions_; }
+     /// Drops the frame's standalone surfaces (no frame record keeps a source alive between frames).
+@@ -193,9 +193,9 @@ private:
+     std::unordered_set<ContentHandle> pendingDirty_;
+     std::unordered_set<ContentHandle> frameDirty_;
+     std::vector<ContentHandle> frameContents_;
+-    std::unordered_map<ContentHandle, std::array<double, 4>> solidFills_;
+     std::unordered_map<std::shared_ptr<Layer>, SurfaceRef> standaloneSurfaces_;
+-    std::unordered_set<ContentHandle> atlasContents_;
++    PointerSet atlasContents_;
++    PointerSet seenContents_;
+     std::unordered_map<ContentHandle, Rect> contentRegions_;
+     double lastRenderScale_ = 0;
+     DiagnosticGate atlasGate_;
+diff --git a/Source/Core/Rendering/FrameBuilder.h b/Source/Core/Rendering/FrameBuilder.h
+index 4417f35..717fe53 100644
+--- a/Source/Core/Rendering/FrameBuilder.h
++++ b/Source/Core/Rendering/FrameBuilder.h
+@@ -1437,7 +1437,7 @@ public:
+     /// the null rect when no rasterizer draws a drawable size.
+     ProjectionBounds prepareContent(const std::shared_ptr<Layer> &layer, double renderScale, ContentBackend &backend, PreparedContent &prepared) const;
+     /// The frame's prepared contents, by node.
+-    const std::vector<PreparedContent> &preparedContents() const { return preparedContents_; }
++    std::vector<PreparedContent> &preparedContents() { return preparedContents_; }
+     /// Resolves standalone surfaces in the target spaces rendering uses (an image only where it is
+     /// sampled trilinearly, a 1 × 1 target for a transformed unmapped image), shares an image's
+     /// mipmapped surface with its other trilinear uses, and admits every other drawn content to the
+@@ -2022,6 +2022,10 @@ private:
+     );
+     /// Node `node`'s content: the rasterizer its preparation found this frame, else the backend's
+     /// lookup (a content of no drawable size is prepared without one).
++    /// The color a node's content is drawn from, without a raster; null for any other content.
++    const std::array<double, 4> *solidFill(size_t node) const {
++        return node < preparedContents_.size() && preparedContents_[node].solidFill ? &*preparedContents_[node].solidFill : nullptr;
++    }
+     ContentHandle layerContent(size_t node, ContentBackend &backend) const {
+         if (node < preparedContents_.size() && preparedContents_[node].content) {
+             return preparedContents_[node].content;
+diff --git a/Source/Core/Rendering/FrameContents.cpp b/Source/Core/Rendering/FrameContents.cpp
+index 3cf1084..a9ea3d2 100644
+--- a/Source/Core/Rendering/FrameContents.cpp
++++ b/Source/Core/Rendering/FrameContents.cpp
+@@ -73,9 +73,7 @@ void FrameBuilder::contentsPrepared(bool reused, size_t count) {
+     hasEncodedContent_ = false;
+     for (const auto &prepared : preparedContents_) {
+         hasEncodedContent_ |= prepared.encoded;
+-        if (prepared.solidFill) {
+-            contentAtlases_.solidFills()[prepared.content] = *prepared.solidFill;
+-        } else if (prepared.rastered) {
++        if (prepared.rastered) {
+             contentAtlases_.frameContents().push_back(prepared.content);
+         }
+     }
+@@ -111,7 +109,7 @@ void FrameBuilder::prepareStandaloneResources(size_t node, const std::shared_ptr
+         if (!isNullRect(contentRect) && content != nullptr) {
+             prepareEncodedContent(layer, encoded, content, context->renderScale, backend);
+         }
+-    } else if (!isNullRect(contentRect) && !contentAtlases_.solidFills().count(content) &&
++    } else if (!isNullRect(contentRect) && !solidFill(instance) &&
+         content != nullptr && (!backend.isImageContent(content) || mipmapsImage)) {
+         Size targetSize{contentRect.size.width * context->renderScale, contentRect.size.height * context->renderScale};
+         if (!scene_.composition().nodes[instance].mapped &&
+@@ -211,7 +209,7 @@ void FrameBuilder::prepareContentResources(const RenderContext &root, ContentBac
+             continue;
+         }
+         const ContentHandle content = layerContent(node, backend);
+-        if (!content || contentAtlases_.solidFills().count(content)) {
++        if (!content || solidFill(node)) {
+             continue;
+         }
+         // An encoded content is drawn only from its task's surface.
+@@ -223,7 +221,7 @@ void FrameBuilder::prepareContentResources(const RenderContext &root, ContentBac
+             standalone[layer] = image->second;
+         }
+         if (!standalone.count(layer)) {
+-            contentAtlases_.atlasContents().insert(content);
++            contentAtlases_.atlasContents().insert(content.get());
+         }
+     }
+ }
+@@ -241,7 +239,7 @@ void FrameBuilder::collectContentRegions(ContentBackend &backend) {
+             continue;
+         }
+         const ContentHandle content = layerContent(node, backend);
+-        if (!content || !contentAtlases_.atlasContents().count(content)) {
++        if (!content || !contentAtlases_.atlasContents().contains(content.get())) {
+             continue;
+         }
+         // The context `ownContentForLayer` draws with: a projected layer is drawn untransformed and
+@@ -287,16 +285,15 @@ LayerContentSource FrameBuilder::contentSource(size_t node, ContentBackend &back
+         source.failed = true;
+         return source;
+     }
+-    const auto &solidFills = contentAtlases_.solidFills();
+-    const auto solidFill = solidFills.find(content);
+-    if (solidFill != solidFills.end()) {
+-        source.solidColor = solidFill->second;
++    const auto *solidColor = solidFill(node);
++    if (solidColor) {
++        source.solidColor = *solidColor;
+     }
+     const auto &standalone = contentAtlases_.standaloneSurfaces();
+     const auto found = standalone.find(layer);
+     const SurfaceRef standaloneSurface = found != standalone.end() ? found->second : nullptr;
+     source.surface = standaloneSurface;
+-    if (standaloneSurface || solidFill != solidFills.end()) {
++    if (standaloneSurface || solidColor) {
+         return source;
+     }
+     const ContentAtlasState &atlas = contentAtlases_.atlas(atlasKindForContent(backend.requiresHighPrecisionTexture(content)));
+diff --git a/Source/Core/Rendering/PointerSet.h b/Source/Core/Rendering/PointerSet.h
+new file mode 100644
+index 0000000..bdfbeee
+--- /dev/null
++++ b/Source/Core/Rendering/PointerSet.h
+@@ -0,0 +1,66 @@
++//
++//  Created by niihuel on 2026/12/26.
++//  Copyright (c) 2026 niihuel. All rights reserved.
++//
++
++#pragma once
++
++#include <algorithm>
++#include <cstddef>
++#include <cstdint>
++#include <vector>
++
++namespace ipr::rendering {
++
++/// A set of objects by address, for one that is emptied and filled again in every frame: it keeps its storage,
++/// where a `std::unordered_set` allocates each element. It does not keep its objects alive.
++class PointerSet {
++public:
++    /// Whether `object`, which is not null, was not in the set.
++    bool insert(const void *object) {
++        if ((count_ + 1) * 2 > slots_.size()) {
++            std::vector<const void *> smaller(std::max<size_t>(64, slots_.size() * 2), nullptr);
++            smaller.swap(slots_);
++            for (const void *held : smaller) {
++                if (held) {
++                    slots_[find(held)] = held;
++                }
++            }
++        }
++        const size_t slot = find(object);
++        if (slots_[slot]) {
++            return false;
++        }
++        slots_[slot] = object;
++        ++count_;
++        return true;
++    }
++
++    bool contains(const void *object) const { return count_ > 0 && object && slots_[find(object)]; }
++
++    void clear() {
++        if (count_ * 16 < slots_.size() && slots_.size() > 64) {
++            slots_ = {}; // One crowded frame does not make every later one clear its slots.
++        } else if (count_ > 0) {
++            std::fill(slots_.begin(), slots_.end(), nullptr);
++        }
++        count_ = 0;
++    }
++
++private:
++    /// The slot that holds `object`, or the free one it would take. At most half of the slots are taken.
++    size_t find(const void *object) const {
++        const size_t mask = slots_.size() - 1;
++        const uint64_t hash = uint64_t(reinterpret_cast<uintptr_t>(object)) * 0x9e3779b97f4a7c15ull;
++        size_t slot = size_t(hash >> 32) & mask;
++        while (slots_[slot] && slots_[slot] != object) {
++            slot = (slot + 1) & mask;
++        }
++        return slot;
++    }
++
++    std::vector<const void *> slots_;
++    size_t count_ = 0;
++};
++
++} // namespace ipr::rendering
+diff --git a/Tests/Native/Rendering/ContentAtlasesTests.cpp b/Tests/Native/Rendering/ContentAtlasesTests.cpp
+index 8fdbcff..74547cf 100644
+--- a/Tests/Native/Rendering/ContentAtlasesTests.cpp
++++ b/Tests/Native/Rendering/ContentAtlasesTests.cpp
+@@ -108,7 +108,7 @@ void update(ContentAtlases &atlases, RecordingContents &backend, const std::vect
+     atlases.beginFrame();
+     for (const auto &content : contents) {
+         atlases.frameContents().push_back(content);
+-        atlases.atlasContents().insert(content);
++        atlases.atlasContents().insert(content.get());
+     }
+     atlases.update(1, 8192, nullptr, backend);
+ }
+@@ -150,7 +150,7 @@ void undrawnContentKeepsItsSlot() {
+     atlases.beginFrameDirty();
+     atlases.beginFrame();
+     atlases.frameContents() = {drawn, other};
+-    atlases.atlasContents().insert(drawn);
++    atlases.atlasContents().insert(drawn.get());
+     atlases.update(1, 8192, nullptr, backend);
+     CHECK(backend.calls.empty());
+     CHECK(sharedSlot(atlases, other) && sharedSlot(atlases, other)->valid);
+@@ -197,7 +197,7 @@ void largeContentsTakeDedicatedSurfaces() {
+     atlases.beginFrameDirty();
+     atlases.beginFrame();
+     atlases.frameContents() = {regional};
+-    atlases.atlasContents().insert(regional);
++    atlases.atlasContents().insert(regional.get());
+     atlases.contentRegions()[regional] = Rect{100, 0, 500, 200};
+     atlases.update(1, 8192, nullptr, backend);
+     const auto &window = atlas.dedicated.at(regional).window;
+@@ -214,7 +214,7 @@ void largeContentsTakeDedicatedSurfaces() {
+     atlases.beginFrameDirty();
+     atlases.beginFrame();
+     atlases.frameContents() = {regional};
+-    atlases.atlasContents().insert(regional);
++    atlases.atlasContents().insert(regional.get());
+     atlases.contentRegions()[regional] = Rect{window.origin.x + window.size.width - 100, 0, 500, 200};
+     atlases.update(1, 8192, nullptr, backend);
+     CHECK(backend.count("move") == 1);
+diff --git a/Tests/Native/Rendering/FrameFiltersTests.cpp b/Tests/Native/Rendering/FrameFiltersTests.cpp
+index 9816695..ee1a54f 100644
+--- a/Tests/Native/Rendering/FrameFiltersTests.cpp
++++ b/Tests/Native/Rendering/FrameFiltersTests.cpp
+@@ -574,9 +574,11 @@ void filteredLayerRoutesOffscreen() {
+     builder.resizeLayerBounds(scene.layers().size());
+     // The content draws from its solid fill (`prepareContent`, `contentsPrepared`).
+     builder.contentAtlases().beginFrame();
+-    for (const auto &current : scene.layers()) {
+-        if (const auto content = backend.solid.contentForLayer(current)) {
+-            builder.contentAtlases().solidFills()[content] = {1, 0, 0, 1};
++    builder.preparedContents().assign(scene.layers().size(), {});
++    for (size_t node = 0; node < scene.layers().size(); ++node) {
++        if (const auto content = backend.solid.contentForLayer(scene.layers()[node])) {
++            builder.preparedContents()[node].content = content;
++            builder.preparedContents()[node].solidFill = {1, 0, 0, 1};
+         }
+     }
+     builder.buildSceneComposition();
+diff --git a/Tests/Native/Rendering/FrameGradientsTests.cpp b/Tests/Native/Rendering/FrameGradientsTests.cpp
+index b38fa52..6e2751d 100644
+--- a/Tests/Native/Rendering/FrameGradientsTests.cpp
++++ b/Tests/Native/Rendering/FrameGradientsTests.cpp
+@@ -220,9 +220,11 @@ struct Frame {
+             return noNode;
+         };
+         builder.contentAtlases().beginFrame();
+-        for (const auto &current : scene.layers()) {
+-            if (const auto content = backend.solid.contentForLayer(current)) {
+-                builder.contentAtlases().solidFills()[content] = {1, 0, 0, 1};
++        builder.preparedContents().assign(scene.layers().size(), {});
++        for (size_t node = 0; node < scene.layers().size(); ++node) {
++            if (const auto content = backend.solid.contentForLayer(scene.layers()[node])) {
++                builder.preparedContents()[node].content = content;
++                builder.preparedContents()[node].solidFill = {1, 0, 0, 1};
+             }
+         }
+         scene.updateComposition();
+diff --git a/Tests/Native/Rendering/FrameTraversalTests.cpp b/Tests/Native/Rendering/FrameTraversalTests.cpp
+index eee4cc0..87895e1 100644
+--- a/Tests/Native/Rendering/FrameTraversalTests.cpp
++++ b/Tests/Native/Rendering/FrameTraversalTests.cpp
+@@ -222,9 +222,13 @@ struct Frame {
+             return noNode;
+         };
+         builder.contentAtlases().beginFrame();
+-        for (const auto &current : scene.layers()) {
+-            if (const auto content = backend.solid.contentForLayer(current)) {
+-                builder.contentAtlases().solidFills()[content] = {1, 0, 0, 1};
++        builder.preparedContents().assign(scene.layers().size(), {});
++        for (size_t node = 0; node < scene.layers().size(); ++node) {
++            const auto &layer = scene.layers()[node];
++            builder.preparedContents()[node].edgeMask = layer->allowsEdgeAntialiasing() ? layer->edgeAntialiasingMask() : 0;
++            if (const auto content = backend.solid.contentForLayer(layer)) {
++                builder.preparedContents()[node].content = content;
++                builder.preparedContents()[node].solidFill = {1, 0, 0, 1};
+             }
+         }
+         scene.updateComposition();
+diff --git a/Tests/Native/Rendering/PointerSetTests.cpp b/Tests/Native/Rendering/PointerSetTests.cpp
+new file mode 100644
+index 0000000..766fece
+--- /dev/null
++++ b/Tests/Native/Rendering/PointerSetTests.cpp
+@@ -0,0 +1,47 @@
++//
++//  Created by niihuel on 2026/12/26.
++//  Copyright (c) 2026 niihuel. All rights reserved.
++//
++
++#include "Rendering/PointerSet.h"
++#include <cstdlib>
++#include <iostream>
++#include <stdexcept>
++#include <vector>
++
++using ipr::rendering::PointerSet;
++
++#include "Support/TestSupport.h"
++using iprtest::require;
++
++static void holdsEveryObjectOnce() {
++    const std::vector<int> objects(1000);
++    PointerSet set;
++    require(!set.contains(&objects[0]) && !set.contains(nullptr), "an empty set holds nothing");
++    for (int frame = 0; frame < 3; ++frame) {
++        for (size_t index = 0; index < objects.size(); index += 2) {
++            require(set.insert(&objects[index]), "a new object is inserted");
++            require(!set.insert(&objects[index]), "a held object is not");
++        }
++        for (size_t index = 0; index < objects.size(); ++index) {
++            require(set.contains(&objects[index]) == (index % 2 == 0), "the set holds what was inserted, through every growth");
++        }
++        set.clear();
++        require(!set.contains(&objects[0]), "a cleared set holds nothing");
++    }
++    // After a crowded frame, a frame of one object gives the storage back and still works.
++    for (int frame = 0; frame < 3; ++frame) {
++        require(set.insert(&objects[1]) && set.contains(&objects[1]) && !set.contains(&objects[0]), "a small frame follows");
++        set.clear();
++    }
++}
++
++int main() {
++    try {
++        holdsEveryObjectOnce();
++    } catch (const std::exception &error) {
++        std::cerr << error.what() << '\n';
++        return EXIT_FAILURE;
++    }
++    return EXIT_SUCCESS;
++}

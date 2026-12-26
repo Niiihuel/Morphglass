@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: niihuel <231069043+Niiihuel@users.noreply.github.com>
 Date: Fri, 25 Dec 2026 23:31:07 -0300
-Subject: [PATCH 06/38] Keep the Vulkan frame and redraw only what changed
+Subject: [PATCH 06/48] Keep the Vulkan frame and redraw only what changed
 
 Frames are drawn into a target of their own that is copied into the
 swapchain's image, so the target still holds the last frame. Tell the

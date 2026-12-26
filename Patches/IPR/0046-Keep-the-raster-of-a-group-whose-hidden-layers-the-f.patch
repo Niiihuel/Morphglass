@@ -1,0 +1,145 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 15:25:55 -0300
+Subject: [PATCH 46/48] Keep the raster of a group whose hidden layers the
+ frame leaves out
+
+---
+ Source/Core/Rendering/FrameBuilder.h       |  2 +-
+ Source/Core/Rendering/FrameRasterCache.cpp | 10 ++++--
+ Source/Core/Rendering/SceneSnapshot.cpp    | 14 ++++++++
+ Source/Core/Rendering/SceneSnapshot.h      |  2 ++
+ Tests/VulkanGPU/RendererTests.cpp          | 41 ++++++++++++++++++++++
+ 5 files changed, 65 insertions(+), 4 deletions(-)
+
+diff --git a/Source/Core/Rendering/FrameBuilder.h b/Source/Core/Rendering/FrameBuilder.h
+index 717fe53..52ae8b8 100644
+--- a/Source/Core/Rendering/FrameBuilder.h
++++ b/Source/Core/Rendering/FrameBuilder.h
+@@ -1779,7 +1779,7 @@ private:
+     std::optional<DamageRegion> damageDrawClip(DamageRegion damage, const PixelBounds &extent) const;
+     /// What has to be drawn for `copyClip` to come out as in a whole frame.
+     DamageRegion damageSurfaceClip(const DamageRegion &copyClip, const PixelBounds &extent, double renderScale) const;
+-    /// Whether the frame leaves out part of `node`'s subtree.
++    /// Whether the frame leaves out part of `node`'s subtree that can show in it.
+     bool culledIn(size_t node) const;
+     /// `box`, what the frame draws of `node`'s group, with a pixel towards the rest of the group's bounds.
+     Rect reachingWholeGroup(size_t node, Rect box, double pixel) const;
+diff --git a/Source/Core/Rendering/FrameRasterCache.cpp b/Source/Core/Rendering/FrameRasterCache.cpp
+index 1ee3666..2e6aa9d 100644
+--- a/Source/Core/Rendering/FrameRasterCache.cpp
++++ b/Source/Core/Rendering/FrameRasterCache.cpp
+@@ -20,9 +20,13 @@ bool FrameBuilder::culledIn(size_t node) const {
+     if (culledNodes_.empty()) {
+         return false;
+     }
+-    const auto begin = culledNodes_.begin() + static_cast<ptrdiff_t>(node);
+-    const auto end = culledNodes_.begin() + static_cast<ptrdiff_t>(scene_.subtreeEnd(node));
+-    return std::find(begin, end, true) != end;
++    const NodeID end = scene_.subtreeEnd(node);
++    for (NodeID inner = node; inner < end; ++inner) {
++        if (culledNodes_[inner] && scene_.reaches(inner, node)) {
++            return true;
++        }
++    }
++    return false;
+ }
+ 
+ std::shared_ptr<RenderContent> FrameBuilder::reuseRaster(size_t node, const RenderContext &context) {
+diff --git a/Source/Core/Rendering/SceneSnapshot.cpp b/Source/Core/Rendering/SceneSnapshot.cpp
+index 44b3e6e..213c799 100644
+--- a/Source/Core/Rendering/SceneSnapshot.cpp
++++ b/Source/Core/Rendering/SceneSnapshot.cpp
+@@ -1667,6 +1667,20 @@ void SceneSnapshot::updateFrameBounds(NodeID node, Point rootOrigin, double rend
+     }
+ }
+ 
++bool SceneSnapshot::reaches(NodeID node, NodeID group) const {
++    if (meshedAncestors_[node] != noNode || needsTransparentSource(layers_[node]->compositingMode())) {
++        return true; // Its bounds are those of the mesh, or of what it clears.
++    }
++    constexpr int32_t far = 1'000'000'000;
++    constexpr PixelBounds everywhere{-far, -far, 2 * far, 2 * far};
++    const auto bounds = [&](NodeID of) {
++        const NodeID parent = nodes_[of].parent;
++        const double spread = parent == noNode ? 0 : sublayerSpreads_[parent];
++        return framePixelBounds(geometry_[of].boundingBox, frameTransforms_[of], spread, everywhere);
++    };
++    return !isEmptyPixelBounds(intersectedPixelBounds(bounds(node), bounds(group)));
++}
++
+ PixelBounds SceneSnapshot::frameBounds(NodeID node, const Rect &rect) const {
+     return framePixelBounds({ProjectionBoundsKind::Finite, rect}, frameTransforms_[node], 0, frameExtent_);
+ }
+diff --git a/Source/Core/Rendering/SceneSnapshot.h b/Source/Core/Rendering/SceneSnapshot.h
+index 1c2fbfe..5067ef0 100644
+--- a/Source/Core/Rendering/SceneSnapshot.h
++++ b/Source/Core/Rendering/SceneSnapshot.h
+@@ -135,6 +135,8 @@ public:
+     /// The bounds `node` was last prepared with, in the frame's pixels; empty for a node that
+     /// draws nothing.
+     PixelBounds frameBounds(NodeID node) const { return node < frameBounds_.size() ? frameBounds_[node] : PixelBounds{}; }
++    /// Whether what `node` draws can lie in the bounds of `group`, an ancestor, on or off the frame.
++    bool reaches(NodeID node, NodeID group) const;
+     /// The frame pixels `rect` of `node`'s own space covers, with a pixel around them.
+     PixelBounds frameBounds(NodeID node, const Rect &rect) const;
+ 
+diff --git a/Tests/VulkanGPU/RendererTests.cpp b/Tests/VulkanGPU/RendererTests.cpp
+index a60e9fd..3ebb51f 100644
+--- a/Tests/VulkanGPU/RendererTests.cpp
++++ b/Tests/VulkanGPU/RendererTests.cpp
+@@ -1069,6 +1069,46 @@ void testPortalLayerOutputAndRasterCache() {
+     requireNoValidationIssues(baseline);
+ }
+ 
++void testFadingGroupKeepsItsRaster() {
++    // A sublayer outside the group's clip is never drawn, and the group is whole without it.
++    Fixture fixture;
++    fixture.root->setBackgroundColor({1, 1, 1, 1});
++    auto group = Fixture::layer(Rect(8, 8, 24, 24), Color{1, 0, 0, 1});
++    group->setClipToBounds(true);
++    group->addSublayer(Fixture::layer(Rect(0, 0, 12, 12), Color{0, 0, 1, 1}));
++    group->addSublayer(Fixture::layer(Rect(40, 0, 12, 12), Color{0, 1, 0, 1}));
++    fixture.root->addSublayer(group);
++    fixture.renderer.setRecordsFrameMetrics(true);
++    uint64_t hits = 0;
++    for (int frame = 0; frame < 6; ++frame) {
++        group->setOpacity(0.5 + 0.05 * frame);
++        fixture.render();
++        hits += fixture.renderer.frameMetrics().rasterCacheHits;
++    }
++    CHECK(hits >= 3);
++    group->setOpacity(0.5);
++    const ReadbackContents faded = fixture.render();
++    CHECK(nearRGBA(faded, 12, 12, {128, 128, 255, 255}, 2));
++    CHECK(nearRGBA(faded, 28, 28, {255, 128, 128, 255}, 2));
++    CHECK(nearRGBA(faded, 52, 12, {255, 255, 255, 255}, 2));
++
++    // One outside the frame is left out as well, and the group is not whole: it shows once the group moves in.
++    Fixture edge;
++    edge.root->setBackgroundColor({1, 1, 1, 1});
++    auto entering = Fixture::layer(Rect(40, 8, 48, 24), Color{1, 0, 0, 1});
++    entering->addSublayer(Fixture::layer(Rect(30, 0, 12, 12), Color{0, 0, 1, 1}));
++    edge.root->addSublayer(entering);
++    for (int frame = 0; frame < 6; ++frame) {
++        entering->setOpacity(0.5 + 0.05 * frame);
++        edge.render();
++    }
++    entering->setOpacity(0.5);
++    entering->setPosition(Point(32, 20));
++    const ReadbackContents entered = edge.render();
++    CHECK(nearRGBA(entered, 42, 12, {128, 128, 255, 255}, 2));
++    CHECK(nearRGBA(entered, 12, 12, {255, 128, 128, 255}, 2));
++}
++
+ class InverseLumaMapImage final : public ImageSource {
+ public:
+     Size pixelSize() const override { return {256, 1}; }
+@@ -1939,6 +1979,7 @@ int main() {
+         {"GlassBackgroundAndForeground", testGlassBackgroundAndForeground},
+         {"AllSDFFieldVariants", testAllSDFFieldVariants},
+         {"PortalLayerOutputAndRasterCache", testPortalLayerOutputAndRasterCache},
++        {"FadingGroupKeepsItsRaster", testFadingGroupKeepsItsRaster},
+         {"MeshTransformAndBackdropMeshReferences", testMeshTransformAndBackdropMeshReferences},
+         {"GradientLayerAxialRadialAndConic", testGradientLayerAxialRadialAndConic},
+         {"BackdropTracksLuma", testBackdropTracksLuma},

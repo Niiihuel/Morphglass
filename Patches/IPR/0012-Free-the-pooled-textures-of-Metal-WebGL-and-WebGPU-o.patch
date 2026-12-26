@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: niihuel <231069043+Niiihuel@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 02:07:15 -0300
-Subject: [PATCH 12/38] Free the pooled textures of Metal, WebGL and WebGPU
+Subject: [PATCH 12/48] Free the pooled textures of Metal, WebGL and WebGPU
  once nothing moves
 
 ---
