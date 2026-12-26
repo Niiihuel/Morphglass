@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Source/Views/CollectionViewCompositionalLayout/Internal/CompositionalLayoutSolver.h"
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
 #include "UiUi/Views/ContentConfiguration/HostingConfiguration.h"
@@ -123,8 +124,87 @@ void appearing() {
 
 } // namespace
 
+// Sizes that change are solved into the same places as if everything were solved again.
+void solvingWhatChanged() {
+    using namespace uiui::detail::compositionalLayout;
+    using Dimension = CollectionLayoutDimension;
+    const auto section = [](bool wraps) {
+        const CollectionLayoutSize size{
+            wraps ? Dimension::estimated(90) : Dimension::fractionalWidth(1), Dimension::estimated(40)
+        };
+        const auto item = CollectionLayoutItem::make(size);
+        const CollectionLayoutSize whole{Dimension::fractionalWidth(1), Dimension::estimated(40)};
+        const auto section = CollectionLayoutSection::make(
+            wraps ? CollectionLayoutGroup::horizontal(whole, {item})
+                  : CollectionLayoutGroup::vertical(whole, {item})
+        );
+        section->setInterGroupSpacing(3);
+        section->setBoundarySupplementaryItems({CollectionLayoutBoundarySupplementaryItem::make(
+            {Dimension::fractionalWidth(1), Dimension::estimated(30)}, "header", RectAlignment::Top
+        )});
+        return section;
+    };
+    std::map<IndexPath, ipr::Size> items;
+    std::map<size_t, ipr::Size> headers;
+    LayoutSolveInput input;
+    input.containerSize = {400, 800};
+    input.sections = {section(false), section(true), section(false)};
+    input.itemCounts = {40, 60, 5};
+    input.preferredItemSize = [&](const IndexPath &indexPath) {
+        const auto found = items.find(indexPath);
+        return found == items.end() ? std::nullopt : std::optional(found->second);
+    };
+    input.preferredSupplementarySize = [&](const std::string &, const IndexPath &indexPath) {
+        const auto found = headers.find(indexPath.section);
+        return found == headers.end() ? std::nullopt : std::optional(found->second);
+    };
+    CompositionalLayoutSolver solver;
+    solver.solve(input);
+    unsigned random = 7;
+    const auto next = [&](unsigned count) {
+        random = random * 1103515245 + 12345;
+        return (random >> 16) % count;
+    };
+    bool rowsChangedLength = false;
+    for (int round = 0; round < 60; ++round) {
+        CompositionalLayoutSolver::ResizedItems resized;
+        for (unsigned change = next(4) + 1; change > 0; --change) {
+            const size_t index = next(3);
+            if (next(5) == 0) {
+                headers[index] = {400, 20.0 + next(40)};
+                resized.try_emplace(index);
+                continue;
+            }
+            const IndexPath item{index, next(static_cast<unsigned>(input.itemCounts[index]))};
+            items[item] = {index == 1 ? 30.0 + next(250) : 400.0, 20.0 + next(60)};
+            resized[index].insert(item.item);
+        }
+        const auto before = solver.item({1, 59})->frame;
+        solver.solveAgain(resized);
+        rowsChangedLength = rowsChangedLength || solver.item({1, 59})->frame.origin.x != before.origin.x;
+        CompositionalLayoutSolver whole;
+        whole.solve(input);
+        require(solver.contentSize() == whole.contentSize(), "The content has another size");
+        for (size_t index = 0; index < 3; ++index) {
+            require(
+                solver.supplementary("header", {index, 0})->frame ==
+                    whole.supplementary("header", {index, 0})->frame,
+                "A header is elsewhere"
+            );
+            for (size_t item = 0; item < input.itemCounts[index]; ++item) {
+                require(
+                    solver.item({index, item})->frame == whole.item({index, item})->frame,
+                    "An item is elsewhere"
+                );
+            }
+        }
+    }
+    require(rowsChangedLength, "No item went to another row");
+}
+
 int main() {
     try {
+        solvingWhatChanged();
         growing();
         appearing();
     } catch (const std::exception &error) {

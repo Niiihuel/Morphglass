@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 
 namespace uiui {
 
@@ -167,6 +168,12 @@ class CollectionViewCompositionalLayout : public CollectionViewLayout {
     // current size.
     void fullResolve();
 
+    // Solves again only what the preferred sizes that changed move.
+    void resolveSizes();
+
+    // What the visible rect decides, after a solve.
+    void resolveVisibleRect();
+
     void resolveIfNeeded();
 
     std::shared_ptr<CollectionLayoutSection>
@@ -207,6 +214,10 @@ class CollectionViewCompositionalLayout : public CollectionViewLayout {
     std::map<ElementKey, std::shared_ptr<CollectionViewLayoutAttributes>> mutatedAttributes_;
     ipr::Rect solvedBounds_;
     bool needsFullResolve_ = true;
+    bool needsSizesResolve_ = false;
+    // The items, by section, whose preferred sizes are not in the solution yet. A section without items has
+    // supplementary views that changed theirs.
+    std::map<size_t, std::set<size_t>> resizedItems_;
     std::optional<Color> listBackgroundColor_;
     bool hasSwipeActions_ = false;
 };

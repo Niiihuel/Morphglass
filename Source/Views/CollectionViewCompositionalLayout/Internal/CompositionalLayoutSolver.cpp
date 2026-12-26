@@ -434,7 +434,7 @@ std::vector<PinnedFrame> pinnedNonOverlappingFrames(
 
 // MARK: - Section solution
 
-void SectionSolution::solve(const SectionSolveInput &input) {
+void SectionSolution::solve(const SectionSolveInput &input, const std::set<size_t> *resizedItems) {
     section_ = input.section;
     itemCount_ = input.itemCount;
     layoutAxis_ = input.layoutAxis;
@@ -443,7 +443,9 @@ void SectionSolution::solve(const SectionSolveInput &input) {
     interGroupSpacing_ = section_->interGroupSpacing();
     template_ = {};
     templateKindCounts_.clear();
-    estimatedGroups_.clear();
+    if (!resizedItems) {
+        estimatedGroups_.clear();
+    }
     itemSupplementaryKinds_.clear();
     itemsPerGroup_ = 0;
     groupExtent_ = 0;
@@ -499,7 +501,23 @@ void SectionSolution::solve(const SectionSolveInput &input) {
         size_t item = 0;
         std::map<std::string, size_t> kindBase;
         double cross = 0;
-        while (item < itemCount_) {
+        auto resized = resizedItems ? resizedItems->begin() : std::set<size_t>::const_iterator{};
+        for (size_t index = 0; item < itemCount_; ++index) {
+            const bool existed = index < estimatedGroups_.size();
+            if (existed) {
+                auto &group = estimatedGroups_[index];
+                while (resized != resizedItems->end() && *resized < item) {
+                    ++resized;
+                }
+                if (resized == resizedItems->end() || *resized >= item + group.itemCount) {
+                    group.offset = offset;
+                    cross = std::max(cross, component(group.solution.layoutSize, crossSolverAxis));
+                    offset += group.extent + interGroupSpacing_;
+                    item += group.itemCount;
+                    continue;
+                }
+                kindBase = group.kindBase;
+            }
             auto groupParameters = parameters;
             if (input.preferredItemSize) {
                 groupParameters.preferredSizes =
@@ -511,6 +529,7 @@ void SectionSolution::solve(const SectionSolveInput &input) {
             instance.solution = solveItem(group, groupContainer, groupParameters, unlimitedFrameCount, 0);
             if (!instance.solution.error.empty() || instance.solution.itemFrameCount == 0) {
                 error_ = instance.solution.error;
+                estimatedGroups_.resize(index);
                 break;
             }
             instance.firstItem = item;
@@ -530,7 +549,13 @@ void SectionSolution::solve(const SectionSolveInput &input) {
             cross = std::max(cross, component(instance.solution.layoutSize, crossSolverAxis));
             offset += instance.extent + interGroupSpacing_;
             item += instance.itemCount;
-            estimatedGroups_.push_back(std::move(instance));
+            if (existed && estimatedGroups_[index].itemCount == instance.itemCount) {
+                estimatedGroups_[index] = std::move(instance);
+            } else {
+                // The ones after it have other items.
+                estimatedGroups_.resize(index);
+                estimatedGroups_.push_back(std::move(instance));
+            }
         }
         if (!estimatedGroups_.empty()) {
             component(primarySize, solverAxis_) = offset - interGroupSpacing_;
@@ -807,6 +832,15 @@ void CompositionalLayoutSolver::solve(const LayoutSolveInput &input) {
     input_ = input;
     sections_.clear();
     sections_.resize(input.sections.size());
+    solveSections(nullptr);
+}
+
+void CompositionalLayoutSolver::solveAgain(const ResizedItems &resized) {
+    solveSections(&resized);
+}
+
+void CompositionalLayoutSolver::solveSections(const ResizedItems *resized) {
+    const auto &input = input_;
     pinnedFrames_.clear();
     const Axis layoutAxis = input.layoutAxis;
     const Axis crossAxis = orthogonal(layoutAxis);
@@ -836,6 +870,8 @@ void CompositionalLayoutSolver::solve(const LayoutSolveInput &input) {
         if (std::abs(input.interSectionSpacing) >= epsilon && nonEmptySeen && count > 0) {
             offset += input.interSectionSpacing;
         }
+        const auto changed = resized ? resized->find(index) : ResizedItems::const_iterator{};
+        const bool solves = !resized || changed != resized->end();
         SectionSolveInput sectionInput;
         sectionInput.section = section;
         sectionInput.container = entry.container;
@@ -844,18 +880,20 @@ void CompositionalLayoutSolver::solve(const LayoutSolveInput &input) {
         sectionInput.itemCount = count;
         sectionInput.displayScale = input.displayScale;
         sectionInput.traits = input.traits;
-        if (input.preferredItemSize) {
+        if (solves && input.preferredItemSize) {
             sectionInput.preferredItemSize = [preferred = input.preferredItemSize, index](size_t item) {
                 return preferred({index, item});
             };
         }
-        if (input.preferredSupplementarySize) {
+        if (solves && input.preferredSupplementarySize) {
             sectionInput.preferredSupplementarySize = [preferred = input.preferredSupplementarySize,
                                                        index](const std::string &kind, size_t item) {
                 return preferred(kind, {index, item});
             };
         }
-        entry.solution.solve(sectionInput);
+        if (solves) {
+            entry.solution.solve(sectionInput, resized ? &changed->second : nullptr);
+        }
         containerSizeDependentAxes_ |= dependentAxes(*section->group());
         for (const auto &item : section->boundarySupplementaryItems()) {
             containerSizeDependentAxes_ |=

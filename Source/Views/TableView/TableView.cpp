@@ -81,7 +81,10 @@ class TableLayout final : public CollectionViewCompositionalLayout {
                   // The Mac's rows are those of its lists.
                   const bool mac = environment.traitCollection.userInterfaceIdiom == UserInterfaceIdiom::Mac;
                   return detail::list::ListLayoutSection::make(
-                      (*table)->listConfiguration(section), environment, !mac && !(*table)->hasListMetrics_
+                      (*table)->listConfiguration(section),
+                      environment,
+                      !mac && !(*table)->hasListMetrics_,
+                      (*table)->rowHeight()
                   );
               }
           ),

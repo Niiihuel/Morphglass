@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -129,7 +130,9 @@ struct SectionSolveInput {
 // supplementary items.
 class SectionSolution {
     public:
-    void solve(const SectionSolveInput &input);
+    // With the items whose preferred sizes are all that changed since it was last solved, the other groups
+    // stay as they are and only move.
+    void solve(const SectionSolveInput &input, const std::set<size_t> *resizedItems = nullptr);
 
     const std::shared_ptr<CollectionLayoutSection> &section() const {
         return section_;
@@ -283,6 +286,12 @@ class CompositionalLayoutSolver {
     public:
     void solve(const LayoutSolveInput &input);
 
+    // The sections whose preferred sizes are all that changed, with the items that did. One without items has
+    // other sizes of its supplementary views.
+    using ResizedItems = std::map<size_t, std::set<size_t>>;
+
+    void solveAgain(const ResizedItems &resized);
+
     const LayoutSolveInput &input() const {
         return input_;
     }
@@ -353,6 +362,8 @@ class CompositionalLayoutSolver {
         // Where the supplementary container's local coordinates start relative to the section's.
         double supplementaryShift = 0;
     };
+
+    void solveSections(const ResizedItems *resized);
 
     SolvedElement boundaryElement(const AuxiliaryFrame &frame, size_t section, ipr::Point origin) const;
 

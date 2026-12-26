@@ -27,6 +27,7 @@ struct Fruits final : TableViewController {
     std::vector<std::string> headers{"First", ""};
     std::vector<std::string> index;
     std::string detail;
+    bool pictures = false;
     std::vector<IndexPath> selected;
     std::vector<IndexPath> details;
     std::vector<IndexPath> inserted;
@@ -56,6 +57,9 @@ struct Fruits final : TableViewController {
         auto content = cell->defaultContentConfiguration();
         content.text = rows[indexPath.section][indexPath.item];
         content.secondaryText = detail;
+        if (pictures && indexPath.item % 2 == 1) {
+            content.image = Image::systemNamed("star");
+        }
         cell->setContentConfiguration(std::make_shared<ListContentConfiguration>(content));
         cell->setAccessoryType(accessory);
         return cell;
@@ -238,6 +242,45 @@ void sizesRows() {
     stage.advance(0.1);
     require(near(header->bounds().size.width, 400) && near(header->bounds().size.height, 120), "A header");
     require(stage.frame(header).origin.y < stage.frame(stage.cell(0, 0)).origin.y, "Is above the rows");
+}
+
+// The rows that come in do not solve the others again: their place is known from the first layout.
+void knowsTheHeightOfEveryRow() {
+    constexpr size_t count = 5000;
+    Stage stage(TableViewStyle::Plain, [](Fruits &fruits) {
+        fruits.rows = {std::vector<std::string>(count, "Fig")};
+        fruits.headers.clear();
+        fruits.pictures = true;
+    });
+    const auto table = stage.table();
+    table->setRowHeight(44);
+    stage.advance(0.1);
+    require(near(table->contentSize().height, 44.0 * count), "Another height before the rows are seen");
+    for (int page = 1; page <= 20; ++page) {
+        table->setContentOffset({0, 330.0 * page}, false);
+        stage.advance();
+        require(near(table->contentSize().height, 44.0 * count), "It changes as they are");
+    }
+    const auto rows = table->indexPathsForVisibleRows();
+    require(!rows.empty() && rows.front().item > 100, "It scrolls");
+    // Those with an image have their text, and the line below it, further in.
+    for (const auto &row : rows) {
+        const auto cell = stage.frame(stage.cell(0, row.item));
+        if (cell.origin.y + cell.size.height > stage.window->bounds().size.height) {
+            continue;
+        }
+        const double text = stage.frame(labelWithText(stage.cell(0, row.item), "Fig")).origin.x;
+        require((text > 40) == (row.item % 2 == 1), "The text is elsewhere");
+        const auto lines = table->subviews();
+        const auto line = std::ranges::find_if(lines, [&](const auto &view) {
+            return std::dynamic_pointer_cast<detail::list::ListSeparatorView>(view) && view->alpha() > 0 &&
+                   near(stage.centerOf(view).y, cell.origin.y + cell.size.height, 1);
+        });
+        require(line != lines.end(), "A new row has no line");
+        require(
+            near(stage.frame(*line).origin.x, std::max(text, 20.0), 0.5), "It does not begin at the text"
+        );
+    }
 }
 
 void deletesWithTheMinus() {
@@ -520,6 +563,7 @@ int main() {
         {"selection", selectsRows},
         {"details", tapsDetails},
         {"heights", sizesRows},
+        {"known heights", knowsTheHeightOfEveryRow},
         {"minus", deletesWithTheMinus},
         {"content", movesTheContentOnce},
         {"insert", inserts},

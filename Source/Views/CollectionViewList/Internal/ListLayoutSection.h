@@ -19,7 +19,8 @@ class ListLayoutSection final : public CollectionLayoutSection {
     static std::shared_ptr<ListLayoutSection> make(
         const CollectionLayoutListConfiguration &configuration,
         const CollectionLayoutEnvironment &environment,
-        bool table = false
+        bool table = false,
+        std::optional<double> rowHeight = std::nullopt
     );
 
     const CollectionLayoutListConfiguration &configuration() const {

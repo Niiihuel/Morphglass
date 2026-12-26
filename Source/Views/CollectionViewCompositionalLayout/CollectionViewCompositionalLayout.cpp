@@ -239,13 +239,24 @@ void CollectionViewCompositionalLayout::fullResolve() {
     });
     solvedBounds_ = bounds;
     needsFullResolve_ = false;
-    mutatedAttributes_.clear();
-    solver_->updatePinnedItems(visibleRect());
-    updateVisibleItems(visibleRect());
+    resolveVisibleRect();
     if (mirrors) {
         setWantsRightToLeftHorizontalMirroringIfNeeded(true);
         view->setFlipsHorizontalAxis(true);
     }
+}
+
+void CollectionViewCompositionalLayout::resolveSizes() {
+    solver_->solveAgain(resizedItems_);
+    resolveVisibleRect();
+}
+
+void CollectionViewCompositionalLayout::resolveVisibleRect() {
+    needsSizesResolve_ = false;
+    resizedItems_.clear();
+    mutatedAttributes_.clear();
+    solver_->updatePinnedItems(visibleRect());
+    updateVisibleItems(visibleRect());
 }
 
 UserInterfaceLayoutDirection CollectionViewCompositionalLayout::developmentLayoutDirection() const {
@@ -260,8 +271,13 @@ void CollectionViewCompositionalLayout::resolveIfNeeded() {
     }
     const auto size = view->bounds().size;
     // Only solve when the collection view has non-zero bounds area.
-    if ((needsFullResolve_ || !solver_) && size.width * size.height > 0) {
+    if (size.width * size.height <= 0) {
+        return;
+    }
+    if (needsFullResolve_ || !solver_ || (needsSizesResolve_ && size != solvedBounds_.size)) {
         fullResolve();
+    } else if (needsSizesResolve_) {
+        resolveSizes();
     }
 }
 
@@ -434,6 +450,9 @@ void CollectionViewCompositionalLayout::invalidateLayoutWithContext(
     }
     const auto intent = context->intent();
     if (intent == Intent::Update) {
+        if (needsSizesResolve_) {
+            resolveSizes();
+        }
         shiftPreferredSizes(context->updateItems());
         previousSolver_ = std::make_unique<CompositionalLayoutSolver>(*solver_);
         needsFullResolve_ = true;
@@ -452,12 +471,16 @@ void CollectionViewCompositionalLayout::invalidateLayoutWithContext(
             case Intent::SwipeActions:
             case Intent::CellBackgroundChange:
                 break;
+            case Intent::PreferredAttributes:
+                // Separator insets are read as the attributes are made: only the sizes move other rows.
+                needsSizesResolve_ = !resizedItems_.empty();
+                break;
             default:
                 needsFullResolve_ = true;
                 break;
         }
     }
-    if (!needsFullResolve_) {
+    if (!needsFullResolve_ && !needsSizesResolve_) {
         // Update pinned boundary supplementary items for the current visible rect.
         if (solver_->hasPinnedItems()) {
             for (const auto &[kind, indexPaths] : solver_->updatePinnedItems(visibleRect())) {
@@ -472,7 +495,7 @@ void CollectionViewCompositionalLayout::invalidateLayoutWithContext(
 }
 
 bool CollectionViewCompositionalLayout::shouldInvalidateLayoutForBoundsChange(ipr::Rect newBounds) {
-    if (!solver_ || needsFullResolve_) {
+    if (!solver_ || needsFullResolve_ || needsSizesResolve_) {
         return true;
     }
     if (solver_->hasPinnedItems() || hasVisibleItemsHandlers()) {
@@ -529,11 +552,20 @@ bool CollectionViewCompositionalLayout::shouldInvalidateLayoutForPreferredLayout
     const double scale = displayScale();
     const bool changed = (element->estimatedWidth && sizeDiffers(preferred.width, original.width, scale)) ||
                          (element->estimatedHeight && sizeDiffers(preferred.height, original.height, scale));
+    // Less than a pixel is applied along with the next change.
+    const bool resized = (element->estimatedWidth && preferred.width != element->frame.size.width) ||
+                         (element->estimatedHeight && preferred.height != element->frame.size.height);
     if (element->category != CollectionElementCategory::Cell) {
         preferredSupplementarySizes_[{element->elementKind, indexPath}] = preferred;
+        if (resized) {
+            resizedItems_.try_emplace(indexPath.section);
+        }
         return changed;
     }
     preferredItemSizes_[indexPath] = preferred;
+    if (resized) {
+        resizedItems_[indexPath.section].insert(indexPath.item);
+    }
     // A list cell reports preferred separator insets spanning from its primary text to its trailing margin.
     const auto &list = preferredAttributes->listAttributes();
     if (list && list->preferredSeparatorInsets) {

@@ -90,11 +90,12 @@ double defaultRowHeight(CollectionLayoutListAppearance appearance, const TraitCo
 std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
     const CollectionLayoutListConfiguration &configuration,
     const CollectionLayoutEnvironment &environment,
-    bool table
+    bool table,
+    std::optional<double> rowHeight
 ) {
     using Dimension = CollectionLayoutDimension;
     const auto appearance = configuration.appearance;
-    const double row = defaultRowHeight(appearance, environment.traitCollection);
+    const double row = rowHeight.value_or(defaultRowHeight(appearance, environment.traitCollection));
     auto item = CollectionLayoutItem::make({Dimension::fractionalWidth(1), Dimension::estimated(row)});
     auto group =
         CollectionLayoutGroup::vertical({Dimension::fractionalWidth(1), Dimension::estimated(row)}, {item});
