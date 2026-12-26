@@ -333,6 +333,43 @@ extension Driver {
         return (tabs, search)
     }
 
+    // The search of a tab at the top, which starts as a button; more tabs than fit; and the sidebar's Edit.
+    func tabsearch() async {
+        let (tabs, search) = sidebarTabs()
+        tabs.mode = .tabSidebar
+        await show(tabs)
+        for name in ["portrait", "landscape"] {
+            tabs.selectedTab = search
+            await pause(1)
+            await snap("tabsearch-\(name)")
+            let width = tabs.view.bounds.width
+            await record("tabsearch-\(name)-open", 1.4) { await tap(CGPoint(x: width - 32, y: 54)) }
+            await snap("tabsearch-\(name)-active")
+            let controller = ((search.viewController as? UINavigationController)?.topViewController)?.navigationItem.searchController
+            await record("tabsearch-\(name)-close", 1.4) { controller?.isActive = false }
+            await snap("tabsearch-\(name)-closed")
+            guard let scene = tabs.view.window?.windowScene else { return }
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: name == "portrait" ? .landscapeRight : .portrait)) { _ in }
+            await pause(2)
+        }
+        tabs.selectedTab = tabs.tabs[0]
+        tabs.sidebar.isHidden = false
+        await pause(1)
+        await record("tabsearch-edit", 1.4) { await tap(CGPoint(x: 41, y: 54)) }
+        await snap("tabsearch-editing")
+        let many = UITabBarController()
+        many.tabs = (1...12).map { index in
+            UITab(title: "Section \(index)", image: UIImage(systemName: "star"), identifier: "\(index)") { _ in UINavigationController(rootViewController: Rows()) }
+        }
+        await show(many)
+        await snap("tabmany")
+        await record("tabmany-page", 1.4) { await tap(CGPoint(x: many.view.bounds.width - 40, y: 54)) }
+        await snap("tabmany-paged")
+        many.selectedTab = many.tabs[11]
+        await pause(1)
+        await snap("tabmany-last")
+    }
+
     // The sidebar where it has room beside the content, and where it does not.
     func tabsidebarwide() async {
         let (tabs, _) = sidebarTabs()
