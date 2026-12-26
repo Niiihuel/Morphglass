@@ -34,6 +34,9 @@ constexpr double interactivePanSpringDamping = 1.0;
 constexpr double pressScaleSpringResponse = 0.8;
 constexpr double pressScaleSpringDamping = 0.9;
 
+// How far a finger moves before the thumb does.
+constexpr double fingerHysteresis = 10.0;
+
 constexpr double releaseProjectionSeconds = 0.099;
 constexpr double releaseProjectionThresholdPoints = 10.0;
 
@@ -155,7 +158,6 @@ void SliderGlassVisualElement::attach(
     slider->addGestureRecognizer(expansionGesture_);
 
     pan_ = std::make_shared<PanGestureRecognizer>();
-    pan_->setHysteresis(0.0);
     pan_->setCancelsTouchesInView(false);
     pan_->setKeepTouchesOnContinuation(true);
     pan_->setAllowedScrollTypesMask(ScrollTypeMask::All);
@@ -382,6 +384,18 @@ bool SliderGlassVisualElement::shouldReceiveTouch(
     return true;
 }
 
+bool SliderGlassVisualElement::shouldReceiveEvent(
+    const GestureRecognizer &gestureRecognizer, const Event &event
+) {
+    if (&gestureRecognizer == pan_.get()) {
+        // A finger trembles; a mouse and a wheel do not.
+        const auto &touches = event.allTouches();
+        const bool finger = !touches.empty() && touches.front()->type() == PointerKind::Touch;
+        pan_->setHysteresis(finger ? fingerHysteresis : 0);
+    }
+    return true;
+}
+
 bool SliderGlassVisualElement::shouldRecognizeSimultaneously(
     const GestureRecognizer &first, const GestureRecognizer &second
 ) {
@@ -563,7 +577,12 @@ void SliderGlassVisualElement::handlePan() {
             panTarget_ += signedDeltaX / trackLength;
         }
 
-        valueSpring_.retarget(panTarget_, interactivePanSpringResponse, interactivePanSpringDamping);
+        if (slider->sliderStyle() != SliderStyle::Thumbless && pan_->numberOfTouches() > 0) {
+            // The thumb is under the finger all the time.
+            valueSpring_.snap(panTarget_);
+        } else {
+            valueSpring_.retarget(panTarget_, interactivePanSpringResponse, interactivePanSpringDamping);
+        }
         setNeedsAnimationUpdate();
 
         const double clampedTarget = std::clamp(panTarget_, 0.0, 1.0);
@@ -599,6 +618,10 @@ void SliderGlassVisualElement::handlePan() {
         previousPanTranslation_ = 0.0;
         panActive_ = false;
 
+        if (!valueSpring_.isRunning()) {
+            // It goes on at the speed of the finger that let it go.
+            valueSpring_.setVelocity(clampedReleaseTarget == valueSpring_.value() ? 0 : vNorm);
+        }
         valueSpring_.retarget(
             clampedReleaseTarget, interactivePanSpringResponse, interactivePanSpringDamping
         );

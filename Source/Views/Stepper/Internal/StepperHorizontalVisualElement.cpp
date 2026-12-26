@@ -4,7 +4,7 @@
 //
 
 #include "Source/Views/Stepper/Internal/StepperHorizontalVisualElement.h"
-#include "UiUi/Animation/Spring.h"
+#include "Source/Menus/ContextMenu/Internal/SelectionView.h"
 #include "UiUi/Events/EventDispatcher.h"
 #include "UiUi/Images/ImageConfiguration.h"
 #include "UiUi/Views/Stepper/Stepper.h"
@@ -25,17 +25,6 @@ constexpr double dividerPillCornerRadius = 0.5;
 
 constexpr double defaultStepperSymbolPointSize = 15.0;
 
-constexpr double highlightCenterOverlap = 1.0;
-constexpr double highlightRestingInset = 4.0;
-
-constexpr double highlightOpacityDampingRatio = 2.0;
-constexpr double highlightOpacityResponse = 0.12;
-constexpr double highlightSizeDampingRatio = 1.0;
-constexpr double highlightSizeResponse = 0.28;
-constexpr double highlightReleaseDelayFactor = 0.567;
-constexpr double highlightSettlingEpsilon = 0.001;
-constexpr SpringTolerance highlightTolerance{highlightSettlingEpsilon, highlightSettlingEpsilon};
-
 constexpr double mostlyInsideOutset = 70.0;
 
 constexpr double tierOneRepeatDelay = 0.5;
@@ -45,7 +34,8 @@ constexpr double tierThreeRepeatDelay = 0.05;
 // Used when custom images are active.
 constexpr double disabledElementAlpha = 0.5;
 
-constexpr float segmentHighlightAlpha = 0.08f;
+// What a held half loses, in both modes.
+constexpr float highlightAmount = -0.08f;
 
 uint64_t normalizedStateKey(ControlState state) {
     auto value = static_cast<uint64_t>(state);
@@ -60,32 +50,11 @@ uint64_t normalizedStateKey(ControlState state) {
 Color capsuleFillColor() {
     static const Color color = Color::dynamic([](const TraitCollection &traits) {
         if (traits.userInterfaceStyle == UserInterfaceStyle::Dark) {
-            return Color(116.0f / 255.0f, 116.0f / 255.0f, 128.0f / 255.0f, 0.18f);
+            return Color(118.0f / 255.0f, 118.0f / 255.0f, 128.0f / 255.0f, 0.15f);
         }
         return Color(118.0f / 255.0f, 118.0f / 255.0f, 128.0f / 255.0f, 0.12f);
     });
     return color;
-}
-
-Color segmentHighlightColor() {
-    static const Color color = Color::label().withAlphaComponent(segmentHighlightAlpha);
-    return color;
-}
-
-const Spring &highlightOpacitySpring() {
-    static const Spring spring = Spring::fromResponse(highlightOpacityResponse, highlightOpacityDampingRatio);
-    return spring;
-}
-
-const Spring &highlightSizeSpring() {
-    static const Spring spring = Spring::fromResponse(highlightSizeResponse, highlightSizeDampingRatio);
-    return spring;
-}
-
-double highlightOpacitySettlingDuration() {
-    static const double duration =
-        highlightOpacitySpring().settlingDuration(1.0, 0.0, highlightSettlingEpsilon);
-    return duration;
 }
 
 } // namespace
@@ -137,10 +106,19 @@ StepperHorizontalVisualElement::~StepperHorizontalVisualElement() {
 }
 
 void StepperHorizontalVisualElement::commonStepperInit() {
-    setClipsToBounds(true);
-    layer()->setCornerRadius(capsuleCornerRadius);
     layer()->setCornerCurve(ipr::CornerCurve::Continuous);
-    setBackgroundColor(capsuleFillColor());
+
+    capsule_ = std::make_shared<View>();
+    capsule_->setUserInteractionEnabled(false);
+    capsule_->setClipsToBounds(true);
+    capsule_->layer()->setName("StepperCapsule");
+    capsule_->layer()->setCornerRadius(capsuleCornerRadius);
+    capsule_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    capsule_->setBackgroundColor(capsuleFillColor());
+    addSubview(capsule_);
+    highlight_ = std::make_shared<contextMenu::SelectionView>(highlightAmount, highlightAmount);
+    highlight_->layer()->setName("StepperHighlight");
+    capsule_->addSubview(highlight_);
 
     leftBackground_ = std::make_shared<ImageView>();
     leftBackground_->layer()->setName("StepperLeftBackground");
@@ -163,24 +141,6 @@ void StepperHorizontalVisualElement::commonStepperInit() {
     dividerPillView_->setBackgroundColor(Color::tertiaryLabel());
     middleView_->addSubview(dividerPillView_);
     addSubview(middleView_);
-
-    leftHighlight_ = std::make_shared<View>();
-    leftHighlight_->setUserInteractionEnabled(false);
-    leftHighlight_->layer()->setName("StepperLeftHighlight");
-    leftHighlight_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
-    leftHighlight_->layer()->setCornerRadii({capsuleCornerRadius, capsuleCornerRadius, 0.0, 0.0});
-    leftHighlight_->setBackgroundColor(segmentHighlightColor());
-    leftHighlight_->setAlpha(0.0);
-    addSubview(leftHighlight_);
-
-    rightHighlight_ = std::make_shared<View>();
-    rightHighlight_->setUserInteractionEnabled(false);
-    rightHighlight_->layer()->setName("StepperRightHighlight");
-    rightHighlight_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
-    rightHighlight_->layer()->setCornerRadii({0.0, 0.0, capsuleCornerRadius, capsuleCornerRadius});
-    rightHighlight_->setBackgroundColor(segmentHighlightColor());
-    rightHighlight_->setAlpha(0.0);
-    addSubview(rightHighlight_);
 
     minusButton_ = std::make_shared<StepperButton>();
     minusButton_->layer()->setName("StepperDecrementButton");
@@ -479,79 +439,10 @@ ControlState StepperHorizontalVisualElement::segmentStateForButton(const Stepper
     return ControlState::Normal;
 }
 
-ipr::Rect StepperHorizontalVisualElement::leftHighlightFrame() const {
-    const auto size = sizeThatFitsForControl(bounds().size);
-    const double divW = dividerWidth();
-    const double leftW = (size.width - divW) * 0.5;
-    return {0.0, 0.0, leftW + highlightCenterOverlap, size.height};
-}
-
-ipr::Rect StepperHorizontalVisualElement::leftHighlightInsetFrame() const {
-    const auto frame = leftHighlightFrame();
-    return {
-        frame.origin.x + highlightRestingInset,
-        frame.origin.y + highlightRestingInset,
-        std::max(0.0, frame.size.width - 2.0 * highlightRestingInset),
-        std::max(0.0, frame.size.height - 2.0 * highlightRestingInset)
-    };
-}
-
-ipr::Rect StepperHorizontalVisualElement::rightHighlightFrame() const {
-    const auto size = sizeThatFitsForControl(bounds().size);
-    const double divW = dividerWidth();
-    const double leftW = (size.width - divW) * 0.5;
-    const double rightX = leftW + divW;
-    const double rightW = size.width - leftW - divW;
-    return {rightX - highlightCenterOverlap, 0.0, rightW + highlightCenterOverlap, size.height};
-}
-
-ipr::Rect StepperHorizontalVisualElement::rightHighlightInsetFrame() const {
-    const auto frame = rightHighlightFrame();
-    return {
-        frame.origin.x + highlightRestingInset,
-        frame.origin.y + highlightRestingInset,
-        std::max(0.0, frame.size.width - 2.0 * highlightRestingInset),
-        std::max(0.0, frame.size.height - 2.0 * highlightRestingInset)
-    };
-}
-
-void StepperHorizontalVisualElement::applyHighlightPresentation(
-    View &highlightView, const HighlightAnimationState &state, bool onRight
-) {
-    const auto full = onRight ? rightHighlightFrame() : leftHighlightFrame();
-    const double inset = highlightRestingInset * state.insetProgress.value();
-    const ipr::Rect currentFrame{
-        full.origin.x + inset,
-        full.origin.y + inset,
-        std::max(0.0, full.size.width - 2.0 * inset),
-        std::max(0.0, full.size.height - 2.0 * inset)
-    };
-    const double clampedAlpha = std::clamp(state.alpha.value(), 0.0, 1.0);
-    View::performWithoutAnimation([&] {
-        highlightView.setFrame(currentFrame);
-        highlightView.setAlpha(clampedAlpha);
-        syncDividerPillAlpha();
-    });
-}
-
-void StepperHorizontalVisualElement::syncDividerPillAlpha() {
-    if (!dividerPillView_) {
-        return;
-    }
-    const double highlightOcclusion =
-        std::clamp(std::max(leftHighlightState_.alpha.value(), rightHighlightState_.alpha.value()), 0.0, 1.0);
-    dividerPillView_->setAlpha(1.0 - highlightOcclusion);
-}
-
 void StepperHorizontalVisualElement::updateElementAlphaAndCornerRadius() {
-    const double radius = hasCustomBackgroundImages() ? customBackgroundCornerRadius : capsuleCornerRadius;
-    layer()->setCornerRadius(radius);
-    if (leftHighlight_) {
-        leftHighlight_->layer()->setCornerRadii({radius, radius, 0.0, 0.0});
-    }
-    if (rightHighlight_) {
-        rightHighlight_->layer()->setCornerRadii({0.0, 0.0, radius, radius});
-    }
+    // The images are clipped, and the capsule clips itself.
+    setClipsToBounds(hasCustomBackgroundImages());
+    layer()->setCornerRadius(hasCustomBackgroundImages() ? customBackgroundCornerRadius : 0);
     if (enabled_) {
         setAlpha(1.0);
     } else if (hasCustomImages()) {
@@ -561,88 +452,6 @@ void StepperHorizontalVisualElement::updateElementAlphaAndCornerRadius() {
     }
 }
 
-void StepperHorizontalVisualElement::updateHighlight(
-    View &highlightView, HighlightAnimationState &state, const StepperButton &button, bool onRight
-) {
-    if (hasCustomBackgroundImages()) {
-        state = {};
-        applyHighlightPresentation(highlightView, state, onRight);
-        return;
-    }
-
-    const bool targetHighlighted = enabled_ && button.isHighlighted();
-    if (targetHighlighted && !state.highlighted) {
-        if (!state.animating && state.alpha.value() <= 0.0) {
-            state.insetProgress.snap(1.0);
-        }
-        state.highlighted = true;
-        state.releaseDelay = 0.0;
-        state.alpha.setVelocity(0.0);
-        state.alpha.setTarget(1.0);
-        state.insetProgress.setTarget(0.0);
-        if (!animationTimestamp_) {
-            if (const auto dispatcher = EventDispatcher::eventDispatcherForView(*this)) {
-                animationTimestamp_ = dispatcher->currentTime();
-            }
-        }
-        state.animating = true;
-        applyHighlightPresentation(highlightView, state, onRight);
-        setNeedsAnimationUpdate();
-    } else if (!targetHighlighted && state.highlighted) {
-        state.highlighted = false;
-        state.alpha.setVelocity(0.0);
-        if (state.alpha.value() <= highlightSettlingEpsilon) {
-            state.alpha.snap(0.0);
-            state.insetProgress.snap(1.0);
-            state.releaseDelay = 0.0;
-            state.animating = false;
-            applyHighlightPresentation(highlightView, state, onRight);
-        } else {
-            state.alpha.setTarget(0.0);
-            state.insetProgress.setTarget(0.0);
-            state.releaseDelay = highlightOpacitySettlingDuration() * highlightReleaseDelayFactor;
-            if (!animationTimestamp_) {
-                if (const auto dispatcher = EventDispatcher::eventDispatcherForView(*this)) {
-                    animationTimestamp_ = dispatcher->currentTime();
-                }
-            }
-            state.animating = true;
-            setNeedsAnimationUpdate();
-        }
-    }
-}
-
-bool StepperHorizontalVisualElement::advanceHighlightState(HighlightAnimationState &state, double dt) {
-    if (!state.animating) {
-        return false;
-    }
-    if (state.highlighted) {
-        const bool opacityMoving = state.alpha.advance(dt, highlightOpacitySpring(), highlightTolerance);
-        const bool sizeMoving = state.insetProgress.advance(dt, highlightSizeSpring(), highlightTolerance);
-        if (!opacityMoving && !sizeMoving) {
-            state.animating = false;
-            return false;
-        }
-        return true;
-    }
-
-    state.insetProgress.advance(dt, highlightSizeSpring(), highlightTolerance);
-    const double delayConsumed = std::min(dt, state.releaseDelay);
-    state.releaseDelay -= delayConsumed;
-    const double fadeDt = dt - delayConsumed;
-    if (fadeDt > 0.0) {
-        state.alpha.advance(fadeDt, highlightOpacitySpring(), highlightTolerance);
-    }
-    const bool opacitySettled = state.releaseDelay <= 0.0 && state.alpha.isSettled(highlightTolerance);
-    if (opacitySettled) {
-        state.alpha.snap(0.0);
-        state.insetProgress.snap(1.0);
-        state.animating = false;
-        return false;
-    }
-    return true;
-}
-
 void StepperHorizontalVisualElement::updateBackgroundForButtonState() {
     if (!leftBackground_ || !rightBackground_ || !plusButton_ || !minusButton_) {
         return;
@@ -650,22 +459,23 @@ void StepperHorizontalVisualElement::updateBackgroundForButtonState() {
     const auto &leftButton = leftOrderedButton();
     const auto &rightButton = rightOrderedButton();
 
-    if (hasCustomBackgroundImages()) {
-        setBackgroundColor(Color::clear());
-        leftBackground_->setBackgroundColor(Color::clear());
-        rightBackground_->setBackgroundColor(Color::clear());
-        leftBackground_->setImage(backgroundImage(segmentStateForButton(*leftButton)));
-        rightBackground_->setImage(backgroundImage(segmentStateForButton(*rightButton)));
-    } else {
-        setBackgroundColor(capsuleFillColor());
-        leftBackground_->setImage(nullptr);
-        rightBackground_->setImage(nullptr);
-        leftBackground_->setBackgroundColor(Color::clear());
-        rightBackground_->setBackgroundColor(Color::clear());
-    }
+    const bool custom = hasCustomBackgroundImages();
+    capsule_->setHidden(custom);
+    leftBackground_->setImage(custom ? backgroundImage(segmentStateForButton(*leftButton)) : nullptr);
+    rightBackground_->setImage(custom ? backgroundImage(segmentStateForButton(*rightButton)) : nullptr);
 
-    updateHighlight(*leftHighlight_, leftHighlightState_, *leftButton, false);
-    updateHighlight(*rightHighlight_, rightHighlightState_, *rightButton, true);
+    const bool left = segmentStateForButton(*leftButton) == ControlState::Highlighted;
+    const bool right = segmentStateForButton(*rightButton) == ControlState::Highlighted;
+    // A held half shows it at once, and stops at once.
+    View::performWithoutAnimation([&] {
+        const auto size = capsule_->bounds().size;
+        const double middle = onPixel(initialSize().width / 2) - onPixel(defaultDividerWidth / 2);
+        highlight_->setFrame(
+            left ? ipr::Rect{0, 0, middle, size.height}
+                 : ipr::Rect{middle, 0, std::max(0.0, size.width - middle), size.height}
+        );
+        highlight_->setAlpha(left || right ? 1 : 0);
+    });
 }
 
 void StepperHorizontalVisualElement::updateDividerImageForButtonState() {
@@ -682,7 +492,6 @@ void StepperHorizontalVisualElement::updateDividerImageForButtonState() {
         middleView_->setImage(nullptr);
         middleView_->setBackgroundColor(Color::clear());
         dividerPillView_->setHidden(false);
-        syncDividerPillAlpha();
     }
 }
 
@@ -695,8 +504,11 @@ void StepperHorizontalVisualElement::layoutSubviews() {
     const double rightX = leftW + divW;
     const double rightW = w - leftW - divW;
 
+    // Its ends are half a divider inside, and all is on whole pixels.
+    const double start = onPixel(defaultDividerWidth / 2);
+    capsule_->setFrame({start, 0, onPixel(w - defaultDividerWidth / 2) - start, h});
     leftBackground_->setFrame({0.0, 0.0, leftW, h});
-    middleView_->setFrame({leftW, 0.0, divW, h});
+    middleView_->setFrame({onPixel(leftW), 0.0, divW, h});
     dividerPillView_->setFrame({0.0, dividerPillInsetY, divW, std::max(0.0, h - 2.0 * dividerPillInsetY)});
     rightBackground_->setFrame({rightX, 0.0, rightW, h});
 
@@ -709,8 +521,11 @@ void StepperHorizontalVisualElement::layoutSubviews() {
 
     updateBackgroundForButtonState();
     updateDividerImageForButtonState();
-    applyHighlightPresentation(*leftHighlight_, leftHighlightState_, false);
-    applyHighlightPresentation(*rightHighlight_, rightHighlightState_, true);
+}
+
+double StepperHorizontalVisualElement::onPixel(double position) const {
+    const double scale = std::max(1.0, traitCollection().displayScale);
+    return std::round(position * scale) / scale;
 }
 
 void StepperHorizontalVisualElement::traitCollectionDidChange(const TraitCollection &previous) {
@@ -720,28 +535,6 @@ void StepperHorizontalVisualElement::traitCollectionDidChange(const TraitCollect
         previous.hasDifferentColorAppearance(traitCollection())) {
         setNeedsLayout();
     }
-}
-
-bool StepperHorizontalVisualElement::advanceAnimations(double timestamp) {
-    if (!std::isfinite(timestamp)) {
-        return leftHighlightState_.animating || rightHighlightState_.animating;
-    }
-    if (animationTimestamp_ && timestamp < *animationTimestamp_) {
-        return leftHighlightState_.animating || rightHighlightState_.animating;
-    }
-    const double dt = animationTimestamp_ ? (timestamp - *animationTimestamp_) : 0.0;
-    animationTimestamp_ = timestamp;
-
-    const bool leftPending = advanceHighlightState(leftHighlightState_, dt);
-    const bool rightPending = advanceHighlightState(rightHighlightState_, dt);
-    applyHighlightPresentation(*leftHighlight_, leftHighlightState_, false);
-    applyHighlightPresentation(*rightHighlight_, rightHighlightState_, true);
-
-    const bool pending = leftPending || rightPending;
-    if (!pending) {
-        animationTimestamp_.reset();
-    }
-    return pending;
 }
 
 bool StepperHorizontalVisualElement::beginTracking(const std::shared_ptr<Touch> &touch, const Event &) {
@@ -928,15 +721,6 @@ void StepperHorizontalVisualElement::didMoveFromWindow(
     View::didMoveFromWindow(fromWindow, toWindow);
     if (!toWindow) {
         stopTimer();
-        animationTimestamp_.reset();
-        leftHighlightState_ = {};
-        rightHighlightState_ = {};
-        if (leftHighlight_) {
-            applyHighlightPresentation(*leftHighlight_, leftHighlightState_, false);
-        }
-        if (rightHighlight_) {
-            applyHighlightPresentation(*rightHighlight_, rightHighlightState_, true);
-        }
     }
 }
 

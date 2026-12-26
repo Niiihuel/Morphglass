@@ -119,6 +119,8 @@ class SliderGlassVisualElement final : public View, public GestureRecognizerDele
 
     bool shouldReceiveTouch(const GestureRecognizer &gestureRecognizer, const Touch &touch) override;
 
+    bool shouldReceiveEvent(const GestureRecognizer &gestureRecognizer, const Event &event) override;
+
     bool
     shouldRecognizeSimultaneously(const GestureRecognizer &first, const GestureRecognizer &second) override;
 

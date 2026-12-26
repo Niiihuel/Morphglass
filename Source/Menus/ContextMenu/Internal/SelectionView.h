@@ -16,7 +16,8 @@ namespace uiui::detail::contextMenu {
 // backdrop.
 class SelectionView final : public View {
     public:
-    SelectionView() {
+    // What it adds to the glass, or takes away.
+    explicit SelectionView(float light = -0.12f, float dark = 0.11f) : light_(light), dark_(dark) {
         setUserInteractionEnabled(false);
         layer()->setName("ContextMenuSelection");
         layer()->setCornerCurve(ipr::CornerCurve::Continuous);
@@ -72,12 +73,14 @@ class SelectionView final : public View {
     void updateMatrix() {
         ipr::ColorMatrix matrix;
         matrix.m15 = matrix.m25 = matrix.m35 =
-            traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark ? 0.11f : -0.12f;
+            traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark ? dark_ : light_;
         matrix_->setColorMatrix(matrix);
     }
 
     std::shared_ptr<ipr::VibrantColorMatrixFilter> matrix_ =
         std::make_shared<ipr::VibrantColorMatrixFilter>();
+    float light_;
+    float dark_;
     bool shown_ = false;
 };
 } // namespace uiui::detail::contextMenu

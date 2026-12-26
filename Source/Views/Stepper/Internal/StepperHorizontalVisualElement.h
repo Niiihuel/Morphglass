@@ -5,13 +5,11 @@
 
 #pragma once
 
-#include "UiUi/Animation/SpringState.h"
 #include "UiUi/Events/Timer/Timer.h"
 #include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/ImageView/ImageView.h"
 #include <map>
 #include <memory>
-#include <optional>
 #include <utility>
 
 namespace uiui {
@@ -38,8 +36,8 @@ class StepperButton final : public Button {
     bool left_ = false;
 };
 
-// Horizontal stepper visual element: owns the segment backgrounds, center divider, press
-// highlights, plus/minus glyph buttons, touch tracking, and three-tier autorepeat timer.
+// Horizontal stepper visual element: owns the capsule and its highlight, segment backgrounds, center
+// divider, plus/minus glyph buttons, touch tracking, and three-tier autorepeat timer.
 class StepperHorizontalVisualElement final : public View {
     public:
     static std::shared_ptr<StepperHorizontalVisualElement> create();
@@ -166,14 +164,6 @@ class StepperHorizontalVisualElement final : public View {
         return dividerPillView_;
     }
 
-    const std::shared_ptr<View> &leftHighlight() const {
-        return leftHighlight_;
-    }
-
-    const std::shared_ptr<View> &rightHighlight() const {
-        return rightHighlight_;
-    }
-
     bool hasActiveTimer() const {
         return repeatTimer_ != nullptr && repeatTimer_->isValid();
     }
@@ -183,42 +173,14 @@ class StepperHorizontalVisualElement final : public View {
 
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
-    bool advanceAnimations(double timestamp) override;
-
     private:
-    struct HighlightAnimationState {
-        bool highlighted = false;
-        bool animating = false;
-        SpringState alpha{0.0, Spring::fromResponse(0.12, 2.0)};
-        SpringState insetProgress{1.0, Spring::fromResponse(0.28, 1.0)};
-        double releaseDelay = 0.0;
-    };
-
     void commonStepperInit();
 
     void updateButtonEnabled();
 
-    ipr::Rect leftHighlightFrame() const;
-
-    ipr::Rect leftHighlightInsetFrame() const;
-
-    ipr::Rect rightHighlightFrame() const;
-
-    ipr::Rect rightHighlightInsetFrame() const;
-
-    void updateHighlight(
-        View &highlightView, HighlightAnimationState &state, const StepperButton &button, bool onRight
-    );
-
-    void applyHighlightPresentation(View &highlightView, const HighlightAnimationState &state, bool onRight);
-
-    void syncDividerPillAlpha();
-
     void updateElementAlphaAndCornerRadius();
 
     void applyDefaultSymbolImages(StepperButton &button, const char *symbolName);
-
-    bool advanceHighlightState(HighlightAnimationState &state, double dt);
 
     void updateBackgroundForButtonState();
 
@@ -233,6 +195,8 @@ class StepperHorizontalVisualElement final : public View {
     void applyStep(bool incrementing);
 
     double dividerWidth() const;
+
+    double onPixel(double position) const;
 
     const std::shared_ptr<StepperButton> &leftOrderedButton() const;
 
@@ -258,14 +222,11 @@ class StepperHorizontalVisualElement final : public View {
     std::shared_ptr<ImageView> rightBackground_;
     std::shared_ptr<ImageView> middleView_;
     std::shared_ptr<View> dividerPillView_;
-    std::shared_ptr<View> leftHighlight_;
-    std::shared_ptr<View> rightHighlight_;
+    std::shared_ptr<View> capsule_;
+    std::shared_ptr<View> highlight_;
     std::shared_ptr<StepperButton> minusButton_;
     std::shared_ptr<StepperButton> plusButton_;
     std::shared_ptr<Timer> repeatTimer_;
-    HighlightAnimationState leftHighlightState_;
-    HighlightAnimationState rightHighlightState_;
-    std::optional<double> animationTimestamp_;
     double value_ = 0.0;
     double minimumValue_ = 0.0;
     double maximumValue_ = 100.0;
