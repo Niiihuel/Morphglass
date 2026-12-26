@@ -61,6 +61,9 @@ class LiquidLensView : public View {
 
     ipr::Rect projectedLensRect() const;
 
+    // What has the lens's place and size, for something that goes along with it.
+    std::shared_ptr<View> lensPlaceView() const;
+
     FlexUpdate flexOutput() const;
 
     std::shared_ptr<FlexInteraction> flexInteraction() const;

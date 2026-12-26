@@ -297,6 +297,10 @@ ipr::Rect LiquidLensView::projectedLensRect() const {
     };
 }
 
+std::shared_ptr<View> LiquidLensView::lensPlaceView() const {
+    return storage_->material_;
+}
+
 void LiquidLensView::setLiftedContent(const std::shared_ptr<ipr::Layer> &content) {
     storage_->content_ = content;
     ensureMaterial();

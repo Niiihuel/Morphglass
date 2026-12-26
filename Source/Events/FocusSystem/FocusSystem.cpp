@@ -22,6 +22,7 @@ constexpr double ringWidth = 3;
 // On the desktop it covers the edge, half of it on each side.
 constexpr double macRingWidth = 4;
 constexpr double macRingAlpha = 0.5;
+constexpr double macControlRingOutset = 1;
 constexpr double scrollMargin = 12;
 // How much two views may share of an axis and still be one after the other.
 constexpr double overlap = 4;
@@ -148,14 +149,15 @@ Color macRingColor(const Color &tint, const TraitCollection &traits) {
 // A private view of the focused one, so that it moves along.
 class FocusSystem::Ring final : public View {
     public:
-    void show(const std::shared_ptr<View> &view, const FocusEffect &effect) {
+    void show(const std::shared_ptr<View> &view, FocusEffect effect) {
         setUserInteractionEnabled(false);
         shape_ = std::make_shared<ipr::ShapeLayer>();
         shape_->setFillColor({0, 0, 0, 0});
         layer()->addSublayer(shape_);
-        effect_ = effect;
         host_ = view;
-        view->addPrivateSubview(std::static_pointer_cast<View>(shared_from_this()));
+        const auto part = std::exchange(effect.part, nullptr);
+        effect_ = effect;
+        (part ? part : view)->addPrivateSubview(std::static_pointer_cast<View>(shared_from_this()));
         updateShape();
         setAlpha(0);
         View::animate(0.15, 0, {}, [this] { setAlpha(1); });
@@ -166,7 +168,7 @@ class FocusSystem::Ring final : public View {
         View::updatePrivateSubviewGeometry(bounds);
         if (const auto host = host_.lock()) {
             if (const auto effect = host->focusEffect()) {
-                effect_ = *effect;
+                effect_ = {effect->rect, effect->cornerRadius, nullptr};
             }
         }
         updateShape();
@@ -189,7 +191,7 @@ class FocusSystem::Ring final : public View {
         const bool mac = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
         const double width = mac ? macRingWidth : ringWidth;
         // How far its middle is from the view.
-        const double outset = mac ? 0 : width / 2;
+        const double outset = !mac ? width / 2 : isTextInput(host_.lock()) ? 0 : macControlRingOutset;
         shape_->setStroke(ipr::path::StrokeStyle{.width = width});
         // A layer draws nothing outside of its bounds.
         const double room = outset + width / 2;

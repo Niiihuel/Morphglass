@@ -1395,7 +1395,7 @@ bool SegmentedControl::handleKeyEvent(const KeyEvent &event) {
 }
 
 std::optional<FocusEffect> SegmentedControl::focusEffect() const {
-    return detail::capsuleFocusEffect(*this);
+    return detail::capsuleFocusEffect(*this, storage_->lens_);
 }
 
 } // namespace uiui

@@ -97,6 +97,8 @@ class Slider : public Control {
     // While it is focused the arrows change the value, by a twentieth of the range.
     bool handleKeyEvent(const KeyEvent &event) override;
 
+    std::optional<FocusEffect> focusEffect() const override;
+
     void setBounds(ipr::Rect bounds) override;
 
     void setFrame(ipr::Rect frame) override;

@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Scene/ShapeLayer.h"
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Menus/Action/Action.h"
@@ -163,6 +164,64 @@ class Rows final : public TableViewDataSource, public TableViewDelegate {
     }
 };
 
+// The frame of the ring in the window, without the half of its line that is outside.
+std::optional<ipr::Rect> ringIn(const std::shared_ptr<ipr::Layer> &layer, ipr::Point origin = {0, 0}) {
+    const auto bounds = layer->bounds();
+    const auto position = layer->position();
+    const ipr::Point corner{
+        origin.x + position.x - bounds.size.width / 2 - bounds.origin.x,
+        origin.y + position.y - bounds.size.height / 2 - bounds.origin.y
+    };
+    const auto shape = std::dynamic_pointer_cast<ipr::ShapeLayer>(layer);
+    if (shape && shape->stroke() && shape->stroke()->width == 4) {
+        return ipr::Rect{corner.x + 2, corner.y + 2, bounds.size.width - 4, bounds.size.height - 4};
+    }
+    for (const auto &child : layer->sublayers()) {
+        if (const auto ring = ringIn(child, corner)) {
+            return ring;
+        }
+    }
+    return std::nullopt;
+}
+
+void followingWhatTheArrowsMove() {
+    Form form;
+    auto traits = form.scene->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Mac;
+    form.scene->setTraitCollection(traits);
+    form.advance(0.1);
+    const auto near = [](ipr::Rect a, ipr::Rect b) {
+        return testing::near(a.origin.x, b.origin.x) && testing::near(a.origin.y, b.origin.y) &&
+               testing::near(a.size.width, b.size.width) && testing::near(a.size.height, b.size.height);
+    };
+    form.window->focusSystem().focus(form.first);
+    form.advance(0.3);
+    require(near(ringIn(form.window->layer()).value(), {19, 43, 102, 42}), "It is around a button");
+    form.field->setBorderStyle(TextFieldBorderStyle::Line);
+    form.window->focusSystem().focus(form.field);
+    form.advance(0.3);
+    require(near(ringIn(form.window->layer()).value(), {20, 120, 200, 34}), "And over the edge of a field");
+    const auto control = std::make_shared<SegmentedControl>();
+    control->setSegments({{"One"}, {"Two"}});
+    control->setSelectedSegmentIndex(0);
+    form.root->view()->addSubview(control);
+    control->setFrame({20, 300, 200, 32});
+    form.advance(0.1);
+    form.window->focusSystem().focus(control);
+    form.advance(0.3);
+    const auto first = ringIn(form.window->layer()).value();
+    require(first.origin.x < 25 && first.size.width < 104, "Only the chosen segment has it");
+    form.key(Key::Right);
+    form.advance(1);
+    require(
+        near(
+            ringIn(form.window->layer()).value(),
+            {first.origin.x + 100, first.origin.y, first.size.width, first.size.height}
+        ),
+        "And it goes with it"
+    );
+}
+
 void goingThroughRows() {
     ComponentScene scene;
     const auto rows = std::make_shared<Rows>();
@@ -221,6 +280,7 @@ void openingAMenu() {
 
 int main() {
     try {
+        followingWhatTheArrowsMove();
         tabbing();
         goingFromTheBarToThePage();
         changingValues();

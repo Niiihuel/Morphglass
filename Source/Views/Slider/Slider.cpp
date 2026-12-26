@@ -404,4 +404,8 @@ bool Slider::handleKeyEvent(const KeyEvent &event) {
     return true;
 }
 
+std::optional<FocusEffect> Slider::focusEffect() const {
+    return detail::capsuleFocusEffect(*this, visualElement_ ? visualElement_->lensView() : nullptr);
+}
+
 } // namespace uiui

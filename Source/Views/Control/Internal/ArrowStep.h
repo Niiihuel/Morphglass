@@ -6,6 +6,7 @@
 #pragma once
 
 #include "UiUi/Views/Control/Control.h"
+#include "UiUi/Views/LiquidLens/LiquidLensView.h"
 
 namespace uiui::detail {
 // The change that an arrow asks of a focused control: 1 towards the trailing edge or up, -1 the other way,
@@ -35,5 +36,16 @@ inline int arrowStep(const Control &control, const KeyEvent &event, bool vertica
 inline FocusEffect capsuleFocusEffect(const View &view) {
     const auto size = view.bounds().size;
     return {{0, 0, size.width, size.height}, size.height / 2};
+}
+
+// On the Mac only what the arrows move has the ring.
+inline FocusEffect capsuleFocusEffect(const View &view, const std::shared_ptr<LiquidLensView> &lens) {
+    const auto part = lens && !lens->isHidden() ? lens->lensPlaceView() : nullptr;
+    if (!part || view.traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac) {
+        return capsuleFocusEffect(view);
+    }
+    auto effect = capsuleFocusEffect(*part);
+    effect.part = part;
+    return effect;
 }
 } // namespace uiui::detail

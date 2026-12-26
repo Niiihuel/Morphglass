@@ -19,6 +19,8 @@ enum class FocusHeading { Next, Previous, Up, Down, Left, Right };
 struct FocusEffect {
     ipr::Rect rect;
     double cornerRadius = 0;
+    // The part of the view that the ring moves along with, which the rectangle is in. The view without one.
+    std::shared_ptr<View> part;
 };
 
 // Which view of a window the keyboard acts on. Tab and Shift+Tab go through the views that can be focused, in
