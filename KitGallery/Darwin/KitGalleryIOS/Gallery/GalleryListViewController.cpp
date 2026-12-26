@@ -5,27 +5,21 @@
 
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListViewController.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
+#include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryOverviewController.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Images/Image.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
-#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
 #include "Morphglass/Views/NavigationBar/NavigationBar.h"
 #include "Morphglass/Views/NavigationItem/NavigationItem.h"
-#include <array>
+#include "Morphglass/Views/SearchBar/SearchBar.h"
+#include <algorithm>
+#include <cctype>
 
 using namespace morphglass;
 
 namespace {
-std::shared_ptr<CollectionViewCompositionalLayout> makeCatalogListLayout(bool sidebar) {
-    CollectionLayoutListConfiguration configuration(
-        sidebar ? CollectionLayoutListAppearance::Sidebar : CollectionLayoutListAppearance::InsetGrouped
-    );
-    configuration.headerMode = CollectionLayoutListHeaderMode::Supplementary;
-    return CollectionViewCompositionalLayout::list(configuration);
-}
-
 class GalleryNavigationController final : public NavigationController {
     public:
     explicit GalleryNavigationController(std::shared_ptr<const bool> autoHidesHomeIndicator)
@@ -68,200 +62,184 @@ class GallerySplitViewController final : public SplitViewController {
 } // namespace
 
 const std::vector<GalleryCatalogSection> &galleryCatalogSections() {
+    // By what a component is for. The website reads them here too.
     static const std::vector<GalleryCatalogSection> sections = {
-        {"Controls", {13, 2, 1, 7, 23, 17, 18, 4, 19, 20, 27, 28, 30, 36, 39, 46, 68, 70}},
-        {"Materials & Effects", {14, 3, 43, 62, 63, 64, 66}},
-        {"Bars & Presentation", {10, 34, 0, 26, 29, 12, 32, 21, 22, 40, 56, 69}},
-        {"Content & Indicators", {8, 33, 5, 15, 16, 31, 37, 42, 48, 49, 50, 51, 52, 53, 54, 58, 67}},
-        {"Layout & Containers", {6, 24, 9, 11, 25, 35, 38, 41, 44, 45, 47, 55, 57, 59, 60, 61, 65}},
+        {"Menus & Actions", "hand.tap", {7, 21, 39, 49, 46, 29}},
+        {"Selection & Input",
+         "slider.horizontal.3",
+         {28, 36, 4, 30, 68, 44, 20, 19, 1, 13, 17, 2, 23, 70, 67, 33}},
+        {"Navigation & Search", "sidebar.left", {10, 18, 25, 34, 40, 65, 0, 26}},
+        {"Presentation", "square.on.square", {12, 32, 22, 69, 58}},
+        {"Layout & Organization", "rectangle.split.3x1", {11, 38, 61, 41, 45, 9, 59, 24, 47, 35, 6, 57}},
+        {"Content", "photo", {42, 54, 48, 5, 43, 50, 8}},
+        {"Status", "progress.indicator", {16, 31, 37, 15, 27}},
+        {"Materials & Effects", "drop.halffull", {63, 64, 66, 3, 62, 14}},
+        {"Motion", "sparkles", {53, 60, 55, 51, 52, 56}},
     };
     return sections;
 }
 
-std::string_view galleryComponentSymbolName(size_t component) {
-    static constexpr std::array<std::string_view, galleryCatalogSize> symbols = {
-        "dock.rectangle",                    // 0: Tab Bar
-        "rectangle.split.3x1",               // 1: Segmented Control
-        "switch.2",                          // 2: Switch
-        "drop.halffull",                     // 3: Liquid Lens
-        "hand.tap",                          // 4: Control & Flex
-        "photo",                             // 5: Image View
-        "square.on.square",                  // 6: View
-        "button.horizontal",                 // 7: Button
-        "textformat",                        // 8: Text
-        "arrow.up.and.down.text.horizontal", // 9: Scroll View
-        "sidebar.left",                      // 10: Navigation
-        "square.grid.2x2",                   // 11: Collection View
-        "exclamationmark.triangle",          // 12: Alert
-        "slider.horizontal.3",               // 13: Slider
-        "sparkles",                          // 14: Visual Effect
-        "chart.bar.fill",                    // 15: Progress View
-        "progress.indicator",                // 16: Activity Indicator
-        "plusminus",                         // 17: Stepper
-        "ellipsis",                          // 18: Page Control
-        "location.fill",                     // 19: Pointer
-        "slider.horizontal.3",               // 20: Picker View
-        "ellipsis",                          // 21: Context Menu
-        "speaker.wave.3.fill",               // 22: Route Picker
-        "character.cursor.ibeam",            // 23: Text Field
-        "square.stack",                      // 24: Stack View
-        "book",                              // 25: Page View Controller
-        "square.grid.2x2",                   // 26: Tab Bar Controller
-        "arrow.clockwise",                   // 27: Refresh Control
-        "calendar",                          // 28: Calendar View
-        "dock.rectangle",                    // 29: Toolbar
-        "clock",                             // 30: Date Picker
-        "tray",                              // 31: Content Unavailable
-        "bubble.left",                       // 32: Popover
-        "text.alignleft",                    // 33: Text View
-        "magnifyingglass",                   // 34: Search Bar
-        "list.bullet",                       // 35: Table View
-        "paintpalette",                      // 36: Color Well
-        "gauge",                             // 37: Gauge
-        "list.bullet.indent",                // 38: Disclosure Group
-        "rectangle.stack",                   // 39: Control Group
-        "magnifyingglass",                   // 40: Search Controller
-        "square.grid.2x2",                   // 41: Grid
-        "photo",                             // 42: Async Image
-        "paintpalette",                      // 43: Mesh Gradient
-        "slider.horizontal.3",               // 44: Form
-        "folder",                            // 45: Outline
-        "text.alignleft",                    // 46: Edit Menu & Tool Tips
-        "square.grid.2x2",                   // 47: Table & Inspector
-        "doc",                               // 48: Document
-        "hand.draw",                         // 49: Drag & Drop
-        "star",                              // 50: Shapes & Gradients
-        "wifi",                              // 51: Symbol Effects
-        "1.circle",                          // 52: Text Transitions
-        "play.fill",                         // 53: Animators
-        "paintbrush",                        // 54: Canvas & Timeline
-        "rectangle.stack",                   // 55: Scroll Transitions
-        "photo",                             // 56: Zoom Transition
-        "magnifyingglass",                   // 57: Zooming
-        "lightbulb",                         // 58: Tips
-        "sidebar.left",                      // 59: Split View
-        "square.on.square",                  // 60: Matched Geometry
-        "square.on.square",                  // 61: Dragging in Lists
-        "rectangle.split.3x1",               // 62: Scroll Edge Effects
-        "sidebar.left",                      // 63: Background Extension
-        "square.on.square",                  // 64: Corners
-        "rectangle.split.3x1",               // 65: Split View Controller
-        "drop.halffull",                     // 66: Glass Transitions
-        "magnifyingglass",                   // 67: Text Loupe
-        "textformat",                        // 68: Font Picker
-        "rectangle.stack",                   // 69: Sheet
-        "textformat",                        // 70: Text Formatting
+GalleryListViewController::GalleryListViewController() {
+    setTitle("Morphglass");
+}
+
+void GalleryListViewController::loadView() {
+    outline_ = OutlineView::create({}, CollectionLayoutListAppearance::Sidebar);
+    outline_->setSelectionHandler([this](const OutlineView::Path &path) {
+        const auto navigation = navigationController();
+        if (navigation && navigation->isTransitioning()) {
+            showSelection();
+            return;
+        }
+        if (const auto component = componentAt(path)) {
+            showComponent(*component, true);
+        } else {
+            showOverview();
+        }
+    });
+    setView(outline_);
+}
+
+void GalleryListViewController::updateSearchResults(SearchController &search) {
+    const auto lowercase = [](std::string text) {
+        std::ranges::transform(text, text.begin(), [](unsigned char c) { return std::tolower(c); });
+        return text;
     };
-    return component < symbols.size() ? symbols[component] : "square.on.square";
-}
-
-size_t galleryComponentAtIndexPath(const IndexPath &indexPath) {
-    const auto &sections = galleryCatalogSections();
-    return sections.at(indexPath.section).components.at(indexPath.item);
-}
-
-IndexPath galleryIndexPathForComponent(size_t component) {
-    const auto &sections = galleryCatalogSections();
-    for (size_t section = 0; section < sections.size(); ++section) {
-        const auto &items = sections[section].components;
-        for (size_t item = 0; item < items.size(); ++item) {
-            if (items[item] == component) {
-                return {section, item};
+    const auto query = lowercase(search.searchBar()->text());
+    if (query == query_) {
+        return;
+    }
+    query_ = query;
+    found_.clear();
+    for (const auto &section : galleryCatalogSections()) {
+        for (const auto component : section.components) {
+            if (lowercase(std::string(galleryComponentName(component))).find(query) != std::string::npos) {
+                found_.push_back(component);
             }
         }
     }
-    return {0, 0};
+    showRows();
 }
 
-GalleryListViewController::GalleryListViewController()
-    : CollectionViewController(makeCatalogListLayout(false)),
-      cells_([this](CollectionViewListCell &cell, const IndexPath &, const size_t &component) {
-          auto content = cell.defaultContentConfiguration();
-          content.text = std::string(galleryComponentName(component));
-          content.image = Image::systemNamed(galleryComponentSymbolName(component));
-          content.imageProperties.reservedLayoutSize = {26, 0};
-          cell.setContentConfiguration(std::make_shared<ListContentConfiguration>(content));
-          cell.setAccessories(
-              sidebarAppearance_ ? std::vector<CellAccessory>{}
-                                 : std::vector<CellAccessory>{CellAccessory::disclosureIndicator()}
-          );
-      }),
-      headers_(
-          CollectionElementKindSectionHeader,
-          [](CollectionViewListCell &cell, const std::string &, const IndexPath &indexPath) {
-              auto content = cell.defaultContentConfiguration();
-              content.text = std::string(galleryCatalogSections()[indexPath.section].title);
-              cell.setContentConfiguration(std::make_shared<ListContentConfiguration>(content));
-          }
-      ),
-      activeComponent_(galleryComponentAtIndexPath({0, 0})) {
-    setTitle("Morphglass Gallery");
-    setInstallsStandardGestureForInteractiveMovement(false);
-}
-
-size_t GalleryListViewController::numberOfSections(CollectionView &) {
-    return galleryCatalogSections().size();
-}
-
-size_t GalleryListViewController::numberOfItemsInSection(CollectionView &, size_t section) {
-    return galleryCatalogSections().at(section).components.size();
-}
-
-std::shared_ptr<CollectionViewCell> GalleryListViewController::cellForItemAtIndexPath(
-    CollectionView &collectionView, const IndexPath &indexPath
-) {
-    return collectionView.dequeueConfiguredReusableCell(
-        cells_, indexPath, galleryComponentAtIndexPath(indexPath)
-    );
-}
-
-std::shared_ptr<CollectionReusableView> GalleryListViewController::viewForSupplementaryElementOfKind(
-    CollectionView &collectionView, const std::string &, const IndexPath &indexPath
-) {
-    return collectionView.dequeueConfiguredReusableSupplementary(headers_, indexPath);
-}
-
-void GalleryListViewController::didSelectItemAtIndexPath(
-    CollectionView &collectionView, const IndexPath &indexPath
-) {
-    const auto navigation = navigationController();
-    if (!navigation || navigation->isTransitioning()) {
-        if (!sidebarAppearance_) {
-            collectionView.deselectItemAtIndexPath(indexPath, true);
+// The sections, folded but for the one of the component on show, or what the search found.
+void GalleryListViewController::showRows() {
+    std::vector<OutlineNode> nodes;
+    if (query_.empty()) {
+        const auto overview = Image::systemNamed("square.grid.2x2");
+        // Puts the names of the components under that of their section.
+        const auto space = overview ? overview->withTintColor(Color::clear()) : nullptr;
+        nodes.push_back({.title = "Overview", .image = overview});
+        for (const auto &section : galleryCatalogSections()) {
+            OutlineNode node{
+                .title = std::string(section.title), .image = Image::systemNamed(section.symbol)
+            };
+            for (const auto component : section.components) {
+                node.children.push_back(
+                    {.title = std::string(galleryComponentName(component)), .image = space}
+                );
+                node.isExpanded |= component == activeComponent_;
+            }
+            nodes.push_back(std::move(node));
         }
+    } else {
+        for (const auto component : found_) {
+            nodes.push_back({.title = std::string(galleryComponentName(component))});
+        }
+    }
+    outline_->setNodes(std::move(nodes));
+    showSelection();
+}
+
+std::optional<size_t> GalleryListViewController::componentAt(const OutlineView::Path &path) const {
+    if (!query_.empty()) {
+        return found_.at(path.front());
+    }
+    return path.size() < 2 ? std::nullopt
+                           : std::optional(galleryCatalogSections().at(path[0] - 1).components.at(path[1]));
+}
+
+void GalleryListViewController::showSelection() {
+    if (!outline_) {
         return;
     }
-    showComponent(galleryComponentAtIndexPath(indexPath), true);
+    if (!isSidebar()) {
+        outline_->setSelectedNode(std::nullopt);
+        return;
+    }
+    if (!query_.empty()) {
+        const auto found = std::ranges::find(found_, activeComponent_);
+        outline_->setSelectedNode(
+            found == found_.end() ? std::nullopt
+                                  : std::optional(OutlineView::Path{size_t(found - found_.begin())})
+        );
+        return;
+    }
+    if (!activeComponent_) {
+        outline_->setSelectedNode(OutlineView::Path{0});
+        return;
+    }
+    const auto &sections = galleryCatalogSections();
+    for (size_t section = 0; section < sections.size(); ++section) {
+        const auto &components = sections[section].components;
+        const auto found = std::ranges::find(components, *activeComponent_);
+        if (found != components.end()) {
+            const OutlineView::Path path{section + 1, size_t(found - components.begin())};
+            outline_->setExpanded({section + 1}, true);
+            outline_->setSelectedNode(path);
+            return;
+        }
+    }
 }
 
-void GalleryListViewController::setActiveComponent(size_t component) {
-    if (component >= galleryComponentCount()) {
+void GalleryListViewController::setActiveComponent(std::optional<size_t> component) {
+    if (component && *component >= galleryComponentCount()) {
         return;
     }
     activeComponent_ = component;
-    if (isViewLoaded() && sidebarAppearance_) {
-        collectionView()->selectItemAtIndexPath(
-            galleryIndexPathForComponent(activeComponent_), false, CollectionViewScrollPosition::None
-        );
-    }
+    showSelection();
 }
 
 void GalleryListViewController::showComponent(size_t component, bool animated) {
     if (component >= galleryComponentCount()) {
         return;
     }
-    activeComponent_ = component;
+    setActiveComponent(component);
     if (const auto split = splitViewController()) {
-        showsChosenComponent_ = true;
         split->showDetailViewController(makeGalleryPage(component));
-        if (isViewLoaded() && sidebarAppearance_) {
-            collectionView()->selectItemAtIndexPath(
-                galleryIndexPathForComponent(component), false, CollectionViewScrollPosition::None
-            );
-        }
     } else if (const auto navigation = navigationController()) {
         navigation->pushViewController(makeGalleryPage(component), animated);
     }
+}
+
+void GalleryListViewController::showOverview() {
+    setActiveComponent(std::nullopt);
+    if (const auto split = splitViewController()) {
+        split->showDetailViewController(overview());
+    } else if (const auto navigation = navigationController()) {
+        navigation->pushViewController(overview(), true);
+    }
+}
+
+const std::shared_ptr<ViewController> &GalleryListViewController::overview() {
+    if (!overview_) {
+        const auto weak =
+            std::weak_ptr(std::static_pointer_cast<GalleryListViewController>(shared_from_this()));
+        overview_ = std::make_shared<GalleryOverviewController>([weak](size_t component) {
+            const auto list = weak.lock();
+            if (!list) {
+                return;
+            }
+            const auto navigation = list->overview_->navigationController();
+            if (list->isSidebar()) {
+                list->showComponent(component, true);
+            } else if (navigation && !navigation->isTransitioning()) {
+                // Going back leads to the tiles again.
+                list->setActiveComponent(component);
+                navigation->pushViewController(makeGalleryPage(component), true);
+            }
+        });
+    }
+    return overview_;
 }
 
 void GalleryListViewController::setShowsOptionsMenu(bool shows) {
@@ -289,58 +267,34 @@ bool GalleryListViewController::prefersHomeIndicatorAutoHidden() const {
     return *autoHidesHomeIndicator_;
 }
 
-SplitViewController::Column GalleryListViewController::topColumnForCollapsingToProposedTopColumn(
-    SplitViewController &, SplitViewController::Column proposed
-) {
-    return showsChosenComponent_ ? proposed : SplitViewController::Column::Primary;
-}
-
 void GalleryListViewController::viewDidLoad() {
-    CollectionViewController::viewDidLoad();
+    ViewController::viewDidLoad();
     configureOptionsBarButtonItem();
-    applyAppearanceIfNeeded(true);
+    auto search = SearchController::create();
+    search->setSearchResultsUpdater(std::static_pointer_cast<GalleryListViewController>(shared_from_this()));
+    search->setObscuresBackgroundDuringPresentation(false);
+    search->setHidesNavigationBarDuringPresentation(false);
+    navigationItem()->setSearchController(search);
+    navigationItem()->setPreferredSearchBarPlacement(SearchBarPlacement::Stacked);
+    // Beside the buttons, where a centered title has no room.
+    navigationItem()->setLargeTitleDisplayMode(LargeTitleDisplayMode::Inline);
+    showRows();
 }
 
 void GalleryListViewController::viewWillAppear(bool animated) {
-    CollectionViewController::viewWillAppear(animated);
-    if (sidebarAppearance_) {
-        collectionView()->selectItemAtIndexPath(
-            galleryIndexPathForComponent(activeComponent_), false, CollectionViewScrollPosition::None
-        );
-    }
+    ViewController::viewWillAppear(animated);
+    showSelection();
 }
 
 void GalleryListViewController::traitCollectionDidChange(const TraitCollection &previous) {
-    CollectionViewController::traitCollectionDidChange(previous);
+    ViewController::traitCollectionDidChange(previous);
     if (previous.splitViewControllerContext != traitCollection().splitViewControllerContext) {
-        applyAppearanceIfNeeded(false);
+        showSelection();
     }
 }
 
-bool GalleryListViewController::prefersSidebar() const {
+bool GalleryListViewController::isSidebar() const {
     return traitCollection().splitViewControllerContext == SplitViewControllerContext::Primary;
-}
-
-void GalleryListViewController::applyAppearanceIfNeeded(bool force) {
-    const bool sidebar = prefersSidebar();
-    if (!force && sidebar == sidebarAppearance_) {
-        return;
-    }
-    sidebarAppearance_ = sidebar;
-    setClearsSelectionOnViewWillAppear(!sidebar);
-    if (!isViewLoaded()) {
-        return;
-    }
-    auto cv = collectionView();
-    cv->setCollectionViewLayout(makeCatalogListLayout(sidebar), false);
-    cv->reloadData();
-    if (sidebar) {
-        cv->selectItemAtIndexPath(
-            galleryIndexPathForComponent(activeComponent_), false, CollectionViewScrollPosition::None
-        );
-    } else {
-        cv->selectItemAtIndexPath(std::nullopt, false, CollectionViewScrollPosition::None);
-    }
 }
 
 void GalleryListViewController::configureOptionsBarButtonItem() {
@@ -469,19 +423,17 @@ makeGalleryNavigationController(std::optional<size_t> initialComponent) {
 }
 
 std::shared_ptr<SplitViewController> makeGallerySplitViewController(std::optional<size_t> initialComponent) {
-    const size_t first = initialComponent.value_or(galleryComponentAtIndexPath({0, 0}));
     auto list = std::make_shared<GalleryListViewController>();
     list->setShowsOptionsMenu(true);
-    list->setActiveComponent(first);
+    list->setActiveComponent(initialComponent);
     auto navigation = std::make_shared<NavigationController>();
     navigation->navigationBar()->setPrefersLargeTitles(true);
     navigation->setViewControllers({list});
     auto split = std::make_shared<GallerySplitViewController>(list->autoHidesHomeIndicatorState());
     split->setViewController(navigation, SplitViewController::Column::Primary);
-    split->setViewController(makeGalleryPage(first), SplitViewController::Column::Secondary);
-    split->setDelegate(list);
-    if (initialComponent) {
-        list->showComponent(*initialComponent, false);
-    }
+    split->setViewController(
+        initialComponent ? makeGalleryPage(*initialComponent) : list->overview(),
+        SplitViewController::Column::Secondary
+    );
     return split;
 }

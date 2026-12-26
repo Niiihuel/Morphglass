@@ -5,64 +5,41 @@
 
 #pragma once
 
-#include "Morphglass/Controllers/CollectionViewController/CollectionViewController.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/SearchController/SearchController.h"
 #include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
 #include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
-#include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "Morphglass/Views/OutlineView/OutlineView.h"
 #include <optional>
 #include <string_view>
 #include <vector>
 
 struct GalleryCatalogSection {
     std::string_view title;
+    std::string_view symbol;
     std::vector<size_t> components;
 };
 
 const std::vector<GalleryCatalogSection> &galleryCatalogSections();
 
-std::string_view galleryComponentSymbolName(size_t component);
-
-size_t galleryComponentAtIndexPath(const morphglass::IndexPath &indexPath);
-
-morphglass::IndexPath galleryIndexPathForComponent(size_t component);
-
-// The component catalog: a sidebar in an expanded split view, or an inset grouped list when
-// collapsed. Selecting a row shows the component's page in the secondary column or pushed on the stack.
-class GalleryListViewController final : public morphglass::CollectionViewController,
-                                        public morphglass::SplitViewController::Delegate {
+// The component catalog, with its sections folded under the overview, and a search. Selecting a row shows
+// the component's page in the secondary column or pushed on the stack.
+class GalleryListViewController final : public morphglass::ViewController,
+                                        public morphglass::SearchResultsUpdating {
     public:
     GalleryListViewController();
 
-    size_t numberOfSections(morphglass::CollectionView &collectionView) override;
-
-    size_t numberOfItemsInSection(morphglass::CollectionView &collectionView, size_t section) override;
-
-    std::shared_ptr<morphglass::CollectionViewCell> cellForItemAtIndexPath(
-        morphglass::CollectionView &collectionView, const morphglass::IndexPath &indexPath
-    ) override;
-
-    std::shared_ptr<morphglass::CollectionReusableView> viewForSupplementaryElementOfKind(
-        morphglass::CollectionView &collectionView,
-        const std::string &kind,
-        const morphglass::IndexPath &indexPath
-    ) override;
-
-    void didSelectItemAtIndexPath(
-        morphglass::CollectionView &collectionView, const morphglass::IndexPath &indexPath
-    ) override;
-
-    void setActiveComponent(size_t component);
-
-    size_t activeComponent() const {
-        return activeComponent_;
-    }
-
-    bool isSidebarAppearance() const {
-        return sidebarAppearance_;
-    }
+    // Marks the row of the component on show, or the overview's.
+    void setActiveComponent(std::optional<size_t> component);
 
     void showComponent(size_t component, bool animated);
+
+    void showOverview();
+
+    // Kept, to return to where it was scrolled.
+    const std::shared_ptr<morphglass::ViewController> &overview();
+
+    void updateSearchResults(morphglass::SearchController &search) override;
 
     bool showsOptionsMenu() const {
         return showsOptionsMenu_;
@@ -82,12 +59,9 @@ class GalleryListViewController final : public morphglass::CollectionViewControl
         return autoHidesHomeIndicator_;
     }
 
-    // A collapsing split view shows the list until a component has been chosen.
-    morphglass::SplitViewController::Column topColumnForCollapsingToProposedTopColumn(
-        morphglass::SplitViewController &split, morphglass::SplitViewController::Column proposed
-    ) override;
-
     protected:
+    void loadView() override;
+
     void viewDidLoad() override;
 
     void viewWillAppear(bool animated) override;
@@ -95,22 +69,26 @@ class GalleryListViewController final : public morphglass::CollectionViewControl
     void traitCollectionDidChange(const morphglass::TraitCollection &previous) override;
 
     private:
-    bool prefersSidebar() const;
+    bool isSidebar() const;
 
-    void applyAppearanceIfNeeded(bool force);
+    void showRows();
+
+    void showSelection();
+
+    std::optional<size_t> componentAt(const morphglass::OutlineView::Path &path) const;
 
     void configureOptionsBarButtonItem();
 
     std::shared_ptr<morphglass::Menu> makeOptionsMenu();
 
-    morphglass::CollectionView::CellRegistration<morphglass::CollectionViewListCell, size_t> cells_;
-    morphglass::CollectionView::SupplementaryRegistration<morphglass::CollectionViewListCell> headers_;
+    std::shared_ptr<morphglass::OutlineView> outline_;
+    std::shared_ptr<morphglass::ViewController> overview_;
+    std::string query_;
+    std::vector<size_t> found_;
+    std::optional<size_t> activeComponent_;
     std::shared_ptr<bool> autoHidesHomeIndicator_ = std::make_shared<bool>(false);
     std::shared_ptr<morphglass::BarButtonItem> optionsItem_;
-    size_t activeComponent_ = 0;
     bool showsOptionsMenu_ = false;
-    bool sidebarAppearance_ = false;
-    bool showsChosenComponent_ = false;
 };
 
 // The compact-layout gallery: a navigation stack rooted at the component list, optionally showing one
@@ -118,8 +96,8 @@ class GalleryListViewController final : public morphglass::CollectionViewControl
 std::shared_ptr<morphglass::NavigationController>
 makeGalleryNavigationController(std::optional<size_t> initialComponent = std::nullopt);
 
-// The split-view gallery: a split view with the component list in its sidebar and a component's
-// page beside it, `initialComponent` or the first one. Horizontally compact, it collapses to the list's
-// navigation stack, showing `initialComponent` on top of the list when one is given.
+// The split-view gallery: a split view with the component list in its sidebar and
+// `initialComponent`, or the overview, beside it. Horizontally compact, it collapses to the list's navigation
+// stack, with the same on top of the list.
 std::shared_ptr<morphglass::SplitViewController>
 makeGallerySplitViewController(std::optional<size_t> initialComponent = std::nullopt);

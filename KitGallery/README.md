@@ -12,7 +12,7 @@ The shared gallery includes Text View, Search Bar, Stack View, Toolbar, Tab Bar 
 
 ## macOS gallery
 
-Open `Darwin/KitGallery.xcodeproj`, select the **KitGallery** scheme and **My Mac**, and run (⌘R). Select a component in the sidebar and use **Reset Preview** to recreate its state.
+Open `Darwin/KitGallery.xcodeproj`, select the **KitGallery** scheme and **My Mac**, and run (⌘R). It is the gallery of every other platform, in a window of AppKit's; add `-component "<name>"` to the scheme's arguments to open a page.
 
 The gallery covers **Picker View**, **Context Menu**, **Slider**, **Visual Effect** (`BlurEffect`, `VibrancyEffect`, `GlassEffect`, `GlassContainerEffect`), **Progress View**, **Activity Indicator**, **Stepper**, **Page Control**, **Tab Bar**, **Segmented Control**, **Switch**, **Liquid Lens**, **Control & Flex**, **Image View**, **View**, **Button**, **Text**, **Text Field**, **Scroll View**, **Navigation**, **Collection View**, **Alert**, **Route Picker**, and **Pointer**. The entire content area is one Morphglass view hierarchy; AppKit supplies only the window, system menu, and full-window `MorphglassHostView`.
 
@@ -22,8 +22,9 @@ The gallery covers **Picker View**, **Context Menu**, **Slider**, **Visual Effec
 
 Select **KitGalleryIOS** and an iPhone or iPad destination, then run. The interface is a Morphglass `SplitViewController` whose primary column is a `NavigationController` rooted at `GalleryListViewController`:
 
-- Expanded on iPad or wide browser viewports, the catalog uses `CollectionLayoutListAppearance::Sidebar` across five categorized sections (`Controls`, `Materials & Effects`, `Bars & Presentation`, `Content & Indicators`, and `Layout & Containers`) with persistent selection.
-- Collapsed on iPhone, it switches to `InsetGrouped` with disclosure accessories, pushing pages on selection and popping via the back button or leading-edge swipe.
+- It opens on the overview (`GalleryOverviewController`), with a tile for every component drawn by `makeGalleryTile`, under nine sections named for what the components are for. The sections are in `galleryCatalogSections`, which the website reads too, so a new component is added to one of them and gets a tile.
+- Expanded on iPad or in a wide window, the list is a sidebar with the sections folded, a search, and the row of the component on show selected.
+- Collapsed on iPhone, the overview covers the list, and the back button leads to it.
 
 Launch with `-component "<name>"` (for example `-component Navigation`) to open a component page directly, or `-component Alert -alert "Two Actions"` to present an alert sample on launch.
 

@@ -16,24 +16,26 @@
 #endif
 
 namespace {
-// The symbol above the title; the title alone, centered, without system resources.
+// The symbol above the title; the title alone, centered, without system resources. A bar that is magnified
+// asks for more detail.
 std::shared_ptr<lightmorph::LayerContent>
-tabContent(const char *title, const char *symbolName, bool selected = false) {
+tabContent(const char *title, const char *symbolName, double detail, bool selected = false) {
     const auto symbol = morphglass::Image::systemNamed(
         symbolName,
         morphglass::ImageSymbolConfiguration::withPointSize(
-            18, morphglass::ImageSymbolWeight::Medium, morphglass::ImageSymbolScale::Large
+            18 * detail, morphglass::ImageSymbolWeight::Medium, morphglass::ImageSymbolScale::Large
         )
     );
     const auto icon = symbol ? symbol->withTintColor({1, 1, 1, 1}) : nullptr;
     const std::string text = title;
-    return makeGalleryImageContent({94, 54}, [&](GalleryCanvas &canvas) {
+    const lightmorph::Size cell{94 * detail, 54 * detail};
+    const auto content = makeGalleryImageContent(cell, [&](GalleryCanvas &canvas) {
         if (icon) {
             const auto drawn = icon->size();
             canvas.drawImage(
                 icon,
-                {std::round((94 - drawn.width) * 1.5) / 3,
-                 std::round((20 - drawn.height / 2) * 3) / 3,
+                {std::round((cell.width - drawn.width) * 1.5) / 3,
+                 std::round((20 * detail - drawn.height / 2) * 3) / 3,
                  drawn.width,
                  drawn.height}
             );
@@ -42,18 +44,27 @@ tabContent(const char *title, const char *symbolName, bool selected = false) {
         paragraph.alignment = morphglass::TextAlignment::Center;
         morphglass::TextAttributes style;
         style.font = morphglass::Font::systemFont(
-            10, selected ? morphglass::FontWeight::Semibold : morphglass::FontWeight::Medium
+            10 * detail, selected ? morphglass::FontWeight::Semibold : morphglass::FontWeight::Medium
         );
         style.foregroundColor = morphglass::Color::white();
         style.paragraphStyle = paragraph;
         const morphglass::AttributedString attributed(text, style);
         const auto measured = morphglass::StringLayout::create(attributed, {});
-        const double width = measured ? std::ceil(measured->size().width * 3) / 3 : 94;
-        const auto layout = morphglass::StringLayout::create(attributed, {}, {{width, 12}});
-        if (const auto image = layout ? layout->image({width, 12}, 3) : nullptr) {
-            canvas.drawImage(image, {std::round((94 - width) * 1.5) / 3, icon ? 35.0 : 18.0, width, 12});
+        const double width = measured ? std::ceil(measured->size().width * 3) / 3 : cell.width;
+        const lightmorph::Size line{width, 12 * detail};
+        const auto layout = morphglass::StringLayout::create(attributed, {}, {{line.width, line.height}});
+        if (const auto image = layout ? layout->image(line, 3) : nullptr) {
+            canvas.drawImage(
+                image,
+                {std::round((cell.width - width) * 1.5) / 3,
+                 (icon ? 35 : 18) * detail,
+                 line.width,
+                 line.height}
+            );
         }
     });
+    content->setScale(content->scale() * detail);
+    return content;
 }
 
 GalleryWallpaper wallpaperForTab(size_t index) {
@@ -74,21 +85,23 @@ std::shared_ptr<TabBarDemoScene> TabBarDemoScene::create() {
     return result;
 }
 
-std::vector<morphglass::TabBarItem> makeDemoTabItems() {
-    return {
-        {"home", "Home", tabContent("Home", "house.fill"), true, tabContent("Home", "house.fill", true)},
-        {"search",
-         "Search",
-         tabContent("Search", "magnifyingglass"),
-         true,
-         tabContent("Search", "magnifyingglass", true)},
-        {"profile",
-         "Profile",
-         tabContent("Profile", "person.crop.circle"),
-         true,
-         tabContent("Profile", "person.crop.circle", true),
-         "3"}
+std::vector<morphglass::TabBarItem> makeDemoTabItems(double detail) {
+    const auto item = [&](const char *identifier, const char *title, const char *symbol) {
+        return morphglass::TabBarItem{
+            identifier,
+            title,
+            tabContent(title, symbol, detail),
+            true,
+            tabContent(title, symbol, detail, true)
+        };
     };
+    std::vector items{
+        item("home", "Home", "house.fill"),
+        item("search", "Search", "magnifyingglass"),
+        item("profile", "Profile", "person.crop.circle")
+    };
+    items.back().badgeValue = "3";
+    return items;
 }
 
 void TabBarDemoScene::configure() {

@@ -16,9 +16,11 @@ set(MORPHGLASS_GALLERY_SOURCES
     "${MORPHGLASS_GALLERY_EMBEDDED_RESOURCES}"
     KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListViewController.cpp
     KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.cpp
+    KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryOverviewController.cpp
     KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.cpp
     KitGallery/Darwin/KitGallery/Gallery/GalleryScene.cpp
     KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.cpp
+    KitGallery/Darwin/KitGallery/Gallery/Tile/GalleryTile.cpp
     KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.cpp
     KitGallery/Darwin/KitGallery/Components/Button/ButtonDemo.cpp
     KitGallery/Darwin/KitGallery/Components/TextFormatting/TextFormattingDemo.cpp

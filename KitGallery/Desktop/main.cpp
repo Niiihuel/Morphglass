@@ -43,17 +43,8 @@ int main(int argc, char **argv) {
     // The bar buttons would touch the title bar.
     options.safeAreaInsets.top = 10;
     options.enablesValidation = std::getenv("LIGHTMORPH_REQUIRE_VALIDATION_LAYERS") != nullptr;
-    const auto host = morphglass::SDLHost::create(options, [&] {
-        auto split = makeGallerySplitViewController(component);
-        if (const auto navigation = std::dynamic_pointer_cast<morphglass::NavigationController>(
-                split->viewController(morphglass::SplitViewController::Column::Primary)
-            )) {
-            if (!navigation->viewControllers().empty()) {
-                navigation->viewControllers().front()->setTitle("Morphglass Gallery");
-            }
-        }
-        return split;
-    });
+    const auto host =
+        morphglass::SDLHost::create(options, [&] { return makeGallerySplitViewController(component); });
     if (!host) {
         return EXIT_FAILURE;
     }

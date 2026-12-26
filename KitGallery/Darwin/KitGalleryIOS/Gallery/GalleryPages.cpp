@@ -813,7 +813,7 @@ class GlassButtonsCard final : public View {
         const auto size = bounds().size;
         wallpaper_->setFrame(bounds());
         constexpr double side = 44;
-        const double width = std::min(160.0, (size.width - 48) / 2);
+        const double width = std::clamp((size.width - 48) / 2, 0.0, 160.0);
         const double left = (size.width - width * 2 - 16) / 2;
         for (size_t index = 0; index < 4; ++index) {
             buttons_[index]->setFrame(

@@ -12,7 +12,7 @@ namespace lightmorph {
 class ImageContent;
 }
 
-std::vector<morphglass::TabBarItem> makeDemoTabItems();
+std::vector<morphglass::TabBarItem> makeDemoTabItems(double detail = 1);
 
 class TabBarDemoScene : public morphglass::View {
     public:

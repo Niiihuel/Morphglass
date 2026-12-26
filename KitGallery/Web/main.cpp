@@ -44,15 +44,7 @@ int main() {
         "KitGallery.resources", morphglass::detail::kitGalleryResourceArchive()
     );
     static const auto host = morphglass::CanvasHost::start("#canvas", [] {
-        auto split = makeGallerySplitViewController(requestedComponent());
-        if (const auto navigation = std::dynamic_pointer_cast<morphglass::NavigationController>(
-                split->viewController(morphglass::SplitViewController::Column::Primary)
-            )) {
-            if (!navigation->viewControllers().empty()) {
-                navigation->viewControllers().front()->setTitle("Morphglass Gallery");
-            }
-        }
-        return split;
+        return makeGallerySplitViewController(requestedComponent());
     });
     return 0;
 }

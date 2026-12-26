@@ -74,9 +74,7 @@ std::string typedText(JNIEnv *env, jstring str) {
         return {};
     }
     std::u16string units(static_cast<size_t>(env->GetStringLength(str)), 0);
-    env->GetStringRegion(
-        str, 0, static_cast<jsize>(units.size()), reinterpret_cast<jchar *>(units.data())
-    );
+    env->GetStringRegion(str, 0, static_cast<jsize>(units.size()), reinterpret_cast<jchar *>(units.data()));
     return morphglass::detail::utf8FromUTF16(units);
 }
 
@@ -158,7 +156,9 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     } else {
         env->ExceptionClear();
     }
-    morphglass::detail::registerEmbeddedResource("KitGallery.resources", morphglass::detail::kitGalleryResourceArchive());
+    morphglass::detail::registerEmbeddedResource(
+        "KitGallery.resources", morphglass::detail::kitGalleryResourceArchive()
+    );
     return JNI_VERSION_1_6;
 }
 
@@ -219,22 +219,11 @@ JNIEXPORT jlong JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeCr
     }
 
     Session *rawSession = session.get();
-    session->host = morphglass::AndroidHost::create(
-        options,
-        nullptr,
-        [rawSession, componentIndex] {
-            auto split = makeGallerySplitViewController(componentIndex);
-            if (const auto navigation = std::dynamic_pointer_cast<morphglass::NavigationController>(
-                    split->viewController(morphglass::SplitViewController::Column::Primary)
-                )) {
-                if (!navigation->viewControllers().empty()) {
-                    navigation->viewControllers().front()->setTitle("Morphglass Gallery");
-                }
-            }
-            rawSession->splitController = split;
-            return split;
-        }
-    );
+    session->host = morphglass::AndroidHost::create(options, nullptr, [rawSession, componentIndex] {
+        auto split = makeGallerySplitViewController(componentIndex);
+        rawSession->splitController = split;
+        return split;
+    });
 
     if (!session->host) {
         return 0;
@@ -368,8 +357,9 @@ Java_io_github_niiihuel_kitgallery_MainActivity_nativeTrimMemory(JNIEnv *, jclas
     session->host->trimMemory();
 }
 
-JNIEXPORT jdouble JNICALL
-Java_io_github_niiihuel_kitgallery_MainActivity_nativeTick(JNIEnv *, jclass, jlong handle, jdouble frameTimeSeconds) {
+JNIEXPORT jdouble JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeTick(
+    JNIEnv *, jclass, jlong handle, jdouble frameTimeSeconds
+) {
     Session *session = sessionFromHandle(handle);
     if (!session || !session->host) {
         return -1;
@@ -398,7 +388,9 @@ Java_io_github_niiihuel_kitgallery_MainActivity_nativeTick(JNIEnv *, jclass, jlo
             if (auto *device = session->host->device()) {
                 validationIssues = device->validationIssueCount();
             }
-            LIGHTMORPH_TRACE(kLogCategory, "Presented frame=", submitted, " validationIssues=", validationIssues);
+            LIGHTMORPH_TRACE(
+                kLogCategory, "Presented frame=", submitted, " validationIssues=", validationIssues
+            );
         }
     }
     return nextFrame;
@@ -448,8 +440,9 @@ JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativePoi
     if (!session || !session->host || phase < 0 || phase > 3) {
         return;
     }
-    const auto pointerKind = (kind == 1) ? morphglass::PointerKind::Touch
-                                         : ((kind == 2) ? morphglass::PointerKind::Pen : morphglass::PointerKind::Mouse);
+    const auto pointerKind =
+        (kind == 1) ? morphglass::PointerKind::Touch
+                    : ((kind == 2) ? morphglass::PointerKind::Pen : morphglass::PointerKind::Mouse);
     session->host->pointerEvent(
         static_cast<morphglass::PointerPhase>(phase),
         pointerId,
