@@ -678,6 +678,13 @@ void SheetPresentationController::applyAppearance(const detail::sheet::SheetAppe
         state.clippingView->setBackgroundColor(
             appearance.largeBackground ? Color::systemBackground() : Color(0, 0, 0, 0)
         );
+        // The content knows what it is on.
+        TraitCollection surface;
+        if (!appearance.largeBackground) {
+            surface.vibrancy = UserInterfaceVibrancy::Vibrant;
+            surface.userInterfaceRenderingMode = UserInterfaceRenderingMode::Materials;
+        }
+        state.clippingView->setTraitOverrides(surface);
         if (!appearance.largeBackground && state.glassSize != frame.size) {
             state.glassSize = frame.size;
             state.resolveGlass();

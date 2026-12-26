@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "UiUi/Animation/Spring.h"
 #include "UiUi/Views/View/Axis.h"
 #include "UiUi/Views/ScrollView/ScrollEdgeEffect.h"
 #include <functional>
@@ -291,6 +292,12 @@ class ScrollView : public View {
     void setFlipsHorizontalAxis(bool flips) override;
 
     protected:
+    // Scrolls to `offset` with a spring, which starts at `velocity` (points per second), or keeps that of a
+    // spring that runs. It ends with scrollViewDidEndScrollingAnimation.
+    void setContentOffset(
+        ipr::Point offset, const Spring &spring, std::optional<ipr::Point> velocity = std::nullopt
+    );
+
     // Called when a layout adjustment read by subclasses changes; base ScrollView does nothing.
     virtual void layoutAdjustmentsDidChange();
 

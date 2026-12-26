@@ -492,6 +492,7 @@ detail::glass::GlassConfiguration makeGlassConfiguration(
     const double scale = traits.displayScale;
     configuration.displayScale = (std::isfinite(scale) && scale > 0.0) ? scale : 3.0;
     configuration.tintAmount = tintAmount;
+    configuration.onGlass = detail::glass::isOnGlass(traits);
     return configuration;
 }
 
@@ -1237,7 +1238,8 @@ void VisualEffectView::traitCollectionDidChange(const TraitCollection &previous)
     const bool styleChanged = (previous.userInterfaceStyle != current.userInterfaceStyle);
     const bool levelChanged = (previous.userInterfaceLevel != current.userInterfaceLevel);
     const bool scaleChanged = (previous.displayScale != current.displayScale);
-    if (!styleChanged && !levelChanged && !scaleChanged) {
+    const bool surfaceChanged = detail::glass::isOnGlass(previous) != detail::glass::isOnGlass(current);
+    if (!styleChanged && !levelChanged && !scaleChanged && !surfaceChanged) {
         return;
     }
 

@@ -14,6 +14,10 @@ Color controlForegroundColor();
 // dark appearance, with the color's alpha scaled by.45, or.35 in the dark appearance.
 Color disabledColorForColor(const Color &color);
 
+// The background a component has of its own: systemBackground, or systemGroupedBackground when `grouped`, and
+// none on a glass, which shows instead.
+Color surfaceColor(bool grouped = false);
+
 // The disabled color derived from the default systemBlue tint across appearances.
 Color disabledColor();
 } // namespace uiui::detail

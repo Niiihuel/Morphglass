@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/TableView/TableView.h"
+#include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Views/CollectionViewList/Internal/SwipeActionController/SwipeActionController.h"
 #include "Source/Views/ScrollView/Internal/Autoscroll.h"
 #include "Source/Views/TableView/Internal/IndexView.h"
@@ -85,8 +86,7 @@ class TableLayout final : public CollectionViewCompositionalLayout {
     }
 
     std::optional<Color> defaultBackgroundColor() const override {
-        return (*table_)->style() == TableViewStyle::Plain ? Color::systemBackground()
-                                                           : Color::systemGroupedBackground();
+        return detail::surfaceColor((*table_)->style() != TableViewStyle::Plain);
     }
 
     std::shared_ptr<CollectionViewLayoutAttributes>

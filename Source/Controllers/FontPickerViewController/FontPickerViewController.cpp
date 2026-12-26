@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Controllers/FontPickerViewController/FontPickerViewController.h"
+#include "Source/Colors/Internal/ControlColors.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/SearchController/SearchController.h"
 #include "UiUi/Images/Image.h"
@@ -141,7 +142,7 @@ class FontPickerViewController::List final : public ViewController, public Searc
             const auto name = outline_->node(path).title;
             expanded ? void(expanded_.insert(name)) : void(expanded_.erase(name));
         });
-        view()->setBackgroundColor(Color::systemBackground());
+        view()->setBackgroundColor(detail::surfaceColor());
         view()->addSubview(outline_);
         showFamilies();
     }
@@ -189,7 +190,7 @@ void FontPickerViewController::pick(Font font) {
 
 void FontPickerViewController::viewDidLoad() {
     ViewController::viewDidLoad();
-    view()->setBackgroundColor(Color::systemBackground());
+    view()->setBackgroundColor(detail::surfaceColor());
     list_ = std::make_shared<List>(*this);
     navigation_ = std::make_shared<NavigationController>();
     navigation_->setViewControllers({list_});

@@ -14,6 +14,8 @@ namespace uiui::detail {
 namespace {
 // Distance the edge effect extends beyond the edge inset.
 constexpr double effectOverhang = 40;
+// Of the bar, by the end of a fade into a glass.
+constexpr double glassFadeOverlap = 12;
 // Variable blur fill radius and variant transition duration.
 constexpr double fillRadius = 16;
 constexpr double switchDuration = 0.2;
@@ -87,7 +89,7 @@ double pocketHeight(const ScrollEdgeEffectConfiguration &configuration) {
         case ScrollEdgeEffectVariant::ThinFilm:
             return configuration.effectInset;
         case ScrollEdgeEffectVariant::Soft:
-            return configuration.effectInset + effectOverhang;
+            return configuration.effectInset + configuration.fadeLength;
     }
     return 0;
 }
@@ -142,6 +144,11 @@ ScrollEdgeEffectView::ScrollEdgeEffectView() {
     container_->setClipToBounds(true);
     replay_ = std::make_shared<ipr::Layer>();
     replay_->setName("Replay");
+    background_ = std::make_shared<ipr::BackdropLayer>();
+    background_->setName("Background");
+    background_->setEnabled(false);
+    backgroundMask_ = std::make_shared<ipr::Layer>();
+    background_->setMask(backgroundMask_);
     pocket_ = std::make_shared<ipr::BackdropLayer>();
     pocket_->setName("Pocket");
     // Capture the edge effect backdrop at half resolution across all variants.
@@ -152,6 +159,7 @@ ScrollEdgeEffectView::ScrollEdgeEffectView() {
     keyline_ = std::make_shared<ipr::Layer>();
     keyline_->setName("Keyline");
     container_->addSublayer(replay_);
+    container_->addSublayer(background_);
     container_->addSublayer(pocket_);
     container_->addSublayer(keyline_);
     layer()->addSublayer(container_);
@@ -185,7 +193,7 @@ void ScrollEdgeEffectView::configure(
             replayHeight_ = pocketHeight(configuration);
             break;
         case ScrollEdgeEffectVariant::Soft:
-            replayHeight_ = configuration.effectInset + effectOverhang;
+            replayHeight_ = pocketHeight(configuration);
             break;
         case ScrollEdgeEffectVariant::StatusBar:
             if (!replayOpacity_.running) {
@@ -222,6 +230,8 @@ void ScrollEdgeEffectView::applyFilters() {
     blur_->setFade(c.variant == ScrollEdgeEffectVariant::Soft);
     keyline_->setContent(nullptr);
     replay_->setContent(nullptr);
+    background_->setGroupName(c.backgroundGroup);
+    background_->setEnabled(c.backgroundGroup && c.variant == ScrollEdgeEffectVariant::Soft);
     // No floating bar elements are configured for this edge effect.
     switch (c.variant) {
         case ScrollEdgeEffectVariant::ThinFilm: {
@@ -270,9 +280,14 @@ void ScrollEdgeEffectView::applyFilters() {
             // The blur, its fill and the tint fade out below the status bar. The blur and the fill
             // come from the same descriptor, so the image's two channels are equal and one mask layer
             // serves both.
-            const auto gradient = softGradient(
+            auto gradient = softGradient(
                 c.statusBarInset, c.barHeight, 0, c.atBottom ? std::optional(c.barHeight) : std::nullopt
             );
+            if (c.backgroundGroup) {
+                // What the bar has on a glass is plain and blurs nothing, so the content is gone before it
+                // gets there.
+                gradient = {std::max(0.0, c.effectInset - glassFadeOverlap) / height, 1, 1, 0};
+            }
             blur_->setRadius(1.5);
             const auto image =
                 createPocketBlurAndFillMaskImage(maskLength, true, oriented(gradient), oriented(gradient));
@@ -280,16 +295,21 @@ void ScrollEdgeEffectView::applyFilters() {
             blur_->setMask(blurMask_);
             blur_->setFillMask(blurMask_);
             pocket_->setFilters({blur_});
-            if (c.tint) {
-                const double rows = std::ceil(replayHeight_ * std::max(1.0, c.displayScale));
-                replay_->setContent(gradientContent(
-                    *c.tint,
+            const double rows = std::ceil(replayHeight_ * std::max(1.0, c.displayScale));
+            const auto fading = [&](ipr::Color color) {
+                return gradientContent(
+                    color,
                     gradient.start,
                     gradient.startValue,
                     gradient.endValue,
                     static_cast<size_t>(std::max(1.0, rows)),
                     c.atBottom
-                ));
+                );
+            };
+            if (c.backgroundGroup) {
+                backgroundMask_->setContent(fading({1, 1, 1, 1}));
+            } else if (c.tint) {
+                replay_->setContent(fading(*c.tint));
             }
             break;
         }
@@ -308,6 +328,8 @@ void ScrollEdgeEffectView::applyGeometry() {
     place(*pocket_, 0, height);
     setLayerFrame(*blurMask_, {0, 0, width, height});
     place(*replay_, 0, replayHeight_);
+    place(*background_, 0, replayHeight_);
+    setLayerFrame(*backgroundMask_, {0, 0, width, replayHeight_});
     replay_->setOpacity(replayOpacity_.value);
     // One device pixel at the pocket's bottom.
     const double hairline = 1 / std::max(1.0, c.displayScale);

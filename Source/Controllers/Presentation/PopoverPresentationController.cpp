@@ -93,7 +93,9 @@ class PopoverView final : public View {
         TraitCollection elevated;
         elevated.userInterfaceLevel = UserInterfaceLevel::Elevated;
         clip_->setTraitOverrides(elevated);
-        arrow_->contentView()->setTraitOverrides(elevated);
+        auto surface = arrow_->contentView()->traitOverrides();
+        surface.userInterfaceLevel = UserInterfaceLevel::Elevated;
+        arrow_->contentView()->setTraitOverrides(surface);
     }
 
     void install() {

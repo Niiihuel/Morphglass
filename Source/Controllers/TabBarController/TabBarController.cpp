@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Controllers/TabBarController/TabBarController.h"
+#include "Source/Colors/Internal/ControlColors.h"
 #include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
 #include "Source/Controllers/TabBarController/Internal/TabItemContent.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
@@ -250,7 +251,7 @@ std::shared_ptr<TabBar> TabBarController::tabBar() {
 
 void TabBarController::loadView() {
     auto view = std::make_shared<View>();
-    view->setBackgroundColor(Color::systemBackground());
+    view->setBackgroundColor(detail::surfaceColor());
     setView(view);
 }
 

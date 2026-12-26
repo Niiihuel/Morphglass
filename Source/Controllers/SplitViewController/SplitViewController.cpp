@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Controllers/SplitViewController/SplitViewController.h"
+#include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
@@ -714,7 +715,7 @@ std::shared_ptr<ViewController> SplitViewController::childForHomeIndicatorAutoHi
 
 void SplitViewController::loadView() {
     auto view = std::make_shared<View>();
-    view->setBackgroundColor(Color::systemBackground());
+    view->setBackgroundColor(detail::surfaceColor());
     setView(view);
 }
 

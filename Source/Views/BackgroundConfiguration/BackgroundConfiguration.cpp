@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/BackgroundConfiguration/BackgroundConfiguration.h"
+#include "Source/Colors/Internal/ControlColors.h"
 
 namespace uiui {
 BackgroundConfiguration BackgroundConfiguration::clear() {
@@ -52,7 +53,7 @@ BackgroundConfiguration BackgroundConfiguration::updated(const CellConfiguration
         case Style::ListPlainCell:
             result.backgroundColor = state.isSwiped
                                          ? Color::systemGray5()
-                                         : (emphasized ? Color::systemGray4() : Color::systemBackground());
+                                         : (emphasized ? Color::systemGray4() : detail::surfaceColor());
             break;
         case Style::ListGroupedCell:
             result.backgroundColor =

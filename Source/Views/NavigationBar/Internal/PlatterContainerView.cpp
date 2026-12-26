@@ -79,7 +79,8 @@ const glass::ResolvedGlass &PlatterContainerView::resolvedGlass() const {
 void PlatterContainerView::traitCollectionDidChange(const TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
     if (previous.userInterfaceStyle != traitCollection().userInterfaceStyle ||
-        previous.displayScale != traitCollection().displayScale) {
+        previous.displayScale != traitCollection().displayScale ||
+        glass::isOnGlass(previous) != glass::isOnGlass(traitCollection())) {
         refreshGlassMaterials();
     }
 }
@@ -104,7 +105,9 @@ glass::ResolvedGlass PlatterContainerView::resolvedGlassFor(ipr::Size size) cons
          size,
          traitCollection().userInterfaceStyle,
          std::nullopt,
-         traitCollection().displayScale}
+         traitCollection().displayScale,
+         std::nullopt,
+         glass::isOnGlass(traitCollection())}
     );
 }
 } // namespace uiui::detail::navigationBar

@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/Table/Table.h"
+#include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "UiUi/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
 #include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
@@ -148,7 +149,7 @@ std::shared_ptr<Table> Table::create(std::vector<TableColumn> columns, size_t ro
     table->tableView_->setDelegate(table->content_);
     table->addSubview(table->tableView_);
     table->header_ = std::make_shared<View>();
-    table->header_->setBackgroundColor(Color::systemBackground());
+    table->header_->setBackgroundColor(detail::surfaceColor());
     table->separator_ = std::make_shared<View>();
     table->separator_->setBackgroundColor(Color::separator());
     table->header_->addSubview(table->separator_);

@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/CollectionViewList/Internal/ListLayoutSection.h"
+#include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Views/CollectionViewList/Internal/ListSeparatorView.h"
 #include "Source/Text/Font/Internal/TextStyleTable.h"
 #include <algorithm>
@@ -55,10 +56,10 @@ Color defaultBackgroundColor(CollectionLayoutListAppearance appearance) {
     switch (appearance) {
         case Appearance::Plain:
         case Appearance::SidebarPlain:
-            return Color::systemBackground();
+            return surfaceColor();
         case Appearance::Grouped:
         case Appearance::InsetGrouped:
-            return Color::systemGroupedBackground();
+            return surfaceColor(true);
         case Appearance::Sidebar: {
             // A split view's sidebar has a material of its own behind the list.
             static const Color color = Color::dynamic([](const TraitCollection &traits) {

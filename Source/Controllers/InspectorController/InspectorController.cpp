@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Controllers/InspectorController/InspectorController.h"
+#include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "UiUi/Controllers/Presentation/SheetPresentationController.h"
 #include "UiUi/Views/View/View.h"
@@ -51,13 +52,13 @@ InspectorController::InspectorController(
 void InspectorController::loadView() {
     const auto self = std::static_pointer_cast<ViewController>(shared_from_this());
     auto view = std::make_shared<View>();
-    view->setBackgroundColor(Color::systemBackground());
+    view->setBackgroundColor(detail::surfaceColor());
     setView(view);
     addChild(content_);
     view->addSubview(content_->view());
     content_->didMoveToParent(self);
     column_ = std::make_shared<View>();
-    column_->setBackgroundColor(Color::systemBackground());
+    column_->setBackgroundColor(detail::surfaceColor());
     column_->setHidden(true);
     separator_ = std::make_shared<View>();
     separator_->setBackgroundColor(Color::separator());

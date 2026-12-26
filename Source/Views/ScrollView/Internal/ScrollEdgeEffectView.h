@@ -11,6 +11,7 @@
 #include "Scene/ColorMatrixFilter.h"
 #include "Scene/VariableBlurFilter.h"
 #include <optional>
+#include <string>
 
 namespace uiui::detail {
 // Visual variant of a scroll edge effect.
@@ -40,6 +41,11 @@ struct ScrollEdgeEffectConfiguration {
     bool fills = true;
     // The scroll view's background, which tints the content; none for a clear background.
     std::optional<ipr::Color> tint;
+    // The backdrop capture group of what is below the content, which a soft effect shows over the content
+    // instead of a tint.
+    std::optional<std::string> backgroundGroup;
+    // How far past the bars a soft effect fades.
+    double fadeLength = 40;
     bool dark = false;
     double displayScale = 1;
 
@@ -88,6 +94,8 @@ class ScrollEdgeEffectView final : public View {
     bool configured_ = false;
     std::shared_ptr<ipr::Layer> container_;
     std::shared_ptr<ipr::Layer> replay_;
+    std::shared_ptr<ipr::BackdropLayer> background_;
+    std::shared_ptr<ipr::Layer> backgroundMask_;
     std::shared_ptr<ipr::BackdropLayer> pocket_;
     std::shared_ptr<ipr::Layer> blurMask_;
     std::shared_ptr<ipr::Layer> keyline_;

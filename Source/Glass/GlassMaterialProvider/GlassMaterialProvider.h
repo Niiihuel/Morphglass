@@ -25,7 +25,14 @@ struct GlassConfiguration {
     // The glass tint amount, clear (0) to tinted (1), in place of the system's (GlobalState). Control and
     // slider lenses do not follow either.
     std::optional<double> tintAmount;
+    // Glass does not go on glass: over it, the regular and clear variants are a plain fill.
+    bool onGlass = false;
 };
+
+// Whether what has these traits is the content of a glass.
+inline bool isOnGlass(const TraitCollection &traits) {
+    return traits.userInterfaceRenderingMode == UserInterfaceRenderingMode::Materials;
+}
 
 // How a glass recipe chooses the resolution of its backdrop capture. Fixed stores an explicit scale;
 // Perceptual estimates the scale from blur parameters.

@@ -10,6 +10,8 @@
 #include "UiUi/Feedback/ClickFeedbackGenerator/ClickFeedbackGenerator.h"
 #include "UiUi/Application/WindowScene.h"
 #include "UiUi/Application/Window.h"
+#include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
+#include "Source/Controllers/NavigationController/Internal/VisualEffectBackdropView.h"
 #include "Source/Views/ScrollView/Internal/ScrollEdgeEffectView.h"
 #include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
 #include "UiUi/Views/Control/Control.h"
@@ -177,8 +179,8 @@ struct ScrollView::Storage {
     bool geometryChanged_ = false;
     ipr::Point animationOrigin_;
     ipr::Point target_;
-    SpringState scrollToTopX_{0.0, Spring::fromResponse(scrollToTopSpringResponse, 1.0)};
-    SpringState scrollToTopY_{0.0, Spring::fromResponse(scrollToTopSpringResponse, 1.0)};
+    SpringState springX_{0.0};
+    SpringState springY_{0.0};
     std::optional<double> timestamp_;
     double animationElapsed_ = 0;
     // Active content-offset animation duration and whether it originated from a discrete scroll step.
@@ -196,6 +198,8 @@ struct ScrollView::Storage {
     bool showsVertical_ = true;
     std::shared_ptr<View> indicatorContainer_;
     std::unique_ptr<ScrollEdgeEffect> topEdgeEffect_;
+    // What is below the content, for an effect that shows it.
+    std::shared_ptr<VisualEffectBackdropView> backgroundCapture_;
     std::shared_ptr<detail::ScrollEdgeEffectView> topEdgeEffectView_;
     std::unique_ptr<ScrollEdgeEffect> bottomEdgeEffect_;
     std::shared_ptr<detail::ScrollEdgeEffectView> bottomEdgeEffectView_;
@@ -241,6 +245,8 @@ struct ScrollView::Storage {
     bool decelerationPaused_ = false;
     bool animating_ = false;
     bool scrollsToTop_ = true;
+    // The animation follows springX_ and springY_.
+    bool springing_ = false;
     // The running animation scrolls to the top: it uses the smooth
     // deceleration and ends with scrollViewDidScrollToTop.
     bool scrollingToTop_ = false;
@@ -673,9 +679,9 @@ void ScrollView::setBounds(ipr::Rect rect) {
         if (s.animating_) {
             shift(s.animationOrigin_);
             shift(s.target_);
-            if (s.scrollingToTop_) {
-                s.scrollToTopX_.shiftTarget(s.target_.x);
-                s.scrollToTopY_.shiftTarget(s.target_.y);
+            if (s.springing_) {
+                s.springX_.shiftTarget(s.target_.x);
+                s.springY_.shiftTarget(s.target_.y);
             }
         } else if (s.paging_) {
             shift(s.target_);
@@ -708,6 +714,7 @@ void ScrollView::stopScrollingNotify(bool notify, bool pin) {
     s.decelerating_ = false;
     s.decelerationPaused_ = false;
     s.animating_ = false;
+    s.springing_ = false;
     s.scrollingToTop_ = false;
     s.targetsX_ = false;
     s.targetsY_ = false;
@@ -760,6 +767,28 @@ void ScrollView::setContentOffset(ipr::Point offset, bool animated) {
     // The time of an earlier scroll would count toward this one.
     s.timestamp_.reset();
     setNeedsAnimationUpdate();
+}
+
+void ScrollView::setContentOffset(
+    ipr::Point offset, const Spring &spring, std::optional<ipr::Point> velocity
+) {
+    auto &s = *storage_;
+    if (!velocity) {
+        velocity = s.springing_ ? ipr::Point{s.springX_.velocity(), s.springY_.velocity()} : ipr::Point{};
+    }
+    const auto lifetime = shared_from_this();
+    setContentOffset(offset, true);
+    if (!s.animating_) {
+        return;
+    }
+    s.springing_ = true;
+    const auto start = [&](SpringState &state, double origin, double target, double speed) {
+        state.snap(origin);
+        state.setVelocity(speed);
+        state.retarget(target, spring);
+    };
+    start(s.springX_, s.animationOrigin_.x, offset.x, velocity->x);
+    start(s.springY_, s.animationOrigin_.y, offset.y, velocity->y);
 }
 
 void ScrollView::setContentOffset(
@@ -2628,12 +2657,12 @@ bool ScrollView::advanceAnimations(double timestamp) {
     const bool toTop = s.scrollingToTop_;
     ipr::Point offset;
     bool finished = false;
-    if (toTop) {
+    if (s.springing_) {
         const auto tolerance = SpringTolerance::pixel(pixelScale());
-        const bool movingX = s.scrollToTopX_.advance(elapsed, tolerance);
-        const bool movingY = s.scrollToTopY_.advance(elapsed, tolerance);
+        const bool movingX = s.springX_.advance(elapsed, tolerance);
+        const bool movingY = s.springY_.advance(elapsed, tolerance);
         finished = !movingX && !movingY;
-        offset = {s.scrollToTopX_.value(), s.scrollToTopY_.value()};
+        offset = {s.springX_.value(), s.springY_.value()};
     } else {
         s.animationElapsed_ += elapsed;
         const double t = std::clamp(s.animationElapsed_ / s.animationDuration_, 0.0, 1.0);
@@ -2647,6 +2676,7 @@ bool ScrollView::advanceAnimations(double timestamp) {
     }
     if (finished) {
         s.animating_ = false;
+        s.springing_ = false;
     }
     s.skipsStartOffsetAdjustment_ = true;
     applyContentOffset(offset);
@@ -2990,7 +3020,9 @@ void ScrollView::updateTopEdgeEffect(bool variantAnimated) {
     configuration.statusBarInset = statusBar;
     configuration.effectInset = inset;
     configuration.barHeight = bar ? bar->barHeight : 0;
-    switch (effect.style()) {
+    // A glass stays whole: the content fades into it.
+    const bool dissolves = floating && detail::glass::isOnGlass(traitCollection());
+    switch (dissolves ? ScrollEdgeEffectStyle::Soft : effect.style()) {
         case ScrollEdgeEffectStyle::Automatic:
             configuration.variant = floating ? detail::ScrollEdgeEffectVariant::ThinFilm
                                              : detail::ScrollEdgeEffectVariant::StatusBar;
@@ -3008,6 +3040,24 @@ void ScrollView::updateTopEdgeEffect(bool variantAnimated) {
         return;
     }
     decorate(configuration);
+    if (dissolves && !configuration.tint) {
+        if (!s.backgroundCapture_) {
+            s.backgroundCapture_ = std::make_shared<VisualEffectBackdropView>();
+            s.backgroundCapture_->setRenderMode(VisualEffectBackdropView::RenderMode::CaptureOnly);
+            s.backgroundCapture_->setCaptureGroup("ScrollEdge" + std::to_string(layer()->renderID()));
+            insertPrivateSubview(s.backgroundCapture_, 0);
+        }
+        configuration.backgroundGroup = s.backgroundCapture_->captureGroup();
+        configuration.fills = false;
+        // It begins with the first content that goes under the bar, and needs no animation of its own.
+        configuration.fadeLength = std::clamp(contentOffset().y + inset, 0.0, configuration.fadeLength);
+        View::performWithoutAnimation([&] {
+            s.backgroundCapture_->setFrame({0, 0, configuration.width, inset + 40});
+        });
+    } else if (s.backgroundCapture_) {
+        s.backgroundCapture_->removeFromSuperview();
+        s.backgroundCapture_.reset();
+    }
     if (!s.topEdgeEffectView_) {
         s.topEdgeEffectView_ = std::make_shared<detail::ScrollEdgeEffectView>();
         // Above the content and below the scroll indicators, in viewport coordinates.
@@ -3025,7 +3075,7 @@ void ScrollView::updateTopEdgeEffect(bool variantAnimated) {
     const bool underEdge = top + inset > 1e-4 && top < contentSize().height;
     const bool shown =
         !effect.isHidden() && inset > 0 && (effect.style() == ScrollEdgeEffectStyle::Hard || underEdge);
-    view->setShown(shown, s.dragging_ || s.decelerating_ || s.animating_);
+    view->setShown(shown, !configuration.backgroundGroup && (s.dragging_ || s.decelerating_ || s.animating_));
 }
 
 bool ScrollView::isScrollAnimating() const {
@@ -3134,15 +3184,18 @@ bool ScrollView::scrollToTopIfPossible(bool animated) {
         return false;
     }
     const auto lifetime = shared_from_this();
-    setContentOffset(target, animated);
-    if (animated && s.animating_) {
+    if (!animated) {
+        setContentOffset(target);
+        return true;
+    }
+    const auto origin = contentOffset();
+    setContentOffset(
+        target,
+        Spring::fromResponse(scrollToTopSpringResponse, 1.0),
+        ipr::Point{(target.x - origin.x) * 10.0, (target.y - origin.y) * 10.0}
+    );
+    if (s.animating_) {
         s.scrollingToTop_ = true;
-        s.scrollToTopX_.snap(s.animationOrigin_.x);
-        s.scrollToTopX_.setVelocity((target.x - s.animationOrigin_.x) * 10.0);
-        s.scrollToTopX_.setTarget(target.x);
-        s.scrollToTopY_.snap(s.animationOrigin_.y);
-        s.scrollToTopY_.setVelocity((target.y - s.animationOrigin_.y) * 10.0);
-        s.scrollToTopY_.setTarget(target.y);
         revealScrollIndicators();
     }
     return true;

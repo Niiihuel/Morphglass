@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Controllers/PageViewController/PageViewController.h"
+#include "Source/Colors/Internal/ControlColors.h"
 #include "UiUi/Views/PageControl/PageControl.h"
 #include <algorithm>
 #include <cmath>
@@ -31,7 +32,7 @@ PageViewController::~PageViewController() = default;
 
 void PageViewController::loadView() {
     auto view = std::make_shared<View>();
-    view->setBackgroundColor(Color::systemBackground());
+    view->setBackgroundColor(detail::surfaceColor());
     setView(view);
 }
 

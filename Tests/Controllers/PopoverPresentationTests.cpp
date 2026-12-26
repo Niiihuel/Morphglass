@@ -9,6 +9,8 @@
 #include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/Presentation/SheetPresentationController.h"
+#include "UiUi/Views/OutlineView/OutlineView.h"
+#include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include <iostream>
 
@@ -214,6 +216,36 @@ void animatesTheSizeOfASheet() {
     require(near(height(), before + 200, 1), "The sheet does not get to its new size");
 }
 
+// Glass does not go on glass: what is on it is clear, or a plain fill.
+void isOnePieceOfGlass() {
+    using detail::glass::isOnGlass;
+    ComponentScene scene({440, 900});
+    const auto list = OutlineView::create({{.title = "Row"}}, CollectionLayoutListAppearance::InsetGrouped);
+    auto content = std::make_shared<ViewController>();
+    content->view()->addSubview(list);
+    const auto sheet = content->sheetPresentationController();
+    sheet->setDetents(
+        {SheetPresentationController::Detent::medium(), SheetPresentationController::Detent::large()}
+    );
+    scene.root->present(content, false);
+    scene.advance(1);
+    const auto background = [&] { return list->backgroundColor().components(list->traitCollection()).alpha; };
+    require(isOnGlass(list->traitCollection()), "A sheet that is not at its full height is glass");
+    require(background() == 0, "A list does not cover the glass it is on");
+    sheet->setSelectedDetentIdentifier(SheetPresentationController::largeDetentIdentifier);
+    scene.advance(1);
+    require(!isOnGlass(list->traitCollection()), "At its full height it is opaque");
+    require(background() == 1, "And the list has its background again");
+
+    for (const auto style : {UserInterfaceStyle::Light, UserInterfaceStyle::Dark}) {
+        detail::glass::GlassConfiguration button{detail::glass::GlassVariant::Regular, {44, 44}, style};
+        button.onGlass = true;
+        const auto fill = detail::glass::GlassMaterialProvider::resolve(button);
+        require(near(fill.faceFillOpacity, style == UserInterfaceStyle::Dark ? 0.18 : 0.08, 1e-6), "A fill");
+        require(fill.shadowOpacity == 0 && fill.innerRefractionAmount == 0, "Without shadow or refraction");
+    }
+}
+
 void anchorsAnActionSheet() {
     Stage stage;
     stage.source->setFrame({400, 100, 60, 40});
@@ -244,6 +276,7 @@ int main() {
         closesFromOutside();
         adaptsToASheet();
         animatesTheSizeOfASheet();
+        isOnePieceOfGlass();
         anchorsAnActionSheet();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

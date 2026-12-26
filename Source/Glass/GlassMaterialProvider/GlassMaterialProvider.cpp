@@ -99,6 +99,16 @@ ResolvedGlass resolveRegular(ipr::Size size, bool dark, double tintAmount) {
     return result;
 }
 
+// The plain fill of what is on a glass, as in Apple's pictures of a sheet's buttons: quaternarySystemFill,
+// and no light, shadow or refraction.
+ResolvedGlass resolveOnGlass(bool dark) {
+    auto result = ResolvedGlass::identity();
+    result.faceOpacity = 1;
+    result.faceFillWhite = 118.0 / 255;
+    result.faceFillOpacity = dark ? 0.18 : 0.08;
+    return result;
+}
+
 // Clear glass recipe: lighter blur and stronger refraction with no bleed or drop shadow, and a blur fill only
 // above the middle of the tint amount.
 ResolvedGlass resolveClear(ipr::Size size, double tintAmount) {
@@ -140,8 +150,9 @@ ResolvedGlass resolveClear(ipr::Size size, double tintAmount) {
 }
 
 // Lifted lens glass recipe for slider (`!control`) and control (`control`) lenses.
-ResolvedGlass
-resolveLens(ipr::Size size, bool control, bool dark, std::optional<ipr::Color> controlTint, double displayScale) {
+ResolvedGlass resolveLens(
+    ipr::Size size, bool control, bool dark, std::optional<ipr::Color> controlTint, double displayScale
+) {
     const double m = shorterSide(size);
     ResolvedGlass result;
     result.backdropScale = {GlassBackdropScale::Kind::Fixed, 1};
@@ -189,8 +200,8 @@ resolveLens(ipr::Size size, bool control, bool dark, std::optional<ipr::Color> c
     result.aberrationOffset = m / 1.8;
     result.aberrationAngle = -pi / 12;
     // Foreground edge band (opacity 1 to 0 from the start to the edge) fades dispersion in over the outer 14
-    // points of a lifted tab bar's lens of 70, and in proportion in others: the same 14 would reach the middle
-    // of a segmented control's and color a symbol at rest there. The slider lens has no aberration or
+    // points of a lifted tab bar's lens of 70, and in proportion in others: the same 14 would reach the
+    // middle of a segmented control's and color a symbol at rest there. The slider lens has no aberration or
     // foreground refraction, so this band has no visible effect there.
     result.foregroundEdgeStart = -0.2 * m;
     result.contentLensingAmount = control ? -0.2 * m : 0;
@@ -315,6 +326,11 @@ ResolvedGlass GlassMaterialProvider::resolve(const GlassConfiguration &configura
     const bool dark = configuration.userInterfaceStyle == UserInterfaceStyle::Dark;
     const double tintAmount =
         configuration.tintAmount ? *configuration.tintAmount : GlobalState::shared().glassTintAmount();
+    const bool lens =
+        configuration.variant == GlassVariant::Control || configuration.variant == GlassVariant::Slider;
+    if (configuration.onGlass && !lens) {
+        return resolveOnGlass(dark);
+    }
     switch (configuration.variant) {
         case GlassVariant::Regular:
             return withPixelLengthLighting(

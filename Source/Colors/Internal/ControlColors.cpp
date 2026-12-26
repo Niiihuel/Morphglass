@@ -4,6 +4,7 @@
 //
 
 #include "Source/Colors/Internal/ControlColors.h"
+#include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include <cmath>
 
 namespace uiui::detail {
@@ -49,6 +50,17 @@ Color disabledColorForColor(const Color &color) {
             static_cast<float>(white), static_cast<float>((dark ? 0.35 : 0.45) * components.alpha)
         );
     });
+}
+
+Color surfaceColor(bool grouped) {
+    const auto make = [](const Color &color) {
+        return Color::dynamic([color](const TraitCollection &traits) {
+            return glass::isOnGlass(traits) ? Color::clear() : color;
+        });
+    };
+    static const Color plainColor = make(Color::systemBackground());
+    static const Color groupedColor = make(Color::systemGroupedBackground());
+    return grouped ? groupedColor : plainColor;
 }
 
 Color disabledColor() {
