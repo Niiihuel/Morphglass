@@ -134,7 +134,7 @@ Every component has an implementation, a public header, tests and a page of the 
 | `SplitView`: panes with dividers that drag, side by side or one above the other | No |
 | `Table` columns that change width by dragging their edges, or fit their text with two taps | No |
 | `Tip`, `TipView`, `TipPopoverController`: advice that shows until it is of no use, with an arrow at what it is about | From Apple's pictures |
-| Glass that comes out of its neighbor, materializes or is one piece with others (`GlassEffectTransition`, `setGlassUnionIdentifier`) | No |
+| Glass that comes out of its neighbor, materializes or is one piece with others (`GlassEffectTransition`, `setGlassUnionIdentifier`) | On iOS 27: what comes out of what, its size, the pulse of both and the blur; not the quarter of a second that the farthest one waits |
 | Lists that measure a cell again when its content changes (`selfSizingInvalidation`) | No |
 | `Switch` as a checkbox: title, mixed state | No |
 | `ScrollView` zooming: pinch, `zoomToRect`, limits that give way, as measured on iOS 26.2 | No |
