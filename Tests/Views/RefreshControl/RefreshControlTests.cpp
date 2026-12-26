@@ -41,9 +41,12 @@ struct Stage : ComponentScene {
 
 void refreshesOncePerDrag() {
     Stage stage;
-    stage.pull(60);
-    require(!stage.control->isRefreshing(), "A short pull does not refresh");
-    stage.send(PointerPhase::Ended, {200, 260});
+    // The content follows about half of the finger's way.
+    stage.pull(200);
+    require(
+        stage.offset() < -90 && !stage.control->isRefreshing(), "A pull under a fifth of the height does not"
+    );
+    stage.send(PointerPhase::Ended, {200, 400});
     stage.advance(2);
     require(near(stage.offset(), -30) && stage.refreshes == 0, "And returns");
     stage.pull(500);

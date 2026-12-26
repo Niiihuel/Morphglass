@@ -73,6 +73,8 @@ class RefreshControl : public Control, public ScrollViewDelegate {
     // How far the content is below its place without a refresh.
     double pulledDistance() const;
 
+    double refreshDistance() const;
+
     void update();
 
     void turnSpinner(double angle, double scale);

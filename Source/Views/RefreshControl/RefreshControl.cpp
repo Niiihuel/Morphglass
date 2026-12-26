@@ -18,10 +18,10 @@ constexpr double controlHeight = 60;
 constexpr double titleHeight = 43.0 / 3;
 constexpr double titleSpacing = 7;
 constexpr double titleBottom = 47.0 / 6;
-// The pulls between which the spokes show, and the one that refreshes.
-constexpr double revealStart = 28;
-constexpr double revealEnd = 163;
-constexpr double refreshDistance = 110;
+// The pull that refreshes, of the height of the scroll view.
+constexpr double refreshFraction = 0.2;
+constexpr double minimumRefreshDistance = 75;
+constexpr double titleRefreshDistance = 25;
 constexpr double leavingDuration = 0.25;
 
 using Spokes = std::array<double, ActivityIndicatorView::kSpokeCount>;
@@ -31,8 +31,8 @@ double easeInOut(double progress) {
 }
 
 // As in iOS, the spokes show one after another as the content goes down.
-Spokes spokesWhenPulled(double distance) {
-    const double progress = easeInOut((distance - revealStart) / (revealEnd - revealStart));
+Spokes spokesWhenPulled(double fraction) {
+    const double progress = easeInOut(fraction);
     Spokes spokes;
     for (size_t index = 0; index < spokes.size(); ++index) {
         spokes[index] = progress * std::max(0.0, 1 - (1 - 0.81 * progress) * static_cast<double>(index));
@@ -85,6 +85,12 @@ double RefreshControl::pulledDistance() const {
     return view ? -view->contentOffset().y - (view->adjustedContentInset().top_ - view->refreshInset()) : 0;
 }
 
+double RefreshControl::refreshDistance() const {
+    const auto view = scrollView();
+    const double height = view ? view->bounds().size.height : 0;
+    return std::max(refreshFraction * height, minimumRefreshDistance) + (title_ ? titleRefreshDistance : 0);
+}
+
 ipr::Size RefreshControl::sizeThatFits(ipr::Size available) const {
     return {available.width, controlHeight + (title_ ? titleSpacing + titleHeight : 0)};
 }
@@ -134,7 +140,7 @@ void RefreshControl::beginRefreshing() {
     }
     refreshing_ = true;
     armed_ = false;
-    pulled_ = spokesWhenPulled(std::max(pulledDistance(), refreshDistance));
+    pulled_ = spokesWhenPulled(1);
     changedAt_.reset();
     setNeedsAnimationUpdate();
     if (const auto view = scrollView(); view && !view->isDragging()) {
@@ -168,7 +174,7 @@ void RefreshControl::scrollViewWillBeginDragging(ScrollView &) {
 
 void RefreshControl::scrollViewDidScroll(ScrollView &scrollView) {
     const auto lifetime = shared_from_this();
-    if (armed_ && scrollView.isDragging() && pulledDistance() >= refreshDistance) {
+    if (armed_ && scrollView.isDragging() && pulledDistance() >= refreshDistance()) {
         beginRefreshing();
         feedback_->impactOccurred();
         sendActionsForControlEvents(ControlEvent::ValueChanged);
@@ -181,7 +187,7 @@ void RefreshControl::update() {
     if (!view || !spinner_) {
         return;
     }
-    const double pulled = pulledDistance();
+    const double pulled = std::clamp(pulledDistance() / refreshDistance(), 0.0, 1.0);
     const double height = sizeThatFits(view->bounds().size).height;
     // Stays below the bars while the content goes farther down.
     const double top = view->contentOffset().y + view->adjustedContentInset().top_ - view->refreshInset();
@@ -196,7 +202,7 @@ void RefreshControl::update() {
         spinner_->showSpokes(spokesWhenPulled(pulled));
     }
     if (label_) {
-        label_->setAlpha(refreshing_ ? 1 : std::clamp(pulled / refreshDistance, 0.0, 1.0));
+        label_->setAlpha(refreshing_ ? 1 : pulled);
     }
 }
 
