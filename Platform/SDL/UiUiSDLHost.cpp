@@ -206,6 +206,9 @@ struct SDLHost::State {
     std::optional<double> timerDate;
     bool visible = false;
     bool drawing = false;
+    // Whether `settle` ran since the last frame, and the seconds without one before it does.
+    bool settled = false;
+    static constexpr double settlingTime = 2;
     bool closed = false;
 
     struct Contact {
@@ -517,6 +520,7 @@ struct SDLHost::State {
             return false;
         }
         drawing = true;
+        settled = false;
         frameNeeded = false;
         for (auto &entry : contacts) {
             entry.isNew = false;
@@ -564,17 +568,29 @@ struct SDLHost::State {
         return true;
     }
 
+    // Nothing has moved for a while: what the last animation needed goes back to the system.
+    void settle() {
+        settled = true;
+        renderer->trimIdleResources();
+    }
+
     void run() {
         bool presented = false;
         while (!closed) {
             SDL_Event event;
             bool received = false;
-            if (!frameNeeded && visible && timerDate) {
-                const double wait = std::clamp(*timerDate - now(), 0.0, 3600.0);
+            if (!frameNeeded || !visible) {
+                const bool waitsForTimer = visible && timerDate;
+                double wait = waitsForTimer ? std::clamp(*timerDate - now(), 0.0, 3600.0) : 3600.0;
+                const bool settles = !settled && wait > settlingTime;
+                if (settles) {
+                    wait = settlingTime;
+                }
                 received = SDL_WaitEventTimeout(&event, static_cast<Sint32>(std::ceil(wait * 1000)));
-                frameNeeded = frameNeeded || now() >= *timerDate;
-            } else if (!frameNeeded || !visible) {
-                received = SDL_WaitEvent(&event);
+                if (settles && !received) {
+                    settle();
+                }
+                frameNeeded = frameNeeded || (waitsForTimer && now() >= *timerDate);
             } else if (presented) {
                 received = SDL_PollEvent(&event);
             } else {

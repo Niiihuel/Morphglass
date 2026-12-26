@@ -181,6 +181,8 @@ IPR takes about 3 µs of CPU per layer in every frame it draws, whether the laye
 
 9. Done: an image is in memory once and not twice (`Patches/IPR/0007`), and a view that changes its size keeps its image on the GPU instead of uploading it in every frame. The gallery at rest holds 24 MB of its own instead of 34 on an AMD GPU; NVIDIA's driver adds 53. Decoded pixels stay in memory while an image is shown, next to the GPU's: dropping them would mean decoding again whenever a page comes back.
 
+10. Done: what the last animation needed goes back to the system when nothing has moved for 2 seconds (`Patches/IPR/0010`, only in the SDL host). Opening a menu took the gallery from 29 to 77 MB of an NVIDIA GPU for as long as nothing changed; now 45 stay.
+
 At rest nothing runs: the gallery takes 0 % of a core and its threads wake up once in 4 seconds (NVIDIA's driver wakes one of its own 4 times per second).
 
 Memory: every test and every page of the gallery run without leaks, memory errors or undefined behavior under Clang's sanitizers (`-fsanitize=address,undefined`); what is left is D-Bus's and the graphics driver's. `UiUiGalleryTests <first page> <end> [seed]` opens each page, uses it at random and closes it while it moves, and fails if anything throws or stays in memory. It found that views out of their window kept their animations, and what those retained, for good, and that a second request during a transition ended the application.
