@@ -309,8 +309,8 @@ extension Driver {
         }
     }
 
-    // An iPad's: the bar at the top under a finger, its search, and the sidebar with a group.
-    func tabsidebar() async {
+    // The controller of a tablet, with a group and a search.
+    private func sidebarTabs() -> (UITabBarController, UITab) {
         func make(_ title: String, _ symbol: String) -> UITab {
             UITab(title: title, image: UIImage(systemName: symbol), identifier: title) { _ in
                 let rows = Rows()
@@ -330,6 +330,51 @@ extension Driver {
         }
         tabs.tabs = [make("Home", "house"), make("Photos", "photo"), library, search]
         tabs.tabs[1].badgeValue = "3"
+        return (tabs, search)
+    }
+
+    // The sidebar where it has room beside the content, and where it does not.
+    func tabsidebarwide() async {
+        let (tabs, _) = sidebarTabs()
+        tabs.mode = .tabSidebar
+        await show(tabs)
+        guard let scene = tabs.view.window?.windowScene else { return }
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
+        await pause(2)
+        await snap("tabwide-shown")
+        await record("tabwide-hide", 1.4) { tabs.sidebar.isHidden = true }
+        await snap("tabwide-hidden")
+        await record("tabwide-show", 1.4) { tabs.sidebar.isHidden = false }
+        await record("tabwide-tap", 1) { await tap("Shared") }
+        await snap("tabwide-tapped")
+        await record("tabwide-close", 1) { await tap("Library") }
+        await snap("tabwide-closed")
+        tabs.sidebar.preferredLayout = .overlap
+        await pause(1)
+        await snap("tabwide-overlap")
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { _ in }
+        await pause(2)
+        tabs.sidebar.preferredLayout = .tile
+        await pause(1)
+        await snap("tabwide-tile")
+        let plain = UITabBarController()
+        plain.tabs = Array(sidebarTabs().0.tabs.prefix(2))
+        plain.mode = .tabSidebar
+        await show(plain)
+        plain.sidebar.isHidden = false
+        await pause(1)
+        await snap("tabwide-plain")
+        plain.sidebar.isHidden = true
+        await pause(1)
+        await snap("tabwide-plain-hidden")
+        plain.mode = .tabBar
+        await pause(1)
+        await snap("tabwide-bar")
+    }
+
+    // An iPad's: the bar at the top under a finger, its search, and the sidebar with a group.
+    func tabsidebar() async {
+        let (tabs, search) = sidebarTabs()
         await show(tabs)
         await snap("tabbar")
         await record("tabbar-tap", 1) { await tap("Photos") }
