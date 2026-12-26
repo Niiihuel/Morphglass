@@ -35,6 +35,16 @@ int main() {
     f.advance();
     require(buttons[0]->center().x > buttons[2]->center().x, "Right to left, the first is last");
 
+    const auto natural = buttons[1]->titleLabel()->bounds().size.width;
+    auto configuration = ButtonConfiguration{};
+    configuration.title = "A title that is too long for a third of the group";
+    buttons[1]->setConfiguration(configuration);
+    f.advance(1);
+    require(natural > 0 && buttons[1]->titleLabel()->bounds().size.width <= 100 - 24, "A long title is cut");
+    group->setSpacing(1);
+    f.advance();
+    require(near(buttons[0]->bounds().size.width, (300 + 1) / 3.0 - 1), "The gaps come out of the buttons");
+
     std::string opened;
     const auto link = Link::create("Website", "https://example.com");
     link->setFrame({20, 200, 200, 30});

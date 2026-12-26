@@ -40,12 +40,24 @@ void ControlGroup::install(std::vector<std::shared_ptr<Button>> buttons) {
     }
 }
 
+void ControlGroup::setSpacing(double spacing) {
+    if (!(spacing >= 0)) {
+        throw std::invalid_argument("The spacing of a control group cannot be negative");
+    }
+    spacing_ = spacing;
+    setBackgroundColor(spacing > 0 ? Color::clear() : Color::secondarySystemFill());
+    for (const auto &separator : separators_) {
+        separator->setHidden(spacing > 0);
+    }
+    setNeedsLayout();
+}
+
 ipr::Size ControlGroup::sizeThatFits(ipr::Size) const {
     double widest = 0;
     for (const auto &button : buttons_) {
         widest = std::max(widest, button->sizeThatFits({}).width);
     }
-    return {std::ceil(widest) * static_cast<double>(buttons_.size()), height};
+    return {(std::ceil(widest) + spacing_) * static_cast<double>(buttons_.size()) - spacing_, height};
 }
 
 void ControlGroup::layoutSubviews() {
@@ -57,11 +69,11 @@ void ControlGroup::layoutSubviews() {
     const bool reversed =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     layer()->setCornerRadius(std::min(size.width, size.height) / 2);
-    const double width = size.width / static_cast<double>(buttons_.size());
+    const double width = (size.width + spacing_) / static_cast<double>(buttons_.size());
     const double line = 1 / std::max(1.0, traitCollection().displayScale);
     for (size_t index = 0; index < buttons_.size(); ++index) {
         const double x = width * static_cast<double>(reversed ? buttons_.size() - 1 - index : index);
-        buttons_[index]->setFrame({x, 0, width, size.height});
+        buttons_[index]->setFrame({x, 0, width - spacing_, size.height});
         if (index > 0) {
             separators_[index - 1]->setFrame(
                 {width * static_cast<double>(index) - line / 2,

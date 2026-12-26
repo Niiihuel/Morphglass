@@ -1,0 +1,108 @@
+//
+//  Created by niihuel on 2026/12/25.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Tests/Support/ComponentScene.h"
+#include "UiUi/Controllers/TextFormattingViewController/TextFormattingViewController.h"
+#include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/ControlGroup/ControlGroup.h"
+
+namespace {
+using namespace uiui;
+using Component = TextFormattingComponent;
+using Kind = TextFormattingChange::Kind;
+
+struct Receiver final : TextFormattingViewControllerDelegate {
+    std::vector<TextFormattingChange> changes;
+    int finished = 0;
+
+    void textFormattingViewControllerDidChange(
+        TextFormattingViewController &, const TextFormattingChange &change
+    ) override {
+        changes.push_back(change);
+    }
+
+    void textFormattingViewControllerDidFinish(TextFormattingViewController &) override {
+        ++finished;
+    }
+};
+
+template <typename T> void find(const std::shared_ptr<View> &view, std::vector<std::shared_ptr<T>> &found) {
+    if (const auto match = std::dynamic_pointer_cast<T>(view)) {
+        found.push_back(match);
+    }
+    for (const auto &child : view->subviews()) {
+        find(child, found);
+    }
+}
+} // namespace
+
+int main() {
+    using namespace uiui::testing;
+    ComponentScene f({393, 852});
+    const auto receiver = std::make_shared<Receiver>();
+    const auto panel = std::make_shared<TextFormattingViewController>(TextFormattingConfiguration{
+        .groups =
+            {{Component::FormattingStyles},
+             {Component::FontAttributes, Component::Highlight},
+             {Component::ListStyles, Component::TextIndentation, Component::TextColor}},
+        .styles = {{"title", "Title", {.font = Font::boldSystemFont(28)}}, {"body", "Body"}},
+    });
+    panel->setDelegate(receiver);
+    panel->setFormattingDescriptor({.fonts = {Font::boldSystemFont(17)}, .styleKey = "body"});
+    f.root->present(panel, false);
+    f.advance(1);
+    std::vector<std::shared_ptr<ControlGroup>> groups;
+    find(panel->view(), groups);
+    require(groups.size() == 5, "Each component has a group");
+    const auto &attributes = groups[0]->buttons();
+    require(attributes.size() == 4 && attributes[0]->isSelected(), "Bold text shows its button on");
+    require(!attributes[1]->isSelected(), "And the others off");
+    const double column = attributes[0]->bounds().size.width;
+    require(
+        near(groups[2]->buttons()[0]->bounds().size.width, groups[3]->buttons()[0]->bounds().size.width, 4),
+        "The buttons of a row are about as wide"
+    );
+    require(column > 40, "And can be touched");
+
+    f.tap(f.centerOf(attributes[0]));
+    require(
+        receiver->changes.size() == 1 && receiver->changes[0].kind == Kind::Bold &&
+            !std::get<bool>(receiver->changes[0].value) && !attributes[0]->isSelected(),
+        "A tap turns it off and tells"
+    );
+    const auto &lists = groups[2]->buttons();
+    f.tap(f.centerOf(lists[0]));
+    f.tap(f.centerOf(lists[2]));
+    require(!lists[0]->isSelected() && lists[2]->isSelected(), "One list at a time");
+    require(std::get<TextListStyle>(receiver->changes.back().value) == TextListStyle::Decimal, "The last");
+    f.tap(f.centerOf(lists[2]));
+    require(
+        !lists[2]->isSelected() && std::holds_alternative<std::monostate>(receiver->changes.back().value),
+        "Touching it again removes it"
+    );
+    f.tap(f.centerOf(groups[3]->buttons()[1]));
+    require(receiver->changes.back().kind == Kind::IncreaseIndentation, "The indentation has no state");
+    std::vector<std::shared_ptr<Button>> buttons;
+    find(panel->view(), buttons);
+    const auto title =
+        *std::ranges::find_if(buttons, [](const auto &button) {
+            return button->configuration()->title == "Title";
+        });
+    f.tap(f.centerOf(title));
+    require(
+        title->isSelected() && std::get<std::string>(receiver->changes.back().value) == "title",
+        "A style is chosen by its key"
+    );
+    f.tap(f.centerOf(groups[4]->buttons()[0]));
+    f.advance(1);
+    require(panel->presentedViewController() != nullptr, "The color opens a picker");
+    panel->presentedViewController()->dismiss();
+    f.advance(1);
+    panel->setFormattingDescriptor({.lists = {TextListStyle::Disc, TextListStyle::Decimal}});
+    require(!lists[0]->isSelected() && !lists[2]->isSelected(), "Several values show none");
+    panel->dismiss();
+    f.advance(1);
+    require(receiver->finished == 1, "It tells that it closed");
+}

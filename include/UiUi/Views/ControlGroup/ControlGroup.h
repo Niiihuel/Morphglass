@@ -22,6 +22,14 @@ class ControlGroup : public View {
         return buttons_;
     }
 
+    // Between buttons that draw their own background, in place of a line over the group's: it lets see what
+    // is behind.
+    double spacing() const {
+        return spacing_;
+    }
+
+    void setSpacing(double spacing);
+
     ipr::Size sizeThatFits(ipr::Size size) const override;
 
     protected:
@@ -32,5 +40,6 @@ class ControlGroup : public View {
 
     std::vector<std::shared_ptr<Button>> buttons_;
     std::vector<std::shared_ptr<View>> separators_;
+    double spacing_ = 0;
 };
 } // namespace uiui

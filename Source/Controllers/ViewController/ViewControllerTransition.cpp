@@ -324,8 +324,11 @@ void ViewController::presentFrom(
     PreparationScope preparingDestination(controller->transitionBusy_);
 
     auto presentingView = view();
+    // What a sheet or a popover presents covers the window, not the sheet.
+    const bool floats = presentation_ && presentation_->container_ && !presentation_->hidesPresenter_;
+    const auto beneath = floats ? std::static_pointer_cast<View>(presentation_->container_) : presentingView;
 
-    auto parent = presentingView->superview();
+    auto parent = beneath->superview();
 
     if (!parent) {
         throw std::logic_error("Presenter view must be attached");
@@ -379,7 +382,8 @@ void ViewController::presentFrom(
     if (!animator) {
         animator = presentation->preferredAnimationController(true);
     }
-    const bool hidePresenter = presentation->shouldRemovePresentersView();
+    const bool hidePresenter = !floats && presentation->shouldRemovePresentersView();
+    presentation->hidesPresenter_ = hidePresenter;
 
     const ViewState unpresentedState(content);
 
@@ -387,7 +391,7 @@ void ViewController::presentFrom(
 
     presentation->container_ = container;
     presentation->originalSuperview_ = parent;
-    presentation->originalIndex_ = indexOf(parent, presentingView);
+    presentation->originalIndex_ = indexOf(parent, beneath);
 
     presentation->originalPresenterFrame_ = frameOf(presentingView);
 
@@ -531,18 +535,21 @@ void ViewController::dismiss(bool animated, Completion completion) {
     }
     const bool multiple = chain.size() > 1;
     auto container = multiple ? std::make_shared<TransitionView>() : originalContainer;
-    std::shared_ptr<View> fromView =
-        multiple ? std::static_pointer_cast<View>(originalContainer) : presentation->presentedView();
+    std::shared_ptr<View> fromView = multiple ? std::make_shared<View>() : presentation->presentedView();
     auto toView = view();
 
-    const bool revealPresenter = presentation->shouldRemovePresentersView();
+    const bool revealPresenter = presentation->hidesPresenter_;
 
     if (multiple) {
         const auto index = indexOf(parent, originalContainer);
         container->setFrame(originalContainer->bounds());
         parent->insertSubview(container, index);
-        container->addSubview(originalContainer);
-        originalContainer->setFrame(container->bounds());
+        fromView->setFrame(container->bounds());
+        container->addSubview(fromView);
+        // All of them leave together.
+        for (const auto &controller : chain) {
+            fromView->addSubview(controller->presentation_->container_);
+        }
     }
     if (revealPresenter) {
         container->insertSubview(toView, 0);
@@ -575,7 +582,6 @@ void ViewController::dismiss(bool animated, Completion completion) {
                       otherVisible,
                       presentation,
                       container,
-                      originalContainer,
                       fromView,
                       toView,
                       revealPresenter,
@@ -609,12 +615,14 @@ void ViewController::dismiss(bool animated, Completion completion) {
                 toView->removeFromSuperview();
             }
             if (multiple) {
-                if (auto parent = presentation->originalSuperview_.lock()) {
-                    parent->insertSubview(
-                        originalContainer,
-                        std::min(presentation->originalIndex_ + 1, parent->subviews().size())
-                    );
-                    originalContainer->setFrame(parent->bounds());
+                for (const auto &controller : chain) {
+                    const auto &returned = controller->presentation_;
+                    if (const auto parent = returned->originalSuperview_.lock()) {
+                        parent->insertSubview(
+                            returned->container_,
+                            std::min(returned->originalIndex_ + 1, parent->subviews().size())
+                        );
+                    }
                 }
                 container->removeFromSuperview();
             }

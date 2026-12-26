@@ -266,6 +266,38 @@ void anchorsAnActionSheet() {
     stage.advance(1);
     require(cancelled == 1 && !stage.root->presentedViewController(), "A tap outside cancels it once");
 }
+// A popover of a popover has the window to itself, and both leave together.
+void opensFromAnother() {
+    Stage stage;
+    stage.open({400, 100, 60, 40});
+    const auto button = std::make_shared<View>();
+    button->setFrame({20, 20, 40, 40});
+    stage.content->view()->addSubview(button);
+    const auto second = std::make_shared<ViewController>();
+    second->setModalPresentationStyle(PresentationStyle::Popover);
+    second->setPreferredContentSize({320, 400});
+    const auto popover = second->popoverPresentationController();
+    popover->setSourceView(button);
+    stage.content->present(second);
+    stage.advance(1);
+    require(popover->containerView()->bounds().size == ipr::Size{1000, 700}, "It is not kept in the first");
+    require(near(second->view()->bounds().size.height, 400), "It is as tall as it asks");
+    second->dismiss();
+    stage.advance(1);
+    require(!stage.content->presentedViewController() && second->view()->window() == nullptr, "It leaves");
+    require(stage.content->view()->window() != nullptr, "Alone");
+    stage.content->present(second);
+    stage.advance(1);
+    const size_t before = stage.window->subviews().size() + stage.root->view()->superview()->subviews().size();
+    stage.root->dismiss();
+    stage.advance(1);
+    require(!stage.root->presentedViewController(), "The root dismisses both");
+    require(!stage.content->view()->window() && !second->view()->window(), "Nothing stays on the screen");
+    require(
+        stage.window->subviews().size() + stage.root->view()->superview()->subviews().size() < before,
+        "Nor their containers"
+    );
+}
 } // namespace
 
 int main() {
@@ -278,6 +310,7 @@ int main() {
         animatesTheSizeOfASheet();
         isOnePieceOfGlass();
         anchorsAnActionSheet();
+        opensFromAnother();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

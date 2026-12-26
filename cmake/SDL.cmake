@@ -26,7 +26,7 @@ if(UIUI_BUILD_TESTS)
     add_executable(UiUiGalleryTests Tests/Gallery/GalleryTests.cpp)
     target_link_libraries(UiUiGalleryTests PRIVATE KitGalleryPages)
     uiui_add_system_resources(UiUiGalleryTests)
-    foreach(first RANGE 0 60 10)
+    foreach(first RANGE 0 70 10)
         math(EXPR end "${first} + 10")
         add_test(NAME UiUiGallery${first}Tests COMMAND UiUiGalleryTests ${first} ${end})
         # An application may lack the file with the symbols: components show without them.

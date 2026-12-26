@@ -48,6 +48,7 @@
     "list.bullet",
     "list.bullet.indent",
     "list.number",
+    "list.dash",
     "location.fill",
     "lock",
     "magnifyingglass",
@@ -127,6 +128,8 @@
     "text.alignleft",
     "text.aligncenter",
     "text.alignright",
+    "text.justify",
+    "highlighter",
     "printer",
     "arrow.uturn.backward",
     "arrow.uturn.forward"

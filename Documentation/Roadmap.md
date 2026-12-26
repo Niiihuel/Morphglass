@@ -147,6 +147,7 @@ Every component has an implementation, a public header, tests and a page of the 
 | `UndoManager`, `KeyCommand` with the shortcuts of controls, bar items and menus | They have no look but the menu's |
 | `ActivityViewController`, `ShareLink`, `HelpLink`, `NavigationTitleControl`, `RenameButton` | No |
 | `FontPickerViewController`, with `Font::familyNames`, `Font::faces` and `Font::ofFamily` | No |
+| `TextFormattingViewController`; `TextAttributes` with a background, an underline and a strikethrough | Against Apple's picture of Notes |
 | `ScrollEdgeEffect` at the bottom, `ScrollEdgeElementContainerInteraction` | No |
 | `BackgroundExtensionView`: mirrors and blurs its content under the bars and the sidebar | No |
 | `CornerConfiguration`: fixed, capsule and concentric corners | No |
@@ -154,7 +155,7 @@ Every component has an implementation, a public header, tests and a page of the 
 
 The measurements are those that Meta published with Astryx, and `script/reference` records the rest in the simulator of one of GitHub's Macs. No recording of the simulator has finished yet. `script/reference-mac` records AppKit and SwiftUI on one of them with a real pointer, and does finish.
 
-Left to do: `FontPickerViewController`, text formatting, and what belongs to each system: pickers of images and documents, printing, custom keyboards and web views. The reduce motion and reduce transparency settings come with stage 6.
+Left to do: what belongs to each system: pickers of images and documents, printing, custom keyboards and web views. The reduce motion and reduce transparency settings come with stage 6.
 
 Known limits: `SearchController` is not placed in a toolbar and its bar does not hide on scroll; `ColorPickerViewController` has no eyedropper; `AsyncImageView` only reads files unless the app gives it a loader; `ActivityViewController` offers copying, opening and mail, and not the apps of the system; `FontPickerViewController` lists the known families that a browser has, writes the names of symbol fonts in their own symbols and leaves out the faces that only differ in their width; the tabs of the bar at the top are all as wide; `SplitViewController` has no column at the other side (`InspectorController` does that), no compact column and no pointer of its own over the edges.
 

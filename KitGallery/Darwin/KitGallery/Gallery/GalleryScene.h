@@ -125,6 +125,7 @@ enum class GalleryComponent : size_t {
     TextLoupe,
     FontPicker,
     Sheet,
+    TextFormatting,
     Count
 };
 

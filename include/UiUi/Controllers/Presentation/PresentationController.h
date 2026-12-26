@@ -92,6 +92,8 @@ class PresentationController : public std::enable_shared_from_this<PresentationC
     std::shared_ptr<TransitionView> container_;
     std::weak_ptr<View> originalSuperview_;
     size_t originalIndex_ = 0;
+    // Whether the presenter's view left the window, as beneath a full screen.
+    bool hidesPresenter_ = false;
     ipr::Rect originalPresenterFrame_;
     PresentationStyle style_;
     bool shouldContinueTouchesOnTargetViewController_ = false;

@@ -56,6 +56,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/TextLoupe/TextLoupeDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/FontPicker/FontPickerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/Sheet/SheetDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/TextFormatting/TextFormattingDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
@@ -808,7 +809,7 @@ class GlassButtonsCard final : public View {
         const auto size = bounds().size;
         wallpaper_->setFrame(bounds());
         constexpr double side = 44;
-        const double width = std::min(150.0, (size.width - 48) / 2);
+        const double width = std::min(160.0, (size.width - 48) / 2);
         const double left = (size.width - width * 2 - 16) / 2;
         for (size_t index = 0; index < 4; ++index) {
             buttons_[index]->setFrame(
@@ -1910,6 +1911,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return listPage(std::move(title), fontPickerDemoSections());
         case Component::Sheet:
             return titled(std::move(title), makeSheetDemo());
+        case Component::TextFormatting:
+            return listPage(std::move(title), textFormattingDemoSections());
         case Component::Count:
             break;
     }

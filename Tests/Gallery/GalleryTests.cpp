@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.h"
 #include "Source/Resources/Internal/ResourceLocation.h"
 #include "Tests/Support/ComponentScene.h"
@@ -78,7 +79,7 @@ void use(size_t page, UserInterfaceIdiom idiom, ipr::Size size, std::mt19937 &ra
 // UiUiGalleryTests <first page> <end> [seed]
 int main(int argc, char **argv) {
     const size_t first = argc > 1 ? std::stoul(argv[1]) : 0;
-    const size_t end = argc > 2 ? std::stoul(argv[2]) : first + 1;
+    const size_t end = std::min(argc > 2 ? std::stoul(argv[2]) : first + 1, galleryCatalogSize);
     const unsigned seed = argc > 3 ? std::stoul(argv[3]) : 1;
     detail::registerEmbeddedResource("KitGallery.resources", detail::kitGalleryResourceArchive());
     for (size_t page = first; page < end; ++page) {

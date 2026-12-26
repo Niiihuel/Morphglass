@@ -548,8 +548,8 @@ ipr::Rect Button::contentRectForBounds(ipr::Rect rect) const {
 Button::Geometry Button::contentGeometry(ipr::Rect content) const {
     Geometry result;
     const auto &config = storage_->configuration;
-    const auto title = titleSize();
-    const auto subtitle = config ? textSize(
+    auto title = titleSize();
+    auto subtitle = config ? textSize(
                                        config->subtitle,
                                        config->subtitleFontSize,
                                        FontWeight::Regular,
@@ -567,13 +567,20 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
             layoutsRightToLeft() ? ButtonHorizontalAlignment::Left : ButtonHorizontalAlignment::Right;
     }
     if (config) {
+        const bool stacked = config->imagePlacement == ButtonImagePlacement::Top ||
+                             config->imagePlacement == ButtonImagePlacement::Bottom;
+        // A title that does not fit is cut short, but not for a rounding error.
+        const double room = content.size.width - (stacked || !image ? 0 : imageSize.width + config->imagePadding);
+        for (auto *line : {&title, &subtitle}) {
+            if (line->width > room + 0.5) {
+                line->width = std::max(0.0, room);
+            }
+        }
         const double titleGap = title.height > 0 && subtitle.height > 0 ? config->titlePadding : 0;
         const ipr::Size text{
             std::max(title.width, subtitle.width), title.height + subtitle.height + titleGap
         };
         const double imageGap = image && text.height > 0 ? config->imagePadding : 0;
-        const bool stacked = config->imagePlacement == ButtonImagePlacement::Top ||
-                             config->imagePlacement == ButtonImagePlacement::Bottom;
         ipr::Size group{
             stacked ? std::max(imageSize.width, text.width) : imageSize.width + text.width + imageGap,
             stacked ? imageSize.height + text.height + imageGap : std::max(imageSize.height, text.height)
