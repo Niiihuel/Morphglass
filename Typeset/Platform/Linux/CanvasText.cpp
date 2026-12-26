@@ -5,12 +5,16 @@
 
 #include "Typeset/Platform/Web/CanvasText.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <pango/pangocairo.h>
+#if CAIRO_HAS_SVG_SURFACE
+#include <cairo-svg.h>
+#endif
 #include <tuple>
 #include <unordered_map>
 
@@ -22,6 +26,12 @@ namespace {
 // Inter, or Adwaita Sans, which derives from it, where installed: the free faces closest to Apple's system
 // font. The desktop's UI font otherwise.
 constexpr const char *systemFamilies = "Inter Variable,Inter,Adwaita Sans,system-ui,sans-serif";
+
+// Of the drawings these have for each size, the one for a font's.
+double opticalSize(double pointSize) {
+    return std::round(std::clamp(pointSize, 14.0, 32.0));
+}
+
 constexpr size_t maximumCachedTextLength = 128;
 constexpr size_t maximumCachedTexts = 4096;
 
@@ -52,6 +62,8 @@ struct ShapedText {
 struct Engine {
     struct Face {
         PangoFontDescription *description;
+        // Added after every cluster in one of the faces close to Apple's.
+        int tracking = 0;
         std::optional<FontMetrics> metrics;
     };
 
@@ -82,6 +94,13 @@ struct Engine {
         context = pango_font_map_create_context(map);
         g_object_unref(map);
         cairo_font_options_t *options = cairo_font_options_create();
+#if CAIRO_HAS_SVG_SURFACE
+        // Cairo draws glyphs between pixels, but on an image it clips them to their bounds at whole ones,
+        // which cuts their edges off. Only the options of a vector surface turn that rounding off.
+        cairo_surface_t *vector = cairo_svg_surface_create(nullptr, 1, 1);
+        cairo_surface_get_font_options(vector, options);
+        cairo_surface_destroy(vector);
+#endif
         cairo_font_options_set_antialias(options, CAIRO_ANTIALIAS_GRAY);
         cairo_font_options_set_hint_style(options, CAIRO_HINT_STYLE_NONE);
         cairo_font_options_set_hint_metrics(options, CAIRO_HINT_METRICS_OFF);
@@ -95,6 +114,48 @@ struct Engine {
 Engine &engine() {
     static Engine &shared = *new Engine;
     return shared;
+}
+
+// What sets the faces closest to Apple's as wide as it, in thousandths of the size: measured with
+// script/fonts/Widths.swift.
+double systemTracking(double pointSize, int weight) {
+    static constexpr std::array<std::pair<double, double>, 13> bySize{{
+        {8, 21.5},
+        {11, 2},
+        {14, -14.6},
+        {17, -22.5},
+        {19, -21.4},
+        {20, -26.6},
+        {22, -28.2},
+        {24, -25.9},
+        {28, -16.7},
+        {32, -8.8},
+        {36, -11.2},
+        {48, -14.1},
+        {96, -21.5},
+    }};
+    // More for each weight from 100 to 900, at the smallest and the largest optical size.
+    static constexpr std::array<double, 9> small{-1.7, -3.9, -0.8, 0, 6.9, 11.1, 18, 28.9, 37.5};
+    static constexpr std::array<double, 9> large{5.1, -0.2, 1.5, 0, 4.4, 5.7, 10.1, 18.3, 23.6};
+    const double size = std::clamp(pointSize, bySize.front().first, bySize.back().first);
+    const auto next = std::ranges::lower_bound(
+        bySize.begin() + 1, bySize.end(), size, {}, &std::pair<double, double>::first
+    );
+    const auto previous = next - 1;
+    const auto index = static_cast<size_t>(std::clamp(weight / 100, 1, 9) - 1);
+    return (std::lerp(
+                previous->second, next->second, (size - previous->first) / (next->first - previous->first)
+            ) +
+            std::lerp(small[index], large[index], (opticalSize(pointSize) - 14) / 18)) *
+           pointSize / 1000;
+}
+
+bool isCloseToApple(PangoFont *font) {
+    PangoFontDescription *description = pango_font_describe(font);
+    const char *family = pango_font_description_get_family(description);
+    const bool result = family && (g_str_has_prefix(family, "Inter") || g_str_equal(family, "Adwaita Sans"));
+    pango_font_description_free(description);
+    return result;
 }
 
 std::string utf8(std::u16string text) {
@@ -150,10 +211,12 @@ std::shared_ptr<const ShapedText> makeShapedText(const Engine::Key &key) {
         run.glyphs.reset(pango_glyph_string_new());
         pango_shape_item(item, text.c_str(), length, nullptr, run.glyphs.get(), PANGO_SHAPE_NONE);
         const int count = run.glyphs->num_glyphs;
+        const int tracking = engine().faces[key.font].tracking;
+        const int spacing = key.kern + (tracking && isCloseToApple(item->analysis.font) ? tracking : 0);
         for (int index = 0; index < count; ++index) {
             PangoGlyphInfo &glyph = run.glyphs->glyphs[index];
             if (index + 1 == count || run.glyphs->glyphs[index + 1].attr.is_cluster_start) {
-                glyph.geometry.width += key.kern;
+                glyph.geometry.width += spacing;
             }
             result->hasColorGlyphs |= glyph.attr.is_color;
         }
@@ -219,7 +282,13 @@ int fontIndex(const std::string &family, double pointSize, int weight, bool ital
         pango_font_description_set_absolute_size(description, pointSize * PANGO_SCALE);
         pango_font_description_set_weight(description, static_cast<PangoWeight>(weight));
         pango_font_description_set_style(description, italic ? PANGO_STYLE_ITALIC : PANGO_STYLE_NORMAL);
-        shared.faces.push_back({description, std::nullopt});
+        int tracking = 0;
+        if (family.empty()) {
+            const auto variations = "opsz=" + std::to_string(std::lround(opticalSize(pointSize)));
+            pango_font_description_set_variations(description, variations.c_str());
+            tracking = pango_units_from_double(systemTracking(pointSize, weight));
+        }
+        shared.faces.push_back({description, tracking, std::nullopt});
     }
     return entry->second;
 }
@@ -384,18 +453,28 @@ void drawText(
         color.alpha = 1;
     }
     cairo_set_source_rgba(context, color.red, color.green, color.blue, color.alpha);
-    // On a whole pixel, as Core Text leaves it: between two, Cairo cuts the top row of the glyphs off.
-    double deviceX = 0;
-    cairo_user_to_device_distance(context, &deviceX, &y);
-    y = std::round(y);
-    cairo_device_to_user_distance(context, &deviceX, &y);
+    // Glyphs go to the quarters of a pixel that Cairo would round them to only after taking their bounds, and
+    // lines to whole pixels.
+    double scale = 1;
+    double skew = 0;
+    cairo_user_to_device_distance(context, &scale, &skew);
+    y = std::round(y * scale) / scale;
     for (const auto &run : shaped->runs) {
+        const GlyphString glyphs(pango_glyph_string_copy(run.glyphs.get()));
+        double position = x + run.x;
+        for (int index = 0; index < glyphs->num_glyphs; ++index) {
+            PangoGlyphGeometry &geometry = glyphs->glyphs[index].geometry;
+            const double glyphX = position + pango_units_to_double(geometry.x_offset);
+            const double drawn = std::round(glyphX * scale * 4) / 4 / scale;
+            geometry.x_offset += pango_units_from_double(drawn - glyphX);
+            position += pango_units_to_double(geometry.width);
+        }
         // Not cairo_move_to: it rounds to 1/256 pixel, where glyphs sit between two subpixel positions and
         // the region drawn decides which one they take.
         cairo_save(context);
         cairo_translate(context, x + run.x, y);
         cairo_new_path(context);
-        pango_cairo_show_glyph_string(context, run.font.get(), run.glyphs.get());
+        pango_cairo_show_glyph_string(context, run.font.get(), glyphs.get());
         cairo_restore(context);
     }
     if (groupAlpha < 1) {
