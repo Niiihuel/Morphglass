@@ -148,7 +148,15 @@ void mac() {
     f.advance(0.6);
     require(created == 1, "The default action is on top");
 
-    // Every title and message with its buttons, as tall as AppKit's but for the lines of another font.
+    // Every title and message with its buttons. AppKit's are 122, 96 and 138 points tall with lines of 16.
+    const double line = Font::systemFont(13).lineHeight();
+    const auto tall = [](const std::shared_ptr<AlertController> &alert, double height, const char *what) {
+        const double actual = alert->view()->bounds().size.height;
+        require(
+            near(actual, height, 1),
+            std::string(what) + ": " + std::to_string(actual) + ", not " + std::to_string(height)
+        );
+    };
     const auto shown = [&](const char *title, const char *message, std::vector<const char *> actions) {
         const auto alert = AlertController::create(title, message);
         for (const auto &action : actions) {
@@ -172,7 +180,7 @@ void mac() {
     require(scale() > 1.01 && scale() < 1.03, "It does not grow past its size: " + std::to_string(scale()));
     f.advance(0.12);
     require(scale() == 1 && one->view()->layer()->opacity() == 1, "It takes more than a quarter of a second");
-    require(near(one->view()->bounds().size.height, 122, 2), "One line");
+    tall(one, 90 + 2 * line, "One line");
     const auto *title = layerNamed(*one->view()->outermostLayer(), "AlertActionGroup");
     require(title && title->sublayers().size() == 1, "One action");
     one->dismiss(true);
@@ -182,20 +190,22 @@ void mac() {
     require(!f.root->presentedViewController(), "It does not leave");
 
     const auto bare = shown("Title Only", "", {"OK"});
-    require(near(bare->view()->bounds().size.height, 96, 2), "A title on its own");
+    tall(bare, 80 + line, "A title on its own");
     f.advance(0.3);
     bare->dismiss(false);
     f.advance();
     const auto two =
         shown("Delete It?", "It will be removed from every device you own.", {"Delete", "Cancel"});
-    require(near(two->view()->bounds().size.height, 138, 2), "Two lines");
+    tall(two, 90 + 3 * line, "Two lines");
     const auto *row = layerNamed(*two->view()->outermostLayer(), "AlertActionGroup");
     require(row && row->sublayers().size() == 2, "Two actions");
     const auto first = row->sublayers()[0]->position();
     const auto last = row->sublayers()[1]->position();
     require(near(first.y, last.y) && near(std::abs(first.x - last.x), 118), "Two short titles share a row");
     f.advance(0.3);
-    f.tap({two->view()->center().x - 59, two->view()->center().y + 69 - 30});
+    f.tap(
+        {two->view()->center().x - 59, two->view()->center().y + two->view()->bounds().size.height / 2 - 30}
+    );
     f.advance(0.6);
     require(!f.root->presentedViewController(), "The leading action does not cancel");
 }
