@@ -357,7 +357,14 @@ void CollectionView::updateOrthogonalScrollViews() {
 }
 
 std::shared_ptr<View>
-CollectionView::controlledSubviewParent(const CollectionViewLayoutAttributes &attributes) {
+CollectionView::controlledSubviewParent(
+    const CollectionReusableView &view, const CollectionViewLayoutAttributes &attributes
+) {
+    for (const auto &unrolling : unrollings_) {
+        if (view.superview() == unrolling->rows) {
+            return unrolling->rows;
+        }
+    }
     // promiseItemParentScrollViewForLayoutAttributes: elements of orthogonal sections live in the
     // section's scroll view.
     if (orthogonalScrollerController_ &&
@@ -378,7 +385,7 @@ void CollectionView::addControlledSubview(
     // Controlled subviews are ordered by zIndex, the most recently added view on top of its zIndex; other
     // subviews keep their positions.
     const long zIndex = attributes.zIndex();
-    const auto parent = controlledSubviewParent(attributes);
+    const auto parent = controlledSubviewParent(*view, attributes);
     const bool attached = view->superview() == parent;
     if (!forced && attached && view->controlledZIndex_ == zIndex) {
         // A view already in place still mirrors for the layout.
@@ -430,6 +437,11 @@ void CollectionView::addControlledSubview(
 void CollectionView::enqueueViewForReuse(const std::shared_ptr<CollectionReusableView> &view) {
     // A queued view stays a hidden subview; a view the full queue rejects leaves the hierarchy.
     const auto size = bounds().size;
+    if (std::ranges::any_of(unrollings_, [&](const auto &unrolling) {
+            return view->superview() == unrolling->rows;
+        })) {
+        insertSubview(view, 0);
+    }
     const auto &kind = reuseQueueKind(*view, view->elementKind_);
     if (subviewManager_->enqueueViewForReuse(view, kind, size.width * size.height)) {
         view->hiddenForReuse_ = true;
@@ -1110,7 +1122,7 @@ void CollectionView::updateLayoutAttributesForExistingVisibleViews() {
             reuseView(view, true);
             return;
         }
-        if (view->superview() != controlledSubviewParent(*attributes)) {
+        if (view->superview() != controlledSubviewParent(*view, *attributes)) {
             addControlledSubview(view, *attributes, true);
         } else if (!view->layoutAttributes() || attributes->zIndex() != view->layoutAttributes()->zIndex()) {
             addControlledSubview(view, *attributes, false);

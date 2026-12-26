@@ -824,13 +824,7 @@ bool CollectionView::updateWithItems(
         updateAnimations_.push_back(context);
         const auto newOffset = update.newContentOffset;
         const auto weak = std::weak_ptr<CollectionView>(shared_from_this());
-        // One spring with a 0.3 second duration and no bounce; every view animates inside it.
-        View::animateSpring(
-            0.3,
-            0,
-            0,
-            0,
-            {},
+        animateRows(
             [&] {
                 for (auto &animation : context->animations) {
                     ++animation.view->updateAnimationCount_;
@@ -843,6 +837,12 @@ bool CollectionView::updateWithItems(
                     reuseView(view, true);
                 }
                 context->previouslyVisibleViews.clear();
+                for (const auto &unrolling : unrollings_) {
+                    if (const auto above = unrolling->above.lock()) {
+                        unrolling->top = maxY(above->layoutAttributes()->frame());
+                    }
+                    unrolling->lay(size.width);
+                }
                 if (offsetChanged || (!isDragging() && !isScrollAnimating())) {
                     auto rect = bounds();
                     rect.origin = newOffset;
@@ -1018,6 +1018,7 @@ void CollectionView::buildViewAnimations(UpdateAnimationContext &context, ipr::R
             const auto cell = createPreparedCell(path, initial, true);
             newCollection.setView(cell, CollectionElementCategory::Cell, {}, path);
             addAnimation(cell, CollectionElementCategory::Cell, finalAttributes, false);
+            context.animations.back().insertedByUpdate = true;
         }
     }
 
@@ -1137,6 +1138,7 @@ void CollectionView::buildViewAnimations(UpdateAnimationContext &context, ipr::R
                               : createDecorationView(initial);
         newCollection.setView(view, category, kind, element->indexPath());
         addAnimation(view, category, element, false);
+        context.animations.back().insertedByUpdate = !oldPath;
     }
 
     // The cells that were just created may have another size than the layout estimated. What comes after them
@@ -1165,6 +1167,95 @@ void CollectionView::buildViewAnimations(UpdateAnimationContext &context, ipr::R
         }
     }
     subviewManager_->visibleViews() = newCollection;
+    if (unrollsRows_) {
+        unrollRows(context);
+    }
+}
+
+void CollectionView::animateRows(const std::function<void()> &changes, std::function<void(bool)> completion) {
+    if (unrollsRows_ && traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac) {
+        // As an outline of AppKit.
+        View::animate(0.2, 0, AnimationOptions(AnimationCurve::EaseOut), changes, std::move(completion));
+        return;
+    }
+    // One spring with a 0.3 second duration and no bounce; every view animates inside it.
+    View::animateSpring(0.3, 0, 0, 0, {}, changes, std::move(completion));
+}
+
+void CollectionView::unrollRows(UpdateAnimationContext &context) {
+    const auto &update = *currentUpdate_;
+    std::map<std::shared_ptr<CollectionReusableView>, std::vector<detail::collectionView::ViewAnimation *>>
+        groups;
+    for (auto &animation : context.animations) {
+        const auto &attributes = *animation.view->layoutAttributes();
+        if (!(animation.insertedByUpdate || animation.deleteAfterAnimation) ||
+            (animation.category != CollectionElementCategory::Cell &&
+             !layout_->supplementaryElementKindFollowsItems(attributes.representedElementKind()))) {
+            continue;
+        }
+        // The row above the first of those that come or go with it.
+        auto path = attributes.indexPath();
+        std::optional<IndexPath> above;
+        while (path.item > 0 && !above) {
+            --path.item;
+            above = animation.insertedByUpdate
+                        ? (update.initialIndexPathForFinalIndexPath(path) ? std::optional(path) : std::nullopt)
+                        : update.finalIndexPathForInitialIndexPath(path);
+        }
+        if (const auto view = above ? subviewManager_->visibleViews().view(
+                                          CollectionElementCategory::Cell, {}, *above
+                                      )
+                                    : nullptr) {
+            groups[view].push_back(&animation);
+        }
+    }
+    View::performWithoutAnimation([&] {
+        for (const auto &[above, animations] : groups) {
+            const bool inserts = animations.front()->insertedByUpdate;
+            const auto found = std::ranges::find_if(unrollings_, [&](const auto &unrolling) {
+                return unrolling->above.lock() == above;
+            });
+            auto unrolling = found == unrollings_.end() ? std::make_shared<Unrolling>() : *found;
+            if (found == unrollings_.end()) {
+                unrolling->above = above;
+                unrolling->clip = std::make_shared<View>();
+                unrolling->clip->setClipsToBounds(true);
+                unrolling->rows = std::make_shared<View>();
+                unrolling->clip->addSubview(unrolling->rows);
+                const auto parent = above->superview();
+                const auto siblings = parent->subviews();
+                parent->insertSubview(
+                    unrolling->clip,
+                    static_cast<size_t>(std::ranges::find(siblings, above) - siblings.begin())
+                );
+                unrollings_.push_back(unrolling);
+            } else if (inserts) {
+                // The rows that were leaving come back as new ones.
+                for (const auto &row : unrolling->rows->subviews()) {
+                    row->setHidden(true);
+                }
+            }
+            unrolling->top = maxY(above->layoutAttributes()->frame());
+            double bottom = unrolling->top;
+            for (auto *animation : animations) {
+                if (inserts) {
+                    animation->view->setLayoutAttributes(animation->finalAttributes, false);
+                } else {
+                    animation->finalAttributes = animation->view->layoutAttributes();
+                }
+                bottom = std::max(bottom, maxY(animation->finalAttributes->frame()));
+                if (inserts || animation->view->superview() == above->superview()) {
+                    unrolling->rows->addSubview(animation->view);
+                }
+            }
+            unrolling->height = std::max(unrolling->height, bottom - unrolling->top);
+            unrolling->shown = !inserts;
+            unrolling->lay(bounds().size.width);
+            unrolling->shown = inserts;
+            ++unrolling->animationCount;
+            context.unrollings.push_back(unrolling);
+        }
+    });
 }
 
 void CollectionView::updateAnimationDidStop(
@@ -1204,6 +1295,22 @@ void CollectionView::updateAnimationDidStop(
             );
             reuseView(view, true);
         }
+    }
+    for (const auto &unrolling : context->unrollings) {
+        if (--unrolling->animationCount > 0) {
+            continue;
+        }
+        std::erase(unrollings_, unrolling);
+        const auto parent = unrolling->clip->superview();
+        for (const auto &row : unrolling->rows->subviews()) {
+            const auto reusable = std::dynamic_pointer_cast<CollectionReusableView>(row);
+            if (reusable && parent.get() == this) {
+                addControlledSubview(reusable, *reusable->layoutAttributes(), true);
+            } else {
+                parent->addSubview(row);
+            }
+        }
+        unrolling->clip->removeFromSuperview();
     }
     setContentSizeFromLayout(collectionViewData_->collectionViewContentRect().size);
     if (context->completion) {

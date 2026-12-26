@@ -608,6 +608,12 @@ class CollectionView : public ScrollView {
         return swipeActions_;
     }
 
+    // Moves the rows of the list as an update does.
+    void animateRows(const std::function<void()> &changes, std::function<void(bool)> completion = {});
+
+    // Whether the rows an update inserts or deletes slide from beneath the one above them, as in an outline.
+    bool unrollsRows_ = false;
+
     public:
     // Passes the attribute to the visible views, mirrors the collection view and its background view again
     // and reloads.
@@ -671,6 +677,7 @@ class CollectionView : public ScrollView {
     struct InteractiveMovement;
     struct DragAndDrop;
     struct UpdateAnimationContext;
+    struct Unrolling;
 
     // MARK: Registrations (CollectionView.cpp)
 
@@ -762,8 +769,10 @@ class CollectionView : public ScrollView {
         bool forced
     );
 
-    // The collection view, or the scroll view of the orthogonal section the element scrolls with.
-    std::shared_ptr<View> controlledSubviewParent(const CollectionViewLayoutAttributes &attributes);
+    // The collection view, the scroll view of the orthogonal section the element scrolls with, or what
+    // unrolls the view.
+    std::shared_ptr<View>
+    controlledSubviewParent(const CollectionReusableView &view, const CollectionViewLayoutAttributes &attributes);
 
     // Creates, configures or removes the scroll views of orthogonal sections for the layout.
     void updateOrthogonalScrollViews();
@@ -830,6 +839,9 @@ class CollectionView : public ScrollView {
     bool reviseNewContentOffsetForUpdate();
 
     void buildViewAnimations(UpdateAnimationContext &context, ipr::Rect visibleBounds);
+
+    // Gathers the rows an update inserts or deletes, so that they slide from beneath the one above them.
+    void unrollRows(UpdateAnimationContext &context);
 
     void updateAnimationDidStop(const std::shared_ptr<UpdateAnimationContext> &context, bool finished);
 
@@ -959,6 +971,7 @@ class CollectionView : public ScrollView {
     size_t updateCount_ = 0;
     size_t updateAnimationCount_ = 0;
     std::vector<std::weak_ptr<UpdateAnimationContext>> updateAnimations_;
+    std::vector<std::shared_ptr<Unrolling>> unrollings_;
     bool updating_ = false;
     bool ignoreBatchUpdatesAndFallBackToReloadData_ = false;
     std::vector<CollectionViewUpdateItem> insertItems_;

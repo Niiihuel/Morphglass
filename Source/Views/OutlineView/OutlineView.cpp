@@ -78,7 +78,7 @@ class OutlineView::Content final : public CollectionViewDelegate {
         if (const auto shown = cell(index)) {
             const auto turn = [&] { shown->setExpanded(expanded); };
             if (animated) {
-                View::animateSpring(0.3, 0, 0, 0, {}, turn);
+                owner_.animateRows(turn);
             } else {
                 turn();
             }
@@ -168,6 +168,13 @@ class OutlineView::Content final : public CollectionViewDelegate {
         }
         if (!shown.children.empty()) {
             accessories.push_back(CellAccessory::outlineDisclosure([this, path] { toggle(path); }));
+        } else if (
+            owner_.traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac &&
+            std::ranges::any_of(paths_, [](const auto &other) { return other.size() > 1; })
+        ) {
+            // Its content is as far as that of those with an arrow.
+            accessories.push_back(CellAccessory::outlineDisclosure());
+            accessories.back().tintColor = Color::clear();
         }
         cell.setAccessories(std::move(accessories));
     }
@@ -187,6 +194,7 @@ std::shared_ptr<OutlineView> OutlineView::create(
     CollectionLayoutListConfiguration configuration(appearance);
     configuration.backgroundColor = std::move(backgroundColor);
     auto view = std::make_shared<OutlineView>(CollectionViewCompositionalLayout::list(configuration));
+    view->unrollsRows_ = true;
     view->outline_ = std::make_shared<Content>(*view);
     view->outline_->install(view);
     view->setDelegate(view->outline_);
@@ -195,6 +203,13 @@ std::shared_ptr<OutlineView> OutlineView::create(
 }
 
 OutlineView::~OutlineView() = default;
+
+void OutlineView::traitCollectionDidChange(const TraitCollection &previous) {
+    CollectionView::traitCollectionDidChange(previous);
+    if (outline_ && previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom) {
+        reloadData();
+    }
+}
 
 void OutlineView::setNodes(std::vector<OutlineNode> nodes) {
     outline_->setNodes(std::move(nodes));

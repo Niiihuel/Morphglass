@@ -90,6 +90,9 @@ class CollectionViewListCell : public CollectionViewCell {
 
     void rebuildAccessories();
 
+    // Decides the side of each.
+    void placeAccessories();
+
     // Whether the cell lays out right to left: its effective layout direction.
     bool reversesLayout() const;
 

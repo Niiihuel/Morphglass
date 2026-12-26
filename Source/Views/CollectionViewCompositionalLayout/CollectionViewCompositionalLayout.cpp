@@ -748,13 +748,19 @@ bool CollectionViewCompositionalLayout::constrainsHeightForSelfSizing(
 bool CollectionViewCompositionalLayout::supplementaryElementKindFollowsItems(
     const std::string &elementKind
 ) const {
-    // Item supplementary items are indexed like the items they are attached to.
+    // Item supplementary items and decorations are indexed like the items they are attached to.
     if (!solver_) {
         return false;
     }
     for (size_t section = 0; section < solver_->numberOfSections(); ++section) {
-        const auto &kinds = solver_->sectionSolution(section).itemSupplementaryKinds();
-        if (std::find(kinds.begin(), kinds.end(), elementKind) != kinds.end()) {
+        const auto &solution = solver_->sectionSolution(section);
+        if (std::ranges::find(solution.itemSupplementaryKinds(), elementKind) !=
+                solution.itemSupplementaryKinds().end() ||
+            std::ranges::find(
+                solution.section()->itemDecorations(),
+                elementKind,
+                &CollectionLayoutItemDecoration::elementKind
+            ) != solution.section()->itemDecorations().end()) {
             return true;
         }
     }

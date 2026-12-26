@@ -57,11 +57,53 @@ void expandsNodes() {
     }
     require(threw, "There is no such node");
 }
+
+// Children stay whole and next to what is below them, and do not show above their parent.
+void unrollsRows() {
+    ComponentScene f;
+    const auto outline = OutlineView::create({
+        {.title = "Documents", .children = {{.title = "Letters"}, {.title = "Notes"}}},
+        {.title = "Trash"},
+    });
+    outline->setFrame({0, 0, 400, 800});
+    f.root->view()->addSubview(outline);
+    f.advance(0.1);
+    const auto parent = outline->cellForNode({0});
+    const auto trash = outline->cellForNode({1});
+    const double row = parent->bounds().size.height;
+    const double closed = f.centerOf(trash).y;
+    const auto check = [&](const char *when) {
+        const auto notes = outline->cellForNode({0, 1});
+        require(notes && notes->alpha() == 1, when);
+        require(near(f.centerOf(notes).y, f.centerOf(trash).y - row, 0.01), when);
+        require(notes->superview() != outline, "What is still beneath the parent is cut");
+    };
+    outline->setExpanded({0}, true, true);
+    f.advance(0.05);
+    require(f.centerOf(trash).y > closed + 5, "It opens");
+    check("Opening");
+    // Closed and opened again before it ends.
+    outline->setExpanded({0}, false, true);
+    f.advance(0.05);
+    outline->setExpanded({0}, true, true);
+    check("Opening again");
+    f.advance(0.05);
+    check("Still opening");
+    f.advance(1);
+    require(near(f.centerOf(trash).y, closed + 2 * row, 0.01), "Open");
+    const auto children = outline->subviews();
+    require(outline->cellForNode({0, 1})->superview() == outline, "The rows go back to the list");
+    outline->setExpanded({0}, false, true);
+    f.advance(1);
+    require(near(f.centerOf(trash).y, closed, 0.01), "Closed");
+    require(outline->subviews().size() <= children.size(), "And nothing else stays");
+}
 } // namespace
 
 int main() {
     try {
         expandsNodes();
+        unrollsRows();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

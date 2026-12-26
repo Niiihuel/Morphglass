@@ -26,6 +26,7 @@ struct ViewAnimation {
     CollectionElementCategory category = CollectionElementCategory::Cell;
     std::shared_ptr<CollectionViewLayoutAttributes> finalAttributes;
     bool deleteAfterAnimation = false;
+    bool insertedByUpdate = false;
     bool updateZIndexAfterAnimation = false;
 };
 
@@ -45,6 +46,28 @@ struct CollectionView::UpdateAnimationContext {
     UpdateCompletion completion;
     // Views visible before the update that no animation covers.
     std::vector<std::shared_ptr<CollectionReusableView>> previouslyVisibleViews;
+    std::vector<std::shared_ptr<Unrolling>> unrollings;
+};
+
+// Rows on their way out from beneath the row above them, or back. They move together, so that they stay next
+// to the rows below them however often the animation is interrupted.
+struct CollectionView::Unrolling {
+    std::weak_ptr<CollectionReusableView> above;
+    // Shows only what is below that row.
+    std::shared_ptr<View> clip;
+    // In the coordinates of the collection view, as the clip.
+    std::shared_ptr<View> rows;
+    double top = 0;
+    double height = 0;
+    bool shown = false;
+    size_t animationCount = 0;
+
+    void lay(double width) const {
+        clip->setBounds({0, top, width, height});
+        clip->setCenter({width / 2, top + height / 2});
+        rows->setBounds({0, top, width, height});
+        rows->setCenter({width / 2, top + height / 2 - (shown ? 0 : height)});
+    }
 };
 
 namespace detail::collectionView {

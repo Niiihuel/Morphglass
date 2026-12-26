@@ -104,7 +104,18 @@ void CollectionViewListCell::rebuildAccessories() {
         view->setExpanded(expanded_);
         const bool displayed = accessory.isDisplayed(editing_);
         view->setAlpha(displayed ? 1 : 0);
-        slots_.push_back({view, accessory.placement == CellAccessoryPlacement::Leading, displayed});
+        slots_.push_back({view, false, displayed});
+    }
+    placeAccessories();
+}
+
+void CollectionViewListCell::placeAccessories() {
+    // The Mac has the arrow of an outline before its content.
+    const bool mac = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+    for (auto &slot : slots_) {
+        const auto &accessory = slot.view->accessory();
+        slot.leading = accessory.placement == CellAccessoryPlacement::Leading ||
+                       (mac && accessory.kind() == CellAccessory::Kind::OutlineDisclosure);
     }
     setNeedsLayout();
 }
@@ -156,6 +167,9 @@ void CollectionViewListCell::traitCollectionDidChange(const TraitCollection &pre
     CollectionViewCell::traitCollectionDidChange(previous);
     if (list_ && previous.layoutDirection != traitCollection().layoutDirection) {
         applyListLayoutMargins();
+    }
+    if (previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom) {
+        placeAccessories();
     }
 }
 
@@ -295,8 +309,10 @@ void CollectionViewListCell::layoutSubviews() {
             ));
             continue;
         }
+        // The arrow of an outline goes with the content.
+        const double inset = slot.view->accessory().kind() == CellAccessory::Kind::OutlineDisclosure ? indentation : 0;
         slot.view->setFrame(mirrored(
-            {pixel(leadingEdge + (width - fitting.width) / 2),
+            {pixel(leadingEdge + inset + (width - fitting.width) / 2),
              pixel((size.height - fitting.height) / 2),
              fitting.width,
              fitting.height}

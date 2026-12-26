@@ -66,6 +66,9 @@ class OutlineView : public CollectionView {
     // The cell of a node, while it is displayed.
     std::shared_ptr<CollectionViewListCell> cellForNode(const Path &path) const;
 
+    protected:
+    void traitCollectionDidChange(const TraitCollection &previous) override;
+
     private:
     class Content;
 
