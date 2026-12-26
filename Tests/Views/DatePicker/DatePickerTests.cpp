@@ -5,7 +5,9 @@
 
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Views/DatePicker/DatePicker.h"
+#include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/PickerView/PickerView.h"
+#include <functional>
 #include <iostream>
 
 using namespace uiui;
@@ -86,6 +88,29 @@ void choosesATime() {
     require(stage.title(1) == "30", "Fewer minutes");
 }
 
+// No text of a wheel is cut.
+void showsWholeTitles() {
+    const std::function<void(const View &)> check = [&](const View &view) {
+        if (const auto label = dynamic_cast<const Label *>(&view); label && !label->text().empty()) {
+            require(
+                label->sizeThatFits({1000, 100}).width <= label->bounds().size.width + 0.01,
+                "\"" + label->text() + "\" is cut"
+            );
+        }
+        for (const auto &child : view.subviews()) {
+            check(*child);
+        }
+    };
+    for (const auto mode : {DatePickerMode::Date, DatePickerMode::Time, DatePickerMode::DateAndTime}) {
+        Stage stage(mode);
+        for (int step = 0; step < 12; ++step) {
+            stage.picker->setDate(christmas + std::chrono::days(31 * step) + 65min * step);
+            stage.advance(0.1);
+            check(*stage.picker);
+        }
+    }
+}
+
 void staysInRange() {
     Stage stage(DatePickerMode::DateAndTime);
     stage.picker->setMinimumDate(christmas - 1h);
@@ -148,6 +173,7 @@ int main() {
     try {
         choosesADate();
         choosesATime();
+        showsWholeTitles();
         staysInRange();
         countsDown();
         showsACalendar();

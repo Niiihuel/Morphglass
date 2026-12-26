@@ -116,15 +116,14 @@ class Wheels final : public Element, public PickerViewDataSource, public PickerV
         switch (columns_[static_cast<size_t>(component)]) {
             case Column::Month:
                 return 134;
-            case Column::MonthDay:
-                return 50;
             case Column::Year:
                 return 74;
             case Column::Day:
                 return 144;
+            case Column::MonthDay:
             case Column::Hour:
             case Column::Minute:
-                return 44;
+                return 50;
             case Column::Period:
                 return 54;
             case Column::CountDownHours:
