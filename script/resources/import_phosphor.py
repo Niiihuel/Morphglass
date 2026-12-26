@@ -162,6 +162,12 @@ BOLD = [
     *stroke([(76, 124), *arc(144, 163, 39, 270, 450), (76, 202)], 1.4),
 ]
 
+# An open box, with a dip at its front.
+TRAY = [
+    *stroke([(26, 134), *arc(80, 80, 18, 218, 270), *arc(176, 80, 18, 270, 322), (230, 134),
+             *arc(208, 184, 22, 0, 90), *arc(48, 184, 22, 90, 180), (26, 134)]),
+    *stroke([(26, 134), (96, 134), *arc(128, 138, 30, 175, 5), (160, 134), (230, 134)]),
+]
 # A roof that reaches beyond its walls, and an open door.
 HOUSE = [
     ((26, 122), (128, 32), (230, 122)),
@@ -277,7 +283,7 @@ SYMBOLS = {
     "character.cursor.ibeam": (TYPING, False, 1),
     "square.stack": ("stack", False, 1),
     "calendar": ("calendar-blank", False, 1),
-    "tray": ("tray", False, 1),
+    "tray": (TRAY, False, 1.08),
     "xmark": (XMARK, False, 1),
     "mic.fill": ("microphone", True, 0.92),
     "star.fill": ("star", True, 1),

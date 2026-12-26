@@ -134,6 +134,26 @@ extension Driver {
         await snap("color-grid")
     }
 
+    // What is behind a search bar, and how wide its scopes are.
+    func searchStyles() async {
+        let page = await page(.systemTeal)
+        for (index, style) in [UISearchBar.Style.default, .prominent, .minimal].enumerated() {
+            let bar = UISearchBar(frame: CGRect(x: 0, y: 80 + 70 * CGFloat(index), width: page.view.bounds.width, height: 56))
+            bar.searchBarStyle = style
+            bar.placeholder = "Search"
+            page.view.addSubview(bar)
+        }
+        for (index, width) in [CGFloat(320), 402, 500, 600, 700, 834].enumerated() where width <= page.view.bounds.width {
+            let bar = UISearchBar(frame: CGRect(x: 0, y: 290 + 120 * CGFloat(index), width: width, height: 100))
+            bar.showsCancelButton = true
+            bar.scopeButtonTitles = index % 2 == 0 ? ["All", "Songs", "Albums"] : ["All", "Songs", "Albums", "Artists", "Playlists"]
+            bar.showsScopeBar = true
+            page.view.addSubview(bar)
+        }
+        await pause(0.4)
+        await snap("search-styles")
+    }
+
     // Where the panel of a compact picker goes, by its place and by where it is touched.
     func compactPlaces() async {
         let cases: [(String, UIDatePicker.Mode, CGFloat, CGFloat, CGFloat)] = [
