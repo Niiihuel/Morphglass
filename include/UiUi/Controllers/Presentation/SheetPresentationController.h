@@ -177,6 +177,10 @@ class SheetPresentationController : public PresentationController {
 
     void dismissalTransitionDidEnd(bool completed) override;
 
+    void changePreferredContentSize(const std::function<void()> &change) override {
+        animateChanges(change);
+    }
+
     void containerViewWillLayoutSubviews() override;
 
     std::shared_ptr<AnimatedTransitioning> preferredAnimationController(bool presenting) override;

@@ -8,6 +8,8 @@
 #include "UiUi/Controllers/TipPopoverController/TipPopoverController.h"
 #include "UiUi/Images/Image.h"
 #include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/ImageView/ImageView.h"
+#include "UiUi/Views/StackView/StackView.h"
 #include "UiUi/Views/TipView/TipView.h"
 
 using namespace uiui;
@@ -41,6 +43,21 @@ void present(const std::shared_ptr<View> &source) {
 std::vector<GallerySection> tipsDemoSections() {
     auto view = TipView::create(albumTip());
     view->setShowsBackground(false);
+    auto pointing = TipView::create(
+        Tip::create("photo", {.title = "Add a Photo", .message = "It is the picture of the album."})
+    );
+    pointing->setArrowEdge(ScreenEdge::Bottom);
+    auto camera = std::make_shared<ImageView>(
+        Image::systemNamed("camera", ImageSymbolConfiguration::withPointSize(24))
+    );
+    camera->setContentGravity(ipr::ContentGravity::ResizeAspect);
+    camera->setTintColor(Color::systemBlue());
+    auto pointed = StackView::create({pointing, camera});
+    pointed->setAxis(Axis::Vertical);
+    pointed->setSpacing(4);
+    pointed->setBackgroundColor(Color::systemBackground());
+    pointed->setLayoutMargins({20, 20, 20, 20});
+    pointed->setLayoutMarginsRelativeArrangement(true);
     // This one waits for its rule.
     auto taps = std::make_shared<int>(0);
     const auto waiting = Tip::create(
@@ -59,6 +76,7 @@ std::vector<GallerySection> tipsDemoSections() {
     );
     return {
         {"Inline", {GalleryRow::sample(view)}, "It takes no room once it is closed."},
+        {"With an Arrow", {GalleryRow::card(pointed, 190)}, "It points at what it is about."},
         {"Popover", {GalleryRow::value("Favorite", star)}, ""},
         {"Rule",
          {GalleryRow::action(

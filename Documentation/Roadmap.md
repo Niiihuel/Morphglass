@@ -102,9 +102,9 @@ Left to do:
 
 `TextView` shares `TextEditor`, text selection, clipboard commands and the secondary-click menu with `TextField`. Its plain text uses a single Typeset layout for drawing through IPR, hit testing, line movement and visible selection bands. `SearchBar` combines the field with a cancel button and optional scope control.
 
-`StackView` uses fitting sizes and five distributions. It responds to changes to arranged views and their visibility. `Toolbar` observes bar items and uses the existing glass effect and menu presentation. `TabBarController` keeps its children alive and forwards appearance to the selected one. `TabBar` now supports badges and title-only items. Buttons support both primary and secondary menus and automatic selection.
+`StackView` uses fitting sizes and five distributions. It responds to changes to arranged views and their visibility. `Toolbar` observes bar items and uses the existing glass effect and menu presentation. `TabBarController` keeps its children alive and forwards appearance to the selected one. Its row is as wide as the bar and the search button together, the accessory included, and grows for the search field. `TabBar` now supports badges and title-only items. Buttons support both primary and secondary menus and automatic selection.
 
-Alerts accept text fields. Their text is at the leading side, and with the Mac's idiom, which the Linux host has from 700 points wide, they are 260 points wide with stacked actions, the default one first; these sizes were taken from the pictures of Apple's guidelines. A Mac's field shows the focus ring while it is edited. Action sheets use the alert controller with vertically arranged actions. Set the modal presentation style to `Popover` and supply a source view for an anchored sheet. Tapping outside triggers its cancel action. Regular popovers take a preferred size, a source rectangle and allowed arrow directions. The Linux gallery exercises these components. Other platforms still need a new build and interaction pass.
+Alerts accept text fields. Their text is at the leading side, and with the Mac's idiom, which the Linux host has from 700 points wide, they are 260 points wide with stacked actions, the default one first; these sizes were taken from the pictures of Apple's guidelines. A Mac's field shows the focus ring while it is edited. Action sheets use the alert controller with vertically arranged actions. Set the modal presentation style to `Popover` and supply a source view for an anchored sheet. Tapping outside triggers its cancel action. Regular popovers take a preferred size, a source rectangle and allowed arrow directions; their arrow is part of their glass, and with no direction allowed they have none and are centered on the source. The Linux gallery exercises these components. Other platforms still need a new build and interaction pass.
 
 ### Components (stage 7)
 
@@ -115,7 +115,7 @@ Every component has an implementation, a public header, tests and a page of the 
 | `RefreshControl`, `PageViewController`, `ContentUnavailable`, `StackView`, `Toolbar` | No |
 | `CalendarView`, `DatePicker` | Paging, titles and wheels |
 | `TableView`: sections, index, editing, moving, swiping, animated updates, diffable data source | Moving and swiping |
-| Popovers | Opening and closing |
+| Popovers with an arrow, which go to a new preferred size as sheets do: animated | Opening, closing and the arrow's length |
 | `SearchBar`, `SearchController` with tokens, scopes and suggestions | No |
 | `TabBarController`: accessory, minimizing on scroll, search tab, groups and sidebar | No |
 | `ColorPickerViewController`, `ColorWell`, glass buttons, `Gauge`, `DisclosureGroup`, `GroupBox`, `ControlGroup`, `Link`, `PasteControl` | No |
@@ -130,7 +130,8 @@ Every component has an implementation, a public header, tests and a page of the 
 | `MatchedGeometry`: views in different places that are the same thing, and go from one to the other | No |
 | `SplitView`: panes with dividers that drag, side by side or one above the other | No |
 | `Table` columns that change width by dragging their edges, or fit their text with two taps | No |
-| `Tip`, `TipView`, `TipPopoverController`: advice that shows until it is of no use | No |
+| `Tip`, `TipView`, `TipPopoverController`: advice that shows until it is of no use, with an arrow at what it is about | From Apple's pictures |
+| Glass that comes out of its neighbor, materializes or is one piece with others (`GlassEffectTransition`, `setGlassUnionIdentifier`) | No |
 | Lists that measure a cell again when its content changes (`selfSizingInvalidation`) | No |
 | `Switch` as a checkbox: title, mixed state | No |
 | `ScrollView` zooming: pinch, `zoomToRect`, limits that give way, as measured on iOS 26.2 | No |

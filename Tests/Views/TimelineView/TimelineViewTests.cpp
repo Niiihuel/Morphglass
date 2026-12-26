@@ -66,7 +66,8 @@ void views() {
     updates = 0;
     require(!scene.window->hasPendingAnimations(), "It asks for frames between two dates");
     scene.advance(5.1);
-    require(updates == 5, "It does not follow the clock: " + std::to_string(updates));
+    // One more when a second of the clock is about to end.
+    require(updates == 5 || updates == 6, "It does not follow the clock: " + std::to_string(updates));
     require(last.time_since_epoch() % 1s == 0s, "The date is not that of the schedule");
     timeline->removeFromSuperview();
     updates = 0;

@@ -257,6 +257,7 @@ class ViewController : public Responder {
         return preferredContentSize_;
     }
 
+    // What presents it goes to the new size, with an animation in a popover and a sheet.
     virtual void setPreferredContentSize(ipr::Size size);
 
     // Whether a drag or a tap outside is prevented from dismissing this controller.
@@ -357,6 +358,10 @@ class ViewController : public Responder {
     friend class detail::ZoomTransitionAnimator;
 
     void updateHierarchyAppearance(bool visible);
+
+    // Makes a change that may alter the preferred content size, along with what presents this controller or
+    // the one it is in.
+    void changePreferredContentSize(const std::function<void()> &change);
 
     // The transition the controller prefers, or null without a source.
     std::shared_ptr<AnimatedTransitioning> preferredAnimator(bool opens);

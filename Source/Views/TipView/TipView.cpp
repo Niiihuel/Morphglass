@@ -5,10 +5,12 @@
 
 #include "UiUi/Views/TipView/TipView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Controllers/Presentation/Internal/PopoverArrow.h"
 #include "UiUi/Application/Window.h"
 #include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/ImageView/ImageView.h"
 #include "UiUi/Views/Label/Label.h"
+#include "UiUi/Views/ShapeView/ShapeView.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -16,13 +18,60 @@
 namespace uiui {
 namespace {
 constexpr double unlimited = 1e9;
-constexpr double padding = 16;
+// Measured in Apple's picture of a tip.
+constexpr double margin = 22;
+constexpr double topMargin = 18;
+constexpr double closeSize = 26;
+constexpr double closeMargin = 14;
 constexpr double spacing = 12;
 constexpr double textSpacing = 3;
 constexpr double cornerRadius = 26;
 constexpr double imageSize = 28;
-constexpr double closeSize = 28;
 constexpr double rowHeight = 44;
+
+// A rounded box with an arrow at the middle of an edge.
+Shape balloon(ScreenEdge edge) {
+    return Shape::custom(
+        "balloon " + std::to_string(static_cast<int>(edge)),
+        [edge](ipr::Rect rect, const std::vector<double> &) {
+            constexpr double length = detail::popover::arrowLength;
+            const bool vertical = edge == ScreenEdge::Top || edge == ScreenEdge::Bottom;
+            const bool before = edge == ScreenEdge::Top || edge == ScreenEdge::Left;
+            auto &size = vertical ? rect.size.height : rect.size.width;
+            auto &origin = vertical ? rect.origin.y : rect.origin.x;
+            size = std::max(0.0, size - length);
+            origin += before ? length : 0;
+            const auto box = Shape::roundedRectangle(cornerRadius).path(rect);
+            auto arrow = detail::popover::arrowPath();
+            const double x = rect.origin.x + rect.size.width / 2;
+            const double y = rect.origin.y + rect.size.height / 2;
+            switch (edge) {
+                case ScreenEdge::Top:
+                    arrow.applyTransform(1, 0, 0, 1, x, rect.origin.y);
+                    break;
+                case ScreenEdge::Left:
+                    arrow.applyTransform(0, 1, 1, 0, rect.origin.x, y);
+                    break;
+                case ScreenEdge::Right:
+                    arrow.applyTransform(0, 1, -1, 0, rect.origin.x + rect.size.width, y);
+                    break;
+                default:
+                    arrow.applyTransform(1, 0, 0, -1, x, rect.origin.y + rect.size.height);
+                    break;
+            }
+            ipr::PathError error;
+            return box
+                .booleanWithPath(
+                    &arrow,
+                    ipr::path::BooleanOperation::Union,
+                    ipr::path::FillRule::NonZero,
+                    ipr::Path::defaultTolerance,
+                    &error
+                )
+                .value_or(box);
+        }
+    );
+}
 } // namespace
 
 std::shared_ptr<TipView> TipView::create(std::shared_ptr<Tip> tip) {
@@ -44,6 +93,9 @@ void TipView::install(std::shared_ptr<Tip> tip) {
     tip_ = std::move(tip);
     setClipsToBounds(true);
     layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    balloon_ = ShapeView::create(balloon(ScreenEdge::Bottom), Color::secondarySystemBackground());
+    balloon_->setUserInteractionEnabled(false);
+    addSubview(balloon_);
     const auto &content = tip_->content();
     image_ = std::make_shared<ImageView>();
     image_->setContentGravity(ipr::ContentGravity::ResizeAspect);
@@ -61,9 +113,11 @@ void TipView::install(std::shared_ptr<Tip> tip) {
     addSubview(message_);
     close_ = std::make_shared<Button>();
     close_->setImage(
-        Image::systemNamed("xmark", ImageSymbolConfiguration::withPointSize(13, ImageSymbolWeight::Semibold))
-            ->withTintColor(Color::tertiaryLabel())
+        Image::systemNamed("xmark", ImageSymbolConfiguration::withPointSize(12, ImageSymbolWeight::Bold))
+            ->withTintColor(Color::secondaryLabel())
     );
+    close_->setBackgroundColor(Color::secondarySystemFill());
+    close_->layer()->setCornerRadius(closeSize / 2);
     close_->addAction(
         [this](const std::shared_ptr<Control> &) { tip_->invalidate(Tip::InvalidationReason::Closed); },
         ControlEvent::TouchUpInside
@@ -88,7 +142,7 @@ void TipView::install(std::shared_ptr<Tip> tip) {
         addSubview(row.button);
         rows_.push_back(std::move(row));
     }
-    setShowsBackground(true);
+    updateBackground();
     updateImage();
     setHidden(!isShown());
     handler_ = tip_->addStatusHandler([this](Tip &) { statusDidChange(); });
@@ -99,8 +153,33 @@ bool TipView::isShown() const {
 }
 
 void TipView::setShowsBackground(bool shows) {
-    setBackgroundColor(shows ? Color::secondarySystemBackground() : Color::clear());
-    layer()->setCornerRadius(shows ? cornerRadius : 0);
+    showsBackground_ = shows;
+    updateBackground();
+}
+
+void TipView::setArrowEdge(ScreenEdge edge) {
+    arrowEdge_ = edge;
+    updateBackground();
+}
+
+void TipView::updateBackground() {
+    const bool arrow = showsBackground_ && arrowEdge_ != ScreenEdge::None;
+    const bool box = showsBackground_ && !arrow;
+    setBackgroundColor(box ? Color::secondarySystemBackground() : Color::clear());
+    layer()->setCornerRadius(box ? cornerRadius : 0);
+    balloon_->setHidden(!arrow);
+    if (arrow) {
+        balloon_->setShape(balloon(arrowEdge_));
+    }
+    invalidateIntrinsicContentSize();
+    setNeedsLayout();
+}
+
+EdgeInsets TipView::arrowInsets() const {
+    const auto at = [this](ScreenEdge edge) {
+        return showsBackground_ && arrowEdge_ == edge ? detail::popover::arrowLength : 0.0;
+    };
+    return {at(ScreenEdge::Top), at(ScreenEdge::Left), at(ScreenEdge::Bottom), at(ScreenEdge::Right)};
 }
 
 void TipView::updateImage() {
@@ -168,38 +247,42 @@ void TipView::statusDidChange() {
 double TipView::arrange(double width, bool places) const {
     const bool reversed =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    const auto arrow = arrowInsets();
+    width = std::max(0.0, width - arrow.left - arrow.right);
     const auto place = [&](View &view, ipr::Rect frame) {
         if (reversed) {
             frame.origin.x = width - frame.origin.x - frame.size.width;
         }
+        frame.origin.x += arrow.left;
+        frame.origin.y += arrow.top;
         view.setFrame(frame);
     };
-    const double left = padding + (tip_->content().image ? imageSize + spacing : 0);
-    const double text = std::max(1.0, width - left - closeSize - padding);
+    const double left = margin + (tip_->content().image ? imageSize + spacing : 0);
+    const double text = std::max(1.0, width - left - closeSize - closeMargin);
     const double title = std::ceil(title_->sizeThatFits({text, unlimited}).height);
     const double message = message_->text().empty()
                                ? 0
                                : std::ceil(message_->sizeThatFits({text, unlimited}).height) + textSpacing;
-    double y = padding + std::max(title + message, tip_->content().image ? imageSize : 0) + padding;
+    double y = topMargin + std::max(title + message, tip_->content().image ? imageSize : 0) + margin;
     if (places) {
-        place(*image_, {padding, padding, imageSize, imageSize});
+        place(*image_, {margin, topMargin, imageSize, imageSize});
         // A title alone is beside the middle of its image.
         const double top = message == 0 && tip_->content().image
-                               ? padding + std::max(0.0, (imageSize - title) / 2)
-                               : padding;
+                               ? topMargin + std::max(0.0, (imageSize - title) / 2)
+                               : topMargin;
         place(*title_, {left, top, text, title});
         place(*message_, {left, top + title + textSpacing, text, std::max(0.0, message - textSpacing)});
-        place(*close_, {width - closeSize - 10, 10, closeSize, closeSize});
+        place(*close_, {width - closeSize - closeMargin, closeMargin, closeSize, closeSize});
     }
     for (const auto &row : rows_) {
         if (places) {
             const double hair = 1 / std::max(1.0, traitCollection().displayScale);
-            place(*row.line, {left, y - 1, std::max(0.0, width - left - padding), hair});
-            place(*row.button, {left, y, std::max(0.0, width - left - padding), rowHeight});
+            place(*row.line, {left, y - 1, std::max(0.0, width - left - margin), hair});
+            place(*row.button, {left, y, std::max(0.0, width - left - margin), rowHeight});
         }
         y += rowHeight;
     }
-    return y;
+    return y + arrow.top + arrow.bottom;
 }
 
 ipr::Size TipView::sizeThatFits(ipr::Size size) const {
@@ -211,5 +294,6 @@ void TipView::layoutSubviews() {
     View::layoutSubviews();
     // Its content stays as it is while the box closes over it.
     arrange(detail::ViewAnimationState::finalBounds(*this).size.width, true);
+    balloon_->setFrame({0, 0, bounds().size.width, bounds().size.height});
 }
 } // namespace uiui

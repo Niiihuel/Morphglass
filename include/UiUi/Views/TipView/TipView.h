@@ -12,6 +12,7 @@ namespace uiui {
 class Button;
 class ImageView;
 class Label;
+class ShapeView;
 
 // A tip among the content it is about. While the tip is not available it takes no room.
 class TipView : public View {
@@ -26,6 +27,13 @@ class TipView : public View {
 
     // Whether it lies on a rounded box of its own (true by default).
     void setShowsBackground(bool shows);
+
+    // The edge of that box with an arrow, which points at what the tip is about. None by default.
+    void setArrowEdge(ScreenEdge edge);
+
+    ScreenEdge arrowEdge() const {
+        return arrowEdge_;
+    }
 
     ipr::Size sizeThatFits(ipr::Size size) const override;
 
@@ -46,6 +54,11 @@ class TipView : public View {
 
     void updateImage();
 
+    void updateBackground();
+
+    // The room that the arrow takes.
+    EdgeInsets arrowInsets() const;
+
     void statusDidChange();
 
     bool isShown() const;
@@ -56,6 +69,10 @@ class TipView : public View {
     std::shared_ptr<Tip> tip_;
     uint64_t handler_ = 0;
     bool displayed_ = false;
+    bool showsBackground_ = true;
+    ScreenEdge arrowEdge_ = ScreenEdge::None;
+    // The box and its arrow.
+    std::shared_ptr<ShapeView> balloon_;
     std::shared_ptr<ImageView> image_;
     std::shared_ptr<Label> title_;
     std::shared_ptr<Label> message_;

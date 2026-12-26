@@ -229,8 +229,19 @@ void searchesFromItsOwnTab() {
         return ipr::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
     };
     const auto platter = frame(bar->itemPlatterView());
-    // The search is at the end of a row 420 points wide, or as wide as the margins leave.
-    const double row = std::min(420.0, stage.window->bounds().size.width - 42);
+    // Beside the bar, with nothing between them, and in the middle together.
+    const double row = platter.size.width + 8 + 62;
+    require(
+        near(platter.origin.x, (stage.window->bounds().size.width - row) / 2, 1),
+        "The row is not its contents"
+    );
+    const auto accessory = std::make_shared<View>();
+    stage.tabs->setBottomAccessory(std::make_shared<TabAccessory>(accessory));
+    stage.advance();
+    require(
+        near(frame(accessory).origin.x, platter.origin.x, 1) && near(accessory->bounds().size.width, row, 1),
+        "The accessory is wider than the bar and its search"
+    );
     stage.tap({platter.origin.x + row - 31, platter.origin.y + 31});
     stage.advance(1);
     require(stage.tabs->selectedTab() == tab, "Its button selects it");
@@ -251,6 +262,7 @@ void searchesFromItsOwnTab() {
     stage.advance(1);
     require(stage.tabs->selectedTab()->identifier() == "home", "The bar goes back to the tab before");
     require(!bar->isMinimized() && field->window() == nullptr, "And the search closes");
+    require(near(accessory->bounds().size.width, row, 1), "The row is itself again");
 }
 
 std::shared_ptr<Tab> tabNamed(const std::string &name) {

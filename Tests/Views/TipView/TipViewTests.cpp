@@ -56,6 +56,18 @@ void inLine() {
     require(tip->displayCount() == 1, "Showing it is not counted");
     f.tap({20 + 80, 100 + size.height - 22});
     require(learned == 1 && tip->status() == Tip::Status::Available, "Its action does not run");
+    // The arrow takes room beyond the box, at its edge.
+    view->setArrowEdge(ScreenEdge::Bottom);
+    require(near(view->sizeThatFits({360, 0}).height, size.height + 13), "The arrow takes none of the room");
+    view->setArrowEdge(ScreenEdge::Left);
+    require(view->sizeThatFits({360, 0}).height >= size.height, "The arrow does not narrow the text");
+    view->setArrowEdge(ScreenEdge::Top);
+    f.advance();
+    require(
+        near(f.centerOf(view->subviews().at(2)).y, 100 + 13 + 18 + 10.5, 2), "The arrow is over the text"
+    );
+    view->setArrowEdge(ScreenEdge::None);
+    f.advance();
     f.tap({20 + size.width - 24, 100 + 24});
     require(tip->status() == Tip::Status::Invalidated, "It is not closed");
     require(view->sizeThatFits({360, 0}).height == 0, "A closed tip takes room");

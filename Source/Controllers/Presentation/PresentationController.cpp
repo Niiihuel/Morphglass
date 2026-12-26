@@ -28,6 +28,13 @@ ipr::Rect PresentationController::frameOfPresentedViewInContainerView() const {
     return container_ ? container_->bounds() : ipr::Rect{};
 }
 
+void PresentationController::changePreferredContentSize(const std::function<void()> &change) {
+    change();
+    if (container_) {
+        container_->setNeedsLayout();
+    }
+}
+
 bool PresentationController::shouldRemovePresentersView() const {
     return style_ == PresentationStyle::FullScreen;
 }

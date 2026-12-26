@@ -7,6 +7,7 @@
 
 #include "UiUi/Controllers/Transition/TransitionTypes.h"
 #include "UiUi/Views/View/View.h"
+#include <functional>
 
 namespace uiui {
 class ViewController;
@@ -53,6 +54,10 @@ class PresentationController : public std::enable_shared_from_this<PresentationC
     virtual bool dismissForEscape() {
         return false;
     }
+
+    // Makes a change to what is presented that may alter its preferredContentSize, and goes to the new size.
+    // Popovers and sheets animate to it.
+    virtual void changePreferredContentSize(const std::function<void()> &change);
 
     virtual void containerViewWillLayoutSubviews() {}
 

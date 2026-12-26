@@ -239,6 +239,7 @@ class TabBarController : public ViewController, public TabBarDelegate {
     bool searching_ = false;
     // The accessory joins the row of a bar that a scroll minimized, and not that of a search.
     bool accessoryInline_ = false;
+    bool growsForSearch_ = false;
     TabBarControllerMode mode_ = TabBarControllerMode::TabBar;
     bool sidebarHidden_ = false;
     std::shared_ptr<Sidebar> sidebar_;

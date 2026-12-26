@@ -28,6 +28,8 @@ constexpr double barHeight = 62;
 constexpr double accessoryHeight = 48;
 constexpr double spacing = 8;
 constexpr double searchImageSize = 20;
+// What a search field takes of a row with more room.
+constexpr double searchRowWidth = 420;
 constexpr double sidebarWidth = 270;
 constexpr double sidebarMargin = 10;
 constexpr double sidebarRadius = 28;
@@ -881,15 +883,28 @@ void TabBarController::layoutBars() {
     const double room = std::max(0.0, (phone ? size.width : safeWidth) - 2 * barMargin);
     const double searchWidth = searchButton_ ? barHeight + spacing : 0;
     const auto fitted = bar_->sizeThatFits({phone ? size.width : room - searchWidth, size.height});
-    // The bar, its search and its accessory share a row of this width.
-    double width = room;
-    if (!phone) {
-        width = fitted.width + searchWidth;
-        if (accessory_ || searchButton_) {
-            width = std::max(width, std::min(420.0, room));
-        }
+    // A phone's bar of more than three tabs fills it.
+    const double platterWidth = !phone ? fitted.width
+                                : bar_->items().size() > 3
+                                    ? room - searchWidth
+                                    : std::min(room - searchWidth, 16 + 86.0 * bar_->items().size());
+    // The bar and its search are together, and its accessory is as wide as both. The row grows for the search
+    // field while the bar closes, and is itself again once the bar is open.
+    if (search_) {
+        growsForSearch_ = true;
+    } else if (minimization <= 0) {
+        growsForSearch_ = false;
     }
-    const double left = phone ? barMargin : safe.left + (safeWidth - width) / 2;
+    const double contents = platterWidth + searchWidth;
+    const double grown = std::max(contents, phone ? room : std::min(searchRowWidth, room));
+    const auto rowWidth = [&](double fraction) {
+        return growsForSearch_ ? std::lerp(contents, grown, fraction) : contents;
+    };
+    double width = rowWidth(minimization);
+    const auto leftOf = [&](double row) {
+        return (phone ? 0 : safe.left) + ((phone ? size.width : safeWidth) - row) / 2;
+    };
+    double left = leftOf(width);
     // From the leading edge.
     const auto place = [&](double x, double y, double itemWidth, double height) {
         itemWidth = std::max(0.0, itemWidth);
@@ -902,23 +917,13 @@ void TabBarController::layoutBars() {
     const double top =
         hidden ? size.height
                : size.height - (phone ? fitted.height : barHeight + std::max(barMargin, safe.bottom));
-    const double platterWidth =
-        phone ? std::min(room - searchWidth, 16 + 86.0 * static_cast<double>(bar_->items().size()))
-              : fitted.width;
-    if (phone && !searchButton_) {
-        bar_->setFrame({0, top, size.width, fitted.height});
-    } else if (phone) {
-        // Its platter keeps the margins within the bar.
-        const bool fills = bar_->items().size() > 3;
-        const auto platter = place(0, top, fills ? room - searchWidth : platterWidth, fitted.height);
-        bar_->setFrame(
-            {platter.origin.x - barMargin, top, platter.size.width + 2 * barMargin, fitted.height}
-        );
-    } else {
-        // Centered, until it closes at the row's leading edge.
-        const double centered = searchButton_ ? 0 : (width - platterWidth) / 2;
-        bar_->setFrame(place(std::lerp(centered, 0.0, minimization), top, platterWidth, barHeight));
+    auto platter = place(0, top, platterWidth, phone ? fitted.height : barHeight);
+    if (phone) {
+        // It keeps the margins within the bar.
+        platter.origin.x -= barMargin;
+        platter.size.width += 2 * barMargin;
     }
+    bar_->setFrame(platter);
 
     constexpr double circle = TabBar::minimizedHeight;
     const double row = top + barHeight - circle;
@@ -933,8 +938,13 @@ void TabBarController::layoutBars() {
     const bool searches = search_ && search_->isActive();
     bar_->setAlpha(searches ? 0 : 1);
     if (search_) {
+        // At once in the row it is going to.
+        const double current = std::exchange(width, rowWidth(1));
+        left = leftOf(width);
         const double start = searches ? 0 : circle + spacing;
         const auto field = place(start, row, width - start, circle);
+        width = current;
+        left = leftOf(width);
         search_->searchBar()->setBounds({0, 0, field.size.width, field.size.height});
         search_->searchBar()->setCenter(
             {field.origin.x + field.size.width / 2, field.origin.y + field.size.height / 2}

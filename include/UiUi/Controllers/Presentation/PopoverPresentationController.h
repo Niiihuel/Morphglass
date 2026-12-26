@@ -18,17 +18,19 @@ class PopoverView;
 class TransitionAnimator;
 } // namespace detail::popover
 
-// Where a popover points: Up is a popover below its source.
 class SheetPresentationController;
 
+// Where a popover's arrow points: Up is a popover below its source. None has no arrow, and its popover is
+// centered on the source.
 enum class PopoverArrowDirection : unsigned { None = 0, Up = 1, Down = 2, Left = 4, Right = 8, Any = 15 };
 
 constexpr PopoverArrowDirection operator|(PopoverArrowDirection a, PopoverArrowDirection b) {
     return static_cast<PopoverArrowDirection>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
 
-// Presents a controller on glass next to what it is about. Set the source before presenting; the size is the
-// controller's preferredContentSize, or what its view fits.
+// Presents a controller on glass, with an arrow that points at what it is about. Set the source before
+// presenting; the size is the controller's preferredContentSize, or what its view fits, and the arrow is
+// beyond it. A change of that size is animated.
 class PopoverPresentationController final : public PresentationController {
     public:
     class Delegate {
@@ -121,6 +123,8 @@ class PopoverPresentationController final : public PresentationController {
 
     void dismissalTransitionDidEnd(bool completed) override;
 
+    void changePreferredContentSize(const std::function<void()> &change) override;
+
     void containerViewWillLayoutSubviews() override;
 
     std::shared_ptr<AnimatedTransitioning> preferredAnimationController(bool presenting) override;
@@ -129,8 +133,13 @@ class PopoverPresentationController final : public PresentationController {
     friend class detail::popover::TransitionAnimator;
 
     struct Placement {
+        // With the arrow.
         ipr::Rect frame;
         PopoverArrowDirection direction = PopoverArrowDirection::Up;
+        // Where it comes out of the source, which is where the arrow ends.
+        ipr::Point anchor;
+
+        bool operator==(const Placement &) const = default;
     };
 
     // The source in the container, which is where the popover opens from.
@@ -143,6 +152,8 @@ class PopoverPresentationController final : public PresentationController {
     // From closed, at zero, to open.
     void apply(double progress);
 
+    void place(const Placement &placement, double progress);
+
     void dismissFromOutside();
 
     std::weak_ptr<View> sourceView_;
@@ -154,6 +165,8 @@ class PopoverPresentationController final : public PresentationController {
     std::weak_ptr<Delegate> delegate_;
     mutable std::shared_ptr<detail::popover::PopoverView> view_;
     double progress_ = 1;
+    // The one it was last put at, which an animation may be on its way to.
+    std::optional<Placement> placed_;
     std::shared_ptr<detail::popover::BackdropView> backdrop_;
 };
 } // namespace uiui

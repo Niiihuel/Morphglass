@@ -3,10 +3,13 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Controllers/AlertController/AlertController.h"
 #include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
+#include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/Presentation/SheetPresentationController.h"
+#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include <iostream>
 
 using namespace uiui;
@@ -47,11 +50,12 @@ void opensNextToItsSource() {
         below.direction() == PopoverArrowDirection::Up && frame.origin.y >= 140, "Below, with room there"
     );
     require(near(frame.origin.x + frame.size.width / 2, 430), "Centered on the source");
-    require(frame.size == ipr::Size{240, 160}, "At its preferred size");
+    require(frame.size == ipr::Size{240, 173}, "At its preferred size, with the arrow beyond it");
+    require(near(below.content->view()->bounds().size.height, 160), "Which is not the content's");
     Stage above;
     frame = above.open({400, 600, 60, 40});
     require(
-        above.direction() == PopoverArrowDirection::Down && frame.origin.y + 160 <= 600,
+        above.direction() == PopoverArrowDirection::Down && near(frame.origin.y + frame.size.height, 600),
         "Above, at the bottom"
     );
     Stage side;
@@ -63,9 +67,88 @@ void opensNextToItsSource() {
     frame = corner.open({970, 10, 20, 20});
     require(frame.origin.x + frame.size.width <= 990, "Inside the margins");
     corner.content->setPreferredContentSize({300, 200});
-    corner.advance();
+    corner.advance(1);
     const auto view = corner.content->popoverPresentationController()->presentedView();
     require(near(view->bounds().size.width, 300), "It follows the preferred size");
+}
+
+// The pieces of glass that make the popover.
+std::vector<detail::glass::GlassShape> shapesOf(const Stage &stage) {
+    const auto view = stage.content->popoverPresentationController()->presentedView();
+    const auto glass = std::dynamic_pointer_cast<VisualEffectView>(view->subviews().front());
+    const auto group = glass->glassGroupViewForTesting();
+    return group ? group->contourShapes() : std::vector<detail::glass::GlassShape>{};
+}
+
+void pointsAtItsSource() {
+    const auto arrowOf = [](const Stage &stage) {
+        const auto shapes = shapesOf(stage);
+        require(shapes.size() == 2, "The popover and its arrow are not one piece of glass");
+        require(shapes[0].transform.m12 != 0 || shapes[1].transform.m12 != 0, "The arrow is not a corner");
+        return shapes[0].transform.m12 != 0 ? shapes[0].extent() : shapes[1].extent();
+    };
+    Stage below;
+    auto frame = below.open({400, 100, 60, 40});
+    require(near(frame.origin.y, 140), "The arrow does not reach the source");
+    auto arrow = arrowOf(below);
+    require(near(arrow.origin.x + arrow.size.width / 2, 120), "The arrow is not at the middle of the source");
+    // Its rounded point is what the corner's radius takes away.
+    require(arrow.origin.y < 0 && arrow.origin.y > -3, "The arrow does not end at the popover's edge");
+    Stage corner;
+    frame = corner.open({940, 100, 40, 40}, PopoverArrowDirection::Up);
+    arrow = arrowOf(corner);
+    require(
+        near(frame.origin.x + arrow.origin.x + arrow.size.width / 2, 946, 1),
+        "The arrow goes to the source as far as the corner lets it"
+    );
+    Stage none;
+    frame = none.open({400, 300, 60, 40}, PopoverArrowDirection::None);
+    require(frame == ipr::Rect{310, 240, 240, 160}, "Without an arrow it is over the source");
+    require(shapesOf(none).size() == 1, "It has an arrow that nobody permitted");
+}
+
+void animatesItsSize() {
+    Stage stage;
+    stage.open({400, 100, 60, 40});
+    const auto view = stage.content->popoverPresentationController()->presentedView();
+    stage.content->setPreferredContentSize({240, 300});
+    stage.advance(0);
+    require(near(view->bounds().size.height, 173, 4), "The size jumps");
+    double last = 0;
+    bool between = false;
+    for (int frame = 0; frame < 12; ++frame) {
+        stage.advance(1.0 / 60);
+        const double height = view->bounds().size.height;
+        require(height >= last, "The size goes back");
+        require(near(view->center().y - height / 2, 140, 0.5), "The edge at the source moves");
+        require(
+            near(stage.content->view()->bounds().size.height, height - 13, 0.5), "The content is left behind"
+        );
+        between = between || (height > 200 && height < 290);
+        last = height;
+    }
+    require(between, "There is nothing between both sizes");
+    stage.advance(1);
+    require(near(view->bounds().size.height, 313), "It does not get to its size");
+    // What it holds may be what changes.
+    auto navigation = std::make_shared<NavigationController>();
+    auto first = std::make_shared<ViewController>();
+    auto second = std::make_shared<ViewController>();
+    first->setPreferredContentSize({240, 160});
+    second->setPreferredContentSize({240, 260});
+    navigation->setViewControllers({first}, false);
+    Stage nested;
+    navigation->setModalPresentationStyle(PresentationStyle::Popover);
+    nested.content = navigation;
+    nested.open({400, 100, 60, 40});
+    const auto outer = navigation->popoverPresentationController()->presentedView();
+    const double before = outer->bounds().size.height;
+    navigation->pushViewController(second, true);
+    nested.advance(0.1);
+    const double during = outer->bounds().size.height;
+    nested.advance(1);
+    require(near(outer->bounds().size.height, before + 100), "The popover ignores the page it shows");
+    require(during > before + 1 && during < before + 99, "It jumps to the page's size");
 }
 
 class Gate final : public PopoverPresentationController::Delegate {
@@ -115,6 +198,22 @@ void adaptsToASheet() {
     require(content->sheetPresentationController() != nullptr, "A sheet, where the width is compact");
 }
 
+void animatesTheSizeOfASheet() {
+    ComponentScene scene({1000, 700});
+    auto content = std::make_shared<ViewController>();
+    content->setModalPresentationStyle(PresentationStyle::FormSheet);
+    content->setPreferredContentSize({400, 200});
+    scene.root->present(content, true);
+    scene.advance(1);
+    const auto height = [&] { return content->view()->bounds().size.height; };
+    const double before = height();
+    content->setPreferredContentSize({400, 400});
+    scene.advance(0.1);
+    require(height() > before + 5 && height() < before + 195, "The sheet jumps to its new size");
+    scene.advance(1);
+    require(near(height(), before + 200, 1), "The sheet does not get to its new size");
+}
+
 void anchorsAnActionSheet() {
     Stage stage;
     stage.source->setFrame({400, 100, 60, 40});
@@ -140,8 +239,11 @@ void anchorsAnActionSheet() {
 int main() {
     try {
         opensNextToItsSource();
+        pointsAtItsSource();
+        animatesItsSize();
         closesFromOutside();
         adaptsToASheet();
+        animatesTheSizeOfASheet();
         anchorsAnActionSheet();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

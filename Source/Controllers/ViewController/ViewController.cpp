@@ -692,10 +692,22 @@ std::shared_ptr<PopoverPresentationController> ViewController::popoverPresentati
 }
 
 void ViewController::setPreferredContentSize(ipr::Size size) {
-    preferredContentSize_ = size;
-    if (presentation_ && presentation_->containerView()) {
-        presentation_->containerView()->setNeedsLayout();
+    if (size != preferredContentSize_) {
+        changePreferredContentSize([&] { preferredContentSize_ = size; });
     }
+}
+
+void ViewController::changePreferredContentSize(const std::function<void()> &change) {
+    std::shared_ptr<ViewController> ancestor;
+    for (auto *controller = this; controller; controller = ancestor.get()) {
+        if (const auto presentation = controller->presentation_;
+            presentation && presentation->containerView()) {
+            presentation->changePreferredContentSize(change);
+            return;
+        }
+        ancestor = controller->parent_.lock();
+    }
+    change();
 }
 
 void ViewController::setTransitioningDelegate(const std::shared_ptr<TransitioningDelegate> &delegate) {

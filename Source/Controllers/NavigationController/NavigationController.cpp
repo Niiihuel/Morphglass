@@ -507,7 +507,7 @@ void NavigationController::viewControllerTransitionWillComplete(
     if (context.operation() != TransitionOperation::Present &&
         context.operation() != TransitionOperation::Dismiss) {
         if (!completed) {
-            stack_ = previousStack_;
+            changePreferredContentSize([this] { stack_ = previousStack_; });
         }
         if (navigationBar_) {
             navigationBar_->completeTransition(completed);
@@ -648,7 +648,7 @@ void NavigationController::changeStack(
             controller->willMoveToParent(nullptr);
         }
     }
-    stack_ = controllers;
+    changePreferredContentSize([&] { stack_ = controllers; });
     updateNavigationItems(animated && from && to && from != to);
 
     auto weakSelf = std::weak_ptr<NavigationController>(

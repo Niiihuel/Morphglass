@@ -10,7 +10,9 @@
 namespace uiui {
 namespace {
 constexpr double width = 320;
-}
+// On a phone it takes the screen's width, up to the largest in Apple's pictures.
+constexpr double phoneWidth = 382;
+} // namespace
 
 std::shared_ptr<TipPopoverController>
 TipPopoverController::create(std::shared_ptr<Tip> tip, const std::shared_ptr<View> &sourceView) {
@@ -42,7 +44,9 @@ TipPopoverController::~TipPopoverController() {
 void TipPopoverController::loadView() {
     auto view = TipView::create(tip_);
     view->setShowsBackground(false);
-    setPreferredContentSize(view->sizeThatFits({width, 0}));
+    const auto source = popoverPresentationController()->sourceView();
+    const bool phone = source && source->traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone;
+    setPreferredContentSize(view->sizeThatFits({phone ? phoneWidth : width, 0}));
     setView(view);
 }
 
