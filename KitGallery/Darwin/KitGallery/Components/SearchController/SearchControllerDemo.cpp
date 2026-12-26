@@ -43,7 +43,7 @@ std::string lowercased(std::string text) {
     return text;
 }
 
-// The fields to filter by, then the people that match.
+// The fields to filter by, while there are any, then the people that match.
 class PeopleTable final : public TableViewController, public SearchResultsUpdating {
     public:
     PeopleTable() : TableViewController(TableViewStyle::InsetGrouped) {
@@ -52,31 +52,32 @@ class PeopleTable final : public TableViewController, public SearchResultsUpdati
     }
 
     size_t numberOfSections(TableView &) override {
-        return 2;
+        return fields_.empty() ? 1 : 2;
     }
 
     size_t numberOfRowsInSection(TableView &, size_t section) override {
-        return section == 0 ? fields_.size() : shown_.size();
+        return showsFields(section) ? fields_.size() : shown_.size();
     }
 
     std::string titleForHeaderInSection(TableView &, size_t section) override {
-        return section == 0 ? (fields_.empty() ? "" : "Filter by Field") : "People";
+        return showsFields(section) ? "Filter by Field" : "People";
     }
 
     std::shared_ptr<TableViewCell>
     cellForRowAtIndexPath(TableView &table, const IndexPath &indexPath) override {
         const auto cell = table.dequeueReusableCell("person", indexPath);
         auto content = cell->defaultContentConfiguration();
-        content.text = indexPath.section == 0 ? fields_[indexPath.item] : shown_[indexPath.item].name;
-        content.secondaryText = indexPath.section == 0 ? "" : shown_[indexPath.item].field;
-        content.image = Image::systemNamed(indexPath.section == 0 ? "tag" : "person");
+        const bool field = showsFields(indexPath.section);
+        content.text = field ? fields_[indexPath.item] : shown_[indexPath.item].name;
+        content.secondaryText = field ? "" : shown_[indexPath.item].field;
+        content.image = Image::systemNamed(field ? "tag" : "person");
         cell->setContentConfiguration(std::make_shared<ListContentConfiguration>(content));
         return cell;
     }
 
     void didSelectRowAtIndexPath(TableView &table, const IndexPath &indexPath) override {
         table.deselectRowAtIndexPath(indexPath, true);
-        if (indexPath.section != 0) {
+        if (!showsFields(indexPath.section)) {
             return;
         }
         const auto &field = search_->searchBar()->searchTextField();
@@ -102,6 +103,10 @@ class PeopleTable final : public TableViewController, public SearchResultsUpdati
     }
 
     private:
+    bool showsFields(size_t section) const {
+        return section == 0 && !fields_.empty();
+    }
+
     void filter() {
         fields_.clear();
         std::string text;
