@@ -39,6 +39,16 @@ struct ComponentScene {
         advance();
     }
 
+    // The traits and the safe area of an upright tablet.
+    void becomePad() {
+        auto traits = scene->traitCollection();
+        traits.userInterfaceIdiom = UserInterfaceIdiom::Pad;
+        traits.horizontalSizeClass = UserInterfaceSizeClass::Regular;
+        scene->setTraitCollection(traits);
+        scene->setSafeAreaInsets({32, 0, 20, 0});
+        advance();
+    }
+
     void advance(double duration = 1.0 / 60) {
         for (const double end = time + duration; time < end;) {
             time = std::min(end, time + 1.0 / 60);

@@ -155,6 +155,36 @@ void docking() {
     scene.advance(1);
     require(scene.window->subviews().size() == subviews, "The bar stayed");
 }
+
+void docksInARowOnATablet() {
+    ComponentScene scene({834, 1210});
+    scene.becomePad();
+    const auto text = std::make_shared<TextView>();
+    text->setFrame({20, 100, 400, 300});
+    text->setText("red green red");
+    scene.root->view()->addSubview(text);
+    const auto find = FindInteraction::forTextView(text);
+    text->addInteraction(find);
+    find->presentFindNavigator(true);
+    scene.advance(1);
+    const auto bar = scene.window->subviews().back();
+    const auto size = bar->bounds().size;
+    require(near(size.width, 567) && near(bar->center().x, 417), "The bar is not in the middle");
+    require(near(bar->center().y - size.height / 2, 1190 - 12 - 43), "It is not one row above the bottom");
+    std::vector<std::pair<double, double>> parts;
+    for (const auto &part : bar->subviews()) {
+        require(!part->isHidden() && near(part->bounds().size.height, 43), "A part is not in the row");
+        const double width = part->bounds().size.width;
+        parts.emplace_back(part->center().x - width / 2, width);
+    }
+    std::ranges::sort(parts);
+    double end = -8;
+    for (const auto &[left, width] : parts) {
+        require(near(left, end + 8), "The parts are not beside each other");
+        end = left + width;
+    }
+    require(parts.size() == 5 && near(end, 567), "The parts do not take the row");
+}
 } // namespace
 
 int main() {
@@ -163,6 +193,7 @@ int main() {
         finding();
         replacing();
         docking();
+        docksInARowOnATablet();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

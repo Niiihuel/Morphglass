@@ -17,7 +17,10 @@ std::shared_ptr<ipr::ImageContent> tabItemContent(
 // The width of the image there.
 double tabItemImageWidth(const std::shared_ptr<const Image> &image, double displayScale);
 
-// The title alone, larger, for the lower bar at the top of a wide window.
+// Of an item in the lower bar at the top of a wide window, which has the title alone.
+double topTabItemWidth(const std::string &title, double displayScale);
+
+// Its template, as wide as that.
 std::shared_ptr<ipr::ImageContent>
 topTabItemContent(const std::string &title, bool selected, double displayScale);
 } // namespace uiui::detail

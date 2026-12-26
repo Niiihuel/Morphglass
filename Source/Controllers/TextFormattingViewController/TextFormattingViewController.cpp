@@ -33,6 +33,8 @@ constexpr double rowHeight = 45;
 constexpr double gap = 14;
 constexpr double closeSide = 44;
 constexpr double popoverWidth = 320;
+// Of a sheet in the middle of a wide window.
+constexpr double sheetWidth = 375;
 constexpr double leastColumn = 58;
 constexpr double fontInset = 17;
 constexpr double wellScale = 1.5;
@@ -517,10 +519,10 @@ double TextFormattingViewController::contentHeight(double width) const {
 
 void TextFormattingViewController::prepareSheet(SheetPresentationController &sheet) {
     using Sheet = SheetPresentationController;
-    const double height = contentHeight(popoverWidth);
-    if (preferredContentSize() == ipr::Size{popoverWidth, margin + height}) {
+    const double height = contentHeight(sheetWidth);
+    if (preferredContentSize() == ipr::Size{popoverWidth, margin + contentHeight(popoverWidth)}) {
         // Where it is not as wide as the screen.
-        setPreferredContentSize({popoverWidth, headerHeight + height});
+        setPreferredContentSize({sheetWidth, headerHeight + height});
     }
     sheet.setDetents({Sheet::Detent::custom(
         "panel",

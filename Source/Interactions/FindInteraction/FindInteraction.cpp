@@ -48,6 +48,16 @@ constexpr double height(bool replacing) {
 }
 } // namespace phone
 
+// The bar of a tablet, measured there: one row above the keyboard, in the middle, each part in its own glass.
+namespace tablet {
+constexpr double rowHeight = 43;
+constexpr double widthShare = 0.68;
+constexpr double bottomMargin = 12;
+constexpr double applyWidth = 86;
+constexpr double iconX = 16;
+constexpr double textX = 62;
+} // namespace tablet
+
 class TextFindSession final : public FindSession {
     public:
     explicit TextFindSession(const std::shared_ptr<TextView> &view) : view_(view) {}
@@ -152,8 +162,8 @@ struct Capsule {
     std::shared_ptr<View> view;
     std::shared_ptr<View> content;
 
-    static Capsule glass() {
-        const auto view = makeGlass(rowHeight / 2);
+    static Capsule glass(double height) {
+        const auto view = makeGlass(height / 2);
         return {view, view->contentView()};
     }
 
@@ -195,6 +205,7 @@ class FindInteraction::Navigator final : public View {
             std::weak_ptr(std::static_pointer_cast<FindInteraction>(interaction.shared_from_this()));
         owner_ = weak;
         phone_ = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone;
+        docked_ = docks(*this);
         const auto perform = [weak](auto action) {
             return [weak, action] {
                 if (const auto owner = weak.lock()) {
@@ -221,12 +232,12 @@ class FindInteraction::Navigator final : public View {
             ControlEvent::EditingDidEndOnExit
         );
         const auto symbolSize = [this](double size, ImageSymbolScale scale) {
-            return phone_ ? ImageSymbolConfiguration::withPointSize(size, ImageSymbolWeight::Regular, scale)
-                          : ImageSymbolConfiguration::withPointSize(17, ImageSymbolWeight::Medium);
+            return docked_ ? ImageSymbolConfiguration::withPointSize(size, ImageSymbolWeight::Regular, scale)
+                           : ImageSymbolConfiguration::withPointSize(17, ImageSymbolWeight::Medium);
         };
         options_ = plainButton(
             {},
-            phone_ ? "magnifyingglass.and.chevron.down" : "magnifyingglass",
+            docked_ ? "magnifyingglass.and.chevron.down" : "magnifyingglass",
             [] {},
             symbolSize(17, ImageSymbolScale::Medium)
         );
@@ -234,7 +245,8 @@ class FindInteraction::Navigator final : public View {
         count_ = std::make_shared<Label>();
         count_->setFont(Font::systemFont(13));
         count_->setTextColor(Color::secondaryLabel());
-        const auto makeCapsule = phone_ ? Capsule::filled : Capsule::glass;
+        const double row = docked_ ? tablet::rowHeight : rowHeight;
+        const auto makeCapsule = [&] { return phone_ ? Capsule::filled() : Capsule::glass(row); };
         findCapsule_ = makeCapsule();
         for (const std::shared_ptr<View> &view :
              std::initializer_list<std::shared_ptr<View>>{options_, find_, count_}) {
@@ -256,7 +268,7 @@ class FindInteraction::Navigator final : public View {
             perform([](FindInteraction &owner) { owner.dismissFindNavigator(); }),
             symbolSize(17, ImageSymbolScale::Large)
         );
-        closeGlass_ = makeGlass((phone_ ? phone::closeSide : rowHeight) / 2);
+        closeGlass_ = makeGlass((phone_ ? phone::closeSide : row) / 2);
         closeGlass_->contentView()->addSubview(close_);
 
         replace_ = makeField("Replace");
@@ -276,7 +288,8 @@ class FindInteraction::Navigator final : public View {
                 }
             };
         };
-        if (phone_) {
+        if (docked_) {
+            const double radius = (phone_ ? phone::rowHeight : tablet::rowHeight) / 2;
             pencil_ = std::make_shared<ImageView>(Image::systemNamed("pencil"));
             pencil_->setTintColor(Color::tertiaryLabel());
             replaceCapsule_.content->addSubview(pencil_);
@@ -294,49 +307,36 @@ class FindInteraction::Navigator final : public View {
                     "Replace All", [replace = replacement(true)](uiui::Action &) { replace(); }
                 )})
             );
-            const auto applyGlass = makeGlass(phone::rowHeight / 2);
+            const auto applyGlass = makeGlass(radius);
             applyCapsule_ = {applyGlass, applyGlass->contentView()};
             applyFill_ = std::make_shared<View>();
             applyFill_->setBackgroundColor(Color::tertiarySystemFill());
-            applyFill_->layer()->setCornerRadius(phone::rowHeight / 2);
+            applyFill_->layer()->setCornerRadius(radius);
             applyFill_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
             applyCapsule_.content->addSubview(applyFill_);
             applyCapsule_.content->addSubview(replaceOne_);
-            card_ = makeGlass(phone::cornerRadius);
-            findGlass_ = makeGlass(phone::closeSide / 2);
-            stepGlass_ = makeGlass(phone::closeSide / 2);
-            replaceCapsule_.view->setBackgroundColor(Color::tertiarySystemFill());
-            replaceCapsule_.view->layer()->setCornerRadius(phone::rowHeight / 2);
-            for (const std::shared_ptr<View> &view : std::initializer_list<std::shared_ptr<View>>{
-                     card_,
-                     findGlass_,
-                     stepGlass_,
-                     closeGlass_,
-                     findCapsule_.view,
-                     stepCapsule_.view,
-                     replaceCapsule_.view,
-                     applyCapsule_.view
-                 }) {
-                addSubview(view);
-            }
         } else {
             replaceOne_ = plainButton("Replace", nullptr, replacement(false));
             replaceAll_ = plainButton("All", nullptr, replacement(true));
             applyCapsule_ = makeCapsule();
             applyCapsule_.content->addSubview(replaceOne_);
             applyCapsule_.content->addSubview(replaceAll_);
-            for (const std::shared_ptr<View> &view : std::initializer_list<std::shared_ptr<View>>{
-                     findCapsule_.view,
-                     stepCapsule_.view,
-                     closeGlass_,
-                     replaceCapsule_.view,
-                     applyCapsule_.view
-                 }) {
-                addSubview(view);
-            }
         }
         if (phone_) {
+            card_ = makeGlass(phone::cornerRadius);
+            findGlass_ = makeGlass(phone::closeSide / 2);
+            stepGlass_ = makeGlass(phone::closeSide / 2);
+            replaceCapsule_.view->setBackgroundColor(Color::tertiarySystemFill());
+            replaceCapsule_.view->layer()->setCornerRadius(phone::rowHeight / 2);
+            for (const auto &glass : {card_, findGlass_, stepGlass_}) {
+                addSubview(glass);
+            }
             showCard(false);
+        }
+        for (const std::shared_ptr<View> &view : std::initializer_list<std::shared_ptr<View>>{
+                 closeGlass_, findCapsule_.view, stepCapsule_.view, replaceCapsule_.view, applyCapsule_.view
+             }) {
+            addSubview(view);
         }
         update();
     }
@@ -359,11 +359,13 @@ class FindInteraction::Navigator final : public View {
                 button->setEnabled(results > 0);
             }
         }
-        if (phone_) {
-            // Stronger than what a disabled button is left with.
-            for (const auto &button : {previous_, next_}) {
+        if (docked_) {
+            // Not what a disabled button is left with.
+            for (const auto &button : {previous_, next_, replaceOne_}) {
                 auto configuration = *button->configuration();
-                configuration.foregroundColor = results > 0 ? Color::label() : Color::secondaryLabel();
+                configuration.foregroundColor = results > 0             ? Color::label()
+                                                : button == replaceOne_ ? Color::tertiaryLabel()
+                                                                        : Color::secondaryLabel();
                 button->setAutomaticallyUpdatesConfiguration(results > 0);
                 button->setConfiguration(std::move(configuration));
             }
@@ -418,9 +420,21 @@ class FindInteraction::Navigator final : public View {
         }
     }
 
+    // Whether it goes with the keyboard, wherever the content is.
+    static bool docks(const View &view) {
+        const auto idiom = view.traitCollection().userInterfaceIdiom;
+        return idiom == UserInterfaceIdiom::Phone || idiom == UserInterfaceIdiom::Pad;
+    }
+
     // Comes and goes without fading, as on a phone.
     bool isWhole() const {
         return phone_;
+    }
+
+    double widthIn(double room) const {
+        return phone_    ? std::max(0.0, room - phone::margin * 2)
+               : docked_ ? std::round(room * tablet::widthShare)
+                         : std::clamp(room - margin * 2, 0.0, maximumWidth);
     }
 
     bool isFocused() const {
@@ -438,6 +452,9 @@ class FindInteraction::Navigator final : public View {
         const bool replacing = owner && owner->replacing_;
         if (phone_) {
             return phone::height(replacing);
+        }
+        if (docked_) {
+            return tablet::rowHeight;
         }
         return replacing ? rowHeight * 2 + gap : rowHeight;
     }
@@ -463,9 +480,8 @@ class FindInteraction::Navigator final : public View {
         return phone_ ? ipr::Transform3D::translation(0, bounds().size.height) : hiddenTransform();
     }
 
-    // To each side, and below.
-    ipr::Size margins() const {
-        return phone_ ? ipr::Size{phone::margin, phone::bottomMargin} : ipr::Size{margin, margin};
+    double bottomMargin() const {
+        return phone_ ? phone::bottomMargin : docked_ ? tablet::bottomMargin : margin;
     }
 
     std::vector<KeyCommand> keyCommands() const override {
@@ -504,6 +520,8 @@ class FindInteraction::Navigator final : public View {
         View::layoutSubviews();
         if (phone_) {
             layoutOnPhone();
+        } else if (docked_) {
+            layoutOnTablet();
         } else {
             layoutInRow();
         }
@@ -581,6 +599,41 @@ class FindInteraction::Navigator final : public View {
         }
     }
 
+    void layoutOnTablet() {
+        using tablet::applyWidth;
+        using tablet::iconX;
+        using tablet::rowHeight;
+        using tablet::textX;
+        const double width = bounds().size.width;
+        const bool replacing = !replaceCapsule_.view->isHidden();
+        const double stepWidth = rowHeight * 2;
+        place(closeGlass_, {0, 0, rowHeight, rowHeight}, width);
+        place(close_, {0, 0, rowHeight, rowHeight}, rowHeight);
+        place(stepCapsule_.view, {width - stepWidth, 0, stepWidth, rowHeight}, width);
+        place(previous_, {0, 0, rowHeight, rowHeight}, stepWidth);
+        place(next_, {rowHeight, 0, rowHeight, rowHeight}, stepWidth);
+        // The two fields share what the buttons leave.
+        const double left = rowHeight + gap;
+        const double alone = std::max(0.0, width - stepWidth - gap - left);
+        const double shared = std::max(0.0, (alone - applyWidth - gap * 2) / 2);
+        const double fieldWidth = replacing ? shared : alone;
+        place(findCapsule_.view, {left, 0, fieldWidth, rowHeight}, width);
+        place(options_, {4, 0, phone::optionsWidth, rowHeight}, fieldWidth);
+        const double countWidth = std::ceil(count_->sizeThatFits({fieldWidth, rowHeight}).width);
+        const double after = countWidth > 0 ? countWidth + 12 + 4 : 8;
+        place(find_, {textX, 0, std::max(0.0, fieldWidth - textX - after), rowHeight}, fieldWidth);
+        place(count_, {fieldWidth - countWidth - 12, 0, countWidth, rowHeight}, fieldWidth);
+        place(replaceCapsule_.view, {left + shared + gap, 0, shared, rowHeight}, width);
+        const auto pencil = pencil_->sizeThatFits({});
+        place(pencil_, {iconX, (rowHeight - pencil.height) / 2, pencil.width, pencil.height}, shared);
+        place(replace_, {textX, 0, std::max(0.0, shared - textX - 8), rowHeight}, shared);
+        place(applyCapsule_.view, {width - stepWidth - gap - applyWidth, 0, applyWidth, rowHeight}, width);
+        for (const std::shared_ptr<View> &view :
+             std::initializer_list<std::shared_ptr<View>>{applyFill_, replaceOne_}) {
+            view->setFrame({0, 0, applyWidth, rowHeight});
+        }
+    }
+
     void layoutInRow() {
         const double width = bounds().size.width;
         const double fieldWidth = std::max(0.0, width - iconWidth * 2 - 8 - rowHeight - gap * 2);
@@ -613,7 +666,7 @@ class FindInteraction::Navigator final : public View {
 
     std::shared_ptr<TextField> makeField(std::string placeholder) const {
         auto field = std::make_shared<TextField>();
-        if (phone_) {
+        if (docked_) {
             field->setTintColor(Color::label());
         }
         field->setPlaceholder(std::move(placeholder));
@@ -624,6 +677,7 @@ class FindInteraction::Navigator final : public View {
 
     std::weak_ptr<FindInteraction> owner_;
     bool phone_ = false;
+    bool docked_ = false;
     bool cardShown_ = false;
     // Below the controls on a phone.
     std::shared_ptr<VisualEffectView> card_;
@@ -665,11 +719,9 @@ bool FindInteraction::isFindNavigatorVisible() const {
 
 void FindInteraction::presentFindNavigator(bool showingReplace) {
     const auto content = view();
-    // On a phone it goes with the keyboard, wherever the content is.
-    const auto host = !content ? nullptr
-                      : content->traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone
-                          ? std::shared_ptr<View>(content->window())
-                          : content->superview();
+    const auto host = !content                     ? nullptr
+                      : Navigator::docks(*content) ? std::shared_ptr<View>(content->window())
+                                                   : content->superview();
     if (!host) {
         return;
     }
@@ -715,17 +767,17 @@ void FindInteraction::placeNavigator() {
         std::min(docked ? frame.size.width : center.x + size.width / 2, frame.size.width - area.right);
     const double visibleBottom = std::min(center.y + size.height / 2, frame.size.height - area.bottom);
     const double bottom = docked ? frame.size.height - area.bottom : visibleBottom;
-    const auto margins = navigator_->margins();
-    const double width = std::clamp(right - left - margins.width * 2, 0.0, maximumWidth);
+    const double margin = navigator_->bottomMargin();
+    const double width = navigator_->widthIn(std::max(0.0, right - left));
     const double height = navigator_->height();
-    // It reaches the bottom of the window on a phone, to hear of the keyboard.
-    const double top = bottom - margins.height - height;
+    // It reaches the bottom of the window with a keyboard, to hear of it.
+    const double top = bottom - margin - height;
     const double whole = docked ? frame.size.height - top : height;
     navigator_->setBounds({0, 0, width, whole});
     navigator_->setCenter({(left + right) / 2, top + whole / 2});
     if (const auto scroll = std::dynamic_pointer_cast<ScrollView>(content)) {
         // The end of the content can be scrolled over it.
-        const double covered = std::max(0.0, height + margins.height * 2 - (bottom - visibleBottom));
+        const double covered = std::max(0.0, height + margin * 2 - (bottom - visibleBottom));
         auto inset = scroll->contentInset();
         inset.bottom_ += covered - covered_;
         covered_ = covered;

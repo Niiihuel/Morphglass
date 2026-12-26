@@ -15,12 +15,25 @@ namespace uiui {
 using detail::navigationBar::ItemButton;
 
 namespace {
-constexpr double glassHeight = 48;
-constexpr double itemGap = 4;
-constexpr double itemPadding = 5;
+struct Metrics {
+    double glassHeight = 48;
+    double itemGap = 4;
+    double itemPadding = 5;
+    double sideMargin = 16;
+    double symbolPadding = 8;
+    double titlePadding = 11;
+
+    double itemHeight() const {
+        return glassHeight - 2 * itemPadding;
+    }
+};
+
 constexpr double groupGap = 12;
-constexpr double minimumItemWidth = glassHeight - 2 * itemPadding;
-constexpr double sideMargin = 16;
+
+// A tablet's has those of a navigation bar.
+Metrics metricsFor(const TraitCollection &traits) {
+    return traits.userInterfaceIdiom == UserInterfaceIdiom::Pad ? Metrics{44, 8, 4, 10, 7, 12} : Metrics{};
+}
 
 // That of the platters of the navigation bar.
 Animation materialization() {
@@ -35,7 +48,7 @@ Toolbar::Toolbar() {
 Toolbar::~Toolbar() = default;
 
 ipr::Size Toolbar::sizeThatFits(ipr::Size available) const {
-    return {available.width, glassHeight};
+    return {available.width, metricsFor(traitCollection()).glassHeight};
 }
 
 std::shared_ptr<View> Toolbar::hitTest(ipr::Point point) {
@@ -112,7 +125,6 @@ void Toolbar::rebuild() {
             Group group;
             group.glass =
                 std::make_shared<VisualEffectView>(item->hidesSharedBackground() ? nullptr : glassFor(*item));
-            group.glass->setContinuousCornerRadius(glassHeight / 2);
             addSubview(group.glass);
             groups_.push_back(std::move(group));
         }
@@ -168,9 +180,10 @@ std::shared_ptr<View> Toolbar::itemView(const std::shared_ptr<BarButtonItem> &it
     button->setTitleFontSize(Font::preferredFont(FontTextStyle::Body, traitCollection()).pointSize());
     button->setTitle(item->titleInBar());
     button->setItemImage(item->image());
+    const auto metrics = metricsFor(traitCollection());
     const double padding = item->hidesSharedBackground()                 ? 7
-                           : item->titleInBar().empty() && item->image() ? 8
-                                                                         : 11;
+                           : item->titleInBar().empty() && item->image() ? metrics.symbolPadding
+                                                                         : metrics.titlePadding;
     button->setContentEdgeInsets({0, padding, 0, padding});
     button->setEnabled(item->isEnabled());
     button->setEnableMonochromaticTreatmentOnImageAndTitle(item->isEnabled() && !item->isProminent());
@@ -179,12 +192,13 @@ std::shared_ptr<View> Toolbar::itemView(const std::shared_ptr<BarButtonItem> &it
 }
 
 void Toolbar::layoutSubviews() {
+    const auto metrics = metricsFor(traitCollection());
     const auto size = bounds().size;
     const bool reversed =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     const auto safe = safeAreaInsets();
-    const double left = std::max(sideMargin, safe.left);
-    const double available = std::max(0.0, size.width - left - std::max(sideMargin, safe.right));
+    const double left = std::max(metrics.sideMargin, safe.left);
+    const double available = std::max(0.0, size.width - left - std::max(metrics.sideMargin, safe.right));
     double used = 0;
     double flexible = 0;
     std::vector<double> gaps(groups_.size() + 1, 0);
@@ -210,37 +224,38 @@ void Toolbar::layoutSubviews() {
             if (view->superview() != group.glass->contentView()) {
                 group.glass->contentView()->addSubview(view);
             }
-            const double natural = std::ceil(view->sizeThatFits({available, glassHeight}).width);
+            const double natural = std::ceil(view->sizeThatFits({available, metrics.glassHeight}).width);
             // A symbol on its own is in a circle.
             const bool circle = group.items.size() == 1 && item->image() && item->titleInBar().empty();
             const double width = item->customView() ? natural
-                                 : circle           ? minimumItemWidth
-                                                    : std::max(minimumItemWidth, natural);
-            group.width += (row.empty() ? 0 : itemGap) + width + 2 * itemPadding;
+                                 : circle           ? metrics.itemHeight()
+                                                    : std::max(metrics.itemHeight(), natural);
+            group.width += (row.empty() ? 0 : metrics.itemGap) + width + 2 * metrics.itemPadding;
             row.emplace_back(view, width);
         }
         used += group.width;
     }
     const double unit = flexible > 0 ? std::max(0.0, available - used) / flexible : 0;
     double x = left + gaps[0] + weights[0] * unit;
-    const double top = std::round((size.height - glassHeight) / 2);
+    const double top = std::round((size.height - metrics.glassHeight) / 2);
     for (size_t index = 0; index < groups_.size(); ++index) {
         const auto &group = groups_[index];
         const double origin = std::round(x);
         group.glass->setFrame(
-            {reversed ? size.width - origin - group.width : origin, top, group.width, glassHeight}
+            {reversed ? size.width - origin - group.width : origin, top, group.width, metrics.glassHeight}
         );
-        group.glass->contentView()->setFrame({0, 0, group.width, glassHeight});
+        group.glass->setContinuousCornerRadius(metrics.glassHeight / 2);
+        group.glass->contentView()->setFrame({0, 0, group.width, metrics.glassHeight});
         double inner = 0;
         for (const auto &[view, width] : views[index]) {
-            const double start = inner + itemPadding;
+            const double start = inner + metrics.itemPadding;
             view->setFrame(
                 {reversed ? group.width - start - width : start,
-                 itemPadding,
+                 metrics.itemPadding,
                  width,
-                 glassHeight - 2 * itemPadding}
+                 metrics.itemHeight()}
             );
-            inner += width + 2 * itemPadding + itemGap;
+            inner += width + 2 * metrics.itemPadding + metrics.itemGap;
         }
         x += group.width + gaps[index + 1] + weights[index + 1] * unit;
     }
@@ -258,7 +273,8 @@ void Toolbar::tintColorDidChange() {
 
 void Toolbar::traitCollectionDidChange(const TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
-    if (previous.preferredContentSizeCategory != traitCollection().preferredContentSizeCategory) {
+    if (previous.preferredContentSizeCategory != traitCollection().preferredContentSizeCategory ||
+        previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom) {
         setNeedsLayout();
     }
 }

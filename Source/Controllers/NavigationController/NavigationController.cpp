@@ -47,7 +47,16 @@ constexpr double toolbarSpacing = 10;
 // Above the bar of a sheet, whose buttons are then as far from its top as from its sides.
 constexpr double sheetTopMargin = 16;
 
+constexpr double padToolbarMargin = 20;
+
+bool isPad(const View &view) {
+    return view.traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Pad;
+}
+
 double toolbarBottomMargin(const View &view) {
+    if (isPad(view)) {
+        return padToolbarMargin;
+    }
     return view.safeAreaInsets().bottom > 0 ? toolbarScreenMargin : toolbarMargin;
 }
 } // namespace
@@ -248,7 +257,7 @@ void NavigationController::layoutToolbar() {
     }
     const auto size = view()->bounds().size;
     const double height = toolbar_->sizeThatFits(size).height;
-    const double side = view()->safeAreaInsets().bottom > 0 ? toolbarSideMargin : 0;
+    const double side = view()->safeAreaInsets().bottom > 0 && !isPad(*view()) ? toolbarSideMargin : 0;
     toolbar_->setFrame(
         {side, size.height - toolbarBottomMargin(*view()) - height, size.width - 2 * side, height}
     );

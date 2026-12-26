@@ -175,6 +175,25 @@ void belongsToNavigation() {
     scene.advance(1);
     require(!navigation->toolbar()->subviews().front()->isHidden(), "Until it is shown");
 }
+
+void sitsAtTheBottomOfATablet() {
+    ComponentScene scene({834, 1210});
+    scene.becomePad();
+    const auto navigation = std::make_shared<NavigationController>();
+    const auto page = std::make_shared<ViewController>();
+    page->setToolbarItems({box(40), BarButtonItem::flexibleSpace(), box(40)});
+    navigation->setViewControllers({page}, false);
+    navigation->setToolbarHidden(false, false);
+    scene.window->setRootViewController(navigation);
+    scene.advance();
+    const auto &bar = navigation->toolbar();
+    require(near(bar->center().y + bar->bounds().size.height / 2, 1190), "It is not above the edge");
+    const auto items = bar->subviews();
+    const auto left = [](const View &view) { return view.center().x - view.bounds().size.width / 2; };
+    require(items.size() == 2 && near(items[0]->bounds().size.height, 44), "It is as high as a phone's");
+    require(near(left(*items[0]), 10), "Its first item is not beside the edge");
+    require(near(left(*items[1]) + items[1]->bounds().size.width, 824), "Nor its last one");
+}
 } // namespace
 
 int main() {
@@ -184,6 +203,7 @@ int main() {
         opensMenus();
         closesMenusBeyondTheirCard();
         belongsToNavigation();
+        sitsAtTheBottomOfATablet();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

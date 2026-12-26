@@ -38,6 +38,11 @@ constexpr double sidebarRadius = 28;
 constexpr double topBarHeight = 44;
 // A navigation bar's, which has the bar in its middle.
 constexpr double topRowHeight = 54;
+// How far up the bar goes as it hides.
+constexpr double topBarTravel = 50;
+constexpr double topAccessoryMargin = 20;
+// Of an accessory at the bottom of a tablet whose view has no width of its own.
+constexpr double topAccessoryWidth = 360;
 // How far a scroll goes before the bar follows it.
 constexpr double scrollSlop = 8;
 // Where the width is compact.
@@ -219,8 +224,8 @@ TabBarController::TabBarController(std::vector<std::shared_ptr<Tab>> tabs) {
 }
 
 std::shared_ptr<SearchTab> TabBarController::searchTab() const {
-    // Beside a sidebar it is a tab like the others.
-    if (adaptsToSidebar()) {
+    // In the bar at the top it is a tab like the others.
+    if (showsBarAtTop()) {
         return nullptr;
     }
     for (const auto &tab : tabs_) {
@@ -243,7 +248,7 @@ std::vector<std::shared_ptr<Tab>> TabBarController::visibleTabs() const {
 }
 
 bool TabBarController::overflows() const {
-    return !adaptsToSidebar() && traitCollection().horizontalSizeClass == UserInterfaceSizeClass::Compact &&
+    return !showsBarAtTop() && traitCollection().horizontalSizeClass == UserInterfaceSizeClass::Compact &&
            visibleTabs().size() > maximumTabs;
 }
 
@@ -378,7 +383,8 @@ void TabBarController::updateItems() {
     }
     const double scale = traitCollection().displayScale;
     // At the top the bar has only the titles.
-    const bool top = adaptsToSidebar();
+    const bool top = showsBarAtTop();
+    titlesAlone_ = top;
     std::vector<TabBarItem> items;
     for (const auto &tab : barTabs()) {
         TabBarItem item;
@@ -391,7 +397,8 @@ void TabBarController::updateItems() {
         item.content = draw(false);
         item.selectedContent = draw(true);
         item.enabled = tab->isEnabled();
-        item.badgeValue = tab->badgeValue();
+        item.badgeValue = shownBadge(*tab);
+        item.width = top ? detail::topTabItemWidth(tab->title(), scale) : 0;
         if (tab->image()) {
             item.minimizedContent = detail::tabItemContent(tab->image(), {}, true, scale);
             item.largeContentImage = tab->image();
@@ -403,11 +410,17 @@ void TabBarController::updateItems() {
     updateBarSelection();
 }
 
+std::optional<std::string> TabBarController::shownBadge(const Tab &tab) const {
+    // The titles at the top have no discs without a text.
+    const auto &value = tab.badgeValue();
+    return titlesAlone_ && value && value->empty() ? std::nullopt : value;
+}
+
 void TabBarController::badgeChanged(const Tab &tab) {
     const auto visible = barTabs();
     const auto found = std::ranges::find_if(visible, [&](const auto &other) { return other.get() == &tab; });
     if (bar_ && found != visible.end()) {
-        bar_->setBadgeValue(static_cast<size_t>(found - visible.begin()), tab.badgeValue());
+        bar_->setBadgeValue(static_cast<size_t>(found - visible.begin()), shownBadge(tab));
     }
     updateSidebar();
 }
@@ -428,8 +441,7 @@ void TabBarController::traitCollectionDidChange(const TraitCollection &previous)
     if (!bar_) {
         return;
     }
-    if (previous.horizontalSizeClass != traitCollection().horizontalSizeClass &&
-        (mode_ == TabBarControllerMode::TabSidebar || overflows() != static_cast<bool>(moreTab_))) {
+    if (showsBarAtTop() != titlesAlone_ || overflows() != static_cast<bool>(moreTab_)) {
         tabsChanged();
     } else if (previous.displayScale != traitCollection().displayScale) {
         updateItems();
@@ -441,6 +453,12 @@ void TabBarController::traitCollectionDidChange(const TraitCollection &previous)
 bool TabBarController::adaptsToSidebar() const {
     return mode_ == TabBarControllerMode::TabSidebar &&
            traitCollection().horizontalSizeClass == UserInterfaceSizeClass::Regular;
+}
+
+bool TabBarController::showsBarAtTop() const {
+    const auto &traits = traitCollection();
+    return adaptsToSidebar() || (traits.userInterfaceIdiom == UserInterfaceIdiom::Pad &&
+                                 traits.horizontalSizeClass == UserInterfaceSizeClass::Regular);
 }
 
 void TabBarController::setMode(TabBarControllerMode mode) {
@@ -782,7 +800,7 @@ void TabBarController::updateMinimized() {
     }
     const bool searches = selected_ && selected_ == searchTab();
     const bool scrolled =
-        !adaptsToSidebar() && observedScrollView_.lock() &&
+        !showsBarAtTop() && observedScrollView_.lock() &&
         (minimizeBehavior_ == TabBarMinimizeBehavior::OnScrollDown ? scrollsDown_ : !scrollsDown_);
     const bool minimized = searches || scrolled;
     if (searches != searching_) {
@@ -1008,8 +1026,8 @@ void TabBarController::layoutBars() {
     };
 
     // A phone's bar includes the safe area below it, and draws its platter from its top.
-    const bool sidebar = adaptsToSidebar();
-    const bool hidden = barHidden_ || sidebar;
+    const bool atTop = showsBarAtTop();
+    const bool hidden = barHidden_ || atTop;
     // It fades in its place.
     const double presence = hidden ? 0 : 1;
     // Without a home indicator a phone's bar has the same margin below it.
@@ -1022,7 +1040,9 @@ void TabBarController::layoutBars() {
         platter.origin.x -= barMargin;
         platter.size.width += 2 * barMargin;
     }
-    bar_->setFrame(platter);
+    if (!atTop) {
+        bar_->setFrame(platter);
+    }
 
     constexpr double circle = TabBar::minimizedHeight;
     const double row = top + barHeight - circle;
@@ -1056,44 +1076,49 @@ void TabBarController::layoutBars() {
 
     double contentLeft = safe.left;
     double contentTop = safe.top;
-    if (sidebar_ && sidebar) {
+    if (atTop) {
+        const bool pad = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Pad;
+        const bool sidebarShown = sidebar_ && !sidebarHidden_;
         const double panel = safe.left + sidebarMargin + sidebarWidth;
-        const double row = safe.top + (topRowHeight - topBarHeight) / 2;
+        const double row = safe.top + (pad ? 0 : (topRowHeight - topBarHeight) / 2);
         const auto fromLeading = [&](ipr::Rect frame) {
             if (rtl) {
                 frame.origin.x = size.width - frame.origin.x - frame.size.width;
             }
             return frame;
         };
-        sidebar_->setTransform({});
-        sidebar_->setUserInteractionEnabled(!sidebarHidden_);
-        sidebar_->setFrame(fromLeading(
-            {safe.left + sidebarMargin,
-             sidebarMargin,
-             sidebarWidth,
-             std::max(0.0, size.height - 2 * sidebarMargin)}
-        ));
-        if (sidebarHidden_) {
-            // A frame beyond the edge would inset the rows by what is out.
-            sidebar_->setTransform(
-                ipr::Transform3D::translation((rtl ? 1 : -1) * (panel + sidebarMargin), 0)
-            );
-        }
         const double barWidth = std::min(fitted.width, safeWidth - 2 * (barMargin + topBarHeight + spacing));
         const double barLeft = safe.left + (safeWidth - barWidth) / 2;
-        const bool showsBar = sidebarHidden_ && !barHidden_;
+        const bool showsBar = !sidebarShown && !barHidden_;
         // It comes down as the sidebar leaves.
-        bar_->setFrame(fromLeading({barLeft, showsBar ? row : row - topBarHeight, barWidth, topBarHeight}));
+        bar_->setFrame(fromLeading({barLeft, showsBar ? row : row - topBarTravel, barWidth, topBarHeight}));
         bar_->setAlpha(showsBar ? 1 : 0);
         bar_->setUserInteractionEnabled(showsBar);
-        sidebarButton_->setFrame(fromLeading(
-            {sidebarHidden_ ? (showsBar ? barLeft - spacing - topBarHeight : safe.left + barMargin)
-                            : panel - spacing - topBarHeight,
-             row + (sidebarHidden_ ? 0 : sidebarMargin),
-             topBarHeight,
-             topBarHeight}
-        ));
-        contentLeft = sidebarHidden_ ? safe.left : panel;
+        if (sidebar_) {
+            sidebar_->setTransform({});
+            sidebar_->setUserInteractionEnabled(sidebarShown);
+            sidebar_->setFrame(fromLeading(
+                {safe.left + sidebarMargin,
+                 sidebarMargin,
+                 sidebarWidth,
+                 std::max(0.0, size.height - 2 * sidebarMargin)}
+            ));
+            if (!sidebarShown) {
+                // A frame beyond the edge would inset the rows by what is out.
+                sidebar_->setTransform(
+                    ipr::Transform3D::translation((rtl ? 1 : -1) * (panel + sidebarMargin), 0)
+                );
+            }
+            sidebarButton_->setFrame(fromLeading(
+                {sidebarShown ? panel - spacing - topBarHeight
+                 : showsBar   ? barLeft - spacing - topBarHeight
+                              : safe.left + barMargin,
+                 row + (sidebarShown ? sidebarMargin : 0),
+                 topBarHeight,
+                 topBarHeight}
+            ));
+        }
+        contentLeft = sidebarShown ? panel : safe.left;
         const auto navigation = std::dynamic_pointer_cast<NavigationController>(shown_);
         const bool sharesRow = navigation && !navigation->isNavigationBarHidden();
         if (navigation) {
@@ -1110,8 +1135,15 @@ void TabBarController::layoutBars() {
     double coverage = hidden ? size.height : top;
     if (accessoryView_) {
         // Without a bar the accessory takes its place.
-        const double above = hidden ? size.height - std::max(barMargin, safe.bottom) - accessoryHeight
-                                    : top - spacing - accessoryHeight;
+        const double margin = std::max(atTop ? topAccessoryMargin : barMargin, safe.bottom);
+        const double above =
+            hidden ? size.height - margin - accessoryHeight : top - spacing - accessoryHeight;
+        if (atTop) {
+            // As wide as what it has.
+            const double own = accessory_->contentView()->sizeThatFits({room, accessoryHeight}).width;
+            width = std::clamp(own > 0 ? own : topAccessoryWidth, std::min(accessoryHeight, room), room);
+            left = leftOf(width);
+        }
         const double beside = searchButton_ ? 2 * (circle + spacing) : circle + spacing;
         const auto frame =
             mix(place(0, above, width, accessoryHeight),
@@ -1142,7 +1174,7 @@ void TabBarController::layoutBars() {
 
 void TabBarController::updateEdgeElements() {
     std::vector<std::shared_ptr<View>> views{accessoryView_};
-    if (!adaptsToSidebar()) {
+    if (!showsBarAtTop()) {
         views.insert(views.end(), {bar_, searchButton_});
         if (search_) {
             views.push_back(search_->searchBar());

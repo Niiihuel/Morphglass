@@ -33,8 +33,9 @@ namespace detail::alert {
 namespace {
 // Measured from UIKit in iOS 26.
 constexpr double alertWidth = 320;
-// Of an action sheet that comes out of its source.
+// Of an action sheet that comes out of its source, and of one with the room of a tablet.
 constexpr double anchoredWidth = 240;
+constexpr double regularAnchoredWidth = 288;
 constexpr double contentInsetTop = 8;
 constexpr double contentInsetSide = 24;
 constexpr double labelHorizontalInset = 30;
@@ -336,9 +337,10 @@ class AlertView final : public View {
             field->setBorderStyle(
                 metrics.mac ? TextFieldBorderStyle::RoundedRect : TextFieldBorderStyle::None
             );
-            // Unless the app has chosen another one.
-            if (metrics.mac && field->font() == Font()) {
-                field->setFont(macFont(FontWeight::Regular, traits));
+            // Unless the app has chosen another one. The traits may come after the view.
+            const auto smaller = macFont(FontWeight::Regular, traits);
+            if (field->font() == (metrics.mac ? Font() : smaller)) {
+                field->setFont(metrics.mac ? smaller : Font());
             }
             if (!metrics.mac && field != controller->textFields().front()) {
                 const auto line = std::make_shared<View>();
@@ -383,10 +385,14 @@ class AlertView final : public View {
 
     ipr::Size sizeThatFits(ipr::Size available) const override {
         const auto controller = controller_.lock();
+        const auto &traits = traitCollection();
+        const bool roomy = traits.userInterfaceIdiom == UserInterfaceIdiom::Pad &&
+                           traits.horizontalSizeClass == UserInterfaceSizeClass::Regular;
+        const double anchored = roomy ? regularAnchoredWidth : anchoredWidth;
         const double width = std::clamp(
             available.width,
             0.0,
-            controller && controller->isAnchored() ? anchoredWidth : Metrics::of(traitCollection()).width
+            controller && controller->isAnchored() ? anchored : Metrics::of(traits).width
         );
         return {width, const_cast<AlertView *>(this)->measure(width, false)};
     }

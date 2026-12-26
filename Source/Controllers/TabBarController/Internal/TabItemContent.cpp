@@ -13,8 +13,9 @@ namespace uiui::detail {
 namespace {
 constexpr ipr::Size cell{94, 54};
 constexpr double titleHeight = 12;
-constexpr ipr::Size topCell{94, 36};
+constexpr double topCellHeight = 36;
 constexpr double topTitleHeight = 20;
+constexpr double topTitleMargin = 16;
 constexpr double maximumImageHeight = 30;
 
 struct Canvas {
@@ -125,11 +126,20 @@ std::shared_ptr<ipr::ImageContent> tabItemContent(
     return canvas.content();
 }
 
+double topTabItemWidth(const std::string &title, double displayScale) {
+    TextAttributes style;
+    style.font = Font::systemFont(17, FontWeight::Medium);
+    const auto layout = StringLayout::create(AttributedString(title, style), {}, {});
+    const double scale = std::max(1.0, displayScale);
+    return (layout ? std::ceil(layout->size().width * scale) / scale : 0) + 2 * topTitleMargin;
+}
+
 std::shared_ptr<ipr::ImageContent>
 topTabItemContent(const std::string &title, bool selected, double displayScale) {
-    auto canvas = Canvas::create(topCell, displayScale);
-    const auto font = Font::systemFont(15, selected ? FontWeight::Semibold : FontWeight::Medium);
-    canvas.draw(title, font, {topCell.width, topTitleHeight}, (topCell.height - topTitleHeight) / 2);
+    const ipr::Size cell{topTabItemWidth(title, displayScale), topCellHeight};
+    auto canvas = Canvas::create(cell, displayScale);
+    const auto font = Font::systemFont(17, selected ? FontWeight::Semibold : FontWeight::Medium);
+    canvas.draw(title, font, {cell.width, topTitleHeight}, (cell.height - topTitleHeight) / 2);
     return canvas.content();
 }
 } // namespace uiui::detail

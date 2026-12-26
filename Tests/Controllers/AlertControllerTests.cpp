@@ -5,6 +5,7 @@
 
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Controllers/AlertController/AlertController.h"
+#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "UiUi/Views/TextField/TextField.h"
 
 namespace {
@@ -147,10 +148,39 @@ void mac() {
     f.advance(0.6);
     require(created == 1, "The default action is on top");
 }
+
+void tablet() {
+    ComponentScene f({834, 1210});
+    f.becomePad();
+    const auto source = std::make_shared<View>();
+    f.root->view()->addSubview(source);
+    source->setFrame({400, 300, 80, 36});
+    const auto sheet = AlertController::create("Photo", "Options", AlertController::Style::ActionSheet);
+    sheet->addAction(AlertAction::create("Delete", AlertAction::Style::Destructive));
+    sheet->popoverPresentationController()->setSourceView(source);
+    f.root->present(sheet, false);
+    f.advance();
+    require(near(sheet->view()->bounds().size.width, 288), "A tablet's sheet of a source is wider");
+    sheet->dismiss(false);
+    f.advance();
+
+    // Its view can load before it has the scene's traits.
+    TraitCollection mac;
+    mac.userInterfaceIdiom = UserInterfaceIdiom::Mac;
+    const auto alert = AlertController::create("Sign In", "");
+    const auto name = alert->addTextField();
+    alert->setTraitOverrides(mac);
+    alert->view()->layoutIfNeeded();
+    alert->setTraitOverrides({});
+    f.root->present(alert, false);
+    f.advance();
+    require(name->font().pointSize() == 17, "A field kept the text of a Mac");
+}
 } // namespace
 
 int main() {
     sheet();
     fields();
     mac();
+    tablet();
 }

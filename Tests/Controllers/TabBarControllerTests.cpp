@@ -9,6 +9,7 @@
 #include "UiUi/Controllers/SearchController/SearchController.h"
 #include "UiUi/Controllers/TabBarController/TabBarController.h"
 #include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/NavigationItem/NavigationItem.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Controllers/TableViewController/TableViewController.h"
@@ -468,6 +469,68 @@ void showsASidebar() {
     require(tabs->tabBar()->center().y > 600, "A compact width has no bar at the bottom");
     require(songs->safeAreaInsets().top < 1, "The room of the bar at the top stayed");
 }
+
+void showsTitlesAtTheTopOfATablet() {
+    ComponentScene scene({834, 1210});
+    scene.becomePad();
+    const auto stack = [](Tab &) {
+        const auto navigation = std::make_shared<NavigationController>();
+        const auto page = std::make_shared<Page>();
+        page->setTitle("Title");
+        navigation->setViewControllers({page}, false);
+        return navigation;
+    };
+    const auto tabs = std::make_shared<TabBarController>(std::vector{
+        std::make_shared<Tab>("Home", nullptr, "home", stack),
+        std::make_shared<Tab>("Recently Added", nullptr, "recent", stack),
+        std::make_shared<Tab>("Radio", nullptr, "radio", stack)
+    });
+    tabs->tab("home")->setBadgeValue("");
+    tabs->tab("recent")->setBadgeValue("3");
+    scene.window->setRootViewController(tabs);
+    scene.advance();
+    const auto bar = tabs->tabBar();
+    require(near(bar->center().x, 417) && near(bar->center().y, 32 + 22), "The bar is not at the top");
+    const auto items = bar->itemViews();
+    double width = 8;
+    for (const auto &item : items) {
+        width += item->bounds().size.width;
+    }
+    require(near(width, bar->bounds().size.width), "The items do not take the bar");
+    require(
+        items[1]->bounds().size.width > items[2]->bounds().size.width + 40, "A longer title has no more room"
+    );
+    require(!bar->items()[0].badgeValue && bar->items()[1].badgeValue, "A badge without a text shows");
+    require(near(bar->selectionRect().size.width, items[0]->bounds().size.width), "The selection's width");
+    scene.tap(scene.centerOf(items[1]));
+    scene.advance(3);
+    require(tabs->selectedTab()->identifier() == "recent", "A tap selects no tab");
+    require(near(bar->selectionRect().size.width, items[1]->bounds().size.width), "It keeps its first width");
+    // It does not make room for the scroll, which ends at the bottom of the window.
+    tabs->setTabBarMinimizeBehavior(TabBarMinimizeBehavior::OnScrollDown);
+    const auto page = tabs->selectedViewController()->view();
+    require(near(page->safeAreaInsets().bottom, 20), "The page has a bar below");
+    tabs->setTabBarHidden(true, true);
+    scene.advance(1);
+    require(bar->alpha() < 0.01 && bar->center().y < 32, "The bar does not leave through the top");
+    tabs->setTabBarHidden(false, true);
+    scene.advance(1);
+    require(bar->alpha() > 0.99 && near(bar->center().y, 54), "The bar does not come back");
+
+    const auto content = std::make_shared<Label>();
+    content->setText("Now Playing");
+    tabs->setBottomAccessory(std::make_shared<TabAccessory>(content));
+    scene.advance();
+    const double fitting = content->sizeThatFits({800, 48}).width;
+    require(near(content->bounds().size.width, fitting, 1), "The accessory is not as wide as its view");
+    require(near(scene.centerOf(content).y, 1190 - 24), "Nor at the bottom");
+
+    auto traits = scene.scene->traitCollection();
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    scene.scene->setTraitCollection(traits);
+    scene.advance();
+    require(bar->center().y > 1000 && bar->items()[0].badgeValue, "A compact width has no bar at the bottom");
+}
 } // namespace
 
 int main() {
@@ -476,6 +539,7 @@ int main() {
         keepsItsMarginOnAPhone();
         groupsTabs();
         showsASidebar();
+        showsTitlesAtTheTopOfATablet();
         listsTheTabsWithoutRoom();
         insetsPagesAboveTheBar();
         returnsToTheStart();

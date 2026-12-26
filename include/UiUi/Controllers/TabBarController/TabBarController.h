@@ -170,6 +170,9 @@ class TabBarController : public ViewController, public TabBarDelegate {
     // Whether there is a sidebar, shown or hidden, instead of the floating bar.
     bool adaptsToSidebar() const;
 
+    // Whether the bar is at the top, with the titles alone: beside a sidebar, and wherever a tablet has room.
+    bool showsBarAtTop() const;
+
     void updateSidebar();
 
     void chooseFromSidebar(const std::shared_ptr<Tab> &tab);
@@ -223,6 +226,8 @@ class TabBarController : public ViewController, public TabBarDelegate {
 
     void badgeChanged(const Tab &tab);
 
+    std::optional<std::string> shownBadge(const Tab &tab) const;
+
     void updateItems();
 
     void updateBarSelection();
@@ -270,5 +275,7 @@ class TabBarController : public ViewController, public TabBarDelegate {
     std::shared_ptr<Button> sidebarButton_;
     TabBarMinimizeBehavior minimizeBehavior_ = TabBarMinimizeBehavior::Automatic;
     bool barHidden_ = false;
+    // What the bar's items were made for.
+    bool titlesAlone_ = false;
 };
 } // namespace uiui

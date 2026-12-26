@@ -14,6 +14,7 @@
 #include "UiUi/Application/Window.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <unordered_set>
 
@@ -23,6 +24,10 @@ constexpr double badgeHeight = 55.0 / 3;
 // Below the top of the item, and over the image's trailing edge.
 constexpr double badgeTop = 2;
 constexpr double badgeOverlap = 5;
+// On an item with its own width the badge goes past its corner.
+constexpr double badgeTrailingOutset = 3;
+constexpr double itemInset = 4;
+constexpr double titleRowHeight = 44;
 
 class SelectionDelegate : public GestureRecognizerDelegate {
     public:
@@ -215,7 +220,7 @@ ipr::Rect TabBar::platterFrame() const {
 
 ipr::Rect TabBar::expandedPlatterFrame() const {
     const auto barBounds = bounds();
-    if (traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Phone) {
+    if (traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Phone || hasItemWidths()) {
         return barBounds;
     }
     // Default floating configuration has 21 pt outer margins.
@@ -230,6 +235,9 @@ ipr::Point TabBar::layoutLocation(ipr::Point platterLocation) const {
 }
 
 ipr::Size TabBar::sizeThatFits(ipr::Size available) const {
+    if (hasItemWidths()) {
+        return {std::min(std::max(0.0, available.width), itemWidths() + 2 * itemInset), titleRowHeight};
+    }
     if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone) {
         const double width = superview() ? superview()->bounds().size.width : available.width;
         const double bottom = superview() ? superview()->safeAreaInsets().bottom : safeAreaInsets().bottom;
@@ -249,11 +257,56 @@ bool TabBar::pointInside(ipr::Point point) const {
            point.x <= rect.origin.x + rect.size.width + 8 && point.y <= rect.origin.y + rect.size.height + 8;
 }
 
-double TabBar::itemWidth() const {
+bool TabBar::hasItemWidths() const {
+    return !items_.empty() && items_.front().width > 0;
+}
+
+double TabBar::itemWidths() const {
+    double width = 0;
+    for (const auto &item : items_) {
+        width += item.width;
+    }
+    return width;
+}
+
+double TabBar::itemWidthAt(double position) const {
+    if (!hasItemWidths() || items_.size() < 2) {
+        return itemWidth(0);
+    }
+    // The items on both sides of it.
+    std::pair<double, size_t> before{-std::numeric_limits<double>::infinity(), 0};
+    std::pair<double, size_t> after{std::numeric_limits<double>::infinity(), 0};
+    for (size_t index = 0; index < items_.size(); ++index) {
+        const double center = itemCenter(index);
+        if (center <= position && center > before.first) {
+            before = {center, index};
+        }
+        if (center >= position && center < after.first) {
+            after = {center, index};
+        }
+    }
+    if (!std::isfinite(before.first) || before.first == after.first) {
+        return itemWidth(after.second);
+    }
+    if (!std::isfinite(after.first)) {
+        return itemWidth(before.second);
+    }
+    return std::lerp(
+        itemWidth(before.second),
+        itemWidth(after.second),
+        (position - before.first) / (after.first - before.first)
+    );
+}
+
+double TabBar::itemWidth(size_t index) const {
     if (items_.empty()) {
         return 0;
     }
     const double width = expandedPlatterFrame().size.width;
+    if (hasItemWidths()) {
+        const double room = std::max(0.0, width - 2 * itemInset);
+        return items_[index].width * std::min(1.0, room / itemWidths());
+    }
     if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone && items_.size() > 3) {
         const double inset = items_.size() > 4 ? 15 : 24;
         const double contentOutset = inset - 4;
@@ -273,12 +326,19 @@ double TabBar::itemCenter(size_t index) const {
     const double position =
         reverse ? static_cast<double>(items_.size() - 1 - index) : static_cast<double>(index);
     const auto platter = expandedPlatterFrame();
+    if (hasItemWidths()) {
+        double before = itemInset + itemWidth(index) / 2;
+        for (size_t other = 0; other < index; ++other) {
+            before += itemWidth(other);
+        }
+        return platter.origin.x + (reverse ? platter.size.width - before : before);
+    }
     if (items_.size() > 1 && traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone) {
-        const double width = itemWidth();
+        const double width = itemWidth(index);
         const double spacing = (platter.size.width - 8 - width) / (items_.size() - 1);
         return platter.origin.x + 4 + width / 2 + spacing * position;
     }
-    return platter.origin.x + 8 + (itemWidth() - 8) * (position + 0.5);
+    return platter.origin.x + 8 + (itemWidth(index) - 8) * (position + 0.5);
 }
 
 void TabBar::setSemanticContentAttribute(SemanticContentAttribute attribute) {
@@ -308,8 +368,8 @@ void TabBar::traitCollectionDidChange(const TraitCollection &previous) {
 }
 
 std::optional<size_t> TabBar::itemAtPosition(double x) const {
-    const double halfWidth = itemWidth() / 2;
     const auto contains = [&](size_t index) {
+        const double halfWidth = itemWidth(index) / 2;
         return x >= itemCenter(index) - halfWidth && x < itemCenter(index) + halfWidth;
     };
     // Adjacent item frames overlap; the committed selection takes hit-test priority.
@@ -353,9 +413,9 @@ void TabBar::layoutSubviews() {
     updatePlatterGlass();
     contentView_->setFrame(rect);
     selectionLensView_->setFrame(rect);
-    const double width = itemWidth();
     std::vector<ipr::Rect> frames;
     for (size_t i = 0; i < buttons_.size(); ++i) {
+        const double width = itemWidth(i);
         const ipr::Rect local{
             itemCenter(i) - frame.origin.x - width / 2,
             expanded.origin.y - frame.origin.y + 4,
@@ -369,10 +429,18 @@ void TabBar::layoutSubviews() {
                 std::ceil(badge->sizeThatFits({0, 0}).width) + 8, height, std::max(height, width * 0.62)
             );
             const double room = std::max(0.0, width / 2 - badgeWidth);
-            const double offset = std::min(room, items_[i].imageWidth / 2 - badgeOverlap) + badgeWidth / 2;
+            const bool titleOnly = hasItemWidths();
+            const double offset = (titleOnly ? width / 2 + badgeTrailingOutset - badgeWidth
+                                             : std::min(room, items_[i].imageWidth / 2 - badgeOverlap)) +
+                                  badgeWidth / 2;
             const double center = local.origin.x + width / 2 + (rtl ? -offset : offset);
             badge->layer()->setCornerRadius(height / 2);
-            badge->setFrame({center - badgeWidth / 2, local.origin.y + badgeTop, badgeWidth, height});
+            badge->setFrame(
+                {center - badgeWidth / 2,
+                 local.origin.y + (titleOnly ? -badgeTop : badgeTop),
+                 badgeWidth,
+                 height}
+            );
             badge->setAlpha((items_[i].enabled ? 1 : 0.35) * std::clamp(1 - 2 * minimization, 0.0, 1.0));
         }
     }
@@ -523,8 +591,8 @@ void TabBar::handleSelection(ContinuousSelectionGestureRecognizer &recognizer) {
             return;
         }
         selectionInitialX_ = point->x;
-        selectionAnchor_ =
-            itemWidth() > 0 ? (point->x - itemCenter(*highlightedIndex_)) / itemWidth() + 0.5 : 0.5;
+        const double touched = itemWidth(*highlightedIndex_);
+        selectionAnchor_ = touched > 0 ? (point->x - itemCenter(*highlightedIndex_)) / touched + 0.5 : 0.5;
         shouldReselect_ = true;
         tracking_ = true;
         releaseLensWhenNearTarget_ = false;
@@ -544,7 +612,7 @@ void TabBar::handleSelection(ContinuousSelectionGestureRecognizer &recognizer) {
     }
     // Preserve the contact's relative position within the initially touched item.
     // Moving beyond the row retains the last highlighted item rather than choosing a neighbor.
-    const double width = itemWidth();
+    const double width = itemWidthAt(point->x);
     const double minimum = platterFrame().origin.x + width / 2;
     const double maximum = std::max(minimum, platterFrame().origin.x + platterFrame().size.width - width / 2);
     position_.setTarget(std::clamp(point->x + (0.5 - selectionAnchor_) * width, minimum, maximum));
@@ -592,7 +660,7 @@ void TabBar::updateMaterial() {
     const auto platter = platterFrame();
     const double height = std::max(0.0, platter.size.height - 8);
     const double minimization = std::clamp(minimization_.value(), 0.0, 1.0);
-    const double width = std::lerp(itemWidth(), platter.size.width, minimization);
+    const double width = std::lerp(itemWidthAt(position_.value()), platter.size.width, minimization);
     selectionLensView_->setLensGeometry(
         {std::lerp(position_.value() - platter.origin.x, platter.size.width / 2, minimization),
          platter.size.height / 2},

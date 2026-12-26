@@ -43,6 +43,10 @@ struct TabBarItem {
     std::shared_ptr<ipr::LayerContent> minimizedContent = nullptr;
     // Shown with the title while a finger rests on the item, with the text at an accessibility size.
     std::shared_ptr<const Image> largeContentImage = nullptr;
+    // Its own, as in the row of titles at the top of a wide window. Without one the items share the bar
+    // evenly. shortcut: a bar narrower than its items squeezes them; page them once an app has more tabs than
+    // fit.
+    double width = 0;
 };
 
 class TabBarDelegate {
@@ -200,7 +204,15 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
 
     double itemCenter(size_t index) const;
 
-    double itemWidth() const;
+    double itemWidth(size_t index) const;
+
+    // The selection's as it passes from one item to another.
+    double itemWidthAt(double position) const;
+
+    bool hasItemWidths() const;
+
+    // Of the items with their own widths together, without the margins around them.
+    double itemWidths() const;
 
     // The item platter's frame in the bar without its Flex transform. Item centers, the lens and
     // the selection target are positioned in these layout coordinates.
