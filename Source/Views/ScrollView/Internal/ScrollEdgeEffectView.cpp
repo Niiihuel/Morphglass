@@ -183,6 +183,9 @@ void ScrollEdgeEffectView::configure(
         View::performWithoutAnimation([&] { setAlpha(0); });
     }
     const bool switches = configured_ && configuration.variant != configuration_.variant;
+    // The masks and tints are stretched over the width: another one only places them again.
+    configuration_.width = configuration.width;
+    const bool resizes = configured_ && configuration == configuration_;
     configuration_ = configuration;
     configured_ = true;
     const bool wasRunning = pocketHeight_.running || replayOpacity_.running;
@@ -205,7 +208,9 @@ void ScrollEdgeEffectView::configure(
         transitionTimestamp_ = -1;
         setNeedsAnimationUpdate();
     }
-    applyFilters();
+    if (!resizes) {
+        applyFilters();
+    }
     applyGeometry();
 }
 

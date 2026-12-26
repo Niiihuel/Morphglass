@@ -23,7 +23,9 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <stdexcept>
+#include <vector>
 
 namespace uiui {
 namespace {
@@ -68,6 +70,17 @@ struct SegmentedControl::Storage {
     std::vector<ipr::Rect> frames_;
     // Whether the background is the glass of a bar.
     bool overGlass_ = false;
+    // Measured once, since a title takes two labels; until the segments change.
+    std::vector<std::optional<double>> naturalWidths_;
+
+    double naturalWidth(size_t index) {
+        naturalWidths_.resize(segments_.size());
+        auto &width = naturalWidths_[index];
+        if (!width) {
+            width = uiui::naturalWidth(segments_[index], overGlass_);
+        }
+        return *width;
+    }
 
     double indicatorInset() const {
         return overGlass_ ? glassIndicatorInset : defaultIndicatorInset;
@@ -372,6 +385,7 @@ void SegmentedControl::ensureSubviews() {
 
 void SegmentedControl::joinGlass() {
     storage_->overGlass_ = true;
+    storage_->naturalWidths_.clear();
     ensureSubviews();
     storage_->background_->setBackgroundColor(Color::clear());
     storage_->lens_->setRestingBackgroundColor(std::nullopt);
@@ -466,6 +480,7 @@ void SegmentedControl::updateSegments() {
     s.hoveredSegment_.reset();
     s.animatingHoverOut_ = false;
     s.lensAnimating_ = false;
+    s.naturalWidths_.clear();
     s.content_->setSegments(s.segments_, s.overGlass_);
     const auto &views = s.content_->segmentViews();
     for (size_t index = 0; index < views.size(); ++index) {
@@ -575,17 +590,17 @@ std::shared_ptr<LiquidLensView> SegmentedControl::liquidLensView() const {
 }
 
 ipr::Size SegmentedControl::sizeThatFits(ipr::Size) const {
-    const auto &s = *storage_;
+    auto &s = *storage_;
     double widest = 0;
-    for (const auto &segment : s.segments_) {
-        if (segment.width == 0) {
-            widest = std::max(widest, naturalWidth(segment, s.overGlass_));
+    for (size_t index = 0; index < s.segments_.size(); ++index) {
+        if (s.segments_[index].width == 0) {
+            widest = std::max(widest, s.naturalWidth(index));
         }
     }
     double width = 0;
-    for (const auto &segment : s.segments_) {
-        width +=
-            segment.width > 0 ? segment.width : (s.byContent_ ? naturalWidth(segment, s.overGlass_) : widest);
+    for (size_t index = 0; index < s.segments_.size(); ++index) {
+        const double fixed = s.segments_[index].width;
+        width += fixed > 0 ? fixed : s.byContent_ ? s.naturalWidth(index) : widest;
     }
     return {width, 32};
 }
@@ -610,12 +625,12 @@ void SegmentedControl::layoutSubviews() {
     double remaining = rect.size.width;
     double automatic = 0;
     double idealSum = 0;
-    for (const auto &segment : s.segments_) {
-        if (segment.width > 0) {
-            remaining -= segment.width;
+    for (size_t index = 0; index < count; ++index) {
+        if (s.segments_[index].width > 0) {
+            remaining -= s.segments_[index].width;
         } else {
             automatic += 1;
-            idealSum += naturalWidth(segment, s.overGlass_);
+            idealSum += s.naturalWidth(index);
         }
     }
     remaining = std::max(0.0, remaining);
@@ -632,7 +647,7 @@ void SegmentedControl::layoutSubviews() {
         if (segment.width > 0) {
             widths[position] = segment.width;
         } else if (s.byContent_) {
-            const double width = ratio * naturalWidth(segment, s.overGlass_);
+            const double width = ratio * s.naturalWidth(physical[position]);
             widths[position] = last ? std::ceil(width) : std::floor(width);
         } else {
             widths[position] = last ? std::ceil(equal + carry) : std::floor(equal + carry);

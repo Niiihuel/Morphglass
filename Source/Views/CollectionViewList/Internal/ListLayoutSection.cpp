@@ -191,12 +191,11 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
     section->setBoundarySupplementaryItems(std::move(boundaries));
     section->setSupplementariesFollowContentInsets(appearance != Appearance::SidebarPlain);
 
-    // Extend the first and last section backgrounds into their respective overscroll regions.
+    // Extend the first and last section backgrounds into their respective overscroll regions. Across, a
+    // background spans the list whatever the section's insets are.
     auto background = CollectionLayoutDecorationItem::background(backgroundElementKind);
     const double overscroll = 2 * environment.container.contentSize.height;
-    background->setContentInsets(
-        {first ? -overscroll : 0, -insets.leading, last ? -overscroll : 0, -insets.trailing}
-    );
+    background->setContentInsets({first ? -overscroll : 0, 0, last ? -overscroll : 0, 0});
     section->setDecorationItems({background});
     if (configuration.showsSeparators) {
         // Separators are 1-point-tall decorations placed at each row's bottom and top edges above cells.

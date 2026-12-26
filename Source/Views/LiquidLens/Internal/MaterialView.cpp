@@ -98,6 +98,20 @@ struct MaterialView::Storage {
     /// The wrapper's sublayers while all of them are attached, in their order.
     std::vector<std::shared_ptr<Layer>> stages_;
     bool retainsInactiveMaterialLayers_ = false;
+    /// Whether the content goes through the warps, which displace nothing at rest.
+    bool warpsContent_ = true;
+    bool clipsWarps_ = true;
+
+    /// The content's place: with the room the warps draw into beyond the lens, or the lens itself, whose
+    /// corners then clip what the maps would mask.
+    void placeContentWarp(Size lens) {
+        const double outset = warpsContent_ ? 24 : 0;
+        contentWarp_->setBounds({-outset, -outset, lens.width + 2 * outset, lens.height + 2 * outset});
+        contentWarp_->setPosition({lens.width / 2, lens.height / 2});
+        contentWarp_->setCornerRadius(warpsContent_ ? 0 : std::min(lens.width, lens.height) / 2);
+        contentWarp_->setClipToBounds(!warpsContent_ || clipsWarps_);
+    }
+
     double portalProgress_ = 0;
     bool retainsLocalPortal_ = false;
     std::shared_ptr<OpacityPairFilter> opacityPair_ = std::make_shared<OpacityPairFilter>();
@@ -212,6 +226,7 @@ MaterialView::MaterialView() : storage_(std::make_unique<Storage>()) {
     s.contentDisplacement_->setMap(warpMap);
     s.contentWarp_->setName("LiquidLensContentWarp");
     s.contentWarp_->setFilters({s.contentDisplacement_});
+    s.contentWarp_->setCornerCurve(CornerCurve::Continuous);
     s.contentPortal_->setName("SelectionContentPortal");
     s.contentPortal_->setMatchesOpacity(true);
     s.contentPortal_->setMatchesPosition(true);
@@ -302,6 +317,15 @@ void MaterialView::updateMaterialLayerAttachment() {
     // shared contour. A live resting backdrop
     // retains the original hierarchy: removing its siblings changes capture routing when multiple lenses
     // overlap. Restrict detachment to solid backgrounds.
+    const bool warps =
+        s.retainsInactiveMaterialLayers_ || !s.appliedAppearance_ || s.appliedAppearance_->lift > 0;
+    if (s.warpsContent_ != warps) {
+        s.warpsContent_ = warps;
+        using Filters = std::vector<std::shared_ptr<Filter>>;
+        s.contentWarp_->setFilters(warps ? Filters{s.contentDisplacement_} : Filters{});
+        s.materialWarp_->setFilters(warps ? Filters{s.materialDisplacement_} : Filters{});
+        s.placeContentWarp(s.appliedGeometry_ ? s.appliedGeometry_->lens.size : Size{});
+    }
     const auto attached = [&](const std::shared_ptr<Layer> &stage) {
         if (stage == s.restingFill_) {
             return true;
@@ -311,9 +335,11 @@ void MaterialView::updateMaterialLayerAttachment() {
         if (stage == s.resting_) {
             return !solid;
         }
-        // The content's warps: amount zero still applies their blue-channel mask, so they stay while there
-        // is content. A switch's lens has none.
-        if (stage == s.contentMap_ || stage == s.materialMap_ || stage == s.materialWarp_) {
+        if (stage == s.contentMap_ || stage == s.materialMap_) {
+            return warps;
+        }
+        // The content is in it. A switch's lens has none.
+        if (stage == s.materialWarp_) {
             return active || s.selectedContent_;
         }
         return active;
@@ -333,7 +359,8 @@ void MaterialView::updateMaterialLayerAttachment() {
 
 void MaterialView::setClipsWarpsToField(bool clips) {
     auto &s = *storage_;
-    s.contentWarp_->setClipToBounds(clips);
+    s.clipsWarps_ = clips;
+    s.contentWarp_->setClipToBounds(!s.warpsContent_ || clips);
     s.materialWarp_->setClipToBounds(clips);
 }
 
@@ -418,9 +445,8 @@ void MaterialView::update(
         // field frame; see the constructor. The stages that read the shared contour cover the
         // field frame the same way: their raster extent is what the field child used to give
         // them, so the optical effects keep the room they draw into beyond the lens.
-        Layer *const extendedLayers[] = {
-            s.materialWarp_.get(), s.contentWarp_.get(), s.glass_.get(), s.foreground_.get()
-        };
+        s.placeContentWarp(lens.size);
+        Layer *const extendedLayers[] = {s.materialWarp_.get(), s.glass_.get(), s.foreground_.get()};
         for (auto *extended : extendedLayers) {
             extended->setBounds({-24, -24, lens.size.width + 48, lens.size.height + 48});
             extended->setPosition({lens.size.width / 2, lens.size.height / 2});

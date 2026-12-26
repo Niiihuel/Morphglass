@@ -154,6 +154,26 @@ void without() {
     f.advance(0.1);
     require(f.characters() == 0, "An empty label still draws");
 }
+
+// A line is drawn once while its place gets wider and narrower around it.
+void widths() {
+    Fixture f;
+    const auto widen = [&](double width) {
+        const auto content = f.label->layer()->content();
+        f.label->setFrame({0, 0, width, 30});
+        f.advance();
+        return f.label->layer()->content() != content;
+    };
+    require(!widen(300) && !widen(120.5), "A line at its edge is drawn again");
+    require(f.label->sizeThatFits({300, 30}) == f.label->sizeThatFits({0, 0}), "Room to spare is measured");
+    f.label->setTextAlignment(TextAlignment::Center);
+    f.advance();
+    require(!widen(140.5), "Ten points to each side are whole pixels");
+    require(widen(141.5), "Half a pixel is not");
+    f.label->setText("Forty-one and a half");
+    f.advance();
+    require(widen(60) && widen(400), "A text that does not fit is not cut");
+}
 } // namespace
 
 int main() {
@@ -165,6 +185,7 @@ int main() {
         rolling();
         places();
         without();
+        widths();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

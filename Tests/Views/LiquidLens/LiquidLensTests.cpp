@@ -85,6 +85,7 @@ void replaysShareTheirBackdrop(const std::shared_ptr<View> &parent) {
     expect(first && second, "The lens's glass takes a backdrop for each replay");
     expect(first != second, "Two lenses share a backdrop");
 }
+
 // At rest only what shows is in the tree, and lifting puts every stage back where it was.
 void restsWithTheStagesThatShow(const std::shared_ptr<View> &parent) {
     const std::vector<std::string> all{
@@ -99,9 +100,7 @@ void restsWithTheStagesThatShow(const std::shared_ptr<View> &parent) {
         "LiquidLensHighlight"
     };
     const std::vector<std::string> resting{"LiquidLensRestingShadow"};
-    const std::vector<std::string> warped{
-        "LiquidLensWarpMap", "LiquidLensRestingShadow", "LiquidLensMaterialMap", ""
-    };
+    const std::vector<std::string> showing{"LiquidLensRestingShadow", ""};
     const auto lens = makeLens(parent, 44);
     const auto stages = [&] {
         std::vector<std::string> names;
@@ -119,7 +118,7 @@ void restsWithTheStagesThatShow(const std::shared_ptr<View> &parent) {
         expect(stages() == all, "A lifted lens has every stage in its order");
         lens->setLifted(false, false);
         lens->layoutIfNeeded();
-        expect(stages() == (selected ? warped : resting), "A resting lens keeps stages that do not show");
+        expect(stages() == (selected ? showing : resting), "A resting lens keeps stages that do not show");
     }
 }
 } // namespace

@@ -204,6 +204,10 @@ class Label : public View {
 
     std::shared_ptr<const StringLayout> fittedLayout(ipr::Size size, double &fontScale) const;
 
+    void clearLayouts();
+    // Whether the text takes one line in a width, where any wider place shows it the same.
+    bool fitsInLine(double width) const;
+
     double pixelScale() const;
 
     std::string text_;
@@ -241,6 +245,8 @@ class Label : public View {
     };
 
     mutable std::vector<CachedLayout> layouts_;
+    // The size of the whole text in one line; infinite when it takes several.
+    mutable std::optional<ipr::Size> lineSize_;
     ipr::Size drawnSize_;
     double drawnScale_ = 0;
     double drawnOffset_ = 0;

@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Scene/VariableBlurFilter.h"
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/TabBarController/TabBarController.h"
@@ -160,6 +161,33 @@ void theBarsCoverTheirEdge() {
     f.advance();
     f.advance();
     require(bottomAlpha(*scrollView) > 0.99, "the content fades under the tab bar");
+}
+
+// The images the blurs of the edges are masked with.
+std::vector<const void *> masks(const ipr::Layer &layer) {
+    std::vector<const void *> found;
+    for (const auto &filter : layer.filters()) {
+        if (const auto *blur = dynamic_cast<const ipr::VariableBlurFilter *>(filter.get())) {
+            found.push_back(blur->mask() ? blur->mask()->content().get() : nullptr);
+        }
+    }
+    for (const auto &sublayer : layer.sublayers()) {
+        const auto below = masks(*sublayer);
+        found.insert(found.end(), below.begin(), below.end());
+    }
+    return found;
+}
+
+// They are stretched over the width, which a column's edge changes in every frame.
+void theWidthKeepsTheMasks() {
+    Fixture f;
+    f.container->addInteraction(std::make_shared<ScrollEdgeElementContainerInteraction>(f.scrollView));
+    f.advance(0.1);
+    const auto before = masks(*f.scrollView->outermostLayer());
+    require(!before.empty() && before.front(), "An edge blurs under a mask");
+    f.scrollView->setFrame({0, 0, 320, 800});
+    f.advance(0.1);
+    require(masks(*f.scrollView->outermostLayer()) == before, "A mask is made again for its width");
 }
 
 struct Sections final : TableViewDataSource {
@@ -330,6 +358,7 @@ int main() {
         nothingFadesAtTheEnd();
         anInteractionLeavesNothingBehind();
         theBarsCoverTheirEdge();
+        theWidthKeepsTheMasks();
         whatIsPinnedIsPartOfTheEdge();
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

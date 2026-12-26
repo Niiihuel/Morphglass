@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Source/Views/CollectionViewList/Internal/ListBackgroundView.h"
 #include "Source/Views/CollectionViewList/Internal/ListSeparatorView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Views/CollectionView/CollectionView.h"
@@ -100,11 +101,23 @@ void separatorsFollowTheText() {
     stage.advance(1);
     require(near(stage.text(), rest) && near(stage.separator(), rest, 0.5), "And back");
 }
+
+// However far the rows are inset, so that nothing of it changes with the safe area.
+void backgroundsSpanTheList() {
+    Stage stage(Appearance::InsetGrouped);
+    stage.list->setContentInset({0, 120, 0, 0});
+    stage.advance(0.1);
+    const auto background = stage.find([](const View &view) {
+        return dynamic_cast<const detail::list::ListBackgroundView *>(&view) != nullptr;
+    });
+    require(near(stage.leading(background), 0), "The background leaves the list");
+}
 } // namespace
 
 int main() {
     try {
         separatorsFollowTheText();
+        backgroundsSpanTheList();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

@@ -8,6 +8,7 @@
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 namespace uiui {
@@ -288,6 +289,21 @@ TextAttributes Label::defaultAttributes() const {
     return attributes;
 }
 
+void Label::clearLayouts() {
+    layouts_.clear();
+    lineSize_.reset();
+}
+
+bool Label::fitsInLine(double width) const {
+    if (!lineSize_) {
+        const auto layout = createLayout(unlimited, unlimited, numberOfLines_, 1);
+        constexpr double none = std::numeric_limits<double>::infinity();
+        lineSize_ = layout && layout->lines().size() == 1 ? layout->size() : ipr::Size{none, none};
+    }
+    // Text a hair narrower than its place may still wrap.
+    return lineSize_->width + 0.01 <= width;
+}
+
 std::shared_ptr<const StringLayout>
 Label::makeLayout(double width, double height, size_t lines, double fontScale) const {
     for (const auto &cached : layouts_) {
@@ -361,12 +377,13 @@ ipr::Size Label::sizeThatFits(ipr::Size size) const {
             width = preferredMaxLayoutWidth_;
         }
     }
-    const auto layout = makeLayout(width, unlimited, numberOfLines_, 1);
-    if (!layout) {
-        return {0, 0};
+    ipr::Size measured;
+    if (fitsInLine(width)) {
+        measured = *lineSize_;
+    } else if (const auto layout = makeLayout(width, unlimited, numberOfLines_, 1)) {
+        measured = layout->size();
     }
     const double scale = pixelScale();
-    const auto measured = layout->size();
     return {std::ceil(measured.width * scale) / scale, std::ceil(measured.height * scale) / scale};
 }
 
@@ -412,7 +429,7 @@ double Label::lastBaselineOffsetFromTop() const {
 }
 
 void Label::setNeedsDisplay() {
-    layouts_.clear();
+    clearLayouts();
     needsDisplay_ = true;
     setNeedsLayout();
 }
@@ -421,7 +438,7 @@ void Label::layoutSubviews() {
     View::layoutSubviews();
     if (const bool follows = materialTextColorFollowsTintColor(); follows != lastMaterialFollowsTint_) {
         lastMaterialFollowsTint_ = follows;
-        layouts_.clear();
+        clearLayouts();
         needsDisplay_ = true;
     }
     // The label draws for the bounds where an animation ends, and that text keeps its shape on the way.
@@ -433,8 +450,15 @@ void Label::layoutSubviews() {
     );
     const auto size = detail::ViewAnimationState::targetBounds(*this).value_or(bounds()).size;
     const double scale = pixelScale();
-    if (!needsDisplay_ && size == drawnSize_ && scale == drawnScale_) {
-        return;
+    if (!needsDisplay_ && scale == drawnScale_ && size.height == drawnSize_.height) {
+        // A line with room to spare is the same picture in another width: the gravity takes it to its
+        // place, as long as that is on whole pixels.
+        const double shift = anchor * (size.width - drawnSize_.width) * scale;
+        if (size.width == drawnSize_.width ||
+            (drawnLayout_ && !transition_ && std::abs(shift - std::round(shift)) < 1e-6 &&
+             fitsInLine(std::min(size.width, drawnSize_.width)))) {
+            return;
+        }
     }
     needsDisplay_ = false;
     drawnSize_ = size;
@@ -473,7 +497,7 @@ void Label::layoutSubviews() {
 void Label::traitCollectionDidChange(const TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
     // Layouts resolve dynamic colors and fonts with the traits.
-    layouts_.clear();
+    clearLayouts();
     const auto &traits = traitCollection();
     // A color resolves to a material only in some traits.
     if (previous.hasDifferentColorAppearance(traits)) {
