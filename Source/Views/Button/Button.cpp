@@ -454,7 +454,9 @@ void Button::setConfiguration(std::optional<ButtonConfiguration> configuration) 
             }
         }
         for (double value :
-             {configuration->imagePadding, configuration->titlePadding, configuration->cornerRadius}) {
+             {configuration->imagePadding,
+              configuration->titlePadding,
+              configuration->cornerRadius.value_or(0)}) {
             if (!std::isfinite(value) || value < 0) {
                 throw std::invalid_argument("Button configuration spacing must be nonnegative and finite");
             }
@@ -550,12 +552,12 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
     const auto &config = storage_->configuration;
     auto title = titleSize();
     auto subtitle = config ? textSize(
-                                       config->subtitle,
-                                       config->subtitleFontSize,
-                                       FontWeight::Regular,
-                                       traitCollection().displayScale
-                                   )
-                                 : ipr::Size{};
+                                 config->subtitle,
+                                 config->subtitleFontSize,
+                                 FontWeight::Regular,
+                                 traitCollection().displayScale
+                             )
+                           : ipr::Size{};
     const auto image = displayedImage();
     auto imageSize = image ? image->size() : ipr::Size{};
     auto horizontal = storage_->horizontal;
@@ -570,7 +572,8 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
         const bool stacked = config->imagePlacement == ButtonImagePlacement::Top ||
                              config->imagePlacement == ButtonImagePlacement::Bottom;
         // A title that does not fit is cut short, but not for a rounding error.
-        const double room = content.size.width - (stacked || !image ? 0 : imageSize.width + config->imagePadding);
+        const double room =
+            content.size.width - (stacked || !image ? 0 : imageSize.width + config->imagePadding);
         for (auto *line : {&title, &subtitle}) {
             if (line->width > room + 0.5) {
                 line->width = std::max(0.0, room);
@@ -923,10 +926,13 @@ void Button::layoutSubviews() {
 }
 
 double Button::configuredCornerRadius() const {
-    const auto size = bounds().size;
-    return storage_->configuration
-               ? std::min(storage_->configuration->cornerRadius, std::min(size.width, size.height) / 2)
-               : 0;
+    if (!storage_->configuration) {
+        return 0;
+    }
+    const bool mac = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+    const double radius =
+        storage_->configuration->cornerRadius.value_or(mac ? 6 : ButtonConfiguration::capsule);
+    return std::min(radius, std::min(bounds().size.width, bounds().size.height) / 2);
 }
 
 void Button::updateGlass() {

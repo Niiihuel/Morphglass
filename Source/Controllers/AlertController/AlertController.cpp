@@ -17,6 +17,7 @@
 #include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
 #include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
@@ -29,13 +30,14 @@
 namespace uiui {
 namespace detail::alert {
 namespace {
+// Measured from UIKit in iOS 26.
 constexpr double alertWidth = 320;
-constexpr double sheetWidth = 420;
+// Of an action sheet that comes out of its source.
+constexpr double anchoredWidth = 240;
 constexpr double contentInsetTop = 8;
 constexpr double contentInsetSide = 24;
 constexpr double labelHorizontalInset = 30;
 constexpr double sequenceInset = 16;
-constexpr double sheetCancelSpacing = 8;
 constexpr double actionContentMargin = 12;
 constexpr double transitionDuration = 0.404;
 
@@ -52,12 +54,13 @@ struct Metrics {
     double firstBaseline = 18;
     double nextBaseline = 8;
     double belowBaseline = 8;
-    double fieldInset = contentInsetSide;
-    double fieldHeight = 36;
+    // The fields of a phone are the rows of one capsule, which is a point wider than the actions.
+    double fieldInset = 15;
+    double fieldHeight = 48;
     bool mac = false;
 
-    static Metrics of(const TraitCollection &traits, bool sheet) {
-        if (sheet || traits.userInterfaceIdiom != UserInterfaceIdiom::Mac) {
+    static Metrics of(const TraitCollection &traits) {
+        if (traits.userInterfaceIdiom != UserInterfaceIdiom::Mac) {
             return {};
         }
         return {
@@ -83,6 +86,22 @@ Font macFont(FontWeight weight, const TraitCollection &traits) {
     return Font::systemFont(std::round(body * 13 / 17), weight);
 }
 
+// Fills a view, which on glass takes light from what is behind it, or gives it.
+void fill(View &view, const Color &color) {
+    const auto material = color.resolvedMaterial(view.traitCollection());
+    view.setContentEffects(material ? std::vector{*material} : std::vector<VibrancyEffect>{});
+    view.setBackgroundColor(material ? Color::black() : color);
+}
+
+// Of the line between two fields, which is stronger than other separators.
+VibrancyEffect fieldSeparatorEffect() {
+    VibrantColorMatrixConfiguration light;
+    light.colorMatrix.m15 = light.colorMatrix.m25 = light.colorMatrix.m35 = -0.25f;
+    VibrantColorMatrixConfiguration dark;
+    dark.colorMatrix.m15 = dark.colorMatrix.m25 = dark.colorMatrix.m35 = 0.15f;
+    return VibrancyEffect::vibrantEffect(light, dark, 1);
+}
+
 double springFraction(double progress) {
     static const Spring spring = Spring::fromSettlingDuration(transitionDuration, 1.0);
     const double clamped = std::clamp(progress, 0.0, 1.0);
@@ -94,8 +113,8 @@ double springFraction(double progress) {
 // fades to 0.4 while highlighted.
 class AlertActionView final : public View {
     public:
-    AlertActionView(std::shared_ptr<AlertAction> action, bool preferred, bool sheet)
-        : action_(std::move(action)), preferred_(preferred), sheet_(sheet) {
+    AlertActionView(std::shared_ptr<AlertAction> action, bool preferred)
+        : action_(std::move(action)), preferred_(preferred) {
         layer()->setName("AlertAction");
         setUserInteractionEnabled(false);
         fill_ = std::make_shared<View>();
@@ -130,7 +149,7 @@ class AlertActionView final : public View {
         }
         highlighted_ = highlighted;
         const auto fill = fill_;
-        const double alpha = sheet_ ? (highlighted ? 1 : 0) : (highlighted ? 0.4 : 1);
+        const double alpha = highlighted ? 0.4 : 1;
         View::animate(0.1, 0, AnimationOptions(), [fill, alpha] { fill->setAlpha(alpha); });
     }
 
@@ -141,13 +160,10 @@ class AlertActionView final : public View {
     void updateStyle() {
         const auto &traits = traitCollection();
         // Regular actions use medium Body; the preferred action uses semibold Body.
-        const auto weight = preferred_ || (sheet_ && action_->style() == AlertAction::Style::Cancel)
-                                ? FontWeight::Semibold
-                                : FontWeight::Medium;
+        const auto weight = preferred_ ? FontWeight::Semibold : FontWeight::Medium;
         label_->setFont(
-            Metrics::of(traits, sheet_).mac
-                ? macFont(FontWeight::Medium, traits)
-                : Font::preferredFont(FontTextStyle::Body, traits).withWeight(weight)
+            Metrics::of(traits).mac ? macFont(FontWeight::Medium, traits)
+                                    : Font::preferredFont(FontTextStyle::Body, traits).withWeight(weight)
         );
         // Resolve title color and pill background from enabled, destructive, and preferred state.
         const bool destructive = action_->style() == AlertAction::Style::Destructive;
@@ -156,14 +172,13 @@ class AlertActionView final : public View {
         } else if (destructive) {
             label_->setTextColor(Color::systemRed());
         } else {
-            label_->setTextColor(preferred_ && !sheet_ ? Color::white() : Color::label());
+            label_->setTextColor(preferred_ ? Color::white() : Color::label());
         }
-        fill_->setBackgroundColor(
-            !sheet_ && preferred_ && action_->isEnabled() && !destructive ? tintColor()
-                                                                          : Color::tertiarySystemFill()
-        );
-        if (sheet_) {
-            fill_->setAlpha(highlighted_ ? 1 : 0);
+        if (preferred_ && action_->isEnabled() && !destructive) {
+            fill_->setContentEffects({});
+            fill_->setBackgroundColor(tintColor());
+        } else {
+            fill(*fill_, Color::tertiarySystemFill());
         }
     }
 
@@ -172,7 +187,7 @@ class AlertActionView final : public View {
         const auto bounds = this->bounds();
         fill_->setFrame(bounds);
         fill_->layer()->setCornerRadius(bounds.size.height / 2);
-        const double verticalMargin = Metrics::of(traitCollection(), sheet_).actionMargin / 2;
+        const double verticalMargin = Metrics::of(traitCollection()).actionMargin / 2;
         label_->setFrame({
             actionContentMargin,
             verticalMargin,
@@ -194,7 +209,6 @@ class AlertActionView final : public View {
     private:
     std::shared_ptr<AlertAction> action_;
     bool preferred_;
-    bool sheet_;
     bool highlighted_ = false;
     std::shared_ptr<View> fill_;
     std::shared_ptr<Label> label_;
@@ -228,6 +242,13 @@ class AlertView final : public View {
         // with its insets.
         actionGroup_ = std::make_shared<View>();
         actionGroup_->layer()->setName("AlertActionGroup");
+        fieldGroup_ = std::make_shared<View>();
+        fieldFill_ = std::make_shared<View>();
+        fieldFill_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        TraitCollection onGlass;
+        onGlass.vibrancy = UserInterfaceVibrancy::Vibrant;
+        onGlass.userInterfaceRenderingMode = UserInterfaceRenderingMode::Materials;
+        scroll_->setTraitOverrides(onGlass);
         selection_ = std::make_shared<LongPressGestureRecognizer>();
         selection_->setMinimumPressDuration(0);
         selection_->setAllowableMovement(std::numeric_limits<double>::max());
@@ -245,6 +266,8 @@ class AlertView final : public View {
         addSubview(scroll_);
         scroll_->addSubview(title_);
         scroll_->addSubview(message_);
+        scroll_->addSubview(fieldGroup_);
+        fieldGroup_->addSubview(fieldFill_);
         scroll_->addSubview(actionGroup_);
         selection_->setSimultaneousRecognition(
             [pan = std::weak_ptr(scroll_->panGestureRecognizer())](auto other) { return other == pan.lock(); }
@@ -271,27 +294,21 @@ class AlertView final : public View {
             view->removeFromSuperview();
         }
         actionViews_.clear();
-        const bool sheet = controller->preferredStyle() == AlertController::Style::ActionSheet;
-        for (const auto &action : controller->actions()) {
-            if (sheet && controller->modalPresentationStyle() == PresentationStyle::Popover &&
-                action->style() == AlertAction::Style::Cancel) {
-                continue;
-            }
-            auto view =
-                std::make_shared<AlertActionView>(action, action == controller->preferredAction(), sheet);
+        // What it comes out of has its own glass around it.
+        const bool anchored = controller->isAnchored();
+        glass_->setHidden(anchored);
+        flex_->setFlexEnabled(!anchored);
+        flex_->setGlowEnabled(!anchored);
+        for (const auto &action : orderedActions(*controller, false)) {
+            auto view = std::make_shared<AlertActionView>(action, action == controller->preferredAction());
             actionGroup_->addSubview(view);
             view->install();
             actionViews_.push_back(view);
         }
-        for (const auto &field : controller->textFields()) {
-            if (field->superview() != scroll_) {
-                scroll_->addSubview(field);
-            }
-        }
         const bool hasTitle = !controller->title().empty();
         const bool hasMessage = !controller->message().empty();
         const auto &traits = traitCollection();
-        const auto metrics = Metrics::of(traits, sheet);
+        const auto metrics = Metrics::of(traits);
         for (const auto &view : {std::static_pointer_cast<View>(scroll_), shape_}) {
             view->layer()->setCornerRadius(metrics.cornerRadius);
         }
@@ -312,10 +329,29 @@ class AlertView final : public View {
                 : Font::preferredFont(hasTitle ? FontTextStyle::Subheadline : FontTextStyle::Body, traits)
         );
         message_->setTextColor(hasTitle && !metrics.mac ? Color::secondaryLabel() : Color::label());
+        for (const auto &line : separators_) {
+            line->removeFromSuperview();
+        }
+        separators_.clear();
+        fieldFill_->setHidden(metrics.mac);
+        fill(*fieldFill_, Color::tertiarySystemFill());
         for (const auto &field : controller->textFields()) {
+            if (field->superview() != fieldGroup_) {
+                fieldGroup_->addSubview(field);
+            }
+            field->setBorderStyle(
+                metrics.mac ? TextFieldBorderStyle::RoundedRect : TextFieldBorderStyle::None
+            );
             // Unless the app has chosen another one.
             if (metrics.mac && field->font() == Font()) {
                 field->setFont(macFont(FontWeight::Regular, traits));
+            }
+            if (!metrics.mac && field != controller->textFields().front()) {
+                const auto line = std::make_shared<View>();
+                fieldGroup_->addSubview(line);
+                line->setContentEffects({fieldSeparatorEffect()});
+                line->setBackgroundColor(Color::black());
+                separators_.push_back(line);
             }
         }
         message_->setText(controller->message());
@@ -337,16 +373,11 @@ class AlertView final : public View {
             }
         }
         const auto preferred = std::ranges::find(actions, controller.preferredAction());
-        if (preferred != actions.end() &&
-            Metrics::of(
-                controller.traitCollection(),
-                controller.preferredStyle() == AlertController::Style::ActionSheet
-            )
-                .mac) {
+        if (preferred != actions.end() && Metrics::of(controller.traitCollection()).mac) {
             std::rotate(actions.begin(), preferred, preferred + 1);
         }
-        if (cancel && !(controller.preferredStyle() == AlertController::Style::ActionSheet &&
-                        controller.modalPresentationStyle() == PresentationStyle::Popover)) {
+        // A tap outside of what comes out of a source is its cancel action.
+        if (cancel && !controller.isAnchored()) {
             if (horizontal) {
                 actions.insert(actions.begin(), cancel);
             } else {
@@ -358,9 +389,10 @@ class AlertView final : public View {
 
     ipr::Size sizeThatFits(ipr::Size available) const override {
         const auto controller = controller_.lock();
-        const bool sheet = controller && controller->preferredStyle() == AlertController::Style::ActionSheet;
         const double width = std::clamp(
-            available.width, 0.0, sheet ? sheetWidth : Metrics::of(traitCollection(), sheet).width
+            available.width,
+            0.0,
+            controller && controller->isAnchored() ? anchoredWidth : Metrics::of(traitCollection()).width
         );
         return {width, const_cast<AlertView *>(this)->measure(width, false)};
     }
@@ -387,8 +419,7 @@ class AlertView final : public View {
         if (!controller) {
             return 0;
         }
-        const bool sheet = controller->preferredStyle() == AlertController::Style::ActionSheet;
-        const auto metrics = Metrics::of(traitCollection(), sheet);
+        const auto metrics = Metrics::of(traitCollection());
         const double labelWidth = std::max(1.0, width - 2 * metrics.labelInset);
         const bool hasTitle = !controller->title().empty();
         const bool hasMessage = !controller->message().empty();
@@ -436,48 +467,62 @@ class AlertView final : public View {
         if (!labels.empty()) {
             header = baseline + (hasActions ? metrics.belowBaseline : metrics.labelInset);
         }
-        // An alert's text is at the leading side, as in the pictures of Apple's guidelines. A sheet's is
-        // centered while every visible label fits on one line.
-        bool multiline = !sheet;
-        for (size_t i = 0; i < labels.size(); ++i) {
-            const double lines = std::round(sizes[i].height / labels[i]->font().lineHeight());
-            multiline = multiline || lines > 1;
-        }
+        // The text is at the leading side, except for one line on its own.
+        const bool alone =
+            labels.size() == 1 && std::round(sizes[0].height / labels[0]->font().lineHeight()) <= 1;
         if (apply) {
             for (size_t i = 0; i < placed.size(); ++i) {
                 const auto &[label, top] = placed[i];
                 label->setFrame({metrics.labelInset, top, labelWidth, sizes[i].height});
-                label->setTextAlignment(multiline ? TextAlignment::Natural : TextAlignment::Center);
+                label->setTextAlignment(alone ? TextAlignment::Center : TextAlignment::Natural);
             }
         }
+        fieldGroup_->setHidden(controller->textFields().empty());
         if (!controller->textFields().empty()) {
-            header += sequenceInset;
+            header += metrics.mac ? sequenceInset : 12;
+            const double groupWidth = std::max(0.0, width - 2 * metrics.fieldInset);
+            // A row of a phone has the field in its middle and a line below it, both as wide as the labels.
+            const double inset = metrics.mac ? 0 : metrics.labelInset - metrics.fieldInset;
+            const double margin = metrics.mac ? 0 : 6.5;
+            const double spacing = metrics.mac ? 6 : 0;
+            double y = 0;
+            size_t row = 0;
             for (const auto &field : controller->textFields()) {
-                const double height = std::max(metrics.fieldHeight, field->sizeThatFits({width, 1e9}).height);
+                const double height = std::max(
+                    metrics.fieldHeight, std::ceil(field->sizeThatFits({width, 1e9}).height) + 2 * margin
+                );
                 if (apply) {
-                    field->setFrame(
-                        {metrics.fieldInset, header, std::max(0.0, width - 2 * metrics.fieldInset), height}
-                    );
+                    const double lineWidth = std::max(0.0, groupWidth - 2 * inset);
+                    field->setFrame({inset, y + margin, lineWidth, height - 2 * margin});
+                    if (row < separators_.size()) {
+                        separators_[row++]->setFrame({inset, y + height - 1, lineWidth, 1});
+                    }
                 }
-                header += height + 6;
+                y += height + spacing;
             }
-            header += actionViews_.empty() ? sequenceInset : -6;
+            y -= spacing;
+            if (apply) {
+                fieldGroup_->setFrame({metrics.fieldInset, header, groupWidth, y});
+                fieldFill_->setFrame({0, 0, groupWidth, y});
+                fieldFill_->layer()->setCornerRadius(metrics.fieldHeight / 2);
+            }
+            header += y + (actionViews_.empty() ? sequenceInset : metrics.mac ? 0 : 4);
         }
         // Arrange actions horizontally for fewer than three actions when every title fits the item width.
         const size_t count = actionViews_.size();
-        const double inset = sheet ? 8 : sequenceInset;
-        const double spacing = sheet ? 0 : metrics.actionSpacing;
+        const double inset = sequenceInset;
+        const double spacing = metrics.actionSpacing;
         const auto body = metrics.mac ? macFont(FontWeight::Medium, traitCollection())
                                       : Font::preferredFont(FontTextStyle::Body, traitCollection());
-        const double rowHeight = std::max(
-            sheet ? 54.0 : metrics.actionHeight, std::ceil(body.lineHeight()) + metrics.actionMargin
-        );
+        const double rowHeight =
+            std::max(metrics.actionHeight, std::ceil(body.lineHeight()) + metrics.actionMargin);
         const double itemWidth =
             count > 0
                 ? (width - 2 * sequenceInset - (static_cast<double>(count) - 1) * metrics.actionSpacing) /
                       count
                 : 0;
-        bool horizontal = !sheet && !metrics.mac && count > 0 && count < 3;
+        bool horizontal = controller->preferredStyle() == AlertController::Style::Alert && !metrics.mac &&
+                          count > 0 && count < 3;
         for (const auto &view : actionViews_) {
             horizontal = horizontal && view->fittingWidth() <= itemWidth;
         }
@@ -490,9 +535,6 @@ class AlertView final : public View {
                 const auto view = viewFor(order[index]);
                 if (!view) {
                     continue;
-                }
-                if (sheet && index && order[index]->style() == AlertAction::Style::Cancel) {
-                    y += sheetCancelSpacing;
                 }
                 if (apply) {
                     const double x = horizontal ? inset + index * (itemWidth + spacing) : inset;
@@ -637,6 +679,9 @@ class AlertView final : public View {
     bool cancelledByScroll_ = false;
     std::shared_ptr<Label> title_;
     std::shared_ptr<Label> message_;
+    std::shared_ptr<View> fieldGroup_;
+    std::shared_ptr<View> fieldFill_;
+    std::vector<std::shared_ptr<View>> separators_;
     std::shared_ptr<View> actionGroup_;
     std::vector<std::shared_ptr<AlertActionView>> actionViews_;
     std::shared_ptr<LongPressGestureRecognizer> selection_;
@@ -662,16 +707,14 @@ class AlertPresentationController final : public PresentationController {
         }
         const auto bounds = container->bounds();
         const auto safe = container->safeAreaInsets();
-        const bool sheet = presented->preferredStyle() == AlertController::Style::ActionSheet;
         const double top = std::max(contentInsetTop, safe.top);
-        const double bottom = std::max(sheet ? 16.0 : contentInsetTop, safe.bottom);
-        const double side = sheet ? 12 : contentInsetSide;
-        const double left = std::max(side, safe.left);
-        const double width = std::max(0.0, bounds.size.width - left - std::max(side, safe.right));
+        const double bottom = std::max(contentInsetTop, safe.bottom);
+        const double left = std::max(contentInsetSide, safe.left);
+        const double width = std::max(0.0, bounds.size.width - left - std::max(contentInsetSide, safe.right));
         const double height = std::max(0.0, bounds.size.height - top - bottom);
         auto size = presented->view()->sizeThatFits({width, height});
         size.height = std::min(size.height, height);
-        const double y = top + (height - size.height) * (sheet ? 1 : 0.5);
+        const double y = top + (height - size.height) / 2;
         return {
             bounds.origin.x + left + (width - size.width) / 2, bounds.origin.y + y, size.width, size.height
         };
@@ -764,37 +807,28 @@ class AlertTransitionAnimator final : public AnimatedTransitioning {
                 : nullptr;
         const auto dimming = presentation ? presentation->dimmingView() : nullptr;
         const bool presenting = presenting_;
-        const auto alert = std::dynamic_pointer_cast<AlertController>(controller);
-        const bool sheet =
-            presentation && alert && alert->preferredStyle() == AlertController::Style::ActionSheet;
-        context->animate(
-            detail::alert::transitionDuration, [view, dimming, presenting, sheet](double progress) {
-                const double fraction = springFraction(progress);
-                const double alpha = presenting ? fraction : 1 - fraction;
-                View::performWithoutAnimation([&] {
-                    if (view) {
-                        view->setAlpha(alpha);
-                        // Reduce Motion keeps the scale at 1 (not observed by UiUi yet).
-                        const double scale = presenting ? 1.2 + (1 - 1.2) * fraction : 1;
-                        view->setTransform(
-                            sheet ? ipr::Transform3D::translation(
-                                        0, (1 - alpha) * (view->bounds().size.height + 48)
-                                    )
-                                  : ipr::Transform3D::scale(scale, scale)
-                        );
-                    }
-                    if (dimming) {
-                        dimming->setAlpha(alpha);
-                    }
-                });
-            }
-        );
+        context->animate(detail::alert::transitionDuration, [view, dimming, presenting](double progress) {
+            const double fraction = springFraction(progress);
+            const double alpha = presenting ? fraction : 1 - fraction;
+            View::performWithoutAnimation([&] {
+                if (view) {
+                    view->setAlpha(alpha);
+                    // Reduce Motion keeps the scale at 1 (not observed by UiUi yet).
+                    const double scale = presenting ? 1.2 + (1 - 1.2) * fraction : 1;
+                    view->setTransform(ipr::Transform3D::scale(scale, scale));
+                }
+                if (dimming) {
+                    dimming->setAlpha(alpha);
+                }
+            });
+        });
     }
 
     private:
     bool presenting_;
 };
 
+// An action sheet with a source is a popover, which has a presentation and an animation of its own.
 class AlertTransitioningDelegate final : public TransitioningDelegate {
     public:
     std::shared_ptr<AnimatedTransitioning> animationControllerForPresentedController(
@@ -802,12 +836,12 @@ class AlertTransitioningDelegate final : public TransitioningDelegate {
         const std::shared_ptr<ViewController> &,
         const std::shared_ptr<ViewController> &
     ) override {
-        return std::make_shared<AlertTransitionAnimator>(true);
+        return presentation_.expired() ? nullptr : std::make_shared<AlertTransitionAnimator>(true);
     }
 
     std::shared_ptr<AnimatedTransitioning>
     animationControllerForDismissedController(const std::shared_ptr<ViewController> &) override {
-        return std::make_shared<AlertTransitionAnimator>(false);
+        return presentation_.expired() ? nullptr : std::make_shared<AlertTransitionAnimator>(false);
     }
 
     std::shared_ptr<PresentationController> presentationControllerForPresentedController(
@@ -815,10 +849,14 @@ class AlertTransitioningDelegate final : public TransitioningDelegate {
         const std::shared_ptr<ViewController> &presenting,
         const std::shared_ptr<ViewController> &
     ) override {
-        return std::make_shared<AlertPresentationController>(
-            presented, presenting, PresentationStyle::Custom
-        );
+        auto presentation =
+            std::make_shared<AlertPresentationController>(presented, presenting, PresentationStyle::Custom);
+        presentation_ = presentation;
+        return presentation;
     }
+
+    private:
+    std::weak_ptr<PresentationController> presentation_;
 };
 } // namespace detail::alert
 
@@ -842,8 +880,11 @@ AlertController::AlertController(std::string title, std::string message, Style s
     : message_(std::move(message)), style_(style),
       transitioningDelegate_(std::make_shared<detail::alert::AlertTransitioningDelegate>()) {
     setTitle(std::move(title));
-    // Present the alert using its built-in custom transitioning delegate.
-    setModalPresentationStyle(PresentationStyle::Custom);
+    // Present the alert using its built-in custom transitioning delegate, and so an action sheet without a
+    // source.
+    setModalPresentationStyle(
+        style == Style::ActionSheet ? PresentationStyle::Popover : PresentationStyle::Custom
+    );
     setTransitioningDelegate(transitioningDelegate_);
 }
 
@@ -855,7 +896,6 @@ AlertController::addTextField(std::function<void(const std::shared_ptr<TextField
         throw std::invalid_argument("Only alerts support text fields");
     }
     auto field = std::make_shared<TextField>();
-    field->setBorderStyle(TextFieldBorderStyle::RoundedRect);
     if (configure) {
         configure(field);
     }
@@ -880,6 +920,17 @@ AlertController::addTextField(std::function<void(const std::shared_ptr<TextField
     textFields_.push_back(field);
     contentChanged();
     return field;
+}
+
+bool AlertController::isAnchored() const {
+    const auto popover = const_cast<AlertController *>(this)->popoverPresentationController();
+    return style_ == Style::ActionSheet && popover && popover->sourceView();
+}
+
+void AlertController::viewWillAppear(bool animated) {
+    ViewController::viewWillAppear(animated);
+    // It may have got its source after its view.
+    alertView_->reload();
 }
 
 void AlertController::viewDidAppear(bool animated) {

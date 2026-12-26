@@ -335,7 +335,12 @@ void ViewController::presentFrom(
     }
     auto delegate = controller->delegate_.lock();
 
-    const auto style = controller->modalPresentationStyle();
+    auto style = controller->modalPresentationStyle();
+    if (const auto popover = controller->popoverPresentationController();
+        popover && !popover->sourceView() && std::dynamic_pointer_cast<AlertController>(controller)) {
+        // An action sheet that comes out of nothing is in the middle, as an alert.
+        style = PresentationStyle::Custom;
+    }
     auto presentation =
         style == PresentationStyle::Custom && delegate
             ? delegate->presentationControllerForPresentedController(controller, presenter, source)
@@ -357,7 +362,6 @@ void ViewController::presentFrom(
                 presentation = std::move(sheet);
             }
             presentation->presenting_ = presenter;
-            controller->temporaryPresentation_.reset();
         } else {
             presentation = std::make_shared<PresentationController>(controller, presenter, style);
         }
@@ -411,6 +415,7 @@ void ViewController::presentFrom(
     presented_ = controller;
     controller->presenting_ = presenter;
     controller->presentation_ = presentation;
+    controller->temporaryPresentation_.reset();
     controller->beingPresented_ = true;
     setNeedsUpdateOfHomeIndicatorAutoHidden();
     auto context = prepareTransition(

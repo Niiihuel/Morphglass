@@ -136,6 +136,10 @@ std::optional<VibrancyEffect> Color::resolvedMaterial(const TraitCollection &tra
     if (*this == tertiaryLabel()) {
         return VibrancyEffect::vibrantEffect(offsetConfiguration(-0.3f), offsetConfiguration(0.2f), 1);
     }
+    if (*this == tertiarySystemFill()) {
+        // Measured on the buttons of an alert in iOS 27.
+        return VibrancyEffect::vibrantEffect(offsetConfiguration(-0.12f), offsetConfiguration(0.11f), 1);
+    }
     static const Color adaptiveColors[] = {
         systemRed(),
         systemOrange(),

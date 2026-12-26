@@ -60,7 +60,8 @@ struct ButtonConfiguration {
     ButtonTitleAlignment titleAlignment = ButtonTitleAlignment::Automatic;
     double fontSize = 17;
     double subtitleFontSize = 13;
-    double cornerRadius = 6;
+    // By default a capsule, and nearly square corners on the Mac.
+    std::optional<double> cornerRadius;
     std::optional<Color> foregroundColor;
     std::optional<Color> backgroundColor;
     std::optional<Font> titleFont;

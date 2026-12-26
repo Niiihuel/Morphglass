@@ -22,18 +22,21 @@
 
 namespace uiui {
 namespace {
-constexpr double cornerRadius = 26;
+// Measured from UIKit in iOS 27, and AppKit's.
+constexpr double cornerRadius = 34;
+constexpr double macCornerRadius = 26;
 // Of the square whose corner is the arrow, and how far the popover's glass joins it.
 constexpr double arrowSide = 31;
 constexpr double arrowJoint = 8;
-// The arrow's middle stays this far from the popover's corners.
-constexpr double arrowInset = cornerRadius + 18;
-// Between the source and an action sheet, which has no arrow.
-constexpr double sourceGap = 8;
+// Half of what the arrow takes from the popover's edge. A corner has no more than what the arrow leaves it,
+// down to where its middle is this far from the end of the edge.
+constexpr double arrowRoom = 14;
+constexpr double arrowInset = 22;
 // A context menu's when a submenu opens.
 constexpr double resizeDuration = 0.4;
 constexpr double resizeBounce = 0.15;
 constexpr ipr::Size defaultSize{320, 480};
+using detail::popover::arrowLength;
 // Measured from UIKit in iOS 26.2: the popover grows out of the source's edge from almost nothing, and from
 // the same length whatever its own, while it appears.
 constexpr double closedScale = 0.01;
@@ -72,22 +75,16 @@ class BackdropView final : public View {
 
 class PopoverView final : public View {
     public:
-    // An action sheet brings its own glass.
-    PopoverView(std::shared_ptr<View> content, bool glass) : content_(std::move(content)) {
+    explicit PopoverView(std::shared_ptr<View> content) : content_(std::move(content)) {
         layer()->setName("PopoverView");
-        if (!glass) {
-            return;
-        }
         const auto material = GlassEffect::effectWithStyle(GlassEffectStyle::Regular);
         glass_ = std::make_shared<VisualEffectView>(GlassContainerEffect::effectWithSpacing(arrowJoint));
         balloon_ = std::make_shared<VisualEffectView>(material);
-        balloon_->setContinuousCornerRadius(cornerRadius);
         arrow_ = std::make_shared<VisualEffectView>(material);
         for (const auto &square : {std::static_pointer_cast<View>(arrow_), arrow_->contentView()}) {
             square->layer()->setCornerRadius(arrowRadius);
         }
         clip_->setClipsToBounds(true);
-        clip_->layer()->setCornerRadius(cornerRadius);
         clip_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
         // What is above other content has the lighter backgrounds in dark mode.
         TraitCollection elevated;
@@ -99,19 +96,11 @@ class PopoverView final : public View {
     }
 
     void install() {
-        if (!glass_) {
-            addSubview(content_);
-            return;
-        }
         addSubview(glass_);
         glass_->contentView()->addSubview(arrow_);
         glass_->contentView()->addSubview(balloon_);
         balloon_->contentView()->addSubview(clip_);
         clip_->addSubview(content_);
-    }
-
-    double arrowLength() const {
-        return glass_ ? popover::arrowLength : 0;
     }
 
     // The arrow ends at a point of the superview, whatever the popover's size on its way to another. While it
@@ -130,12 +119,10 @@ class PopoverView final : public View {
     void layoutSubviews() override {
         const auto size = bounds().size;
         ipr::Rect body{0, 0, size.width, size.height};
-        if (glass_) {
-            glass_->setFrame(body);
-            layoutArrow(body);
-            balloon_->setFrame(body);
-            clip_->setFrame({0, 0, body.size.width, body.size.height});
-        }
+        glass_->setFrame(body);
+        layoutArrow(body);
+        balloon_->setFrame(body);
+        clip_->setFrame({0, 0, body.size.width, body.size.height});
         const auto content = contentSize_.value_or(body.size);
         content_->setFrame({0, 0, content.width, content.height});
     }
@@ -145,7 +132,10 @@ class PopoverView final : public View {
     void layoutArrow(ipr::Rect &body) {
         const auto whole = body.size;
         arrow_->setHidden(direction_ == PopoverArrowDirection::None);
+        const double radius =
+            traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac ? macCornerRadius : cornerRadius;
         if (arrow_->isHidden()) {
+            setCorners({radius, radius, radius, radius});
             return;
         }
         const ipr::Point end{
@@ -162,20 +152,28 @@ class PopoverView final : public View {
         const bool vertical =
             direction_ == PopoverArrowDirection::Up || direction_ == PopoverArrowDirection::Down;
         ipr::Point middle{along(end.x, whole.width), along(end.y, whole.height)};
+        const double position = vertical ? middle.x : middle.y;
+        const double before = std::clamp(position - arrowRoom, 0.0, radius);
+        const double after =
+            std::clamp((vertical ? whole.width : whole.height) - position - arrowRoom, 0.0, radius);
         auto &length = vertical ? body.size.height : body.size.width;
         length = std::max(0.0, length - popover::arrowLength);
         switch (direction_) {
             case PopoverArrowDirection::Down:
+                setCorners({radius, radius, before, after});
                 middle.y = whole.height - depth;
                 break;
             case PopoverArrowDirection::Left:
+                setCorners({before, radius, after, radius});
                 middle.x = depth;
                 body.origin.x = popover::arrowLength;
                 break;
             case PopoverArrowDirection::Right:
+                setCorners({radius, before, radius, after});
                 middle.x = whole.width - depth;
                 break;
             default:
+                setCorners({before, after, radius, radius});
                 middle.y = depth;
                 body.origin.y = popover::arrowLength;
                 break;
@@ -190,6 +188,13 @@ class PopoverView final : public View {
                 ipr::Transform3D::scale(vertical ? arrowNarrowing : 1, vertical ? 1 : arrowNarrowing)
             )
         );
+    }
+
+    void setCorners(const std::array<double, 4> &radii) {
+        const auto corners = CornerConfiguration::corners(radii[0], radii[1], radii[2], radii[3]);
+        for (const auto &view : {std::static_pointer_cast<View>(balloon_), clip_}) {
+            view->setCornerConfiguration(corners);
+        }
     }
 
     std::shared_ptr<View> content_;
@@ -276,7 +281,7 @@ std::shared_ptr<View> PopoverPresentationController::presentedView() const {
         if (!controller) {
             return nullptr;
         }
-        view_ = std::make_shared<detail::popover::PopoverView>(controller->view(), !actionSheet(controller));
+        view_ = std::make_shared<detail::popover::PopoverView>(controller->view());
         view_->install();
     }
     return view_;
@@ -333,8 +338,6 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
     const auto source = sourceFrame();
     const double sourceRight = source.origin.x + source.size.width;
     const double sourceBottom = source.origin.y + source.size.height;
-    const double arrow = view_ ? view_->arrowLength() : 0;
-    const double gap = arrow > 0 ? arrow : sourceGap;
 
     struct Side {
         PopoverArrowDirection direction;
@@ -342,10 +345,10 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
     };
 
     const std::array sides{
-        Side{PopoverArrowDirection::Up, {right - left, bottom - sourceBottom - gap}},
-        Side{PopoverArrowDirection::Down, {right - left, source.origin.y - gap - top}},
-        Side{PopoverArrowDirection::Left, {right - sourceRight - gap, bottom - top}},
-        Side{PopoverArrowDirection::Right, {source.origin.x - gap - left, bottom - top}},
+        Side{PopoverArrowDirection::Up, {right - left, bottom - sourceBottom - arrowLength}},
+        Side{PopoverArrowDirection::Down, {right - left, source.origin.y - arrowLength - top}},
+        Side{PopoverArrowDirection::Left, {right - sourceRight - arrowLength, bottom - top}},
+        Side{PopoverArrowDirection::Right, {source.origin.x - arrowLength - left, bottom - top}},
     };
     // The first side with room for all of it, or the one that shows the most.
     const Side *chosen = nullptr;
@@ -372,28 +375,27 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
     const bool vertical =
         chosen->direction == PopoverArrowDirection::Up || chosen->direction == PopoverArrowDirection::Down;
     if (chosen != &none) {
-        (vertical ? size.height : size.width) += arrow;
+        (vertical ? size.height : size.width) += arrowLength;
     }
     // Up to the source, which the arrow touches.
-    const double distance = arrow > 0 ? 0 : sourceGap;
     ipr::Point anchor{source.origin.x + source.size.width / 2, source.origin.y + source.size.height / 2};
     ipr::Point origin{anchor.x - size.width / 2, anchor.y - size.height / 2};
     switch (chosen->direction) {
         case PopoverArrowDirection::Up:
             anchor.y = sourceBottom;
-            origin.y = sourceBottom + distance;
+            origin.y = sourceBottom;
             break;
         case PopoverArrowDirection::Down:
             anchor.y = source.origin.y;
-            origin.y = source.origin.y - distance - size.height;
+            origin.y = source.origin.y - size.height;
             break;
         case PopoverArrowDirection::Left:
             anchor.x = sourceRight;
-            origin.x = sourceRight + distance;
+            origin.x = sourceRight;
             break;
         case PopoverArrowDirection::Right:
             anchor.x = source.origin.x;
-            origin.x = source.origin.x - distance - size.width;
+            origin.x = source.origin.x - size.width;
             break;
         default:
             break;
@@ -506,9 +508,9 @@ void PopoverPresentationController::place(const Placement &placement, double pro
     if (progress != 1) {
         content = frame.size;
         if (direction == PopoverArrowDirection::Up || direction == PopoverArrowDirection::Down) {
-            content->height -= view_->arrowLength();
+            content->height -= arrowLength;
         } else if (direction != PopoverArrowDirection::None) {
-            content->width -= view_->arrowLength();
+            content->width -= arrowLength;
         }
     }
     view_->point(direction, anchor, scale, content);

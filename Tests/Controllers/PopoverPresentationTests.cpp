@@ -100,8 +100,13 @@ void pointsAtItsSource() {
     frame = corner.open({940, 100, 40, 40}, PopoverArrowDirection::Up);
     arrow = arrowOf(corner);
     require(
-        near(frame.origin.x + arrow.origin.x + arrow.size.width / 2, 946, 1),
-        "The arrow goes to the source as far as the corner lets it"
+        near(frame.origin.x + arrow.origin.x + arrow.size.width / 2, 960, 1), "The arrow stays at the source"
+    );
+    const auto pieces = shapesOf(corner);
+    const auto &balloon = pieces[0].transform.m12 != 0 ? pieces[1] : pieces[0];
+    require(
+        balloon.cornerRadii && balloon.cornerRadii->topRight < 20 && balloon.cornerRadii->topLeft == 34,
+        "Only the corner beside the arrow gives way to it"
     );
     Stage none;
     frame = none.open({400, 300, 60, 40}, PopoverArrowDirection::None);
@@ -253,11 +258,18 @@ void anchorsAnActionSheet() {
     int cancelled = 0;
     sheet->addAction(AlertAction::create("Share", AlertAction::Style::Default));
     sheet->addAction(AlertAction::create("Cancel", AlertAction::Style::Cancel, [&](auto &) { ++cancelled; }));
-    sheet->setModalPresentationStyle(PresentationStyle::Popover);
     sheet->popoverPresentationController()->setSourceView(stage.source);
     sheet->setModalInPresentation(true);
     stage.root->present(sheet, false);
     stage.advance();
+    const auto popover = sheet->popoverPresentationController();
+    require(popover && popover->arrowDirection() == PopoverArrowDirection::Up, "It comes out of its source");
+    const auto frame = popover->frameOfPresentedViewInContainerView();
+    require(
+        near(frame.size.width, 240) && near(frame.origin.y, 140), "Narrower than an alert, with an arrow"
+    );
+    // The title's 58, one action and the space below it: its cancel action is a tap outside.
+    require(frame.size.height < 150, "It shows its cancel action");
     stage.tap({50, 600});
     stage.advance(1);
     require(stage.root->presentedViewController() == sheet, "Modal, it stays");
@@ -266,6 +278,7 @@ void anchorsAnActionSheet() {
     stage.advance(1);
     require(cancelled == 1 && !stage.root->presentedViewController(), "A tap outside cancels it once");
 }
+
 // A popover of a popover has the window to itself, and both leave together.
 void opensFromAnother() {
     Stage stage;
@@ -288,7 +301,8 @@ void opensFromAnother() {
     require(stage.content->view()->window() != nullptr, "Alone");
     stage.content->present(second);
     stage.advance(1);
-    const size_t before = stage.window->subviews().size() + stage.root->view()->superview()->subviews().size();
+    const size_t before =
+        stage.window->subviews().size() + stage.root->view()->superview()->subviews().size();
     stage.root->dismiss();
     stage.advance(1);
     require(!stage.root->presentedViewController(), "The root dismisses both");

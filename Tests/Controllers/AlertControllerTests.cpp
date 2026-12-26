@@ -33,19 +33,23 @@ void sheet() {
     f.root->present(sheet, true);
     f.advance(0.6);
     const auto card = sheet->view();
-    require(near(card->center().y + card->bounds().size.height / 2, 784), "The sheet rests at the bottom");
+    const double bottom = card->center().y + card->bounds().size.height / 2;
+    require(
+        near(card->center().y, f.root->view()->bounds().size.height / 2, 1), "Without a source it is an alert"
+    );
+    require(near(card->bounds().size.width, 320), "As wide as an alert");
     f.tap({20, 20});
     require(cancelled == 0, "The dismissal must finish first");
     f.advance(0.6);
     require(cancelled == 1 && deleted == 0, "An outside tap cancels the sheet once");
     f.root->present(sheet, false);
     f.advance();
-    f.tap({200, 750});
+    f.tap({200, bottom - 40});
     f.advance(0.6);
     require(cancelled == 2 && deleted == 0, "Cancel stays below the other actions");
     f.root->present(sheet, false);
     f.advance();
-    f.tap({200, 688});
+    f.tap({200, bottom - 40 - 56});
     f.advance(0.6);
     require(cancelled == 2 && deleted == 1, "The first action is selectable after re-presentation");
 }
@@ -70,6 +74,10 @@ void fields() {
     require(
         alert->view()->bounds().size.width <= 300 && name->center().y < password->center().y, "Narrow layout"
     );
+    const auto first = name->convertPointToView({0, 0}, alert->view());
+    const auto second = password->convertPointToView({0, 0}, alert->view());
+    require(first && second && near(second->y - first->y, 48), "The fields are rows of one box");
+    require(near(first->x, 30), "Their text begins where the title does");
     f.scene->textInput()->insertText("Eva");
     f.key(Key::Return);
     require(password->isEditing(), "Return advances to the next field");

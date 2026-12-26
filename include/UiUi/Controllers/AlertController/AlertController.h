@@ -59,7 +59,9 @@ class AlertAction {
     std::weak_ptr<AlertController> controller_;
 };
 
-// A centred dialog or a bottom action sheet. An action's handler runs once, after dismissal.
+// A dialog in the middle, or an action sheet: a popover without its cancel action when its
+// `popoverPresentationController` has a source view, and otherwise a dialog too. An action's handler runs once,
+// after dismissal.
 class AlertController final : public ViewController {
     friend class AlertAction;
 
@@ -114,6 +116,8 @@ class AlertController final : public ViewController {
     protected:
     void loadView() override;
 
+    void viewWillAppear(bool animated) override;
+
     void viewDidAppear(bool animated) override;
 
     private:
@@ -128,6 +132,9 @@ class AlertController final : public ViewController {
     void dismissAnimated(bool animated, const std::shared_ptr<AlertAction> &triggeringAction);
 
     void contentChanged();
+
+    // Whether it comes out of a source view.
+    bool isAnchored() const;
 
     void cancel();
 
