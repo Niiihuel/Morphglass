@@ -10,12 +10,12 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace uiui {
 class EditMenuInteraction;
 class Menu;
 class MenuElement;
-class TapGestureRecognizer;
 class VisualEffectView;
 
 struct EditMenuConfiguration {
@@ -92,7 +92,8 @@ class EditMenuInteraction final : public Interaction, public GestureRecognizerDe
     std::weak_ptr<EditMenuInteractionDelegate> delegate_;
     EditMenuConfiguration configuration_;
     std::shared_ptr<VisualEffectView> bar_;
-    std::shared_ptr<TapGestureRecognizer> outside_;
+    // Of the window: what is pressed and what is scrolled around the bar.
+    std::vector<std::shared_ptr<GestureRecognizer>> outside_;
     std::weak_ptr<View> expanded_;
     // What the bar points at, in the window, and the room at its end that is not of its commands.
     ipr::Rect anchor_;

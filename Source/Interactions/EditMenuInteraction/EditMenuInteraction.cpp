@@ -5,10 +5,11 @@
 
 #include "UiUi/Interactions/EditMenuInteraction/EditMenuInteraction.h"
 #include "Source/Animation/ViewAnimation/InProcessAnimationHost.h"
+#include "Source/Interactions/PassthroughScrollInteraction/PassthroughScrollGestureRecognizer.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Source/Menus/ContextMenu/Internal/SelectionView.h"
 #include "UiUi/Application/Window.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
 #include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Menus/Menu/Menu.h"
 #include "UiUi/Views/Button/Button.h"
@@ -261,14 +262,24 @@ bool EditMenuInteraction::showBar() {
     }
     updateVisibleMenuPosition();
     window->addSubview(bar_);
-    outside_ = std::make_shared<TapGestureRecognizer>();
-    outside_->setCancelsTouchesInView(false);
-    outside_->setSimultaneousRecognition([](const auto &) { return true; });
-    outside_->setDelegate(std::static_pointer_cast<EditMenuInteraction>(shared_from_this()));
-    outside_->addTarget(
-        std::static_pointer_cast<EditMenuInteraction>(shared_from_this()), &EditMenuInteraction::dismissMenu
-    );
-    window->addGestureRecognizer(outside_);
+    // It leaves as soon as something else is touched, which still gets the touch or the scroll.
+    const auto press = std::make_shared<LongPressGestureRecognizer>(0);
+    const auto scroll = std::make_shared<detail::PassthroughScrollGestureRecognizer>();
+    scroll->setShouldReceive([](const PointerEvent &) { return false; });
+    scroll->setShouldReceiveScroll([this](ipr::Point location) {
+        const auto point = bar_ ? bar_->convertPointFromSuperview(location) : std::nullopt;
+        return point && expanded_.expired() && !bar_->pointInside(*point);
+    });
+    outside_ = {press, scroll};
+    const auto self = std::static_pointer_cast<EditMenuInteraction>(shared_from_this());
+    for (const auto &recognizer : outside_) {
+        recognizer->setCancelsTouchesInView(false);
+        recognizer->setSimultaneousRecognition([](const auto &) { return true; });
+        recognizer->setDelegate(self);
+        window->addGestureRecognizer(recognizer);
+    }
+    press->addTarget(self, &EditMenuInteraction::dismissMenu);
+    scroll->addTarget(self, &EditMenuInteraction::dismissMenu);
     window->setKeyCommand(this, KeyCommand{.key = Key::Escape, .modifiers = 0, .handler = [weak] {
                                                if (const auto self = weak.lock()) {
                                                    self->dismissMenu();
@@ -281,11 +292,13 @@ void EditMenuInteraction::removeBar(bool animated) {
     if (!bar_) {
         return;
     }
-    if (const auto host = outside_->view()) {
-        host->removeGestureRecognizer(outside_);
+    const auto outside = std::exchange(outside_, {});
+    if (const auto host = outside.front()->view()) {
+        for (const auto &recognizer : outside) {
+            host->removeGestureRecognizer(recognizer);
+        }
         std::static_pointer_cast<Window>(host)->setKeyCommand(this, {});
     }
-    outside_.reset();
     const auto bar = std::exchange(bar_, nullptr);
     if (!animated) {
         bar->removeFromSuperview();

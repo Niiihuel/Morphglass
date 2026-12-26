@@ -4,11 +4,13 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
+#include "Tests/Support/ScrollInput.h"
 #include "UiUi/Interactions/EditMenuInteraction/EditMenuInteraction.h"
 #include "UiUi/Interactions/ToolTipInteraction/ToolTipInteraction.h"
 #include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Menus/Menu/Menu.h"
 #include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include <iostream>
 
@@ -43,6 +45,43 @@ struct Commands final : EditMenuInteractionDelegate {
         ++dismissed;
     }
 };
+
+// What is around the menu does what it does without one, and the menu leaves as it begins to.
+void leavesForWhatIsAroundIt() {
+    ComponentScene f;
+    const auto scrollView = std::make_shared<ScrollView>();
+    scrollView->setFrame({0, 0, 400, 800});
+    scrollView->setContentSize({400, 4000});
+    f.root->view()->addSubview(scrollView);
+    const auto commands = std::make_shared<Commands>();
+    const auto interaction = std::make_shared<EditMenuInteraction>(commands);
+    scrollView->addInteraction(interaction);
+    f.advance();
+    interaction->presentEditMenu({"", {200, 300}});
+    f.advance(1);
+    f.send(PointerPhase::Began, {200, 600});
+    f.advance(0.05);
+    require(!interaction->isMenuVisible(), "A finger elsewhere does not close it");
+    for (int step = 1; step <= 10; ++step) {
+        f.send(PointerPhase::Moved, {200, 600 - 10.0 * step});
+        f.advance();
+    }
+    require(scrollView->contentOffset().y > 50, "And the same finger does not scroll");
+    f.send(PointerPhase::Ended, {200, 500});
+    f.advance(2);
+    const double offset = scrollView->contentOffset().y;
+    interaction->presentEditMenu({"", {200, offset + 300}});
+    f.advance(1);
+    require(interaction->isMenuVisible(), "It opens again");
+    for (const auto phase :
+         {InputPhase::Began, InputPhase::Changed, InputPhase::Changed, InputPhase::Ended}) {
+        f.scene->dispatchScroll(trackpadScroll({200, 600}, {0, -40}, f.time, phase));
+        f.advance(0.05);
+    }
+    f.advance(1);
+    require(!interaction->isMenuVisible(), "Nor does a trackpad");
+    require(scrollView->contentOffset().y > offset + 20, "Which scrolls as well");
+}
 
 void editsBesideAPoint() {
     ComponentScene f;
@@ -136,6 +175,7 @@ void tellsWhatAViewDoes() {
 int main() {
     try {
         editsBesideAPoint();
+        leavesForWhatIsAroundIt();
         tellsWhatAViewDoes();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
