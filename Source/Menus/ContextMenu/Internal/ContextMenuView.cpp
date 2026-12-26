@@ -566,6 +566,7 @@ void ContextMenuView::computeMenuFrame() {
         input.sourcePreviewRect = source_.groupRect;
         input.menuWidth = actionsViewWidth();
         input.menuPreferredHeight = menuSize.height;
+        input.displayScale = traitCollection().displayScale;
         if (input.hasCustomPreview) {
             const auto existing = source_.expandedPreview->bounds().size;
             if (existing.width > 0 && existing.height > 0) {

@@ -135,7 +135,7 @@ void clear() {
             "Clear blur fill is incorrect" + where
         );
         const double margin = detail::glass::sdfBackdropMargin(glass);
-        require(near(margin, row.wideCapture ? 16 : 1.6 / 3), "Clear capture margin is incorrect" + where);
+        require(near(margin, row.wideCapture ? 16 : 0.5), "Clear capture margin is incorrect" + where);
         require(detail::glass::backdropScale(glass, 1.0 / 3) == 0.5, "Clear backdrop scale is fixed" + where);
     }
 }

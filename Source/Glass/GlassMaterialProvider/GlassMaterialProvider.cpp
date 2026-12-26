@@ -99,16 +99,6 @@ ResolvedGlass resolveRegular(ipr::Size size, bool dark, double tintAmount) {
     return result;
 }
 
-// The plain fill of what is on a glass, as in Apple's pictures of a sheet's buttons: quaternarySystemFill,
-// and no light, shadow or refraction.
-ResolvedGlass resolveOnGlass(bool dark) {
-    auto result = ResolvedGlass::identity();
-    result.faceOpacity = 1;
-    result.faceFillWhite = 118.0 / 255;
-    result.faceFillOpacity = dark ? 0.18 : 0.08;
-    return result;
-}
-
 // Clear glass recipe: lighter blur and stronger refraction with no bleed or drop shadow, and a blur fill only
 // above the middle of the tint amount.
 ResolvedGlass resolveClear(ipr::Size size, double tintAmount) {
@@ -335,8 +325,8 @@ namespace {
 // At 1x scale the height cancels the offset, selecting stroke-mode lighting.
 ResolvedGlass withPixelLengthLighting(ResolvedGlass glass, double displayScale) {
     const double pixelLength = 1 / (displayScale > 0 ? displayScale : 1);
-    glass.lightingHeight = pixelLength < 0.5 ? 1.6 * pixelLength : pixelLength;
-    glass.lightingOffset = pixelLength < 0.5 ? -1.6 * pixelLength : -pixelLength;
+    glass.lightingHeight = pixelLength < 0.5 ? 1.5 * pixelLength : pixelLength;
+    glass.lightingOffset = pixelLength < 0.5 ? -1.5 * pixelLength : -pixelLength;
     glass.lightingColorBias = pixelLength < 0.5 ? -0.3 : -0.25;
     return glass;
 }
@@ -346,11 +336,6 @@ ResolvedGlass GlassMaterialProvider::resolve(const GlassConfiguration &configura
     const bool dark = configuration.userInterfaceStyle == UserInterfaceStyle::Dark;
     const double tintAmount =
         configuration.tintAmount ? *configuration.tintAmount : GlobalState::shared().glassTintAmount();
-    const bool lens =
-        configuration.variant != GlassVariant::Regular && configuration.variant != GlassVariant::Clear;
-    if (configuration.onGlass && !lens) {
-        return resolveOnGlass(dark);
-    }
     switch (configuration.variant) {
         case GlassVariant::Regular:
             return withPixelLengthLighting(

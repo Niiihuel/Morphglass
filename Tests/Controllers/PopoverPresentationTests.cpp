@@ -221,7 +221,7 @@ void animatesTheSizeOfASheet() {
     require(near(height(), before + 200, 1), "The sheet does not get to its new size");
 }
 
-// Glass does not go on glass: what is on it is clear, or a plain fill.
+// What covers the glass of a sheet is clear, and glass buttons are glass on it as well.
 void isOnePieceOfGlass() {
     using detail::glass::isOnGlass;
     ComponentScene scene({440, 900});
@@ -241,14 +241,6 @@ void isOnePieceOfGlass() {
     scene.advance(1);
     require(!isOnGlass(list->traitCollection()), "At its full height it is opaque");
     require(background() == 1, "And the list has its background again");
-
-    for (const auto style : {UserInterfaceStyle::Light, UserInterfaceStyle::Dark}) {
-        detail::glass::GlassConfiguration button{detail::glass::GlassVariant::Regular, {44, 44}, style};
-        button.onGlass = true;
-        const auto fill = detail::glass::GlassMaterialProvider::resolve(button);
-        require(near(fill.faceFillOpacity, style == UserInterfaceStyle::Dark ? 0.18 : 0.08, 1e-6), "A fill");
-        require(fill.shadowOpacity == 0 && fill.innerRefractionAmount == 0, "Without shadow or refraction");
-    }
 }
 
 void anchorsAnActionSheet() {

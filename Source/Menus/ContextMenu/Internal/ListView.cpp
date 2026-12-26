@@ -125,8 +125,8 @@ Text makeText(
     }
     // Snap the first baseline to a display pixel within the pixel-aligned frame.
     const double firstBaseline = layout->lines().front().baseline.y;
-    const double pixel = renderScale > 0 ? renderScale : 1;
-    const double alignedBaseline = std::round(firstBaseline * pixel) / pixel;
+    const double pixel = renderScale;
+    const double alignedBaseline = pixel > 0 ? std::round(firstBaseline * pixel) / pixel : firstBaseline;
     if (renderScale > 0) {
         result.size.height = std::ceil((size.height + alignedBaseline - firstBaseline) * pixel) / pixel;
         result.image = layout->image(result.size, renderScale, {0, alignedBaseline - firstBaseline});

@@ -34,6 +34,8 @@ struct ContextMenuLayoutInput {
     ipr::Size customPreviewPreferredSize;
     double menuWidth = 250.0;
     double menuPreferredHeight = 0.0;
+    // The size of a lifted preview is in whole pixels of it.
+    double displayScale = 1;
 };
 
 struct ContextMenuLayoutResult {

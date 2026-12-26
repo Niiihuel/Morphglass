@@ -141,6 +141,10 @@ ContextMenuLayoutResult ContextMenuLayoutArbiter::computeLayout(const ContextMen
         previewBoundsSize = {sourceW, sourceH};
     }
 
+    const double pixels = input.displayScale > 0 ? input.displayScale : 1;
+    previewWidth = std::ceil(previewWidth * pixels - 1e-6) / pixels;
+    previewHeight = std::ceil(previewHeight * pixels - 1e-6) / pixels;
+
     // Attachment edge selection.
     const double aboveSpace = sourceCenter.y - content.origin.y;
     const double belowSpace = content.origin.y + content.size.height - sourceCenter.y;
