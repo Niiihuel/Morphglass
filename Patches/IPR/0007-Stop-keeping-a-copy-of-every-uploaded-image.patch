@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: niihuel <231069043+Niiihuel@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 00:11:06 -0300
-Subject: [PATCH 07/16] Stop keeping a copy of every uploaded image
+Subject: [PATCH 07/18] Stop keeping a copy of every uploaded image
 
 The Vulkan and Metal backends kept each image's pixels after they wrote them to its texture, next to the
 ones its source keeps. They were almost never read again, so an image took its memory twice for as long

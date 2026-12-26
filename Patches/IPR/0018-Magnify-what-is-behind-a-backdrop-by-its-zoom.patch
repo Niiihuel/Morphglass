@@ -1,0 +1,114 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 13:44:45 -0300
+Subject: [PATCH 18/18] Magnify what is behind a backdrop by its zoom
+
+The zoom was stored and never drawn. The capture is drawn around the middle of the layer with its magnification filter, which the entry of a group no longer loses.
+---
+ Source/Core/Rendering/FrameBackdrops.cpp | 13 ++++++++++
+ Source/Core/Rendering/FrameBuilder.cpp   |  2 ++
+ Source/Core/Scene/BackdropLayer.h        |  3 +++
+ Tests/VulkanGPU/RendererTests.cpp        | 32 ++++++++++++++++++++++++
+ 4 files changed, 50 insertions(+)
+
+diff --git a/Source/Core/Rendering/FrameBackdrops.cpp b/Source/Core/Rendering/FrameBackdrops.cpp
+index b9a5d01..b659521 100644
+--- a/Source/Core/Rendering/FrameBackdrops.cpp
++++ b/Source/Core/Rendering/FrameBackdrops.cpp
+@@ -1334,6 +1334,19 @@ std::shared_ptr<RenderContent> FrameBuilder::drawDeferredGroup(
+                     captured->sampleRect = captured->atlasRect;
+                     drawsSharedMember = true;
+                 }
++                if (backdrop && backdrop->zoom() > 1 && layer->filters().empty()) {
++                    // The same frame shows less of the capture, around the middle of the layer.
++                    const auto bounds = group->layerMapping.apply(layer->bounds());
++                    const auto &shown = captured->frame;
++                    auto &uv = captured->atlasRect;
++                    const double left = bounds.origin.x + bounds.size.width / 2 - rectMinX(rasterRect) - shown.origin.x;
++                    const double top = bounds.origin.y + bounds.size.height / 2 - rectMinY(rasterRect) - shown.origin.y;
++                    const double rest = 1 - 1 / backdrop->zoom();
++                    uv = {uv.origin.x + left / shown.size.width * uv.size.width * rest,
++                        uv.origin.y + top / shown.size.height * uv.size.height * rest,
++                        uv.size.width / backdrop->zoom(), uv.size.height / backdrop->zoom()};
++                    captured->magnificationFilter = layer->magnificationFilter();
++                }
+             }
+             // The member's own filters: its layer's after the group's merged prefix.
+             chain = layerFilterChain(node);
+diff --git a/Source/Core/Rendering/FrameBuilder.cpp b/Source/Core/Rendering/FrameBuilder.cpp
+index 3decea4..50b3ad0 100644
+--- a/Source/Core/Rendering/FrameBuilder.cpp
++++ b/Source/Core/Rendering/FrameBuilder.cpp
+@@ -119,6 +119,8 @@ std::shared_ptr<RenderContent> entryCompositing(
+     auto entry = std::make_shared<RenderContent>();
+     entry->layer = layer;
+     entry->surface = result->surface;
++    entry->minificationFilter = result->minificationFilter;
++    entry->magnificationFilter = result->magnificationFilter;
+     entry->pooled = result->pooled;
+     entry->sdfElement = result->sdfElement;
+     entry->sdfEffect = result->sdfEffect;
+diff --git a/Source/Core/Scene/BackdropLayer.h b/Source/Core/Scene/BackdropLayer.h
+index 7d1465a..2fa4c1b 100644
+--- a/Source/Core/Scene/BackdropLayer.h
++++ b/Source/Core/Scene/BackdropLayer.h
+@@ -82,6 +82,9 @@ public:
+         return std::isfinite(value) && assignProperty(marginWidth_, (double)(float)value);
+     }
+ 
++    /// How much larger the layer draws what is behind it, around its middle and with its magnification
++    /// filter, as a magnifier; not along with filters or a mesh. Default: zero, which is as up to one:
++    /// the backdrop as it is.
+     double zoom() const { return zoom_; }
+     bool setZoom(double value) { return std::isfinite(value) && assignProperty(zoom_, (double)(float)value); }
+ 
+diff --git a/Tests/VulkanGPU/RendererTests.cpp b/Tests/VulkanGPU/RendererTests.cpp
+index c17e6aa..bb8767c 100644
+--- a/Tests/VulkanGPU/RendererTests.cpp
++++ b/Tests/VulkanGPU/RendererTests.cpp
+@@ -1582,6 +1582,37 @@ void testBackdropMeasuresTheColorOfAPixel() {
+     requireNoValidationIssues(baseline);
+ }
+ 
++// Three pixels of what is behind, each as large as eight.
++void testBackdropZoomShowsPixels() {
++    Fixture fixture;
++    const uint64_t baseline = fixture.device->validationIssueCount();
++    fixture.root->addSublayer(Fixture::layer(Rect(0, 0, 64, 64), Color{0, 0, 1, 1}));
++    fixture.root->addSublayer(Fixture::layer(Rect(30, 30, 1, 1), Color{1, 0, 0, 1}));
++    fixture.root->addSublayer(Fixture::layer(Rect(31, 29, 1, 1), Color{0, 1, 0, 1}));
++    auto backdrop = std::make_shared<BackdropLayer>();
++    // Its middle is that of the red pixel.
++    backdrop->setFrame(Rect(18.5, 18.5, 24, 24));
++    backdrop->setZoom(8);
++    backdrop->setMagnificationFilter(ContentFilter::Nearest);
++    fixture.root->addSublayer(backdrop);
++    const ReadbackContents pixels = fixture.render();
++    const auto is = [&](size_t x, size_t y, std::array<uint8_t, 3> expected) {
++        const auto color = pixels.rgba(x, y);
++        CHECK_EQUAL(color[0], expected[0]);
++        CHECK_EQUAL(color[1], expected[1]);
++        CHECK_EQUAL(color[2], expected[2]);
++    };
++    for (const size_t edge : {27, 33}) {
++        is(edge, 30, {255, 0, 0});
++        is(30, edge, {255, 0, 0});
++    }
++    is(25, 30, {0, 0, 255});
++    is(35, 30, {0, 0, 255});
++    is(37, 24, {0, 255, 0});
++    is(37, 37, {0, 0, 255});
++    requireNoValidationIssues(baseline);
++}
++
+ void testBackdropTracksLuma() {
+     Fixture fixture;
+     const uint64_t baseline = fixture.device->validationIssueCount();
+@@ -1858,6 +1889,7 @@ int main() {
+         {"MeshTransformAndBackdropMeshReferences", testMeshTransformAndBackdropMeshReferences},
+         {"GradientLayerAxialRadialAndConic", testGradientLayerAxialRadialAndConic},
+         {"BackdropTracksLuma", testBackdropTracksLuma},
++        {"BackdropZoomShowsPixels", testBackdropZoomShowsPixels},
+         {"BackdropMeasuresTheColorOfAPixel", testBackdropMeasuresTheColorOfAPixel},
+         {"GlassMarginsStayCleanAcrossScroll", testGlassMarginsStayCleanAcrossScroll},
+     });
