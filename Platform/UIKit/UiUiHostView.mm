@@ -211,6 +211,8 @@ double transformScaleValueForScale(double scale) {
     BOOL _prefersMaximumRefreshRate;
     double _fixedFrameInterval;
     std::shared_ptr<double> _fixedClock;
+    // Counts the waits for a timer, so that only the last one wakes the display link.
+    uint64_t _timerWake;
     // The host view's recognizers of indirect scrolls and transforms, and what they last reported.
     UIPanGestureRecognizer *_discreteScrollRecognizer;
     UIPanGestureRecognizer *_continuousScrollRecognizer;
@@ -853,6 +855,33 @@ static void UiUiSetScrollToTopRegistration(UIWindow *window, UIView *view, BOOL 
 
 // Every pause and resume goes through here so the presentation log's update-required intervals
 // follow the host's state, including while the main thread is blocked and no tick arrives.
+// Whether something changes with every frame. A fixed clock only moves with the frames, so its timers need them.
+- (BOOL)_updatesEveryFrame {
+    return _fixedClock ? _windowScene->hasPendingUpdates() : _windowScene->hasPendingUpdatesBesidesTimers();
+}
+
+// While only a timer is due, the paused display link sleeps until then.
+- (void)_wakeForTimer {
+    const uint64_t wake = ++_timerWake;
+    const auto date = _windowScene->pendingTimerDate();
+    if (!date) {
+        return;
+    }
+    const double delay = std::max(0.0, *date - CACurrentMediaTime());
+    __weak UiUiHostView *weakSelf = self;
+    dispatch_after(
+        dispatch_time(DISPATCH_TIME_NOW, static_cast<int64_t>(delay * NSEC_PER_SEC)),
+        dispatch_get_main_queue(),
+        ^{
+            UiUiHostView *view = weakSelf;
+            // A later pause waits for a timer of its own.
+            if (view && view->_timerWake == wake) {
+                [view _setDisplayLinkPaused:NO];
+            }
+        }
+    );
+}
+
 - (void)_setDisplayLinkPaused:(BOOL)paused {
     _displayLink.paused = paused;
     if (!_presentationLog || !_displayLink) {
@@ -949,7 +978,7 @@ static void UiUiSetScrollToTopRegistration(UIWindow *window, UIView *view, BOOL 
             PresentationLog::UpdateKind::tick,
             link.timestamp,
             link.targetTimestamp,
-            [self _needsRedraw] || _windowScene->hasPendingUpdates() || _touchFrames.contactCount() != 0
+            [self _needsRedraw] || [self _updatesEveryFrame] || _touchFrames.contactCount() != 0
         );
     }
     try {
@@ -970,8 +999,9 @@ static void UiUiSetScrollToTopRegistration(UIWindow *window, UIView *view, BOOL 
     }
     // Nothing pending and nothing requested: stop ticking until a touch, a redraw request, a frame
     // completion or a layout change wakes the link, as the AppKit host does.
-    if (![self _needsRedraw] && !_windowScene->hasPendingUpdates() && _touchFrames.contactCount() == 0) {
+    if (![self _needsRedraw] && ![self _updatesEveryFrame] && _touchFrames.contactCount() == 0) {
         [self _setDisplayLinkPaused:YES];
+        [self _wakeForTimer];
         if (_threadOutput) {
             _threadOutput->releaseHeldDrawable();
         }
@@ -1002,7 +1032,7 @@ static void UiUiSetScrollToTopRegistration(UIWindow *window, UIView *view, BOOL 
     }
     if (_renderer->needsRedraw() && _renderer->canSubmitFrame()) {
         [self renderIfNeeded];
-    } else if (!_windowScene->hasPendingUpdates()) {
+    } else if (![self _updatesEveryFrame]) {
         _output->discard();
     }
 }
@@ -1063,7 +1093,7 @@ static void UiUiSetScrollToTopRegistration(UIWindow *window, UIView *view, BOOL 
         if (_presentationLog) {
             _presentationLog->skip(PresentationLog::SkipReason::noRedraw);
         }
-        if (!_windowScene->hasPendingUpdates()) {
+        if (![self _updatesEveryFrame]) {
             // A drawable kept for an animation that ended goes back to the pool.
             _output->discard();
         }
@@ -1115,7 +1145,7 @@ static void UiUiSetScrollToTopRegistration(UIWindow *window, UIView *view, BOOL 
         _statistics->renderSeconds += CACurrentMediaTime() - renderStart;
     }
     // Request the next drawable while an animation continues so the next tick finds it ready.
-    if (_windowScene->hasPendingUpdates() && _renderer->canSubmitFrame()) {
+    if ([self _updatesEveryFrame] && _renderer->canSubmitFrame()) {
         _output->prepare(pixels, ready);
     }
 }

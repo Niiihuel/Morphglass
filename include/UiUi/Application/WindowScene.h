@@ -237,6 +237,9 @@ class WindowScene : public Responder {
     // sleep until then needs no updates before.
     std::optional<double> pendingTimerDate() const;
 
+    // Whether something moves with every update, which a host that sleeps between timers waits for.
+    bool hasPendingUpdatesBesidesTimers() const;
+
     private:
     std::vector<std::weak_ptr<UpdateLink>> updateLinks_;
     bool updating_ = false;
@@ -244,8 +247,6 @@ class WindowScene : public Responder {
     friend class Window;
     friend class Application;
     void orderWindows();
-
-    bool hasPendingUpdatesBesidesTimers() const;
 
     std::shared_ptr<Window> windowAt(ipr::Point location);
     std::shared_ptr<ipr::Layer> layer_;

@@ -355,6 +355,7 @@ std::shared_ptr<AndroidHost> AndroidHost::create(
     ipr::vulkan::Device::Options deviceOptions;
     deviceOptions.enablesValidation = options.enablesValidation;
     deviceOptions.enablesSurfaceExtensions = true;
+    deviceOptions.pipelineCacheDirectory = options.pipelineCacheDirectory;
     state.device = ipr::vulkan::Device::create(deviceOptions);
     if (!state.device) {
         IPR_REPORT_ERROR(kLogCategory, "Failed to create Vulkan device for UiUiAndroidHost");
@@ -587,11 +588,11 @@ void AndroidHost::trimMemory() {
     }
 }
 
-bool AndroidHost::tick(double frameTimeSeconds) {
+double AndroidHost::tick(double frameTimeSeconds) {
     State &state = *state_;
     state.frameScheduled = false;
     if (!state.device || !state.renderer || !state.output) {
-        return false;
+        return -1;
     }
 
     const double time = (std::isfinite(frameTimeSeconds) && frameTimeSeconds > 0.0) ? frameTimeSeconds
@@ -717,13 +718,14 @@ bool AndroidHost::tick(double frameTimeSeconds) {
 
     const bool keepRunning =
         state.output->hasWindow() && (state.renderer->needsRedraw() || state.renderer->hasPendingWork() ||
-                                      state.windowScene->hasPendingUpdates());
+                                      state.windowScene->hasPendingUpdatesBesidesTimers());
     if (keepRunning) {
         state.frameScheduled = true;
-    } else {
-        state.frameClock.markPaused();
+        return 0;
     }
-    return keepRunning;
+    state.frameClock.markPaused();
+    const auto timerDate = state.output->hasWindow() ? state.windowScene->pendingTimerDate() : std::nullopt;
+    return timerDate ? std::max(0.001, *timerDate - monotonicTimeSeconds()) : -1;
 }
 
 void AndroidHost::pointerEvent(

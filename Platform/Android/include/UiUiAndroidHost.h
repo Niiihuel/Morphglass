@@ -9,6 +9,7 @@
 #include "UiUi/Application/WindowScene.h"
 #include "UiUi/Controllers/ViewController.h"
 #include <android/native_window.h>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -27,6 +28,8 @@ class AndroidHost final {
     struct Options {
         bool enablesValidation = false;
         std::optional<UserInterfaceStyle> appearanceOverride;
+        // The app's cache folder, where compiled pipelines stay between launches. Empty: they are not kept.
+        std::filesystem::path pipelineCacheDirectory;
     };
 
     ~AndroidHost();
@@ -68,8 +71,9 @@ class AndroidHost final {
     void trimMemory();
 
     // Advances animations, layouts, and Vulkan rendering for a Choreographer frame timestamp
-    // (seconds on `CLOCK_MONOTONIC`). Returns true when another frame callback should be scheduled.
-    bool tick(double frameTimeSeconds);
+    // (seconds on `CLOCK_MONOTONIC`). Returns how many seconds later it needs the next one: 0 for the next
+    // frame, more when only a timer is due, and a negative number when nothing is.
+    double tick(double frameTimeSeconds);
 
     void pointerEvent(
         PointerPhase phase,

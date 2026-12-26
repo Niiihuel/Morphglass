@@ -45,7 +45,9 @@ public final class MainActivity extends Activity implements UiUiHostView.HostDel
         hostView = new UiUiHostView(this, this);
         setContentView(hostView);
 
-        nativeSessionHandle = nativeCreateSession(hostView, component, alert, appearance, validation);
+        nativeSessionHandle = nativeCreateSession(
+            hostView, component, alert, appearance, getCacheDir().getPath(), validation
+        );
         hostView.setNativeHandle(nativeSessionHandle);
         applyStatusBarAppearance();
     }
@@ -184,7 +186,7 @@ public final class MainActivity extends Activity implements UiUiHostView.HostDel
     }
 
     @Override
-    public boolean onTick(long nativeHandle, double frameTimeSeconds) {
+    public double onTick(long nativeHandle, double frameTimeSeconds) {
         return nativeTick(nativeHandle, frameTimeSeconds);
     }
 
@@ -326,6 +328,7 @@ public final class MainActivity extends Activity implements UiUiHostView.HostDel
         String componentExtra,
         String alertExtra,
         String appearanceExtra,
+        String cacheDirectory,
         boolean enablesValidation
     );
 
@@ -334,7 +337,7 @@ public final class MainActivity extends Activity implements UiUiHostView.HostDel
     private static native void nativeResizeSurface(long handle, int width, int height);
     private static native void nativeDetachSurface(long handle);
     private static native void nativeTrimMemory(long handle);
-    private static native boolean nativeTick(long handle, double frameTimeSeconds);
+    private static native double nativeTick(long handle, double frameTimeSeconds);
     private static native void nativeUpdateEnvironment(
         long handle,
         double displayScale,

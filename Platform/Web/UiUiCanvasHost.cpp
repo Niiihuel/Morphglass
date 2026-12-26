@@ -756,6 +756,8 @@ struct CanvasHost::State {
     detail::WheelEventInterpreter wheelInterpreter;
     // The requestAnimationFrame loop, which pauses while nothing is pending (detail::AnimationFrameLoop).
     detail::AnimationFrameLoop frameLoop;
+    // The timeout that wakes the paused loop for a timer; 0 for none.
+    int timerWake = 0;
 
     void report(const std::string &text, bool failure = false) const {
         uiui_canvas_status(text.c_str(), failure ? 1 : 0);
@@ -1237,13 +1239,35 @@ struct CanvasHost::State {
         // The canvas presents when this callback returns. The loop pauses once neither a redraw nor an update
         // is pending, nor an asynchronous GPU luma readback, nor a wheel sequence that waits for the pause
         // that ends it.
-        return frameLoop.continueAfterTick(
+        const bool continues = frameLoop.continueAfterTick(
             renderer->needsRedraw() || renderer->hasPendingWork() ||
 #if defined(UIUI_WEB_WEBGL)
             device->hasPendingWork() ||
 #endif
-            windowScene->hasPendingUpdates() || wheelInterpreter.isActive()
+            windowScene->hasPendingUpdatesBesidesTimers() || wheelInterpreter.isActive()
         );
+        if (!continues) {
+            wakeForTimer();
+        }
+        return continues;
+    }
+
+    // While only a timer is due, the paused loop sleeps until then.
+    void wakeForTimer() {
+        if (timerWake) {
+            emscripten_clear_timeout(std::exchange(timerWake, 0));
+        }
+        if (const auto date = windowScene->pendingTimerDate()) {
+            timerWake = emscripten_set_timeout(
+                [](void *data) {
+                    auto &state = *static_cast<State *>(data);
+                    state.timerWake = 0;
+                    state.wake();
+                },
+                std::max(0.0, (*date - now()) * 1000),
+                this
+            );
+        }
     }
 
     Contact *contact(int pointer) {

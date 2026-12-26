@@ -33,7 +33,8 @@ public class UiUiHostView extends SurfaceView implements SurfaceHolder.Callback,
         void onAttachSurface(long nativeHandle, Surface surface, int width, int height);
         void onResizeSurface(long nativeHandle, int width, int height);
         void onDetachSurface(long nativeHandle);
-        boolean onTick(long nativeHandle, double frameTimeSeconds);
+        // How many seconds later it needs the next one: 0 for the next frame, negative for none.
+        double onTick(long nativeHandle, double frameTimeSeconds);
         void onUpdateEnvironment(
             long nativeHandle,
             double displayScale,
@@ -128,6 +129,8 @@ public class UiUiHostView extends SurfaceView implements SurfaceHolder.Callback,
     public void scheduleFrame() {
         if (!frameCallbackPosted && nativeHandle != 0) {
             frameCallbackPosted = true;
+            // One that waits for a timer would come later.
+            Choreographer.getInstance().removeFrameCallback(this);
             Choreographer.getInstance().postFrameCallback(this);
         }
     }
@@ -506,10 +509,11 @@ public class UiUiHostView extends SurfaceView implements SurfaceHolder.Callback,
         if (nativeHandle == 0) {
             return;
         }
-        final boolean keepRunning = delegate.onTick(nativeHandle, frameTimeNanos * 1e-9);
-        if (keepRunning && !frameCallbackPosted) {
-            frameCallbackPosted = true;
-            Choreographer.getInstance().postFrameCallback(this);
+        final double next = delegate.onTick(nativeHandle, frameTimeNanos * 1e-9);
+        if (next == 0) {
+            scheduleFrame();
+        } else if (next > 0 && !frameCallbackPosted) {
+            Choreographer.getInstance().postFrameCallbackDelayed(this, (long) Math.ceil(next * 1000));
         }
     }
 

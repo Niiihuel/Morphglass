@@ -201,6 +201,8 @@ uiui::Key keyForEvent(NSEvent *event) {
     BOOL _prefersMaximumRefreshRate;
     double _fixedFrameInterval;
     std::shared_ptr<double> _fixedClock;
+    // Counts the waits for a timer, so that only the last one wakes the display link.
+    uint64_t _timerWake;
     // The unphased scroll sequence in progress, whose end the pause timer sends.
     BOOL _unphasedScrolling;
     uiui::ScrollFrame _lastUnphasedScroll;
@@ -572,6 +574,33 @@ uiui::Key keyForEvent(NSEvent *event) {
     }
 }
 
+// Whether something changes with every frame. A fixed clock only moves with the frames, so its timers need them.
+- (BOOL)_updatesEveryFrame {
+    return _fixedClock ? _windowScene->hasPendingUpdates() : _windowScene->hasPendingUpdatesBesidesTimers();
+}
+
+// While only a timer is due, the paused display link sleeps until then.
+- (void)_wakeForTimer {
+    const uint64_t wake = ++_timerWake;
+    const auto date = _windowScene->pendingTimerDate();
+    if (!date) {
+        return;
+    }
+    const double delay = std::max(0.0, *date - CACurrentMediaTime());
+    __weak UiUiHostView *weakSelf = self;
+    dispatch_after(
+        dispatch_time(DISPATCH_TIME_NOW, static_cast<int64_t>(delay * NSEC_PER_SEC)),
+        dispatch_get_main_queue(),
+        ^{
+            UiUiHostView *view = weakSelf;
+            // A later pause waits for a timer of its own.
+            if (view && view->_timerWake == wake) {
+                [view _wakeDisplayLink];
+            }
+        }
+    );
+}
+
 // Every pause and resume goes through here so the presentation log's update-required intervals
 // follow the host's state, including while the main thread is blocked and no tick arrives.
 - (void)_setDisplayLinkPaused:(BOOL)paused {
@@ -644,7 +673,7 @@ uiui::Key keyForEvent(NSEvent *event) {
         [self renderIfNeeded];
         return;
     }
-    if (_windowScene->hasPendingUpdates()) {
+    if ([self _updatesEveryFrame]) {
         return;
     }
     _output->discard();
@@ -803,7 +832,7 @@ uiui::Key keyForEvent(NSEvent *event) {
             PresentationLog::UpdateKind::tick,
             link.timestamp,
             link.targetTimestamp,
-            [self _needsRedraw] || _windowScene->hasPendingUpdates()
+            [self _needsRedraw] || [self _updatesEveryFrame]
         );
     }
     try {
@@ -825,8 +854,9 @@ uiui::Key keyForEvent(NSEvent *event) {
     // Nothing pending and nothing requested: stop ticking until an event, a redraw request, a
     // frame completion or a resize wakes the link. Frames in flight complete through their own
     // callback.
-    if (![self _needsRedraw] && !_windowScene->hasPendingUpdates()) {
+    if (![self _needsRedraw] && ![self _updatesEveryFrame]) {
         [self _setDisplayLinkPaused:YES];
+        [self _wakeForTimer];
         if (_threadOutput) {
             _threadOutput->releaseHeldDrawable();
         }
@@ -904,7 +934,7 @@ uiui::Key keyForEvent(NSEvent *event) {
         if (_presentationLog) {
             _presentationLog->skip(PresentationLog::SkipReason::noRedraw);
         }
-        if (!_windowScene->hasPendingUpdates()) {
+        if (![self _updatesEveryFrame]) {
             // A drawable kept for an animation that ended goes back to the pool.
             _output->discard();
         }
@@ -956,7 +986,7 @@ uiui::Key keyForEvent(NSEvent *event) {
         _statistics->renderSeconds += CACurrentMediaTime() - renderStart;
     }
     // Request the next drawable while an animation continues so the next tick finds it ready.
-    if (_windowScene->hasPendingUpdates() && _renderer->canSubmitFrame()) {
+    if ([self _updatesEveryFrame] && _renderer->canSubmitFrame()) {
         _output->prepare(pixels, ready);
     }
 }
@@ -1058,7 +1088,7 @@ uiui::Key keyForEvent(NSEvent *event) {
             PresentationLog::UpdateKind::input,
             _displayLink.timestamp,
             _displayLink.targetTimestamp,
-            [self _needsRedraw] || _windowScene->hasPendingUpdates()
+            [self _needsRedraw] || [self _updatesEveryFrame]
         );
     }
     // The mouse is one contact: each mouse event is a digitizer frame of that contact alone.

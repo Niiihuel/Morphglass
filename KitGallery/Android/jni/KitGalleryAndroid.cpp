@@ -169,6 +169,7 @@ JNIEXPORT jlong JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeCreateSessi
     jstring componentExtra,
     jstring alertExtra,
     jstring appearanceExtra,
+    jstring cacheDirectory,
     jboolean enablesValidation
 ) {
     JavaVM *vm = nullptr;
@@ -187,6 +188,7 @@ JNIEXPORT jlong JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeCreateSessi
 
     uiui::AndroidHost::Options options;
     options.enablesValidation = enablesValidation == JNI_TRUE;
+    options.pipelineCacheDirectory = toStdString(env, cacheDirectory);
     if (equalsIgnoreCase(requestedAppearance, "dark")) {
         options.appearanceOverride = uiui::UserInterfaceStyle::Dark;
     } else if (equalsIgnoreCase(requestedAppearance, "light")) {
@@ -366,11 +368,11 @@ Java_me_ktiays_kitgallery_MainActivity_nativeTrimMemory(JNIEnv *, jclass, jlong 
     session->host->trimMemory();
 }
 
-JNIEXPORT jboolean JNICALL
+JNIEXPORT jdouble JNICALL
 Java_me_ktiays_kitgallery_MainActivity_nativeTick(JNIEnv *, jclass, jlong handle, jdouble frameTimeSeconds) {
     Session *session = sessionFromHandle(handle);
     if (!session || !session->host) {
-        return JNI_FALSE;
+        return -1;
     }
 
     applyPendingComponent(*session);
@@ -386,7 +388,7 @@ Java_me_ktiays_kitgallery_MainActivity_nativeTick(JNIEnv *, jclass, jlong handle
         }
     }
 
-    const bool keepRunning = session->host->tick(frameTimeSeconds);
+    const double nextFrame = session->host->tick(frameTimeSeconds);
     if (auto *renderer = session->host->renderer()) {
         const uint64_t submitted = renderer->submittedFrameCount();
         if (submitted > 0 && submitted != session->lastLoggedFrame &&
@@ -399,7 +401,7 @@ Java_me_ktiays_kitgallery_MainActivity_nativeTick(JNIEnv *, jclass, jlong handle
             IPR_TRACE(kLogCategory, "Presented frame=", submitted, " validationIssues=", validationIssues);
         }
     }
-    return keepRunning ? JNI_TRUE : JNI_FALSE;
+    return nextFrame;
 }
 
 JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeUpdateEnvironment(
