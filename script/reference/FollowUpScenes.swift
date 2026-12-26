@@ -439,6 +439,45 @@ extension Driver {
         }
     }
 
+    // When the minimized bar opens again: after a slow turn, a long one, at the start, and with a touch.
+    func minimizingBack() async {
+        for accessory in [false, true] {
+            let name = accessory ? "minback-accessory" : "minback"
+            let tabs = UITabBarController()
+            tabs.tabs = ["Home", "Photos", "Library"].map { title in
+                UITab(title: title, image: UIImage(systemName: "star"), identifier: title) { _ in UINavigationController(rootViewController: Rows()) }
+            } + [UISearchTab { _ in UINavigationController(rootViewController: Rows()) }]
+            if accessory {
+                let label = UILabel()
+                label.text = "Now Playing"
+                label.textAlignment = .center
+                tabs.bottomAccessory = UITabAccessory(contentView: label)
+            }
+            tabs.tabBarMinimizeBehavior = .onScrollDown
+            await show(tabs)
+            await snap("\(name)-whole")
+            func drag(_ suffix: String, _ from: Double, _ to: Double, _ seconds: Double, holds: Bool = false) async {
+                await record("\(name)-\(suffix)", seconds + 1.6) {
+                    let finger = Finger(CGPoint(x: 200, y: from))
+                    await finger.move(to: CGPoint(x: 200, y: to), seconds)
+                    if holds { await pause(0.3) }
+                    finger.lift()
+                }
+                await snap("\(name)-\(suffix)")
+            }
+            await drag("down", 560, 160, 0.4)
+            await pause(1)
+            await drag("slow", 300, 380, 1, holds: true)
+            await drag("long", 260, 560, 1, holds: true)
+            await drag("fling", 260, 600, 0.12)
+            await pause(1)
+            await drag("again", 560, 260, 1, holds: true)
+            await record("\(name)-tap", 1.4) { await tap(CGPoint(x: 52, y: 822)) }
+            await snap("\(name)-tap")
+            await drag("few", 560, 520, 0.6, holds: true)
+        }
+    }
+
     // The sidebar where it has room beside the content, and where it does not.
     func tabsidebarwide() async {
         let (tabs, _) = sidebarTabs()
