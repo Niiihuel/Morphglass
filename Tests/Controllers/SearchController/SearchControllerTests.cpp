@@ -140,6 +140,13 @@ int main() {
     f.advance(1);
     require(!search->isActive(), "Touching the dimmed content ends the search");
 
+    // So does Escape, once.
+    f.tap(f.centerOf(bar));
+    f.advance(1);
+    require(f.key(Key::Escape) && !search->isActive(), "Escape does not end the search");
+    f.advance(1);
+    require(!f.key(Key::Escape), "Escape does something without a search");
+
     auto second = std::make_shared<ViewController>();
     navigation->pushViewController(second);
     f.advance(1.5);

@@ -62,6 +62,12 @@ void editsBesideAPoint() {
     f.advance(1);
     require(commands->performed == std::vector<std::string>{"Italic"}, "A command does what it says");
     require(!named(f.window, "EditMenu") && commands->dismissed == 1, "And the menu leaves");
+    interaction->presentEditMenu({"", {200, 300}});
+    f.advance(1);
+    require(f.key(Key::Escape) && !interaction->isMenuVisible(), "Escape does not close it");
+    f.advance(1);
+    require(!named(f.window, "EditMenu") && !f.key(Key::Escape), "Something of it stays");
+    commands->dismissed = 1;
     interaction->presentEditMenu({"", {10, 20}});
     f.advance(1);
     bar = std::static_pointer_cast<VisualEffectView>(named(f.window, "EditMenu"));

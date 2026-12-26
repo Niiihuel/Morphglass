@@ -246,6 +246,22 @@ void Window::setHidden(bool hidden) {
     }
 }
 
+void Window::setKeyCommand(const void *owner, std::optional<KeyCommand> command) {
+    if (command) {
+        keyCommands_.insert_or_assign(owner, std::move(*command));
+    } else {
+        keyCommands_.erase(owner);
+    }
+}
+
+std::vector<KeyCommand> Window::keyCommands() const {
+    std::vector<KeyCommand> commands;
+    for (const auto &[owner, command] : keyCommands_) {
+        commands.push_back(command);
+    }
+    return commands;
+}
+
 std::shared_ptr<Responder> Window::firstResponder() const {
     auto responder = firstResponder_.lock();
     for (const auto &[weak, revision] : focusAncestry_) {

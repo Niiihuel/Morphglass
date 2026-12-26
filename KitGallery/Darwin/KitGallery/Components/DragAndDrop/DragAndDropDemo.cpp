@@ -91,6 +91,7 @@ class DragAndDropDemo final : public ViewController,
 
     void performDrop(DropInteraction &interaction, const DragSession &session) override {
         auto &well = wellOf(interaction);
+        highlight(well.view, false);
         arrived_.clear();
         for (const auto &item : session.items()) {
             if (const auto *dragged = std::any_cast<std::shared_ptr<Chip>>(&item.localObject)) {

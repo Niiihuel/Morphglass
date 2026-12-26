@@ -196,6 +196,11 @@ bool EditMenuInteraction::showBar() {
         std::static_pointer_cast<EditMenuInteraction>(shared_from_this()), &EditMenuInteraction::dismissMenu
     );
     window->addGestureRecognizer(outside_);
+    window->setKeyCommand(this, KeyCommand{.key = Key::Escape, .modifiers = 0, .handler = [weak] {
+                                               if (const auto self = weak.lock()) {
+                                                   self->dismissMenu();
+                                               }
+                                           }});
     return true;
 }
 
@@ -205,6 +210,7 @@ void EditMenuInteraction::removeBar(bool animated) {
     }
     if (const auto host = outside_->view()) {
         host->removeGestureRecognizer(outside_);
+        std::static_pointer_cast<Window>(host)->setKeyCommand(this, {});
     }
     outside_.reset();
     const auto bar = std::exchange(bar_, nullptr);

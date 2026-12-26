@@ -5,7 +5,9 @@
 
 #pragma once
 
+#include "UiUi/Events/KeyCommand/KeyCommand.h"
 #include "UiUi/Views/View/View.h"
+#include <map>
 
 namespace uiui {
 class EventDispatcher;
@@ -55,6 +57,12 @@ class Window : public View {
 
     std::shared_ptr<Responder> firstResponder() const;
 
+    // A shortcut of something that is over the window for a while, such as an edit menu, until it is
+    // given none.
+    void setKeyCommand(const void *owner, std::optional<KeyCommand> command);
+
+    std::vector<KeyCommand> keyCommands() const override;
+
     // What the keyboard acts on, and how Tab and the arrows move it.
     FocusSystem &focusSystem() {
         return focusSystem_;
@@ -99,6 +107,7 @@ class Window : public View {
     bool setFirstResponder(const std::shared_ptr<Responder> &responder);
     std::weak_ptr<WindowScene> scene_;
     std::weak_ptr<Responder> firstResponder_;
+    std::map<const void *, KeyCommand> keyCommands_;
     std::vector<std::pair<std::weak_ptr<View>, uint64_t>> focusAncestry_;
     std::shared_ptr<EventDispatcher> dispatcher_;
     std::shared_ptr<UndoManager> undoManager_;

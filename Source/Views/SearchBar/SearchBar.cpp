@@ -34,6 +34,7 @@ SearchBar::SearchBar()
     configuration.image = Image::systemNamed("xmark");
     configuration.contentInsets = {};
     cancel_->setConfiguration(std::move(configuration));
+    cancel_->setKeyboardShortcut(KeyCommand{.key = Key::Escape, .modifiers = 0});
     cancel_->setAlpha(0);
     cancel_->setHidden(true);
     scope_->setHidden(true);
