@@ -131,13 +131,23 @@ void ContentView::layoutSubviews() {
 }
 
 void ContentView::layoutItems(
-    const std::vector<Rect> &frames, const std::vector<double> &presences, double minimization
+    const std::vector<Rect> &frames,
+    const std::vector<double> &presences,
+    double minimization,
+    double scale,
+    std::optional<size_t> remaining,
+    ipr::Point middle
 ) {
     for (size_t i = 0; i < frames.size(); ++i) {
-        storage_->items_[i]->setPresence(presences[i]);
-        storage_->items_[i]->setMinimization(minimization, bounds().size);
-        storage_->items_[i]->setFrame(frames[i]);
-        storage_->items_[i]->setNeedsLayout();
+        const auto &item = storage_->items_[i];
+        const auto &mask = item->isSelected() ? storage_->selectedMask_ : storage_->normalMask_;
+        if (const auto minimized = item->minimizedTemplate(); minimized->superlayer() != mask.get()) {
+            mask->addSublayer(minimized);
+        }
+        item->setPresence(presences[i]);
+        item->setMinimization(minimization, middle, scale, remaining == i);
+        item->setFrame(frames[i]);
+        item->setNeedsLayout();
     }
 }
 

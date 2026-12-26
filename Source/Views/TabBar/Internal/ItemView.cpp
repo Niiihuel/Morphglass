@@ -63,14 +63,21 @@ void ItemView::layoutSubviews() {
     }
     const auto position = center();
     ipr::Rect rect{position.x - size.width / 2, position.y - size.height / 2, size.width, size.height};
-    setGeometry(normalTemplate_, rect);
-    if (isSelected()) {
-        // The middle of the image, above the title.
-        const double image = minimizedTemplate_->content() ? 20 : size.height / 2;
-        rect.origin.x = std::lerp(rect.origin.x, (platter_.width - size.width) / 2, minimization_);
-        rect.origin.y = std::lerp(rect.origin.y, platter_.height / 2 - image, minimization_);
-        setGeometry(minimizedTemplate_, {rect.origin.x, rect.origin.y + image - 27, 94, 54});
+    if (remains_) {
+        const bool hasImage = minimizedTemplate_->content() != nullptr;
+        // The middle of the image is above the title, 20 points below the top of 54.
+        const double image = hasImage ? 7 * scale_ : 0;
+        const ipr::Point middle{
+            std::lerp(position.x, middle_.x, minimization_),
+            std::lerp(position.y - image, middle_.y, minimization_)
+        };
+        if (hasImage) {
+            setGeometry(minimizedTemplate_, {middle.x - 47, middle.y - 27, 94, 54});
+        } else {
+            rect.origin = {middle.x - size.width / 2, middle.y - size.height / 2};
+        }
     }
+    setGeometry(normalTemplate_, rect);
     setGeometry(selectedTemplate_, rect);
 }
 
@@ -85,23 +92,32 @@ void ItemView::traitCollectionDidChange(const TraitCollection &previous) {
 
 void ItemView::stateDidChange() {
     const double enabled = (isEnabled() ? 1 : 0.35) * presence_;
-    // The others are gone by the time the platter reaches half its way.
-    const double others = std::clamp(1 - 2 * minimization_, 0.0, 1.0);
+    const double minimized = std::clamp(minimization_, 0.0, 1.0);
     const bool hasImage = minimizedTemplate_->content() != nullptr;
-    const double minimized = isSelected() && hasImage ? std::clamp(minimization_, 0.0, 1.0) : 0;
-    normalTemplate_->setOpacity(enabled * others);
-    selectedTemplate_->setOpacity(enabled * (isSelected() ? 1 - minimized : others));
-    minimizedTemplate_->setOpacity(minimized);
+    // Without an image the title is what remains.
+    const double row = remains_ && !hasImage ? 1 : 1 - minimized;
+    normalTemplate_->setOpacity(enabled * row);
+    selectedTemplate_->setOpacity(enabled * row);
+    minimizedTemplate_->setOpacity(remains_ && minimized > 0 ? enabled : 0);
 }
 
-void ItemView::setMinimization(double progress, ipr::Size platter) {
+void ItemView::setMinimization(double progress, ipr::Point middle, double scale, bool remains) {
     minimization_ = progress;
-    platter_ = platter;
+    middle_ = middle;
+    scale_ = scale;
+    remains_ = remains;
     stateDidChange();
+    updateScale();
 }
 
 void ItemView::setLift(double lift) {
-    const double scale = 1 + 0.16 * std::clamp(lift, 0.0, 1.0);
-    selectedTemplate_->setTransform(ipr::Transform3D::scale(scale, scale));
+    lift_ = std::clamp(lift, 0.0, 1.0);
+    updateScale();
+}
+
+void ItemView::updateScale() {
+    const double lifted = scale_ * (1 + 0.16 * lift_);
+    normalTemplate_->setTransform(ipr::Transform3D::scale(scale_, scale_));
+    selectedTemplate_->setTransform(ipr::Transform3D::scale(lifted, lifted));
 }
 } // namespace uiui::detail::tabBar

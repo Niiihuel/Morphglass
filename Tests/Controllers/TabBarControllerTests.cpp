@@ -281,26 +281,37 @@ void minimizesAsThePageScrolls() {
     require(!bar->isMinimized(), "Bars stay unless they are told to minimize");
     scroll(0);
     stage.tabs->setTabBarMinimizeBehavior(TabBarMinimizeBehavior::OnScrollDown);
-    scroll(4);
-    require(!bar->isMinimized(), "A small scroll is no scroll");
-    const double inset = page->adjustedContentInset().bottom_;
     scroll(300);
+    require(!bar->isMinimized(), "Only the person's scrolls minimize it");
+    const ipr::Point middle{200, 400};
+    // Up from there, which scrolls down.
+    const auto drag = [&](double distance) {
+        stage.drag(middle, {middle.x, middle.y - distance});
+        stage.advance(2);
+    };
+    const double inset = page->adjustedContentInset().bottom_;
+    drag(200);
     const auto platter = [&] { return bar->itemPlatterView()->bounds().size; };
-    require(bar->isMinimized() && near(platter().width, 44) && near(platter().height, 44), "It is a circle");
-    require(near(accessory->bounds().size.height, 44), "The accessory joins its row");
+    require(bar->isMinimized() && near(platter().width, 48) && near(platter().height, 48), "It is a circle");
+    require(near(accessory->bounds().size.height, 48), "The accessory joins its row");
+    require(
+        near(stage.centerOf(accessory).y, stage.centerOf(bar->itemPlatterView()).y, 0.5), "On the same line"
+    );
     require(
         accessory->traitCollection().tabAccessoryEnvironment == TabAccessoryEnvironment::Inline, "And knows"
     );
-    require(near(page->adjustedContentInset().bottom_, inset), "The page keeps its insets");
-    scroll(280);
-    require(!bar->isMinimized() && near(platter().height, 62), "Scrolling back brings it back");
-    require(near(accessory->bounds().size.height, 48), "And the accessory above it");
-    scroll(600);
+    require(near(page->adjustedContentInset().bottom_, inset - 56), "The page gets the accessory's room");
+    drag(-100);
+    require(bar->isMinimized(), "Scrolling back does not open it");
     stage.tap(stage.centerOf(bar->itemPlatterView()));
     stage.advance(1);
-    require(!bar->isMinimized(), "So does a tap");
+    require(!bar->isMinimized() && near(platter().height, 62), "A tap does");
     require(stage.tabs->selectedTab()->identifier() == "home", "Which selects nothing");
-    scroll(900);
+    drag(200);
+    require(bar->isMinimized(), "Until the next scroll");
+    scroll(0);
+    require(!bar->isMinimized(), "The start of the page opens it too");
+    drag(200);
     stage.tabs->setSelectedTab(stage.tabs->tab("radio"));
     stage.advance(1);
     require(!bar->isMinimized(), "Another page starts with the whole bar");
@@ -308,6 +319,9 @@ void minimizesAsThePageScrolls() {
 
 void searchesFromItsOwnTab() {
     Stage stage;
+    TraitCollection traits = stage.window->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    stage.window->setTraitOverrides(traits);
     const auto search = SearchController::create();
     const auto root = std::make_shared<Page>();
     root->navigationItem()->setSearchController(search);
@@ -315,50 +329,70 @@ void searchesFromItsOwnTab() {
     navigation->setViewControllers({root}, false);
     const auto tab = std::make_shared<SearchTab>([navigation](Tab &) { return navigation; });
     auto tabs = stage.tabs->tabs();
-    tabs.push_back(tab);
+    tabs.insert(tabs.begin(), tab);
     stage.tabs->setTabs(tabs);
     stage.advance();
     const auto bar = stage.tabs->tabBar();
-    require(bar->items().size() == 3, "The search stands apart from the bar");
+    require(bar->items().size() == 4 && bar->items().back().pinned, "The search is the last one of the bar");
     const auto frame = [&](const std::shared_ptr<View> &view) {
         const auto origin = *view->convertPointToView({0, 0}, stage.window);
         return ipr::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
     };
     const auto platter = frame(bar->itemPlatterView());
-    // Beside the bar, with nothing between them, and in the middle together.
-    const double row = platter.size.width + 8 + 62;
+    const std::shared_ptr<View> field = search->searchBar();
+    stage.tapTab(3);
+    require(stage.tabs->selectedTab() == tab, "Its item selects it");
+    require(!bar->isMinimized(), "And the bar stays");
+    require(field->window() && frame(field).origin.y < 200, "The search is under the navigation bar");
+
+    // A minimized bar leaves it in its own circle.
+    stage.tabs->setTabBarMinimizeBehavior(TabBarMinimizeBehavior::OnScrollDown);
+    stage.tapTab(0);
+    const auto minimize = [&] {
+        stage.drag({200, 400}, {200, 200});
+        stage.advance(2);
+        require(bar->isMinimized(), "The bar is not minimized");
+    };
+    minimize();
+    const auto circle = frame(bar->itemPlatterView());
+    const ipr::Point trailing{platter.origin.x + platter.size.width - 31, platter.origin.y + 31};
+    require(bar->pointInside(*stage.window->convertPointToView(trailing, bar)), "The circle takes touches");
+    stage.tap(trailing);
+    stage.advance(1);
+    require(stage.tabs->selectedTab() == tab && !bar->isMinimized(), "And selects the search");
+
+    stage.tapTab(0);
+    tab->setAutomaticallyActivatesSearch(true);
+    stage.advance(1);
     require(
-        near(platter.origin.x, (stage.window->bounds().size.width - row) / 2, 1),
-        "The row is not its contents"
+        near(bar->itemPlatterView()->bounds().size.width, platter.size.width - 70) &&
+            near(frame(bar->itemPlatterView()).origin.x, platter.origin.x),
+        "A search that starts by itself has a circle beside the others"
+    );
+    stage.tap(trailing);
+    stage.advance(1);
+    require(search->isActive() && bar->isMinimized(), "The search takes the place of the bar");
+    require(near(frame(field).origin.x, circle.origin.x), "Editing takes the row");
+    search->setActive(false);
+    stage.advance(1);
+    require(
+        near(frame(field).origin.y, circle.origin.y) && near(frame(field).origin.x, circle.origin.x + 60),
+        "It stays beside the tab before"
     );
     const auto accessory = std::make_shared<View>();
     stage.tabs->setBottomAccessory(std::make_shared<TabAccessory>(accessory));
-    stage.advance();
+    stage.advance(1);
     require(
-        near(frame(accessory).origin.x, platter.origin.x, 1) && near(accessory->bounds().size.width, row, 1),
-        "The accessory is wider than the bar and its search"
+        near(frame(accessory).origin.x, circle.origin.x) &&
+            near(frame(accessory).origin.y, circle.origin.y - 56),
+        "The accessory is above both"
     );
-    stage.tap({platter.origin.x + row - 31, platter.origin.y + 31});
-    stage.advance(1);
-    require(stage.tabs->selectedTab() == tab, "Its button selects it");
-    const std::shared_ptr<View> field = search->searchBar();
-    require(field->window() != nullptr, "Its search is in the bar");
-    require(bar->isMinimized(), "The others make room for it");
-    require(
-        near(frame(field).origin.y, frame(bar->itemPlatterView()).origin.y) &&
-            near(frame(field).origin.x, frame(bar->itemPlatterView()).origin.x + 52),
-        "Beside them"
-    );
-    search->setActive(true);
-    stage.advance(1);
-    require(near(frame(field).origin.x, frame(bar->itemPlatterView()).origin.x), "Editing takes the row");
-    search->setActive(false);
-    stage.advance(1);
     stage.tap(stage.centerOf(bar->itemPlatterView()));
     stage.advance(1);
     require(stage.tabs->selectedTab()->identifier() == "home", "The bar goes back to the tab before");
+    require(bar->selectedIndex() == 0, "Which it selects");
     require(!bar->isMinimized() && field->window() == nullptr, "And the search closes");
-    require(near(accessory->bounds().size.width, row, 1), "The row is itself again");
+    require(near(accessory->bounds().size.width, platter.size.width, 1), "The row is itself again");
 }
 
 std::shared_ptr<Tab> tabNamed(const std::string &name) {

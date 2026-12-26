@@ -5,6 +5,7 @@
 
 #include "UiUi/Views/TabBar/TabBar.h"
 #include "UiUi/Animation/Spring.h"
+#include "Source/Animation/Internal/RectInterpolation.h"
 #include "Source/Application/Internal/GlobalState.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
@@ -29,10 +30,19 @@ constexpr double badgeOverlap = 5;
 // On an item with its own width the badge goes past its corner.
 constexpr double badgeTrailingOutset = 3;
 constexpr double itemInset = 4;
+constexpr double platterHeight = 62;
+// Between the platter and an item apart, whose circle is as high.
+constexpr double apartSpacing = 8;
 constexpr double titleRowHeight = 44;
 constexpr double pageButtonWidth = 26.5;
 // The chevron is as much nearer to the items.
 constexpr double pageButtonInset = 8;
+
+// A touch may be a little out of it.
+bool touches(const ipr::Rect &rect, const ipr::Point &point) {
+    return point.x >= rect.origin.x - 8 && point.y >= rect.origin.y - 8 &&
+           point.x <= rect.origin.x + rect.size.width + 8 && point.y <= rect.origin.y + rect.size.height + 8;
+}
 
 class SelectionDelegate : public GestureRecognizerDelegate {
     public:
@@ -86,6 +96,17 @@ void TabBar::ensureSubviews() {
     flexInteraction_->setPreferredVariant(FlexVariant::Automatic);
     flexInteraction_->setPreferredActivationMode(FlexActivationMode::OnContact);
     itemPlatterView_->addInteraction(flexInteraction_);
+    pinnedPlatterView_ = std::make_shared<View>();
+    pinnedPlatterView_->layer()->setName("TabBarPinnedPlatterView");
+    pinnedPlatterView_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    pinnedPlatterView_->setHidden(true);
+    addSubview(pinnedPlatterView_);
+    pinnedContentView_ = std::make_shared<detail::tabBar::ContentView>();
+    pinnedPlatterView_->addSubview(pinnedContentView_);
+    const auto pinnedFlex = std::make_shared<FlexInteraction>();
+    pinnedFlex->setPreferredVariant(FlexVariant::Automatic);
+    pinnedFlex->setPreferredActivationMode(FlexActivationMode::OnContact);
+    pinnedPlatterView_->addInteraction(pinnedFlex);
     std::weak_ptr<TabBar> weak = std::static_pointer_cast<TabBar>(shared_from_this());
     selectionLensView_->setGeometryChanged([weak] {
         if (auto bar = weak.lock()) {
@@ -116,6 +137,7 @@ void TabBar::setItems(std::vector<TabBarItem> items) {
     }
     ensureSubviews();
     const auto previous = selectedItem();
+    const auto remaining = remainingIndex_ ? items_[*remainingIndex_].identifier : std::string();
     cancelSelection(false);
     if (selectionGesture_) {
         if (auto owner = selectionGesture_->view()) {
@@ -127,7 +149,11 @@ void TabBar::setItems(std::vector<TabBarItem> items) {
     ++itemsRevision_;
     pages_.clear();
     selectedIndex_.reset();
+    remainingIndex_.reset();
     for (size_t i = 0; i < items_.size(); ++i) {
+        if (!items_[i].pinned && (!remainingIndex_ || items_[i].identifier == remaining)) {
+            remainingIndex_ = i;
+        }
         if (items_[i].enabled &&
             (!selectedIndex_ || (previous && previous->identifier == items_[i].identifier))) {
             selectedIndex_ = i;
@@ -135,6 +161,8 @@ void TabBar::setItems(std::vector<TabBarItem> items) {
     }
     contentView_->setItems(items_);
     buttons_ = contentView_->itemViews();
+    const auto pinned = pinnedIndex();
+    pinnedContentView_->setItems(pinned ? std::vector{items_[*pinned]} : std::vector<TabBarItem>{});
     for (const auto &badge : badges_) {
         if (badge) {
             badge->removeFromSuperview();
@@ -216,8 +244,8 @@ void TabBar::setSelectedIndex(size_t index, bool animated) {
         bindGesture();
     }
     selectedIndex_ = index;
-    position_.setTarget(itemCenter(index));
     synchronizeSelection();
+    position_.setTarget(lensPosition());
     if (!animated) {
         resetMotion();
     }
@@ -233,6 +261,14 @@ void TabBar::synchronizeSelection() {
     for (size_t i = 0; i < buttons_.size(); ++i) {
         buttons_[i]->setSelected(selectedIndex_ == i);
     }
+    if (const auto pinned = pinnedIndex()) {
+        pinnedContentView_->itemViews().front()->setSelected(selectedIndex_ == pinned);
+    }
+    if (selectedIndex_ && !items_[*selectedIndex_].pinned) {
+        remainingIndex_ = selectedIndex_;
+    }
+    // The one that remains has another image.
+    setNeedsLayout();
 }
 
 std::shared_ptr<View> TabBar::itemPlatterView() const {
@@ -247,6 +283,23 @@ ipr::Rect TabBar::platterFrame() const {
 }
 
 ipr::Rect TabBar::expandedPlatterFrame() const {
+    auto frame = rowFrame();
+    if (hasItemApart()) {
+        const double taken = platterHeight + apartSpacing;
+        frame.size.width = std::max(0.0, frame.size.width - taken);
+        if (effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft) {
+            frame.origin.x += taken;
+        }
+    }
+    return frame;
+}
+
+double TabBar::rowWidth(double available) const {
+    const double items = 16 + 86.0 * rowCount() + (hasItemApart() ? platterHeight + apartSpacing : 0);
+    return fillsRow() ? available : std::min(available, items);
+}
+
+ipr::Rect TabBar::rowFrame() const {
     const auto barBounds = bounds();
     if (isPaged()) {
         const auto shown = turn();
@@ -264,8 +317,10 @@ ipr::Rect TabBar::expandedPlatterFrame() const {
     }
     // Default floating configuration has 21 pt outer margins.
     const double available = std::max(0.0, barBounds.size.width - 42);
-    const double width = items_.size() > 3 ? available : std::min(available, 16 + 86.0 * items_.size());
-    return {barBounds.origin.x + (barBounds.size.width - width) / 2, barBounds.origin.y, width, 62};
+    const double width = rowWidth(available);
+    return {
+        barBounds.origin.x + (barBounds.size.width - width) / 2, barBounds.origin.y, width, platterHeight
+    };
 }
 
 ipr::Point TabBar::layoutLocation(ipr::Point platterLocation) const {
@@ -285,7 +340,7 @@ ipr::Size TabBar::sizeThatFits(ipr::Size available) const {
         const double bottom = superview() ? superview()->safeAreaInsets().bottom : safeAreaInsets().bottom;
         return {std::max(0.0, width), 49 + bottom};
     }
-    return {std::min(std::max(0.0, available.width), 16 + 86.0 * items_.size()), 62};
+    return {rowWidth(std::max(0.0, available.width)), platterHeight};
 }
 
 void TabBar::safeAreaInsetsDidChange() {
@@ -294,9 +349,52 @@ void TabBar::safeAreaInsetsDidChange() {
 }
 
 bool TabBar::pointInside(ipr::Point point) const {
-    const auto rect = itemPlatterView_ ? platterFrame() : bounds();
-    return !items_.empty() && point.x >= rect.origin.x - 8 && point.y >= rect.origin.y - 8 &&
-           point.x <= rect.origin.x + rect.size.width + 8 && point.y <= rect.origin.y + rect.size.height + 8;
+    return !items_.empty() &&
+           (touches(itemPlatterView_ ? platterFrame() : bounds(), point) || touchesPinnedItem(point));
+}
+
+bool TabBar::touchesPinnedItem(ipr::Point point) const {
+    return showsPinnedPlatter() && touches(minimizedFrame(true), point);
+}
+
+std::optional<size_t> TabBar::pinnedIndex() const {
+    const auto found = std::ranges::find_if(items_, &TabBarItem::pinned);
+    return found == items_.end() ? std::nullopt : std::optional<size_t>(found - items_.begin());
+}
+
+bool TabBar::showsPinnedPlatter() const {
+    if (hasItemApart()) {
+        // What replaces it grows over it.
+        return !pinnedItemReplaced_ || minimization_.value() < 0.99;
+    }
+    return minimization_.value() > 0 && pinnedIndex();
+}
+
+void TabBar::setPinnedItemReplaced(bool replaced) {
+    if (replaced != pinnedItemReplaced_) {
+        pinnedItemReplaced_ = replaced;
+        setNeedsLayout();
+    }
+}
+
+void TabBar::setFillsWidth(bool fills) {
+    if (fills != fillsWidth_) {
+        fillsWidth_ = fills;
+        configured_ = false;
+        setNeedsLayout();
+    }
+}
+
+ipr::Rect TabBar::minimizedFrame(bool pinned) const {
+    const auto whole = rowFrame();
+    const double inset = (whole.size.height - minimizedHeight) / 2;
+    const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    return {
+        pinned != rtl ? whole.origin.x + whole.size.width - inset - minimizedHeight : whole.origin.x + inset,
+        whole.origin.y + inset,
+        minimizedHeight,
+        minimizedHeight
+    };
 }
 
 bool TabBar::hasItemWidths() const {
@@ -347,6 +445,9 @@ double TabBar::itemWidth(size_t index) const {
     if (items_.empty()) {
         return 0;
     }
+    if (items_[index].apart) {
+        return platterHeight;
+    }
     if (isPaged()) {
         const double others = 2 * (itemInset + pageButtonWidth) + leadingWidth() + pinnedWidth();
         return items_[index].pinned ? items_[index].width
@@ -357,32 +458,37 @@ double TabBar::itemWidth(size_t index) const {
         const double room = std::max(0.0, width - 2 * itemInset - leadingWidth());
         return items_[index].width * std::min(1.0, room / itemWidths());
     }
-    if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone && items_.size() > 3) {
-        const double inset = items_.size() > 4 ? 15 : 24;
+    if (fillsRow()) {
+        const double count = static_cast<double>(rowCount());
+        const double inset = count > 4 ? 15 : 24;
         const double contentOutset = inset - 4;
         const double available = std::max(0.0, width - 2 * inset);
         const double contentWidth = std::max(
-            std::min(54.0, std::max(0.0, available - 2 * (items_.size() - 1)) / items_.size()),
-            available / items_.size() - contentOutset
+            std::min(54.0, std::max(0.0, available - 2 * (count - 1)) / count),
+            available / count - contentOutset
         );
         return std::min(width, contentWidth + 2 * contentOutset);
     }
-    return std::max(0.0, (width - 16) / items_.size()) + 8;
+    return std::max(0.0, (width - 16) / static_cast<double>(rowCount())) + 8;
 }
 
 double TabBar::itemCenter(size_t index) const {
     // Items run in the effective layout direction; indices stay logical.
     const bool reverse = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    if (items_[index].apart) {
+        const auto row = rowFrame();
+        return row.origin.x + (reverse ? platterHeight / 2 : row.size.width - platterHeight / 2);
+    }
     const double position =
-        reverse ? static_cast<double>(items_.size() - 1 - index) : static_cast<double>(index);
+        reverse ? static_cast<double>(rowCount() - 1 - index) : static_cast<double>(index);
     const auto platter = expandedPlatterFrame();
     if (hasItemWidths()) {
         const double before = itemsInset() + itemStart(index) + itemWidth(index) / 2;
         return platter.origin.x + (reverse ? platter.size.width - before : before);
     }
-    if (items_.size() > 1 && traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone) {
+    if (rowCount() > 1 && traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone) {
         const double width = itemWidth(index);
-        const double spacing = (platter.size.width - 8 - width) / (items_.size() - 1);
+        const double spacing = (platter.size.width - 8 - width) / static_cast<double>(rowCount() - 1);
         return platter.origin.x + 4 + width / 2 + spacing * position;
     }
     return platter.origin.x + 8 + (itemWidth(index) - 8) * (position + 0.5);
@@ -416,7 +522,7 @@ void TabBar::traitCollectionDidChange(const TraitCollection &previous) {
 
 std::optional<size_t> TabBar::itemAtPosition(double x) const {
     const auto contains = [&](size_t index) {
-        if (itemPresence(index) <= 0) {
+        if (items_[index].apart || itemPresence(index) <= 0) {
             return false;
         }
         const double halfWidth = itemWidth(index) / 2;
@@ -582,7 +688,7 @@ void TabBar::turnToPage(size_t page, const Spring &spring, std::optional<double>
 void TabBar::pagesDidMove() {
     // The selection goes along with its item.
     if (selectedIndex_ && !tracking_) {
-        position_.shiftTarget(itemCenter(*selectedIndex_));
+        position_.shiftTarget(lensPosition());
     }
     setNeedsLayout();
 }
@@ -707,16 +813,8 @@ void TabBar::layoutSubviews() {
     const auto expanded = expandedPlatterFrame();
     const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     const double minimization = minimization_.value();
-    // The platter closes towards its leading edge and its bottom.
-    const double platterWidth = std::max(0.0, std::lerp(expanded.size.width, minimizedHeight, minimization));
-    const double platterHeight =
-        std::max(0.0, std::lerp(expanded.size.height, minimizedHeight, minimization));
-    const ipr::Rect frame{
-        expanded.origin.x + (rtl ? expanded.size.width - platterWidth : 0),
-        expanded.origin.y + expanded.size.height - platterHeight,
-        platterWidth,
-        platterHeight
-    };
+    const auto frame =
+        minimization == 0 ? expanded : detail::interpolateRect(expanded, minimizedFrame(), minimization);
     itemPlatterView_->setFrame(frame);
     const auto rect = itemPlatterView_->bounds();
     itemPlatterView_->layer()->setCornerRadius(std::min(rect.size.width, rect.size.height) / 2);
@@ -728,14 +826,16 @@ void TabBar::layoutSubviews() {
     selectionLensView_->setFrame(rect);
     std::vector<ipr::Rect> frames;
     std::vector<double> presences;
+    // The row shrinks at the leading edge of the platter as this closes.
+    const double scale = rowScale();
     for (size_t i = 0; i < buttons_.size(); ++i) {
-        presences.push_back(itemPresence(i));
-        const double width = itemWidth(i);
+        presences.push_back(
+            items_[i].apart || (items_[i].pinned && showsPinnedPlatter()) ? 0 : itemPresence(i)
+        );
+        const double width = itemWidth(i) * scale;
+        const double itemHeight = std::max(0.0, expanded.size.height - 8) * scale;
         const ipr::Rect local{
-            itemCenter(i) - frame.origin.x - width / 2,
-            expanded.origin.y - frame.origin.y + 4,
-            width,
-            std::max(0.0, expanded.size.height - 8)
+            rowPosition(itemCenter(i)) - width / 2, (rect.size.height - itemHeight) / 2, width, itemHeight
         };
         frames.push_back(local);
         if (const auto &badge = badges_[i]) {
@@ -761,7 +861,8 @@ void TabBar::layoutSubviews() {
             );
         }
     }
-    contentView_->layoutItems(frames, presences, minimization);
+    contentView_->layoutItems(frames, presences, minimization, scale, remainingIndex_, circleCenter());
+    layoutPinnedPlatter();
     layoutPageButtons();
     if (leadingView_) {
         leadingView_->setFrame(
@@ -775,10 +876,64 @@ void TabBar::layoutSubviews() {
         configured_ = true;
         layoutBounds_ = barBounds;
         cancelSelection(false);
-        position_.setTarget(selectedIndex_ ? itemCenter(*selectedIndex_) : 0);
+        position_.setTarget(lensPosition());
         resetMotion();
     }
     updateMaterial();
+}
+
+void TabBar::layoutPinnedPlatter() {
+    const bool shows = showsPinnedPlatter();
+    pinnedPlatterView_->setHidden(!shows);
+    if (!shows) {
+        glassGroupView_->removeTrackedElement(pinnedPlatterView_);
+        return;
+    }
+    // From its place in the row, or beside it.
+    const size_t index = *pinnedIndex();
+    const bool apart = items_[index].apart;
+    const auto expanded = expandedPlatterFrame();
+    const double inset = apart ? 0 : 4;
+    const double width = itemWidth(index);
+    const double height = std::max(0.0, expanded.size.height - 2 * inset);
+    const ipr::Rect item{itemCenter(index) - width / 2, expanded.origin.y + inset, width, height};
+    pinnedPlatterView_->setFrame(detail::interpolateRect(item, minimizedFrame(true), minimization_.value()));
+    const auto rect = pinnedPlatterView_->bounds();
+    pinnedPlatterView_->layer()->setCornerRadius(std::min(rect.size.width, rect.size.height) / 2);
+    pinnedContentView_->setFrame(rect);
+    pinnedContentView_->layoutItems(
+        {{(rect.size.width - width) / 2, (rect.size.height - height) / 2, width, height}},
+        {1},
+        // The image alone, which it has from the start in its own circle.
+        apart ? 1 : minimization_.value(),
+        height > 0 ? rect.size.height / height : 1,
+        0,
+        {rect.size.width / 2, rect.size.height / 2}
+    );
+    // Without a lens to choose between them.
+    const bool selected = selectedIndex_ == index;
+    pinnedContentView_->selectedContent()->setOpacity(selected ? 1 : 0);
+    pinnedContentView_->contentCutoutContainer()->setOpacity(selected ? 0 : 1);
+    pinnedContentView_->setAlpha(pinnedItemReplaced_ ? std::clamp(1 - minimization_.value(), 0.0, 1.0) : 1);
+    glassGroupView_->addTrackedElement(pinnedPlatterView_);
+}
+
+ipr::Point TabBar::circleCenter() const {
+    const auto size = platterFrame().size;
+    const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    return {rtl ? size.width - minimizedHeight / 2 : minimizedHeight / 2, size.height / 2};
+}
+
+double TabBar::rowScale() const {
+    const double height = expandedPlatterFrame().size.height;
+    return minimization_.value() == 0 || height <= 0 ? 1 : platterFrame().size.height / height;
+}
+
+double TabBar::rowPosition(double position) const {
+    const auto expanded = expandedPlatterFrame();
+    const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    const double edge = expanded.origin.x + (rtl ? expanded.size.width : 0);
+    return (rtl ? platterFrame().size.width : 0) + (position - edge) * rowScale();
 }
 
 void TabBar::updatePlatterGlass() {
@@ -849,12 +1004,14 @@ bool TabBar::acceptsTouch(const Touch &touch) const {
     if (minimized_) {
         return true;
     }
-    const auto index = itemAtPosition(point->x);
+    const auto index = touchesPinnedItem(*point) ? pinnedIndex() : itemAtPosition(point->x);
     return index && items_[*index].enabled;
 }
 
 std::optional<LargeContent> TabBar::largeContentAt(LargeContentViewerInteraction &, ipr::Point point) {
-    const auto index = pointInside(point) && !minimized_ ? itemAtPosition(point.x) : std::nullopt;
+    const auto index = touchesPinnedItem(point)            ? pinnedIndex()
+                       : pointInside(point) && !minimized_ ? itemAtPosition(point.x)
+                                                           : std::nullopt;
     if (!index || !items_[*index].enabled) {
         return std::nullopt;
     }
@@ -877,7 +1034,7 @@ void TabBar::cancelSelection(bool animated) {
     if (animated) {
         requestLensRelease();
     }
-    position_.setTarget(selectedIndex_ ? itemCenter(*selectedIndex_) : 0);
+    position_.setTarget(lensPosition());
     if (!animated) {
         resetMotion();
     } else {
@@ -903,11 +1060,16 @@ void TabBar::handleSelection(ContinuousSelectionGestureRecognizer &recognizer) {
         cancelSelection(true);
         return;
     }
-    if (minimized_) {
-        if (state == GestureState::Ended && pointInside(*point)) {
-            if (const auto delegate = delegate_.lock()) {
-                delegate->didSelectMinimizedBar(*this);
+    if (minimized_ || (!tracking_ && touchesPinnedItem(*point))) {
+        if (state != GestureState::Ended || !pointInside(*point)) {
+            return;
+        }
+        if (touchesPinnedItem(*point)) {
+            if (const auto pinned = *pinnedIndex(); items_[pinned].enabled) {
+                chooseItem(pinned);
             }
+        } else if (const auto delegate = delegate_.lock()) {
+            delegate->didSelectMinimizedBar(*this);
         }
         return;
     }
@@ -995,18 +1157,27 @@ void TabBar::updateMaterial() {
     const auto platter = platterFrame();
     const double height = std::max(0.0, platter.size.height - 8);
     const double minimization = std::clamp(minimization_.value(), 0.0, 1.0);
-    const double width = std::lerp(itemWidthAt(position_.value()), platter.size.width, minimization);
+    double width = itemWidthAt(position_.value());
+    double center = rowPosition(position_.value());
+    if (lensIndex() == remainingIndex_) {
+        width = std::lerp(width * rowScale(), minimizedHeight, minimization);
+        center = std::lerp(center, circleCenter().x, minimization);
+    } else if (showsPinnedPlatter()) {
+        width = pinnedPlatterView_->bounds().size.width;
+        center = pinnedPlatterView_->center().x - platter.origin.x;
+    }
     selectionLensView_->setLensGeometry(
-        {std::lerp(position_.value() - platter.origin.x, platter.size.width / 2, minimization),
-         platter.size.height / 2},
+        {center, platter.size.height / 2},
         {width, std::lerp(height, platter.size.height, minimization)},
         {width + 16, height + 16}
     );
     // The minimized bar's image needs no mark of its selection.
     selectionLensView_->setRestingOpacity(1 - minimization);
+    // Nor does the circle of an item that is not the selected one.
+    selectionLensView_->setHidden(minimization >= 1 && lensIndex() != selectedIndex_);
     if (hasItemWidths()) {
         // It fades with its item, and where it passes an end of the page.
-        double presence = tracking_ ? 1 : itemPresence(*selectedIndex_);
+        double presence = tracking_ || !lensIndex() ? 1 : itemPresence(*lensIndex());
         if (presence < 1 && selectionLensView_->isLifted() && width > 0) {
             const double inset = itemsInset() - itemInset;
             const double outside = std::max(
@@ -1026,9 +1197,17 @@ void TabBar::setMinimized(bool minimized, bool animated) {
     }
     minimized_ = minimized;
     cancelSelection(animated);
-    minimization_.setTarget(minimized ? 1 : 0);
+    const double target = minimized ? 1 : 0;
+    minimization_.setTarget(target);
+    accessoryX_.setTarget(target);
+    accessoryY_.retarget(
+        target, minimized ? Spring::fromResponse(0.42, 0.76) : Spring::fromResponse(0.3, 0.72)
+    );
+    accessoryDelay_ = minimized ? 0.045 : 0.035;
     if (!animated || !window()) {
-        minimization_.snap(minimization_.target());
+        for (auto *state : {&minimization_, &accessoryX_, &accessoryY_}) {
+            state->snap(target);
+        }
         setNeedsLayout();
         if (minimizationChanged_) {
             minimizationChanged_();
@@ -1065,9 +1244,14 @@ bool TabBar::advanceAnimations(double timestamp) {
         pagesDidMove();
     }
     bool minimizing = false;
-    if (minimization_.value() != minimization_.target()) {
+    if (minimizationTime_ || minimization_.value() != minimization_.target()) {
         const double elapsed = minimizationTime_ ? std::max(0.0, timestamp - *minimizationTime_) : 0;
-        minimizing = minimization_.advance(elapsed, SpringTolerance{0.001, 0.01});
+        const double late = std::max(0.0, elapsed - accessoryDelay_);
+        accessoryDelay_ = std::max(0.0, accessoryDelay_ - elapsed);
+        constexpr SpringTolerance tolerance{0.001, 0.01};
+        minimizing = minimization_.advance(elapsed, tolerance);
+        minimizing |= accessoryX_.advance(minimized_ ? elapsed : late, tolerance);
+        minimizing |= accessoryY_.advance(minimized_ ? late : elapsed, tolerance);
         minimizationTime_ = minimizing ? std::optional(timestamp) : std::nullopt;
         flexInteraction_->setGlowEnabled(!minimizing);
         setNeedsLayout();
@@ -1113,20 +1297,26 @@ bool TabBar::handleKeyEvent(const KeyEvent &event) {
     while (index >= 0 && index < count && !items_[static_cast<size_t>(index)].enabled) {
         index += step;
     }
-    const auto lifetime = shared_from_this();
-    const auto delegate = delegate_.lock();
-    const auto next = static_cast<size_t>(index);
-    if (index >= 0 && index < count && (!delegate || delegate->shouldSelectItem(*this, next))) {
-        setSelectedIndex(next, true);
-        const auto callback = selectionChanged_;
-        if (delegate) {
-            delegate->didSelectItem(*this, next);
-        }
-        if (callback) {
-            callback(std::static_pointer_cast<TabBar>(shared_from_this()), next);
-        }
+    if (index >= 0 && index < count) {
+        chooseItem(static_cast<size_t>(index));
     }
     return true;
+}
+
+void TabBar::chooseItem(size_t index) {
+    const auto lifetime = shared_from_this();
+    const auto delegate = delegate_.lock();
+    if (delegate && !delegate->shouldSelectItem(*this, index)) {
+        return;
+    }
+    setSelectedIndex(index, true);
+    const auto callback = selectionChanged_;
+    if (delegate) {
+        delegate->didSelectItem(*this, index);
+    }
+    if (callback) {
+        callback(std::static_pointer_cast<TabBar>(shared_from_this()), index);
+    }
 }
 
 std::optional<FocusEffect> TabBar::focusEffect() const {

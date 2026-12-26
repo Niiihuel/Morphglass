@@ -46,8 +46,6 @@ constexpr double toolbarScreenMargin = 28;
 constexpr double toolbarSideMargin = 12;
 // Between the toolbar and the content that ends above it.
 constexpr double toolbarSpacing = 10;
-// Above the bar of a sheet, whose buttons are then as far from its top as from its sides.
-constexpr double sheetTopMargin = 16;
 
 constexpr double padToolbarMargin = 20;
 
@@ -393,31 +391,7 @@ void NavigationController::updateSearch() {
     if (next == search_) {
         return;
     }
-    // During a push or a pop one bar fades into the other.
-    const bool fades = changing_ && view()->window();
-    if (search_) {
-        const auto previous = std::move(search_);
-        previous->layout_ = nullptr;
-        previous->setActive(false, false);
-        previous->view()->removeFromSuperview();
-        previous->removeFromParent();
-        const std::shared_ptr<View> bar = previous->searchBar();
-        if (fades) {
-            View::animate(
-                0.2,
-                0,
-                {},
-                [bar] { bar->setAlpha(0); },
-                [bar, next](bool) {
-                    if (!next || bar != next->searchBar()) {
-                        bar->removeFromSuperview();
-                    }
-                }
-            );
-        } else {
-            bar->removeFromSuperview();
-        }
-    }
+    releaseSearch(next);
     search_ = next;
     if (!search_) {
         layoutSearchButton(nullptr);
@@ -438,6 +412,7 @@ void NavigationController::updateSearch() {
             }
         }
     };
+    const bool fades = fadesSearch();
     View::performWithoutAnimation([&] {
         bar->setAlpha(1);
         layoutSearch();
@@ -447,6 +422,38 @@ void NavigationController::updateSearch() {
     if (fades) {
         View::animate(0.2, 0, {}, [this, bar] { bar->setAlpha(searchCollapses() ? 0 : 1); });
     }
+}
+
+bool NavigationController::fadesSearch() {
+    // During a push or a pop one bar fades into the other.
+    return changing_ && view()->window();
+}
+
+void NavigationController::releaseSearch(const std::shared_ptr<SearchController> &next) {
+    const auto previous = std::exchange(search_, nullptr);
+    if (!previous) {
+        return;
+    }
+    previous->layout_ = nullptr;
+    previous->setActive(false, false);
+    previous->view()->removeFromSuperview();
+    previous->removeFromParent();
+    const std::shared_ptr<View> bar = previous->searchBar();
+    if (!fadesSearch()) {
+        bar->removeFromSuperview();
+        return;
+    }
+    View::animate(
+        0.2,
+        0,
+        {},
+        [bar] { bar->setAlpha(0); },
+        [bar, next](bool) {
+            if (!next || bar != next->searchBar()) {
+                bar->removeFromSuperview();
+            }
+        }
+    );
 }
 
 void NavigationController::layoutSearch() {
@@ -598,7 +605,8 @@ void NavigationController::viewWillLayoutSubviews() {
     const auto presentation = activePresentation();
     const bool inSheet = std::dynamic_pointer_cast<SheetPresentationController>(presentation) ||
                          std::dynamic_pointer_cast<PopoverPresentationController>(presentation);
-    setMinimumTopInset(inSheet && !navigationBarHidden_ ? sheetTopMargin : 0);
+    // The buttons of a sheet are as far from its top as from its sides.
+    setMinimumTopInset(inSheet && !navigationBarHidden_ ? navigationBar_->itemMargin() : 0);
     // Interactive and animated transitions follow the container view's effective layout direction.
     // Layout direction changes trigger a relayout; an in-flight transition keeps its initial direction.
     const bool reverse =

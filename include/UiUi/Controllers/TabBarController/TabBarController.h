@@ -17,7 +17,6 @@ namespace detail {
 class MoreController;
 class SidebarMorph;
 } // namespace detail
-class Button;
 class ScrollView;
 class ScrollEdgeElementContainerInteraction;
 class ScrollViewDelegate;
@@ -190,7 +189,6 @@ class TabBarController : public ViewController, public TabBarDelegate {
     std::shared_ptr<Tab> topLevelTab(const std::shared_ptr<Tab> &tab) const;
 
     // The tabs with an item, in the bar's order.
-    // The tabs in the bar's platter, which are not all with a search tab.
     std::vector<std::shared_ptr<Tab>> visibleTabs() const;
 
     // Those with an item in the bar, the last of which may be for the rest of the visible ones.
@@ -206,14 +204,18 @@ class TabBarController : public ViewController, public TabBarDelegate {
     // The one that an item of the bar selects: that of the rest, the tab that is open among them.
     std::shared_ptr<Tab> tabOfItem(size_t index) const;
 
+    // That of the bar at the bottom, where it is the last one.
     std::shared_ptr<SearchTab> searchTab() const;
 
-    // Whether the selected tab's search has its place in the bar, and not under the navigation bar.
+    // Whether the selected tab's search takes the place of the bar, and is not under the navigation bar.
     bool hostsSearch(const ViewController &controller) const;
 
     void updateSearch();
 
-    void updateSearchButton();
+    // In the end of the whole bar.
+    void collapseSearchField(View &field);
+
+    void animateSearch(const std::function<void()> &changes, Completion completion = {});
 
     // Follows the scroll view of the page that shows.
     void updateScrollObserver();
@@ -264,16 +266,15 @@ class TabBarController : public ViewController, public TabBarDelegate {
     std::shared_ptr<TabAccessory> accessory_;
     std::shared_ptr<VisualEffectView> accessoryView_;
     std::weak_ptr<TabBarControllerDelegate> delegate_;
-    std::shared_ptr<Button> searchButton_;
     std::shared_ptr<SearchController> search_;
     // The tab that the search came from.
     std::weak_ptr<Tab> tabBeforeSearch_;
     std::shared_ptr<ScrollViewDelegate> scrollObserver_;
     std::weak_ptr<ScrollView> observedScrollView_;
     std::vector<std::shared_ptr<ScrollEdgeElementContainerInteraction>> edgeElements_;
-    // The offset the direction of a scroll is measured from.
-    double scrollTurn_ = 0;
-    bool scrollsDown_ = false;
+    // The nearest that a scroll has been to the end where the whole bar waits.
+    std::optional<double> scrollTurn_;
+    bool scrolledAway_ = false;
     bool searching_ = false;
     // The accessory joins the row of a bar that a scroll minimized, and not that of a search.
     bool accessoryInline_ = false;

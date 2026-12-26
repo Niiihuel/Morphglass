@@ -37,8 +37,9 @@ class ItemView : public Control {
         presence_ = presence;
     }
 
-    // The image of the selected item goes to the middle of the platter as the bar minimizes.
-    void setMinimization(double progress, ipr::Size platter);
+    // As the bar minimizes the items fade with their row at its scale, and the image of the one that remains
+    // leaves it for `middle`, that of the circle.
+    void setMinimization(double progress, ipr::Point middle, double scale, bool remains);
 
     protected:
     void layoutSubviews() override;
@@ -48,12 +49,17 @@ class ItemView : public Control {
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
     private:
+    void updateScale();
+
     std::shared_ptr<ipr::Layer> normalTemplate_;
     std::shared_ptr<ipr::Layer> selectedTemplate_;
     std::shared_ptr<ipr::Layer> minimizedTemplate_ = std::make_shared<ipr::Layer>();
     double minimization_ = 0;
+    double scale_ = 1;
+    double lift_ = 0;
+    bool remains_ = false;
     double presence_ = 1;
-    ipr::Size platter_;
+    ipr::Point middle_;
     std::string title_;
     ipr::Size titleSize_;
     double titleScale_ = 0;

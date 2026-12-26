@@ -4,6 +4,7 @@
 //
 
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Animation/Internal/RectInterpolation.h"
 #include "Source/Animation/ViewAnimation/InProcessAnimationHost.h"
 #include "UiUi/Views/View/View.h"
 #include "UiUi/Application/Window.h"
@@ -110,12 +111,7 @@ interpolate(const detail::AnimatedValue &from, const detail::AnimatedValue &to, 
             } else if constexpr (std::is_same_v<T, ipr::Point>) {
                 return ipr::Point{std::lerp(a.x, b.x, progress), std::lerp(a.y, b.y, progress)};
             } else if constexpr (std::is_same_v<T, ipr::Rect>) {
-                return ipr::Rect{
-                    std::lerp(a.origin.x, b.origin.x, progress),
-                    std::lerp(a.origin.y, b.origin.y, progress),
-                    std::lerp(a.size.width, b.size.width, progress),
-                    std::lerp(a.size.height, b.size.height, progress)
-                };
+                return detail::interpolateRect(a, b, progress);
             } else if constexpr (std::is_same_v<T, Color>) {
                 // Colors are resolved to components before interpolation.
                 return progress < 1 ? a : b;

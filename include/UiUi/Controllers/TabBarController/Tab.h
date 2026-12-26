@@ -115,8 +115,8 @@ class TabGroup : public Tab {
     std::weak_ptr<Tab> selectedChild_;
 };
 
-// The tab of an app's search. It stands apart from the others, at the bar's trailing edge, and when it is
-// selected the others make room for the search of its controller's navigation item.
+// The tab of an app's search. It is the last one of the bar at the bottom, and keeps a circle of its own at
+// the trailing edge while a scroll minimizes the others.
 class SearchTab : public Tab {
     public:
     explicit SearchTab(
@@ -126,14 +126,13 @@ class SearchTab : public Tab {
         std::string identifier = "search"
     );
 
-    // Whether selecting the tab starts to edit its search.
+    // Whether selecting the tab starts to edit the search of its controller's navigation item, which then
+    // takes the place of the bar. Such a tab has its own circle beside the others.
     bool automaticallyActivatesSearch() const {
         return automaticallyActivatesSearch_;
     }
 
-    void setAutomaticallyActivatesSearch(bool activates) {
-        automaticallyActivatesSearch_ = activates;
-    }
+    void setAutomaticallyActivatesSearch(bool activates);
 
     private:
     bool automaticallyActivatesSearch_ = false;

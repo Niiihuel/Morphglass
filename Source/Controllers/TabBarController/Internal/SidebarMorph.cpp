@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Source/Animation/Internal/RectInterpolation.h"
 #include "Source/Controllers/TabBarController/Internal/SidebarMorph.h"
 #include "Source/Animation/Morph/MorphAnimationSettings/MorphAnimationSettings.h"
 #include "Source/Views/VisualEffectView/SidebarMaterial.h"
@@ -19,14 +20,6 @@ constexpr double openingResponse = 0.4;
 constexpr double openingDamping = 0.9;
 constexpr double closingResponse = 0.45;
 
-ipr::Rect mix(const ipr::Rect &from, const ipr::Rect &to, double fraction) {
-    return {
-        std::lerp(from.origin.x, to.origin.x, fraction),
-        std::lerp(from.origin.y, to.origin.y, fraction),
-        std::max(0.0, std::lerp(from.size.width, to.size.width, fraction)),
-        std::max(0.0, std::lerp(from.size.height, to.size.height, fraction))
-    };
-}
 } // namespace
 
 SidebarMorph::SidebarMorph()
@@ -97,7 +90,8 @@ void SidebarMorph::update() {
     const ipr::Rect turn{
         sidebar_.frame.origin.x, bar_.frame.origin.y, sidebar_.frame.size.width, bar_.frame.size.height
     };
-    const auto frame = mix(mix(bar_.frame, turn, across), sidebar_.frame, down);
+    const auto frame =
+        detail::interpolateRect(detail::interpolateRect(bar_.frame, turn, across), sidebar_.frame, down);
     const double radius = std::clamp(
         std::lerp(bar_.cornerRadius, sidebar_.cornerRadius, down),
         0.0,

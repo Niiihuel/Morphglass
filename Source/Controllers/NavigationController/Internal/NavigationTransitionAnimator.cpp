@@ -4,6 +4,7 @@
 //
 
 #include "Source/Controllers/NavigationController/Internal/NavigationTransitionAnimator.h"
+#include "Source/Animation/Internal/RectInterpolation.h"
 #include "Source/Controllers/NavigationController/Internal/ParallaxDimmingView.h"
 #include "Source/Controllers/NavigationController/Internal/ParallaxTransitionCardView.h"
 #include "Source/Controllers/NavigationController/Internal/VisualEffectBackdropView.h"
@@ -14,15 +15,6 @@
 
 namespace uiui {
 namespace {
-ipr::Rect interpolate(ipr::Rect from, ipr::Rect to, double progress) {
-    return {
-        (1 - progress) * from.origin.x + progress * to.origin.x,
-        (1 - progress) * from.origin.y + progress * to.origin.y,
-        (1 - progress) * from.size.width + progress * to.size.width,
-        (1 - progress) * from.size.height + progress * to.size.height
-    };
-}
-
 bool isBackgroundSolidColor(const View &view) {
     return view.backgroundColor().components(view.traitCollection()).alpha == 1;
 }
@@ -179,8 +171,8 @@ void NavigationTransitionAnimator::animateOrCreatePropertyAnimatorForTransition(
                 fromEnd.origin.x += reverse ? width - parallax + gap : -(width - parallax + gap);
                 toStart.origin.x += reverse ? -(width + gap) : width + gap;
             }
-            to->setFrame(interpolate(toStart, bounds, progress));
-            from->setFrame(interpolate(bounds, fromEnd, progress));
+            to->setFrame(detail::interpolateRect(toStart, bounds, progress));
+            from->setFrame(detail::interpolateRect(bounds, fromEnd, progress));
             dimming->setFrame(bounds);
             dimming->setBackgroundDimmingAmount((1 - progress) * startDimming + progress * endDimming);
             toView->setFrame(current->finalFrameForViewController(toController));

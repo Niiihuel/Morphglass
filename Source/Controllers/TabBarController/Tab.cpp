@@ -36,6 +36,13 @@ SearchTab::SearchTab(
           std::move(identifier),
           std::move(provider)) {}
 
+void SearchTab::setAutomaticallyActivatesSearch(bool activates) {
+    if (activates != automaticallyActivatesSearch_) {
+        automaticallyActivatesSearch_ = activates;
+        changed();
+    }
+}
+
 TabGroup::TabGroup(
     std::string title,
     std::shared_ptr<const Image> image,

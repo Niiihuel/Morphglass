@@ -52,6 +52,8 @@ struct TabBarItem {
     double width = 0;
     // The last items may stay at the end of the bar while the others turn.
     bool pinned = false;
+    // Whether the last one, pinned, is always in a circle of its own beside the others.
+    bool apart = false;
 };
 
 class TabBarDelegate {
@@ -136,9 +138,10 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
     std::shared_ptr<View> itemPlatterView() const;
 
     // The diameter of a minimized bar.
-    static constexpr double minimizedHeight = 44;
+    static constexpr double minimizedHeight = 48;
 
-    // A minimized bar is a circle at its leading edge with the image of the selected item.
+    // A minimized bar is a circle at its leading edge with the image of the selected item. A pinned item
+    // parts from the others, into a circle of its own at the other edge.
     bool isMinimized() const {
         return minimized_;
     }
@@ -149,6 +152,24 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
     double minimizationProgress() const {
         return minimization_.value();
     }
+
+    // How far something beside a minimized bar is from its place above the whole one, which it leaves
+    // sideways before it goes down.
+    ipr::Point accessoryProgress() const {
+        return {accessoryX_.value(), accessoryY_.value()};
+    }
+
+    // As wide as the bar is with this room, if its items share it.
+    double rowWidth(double available) const;
+
+    // As the bar minimizes the item that stands apart leaves its place to what the controller has there.
+    void setPinnedItemReplaced(bool replaced);
+
+    // Where the platter goes as the bar is minimized, or the pinned item.
+    ipr::Rect minimizedFrame(bool pinned = false) const;
+
+    // A phone's bar with few items is as wide as they are unless it fills its row.
+    void setFillsWidth(bool fills);
 
     // Within the platter before its items, if these have their own widths, and as high as they are.
     void setLeadingView(std::shared_ptr<View> view, double width = 0);
@@ -216,6 +237,54 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
     void updateMaterial();
 
     void synchronizeSelection();
+
+    // As a touch does.
+    void chooseItem(size_t index);
+
+    std::optional<size_t> pinnedIndex() const;
+
+    bool hasItemApart() const {
+        return !items_.empty() && items_.back().apart;
+    }
+
+    // Those that share the platter.
+    size_t rowCount() const {
+        return items_.size() - (hasItemApart() ? 1 : 0);
+    }
+
+    // Where the lens rests. An item apart has none, and leaves it to the one before.
+    std::optional<size_t> lensIndex() const {
+        return selectedIndex_ && items_[*selectedIndex_].apart ? remainingIndex_ : selectedIndex_;
+    }
+
+    double lensPosition() const {
+        return lensIndex() ? itemCenter(*lensIndex()) : 0;
+    }
+
+    // The platter and the item apart.
+    ipr::Rect rowFrame() const;
+
+    // Whether the pinned item has a platter of its own, or is on its way to it.
+    bool showsPinnedPlatter() const;
+
+    bool touchesPinnedItem(ipr::Point point) const;
+
+    void layoutPinnedPlatter();
+
+    // Whether a phone's bar is as wide as it can be.
+    bool fillsRow() const {
+        return traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone &&
+               (fillsWidth_ || items_.size() > 3);
+    }
+
+    // Where the image that remains of a minimized bar ends: the platter keeps its leading edge.
+    ipr::Point circleCenter() const;
+
+    // What is left of the row's size as the bar is minimized.
+    double rowScale() const;
+
+    // A position of the whole bar in the platter, which has the row at its leading edge.
+    double rowPosition(double position) const;
 
     void updateBadge(size_t index);
 
@@ -306,6 +375,12 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
     std::shared_ptr<detail::tabBar::ContentView> contentView_;
     std::shared_ptr<LiquidLensView> selectionLensView_;
     std::shared_ptr<FlexInteraction> flexInteraction_;
+    // Those of the pinned item, while the bar is not whole.
+    std::shared_ptr<View> pinnedPlatterView_;
+    std::shared_ptr<detail::tabBar::ContentView> pinnedContentView_;
+    bool pinnedItemReplaced_ = false;
+    // The last one selected that is not pinned: a minimized bar has its image.
+    std::optional<size_t> remainingIndex_;
     std::shared_ptr<ContinuousSelectionGestureRecognizer> selectionGesture_;
     std::shared_ptr<GestureRecognizerDelegate> gestureDelegate_;
     std::vector<Page> pages_;
@@ -325,7 +400,12 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
     uint64_t itemsRevision_ = 0;
     ipr::Rect layoutBounds_;
     SpringState position_{0.0, Spring::fromResponse(0.4, 0.85)};
-    SpringState minimization_{0.0, Spring::fromResponse(0.45, 0.85)};
+    SpringState minimization_{0.0, Spring::fromResponse(0.29, 0.8)};
+    SpringState accessoryX_{0.0, Spring::fromResponse(0.36, 0.72)};
+    SpringState accessoryY_{0.0, Spring::fromResponse(0.42, 0.76)};
+    // Of the one that starts later.
+    double accessoryDelay_ = 0;
+    bool fillsWidth_ = false;
     std::function<void()> minimizationChanged_;
     std::optional<double> minimizationTime_;
     bool minimized_ = false;

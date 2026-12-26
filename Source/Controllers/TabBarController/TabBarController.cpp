@@ -4,7 +4,9 @@
 //
 
 #include "UiUi/Controllers/TabBarController/TabBarController.h"
+#include "Source/Animation/Internal/RectInterpolation.h"
 #include "Source/Colors/Internal/ControlColors.h"
+#include "Source/Images/Internal/SymbolImage.h"
 #include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
 #include "Source/Controllers/TabBarController/Internal/MoreController.h"
 #include "Source/Controllers/TabBarController/Internal/SidebarMorph.h"
@@ -33,7 +35,13 @@ constexpr double barMargin = 21;
 constexpr double barHeight = 62;
 constexpr double accessoryHeight = 48;
 constexpr double spacing = 8;
-constexpr double searchImageSize = 20;
+// Of a minimized bar within the whole one's place.
+constexpr double minimizedInset = (barHeight - TabBar::minimizedHeight) / 2;
+constexpr double minimizedSearchSpacing = 12;
+constexpr double minimizedAccessorySpacing = 14;
+// Above a keyboard, and at the sides there.
+constexpr double keyboardSpacing = 8;
+constexpr double homeIndicatorHeight = 34;
 // What a search field takes of a row with more room.
 constexpr double searchRowWidth = 420;
 constexpr double sidebarWidth = 270;
@@ -61,19 +69,11 @@ constexpr double topBarMaximumWidth = 600;
 constexpr double topAccessoryMargin = 20;
 // Of an accessory at the bottom of a tablet whose view has no width of its own.
 constexpr double topAccessoryWidth = 360;
-// How far a scroll goes before the bar follows it.
-constexpr double scrollSlop = 8;
+// How far a person scrolls before the bar gives its room.
+constexpr double minimizingDistance = 48;
 // Where the width is compact.
 constexpr size_t maximumTabs = 5;
 
-ipr::Rect mix(const ipr::Rect &from, const ipr::Rect &to, double fraction) {
-    return {
-        std::lerp(from.origin.x, to.origin.x, fraction),
-        std::lerp(from.origin.y, to.origin.y, fraction),
-        std::max(0.0, std::lerp(from.size.width, to.size.width, fraction)),
-        std::max(0.0, std::lerp(from.size.height, to.size.height, fraction))
-    };
-}
 } // namespace
 
 // A panel with the tabs, those of a group below its title.
@@ -315,7 +315,7 @@ TabBarController::TabBarController(std::vector<std::shared_ptr<Tab>> tabs) {
 }
 
 std::shared_ptr<SearchTab> TabBarController::searchTab() const {
-    // In the bar at the top it is a tab like the others.
+    // In the bar at the top it is a tab like the others, in its place among them.
     if (showsBarAtTop()) {
         return nullptr;
     }
@@ -335,6 +335,9 @@ std::vector<std::shared_ptr<Tab>> TabBarController::visibleTabs() const {
     std::ranges::copy_if(tabs_, std::back_inserter(result), [&](const auto &tab) {
         return !tab->isHidden() && tab != search;
     });
+    if (search) {
+        result.push_back(search);
+    }
     return result;
 }
 
@@ -346,8 +349,10 @@ bool TabBarController::overflows() const {
 std::vector<std::shared_ptr<Tab>> TabBarController::barTabs() const {
     auto result = visibleTabs();
     if (moreTab_) {
-        result.resize(maximumTabs - 1);
-        result.push_back(moreTab_);
+        // The search keeps its place after it.
+        const auto end = result.end() - (searchTab() ? 1 : 0);
+        const auto first = result.begin() + (maximumTabs - 1) - (result.end() - end);
+        result.insert(result.erase(first, end), moreTab_);
     }
     return result;
 }
@@ -389,8 +394,10 @@ void TabBarController::updateMore() {
         );
         moreTab_->owner_ = self;
     }
-    const auto visible = visibleTabs();
-    std::vector rest(visible.begin() + (maximumTabs - 1), visible.end());
+    auto rest = visibleTabs();
+    std::erase_if(rest, [shown = barTabs()](const auto &tab) {
+        return std::ranges::find(shown, tab) != shown.end();
+    });
     if (const auto open = more_->openTab();
         open && std::ranges::find(rest, topLevelTab(open)) == rest.end()) {
         more_->close();
@@ -454,12 +461,10 @@ void TabBarController::tabsChanged() {
     auto selected = selected_;
     const bool lists = selected && selected == moreTab_ && overflows();
     if (!selected || !selected->isEnabled() || selected->isHidden() ||
-        (!lists && std::ranges::find(visible, topLevelTab(selected)) == visible.end() &&
-         selected != searchTab())) {
+        (!lists && std::ranges::find(visible, topLevelTab(selected)) == visible.end())) {
         selected = firstLeaf(visible);
     }
     updateMore();
-    updateSearchButton();
     select(selected);
     updateItems();
     updateSidebar();
@@ -479,24 +484,28 @@ void TabBarController::updateItems() {
     std::vector<TabBarItem> items;
     const auto shown = barTabs();
     for (const auto &tab : shown) {
+        // The bar at the bottom fills its symbols.
+        const auto image = detail::SymbolImageDescription::filled(tab->image());
         TabBarItem item;
         item.identifier = tab->identifier();
         item.title = tab->title();
-        const auto alone = std::dynamic_pointer_cast<SearchTab>(tab) ? tab->image() : nullptr;
+        const auto search = std::dynamic_pointer_cast<SearchTab>(tab);
+        const auto alone = search ? tab->image() : nullptr;
         const auto draw = [&](bool selected) {
             return top ? detail::topTabItemContent(alone, tab->title(), selected, scale)
-                       : detail::tabItemContent(tab->image(), tab->title(), selected, scale);
+                       : detail::tabItemContent(image, tab->title(), selected, scale);
         };
         item.content = draw(false);
         item.selectedContent = draw(true);
         item.enabled = tab->isEnabled();
         item.badgeValue = shownBadge(*tab);
         item.width = top ? detail::topTabItemWidth(alone, tab->title(), scale) : 0;
-        item.pinned = top && tab == shown.back() && std::dynamic_pointer_cast<SearchTab>(tab);
-        if (tab->image()) {
-            item.minimizedContent = detail::tabItemContent(tab->image(), {}, true, scale);
-            item.largeContentImage = tab->image();
-            item.imageWidth = detail::tabItemImageWidth(tab->image(), scale);
+        item.pinned = search && tab == shown.back();
+        item.apart = item.pinned && !top && search->automaticallyActivatesSearch();
+        if (image) {
+            item.minimizedContent = detail::tabItemContent(image, {}, true, scale);
+            item.largeContentImage = image;
+            item.imageWidth = detail::tabItemImageWidth(image, scale);
         }
         items.push_back(std::move(item));
     }
@@ -521,8 +530,7 @@ void TabBarController::badgeChanged(const Tab &tab) {
 
 void TabBarController::updateBarSelection() {
     const auto visible = barTabs();
-    // The bar keeps the tab that a search came from.
-    const auto shown = barTab(selected_ == searchTab() ? tabBeforeSearch_.lock() : selected_);
+    const auto shown = barTab(selected_);
     const auto index = std::ranges::find(visible, shown) - visible.begin();
     if (shown && index < static_cast<std::ptrdiff_t>(visible.size())) {
         bar_->setSelectedIndex(static_cast<size_t>(index));
@@ -707,11 +715,11 @@ void TabBarController::setSelectedTab(const std::shared_ptr<Tab> &tab) {
     const auto visible = barTabs();
     const auto leaf = tab ? leafOf(tab) : nullptr;
     const auto found = leaf ? std::ranges::find(visible, barTab(leaf)) : visible.end();
-    if (!leaf || !tab->isEnabled() || !leaf->isEnabled() || (found == visible.end() && leaf != searchTab())) {
+    if (!leaf || !tab->isEnabled() || !leaf->isEnabled() || found == visible.end()) {
         throw std::invalid_argument("The selected tab is enabled and in the bar");
     }
     select(leaf);
-    if (bar_ && found != visible.end()) {
+    if (bar_) {
         bar_->setSelectedIndex(static_cast<size_t>(found - visible.begin()), bar_->window() != nullptr);
     }
 }
@@ -730,7 +738,7 @@ void TabBarController::select(const std::shared_ptr<Tab> &tab) {
     if (!isViewLoaded()) {
         return;
     }
-    const bool inMore = tab && moreTab_ && tab != searchTab() && barTab(tab) == moreTab_;
+    const bool inMore = tab && moreTab_ && barTab(tab) == moreTab_;
     const auto next = inMore ? moreTab_->viewController() : tab ? tab->viewController() : nullptr;
     if (next == shown_) {
         if (inMore && tab != moreTab_) {
@@ -776,7 +784,6 @@ void TabBarController::select(const std::shared_ptr<Tab> &tab) {
     if (inMore && tab != moreTab_) {
         more_->open(tab, false);
     }
-    updateSearchButton();
     updateSearch();
     updateScrollObserver();
     updateMinimized();
@@ -787,46 +794,9 @@ void TabBarController::select(const std::shared_ptr<Tab> &tab) {
     setNeedsStatusBarAppearanceUpdate();
 }
 
-void TabBarController::updateSearchButton() {
-    if (!isViewLoaded()) {
-        return;
-    }
-    const auto tab = searchTab();
-    if (!tab) {
-        if (const auto previous = std::exchange(searchButton_, nullptr)) {
-            previous->removeFromSuperview();
-        }
-        return;
-    }
-    if (!searchButton_) {
-        searchButton_ = std::make_shared<Button>();
-        searchButton_->addAction(
-            [this](const std::shared_ptr<Control> &) {
-                const auto tab = searchTab();
-                const auto delegate = delegate_.lock();
-                if (tab && (!delegate || delegate->shouldSelectTab(*this, tab))) {
-                    choose(tab);
-                }
-            },
-            ControlEvent::TouchUpInside
-        );
-        view()->addSubview(searchButton_);
-    }
-    auto configuration = ButtonConfiguration::glass();
-    if (tab->image()) {
-        configuration.image = tab->image()->withConfiguration(
-            ImageSymbolConfiguration::withPointSize(searchImageSize, ImageSymbolWeight::Medium)
-        );
-    }
-    configuration.contentInsets = {};
-    configuration.foregroundColor = tab == selected_ ? view()->tintColor() : Color::label();
-    searchButton_->setConfiguration(std::move(configuration));
-    searchButton_->setEnabled(tab->isEnabled());
-}
-
 bool TabBarController::hostsSearch(const ViewController &controller) const {
     const auto tab = searchTab();
-    const auto &root = tab ? tab->viewController_ : nullptr;
+    const auto &root = tab && tab->automaticallyActivatesSearch() ? tab->viewController_ : nullptr;
     if (const auto navigation = std::dynamic_pointer_cast<NavigationController>(root)) {
         const auto controllers = navigation->viewControllers();
         return !controllers.empty() && controllers.front().get() == &controller;
@@ -839,7 +809,8 @@ void TabBarController::updateSearch() {
         return;
     }
     auto page = shown_;
-    if (const auto navigation = std::dynamic_pointer_cast<NavigationController>(page)) {
+    const auto navigation = std::dynamic_pointer_cast<NavigationController>(page);
+    if (navigation) {
         page = navigation->topViewController();
     }
     const bool hosts = page && selected_ == searchTab() && hostsSearch(*page);
@@ -855,19 +826,11 @@ void TabBarController::updateSearch() {
         previous->setActive(false, false);
         previous->view()->removeFromSuperview();
         previous->removeFromParent();
-        // The field closes into the button it came out of.
+        // The field closes into the end of the bar, which it came out of.
         const std::shared_ptr<View> field = previous->searchBar();
-        const auto close = [this, field] {
-            if (searchButton_) {
-                field->setCenter(searchButton_->center());
-                field->setBounds({0, 0, TabBar::minimizedHeight, TabBar::minimizedHeight});
-                field->layoutIfNeeded();
-                searchButton_->setAlpha(1);
-            }
-            field->setAlpha(0);
-        };
+        const auto close = [this, field] { collapseSearchField(*field); };
         const auto weak = std::weak_ptr(std::static_pointer_cast<TabBarController>(shared_from_this()));
-        animateBars(close, [weak, field](bool) {
+        animateSearch(close, [weak, field](bool) {
             const auto self = weak.lock();
             if (!self || !self->search_ || self->search_->searchBar() != field) {
                 field->removeFromSuperview();
@@ -878,6 +841,10 @@ void TabBarController::updateSearch() {
     if (!search_) {
         view()->setNeedsLayout();
         return;
+    }
+    if (navigation && navigation->search_ == search_) {
+        // The tab did not activate its search before.
+        navigation->releaseSearch();
     }
     page->addChild(search_);
     search_->didMoveToParent(page);
@@ -890,12 +857,26 @@ void TabBarController::updateSearch() {
     const auto &field = search_->searchBar();
     View::performWithoutAnimation([&] {
         view()->addSubview(field);
-        field->setBounds({0, 0, TabBar::minimizedHeight, TabBar::minimizedHeight});
-        field->setCenter(searchButton_->center());
-        field->setAlpha(0);
-        field->layoutIfNeeded();
+        collapseSearchField(*field);
     });
-    animateBars([this] { layoutBars(); });
+    animateSearch([this] { layoutBars(); });
+}
+
+void TabBarController::collapseSearchField(View &field) {
+    const auto circle = bar_->minimizedFrame(true);
+    if (const auto center = bar_->convertPointToView(
+            {circle.origin.x + circle.size.width / 2, circle.origin.y + circle.size.height / 2}, view()
+        )) {
+        field.setCenter(*center);
+    }
+    field.setBounds({0, 0, barHeight, barHeight});
+    field.setAlpha(0);
+    field.layoutIfNeeded();
+}
+
+void TabBarController::animateSearch(const std::function<void()> &changes, Completion completion) {
+    // As the bar minimizes.
+    View::animateSpring(0.29, 0.2, 0, 0, {}, changes, std::move(completion));
 }
 
 void TabBarController::updateScrollObserver() {
@@ -916,7 +897,8 @@ void TabBarController::updateScrollObserver() {
     }
     observedScrollView_ = next;
     // Every page starts with the whole bar.
-    scrollsDown_ = minimizeBehavior_ == TabBarMinimizeBehavior::OnScrollUp;
+    scrolledAway_ = false;
+    scrollTurn_.reset();
     if (next) {
         if (!scrollObserver_) {
             scrollObserver_ = std::make_shared<ScrollObserver>(
@@ -924,7 +906,6 @@ void TabBarController::updateScrollObserver() {
             );
         }
         next->addScrollObserver(scrollObserver_);
-        scrollTurn_ = next->contentOffset().y;
     }
     updateMinimized();
 }
@@ -934,22 +915,19 @@ void TabBarController::pageDidScroll(ScrollView &scrollView) {
     const double start = -inset.top_;
     const double end =
         std::max(start, scrollView.contentSize().height + inset.bottom_ - scrollView.bounds().size.height);
-    // Bouncing at an end is no turn.
-    const double offset = std::clamp(scrollView.contentOffset().y, start, end);
-    if (offset <= start || offset >= end) {
-        const bool atStart = offset <= start;
-        scrollTurn_ = offset;
-        // The whole bar waits at the end that the content starts from.
-        if (atStart && minimizeBehavior_ == TabBarMinimizeBehavior::OnScrollDown) {
-            scrollsDown_ = false;
-        } else if (!atStart && minimizeBehavior_ == TabBarMinimizeBehavior::OnScrollUp) {
-            scrollsDown_ = true;
-        }
-    } else if (scrollsDown_ ? offset > scrollTurn_ : offset < scrollTurn_) {
-        scrollTurn_ = offset;
-    } else if (std::abs(offset - scrollTurn_) > scrollSlop) {
-        scrollsDown_ = !scrollsDown_;
-        scrollTurn_ = offset;
+    const double offset = scrollView.contentOffset().y;
+    // From the end that the content starts from, where the whole bar waits.
+    const double distance =
+        minimizeBehavior_ == TabBarMinimizeBehavior::OnScrollUp ? end - offset : offset - start;
+    if (distance <= 0) {
+        scrolledAway_ = false;
+        scrollTurn_.reset();
+    } else if (!scrollView.isDragging() && !scrollView.isDecelerating()) {
+        // Only the person's scrolls count.
+        scrollTurn_.reset();
+    } else {
+        scrollTurn_ = std::min(scrollTurn_.value_or(distance), distance);
+        scrolledAway_ = scrolledAway_ || distance - *scrollTurn_ > minimizingDistance;
     }
     updateMinimized();
 }
@@ -958,17 +936,15 @@ void TabBarController::updateMinimized() {
     if (!bar_) {
         return;
     }
-    const bool searches = selected_ && selected_ == searchTab();
-    const bool scrolled =
-        !showsBarAtTop() && observedScrollView_.lock() &&
-        (minimizeBehavior_ == TabBarMinimizeBehavior::OnScrollDown ? scrollsDown_ : !scrollsDown_);
+    const bool searches = search_ != nullptr;
+    const bool scrolled = !showsBarAtTop() && observedScrollView_.lock() && scrolledAway_;
     const bool minimized = searches || scrolled;
     if (searches != searching_) {
         searching_ = searches;
         if (searches && accessoryInline_) {
             // The accessory goes back above the bar, which has the search beside it.
             accessoryInline_ = false;
-            animateBars([this] { layoutBars(); });
+            animateSearch([this] { layoutBars(); });
         }
     }
     if (scrolled && !searches && !bar_->isMinimized()) {
@@ -1006,7 +982,7 @@ void TabBarController::setTabBarMinimizeBehavior(TabBarMinimizeBehavior behavior
 }
 
 void TabBarController::didSelectMinimizedBar(TabBar &) {
-    if (selected_ && selected_ == searchTab()) {
+    if (search_) {
         const auto visible = visibleTabs();
         auto tab = tabBeforeSearch_.lock();
         if (!tab || !tab->isEnabled() || std::ranges::find(visible, topLevelTab(tab)) == visible.end()) {
@@ -1015,14 +991,13 @@ void TabBarController::didSelectMinimizedBar(TabBar &) {
         const auto delegate = delegate_.lock();
         if (tab && (!delegate || delegate->shouldSelectTab(*this, tab))) {
             choose(tab);
+            updateBarSelection();
         }
         return;
     }
     // Until the page scrolls again.
-    scrollsDown_ = minimizeBehavior_ == TabBarMinimizeBehavior::OnScrollUp;
-    if (const auto scrollView = observedScrollView_.lock()) {
-        scrollTurn_ = scrollView->contentOffset().y;
-    }
+    scrolledAway_ = false;
+    scrollTurn_.reset();
     updateMinimized();
 }
 
@@ -1156,24 +1131,20 @@ void TabBarController::layoutBars() {
     const double minimization = bar_->minimizationProgress();
     const double safeWidth = std::max(0.0, size.width - safe.left - safe.right);
     const double room = std::max(0.0, (phone ? size.width : safeWidth) - 2 * barMargin);
-    const double searchWidth = searchButton_ ? barHeight + spacing : 0;
-    const auto fitted = bar_->sizeThatFits({phone ? size.width : room - searchWidth, size.height});
-    // A phone's bar of more than three tabs fills it.
-    const double platterWidth = !phone ? fitted.width
-                                : bar_->items().size() > 3
-                                    ? room - searchWidth
-                                    : std::min(room - searchWidth, 16 + 86.0 * bar_->items().size());
-    // The bar and its search are together, and its accessory is as wide as both. The row grows for the search
-    // field while the bar closes, and is itself again once the bar is open.
+    const bool atTop = showsBarAtTop();
+    bar_->setFillsWidth(accessoryView_ != nullptr);
+    const auto fitted = bar_->sizeThatFits({phone ? size.width : room, size.height});
+    const double platterWidth = phone ? bar_->rowWidth(room) : fitted.width;
+    // The row grows for the search field while the bar closes, and is itself again once the bar is open.
     if (search_) {
         growsForSearch_ = true;
     } else if (minimization <= 0) {
         growsForSearch_ = false;
     }
-    const double contents = platterWidth + searchWidth;
-    const double grown = std::max(contents, phone ? room : std::min(searchRowWidth, room));
+    bar_->setPinnedItemReplaced(growsForSearch_);
+    const double grown = std::max(platterWidth, phone ? room : std::min(searchRowWidth, room));
     const auto rowWidth = [&](double fraction) {
-        return growsForSearch_ ? std::lerp(contents, grown, fraction) : contents;
+        return growsForSearch_ ? std::lerp(platterWidth, grown, fraction) : platterWidth;
     };
     double width = rowWidth(minimization);
     const auto leftOf = [&](double row) {
@@ -1187,13 +1158,12 @@ void TabBarController::layoutBars() {
     };
 
     // A phone's bar includes the safe area below it, and draws its platter from its top.
-    const bool atTop = showsBarAtTop();
     const bool hidden = barHidden_ || atTop;
     // It fades in its place.
     const double presence = hidden ? 0 : 1;
-    // Without a home indicator a phone's bar has the same margin below it.
+    // Without a home indicator it has the same margin below it, and a keyboard covers it.
     const double height =
-        phone ? std::max(fitted.height, barHeight + barMargin) : barHeight + std::max(barMargin, safe.bottom);
+        barHeight + (phone ? barMargin : std::max(barMargin, std::min(safe.bottom, homeIndicatorHeight)));
     const double top = size.height - height;
     auto platter = place(0, top, platterWidth, phone ? height : barHeight);
     if (phone) {
@@ -1206,26 +1176,25 @@ void TabBarController::layoutBars() {
     }
 
     constexpr double circle = TabBar::minimizedHeight;
-    const double row = top + barHeight - circle;
-    if (searchButton_) {
-        searchButton_->setFrame(
-            mix(place(width - barHeight, top, barHeight, barHeight),
-                place(width - circle, row, circle, circle),
-                minimization)
-        );
-        searchButton_->setAlpha(search_ ? 0 : presence);
-        searchButton_->setUserInteractionEnabled(!hidden);
-    }
+    const double row = top + minimizedInset;
     const bool searches = search_ && search_->isActive();
     bar_->setAlpha(searches ? 0 : presence);
     if (search_) {
         // At once in the row it is going to.
         const double current = std::exchange(width, rowWidth(1));
         left = leftOf(width);
-        const double start = searches ? 0 : circle + spacing;
-        const auto field = place(start, row, width - start, circle);
+        const double start = minimizedInset + (searches ? 0 : circle + minimizedSearchSpacing);
+        auto field = place(start, row, width - start - minimizedInset, circle);
         width = current;
         left = leftOf(width);
+        if (searches && safe.bottom > homeIndicatorHeight) {
+            field = {
+                safe.left + keyboardSpacing,
+                size.height - safe.bottom - keyboardSpacing - circle,
+                std::max(0.0, safeWidth - 2 * keyboardSpacing),
+                circle
+            };
+        }
         search_->searchBar()->setBounds({0, 0, field.size.width, field.size.height});
         search_->searchBar()->setCenter(
             {field.origin.x + field.size.width / 2, field.origin.y + field.size.height / 2}
@@ -1307,22 +1276,25 @@ void TabBarController::layoutBars() {
             width = std::clamp(own > 0 ? own : topAccessoryWidth, std::min(accessoryHeight, room), room);
             left = leftOf(width);
         }
-        const double beside = searchButton_ ? 2 * (circle + spacing) : circle + spacing;
-        const auto frame =
-            mix(place(0, above, width, accessoryHeight),
-                place(circle + spacing, row, width - beside, circle),
-                accessoryInline_ && !hidden ? minimization : 0);
+        const auto whole = place(0, above, width, accessoryHeight);
+        // Beside the minimized bar, or above the search in its row.
+        const double beside = circle + minimizedAccessorySpacing;
+        const double start = minimizedInset + (accessoryInline_ ? beside : 0);
+        const double end = minimizedInset + (accessoryInline_ && searchTab() ? beside : 0);
+        const auto minimized = place(
+            start, accessoryInline_ ? row : above + minimizedInset, width - start - end, accessoryHeight
+        );
+        const auto progress = hidden ? ipr::Point{} : bar_->accessoryProgress();
+        auto frame = detail::interpolateRect(whole, minimized, progress.x);
+        frame.origin.y = std::lerp(whole.origin.y, minimized.origin.y, progress.y);
         const ipr::Rect content{0, 0, frame.size.width, frame.size.height};
         accessoryView_->setFrame(frame);
-        accessoryView_->setContinuousCornerRadius(frame.size.height / 2);
         accessoryView_->contentView()->setFrame(content);
-        accessoryView_->contentView()->layer()->setCornerRadius(frame.size.height / 2);
         accessory_->contentView()->setFrame(content);
-        coverage = above;
+        coverage = accessoryInline_ && bar_->isMinimized() && !hidden ? top : above;
     }
     if (shown_) {
         shown_->view()->setFrame(bounds);
-        // The page keeps its insets while the bar is minimized, or it would move under the finger.
         shown_->setContentOverlayInsets(
             {contentTop,
              rtl ? safe.left : contentLeft,
@@ -1337,7 +1309,7 @@ void TabBarController::layoutBars() {
 void TabBarController::updateEdgeElements() {
     std::vector<std::shared_ptr<View>> views{accessoryView_};
     if (!showsBarAtTop()) {
-        views.insert(views.end(), {bar_, searchButton_});
+        views.push_back(bar_);
         if (search_) {
             views.push_back(search_->searchBar());
         }

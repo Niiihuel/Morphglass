@@ -237,6 +237,11 @@ class NavigationController : public ViewController {
     // Hosts the search of the top controller's navigation item.
     void updateSearch();
 
+    // Leaves the search to another host, or its place to the next one.
+    void releaseSearch(const std::shared_ptr<SearchController> &next = nullptr);
+
+    bool fadesSearch();
+
     void layoutSearch();
 
     // Whether the search floats at the bottom, as an integrated one does on a phone.
