@@ -311,8 +311,9 @@ void ListLayoutSection::configureSeparator(
                               ? item == 1
                               : item == 0;
     const bool footer = configuration_.footerMode == CollectionLayoutListFooterMode::Supplementary;
-    // A plain table's header takes the place of the separator above the first row.
-    const bool opens = !table_ || configuration_.headerMode != CollectionLayoutListHeaderMode::Supplementary;
+    // The first section's header, or the end of the section before, takes the place of the separator above.
+    const bool opens =
+        indexPath.section == 0 && configuration_.headerMode != CollectionLayoutListHeaderMode::Supplementary;
 
     // At rest, rows are separated from each other; a plain list also closes its last row when no footer
     // follows, and a grouped list draws its edges full width. Plain lists open with an inset top

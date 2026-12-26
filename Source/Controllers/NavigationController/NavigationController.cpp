@@ -265,8 +265,9 @@ void NavigationController::layoutToolbar() {
         toolbarElements_ = std::make_shared<ScrollEdgeElementContainerInteraction>();
         toolbar_->addInteraction(toolbarElements_);
     }
+    const bool shows = !toolbarHidden_ && !toolbar_->items().empty();
     toolbarElements_->setScrollView(
-        top && top->isViewLoaded() ? top->contentOrObservableScrollView(ScreenEdge::Bottom) : nullptr
+        shows && top && top->isViewLoaded() ? top->contentOrObservableScrollView(ScreenEdge::Bottom) : nullptr
     );
 }
 

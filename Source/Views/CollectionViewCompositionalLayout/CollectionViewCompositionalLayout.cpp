@@ -206,11 +206,13 @@ void CollectionViewCompositionalLayout::fullResolve() {
                 )
             );
         }
-        if (!hasSwipeActions) {
-            if (const auto list = std::dynamic_pointer_cast<detail::list::ListLayoutSection>(section)) {
-                const auto &config = list->configuration();
-                hasSwipeActions = config.leadingSwipeActionsConfigurationProvider ||
-                                  config.trailingSwipeActionsConfigurationProvider;
+        if (const auto list = std::dynamic_pointer_cast<detail::list::ListLayoutSection>(section)) {
+            const auto &config = list->configuration();
+            hasSwipeActions = hasSwipeActions || config.leadingSwipeActionsConfigurationProvider ||
+                              config.trailingSwipeActionsConfigurationProvider;
+            if (input.sections.empty()) {
+                listBackgroundColor_ =
+                    config.backgroundColor.value_or(detail::list::defaultBackgroundColor(config.appearance));
             }
         }
         input.sections.push_back(std::move(section));

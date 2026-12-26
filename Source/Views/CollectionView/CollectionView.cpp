@@ -13,6 +13,7 @@
 #include "Source/Views/CollectionView/Internal/CollectionViewState.h"
 #include "Source/Views/CollectionView/Internal/Geometry.h"
 #include "Source/Views/CollectionView/Internal/OrthogonalScrollerSectionController.h"
+#include "Source/Views/CollectionViewCompositionalLayout/Internal/CompositionalLayoutSolver.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -887,14 +888,6 @@ void CollectionView::layoutSubviews() {
         return;
     }
     attachLayoutIfNeeded();
-    if (const auto layout = collectionViewLayout()) {
-        const auto color = layout->defaultBackgroundColor();
-        const bool own = backgroundColor() != Color::clear() && backgroundColor() != appliedLayoutBackground_;
-        if (color && !own && backgroundColor() != *color) {
-            setBackgroundColor(*color);
-            appliedLayoutBackground_ = color;
-        }
-    }
     const auto lifetime = shared_from_this();
     // Update pending cell configurations before layout so highlight or selection styling changes, and the
     // sizes they ask for, take effect in the same layout pass.
@@ -919,11 +912,65 @@ void CollectionView::layoutSubviews() {
     }
     performingLayout_ = false;
     updateSwipeActionController();
+    if (const auto layout = collectionViewLayout()) {
+        const auto color = layout->defaultBackgroundColor();
+        const bool own = backgroundColor() != Color::clear() && backgroundColor() != appliedLayoutBackground_;
+        if (color && !own && backgroundColor() != *color) {
+            setBackgroundColor(*color);
+            appliedLayoutBackground_ = color;
+        }
+    }
+    // The pinned headers and footers are in their place by now.
+    updateEdgeEffects();
     if ((scheduledUpdateVisibleCells_ || scheduledUpdateVisibleCellLayoutAttributes_) &&
         reloadingSuspendedCount_ == 0) {
         setNeedsLayout();
     }
     doneFirstLayout_ = true;
+}
+
+std::optional<ScrollView::PinnedContent> CollectionView::pinnedContent(ScreenEdge edge) const {
+    std::optional<PinnedContent> result;
+    if (!subviewManager_) {
+        return result;
+    }
+    const auto insets = adjustedContentInset();
+    const auto viewport = bounds();
+    const bool top = edge == ScreenEdge::Top;
+    const double place =
+        top ? viewport.origin.y + insets.top_ : viewport.origin.y + viewport.size.height - insets.bottom_;
+    const auto pinned = [&](const View &view) {
+        const auto *reusable = dynamic_cast<const CollectionReusableView *>(&view);
+        const auto attributes =
+            reusable && reusable->controlledZIndex_ ? reusable->layoutAttributes() : nullptr;
+        const auto &list = attributes ? attributes->listAttributes() : nullptr;
+        if (!list || !(top ? list->styledAsHeader : list->styledAsFooter) || attributes->isHidden() ||
+            attributes->zIndex() < detail::compositionalLayout::pinnedZIndex(0)) {
+            return 0.0;
+        }
+        const auto frame = attributes->frame();
+        const double start = frame.origin.y;
+        const double end = start + frame.size.height;
+        if (top) {
+            return start < place + 0.001 && end > place ? end - viewport.origin.y : 0;
+        }
+        return end > place - 0.001 && start < place ? viewport.origin.y + viewport.size.height - start : 0;
+    };
+    bool any = false;
+    subviewManager_->visibleViews().enumerate(
+        [&](CollectionElementCategory category, const std::string &, const IndexPath &, const auto &view) {
+            any |= category == CollectionElementCategory::SupplementaryView && pinned(*view) > 0;
+        }
+    );
+    if (any) {
+        for (const auto &view : subviews()) {
+            if (const double length = pinned(*view); length > 0) {
+                result = result.value_or(PinnedContent{0, view});
+                result->length = std::max(result->length, length);
+            }
+        }
+    }
+    return result;
 }
 
 size_t CollectionView::updateVisibleCellsNow(bool createViews) {

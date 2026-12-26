@@ -61,8 +61,7 @@ BackgroundConfiguration BackgroundConfiguration::updated(const CellConfiguration
                                          : (emphasized ? strong : Color::secondarySystemGroupedBackground());
             break;
         case Style::ListPlainHeaderFooter:
-            result.backgroundColor = Color::systemBackground();
-            break;
+            // Where it stays at an edge, that edge's effect is behind it.
         case Style::ListGroupedHeaderFooter:
         case Style::ListSidebarHeader:
             result.backgroundColor = Color::clear();

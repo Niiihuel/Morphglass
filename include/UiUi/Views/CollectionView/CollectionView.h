@@ -634,6 +634,9 @@ class CollectionView : public ScrollView {
     // from the layout's development direction mirrors when the layout requests right-to-left
     // mirroring, and stops mirroring when it matches the development direction.
     void updateFlipsHorizontalAxisForView(View &view) const;
+    // The headers and footers of a list that stay at an edge while its rows go under them.
+    std::optional<PinnedContent> pinnedContent(ScreenEdge edge) const override;
+
     // Invalidates the layout with the intent when it has been prepared.
     void invalidateLayoutForEnvironmentChange(CollectionViewLayoutInvalidationIntent intent);
 

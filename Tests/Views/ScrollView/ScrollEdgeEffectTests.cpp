@@ -9,9 +9,12 @@
 #include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
 #include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
+#include "UiUi/Views/TableView/TableView.h"
 #include "UiUi/Views/Toolbar/Toolbar.h"
+#include <algorithm>
 #include <iostream>
 #include <stdexcept>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -128,8 +131,7 @@ void anInteractionLeavesNothingBehind() {
     f.advance();
     f.advance();
     f.container->removeInteraction(interaction);
-    f.advance();
-    f.advance();
+    f.advance(1);
     require(near(effects(*f.scrollView)[0].alpha, 0, 0.01), "effects(*f.scrollView)[0].alpha, 0, 0.01");
     bool threw = false;
     try {
@@ -159,6 +161,97 @@ void theBarsCoverTheirEdge() {
     f.advance();
     require(bottomAlpha(*scrollView) > 0.99, "the content fades under the tab bar");
 }
+
+struct Sections final : TableViewDataSource {
+    size_t numberOfSections(TableView &) override {
+        return 3;
+    }
+
+    size_t numberOfRowsInSection(TableView &, size_t) override {
+        return 20;
+    }
+
+    std::string titleForHeaderInSection(TableView &, size_t section) override {
+        return "Section " + std::to_string(section + 1);
+    }
+
+    std::string titleForFooterInSection(TableView &, size_t) override {
+        return "Footer";
+    }
+
+    std::shared_ptr<TableViewCell> cellForRowAtIndexPath(TableView &table, const IndexPath &path) override {
+        const auto cell = table.dequeueReusableCell("Row", path);
+        auto content = cell->defaultContentConfiguration();
+        content.text = "Row";
+        cell->setContentConfiguration(std::make_shared<ListContentConfiguration>(content));
+        return cell;
+    }
+};
+
+void whatIsPinnedIsPartOfTheEdge() {
+    ComponentScene f({400, 800});
+    f.scene->setSafeAreaInsets({60, 0, 30, 0});
+    const auto table = std::make_shared<TableView>(TableViewStyle::Plain);
+    const auto sections = std::make_shared<Sections>();
+    table->registerCell("Row", [] { return std::make_shared<TableViewCell>(); });
+    table->setDataSource(sections);
+    table->setFrame({0, 0, 400, 800});
+    f.root->view()->addSubview(table);
+    f.advance();
+    // Where a header or a footer that is seen begins and ends in the viewport.
+    const auto pinned = [&](const std::string &kind) {
+        const auto view = table->supplementaryViewForElementKind(kind, IndexPath{0, 0});
+        require(view != nullptr, "The table shows no " + kind);
+        const double middle = view->center().y - table->contentOffset().y;
+        const double half = view->bounds().size.height / 2;
+        return std::tuple{middle - half, middle + half, view};
+    };
+    const auto shown = [&] {
+        std::vector<Effect> result;
+        for (auto effect : effects(*table)) {
+            // An effect among the content scrolls with it.
+            if (effect.alpha > 0.99) {
+                result.push_back(effect);
+            }
+        }
+        return result;
+    };
+    require(shown().size() == 1, "At rest only the footer at the bottom has an effect");
+    table->setContentOffset({0, 200}, false);
+    f.advance();
+    require(shown().size() == 2, "The header and the footer have no effect behind them");
+    const auto [headerTop, headerEnd, header] = pinned(CollectionElementKindSectionHeader);
+    const auto [footerTop, footerEnd, footer] = pinned(CollectionElementKindSectionFooter);
+    require(near(headerTop, 60) && near(footerEnd, 770), "They do not stay at the edges");
+    for (const auto &effect : shown()) {
+        const double top = effect.top - 200;
+        const double bottom = effect.bottom - 200;
+        require(
+            (near(top, 0) && near(bottom, headerEnd + 40)) ||
+                (near(top, footerTop - 40) && near(bottom, 800)),
+            "An effect does not reach to the end of what is pinned"
+        );
+    }
+    // They are read over the effects, and the rows are below.
+    const auto place = [&](const auto &matches) {
+        const auto children = table->subviews();
+        return std::ranges::find_if(children, matches) - children.begin();
+    };
+    const auto isEffect = [](const auto &view) { return view->layer()->name() == "ScrollEdgeEffect"; };
+    const auto effect = place(isEffect);
+    require(
+        place([&](const auto &view) { return view == header; }) > effect &&
+            place([&](const auto &view) { return view == footer; }) > effect,
+        "An effect covers what is pinned"
+    );
+    for (const auto &row : table->visibleCells()) {
+        require(place([&](const auto &view) { return view == row; }) < effect, "A row is over an effect");
+    }
+
+    table->setContentOffset({0, -60}, false);
+    f.advance();
+    require(shown().size() == 1, "The effect of the header stayed");
+}
 } // namespace
 
 int main() {
@@ -167,6 +260,7 @@ int main() {
         nothingFadesAtTheEnd();
         anInteractionLeavesNothingBehind();
         theBarsCoverTheirEdge();
+        whatIsPinnedIsPartOfTheEdge();
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
         return 1;

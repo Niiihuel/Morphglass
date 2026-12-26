@@ -346,6 +346,17 @@ class ScrollView : public View {
 
     void setSupportsPointerDragScrolling(bool supports);
 
+    // Views of the content that stay at an edge: the edge's effect reaches to their end, below them.
+    struct PinnedContent {
+        double length = 0;
+        std::shared_ptr<View> lowest;
+    };
+
+    virtual std::optional<PinnedContent> pinnedContent(ScreenEdge edge) const;
+
+    // Places and configures the effects at both edges.
+    void updateEdgeEffects(bool variantAnimated = false);
+
     private:
     friend class detail::ScrollViewPanGestureRecognizer;
     friend class detail::ScrollViewKnobLongPressGestureRecognizer;
@@ -444,9 +455,6 @@ class ScrollView : public View {
     // interactive scroll), so a new variant animates its pocket and tint.
     void setTopEdgeBar(std::optional<TopEdgeBar> bar, bool animated = false);
 
-    // Places and configures the effects at both edges.
-    void updateEdgeEffects(bool variantAnimated = false);
-
     void updateTopEdgeEffect(bool variantAnimated);
 
     void updateBottomEdgeEffect();
@@ -456,6 +464,14 @@ class ScrollView : public View {
 
     // How far from an edge the views of the interactions reach.
     double edgeElementsLength(ScreenEdge edge);
+
+    // Puts the effect at an edge in the viewport, over all of the content or below what is pinned.
+    void placeEdgeEffect(
+        const std::shared_ptr<View> &effect,
+        double y,
+        double height,
+        const std::optional<PinnedContent> &pinned
+    );
 
     void addEdgeElements(const std::shared_ptr<ScrollEdgeElementContainerInteraction> &elements);
 

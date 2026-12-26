@@ -2948,13 +2948,47 @@ void ScrollView::updateEdgeEffects(bool variantAnimated) {
     updateBottomEdgeEffect();
 }
 
+std::optional<ScrollView::PinnedContent> ScrollView::pinnedContent(ScreenEdge) const {
+    return std::nullopt;
+}
+
+void ScrollView::placeEdgeEffect(
+    const std::shared_ptr<View> &effect, double y, double height, const std::optional<PinnedContent> &pinned
+) {
+    const auto &s = *storage_;
+    const auto children = subviews();
+    const auto place = std::ranges::find(children, effect);
+    if (pinned) {
+        // The effects are right before the first view that is pinned.
+        auto above = place;
+        while (above != children.end() &&
+               (*above == s.topEdgeEffectView_ || *above == s.bottomEdgeEffectView_)) {
+            ++above;
+        }
+        if (above == children.end() || *above != pinned->lowest) {
+            const auto end = std::ranges::find(children, pinned->lowest);
+            const bool before = place < end;
+            insertSubview(effect, static_cast<size_t>(end - children.begin()) - (before ? 1 : 0));
+        }
+    } else if (place != children.end() || !effect->superview()) {
+        // Above the content and below the scroll indicators.
+        insertPrivateSubview(effect, 1);
+    }
+    // Its frame never animates; its layers clip to it.
+    const auto origin = pinned ? contentOffset() : ipr::Point{};
+    View::performWithoutAnimation([&] {
+        effect->setFrame({origin.x, origin.y + y, bounds().size.width, std::max(0.0, height)});
+    });
+}
+
 void ScrollView::updateBottomEdgeEffect() {
     auto &s = *storage_;
     if (weak_from_this().expired()) {
         return;
     }
     const auto &effect = bottomEdgeEffect();
-    const double inset = edgeElementsLength(ScreenEdge::Bottom);
+    const auto pinned = pinnedContent(ScreenEdge::Bottom);
+    const double inset = std::max(edgeElementsLength(ScreenEdge::Bottom), pinned ? pinned->length : 0);
     if (inset <= 0 && !s.bottomEdgeEffectView_) {
         return;
     }
@@ -2970,26 +3004,24 @@ void ScrollView::updateBottomEdgeEffect() {
         }
         configuration.effectInset = inset;
         configuration.barHeight = inset - configuration.statusBarInset;
-        configuration.variant = effect.style() == ScrollEdgeEffectStyle::Hard
+        configuration.variant = effect.style() == ScrollEdgeEffectStyle::Hard ||
+                                        (pinned && effect.style() == ScrollEdgeEffectStyle::Automatic)
                                     ? detail::ScrollEdgeEffectVariant::ThinFilm
                                     : detail::ScrollEdgeEffectVariant::Soft;
         decorate(configuration);
         if (!s.bottomEdgeEffectView_) {
             s.bottomEdgeEffectView_ = std::make_shared<detail::ScrollEdgeEffectView>();
-            insertPrivateSubview(s.bottomEdgeEffectView_, 1);
         }
-        View::performWithoutAnimation([&] {
-            s.bottomEdgeEffectView_->setFrame({0, size.height - inset - 40, size.width, inset + 40});
-        });
+        placeEdgeEffect(s.bottomEdgeEffectView_, size.height - inset - 40, inset + 40, pinned);
         s.bottomEdgeEffectView_->configure(configuration, false);
     }
     const double bottom = contentOffset().y + size.height;
     const bool underEdge = contentSize().height > bottom - inset + 1e-4 && bottom > 0;
     // By default the glass of what floats at the bottom is enough, since iOS 27.
     const bool shown = !effect.isHidden() && inset > 0 &&
-                       (effect.style() == ScrollEdgeEffectStyle::Hard ||
+                       (pinned || effect.style() == ScrollEdgeEffectStyle::Hard ||
                         (effect.style() == ScrollEdgeEffectStyle::Soft && underEdge));
-    s.bottomEdgeEffectView_->setShown(shown, s.dragging_ || s.decelerating_ || s.animating_);
+    s.bottomEdgeEffectView_->setShown(shown, inset <= 0 || s.dragging_ || s.decelerating_ || s.animating_);
 }
 
 void ScrollView::decorate(detail::ScrollEdgeEffectConfiguration &configuration) const {
@@ -3019,8 +3051,10 @@ void ScrollView::updateTopEdgeEffect(bool variantAnimated) {
     }
     const double statusBar = bar ? bar->statusBarInset : safeAreaInsets().top;
     const bool reportsRow = bar && bar->reportsRow;
-    const double inset = reportsRow ? std::max(statusBar, bar->barBottom) : statusBar;
-    const bool floating = reportsRow && bar->hasFloatingElements && bar->barBottom > statusBar;
+    const double barEnd = reportsRow ? std::max(statusBar, bar->barBottom) : statusBar;
+    const auto pinned = pinnedContent(ScreenEdge::Top);
+    const double inset = std::max(barEnd, pinned ? pinned->length : 0);
+    const bool floating = pinned || (reportsRow && bar->hasFloatingElements && bar->barBottom > statusBar);
     detail::ScrollEdgeEffectConfiguration configuration;
     configuration.statusBarInset = statusBar;
     configuration.effectInset = inset;
@@ -3065,19 +3099,14 @@ void ScrollView::updateTopEdgeEffect(bool variantAnimated) {
     }
     if (!s.topEdgeEffectView_) {
         s.topEdgeEffectView_ = std::make_shared<detail::ScrollEdgeEffectView>();
-        // Above the content and below the scroll indicators, in viewport coordinates.
-        insertPrivateSubview(s.topEdgeEffectView_, 1);
     }
     const auto view = s.topEdgeEffectView_;
-    // The view's frame never animates; its layers clip to it.
-    View::performWithoutAnimation([&] {
-        view->setFrame({0, 0, configuration.width, std::max(0.0, inset + 40)});
-    });
+    placeEdgeEffect(view, 0, inset + 40, pinned);
     view->configure(configuration, variantAnimated);
     // Content, (0, 0, contentSize), must overlap the inset by more than 1e-4; the hard style always
     // shows. The visibility springs while the content is dragged, decelerates or animates.
     const double top = contentOffset().y;
-    const bool underEdge = top + inset > 1e-4 && top < contentSize().height;
+    const bool underEdge = top + barEnd > 1e-4 && top < contentSize().height;
     const bool shown =
         !effect.isHidden() && inset > 0 && (effect.style() == ScrollEdgeEffectStyle::Hard || underEdge);
     view->setShown(shown, !configuration.backgroundGroup && (s.dragging_ || s.decelerating_ || s.animating_));
