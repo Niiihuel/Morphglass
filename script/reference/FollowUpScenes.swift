@@ -120,10 +120,10 @@ extension Driver {
         let page = await page()
         let day = page.place(picker(.date, .compact), 120)
         let time = page.place(picker(.time, .compact), 480)
-        await record("compact-date-open", 1.2) { await tap(day) }
+        await record("compact-date-open", 1.2) { await tap(CGPoint(x: day.frame.maxX - 50, y: day.frame.midY)) }
         await snap("compact-date")
         await record("compact-date-close", 1.2) { await tap(CGPoint(x: 360, y: 760)) }
-        await record("compact-time-open", 1.2) { await tap(time) }
+        await record("compact-time-open", 1.2) { await tap(CGPoint(x: time.frame.maxX - 50, y: time.frame.midY)) }
         await snap("compact-time")
         await tap(CGPoint(x: 360, y: 100))
         await pause(1)
