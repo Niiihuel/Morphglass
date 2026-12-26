@@ -309,6 +309,7 @@ SYMBOLS = {
     "person.fill": ("user", True, 0.91),
     "paintpalette": ("palette", False, 1),
     "eyedropper": ("eyedropper", False, 1),
+    "iphone": ("device-mobile", False, 1),
     "arrow.clockwise": ("arrow-clockwise", False, 1),
     "folder": ("folder", False, 1.09),
     "envelope": ("envelope-simple", False, 1),

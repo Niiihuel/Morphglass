@@ -413,6 +413,9 @@ std::shared_ptr<Menu> GalleryListViewController::makeOptionsMenu() {
     const auto direction = [](TraitEnvironmentLayoutDirection direction) {
         return [direction](TraitCollection &traits) { traits.layoutDirection = direction; };
     };
+    const auto device = [](UserInterfaceIdiom idiom) {
+        return [idiom](TraitCollection &traits) { traits.userInterfaceIdiom = idiom; };
+    };
     return Menu::create(
         "",
         nullptr,
@@ -439,6 +442,15 @@ std::shared_ptr<Menu> GalleryListViewController::makeOptionsMenu() {
              "arrow.up.arrow.down",
              {{"Automatic", direction(TraitEnvironmentLayoutDirection::Unspecified)},
               {"Right to Left", direction(TraitEnvironmentLayoutDirection::RightToLeft)}}
+         ),
+         // Those whose alerts, menus and bars the components take, whatever this one is.
+         choices(
+             "Device",
+             "iphone",
+             {{"Automatic", device(UserInterfaceIdiom::Unspecified)},
+              {"iPhone", device(UserInterfaceIdiom::Phone)},
+              {"iPad", device(UserInterfaceIdiom::Pad)},
+              {"Mac", device(UserInterfaceIdiom::Mac)}}
          ),
          toggle}
     );
