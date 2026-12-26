@@ -418,7 +418,7 @@ struct SplitScene: View {
                 let scenes: [(String, () async -> Void)] = [
                     ("outlines", outlines), ("disclosures", disclosures), ("splits", splits), ("more", more), ("tables", tables),
                     ("grid", grid), ("popover", popover), ("fields", fields), ("scrolling", scrolling), ("sampler", sampler),
-                    ("clicks", clicks), ("rings", rings), ("alerts", alerts),
+                    ("clicks", clicks), ("rings", rings), ("alerts", alerts), ("glass", glass),
                 ]
                 for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) { await scene() }
             }
@@ -895,6 +895,49 @@ struct SplitScene: View {
     }
 
     // The ring around the controls that take the keyboard, over what they are drawn on.
+    // Glass of several sizes over bands of color, and what the system is set to.
+    func glass() async {
+        let workspace = NSWorkspace.shared
+        lines = [
+            "reduce transparency \(workspace.accessibilityDisplayShouldReduceTransparency)",
+            "reduce motion \(workspace.accessibilityDisplayShouldReduceMotion)",
+            "increase contrast \(workspace.accessibilityDisplayShouldIncreaseContrast)",
+            "accent \(NSColor.controlAccentColor.usingColorSpace(.sRGB)!) blue \(NSColor.systemBlue.usingColorSpace(.sRGB)!)",
+        ]
+        for domain in ["-g", "com.apple.universalaccess", "com.apple.Accessibility", "com.apple.WindowManager"] {
+            let process = Process(), pipe = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
+            process.arguments = ["read", domain]
+            process.standardOutput = pipe
+            process.standardError = pipe
+            try? process.run()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            lines.append("== \(domain)\n" + (String(data: data, encoding: .utf8) ?? ""))
+        }
+        save("glass-settings")
+        let colors: [NSColor] = [.systemRed, .systemGreen, .systemBlue, .systemOrange, .black, .white, .systemGray]
+        var views: [(NSView, NSRect)] = colors.enumerated().map { index, color in
+            let band = NSBox(frame: .zero)
+            band.boxType = .custom
+            band.borderWidth = 0
+            band.fillColor = color
+            return (band, NSRect(x: 0, y: 420 - 60 * Double(index + 1), width: 640, height: 60))
+        }
+        for (column, style) in [NSGlassEffectView.Style.regular, .clear].enumerated() {
+            let x = 20 + 310 * Double(column)
+            for (offset, width) in [(0.0, 24.0), (34, 44), (88, 80), (178, 110)] {
+                let glass = NSGlassEffectView()
+                glass.style = style
+                glass.cornerRadius = min(width / 2, 26)
+                glass.contentView = NSView()
+                views.append((glass, NSRect(x: x + offset, y: 20, width: width, height: 380)))
+            }
+        }
+        await show(views)
+        await pause(0.5)
+        capture([folder.appendingPathComponent("glass.png").path]).waitUntilExit()
+    }
+
     // Attached to their window, and one on its own, over bands of color.
     func alerts() async {
         let kinds: [(String, String, String, [String], Int)] = [
