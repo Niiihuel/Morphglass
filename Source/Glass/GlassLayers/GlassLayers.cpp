@@ -18,7 +18,11 @@
 
 namespace uiui::detail::glass {
 namespace {
-constexpr ipr::ColorMatrix makeLuminanceChromaMatrix(float luminanceGain, float chromaGain, float bias) {
+// At the very edge the lights add up to more than full coverage. Coverage reaches the vibrant matrix through
+// 8 bits, so the lights draw divided by this and the matrix multiplies it back.
+constexpr float highlightGain = 1.6f;
+
+ipr::ColorMatrix makeLuminanceChromaMatrix(float luminanceGain, float chromaGain, float bias) {
     constexpr float lumaRed = 0.2126f;
     constexpr float lumaGreen = 0.7152f;
     constexpr float lumaBlue = 0.0722f;
@@ -28,12 +32,18 @@ constexpr ipr::ColorMatrix makeLuminanceChromaMatrix(float luminanceGain, float 
     const float b = lumaDiff * lumaBlue;
     return {
         chromaGain + r, g,    b,    0.0f, bias, r,    chromaGain + g, b,    0.0f, bias, r, g,
-        chromaGain + b, 0.0f, bias, 0.0f, 0.0f, 0.0f, 1.0f,           0.0f,
+        chromaGain + b, 0.0f, bias, 0.0f, 0.0f, 0.0f, highlightGain,  0.0f,
     };
 }
 } // namespace
 
-const ipr::ColorMatrix highlightVibrancy = makeLuminanceChromaMatrix(0.912f, 1.1765f, 0.147f);
+ipr::ColorMatrix highlightVibrancy(const ResolvedGlass &glass) {
+    return makeLuminanceChromaMatrix(
+        static_cast<float>(glass.highlightLuminance),
+        static_cast<float>(glass.highlightChroma),
+        static_cast<float>(glass.highlightBias)
+    );
+}
 
 void applyBackground(ipr::GlassBackgroundFilter &filter, const ResolvedGlass &glass) {
     const auto f = [](double value) { return static_cast<float>(value); };
@@ -71,6 +81,7 @@ void applyBackground(ipr::GlassBackgroundFilter &filter, const ResolvedGlass &gl
          glass.faceOpacity,
          1 - std::clamp(glass.faceMaxLuminance, 0.0, 1.0)}
     );
+    filter.setTint({glass.tintShade, glass.tintLight, glass.tintOpacity, glass.tintCoversRim});
     filter.setBleed(
         {glass.bleed,
          glass.bleed,
@@ -110,12 +121,12 @@ void applyDropShadow(ipr::GlassBackgroundFilter &filter, const ResolvedGlass &gl
 void applyHighlight(ipr::SDFKeyFillHighlightEffect &effect, const ResolvedGlass &glass) {
     // Both lights are white, 1 pt high with amount 0.5, unscaled and unoffset; the key light at
     // angle 0 and the fill light opposite it.
-    effect.keyColor = {1, 1, 1, 1};
+    effect.keyColor = {1, 1, 1, 1 / highlightGain};
     effect.keyHeight = 1;
     effect.keyAngle = 0;
     effect.keySpread = glass.highlightSpread;
     effect.keyAmount = 0.5;
-    effect.fillColor = {1, 1, 1, 1};
+    effect.fillColor = effect.keyColor;
     effect.fillHeight = 1;
     effect.fillAngle = std::numbers::pi;
     effect.fillSpread = glass.highlightSpread;
@@ -198,10 +209,10 @@ GlassLayers::GlassLayers(
     highlightContour_ = highlightContour;
     highlight_ = makeHighlight();
     highlightContour_->setEffect(highlight_);
-    auto vibrant = std::make_shared<VibrantColorMatrixFilter>();
-    vibrant->setClampLimit(1);
-    vibrant->setColorMatrix(highlightVibrancy);
-    highlightLayer->setFilters({vibrant});
+    vibrancy_ = std::make_shared<VibrantColorMatrixFilter>();
+    vibrancy_->setClampLimit(1);
+    vibrancy_->setColorMatrix(highlightVibrancy({}));
+    highlightLayer->setFilters({vibrancy_});
     stages_ = {background, foreground, highlightLayer};
 }
 
@@ -235,6 +246,7 @@ void GlassLayers::apply(const ResolvedGlass &glass) {
     }
     applyHighlight(highlight_, glass);
     highlightContour_->setEffect(highlight_);
+    vibrancy_->setColorMatrix(highlightVibrancy(glass));
     applyBackdrop();
 }
 

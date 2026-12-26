@@ -76,6 +76,13 @@ struct ResolvedGlass {
     double faceOpacity = 0;
     // Maximum face luminance on an SDR target.
     double faceMaxLuminance = 1;
+    // What a tint turns the face to without luminance and at full luminance; a clear tint has no opacity.
+    ipr::Color tintShade{0, 0, 0, 1};
+    ipr::Color tintLight{1, 1, 1, 1};
+    double tintOpacity = 0;
+    // Whether the tint colors the rim outside of the shape too. Not animatable: interpolation takes the
+    // destination's value.
+    bool tintCoversRim = false;
     // Edge bleed (bleed amount and bleed height share one value).
     double bleed = 0;
     double bleedBlurRadius = 0;
@@ -103,8 +110,11 @@ struct ResolvedGlass {
     double lightingSpread = 0;
     double lightingOffset = 0;
     double lightingColorBias = -0.3;
-    // Key and fill highlight light spread in radians.
+    // Key and fill highlight light spread in radians, and the color transfer from the glass to its light.
     double highlightSpread = 0;
+    double highlightLuminance = 0.912;
+    double highlightChroma = 1.1765;
+    double highlightBias = 0.147;
     // Foreground chromatic aberration and refraction.
     double aberrationAmount = 0;
     double aberrationOffset = 0;

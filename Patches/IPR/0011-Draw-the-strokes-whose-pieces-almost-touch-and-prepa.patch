@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: niihuel <231069043+Niiihuel@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 00:53:13 -0300
-Subject: [PATCH 11/13] Draw the strokes whose pieces almost touch, and prepare
+Subject: [PATCH 11/14] Draw the strokes whose pieces almost touch, and prepare
  them faster
 
 A stroke is the union of its pieces. When a vertex missed an edge by less than the grid resolves, the

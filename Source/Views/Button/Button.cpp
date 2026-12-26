@@ -260,7 +260,8 @@ struct Button::Storage {
     PointerStyleProvider pointerStyleProvider;
     std::shared_ptr<View> background;
     std::shared_ptr<VisualEffectView> glass;
-    std::optional<GlassEffectStyle> glassStyle;
+    bool glassHidden = false;
+    ipr::Color displayedBackground{0, 0, 0, 0};
     std::shared_ptr<FlexInteraction> flex;
     std::shared_ptr<ImageView> backgroundImage;
     std::shared_ptr<ImageView> image;
@@ -869,7 +870,7 @@ void Button::layoutSubviews() {
     const auto previousImage = storage_->image->image();
     const double previousImageAlpha = storage_->image->alpha();
     const auto &traits = traitCollection();
-    const auto previousBackground = storage_->background->backgroundColor().components(traits);
+    const auto previousBackground = storage_->displayedBackground;
     const bool updatesContent = storage_->dirtyText || storage_->titleRasterSize != titleRect.size ||
                                 storage_->subtitleRasterSize != geometry.subtitle.size;
     const auto style = config ? displayedStyle() : ButtonConfiguration::Style::Plain;
@@ -950,7 +951,7 @@ void Button::layoutSubviews() {
             if (!looksEnabled()) {
                 if (glassStyle(style)) {
                     // The glass keeps a tint without color.
-                    background = {.5f, .5f, .5f, styled ? .29f : 0};
+                    background = {.5f, .5f, .5f, styled ? .43f : 0};
                 } else if (styled && !config->backgroundColor) {
                     background = Color::secondarySystemFill().components(traits);
                     background.alpha *= .75f;
@@ -994,7 +995,7 @@ void Button::layoutSubviews() {
         storage_->titleTransition.clear();
         storage_->subtitleTransition.clear();
         storage_->imageTransition.clear();
-        storage_->background->setBackgroundColor(Color(background));
+        displayBackground(background);
         if (config) {
             storage_->image->setAlpha(imageAlpha);
         }
@@ -1043,24 +1044,39 @@ void Button::updateGlass() {
         s.glass->setUserInteractionEnabled(false);
         insertSubview(s.glass, 0);
         move(s.glass->contentView());
-        s.glassStyle.reset();
         // On the button, which has the touches, so that all of it follows them.
         s.flex = std::make_shared<FlexInteraction>();
         addInteraction(s.flex);
     }
-    if (s.glassStyle != style) {
-        s.glassStyle = style;
-        s.glass->setEffect(GlassEffect::effectWithStyle(*style));
+    std::shared_ptr<GlassEffect> effect;
+    if (!s.glassHidden) {
+        effect = GlassEffect::effectWithStyle(*style);
+        if (s.displayedBackground.alpha > 0) {
+            effect->setTintColor(Color(s.displayedBackground));
+        }
     }
+    s.glass->setEffect(effect);
     s.flex->setLiftEnabled(isEnabled());
     s.flex->setFlexEnabled(isEnabled());
-    // While the menu is open the glass is the menu's.
-    s.flex->setGlowEnabled(isEnabled() && s.glass->effect());
+    s.flex->setGlowEnabled(isEnabled() && !s.glassHidden);
     // The glow takes the shape of the button's layer.
     layer()->setCornerRadius(configuredCornerRadius());
     layer()->setCornerCurve(ipr::CornerCurve::Continuous);
     s.glass->setContinuousCornerRadius(configuredCornerRadius());
     s.glass->setFrame(bounds());
+}
+
+void Button::setGlassHidden(bool hidden) {
+    storage_->glassHidden = hidden;
+    updateGlass();
+}
+
+void Button::displayBackground(const ipr::Color &color) {
+    storage_->displayedBackground = color;
+    storage_->background->setBackgroundColor(storage_->glass ? Color::clear() : Color(color));
+    if (storage_->glass) {
+        updateGlass();
+    }
 }
 
 std::shared_ptr<VisualEffectView> Button::glassView() const {
@@ -1189,7 +1205,7 @@ bool Button::advanceAnimations(double timestamp) {
         s.image->setAlpha(std::lerp(s.imageAlphaFrom, s.imageAlphaTarget, progress));
         const auto from = s.backgroundFrom;
         const auto to = s.backgroundTarget;
-        s.background->setBackgroundColor(
+        displayBackground(
             {static_cast<float>(std::lerp(from.red, to.red, progress)),
              static_cast<float>(std::lerp(from.green, to.green, progress)),
              static_cast<float>(std::lerp(from.blue, to.blue, progress)),

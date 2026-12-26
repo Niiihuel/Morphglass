@@ -305,6 +305,7 @@ sourceInGlass(const std::shared_ptr<VisualEffectView> &glass, const std::shared_
     source.sender = item;
     source.rightToLeft =
         glass->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    source.groupGlass = std::dynamic_pointer_cast<const GlassEffect>(glass->effect());
     source.setGlassHidden = [weakGlass = std::weak_ptr(glass), effect = glass->effect()](bool hidden) {
         if (const auto glass = weakGlass.lock()) {
             glass->setEffect(hidden ? nullptr : effect);
@@ -698,9 +699,16 @@ void ContextMenuView::resolveGlass() {
         sourceGlass_ = menuGlass_;
         return;
     }
-    // The bar's glass group is regular glass resolved for the group's shape.
+    // The group's glass, resolved for its shape.
+    const auto &group = source_.groupGlass;
     sourceGlass_ = glass::GlassMaterialProvider::resolve(
-        {glass::GlassVariant::Regular, source_.groupRect.size, style, std::nullopt, displayScale}
+        {group && group->style() == GlassEffectStyle::Clear ? glass::GlassVariant::Clear
+                                                            : glass::GlassVariant::Regular,
+         source_.groupRect.size,
+         style,
+         group && group->tintColor() ? std::optional(group->tintColor()->components(traitCollection()))
+                                     : std::nullopt,
+         displayScale}
     );
     if (!source_.setGlassHidden) {
         // A source without glass, such as a filled button: the menu's glass, with its light and what it

@@ -13,6 +13,7 @@
 #include "Source/Menus/ContextMenu/Internal/ListView.h"
 #include "Source/Menus/ContextMenuInteraction/Internal/GravityWellEffect/GravityWellEffect.h"
 #include "UiUi/Animation/SpringState.h"
+#include "UiUi/VisualEffects/GlassEffect.h"
 #include <functional>
 #include <optional>
 #include <vector>
@@ -73,6 +74,8 @@ struct ContextMenuSource {
     MenuAlignment alignment = MenuAlignment::Trailing;
     bool rightToLeft = false;
     std::weak_ptr<Responder> sender;
+    // The group's glass, which the menu's comes from and returns to. Regular and without a tint when empty.
+    std::shared_ptr<const GlassEffect> groupGlass;
     // Hides the group's glass while the menu is shown.
     std::function<void(bool)> setGlassHidden;
     // Lays the source out and answers its current group and item frames; empty when the source has

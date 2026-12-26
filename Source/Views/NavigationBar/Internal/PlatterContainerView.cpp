@@ -25,7 +25,7 @@ std::shared_ptr<glass::GlassGroupView> PlatterContainerView::makeGlass() const {
 }
 
 void PlatterContainerView::setPlatterShapes(
-    std::vector<glass::GlassShape> shapes, ipr::Size materialSize, std::vector<FadingPlatter> fading
+    std::vector<glass::GlassShape> shapes, ipr::Size materialSize, std::vector<SeparatePlatter> separate
 ) {
     if (!glass_->superview()) {
         // The glass is private and below the container's own layer, so the platter views, the
@@ -37,30 +37,31 @@ void PlatterContainerView::setPlatterShapes(
         materialSize_ = materialSize;
         resolveGlass();
     }
-    while (fadingGlasses_.size() > fading.size()) {
-        fadingGlasses_.back()->removeFromSuperview();
-        fadingGlasses_.pop_back();
-        fadingMaterialSizes_.pop_back();
+    while (separateGlasses_.size() > separate.size()) {
+        separateGlasses_.back()->removeFromSuperview();
+        separateGlasses_.pop_back();
     }
-    while (fadingGlasses_.size() < fading.size()) {
+    separatePlatters_.resize(separateGlasses_.size());
+    while (separateGlasses_.size() < separate.size()) {
         auto glass = makeGlass();
-        glass->layer()->setName("NavigationBarFadingPlatterGlass");
+        glass->layer()->setName("NavigationBarSeparatePlatterGlass");
         // Above the union's glass and below the container's own layer: the private slots before the
         // original layer's.
-        insertPrivateSubview(glass, 1 + fadingGlasses_.size());
-        fadingGlasses_.push_back(glass);
-        fadingMaterialSizes_.emplace_back();
+        insertPrivateSubview(glass, 1 + separateGlasses_.size());
+        separateGlasses_.push_back(glass);
     }
-    for (size_t index = 0; index < fading.size(); ++index) {
-        const auto &platter = fading[index];
-        const auto &glass = fadingGlasses_[index];
+    for (size_t index = 0; index < separate.size(); ++index) {
+        const auto &platter = separate[index];
+        const auto &glass = separateGlasses_[index];
         glass->setShapes({platter.shape});
         glass->setAlpha(std::clamp(platter.opacity, 0.0, 1.0));
-        if (platter.materialSize != fadingMaterialSizes_[index]) {
-            fadingMaterialSizes_[index] = platter.materialSize;
-            glass->setResolvedGlass(resolvedGlassFor(platter.materialSize));
+        const auto *resolved = index < separatePlatters_.size() ? &separatePlatters_[index] : nullptr;
+        if (!resolved || resolved->materialSize != platter.materialSize ||
+            resolved->tintAmount != platter.tintAmount || resolved->tint != platter.tint) {
+            glass->setResolvedGlass(resolvedGlassFor(platter));
         }
     }
+    separatePlatters_ = std::move(separate);
 }
 
 const std::vector<glass::GlassShape> &PlatterContainerView::platterShapes() const {
@@ -86,8 +87,8 @@ void PlatterContainerView::traitCollectionDidChange(const TraitCollection &previ
 
 void PlatterContainerView::refreshGlassMaterials() {
     resolveGlass();
-    for (size_t index = 0; index < fadingGlasses_.size(); ++index) {
-        fadingGlasses_[index]->setResolvedGlass(resolvedGlassFor(fadingMaterialSizes_[index]));
+    for (size_t index = 0; index < separateGlasses_.size(); ++index) {
+        separateGlasses_[index]->setResolvedGlass(resolvedGlassFor(separatePlatters_[index]));
     }
 }
 
@@ -97,13 +98,23 @@ void PlatterContainerView::resolveGlass() {
     glass_->setResolvedGlass(resolvedGlassFor(materialSize_));
 }
 
-glass::ResolvedGlass PlatterContainerView::resolvedGlassFor(ipr::Size size) const {
+glass::ResolvedGlass PlatterContainerView::resolvedGlassFor(const SeparatePlatter &platter) const {
+    if (platter.tintAmount <= 0) {
+        return resolvedGlassFor(platter.materialSize);
+    }
+    auto tint = platter.tint.components(traitCollection());
+    tint.alpha *= static_cast<float>(platter.tintAmount);
+    return resolvedGlassFor(platter.materialSize, tint);
+}
+
+glass::ResolvedGlass
+PlatterContainerView::resolvedGlassFor(ipr::Size size, const std::optional<ipr::Color> &tint) const {
     // Platter containers use the regular glass variant.
     return glass::GlassMaterialProvider::resolve(
         {glass::GlassVariant::Regular,
          size,
          traitCollection().userInterfaceStyle,
-         std::nullopt,
+         tint,
          traitCollection().displayScale}
     );
 }

@@ -66,6 +66,9 @@ struct NavigationBar::ButtonAnimation {
         double scheduledDelay = 0;
         bool scheduled = false;
         SpringState stretch;
+        // The tint of its glass, or the one it had, and how much of it there is.
+        Color tint;
+        SpringState tintAmount;
         std::set<GlassItemID> contents;
     };
 
@@ -333,6 +336,7 @@ bool NavigationBar::advanceAnimations(double timestamp) {
         pending |= animation.pulse.advance(delta);
         pending |= animation.kick.advance(delta);
         pending |= animation.stretch.advance(delta, geometry, SpringTolerance::precise());
+        pending |= animation.tintAmount.advance(delta, geometry, SpringTolerance::precise());
         if (animation.opacity.target() == 1 && animation.opacity.value() == 1 &&
             animation.scheduledDelay <= 0) {
             animation.transitioning = false;
@@ -790,8 +794,19 @@ void NavigationBar::layoutPlatters() {
             stretching ? frame.origin.x + frame.size.width / 2 - itemFrame.origin.x - itemFrame.size.width / 2
                        : 0;
         animation.stretch.setTarget(stretchTarget);
+        const auto &tints = state.selected->platterTints();
+        const auto tint = tints.find(key);
+        if (tint != tints.end()) {
+            animation.tint = tint->second;
+        }
+        const double tintTarget = tint != tints.end() ? 1 : 0;
+        changed |= animation.tintAmount.target() != tintTarget;
+        animation.tintAmount.setTarget(tintTarget);
         if (!state.animated) {
             animation.stretch.snap(stretchTarget);
+        }
+        if (created || !state.animated) {
+            animation.tintAmount.snap(tintTarget);
         }
         if (insertionSource) {
             const auto &source = previous.at(*insertionSource);
@@ -988,10 +1003,10 @@ void NavigationBar::updatePlatterGlass() {
     }
     // Each platter is one SDF element of the container's glass, matching its presented geometry with
     // appearance scale, pulse, kick, and flex applied. Merging or growing platters keep full opacity while
-    // their content fades; standalone platters fade together with their glass. A presented menu hides its
-    // group's glass.
+    // their content fades; standalone platters fade together with their glass, and those with a tint have
+    // their own. A presented menu hides its group's glass.
     std::vector<detail::glass::GlassShape> shapes;
-    std::vector<detail::navigationBar::PlatterContainerView::FadingPlatter> fading;
+    std::vector<detail::navigationBar::PlatterContainerView::SeparatePlatter> separate;
     for (const auto &[key, platter] : platters_) {
         if (menuGlassHiddenGroups_.contains(key)) {
             continue;
@@ -1010,13 +1025,17 @@ void NavigationBar::updatePlatterGlass() {
         };
         const detail::glass::GlassShape shape{rect, std::min(rect.size.height / 2, rect.size.width)};
         const auto animation = buttonAnimation_->platters.find(key);
-        if (animation != buttonAnimation_->platters.end() && animation->second.transitioning &&
-            !animation->second.matched) {
-            const double opacity = std::clamp(animation->second.opacity.value(), 0.0, 1.0);
-            if (opacity > 0) {
-                fading.push_back({shape, opacity, size});
+        if (animation != buttonAnimation_->platters.end()) {
+            const auto &[_, value] = *animation;
+            const bool fades = value.transitioning && !value.matched;
+            const double opacity = fades ? std::clamp(value.opacity.value(), 0.0, 1.0) : 1;
+            const double tintAmount = std::clamp(value.tintAmount.value(), 0.0, 1.0);
+            if (fades || tintAmount > 0) {
+                if (opacity > 0) {
+                    separate.push_back({shape, opacity, size, value.tint, tintAmount});
+                }
+                continue;
             }
-            continue;
         }
         shapes.push_back(shape);
     }
@@ -1031,7 +1050,7 @@ void NavigationBar::updatePlatterGlass() {
             materialSize = resting->size;
         }
     }
-    platterContainer_->setPlatterShapes(std::move(shapes), materialSize, std::move(fading));
+    platterContainer_->setPlatterShapes(std::move(shapes), materialSize, std::move(separate));
 }
 
 bool NavigationBar::presentBackMenu(const std::shared_ptr<View> &view) {
@@ -1207,6 +1226,11 @@ bool NavigationBar::presentMenu(
         detail::contextMenu::prioritizesFirstElements(item->preferredMenuElementOrder(), *this);
     const auto weak = std::weak_ptr(self);
     const auto group = key.value_or(~0u);
+    if (const auto &tints = content_->platterTints(); tints.contains(group)) {
+        const auto effect = GlassEffect::effectWithStyle(GlassEffectStyle::Regular);
+        effect->setTintColor(tints.at(group));
+        source.groupGlass = effect;
+    }
     source.setGlassHidden = [weak, group](bool hidden) {
         if (auto bar = weak.lock()) {
             bar->setMenuGlassHidden(group, hidden);

@@ -146,11 +146,10 @@ bool Button::showMenu() {
     }
     if (const auto glass = glassView()) {
         source.groupContent = glass->contentView();
-        source.setGlassHidden = [weak = std::weak_ptr(self), effect = glass->effect()](bool hidden) {
-            const auto button = weak.lock();
-            if (const auto shown = button ? button->glassView() : nullptr) {
-                shown->setEffect(hidden ? nullptr : effect);
-                button->updateGlass();
+        source.groupGlass = std::dynamic_pointer_cast<const GlassEffect>(glass->effect());
+        source.setGlassHidden = [weak = std::weak_ptr(self)](bool hidden) {
+            if (const auto button = weak.lock()) {
+                button->setGlassHidden(hidden);
             }
         };
     }

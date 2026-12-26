@@ -8,8 +8,13 @@
 #include "UiUi/Controllers/Presentation/SheetPresentationController.h"
 #include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Menus/Menu/Menu.h"
+#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
+#include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/NavigationBar/NavigationBar.h"
 #include "UiUi/Views/TabBar/TabBar.h"
+#include "UiUi/Views/Toolbar/Toolbar.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -183,6 +188,59 @@ void interpolation() {
     );
 }
 
+// A tint colors the glass from its shade to its light: in light mode down from the tint, in dark mode up.
+void tints() {
+    const auto tinted = [](GlassVariant variant, UserInterfaceStyle style, ipr::Color tint) {
+        return GlassMaterialProvider::resolve({variant, {200, 48}, style, tint, 3, std::nullopt});
+    };
+    const auto close = [](const ipr::Color &color, float red, float green, float blue) {
+        return std::abs(color.red - red) < 0.01 && std::abs(color.green - green) < 0.01 &&
+               std::abs(color.blue - blue) < 0.01;
+    };
+    constexpr ipr::Color blue{0, 0.533f, 1, 1};
+    const auto light = tinted(GlassVariant::Regular, UserInterfaceStyle::Light, blue);
+    require(light.tintOpacity == 1 && light.tintCoversRim, "A light tint must cover the glass and its rim");
+    require(close(light.tintLight, 0, 0.533f, 1), "Light glass must be the tint at its lightest");
+    require(
+        light.tintShade.green < 0.533f && light.tintShade.blue < 1 && light.tintShade.red <= 0,
+        "Light glass must deepen its tint"
+    );
+    const auto dark = tinted(GlassVariant::Regular, UserInterfaceStyle::Dark, blue);
+    require(!dark.tintCoversRim, "A dark tint must leave the rim its light");
+    require(dark.tintLight.green > 0.533f, "Dark glass must lighten its tint");
+    // The tint itself lies at a luminance of 0.15.
+    const auto at = [&](float ipr::Color::*channel) {
+        return std::lerp(dark.tintShade.*channel, dark.tintLight.*channel, 0.15f);
+    };
+    require(
+        close({at(&ipr::Color::red), at(&ipr::Color::green), at(&ipr::Color::blue), 1}, 0, 0.533f, 1),
+        "Dark glass must be the tint where it is darkest"
+    );
+    const auto clear = tinted(GlassVariant::Clear, UserInterfaceStyle::Dark, blue);
+    require(clear.tintLight == light.tintLight, "Clear glass deepens its tint in both modes");
+
+    // A gray has no hue to deepen, and the ends stay gray.
+    const auto gray = tinted(GlassVariant::Regular, UserInterfaceStyle::Light, {0.5f, 0.5f, 0.5f, 0.43f});
+    require(near(gray.tintOpacity, 0.43f), "A translucent tint keeps its opacity");
+    require(
+        gray.tintShade.red == gray.tintShade.blue && gray.tintLight.red == gray.tintLight.blue &&
+            std::isfinite(gray.tintShade.red),
+        "A gray tint must stay gray"
+    );
+
+    // A glass gains its tint without passing through another color.
+    const auto plain = resolve(GlassVariant::Regular, 48, UserInterfaceStyle::Light, std::nullopt);
+    require(plain.tintOpacity == 0, "Glass has no tint of its own");
+    for (const auto &[from, to] : {std::pair(plain, light), std::pair(light, plain)}) {
+        const auto half = ResolvedGlass::interpolated(from, to, 0.5);
+        require(
+            near(half.tintOpacity, 0.5) && half.tintLight == light.tintLight &&
+                half.tintShade == light.tintShade && half.tintCoversRim,
+            "A tint must fade in its own color"
+        );
+    }
+}
+
 // The inputs of every glass drawn in a layer tree. Lenses, which ignore the amount, have no blur fill.
 void collectGlass(const ipr::Layer &layer, std::vector<ipr::GlassBackgroundInputs> &glasses) {
     for (const auto &filter : layer.filters()) {
@@ -249,6 +307,47 @@ std::shared_ptr<VisualEffectView> makeContainer(ipr::Rect frame) {
     auto view = std::make_shared<VisualEffectView>(GlassContainerEffect::effectWithSpacing(20));
     view->setFrame(frame);
     return view;
+}
+
+// What is prominent has its color in its glass.
+void prominent() {
+    Screen screen;
+    const auto &window = screen.window;
+    const auto tints = [](const View &view) {
+        const auto glasses = glassIn(view);
+        return std::ranges::count_if(glasses, [](const auto &glass) { return glass.tint.opacity > 0; });
+    };
+
+    auto configuration = ButtonConfiguration::glass(ButtonConfiguration::Style::ProminentGlass);
+    configuration.title = "Title";
+    const auto button = std::make_shared<Button>();
+    button->setConfiguration(configuration);
+    button->setFrame({20, 20, 100, 44});
+    window->addSubview(button);
+
+    const auto done = BarButtonItem::systemItem(BarButtonSystemItem::Done);
+    const auto close = BarButtonItem::systemItem(BarButtonSystemItem::Close);
+    const auto bar = std::make_shared<NavigationBar>();
+    const auto item = std::make_shared<NavigationItem>("Title");
+    item->setLeftBarButtonItem(close);
+    item->setRightBarButtonItem(done);
+    bar->setItems({item});
+    bar->setFrame({0, 100, 400, 54});
+    window->addSubview(bar);
+
+    const auto toolbar = std::make_shared<Toolbar>();
+    toolbar->setItems({close, BarButtonItem::flexibleSpace(), done});
+    toolbar->setFrame({0, 200, 400, 48});
+    window->addSubview(toolbar);
+    window->layoutIfNeeded();
+
+    require(tints(*button) == 1, "A prominent button must tint its glass");
+    require(glassIn(*bar).size() == 2 && tints(*bar) == 1, "A bar must tint its prominent item alone");
+    require(glassIn(*toolbar).size() == 2 && tints(*toolbar) == 1, "So must a toolbar");
+
+    item->setRightBarButtonItem(close);
+    window->layoutIfNeeded();
+    require(tints(*bar) == 0, "A bar must not keep the tint of an item that left");
 }
 
 // Glass on screen follows the system's amount without a layout or a trait change.
@@ -580,6 +679,8 @@ int main() {
         clear();
         variants();
         interpolation();
+        tints();
+        prominent();
         views();
         grouping();
         overrides();

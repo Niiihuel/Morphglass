@@ -90,17 +90,13 @@ void Toolbar::rebuild() {
         if (!joins || own) {
             auto effect = GlassEffect::effectWithStyle(GlassEffectStyle::Regular);
             effect->setInteractive(true);
+            if (item->isProminent()) {
+                effect->setTintColor(tintColor());
+            }
             Group group;
             group.glass =
                 std::make_shared<VisualEffectView>(item->hidesSharedBackground() ? nullptr : effect);
             group.glass->setContinuousCornerRadius(glassHeight / 2);
-            if (item->isProminent()) {
-                // The glass material has no color of its own, so its content carries it.
-                const auto &content = group.glass->contentView();
-                content->setBackgroundColor(tintColor());
-                content->layer()->setCornerRadius(glassHeight / 2);
-                content->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
-            }
             addSubview(group.glass);
             groups_.push_back(std::move(group));
         }
@@ -127,7 +123,6 @@ std::shared_ptr<View> Toolbar::itemView(const std::shared_ptr<BarButtonItem> &it
     auto found = std::ranges::find(buttons_, item, [](const auto &entry) { return entry.first; });
     if (found == buttons_.end()) {
         auto button = std::make_shared<ItemButton>();
-        button->setTitleFontWeight(FontWeight::Medium);
         const auto weakItem = std::weak_ptr(item);
         const auto weakButton = std::weak_ptr(button);
         const auto weakBar = std::weak_ptr(std::static_pointer_cast<Toolbar>(shared_from_this()));
@@ -153,6 +148,7 @@ std::shared_ptr<View> Toolbar::itemView(const std::shared_ptr<BarButtonItem> &it
         : item->menuIsPrimary() ? Trigger::TouchDown
                                 : Trigger::LongPress
     );
+    button->setTitleFontWeight(item->isProminent() ? FontWeight::Semibold : FontWeight::Medium);
     button->setTitleFontSize(Font::preferredFont(FontTextStyle::Body, traitCollection()).pointSize());
     button->setTitle(item->titleInBar());
     button->setItemImage(item->image());

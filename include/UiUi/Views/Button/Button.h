@@ -295,6 +295,12 @@ class Button : public Control {
     // Lays the content on glass while the configuration has a glass style.
     void updateGlass();
 
+    // Whether the menu has the button's glass.
+    void setGlassHidden(bool hidden);
+
+    // The color of the background: of its glass, when it has one.
+    void displayBackground(const ipr::Color &color);
+
     // Whether the content lays out right to left: the effective layout direction.
     bool layoutsRightToLeft() const {
         return effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;

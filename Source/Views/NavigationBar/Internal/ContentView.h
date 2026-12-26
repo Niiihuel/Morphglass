@@ -24,6 +24,11 @@ class NavigationBarContentView : public View {
         return platterFrames_;
     }
 
+    // Of the platters whose glass has a tint.
+    const std::map<unsigned, Color> &platterTints() const {
+        return platterTints_;
+    }
+
     // One bar item's glass element as laid out: its element and union IDs, its platter, and its box, the
     // element's frame (the item with its platter padding, the platter's height), in the receiver's
     // coordinates.
@@ -147,6 +152,7 @@ class NavigationBarContentView : public View {
         std::owner_less<std::shared_ptr<BarButtonItem>>>
         itemViews_;
     std::map<unsigned, ipr::Rect> platterFrames_;
+    std::map<unsigned, Color> platterTints_;
     std::map<unsigned, std::set<View *>> platterContents_;
     std::map<unsigned, std::shared_ptr<View>> buttonGroups_;
 

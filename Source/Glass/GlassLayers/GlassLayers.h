@@ -14,6 +14,7 @@ namespace ipr {
 class GlassBackgroundFilter;
 class GlassForegroundFilter;
 class SDFLayer;
+class VibrantColorMatrixFilter;
 } // namespace ipr
 
 namespace uiui::detail::glass {
@@ -37,8 +38,8 @@ double sdfBackdropMargin(const ResolvedGlass &glass);
 // The key and fill highlight effect with its fixed curvature and diffuse terms.
 ipr::SDFKeyFillHighlightEffect makeHighlight();
 
-// Color matrix applied to the vibrant highlight layer.
-extern const ipr::ColorMatrix highlightVibrancy;
+// The color matrix of the vibrant highlight layer, from the glass beneath to its light.
+ipr::ColorMatrix highlightVibrancy(const ResolvedGlass &glass);
 
 // Layers through which a resolved glass renders: the backdrop with the background glass filter
 // (including lighting and drop shadow), the foreground that spreads the colors at the rim of a recipe with
@@ -81,6 +82,7 @@ class GlassLayers {
     std::shared_ptr<ipr::GlassForegroundFilter> foreground_;
     std::shared_ptr<ipr::SDFLayer> highlightContour_;
     ipr::SDFKeyFillHighlightEffect highlight_;
+    std::shared_ptr<ipr::VibrantColorMatrixFilter> vibrancy_;
     std::vector<std::shared_ptr<ipr::Layer>> stages_;
     ResolvedGlass glass_;
     double displayScale_ = 1;

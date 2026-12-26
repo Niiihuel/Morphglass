@@ -249,7 +249,7 @@ MaterialView::MaterialView() : storage_(std::make_unique<Storage>()) {
     lensHighlight->setCompositesInParent(true);
     auto lensVibrant = std::make_shared<VibrantColorMatrixFilter>();
     lensVibrant->setClampLimit(1);
-    lensVibrant->setColorMatrix(glass::highlightVibrancy);
+    lensVibrant->setColorMatrix(glass::highlightVibrancy(identity));
     s.highlight_->setFilters({lensVibrant});
     s.wrapper_->addSublayer(s.highlight_);
     // External subtle lens drop shadow is intentionally omitted because its visual contribution is

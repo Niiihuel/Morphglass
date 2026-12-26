@@ -65,7 +65,7 @@ ResolvedGlass resolveRegular(ipr::Size size, bool dark, double tintAmount) {
     result.blurFillNormalOpacity = tintAmount;
     result.faceWhite = dark ? 1.125 : 1.03;
     result.faceBlack = dark ? 0.125 : 0.4;
-    result.faceSaturation = dark ? 1.3 : 1.2;
+    result.faceSaturation = dark ? 1.375 : 1.2;
     // Light: 20% white, from none when clear to 50% when tinted. Dark: transparent black, to 50% of a dark
     // gray when tinted.
     result.faceFillOpacity = dark ? tinting(0, 0, 0.5, tintAmount) : tinting(0, 0.2, 0.5, tintAmount);
@@ -136,7 +136,61 @@ ResolvedGlass resolveClear(ipr::Size size, double tintAmount) {
     result.lightingHeight = 8.0 / 15.0;
     result.lightingSpread = 5.0 * pi / 12.0;
     result.highlightSpread = highlightSpread(m);
+    result.highlightLuminance = 1.268;
+    result.highlightChroma = 1.33;
+    result.highlightBias = 0.2;
     return result;
+}
+
+// A color with its HSL lightness and saturation set, which may lie outside of the displayed range.
+ipr::Color toned(const ipr::Color &color, double lightness, double chroma) {
+    const auto [minimum, maximum] = std::minmax({color.red, color.green, color.blue});
+    const auto channel = [&](float value) {
+        return static_cast<float>(lightness + chroma * ((value - minimum) / (maximum - minimum) - 0.5));
+    };
+    return {channel(color.red), channel(color.green), channel(color.blue), 1};
+}
+
+// The two ends a tint takes along the luminance of its glass. Measured on iOS 27 with 32 tints over five
+// grays, within 3 of 255. Regular glass in dark mode has the tint at its darkest and lightens from there; any
+// other has it at its lightest and deepens.
+void applyTint(ResolvedGlass &glass, const ipr::Color &tint, bool lightens) {
+    glass.tintOpacity = tint.alpha;
+    const auto [minimum, maximum] = std::minmax({tint.red, tint.green, tint.blue});
+    if (minimum == maximum) {
+        const auto matrix = std::bit_cast<std::array<float, 20>>(
+            GlassMaterialProvider::ResolvedStyleProvider::resolveAdaptiveColor(
+                tint, UserInterfaceStyle::Light
+            )
+        );
+        const float shade = matrix[4];
+        const float light = matrix[0] + matrix[4];
+        glass.tintShade = {shade, shade, shade, 1};
+        glass.tintLight = {light, light, light, 1};
+        return;
+    }
+    const double lightness = (minimum + maximum) / 2;
+    const double chroma = maximum - minimum;
+    const double saturation = chroma / (1 - std::abs(2 * lightness - 1));
+    const auto extended = [](double from, double to, double at) {
+        return static_cast<float>(lerp(from, to, at));
+    };
+    if (lightens) {
+        constexpr double darkest = 0.15;
+        const double lighter = std::min(1.0, 1.14 * lightness);
+        glass.tintLight = toned(tint, lighter, 0.927 * saturation * (1 - std::abs(2 * lighter - 1)));
+        for (const auto channel : {&ipr::Color::red, &ipr::Color::green, &ipr::Color::blue}) {
+            glass.tintShade.*channel = extended(glass.tintLight.*channel, tint.*channel, 1 / (1 - darkest));
+        }
+        return;
+    }
+    constexpr double depth = 0.53;
+    const double lift = lightness > 0.5 ? std::pow(lightness / (1 - lightness), 1.175) : 1;
+    glass.tintLight = {tint.red, tint.green, tint.blue, 1};
+    glass.tintShade = toned(tint, depth * lightness, 1.265 * depth * chroma * lift);
+    for (const auto channel : {&ipr::Color::red, &ipr::Color::green, &ipr::Color::blue}) {
+        glass.tintShade.*channel = std::max(glass.tintShade.*channel, -0.176f * tint.*channel);
+    }
 }
 
 // Lifted lens glass recipe for slider (`!control`) and control (`control`) lenses.
@@ -268,6 +322,7 @@ ResolvedGlass::interpolated(const ResolvedGlass &from, const ResolvedGlass &to, 
           &ResolvedGlass::faceFillOpacity,
           &ResolvedGlass::faceOpacity,
           &ResolvedGlass::faceMaxLuminance,
+          &ResolvedGlass::tintOpacity,
           &ResolvedGlass::bleed,
           &ResolvedGlass::bleedBlurRadius,
           &ResolvedGlass::bleedOpacity,
@@ -289,6 +344,9 @@ ResolvedGlass::interpolated(const ResolvedGlass &from, const ResolvedGlass &to, 
           &ResolvedGlass::lightingOffset,
           &ResolvedGlass::lightingColorBias,
           &ResolvedGlass::highlightSpread,
+          &ResolvedGlass::highlightLuminance,
+          &ResolvedGlass::highlightChroma,
+          &ResolvedGlass::highlightBias,
           &ResolvedGlass::aberrationAmount,
           &ResolvedGlass::aberrationOffset,
           &ResolvedGlass::aberrationAngle,
@@ -307,6 +365,15 @@ ResolvedGlass::interpolated(const ResolvedGlass &from, const ResolvedGlass &to, 
         static_cast<float>(lerp(from.shadowColor.blue, to.shadowColor.blue, progress)),
         static_cast<float>(lerp(from.shadowColor.alpha, to.shadowColor.alpha, progress))
     };
+    // A glass without a tint takes the colors of the other end.
+    const auto &shaded = from.tintOpacity > 0 ? from : to;
+    const auto &tinted = to.tintOpacity > 0 ? to : from;
+    for (const auto end : {&ResolvedGlass::tintShade, &ResolvedGlass::tintLight}) {
+        for (const auto channel : {&ipr::Color::red, &ipr::Color::green, &ipr::Color::blue}) {
+            result.*end.*channel =
+                static_cast<float>(lerp(shaded.*end.*channel, tinted.*end.*channel, progress));
+        }
+    }
     // The fill's level interpolates premultiplied, so a transparent end adds no gray of its own.
     result.faceFillWhite =
         result.faceFillOpacity > 0
@@ -316,6 +383,7 @@ ResolvedGlass::interpolated(const ResolvedGlass &from, const ResolvedGlass &to, 
             : to.faceFillWhite;
     result.minimumBackdropMargin = std::max(from.minimumBackdropMargin, to.minimumBackdropMargin);
     result.bleedDarkenBlend = to.bleedDarkenBlend;
+    result.tintCoversRim = tinted.tintCoversRim;
     result.backdropScale = to.backdropScale;
     return result;
 }
@@ -338,13 +406,16 @@ ResolvedGlass GlassMaterialProvider::resolve(const GlassConfiguration &configura
         configuration.tintAmount ? *configuration.tintAmount : GlobalState::shared().glassTintAmount();
     switch (configuration.variant) {
         case GlassVariant::Regular:
-            return withPixelLengthLighting(
-                resolveRegular(configuration.size, dark, tintAmount), configuration.displayScale
-            );
-        case GlassVariant::Clear:
-            return withPixelLengthLighting(
-                resolveClear(configuration.size, tintAmount), configuration.displayScale
-            );
+        case GlassVariant::Clear: {
+            const bool regular = configuration.variant == GlassVariant::Regular;
+            auto result = regular ? resolveRegular(configuration.size, dark, tintAmount)
+                                  : resolveClear(configuration.size, tintAmount);
+            if (configuration.controlTint) {
+                applyTint(result, *configuration.controlTint, regular && dark);
+                result.tintCoversRim = !dark;
+            }
+            return withPixelLengthLighting(result, configuration.displayScale);
+        }
         case GlassVariant::Slider:
             return resolveLens(
                 configuration.size, false, dark, configuration.controlTint, configuration.displayScale

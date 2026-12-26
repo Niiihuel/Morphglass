@@ -23,24 +23,29 @@ class PlatterContainerView final : public View {
     // A platter that appears or disappears on its own: its whole group, glass included, springs its
     // opacity. An SDF element has no opacity of its own (IPR counts an element only at opacity zero or not
     // at all), so such a platter is drawn as a glass of its own at its opacity instead of as an element of
-    // the union, and the material resolves for its laid-out size.
-    struct FadingPlatter {
+    // the union, and the material resolves for its laid-out size. So is a platter with a tint, whose glass
+    // has the tint in proportion to `tintAmount`.
+    struct SeparatePlatter {
         glass::GlassShape shape;
         double opacity = 1;
         ipr::Size materialSize;
+        Color tint;
+        double tintAmount = 0;
     };
 
     // The elements, in the container's coordinates, and the size the glass material resolves for;
-    // then the platters that fade on their own.
+    // then the platters with a glass of their own.
     void setPlatterShapes(
-        std::vector<glass::GlassShape> shapes, ipr::Size materialSize, std::vector<FadingPlatter> fading = {}
+        std::vector<glass::GlassShape> shapes,
+        ipr::Size materialSize,
+        std::vector<SeparatePlatter> separate = {}
     );
 
     const std::vector<glass::GlassShape> &platterShapes() const;
 
-    // The fading platters' glasses, in the order given to setPlatterShapes.
-    const std::vector<std::shared_ptr<glass::GlassGroupView>> &fadingGlasses() const {
-        return fadingGlasses_;
+    // The separate platters' glasses, in the order given to setPlatterShapes.
+    const std::vector<std::shared_ptr<glass::GlassGroupView>> &separateGlasses() const {
+        return separateGlasses_;
     }
 
     const glass::ResolvedGlass &resolvedGlass() const;
@@ -54,17 +59,19 @@ class PlatterContainerView final : public View {
     private:
     void resolveGlass();
 
-    // Resolves the union's glass and the fading platters' again for a new appearance or tint amount.
+    // Resolves the union's glass and the separate platters' again for a new appearance or tint amount.
     void refreshGlassMaterials();
 
     std::shared_ptr<glass::GlassGroupView> makeGlass() const;
 
-    glass::ResolvedGlass resolvedGlassFor(ipr::Size size) const;
+    glass::ResolvedGlass resolvedGlassFor(ipr::Size size, const std::optional<ipr::Color> &tint = {}) const;
+
+    glass::ResolvedGlass resolvedGlassFor(const SeparatePlatter &platter) const;
 
     std::shared_ptr<glass::GlassGroupView> glass_;
     ipr::Size materialSize_;
-    std::vector<std::shared_ptr<glass::GlassGroupView>> fadingGlasses_;
-    std::vector<ipr::Size> fadingMaterialSizes_;
+    std::vector<std::shared_ptr<glass::GlassGroupView>> separateGlasses_;
+    std::vector<SeparatePlatter> separatePlatters_;
     Subscription glassTintSubscription_;
 };
 } // namespace uiui::detail::navigationBar

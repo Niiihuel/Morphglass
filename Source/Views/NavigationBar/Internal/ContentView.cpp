@@ -160,25 +160,6 @@ class ButtonGroupView final : public View {
 // and Gaussian blur during bar transitions.
 class ItemAppearanceView final : public View {
     public:
-    // Under the item, to the edge of its glass.
-    void setFill(const std::optional<Color> &color) {
-        if (color && !fill_) {
-            fill_ = std::make_shared<View>();
-            fill_->setUserInteractionEnabled(false);
-            fill_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
-            insertSubview(fill_, 0);
-        } else if (!color && fill_) {
-            fill_->removeFromSuperview();
-            fill_.reset();
-        }
-        if (color) {
-            const auto size = bounds().size;
-            fill_->setBackgroundColor(*color);
-            fill_->setFrame({0, 0, size.width, size.height});
-            fill_->layer()->setCornerRadius(std::min(size.width, size.height) / 2);
-        }
-    }
-
     void setBlurRadius(double radius) {
         if (radius > 0.001) {
             if (!blur_) {
@@ -209,7 +190,6 @@ class ItemAppearanceView final : public View {
     }
 
     private:
-    std::shared_ptr<View> fill_;
     std::shared_ptr<ipr::BlurFilter> blur_;
 };
 } // namespace
@@ -528,8 +508,11 @@ std::shared_ptr<View> NavigationBarContentView::itemView(const std::shared_ptr<B
                 result->removeFromSuperview();
             }
             button = std::make_shared<detail::navigationBar::ItemButton>();
-            button->setTitleFontWeight(FontWeight::Medium);
             result = button;
+        }
+        const auto weight = item->isProminent() ? FontWeight::Semibold : FontWeight::Medium;
+        if (button->titleFontWeight() != weight) {
+            button->setTitleFontWeight(weight);
         }
         if (const double size = barButtonTitleFontSize(); button->titleFontSize() != size) {
             button->setTitleFontSize(size);
@@ -586,6 +569,7 @@ std::shared_ptr<View> NavigationBarContentView::itemView(const std::shared_ptr<B
 
 void NavigationBarContentView::layoutSubviews() {
     platterFrames_.clear();
+    platterTints_.clear();
     platterContents_.clear();
     const auto previousLayouts = std::move(itemLayouts_);
     itemLayouts_.clear();
@@ -772,51 +756,50 @@ void NavigationBarContentView::layoutSubviews() {
     };
     // Lays a bar's sections out from `edge`, along the layout direction for the leading bar and
     // against it for the trailing bar, and returns the bar's far edge.
-    const auto layoutBar = [&](const std::vector<BarSection> &sections,
-                               bool atLeading,
-                               double edge,
-                               unsigned key) {
-        double cursor = edge;
-        for (size_t sectionIndex = 0; sectionIndex < sections.size(); ++sectionIndex) {
-            const auto &section = sections[sectionIndex];
-            if (sectionIndex > 0) {
-                cursor += atLeading ? sectionGap : -sectionGap;
-            }
-            const bool glass = hasBackground(section);
-            const double padding = glass ? itemPadding : 0;
-            const double start = cursor;
-            for (size_t index = 0; index < section.size(); ++index) {
-                if (index > 0) {
-                    cursor += atLeading ? itemGap : -itemGap;
+    const auto layoutBar =
+        [&](const std::vector<BarSection> &sections, bool atLeading, double edge, unsigned key) {
+            double cursor = edge;
+            for (size_t sectionIndex = 0; sectionIndex < sections.size(); ++sectionIndex) {
+                const auto &section = sections[sectionIndex];
+                if (sectionIndex > 0) {
+                    cursor += atLeading ? sectionGap : -sectionGap;
                 }
-                cursor += atLeading ? padding : -padding;
-                auto view = itemView(section[index]);
-                const double width = itemWidth(section[index]);
-                const auto identity = detail::navigationBar::barButtonItemTransitionIdentity(*section[index]);
-                const auto position = key < 200
-                                          ? detail::navigationBar::NavigationButtonBarPosition::Leading
-                                          : detail::navigationBar::NavigationButtonBarPosition::Trailing;
-                if (atLeading) {
-                    place(view, cursor, width, key, padding, identity, position);
-                    cursor += width + padding;
-                } else {
-                    cursor -= width;
-                    place(view, cursor, width, key, padding, identity, position);
-                    cursor -= padding;
+                const bool glass = hasBackground(section);
+                const double padding = glass ? itemPadding : 0;
+                const double start = cursor;
+                for (size_t index = 0; index < section.size(); ++index) {
+                    if (index > 0) {
+                        cursor += atLeading ? itemGap : -itemGap;
+                    }
+                    cursor += atLeading ? padding : -padding;
+                    auto view = itemView(section[index]);
+                    const double width = itemWidth(section[index]);
+                    const auto identity =
+                        detail::navigationBar::barButtonItemTransitionIdentity(*section[index]);
+                    const auto position = key < 200
+                                              ? detail::navigationBar::NavigationButtonBarPosition::Leading
+                                              : detail::navigationBar::NavigationButtonBarPosition::Trailing;
+                    if (atLeading) {
+                        place(view, cursor, width, key, padding, identity, position);
+                        cursor += width + padding;
+                    } else {
+                        cursor -= width;
+                        place(view, cursor, width, key, padding, identity, position);
+                        cursor -= padding;
+                    }
                 }
-                // The glass has no color of its own, so its content carries it.
-                std::static_pointer_cast<ItemAppearanceView>(appearanceViews_[view.get()])
-                    ->setFill(section[index]->isProminent() ? std::optional(bar->tintColor()) : std::nullopt);
+                const double x = atLeading ? start : cursor;
+                const double width = atLeading ? cursor - start : start - cursor;
+                if (glass && width > 0) {
+                    platterFrames_[key] = {rtl ? size.width - x - width : x, rowY, width, platterHeight};
+                    if (std::ranges::any_of(section, &BarButtonItem::isProminent)) {
+                        platterTints_.insert_or_assign(key, bar->tintColor());
+                    }
+                }
+                ++key;
             }
-            const double x = atLeading ? start : cursor;
-            const double width = atLeading ? cursor - start : start - cursor;
-            if (glass && width > 0) {
-                platterFrames_[key] = {rtl ? size.width - x - width : x, rowY, width, platterHeight};
-            }
-            ++key;
-        }
-        return cursor;
-    };
+            return cursor;
+        };
     // The container's button takes its end of the row, and the item has the rest.
     if (bar->containerItem_) {
         const std::vector<BarSection> section{{bar->containerItem_}};
