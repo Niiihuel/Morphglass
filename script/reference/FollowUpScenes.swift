@@ -176,6 +176,34 @@ extension Driver {
         await snap("weights")
     }
 
+    // The side that a popover takes when it may take any, wherever its source is.
+    func sides() async {
+        let page = await page()
+        let size = page.view.bounds.size
+        for (shape, content) in [("wide", CGSize(width: 220, height: 160)), ("tall", CGSize(width: 200, height: 420))] {
+            for row in 0..<5 {
+                for column in 0..<3 {
+                    let button = UIButton(configuration: .gray(), primaryAction: UIAction(title: "Show") { _ in })
+                    button.frame = CGRect(
+                        x: 10 + (size.width - 80) * CGFloat(column) / 2, y: 70 + (size.height - 180) * CGFloat(row) / 4, width: 60, height: 36
+                    )
+                    page.view.addSubview(button)
+                    let popover = UIViewController()
+                    popover.preferredContentSize = content
+                    popover.modalPresentationStyle = .popover
+                    popover.popoverPresentationController?.sourceView = button
+                    popover.popoverPresentationController?.delegate = self
+                    page.present(popover, animated: false)
+                    await pause(0.3)
+                    await snap("side-\(shape)-\(row)-\(column)")
+                    popover.dismiss(animated: false)
+                    await pause(0.2)
+                    button.removeFromSuperview()
+                }
+            }
+        }
+    }
+
     // An iPad's: the bar at the top under a finger, its search, and the sidebar with a group.
     func tabsidebar() async {
         func make(_ title: String, _ symbol: String) -> UITab {
