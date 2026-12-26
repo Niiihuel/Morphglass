@@ -127,7 +127,7 @@ void choosesComponents() {
     const auto sliders = find<SlidersView>(stage.picker->view());
     require(sliders != nullptr, "The third mode shows the components");
     const auto red = find<ColorSlider>(sliders);
-    stage.tap({stage.at(red, 0, 0.5).x + 375 - 32 - 76 - 16 - 18, stage.at(red, 0, 0.25).y});
+    stage.tap({stage.at(red, 0, 0.5).x + 375 - 32 - 76 - 16 - 17, stage.at(red, 0, 0.25).y});
     require(hexOf(stage.picker->selectedColor().components()) == "FF0000", "The end of the first is red");
 }
 
@@ -152,6 +152,32 @@ void opensFromAWell() {
     scene.tap({center.x - grid->bounds().size.width / 2 + 5, center.y - grid->bounds().size.height / 2 + 5});
     require(changes > 0 && hexOf(well->selectedColor()->components()) == "FEFFFE", "Which changes it");
 }
+
+// On a phone the well's picker is a sheet that ends with its last row, and a whole one on its own.
+void fitsItsSheet() {
+    ComponentScene scene({402, 874});
+    TraitCollection traits;
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    scene.scene->setTraitCollection(traits);
+    scene.scene->setSafeAreaInsets({62, 0, 34, 0});
+    auto well = std::make_shared<ColorWell>();
+    scene.root->view()->addSubview(well);
+    well->setFrame({16, 100, 28, 28});
+    scene.advance(0.1);
+    scene.tap({30, 114});
+    scene.advance(1.5);
+    const auto top = [&] {
+        const auto view = scene.root->presentedViewController()->view();
+        return view->convertPointToView({0, 0}, scene.window)->y;
+    };
+    require(near(top(), 267, 1.5), "It is as tall as the picker");
+    scene.root->dismiss(false);
+    scene.advance(0.5);
+    scene.root->present(std::make_shared<ColorPickerViewController>(), false);
+    scene.advance(1);
+    require(near(top(), 62, 1), "Alone it takes the screen");
+}
 } // namespace
 
 int main() {
@@ -162,6 +188,7 @@ int main() {
         choosesTheOpacity();
         choosesComponents();
         opensFromAWell();
+        fitsItsSheet();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

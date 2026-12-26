@@ -55,6 +55,10 @@ class RingView final : public View {
         return ring;
     }
 
+    void hideShadow() {
+        layer()->setShadowOpacity(0);
+    }
+
     static std::shared_ptr<RingView> circle(double diameter) {
         auto ring = create(diameter / 2);
         ring->setBounds({0, 0, diameter, diameter});
@@ -81,7 +85,11 @@ class RingView final : public View {
 
 std::shared_ptr<TextField> makeField() {
     auto field = std::make_shared<TextField>();
-    field->setBorderStyle(TextFieldBorderStyle::RoundedRect);
+    field->setBorderStyle(TextFieldBorderStyle::None);
+    field->setBackgroundColor(Color::secondarySystemGroupedBackground());
+    field->layer()->setCornerRadius(8);
+    field->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    field->setFont(Font::systemFont(17, FontWeight::Medium));
     field->setTextAlignment(TextAlignment::Center);
     return field;
 }
@@ -160,14 +168,13 @@ void GradientView::layoutSubviews() {
 
 CheckerboardView::CheckerboardView() : squares_(std::make_shared<ipr::ShapeLayer>()) {
     setUserInteractionEnabled(false);
-    layer()->setBackgroundColor(white);
-    squares_->setFillColor({0.8f, 0.8f, 0.8f, 1});
+    squares_->setFillColor({0.85f, 0.85f, 0.85f, 1});
     layer()->addSublayer(squares_);
 }
 
 void CheckerboardView::layoutSubviews() {
     View::layoutSubviews();
-    constexpr double side = 6;
+    constexpr double side = 12;
     const auto size = bounds().size;
     ipr::Path path;
     for (double y = 0; y < size.height; y += side) {
@@ -428,7 +435,8 @@ std::shared_ptr<ColorArea> makeColorSpectrum() {
 
 namespace {
 constexpr double sliderHeight = 36;
-constexpr double thumbInset = 2;
+constexpr double trackHeight = 34;
+constexpr double thumbSide = 35;
 constexpr double fieldWidth = 76;
 constexpr double fieldGap = 16;
 } // namespace
@@ -440,14 +448,16 @@ std::shared_ptr<ColorSlider> ColorSlider::create(double scale, std::string suffi
     slider->track_ = checkerboard ? std::static_pointer_cast<View>(std::make_shared<CheckerboardView>())
                                   : std::make_shared<View>();
     slider->track_->setUserInteractionEnabled(false);
-    slider->track_->layer()->setCornerRadius(sliderHeight / 2);
+    slider->track_->layer()->setCornerRadius(trackHeight / 2);
     slider->track_->setClipsToBounds(true);
     slider->addSubview(slider->track_);
     slider->gradient_ = std::make_shared<GradientView>();
     slider->gradient_->gradient()->setStartPoint({0, 0.5});
     slider->gradient_->gradient()->setEndPoint({1, 0.5});
     slider->track_->addSubview(slider->gradient_);
-    slider->thumb_ = RingView::circle(sliderHeight - thumbInset * 2);
+    const auto thumb = RingView::circle(thumbSide);
+    thumb->hideShadow();
+    slider->thumb_ = thumb;
     slider->addSubview(slider->thumb_);
     slider->field_ = makeField();
     slider->field_->addAction(
@@ -495,15 +505,15 @@ void ColorSlider::layoutSubviews() {
     Control::layoutSubviews();
     const auto size = bounds().size;
     const double width = std::max(0.0, size.width - fieldWidth - fieldGap);
-    track_->setFrame({0, 0, width, sliderHeight});
-    gradient_->setFrame({0, 0, width, sliderHeight});
-    thumb_->setCenter({sliderHeight / 2 + value_ * (width - sliderHeight), sliderHeight / 2});
+    track_->setFrame({0, (sliderHeight - trackHeight) / 2, width, trackHeight});
+    gradient_->setFrame({0, 0, width, trackHeight});
+    thumb_->setCenter({trackHeight / 2 + value_ * (width - trackHeight), sliderHeight / 2});
     field_->setFrame({size.width - fieldWidth, 0, fieldWidth, sliderHeight});
 }
 
 void ColorSlider::choose(ipr::Point point) {
-    if (const double travel = track_->bounds().size.width - sliderHeight; travel > 0) {
-        setValue((point.x - sliderHeight / 2) / travel);
+    if (const double travel = track_->bounds().size.width - trackHeight; travel > 0) {
+        setValue((point.x - trackHeight / 2) / travel);
     }
 }
 
@@ -609,12 +619,13 @@ void SlidersView::layoutSubviews() {
 
 namespace {
 constexpr double circleSide = 30;
-constexpr size_t circleColumns = 5;
+constexpr double circleStep = 48;
+constexpr size_t circleColumns = 6;
 
 // shortcut: kept while the app runs, store them when the kit has preferences.
 std::vector<ipr::Color> &keptColors() {
     static std::vector<ipr::Color> colors{
-        {0, 0, 0, 1}, fromHex(0x0088FF), fromHex(0x34C759), fromHex(0xFFCC00), fromHex(0xFF383C)
+        {0, 0, 0, 1}, fromHex(0x0061FE), fromHex(0x34C759), fromHex(0xFFCC00), fromHex(0xFF3B30)
     };
     return colors;
 }
@@ -667,7 +678,11 @@ std::shared_ptr<SwatchView> SwatchView::create() {
     view->add_ = std::make_shared<Button>(ButtonType::System);
     ButtonConfiguration add;
     add.style = ButtonConfiguration::Style::Gray;
-    add.image = Image::systemNamed("plus", ImageSymbolConfiguration::withPointSize(15));
+    // The same gray in the dark, as the squares behind the colors.
+    add.backgroundColor = Color(0.85, 0.85, 0.85);
+    add.foregroundColor = Color(0.29, 0.29, 0.29);
+    add.image =
+        Image::systemNamed("plus", ImageSymbolConfiguration::withPointSize(13, ImageSymbolWeight::Black));
     add.contentInsets = {0, 0, 0, 0};
     add.cornerRadius = circleSide / 2;
     view->add_->setConfiguration(add);
@@ -726,8 +741,8 @@ void SwatchView::layoutSubviews() {
     const double side = size.height;
     shown_->setFrame({0, 0, side, side});
     fill_->setFrame({0, 0, side, side});
-    const double left = side + 24;
-    const double step = (size.width - left - circleSide) / (circleColumns - 1);
+    const double left = side + 19;
+    const double step = std::min(circleStep, (size.width - left - circleSide) / (circleColumns - 1));
     const auto place = [&](size_t index) {
         return ipr::Rect{
             left + step * static_cast<double>(index % circleColumns),

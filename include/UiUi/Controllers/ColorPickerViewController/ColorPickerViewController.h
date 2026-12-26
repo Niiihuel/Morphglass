@@ -63,6 +63,9 @@ class ColorPickerViewController : public ViewController {
     void setSupportsAlpha(bool supports);
 
     protected:
+    // Presented as a popover, the sheet is as tall as the picker.
+    void prepareSheet(SheetPresentationController &sheet) override;
+
     void viewDidLoad() override;
 
     void viewDidLayoutSubviews() override;

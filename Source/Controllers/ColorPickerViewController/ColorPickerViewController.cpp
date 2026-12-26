@@ -5,6 +5,8 @@
 
 #include "UiUi/Controllers/ColorPickerViewController/ColorPickerViewController.h"
 #include "Source/Controllers/ColorPickerViewController/Internal/ColorViews.h"
+#include "UiUi/Application/Window.h"
+#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
 #include "UiUi/Images/Image.h"
 #include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/Label/Label.h"
@@ -17,18 +19,22 @@ using namespace detail::colorPicker;
 
 namespace {
 constexpr double margin = 16;
-constexpr double headerHeight = 60;
-constexpr double closeSide = 30;
+constexpr double headerHeight = 55;
+constexpr double closeSide = 44;
+// From the middle of the cross to the margin.
+constexpr double crossInset = 11;
 constexpr double modesHeight = 32;
-constexpr double gap = 16;
+constexpr double gap = 15;
+constexpr double opacityGap = 17;
 constexpr double opacityHeight = 22 + 36;
-constexpr double swatchHeight = 76;
+constexpr double lineGap = 22;
+constexpr double swatchHeight = 78;
 constexpr double defaultWidth = 375;
 
 double heightForWidth(double width, bool opacity) {
     const double area = (width - margin * 2) / 12 * 10;
-    return headerHeight + modesHeight + gap + area + gap + (opacity ? opacityHeight + gap : 0) + 1 + gap +
-           swatchHeight + margin;
+    return headerHeight + modesHeight + gap + area + (opacity ? opacityGap + opacityHeight : 0) +
+           lineGap * 2 + 1 + swatchHeight + margin;
 }
 } // namespace
 
@@ -57,10 +63,39 @@ void ColorPickerViewController::setSelectedColor(Color color) {
     }
 }
 
+void ColorPickerViewController::prepareSheet(SheetPresentationController &sheet) {
+    using Detent = SheetPresentationController::Detent;
+    // From what opens it, a sheet no taller than it needs; on its own, a whole one.
+    if (modalPresentationStyle() != PresentationStyle::Popover) {
+        return;
+    }
+    const auto weak = std::weak_ptr(std::static_pointer_cast<ColorPickerViewController>(shared_from_this()));
+    sheet.setDetents({Detent::custom(
+        "colors",
+        [weak](const SheetPresentationController::DetentResolutionContext &) -> std::optional<double> {
+            const auto self = weak.lock();
+            if (!self || !self->view()) {
+                return std::nullopt;
+            }
+            const auto window = self->view()->window();
+            const double width = self->view()->bounds().size.width;
+            // It ends at the edge of the sheet, over the safe area that is added to a detent.
+            return heightForWidth(
+                       width > 0 || !window ? width : window->bounds().size.width, self->supportsAlpha()
+                   ) -
+                   (window ? window->safeAreaInsets().bottom : 0);
+        }
+    )});
+}
+
 void ColorPickerViewController::viewDidLoad() {
     ViewController::viewDidLoad();
     const auto weak = std::weak_ptr(std::static_pointer_cast<ColorPickerViewController>(shared_from_this()));
+    if (modalPresentationStyle() != PresentationStyle::Popover) {
+        view()->setBackgroundColor(Color::systemGroupedBackground());
+    }
     scroll_ = std::make_shared<ScrollView>();
+    scroll_->setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
     view()->addSubview(scroll_);
 
     auto title = std::make_shared<Label>();
@@ -72,12 +107,9 @@ void ColorPickerViewController::viewDidLoad() {
 
     auto close = std::make_shared<Button>(ButtonType::System);
     ButtonConfiguration cross;
-    cross.style = ButtonConfiguration::Style::Gray;
-    cross.image =
-        Image::systemNamed("xmark", ImageSymbolConfiguration::withPointSize(13, ImageSymbolWeight::Semibold));
-    cross.foregroundColor = Color::secondaryLabel();
+    cross.image = Image::systemNamed("xmark", ImageSymbolConfiguration::withPointSize(17));
+    cross.foregroundColor = Color::label();
     cross.contentInsets = {0, 0, 0, 0};
-    cross.cornerRadius = closeSide / 2;
     close->setConfiguration(cross);
     close->addAction(
         [weak](const std::shared_ptr<Control> &) {
@@ -209,7 +241,9 @@ void ColorPickerViewController::viewDidLayoutSubviews() {
     const double width = std::min(size.width, 500.0) - margin * 2;
     const double left = (size.width - width) / 2;
     title_->setFrame({left, 0, width, headerHeight});
-    close_->setFrame({left + width - closeSide, (headerHeight - closeSide) / 2, closeSide, closeSide});
+    close_->setFrame(
+        {left + width - crossInset - closeSide / 2, (headerHeight - closeSide) / 2, closeSide, closeSide}
+    );
     double y = headerHeight;
     modes_->setFrame({left, y, width, modesHeight});
     y += modesHeight + gap;
@@ -217,16 +251,18 @@ void ColorPickerViewController::viewDidLayoutSubviews() {
     grid_->setFrame(area);
     spectrum_->setFrame(area);
     sliders_->setFrame(area);
-    y += area.size.height + gap;
+    y += area.size.height;
     opacityTitle_->setHidden(!supportsAlpha_);
     opacity_->setHidden(!supportsAlpha_);
     if (supportsAlpha_) {
+        y += opacityGap;
         opacityTitle_->setFrame({left, y, width, 18});
         opacity_->setFrame({left, y + 22, width, 36});
-        y += opacityHeight + gap;
+        y += opacityHeight;
     }
+    y += lineGap;
     line_->setFrame({left, y, width, 1 / std::max(1.0, traitCollection().displayScale)});
-    y += 1 + gap;
+    y += 1 + lineGap;
     swatches_->setFrame({left, y, width, swatchHeight});
     scroll_->setContentSize({size.width, y + swatchHeight + margin});
 }
