@@ -5,6 +5,7 @@
 
 #include "UiUi/Controllers/AlertController/AlertController.h"
 #include "Source/Application/Internal/GlobalState.h"
+#include "Source/Colors/Internal/MaterialFill.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "UiUi/Animation/Spring.h"
@@ -84,13 +85,6 @@ struct Metrics {
 Font macFont(FontWeight weight, const TraitCollection &traits) {
     const double body = Font::preferredFont(FontTextStyle::Body, traits).pointSize();
     return Font::systemFont(std::round(body * 13 / 17), weight);
-}
-
-// Fills a view, which on glass takes light from what is behind it, or gives it.
-void fill(View &view, const Color &color) {
-    const auto material = color.resolvedMaterial(view.traitCollection());
-    view.setContentEffects(material ? std::vector{*material} : std::vector<VibrancyEffect>{});
-    view.setBackgroundColor(material ? Color::black() : color);
 }
 
 // Of the line between two fields, which is stronger than other separators.
@@ -178,7 +172,7 @@ class AlertActionView final : public View {
             fill_->setContentEffects({});
             fill_->setBackgroundColor(tintColor());
         } else {
-            fill(*fill_, Color::tertiarySystemFill());
+            detail::fillWithMaterial(*fill_, Color::tertiarySystemFill());
         }
     }
 
@@ -334,7 +328,7 @@ class AlertView final : public View {
         }
         separators_.clear();
         fieldFill_->setHidden(metrics.mac);
-        fill(*fieldFill_, Color::tertiarySystemFill());
+        detail::fillWithMaterial(*fieldFill_, Color::tertiarySystemFill());
         for (const auto &field : controller->textFields()) {
             if (field->superview() != fieldGroup_) {
                 fieldGroup_->addSubview(field);

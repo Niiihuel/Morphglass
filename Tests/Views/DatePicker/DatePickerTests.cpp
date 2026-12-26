@@ -4,6 +4,7 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
+#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "UiUi/Views/DatePicker/DatePicker.h"
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/PickerView/PickerView.h"
@@ -187,6 +188,42 @@ void opensInAPopover() {
     stage.advance(1);
     require(!stage.root->presentedViewController(), "A tap outside closes it");
 }
+
+// Away from a Mac a panel without an arrow ends a little before the middle of what opened it.
+void opensAPanel() {
+    ComponentScene scene({402, 874});
+    TraitCollection traits = scene.window->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    scene.scene->setTraitCollection(traits);
+    const auto panel = [&](DatePickerMode mode, ipr::Rect frame) {
+        const auto picker = std::make_shared<DatePicker>();
+        picker->setMode(mode);
+        picker->setPreferredStyle(DatePickerStyle::Compact);
+        picker->setDate(christmas);
+        picker->setFrame(frame);
+        scene.root->view()->addSubview(picker);
+        scene.advance();
+        const auto pill = picker->subviews()[0]->subviews()[0];
+        scene.tap(scene.centerOf(pill));
+        scene.advance(1);
+        const auto opened = scene.root->presentedViewController();
+        require(opened != nullptr, "A tap opens it");
+        const auto result = opened->popoverPresentationController()->frameOfPresentedViewInContainerView();
+        scene.tap({390, 440});
+        scene.advance(1);
+        require(!scene.root->presentedViewController(), "A tap outside closes it");
+        picker->removeFromSuperview();
+        return result;
+    };
+    const auto below = panel(DatePickerMode::Date, {16, 120, 130, 34});
+    require(below.size == ipr::Size{320, 332}, "The calendar's");
+    require(near(below.origin.x, 16) && near(below.origin.y, 143), "Below, and inside the margins");
+    const auto above = panel(DatePickerMode::Time, {296, 780, 90, 36});
+    require(above.size == ipr::Size{232, 204}, "The wheels'");
+    require(near(above.origin.y + above.size.height, 792), "Above, where there is more room");
+    require(above.origin.x > 16 && above.origin.x + above.size.width < 386, "Beside the middle");
+}
 } // namespace
 
 int main() {
@@ -199,6 +236,7 @@ int main() {
         showsACalendar();
         showsTheTimeBelowACalendar();
         opensInAPopover();
+        opensAPanel();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

@@ -27,6 +27,10 @@ class DayView;
 class MonthView;
 } // namespace detail::calendar
 
+namespace detail::datePicker {
+class Element;
+} // namespace detail::datePicker
+
 enum class CalendarSelectionMode { None, SingleDay, MultipleDays };
 
 enum class CalendarDecorationSize { Small, Medium, Large };
@@ -172,6 +176,7 @@ class CalendarView : public View,
 
     private:
     friend class detail::calendar::MonthView;
+    friend class detail::datePicker::Element;
 
     void ensureSubviews();
 
@@ -227,5 +232,7 @@ class CalendarView : public View,
     std::chrono::year_month titled_;
     bool showsMonthPicker_ = false;
     bool placing_ = false;
+    // With the margins of a compact date picker's panel.
+    bool inPanel_ = false;
 };
 } // namespace uiui

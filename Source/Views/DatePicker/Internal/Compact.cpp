@@ -69,18 +69,34 @@ class Pill final : public Control {
     std::shared_ptr<Label> label_ = std::make_shared<Label>();
 };
 
-// The picker inside the popover.
+// Measured from UIKit in iOS 27.
+constexpr ipr::Size calendarPanel{320, 332};
+constexpr ipr::Size wheelsPanel{232, 204};
+constexpr ipr::Size wheelsMargin{7, 16};
+// A month's name and its year are wider than a time.
+constexpr double monthPanelWidth = 264;
+
+// The picker inside the popover, which on a Mac has an arrow.
 class PopoverController final : public ViewController {
     public:
     std::shared_ptr<DatePicker> picker = std::make_shared<DatePicker>();
     std::function<void()> closed;
 
-    void fit() {
+    void fit(bool panel) {
         const bool calendar = picker->style() == DatePickerStyle::Inline;
-        margin_ = calendar ? 16 : 0;
+        if (panel) {
+            margin_ = calendar ? ipr::Size{} : wheelsMargin;
+            auto size = calendar ? calendarPanel : wheelsPanel;
+            if (picker->mode() == DatePickerMode::YearAndMonth) {
+                size.width = monthPanelWidth;
+            }
+            setPreferredContentSize(size);
+            return;
+        }
+        margin_ = {calendar ? 16.0 : 0.0, 0};
         const double width = calendar ? 320 : 200;
         const auto size = picker->sizeThatFits({width, 0});
-        setPreferredContentSize({width + 2 * margin_, size.height});
+        setPreferredContentSize({width + 2 * margin_.width, size.height});
     }
 
     protected:
@@ -91,7 +107,12 @@ class PopoverController final : public ViewController {
 
     void viewDidLayoutSubviews() override {
         const auto size = view()->bounds().size;
-        picker->setFrame({margin_, 0, std::max(0.0, size.width - 2 * margin_), size.height});
+        picker->setFrame(
+            {margin_.width,
+             margin_.height,
+             std::max(0.0, size.width - 2 * margin_.width),
+             std::max(0.0, size.height - 2 * margin_.height)}
+        );
     }
 
     void viewWillDisappear(bool animated) override {
@@ -102,7 +123,7 @@ class PopoverController final : public ViewController {
     }
 
     private:
-    double margin_ = 0;
+    ipr::Size margin_;
 };
 
 class Compact final : public Element {
@@ -237,12 +258,19 @@ class Compact final : public Element {
                 shown->setSelected(false);
             }
         };
-        controller->fit();
+        const bool panel = traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac;
+        if (panel) {
+            setInPanel(*inner);
+        }
+        controller->fit(panel);
         controller->setModalPresentationStyle(PresentationStyle::Popover);
         const auto popover = controller->popoverPresentationController();
         popover->setSourceView(pill);
         popover->setPermittedArrowDirections(PopoverArrowDirection::Up | PopoverArrowDirection::Down);
         popover->setAdaptsToSheet(false);
+        if (panel) {
+            popover::openAsPanel(*popover);
+        }
         opened_ = controller;
         pill->setSelected(true);
         presenter->present(controller);

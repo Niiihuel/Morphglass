@@ -123,6 +123,7 @@ class DatePicker : public Control {
     int minuteInterval_ = 1;
     std::chrono::minutes countDown_{1};
     CalendarLocale locale_;
+    bool inPanel_ = false;
     std::shared_ptr<detail::datePicker::Element> element_;
 };
 } // namespace uiui

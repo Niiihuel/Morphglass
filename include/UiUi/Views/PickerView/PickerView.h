@@ -99,7 +99,11 @@ class PickerView : public View {
     protected:
     void layoutSubviews() override;
 
+    void traitCollectionDidChange(const TraitCollection &previous) override;
+
     private:
+    void fillBand();
+
     double defaultColumnWidth() const;
 
     double rowHeight() const;

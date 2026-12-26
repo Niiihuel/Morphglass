@@ -28,6 +28,10 @@ class Inline final : public Element, public CalendarViewDelegate {
         const auto owner = picker();
         if (owner->mode() != DatePickerMode::Time) {
             calendar_ = std::make_shared<CalendarView>();
+            if (isInPanel(*owner)) {
+                setInPanel(*calendar_);
+                overhang_ = 0;
+            }
             calendar_->setLocale(owner->locale());
             const auto day = [](std::optional<local_seconds> date) {
                 return date ? std::optional(year_month_day(floor<days>(*date))) : std::nullopt;
@@ -68,7 +72,7 @@ class Inline final : public Element, public CalendarViewDelegate {
             return {std::max(size.width, time_->sizeThatFits(size).width + 2 * margin), timeHeight};
         }
         auto result = calendar_->sizeThatFits(size);
-        result.height += (time_ ? timeRow : 0) - calendarOverhang;
+        result.height += (time_ ? timeRow : 0) - overhang_;
         return result;
     }
 
@@ -88,7 +92,7 @@ class Inline final : public Element, public CalendarViewDelegate {
     void layoutSubviews() override {
         const auto size = bounds().size;
         if (calendar_) {
-            calendar_->setFrame({0, 0, size.width, size.height + calendarOverhang - (time_ ? timeRow : 0)});
+            calendar_->setFrame({0, 0, size.width, size.height + overhang_ - (time_ ? timeRow : 0)});
         }
         if (!time_) {
             return;
@@ -106,6 +110,7 @@ class Inline final : public Element, public CalendarViewDelegate {
     std::shared_ptr<CalendarView> calendar_;
     std::shared_ptr<Label> title_;
     std::shared_ptr<Element> time_;
+    double overhang_ = calendarOverhang;
 };
 } // namespace
 

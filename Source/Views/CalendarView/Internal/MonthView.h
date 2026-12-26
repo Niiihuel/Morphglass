@@ -13,6 +13,8 @@ constexpr int columns = 7;
 constexpr int rows = 6;
 // Months of fewer weeks have days as tall as those of this many.
 constexpr int leastRows = 5;
+// Beside the days in a panel.
+constexpr double panelMargin = 31.0 / 3;
 
 // A day's number in the circle of the selection, with its decoration below.
 class DayView final : public Control {

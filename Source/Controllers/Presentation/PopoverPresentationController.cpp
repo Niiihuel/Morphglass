@@ -37,18 +37,35 @@ constexpr double resizeDuration = 0.4;
 constexpr double resizeBounce = 0.15;
 constexpr ipr::Size defaultSize{320, 480};
 using detail::popover::arrowLength;
-// Measured from UIKit in iOS 26.2: the popover grows out of the source's edge from almost nothing, and from
-// the same length whatever its own, while it appears.
-constexpr double closedScale = 0.01;
-constexpr double closedLength = 100;
-constexpr double openingDuration = 0.4937;
-constexpr double closingDuration = 0.51566;
 
-const Spring &transitionSpring(bool presenting) {
-    static const Spring opening = Spring::fromPhysical(331.901, 29.149);
-    static const Spring closing = Spring::fromPhysical(283.973, 28.648);
-    return presenting ? opening : closing;
+// Measured from UIKit in iOS 26.2: a popover grows out of the source's edge from almost nothing, and from
+// the same length whatever its own, while it appears.
+struct Transition {
+    double closedScale;
+    double closedLength;
+    double openingDuration;
+    double closingDuration;
+    Spring opening;
+    Spring closing;
+};
+
+const Transition &transitionOf(bool panel) {
+    static const Transition popover{
+        0.01,
+        100,
+        0.4937,
+        0.51566,
+        Spring::fromPhysical(331.901, 29.149),
+        Spring::fromPhysical(283.973, 28.648)
+    };
+    // The panel of a compact date picker in iOS 27.
+    static const Transition opened{0.2, 50, 0.45, 0.5, Spring(0.32, 0.2), Spring(0.35, 0.15)};
+    return panel ? opened : popover;
 }
+
+// That panel's.
+constexpr double panelCornerRadius = 28;
+constexpr double panelGap = 6;
 
 std::shared_ptr<AlertController> actionSheet(const std::shared_ptr<ViewController> &controller) {
     auto alert = std::dynamic_pointer_cast<AlertController>(controller);
@@ -103,6 +120,10 @@ class PopoverView final : public View {
         clip_->addSubview(content_);
     }
 
+    void setCornerRadius(double radius) {
+        cornerRadius_ = radius;
+    }
+
     // The arrow ends at a point of the superview, whatever the popover's size on its way to another. While it
     // grows out of its source it has a scale, and its content the size it will have.
     void point(
@@ -132,8 +153,9 @@ class PopoverView final : public View {
     void layoutArrow(ipr::Rect &body) {
         const auto whole = body.size;
         arrow_->setHidden(direction_ == PopoverArrowDirection::None);
-        const double radius =
-            traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac ? macCornerRadius : cornerRadius;
+        const double radius = cornerRadius_.value_or(
+            traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac ? macCornerRadius : cornerRadius
+        );
         if (arrow_->isHidden()) {
             setCorners({radius, radius, radius, radius});
             return;
@@ -200,6 +222,7 @@ class PopoverView final : public View {
     std::shared_ptr<View> content_;
     std::shared_ptr<View> clip_ = std::make_shared<View>();
     std::optional<ipr::Size> contentSize_;
+    std::optional<double> cornerRadius_;
     // The body and its arrow are one piece of glass.
     std::shared_ptr<VisualEffectView> glass_;
     std::shared_ptr<VisualEffectView> balloon_;
@@ -212,21 +235,26 @@ class PopoverView final : public View {
 class TransitionAnimator final : public AnimatedTransitioning {
     public:
     TransitionAnimator(const std::shared_ptr<PopoverPresentationController> &presentation, bool presenting)
-        : presentation_(presentation), presenting_(presenting) {}
+        : presentation_(presentation), transition_(transitionOf(presentation->panel_)),
+          presenting_(presenting) {}
 
     double transitionDuration(const TransitionContext &) const override {
-        return presenting_ ? openingDuration : closingDuration;
+        return presenting_ ? transition_.openingDuration : transition_.closingDuration;
     }
 
     void animateTransition(const std::shared_ptr<TransitionContext> &context) override {
+        const double duration = transitionDuration(*context);
         context->animate(
-            transitionDuration(*context), [weak = presentation_, presenting = presenting_](double progress) {
+            duration,
+            [weak = presentation_,
+             presenting = presenting_,
+             duration,
+             &spring = presenting_ ? transition_.opening : transition_.closing](double progress) {
                 const auto presentation = weak.lock();
                 if (!presentation) {
                     return;
                 }
-                const double time = progress * (presenting ? openingDuration : closingDuration);
-                const double fraction = progress >= 1 ? 1 : transitionSpring(presenting).value(1.0, time);
+                const double fraction = progress >= 1 ? 1 : spring.value(1.0, progress * duration);
                 presentation->apply(presenting ? fraction : 1 - fraction);
             }
         );
@@ -234,8 +262,14 @@ class TransitionAnimator final : public AnimatedTransitioning {
 
     private:
     std::weak_ptr<PopoverPresentationController> presentation_;
+    const Transition &transition_;
     bool presenting_;
 };
+
+void openAsPanel(PopoverPresentationController &popover) {
+    popover.panel_ = true;
+    popover.setPopoverLayoutMargins({16, 16, 16, 16});
+}
 } // namespace detail::popover
 
 PopoverPresentationController::PopoverPresentationController(
@@ -283,6 +317,9 @@ std::shared_ptr<View> PopoverPresentationController::presentedView() const {
         }
         view_ = std::make_shared<detail::popover::PopoverView>(controller->view());
         view_->install();
+        if (panel_) {
+            view_->setCornerRadius(panelCornerRadius);
+        }
     }
     return view_;
 }
@@ -334,6 +371,9 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
             : fitting.height > 0 ? fitting.height
                                  : defaultSize.height
         };
+    }
+    if (panel_) {
+        return panelPlacement(size, {top, left, bottom, right});
     }
     const auto source = sourceFrame();
     const double sourceRight = source.origin.x + source.size.width;
@@ -412,6 +452,45 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
     return {{origin.x, origin.y, size.width, size.height}, chosen->direction, anchor};
 }
 
+// The edges are where it may be. It ends a little before the middle of the source, on the side with more
+// room.
+PopoverPresentationController::Placement
+PopoverPresentationController::panelPlacement(ipr::Size size, const EdgeInsets &edges) const {
+    const auto source = sourceFrame();
+    const auto container = containerView();
+    const ipr::Point middle{
+        source.origin.x + source.size.width / 2, source.origin.y + source.size.height / 2
+    };
+    const double scale = std::max(1.0, container->traitCollection().displayScale);
+    const auto pixel = [&](double value) { return std::ceil(value * scale - 0.001) / scale; };
+    const auto within = [](double value, double least, double most) {
+        return std::clamp(value, least, std::max(least, most));
+    };
+    const bool below = edges.bottom - middle.y >= middle.y - edges.top;
+    const bool reversed =
+        container->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    const ipr::Rect frame{
+        within(
+            reversed ? pixel(middle.x + panelGap) : pixel(middle.x - panelGap) - size.width,
+            edges.left,
+            edges.right - size.width
+        ),
+        within(
+            below ? pixel(middle.y + panelGap) : pixel(middle.y - panelGap) - size.height,
+            edges.top,
+            edges.bottom - size.height
+        ),
+        size.width,
+        size.height
+    };
+    return {
+        frame,
+        below ? PopoverArrowDirection::Up : PopoverArrowDirection::Down,
+        {within(middle.x, frame.origin.x, frame.origin.x + size.width),
+         below ? frame.origin.y : frame.origin.y + size.height}
+    };
+}
+
 ipr::Rect PopoverPresentationController::frameOfPresentedViewInContainerView() const {
     return placement().frame;
 }
@@ -483,7 +562,10 @@ void PopoverPresentationController::place(const Placement &placement, double pro
     const double bottom = frame.origin.y + frame.size.height;
     // The edge at the source stays, and the opposite one goes out with the length.
     auto shown = frame;
-    const auto length = [&](double full) { return std::max(0.0, std::lerp(closedLength, full, progress)); };
+    const auto &transition = transitionOf(panel_);
+    const auto length = [&](double full) {
+        return std::max(0.0, std::lerp(transition.closedLength, full, progress));
+    };
     switch (direction) {
         case PopoverArrowDirection::Up:
             shown.size.height = length(frame.size.height);
@@ -502,18 +584,20 @@ void PopoverPresentationController::place(const Placement &placement, double pro
         default:
             break;
     }
-    const double scale = std::lerp(closedScale, 1.0, progress);
+    const double scale = std::lerp(transition.closedScale, 1.0, progress);
     // The content keeps its size while the popover opens, and shows as much as there is room for.
     std::optional<ipr::Size> content;
     if (progress != 1) {
         content = frame.size;
-        if (direction == PopoverArrowDirection::Up || direction == PopoverArrowDirection::Down) {
+        if (panel_) {
+            // It has no arrow.
+        } else if (direction == PopoverArrowDirection::Up || direction == PopoverArrowDirection::Down) {
             content->height -= arrowLength;
         } else if (direction != PopoverArrowDirection::None) {
             content->width -= arrowLength;
         }
     }
-    view_->point(direction, anchor, scale, content);
+    view_->point(panel_ ? PopoverArrowDirection::None : direction, anchor, scale, content);
     view_->setBounds({0, 0, shown.size.width, shown.size.height});
     view_->setCenter(
         {std::lerp(anchor.x, shown.origin.x + shown.size.width / 2, scale),

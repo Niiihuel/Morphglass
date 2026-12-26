@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/PickerView/PickerView.h"
+#include "Source/Colors/Internal/MaterialFill.h"
 #include "Source/Views/PickerView/Internal/PickerWheel.h"
 #include <algorithm>
 #include <cmath>
@@ -136,13 +137,24 @@ ipr::Size PickerView::sizeThatFits(ipr::Size) const {
     return {320, traitCollection().verticalSizeClass == UserInterfaceSizeClass::Compact ? 162.0 : 216.0};
 }
 
+void PickerView::fillBand() {
+    detail::fillWithMaterial(*selectionBand_, Color::quaternarySystemFill());
+}
+
+void PickerView::traitCollectionDidChange(const TraitCollection &previous) {
+    View::traitCollectionDidChange(previous);
+    if (selectionBand_) {
+        fillBand();
+    }
+}
+
 void PickerView::layoutSubviews() {
     if (!selectionBand_) {
         selectionBand_ = std::make_shared<View>();
         selectionBand_->setUserInteractionEnabled(false);
-        selectionBand_->setBackgroundColor(Color::quaternarySystemFill());
         selectionBand_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
         addSubview(selectionBand_);
+        fillBand();
     }
     const auto size = bounds().size;
     double totalWidth = std::max(0, numberOfComponents() - 1) * columnSpacing;

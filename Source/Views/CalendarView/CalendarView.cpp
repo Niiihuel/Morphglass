@@ -27,6 +27,8 @@ constexpr double daysTop = 86.0 + 1.0 / 3;
 constexpr double dayHeight = 44;
 constexpr double bottomMargin = 16;
 constexpr double titleMargin = 12;
+// What a panel adds beside the title and the chevrons.
+constexpr double panelHeaderMargin = 8;
 // From the trailing edge to the centers of the chevrons.
 constexpr double nextCenter = 47.0 / 3;
 constexpr double previousCenter = 59;
@@ -496,9 +498,15 @@ void CalendarView::layoutSubviews() {
         view->setBounds({0, 0, frame.size.width, frame.size.height});
         view->setCenter({frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2});
     };
+    if (inPanel_) {
+        previous_->setTintColor(Color::label());
+        next_->setTintColor(Color::label());
+    }
+    const double header = inPanel_ ? panelHeaderMargin : 0;
+    const double margin = inPanel_ ? detail::calendar::panelMargin : 0;
     const auto label = titleLabel_->sizeThatFits({size.width - 2 * titleMargin - 100, headerHeight});
     const double titleWidth = std::ceil(label.width);
-    place(title_, {titleMargin, topMargin, titleWidth + 24, headerHeight});
+    place(title_, {header + titleMargin, topMargin, titleWidth + 24, headerHeight});
     const double inner = titleWidth + 24;
     titleLabel_->setFrame({reversed ? inner - titleWidth : 0, 0, titleWidth, headerHeight});
     const auto mark = titleChevron_->sizeThatFits({24, 24});
@@ -506,11 +514,11 @@ void CalendarView::layoutSubviews() {
     const double markCenter = titleWidth + 4 + mark.width / 2;
     titleChevron_->setCenter({reversed ? inner - markCenter : markCenter, headerHeight / 2});
     const double button = previousCenter - nextCenter;
-    place(previous_, {size.width - previousCenter - button / 2, topMargin, button, headerHeight});
-    place(next_, {size.width - nextCenter - button / 2, topMargin, button, headerHeight});
-    const double column = size.width / detail::calendar::columns;
+    place(previous_, {size.width - header - previousCenter - button / 2, topMargin, button, headerHeight});
+    place(next_, {size.width - header - nextCenter - button / 2, topMargin, button, headerHeight});
+    const double column = (size.width - 2 * margin) / detail::calendar::columns;
     for (size_t index = 0; index < weekdays_.size(); ++index) {
-        place(weekdays_[index], {index * column, weekdaysTop, column, weekdayHeight});
+        place(weekdays_[index], {margin + index * column, weekdaysTop, column, weekdayHeight});
     }
     const ipr::Rect days{0, daysTop, size.width, std::max(0.0, size.height - daysTop - bottomMargin)};
     if (scrollView_->bounds().size != days.size) {

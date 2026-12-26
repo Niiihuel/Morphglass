@@ -140,6 +140,10 @@ std::optional<VibrancyEffect> Color::resolvedMaterial(const TraitCollection &tra
         // Measured on the buttons of an alert in iOS 27.
         return VibrancyEffect::vibrantEffect(offsetConfiguration(-0.12f), offsetConfiguration(0.11f), 1);
     }
+    if (*this == quaternarySystemFill()) {
+        // Measured on the band of a time's wheels in iOS 27.
+        return VibrancyEffect::vibrantEffect(offsetConfiguration(-0.078f), offsetConfiguration(0.078f), 1);
+    }
     static const Color adaptiveColors[] = {
         systemRed(),
         systemOrange(),

@@ -12,10 +12,13 @@
 #include <optional>
 
 namespace uiui {
+class PopoverPresentationController;
+
 namespace detail::popover {
 class BackdropView;
 class PopoverView;
 class TransitionAnimator;
+void openAsPanel(PopoverPresentationController &popover);
 } // namespace detail::popover
 
 class SheetPresentationController;
@@ -110,7 +113,7 @@ class PopoverPresentationController final : public PresentationController {
     bool dismissForEscape() override;
 
     bool dimsTint() const override {
-        return true;
+        return !panel_;
     }
 
     std::shared_ptr<View> presentedView() const override;
@@ -135,6 +138,7 @@ class PopoverPresentationController final : public PresentationController {
 
     private:
     friend class detail::popover::TransitionAnimator;
+    friend void detail::popover::openAsPanel(PopoverPresentationController &);
 
     struct Placement {
         // With the arrow.
@@ -151,6 +155,8 @@ class PopoverPresentationController final : public PresentationController {
 
     Placement placement() const;
 
+    Placement panelPlacement(ipr::Size size, const EdgeInsets &edges) const;
+
     void invalidateLayout();
 
     // From closed, at zero, to open.
@@ -162,6 +168,8 @@ class PopoverPresentationController final : public PresentationController {
 
     std::weak_ptr<View> sourceView_;
     std::optional<ipr::Rect> sourceRect_;
+    // Without an arrow, over part of its source.
+    bool panel_ = false;
     PopoverArrowDirection permitted_ = PopoverArrowDirection::Any;
     EdgeInsets margins_{10, 10, 10, 10};
     bool adaptsToSheet_ = true;

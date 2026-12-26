@@ -174,14 +174,17 @@ void MonthView::layoutSubviews() {
         const auto last = static_cast<int>(static_cast<unsigned>((*month_ / std::chrono::last).day()));
         weeks = std::max(weeks, (offset_ + last + columns - 1) / columns);
     }
-    const double width = floored(size.width / columns);
+    const auto calendar = calendar_.lock();
+    const double margin = calendar && calendar->inPanel_ ? panelMargin : 0;
+    const double width = floored((size.width - 2 * margin) / columns);
     const double height = floored(size.height / weeks);
     const bool reversed =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     for (size_t index = 0; index < days_.size(); ++index) {
         const int cell = offset_ + static_cast<int>(index);
         const int column = reversed ? columns - 1 - cell % columns : cell % columns;
-        const double left = reversed ? size.width - (columns - column) * width : column * width;
+        const double left =
+            reversed ? size.width - margin - (columns - column) * width : margin + column * width;
         days_[index]->setFrame({left, cell / columns * height, width, height});
     }
 }

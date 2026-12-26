@@ -18,6 +18,7 @@ using namespace std::chrono;
 // `Hour` wraps around the whole day, so it carries `Period` along.
 enum class Column { Month, MonthDay, Year, Day, Hour, Minute, Period, CountDownHours, CountDownMinutes };
 
+constexpr double panelRowHeight = 32;
 constexpr double countDownWidth = 80;
 constexpr double unitSpacing = 104.0 / 3;
 constexpr double dayMargin = 22.0 / 3;
@@ -174,6 +175,11 @@ class Wheels final : public Element, public PickerViewDataSource, public PickerV
         return valueCount(column) * (wraps(column) ? repeats : 1);
     }
 
+    std::optional<double> rowHeightForComponent(PickerView &, int) override {
+        const auto owner = picker();
+        return owner && isInPanel(*owner) ? std::optional(panelRowHeight) : std::nullopt;
+    }
+
     std::optional<double> widthForComponent(PickerView &, int component) override {
         const bool withDay = columns_.front() == Column::Day;
         switch (columns_[static_cast<size_t>(component)]) {
@@ -265,7 +271,9 @@ class Wheels final : public Element, public PickerViewDataSource, public PickerV
     protected:
     void layoutSubviews() override {
         const auto size = bounds().size;
-        const auto wheels = view_->sizeThatFits(size);
+        // A panel is smaller than the wheels want to be.
+        const auto owner = picker();
+        const auto wheels = owner && isInPanel(*owner) ? size : view_->sizeThatFits(size);
         const double width = std::max(wheels.width, size.width);
         view_->setFrame({(size.width - width) / 2, (size.height - wheels.height) / 2, width, wheels.height});
         for (size_t index = 0; index < units_.size(); ++index) {

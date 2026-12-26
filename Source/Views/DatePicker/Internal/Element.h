@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "UiUi/Views/CalendarView/CalendarView.h"
 #include "UiUi/Views/DatePicker/DatePicker.h"
 
 namespace uiui::detail::datePicker {
@@ -19,7 +20,20 @@ class Element : public View {
     // Shows the picker's date again.
     virtual void update(bool animated) = 0;
 
+    // In the panel that a compact picker opens, whose calendar is smaller.
+    static void setInPanel(DatePicker &picker) {
+        picker.inPanel_ = true;
+    }
+
     protected:
+    static bool isInPanel(const DatePicker &picker) {
+        return picker.inPanel_;
+    }
+
+    static void setInPanel(CalendarView &calendar) {
+        calendar.inPanel_ = true;
+    }
+
     std::shared_ptr<DatePicker> picker() const {
         return picker_.lock();
     }
