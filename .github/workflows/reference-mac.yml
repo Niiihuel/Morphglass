@@ -1,0 +1,29 @@
+# Records AppKit's own controls, to measure this kit's against them on the desktop.
+name: Reference (Mac)
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [script/reference-mac/**, .github/workflows/reference-mac.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: script/reference-mac/run.sh .build/reference-mac
+        timeout-minutes: 15
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reference-mac
+          path: .build/reference-mac
+          include-hidden-files: true
