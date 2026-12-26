@@ -19,6 +19,12 @@ cat > "$app/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 sw_vers
+# GitHub's machines reduce motion and transparency, which hides the glass and most animations.
+for setting in reduceMotion reduceTransparency; do
+    defaults write com.apple.universalaccess "$setting" -bool false || echo "cannot turn $setting off"
+done
+killall cfprefsd universalaccessd 2>/dev/null || true
+sleep 3
 # Not through open(1): it keeps the permissions of whoever runs it. macOS has no timeout(1).
 perl -e 'alarm shift; exec @ARGV or die "$!"' 840 "$app/MacOS/Reference" "$output" ${2:+"$2"}
 ls -R "$output" | head -80
