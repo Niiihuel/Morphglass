@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: niihuel <231069043+Niiihuel@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 16:27:51 -0300
-Subject: [PATCH 49/50] Verify the scene of a frame in every backend
+Subject: [PATCH 49/51] Verify the scene of a frame in every backend
 
 ---
  Source/Core/Rendering/FrameBuilder.h     |  2 ++

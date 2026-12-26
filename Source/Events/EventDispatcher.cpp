@@ -72,7 +72,7 @@ EventDispatcher::~EventDispatcher() {
     }
 }
 
-// The gesture coordinator's update requests go to the hosts through the root layer's redraw request, the
+// The gesture coordinator's update requests go to the hosts through the root layer's update request, the
 // path View::setNeedsLayout uses: a host whose display link is paused resumes it and its next tick's
 // update processes the gesture updates (GestureNodeCoordinator::setUpdateRequestHandler).
 std::unique_ptr<detail::GestureEnvironment>
@@ -80,7 +80,7 @@ EventDispatcher::makeGestureEnvironment(uint64_t touchesEventIdentifier) const {
     auto environment = std::make_unique<detail::GestureEnvironment>(touchesEventIdentifier);
     environment->setUpdateRequestHandler([root = root_] {
         if (const auto view = root.lock()) {
-            view->layer()->setNeedsRedraw();
+            view->layer()->requestUpdate();
         }
     });
     return environment;
@@ -363,7 +363,7 @@ void EventDispatcher::addTimer(const std::shared_ptr<Timer> &timer) {
     timer->sequence_ = nextTimerSequence_++;
     timers_.push_back(timer);
     if (const auto root = rootView()) {
-        root->layer()->setNeedsRedraw();
+        root->layer()->requestUpdate();
     }
 }
 

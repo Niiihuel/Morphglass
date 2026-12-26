@@ -3,7 +3,6 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-
 #include "UiUi/Application/Window.h"
 #include "UiUi/Application/WindowScene.h"
 #include "UiUi/Events/EventDispatcher.h"
@@ -967,16 +966,16 @@ void updatesOutsideAnEvent() {
         require(
             a->actions.empty() && a->hasUnmetFailureRequirements(), "Outside an event: A was not blocked"
         );
-        const auto revision = s.root->layer()->localRevision();
+        int requests = 0;
+        s.root->layer()->addRenderingObserver(&requests, [&](ipr::Layer &, ipr::LayerChange) { ++requests; });
         if (disable) {
             c->setEnabled(false);
         } else {
             a->removeFailureRequirement(c);
         }
         require(a->actions.empty(), "Outside an event: the change was processed synchronously");
-        require(
-            s.root->layer()->localRevision() > revision, "Outside an event: no display update was requested"
-        );
+        s.root->layer()->removeRenderingObserver(&requests);
+        require(requests > 0, "Outside an event: no display update was requested");
         s.update();
         require(
             a->actions == std::vector{GestureState::Began},

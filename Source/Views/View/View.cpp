@@ -428,7 +428,7 @@ void View::setFrame(ipr::Rect frame) {
 void View::setNeedsLayout() {
     if (!needsLayout_) {
         needsLayout_ = true;
-        layer_->setNeedsRedraw();
+        layer_->requestUpdate();
     }
     setSuperviewsSubtreeNeedsLayout();
 }
@@ -451,7 +451,7 @@ void View::setEnvironmentNeedsUpdate(bool requestsRedraw) {
     if (!environmentNeedsUpdate_) {
         environmentNeedsUpdate_ = true;
         if (requestsRedraw) {
-            layer_->setNeedsRedraw();
+            layer_->requestUpdate();
         }
     }
     setSuperviewsSubtreeNeedsLayout();
@@ -1462,7 +1462,7 @@ void View::updateTraitCollection() {
             }
         }
     } catch (...) {
-        layer_->setNeedsRedraw();
+        layer_->requestUpdate();
         setSuperviewsSubtreeNeedsLayout();
         throw;
     }
@@ -1605,7 +1605,7 @@ void View::setMayAnimate() {
 void View::setNeedsAnimationUpdate() {
     animationPending_ = true;
     setMayAnimate();
-    layer_->setNeedsRedraw();
+    layer_->requestUpdate();
 }
 
 bool View::hasPendingAnimations() const {

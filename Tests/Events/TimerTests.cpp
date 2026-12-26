@@ -198,7 +198,7 @@ void schedulingWakesTheHost() {
     require(!scene->hasPendingUpdates(), "An idle scene reported pending updates");
     int redraws = 0;
     int owner = 0;
-    window->layer()->addChangeObserver(&owner, [&](ipr::LayerChange) { ++redraws; });
+    window->layer()->addRenderingObserver(&owner, [&](ipr::Layer &, ipr::LayerChange) { ++redraws; });
     bool fired = false;
     const auto timer = uiui::Timer::create(0.25, false, [&](uiui::Timer &) { fired = true; });
     window->eventDispatcher()->addTimer(timer);
@@ -208,7 +208,7 @@ void schedulingWakesTheHost() {
     require(!fired && scene->hasPendingUpdates(), "The timer fired early or stopped the updates");
     scene->update(1.3);
     require(fired && !scene->hasPendingUpdates(), "The scene's update did not fire the timer");
-    window->layer()->removeChangeObserver(&owner);
+    window->layer()->removeRenderingObserver(&owner);
 }
 
 // An attached recognizer keeps the scene's updates coming only while its state advances with time: a hover
