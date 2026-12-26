@@ -58,15 +58,14 @@ jobs:
       - name: Test
         run: ctest --test-dir .build/windows -C Release --output-on-failure -j 4
 
-  apple:
-    name: macOS and iOS
-    # The project's format is Xcode 27's.
-    runs-on: xcode-27
+  macos:
+    name: macOS
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
       - name: Install the Metal toolchain
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
-      - name: Build and test on macOS
+      - name: Build and test
         # The log of a step is only kept if it ends.
         timeout-minutes: 40
         run: |
@@ -74,6 +73,15 @@ jobs:
           # Without a number, make starts every compiler at once and the machine runs out of memory.
           cmake --build .build/macos --parallel "$(sysctl -n hw.ncpu)"
           ctest --test-dir .build/macos --output-on-failure --timeout 60 -j 3
+
+  apple:
+    name: Galleries for macOS and iOS
+    # The project's format is Xcode 27's.
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the Metal toolchain
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       - name: Build the macOS gallery
         if: ${{ !cancelled() }}
         run: >

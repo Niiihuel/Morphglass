@@ -459,6 +459,7 @@ else()
         Source/Images/Internal/UnsupportedPathRasterizer.cpp
         Source/Resources/Internal/UnsupportedResourceLocation.cpp
     )
+    set(UIUI_LACKS_TEXT ON)
 endif()
 
 # Preserve scalar floating-point evaluation order in Spring, ViewAnimation, ScrollPhysics, and
@@ -756,4 +757,17 @@ if(UIUI_BUILD_TESTS)
             target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
         endif()
     endforeach()
+    if(UIUI_LACKS_TEXT)
+        # They need text, images and symbols: stage 3 of Documentation/Roadmap.md.
+        foreach(name IN ITEMS
+            ResourceBundle Text Image SymbolImage TraitPropagation StackView Toolbar
+            TabBarController CalendarView TableView Gauge DisclosureGroup SearchController
+            ControlGroup Form Interaction KeyCommand ActivityViewController
+            NavigationTitleControl FindInteraction FocusSystem BarButtonItemGroup GridView
+            ZoomTransition TipView Checkbox ScrollEdgeEffect RightToLeft ContentUnavailable
+            PopoverPresentation SplitViewController ButtonMenu TabBar TextField
+        )
+            set_tests_properties(UiUi${name}Tests PROPERTIES DISABLED TRUE)
+        endforeach()
+    endif()
 endif()
