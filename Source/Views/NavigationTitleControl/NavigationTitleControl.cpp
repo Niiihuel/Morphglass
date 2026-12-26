@@ -76,7 +76,8 @@ void NavigationTitleControl::install(std::shared_ptr<Menu> menu) {
         );
         chevron_->setTintColor(Color::secondaryLabel());
         indicator_->addSubview(chevron_);
-        addSubview(indicator_);
+        // In the button, so that it goes into the menu with the title.
+        button_->addSubview(indicator_);
     }
     field_ = std::make_shared<TextField>();
     field_->setFont(Font::systemFont(17, FontWeight::Semibold));
@@ -146,9 +147,6 @@ void NavigationTitleControl::beginRenaming() {
     field_->setText(title_);
     field_->setHidden(false);
     button_->setHidden(true);
-    if (indicator_) {
-        indicator_->setHidden(true);
-    }
     sizeDidChange();
     if (field_->becomeFirstResponder()) {
         field_->setSelectedTextRange({0, std::numeric_limits<size_t>::max()});
@@ -162,9 +160,6 @@ void NavigationTitleControl::endRenaming(bool keeps) {
     const std::string text(field_->text());
     field_->setHidden(true);
     button_->setHidden(false);
-    if (indicator_) {
-        indicator_->setHidden(false);
-    }
     field_->resignFirstResponder();
     const bool changes = keeps && !text.empty() && text != title_;
     setTitle(changes ? text : title_);

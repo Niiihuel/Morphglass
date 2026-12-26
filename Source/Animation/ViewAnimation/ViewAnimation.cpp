@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <ranges>
 #include <stdexcept>
 #include <utility>
 
@@ -1336,6 +1337,15 @@ std::function<double(double)> ViewAnimationState::currentAnimationCurve() {
 }
 
 std::optional<AnimatedValue> ViewAnimationState::targetValue(const View &view, AnimatedProperty property) {
+    // What the block being captured gave the property goes before what is running: a layout within the block
+    // may go by the frame that it has just set.
+    for (const auto *state : std::views::reverse(captureStack)) {
+        for (const auto &track : state->tracks_) {
+            if (track.property_ == property && track.view_.lock().get() == &view) {
+                return track.to_;
+            }
+        }
+    }
     // The newest running animation's target, or the model value of an additively animated property.
     if (const auto *model = additiveModel(view, property)) {
         return model->value;

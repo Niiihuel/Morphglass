@@ -88,6 +88,15 @@ void DisclosureGroup::setExpanded(bool expanded, bool animated) {
     if (expanded_ == expanded) {
         return;
     }
+    animated = animated && window();
+    if (animated && clip_->isHidden()) {
+        // It opens from the place where it is closed.
+        clip_->setHidden(false);
+        View::performWithoutAnimation([this] {
+            clip_->setAlpha(0);
+            layoutIfNeeded();
+        });
+    }
     expanded_ = expanded;
     const auto lay = [this] {
         clip_->setAlpha(expanded_ ? 1 : 0);
@@ -95,17 +104,10 @@ void DisclosureGroup::setExpanded(bool expanded, bool animated) {
         setNeedsLayout();
         layoutIfNeeded();
     };
-    if (!animated || !window()) {
+    if (!animated) {
         clip_->setHidden(!expanded_);
         lay();
         return;
-    }
-    if (clip_->isHidden()) {
-        clip_->setHidden(false);
-        View::performWithoutAnimation([this] {
-            clip_->setAlpha(0);
-            layoutIfNeeded();
-        });
     }
     const std::weak_ptr<DisclosureGroup> weak = std::static_pointer_cast<DisclosureGroup>(shared_from_this());
     View::animateSpring(
@@ -113,7 +115,7 @@ void DisclosureGroup::setExpanded(bool expanded, bool animated) {
         0,
         0,
         0,
-        {},
+        AnimationOptions(AnimationCurve::EaseInOut, 1, false, false, false, true),
         [this, lay] {
             lay();
             // The views around it take their new places in the same animation.

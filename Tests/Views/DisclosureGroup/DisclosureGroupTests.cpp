@@ -11,14 +11,77 @@
 #include <vector>
 
 namespace {
+// Gives its content the height that it asks for, as a list or a page does.
+struct Holder final : uiui::View {
+    static std::shared_ptr<Holder> create(std::shared_ptr<uiui::View> content) {
+        auto holder = std::make_shared<Holder>();
+        holder->addSubview(std::move(content));
+        return holder;
+    }
+
+    void layoutSubviews() override {
+        const auto content = subviews().front();
+        const double width = bounds().size.width;
+        content->setFrame({0, 0, width, content->sizeThatFits({width, 1e9}).height});
+    }
+
+    void subviewIntrinsicContentSizeDidChange(uiui::View &) override {
+        setNeedsLayout();
+    }
+};
+
 std::shared_ptr<uiui::Label> makeLabel(const char *text) {
     auto label = std::make_shared<uiui::Label>();
     label->setText(text);
     return label;
 }
+
+// Opened and closed again and again before it ends, everything keeps its place: what is below never covers
+// the content, and what does not change size keeps the one it has.
+void keepsUpWithSeveralTaps() {
+    using namespace uiui;
+    using namespace uiui::testing;
+    ComponentScene f;
+    const auto content = makeLabel("Content");
+    const auto group = DisclosureGroup::create("Group", content);
+    const auto below = makeLabel("Below");
+    const auto column = [](std::vector<std::shared_ptr<View>> views) {
+        const auto stack = StackView::create(std::move(views));
+        stack->setAxis(Axis::Vertical);
+        stack->setAlignment(StackViewAlignment::Fill);
+        stack->setSpacing(8);
+        return stack;
+    };
+    const auto box = GroupBox::create("Box", column({group, below}));
+    const auto other = GroupBox::create("", makeLabel("Other"));
+    const auto page = Holder::create(column({box, other}));
+    page->setFrame({20, 100, 300, 500});
+    f.root->view()->addSubview(page);
+    f.advance(0.1);
+    const double height = other->bounds().size.height;
+    const auto top = [&](const std::shared_ptr<View> &view) {
+        return view->convertPointToView(ipr::Point{0, view->bounds().origin.y}, f.window).value().y;
+    };
+    const auto bottom = [&](const std::shared_ptr<View> &view) {
+        return top(view) + view->bounds().size.height;
+    };
+    const auto clip = content->superview();
+    for (int tap = 0; tap < 9; ++tap) {
+        f.tap(f.centerOf(group->labelView()));
+        for (int frame = 0; frame < (tap == 8 ? 120 : 5 + tap % 3 * 4); ++frame) {
+            f.advance(1.0 / 60);
+            require(near(other->bounds().size.height, height, 0.5), "What does not change is squeezed");
+            require(top(other) >= bottom(box) + 7, "A box covers the one above it");
+            require(clip->isHidden() || top(below) >= bottom(clip) - 0.5, "The content is covered");
+            require(bottom(below) <= bottom(box) + 0.5, "The box does not hold what is in it");
+        }
+    }
+    require(group->isExpanded() && near(clip->alpha(), 1), "It does not end open");
+}
 } // namespace
 
 int main() {
+    keepsUpWithSeveralTaps();
     using namespace uiui;
     using namespace uiui::testing;
     ComponentScene f;

@@ -630,10 +630,10 @@ void ContextMenuView::resolveGlass() {
         {glass::GlassVariant::Regular, source_.groupRect.size, style, std::nullopt, displayScale}
     );
     if (!source_.setGlassHidden) {
-        // A source without glass, such as a filled button: the menu's glass fades away as it returns.
-        for (const auto member : glassOpacities) {
-            sourceGlass_.*member = 0;
-        }
+        // A source without glass, such as a filled button: the menu's glass, with its light and what it
+        // bends, fades away as it returns.
+        sourceGlass_ = glass::ResolvedGlass::identity();
+        sourceGlass_.lightingAmount = 0;
     }
 }
 
@@ -1242,6 +1242,8 @@ void ContextMenuView::updateMorphGlass() {
     glass->setResolvedGlass(
         clampedOpacities(glass::ResolvedGlass::interpolated(menuGlass_, sourceGlass_, glassMaterial_.value()))
     );
+    // Glass that does nothing still redraws what is behind it, softened and with an edge.
+    glass->setAlpha(source_.setGlassHidden ? 1 : std::clamp((1 - glassMaterial_.value()) * 4, 0.0, 1.0));
 }
 
 bool ContextMenuView::advanceAnimations(double timestamp) {

@@ -63,9 +63,37 @@ void followsItsButton() {
     const auto rect = shapes.front().extent();
     require(near(rect.origin.x + rect.size.width / 2, 302, 30), "The menu goes where its button was");
 }
+
+// The glass of a menu leaves nothing around a button that has none of its own.
+void fadesAroundPlainButton() {
+    ComponentScene f;
+    const auto button = std::make_shared<Button>(ButtonType::System);
+    button->setTitle("Plain");
+    button->setFrame({120, 200, 90, 36});
+    button->setMenu(Menu::create({Action::create("One"), Action::create("Two")}));
+    button->setShowsMenuAsPrimaryAction(true);
+    f.root->view()->addSubview(button);
+    f.advance(0.1);
+    f.tap(f.centerOf(button));
+    f.advance(1);
+    const auto menu =
+        std::dynamic_pointer_cast<detail::contextMenu::ContextMenuView>(f.window->subviews().back());
+    require(menu != nullptr, "The menu does not open");
+    menu->dismiss(detail::contextMenu::DismissalReason::Cancel, true);
+    require(near(menu->morphGlassView()->alpha(), 1), "The menu starts without its glass");
+    for (int frame = 0; frame < 20; ++frame) {
+        f.advance(1.0 / 60);
+    }
+    require(near(menu->morphGlassView()->alpha(), 0), "Glass stays around the button");
+    for (int frame = 0; frame < 30; ++frame) {
+        f.advance(1.0 / 60);
+    }
+    require(!menu->window(), "The menu stays after it is back");
+}
 } // namespace
 
 int main() {
+    fadesAroundPlainButton();
     followsItsButton();
     ComponentScene f;
     auto button = std::make_shared<Button>(ButtonType::System);

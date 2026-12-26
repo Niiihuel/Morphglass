@@ -199,9 +199,7 @@ LiquidMorphAnimation::Write LiquidMorphAnimation::stepWrite(const SpringParamete
     return {Write::Kind::Animated, parameters.dampingRatio, parameters.response * settings_.speed};
 }
 
-void LiquidMorphAnimation::write(
-    SpringState &channel, double value, const Write &how, double epsilon
-) const {
+void LiquidMorphAnimation::write(SpringState &channel, double value, const Write &how, double epsilon) const {
     // An equal write asks for no action; a decomposed component is skipped within its epsilon.
     if (epsilon > 0 ? std::abs(channel.target() - value) <= epsilon : channel.target() == value) {
         return;
@@ -531,14 +529,14 @@ bool LiquidMorphAnimation::advanceBlob(Blob &blob, double delta) {
     const auto pixel = SpringTolerance::pixel(pointScale_);
     const auto standard = SpringTolerance::standard();
     bool moving = false;
-    moving |= blob.x.advance(delta, standard);
-    moving |= blob.y.advance(delta, standard);
+    moving |= blob.x.advance(delta, pixel);
+    moving |= blob.y.advance(delta, pixel);
     moving |= blob.scaleX.advance(delta, standard);
     moving |= blob.scaleY.advance(delta, standard);
-    moving |= blob.width.advance(delta, standard);
-    moving |= blob.height.advance(delta, standard);
+    moving |= blob.width.advance(delta, pixel);
+    moving |= blob.height.advance(delta, pixel);
     moving |= blob.radius.advance(delta, pixel);
-    moving |= blob.kickAmount.advance(delta, standard);
+    moving |= blob.kickAmount.advance(delta, pixel);
     moving |= blob.kickScale.advance(delta, standard);
     for (auto &destination : blob.destinations) {
         moving |= destination.progress.advance(delta, standard);
