@@ -1178,8 +1178,8 @@ void CollectionView::animateRows(const std::function<void()> &changes, std::func
         View::animate(0.2, 0, AnimationOptions(AnimationCurve::EaseOut), changes, std::move(completion));
         return;
     }
-    // One spring with a 0.3 second duration and no bounce; every view animates inside it.
-    View::animateSpring(0.3, 0, 0, 0, {}, changes, std::move(completion));
+    // One spring without a bounce, measured on iPadOS 27; every view animates inside it.
+    View::animateSpring(0.25, 0, 0, 0, {}, changes, std::move(completion));
 }
 
 void CollectionView::unrollRows(UpdateAnimationContext &context) {
@@ -1198,14 +1198,14 @@ void CollectionView::unrollRows(UpdateAnimationContext &context) {
         std::optional<IndexPath> above;
         while (path.item > 0 && !above) {
             --path.item;
-            above = animation.insertedByUpdate
-                        ? (update.initialIndexPathForFinalIndexPath(path) ? std::optional(path) : std::nullopt)
-                        : update.finalIndexPathForInitialIndexPath(path);
+            above =
+                animation.insertedByUpdate
+                    ? (update.initialIndexPathForFinalIndexPath(path) ? std::optional(path) : std::nullopt)
+                    : update.finalIndexPathForInitialIndexPath(path);
         }
-        if (const auto view = above ? subviewManager_->visibleViews().view(
-                                          CollectionElementCategory::Cell, {}, *above
-                                      )
-                                    : nullptr) {
+        if (const auto view =
+                above ? subviewManager_->visibleViews().view(CollectionElementCategory::Cell, {}, *above)
+                      : nullptr) {
             groups[view].push_back(&animation);
         }
     }

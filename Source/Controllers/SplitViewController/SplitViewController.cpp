@@ -396,7 +396,7 @@ void SplitViewController::updateColumns(size_t previous, bool animated) {
             layoutColumns();
             shown_ = count;
         });
-        animateColumns(0.5);
+        animateColumns();
     } else {
         changingColumns_ = false;
         updateButtons(false);
@@ -404,7 +404,7 @@ void SplitViewController::updateColumns(size_t previous, bool animated) {
     }
 }
 
-void SplitViewController::animateColumns(double duration) {
+void SplitViewController::animateColumns() {
     changingColumns_ = true;
     updateButtons(true);
     const auto weak = std::weak_ptr(std::static_pointer_cast<SplitViewController>(shared_from_this()));
@@ -423,7 +423,8 @@ void SplitViewController::animateColumns(double duration) {
         // As a split view of AppKit.
         View::animate(0.25, 0, AnimationOptions(), change, finish);
     } else {
-        View::animateSpring(duration, 0, 0, 0, AnimationOptions(), change, finish);
+        // Measured on iPadOS 27.
+        View::animateSpring(0.35, 0, 0, 0, AnimationOptions(), change, finish);
     }
 }
 
@@ -598,7 +599,7 @@ void SplitViewController::handlePresentation(PanGestureRecognizer &pan) {
         }
         shown_ = count - 1;
     }
-    animateColumns(0.4);
+    animateColumns();
 }
 
 void SplitViewController::handleResizing(PanGestureRecognizer &pan) {

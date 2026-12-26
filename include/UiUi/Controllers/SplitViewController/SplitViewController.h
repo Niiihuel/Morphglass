@@ -223,7 +223,7 @@ class SplitViewController : public ViewController {
     // Adds the views of the columns that show and removes the others', telling their controllers.
     void updateColumns(size_t previous, bool animated);
 
-    void animateColumns(double duration);
+    void animateColumns();
 
     void layoutColumns();
 
