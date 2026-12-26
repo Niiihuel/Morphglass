@@ -12,7 +12,6 @@
 namespace uiui::detail::calendar {
 namespace {
 constexpr double circleDiameter = 44;
-constexpr double decorationHeight = 17.0 + 1.0 / 3;
 constexpr float highlightedAlpha = 0.5F;
 } // namespace
 
@@ -92,15 +91,15 @@ void DayView::showDecoration(const std::optional<CalendarDecoration> &decoration
 
 void DayView::layoutSubviews() {
     const auto size = bounds().size;
-    const double diameter = std::min({circleDiameter, size.width, size.height});
-    const double below = decorated_ && size.height >= diameter + decorationHeight ? decorationHeight : 0;
+    const double below = decorated_ ? std::min(decorationHeight, size.height) : 0;
+    const double diameter = std::min({circleDiameter, size.width, size.height - below});
     const double top = (size.height - diameter - below) / 2;
     const ipr::Rect circle{(size.width - diameter) / 2, top, diameter, diameter};
     circle_->setFrame(circle);
     circle_->layer()->setCornerRadius(diameter / 2);
     number_->setFrame({0, circle.origin.y, size.width, diameter});
     if (decoration_) {
-        const double center = below > 0 ? size.height - below / 2 : size.height - 4;
+        const double center = size.height - below / 2;
         decoration_->setFrame(
             {(size.width - decorationSize_.width) / 2,
              center - decorationSize_.height / 2,

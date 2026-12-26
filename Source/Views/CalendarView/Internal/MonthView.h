@@ -13,6 +13,8 @@ constexpr int columns = 7;
 constexpr int rows = 6;
 // Months of fewer weeks have days as tall as those of this many.
 constexpr int leastRows = 5;
+// Below the number of a day, in a calendar that decorates them.
+constexpr double decorationHeight = 17.0 + 1.0 / 3;
 // Beside the days in a panel.
 constexpr double panelMargin = 31.0 / 3;
 

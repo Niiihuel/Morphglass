@@ -481,7 +481,9 @@ void CalendarView::didSelectRow(PickerView &picker, int, int) {
 }
 
 ipr::Size CalendarView::sizeThatFits(ipr::Size available) const {
-    const double height = daysTop + detail::calendar::rows * dayHeight + bottomMargin;
+    const double day =
+        dayHeight + (wantsDecorations_ && !delegate_.expired() ? detail::calendar::decorationHeight : 0);
+    const double height = daysTop + detail::calendar::rows * day + bottomMargin;
     return {available.width > 0 && std::isfinite(available.width) ? available.width : 320, height};
 }
 

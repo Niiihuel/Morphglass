@@ -208,11 +208,32 @@ void choosesAMonthWithWheels() {
     stage.advance(1);
     require(!stage.calendar->showsMonthPicker(), "And the title hides them");
 }
+
+// August 2026 has six weeks. A day's number is centered over its decoration, in Apple's places.
+void makesRoomForDecorations() {
+    Stage stage;
+    stage.calendar->setVisibleMonth(2026y / 8);
+    stage.calendar->setFrame({16, 100, 361, 460});
+    stage.advance();
+    const auto number = [&](int day) {
+        const auto view = stage.find(stage.calendar, 2026y / 8 / day);
+        const auto label = labelWithText(view, std::to_string(day));
+        return label->convertPointToView({0, label->bounds().size.height / 2}, stage.window)->y;
+    };
+    require(near(number(2), 266.667, 1), "Above the room of a decoration");
+    require(near(number(9) - number(2), 59.333, 0.5), "In each of the six weeks");
+    const double decorated = stage.calendar->sizeThatFits({}).height;
+    stage.calendar->setWantsDecorations(false);
+    stage.advance();
+    require(near(number(2), 275.333, 1), "Or in the middle of the day without them");
+    require(stage.calendar->sizeThatFits({}).height < decorated, "Which is less tall");
+}
 } // namespace
 
 int main() {
     try {
         placesDays();
+        makesRoomForDecorations();
         selectsDays();
         changesMonths();
         titlesMonths();
