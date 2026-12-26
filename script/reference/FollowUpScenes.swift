@@ -134,6 +134,27 @@ extension Driver {
         await snap("color-grid")
     }
 
+    // Where the panel of a compact picker goes, by its place and by where it is touched.
+    func compactPlaces() async {
+        let cases: [(String, UIDatePicker.Mode, CGFloat, CGFloat, CGFloat)] = [
+            ("left", .date, 16, 120, 0.5), ("left-edge", .date, 16, 120, 0.1), ("middle", .date, 140, 380, 0.5),
+            ("right-end", .date, 256, 120, 0.95), ("right-start", .date, 256, 120, 0.05), ("low", .date, 256, 640, 0.5),
+            ("time-left", .time, 16, 300, 0.5), ("time-middle", .time, 160, 300, 0.3), ("time-low", .time, 160, 780, 0.7),
+            ("both", .dateAndTime, 100, 420, 0.2), ("both-time", .dateAndTime, 100, 420, 0.85),
+        ]
+        for (name, mode, x, y, share) in cases {
+            let page = await page()
+            let width: CGFloat = mode == .date ? 130 : mode == .time ? 90 : 220
+            let shown = page.place(picker(mode, .compact), y, x: x, width: width)
+            await pause(0.4)
+            await tap(CGPoint(x: shown.frame.minX + width * share, y: shown.frame.midY))
+            await pause(1)
+            await snap("compact-at-" + name)
+            await tap(CGPoint(x: 390, y: 860))
+            await pause(0.8)
+        }
+    }
+
     // How heavy each weight of a symbol is.
     func weights() async {
         let page = await page()
