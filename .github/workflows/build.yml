@@ -28,7 +28,7 @@ jobs:
     steps:
       - name: Install the dependencies
         run: >
-          pacman -Syu --noconfirm --needed git cmake ninja clang python pkgconf sdl3 pango shaderc
+          pacman -Syu --noconfirm --needed git cmake ninja clang gcc python pkgconf sdl3 pango shaderc
           vulkan-headers vulkan-icd-loader vulkan-swrast adwaita-fonts noto-fonts
           noto-fonts-cjk noto-fonts-emoji
       - uses: actions/checkout@v7
@@ -39,9 +39,10 @@ jobs:
           cmake --build .build/linux
       - name: Test
         run: ctest --test-dir .build/linux --output-on-failure -j 4
+      # With GCC, which CMake chooses on Linux unless it is told otherwise.
       - name: Build an application that uses it
         run: |
-          cmake -G Ninja -S Example/Hello -B .build/hello -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++
+          cmake -G Ninja -S Example/Hello -B .build/hello -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
           cmake --build .build/hello
           test -f .build/hello/Morphglass.resources
 

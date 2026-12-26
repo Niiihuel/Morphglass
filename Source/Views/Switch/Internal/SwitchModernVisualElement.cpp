@@ -252,7 +252,9 @@ void SwitchModernVisualElement::handleLongPress() {
     handleLongPressWithGestureLocationInBounds(location, longPress_->state());
 }
 
-void SwitchModernVisualElement::handleLongPressWithGestureLocationInBounds(lightmorph::Point, GestureState state) {
+void SwitchModernVisualElement::handleLongPressWithGestureLocationInBounds(
+    lightmorph::Point, GestureState state
+) {
     auto &session = *gestureTrackingSession_;
     // The press remains active even when the touch leaves the control.
     const bool wasOn = on();
@@ -375,8 +377,8 @@ void SwitchModernVisualElement::transitionKnobToPressed(bool pressed, bool on, b
     } else {
         knobPosition_.snap(target);
     }
-    // The lens's completion returns the well to static mode when its lift animation finishes; Morphglass's lens
-    // reports no completion, so the well's own animation does.
+    // The lens's completion returns the well to static mode when its lift animation finishes; Morphglass's
+    // lens reports no completion, so the well's own animation does.
     knobView_->setLifted(pressed, animated);
     if (!animated) {
         switchToStaticMode(true);
@@ -396,8 +398,7 @@ void SwitchModernVisualElement::transitionWellViewToPressed(bool, bool on, bool 
         const Spring spring = wellSpring(on);
         SpringState state(presented.x, spring);
         state.setTarget(wellImagePosition_.x);
-        wellPositionAnimation_ =
-            WellPositionAnimation{state, 0.0, spring.settlingDuration(1.0, 0.0, 0.001)};
+        wellPositionAnimation_ = WellPositionAnimation{state, 0.0, spring.settlingDuration(1.0, 0.0, 0.001)};
         setNeedsAnimationUpdate();
     } else {
         // Non-animated updates set the model position directly while leaving any active animation intact.
@@ -497,7 +498,7 @@ bool SwitchModernVisualElement::advanceAnimations(double timestamp) {
     if (auto &animation = wellPositionAnimation_) {
         const double step = std::min(dt, animation->duration - animation->elapsed);
         if (step > 0) {
-            animation->position.advance(step, {0.0, 0.0});
+            animation->position.advance(step, SpringTolerance{0.0, 0.0});
         }
         animation->elapsed += dt;
         if (animation->elapsed >= animation->duration) {

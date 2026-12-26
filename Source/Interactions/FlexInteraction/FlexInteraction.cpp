@@ -806,7 +806,7 @@ bool FlexInteraction::advanceAnimations(double timestamp) {
         // trackingDampingRatio 0.548 and trackingResponse 0.574, no retarget impulse; its velocity drives
         // the pulse.
         pulsePosition_.setTarget(translation_.y);
-        pulsePosition_.advance(dt, {0.0, 0.0});
+        pulsePosition_.advance(dt, SpringTolerance{0.0, 0.0});
     }
     const bool rested = animation_.advance(dt);
     const auto desired = target(
