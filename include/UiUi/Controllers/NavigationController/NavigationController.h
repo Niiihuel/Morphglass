@@ -16,6 +16,7 @@ class LargeTitleScrollObserver;
 } // namespace uiui::detail::navigationController
 
 namespace uiui {
+class Button;
 class Toolbar;
 class ScrollView;
 class ScrollEdgeElementContainerInteraction;
@@ -158,8 +159,8 @@ class NavigationController : public ViewController {
     // Tells the top controller's content scroll view where the bar covers its top edge.
     void updateTopEdgeBar();
 
-    // A tab bar at the top is where the inline title goes.
-    void setInlineTitleCovered(bool covered);
+    // A tab bar at the top is where the inline title goes, `width` points in the middle.
+    void setInlineTitleCovered(bool covered, double width = 0);
 
     void largeTitleScrollViewDidScroll(ScrollView &scrollView);
 
@@ -223,6 +224,7 @@ class NavigationController : public ViewController {
     // Set while the bar unfolds its large title during an interactive scroll.
     bool animatesTopEdgeBar_ = false;
     bool inlineTitleCovered_ = false;
+    double coveredWidth_ = 0;
 
     ipr::Rect frameForChild(const std::shared_ptr<ViewController> &controller);
 
@@ -244,6 +246,14 @@ class NavigationController : public ViewController {
 
     // Whether the search is at the end of the navigation bar's row, as an integrated one is elsewhere.
     bool searchJoinsBar() const;
+
+    // Whether that one is a button, which grows into the field: a tab bar in the middle leaves it no room.
+    bool searchCollapses();
+
+    // Whether it is active, and the tab bar at the top makes room for it.
+    bool searchTakesTopBar() const;
+
+    void layoutSearchButton(const ipr::Rect *frame);
 
     // Of a floating search, from the bottom of the view.
     double floatingSearchMargin();
@@ -284,6 +294,7 @@ class NavigationController : public ViewController {
     std::shared_ptr<ScrollEdgeElementContainerInteraction> searchElements_;
     bool toolbarHidden_ = true;
     std::shared_ptr<SearchController> search_;
+    std::shared_ptr<Button> searchButton_;
     std::shared_ptr<View> contentView_;
     std::shared_ptr<NavigationInteractionController> interaction_;
     std::shared_ptr<ViewController> appearanceTop_;

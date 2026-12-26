@@ -183,7 +183,8 @@ void SearchController::setActive(bool active, bool animated) {
     };
     changing_ = false;
     if (animated && bar_->window()) {
-        View::animateSpring(0.34, 0.2, 0, 0, {}, change, finish);
+        // In the row of a navigation bar it does not go past its place.
+        View::animateSpring(joinsBar_ ? 0.35 : 0.34, joinsBar_ ? 0.05 : 0.2, 0, 0, {}, change, finish);
     } else {
         View::performWithoutAnimation(change);
         finish(true);

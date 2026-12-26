@@ -549,6 +549,44 @@ void opensTheSidebarOverThePageOfATablet() {
     require(tabs->view()->subviews().size() == views, "What it moved with stays");
 }
 
+// Beside the tabs there is room for a button alone, and the field takes the whole row.
+void searchesInTheRowOfTheTabs() {
+    ComponentScene scene({834, 1210});
+    scene.becomePad();
+    const auto search = SearchController::create();
+    const auto tabs = std::make_shared<TabBarController>(std::vector<std::shared_ptr<Tab>>{
+        tabNamed("home"), tabNamed("favorites"), tabNamed("library"), std::make_shared<SearchTab>([&](Tab &) {
+            const auto page = std::make_shared<Page>();
+            page->navigationItem()->setSearchController(search);
+            const auto navigation = std::make_shared<NavigationController>();
+            navigation->setViewControllers({page}, false);
+            return navigation;
+        })
+    });
+    scene.window->setRootViewController(tabs);
+    scene.advance();
+    tabs->setSelectedTab(tabs->tabs().back());
+    scene.advance(1);
+    const auto field = search->searchBar();
+    const auto bar = tabs->tabBar();
+    const auto trailing = [&] { return scene.centerOf(field).x + field->bounds().size.width / 2; };
+    require(near(field->alpha(), 0) && near(field->bounds().size.width, 44), "The field covers the tabs");
+    require(near(trailing(), 824), "The button is not at the end of the row");
+    scene.tap({802, 54});
+    scene.advance(1);
+    require(search->isActive() && near(field->alpha(), 1), "The button does not open the search");
+    require(near(field->bounds().size.width, 280) && near(trailing(), 824), "The field has another place");
+    require(near(bar->alpha(), 0) && bar->center().y < 0, "The tabs stay beside the field");
+    search->setActive(false);
+    scene.advance(1);
+    require(near(field->alpha(), 0) && near(bar->alpha(), 1), "The tabs do not come back");
+    require(near(bar->center().y, 54), "The tabs come back somewhere else");
+    // With room for it the field is there all the time.
+    tabs->setTabBarHidden(true);
+    scene.advance(1);
+    require(near(field->alpha(), 1) && near(field->bounds().size.width, 240), "It stays a button");
+}
+
 void showsTitlesAtTheTopOfATablet() {
     ComponentScene scene({834, 1210});
     scene.becomePad();
@@ -620,6 +658,7 @@ int main() {
         showsASidebar();
         opensTheSidebarOverThePageOfATablet();
         showsTitlesAtTheTopOfATablet();
+        searchesInTheRowOfTheTabs();
         listsTheTabsWithoutRoom();
         insetsPagesAboveTheBar();
         returnsToTheStart();

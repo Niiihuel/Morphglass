@@ -96,7 +96,6 @@ class PeopleTable final : public TableViewController, public SearchResultsUpdati
             return std::make_shared<TableViewCell>(TableViewCellStyle::Value1);
         });
         search_ = SearchController::create();
-        search_->setObscuresBackgroundDuringPresentation(false);
         search_->setSearchResultsUpdater(std::static_pointer_cast<PeopleTable>(shared_from_this()));
         search_->searchBar()->setPlaceholder("Names and fields");
         navigationItem()->setSearchController(search_);

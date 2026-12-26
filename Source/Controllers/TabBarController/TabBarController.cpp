@@ -54,6 +54,7 @@ constexpr double topBarHeight = 44;
 constexpr double topRowHeight = 54;
 // How far up the bar goes as it hides.
 constexpr double topBarTravel = 50;
+constexpr double topBarSearchTravel = 64;
 // What a tablet's leaves at each side, and the widest it gets.
 constexpr double topBarMargin = 154;
 constexpr double topBarMaximumWidth = 600;
@@ -1252,9 +1253,13 @@ void TabBarController::layoutBars() {
             pad ? std::min({fitted.width, topBarMaximumWidth, std::max(0.0, size.width - 2 * topBarMargin)})
                 : std::min(fitted.width, safeWidth - 2 * barMargin);
         const double barLeft = safe.left + (safeWidth - barWidth) / 2;
-        const bool showsBar = !sidebarShown && !barHidden_;
-        bar_->setFrame(fromLeading({barLeft, barHidden_ ? row - topBarTravel : row, barWidth, topBarHeight}));
-        bar_->setAlpha(barHidden_ ? 0 : 1);
+        const auto navigation = std::dynamic_pointer_cast<NavigationController>(shown_);
+        // An active search in its row takes its place.
+        const bool away = barHidden_ || (navigation && navigation->searchTakesTopBar());
+        const bool showsBar = !sidebarShown && !away;
+        const double travel = barHidden_ ? topBarTravel : away ? topBarSearchTravel : 0;
+        bar_->setFrame(fromLeading({barLeft, row - travel, barWidth, topBarHeight}));
+        bar_->setAlpha(away ? 0 : 1);
         bar_->setUserInteractionEnabled(showsBar);
         // Its glass becomes the sidebar's.
         bar_->setHidden(sidebarShown || sidebarMorph_);
@@ -1276,13 +1281,12 @@ void TabBarController::layoutBars() {
                 contentLeft = panel.origin.x + panel.size.width;
             }
         }
-        const auto navigation = std::dynamic_pointer_cast<NavigationController>(shown_);
         const bool sharesRow = navigation && !navigation->isNavigationBarHidden();
         if (navigation) {
             // The title does not take the bar's place only to be covered again.
-            navigation->setInlineTitleCovered(!barHidden_ && (!sidebarShown || overlaps));
+            navigation->setInlineTitleCovered(!barHidden_ && (!sidebarShown || overlaps), barWidth);
         }
-        contentTop = showsBar && !sharesRow ? safe.top + topRowHeight : safe.top;
+        contentTop = !sidebarShown && !barHidden_ && !sharesRow ? safe.top + topRowHeight : safe.top;
     } else {
         bar_->setUserInteractionEnabled(!hidden);
         bar_->setHidden(false);

@@ -238,7 +238,8 @@ int main() {
     f.advance(1.5);
     require(!f.scene->hasPendingUpdates(), "The search rests");
 
-    // Without results of its own, a touch outside ends the search.
+    // Without results of its own, a touch outside ends the search where it dims the content.
+    search->setObscuresBackgroundDuringPresentation(true);
     f.tap(f.centerOf(bar));
     f.advance(1);
     f.tap({200, 500});

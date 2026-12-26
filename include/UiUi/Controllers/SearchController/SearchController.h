@@ -116,7 +116,7 @@ class SearchController : public ViewController {
     bool active_ = false;
     bool changing_ = false;
     bool hidesNavigationBar_ = true;
-    bool obscuresBackground_ = true;
+    bool obscuresBackground_ = false;
     bool showsResults_ = false;
     // Its field is in the navigation bar, where nothing but its end and Escape leave it.
     bool joinsBar_ = false;

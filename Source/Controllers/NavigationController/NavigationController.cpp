@@ -7,6 +7,7 @@
 #include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
 #include "UiUi/Controllers/SearchController/SearchController.h"
 #include "UiUi/Controllers/TabBarController/TabBarController.h"
+#include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/SearchBar/SearchBar.h"
 #include "UiUi/Views/Toolbar/Toolbar.h"
 #include "Source/Controllers/NavigationController/Internal/LargeTitleView.h"
@@ -34,6 +35,7 @@ constexpr double searchTopSpacing = 5;
 // In the navigation bar's row, at rest and active.
 constexpr double joinedSearchWidth = 240;
 constexpr double activeJoinedSearchWidth = 280;
+constexpr double searchSymbolSize = 17;
 // The most that the bottom of a screen keeps for itself; more than that is the keyboard's.
 constexpr double homeIndicatorHeight = 34;
 // The room below the toolbar's glass on a display without a safe area there.
@@ -295,6 +297,56 @@ bool NavigationController::searchJoinsBar() const {
             traits.horizontalSizeClass == UserInterfaceSizeClass::Regular);
 }
 
+bool NavigationController::searchCollapses() {
+    const double room = (view()->bounds().size.width - coveredWidth_) / 2 - navigationBar_->itemMargin();
+    return inlineTitleCovered_ && searchJoinsBar() && !search_->isActive() &&
+           room < joinedSearchWidth + searchMargin;
+}
+
+bool NavigationController::searchTakesTopBar() const {
+    return inlineTitleCovered_ && searchJoinsBar() && search_->isActive();
+}
+
+void NavigationController::layoutSearchButton(const ipr::Rect *frame) {
+    const bool collapsed = frame && searchCollapses();
+    if (!frame || (!collapsed && !searchButton_)) {
+        if (const auto previous = std::exchange(searchButton_, nullptr)) {
+            previous->removeFromSuperview();
+        }
+        return;
+    }
+    const double side = frame->size.height;
+    const bool rtl =
+        view()->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    View::performWithoutAnimation([&] {
+        if (!searchButton_) {
+            searchButton_ = std::make_shared<Button>();
+            auto configuration = ButtonConfiguration::glass();
+            configuration.image = Image::systemNamed(
+                "magnifyingglass",
+                ImageSymbolConfiguration::withPointSize(
+                    searchSymbolSize, ImageSymbolWeight::Medium, ImageSymbolScale::Large
+                )
+            );
+            configuration.contentInsets = {};
+            configuration.foregroundColor = Color::label();
+            searchButton_->setConfiguration(std::move(configuration));
+            searchButton_->setAction([this](const auto &) {
+                if (search_) {
+                    search_->setActive(true);
+                }
+            });
+            view()->addSubview(searchButton_);
+        }
+        // The field opens towards the title from here.
+        searchButton_->setFrame(
+            {rtl ? frame->origin.x : frame->origin.x + frame->size.width - side, frame->origin.y, side, side}
+        );
+    });
+    searchButton_->setAlpha(collapsed ? 1 : 0);
+    searchButton_->setUserInteractionEnabled(collapsed);
+}
+
 double NavigationController::floatingSearchMargin() {
     const double safe = view()->safeAreaInsets().bottom;
     return safe > homeIndicatorHeight ? safe + toolbarSpacing : toolbarBottomMargin(*view());
@@ -368,6 +420,7 @@ void NavigationController::updateSearch() {
     }
     search_ = next;
     if (!search_) {
+        layoutSearchButton(nullptr);
         return;
     }
     top->addChild(search_);
@@ -380,15 +433,19 @@ void NavigationController::updateSearch() {
         if (const auto navigation = weak.lock()) {
             navigation->view()->setNeedsLayout();
             navigation->view()->layoutIfNeeded();
+            if (const auto tabs = navigation->tabBarController(); tabs && tabs->isViewLoaded()) {
+                tabs->layoutBars();
+            }
         }
     };
     View::performWithoutAnimation([&] {
-        bar->setAlpha(fades ? 0 : 1);
+        bar->setAlpha(1);
         layoutSearch();
+        bar->setAlpha(fades ? 0 : bar->alpha());
         bar->layoutIfNeeded();
     });
     if (fades) {
-        View::animate(0.2, 0, {}, [bar] { bar->setAlpha(1); });
+        View::animate(0.2, 0, {}, [this, bar] { bar->setAlpha(searchCollapses() ? 0 : 1); });
     }
 }
 
@@ -428,14 +485,22 @@ void NavigationController::layoutSearch() {
     const double room = std::max(0.0, bounds.size.width - left - safe.right - margin);
     if (joins) {
         // shortcut: its scopes are not shown in the row, until there is a place for them below it.
+        const bool collapsed = searchCollapses();
         const double width =
-            std::min(search_->isActive() ? activeJoinedSearchWidth : joinedSearchWidth, room / 2);
+            collapsed ? height
+                      : std::min(search_->isActive() ? activeJoinedSearchWidth : joinedSearchWidth, room / 2);
         const bool rtl =
             view()->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-        bar->setFrame({rtl ? left : left + room - width, safe.top, width, height});
+        const ipr::Rect frame{rtl ? left : left + room - width, safe.top, width, height};
+        bar->setFrame(frame);
+        if (collapsed || searchButton_) {
+            bar->setAlpha(collapsed ? 0 : 1);
+        }
+        layoutSearchButton(&frame);
         reserve = width;
     } else {
         bar->setFrame({left, bottom - height, room, height});
+        layoutSearchButton(nullptr);
     }
     navigationBar_->setTrailingReserve(reserve);
     if (contentView_->subviews().back() != search_->view()) {
@@ -917,9 +982,10 @@ void NavigationController::updateTopEdgeBar() {
     scrollView->setTopEdgeBar(bar, animatesTopEdgeBar_);
 }
 
-void NavigationController::setInlineTitleCovered(bool covered) {
-    if (covered != inlineTitleCovered_) {
+void NavigationController::setInlineTitleCovered(bool covered, double width) {
+    if (covered != inlineTitleCovered_ || width != coveredWidth_) {
         inlineTitleCovered_ = covered;
+        coveredWidth_ = width;
         view()->setNeedsLayout();
     }
 }
