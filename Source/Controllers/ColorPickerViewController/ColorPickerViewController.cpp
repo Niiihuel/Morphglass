@@ -7,9 +7,10 @@
 #include "Source/Controllers/ColorPickerViewController/Internal/ColorViews.h"
 #include "UiUi/Application/Window.h"
 #include "UiUi/Controllers/Presentation/SheetPresentationController.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Views/Label/Label.h"
+#include "UiUi/Views/NavigationBar/NavigationBar.h"
+#include "UiUi/Views/NavigationItem/NavigationItem.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Views/SegmentedControl/SegmentedControl.h"
 #include <algorithm>
@@ -19,10 +20,9 @@ using namespace detail::colorPicker;
 
 namespace {
 constexpr double margin = 16;
-constexpr double headerHeight = 55;
-constexpr double closeSide = 44;
-// From the middle of the cross to the margin.
-constexpr double crossInset = 11;
+constexpr double barTop = 16;
+constexpr double barHeight = 54;
+constexpr double headerHeight = 70;
 constexpr double modesHeight = 32;
 constexpr double gap = 15;
 constexpr double opacityGap = 17;
@@ -34,7 +34,7 @@ constexpr double defaultWidth = 375;
 double heightForWidth(double width, bool opacity) {
     const double area = (width - margin * 2) / 12 * 10;
     return headerHeight + modesHeight + gap + area + (opacity ? opacityGap + opacityHeight : 0) +
-           lineGap * 2 + 1 + swatchHeight + margin;
+           lineGap * 2 + swatchHeight + margin;
 }
 } // namespace
 
@@ -79,11 +79,11 @@ void ColorPickerViewController::prepareSheet(SheetPresentationController &sheet)
             }
             const auto window = self->view()->window();
             const double width = self->view()->bounds().size.width;
-            // It ends at the edge of the sheet, over the safe area that is added to a detent.
+            // It ends at the safe area, which is added to a detent, or at a margin if there is none.
             return heightForWidth(
                        width > 0 || !window ? width : window->bounds().size.width, self->supportsAlpha()
                    ) -
-                   (window ? window->safeAreaInsets().bottom : 0);
+                   std::min(margin, window ? window->safeAreaInsets().bottom : 0);
         }
     )});
 }
@@ -98,29 +98,17 @@ void ColorPickerViewController::viewDidLoad() {
     scroll_->setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
     view()->addSubview(scroll_);
 
-    auto title = std::make_shared<Label>();
-    title->setText(this->title());
-    title->setFont(Font::systemFont(17, FontWeight::Semibold));
-    title->setTextAlignment(TextAlignment::Center);
-    title_ = title;
-    scroll_->addSubview(title_);
-
-    auto close = std::make_shared<Button>(ButtonType::System);
-    ButtonConfiguration cross;
-    cross.image = Image::systemNamed("xmark", ImageSymbolConfiguration::withPointSize(17));
-    cross.foregroundColor = Color::label();
-    cross.contentInsets = {0, 0, 0, 0};
-    close->setConfiguration(cross);
-    close->addAction(
-        [weak](const std::shared_ptr<Control> &) {
-            if (const auto self = weak.lock()) {
-                self->dismiss();
-            }
-        },
-        ControlEvent::TouchUpInside
-    );
-    close_ = close;
-    scroll_->addSubview(close_);
+    // shortcut: no eyedropper at its other side, add it when the engine reads colors back from a frame.
+    auto item = std::make_shared<NavigationItem>();
+    item->setTitle(title());
+    item->setLeftBarButtonItem(BarButtonItem::systemItem(BarButtonSystemItem::Close, [weak] {
+        if (const auto self = weak.lock()) {
+            self->dismiss();
+        }
+    }));
+    bar_ = std::make_shared<NavigationBar>();
+    bar_->setItems({std::move(item)});
+    scroll_->addSubview(bar_);
 
     modes_ = std::make_shared<SegmentedControl>();
     modes_->setSegments({{"Grid"}, {"Spectrum"}, {"Sliders"}});
@@ -222,7 +210,7 @@ void ColorPickerViewController::showColor() {
     auto full = color;
     full.alpha = 1;
     opacity_->setValue(color.alpha);
-    opacity_->setColors({clear, full}, color);
+    opacity_->setColors({clear, full});
     swatches_->setColor(color);
 }
 
@@ -240,10 +228,7 @@ void ColorPickerViewController::viewDidLayoutSubviews() {
     // A sheet can be wider than the picker needs.
     const double width = std::min(size.width, 500.0) - margin * 2;
     const double left = (size.width - width) / 2;
-    title_->setFrame({left, 0, width, headerHeight});
-    close_->setFrame(
-        {left + width - crossInset - closeSide / 2, (headerHeight - closeSide) / 2, closeSide, closeSide}
-    );
+    bar_->setFrame({0, barTop, size.width, barHeight});
     double y = headerHeight;
     modes_->setFrame({left, y, width, modesHeight});
     y += modesHeight + gap;
@@ -262,7 +247,7 @@ void ColorPickerViewController::viewDidLayoutSubviews() {
     }
     y += lineGap;
     line_->setFrame({left, y, width, 1 / std::max(1.0, traitCollection().displayScale)});
-    y += 1 + lineGap;
+    y += lineGap;
     swatches_->setFrame({left, y, width, swatchHeight});
     scroll_->setContentSize({size.width, y + swatchHeight + margin});
 }

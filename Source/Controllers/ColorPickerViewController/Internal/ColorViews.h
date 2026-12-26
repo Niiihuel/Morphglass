@@ -128,7 +128,7 @@ class ColorSlider final : public SlidingControl {
 
     void setValue(double value);
 
-    void setColors(std::vector<ipr::Color> colors, ipr::Color shown);
+    void setColors(std::vector<ipr::Color> colors);
 
     protected:
     void layoutSubviews() override;

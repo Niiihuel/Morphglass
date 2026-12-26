@@ -11,6 +11,7 @@
 
 namespace uiui {
 class ColorPickerViewController;
+class NavigationBar;
 class ScrollView;
 class SegmentedControl;
 
@@ -84,8 +85,7 @@ class ColorPickerViewController : public ViewController {
     bool supportsAlpha_ = true;
     std::weak_ptr<ColorPickerViewControllerDelegate> delegate_;
     std::shared_ptr<ScrollView> scroll_;
-    std::shared_ptr<View> title_;
-    std::shared_ptr<View> close_;
+    std::shared_ptr<NavigationBar> bar_;
     std::shared_ptr<SegmentedControl> modes_;
     std::shared_ptr<detail::colorPicker::ColorArea> grid_;
     std::shared_ptr<detail::colorPicker::ColorArea> spectrum_;

@@ -171,7 +171,7 @@ void fitsItsSheet() {
         const auto view = scene.root->presentedViewController()->view();
         return view->convertPointToView({0, 0}, scene.window)->y;
     };
-    require(near(top(), 267, 1.5), "It is as tall as the picker");
+    require(near(top(), 236.3, 1.5), "It is as tall as the picker");
     scene.root->dismiss(false);
     scene.advance(0.5);
     scene.root->present(std::make_shared<ColorPickerViewController>(), false);

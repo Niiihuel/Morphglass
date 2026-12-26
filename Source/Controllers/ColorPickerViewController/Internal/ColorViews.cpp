@@ -8,6 +8,7 @@
 #include "UiUi/Images/Image.h"
 #include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/Label/Label.h"
+#include "UiUi/Views/ShapeView/ShapeView.h"
 #include "UiUi/Views/TextField/TextField.h"
 #include <algorithm>
 #include <array>
@@ -55,10 +56,6 @@ class RingView final : public View {
         return ring;
     }
 
-    void hideShadow() {
-        layer()->setShadowOpacity(0);
-    }
-
     static std::shared_ptr<RingView> circle(double diameter) {
         auto ring = create(diameter / 2);
         ring->setBounds({0, 0, diameter, diameter});
@@ -83,12 +80,17 @@ class RingView final : public View {
     std::shared_ptr<View> fill_;
 };
 
+// Of the grid, the spectrum and the color that is shown.
+constexpr double areaRadius = 18;
+
 std::shared_ptr<TextField> makeField() {
     auto field = std::make_shared<TextField>();
     field->setBorderStyle(TextFieldBorderStyle::None);
-    field->setBackgroundColor(Color::secondarySystemGroupedBackground());
-    field->layer()->setCornerRadius(8);
-    field->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    // A sheet does not raise it in the dark.
+    field->setBackgroundColor(Color::dynamic([](const TraitCollection &traits) {
+        return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? Color::systemGray6() : Color::white();
+    }));
+    field->setCornerConfiguration(CornerConfiguration::capsule());
     field->setFont(Font::systemFont(17, FontWeight::Medium));
     field->setTextAlignment(TextAlignment::Center);
     return field;
@@ -265,7 +267,8 @@ class ColorGrid final : public ColorArea {
     void install() {
         cells_ = std::make_shared<View>();
         cells_->setUserInteractionEnabled(false);
-        cells_->layer()->setCornerRadius(8);
+        cells_->layer()->setCornerRadius(areaRadius);
+        cells_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
         cells_->setClipsToBounds(true);
         for (const uint32_t value : gridColors) {
             auto cell = std::make_shared<ipr::Layer>();
@@ -353,7 +356,8 @@ class ColorSpectrum final : public ColorArea {
     void install() {
         area_ = std::make_shared<View>();
         area_->setUserInteractionEnabled(false);
-        area_->layer()->setCornerRadius(8);
+        area_->layer()->setCornerRadius(areaRadius);
+        area_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
         area_->setClipsToBounds(true);
         addSubview(area_);
         hues_ = std::make_shared<GradientView>();
@@ -436,7 +440,6 @@ std::shared_ptr<ColorArea> makeColorSpectrum() {
 namespace {
 constexpr double sliderHeight = 36;
 constexpr double trackHeight = 34;
-constexpr double thumbSide = 35;
 constexpr double fieldWidth = 76;
 constexpr double fieldGap = 16;
 } // namespace
@@ -455,8 +458,16 @@ std::shared_ptr<ColorSlider> ColorSlider::create(double scale, std::string suffi
     slider->gradient_->gradient()->setStartPoint({0, 0.5});
     slider->gradient_->gradient()->setEndPoint({1, 0.5});
     slider->track_->addSubview(slider->gradient_);
-    const auto thumb = RingView::circle(thumbSide);
-    thumb->hideShadow();
+    // The track is seen through it.
+    const auto thumb = ShapeView::create(Shape::circle(), std::nullopt);
+    thumb->setStroke(Color::white());
+    thumb->setStrokeStyle({.lineWidth = 3, .isInside = true});
+    thumb->setUserInteractionEnabled(false);
+    thumb->setBounds({0, 0, trackHeight, trackHeight});
+    thumb->layer()->setShadowColor(ipr::Color{0, 0, 0, 1});
+    thumb->layer()->setShadowOpacity(0.1f);
+    thumb->layer()->setShadowRadius(4);
+    thumb->layer()->setShadowOffset({0, 0});
     slider->thumb_ = thumb;
     slider->addSubview(slider->thumb_);
     slider->field_ = makeField();
@@ -484,9 +495,8 @@ void ColorSlider::setValue(double value) {
     setNeedsLayout();
 }
 
-void ColorSlider::setColors(std::vector<ipr::Color> colors, ipr::Color shown) {
+void ColorSlider::setColors(std::vector<ipr::Color> colors) {
     gradient_->gradient()->setColors(std::move(colors));
-    static_cast<RingView &>(*thumb_).setFill(shown);
 }
 
 void ColorSlider::commitField() {
@@ -594,7 +604,7 @@ void SlidersView::setColor(const ipr::Color &color) {
         (index == 0 ? low.red : index == 1 ? low.green : low.blue) = 0;
         (index == 0 ? high.red : index == 1 ? high.green : high.blue) = 1;
         sliders_[index]->setValue(components[index]);
-        sliders_[index]->setColors({low, high}, color);
+        sliders_[index]->setColors({low, high});
     }
     if (!hex_->isEditing()) {
         hex_->setText(hexOf(color));
@@ -670,7 +680,8 @@ class Swatch final : public Control {
 
 std::shared_ptr<SwatchView> SwatchView::create() {
     auto view = std::make_shared<SwatchView>();
-    view->shown_ = translucentFill(10);
+    view->shown_ = translucentFill(areaRadius);
+    view->shown_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
     view->fill_ = std::make_shared<View>();
     view->fill_->setUserInteractionEnabled(false);
     view->shown_->addSubview(view->fill_);

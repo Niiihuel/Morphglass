@@ -294,6 +294,11 @@ void ActivityViewController::viewDidLoad() {
     );
     subtitle_->setFont(Font::systemFont(15));
     subtitle_->setTextColor(Color::secondaryLabel());
+    // The preview is drawn as anywhere else, not within the glass.
+    TraitCollection plain;
+    plain.vibrancy = UserInterfaceVibrancy::None;
+    title_->setTraitOverrides(plain);
+    subtitle_->setTraitOverrides(plain);
 
     for (auto &line : lines_) {
         line = std::make_shared<View>();
