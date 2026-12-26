@@ -9,6 +9,8 @@
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Source/Views/TabBar/Internal/ContentView.h"
+#include "Source/Views/ScrollView/Internal/ScrollPhysics.h"
+#include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/LiquidLens/LiquidLensView.h"
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Application/Window.h"
@@ -28,13 +30,21 @@ constexpr double badgeOverlap = 5;
 constexpr double badgeTrailingOutset = 3;
 constexpr double itemInset = 4;
 constexpr double titleRowHeight = 44;
+constexpr double pageButtonWidth = 26.5;
+// The chevron is as much nearer to the items.
+constexpr double pageButtonInset = 8;
 
 class SelectionDelegate : public GestureRecognizerDelegate {
     public:
     std::function<bool(const Touch &)> accepts_;
+    bool simultaneous_ = false;
 
     bool shouldReceiveTouch(const GestureRecognizer &, const Touch &touch) override {
         return accepts_ && accepts_(touch);
+    }
+
+    bool shouldRecognizeSimultaneously(const GestureRecognizer &, const GestureRecognizer &) override {
+        return simultaneous_;
     }
 };
 } // namespace
@@ -115,6 +125,7 @@ void TabBar::setItems(std::vector<TabBarItem> items) {
     }
     items_ = std::move(items);
     ++itemsRevision_;
+    pages_.clear();
     selectedIndex_.reset();
     for (size_t i = 0; i < items_.size(); ++i) {
         if (items_[i].enabled &&
@@ -210,6 +221,9 @@ void TabBar::setSelectedIndex(size_t index, bool animated) {
     if (!animated) {
         resetMotion();
     }
+    if (isPaged()) {
+        setCurrentPage(pageOfItem(index), window() != nullptr);
+    }
     setNeedsAnimationUpdate();
     updateMaterial();
 }
@@ -234,6 +248,17 @@ ipr::Rect TabBar::platterFrame() const {
 
 ipr::Rect TabBar::expandedPlatterFrame() const {
     const auto barBounds = bounds();
+    if (isPaged()) {
+        const auto shown = turn();
+        const double width = 2 * itemInset + leadingWidth() + shown.width + pinnedWidth() +
+                             pageButtonWidth * (shown.previous + shown.next);
+        return {
+            barBounds.origin.x + (barBounds.size.width - width) / 2,
+            barBounds.origin.y,
+            width,
+            barBounds.size.height
+        };
+    }
     if (traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Phone || hasItemWidths()) {
         return barBounds;
     }
@@ -294,6 +319,9 @@ double TabBar::itemWidthAt(double position) const {
     std::pair<double, size_t> before{-std::numeric_limits<double>::infinity(), 0};
     std::pair<double, size_t> after{std::numeric_limits<double>::infinity(), 0};
     for (size_t index = 0; index < items_.size(); ++index) {
+        if (itemPresence(index) <= 0) {
+            continue;
+        }
         const double center = itemCenter(index);
         if (center <= position && center > before.first) {
             before = {center, index};
@@ -318,6 +346,11 @@ double TabBar::itemWidthAt(double position) const {
 double TabBar::itemWidth(size_t index) const {
     if (items_.empty()) {
         return 0;
+    }
+    if (isPaged()) {
+        const double others = 2 * (itemInset + pageButtonWidth) + leadingWidth() + pinnedWidth();
+        return items_[index].pinned ? items_[index].width
+                                    : std::min(items_[index].width, bounds().size.width - others);
     }
     const double width = expandedPlatterFrame().size.width;
     if (hasItemWidths()) {
@@ -344,10 +377,7 @@ double TabBar::itemCenter(size_t index) const {
         reverse ? static_cast<double>(items_.size() - 1 - index) : static_cast<double>(index);
     const auto platter = expandedPlatterFrame();
     if (hasItemWidths()) {
-        double before = itemInset + leadingWidth() + itemWidth(index) / 2;
-        for (size_t other = 0; other < index; ++other) {
-            before += itemWidth(other);
-        }
+        const double before = itemsInset() + itemStart(index) + itemWidth(index) / 2;
         return platter.origin.x + (reverse ? platter.size.width - before : before);
     }
     if (items_.size() > 1 && traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone) {
@@ -386,6 +416,9 @@ void TabBar::traitCollectionDidChange(const TraitCollection &previous) {
 
 std::optional<size_t> TabBar::itemAtPosition(double x) const {
     const auto contains = [&](size_t index) {
+        if (itemPresence(index) <= 0) {
+            return false;
+        }
         const double halfWidth = itemWidth(index) / 2;
         return x >= itemCenter(index) - halfWidth && x < itemCenter(index) + halfWidth;
     };
@@ -405,9 +438,272 @@ std::optional<size_t> TabBar::previewIndex() const {
     return tracking_ ? highlightedIndex_ : selectedIndex_;
 }
 
+double TabBar::pinnedWidth() const {
+    double width = 0;
+    for (const auto &item : items_) {
+        width += item.pinned ? item.width : 0;
+    }
+    return width;
+}
+
+double TabBar::itemStart(size_t index) const {
+    double start = 0;
+    for (size_t other = 0; other < index; ++other) {
+        // The pinned ones follow the page, not the row.
+        start += isPaged() && items_[index].pinned && !items_[other].pinned ? 0 : itemWidth(other);
+    }
+    if (isPaged()) {
+        start += items_[index].pinned ? turn().width : -pageOffset_.value();
+    }
+    return start;
+}
+
+double TabBar::itemsInset() const {
+    return itemInset + leadingWidth() + (isPaged() ? pageButtonWidth * turn().previous : 0);
+}
+
+double TabBar::itemPresence(size_t index) const {
+    if (!isPaged() || items_[index].pinned) {
+        return 1;
+    }
+    const double start = itemStart(index);
+    const double width = itemWidth(index);
+    const double outside = std::max(0.0, -start) + std::max(0.0, start + width - turn().width);
+    return width > 0 ? std::clamp(1 - 2 * outside / width, 0.0, 1.0) : 0;
+}
+
+void TabBar::updatePages() {
+    const auto count = pages_.size();
+    pages_.clear();
+    const auto scrolling =
+        static_cast<size_t>(std::ranges::find_if(items_, &TabBarItem::pinned) - items_.begin());
+    const double room = bounds().size.width - 2 * itemInset - leadingWidth() - pinnedWidth();
+    // The first page and the last have one button, and those between them two.
+    const double end = room - pageButtonWidth;
+    const double middle = end - pageButtonWidth;
+    if (hasItemWidths() && itemWidths() - pinnedWidth() > room + 0.001 && middle > titleRowHeight) {
+        const auto width = [&](size_t index) { return std::min(items_[index].width, middle); };
+        double total = 0;
+        for (size_t index = 0; index < scrolling; ++index) {
+            total += width(index);
+        }
+        double start = 0;
+        for (size_t index = 0; total - start > end || index == 0;) {
+            const double limit = index == 0 ? end : middle;
+            double page = width(index++);
+            while (index < scrolling && page + width(index) <= limit) {
+                page += width(index++);
+            }
+            pages_.push_back({start, page});
+            start += page;
+        }
+        // The last page has as many as fit from the end.
+        double last = 0;
+        for (size_t index = scrolling; index > 0 && last + width(index - 1) <= end; --index) {
+            last += width(index - 1);
+        }
+        pages_.push_back({total - last, last});
+    }
+    if (!isPaged()) {
+        page_ = 0;
+        return;
+    }
+    if (pages_.size() != count) {
+        page_ = 0;
+        pageOffset_.snap(0);
+        page_ = selectedIndex_ ? pageOfItem(*selectedIndex_) : 0;
+    }
+    pageOffset_.snap(pages_[page_].start);
+}
+
+TabBar::Turn TabBar::turn() const {
+    const auto at = [&](size_t page) {
+        return Turn{pages_[page].width, page > 0 ? 1.0 : 0.0, page + 1 < pages_.size() ? 1.0 : 0.0};
+    };
+    const double offset = pageOffset_.value();
+    size_t after = 0;
+    while (after < pages_.size() && pages_[after].start < offset) {
+        ++after;
+    }
+    if (after == 0 || after == pages_.size()) {
+        return at(after == 0 ? 0 : after - 1);
+    }
+    const auto from = at(after - 1);
+    const auto to = at(after);
+    const double start = pages_[after - 1].start;
+    const double progress = (offset - start) / (pages_[after].start - start);
+    return {
+        std::lerp(from.width, to.width, progress),
+        std::lerp(from.previous, to.previous, progress),
+        std::lerp(from.next, to.next, progress)
+    };
+}
+
+size_t TabBar::pageOfItem(size_t index) const {
+    if (items_[index].pinned) {
+        return page_;
+    }
+    double start = 0;
+    for (size_t other = 0; other < index; ++other) {
+        start += itemWidth(other);
+    }
+    const double end = start + itemWidth(index);
+    const auto shows = [&](const Page &page) {
+        return start >= page.start - 0.001 && end <= page.start + page.width + 0.001;
+    };
+    // The last page may repeat some of the one before it.
+    return shows(pages_[page_]) ? page_
+                                : static_cast<size_t>(std::ranges::find_if(pages_, shows) - pages_.begin());
+}
+
+void TabBar::setCurrentPage(size_t page, bool animated) {
+    if (page >= numberOfPages()) {
+        throw std::out_of_range("The tab bar has no such page");
+    }
+    if (!isPaged() || (page == page_ && pageOffset_.target() == pages_[page].start)) {
+        return;
+    }
+    turnToPage(page, Spring::fromResponse(0.25, 1));
+    if (!animated) {
+        pageOffset_.snap(pageOffset_.target());
+        pagesDidMove();
+    }
+}
+
+void TabBar::turnToPage(size_t page, const Spring &spring, std::optional<double> velocity) {
+    page_ = page;
+    pageOffset_.retarget(pages_[page].start, spring);
+    if (velocity) {
+        pageOffset_.setVelocity(*velocity);
+    }
+    setNeedsAnimationUpdate();
+}
+
+void TabBar::pagesDidMove() {
+    // The selection goes along with its item.
+    if (selectedIndex_ && !tracking_) {
+        position_.shiftTarget(itemCenter(*selectedIndex_));
+    }
+    setNeedsLayout();
+}
+
+void TabBar::handlePaging(PanGestureRecognizer &pan) {
+    if (!isPaged()) {
+        return;
+    }
+    const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    const auto self = shared_from_this();
+    const auto state = pan.state();
+    if (state == GestureState::Began) {
+        // The touch does not choose a tab any more.
+        if (selectionGesture_) {
+            selectionGesture_->setEnabled(false);
+            selectionGesture_->setEnabled(true);
+        }
+        pagingOrigin_ = pageOffset_.value();
+    }
+    if (state == GestureState::Began || state == GestureState::Changed) {
+        const double moved = pan.translationInView(self).value_or(ipr::Point{}).x;
+        bool outside = false;
+        pageOffset_.snap(
+            detail::rubberBandOffsetWithoutDecorationForOffset(
+                pagingOrigin_ + (rtl ? moved : -moved), pages_.back().start, 0, bounds().size.width, outside
+            )
+        );
+        pagesDidMove();
+        return;
+    }
+    // As a scroll view with pages.
+    const double speed = pan.velocityInView(self).value_or(ipr::Point{}).x * (rtl ? 1 : -1);
+    const double offset = pageOffset_.value();
+    size_t page = 0;
+    while (page + 1 < pages_.size() && pages_[page + 1].start <= offset) {
+        ++page;
+    }
+    if (page + 1 < pages_.size()) {
+        const double start = pages_[page].start;
+        const bool forward = std::abs(speed) > detail::pagingVelocity
+                                 ? speed > 0
+                                 : offset - start > (pages_[page + 1].start - start) / 2;
+        page += forward && offset > start ? 1 : 0;
+    }
+    turnToPage(page, Spring::fromResponse(detail::pagingSpringResponse, 1), speed);
+}
+
+void TabBar::layoutPageButtons() {
+    if (!isPaged()) {
+        for (auto &button : pageButtons_) {
+            if (button) {
+                std::exchange(button, nullptr)->removeFromSuperview();
+            }
+        }
+        if (pagingGesture_) {
+            removeGestureRecognizer(std::exchange(pagingGesture_, nullptr));
+        }
+        return;
+    }
+    const auto weak = std::weak_ptr(std::static_pointer_cast<TabBar>(shared_from_this()));
+    if (!pagingGesture_) {
+        const auto delegate = std::make_shared<SelectionDelegate>();
+        delegate->simultaneous_ = true;
+        delegate->accepts_ = [weak](const Touch &) {
+            const auto bar = weak.lock();
+            return bar && bar->isPaged();
+        };
+        pagingDelegate_ = delegate;
+        pagingGesture_ = std::make_shared<PanGestureRecognizer>();
+        pagingGesture_->setAllowedScrollTypesMask(ScrollTypeMask::All);
+        pagingGesture_->setDelegate(delegate);
+        pagingGesture_->addTarget(weak.lock(), &TabBar::handlePaging);
+        addGestureRecognizer(pagingGesture_);
+    }
+    const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    const auto size = itemPlatterView_->bounds().size;
+    const auto shown = turn();
+    for (const bool next : {false, true}) {
+        const bool right = next != rtl;
+        auto &button = pageButtons_[next];
+        const bool made = !button;
+        if (made) {
+            button = std::make_shared<Button>(ButtonType::System);
+            button->setAction([weak, next](const auto &) {
+                const auto bar = weak.lock();
+                if (bar && (next ? bar->page_ + 1 < bar->pages_.size() : bar->page_ > 0)) {
+                    bar->setCurrentPage(next ? bar->page_ + 1 : bar->page_ - 1, true);
+                }
+            });
+            itemPlatterView_->addSubview(button);
+        }
+        if (made || !configured_) {
+            ButtonConfiguration configuration;
+            configuration.image = Image::systemNamed(
+                right ? "chevron.forward" : "chevron.backward",
+                ImageSymbolConfiguration::withPointSize(
+                    17, ImageSymbolWeight::Medium, ImageSymbolScale::Medium
+                )
+            );
+            configuration.foregroundColor = Color::label();
+            configuration.contentInsets = {};
+            (next ? configuration.contentInsets.right : configuration.contentInsets.left) = pageButtonInset;
+            button->setConfiguration(std::move(configuration));
+        }
+        button->setSemanticContentAttribute(semanticContentAttribute());
+        const double presence = next ? shown.next : shown.previous;
+        // It leaves by its edge.
+        const double outside = pageButtonWidth * (1 - presence);
+        button->setFrame(
+            {right ? size.width - pageButtonWidth + outside : -outside, 0, pageButtonWidth, size.height}
+        );
+        button->setAlpha(presence);
+    }
+}
+
 void TabBar::layoutSubviews() {
     ensureSubviews();
     const auto barBounds = bounds();
+    if (!configured_ || layoutBounds_ != barBounds) {
+        updatePages();
+    }
     const auto expanded = expandedPlatterFrame();
     const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     const double minimization = minimization_.value();
@@ -431,7 +727,9 @@ void TabBar::layoutSubviews() {
     contentView_->setFrame(rect);
     selectionLensView_->setFrame(rect);
     std::vector<ipr::Rect> frames;
+    std::vector<double> presences;
     for (size_t i = 0; i < buttons_.size(); ++i) {
+        presences.push_back(itemPresence(i));
         const double width = itemWidth(i);
         const ipr::Rect local{
             itemCenter(i) - frame.origin.x - width / 2,
@@ -458,21 +756,24 @@ void TabBar::layoutSubviews() {
                  badgeWidth,
                  height}
             );
-            badge->setAlpha((items_[i].enabled ? 1 : 0.35) * std::clamp(1 - 2 * minimization, 0.0, 1.0));
+            badge->setAlpha(
+                (items_[i].enabled ? 1 : 0.35) * presences[i] * std::clamp(1 - 2 * minimization, 0.0, 1.0)
+            );
         }
     }
-    contentView_->layoutItems(frames, minimization);
+    contentView_->layoutItems(frames, presences, minimization);
+    layoutPageButtons();
     if (leadingView_) {
         leadingView_->setFrame(
-            {rtl ? rect.size.width - itemInset - leadingWidth() : itemInset,
+            {rtl ? rect.size.width - itemsInset() : itemsInset() - leadingWidth(),
              itemInset,
              leadingWidth(),
              std::max(0.0, rect.size.height - 2 * itemInset)}
         );
     }
-    if (!configured_ || layoutBounds_ != expanded) {
+    if (!configured_ || layoutBounds_ != barBounds) {
         configured_ = true;
-        layoutBounds_ = expanded;
+        layoutBounds_ = barBounds;
         cancelSelection(false);
         position_.setTarget(selectedIndex_ ? itemCenter(*selectedIndex_) : 0);
         resetMotion();
@@ -624,6 +925,10 @@ void TabBar::handleSelection(ContinuousSelectionGestureRecognizer &recognizer) {
         if (!hasPendingAnimations()) {
             animationTime_.reset();
         }
+        if (selectedIndex_ && itemPresence(*selectedIndex_) <= 0) {
+            // It rises where the touch is, and does not come from another page.
+            position_.snap(itemCenter(*highlightedIndex_));
+        }
         selectionLensView_->setLifted(true);
     }
     if (!tracking_) {
@@ -640,9 +945,11 @@ void TabBar::handleSelection(ContinuousSelectionGestureRecognizer &recognizer) {
     const double width = itemWidthAt(point->x);
     const auto platter = platterFrame();
     const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-    const double minimum = platter.origin.x + (rtl ? 0 : leadingWidth()) + width / 2;
+    const double leading = itemsInset() - itemInset;
+    const double trailing = isPaged() ? pageButtonWidth * turn().next : 0;
+    const double minimum = platter.origin.x + (rtl ? trailing : leading) + width / 2;
     const double maximum =
-        std::max(minimum, platter.origin.x + platter.size.width - (rtl ? leadingWidth() : 0) - width / 2);
+        std::max(minimum, platter.origin.x + platter.size.width - (rtl ? leading : trailing) - width / 2);
     position_.setTarget(std::clamp(point->x + (0.5 - selectionAnchor_) * width, minimum, maximum));
     setNeedsAnimationUpdate();
     if (state != GestureState::Ended) {
@@ -697,6 +1004,20 @@ void TabBar::updateMaterial() {
     );
     // The minimized bar's image needs no mark of its selection.
     selectionLensView_->setRestingOpacity(1 - minimization);
+    if (hasItemWidths()) {
+        // It fades with its item, and where it passes an end of the page.
+        double presence = tracking_ ? 1 : itemPresence(*selectedIndex_);
+        if (presence < 1 && selectionLensView_->isLifted() && width > 0) {
+            const double inset = itemsInset() - itemInset;
+            const double outside = std::max(
+                platter.origin.x + inset + width / 2 - position_.value(),
+                position_.value() + width / 2 - platter.origin.x - platter.size.width + inset
+            );
+            presence = std::max(presence, std::clamp(1 - 2 * outside / width, 0.0, 1.0));
+        }
+        selectionLensView_->setAlpha(presence);
+        selectionLensView_->setHidden(presence <= 0);
+    }
 }
 
 void TabBar::setMinimized(bool minimized, bool animated) {
@@ -735,6 +1056,14 @@ FlexUpdate TabBar::flexOutput() const {
 }
 
 bool TabBar::advanceAnimations(double timestamp) {
+    bool turning = false;
+    if (isPaged() && pageOffset_.value() != pageOffset_.target()) {
+        const double elapsed = pagingTime_ ? std::max(0.0, timestamp - *pagingTime_) : 0;
+        turning = pageOffset_.advance(elapsed, SpringTolerance::pixel(traitCollection().displayScale));
+        pagingTime_ = turning ? std::optional(timestamp) : std::nullopt;
+        flexInteraction_->setGlowEnabled(!turning);
+        pagesDidMove();
+    }
     bool minimizing = false;
     if (minimization_.value() != minimization_.target()) {
         const double elapsed = minimizationTime_ ? std::max(0.0, timestamp - *minimizationTime_) : 0;
@@ -748,7 +1077,7 @@ bool TabBar::advanceAnimations(double timestamp) {
     }
     if (!selectedIndex_ || !window()) {
         resetMotion();
-        return minimizing;
+        return minimizing || turning;
     }
     if (!animationTime_) {
         animationTime_ = timestamp;
@@ -769,7 +1098,7 @@ bool TabBar::advanceAnimations(double timestamp) {
         animationTime_.reset();
     }
     updateMaterial();
-    return minimizing || !settled;
+    return minimizing || turning || !settled;
 }
 
 bool TabBar::handleKeyEvent(const KeyEvent &event) {

@@ -84,7 +84,7 @@ void ItemView::traitCollectionDidChange(const TraitCollection &previous) {
 }
 
 void ItemView::stateDidChange() {
-    const double enabled = isEnabled() ? 1 : 0.35;
+    const double enabled = (isEnabled() ? 1 : 0.35) * presence_;
     // The others are gone by the time the platter reaches half its way.
     const double others = std::clamp(1 - 2 * minimization_, 0.0, 1.0);
     const bool hasImage = minimizedTemplate_->content() != nullptr;

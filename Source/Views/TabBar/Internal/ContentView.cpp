@@ -130,8 +130,11 @@ void ContentView::layoutSubviews() {
     }
 }
 
-void ContentView::layoutItems(const std::vector<Rect> &frames, double minimization) {
+void ContentView::layoutItems(
+    const std::vector<Rect> &frames, const std::vector<double> &presences, double minimization
+) {
     for (size_t i = 0; i < frames.size(); ++i) {
+        storage_->items_[i]->setPresence(presences[i]);
         storage_->items_[i]->setMinimization(minimization, bounds().size);
         storage_->items_[i]->setFrame(frames[i]);
         storage_->items_[i]->setNeedsLayout();

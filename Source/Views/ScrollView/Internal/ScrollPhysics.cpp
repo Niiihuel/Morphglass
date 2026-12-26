@@ -19,7 +19,6 @@ double decay(double exponent) {
 constexpr double rubberBandCoefficient = 0.55;
 constexpr double bounceSpringResponse = 0.575;
 constexpr double bounceValueThreshold = 0.5;
-constexpr double pagingSpringResponse = 0.35;
 
 } // namespace
 

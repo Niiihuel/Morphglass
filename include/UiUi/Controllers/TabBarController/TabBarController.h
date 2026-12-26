@@ -73,7 +73,8 @@ class TabAccessory {
 
 // Shows one of several pages, with a floating tab bar to choose it.
 // Where the width is compact the bar has five tabs, and with more of them the last one lists the rest.
-// UITabBarController's bar at the top of an iPad shows here only along with a sidebar.
+// Where it is regular a tablet has the bar at the top, with the titles alone, as every idiom has with a
+// sidebar. The tabs that do not fit there turn in pages.
 // shortcut: the person cannot choose which tabs are in the bar, as with the More page's Edit in UIKit.
 class TabBarController : public ViewController, public TabBarDelegate {
     public:

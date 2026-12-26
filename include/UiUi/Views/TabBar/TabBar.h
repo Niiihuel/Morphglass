@@ -9,6 +9,9 @@
 #include "UiUi/Views/Control/Control.h"
 #include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
 #include "UiUi/Gestures/ContinuousSelectionGestureRecognizer/ContinuousSelectionGestureRecognizer.h"
+#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include <algorithm>
+#include <array>
 
 namespace uiui {
 namespace detail {
@@ -25,6 +28,7 @@ class GlassGroupView;
 class TabBar;
 class LiquidLensView;
 class Label;
+class Button;
 
 struct TabBarItem {
     std::string identifier;
@@ -44,9 +48,10 @@ struct TabBarItem {
     // Shown with the title while a finger rests on the item, with the text at an accessibility size.
     std::shared_ptr<const Image> largeContentImage = nullptr;
     // Its own, as in the row of titles at the top of a wide window. Without one the items share the bar
-    // evenly. shortcut: a bar narrower than its items squeezes them; page them once an app has more tabs than
-    // fit.
+    // evenly, and those with one that do not fit turn in pages.
     double width = 0;
+    // The last items may stay at the end of the bar while the others turn.
+    bool pinned = false;
 };
 
 class TabBarDelegate {
@@ -148,6 +153,17 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
     // Within the platter before its items, if these have their own widths, and as high as they are.
     void setLeadingView(std::shared_ptr<View> view, double width = 0);
 
+    // Of the items with their own widths, when the bar is narrower than all of them.
+    size_t numberOfPages() const {
+        return std::max<size_t>(pages_.size(), 1);
+    }
+
+    size_t currentPage() const {
+        return page_;
+    }
+
+    void setCurrentPage(size_t page, bool animated = false);
+
     void setMinimizationChanged(std::function<void()> callback) {
         minimizationChanged_ = std::move(callback);
     }
@@ -217,6 +233,8 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
     // Of the items with their own widths together, without the margins around them.
     double itemWidths() const;
 
+    double pinnedWidth() const;
+
     // What the leading view takes of the platter.
     double leadingWidth() const {
         return hasItemWidths() ? leadingWidth_ : 0;
@@ -235,6 +253,48 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
     ipr::Point layoutLocation(ipr::Point platterLocation) const;
 
     std::optional<size_t> itemAtPosition(double x) const;
+
+    // Whole items beside each other, from `start` in the row of all of them.
+    struct Page {
+        double start = 0;
+        double width = 0;
+    };
+
+    // What is seen of the row, between two pages while they turn.
+    struct Turn {
+        double width = 0;
+        // How much there is of the button for the previous page and of that for the next, from 0 to 1.
+        double previous = 0;
+        double next = 0;
+    };
+
+    bool isPaged() const {
+        return !pages_.empty();
+    }
+
+    void updatePages();
+
+    Turn turn() const;
+
+    // Of an item in the row of all of them.
+    double itemStart(size_t index) const;
+
+    // Those of the page and the pinned ones begin after this in the platter, from its leading edge.
+    double itemsInset() const;
+
+    // From 1, whole in the page, to 0, more than half out of it.
+    double itemPresence(size_t index) const;
+
+    size_t pageOfItem(size_t index) const;
+
+    void turnToPage(size_t page, const Spring &spring, std::optional<double> velocity = std::nullopt);
+
+    void pagesDidMove();
+
+    void handlePaging(PanGestureRecognizer &pan);
+
+    void layoutPageButtons();
+
     std::shared_ptr<View> itemPlatterView_;
     std::vector<TabBarItem> items_;
     std::vector<std::shared_ptr<Control>> buttons_;
@@ -248,6 +308,15 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
     std::shared_ptr<FlexInteraction> flexInteraction_;
     std::shared_ptr<ContinuousSelectionGestureRecognizer> selectionGesture_;
     std::shared_ptr<GestureRecognizerDelegate> gestureDelegate_;
+    std::vector<Page> pages_;
+    size_t page_ = 0;
+    SpringState pageOffset_{0.0, Spring::fromResponse(0.25, 1)};
+    std::optional<double> pagingTime_;
+    double pagingOrigin_ = 0;
+    // To the previous page and to the next.
+    std::array<std::shared_ptr<Button>, 2> pageButtons_;
+    std::shared_ptr<PanGestureRecognizer> pagingGesture_;
+    std::shared_ptr<GestureRecognizerDelegate> pagingDelegate_;
     std::weak_ptr<TabBarDelegate> delegate_;
     std::function<void(std::shared_ptr<TabBar>, size_t)> selectionChanged_;
     std::optional<size_t> selectedIndex_;

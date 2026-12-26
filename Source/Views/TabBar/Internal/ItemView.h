@@ -32,6 +32,11 @@ class ItemView : public Control {
 
     void setLift(double lift);
 
+    // From 0, out of the page, to 1. The minimization that follows shows it.
+    void setPresence(double presence) {
+        presence_ = presence;
+    }
+
     // The image of the selected item goes to the middle of the platter as the bar minimizes.
     void setMinimization(double progress, ipr::Size platter);
 
@@ -47,6 +52,7 @@ class ItemView : public Control {
     std::shared_ptr<ipr::Layer> selectedTemplate_;
     std::shared_ptr<ipr::Layer> minimizedTemplate_ = std::make_shared<ipr::Layer>();
     double minimization_ = 0;
+    double presence_ = 1;
     ipr::Size platter_;
     std::string title_;
     ipr::Size titleSize_;

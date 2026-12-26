@@ -54,6 +54,9 @@ constexpr double topBarHeight = 44;
 constexpr double topRowHeight = 54;
 // How far up the bar goes as it hides.
 constexpr double topBarTravel = 50;
+// What a tablet's leaves at each side, and the widest it gets.
+constexpr double topBarMargin = 154;
+constexpr double topBarMaximumWidth = 600;
 constexpr double topAccessoryMargin = 20;
 // Of an accessory at the bottom of a tablet whose view has no width of its own.
 constexpr double topAccessoryWidth = 360;
@@ -473,7 +476,8 @@ void TabBarController::updateItems() {
     const bool top = showsBarAtTop();
     titlesAlone_ = top;
     std::vector<TabBarItem> items;
-    for (const auto &tab : barTabs()) {
+    const auto shown = barTabs();
+    for (const auto &tab : shown) {
         TabBarItem item;
         item.identifier = tab->identifier();
         item.title = tab->title();
@@ -487,6 +491,7 @@ void TabBarController::updateItems() {
         item.enabled = tab->isEnabled();
         item.badgeValue = shownBadge(*tab);
         item.width = top ? detail::topTabItemWidth(alone, tab->title(), scale) : 0;
+        item.pinned = top && tab == shown.back() && std::dynamic_pointer_cast<SearchTab>(tab);
         if (tab->image()) {
             item.minimizedContent = detail::tabItemContent(tab->image(), {}, true, scale);
             item.largeContentImage = tab->image();
@@ -601,9 +606,12 @@ void TabBarController::setSidebarHidden(bool hidden, bool animated) {
         };
     };
     const auto weak = std::weak_ptr(std::static_pointer_cast<TabBarController>(shared_from_this()));
+    auto platter = place(*bar_->itemPlatterView());
+    platter.origin.x += place(*bar_).origin.x;
+    platter.origin.y += place(*bar_).origin.y;
     sidebarMorph_->setFrame(view()->bounds());
     sidebarMorph_->start(
-        {place(*bar_), topBarHeight / 2, bar_->itemPlatterView()},
+        {platter, topBarHeight / 2, bar_->itemPlatterView()},
         {place(*sidebar_), sidebar_->cornerRadius(), sidebar_->content(), sidebar_->isFlat()},
         !hidden,
         [weak] {
@@ -1239,7 +1247,10 @@ void TabBarController::layoutBars() {
             }
             return frame;
         };
-        const double barWidth = std::min(fitted.width, safeWidth - 2 * barMargin);
+        // On a tablet it leaves room beside it for the page's own items.
+        const double barWidth =
+            pad ? std::min({fitted.width, topBarMaximumWidth, std::max(0.0, size.width - 2 * topBarMargin)})
+                : std::min(fitted.width, safeWidth - 2 * barMargin);
         const double barLeft = safe.left + (safeWidth - barWidth) / 2;
         const bool showsBar = !sidebarShown && !barHidden_;
         bar_->setFrame(fromLeading({barLeft, barHidden_ ? row - topBarTravel : row, barWidth, topBarHeight}));

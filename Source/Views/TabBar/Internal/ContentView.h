@@ -22,7 +22,9 @@ class ContentView : public View {
 
     std::vector<std::shared_ptr<Control>> itemViews() const;
 
-    void layoutItems(const std::vector<ipr::Rect> &frames, double minimization);
+    void layoutItems(
+        const std::vector<ipr::Rect> &frames, const std::vector<double> &presences, double minimization
+    );
 
     void updateSelection(double lift);
 

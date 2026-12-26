@@ -13,6 +13,10 @@ namespace uiui::detail {
 // milliseconds for time intervals, and points per millisecond for velocities; public ScrollView APIs
 // expose points per second and seconds.
 
+inline constexpr double pagingSpringResponse = 0.35;
+// A release that is faster turns to the page in its direction, in points per second.
+inline constexpr double pagingVelocity = 300;
+
 enum class PagingDirection { None, Decreasing, Increasing };
 
 // Rounds a coordinate to the display pixel grid; a scale of zero leaves the value unrounded.
