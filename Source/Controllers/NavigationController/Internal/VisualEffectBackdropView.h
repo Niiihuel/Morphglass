@@ -5,15 +5,15 @@
 
 #pragma once
 
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include <optional>
 #include <string>
 
-namespace ipr {
+namespace lightmorph {
 class BackdropLayer;
-} // namespace ipr
+} // namespace lightmorph
 
-namespace uiui {
+namespace morphglass {
 // A backdrop layer that fills the view. Views in one capture group share the capture taken at the group's
 // first view in drawing order, so a later member shows the backdrop as it was there, not what was drawn in
 // between. The navigation transition uses one to capture what lies behind its container and a second one
@@ -43,8 +43,8 @@ class VisualEffectBackdropView final : public View {
     void layoutSubviews() override;
 
     private:
-    std::shared_ptr<ipr::BackdropLayer> backdropLayer_;
+    std::shared_ptr<lightmorph::BackdropLayer> backdropLayer_;
     std::optional<std::string> captureGroup_;
     RenderMode renderMode_ = RenderMode::Default;
 };
-} // namespace uiui
+} // namespace morphglass

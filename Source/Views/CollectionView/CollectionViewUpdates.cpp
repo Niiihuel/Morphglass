@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewDragAndDropState.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewState.h"
@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace uiui {
+namespace morphglass {
 
 using namespace detail::collectionView;
 using namespace detail::collectionView::geometry;
@@ -902,7 +902,7 @@ bool CollectionView::updateWithItems(
     return isConnectedToDiffableDataSource() && window() != nullptr;
 }
 
-void CollectionView::buildViewAnimations(UpdateAnimationContext &context, ipr::Rect newVisibleBounds) {
+void CollectionView::buildViewAnimations(UpdateAnimationContext &context, lightmorph::Rect newVisibleBounds) {
     auto &update = *currentUpdate_;
     auto &oldModel = update.oldModel();
     auto &newModel = update.newModel();
@@ -1401,4 +1401,4 @@ bool CollectionView::advanceAnimations(double timestamp) {
     return scrolling || !pendingCompletions_.empty();
 }
 
-} // namespace uiui
+} // namespace morphglass

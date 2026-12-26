@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Interactions/PointerInteraction/PointerInteraction.h"
-#include "UiUi/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerInteraction.h"
+#include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
 #include "Source/Animation/ViewAnimation/InProcessAnimationHost.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerArbiter/PointerArbiter.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerContentEffect/PointerContentEffect.h"
@@ -13,7 +13,7 @@
 #include "Source/Interactions/PointerInteraction/Internal/PointerInteractionHoverDriver/PointerInteractionHoverDriver.h"
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 
 using detail::PointerArbiter;
 using detail::PointerContentEffect;
@@ -123,7 +123,7 @@ std::vector<std::shared_ptr<GestureRecognizer>> PointerInteraction::driverGestur
 const std::shared_ptr<PointerRegion> &PointerInteraction::defaultRegion() {
     if (!defaultRegion_) {
         const auto view = this->view();
-        defaultRegion_ = PointerRegion::regionWithRect(view ? view->bounds() : ipr::Rect{});
+        defaultRegion_ = PointerRegion::regionWithRect(view ? view->bounds() : lightmorph::Rect{});
     }
     return defaultRegion_;
 }
@@ -333,7 +333,7 @@ void PointerInteraction::applyPointerStyle(
         effect->begin();
         return;
     }
-    // The effect source handler adds the arbiter's portal views to the window; UiUi's arbiter has none.
+    // The effect source handler adds the arbiter's portal views to the window; Morphglass's arbiter has none.
     arbiter->applyStyle(style, region);
     if (style) {
         runAlongsideAnimator(animator);
@@ -341,7 +341,7 @@ void PointerInteraction::applyPointerStyle(
 }
 
 std::shared_ptr<PointerRegion>
-PointerInteraction::pointerRegionAtPoint(ipr::Point point, KeyModifierFlags modifiers) {
+PointerInteraction::pointerRegionAtPoint(lightmorph::Point point, KeyModifierFlags modifiers) {
     std::shared_ptr<PointerRegion> result;
     PointerRegionRequest request;
     request.location = point;
@@ -404,7 +404,7 @@ void PointerInteraction::queryDelegateForRegionWithRequest(
     };
     const auto delegate = this->delegate();
     const auto defaultRegion = this->defaultRegion();
-    defaultRegion->setRect(view ? view->bounds() : ipr::Rect{});
+    defaultRegion->setRect(view ? view->bounds() : lightmorph::Rect{});
     if (!delegate) {
         finish(defaultRegion);
         return;
@@ -426,4 +426,4 @@ PointerInteraction::pointerStyleForRegion(const std::shared_ptr<PointerRegion> &
     return delegate->styleForRegion(*this, region);
 }
 
-} // namespace uiui
+} // namespace morphglass

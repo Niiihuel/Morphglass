@@ -6,7 +6,7 @@
 #include "Source/Views/NavigationBar/Internal/PlatterContainerView.h"
 #include <algorithm>
 
-namespace uiui::detail::navigationBar {
+namespace morphglass::detail::navigationBar {
 PlatterContainerView::PlatterContainerView() : glass_(makeGlass()) {
     layer()->setName("NavigationBarPlatterContainer");
     glass_->layer()->setName("NavigationBarPlatterGlass");
@@ -25,7 +25,9 @@ std::shared_ptr<glass::GlassGroupView> PlatterContainerView::makeGlass() const {
 }
 
 void PlatterContainerView::setPlatterShapes(
-    std::vector<glass::GlassShape> shapes, ipr::Size materialSize, std::vector<SeparatePlatter> separate
+    std::vector<glass::GlassShape> shapes,
+    lightmorph::Size materialSize,
+    std::vector<SeparatePlatter> separate
 ) {
     if (!glass_->superview()) {
         // The glass is private and below the container's own layer, so the platter views, the
@@ -68,7 +70,7 @@ const std::vector<glass::GlassShape> &PlatterContainerView::platterShapes() cons
     return glass_->shapes();
 }
 
-std::shared_ptr<View> PlatterContainerView::hitTest(ipr::Point point) {
+std::shared_ptr<View> PlatterContainerView::hitTest(lightmorph::Point point) {
     auto result = View::hitTest(point);
     return result.get() == this ? nullptr : result;
 }
@@ -107,8 +109,9 @@ glass::ResolvedGlass PlatterContainerView::resolvedGlassFor(const SeparatePlatte
     return resolvedGlassFor(platter.materialSize, tint);
 }
 
-glass::ResolvedGlass
-PlatterContainerView::resolvedGlassFor(ipr::Size size, const std::optional<ipr::Color> &tint) const {
+glass::ResolvedGlass PlatterContainerView::resolvedGlassFor(
+    lightmorph::Size size, const std::optional<lightmorph::Color> &tint
+) const {
     // Platter containers use the regular glass variant.
     return glass::GlassMaterialProvider::resolve(
         {glass::GlassVariant::Regular,
@@ -118,4 +121,4 @@ PlatterContainerView::resolvedGlassFor(ipr::Size size, const std::optional<ipr::
          traitCollection().displayScale}
     );
 }
-} // namespace uiui::detail::navigationBar
+} // namespace morphglass::detail::navigationBar

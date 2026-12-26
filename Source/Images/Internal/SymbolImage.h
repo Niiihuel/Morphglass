@@ -4,13 +4,13 @@
 //
 
 #pragma once
-#include "UiUi/Images/Image.h"
-#include "UiUi/Resources/ResourceBundle.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Resources/ResourceBundle.h"
 #include <optional>
 #include <string>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // What a symbol image was resolved from, so it can be resolved again with another
 // configuration or tint.
 struct SymbolImageDescription {
@@ -19,7 +19,7 @@ struct SymbolImageDescription {
     std::shared_ptr<const ResourceBundle> bundle;
     std::string name;
     ImageSymbolConfiguration configuration;
-    std::optional<ipr::Color> tint;
+    std::optional<lightmorph::Color> tint;
 
     // Null when `name` is not a symbol in `bundle`, the configuration is invalid or the
     // platform cannot rasterize vector glyphs. Live images are shared through the bundle.
@@ -27,7 +27,7 @@ struct SymbolImageDescription {
         std::shared_ptr<const ResourceBundle> bundle,
         std::string_view name,
         const ImageSymbolConfiguration &configuration,
-        std::optional<ipr::Color> tint
+        std::optional<lightmorph::Color> tint
     );
 
     // The filled variant of a symbol image, or the same image without one.
@@ -42,4 +42,4 @@ struct SymbolImageDescription {
 
     static Parts parts(const Image &image);
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

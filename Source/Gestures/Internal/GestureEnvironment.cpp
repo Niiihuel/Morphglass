@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Gestures/Internal/GestureEnvironment.h"
-#include "UiUi/Events/Responder.h"
+#include "Morphglass/Gestures/Internal/GestureEnvironment.h"
+#include "Morphglass/Events/Responder.h"
 #include <algorithm>
 #include <limits>
 #include <unordered_set>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 bool terminal(GestureState state) {
     return state == GestureState::Ended || state == GestureState::Failed || state == GestureState::Cancelled;
@@ -53,11 +53,13 @@ GestureEnvironment::GestureEnvironment(uint64_t touchesEventIdentifier)
     hoverEvent_->setGestureRecognizerFilter([this](const auto &recognizer, const auto &touch) {
         return shouldReceiveHoverTouch(recognizer, touch);
     });
-    scrollEvent_->setHitTest([this](Event &event, const std::shared_ptr<View> &window, ipr::Point location) {
-        return nonComponentEventHitTestGestureRecognizers(event, window, location, Channel::Scroll);
-    });
+    scrollEvent_->setHitTest(
+        [this](Event &event, const std::shared_ptr<View> &window, lightmorph::Point location) {
+            return nonComponentEventHitTestGestureRecognizers(event, window, location, Channel::Scroll);
+        }
+    );
     transformEvent_->setHitTest(
-        [this](Event &event, const std::shared_ptr<View> &window, ipr::Point location) {
+        [this](Event &event, const std::shared_ptr<View> &window, lightmorph::Point location) {
             return nonComponentEventHitTestGestureRecognizers(event, window, location, Channel::Transform);
         }
     );
@@ -272,7 +274,7 @@ bool GestureEnvironment::shouldReceiveHoverTouch(
 
 std::vector<std::shared_ptr<GestureRecognizer>>
 GestureEnvironment::nonComponentEventHitTestGestureRecognizers(
-    Event &event, const std::shared_ptr<View> &window, ipr::Point location, Channel channel
+    Event &event, const std::shared_ptr<View> &window, lightmorph::Point location, Channel channel
 ) {
     std::vector<std::shared_ptr<GestureRecognizer>> recognizers;
     if (!window) {
@@ -602,4 +604,4 @@ void GestureEnvironment::removeGestureRecognizersFromWindows() {
     transformEvent_->sendCancelledPhaseAndRemoveGestureRecognizers();
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

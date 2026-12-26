@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Animation/PropertyAnimator.h"
+#include "Morphglass/Animation/PropertyAnimator.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 using State = detail::ViewAnimationState;
 
 PropertyAnimator::PropertyAnimator(Animation animation) : animation_(std::move(animation)) {}
@@ -290,4 +290,4 @@ void PropertyAnimator::finish(AnimatingPosition position) {
         completion(position);
     }
 }
-} // namespace uiui
+} // namespace morphglass

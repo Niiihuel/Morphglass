@@ -6,22 +6,22 @@
 #include "KitGallery/Darwin/KitGallery/Components/ContextMenu/ContextMenuDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/ContextMenuConfiguration/ContextMenuConfiguration.h"
-#include "UiUi/Menus/ContextMenuInteraction/ContextMenuInteraction.h"
-#include "UiUi/Menus/DeferredMenuElement/DeferredMenuElement.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/CollectionView/CollectionView.h"
-#include "UiUi/Views/CollectionView/CollectionViewCell.h"
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
-#include "UiUi/Views/CollectionViewDiffableDataSource/CollectionViewDiffableDataSource.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/ContextMenuConfiguration/ContextMenuConfiguration.h"
+#include "Morphglass/Menus/ContextMenuInteraction/ContextMenuInteraction.h"
+#include "Morphglass/Menus/DeferredMenuElement/DeferredMenuElement.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionView/CollectionViewCell.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
+#include "Morphglass/Views/CollectionViewDiffableDataSource/CollectionViewDiffableDataSource.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -31,7 +31,7 @@
 
 namespace {
 
-using namespace uiui;
+using namespace morphglass;
 
 constexpr double outerMargin = 20;
 constexpr double cardGap = 12;
@@ -55,7 +55,7 @@ std::shared_ptr<View> makeRoundedCard(Color color, double radius = 18) {
     auto view = std::make_shared<View>();
     view->setBackgroundColor(color);
     view->layer()->setCornerRadius(radius);
-    view->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    view->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     view->setClipsToBounds(true);
     return view;
 }
@@ -70,7 +70,7 @@ std::shared_ptr<ImageView> makeSymbolIcon(const char *name, Color tint, double p
     auto icon = std::make_shared<ImageView>(
         image ? image->withRenderingMode(ImageRenderingMode::AlwaysTemplate) : nullptr
     );
-    icon->setContentGravity(ipr::ContentGravity::Center);
+    icon->setContentGravity(lightmorph::ContentGravity::Center);
     icon->setTintColor(tint);
     icon->setUserInteractionEnabled(false);
     return icon;
@@ -80,7 +80,7 @@ std::shared_ptr<ImageView> makeSymbolIcon(const char *name, Color tint, double p
 class ClosureMenuDelegate final : public ContextMenuInteractionDelegate {
     public:
     using ConfigurationBuilder =
-        std::function<std::shared_ptr<ContextMenuConfiguration>(ContextMenuInteraction &, ipr::Point)>;
+        std::function<std::shared_ptr<ContextMenuConfiguration>(ContextMenuInteraction &, lightmorph::Point)>;
     using LifecycleCallback = std::function<void(ContextMenuInteraction &, const ContextMenuConfiguration &)>;
 
     ClosureMenuDelegate(
@@ -93,7 +93,7 @@ class ClosureMenuDelegate final : public ContextMenuInteractionDelegate {
           onPreviewAction_(std::move(onPreviewAction)) {}
 
     std::shared_ptr<ContextMenuConfiguration>
-    configurationForMenuAtLocation(ContextMenuInteraction &interaction, ipr::Point location) override {
+    configurationForMenuAtLocation(ContextMenuInteraction &interaction, lightmorph::Point location) override {
         return builder_ ? builder_(interaction, location) : nullptr;
     }
 
@@ -136,7 +136,7 @@ class ShowcaseCard final : public View {
         auto card = std::make_shared<ShowcaseCard>();
         card->setBackgroundColor(Color::secondarySystemBackground());
         card->layer()->setCornerRadius(18);
-        card->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        card->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         card->setClipsToBounds(true);
 
         card->iconBadge_ = makeRoundedCard(accent.withAlphaComponent(0.16f), 10);
@@ -248,7 +248,7 @@ class PhotoGridCell final : public CollectionViewCell {
     private:
     void setUp() {
         layer()->setCornerRadius(16);
-        layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         setClipsToBounds(true);
 
         auto content = contentView();
@@ -315,7 +315,7 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
     }
 
     std::shared_ptr<ContextMenuConfiguration> contextMenuConfigurationForItemsAtIndexPaths(
-        CollectionView &collectionView, const std::vector<IndexPath> &indexPaths, ipr::Point
+        CollectionView &collectionView, const std::vector<IndexPath> &indexPaths, lightmorph::Point
     ) override {
         const auto weak = std::weak_ptr(std::static_pointer_cast<ContextMenuDemoView>(shared_from_this()));
         if (indexPaths.empty()) {
@@ -587,7 +587,7 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
         addSubview(heroCard_);
         attachMenu(
             heroCard_,
-            [weak](ContextMenuInteraction &interaction, ipr::Point) {
+            [weak](ContextMenuInteraction &interaction, lightmorph::Point) {
                 const auto appearance = appearanceLabel(interaction.menuAppearance());
                 return ContextMenuConfiguration::create(
                     "contextmenu.hero",
@@ -620,7 +620,7 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
         addSubview(paletteCard_);
         attachMenu(
             paletteCard_,
-            [weak](ContextMenuInteraction &interaction, ipr::Point) {
+            [weak](ContextMenuInteraction &interaction, lightmorph::Point) {
                 const auto appearance = appearanceLabel(interaction.menuAppearance());
                 return ContextMenuConfiguration::create(
                     "contextmenu.palette", [weak, appearance](const auto &) {
@@ -642,7 +642,7 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
         addSubview(liveCard_);
         attachMenu(
             liveCard_,
-            [weak](ContextMenuInteraction &interaction, ipr::Point) {
+            [weak](ContextMenuInteraction &interaction, lightmorph::Point) {
                 const auto appearance = appearanceLabel(interaction.menuAppearance());
                 return ContextMenuConfiguration::create("contextmenu.live", [weak, appearance](const auto &) {
                     const auto demo = weak.lock();
@@ -664,7 +664,7 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
         addSubview(submenuCard_);
         attachMenu(
             submenuCard_,
-            [weak](ContextMenuInteraction &interaction, ipr::Point) {
+            [weak](ContextMenuInteraction &interaction, lightmorph::Point) {
                 const auto appearance = appearanceLabel(interaction.menuAppearance());
                 return ContextMenuConfiguration::create(
                     "contextmenu.submenus", [weak, appearance](const auto &) {
@@ -689,7 +689,7 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
         resetCachedDeferredElement();
         attachMenu(
             deferredCard_,
-            [weak](ContextMenuInteraction &interaction, ipr::Point) {
+            [weak](ContextMenuInteraction &interaction, lightmorph::Point) {
                 const auto appearance = appearanceLabel(interaction.menuAppearance());
                 return ContextMenuConfiguration::create(
                     "contextmenu.deferred", [weak, appearance](const auto &) {
@@ -719,7 +719,7 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
         addSubview(longMenuCard_);
         attachMenu(
             longMenuCard_,
-            [weak](ContextMenuInteraction &interaction, ipr::Point) {
+            [weak](ContextMenuInteraction &interaction, lightmorph::Point) {
                 const auto appearance = appearanceLabel(interaction.menuAppearance());
                 return ContextMenuConfiguration::create("contextmenu.long", [weak, appearance](const auto &) {
                     const auto demo = weak.lock();
@@ -761,7 +761,7 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
         addSubview(locationCard_);
         attachMenu(
             locationCard_,
-            [weak](ContextMenuInteraction &interaction, ipr::Point location)
+            [weak](ContextMenuInteraction &interaction, lightmorph::Point location)
                 -> std::shared_ptr<ContextMenuConfiguration> {
                 const auto demo = weak.lock();
                 if (!demo) {
@@ -857,7 +857,7 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
         photoCollection_ = std::make_shared<CollectionView>(layout);
         photoCollection_->setBackgroundColor(Color::secondarySystemBackground());
         photoCollection_->layer()->setCornerRadius(18);
-        photoCollection_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        photoCollection_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         photoCollection_->setClipsToBounds(true);
         photoCollection_->setScrollEnabled(false);
         photoCollection_->setAllowsMultipleSelection(true);
@@ -1694,6 +1694,6 @@ class ContextMenuDemoView final : public ScrollView, public CollectionViewDelega
 
 } // namespace
 
-std::shared_ptr<uiui::View> makeContextMenuDemo() {
+std::shared_ptr<morphglass::View> makeContextMenuDemo() {
     return ContextMenuDemoView::create();
 }

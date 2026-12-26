@@ -7,10 +7,10 @@
 #include "Source/Menus/ContextMenu/Internal/LiquidMorph/MorphAnimationContainerView/MorphAnimationContainerView.h"
 #include "Source/Menus/ContextMenu/Internal/LiquidMorph/ReparentingView/ReparentingView.h"
 #include "Source/Animation/ViewAnimation/InProcessAnimationHost.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Application/Window.h"
 #include <algorithm>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 namespace {
 const MorphableCoordinator *morphable(const morph::MorphItemCoordinator *item) {
     return dynamic_cast<const MorphableCoordinator *>(item);
@@ -94,7 +94,7 @@ LiquidMorphAnimationContext::LiquidMorphAnimationContext(std::weak_ptr<View> cli
     : clientContainerView_(std::move(clientContainerView)),
       container_(MorphAnimationContainerView::create()) {
     container_->setUserInteractionEnabled(true);
-    container_->setName("UiUi.LiquidMorph.Container");
+    container_->setName("Morphglass.LiquidMorph.Container");
 }
 
 LiquidMorphAnimationContext::~LiquidMorphAnimationContext() {
@@ -231,4 +231,4 @@ LiquidMorphAnimationContext::reparentingView(const std::shared_ptr<View> &contai
     return nullptr;
 }
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

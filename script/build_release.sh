@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the gallery to release, on Linux: Clang, link-time optimization and a profile of the gallery in use, as
-# "An app to release" in the README of IPR tells. An app of your own takes the same two builds.
+# "An app to release" in the README of Lightmorph tells. An app of your own takes the same two builds.
 #
 #   script/build_release.sh record    # then use .build/release-record/KitGallery for a while, and quit it
 #   script/build_release.sh           # .build/release-profiled/KitGallery
@@ -8,7 +8,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 profiles="$root/.build/release-profiles"
-common=(-G Ninja -S "$root" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ -DUIUI_BUILD_SDL=ON -DBUILD_TESTING=OFF)
+common=(-G Ninja -S "$root" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ -DMORPHGLASS_BUILD_SDL=ON -DBUILD_TESTING=OFF)
 
 if [[ "${1:-}" == record ]]; then
     mkdir -p "$profiles"

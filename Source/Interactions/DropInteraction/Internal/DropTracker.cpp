@@ -4,11 +4,11 @@
 //
 
 #include "Source/Interactions/DropInteraction/Internal/DropTracker.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Application/Window.h"
 #include <algorithm>
 
-namespace uiui::detail {
-DropOperation DropTracker::move(const std::shared_ptr<Window> &window, ipr::Point location) {
+namespace morphglass::detail {
+DropOperation DropTracker::move(const std::shared_ptr<Window> &window, lightmorph::Point location) {
     session_->window_ = window;
     session_->location_ = location;
     std::shared_ptr<DropInteraction> target;
@@ -70,4 +70,4 @@ void DropTracker::setTarget(std::shared_ptr<DropInteraction> target) {
         delegate->sessionDidEnter(*target_, *session_);
     }
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

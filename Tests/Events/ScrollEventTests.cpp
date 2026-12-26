@@ -6,12 +6,12 @@
 // The window's scroll and transform events (ScrollEvent, TransformEvent) and the recognizers that read
 // them: PanGestureRecognizer's scroll path, PinchGestureRecognizer and RotationGestureRecognizer.
 
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Internal/ScrollEvent/ScrollEvent.h"
-#include "UiUi/Events/Internal/TransformEvent/TransformEvent.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
-#include "UiUi/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
-#include "UiUi/Gestures/RotationGestureRecognizer/RotationGestureRecognizer.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Internal/ScrollEvent/ScrollEvent.h"
+#include "Morphglass/Events/Internal/TransformEvent/TransformEvent.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
+#include "Morphglass/Gestures/RotationGestureRecognizer/RotationGestureRecognizer.h"
 #include <cmath>
 #include <iostream>
 #include <numbers>
@@ -21,7 +21,7 @@
 #include "Tests/Support/GestureActions.h"
 #include "Tests/Support/ScrollInput.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 void require(bool value, const std::string &message) {
@@ -123,7 +123,7 @@ void adjustedDeltas() {
     detail::ScrollEvent event(1);
     const auto root = std::make_shared<View>();
     auto wheel = testing::wheelScroll({}, {1, -2}, 1, InputPhase::Changed);
-    wheel.nonAcceleratedDelta = ipr::Point{0.5, 0};
+    wheel.nonAcceleratedDelta = lightmorph::Point{0.5, 0};
     event.setHIDEvent(wheel, root, 1);
     auto delta = event.adjustedDeltaForPan(true, true);
     require(delta.x == 3 && delta.y == -3, "The discrete minimum was not applied");
@@ -245,7 +245,7 @@ void panScrollPath() {
         auto pan = std::make_shared<PanGestureRecognizer>();
         pan->setAllowedScrollTypesMask(ScrollTypeMask::All);
         f.left->addGestureRecognizer(pan);
-        ipr::Point velocity{1, 1};
+        lightmorph::Point velocity{1, 1};
         const auto target = testing::addAction(pan, [&](auto sender) {
             if (sender->state() == GestureState::Ended) {
                 velocity = static_cast<PanGestureRecognizer &>(*sender).velocity();

@@ -3,17 +3,17 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/Form/Form.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Views/ContentConfiguration/HostingConfiguration.h"
-#include "UiUi/Views/DisclosureGroup/DisclosureGroup.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/LabeledContent/LabeledContent.h"
-#include "UiUi/Views/ListContent/ListContentConfiguration.h"
-#include "UiUi/Views/Switch/Switch.h"
+#include "Morphglass/Views/Form/Form.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Views/ContentConfiguration/HostingConfiguration.h"
+#include "Morphglass/Views/DisclosureGroup/DisclosureGroup.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/LabeledContent/LabeledContent.h"
+#include "Morphglass/Views/ListContent/ListContentConfiguration.h"
+#include "Morphglass/Views/Switch/Switch.h"
 
-namespace uiui {
+namespace morphglass {
 // The rows of a picker share what is selected.
 struct FormChoices {
     std::vector<PickerOption> options;
@@ -457,4 +457,4 @@ void Form::setSections(std::vector<FormSection> sections) {
     formContent_->sections = std::move(sections);
     reloadData();
 }
-} // namespace uiui
+} // namespace morphglass

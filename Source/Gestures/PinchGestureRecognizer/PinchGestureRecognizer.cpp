@@ -3,29 +3,29 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
+#include "Morphglass/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
 #include "Source/Gestures/Internal/TransformAnalyzer.h"
 #include "Source/Gestures/Internal/ContactGeometry.h"
 #include <numbers>
 #include <stdexcept>
-#include "UiUi/Views/View/View.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Events/Internal/TransformEvent/TransformEvent.h"
+#include "Morphglass/Views/View/View.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Events/Internal/TransformEvent/TransformEvent.h"
 
-namespace uiui {
+namespace morphglass {
 struct PinchGestureRecognizer::Tracking {
-    std::map<uint64_t, ipr::Point> points_;
-    std::map<uint64_t, ipr::Point> retainedPoints_;
+    std::map<uint64_t, lightmorph::Point> points_;
+    std::map<uint64_t, lightmorph::Point> retainedPoints_;
     std::array<uint64_t, 2> pair_{};
     bool hasPair_ = false;
     detail::TransformAnalyzer analyzer_;
     double timestamp_ = 0, rawVelocity_ = 0, velocity_ = 0;
     double distance_ = 0, reference_ = 0, initialValue_ = 1, lastPositiveInterval_ = 0;
     // Transform anchor point in window coordinates, set once a transform event arrives.
-    std::optional<ipr::Point> anchor_;
+    std::optional<lightmorph::Point> anchor_;
 
-    std::array<ipr::Point, 2> pairPoints() const {
+    std::array<lightmorph::Point, 2> pairPoints() const {
         return {retainedPoints_.at(pair_[0]), retainedPoints_.at(pair_[1])};
     }
 };
@@ -38,7 +38,8 @@ double PinchGestureRecognizer::velocity() const {
     return tracking_->velocity_;
 }
 
-std::optional<ipr::Point> PinchGestureRecognizer::locationInView(const std::shared_ptr<View> &target) const {
+std::optional<lightmorph::Point>
+PinchGestureRecognizer::locationInView(const std::shared_ptr<View> &target) const {
     if (activeTouchesEvent()) {
         return GestureRecognizer::locationInView(target);
     }
@@ -49,7 +50,7 @@ std::optional<ipr::Point> PinchGestureRecognizer::locationInView(const std::shar
     while (root->superview()) {
         root = root->superview();
     }
-    const auto anchor = tracking_->anchor_.value_or(ipr::Point{});
+    const auto anchor = tracking_->anchor_.value_or(lightmorph::Point{});
     return target ? root->convertPointToView(anchor, target) : std::optional(anchor);
 }
 
@@ -128,7 +129,7 @@ void PinchGestureRecognizer::movePair(const std::vector<PointerEvent> &samples) 
         auto it = t.points_.begin();
         t.pair_ = {it->first, std::next(it)->first};
     }
-    const auto previous = t.hasPair_ ? t.pairPoints() : std::array<ipr::Point, 2>{};
+    const auto previous = t.hasPair_ ? t.pairPoints() : std::array<lightmorph::Point, 2>{};
     for (const auto &sample : samples) {
         t.retainedPoints_[sample.identifier] = sample.location;
         t.points_[sample.identifier] = sample.location;
@@ -177,7 +178,7 @@ void PinchGestureRecognizer::movePair(const std::vector<PointerEvent> &samples) 
 
 void PinchGestureRecognizer::transformChangedWithEvent(const detail::TransformEvent &event) {
     auto &t = *tracking_;
-    const auto location = event.locationInView(nullptr).value_or(ipr::Point{});
+    const auto location = event.locationInView(nullptr).value_or(lightmorph::Point{});
     switch (event.phase()) {
         case TransformPhase::Began:
             t.initialValue_ = scale_;
@@ -198,7 +199,7 @@ void PinchGestureRecognizer::transformChangedWithEvent(const detail::TransformEv
     }
 }
 
-void PinchGestureRecognizer::applyScale(double scale, ipr::Point location, double timestamp) {
+void PinchGestureRecognizer::applyScale(double scale, lightmorph::Point location, double timestamp) {
     auto &t = *tracking_;
     const double previousScale = scale_;
     double interval = timestamp - t.timestamp_;
@@ -226,4 +227,4 @@ void PinchGestureRecognizer::applyScale(double scale, ipr::Point location, doubl
         setState(GestureState::Began);
     }
 }
-} // namespace uiui
+} // namespace morphglass

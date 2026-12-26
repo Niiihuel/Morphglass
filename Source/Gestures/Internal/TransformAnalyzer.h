@@ -8,17 +8,17 @@
 #include <array>
 #include <cmath>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 class TransformAnalyzer {
     public:
     int analyze(
-        const std::array<ipr::Point, 2> &points,
-        const std::array<ipr::Point, 2> &previous,
+        const std::array<lightmorph::Point, 2> &points,
+        const std::array<lightmorph::Point, 2> &previous,
         double translationWeight,
         double pinchWeight,
         double rotationWeight
     ) {
-        const ipr::Point center{(points[0].x + points[1].x) / 2, (points[0].y + points[1].y) / 2};
+        const lightmorph::Point center{(points[0].x + points[1].x) / 2, (points[0].y + points[1].y) / 2};
         double dx = 0, dy = 0, radial = 0, tangential = 0;
         for (size_t i = 0; i < 2; ++i) {
             const double mx = points[i].x - previous[i].x, my = points[i].y - previous[i].y;
@@ -57,4 +57,4 @@ class TransformAnalyzer {
     private:
     double translation_ = 0, pinch_ = 0, rotation_ = 0;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

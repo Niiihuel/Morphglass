@@ -6,6 +6,6 @@
 #pragma once
 #include "Scene/Layer.h"
 
-namespace uiui::detail::tabBar {
-void setGeometry(const std::shared_ptr<ipr::Layer> &layer, ipr::Rect rect);
-} // namespace uiui::detail::tabBar
+namespace morphglass::detail::tabBar {
+void setGeometry(const std::shared_ptr<lightmorph::Layer> &layer, lightmorph::Rect rect);
+} // namespace morphglass::detail::tabBar

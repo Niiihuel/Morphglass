@@ -4,18 +4,18 @@
 //
 
 #pragma once
-#include "UiUi/Resources/ResourceBundle.h"
+#include "Morphglass/Resources/ResourceBundle.h"
 #include "Source/Resources/Internal/ResourceArchive.h"
 #include <compare>
 #include <map>
 #include <mutex>
 #include <string>
 
-namespace uiui {
+namespace morphglass {
 class Image;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail {
+namespace morphglass::detail {
 struct SymbolImageKey {
     std::string name;
     double pointSize;
@@ -50,4 +50,4 @@ struct ResourceBundleAccess {
         return *bundle.caches_;
     }
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

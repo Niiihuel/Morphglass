@@ -7,14 +7,14 @@
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Tests/Support/ScrollInput.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 // Places its only subview by its own margin.
 struct Shelf final : View {

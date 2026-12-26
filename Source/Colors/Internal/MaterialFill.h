@@ -5,13 +5,13 @@
 
 #pragma once
 
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Fills a view, which on glass takes light from what is behind it, or gives it.
 inline void fillWithMaterial(View &view, const Color &color) {
     const auto material = color.resolvedMaterial(view.traitCollection());
     view.setContentEffects(material ? std::vector{*material} : std::vector<VibrancyEffect>{});
     view.setBackgroundColor(material ? Color::black() : color);
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -4,10 +4,10 @@
 //
 
 #pragma once
-#include "UiUi/Views/View/View.h"
-#include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
+#include "Morphglass/Views/View/View.h"
+#include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
 
-namespace uiui::detail::navigationBar {
+namespace morphglass::detail::navigationBar {
 // One platter's glass interaction view: it carries the platter's element geometry, its flex and flex glow,
 // and hosts the item content of every bar that shows the platter, so the items take the platter's pulse,
 // kick and flex with it. PlatterContainerView draws the glass for all platters.
@@ -22,7 +22,7 @@ class PlatformGlassInteractionView final : public View {
     // Relaxes the flex of a contact that another gesture took over.
     void cancelFlexContact();
 
-    std::shared_ptr<View> hitTest(ipr::Point point) override;
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override;
 
     protected:
     void layoutSubviews() override;
@@ -31,4 +31,4 @@ class PlatformGlassInteractionView final : public View {
     struct Storage;
     std::unique_ptr<Storage> storage_;
 };
-} // namespace uiui::detail::navigationBar
+} // namespace morphglass::detail::navigationBar

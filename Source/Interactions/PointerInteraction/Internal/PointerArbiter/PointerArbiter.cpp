@@ -4,18 +4,18 @@
 //
 
 #include "Source/Interactions/PointerInteraction/Internal/PointerArbiter/PointerArbiter.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Events/EventDispatcher.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Events/EventDispatcher.h"
 #include "Source/Interactions/PointerInteraction/Internal/DrawnPointerView/DrawnPointerView.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerContentEffect/PointerContentEffect.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerGeometry.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 using namespace pointerInteraction;
 
-// UiUi design values of the drawn pointer (DrawnPointerView).
+// Morphglass design values of the drawn pointer (DrawnPointerView).
 constexpr double pressedScale = 0.85;
 constexpr float circleWhite = 0.45f;
 constexpr float circleAlpha = 0.6f;
@@ -87,7 +87,7 @@ void PointerArbiter::lensDidChange() {
     updateDrawnPointer();
 }
 
-void PointerArbiter::pointerDidMove(ipr::Point location, bool exited, bool pressed) {
+void PointerArbiter::pointerDidMove(lightmorph::Point location, bool exited, bool pressed) {
     if (exited) {
         pointerLocation_.reset();
         pointerPressed_ = false;
@@ -204,4 +204,4 @@ void PointerArbiter::updateDrawnPointer() {
     drawnPointerView_->setTarget(target);
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

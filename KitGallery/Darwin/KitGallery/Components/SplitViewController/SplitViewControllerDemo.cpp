@@ -5,16 +5,16 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/SplitViewController/SplitViewControllerDemo.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
-#include "UiUi/Controllers/SplitViewController/SplitViewController.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/OutlineView/OutlineView.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
-#include "UiUi/Views/Switch/Switch.h"
+#include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/OutlineView/OutlineView.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/Switch/Switch.h"
 #include <array>
 #include <functional>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 using Column = SplitViewController::Column;

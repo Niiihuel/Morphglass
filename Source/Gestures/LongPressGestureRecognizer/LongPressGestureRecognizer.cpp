@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
 #include "Source/Gestures/Internal/ContactGeometry.h"
 #include "Source/Gestures/Internal/TapRecognizerButtonMask.h"
 #include <stdexcept>
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 
-namespace uiui {
+namespace morphglass {
 LongPressGestureRecognizer::LongPressGestureRecognizer(double duration) {
     setMinimumPressDuration(duration);
 }
@@ -86,7 +86,7 @@ void LongPressGestureRecognizer::advanceTime(double timestamp) {
     }
 }
 
-std::optional<ipr::Point>
+std::optional<lightmorph::Point>
 LongPressGestureRecognizer::locationInView(const std::shared_ptr<View> &target) const {
     auto root = view();
     if (!root) {
@@ -176,4 +176,4 @@ void LongPressGestureRecognizer::pointerEvent(const PointerEvent &event) {
         setState(GestureState::Failed);
     }
 }
-} // namespace uiui
+} // namespace morphglass

@@ -7,44 +7,44 @@
 
 #include "Source/Animation/Morph/LiquidMorphAnimation/LiquidMorphAnimation.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/VisualEffects/GlassEffect.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/VisualEffects/GlassEffect.h"
 #include <functional>
 #include <memory>
 #include <optional>
 
-namespace uiui {
+namespace morphglass {
 class MultiLayerAssertion;
 class TraitCollection;
 class View;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 class LiquidMorphAnimationContext;
 
 // The source's group and tapped item as laid out now, in the window.
 struct ContextMenuSourceLayout {
-    ipr::Rect groupRect;
-    ipr::Rect itemRect;
+    lightmorph::Rect groupRect;
+    lightmorph::Rect itemRect;
 };
 
 // The glass group that a menu or a popover grows out of, in window coordinates.
 struct MorphSource {
     // The whole glass group's layout frame, which the menu hides while it is shown. A dismissal
     // replaces it with the group's frame at that time (resolveLayout).
-    ipr::Rect groupRect;
+    lightmorph::Rect groupRect;
     // The group as presented when the menu was requested, with its flex scale: the menu is placed
     // against it, and the morph's group blob starts from it (resolvedSourcePreview, captured once).
-    ipr::Rect presentedGroupRect;
+    lightmorph::Rect presentedGroupRect;
     // The tapped item's bounds: the pivot the morph passes through. Its height sets the circle
     // the menu grows out of.
-    ipr::Rect itemRect;
+    lightmorph::Rect itemRect;
     // The group's corner radius; empty for a capsule.
     std::optional<double> groupCornerRadius;
     // The view that draws the group's content, and the group's origin in its coordinates. The
     // morph shows it through a portal that hides it in place.
     std::weak_ptr<View> groupContent;
-    ipr::Point groupContentOrigin;
+    lightmorph::Point groupContentOrigin;
     std::weak_ptr<View> groupReparentingContainer;
     // The group's glass, which the menu's comes from and returns to. Regular and without a tint when empty.
     std::shared_ptr<const GlassEffect> groupGlass;
@@ -61,8 +61,8 @@ struct MorphDestination {
     std::shared_ptr<View> content;
     std::shared_ptr<View> container;
     // In the window, which the morph covers.
-    ipr::Rect frame;
-    ipr::Size windowSize;
+    lightmorph::Rect frame;
+    lightmorph::Size windowSize;
     double cornerRadius = 0;
     // Whether it hangs down from its source rather than rising from it.
     bool hangsDown = true;
@@ -100,7 +100,7 @@ class SourceMorph {
     // What is presented leaves with this, as the glass returns to the source.
     static void animateReturn(const std::function<void()> &animations);
 
-    void setWindowSize(ipr::Size size);
+    void setWindowSize(lightmorph::Size size);
 
     // Whether there is more to come.
     bool advance(double delta);
@@ -152,4 +152,4 @@ class SourceMorph {
     // A dismissal has begun at least once; later morphs start from the group's layout frame.
     bool returned_ = false;
 };
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

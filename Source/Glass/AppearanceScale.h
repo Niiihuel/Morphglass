@@ -8,11 +8,11 @@
 #include "Scene/Layer.h"
 #include <algorithm>
 
-namespace uiui::detail::glass {
+namespace morphglass::detail::glass {
 // Computes the appearance scale of glass at visibility `shown`: 1 + (1 - shown) * (s - 1).
 // Glass that materializes starts up to 1.2x taller and at most 16 points wider when hidden; glass merging
 // with a neighbor scales toward 0.2x.
-inline ipr::Point appearanceScale(double shown, double width, bool matched) {
+inline lightmorph::Point appearanceScale(double shown, double width, bool matched) {
     const double hidden = 1 - shown;
     if (matched) {
         return {1 + (0.2 - 1) * hidden, 1 + (0.2 - 1) * hidden};
@@ -20,4 +20,4 @@ inline ipr::Point appearanceScale(double shown, double width, bool matched) {
     const double horizontal = width > 0 ? std::min(1.2, (width + 16) / width) : 1.2;
     return {1 + (horizontal - 1) * hidden, 1 + 0.2 * hidden};
 }
-} // namespace uiui::detail::glass
+} // namespace morphglass::detail::glass

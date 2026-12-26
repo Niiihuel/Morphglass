@@ -9,7 +9,7 @@ cmake-build-*/
 compile_commands.json
 /KitGallery/Darwin/com.apple.DeveloperTools/
 
-# Fetched dependencies (script/fetch_ipr.py).
+# Fetched dependencies (script/fetch_lightmorph.py).
 /External/
 
 # System symbol outlines exported from SF Symbols are Apple's and are never committed; Resources/Symbols

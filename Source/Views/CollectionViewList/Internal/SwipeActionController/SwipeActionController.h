@@ -5,13 +5,13 @@
 
 #pragma once
 
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Interactions/Interaction.h"
-#include "UiUi/Traits/TraitCollection.h"
-#include "UiUi/Menus/SwipeActionsConfiguration/SwipeActionsConfiguration.h"
-#include "UiUi/Views/CollectionView/IndexPath.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Interactions/Interaction.h"
+#include "Morphglass/Traits/TraitCollection.h"
+#include "Morphglass/Menus/SwipeActionsConfiguration/SwipeActionsConfiguration.h"
+#include "Morphglass/Views/CollectionView/IndexPath.h"
 
-namespace uiui {
+namespace morphglass {
 class CollectionViewCell;
 class PanGestureRecognizer;
 
@@ -69,13 +69,13 @@ class SwipeActionController final : public Interaction {
     std::weak_ptr<CollectionViewCell> candidate_;
     std::weak_ptr<CollectionViewCell> cell_;
     SwipeActionsConfiguration configuration_;
-    std::shared_ptr<ipr::Layer> mask_;
-    std::shared_ptr<ipr::Layer> previousMask_;
+    std::shared_ptr<lightmorph::Layer> mask_;
+    std::shared_ptr<lightmorph::Layer> previousMask_;
     std::shared_ptr<View> decoration_;
     std::shared_ptr<View> pull_;
     std::shared_ptr<View> container_;
     std::vector<std::shared_ptr<SwipeActionButtonView>> buttons_;
-    ipr::Size buttonRowSize_;
+    lightmorph::Size buttonRowSize_;
     std::optional<TraitCollection> buttonTraits_;
     double direction_ = 1;
     double startOffset_ = 0;
@@ -87,4 +87,4 @@ class SwipeActionController final : public Interaction {
     bool performing_ = false;
 };
 } // namespace detail::list
-} // namespace uiui
+} // namespace morphglass

@@ -4,17 +4,17 @@
 //
 
 #include "Source/Views/NavigationBar/Internal/ItemButton.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Events/Touch.h"
-#include "UiUi/Interactions/PointerInteraction/PointerInteraction.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Events/Touch.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerInteraction.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerGeometry.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Source/Menus/ContextMenuInteraction/Internal/VariableGestureContextMenuInteraction/VariableGestureContextMenuInteraction.h"
 #include <cmath>
 
-namespace uiui::detail::navigationBar {
+namespace morphglass::detail::navigationBar {
 namespace {
 constexpr double clickDownDuration = 0.4;
 constexpr double longPressDuration = 0.5;
@@ -32,7 +32,7 @@ class ItemButtonContextMenuDelegate final : public ContextMenuInteractionDelegat
     explicit ItemButtonContextMenuDelegate(std::weak_ptr<ItemButton> button) : button_(std::move(button)) {}
 
     std::shared_ptr<ContextMenuConfiguration>
-    configurationForMenuAtLocation(ContextMenuInteraction &, ipr::Point) override {
+    configurationForMenuAtLocation(ContextMenuInteraction &, lightmorph::Point) override {
         const auto button = button_.lock();
         if (!button || button->menuTrigger() == ItemButton::MenuTrigger::None) {
             return nullptr;
@@ -73,7 +73,7 @@ ItemButton::pointerInteractionStyleForRegion(PointerInteraction &, const std::sh
     }
     const auto self = std::static_pointer_cast<ItemButton>(shared_from_this());
     const auto rect = bounds();
-    const ipr::Point localCenter{
+    const lightmorph::Point localCenter{
         rect.origin.x + rect.size.width * 0.5, rect.origin.y + rect.size.height * 0.5
     };
     PreviewTarget target;
@@ -83,16 +83,16 @@ ItemButton::pointerInteractionStyleForRegion(PointerInteraction &, const std::sh
     constexpr double horizontalPadding = 10;
     constexpr double verticalPadding = 4;
     constexpr double minimumHeight = 37;
-    ipr::Rect content;
+    lightmorph::Rect content;
     bool hasTitle = false;
     if (const auto label = titleLabel(); label && label->superview() && !label->isHidden() &&
                                          label->bounds().size.width > 0 && currentTitle()) {
-        content =
-            detail::pointerInteraction::convertRect(*label, label->bounds(), self).value_or(ipr::Rect{});
+        content = detail::pointerInteraction::convertRect(*label, label->bounds(), self)
+                      .value_or(lightmorph::Rect{});
         hasTitle = true;
     } else if (const auto image = imageView(); image && image->superview() && currentImage()) {
-        content =
-            detail::pointerInteraction::convertRect(*image, image->bounds(), self).value_or(ipr::Rect{});
+        content = detail::pointerInteraction::convertRect(*image, image->bounds(), self)
+                      .value_or(lightmorph::Rect{});
     }
     if (content.size.width <= 0 && content.size.height <= 0) {
         return std::nullopt;
@@ -208,7 +208,7 @@ ItemButton::~ItemButton() {
     }
 }
 
-ipr::Rect ItemButton::slotRect() const {
+lightmorph::Rect ItemButton::slotRect() const {
     const auto area = bounds();
     return {
         area.origin.x - slotOutsets_.left,
@@ -218,13 +218,13 @@ ipr::Rect ItemButton::slotRect() const {
     };
 }
 
-bool ItemButton::pointInside(ipr::Point point) const {
+bool ItemButton::pointInside(lightmorph::Point point) const {
     const auto slot = slotRect();
     return point.x >= slot.origin.x && point.x < slot.origin.x + slot.size.width &&
            point.y >= slot.origin.y && point.y < slot.origin.y + slot.size.height;
 }
 
-bool ItemButton::pointMostlyInside(ipr::Point point, const Event *event) const {
+bool ItemButton::pointMostlyInside(lightmorph::Point point, const Event *event) const {
     const auto touch = event ? event->firstTouchForView(*this) : nullptr;
     if (touch && touch->type() == PointerKind::Mouse) {
         return Button::pointMostlyInside(point, event);
@@ -330,7 +330,8 @@ bool ItemButton::beginTracking(const std::shared_ptr<Touch> &touch, const Event 
         return true;
     }
     const auto window = this->window();
-    initialLocation_ = window ? touch->locationInView(window).value_or(ipr::Point{}) : ipr::Point{};
+    initialLocation_ =
+        window ? touch->locationInView(window).value_or(lightmorph::Point{}) : lightmorph::Point{};
     touch_ = touch;
     touchDownPossible_ = menuTrigger_ == MenuTrigger::TouchDown;
     holding_ = true;
@@ -465,4 +466,4 @@ bool ItemButton::advanceAnimations(double timestamp) {
     return pending;
 }
 
-} // namespace uiui::detail::navigationBar
+} // namespace morphglass::detail::navigationBar

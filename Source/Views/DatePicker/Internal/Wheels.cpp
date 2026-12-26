@@ -5,13 +5,13 @@
 
 #include "Source/Views/DatePicker/Internal/Element.h"
 #include "Source/Views/PickerView/Internal/PickerWheel.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/PickerView/PickerView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/PickerView/PickerView.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 
-namespace uiui::detail::datePicker {
+namespace morphglass::detail::datePicker {
 namespace {
 using namespace std::chrono;
 
@@ -162,7 +162,7 @@ class Wheels final : public Element, public PickerViewDataSource, public PickerV
         updateUnits();
     }
 
-    ipr::Size sizeThatFits(ipr::Size size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
         return view_->sizeThatFits(size);
     }
 
@@ -494,4 +494,4 @@ std::shared_ptr<Element> makeWheels(const std::shared_ptr<DatePicker> &picker) {
     element->install();
     return element;
 }
-} // namespace uiui::detail::datePicker
+} // namespace morphglass::detail::datePicker

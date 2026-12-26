@@ -2,11 +2,11 @@
 //  Created by ktiays on 2026/9/21.
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
-#include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
+#include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
 #include "Source/Interactions/FlexInteraction/FlexPanGestureRecognizer.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Animation/Spring.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Animation/Spring.h"
 #include "Scene/ImageContent.h"
 #include "Scene/VibrantColorMatrixFilter.h"
 #include <algorithm>
@@ -15,7 +15,7 @@
 #include <numbers>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 struct Spec {
     double lift = 16, threshold = 6000, normalization = 10000, movement = 10;
@@ -26,7 +26,7 @@ struct Spec {
     double retargetImpulse = 0;
 };
 
-Spec specification(ipr::Size size, FlexVariant variant) {
+Spec specification(lightmorph::Size size, FlexVariant variant) {
     Spec s;
     if (variant == FlexVariant::Loupe || variant == FlexVariant::LiquidLens ||
         variant == FlexVariant::SmallLoupe) {
@@ -97,11 +97,11 @@ double softLimit(double value, double lower, double upper) {
     return value;
 }
 
-bool finite(ipr::Point point) {
+bool finite(lightmorph::Point point) {
     return std::isfinite(point.x) && std::isfinite(point.y);
 }
 
-class GlowCoverage final : public ipr::ImageSource {
+class GlowCoverage final : public lightmorph::ImageSource {
     public:
     static constexpr size_t side = 96;
     // The image's extent in multiples of D; the coverage at its edge is about 1%.
@@ -142,12 +142,12 @@ class GlowCoverage final : public ipr::ImageSource {
         }
     }
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {double(side), double(side)};
     }
 
     bool rasterize(
-        size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+        size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
     ) const override {
         if (contentSize != pixelSize() || width < side || height < side || width > SIZE_MAX / 4 ||
             height > SIZE_MAX / (width * 4)) {
@@ -174,10 +174,10 @@ class GlowView final : public View {
     public:
     explicit GlowView(bool localized, const FlexGlowConfiguration &configuration = {})
         : localized_(localized) {
-        backdrop_ = std::make_shared<ipr::Layer>();
-        matrix_ = std::make_shared<ipr::VibrantColorMatrixFilter>();
+        backdrop_ = std::make_shared<lightmorph::Layer>();
+        matrix_ = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
         matrix_->setBackdropAware(true);
-        ipr::ColorMatrix color;
+        lightmorph::ColorMatrix color;
         if (localized) {
             // Over a regular glass it is white, on the content as well.
             double white = 1;
@@ -189,7 +189,7 @@ class GlowView final : public View {
                 white = std::lerp(0.9, 0.25, std::pow(*configuration.backdropLuminance, 1.25));
             }
             const float gain = static_cast<float>(1.0 / (1.0 - std::min(white, 255.0 / 256.0)));
-            color = ipr::ColorMatrix::saturation(1.5f);
+            color = lightmorph::ColorMatrix::saturation(1.5f);
             color.m11 *= gain;
             color.m12 *= gain;
             color.m13 *= gain;
@@ -203,7 +203,7 @@ class GlowView final : public View {
                 color.m15 = color.m25 = color.m35 = 0.5f;
             }
         } else {
-            color = ipr::ColorMatrix::saturation(1.2f);
+            color = lightmorph::ColorMatrix::saturation(1.2f);
             color.m15 = color.m25 = color.m35 = 0.05f;
         }
         if (localized && !configuration.tintLuminance && !configuration.clearGlass &&
@@ -215,8 +215,8 @@ class GlowView final : public View {
         // high-gain highlights do not over-brighten on neutral backdrops.
         matrix_->setClampLimit(1);
         if (localized) {
-            mask_ = std::make_shared<ipr::Layer>();
-            mask_->setContent(std::make_shared<ipr::ImageContent>(GlowCoverage::shared()));
+            mask_ = std::make_shared<lightmorph::Layer>();
+            mask_->setContent(std::make_shared<lightmorph::ImageContent>(GlowCoverage::shared()));
             // The coverage is the vibrant layer's sublayer and composites normally; only its alpha
             // counts.
             backdrop_->addSublayer(mask_);
@@ -234,7 +234,7 @@ class GlowView final : public View {
         const auto rect = bounds();
         if (localized_) {
             const double margin = rect.size.width * (GlowCoverage::extent - 1) / 2;
-            const ipr::Rect capture{
+            const lightmorph::Rect capture{
                 -margin, -margin, rect.size.width + 2 * margin, rect.size.height + 2 * margin
             };
             backdrop_->setFrame(capture);
@@ -246,9 +246,9 @@ class GlowView final : public View {
 
     private:
     bool localized_;
-    std::shared_ptr<ipr::Layer> backdrop_;
-    std::shared_ptr<ipr::VibrantColorMatrixFilter> matrix_;
-    std::shared_ptr<ipr::Layer> mask_;
+    std::shared_ptr<lightmorph::Layer> backdrop_;
+    std::shared_ptr<lightmorph::VibrantColorMatrixFilter> matrix_;
+    std::shared_ptr<lightmorph::Layer> mask_;
 };
 
 class GlowContainer final : public View {
@@ -258,8 +258,10 @@ class GlowContainer final : public View {
     }
 
     protected:
-    void updatePrivateSubviewClipping(const std::shared_ptr<ipr::Layer> &source) override {
-        layer()->setPropertyMatch(source, ipr::LayerProperty::CornerRadii | ipr::LayerProperty::CornerCurve);
+    void updatePrivateSubviewClipping(const std::shared_ptr<lightmorph::Layer> &source) override {
+        layer()->setPropertyMatch(
+            source, lightmorph::LayerProperty::CornerRadii | lightmorph::LayerProperty::CornerCurve
+        );
         setClipsToBounds(true);
     }
 };
@@ -270,11 +272,11 @@ VelocityIntegrator::Configuration FlexInteraction::movementIntegratorConfigurati
 }
 
 FlexUpdate FlexInteraction::target(
-    ipr::Size size,
+    lightmorph::Size size,
     FlexVariant variant,
     FlexSources sources,
-    ipr::Point translation,
-    ipr::Point internal,
+    lightmorph::Point translation,
+    lightmorph::Point internal,
     VelocityIntegrator::Sample movement,
     bool active,
     bool liftEnabled,
@@ -336,7 +338,7 @@ FlexUpdate FlexInteraction::target(
     return result;
 }
 
-Spring FlexInteraction::springForVariant(ipr::Size size, FlexVariant variant, bool tracking) {
+Spring FlexInteraction::springForVariant(lightmorph::Size size, FlexVariant variant, bool tracking) {
     const auto s = specification(size, variant);
     return Spring::fromResponse(
         tracking ? s.trackingResponse : s.response, tracking ? s.trackingDamping : s.damping
@@ -378,7 +380,7 @@ void FlexInteraction::setPreferredFlexSources(FlexSources sources) {
     setNeedsAnimationUpdate();
 }
 
-void FlexInteraction::setTranslation(ipr::Point translation) {
+void FlexInteraction::setTranslation(lightmorph::Point translation) {
     if (!finite(translation)) {
         throw std::invalid_argument("Translation must be finite");
     }
@@ -386,7 +388,7 @@ void FlexInteraction::setTranslation(ipr::Point translation) {
     setNeedsAnimationUpdate();
 }
 
-void FlexInteraction::setInternalTranslation(ipr::Point translation) {
+void FlexInteraction::setInternalTranslation(lightmorph::Point translation) {
     if (!finite(translation)) {
         throw std::invalid_argument("Translation must be finite");
     }
@@ -553,7 +555,7 @@ void FlexInteraction::handlePan(const detail::FlexPanGestureRecognizer &recogniz
     );
 }
 
-void FlexInteraction::receiveContact(int phase, ipr::Point point, ipr::Point initial) {
+void FlexInteraction::receiveContact(int phase, lightmorph::Point point, lightmorph::Point initial) {
     const auto host = view();
     const auto window = host ? host->window() : nullptr;
     if (!window) {
@@ -566,7 +568,7 @@ void FlexInteraction::receiveContact(int phase, ipr::Point point, ipr::Point ini
         return;
     }
     const auto bounds = host->bounds();
-    const ipr::Point clipped{
+    const lightmorph::Point clipped{
         std::clamp(local->x - bounds.origin.x, 0.0, std::max(0.0, bounds.size.width)),
         std::clamp(local->y - bounds.origin.y, 0.0, std::max(0.0, bounds.size.height))
     };
@@ -633,7 +635,7 @@ void FlexInteraction::cancelContact() {
     setNeedsAnimationUpdate();
 }
 
-void FlexInteraction::showGlow(ipr::Point location) {
+void FlexInteraction::showGlow(lightmorph::Point location) {
     const auto host = view();
     if (!glowEnabled_ || !host) {
         return;
@@ -688,7 +690,7 @@ void FlexInteraction::updateGlow(double dt) {
         tail.opacity.advance(dt, continuous);
         tail.scale.advance(dt, continuous);
         tail.view->setAlpha(tail.opacity.value());
-        tail.view->setTransform(ipr::Transform3D::scale(tail.scale.value(), tail.scale.value()));
+        tail.view->setTransform(lightmorph::Transform3D::scale(tail.scale.value(), tail.scale.value()));
     }
     std::erase_if(glowTails_, [](const auto &tail) {
         if (tail.opacity.value() > 0.001) {
@@ -712,7 +714,7 @@ void FlexInteraction::updateGlow(double dt) {
     littleGlow_->setAlpha(s.littleGlow * littleOpacity_.value());
     glowScale_.setTarget(glowTarget == 0 ? 4 : (dissipated_ ? 2 : 1));
     glowScale_.advance(dt, Spring::fromResponse(dissipated_ || glowTarget == 0 ? 0.5 : 0.1, 1), continuous);
-    littleGlow_->setTransform(ipr::Transform3D::scale(glowScale_.value(), glowScale_.value()));
+    littleGlow_->setTransform(lightmorph::Transform3D::scale(glowScale_.value(), glowScale_.value()));
     if (glowTarget == 0 && glowOpacity_.value() < 0.001 && glowTails_.empty()) {
         removeGlow();
     }
@@ -733,13 +735,15 @@ void FlexInteraction::removeGlow() {
 }
 
 void FlexInteraction::applyUpdate() {
-    ipr::Transform3D transform;
+    lightmorph::Transform3D transform;
     const auto update = animation_.output();
     transform.m11 = update.scale.x;
     transform.m22 = update.scale.y;
     transform.m41 = update.translation.x * update.scale.x;
     transform.m42 = update.translation.y * update.scale.y;
-    setTransformContribution(transform == ipr::Transform3D{} ? std::nullopt : std::optional(transform));
+    setTransformContribution(
+        transform == lightmorph::Transform3D{} ? std::nullopt : std::optional(transform)
+    );
     if (const auto receiver = delegate()) {
         receiver->didIssueUpdate(*this, currentUpdate());
     }
@@ -760,8 +764,8 @@ bool FlexInteraction::advanceAnimations(double timestamp) {
         const auto window = host->window();
         const auto rect = host->bounds();
         // The update link's handler samples the bounds centre converted into the window through
-        // presentation layers, which apply the flex's own modifier: the drawn centre, drift included. UiUi
-        // converts through the drawn transforms its layers hold.
+        // presentation layers, which apply the flex's own modifier: the drawn centre, drift included.
+        // Morphglass converts through the drawn transforms its layers hold.
         const auto center =
             window
                 ? host->convertDrawnPointToView(
@@ -783,7 +787,7 @@ bool FlexInteraction::advanceAnimations(double timestamp) {
                 // for seconds. An acceleration of a point per second squared moves an edge less than a
                 // hundredth of a point: taking it as rest lets the springs land on identity exactly, so a
                 // held, motionless view stops reporting changed output every tick.
-                const auto still = [](ipr::Point value, double limit) {
+                const auto still = [](lightmorph::Point value, double limit) {
                     return std::abs(value.x) < limit && std::abs(value.y) < limit;
                 };
                 if (still(movement.velocity, 0.1) && still(movement.acceleration, 1)) {
@@ -838,4 +842,4 @@ bool FlexInteraction::advanceAnimations(double timestamp) {
     }
     return pending;
 }
-} // namespace uiui
+} // namespace morphglass

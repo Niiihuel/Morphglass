@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Colors/Color.h"
+#include "Morphglass/Colors/Color.h"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -11,7 +11,7 @@
 #include <vector>
 
 namespace {
-using namespace uiui;
+using namespace morphglass;
 
 void require(bool condition, const std::string &message) {
     if (!condition) {
@@ -38,7 +38,9 @@ const TraitCollection darkHigh =
 const TraitCollection darkElevated =
     traits(UserInterfaceStyle::Dark, AccessibilityContrast::Normal, UserInterfaceLevel::Elevated);
 
-void requireComponents(ipr::Color color, int red, int green, int blue, float alpha, const std::string &name) {
+void requireComponents(
+    lightmorph::Color color, int red, int green, int blue, float alpha, const std::string &name
+) {
     const auto matches = [](float value, float expected) { return std::abs(value - expected) < 1e-6f; };
     require(
         matches(color.red, red / 255.f) && matches(color.green, green / 255.f) &&
@@ -73,15 +75,15 @@ void traitCollections() {
 void fixedColors() {
     const Color color(0.25f, 0.5f, 0.75f, 0.5f);
     require(!color.isDynamic(), "Component colors are fixed");
-    require(color.components() == ipr::Color{0.25f, 0.5f, 0.75f, 0.5f}, "Components were not kept");
+    require(color.components() == lightmorph::Color{0.25f, 0.5f, 0.75f, 0.5f}, "Components were not kept");
     require(color.resolvedColor(dark) == color, "A fixed color must resolve to itself");
     require(Color() == Color::clear() && Color::clear().components().alpha == 0, "Default color is clear");
     require(Color::withWhite(0.5f) == Color::gray(), "gray is white 0.5");
     require(Color::darkGray().components().red == 1.f / 3, "darkGray is white 1/3");
-    require(Color::orange().components() == ipr::Color{1, 0.5f, 0, 1}, "orange mismatch");
-    require(Color::lightText().components() == ipr::Color{1, 1, 1, 0.6f}, "lightText mismatch");
+    require(Color::orange().components() == lightmorph::Color{1, 0.5f, 0, 1}, "orange mismatch");
+    require(Color::lightText().components() == lightmorph::Color{1, 1, 1, 0.6f}, "lightText mismatch");
     require(color.withAlphaComponent(1).components().alpha == 1, "Alpha was not replaced");
-    require(Color(ipr::Color{1, 0, 0, 1}) == Color::red(), "Equal components must compare equal");
+    require(Color(lightmorph::Color{1, 0, 0, 1}) == Color::red(), "Equal components must compare equal");
 }
 
 void systemColors() {
@@ -221,7 +223,8 @@ void dynamicColors() {
     const auto translucent = Color::label().withAlphaComponent(0.25f);
     require(translucent.isDynamic(), "Replacing the alpha must keep a color dynamic");
     require(
-        translucent.components(dark) == ipr::Color{1, 1, 1, 0.25f}, "Alpha must apply to each resolution"
+        translucent.components(dark) == lightmorph::Color{1, 1, 1, 0.25f},
+        "Alpha must apply to each resolution"
     );
     require(
         translucent == Color::label().withAlphaComponent(0.25f) &&
@@ -244,7 +247,7 @@ int main() {
         fixedColors();
         systemColors();
         dynamicColors();
-        std::cout << "UiUi color tests passed\n";
+        std::cout << "Morphglass color tests passed\n";
         return 0;
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

@@ -5,10 +5,10 @@
 
 #pragma once
 
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
-#include "UiUi/Animation/Spring.h"
-#include "UiUi/Colors/Color.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
+#include "Morphglass/Animation/Spring.h"
+#include "Morphglass/Colors/Color.h"
 #include <memory>
 #include <optional>
 #include <set>
@@ -20,18 +20,18 @@
 #include <variant>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 using AnimatedProperty = AnimatableProperty;
 // Background colors are recorded as colors and resolved with the view's traits on each update.
 // Contents are the layer's images; between them the layer shows their interpolation.
 using AnimatedValue = std::variant<
-    ipr::Rect,
-    ipr::Point,
+    lightmorph::Rect,
+    lightmorph::Point,
     double,
-    ipr::Color,
-    ipr::Transform3D,
+    lightmorph::Color,
+    lightmorph::Transform3D,
     Color,
-    std::shared_ptr<ipr::LayerContent>,
+    std::shared_ptr<lightmorph::LayerContent>,
     std::vector<double>>;
 
 // The model value of a property animated additively: the value last set, in a block or not. Running
@@ -141,13 +141,13 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
     // while the presentation animates). Empty when no animation is running.
     static std::optional<AnimatedValue> targetValue(const View &view, AnimatedProperty property);
 
-    static std::optional<ipr::Rect> targetBounds(const View &view);
+    static std::optional<lightmorph::Rect> targetBounds(const View &view);
 
     // Where the view is once its animations end. bounds() and center() are where it is drawn now: a view
     // that lays its subviews out from them while it animates moves them twice, with it and on their own.
-    static ipr::Rect finalBounds(const View &view);
+    static lightmorph::Rect finalBounds(const View &view);
 
-    static ipr::Point finalCenter(const View &view);
+    static lightmorph::Point finalCenter(const View &view);
 
     void advance(double timestamp);
 
@@ -299,4 +299,4 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
     double dampingRatio_ = 1;
     double response_ = 0;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

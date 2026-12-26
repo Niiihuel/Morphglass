@@ -5,14 +5,14 @@
 
 // Timers on the owning thread, fired from an event dispatcher's input and update path.
 
-#include "UiUi/Application/Application.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Testing/TouchDigitizer.h"
+#include "Morphglass/Application/Application.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Testing/TouchDigitizer.h"
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -26,20 +26,21 @@ void require(bool value, const char *message) {
     }
 }
 
-std::shared_ptr<uiui::EventDispatcher> makeDispatcher(std::shared_ptr<uiui::View> &root) {
-    root = std::make_shared<uiui::View>();
+std::shared_ptr<morphglass::EventDispatcher> makeDispatcher(std::shared_ptr<morphglass::View> &root) {
+    root = std::make_shared<morphglass::View>();
     root->setFrame({0, 0, 200, 200});
-    return uiui::EventDispatcher::create(root);
+    return morphglass::EventDispatcher::create(root);
 }
 
 // A one-shot timer fires at the first update that reaches its fire date, once, and is then invalid.
 void oneShotFiresOnce() {
-    std::shared_ptr<uiui::View> root;
+    std::shared_ptr<morphglass::View> root;
     const auto dispatcher = makeDispatcher(root);
     dispatcher->update(1);
     std::vector<double> fired;
-    const auto timer =
-        uiui::Timer::create(0.12, false, [&](uiui::Timer &) { fired.push_back(dispatcher->currentTime()); });
+    const auto timer = morphglass::Timer::create(0.12, false, [&](morphglass::Timer &) {
+        fired.push_back(dispatcher->currentTime());
+    });
     dispatcher->addTimer(timer);
     require(
         timer->fireDate() == 1.12 && dispatcher->hasPendingTimers(), "The timer was not scheduled at 1.12"
@@ -64,10 +65,10 @@ void oneShotFiresOnce() {
 
 // A repeating timer fires once per update even after several intervals, then moves past the current time.
 void repeatingTimerSkipsMissedFires() {
-    std::shared_ptr<uiui::View> root;
+    std::shared_ptr<morphglass::View> root;
     const auto dispatcher = makeDispatcher(root);
     int count = 0;
-    const auto timer = uiui::Timer::create(0.1, true, [&](uiui::Timer &self) {
+    const auto timer = morphglass::Timer::create(0.1, true, [&](morphglass::Timer &self) {
         ++count;
         if (count == 3) {
             self.invalidate();
@@ -93,14 +94,14 @@ void repeatingTimerSkipsMissedFires() {
 // Timers fire in fire-date order before the input frame that reaches them is delivered; a timer a block
 // schedules fires at a later input or update.
 void timersFireBeforeInputInOrder() {
-    std::shared_ptr<uiui::View> root;
+    std::shared_ptr<morphglass::View> root;
     const auto dispatcher = makeDispatcher(root);
     std::vector<std::string> order;
 
-    struct Recorder : uiui::View {
+    struct Recorder : morphglass::View {
         std::vector<std::string> *order = nullptr;
 
-        void touchesBegan(const uiui::Touches &, const uiui::Event &) override {
+        void touchesBegan(const morphglass::Touches &, const morphglass::Event &) override {
             order->push_back("touch");
         }
     };
@@ -109,18 +110,19 @@ void timersFireBeforeInputInOrder() {
     view->order = &order;
     view->setFrame({0, 0, 200, 200});
     root->addSubview(view);
-    const auto late = uiui::Timer::create(0.2, false, [&](uiui::Timer &) { order.push_back("late"); });
-    const auto early = uiui::Timer::create(0.1, false, [&](uiui::Timer &) {
+    const auto late =
+        morphglass::Timer::create(0.2, false, [&](morphglass::Timer &) { order.push_back("late"); });
+    const auto early = morphglass::Timer::create(0.1, false, [&](morphglass::Timer &) {
         order.push_back("early");
-        dispatcher->addTimer(uiui::Timer::create(0, false, [&](uiui::Timer &) {
+        dispatcher->addTimer(morphglass::Timer::create(0, false, [&](morphglass::Timer &) {
             order.push_back("nested");
         }));
     });
     dispatcher->addTimer(late);
     dispatcher->addTimer(early);
-    uiui::TouchContact contact;
+    morphglass::TouchContact contact;
     contact.identifier = 1;
-    contact.phase = uiui::PointerPhase::Began;
+    contact.phase = morphglass::PointerPhase::Began;
     contact.location = {50, 50};
     dispatcher->dispatchTouches({0.3, {contact}});
     require(
@@ -134,7 +136,7 @@ void timersFireBeforeInputInOrder() {
 // The dispatcher retains a scheduled timer; the timer's block owns what it captures, so an owner the block
 // captures weakly is destroyed with the timer pending and the block then does nothing.
 void ownerDestroyedWithPendingTimer() {
-    std::shared_ptr<uiui::View> root;
+    std::shared_ptr<morphglass::View> root;
     const auto dispatcher = makeDispatcher(root);
 
     struct Owner {
@@ -144,14 +146,15 @@ void ownerDestroyedWithPendingTimer() {
     auto owner = std::make_shared<Owner>();
     const std::weak_ptr<Owner> weakOwner = owner;
     int blocksRun = 0;
-    std::weak_ptr<uiui::Timer> weakTimer;
+    std::weak_ptr<morphglass::Timer> weakTimer;
     {
-        const auto timer = uiui::Timer::create(0.5, false, [weakOwner, &blocksRun](uiui::Timer &) {
-            ++blocksRun;
-            if (const auto strong = weakOwner.lock()) {
-                ++strong->fired;
-            }
-        });
+        const auto timer =
+            morphglass::Timer::create(0.5, false, [weakOwner, &blocksRun](morphglass::Timer &) {
+                ++blocksRun;
+                if (const auto strong = weakOwner.lock()) {
+                    ++strong->fired;
+                }
+            });
         weakTimer = timer;
         dispatcher->addTimer(timer);
     }
@@ -161,10 +164,10 @@ void ownerDestroyedWithPendingTimer() {
     dispatcher->update(1);
     require(blocksRun == 1 && weakTimer.expired(), "The timer did not fire and leave the dispatcher");
     // A dispatcher destroyed with a pending timer releases it without running its block.
-    std::shared_ptr<uiui::View> otherRoot;
+    std::shared_ptr<morphglass::View> otherRoot;
     auto other = makeDispatcher(otherRoot);
     bool ran = false;
-    auto orphan = uiui::Timer::create(0.1, false, [&](uiui::Timer &) { ran = true; });
+    auto orphan = morphglass::Timer::create(0.1, false, [&](morphglass::Timer &) { ran = true; });
     other->addTimer(orphan);
     other.reset();
     otherRoot.reset();
@@ -173,10 +176,11 @@ void ownerDestroyedWithPendingTimer() {
         "The destroyed dispatcher kept or fired its timer"
     );
     // A timer that fires on teardown runs its block when its dispatcher goes away first.
-    std::shared_ptr<uiui::View> lastRoot;
+    std::shared_ptr<morphglass::View> lastRoot;
     auto last = makeDispatcher(lastRoot);
     bool teardownRan = false;
-    auto lasting = uiui::Timer::create(10, false, [&](uiui::Timer &self) { teardownRan = !self.isValid(); });
+    auto lasting =
+        morphglass::Timer::create(10, false, [&](morphglass::Timer &self) { teardownRan = !self.isValid(); });
     lasting->setFiresOnTeardown(true);
     last->addTimer(lasting);
     last.reset();
@@ -186,11 +190,11 @@ void ownerDestroyedWithPendingTimer() {
 
 // Scheduling requests the host's next update; a scene with a pending timer keeps its updates coming.
 void schedulingWakesTheHost() {
-    auto application = std::make_shared<uiui::Application>();
-    auto scene = std::make_shared<uiui::WindowScene>();
+    auto application = std::make_shared<morphglass::Application>();
+    auto scene = std::make_shared<morphglass::WindowScene>();
     scene->setBounds({0, 0, 200, 200});
     application->addScene(scene);
-    auto window = std::make_shared<uiui::Window>();
+    auto window = std::make_shared<morphglass::Window>();
     window->setFrame({0, 0, 200, 200});
     scene->addWindow(window);
     window->makeKeyAndVisible();
@@ -198,9 +202,11 @@ void schedulingWakesTheHost() {
     require(!scene->hasPendingUpdates(), "An idle scene reported pending updates");
     int redraws = 0;
     int owner = 0;
-    window->layer()->addRenderingObserver(&owner, [&](ipr::Layer &, ipr::LayerChange) { ++redraws; });
+    window->layer()->addRenderingObserver(&owner, [&](lightmorph::Layer &, lightmorph::LayerChange) {
+        ++redraws;
+    });
     bool fired = false;
-    const auto timer = uiui::Timer::create(0.25, false, [&](uiui::Timer &) { fired = true; });
+    const auto timer = morphglass::Timer::create(0.25, false, [&](morphglass::Timer &) { fired = true; });
     window->eventDispatcher()->addTimer(timer);
     require(redraws > 0, "Scheduling a timer did not request the host's next update");
     require(scene->hasPendingUpdates(), "A pending timer did not keep the scene's updates coming");
@@ -215,20 +221,20 @@ void schedulingWakesTheHost() {
 // resting on a view lets the host pause, a long press waiting for its duration does not
 // (GestureRecognizer::advancesWithTime).
 void gesturesKeepUpdatesOnlyWhileAdvancingWithTime() {
-    auto application = std::make_shared<uiui::Application>();
-    auto scene = std::make_shared<uiui::WindowScene>();
+    auto application = std::make_shared<morphglass::Application>();
+    auto scene = std::make_shared<morphglass::WindowScene>();
     scene->setBounds({0, 0, 200, 200});
     application->addScene(scene);
-    auto window = std::make_shared<uiui::Window>();
+    auto window = std::make_shared<morphglass::Window>();
     window->setFrame({0, 0, 200, 200});
     scene->addWindow(window);
     window->makeKeyAndVisible();
-    auto view = std::make_shared<uiui::View>();
+    auto view = std::make_shared<morphglass::View>();
     view->setFrame({0, 0, 200, 200});
     window->addSubview(view);
-    auto hover = std::make_shared<uiui::HoverGestureRecognizer>();
+    auto hover = std::make_shared<morphglass::HoverGestureRecognizer>();
     view->addGestureRecognizer(hover);
-    auto longPress = std::make_shared<uiui::LongPressGestureRecognizer>();
+    auto longPress = std::make_shared<morphglass::LongPressGestureRecognizer>();
     view->addGestureRecognizer(longPress);
     scene->update(1);
     const auto dispatcher = window->eventDispatcher();
@@ -236,19 +242,19 @@ void gesturesKeepUpdatesOnlyWhileAdvancingWithTime() {
     dispatcher->dispatchHover({{60, 50}, false, 0, 1.02});
     scene->update(1.03);
     require(
-        hover->state() == uiui::GestureState::Changed && dispatcher->hasPendingGestures(),
+        hover->state() == morphglass::GestureState::Changed && dispatcher->hasPendingGestures(),
         "The hover recognizer was not attached and changing"
     );
     require(!scene->hasPendingUpdates(), "A hover resting on a view kept the scene's updates coming");
-    uiui::testing::TouchDigitizer digitizer;
-    dispatcher->dispatchTouches(digitizer.frame({1, uiui::PointerPhase::Began, {50, 50}, 1.1}));
+    morphglass::testing::TouchDigitizer digitizer;
+    dispatcher->dispatchTouches(digitizer.frame({1, morphglass::PointerPhase::Began, {50, 50}, 1.1}));
     require(
         scene->hasPendingUpdates(), "A long press waiting for its duration did not keep the updates coming"
     );
     scene->update(1.2);
     scene->update(1.7);
-    require(longPress->state() == uiui::GestureState::Began, "The long press did not begin with time");
-    dispatcher->dispatchTouches(digitizer.frame({1, uiui::PointerPhase::Ended, {50, 50}, 1.8}));
+    require(longPress->state() == morphglass::GestureState::Began, "The long press did not begin with time");
+    dispatcher->dispatchTouches(digitizer.frame({1, morphglass::PointerPhase::Ended, {50, 50}, 1.8}));
     scene->update(1.85);
     require(!scene->hasPendingUpdates(), "The ended long press kept the scene's updates coming");
 }

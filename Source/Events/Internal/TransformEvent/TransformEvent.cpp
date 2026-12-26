@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Events/Internal/TransformEvent/TransformEvent.h"
-#include "UiUi/Gestures/GestureRecognizer.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Events/Internal/TransformEvent/TransformEvent.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 TransformPhase transformPhaseForComponentEvent(InputPhase phase) {
     switch (phase) {
@@ -111,7 +111,7 @@ double TransformEvent::scale() const {
     return scale + 1;
 }
 
-std::optional<ipr::Point> TransformEvent::locationInView(const std::shared_ptr<View> &view) const {
+std::optional<lightmorph::Point> TransformEvent::locationInView(const std::shared_ptr<View> &view) const {
     const auto window = window_.lock();
     if (!view || view == window) {
         return sceneReferenceLocation_;
@@ -194,4 +194,4 @@ void TransformEvent::sendCancelledPhaseAndRemoveGestureRecognizers() {
     reset();
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -8,14 +8,14 @@
 #include "Source/Views/CollectionView/Internal/CollectionViewData.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewUpdate.h"
 #include "Source/Views/CollectionView/Internal/SubviewManager.h"
-#include "UiUi/Animation/VelocityIntegrator/VelocityIntegrator.h"
-#include "UiUi/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Animation/VelocityIntegrator/VelocityIntegrator.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
 #include <map>
 #include <optional>
 #include <set>
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 
 namespace detail::collectionView {
 
@@ -67,7 +67,7 @@ struct CollectionView::Unrolling {
 
     void lay(double width) const {
         const auto row = above.lock();
-        const auto frame = shape && row ? row->layoutAttributes()->frame() : ipr::Rect{0, 0, width, 0};
+        const auto frame = shape && row ? row->layoutAttributes()->frame() : lightmorph::Rect{0, 0, width, 0};
         const double middle = frame.origin.x + frame.size.width / 2;
         clip->setBounds({frame.origin.x, top, frame.size.width, height});
         clip->setCenter({middle, top + height / 2});
@@ -80,7 +80,7 @@ struct CollectionView::Unrolling {
 
     void roundLowerCorners(CollectionReusableView &row, double radius) {
         const auto round = [&](View &view) {
-            view.layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+            view.layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
             view.layer()->setCornerRadii({0, radius, radius, 0});
         };
         shape = std::make_shared<View>();
@@ -104,7 +104,7 @@ namespace detail::collectionView {
 
 struct PrefetchingContext {
     std::vector<std::shared_ptr<CollectionViewLayoutAttributes>> items;
-    ipr::Rect prefetchRect;
+    lightmorph::Rect prefetchRect;
 };
 
 } // namespace detail::collectionView
@@ -113,8 +113,8 @@ struct PrefetchingContext {
 struct CollectionView::PrefetchState {
     std::map<IndexPath, detail::collectionView::PrefetchItem> cacheItems;
     std::optional<detail::collectionView::PrefetchingContext> mainContext;
-    std::optional<ipr::Point> lastOrigin;
-    ipr::Point direction;
+    std::optional<lightmorph::Point> lastOrigin;
+    lightmorph::Point direction;
 };
 
 // Legacy interactive movement (beginInteractiveMovementForItemAtIndexPath:). While an item moves, the
@@ -123,12 +123,12 @@ struct CollectionView::PrefetchState {
 struct CollectionView::InteractiveMovement {
     IndexPath originalIndexPath;
     IndexPath currentIndexPath;
-    ipr::Point targetPosition;
+    lightmorph::Point targetPosition;
     std::shared_ptr<CollectionViewCell> cell;
     bool translating = true;
     // The size of a gap: room at `currentIndexPath` for an item that comes from elsewhere. The data source
     // has nothing for it, which IndexPath::NotFound stands for.
-    std::optional<ipr::Size> gap = std::nullopt;
+    std::optional<lightmorph::Size> gap = std::nullopt;
 
     // The data source index path of a displayed index path.
     IndexPath dataSourceIndexPath(const IndexPath &presentation) const {
@@ -187,4 +187,4 @@ struct CollectionView::InteractiveMovement {
     }
 };
 
-} // namespace uiui
+} // namespace morphglass

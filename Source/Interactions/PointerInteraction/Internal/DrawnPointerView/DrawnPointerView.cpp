@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 // A frame step longer than this is treated as a pause (the display link slept), not as elapsed time.
 constexpr double maximumStep = 1.0 / 30;
@@ -17,7 +17,7 @@ constexpr SpringTolerance pointerTolerance{0.01, 0.1};
 DrawnPointerView::DrawnPointerView() {
     setUserInteractionEnabled(false);
     layer()->setName("DrawnPointerView");
-    layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     layer()->setOpacity(0);
 }
 
@@ -81,8 +81,8 @@ void DrawnPointerView::apply() {
     setCenter({centerX_.value(), centerY_.value()});
     layer()->setCornerRadius(std::clamp(cornerRadius_.value(), 0.0, std::min(width, height) * 0.5));
     const double scale = scale_.value();
-    setTransform(ipr::Transform3D::scale(scale, scale));
+    setTransform(lightmorph::Transform3D::scale(scale, scale));
     setAlpha(std::clamp(alpha_.value(), 0.0, 1.0));
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

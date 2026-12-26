@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/ListContent/ListContentView.h"
+#include "Morphglass/Views/ListContent/ListContentView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 using detail::ViewAnimationState;
 
 ListContentView::ListContentView(ListContentConfiguration configuration)
@@ -150,8 +150,8 @@ ListContentView::computeLayout(double width, double proposedHeight, bool place) 
     const auto pixel = [scale](double value) { return std::round(value * scale) / scale; };
     const double available = std::max(0.0, width - margins.left - margins.right);
     const auto &properties = configuration_.imageProperties;
-    ipr::Size imageSize;
-    ipr::Size slot;
+    lightmorph::Size imageSize;
+    lightmorph::Size slot;
     const auto &image = imageView_->image();
     if (image) {
         imageSize = image->size();
@@ -178,7 +178,7 @@ ListContentView::computeLayout(double width, double proposedHeight, bool place) 
         std::max(0.0, image ? available - slot.width - configuration_.imageToTextPadding : available);
     const bool hasText = !textLabel_->isHidden();
     const bool hasSecondary = !secondaryTextLabel_->isHidden();
-    ipr::Size text = hasText ? textLabel_->sizeThatFits({textAvailable, 0}) : ipr::Size{};
+    lightmorph::Size text = hasText ? textLabel_->sizeThatFits({textAvailable, 0}) : lightmorph::Size{};
     text.width = std::min(text.width, textAvailable);
     if (hasText && configuration_.textProperties.alignment != TextAlignment::Natural) {
         text.width = textAvailable;
@@ -186,7 +186,7 @@ ListContentView::computeLayout(double width, double proposedHeight, bool place) 
     const auto singleLine = [](const Label &label, double height) {
         return height <= label.font().lineHeight() + std::max(0.0, label.font().leading()) + 0.5;
     };
-    ipr::Size secondary;
+    lightmorph::Size secondary;
     bool sideBySide = false;
     const bool column = configuration_.textColumnWidth && hasSecondary;
     if (column) {
@@ -274,12 +274,12 @@ ListContentView::computeLayout(double width, double proposedHeight, bool place) 
     return layout;
 }
 
-ipr::Size ListContentView::sizeThatFits(ipr::Size size) const {
+lightmorph::Size ListContentView::sizeThatFits(lightmorph::Size size) const {
     const double width = std::isfinite(size.width) && size.width > 0 ? size.width : bounds().size.width;
     return {width, computeLayout(width, 0, false).height};
 }
 
-ipr::Rect ListContentView::textLayoutFrame() const {
+lightmorph::Rect ListContentView::textLayoutFrame() const {
     if (!textLabel_) {
         return {};
     }
@@ -304,4 +304,4 @@ void ListContentView::layoutSubviews() {
     textLabel_->setFrame(layout.text);
     secondaryTextLabel_->setFrame(layout.secondaryText);
 }
-} // namespace uiui
+} // namespace morphglass

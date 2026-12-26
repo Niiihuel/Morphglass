@@ -11,8 +11,8 @@
 #import <AppKit/AppKit.h>
 #endif
 
-namespace uiui::detail {
+namespace morphglass::detail {
 bool defaultWritingDirectionIsRightToLeft() {
     return [NSParagraphStyle defaultWritingDirectionForLanguage:nil] == NSWritingDirectionRightToLeft;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

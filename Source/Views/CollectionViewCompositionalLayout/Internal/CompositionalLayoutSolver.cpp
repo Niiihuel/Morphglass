@@ -9,7 +9,7 @@
 #include <cmath>
 #include <limits>
 
-namespace uiui::detail::compositionalLayout {
+namespace morphglass::detail::compositionalLayout {
 namespace {
 
 namespace geometry = collectionView::geometry;
@@ -17,25 +17,25 @@ namespace geometry = collectionView::geometry;
 constexpr double epsilon = std::numeric_limits<double>::epsilon();
 constexpr size_t unlimitedFrameCount = std::numeric_limits<size_t>::max() / 4;
 
-double minimum(const ipr::Rect &rect, Axis axis) {
+double minimum(const lightmorph::Rect &rect, Axis axis) {
     return axis == Axis::Horizontal ? rect.origin.x : rect.origin.y;
 }
 
-double maximum(const ipr::Rect &rect, Axis axis) {
+double maximum(const lightmorph::Rect &rect, Axis axis) {
     return axis == Axis::Horizontal ? rect.origin.x + rect.size.width : rect.origin.y + rect.size.height;
 }
 
-ipr::Rect offsetRect(const ipr::Rect &rect, ipr::Point by) {
+lightmorph::Rect offsetRect(const lightmorph::Rect &rect, lightmorph::Point by) {
     return {rect.origin.x + by.x, rect.origin.y + by.y, rect.size.width, rect.size.height};
 }
 
-ipr::Point along(Axis axis, double value) {
-    ipr::Point point;
+lightmorph::Point along(Axis axis, double value) {
+    lightmorph::Point point;
     component(point, axis) = value;
     return point;
 }
 
-ipr::Point operator+(ipr::Point a, ipr::Point b) {
+lightmorph::Point operator+(lightmorph::Point a, lightmorph::Point b) {
     return {a.x + b.x, a.y + b.y};
 }
 
@@ -51,7 +51,7 @@ DirectionalEdgeInsets insetsAcross(const DirectionalEdgeInsets &insets, Axis axi
                                   : DirectionalEdgeInsets{insets.top, 0, insets.bottom, 0};
 }
 
-ipr::Size shrink(ipr::Size size, const DirectionalEdgeInsets &insets) {
+lightmorph::Size shrink(lightmorph::Size size, const DirectionalEdgeInsets &insets) {
     return {
         std::max(0.0, size.width - insets.leading - insets.trailing),
         std::max(0.0, size.height - insets.top - insets.bottom)
@@ -65,8 +65,8 @@ bool isContainerSize(const CollectionLayoutSize &size) {
 
 // A partial group ends after its last item.
 double partialExtent(const ItemSolution &solution, size_t itemCount, Axis axis) {
-    std::optional<ipr::Rect> all;
-    std::optional<ipr::Rect> used;
+    std::optional<lightmorph::Rect> all;
+    std::optional<lightmorph::Rect> used;
     for (const auto &frame : solution.frames) {
         if (frame.kind != FrameResult::Kind::Item) {
             continue;
@@ -161,7 +161,7 @@ ContentInsetsEnvironment::effectiveInsets(ContentInsetsReference reference, Axis
 void AuxiliaryItemSolver::solve(
     const std::vector<std::shared_ptr<CollectionLayoutBoundarySupplementaryItem>> &items,
     const CollectionLayoutContainer &hostContainer,
-    ipr::Size hostContentSize,
+    lightmorph::Size hostContentSize,
     Axis layoutAxis,
     double displayScale,
     const PreferredSize &preferredSize
@@ -169,7 +169,7 @@ void AuxiliaryItemSolver::solve(
     frames_.clear();
     hostContentOffset_ = {};
     const Axis crossAxis = orthogonal(layoutAxis);
-    ipr::Rect primary{0, 0, hostContentSize.width, hostContentSize.height};
+    lightmorph::Rect primary{0, 0, hostContentSize.width, hostContentSize.height};
     if (primary.size.width * primary.size.height == 0) {
         component(primary.size, crossAxis) = component(hostContainer.contentSize, crossAxis);
     }
@@ -179,13 +179,13 @@ void AuxiliaryItemSolver::solve(
     }
     // The items are inset like the host's content across the scroll axis, never along it.
     const auto hostInsets = insetsAcross(hostContainer.effectiveContentInsets(), layoutAxis);
-    const ipr::Rect anchorRect{
+    const lightmorph::Rect anchorRect{
         primary.origin.x + hostInsets.leading,
         primary.origin.y + hostInsets.top,
         std::max(0.0, primary.size.width - hostInsets.leading - hostInsets.trailing),
         std::max(0.0, primary.size.height - hostInsets.top - hostInsets.bottom),
     };
-    ipr::Rect extended = primary;
+    lightmorph::Rect extended = primary;
     std::map<std::string, size_t> kindCounts;
     for (const auto &item : items) {
         // Boundary alignment to anchors: the primary edge lies along the scroll axis.
@@ -306,7 +306,7 @@ long pinnedZIndex(long zIndex) {
 }
 
 std::vector<PinnedFrame> pinnedNonOverlappingFrames(
-    const std::vector<AuxiliaryFrame> &frames, ipr::Rect sectionRect, ipr::Rect visibleRect
+    const std::vector<AuxiliaryFrame> &frames, lightmorph::Rect sectionRect, lightmorph::Rect visibleRect
 ) {
     std::vector<PinnedFrame> result;
     result.reserve(frames.size());
@@ -407,16 +407,16 @@ std::vector<PinnedFrame> pinnedNonOverlappingFrames(
             previous = index;
         }
     };
-    stack(pinsToTop, [](const ipr::Rect &previous, ipr::Rect &frame) {
+    stack(pinsToTop, [](const lightmorph::Rect &previous, lightmorph::Rect &frame) {
         frame.origin.y = geometry::maxY(previous);
     });
-    stack(pinsToBottom, [](const ipr::Rect &previous, ipr::Rect &frame) {
+    stack(pinsToBottom, [](const lightmorph::Rect &previous, lightmorph::Rect &frame) {
         frame.origin.y = previous.origin.y - frame.size.height;
     });
-    stack(pinsToLeading, [](const ipr::Rect &previous, ipr::Rect &frame) {
+    stack(pinsToLeading, [](const lightmorph::Rect &previous, lightmorph::Rect &frame) {
         frame.origin.x = geometry::maxX(previous);
     });
-    stack(pinsToTrailing, [](const ipr::Rect &previous, ipr::Rect &frame) {
+    stack(pinsToTrailing, [](const lightmorph::Rect &previous, lightmorph::Rect &frame) {
         frame.origin.x = previous.origin.x - frame.size.width;
     });
     for (const auto index : moved) {
@@ -472,7 +472,7 @@ void SectionSolution::solve(const SectionSolveInput &input, const std::set<size_
     parameters.traits = input.traits;
     parameters.largestKnownItemSize = input.largestPreferredItemSize;
 
-    ipr::Size primarySize;
+    lightmorph::Size primarySize;
     if (itemCount_ > 0 && !estimated_) {
         template_ = solveItem(group, groupContainer, parameters, unlimitedFrameCount, 0);
         error_ = template_.error;
@@ -504,7 +504,7 @@ void SectionSolution::solve(const SectionSolveInput &input, const std::set<size_
         // How many of a group's items the solver asks the measured size of.
         size_t asked = 0;
         auto unmeasuredParameters = parameters;
-        unmeasuredParameters.preferredSizes = [&asked](size_t index) -> std::optional<ipr::Size> {
+        unmeasuredParameters.preferredSizes = [&asked](size_t index) -> std::optional<lightmorph::Size> {
             asked = std::max(asked, index + 1);
             return std::nullopt;
         };
@@ -583,7 +583,7 @@ void SectionSolution::solve(const SectionSolveInput &input, const std::set<size_
     primarySize_ = primarySize;
 
     // The geometry translator with the boundary items solved around the content.
-    const ipr::Size insetSize{
+    const lightmorph::Size insetSize{
         primarySize.width + insets.leading + insets.trailing, primarySize.height + insets.top + insets.bottom
     };
     auto hostContentSize = insetSize;
@@ -601,7 +601,7 @@ void SectionSolution::solve(const SectionSolveInput &input, const std::set<size_
         input.displayScale,
         input.preferredSupplementarySize
     );
-    primaryOrigin_ = ipr::Point{insets.leading, insets.top} + auxiliary_.hostContentOffset();
+    primaryOrigin_ = lightmorph::Point{insets.leading, insets.top} + auxiliary_.hostContentOffset();
     contentSizeIncludingAuxiliaries_ = {
         std::max(insetSize.width, auxiliary_.contentSize().width),
         std::max(insetSize.height, auxiliary_.contentSize().height),
@@ -679,12 +679,16 @@ size_t SectionSolution::kindBase(const GroupInstance &group, const std::string &
     return found == templateKindCounts_.end() ? 0 : group.index * found->second;
 }
 
-ipr::Point SectionSolution::groupOrigin(const GroupInstance &group) const {
+lightmorph::Point SectionSolution::groupOrigin(const GroupInstance &group) const {
     return primaryOrigin_ + along(solverAxis_, group.offset);
 }
 
 SolvedElement SectionSolution::makeElement(
-    const FrameResult &frame, const GroupInstance &group, size_t index, size_t section, ipr::Point origin
+    const FrameResult &frame,
+    const GroupInstance &group,
+    size_t index,
+    size_t section,
+    lightmorph::Point origin
 ) const {
     SolvedElement element;
     element.frame = offsetRect(frame.frame, groupOrigin(group) + origin);
@@ -708,9 +712,9 @@ SolvedElement SectionSolution::makeElement(
 
 void SectionSolution::appendGroupElements(
     const GroupInstance &group,
-    ipr::Rect rect,
+    lightmorph::Rect rect,
     size_t section,
-    ipr::Point origin,
+    lightmorph::Point origin,
     std::vector<SolvedElement> &result
 ) const {
     const auto groupPoint = groupOrigin(group);
@@ -760,7 +764,7 @@ itemDecorationElement(const SolvedElement &item, const CollectionLayoutItemDecor
 }
 
 void SectionSolution::queryItemElements(
-    ipr::Rect rect, size_t section, ipr::Point origin, std::vector<SolvedElement> &result
+    lightmorph::Rect rect, size_t section, lightmorph::Point origin, std::vector<SolvedElement> &result
 ) const {
     const size_t count = groupCount();
     if (count == 0) {
@@ -780,7 +784,8 @@ void SectionSolution::queryItemElements(
     }
 }
 
-std::optional<SolvedElement> SectionSolution::item(size_t item, size_t section, ipr::Point origin) const {
+std::optional<SolvedElement>
+SectionSolution::item(size_t item, size_t section, lightmorph::Point origin) const {
     if (item >= itemCount_ || groupCount() == 0) {
         return std::nullopt;
     }
@@ -799,7 +804,7 @@ std::optional<SolvedElement> SectionSolution::item(size_t item, size_t section, 
 }
 
 std::optional<SolvedElement> SectionSolution::itemSupplementary(
-    const std::string &kind, size_t index, size_t section, ipr::Point origin
+    const std::string &kind, size_t index, size_t section, lightmorph::Point origin
 ) const {
     const size_t count = groupCount();
     if (count == 0) {
@@ -865,7 +870,7 @@ void CompositionalLayoutSolver::solveSections(const ResizedItems *resized) {
     containerSizeDependentAxes_ = crossAxis;
     double offset = 0;
     bool nonEmptySeen = false;
-    std::optional<ipr::Rect> contentRect;
+    std::optional<lightmorph::Rect> contentRect;
     for (size_t index = 0; index < input.sections.size(); ++index) {
         auto &entry = sections_[index];
         const auto &section = input.sections[index];
@@ -929,7 +934,7 @@ void CompositionalLayoutSolver::solveSections(const ResizedItems *resized) {
         entry.origin =
             along(layoutAxis, offset) +
             along(crossAxis, crossAxis == Axis::Horizontal ? referenceInsets.leading : referenceInsets.top);
-        const ipr::Rect frame{
+        const lightmorph::Rect frame{
             layoutAxis == Axis::Vertical ? 0 : offset,
             layoutAxis == Axis::Vertical ? offset : 0,
             size.width,
@@ -940,10 +945,12 @@ void CompositionalLayoutSolver::solveSections(const ResizedItems *resized) {
         nonEmptySeen = nonEmptySeen || count > 0;
     }
     const auto scale = input.displayScale > 0 ? input.displayScale : 1;
-    const auto rounded = [&](ipr::Size size) {
-        return ipr::Size{std::round(size.width * scale) / scale, std::round(size.height * scale) / scale};
+    const auto rounded = [&](lightmorph::Size size) {
+        return lightmorph::Size{
+            std::round(size.width * scale) / scale, std::round(size.height * scale) / scale
+        };
     };
-    ipr::Size sectionsSize = contentRect ? contentRect->size : ipr::Size{};
+    lightmorph::Size sectionsSize = contentRect ? contentRect->size : lightmorph::Size{};
     globalOffset_ = {};
     globalAuxiliary_ = {};
     if (!input.globalSupplementaryItems.empty()) {
@@ -957,7 +964,7 @@ void CompositionalLayoutSolver::solveSections(const ResizedItems *resized) {
             layoutAxis,
             input.displayScale,
             [preferred = input.preferredSupplementarySize](const std::string &kind, size_t index)
-                -> std::optional<ipr::Size> {
+                -> std::optional<lightmorph::Size> {
                 return preferred ? preferred(kind, {index, IndexPath::NotFound}) : std::nullopt;
             }
         );
@@ -988,7 +995,7 @@ std::pair<size_t, size_t> CompositionalLayoutSolver::sectionRange(double low, do
 }
 
 SolvedElement CompositionalLayoutSolver::boundaryElement(
-    const AuxiliaryFrame &frame, size_t section, ipr::Point origin
+    const AuxiliaryFrame &frame, size_t section, lightmorph::Point origin
 ) const {
     SolvedElement element;
     element.category = CollectionElementCategory::SupplementaryView;
@@ -1019,11 +1026,11 @@ void place(SolvedElement &element, const PinnedFrame &pinned) {
 } // namespace
 
 void CompositionalLayoutSolver::appendSectionElements(
-    size_t section, ipr::Rect rect, std::vector<SolvedElement> &result
+    size_t section, lightmorph::Rect rect, std::vector<SolvedElement> &result
 ) const {
     const auto &entry = sections_[section];
     const auto &solution = entry.solution;
-    ipr::Rect local = offsetRect(rect, {-entry.origin.x, -entry.origin.y});
+    lightmorph::Rect local = offsetRect(rect, {-entry.origin.x, -entry.origin.y});
     // Background decorations cover the section for any query that reaches it.
     const auto &decorations = solution.section()->decorationItems();
     for (size_t index = 0; index < decorations.size(); ++index) {
@@ -1046,7 +1053,7 @@ void CompositionalLayoutSolver::appendSectionElements(
 }
 
 std::vector<SolvedElement> CompositionalLayoutSolver::queryElements(
-    ipr::Rect rect, const std::map<size_t, ipr::Point> &orthogonalOffsets
+    lightmorph::Rect rect, const std::map<size_t, lightmorph::Point> &orthogonalOffsets
 ) const {
     std::vector<SolvedElement> result;
     const auto &globalFrames = globalAuxiliary_.frames();
@@ -1073,7 +1080,7 @@ std::vector<SolvedElement> CompositionalLayoutSolver::queryElements(
         std::vector<SolvedElement> sectionResult;
         appendSectionElements(section, rect, sectionResult);
         const auto found = orthogonalOffsets.find(section);
-        if (found != orthogonalOffsets.end() && found->second != ipr::Point{}) {
+        if (found != orthogonalOffsets.end() && found->second != lightmorph::Point{}) {
             std::erase_if(sectionResult, [](const SolvedElement &element) {
                 return element.category == CollectionElementCategory::Cell;
             });
@@ -1173,12 +1180,12 @@ CompositionalLayoutSolver::decoration(const std::string &kind, const IndexPath &
     return element;
 }
 
-ipr::Rect CompositionalLayoutSolver::sectionFrame(size_t section) const {
+lightmorph::Rect CompositionalLayoutSolver::sectionFrame(size_t section) const {
     const auto &entry = sections_[section];
     return {entry.origin.x, entry.origin.y, entry.size.width, entry.size.height};
 }
 
-ipr::Rect CompositionalLayoutSolver::sectionLayoutFrame(size_t section) const {
+lightmorph::Rect CompositionalLayoutSolver::sectionLayoutFrame(size_t section) const {
     // Section layout frame including content insets and supplementaries, clamped to the container cross axis.
     const auto &entry = sections_[section];
     auto size = entry.solution.contentSizeIncludingAuxiliaries();
@@ -1197,13 +1204,13 @@ bool CompositionalLayoutSolver::hasPinnedItems() const {
 }
 
 std::map<std::string, std::vector<IndexPath>>
-CompositionalLayoutSolver::updatePinnedItems(ipr::Rect visibleRect) {
+CompositionalLayoutSolver::updatePinnedItems(lightmorph::Rect visibleRect) {
     std::map<std::string, std::vector<IndexPath>> changed;
     std::map<std::pair<size_t, size_t>, PinnedFrame> pinned;
     const auto update = [&](size_t section,
                             const std::vector<AuxiliaryFrame> &frames,
-                            ipr::Point origin,
-                            ipr::Rect pinningRect) {
+                            lightmorph::Point origin,
+                            lightmorph::Rect pinningRect) {
         std::vector<AuxiliaryFrame> global;
         global.reserve(frames.size());
         for (const auto &frame : frames) {
@@ -1260,7 +1267,7 @@ bool CompositionalLayoutSolver::hasOrthogonalSections() const {
     });
 }
 
-ipr::Rect CompositionalLayoutSolver::orthogonalScrollViewFrame(size_t section) const {
+lightmorph::Rect CompositionalLayoutSolver::orthogonalScrollViewFrame(size_t section) const {
     // orthogonalScrollViewLayoutFrame: the primary content, clamped to the container less the section's
     // insets across the scroll axis.
     const auto &entry = sections_[section];
@@ -1272,7 +1279,7 @@ ipr::Rect CompositionalLayoutSolver::orthogonalScrollViewFrame(size_t section) c
     return frame;
 }
 
-ipr::Rect CompositionalLayoutSolver::orthogonalContentFrame(size_t section) const {
+lightmorph::Rect CompositionalLayoutSolver::orthogonalContentFrame(size_t section) const {
     const auto &entry = sections_[section];
     return offsetRect(entry.solution.primaryContentFrame(), entry.origin);
 }
@@ -1290,8 +1297,8 @@ double CompositionalLayoutSolver::centeringInset(size_t section) const {
     return geometry::roundToScale(value, input_.displayScale > 0 ? input_.displayScale : 1);
 }
 
-ipr::Point CompositionalLayoutSolver::validatedOrthogonalOffset(
-    size_t section, ipr::Point proposed, ipr::Point current
+lightmorph::Point CompositionalLayoutSolver::validatedOrthogonalOffset(
+    size_t section, lightmorph::Point proposed, lightmorph::Point current
 ) const {
     using Behavior = CollectionLayoutSectionOrthogonalScrollingBehavior;
     const auto &solution = sections_[section].solution;
@@ -1340,4 +1347,4 @@ ipr::Point CompositionalLayoutSolver::validatedOrthogonalOffset(
     return result;
 }
 
-} // namespace uiui::detail::compositionalLayout
+} // namespace morphglass::detail::compositionalLayout

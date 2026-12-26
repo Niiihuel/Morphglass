@@ -10,7 +10,7 @@
 #include <numbers>
 #include <optional>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 uint8_t edgeBits(ScreenEdge edges) {
     return static_cast<uint8_t>(edges);
@@ -24,7 +24,7 @@ bool touchesCorner(ScreenEdge edges) {
     });
 }
 
-double distance(ipr::Point a, ipr::Point b) {
+double distance(lightmorph::Point a, lightmorph::Point b) {
     return std::hypot(a.x - b.x, a.y - b.y);
 }
 } // namespace
@@ -264,4 +264,4 @@ void VelocityDirectionEdgesGestureFeature::incorporateUndecidedSample(const Gest
     );
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

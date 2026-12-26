@@ -4,14 +4,14 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <iostream>
 #include <limits>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 struct Fixture : ComponentScene, ScrollViewDelegate {
     std::shared_ptr<ScrollView> scrollView = std::make_shared<ScrollView>();
@@ -49,7 +49,7 @@ struct Fixture : ComponentScene, ScrollViewDelegate {
         said += "end ";
     }
 
-    void finger(PointerPhase phase, uint64_t identifier, ipr::Point point) {
+    void finger(PointerPhase phase, uint64_t identifier, lightmorph::Point point) {
         PointerEvent event;
         event.phase = phase;
         event.identifier = identifier;
@@ -60,13 +60,13 @@ struct Fixture : ComponentScene, ScrollViewDelegate {
     }
 
     // Two fingers this far from their middle.
-    void spread(PointerPhase phase, ipr::Point middle, double distance) {
+    void spread(PointerPhase phase, lightmorph::Point middle, double distance) {
         finger(phase, 1, {middle.x, middle.y - distance});
         finger(phase, 2, {middle.x, middle.y + distance});
     }
 
     // What of the page is at a point of the scroll view.
-    ipr::Point under(ipr::Point point) const {
+    lightmorph::Point under(lightmorph::Point point) const {
         return scrollView
             ->convertPointToView(
                 {point.x + scrollView->contentOffset().x, point.y + scrollView->contentOffset().y}, page
@@ -82,7 +82,7 @@ void programmatic() {
     require(f.scrollView->pinchGestureRecognizer() != nullptr, "There is nothing to pinch");
     f.scrollView->setZoomScale(2);
     require(
-        f.scrollView->zoomScale() == 2 && f.scrollView->contentSize() == ipr::Size{800, 1600},
+        f.scrollView->zoomScale() == 2 && f.scrollView->contentSize() == lightmorph::Size{800, 1600},
         "It does not zoom"
     );
     const auto middle = f.under({200, 400});
@@ -96,7 +96,7 @@ void programmatic() {
     require(way < 4 && way > 2, "The zoom is not animated");
     f.advance(0.4);
     require(near(f.scrollView->zoomScale(), 2), "The rectangle is not as large as it fits");
-    require(f.scrollView->contentOffset() == ipr::Point{0, 0}, "The rectangle is not in sight");
+    require(f.scrollView->contentOffset() == lightmorph::Point{0, 0}, "The rectangle is not in sight");
     require(f.said == "end end end ", "The ends are not told: " + f.said);
 
     // Without a view there is nothing to zoom, and without room no pinch.
@@ -116,7 +116,7 @@ void programmatic() {
 
 void pinching() {
     Fixture f;
-    const ipr::Point middle{120, 300};
+    const lightmorph::Point middle{120, 300};
     f.spread(PointerPhase::Began, middle, 40);
     f.spread(PointerPhase::Moved, middle, 60);
     require(f.scrollView->isZooming(), "A pinch does not zoom");
@@ -147,7 +147,7 @@ void limits() {
     Fixture f;
     // A pinch of 6 past a maximum of 4 reads 5.333, and one of 0.7 past 1 reads 0.769.
     f.scrollView->setZoomScale(4);
-    const ipr::Point middle{200, 400};
+    const lightmorph::Point middle{200, 400};
     f.spread(PointerPhase::Began, middle, 100);
     f.spread(PointerPhase::Moved, middle, 120);
     f.spread(PointerPhase::Moved, middle, 200);
@@ -171,9 +171,10 @@ void limits() {
     f.spread(PointerPhase::Ended, middle, 120);
     f.advance(0.5);
     require(
-        f.scrollView->zoomScale() == 1 && f.scrollView->contentOffset() == ipr::Point{}, "It stays small"
+        f.scrollView->zoomScale() == 1 && f.scrollView->contentOffset() == lightmorph::Point{},
+        "It stays small"
     );
-    require(f.page->center() == ipr::Point{200, 400}, "The page is not in its place");
+    require(f.page->center() == lightmorph::Point{200, 400}, "The page is not in its place");
 
     f.scrollView->setBouncesZoom(false);
     f.spread(PointerPhase::Began, middle, 200);

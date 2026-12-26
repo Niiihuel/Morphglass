@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Events/UndoManager/UndoManager.h"
+#include "Morphglass/Events/UndoManager/UndoManager.h"
 #include <ranges>
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 void UndoManager::registerUndo(std::function<void()> handler) {
     if (!handler) {
         throw std::invalid_argument("An undo needs a handler");
@@ -128,4 +128,4 @@ void UndoManager::changed() const {
         handler();
     }
 }
-} // namespace uiui
+} // namespace morphglass

@@ -4,10 +4,10 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
 
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 namespace {
 struct Delegate : SearchBarDelegate {

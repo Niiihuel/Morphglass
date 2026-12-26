@@ -5,12 +5,12 @@
 
 #pragma once
 
-#include "UiUi/Interactions/PointerInteraction/PointerInteraction.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerInteraction.h"
 #include <functional>
 #include <memory>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 class PointerArbiter;
 class PointerEffectPlatterView;
 
@@ -55,7 +55,7 @@ class PointerContentEffect : public std::enable_shared_from_this<PointerContentE
         return liftProgress_;
     }
 
-    ipr::Point hoverLocation() const {
+    lightmorph::Point hoverLocation() const {
         return hoverLocation_;
     }
 
@@ -68,7 +68,7 @@ class PointerContentEffect : public std::enable_shared_from_this<PointerContentE
     }
 
     // The platter transform and tint view scale of the last update (the targets of the scale-up spring).
-    const ipr::AffineTransform &platterTransform() const {
+    const lightmorph::AffineTransform &platterTransform() const {
         return platterTransform_;
     }
 
@@ -78,7 +78,7 @@ class PointerContentEffect : public std::enable_shared_from_this<PointerContentE
 
     // The content slip of the last update: the plasma rubber band times the hover location's offset from the
     // region's center.
-    ipr::Point slip() const {
+    lightmorph::Point slip() const {
         return slip_;
     }
 
@@ -102,11 +102,11 @@ class PointerContentEffect : public std::enable_shared_from_this<PointerContentE
     void setPressed(bool pressed, bool animated);
 
     // A change sets the lift progress property in the effect's lift progress spring (damping ratio 1,
-    // response 0.5; presented at once in UiUi).
+    // response 0.5; presented at once in Morphglass).
     void setLiftProgress(double progress);
 
     // A change updates the effect. The location is in the region's reference view's coordinates.
-    void setHoverLocation(ipr::Point location);
+    void setHoverLocation(lightmorph::Point location);
 
     void setEntranceAnimator(std::shared_ptr<PointerInteractionAnimator> animator) {
         entranceAnimator_ = std::move(animator);
@@ -134,7 +134,7 @@ class PointerContentEffect : public std::enable_shared_from_this<PointerContentE
     void updateDampedValues(State to);
 
     // Updates the lens geometry for the effect.
-    void updateLensGeometry(State to, ipr::Point slip);
+    void updateLensGeometry(State to, lightmorph::Point slip);
 
     // Unless suppressed by pointer style options, the arbiter applies the style for the region.
     void commitPointerStyleToArbiter(const std::function<void()> &completion);
@@ -162,10 +162,10 @@ class PointerContentEffect : public std::enable_shared_from_this<PointerContentE
     std::shared_ptr<PointerInteractionAnimator> entranceAnimator_;
     std::shared_ptr<PointerInteractionAnimator> exitAnimator_;
     std::vector<Completion> completions_;
-    std::optional<ipr::Point> initialEffectPlatterPosition_;
-    ipr::Point hoverLocation_;
-    ipr::AffineTransform platterTransform_;
-    ipr::Point slip_;
+    std::optional<lightmorph::Point> initialEffectPlatterPosition_;
+    lightmorph::Point hoverLocation_;
+    lightmorph::AffineTransform platterTransform_;
+    lightmorph::Point slip_;
     double liftProgress_ = 0;
     double liftProgressProperty_ = 1;
     double tintViewScale_ = 1;
@@ -173,4 +173,4 @@ class PointerContentEffect : public std::enable_shared_from_this<PointerContentE
     bool pressed_ = false;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

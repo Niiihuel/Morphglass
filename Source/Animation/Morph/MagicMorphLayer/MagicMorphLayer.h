@@ -9,17 +9,17 @@
 #include <memory>
 #include <vector>
 
-namespace ipr {
+namespace lightmorph {
 class BlurFilter;
 class PortalLayer;
-} // namespace ipr
+} // namespace lightmorph
 
-namespace uiui::detail::morph {
+namespace morphglass::detail::morph {
 // What a blob shows of another layer, replayed through a portal.
 struct MorphContent {
-    std::shared_ptr<ipr::Layer> layer;
+    std::shared_ptr<lightmorph::Layer> layer;
     // The replayed rectangle, in the layer's coordinates.
-    ipr::Rect rect;
+    lightmorph::Rect rect;
     // Suppresses the layer's own placement while the portal exists.
     bool hidesSource = false;
 };
@@ -33,7 +33,7 @@ struct MorphDestination {
     // Identifies the destination's transform layer across updates.
     int identifier = 0;
     MorphContent content;
-    ipr::Size itemSize;
+    lightmorph::Size itemSize;
     double progress = 0;
 };
 
@@ -43,15 +43,15 @@ class MagicMorphLayer {
 
     ~MagicMorphLayer();
 
-    const std::shared_ptr<ipr::Layer> &layer() const {
+    const std::shared_ptr<lightmorph::Layer> &layer() const {
         return layer_;
     }
 
     // Places the blob and its destinations, bottom first; the last is drawn on top.
     void update(
-        ipr::Size content,
-        ipr::Point center,
-        ipr::Point scale,
+        lightmorph::Size content,
+        lightmorph::Point center,
+        lightmorph::Point scale,
         MorphingAxis axis,
         const std::vector<MorphDestination> &destinations,
         double crossBlur
@@ -63,19 +63,19 @@ class MagicMorphLayer {
     private:
     struct Transform {
         int identifier = 0;
-        std::shared_ptr<ipr::Layer> layer;
+        std::shared_ptr<lightmorph::Layer> layer;
         // Clips the replay to the item's rectangle: a portal replays its whole source, and the
         // source can be larger than the item (a bar's group content spans the bar's row).
-        std::shared_ptr<ipr::Layer> clip;
-        std::shared_ptr<ipr::PortalLayer> portal;
-        std::shared_ptr<ipr::BlurFilter> blur;
-        std::shared_ptr<ipr::Layer> source;
-        ipr::Rect rect;
+        std::shared_ptr<lightmorph::Layer> clip;
+        std::shared_ptr<lightmorph::PortalLayer> portal;
+        std::shared_ptr<lightmorph::BlurFilter> blur;
+        std::shared_ptr<lightmorph::Layer> source;
+        lightmorph::Rect rect;
     };
 
     void setContent(Transform &transform, const MorphContent &content);
 
-    std::shared_ptr<ipr::Layer> layer_;
+    std::shared_ptr<lightmorph::Layer> layer_;
     std::vector<Transform> transforms_;
 };
-} // namespace uiui::detail::morph
+} // namespace morphglass::detail::morph

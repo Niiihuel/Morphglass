@@ -7,8 +7,8 @@
 
 #include <memory>
 
-namespace uiui {
+namespace morphglass {
 class ViewController;
-} // namespace uiui
+} // namespace morphglass
 
-std::shared_ptr<uiui::ViewController> makeInteractionsDemo();
+std::shared_ptr<morphglass::ViewController> makeInteractionsDemo();

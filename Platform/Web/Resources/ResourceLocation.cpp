@@ -7,8 +7,8 @@
 
 // A browser application compiles its resource archives into static storage so they are read
 // directly from WebAssembly memory without an emulated file system or runtime copy.
-namespace uiui::detail {
-#if defined(UIUI_WEB_SYSTEM_RESOURCES)
+namespace morphglass::detail {
+#if defined(MORPHGLASS_WEB_SYSTEM_RESOURCES)
 std::span<const uint8_t> webSystemResourceArchive();
 #endif
 
@@ -21,8 +21,8 @@ std::optional<std::filesystem::path> executableDirectory() {
 }
 
 std::span<const uint8_t> platformEmbeddedResource(std::string_view name) {
-#if defined(UIUI_WEB_SYSTEM_RESOURCES)
-    if (name == "UiUi.resources") {
+#if defined(MORPHGLASS_WEB_SYSTEM_RESOURCES)
+    if (name == "Morphglass.resources") {
         return webSystemResourceArchive();
     }
 #else
@@ -30,4 +30,4 @@ std::span<const uint8_t> platformEmbeddedResource(std::string_view name) {
 #endif
     return {};
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

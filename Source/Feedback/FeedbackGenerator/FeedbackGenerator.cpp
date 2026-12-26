@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Feedback/FeedbackGenerator/FeedbackGenerator.h"
-#include "UiUi/Application/Application.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Feedback/FeedbackGenerator/FeedbackGenerator.h"
+#include "Morphglass/Application/Application.h"
+#include "Morphglass/Application/Window.h"
 
-namespace uiui {
+namespace morphglass {
 FeedbackGenerator::~FeedbackGenerator() = default;
 
 void FeedbackGenerator::prepare() {
@@ -36,7 +36,9 @@ void FeedbackGenerator::deactivate() {
     }
 }
 
-void FeedbackGenerator::play(decltype(Feedback::occurrence) occurrence, std::optional<ipr::Point> location) {
+void FeedbackGenerator::play(
+    decltype(Feedback::occurrence) occurrence, std::optional<lightmorph::Point> location
+) {
     auto *target = performer();
     if (!target) {
         return;
@@ -92,4 +94,4 @@ FeedbackPerformer *FeedbackGenerator::performer() {
     }
     return performer_.get();
 }
-} // namespace uiui
+} // namespace morphglass

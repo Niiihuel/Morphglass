@@ -3,18 +3,18 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Interactions/ToolTipInteraction/ToolTipInteraction.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
-#include "UiUi/VisualEffects/BlurEffect.h"
+#include "Morphglass/Interactions/ToolTipInteraction/ToolTipInteraction.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/VisualEffects/BlurEffect.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double showDelay = 1;
 constexpr double hideDelay = 10;
@@ -91,7 +91,7 @@ void ToolTipInteraction::show() {
     label->setFont(Font::systemFont(11));
     label->setNumberOfLines(0);
     const auto text = label->sizeThatFits({maximumWidth - 2 * horizontalPadding, 0});
-    const ipr::Size size{
+    const lightmorph::Size size{
         std::ceil(text.width) + 2 * horizontalPadding, std::ceil(text.height) + 2 * verticalPadding
     };
     label->setFrame({horizontalPadding, verticalPadding, std::ceil(text.width), std::ceil(text.height)});
@@ -136,4 +136,4 @@ void ToolTipInteraction::hide() {
         View::animate(0.15, 0, {}, [&] { tip->setAlpha(0); }, [tip](bool) { tip->removeFromSuperview(); });
     }
 }
-} // namespace uiui
+} // namespace morphglass

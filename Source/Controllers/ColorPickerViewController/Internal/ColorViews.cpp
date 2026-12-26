@@ -4,35 +4,35 @@
 //
 
 #include "Source/Controllers/ColorPickerViewController/Internal/ColorViews.h"
-#include "UiUi/Gestures/GestureRecognizer.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ShapeView/ShapeView.h"
-#include "UiUi/Views/TextField/TextField.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Views/TextField/TextField.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <cmath>
 
-namespace uiui::detail::colorPicker {
+namespace morphglass::detail::colorPicker {
 namespace {
-const ipr::Color white{1, 1, 1, 1};
+const lightmorph::Color white{1, 1, 1, 1};
 
 int byteOf(float component) {
     return static_cast<int>(std::lround(std::clamp(component, 0.f, 1.f) * 255));
 }
 
-bool sameColor(const ipr::Color &a, const ipr::Color &b) {
+bool sameColor(const lightmorph::Color &a, const lightmorph::Color &b) {
     return byteOf(a.red) == byteOf(b.red) && byteOf(a.green) == byteOf(b.green) &&
            byteOf(a.blue) == byteOf(b.blue);
 }
 
-ipr::Color fromHex(uint32_t value) {
+lightmorph::Color fromHex(uint32_t value) {
     return {((value >> 16) & 255) / 255.f, ((value >> 8) & 255) / 255.f, (value & 255) / 255.f, 1};
 }
 
-ipr::Color opaque(ipr::Color color) {
+lightmorph::Color opaque(lightmorph::Color color) {
     color.alpha = 1;
     return color;
 }
@@ -46,7 +46,7 @@ class RingView final : public View {
         const auto &edge = ring->layer();
         edge->setBackgroundColor(white);
         edge->setCornerRadius(cornerRadius);
-        edge->setShadowColor(ipr::Color{0, 0, 0, 1});
+        edge->setShadowColor(lightmorph::Color{0, 0, 0, 1});
         edge->setShadowOpacity(0.2f);
         edge->setShadowRadius(3);
         edge->setShadowOffset({0, 1});
@@ -62,7 +62,7 @@ class RingView final : public View {
         return ring;
     }
 
-    void setFill(const ipr::Color &color) {
+    void setFill(const lightmorph::Color &color) {
         fill_->layer()->setBackgroundColor(opaque(color));
     }
 
@@ -97,7 +97,7 @@ std::shared_ptr<TextField> makeField() {
 }
 } // namespace
 
-HSL hslOf(const ipr::Color &color) {
+HSL hslOf(const lightmorph::Color &color) {
     const double red = std::clamp<double>(color.red, 0, 1);
     const double green = std::clamp<double>(color.green, 0, 1);
     const double blue = std::clamp<double>(color.blue, 0, 1);
@@ -119,7 +119,7 @@ HSL hslOf(const ipr::Color &color) {
     return result;
 }
 
-ipr::Color colorOf(const HSL &value, float alpha) {
+lightmorph::Color colorOf(const HSL &value, float alpha) {
     const double chroma = (1 - std::abs(2 * value.lightness - 1)) * value.saturation;
     const auto component = [&](double shift) {
         const double turn = std::fmod(value.hue * 6 + shift, 6);
@@ -129,7 +129,7 @@ ipr::Color colorOf(const HSL &value, float alpha) {
     return {component(0), component(4), component(2), alpha};
 }
 
-std::string hexOf(const ipr::Color &color) {
+std::string hexOf(const lightmorph::Color &color) {
     std::string text;
     for (const float component : {color.red, color.green, color.blue}) {
         constexpr std::string_view digits = "0123456789ABCDEF";
@@ -140,7 +140,7 @@ std::string hexOf(const ipr::Color &color) {
     return text;
 }
 
-std::optional<ipr::Color> colorFromHex(std::string text) {
+std::optional<lightmorph::Color> colorFromHex(std::string text) {
     std::erase_if(text, [](char character) { return character == '#' || character == ' '; });
     if (text.size() == 3) {
         text = {text[0], text[0], text[1], text[1], text[2], text[2]};
@@ -155,7 +155,7 @@ std::optional<ipr::Color> colorFromHex(std::string text) {
 
 // MARK: - Fills
 
-GradientView::GradientView() : gradient_(std::make_shared<ipr::GradientLayer>()) {
+GradientView::GradientView() : gradient_(std::make_shared<lightmorph::GradientLayer>()) {
     setUserInteractionEnabled(false);
     gradient_->setNoiseScale(0);
     layer()->addSublayer(gradient_);
@@ -168,7 +168,7 @@ void GradientView::layoutSubviews() {
     gradient_->setPosition({size.width / 2, size.height / 2});
 }
 
-CheckerboardView::CheckerboardView() : squares_(std::make_shared<ipr::ShapeLayer>()) {
+CheckerboardView::CheckerboardView() : squares_(std::make_shared<lightmorph::ShapeLayer>()) {
     setUserInteractionEnabled(false);
     squares_->setFillColor({0.85f, 0.85f, 0.85f, 1});
     layer()->addSublayer(squares_);
@@ -178,12 +178,14 @@ void CheckerboardView::layoutSubviews() {
     View::layoutSubviews();
     constexpr double side = 12;
     const auto size = bounds().size;
-    ipr::Path path;
+    lightmorph::Path path;
     for (double y = 0; y < size.height; y += side) {
         const bool shifted = std::fmod(y / side, 2) >= 1;
         for (double x = shifted ? side : 0; x < size.width; x += side * 2) {
             path.appendPath(
-                ipr::Path::rectangle({x, y, std::min(side, size.width - x), std::min(side, size.height - y)})
+                lightmorph::Path::rectangle(
+                    {x, y, std::min(side, size.width - x), std::min(side, size.height - y)}
+                )
             );
         }
     }
@@ -232,7 +234,7 @@ void SlidingControl::follow(const std::shared_ptr<Touch> &touch, bool continuous
     sendActionsForEvents(ControlEvent::ValueChanged, nullptr);
 }
 
-void ColorArea::choose(ipr::Point point) {
+void ColorArea::choose(lightmorph::Point point) {
     const auto size = bounds().size;
     if (size.width <= 0 || size.height <= 0) {
         return;
@@ -268,10 +270,10 @@ class ColorGrid final : public ColorArea {
         cells_ = std::make_shared<View>();
         cells_->setUserInteractionEnabled(false);
         cells_->layer()->setCornerRadius(areaRadius);
-        cells_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        cells_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         cells_->setClipsToBounds(true);
         for (const uint32_t value : gridColors) {
-            auto cell = std::make_shared<ipr::Layer>();
+            auto cell = std::make_shared<lightmorph::Layer>();
             cell->setBackgroundColor(fromHex(value));
             cells_->layer()->addSublayer(cell);
             layers_.push_back(std::move(cell));
@@ -282,7 +284,7 @@ class ColorGrid final : public ColorArea {
         setColor(white);
     }
 
-    void setColor(const ipr::Color &color) override {
+    void setColor(const lightmorph::Color &color) override {
         color_ = color;
         chosen_.reset();
         for (size_t index = 0; index < gridColors.size() && !chosen_; ++index) {
@@ -295,12 +297,12 @@ class ColorGrid final : public ColorArea {
         setNeedsLayout();
     }
 
-    ipr::Size sizeThatFits(ipr::Size size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
         return {size.width, size.width / gridColumns * gridRows};
     }
 
     protected:
-    ipr::Color colorAt(ipr::Point point) const override {
+    lightmorph::Color colorAt(lightmorph::Point point) const override {
         const auto size = bounds().size;
         const size_t column = static_cast<size_t>(point.x / size.width * gridColumns);
         const size_t row = static_cast<size_t>(point.y / size.height * gridRows);
@@ -321,7 +323,7 @@ class ColorGrid final : public ColorArea {
             const size_t row = index / gridColumns;
             const double left = edge(size.width, column, gridColumns);
             const double top = edge(size.height, row, gridRows);
-            return ipr::Rect{
+            return lightmorph::Rect{
                 left,
                 top,
                 edge(size.width, column + 1, gridColumns) - left,
@@ -345,7 +347,7 @@ class ColorGrid final : public ColorArea {
 
     private:
     std::shared_ptr<View> cells_;
-    std::vector<std::shared_ptr<ipr::Layer>> layers_;
+    std::vector<std::shared_ptr<lightmorph::Layer>> layers_;
     std::shared_ptr<RingView> ring_;
     std::optional<size_t> chosen_;
 };
@@ -357,11 +359,11 @@ class ColorSpectrum final : public ColorArea {
         area_ = std::make_shared<View>();
         area_->setUserInteractionEnabled(false);
         area_->layer()->setCornerRadius(areaRadius);
-        area_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        area_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         area_->setClipsToBounds(true);
         addSubview(area_);
         hues_ = std::make_shared<GradientView>();
-        std::vector<ipr::Color> hues;
+        std::vector<lightmorph::Color> hues;
         for (int step = 0; step <= 6; ++step) {
             hues.push_back(colorOf({step / 6.0, 1, 0.5}));
         }
@@ -378,7 +380,7 @@ class ColorSpectrum final : public ColorArea {
         setColor(white);
     }
 
-    void setColor(const ipr::Color &color) override {
+    void setColor(const lightmorph::Color &color) override {
         const auto value = hslOf(color);
         color_ = color;
         // A gray, white or black keeps the hue it was on, and a chosen color stays under the touch.
@@ -392,12 +394,12 @@ class ColorSpectrum final : public ColorArea {
         setNeedsLayout();
     }
 
-    ipr::Size sizeThatFits(ipr::Size size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
         return {size.width, size.width / gridColumns * gridRows};
     }
 
     protected:
-    ipr::Color colorAt(ipr::Point point) const override {
+    lightmorph::Color colorAt(lightmorph::Point point) const override {
         const auto size = bounds().size;
         position_ = {point.x / size.width, point.y / size.height};
         return colorOf({position_.x, 1, 1 - position_.y});
@@ -406,7 +408,7 @@ class ColorSpectrum final : public ColorArea {
     void layoutSubviews() override {
         ColorArea::layoutSubviews();
         const auto size = bounds().size;
-        const ipr::Rect frame{0, 0, size.width, size.height};
+        const lightmorph::Rect frame{0, 0, size.width, size.height};
         area_->setFrame(frame);
         hues_->setFrame(frame);
         shades_->setFrame(frame);
@@ -419,7 +421,7 @@ class ColorSpectrum final : public ColorArea {
     std::shared_ptr<GradientView> shades_;
     std::shared_ptr<RingView> thumb_;
     // Where the color is, in units of the size.
-    mutable ipr::Point position_{0, 0};
+    mutable lightmorph::Point position_{0, 0};
 };
 } // namespace
 
@@ -464,7 +466,7 @@ std::shared_ptr<ColorSlider> ColorSlider::create(double scale, std::string suffi
     thumb->setStrokeStyle({.lineWidth = 3, .isInside = true});
     thumb->setUserInteractionEnabled(false);
     thumb->setBounds({0, 0, trackHeight, trackHeight});
-    thumb->layer()->setShadowColor(ipr::Color{0, 0, 0, 1});
+    thumb->layer()->setShadowColor(lightmorph::Color{0, 0, 0, 1});
     thumb->layer()->setShadowOpacity(0.1f);
     thumb->layer()->setShadowRadius(4);
     thumb->layer()->setShadowOffset({0, 0});
@@ -495,7 +497,7 @@ void ColorSlider::setValue(double value) {
     setNeedsLayout();
 }
 
-void ColorSlider::setColors(std::vector<ipr::Color> colors) {
+void ColorSlider::setColors(std::vector<lightmorph::Color> colors) {
     gradient_->gradient()->setColors(std::move(colors));
 }
 
@@ -521,7 +523,7 @@ void ColorSlider::layoutSubviews() {
     field_->setFrame({size.width - fieldWidth, 0, fieldWidth, sliderHeight});
 }
 
-void ColorSlider::choose(ipr::Point point) {
+void ColorSlider::choose(lightmorph::Point point) {
     if (const double travel = track_->bounds().size.width - trackHeight; travel > 0) {
         setValue((point.x - trackHeight / 2) / travel);
     }
@@ -595,7 +597,7 @@ std::shared_ptr<SlidersView> SlidersView::create() {
     return view;
 }
 
-void SlidersView::setColor(const ipr::Color &color) {
+void SlidersView::setColor(const lightmorph::Color &color) {
     color_ = color;
     const std::array<float, 3> components{color.red, color.green, color.blue};
     for (size_t index = 0; index < sliders_.size(); ++index) {
@@ -633,8 +635,8 @@ constexpr double circleStep = 48;
 constexpr size_t circleColumns = 6;
 
 // shortcut: kept while the app runs, store them when the kit has preferences.
-std::vector<ipr::Color> &keptColors() {
-    static std::vector<ipr::Color> colors{
+std::vector<lightmorph::Color> &keptColors() {
+    static std::vector<lightmorph::Color> colors{
         {0, 0, 0, 1}, fromHex(0x0061FE), fromHex(0x34C759), fromHex(0xFFCC00), fromHex(0xFF3B30)
     };
     return colors;
@@ -649,7 +651,7 @@ std::shared_ptr<View> translucentFill(double cornerRadius) {
 
 class Swatch final : public Control {
     public:
-    void install(const ipr::Color &color) {
+    void install(const lightmorph::Color &color) {
         back_ = translucentFill(circleSide / 2);
         addSubview(back_);
         fill_ = std::make_shared<View>();
@@ -681,7 +683,7 @@ class Swatch final : public Control {
 std::shared_ptr<SwatchView> SwatchView::create() {
     auto view = std::make_shared<SwatchView>();
     view->shown_ = translucentFill(areaRadius);
-    view->shown_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    view->shown_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     view->fill_ = std::make_shared<View>();
     view->fill_->setUserInteractionEnabled(false);
     view->shown_->addSubview(view->fill_);
@@ -742,7 +744,7 @@ void SwatchView::rebuild() {
     setNeedsLayout();
 }
 
-void SwatchView::setColor(const ipr::Color &color) {
+void SwatchView::setColor(const lightmorph::Color &color) {
     color_ = color;
     fill_->layer()->setBackgroundColor(color);
 }
@@ -756,7 +758,7 @@ void SwatchView::layoutSubviews() {
     const double left = side + 19;
     const double step = std::min(circleStep, (size.width - left - circleSide) / (circleColumns - 1));
     const auto place = [&](size_t index) {
-        return ipr::Rect{
+        return lightmorph::Rect{
             left + step * static_cast<double>(index % circleColumns),
             index < circleColumns ? 0 : size.height - circleSide,
             circleSide,
@@ -768,4 +770,4 @@ void SwatchView::layoutSubviews() {
     }
     add_->setFrame(place(circles_.size()));
 }
-} // namespace uiui::detail::colorPicker
+} // namespace morphglass::detail::colorPicker

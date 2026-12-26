@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 ScreenEdge checked(ScreenEdge edge) {
     if (edge != ScreenEdge::Top && edge != ScreenEdge::Bottom) {
@@ -71,7 +71,7 @@ bool ScrollEdgeElementContainerInteraction::advanceAnimations(double) {
 void ScrollEdgeElementContainerInteraction::didMoveToView(const std::shared_ptr<View> &view) {
     if (view) {
         // Once per frame, however much of the container changes. Asking for the frame is a change too.
-        view->layer()->addChangeObserver(this, [this](ipr::LayerChange) {
+        view->layer()->addChangeObserver(this, [this](lightmorph::LayerChange) {
             if (!updates_) {
                 updates_ = true;
                 setNeedsAnimationUpdate();
@@ -87,4 +87,4 @@ void ScrollEdgeElementContainerInteraction::didMoveToView(const std::shared_ptr<
         }
     }
 }
-} // namespace uiui
+} // namespace morphglass

@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Events/FocusSystem/FocusSystem.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Text/TextInput/TextInput.h"
-#include "UiUi/Views/CollectionView/CollectionView.h"
-#include "UiUi/Views/CollectionView/CollectionViewCell.h"
+#include "Morphglass/Events/FocusSystem/FocusSystem.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Text/TextInput/TextInput.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionView/CollectionViewCell.h"
 #include "Path/Path.h"
 #include "Scene/ShapeLayer.h"
 #include <algorithm>
@@ -16,7 +16,7 @@
 #include <limits>
 #include <optional>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double ringWidth = 3;
 // On the desktop it covers the edge, half of it on each side.
@@ -27,14 +27,14 @@ constexpr double scrollMargin = 12;
 // How much two views may share of an axis and still be one after the other.
 constexpr double overlap = 4;
 
-std::optional<ipr::Rect> frameInWindow(const View &view, const Window &window) {
+std::optional<lightmorph::Rect> frameInWindow(const View &view, const Window &window) {
     const auto bounds = view.bounds();
     const auto target = std::static_pointer_cast<const View>(window.shared_from_this());
     const auto origin = view.convertPointToView(bounds.origin, std::const_pointer_cast<View>(target));
     if (!origin) {
         return std::nullopt;
     }
-    return ipr::Rect{origin->x, origin->y, bounds.size.width, bounds.size.height};
+    return lightmorph::Rect{origin->x, origin->y, bounds.size.width, bounds.size.height};
 }
 
 bool isReachable(const View &view) {
@@ -151,7 +151,7 @@ class FocusSystem::Ring final : public View {
     public:
     void show(const std::shared_ptr<View> &view, FocusEffect effect) {
         setUserInteractionEnabled(false);
-        shape_ = std::make_shared<ipr::ShapeLayer>();
+        shape_ = std::make_shared<lightmorph::ShapeLayer>();
         shape_->setFillColor({0, 0, 0, 0});
         layer()->addSublayer(shape_);
         host_ = view;
@@ -164,7 +164,7 @@ class FocusSystem::Ring final : public View {
     }
 
     protected:
-    void updatePrivateSubviewGeometry(ipr::Rect bounds) override {
+    void updatePrivateSubviewGeometry(lightmorph::Rect bounds) override {
         View::updatePrivateSubviewGeometry(bounds);
         if (const auto host = host_.lock()) {
             if (const auto effect = host->focusEffect()) {
@@ -175,7 +175,7 @@ class FocusSystem::Ring final : public View {
     }
 
     // It goes outside of the view's shape.
-    void updatePrivateSubviewClipping(const std::shared_ptr<ipr::Layer> &) override {}
+    void updatePrivateSubviewClipping(const std::shared_ptr<lightmorph::Layer> &) override {}
 
     void traitCollectionDidChange(const TraitCollection &previous) override {
         View::traitCollectionDidChange(previous);
@@ -192,15 +192,15 @@ class FocusSystem::Ring final : public View {
         const double width = mac ? macRingWidth : ringWidth;
         // How far its middle is from the view.
         const double outset = !mac ? width / 2 : isTextInput(host_.lock()) ? 0 : macControlRingOutset;
-        shape_->setStroke(ipr::path::StrokeStyle{.width = width});
+        shape_->setStroke(lightmorph::path::StrokeStyle{.width = width});
         // A layer draws nothing outside of its bounds.
         const double room = outset + width / 2;
-        const ipr::Size size{rect.size.width + 2 * room, rect.size.height + 2 * room};
+        const lightmorph::Size size{rect.size.width + 2 * room, rect.size.height + 2 * room};
         shape_->setBounds({0, 0, size.width, size.height});
         shape_->setPosition({rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2});
         const double radius = std::min({effect_.cornerRadius, rect.size.width / 2, rect.size.height / 2});
         shape_->setPath(
-            ipr::Path::roundedRectangle(
+            lightmorph::Path::roundedRectangle(
                 {width / 2, width / 2, rect.size.width + 2 * outset, rect.size.height + 2 * outset},
                 radius + outset
             )
@@ -216,7 +216,7 @@ class FocusSystem::Ring final : public View {
         shape_->setStrokeColor(color);
     }
 
-    std::shared_ptr<ipr::ShapeLayer> shape_;
+    std::shared_ptr<lightmorph::ShapeLayer> shape_;
     std::weak_ptr<View> host_;
     FocusEffect effect_;
 };
@@ -377,4 +377,4 @@ bool FocusSystem::moveFocus(FocusHeading heading) {
     }
     return best && focus(best);
 }
-} // namespace uiui
+} // namespace morphglass

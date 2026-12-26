@@ -5,10 +5,10 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/TextLoupe/TextLoupeDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Interactions/TextLoupeSession/TextLoupeSession.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Interactions/TextLoupeSession/TextLoupeSession.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 // Holds a loupe over it while it is pressed.
@@ -27,7 +27,7 @@ class Magnified final : public View {
     }
 
     void pressed(LongPressGestureRecognizer &press) {
-        const auto point = press.locationInView(shared_from_this()).value_or(ipr::Point{});
+        const auto point = press.locationInView(shared_from_this()).value_or(lightmorph::Point{});
         if (press.state() == GestureState::Began) {
             session_ = TextLoupeSession::begin(point, shared_from_this());
         } else if (press.state() == GestureState::Changed && session_) {

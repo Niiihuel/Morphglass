@@ -3,21 +3,21 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Controllers/FontPickerViewController/FontPickerViewController.h"
+#include "Morphglass/Controllers/FontPickerViewController/FontPickerViewController.h"
 #include "Source/Colors/Internal/ControlColors.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Controllers/SearchController/SearchController.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/OutlineView/OutlineView.h"
-#include "UiUi/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/SearchController/SearchController.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/OutlineView/OutlineView.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
 #include <algorithm>
 #include <set>
 
-namespace uiui {
+namespace morphglass {
 namespace {
-constexpr ipr::Size defaultSize{375, 600};
+constexpr lightmorph::Size defaultSize{375, 600};
 
 std::string folded(std::string text) {
     std::ranges::transform(text, text.begin(), [](char letter) {
@@ -236,4 +236,4 @@ void FontPickerViewController::viewDidDisappear(bool animated) {
         receiver->fontPickerViewControllerDidCancel(*this);
     }
 }
-} // namespace uiui
+} // namespace morphglass

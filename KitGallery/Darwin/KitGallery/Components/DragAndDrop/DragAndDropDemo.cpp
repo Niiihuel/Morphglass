@@ -4,15 +4,15 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/DragAndDrop/DragAndDropDemo.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Interactions/DragInteraction/DragInteraction.h"
-#include "UiUi/Interactions/DropInteraction/DropInteraction.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Interactions/DragInteraction/DragInteraction.h"
+#include "Morphglass/Interactions/DropInteraction/DropInteraction.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 constexpr double chipSide = 56;
@@ -25,7 +25,7 @@ class Chip final : public View {
         std::shared_ptr<Chip> chip(new Chip());
         chip->image_ = std::move(image);
         chip->color_ = color;
-        chip->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        chip->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         chip->layer()->setCornerRadius(14);
         chip->setClipsToBounds(true);
         chip->setBounds({0, 0, chipSide, chipSide});
@@ -35,7 +35,7 @@ class Chip final : public View {
         const auto picture = std::make_shared<ImageView>(chip->image_);
         picture->setTintColor(Color::white());
         picture->setContentGravity(
-            color ? ipr::ContentGravity::Center : ipr::ContentGravity::ResizeAspectFill
+            color ? lightmorph::ContentGravity::Center : lightmorph::ContentGravity::ResizeAspectFill
         );
         picture->setFrame({0, 0, chipSide, chipSide});
         chip->addSubview(picture);
@@ -57,7 +57,7 @@ class DragAndDropDemo final : public ViewController,
                               public DragInteractionDelegate,
                               public DropInteractionDelegate {
     public:
-    std::vector<DragItem> itemsForBeginningDrag(DragInteraction &interaction, ipr::Point) override {
+    std::vector<DragItem> itemsForBeginningDrag(DragInteraction &interaction, lightmorph::Point) override {
         std::vector<DragItem> items;
         if (interaction.view() == pile_) {
             for (const auto &chip : pileChips_) {
@@ -177,7 +177,7 @@ class DragAndDropDemo final : public ViewController,
         for (const auto &[title, operation] : wells) {
             Well well{.view = std::make_shared<View>(), .title = makeLabel(title), .operation = operation};
             well.view->setBackgroundColor(Color::secondarySystemGroupedBackground());
-            well.view->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+            well.view->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
             well.view->layer()->setCornerRadius(24);
             well.view->addInteraction(std::make_shared<DropInteraction>(self));
             view()->addSubview(well.view);
@@ -250,7 +250,7 @@ class DragAndDropDemo final : public ViewController,
         });
     }
 
-    ipr::Point chipCenter(size_t index) const {
+    lightmorph::Point chipCenter(size_t index) const {
         const double width = wells_.front().view->bounds().size.width;
         const auto columns = static_cast<size_t>(std::max(1.0, (width - chipGap) / (chipSide + chipGap)));
         return {

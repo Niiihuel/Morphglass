@@ -6,18 +6,18 @@
 #include "KitGallery/Darwin/KitGallery/Components/CollectionView/CollectionViewDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/ContextMenuConfiguration/ContextMenuConfiguration.h"
-#include "UiUi/Views/CollectionView/CollectionView.h"
-#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
-#include "UiUi/Views/CollectionViewDiffableDataSource/CollectionViewDiffableDataSource.h"
-#include "UiUi/Views/ImageView/ImageView.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/ContextMenuConfiguration/ContextMenuConfiguration.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
+#include "Morphglass/Views/CollectionViewDiffableDataSource/CollectionViewDiffableDataSource.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 #include <string>
 
 namespace {
 
-using namespace uiui;
+using namespace morphglass;
 
 enum class DemoSection { Featured, Grid, List, Actions };
 
@@ -31,7 +31,7 @@ class CardCell final : public CollectionViewCell {
         wallpaper_->setHidden(true);
         badge_->setHidden(true);
         backgroundView()->setBackgroundColor(color);
-        title_->setFont(uiui::Font::systemFont(fontSize, uiui::FontWeight::Bold));
+        title_->setFont(morphglass::Font::systemFont(fontSize, morphglass::FontWeight::Bold));
         title_->setTextColor(Color::label());
         title_->setText(title);
         title_->setFrame({14, 12, 220, 28});
@@ -45,7 +45,7 @@ class CardCell final : public CollectionViewCell {
         wallpaper_->setHidden(false);
         badge_->setHidden(false);
         backgroundView()->setBackgroundColor(Color::clear());
-        title_->setFont(uiui::Font::systemFont(19, uiui::FontWeight::Bold));
+        title_->setFont(morphglass::Font::systemFont(19, morphglass::FontWeight::Bold));
         title_->setTextColor(Color::white());
         title_->setText(title);
         const auto measured = title_->sizeThatFits({260, 28});
@@ -65,7 +65,7 @@ class CardCell final : public CollectionViewCell {
     void setUp() {
         auto background = std::make_shared<View>();
         background->layer()->setCornerRadius(16);
-        background->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        background->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         background->setClipsToBounds(true);
         wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Waves);
         wallpaper_->setHidden(true);
@@ -74,12 +74,12 @@ class CardCell final : public CollectionViewCell {
         auto selected = std::make_shared<View>();
         selected->setBackgroundColor(Color::systemBlue().withAlphaComponent(0.28f));
         selected->layer()->setCornerRadius(16);
-        selected->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        selected->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         setSelectedBackgroundView(selected);
         badge_ = std::make_shared<View>();
         badge_->setBackgroundColor(Color::black().withAlphaComponent(0.36f));
         badge_->layer()->setCornerRadius(17);
-        badge_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        badge_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         badge_->setHidden(true);
         contentView()->addSubview(badge_);
         title_ = std::make_shared<Label>();
@@ -121,7 +121,7 @@ std::shared_ptr<CollectionLayoutSection> featuredSection() {
     section->setContentInsets({8, 16, 16, 16});
     // Cards shrink as they leave the center.
     section->setVisibleItemsInvalidationHandler([](std::vector<CollectionLayoutVisibleItem> &items,
-                                                   ipr::Point offset,
+                                                   lightmorph::Point offset,
                                                    const CollectionLayoutEnvironment &environment) {
         const double center = offset.x + environment.container.contentSize.width / 2;
         for (auto &item : items) {
@@ -131,7 +131,7 @@ std::shared_ptr<CollectionLayoutSection> featuredSection() {
             const double distance =
                 std::abs(item.center().x - center) / environment.container.contentSize.width;
             const double scale = std::max(0.86, 1 - distance * 0.25);
-            item.setTransform3D(ipr::Transform3D::scale(scale, scale));
+            item.setTransform3D(lightmorph::Transform3D::scale(scale, scale));
         }
     });
     return section;
@@ -313,7 +313,7 @@ class CollectionViewDemo final : public View, public CollectionViewDelegate {
     }
 
     std::shared_ptr<ContextMenuConfiguration> contextMenuConfigurationForItemsAtIndexPaths(
-        CollectionView &, const std::vector<IndexPath> &paths, ipr::Point
+        CollectionView &, const std::vector<IndexPath> &paths, lightmorph::Point
     ) override {
         std::vector<int> items;
         for (const auto &path : paths) {
@@ -361,7 +361,7 @@ class CollectionViewDemo final : public View, public CollectionViewDelegate {
 
 } // namespace
 
-std::shared_ptr<uiui::View> makeCollectionViewDemo() {
+std::shared_ptr<morphglass::View> makeCollectionViewDemo() {
     auto view = std::make_shared<CollectionViewDemo>();
     view->configure();
     return view;

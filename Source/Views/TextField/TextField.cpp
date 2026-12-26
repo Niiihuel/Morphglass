@@ -3,27 +3,27 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/TextField/TextField.h"
-#include "UiUi/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Views/TextField/TextField.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Source/Text/TextEditing/TextEditMenu.h"
 #include "Source/Text/TextEditing/TextSelection.h"
 #include "Source/Text/TextEditing/TextSpans.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Events/Touch.h"
-#include "UiUi/Interactions/PointerInteraction/PointerStyle.h"
-#include "UiUi/Text/StringLayout/StringLayout.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Events/Touch.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerStyle.h"
+#include "Morphglass/Text/StringLayout/StringLayout.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 using Unit = detail::TextEditor::Unit;
 
@@ -53,19 +53,19 @@ double insetOf(TextFieldBorderStyle style) {
 
 // A line that is wider at the top and the left, as if its light came from there.
 Shape bezel() {
-    return Shape::custom("bezel", [](ipr::Rect rect, const std::vector<double> &) {
+    return Shape::custom("bezel", [](lightmorph::Rect rect, const std::vector<double> &) {
         constexpr double wide = 2;
         constexpr double thin = 1;
         const double right = rect.origin.x + rect.size.width;
         const double bottom = rect.origin.y + rect.size.height;
-        const auto corners = [](ipr::Path &path, std::array<ipr::path::Vec2, 4> points) {
+        const auto corners = [](lightmorph::Path &path, std::array<lightmorph::path::Vec2, 4> points) {
             path.moveToPoint(points[0]);
             std::for_each(points.begin() + 1, points.end(), [&](const auto &point) {
                 path.addLineToPoint(point);
             });
             path.closeSubpath();
         };
-        ipr::Path path;
+        lightmorph::Path path;
         const double x = rect.origin.x;
         const double y = rect.origin.y;
         corners(path, {{{x, y}, {right, y}, {right, bottom}, {x, bottom}}});
@@ -327,7 +327,7 @@ void TextField::setSelectedTextRange(TextRange range) {
     selectionDidChange();
 }
 
-ipr::Rect TextField::textRect() const {
+lightmorph::Rect TextField::textRect() const {
     // It is laid out during animations of its size, so it goes by where they end.
     const auto size = detail::ViewAnimationState::finalBounds(*this).size;
     const double inset = insetOf(borderStyle_);
@@ -346,7 +346,7 @@ ipr::Rect TextField::textRect() const {
     };
 }
 
-ipr::Size TextField::sizeThatFits(ipr::Size) const {
+lightmorph::Size TextField::sizeThatFits(lightmorph::Size) const {
     const auto measured = editor_->text().empty() ? placeholderLabel_->sizeThatFits({unlimited, unlimited})
                                                   : label_->sizeThatFits({unlimited, unlimited});
     const double line = std::ceil(font().lineHeight());
@@ -403,7 +403,7 @@ std::string TextField::selectedText() const {
                      );
 }
 
-ipr::Rect TextField::lineAt(size_t offset) const {
+lightmorph::Rect TextField::lineAt(size_t offset) const {
     const auto area = textRect();
     const double height = font().lineHeight();
     return {
@@ -414,7 +414,7 @@ ipr::Rect TextField::lineAt(size_t offset) const {
     };
 }
 
-ipr::Rect TextField::caretRect() const {
+lightmorph::Rect TextField::caretRect() const {
     auto rect = lineAt(editor_->head());
     rect.origin = convertPointToView(rect.origin, window()).value_or(rect.origin);
     return rect;
@@ -579,7 +579,7 @@ TextField::pointerInteractionStyleForRegion(PointerInteraction &, const std::sha
 
 // MARK: Touches
 
-bool TextField::pointInside(ipr::Point point) const {
+bool TextField::pointInside(lightmorph::Point point) const {
     return Control::pointInside(point) || (selection_ && selection_->containsHandle(point));
 }
 
@@ -636,7 +636,7 @@ double TextField::positionOf(size_t offset) const {
     return caret ? caret->primary : 0;
 }
 
-size_t TextField::offsetAt(ipr::Point point) const {
+size_t TextField::offsetAt(lightmorph::Point point) const {
     const auto &lines = layout();
     const auto hit = lines ? lines->typesetLayout().hitTest(
                                  {point.x - textRect().origin.x - textOrigin_, font().lineHeight() / 2}
@@ -697,7 +697,7 @@ void TextField::layoutSubviews() {
                 edge.size.height += outset.above + outset.below;
                 return edge;
             },
-            [this](ipr::Point point) { return offsetAt(point); },
+            [this](lightmorph::Point point) { return offsetAt(point); },
             [this] { selectionDidChange(); }
         );
         selection_->install(shared_from_this());
@@ -787,7 +787,7 @@ void TextField::layoutSubviews() {
     const double top = std::round((line.origin.y - outset.above) * scale) / scale;
     const double height = std::ceil((line.size.height + outset.above + outset.below) * scale) / scale;
     const auto rects = [&](TextRange range, double y, double height) {
-        std::vector<ipr::Rect> result;
+        std::vector<lightmorph::Rect> result;
         if (range.length > 0 && lines) {
             for (const auto &[left, right] :
                  detail::spansOfRange(lines->typesetLayout(), 0, range, editor_->text())) {
@@ -829,4 +829,4 @@ void TextField::tintColorDidChange() {
     Control::tintColorDidChange();
     setNeedsLayout();
 }
-} // namespace uiui
+} // namespace morphglass

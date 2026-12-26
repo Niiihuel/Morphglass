@@ -4,15 +4,15 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/TextFormattingViewController/TextFormattingViewController.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ColorWell/ColorWell.h"
-#include "UiUi/Views/ControlGroup/ControlGroup.h"
+#include "Morphglass/Controllers/TextFormattingViewController/TextFormattingViewController.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ColorWell/ColorWell.h"
+#include "Morphglass/Views/ControlGroup/ControlGroup.h"
 #include <cmath>
 #include <set>
 
 namespace {
-using namespace uiui;
+using namespace morphglass;
 using Component = TextFormattingComponent;
 using Kind = TextFormattingChange::Kind;
 
@@ -42,7 +42,7 @@ template <typename T> void find(const std::shared_ptr<View> &view, std::vector<s
 } // namespace
 
 int main() {
-    using namespace uiui::testing;
+    using namespace morphglass::testing;
     ComponentScene f({393, 852});
     auto traits = f.window->traitCollection();
     traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
@@ -118,7 +118,7 @@ int main() {
 
     // The panel of iOS: as tall as its rows, which are fewer in a sheet than in a popover.
     const auto usual = std::make_shared<TextFormattingViewController>();
-    require(usual->preferredContentSize() == ipr::Size{320, 313}, "Five rows in a popover");
+    require(usual->preferredContentSize() == lightmorph::Size{320, 313}, "Five rows in a popover");
     f.root->present(usual, true);
     f.advance(2);
     const auto rows = [&](const auto &shown) {

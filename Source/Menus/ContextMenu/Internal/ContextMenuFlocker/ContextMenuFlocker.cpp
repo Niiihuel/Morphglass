@@ -5,17 +5,17 @@
 
 #include "Source/Menus/ContextMenu/Internal/ContextMenuFlocker/ContextMenuFlocker.h"
 #include "Scene/PortalLayer.h"
-#include "UiUi/Animation/Spring.h"
-#include "UiUi/Colors/Color.h"
-#include "UiUi/Text/Font/Font.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Animation/Spring.h"
+#include "Morphglass/Colors/Color.h"
+#include "Morphglass/Text/Font/Font.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <string>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 namespace {
 
 // Critically damped flocker spring (dampingRatio 1.0, response 0.3).
@@ -25,12 +25,12 @@ constexpr double maxFlockTranslationPoints = 8.0;
 constexpr double ghostPortalTargetAlpha = 0.5;
 constexpr double badgeDiameter = 26.0;
 
-ipr::Point rectCenter(ipr::Rect rect) {
+lightmorph::Point rectCenter(lightmorph::Rect rect) {
     return {rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2};
 }
 
-ipr::Transform3D scaleRotateTransform(double scale, double radians) {
-    ipr::Transform3D transform;
+lightmorph::Transform3D scaleRotateTransform(double scale, double radians) {
+    lightmorph::Transform3D transform;
     const double c = std::cos(radians);
     const double s = std::sin(radians);
     transform.m11 = scale * c;
@@ -62,9 +62,9 @@ class GhostPortalView final : public View {
         view->setUserInteractionEnabled(false);
         view->setClipsToBounds(true);
         view->layer()->setName("FlockerGhostPortal");
-        view->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        view->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         view->layer()->setCornerRadii(source->layer()->cornerRadii());
-        view->portal_ = std::make_shared<ipr::PortalLayer>();
+        view->portal_ = std::make_shared<lightmorph::PortalLayer>();
         view->portal_->setSourceLayer(source->outermostLayer());
         view->portal_->setHidesSourceLayer(false);
         const auto size = source->bounds().size;
@@ -83,7 +83,7 @@ class GhostPortalView final : public View {
     private:
     GhostPortalView() = default;
 
-    std::shared_ptr<ipr::PortalLayer> portal_;
+    std::shared_ptr<lightmorph::PortalLayer> portal_;
 };
 
 } // namespace
@@ -165,7 +165,7 @@ void ContextMenuFlocker::install(
     badgeContainer_->setUserInteractionEnabled(false);
     badgeContainer_->layer()->setName("FlockerCountBadge");
     badgeContainer_->setBackgroundColor(Color::systemBlue());
-    badgeContainer_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    badgeContainer_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     badgeContainer_->layer()->setCornerRadius(badgeDiameter / 2);
     badgeContainer_->layer()->setShadowColor({0, 0, 0, 1});
     badgeContainer_->layer()->setShadowOffset({0, 2});
@@ -227,7 +227,7 @@ bool ContextMenuFlocker::advance(double delta) {
 }
 
 void ContextMenuFlocker::updateFlockLocation(
-    ipr::Point primaryCenter, ipr::Size primaryRenderedSize, double primaryScale
+    lightmorph::Point primaryCenter, lightmorph::Size primaryRenderedSize, double primaryScale
 ) {
     if (tornDown_) {
         return;
@@ -243,10 +243,10 @@ void ContextMenuFlocker::updateFlockLocation(
             continue;
         }
         const auto originCenter = progress_.target() < 0.5 ? rectCenter(item.sourceFrame) : item.startCenter;
-        const ipr::Point targetCenter{
+        const lightmorph::Point targetCenter{
             primaryCenter.x + item.stackOffset.x, primaryCenter.y + item.stackOffset.y
         };
-        const ipr::Point center{
+        const lightmorph::Point center{
             std::lerp(originCenter.x, targetCenter.x, p), std::lerp(originCenter.y, targetCenter.y, p)
         };
         const double scale = std::max(0.01, std::lerp(1.0, primaryScale, p));
@@ -297,4 +297,4 @@ void ContextMenuFlocker::tearDown() {
     badgeLabel_.reset();
 }
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

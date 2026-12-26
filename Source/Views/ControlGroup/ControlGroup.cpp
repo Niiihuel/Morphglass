@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/ControlGroup/ControlGroup.h"
-#include "UiUi/Views/Button/Button.h"
+#include "Morphglass/Views/ControlGroup/ControlGroup.h"
+#include "Morphglass/Views/Button/Button.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // Measured from SwiftUI in iOS 27, which draws it as a segmented control.
 constexpr double height = 32;
@@ -53,7 +53,7 @@ void ControlGroup::install(std::vector<std::shared_ptr<Button>> buttons) {
     }
     buttons_ = std::move(buttons);
     setBackgroundColor(Color::tertiarySystemFill());
-    layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     setClipsToBounds(true);
     for (const auto &button : buttons_) {
         restyle(*button);
@@ -70,7 +70,7 @@ void ControlGroup::setSpacing(double spacing) {
     setNeedsLayout();
 }
 
-ipr::Size ControlGroup::sizeThatFits(ipr::Size) const {
+lightmorph::Size ControlGroup::sizeThatFits(lightmorph::Size) const {
     double widest = 0;
     for (const auto &button : buttons_) {
         widest = std::max(widest, button->sizeThatFits({}).width);
@@ -93,4 +93,4 @@ void ControlGroup::layoutSubviews() {
         buttons_[index]->setFrame({x, 0, width - spacing_, size.height});
     }
 }
-} // namespace uiui
+} // namespace morphglass

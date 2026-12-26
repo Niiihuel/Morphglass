@@ -9,9 +9,10 @@
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // A spring takes the fraction out of 0 and 1, but no size below nothing.
-inline ipr::Rect interpolateRect(const ipr::Rect &from, const ipr::Rect &to, double fraction) {
+inline lightmorph::Rect
+interpolateRect(const lightmorph::Rect &from, const lightmorph::Rect &to, double fraction) {
     return {
         std::lerp(from.origin.x, to.origin.x, fraction),
         std::lerp(from.origin.y, to.origin.y, fraction),
@@ -19,4 +20,4 @@ inline ipr::Rect interpolateRect(const ipr::Rect &from, const ipr::Rect &to, dou
         std::max(0.0, std::lerp(from.size.height, to.size.height, fraction))
     };
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

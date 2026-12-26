@@ -3,9 +3,9 @@ Created by ktiays on 2026/12/22.
 Copyright (c) 2026 ktiays. All rights reserved.
 -->
 
-# System Symbols (`UiUi.resources`)
+# System Symbols (`Morphglass.resources`)
 
-UIKit ships outlines for the symbols UiUi and KitGallery name, drawn by the [Phosphor](https://phosphoricons.com) icon set (MIT License), in [`Resources/Symbols`](../Resources/Symbols). [`script/resources/import_phosphor.py`](../script/resources/import_phosphor.py) maps each symbol to its Phosphor icon and writes them; to add a symbol, add it there and to [`Resources/System.json`](../Resources/System.json) and run the script again. The script also gives each drawing the size and the stroke that a symbol of its name has next to text on Apple's platforms, which are measurements and not artwork, so that layouts made for one fit the other. A few that Phosphor lacks, or draws in other proportions, are simple shapes of our own. With `UIUI_BUILD_SYSTEM_RESOURCES=OFF`, `Image::systemNamed(...)` returns null and controls fall back to text labels.
+UIKit ships outlines for the symbols Morphglass and KitGallery name, drawn by the [Phosphor](https://phosphoricons.com) icon set (MIT License), in [`Resources/Symbols`](../Resources/Symbols). [`script/resources/import_phosphor.py`](../script/resources/import_phosphor.py) maps each symbol to its Phosphor icon and writes them; to add a symbol, add it there and to [`Resources/System.json`](../Resources/System.json) and run the script again. The script also gives each drawing the size and the stroke that a symbol of its name has next to text on Apple's platforms, which are measurements and not artwork, so that layouts made for one fit the other. A few that Phosphor lacks, or draws in other proportions, are simple shapes of our own. With `MORPHGLASS_BUILD_SYSTEM_RESOURCES=OFF`, `Image::systemNamed(...)` returns null and controls fall back to text labels.
 
 It does not commit, bundle, or extract Apple SF Symbols or any proprietary icon artwork.
 
@@ -22,16 +22,16 @@ It does not commit, bundle, or extract Apple SF Symbols or any proprietary icon 
 
 ## Providing Your Own Vector Symbol Outlines
 
-`UiUi` compiles symbol outlines listed in [`Resources/System.json`](../Resources/System.json) (or your own manifest) into a binary `UiUi.resources` archive using [`script/resources/build_resources.py`](../script/resources/build_resources.py).
+`Morphglass` compiles symbol outlines listed in [`Resources/System.json`](../Resources/System.json) (or your own manifest) into a binary `Morphglass.resources` archive using [`script/resources/build_resources.py`](../script/resources/build_resources.py).
 
 To build with a directory of your own compliant vector symbol JSON files:
 
 ```sh
 cmake -S . -B .build/debug \
-    -DUIUI_SYSTEM_SYMBOLS_DIR=/path/to/your/symbol-outlines
+    -DMORPHGLASS_SYSTEM_SYMBOLS_DIR=/path/to/your/symbol-outlines
 ```
 
-Each symbol named `<name>` in the manifest resolves to `<UIUI_SYSTEM_SYMBOLS_DIR>/<name>.json` with the following schema:
+Each symbol named `<name>` in the manifest resolves to `<MORPHGLASS_SYSTEM_SYMBOLS_DIR>/<name>.json` with the following schema:
 
 ```json
 {
@@ -64,4 +64,4 @@ Each symbol named `<name>` in the manifest resolves to `<UIUI_SYSTEM_SYMBOLS_DIR
 
 A symbol needs a variant for every `scale`.
 
-When a requested weight is not present in the archive, `UiUi` selects the nearest available weight automatically. You can also load custom symbol bundles at runtime via `ResourceBundle::fromFile(...)` or `ResourceBundle::setSystemResourcesPath(...)`.
+When a requested weight is not present in the archive, `Morphglass` selects the nearest available weight automatically. You can also load custom symbol bundles at runtime via `ResourceBundle::fromFile(...)` or `ResourceBundle::setSystemResourcesPath(...)`.

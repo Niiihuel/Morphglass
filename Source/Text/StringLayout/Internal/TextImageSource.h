@@ -10,7 +10,7 @@
 #include <memory>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // A band behind the text of a run or a line over it, in the layout's coordinates.
 struct TextDecoration {
     typeset::Point origin;
@@ -19,11 +19,11 @@ struct TextDecoration {
     bool isBehind = false;
 };
 
-// Hands laid-out text to IPR without drawing it in advance: it keeps the finished layout, and
-// draws the pixels IPR asks for when it asks, the whole canvas or one region of it. The lines are
+// Hands laid-out text to Lightmorph without drawing it in advance: it keeps the finished layout, and
+// draws the pixels Lightmorph asks for when it asks, the whole canvas or one region of it. The lines are
 // set once, so no region changes wrapping, truncation or baselines. Drawing runs on the thread that
 // created the layout; on another thread it fails.
-class TextImageSource final : public ipr::ImageSource {
+class TextImageSource final : public lightmorph::ImageSource {
     public:
     TextImageSource(
         std::shared_ptr<const typeset::TextLayout> layout,
@@ -36,13 +36,13 @@ class TextImageSource final : public ipr::ImageSource {
         : layout_(std::move(layout)), canvasSize_(canvasSize), scale_(scale), offset_(offset),
           pixelSize_(pixelSize), decorations_(std::move(decorations)) {}
 
-    ipr::Size pixelSize() const override;
+    lightmorph::Size pixelSize() const override;
 
     bool rasterize(
-        size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+        size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
     ) const override;
 
-    bool rasterizeRegion(ipr::Rect region, std::vector<uint8_t> &pixels) const override;
+    bool rasterizeRegion(lightmorph::Rect region, std::vector<uint8_t> &pixels) const override;
 
     // True: a commit for a render thread draws the whole canvas while it is built, on the
     // creating thread, and the render thread uploads those pixels.
@@ -59,4 +59,4 @@ class TextImageSource final : public ipr::ImageSource {
     typeset::PixelSize pixelSize_;
     std::vector<TextDecoration> decorations_;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

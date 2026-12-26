@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/Control/Control.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Interactions/PointerInteraction/PointerInteraction.h"
+#include "Morphglass/Views/Control/Control.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerInteraction.h"
 #include <algorithm>
 #include <typeinfo>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 bool contains(ControlEvent events, ControlEvent value) {
     return (events & value) != ControlEvent::None;
@@ -171,7 +171,7 @@ ControlState Control::state() const {
     );
 }
 
-std::shared_ptr<View> Control::hitTest(ipr::Point point) {
+std::shared_ptr<View> Control::hitTest(lightmorph::Point point) {
     if (!isEnabled()) {
         return nullptr;
     }
@@ -182,7 +182,7 @@ bool Control::shouldTrack() const {
     return isEnabled() && isUserInteractionEnabled();
 }
 
-bool Control::pointMostlyInside(ipr::Point point, const Event *) const {
+bool Control::pointMostlyInside(lightmorph::Point point, const Event *) const {
     const auto area = bounds();
     const double minX = area.origin.x - mostlyInsideOutset;
     const double minY = area.origin.y - mostlyInsideOutset;
@@ -427,4 +427,4 @@ void Control::cancelTracking(const Event *event) {
 void Control::stateDidChange() {
     layer()->setNeedsRedraw();
 }
-} // namespace uiui
+} // namespace morphglass

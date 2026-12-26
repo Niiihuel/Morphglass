@@ -5,7 +5,7 @@
 
 #include "Source/Controllers/Transition/Internal/DefaultTransitionAnimator.h"
 
-namespace uiui {
+namespace morphglass {
 double DefaultTransitionAnimator::transitionDuration(const TransitionContext &) const {
     return 0.35;
 }
@@ -51,4 +51,4 @@ void DefaultTransitionAnimator::animateTransition(const std::shared_ptr<Transiti
         }
     });
 }
-} // namespace uiui
+} // namespace morphglass

@@ -4,16 +4,16 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/FontPickerViewController/FontPickerViewController.h"
-#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
-#include "UiUi/Views/NavigationBar/NavigationBar.h"
-#include "UiUi/Views/OutlineView/OutlineView.h"
-#include "UiUi/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Controllers/FontPickerViewController/FontPickerViewController.h"
+#include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "Morphglass/Views/NavigationBar/NavigationBar.h"
+#include "Morphglass/Views/OutlineView/OutlineView.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 struct Receiver final : FontPickerViewControllerDelegate {
     int picked = 0;

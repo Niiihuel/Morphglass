@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Events/Responder.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Events/Responder.h"
 #include <algorithm>
 
-namespace uiui {
+namespace morphglass {
 Action::Action(std::string title, std::shared_ptr<const Image> image, std::string identifier, Handler handler)
     : MenuElement(std::move(title), std::move(image)), identifier_(std::move(identifier)),
       handler_(std::move(handler)) {}
@@ -87,4 +87,4 @@ std::shared_ptr<MenuElement> Action::copy() const {
     result->state_ = state_;
     return result;
 }
-} // namespace uiui
+} // namespace morphglass

@@ -14,7 +14,7 @@
 #include <string>
 
 namespace {
-using Loop = uiui::detail::AnimationFrameLoop;
+using Loop = morphglass::detail::AnimationFrameLoop;
 
 void require(bool value, const std::string &message) {
     if (!value) {
@@ -68,7 +68,7 @@ void stopEndsTheLoop() {
 // A dropped frame or refresh-rate change must never collapse targetTimestamp into a sub-millisecond step
 // or move it backwards.
 void targetClockSurvivesDroppedFramesAndRateChanges() {
-    uiui::detail::FrameTargetClock clock;
+    morphglass::detail::FrameTargetClock clock;
     double time = 1.0;
     double previous = clock.targetTimestamp(time);
     for (int tick = 0; tick < 6; ++tick) {

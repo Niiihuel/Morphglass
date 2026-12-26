@@ -6,18 +6,18 @@
 #pragma once
 
 #include "Scene/GradientLayer.h"
-#include "UiUi/Colors/Gradient.h"
+#include "Morphglass/Colors/Gradient.h"
 #include <span>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 struct ColorStop {
     double location;
-    ipr::Color color;
+    lightmorph::Color color;
 };
 
 // Gives a layer the colors, which it mixes as SwiftUI does, by how they look: more of them go in between.
-void setColorStops(ipr::GradientLayer &layer, const std::vector<ColorStop> &stops);
+void setColorStops(lightmorph::GradientLayer &layer, const std::vector<ColorStop> &stops);
 
 // What a gradient draws, in numbers that can be animated: its geometry, and the location and the four
 // components of each stop.
@@ -27,10 +27,10 @@ size_t gradientDataSize(const Gradient &gradient);
 
 // Lays the layer out in its superlayer to fill a rectangle of it. The layer may be larger than the rectangle.
 void drawGradient(
-    ipr::GradientLayer &layer,
+    lightmorph::GradientLayer &layer,
     Gradient::Kind kind,
     std::span<const double> data,
-    ipr::Rect rect,
-    ipr::Rect covered
+    lightmorph::Rect rect,
+    lightmorph::Rect covered
 );
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -6,17 +6,17 @@
 #include "KitGallery/Darwin/KitGallery/Components/TabBarController/TabBarControllerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Controllers/SearchController/SearchController.h"
-#include "UiUi/Controllers/TabBarController/TabBarController.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/SearchBar/SearchBar.h"
-#include "UiUi/Views/Switch/Switch.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/SearchController/SearchController.h"
+#include "Morphglass/Controllers/TabBarController/TabBarController.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Views/Switch/Switch.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 class WallpaperPage final : public ViewController {
@@ -26,7 +26,7 @@ class WallpaperPage final : public ViewController {
     protected:
     void loadView() override {
         auto view = std::make_shared<GalleryWallpaperView>(wallpaper_);
-        view->setContentGravity(ipr::ContentGravity::ResizeAspectFill);
+        view->setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
         view->setClipsToBounds(true);
         setView(view);
     }
@@ -40,7 +40,7 @@ class NowPlaying final : public View {
     void create() {
         setUserInteractionEnabled(false);
         cover_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Sunset);
-        cover_->setContentGravity(ipr::ContentGravity::ResizeAspectFill);
+        cover_->setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
         cover_->setClipsToBounds(true);
         cover_->layer()->setCornerRadius(7);
         addSubview(cover_);

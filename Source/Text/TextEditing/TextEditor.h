@@ -5,15 +5,15 @@
 
 #pragma once
 
-#include "UiUi/Text/TextInput/TextInput.h"
-#include "UiUi/Events/UndoManager/UndoManager.h"
+#include "Morphglass/Text/TextInput/TextInput.h"
+#include "Morphglass/Events/UndoManager/UndoManager.h"
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Invalid UTF-8 becomes U+FFFD, and an unpaired surrogate too.
 std::u16string utf16FromUTF8(std::string_view text);
 
@@ -110,4 +110,4 @@ class TextEditor final {
     // The undo manager may outlive the text.
     std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

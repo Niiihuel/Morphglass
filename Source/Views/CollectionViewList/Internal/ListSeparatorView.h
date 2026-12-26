@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Views/CollectionView/CollectionReusableView.h"
+#include "Morphglass/Views/CollectionView/CollectionReusableView.h"
 
-namespace uiui::detail::list {
+namespace morphglass::detail::list {
 // Element kinds for list row separators.
 inline const std::string topSeparatorElementKind = "CollectionViewListLayoutElementKindTopSeparator";
 inline const std::string bottomSeparatorElementKind = "CollectionViewListLayoutElementKindBottomSeparator";
@@ -17,4 +17,4 @@ class ListSeparatorView final : public CollectionReusableView {
     protected:
     void applyLayoutAttributes(const CollectionViewLayoutAttributes &attributes) override;
 };
-} // namespace uiui::detail::list
+} // namespace morphglass::detail::list

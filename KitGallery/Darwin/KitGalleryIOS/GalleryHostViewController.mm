@@ -4,7 +4,7 @@
 //
 
 #import "GalleryHostViewController.h"
-#import "Platform/UIKit/include/UiUiHostView.h"
+#import "Platform/UIKit/include/MorphglassHostView.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListViewController.h"
 #include "KitGallery/Darwin/KitGallery/Components/Alert/AlertDemo.h"
@@ -44,29 +44,29 @@ const AlertDemoSample *launchAlertSample() {
 } // namespace
 
 @implementation GalleryHostViewController {
-    std::shared_ptr<uiui::ViewController> _galleryRoot;
+    std::shared_ptr<morphglass::ViewController> _galleryRoot;
     bool _presentedAlertSample;
 }
 
 - (UIStatusBarStyle)preferredStatusBarStyle {
-    return [(UiUiHostView *)self.view preferredStatusBarStyle];
+    return [(MorphglassHostView *)self.view preferredStatusBarStyle];
 }
 
 - (BOOL)prefersHomeIndicatorAutoHidden {
-    return [(UiUiHostView *)self.view prefersHomeIndicatorAutoHidden];
+    return [(MorphglassHostView *)self.view prefersHomeIndicatorAutoHidden];
 }
 
 - (void)loadView {
     _galleryRoot = makeGallerySplitViewController(launchComponent());
-    self.view = [[UiUiHostView alloc] initWithFrame:UIScreen.mainScreen.bounds
-                                 rootViewController:_galleryRoot];
+    self.view = [[MorphglassHostView alloc] initWithFrame:UIScreen.mainScreen.bounds
+                                       rootViewController:_galleryRoot];
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
     // The Pointer page's lock request reaches UIKit through prefersPointerLocked.
     __weak GalleryHostViewController *weakSelf = self;
-    ((UiUiHostView *)self.view).pointerLockPreferenceDidChange = ^{
+    ((MorphglassHostView *)self.view).pointerLockPreferenceDidChange = ^{
       if (@available(iOS 14.0, *)) {
           [weakSelf setNeedsUpdateOfPrefersPointerLocked];
       }
@@ -74,7 +74,7 @@ const AlertDemoSample *launchAlertSample() {
 }
 
 - (BOOL)prefersPointerLocked {
-    return ((UiUiHostView *)self.view).prefersPointerLocked;
+    return ((MorphglassHostView *)self.view).prefersPointerLocked;
 }
 
 - (void)viewDidAppear:(BOOL)animated {

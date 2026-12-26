@@ -11,8 +11,8 @@
 // strings only, as EM_JS stringifies them.
 
 // clang-format off
-EM_JS(void, uiui_path_begin, (int width, int height, double originX, double originY, double scaleX, double scaleY), {
-    var state = globalThis.uiuiPathCanvas;
+EM_JS(void, morphglass_path_begin, (int width, int height, double originX, double originY, double scaleX, double scaleY), {
+    var state = globalThis.morphglassPathCanvas;
     var nextDimension = function(current, required) {
         if (current >= required && (current <= 2048 || required > 2048)) {
             return current;
@@ -21,7 +21,7 @@ EM_JS(void, uiui_path_begin, (int width, int height, double originX, double orig
     };
     if (!state) {
         var canvas = new OffscreenCanvas(nextDimension(0, width), nextDimension(0, height));
-        state = globalThis.uiuiPathCanvas = {canvas: canvas, context: canvas.getContext("2d", {willReadFrequently: true})};
+        state = globalThis.morphglassPathCanvas = {canvas: canvas, context: canvas.getContext("2d", {willReadFrequently: true})};
     } else {
         var targetWidth = nextDimension(state.canvas.width, width);
         var targetHeight = nextDimension(state.canvas.height, height);
@@ -38,8 +38,8 @@ EM_JS(void, uiui_path_begin, (int width, int height, double originX, double orig
     context.fillStyle = "#000";
 });
 
-EM_JS(void, uiui_path_fill, (const uint8_t *verbs, int verbCount, const float *points, int clear, int evenOdd), {
-    var context = globalThis.uiuiPathCanvas.context;
+EM_JS(void, morphglass_path_fill, (const uint8_t *verbs, int verbCount, const float *points, int clear, int evenOdd), {
+    var context = globalThis.morphglassPathCanvas.context;
     var path = new Path2D();
     var point = points >> 2;
     for (var index = 0; index < verbCount; ++index) {
@@ -70,8 +70,8 @@ EM_JS(void, uiui_path_fill, (const uint8_t *verbs, int verbCount, const float *p
     context.fill(path, evenOdd ? "evenodd" : "nonzero");
 });
 
-EM_JS(void, uiui_path_finish, (int width, int height, uint8_t *out), {
-    var data = globalThis.uiuiPathCanvas.context.getImageData(0, 0, width, height).data;
+EM_JS(void, morphglass_path_finish, (int width, int height, uint8_t *out), {
+    var data = globalThis.morphglassPathCanvas.context.getImageData(0, 0, width, height).data;
     var count = width * height * 4;
     // Fill layers draw opaque black (#000) and `out` is zeroed beforehand, so only coverage alpha
     // needs to be written.
@@ -81,7 +81,7 @@ EM_JS(void, uiui_path_finish, (int width, int height, uint8_t *out), {
 });
 // clang-format on
 
-namespace uiui::detail {
+namespace morphglass::detail {
 bool canRasterizeVectorGlyphs() {
     return true;
 }
@@ -103,9 +103,11 @@ bool rasterizeVectorGlyph(
         static_cast<int>(VectorGlyph::Verb::Move) == 0 && static_cast<int>(VectorGlyph::Verb::Line) == 1 &&
         static_cast<int>(VectorGlyph::Verb::Quad) == 2 && static_cast<int>(VectorGlyph::Verb::Cubic) == 3
     );
-    uiui_path_begin(static_cast<int>(width), static_cast<int>(height), originX, originY, scaleX, scaleY);
+    morphglass_path_begin(
+        static_cast<int>(width), static_cast<int>(height), originX, originY, scaleX, scaleY
+    );
     for (const auto &layer : glyph.layers) {
-        uiui_path_fill(
+        morphglass_path_fill(
             reinterpret_cast<const uint8_t *>(layer.verbs.data()),
             static_cast<int>(layer.verbs.size()),
             layer.points.data(),
@@ -114,7 +116,7 @@ bool rasterizeVectorGlyph(
         );
     }
     pixels.assign(width * height * 4, 0);
-    uiui_path_finish(static_cast<int>(width), static_cast<int>(height), pixels.data());
+    morphglass_path_finish(static_cast<int>(width), static_cast<int>(height), pixels.data());
     return true;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

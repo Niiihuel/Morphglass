@@ -9,7 +9,7 @@
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListViewController.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.h"
 #include "Platform/Android/Internal/AndroidGraphicsBridge.h"
-#include "Platform/Android/include/UiUiAndroidHost.h"
+#include "Platform/Android/include/MorphglassAndroidHost.h"
 #include "Source/Resources/Internal/ResourceLocation.h"
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Vulkan/Device.h"
@@ -22,17 +22,17 @@
 #include <optional>
 #include <string>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 std::span<const uint8_t> kitGalleryResourceArchive();
-} // namespace uiui::detail
+} // namespace morphglass::detail
 
 namespace {
 
 constexpr const char *kLogCategory = "KitGalleryAndroid";
 
 struct Session {
-    std::shared_ptr<uiui::AndroidHost> host;
-    std::shared_ptr<uiui::SplitViewController> splitController;
+    std::shared_ptr<morphglass::AndroidHost> host;
+    std::shared_ptr<morphglass::SplitViewController> splitController;
     jobject hostViewGlobalRef = nullptr;
     jmethodID scheduleFrameMethod = nullptr;
     jmethodID hapticMethod = nullptr;
@@ -47,7 +47,7 @@ struct Session {
 
     ~Session() {
         if (hostViewGlobalRef) {
-            if (JNIEnv *env = uiui::android::currentJNIEnv()) {
+            if (JNIEnv *env = morphglass::android::currentJNIEnv()) {
                 env->DeleteGlobalRef(hostViewGlobalRef);
             }
             hostViewGlobalRef = nullptr;
@@ -77,7 +77,7 @@ std::string typedText(JNIEnv *env, jstring str) {
     env->GetStringRegion(
         str, 0, static_cast<jsize>(units.size()), reinterpret_cast<jchar *>(units.data())
     );
-    return uiui::detail::utf8FromUTF16(units);
+    return morphglass::detail::utf8FromUTF16(units);
 }
 
 bool equalsIgnoreCase(std::string_view a, std::string_view b) {
@@ -113,8 +113,8 @@ void applyPendingComponent(Session &session) {
     if (!session.pendingComponentIndex || !session.splitController || !session.host) {
         return;
     }
-    const auto navigation = std::dynamic_pointer_cast<uiui::NavigationController>(
-        session.splitController->viewController(uiui::SplitViewController::Column::Primary)
+    const auto navigation = std::dynamic_pointer_cast<morphglass::NavigationController>(
+        session.splitController->viewController(morphglass::SplitViewController::Column::Primary)
     );
     if (!navigation || navigation->viewControllers().empty() || navigation->isTransitioning()) {
         return;
@@ -138,7 +138,7 @@ void applyPendingComponent(Session &session) {
             renderer->setNeedsRedraw();
         }
     } catch (const std::exception &error) {
-        IPR_REPORT_ERROR(kLogCategory, "Component navigation failed: ", error.what());
+        LIGHTMORPH_REPORT_ERROR(kLogCategory, "Component navigation failed: ", error.what());
     }
 }
 
@@ -151,18 +151,18 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     if (vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK || !env) {
         return JNI_ERR;
     }
-    jclass graphicsClass = env->FindClass("me/ktiays/uiui/AndroidPlatformGraphics");
+    jclass graphicsClass = env->FindClass("io/github/niiihuel/morphglass/AndroidPlatformGraphics");
     if (graphicsClass) {
-        uiui::android::setJavaGraphicsBridge(vm, graphicsClass);
+        morphglass::android::setJavaGraphicsBridge(vm, graphicsClass);
         env->DeleteLocalRef(graphicsClass);
     } else {
         env->ExceptionClear();
     }
-    uiui::detail::registerEmbeddedResource("KitGallery.resources", uiui::detail::kitGalleryResourceArchive());
+    morphglass::detail::registerEmbeddedResource("KitGallery.resources", morphglass::detail::kitGalleryResourceArchive());
     return JNI_VERSION_1_6;
 }
 
-JNIEXPORT jlong JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeCreateSession(
+JNIEXPORT jlong JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeCreateSession(
     JNIEnv *env,
     jclass,
     jobject hostView,
@@ -174,9 +174,9 @@ JNIEXPORT jlong JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeCreateSessi
 ) {
     JavaVM *vm = nullptr;
     env->GetJavaVM(&vm);
-    jclass graphicsClass = env->FindClass("me/ktiays/uiui/AndroidPlatformGraphics");
+    jclass graphicsClass = env->FindClass("io/github/niiihuel/morphglass/AndroidPlatformGraphics");
     if (graphicsClass) {
-        uiui::android::setJavaGraphicsBridge(vm, graphicsClass);
+        morphglass::android::setJavaGraphicsBridge(vm, graphicsClass);
         env->DeleteLocalRef(graphicsClass);
     } else {
         env->ExceptionClear();
@@ -186,13 +186,13 @@ JNIEXPORT jlong JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeCreateSessi
     const std::string requestedAlert = toStdString(env, alertExtra);
     const std::string requestedAppearance = toStdString(env, appearanceExtra);
 
-    uiui::AndroidHost::Options options;
+    morphglass::AndroidHost::Options options;
     options.enablesValidation = enablesValidation == JNI_TRUE;
     options.pipelineCacheDirectory = toStdString(env, cacheDirectory);
     if (equalsIgnoreCase(requestedAppearance, "dark")) {
-        options.appearanceOverride = uiui::UserInterfaceStyle::Dark;
+        options.appearanceOverride = morphglass::UserInterfaceStyle::Dark;
     } else if (equalsIgnoreCase(requestedAppearance, "light")) {
-        options.appearanceOverride = uiui::UserInterfaceStyle::Light;
+        options.appearanceOverride = morphglass::UserInterfaceStyle::Light;
     }
 
     std::optional<size_t> componentIndex = resolveComponentIndex(requestedComponent);
@@ -207,7 +207,7 @@ JNIEXPORT jlong JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeCreateSessi
         jclass viewClass = env->GetObjectClass(hostView);
         if (viewClass) {
             session->scheduleFrameMethod = env->GetMethodID(viewClass, "scheduleFrame", "()V");
-            session->hapticMethod = env->GetMethodID(viewClass, "performUiUiHaptic", "(ID)V");
+            session->hapticMethod = env->GetMethodID(viewClass, "performMorphglassHaptic", "(ID)V");
             session->statusBarStyleMethod = env->GetMethodID(viewClass, "onStatusBarStyleFromNative", "(I)V");
             session->drawsPointerMethod = env->GetMethodID(viewClass, "setDrawsPointer", "(Z)V");
             session->textInputMethod = env->GetMethodID(viewClass, "setTextInputFromNative", "(ZZ)V");
@@ -215,20 +215,20 @@ JNIEXPORT jlong JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeCreateSessi
                 env->GetMethodID(viewClass, "onHomeIndicatorAutoHiddenFromNative", "(Z)V");
             env->DeleteLocalRef(viewClass);
         }
-        uiui::android::clearJNIException(env);
+        morphglass::android::clearJNIException(env);
     }
 
     Session *rawSession = session.get();
-    session->host = uiui::AndroidHost::create(
+    session->host = morphglass::AndroidHost::create(
         options,
         nullptr,
         [rawSession, componentIndex] {
             auto split = makeGallerySplitViewController(componentIndex);
-            if (const auto navigation = std::dynamic_pointer_cast<uiui::NavigationController>(
-                    split->viewController(uiui::SplitViewController::Column::Primary)
+            if (const auto navigation = std::dynamic_pointer_cast<morphglass::NavigationController>(
+                    split->viewController(morphglass::SplitViewController::Column::Primary)
                 )) {
                 if (!navigation->viewControllers().empty()) {
-                    navigation->viewControllers().front()->setTitle("UIKit Gallery");
+                    navigation->viewControllers().front()->setTitle("Morphglass Gallery");
                 }
             }
             rawSession->splitController = split;
@@ -241,26 +241,26 @@ JNIEXPORT jlong JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeCreateSessi
     }
 
     session->host->setWakeCallback([rawSession] {
-        JNIEnv *cbEnv = uiui::android::currentJNIEnv();
+        JNIEnv *cbEnv = morphglass::android::currentJNIEnv();
         if (cbEnv && rawSession->hostViewGlobalRef && rawSession->scheduleFrameMethod) {
             cbEnv->CallVoidMethod(rawSession->hostViewGlobalRef, rawSession->scheduleFrameMethod);
-            uiui::android::clearJNIException(cbEnv);
+            morphglass::android::clearJNIException(cbEnv);
         }
     });
 
     session->host->windowScene()->setDrawnPointerRequestHandler([rawSession](bool draws) {
-        JNIEnv *env = uiui::android::currentJNIEnv();
+        JNIEnv *env = morphglass::android::currentJNIEnv();
         if (env && rawSession->hostViewGlobalRef && rawSession->drawsPointerMethod) {
             env->CallVoidMethod(
                 rawSession->hostViewGlobalRef, rawSession->drawsPointerMethod, draws ? JNI_TRUE : JNI_FALSE
             );
-            uiui::android::clearJNIException(env);
+            morphglass::android::clearJNIException(env);
             rawSession->host->windowScene()->setDrawsPointer(draws);
         }
     });
 
     session->host->setHapticCallback([rawSession](int kind, double intensity) {
-        JNIEnv *cbEnv = uiui::android::currentJNIEnv();
+        JNIEnv *cbEnv = morphglass::android::currentJNIEnv();
         if (cbEnv && rawSession->hostViewGlobalRef && rawSession->hapticMethod) {
             cbEnv->CallVoidMethod(
                 rawSession->hostViewGlobalRef,
@@ -268,12 +268,12 @@ JNIEXPORT jlong JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeCreateSessi
                 static_cast<jint>(kind),
                 static_cast<jdouble>(intensity)
             );
-            uiui::android::clearJNIException(cbEnv);
+            morphglass::android::clearJNIException(cbEnv);
         }
     });
 
     session->host->setTextInputCallback([rawSession](bool active, bool secure) {
-        JNIEnv *cbEnv = uiui::android::currentJNIEnv();
+        JNIEnv *cbEnv = morphglass::android::currentJNIEnv();
         if (cbEnv && rawSession->hostViewGlobalRef && rawSession->textInputMethod) {
             cbEnv->CallVoidMethod(
                 rawSession->hostViewGlobalRef,
@@ -281,33 +281,33 @@ JNIEXPORT jlong JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeCreateSessi
                 active ? JNI_TRUE : JNI_FALSE,
                 secure ? JNI_TRUE : JNI_FALSE
             );
-            uiui::android::clearJNIException(cbEnv);
+            morphglass::android::clearJNIException(cbEnv);
         }
     });
 
-    session->host->setStatusBarStyleCallback([rawSession](uiui::StatusBarStyle style) {
-        JNIEnv *cbEnv = uiui::android::currentJNIEnv();
+    session->host->setStatusBarStyleCallback([rawSession](morphglass::StatusBarStyle style) {
+        JNIEnv *cbEnv = morphglass::android::currentJNIEnv();
         if (cbEnv && rawSession->hostViewGlobalRef && rawSession->statusBarStyleMethod) {
             cbEnv->CallVoidMethod(
                 rawSession->hostViewGlobalRef, rawSession->statusBarStyleMethod, static_cast<jint>(style)
             );
-            uiui::android::clearJNIException(cbEnv);
+            morphglass::android::clearJNIException(cbEnv);
         }
     });
 
     session->host->setHomeIndicatorAutoHiddenCallback([rawSession](bool autoHidden) {
-        JNIEnv *cbEnv = uiui::android::currentJNIEnv();
+        JNIEnv *cbEnv = morphglass::android::currentJNIEnv();
         if (cbEnv && rawSession->hostViewGlobalRef && rawSession->homeIndicatorMethod) {
             cbEnv->CallVoidMethod(
                 rawSession->hostViewGlobalRef,
                 rawSession->homeIndicatorMethod,
                 autoHidden ? JNI_TRUE : JNI_FALSE
             );
-            uiui::android::clearJNIException(cbEnv);
+            morphglass::android::clearJNIException(cbEnv);
         }
     });
 
-    IPR_TRACE(
+    LIGHTMORPH_TRACE(
         kLogCategory,
         "Session created (component='",
         requestedComponent,
@@ -321,11 +321,11 @@ JNIEXPORT jlong JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeCreateSessi
 }
 
 JNIEXPORT void JNICALL
-Java_me_ktiays_kitgallery_MainActivity_nativeDestroySession(JNIEnv *, jclass, jlong handle) {
+Java_io_github_niiihuel_kitgallery_MainActivity_nativeDestroySession(JNIEnv *, jclass, jlong handle) {
     delete sessionFromHandle(handle);
 }
 
-JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeAttachSurface(
+JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeAttachSurface(
     JNIEnv *env, jclass, jlong handle, jobject surface, jint width, jint height
 ) {
     Session *session = sessionFromHandle(handle);
@@ -340,7 +340,7 @@ JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeAttachSurfac
     ANativeWindow_release(window);
 }
 
-JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeResizeSurface(
+JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeResizeSurface(
     JNIEnv *, jclass, jlong handle, jint width, jint height
 ) {
     Session *session = sessionFromHandle(handle);
@@ -351,7 +351,7 @@ JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeResizeSurfac
 }
 
 JNIEXPORT void JNICALL
-Java_me_ktiays_kitgallery_MainActivity_nativeDetachSurface(JNIEnv *, jclass, jlong handle) {
+Java_io_github_niiihuel_kitgallery_MainActivity_nativeDetachSurface(JNIEnv *, jclass, jlong handle) {
     Session *session = sessionFromHandle(handle);
     if (!session || !session->host) {
         return;
@@ -360,7 +360,7 @@ Java_me_ktiays_kitgallery_MainActivity_nativeDetachSurface(JNIEnv *, jclass, jlo
 }
 
 JNIEXPORT void JNICALL
-Java_me_ktiays_kitgallery_MainActivity_nativeTrimMemory(JNIEnv *, jclass, jlong handle) {
+Java_io_github_niiihuel_kitgallery_MainActivity_nativeTrimMemory(JNIEnv *, jclass, jlong handle) {
     Session *session = sessionFromHandle(handle);
     if (!session || !session->host) {
         return;
@@ -369,7 +369,7 @@ Java_me_ktiays_kitgallery_MainActivity_nativeTrimMemory(JNIEnv *, jclass, jlong 
 }
 
 JNIEXPORT jdouble JNICALL
-Java_me_ktiays_kitgallery_MainActivity_nativeTick(JNIEnv *, jclass, jlong handle, jdouble frameTimeSeconds) {
+Java_io_github_niiihuel_kitgallery_MainActivity_nativeTick(JNIEnv *, jclass, jlong handle, jdouble frameTimeSeconds) {
     Session *session = sessionFromHandle(handle);
     if (!session || !session->host) {
         return -1;
@@ -398,13 +398,13 @@ Java_me_ktiays_kitgallery_MainActivity_nativeTick(JNIEnv *, jclass, jlong handle
             if (auto *device = session->host->device()) {
                 validationIssues = device->validationIssueCount();
             }
-            IPR_TRACE(kLogCategory, "Presented frame=", submitted, " validationIssues=", validationIssues);
+            LIGHTMORPH_TRACE(kLogCategory, "Presented frame=", submitted, " validationIssues=", validationIssues);
         }
     }
     return nextFrame;
 }
 
-JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeUpdateEnvironment(
+JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeUpdateEnvironment(
     JNIEnv *,
     jclass,
     jlong handle,
@@ -425,12 +425,12 @@ JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeUpdateEnviro
         displayScale,
         systemDarkMode == JNI_TRUE,
         rightToLeft == JNI_TRUE,
-        uiui::EdgeInsets{safeTop, safeLeft, safeBottom, safeRight},
+        morphglass::EdgeInsets{safeTop, safeLeft, safeBottom, safeRight},
         displayCornerRadius
     );
 }
 
-JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativePointerEvent(
+JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativePointerEvent(
     JNIEnv *,
     jclass,
     jlong handle,
@@ -448,10 +448,10 @@ JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativePointerEvent
     if (!session || !session->host || phase < 0 || phase > 3) {
         return;
     }
-    const auto pointerKind = (kind == 1) ? uiui::PointerKind::Touch
-                                         : ((kind == 2) ? uiui::PointerKind::Pen : uiui::PointerKind::Mouse);
+    const auto pointerKind = (kind == 1) ? morphglass::PointerKind::Touch
+                                         : ((kind == 2) ? morphglass::PointerKind::Pen : morphglass::PointerKind::Mouse);
     session->host->pointerEvent(
-        static_cast<uiui::PointerPhase>(phase),
+        static_cast<morphglass::PointerPhase>(phase),
         pointerId,
         pointerKind,
         {xPoints, yPoints},
@@ -462,7 +462,7 @@ JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativePointerEvent
     );
 }
 
-JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeHoverEvent(
+JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeHoverEvent(
     JNIEnv *,
     jclass,
     jlong handle,
@@ -479,7 +479,7 @@ JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeHoverEvent(
     session->host->hoverEvent({xPoints, yPoints}, exited == JNI_TRUE, modifierBits, eventTimeSeconds);
 }
 
-JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeScrollWheelEvent(
+JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeScrollWheelEvent(
     JNIEnv *,
     jclass,
     jlong handle,
@@ -499,7 +499,7 @@ JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeScrollWheelE
     );
 }
 
-JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeKeyEvent(
+JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeKeyEvent(
     JNIEnv *env,
     jclass,
     jlong handle,
@@ -510,11 +510,11 @@ JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeKeyEvent(
     jstring characters
 ) {
     Session *session = sessionFromHandle(handle);
-    if (!session || !session->host || key < 0 || key > static_cast<jint>(uiui::Key::End)) {
+    if (!session || !session->host || key < 0 || key > static_cast<jint>(morphglass::Key::End)) {
         return;
     }
     session->host->keyEvent(
-        {static_cast<uiui::Key>(key),
+        {static_cast<morphglass::Key>(key),
          pressed == JNI_TRUE,
          repeats == JNI_TRUE,
          static_cast<uint32_t>(modifierBits),
@@ -522,7 +522,7 @@ JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeKeyEvent(
     );
 }
 
-JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeInsertText(
+JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeInsertText(
     JNIEnv *env, jclass, jlong handle, jstring text
 ) {
     Session *session = sessionFromHandle(handle);
@@ -531,7 +531,7 @@ JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeInsertText(
     }
 }
 
-JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeSetMarkedText(
+JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeSetMarkedText(
     JNIEnv *env, jclass, jlong handle, jstring text, jint caret
 ) {
     Session *session = sessionFromHandle(handle);
@@ -541,7 +541,7 @@ JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeSetMarkedTex
 }
 
 JNIEXPORT void JNICALL
-Java_me_ktiays_kitgallery_MainActivity_nativeUnmarkText(JNIEnv *, jclass, jlong handle) {
+Java_io_github_niiihuel_kitgallery_MainActivity_nativeUnmarkText(JNIEnv *, jclass, jlong handle) {
     Session *session = sessionFromHandle(handle);
     if (session && session->host) {
         session->host->unmarkText();
@@ -549,7 +549,7 @@ Java_me_ktiays_kitgallery_MainActivity_nativeUnmarkText(JNIEnv *, jclass, jlong 
 }
 
 JNIEXPORT jboolean JNICALL
-Java_me_ktiays_kitgallery_MainActivity_nativeHandleBackPressed(JNIEnv *, jclass, jlong handle) {
+Java_io_github_niiihuel_kitgallery_MainActivity_nativeHandleBackPressed(JNIEnv *, jclass, jlong handle) {
     Session *session = sessionFromHandle(handle);
     if (!session || !session->host) {
         return JNI_FALSE;
@@ -557,7 +557,7 @@ Java_me_ktiays_kitgallery_MainActivity_nativeHandleBackPressed(JNIEnv *, jclass,
     return session->host->handleBackPressed() ? JNI_TRUE : JNI_FALSE;
 }
 
-JNIEXPORT void JNICALL Java_me_ktiays_kitgallery_MainActivity_nativeShowComponent(
+JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeShowComponent(
     JNIEnv *env, jclass, jlong handle, jstring componentName
 ) {
     Session *session = sessionFromHandle(handle);

@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionViewListCell/CellAccessory.h"
+#include "Morphglass/Views/CollectionViewListCell/CellAccessory.h"
 
-namespace uiui {
+namespace morphglass {
 namespace {
 CellAccessory configured(CellAccessory accessory, CellAccessoryDisplayedState state) {
     accessory.displayedState = state;
@@ -92,4 +92,4 @@ bool CellAccessory::isDisplayed(bool editing) const {
     }
     return true;
 }
-} // namespace uiui
+} // namespace morphglass

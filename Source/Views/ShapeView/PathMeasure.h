@@ -9,11 +9,11 @@
 #include "Path/PathGeometry.h"
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Measures along a path, to draw only a part of it.
 class PathMeasure {
     public:
-    explicit PathMeasure(const ipr::Path &path);
+    explicit PathMeasure(const lightmorph::Path &path);
 
     // Of every subpath, one after the other.
     double length() const {
@@ -21,14 +21,14 @@ class PathMeasure {
     }
 
     // Adds the part between two distances to a path.
-    void append(double from, double to, ipr::Path &result) const;
+    void append(double from, double to, lightmorph::Path &result) const;
 
     // Every subpath split in dashes and the gaps between them.
-    ipr::Path dashed(const std::vector<double> &lengths, double phase) const;
+    lightmorph::Path dashed(const std::vector<double> &lengths, double phase) const;
 
     private:
     struct Piece {
-        ipr::path::Cubic curve;
+        lightmorph::path::Cubic curve;
         double start;
         double length;
         // The length up to each of the equal steps of the curve's parameter.
@@ -46,4 +46,4 @@ class PathMeasure {
     std::vector<Subpath> subpaths_;
     double length_ = 0;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

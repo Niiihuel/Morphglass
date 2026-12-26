@@ -5,40 +5,40 @@
 
 #pragma once
 
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionLayoutItem.h"
-#include "UiUi/Views/View/Axis.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionLayoutItem.h"
+#include "Morphglass/Views/View/Axis.h"
 #include <functional>
 #include <optional>
 #include <string>
 #include <vector>
 
-namespace uiui::detail::compositionalLayout {
+namespace morphglass::detail::compositionalLayout {
 
 // The perpendicular axis of a single axis.
 inline Axis orthogonal(Axis axis) {
     return axis == Axis::Horizontal ? Axis::Vertical : Axis::Horizontal;
 }
 
-inline double &component(ipr::Size &size, Axis axis) {
+inline double &component(lightmorph::Size &size, Axis axis) {
     return axis == Axis::Horizontal ? size.width : size.height;
 }
 
-inline double component(const ipr::Size &size, Axis axis) {
+inline double component(const lightmorph::Size &size, Axis axis) {
     return axis == Axis::Horizontal ? size.width : size.height;
 }
 
-inline double &component(ipr::Point &point, Axis axis) {
+inline double &component(lightmorph::Point &point, Axis axis) {
     return axis == Axis::Horizontal ? point.x : point.y;
 }
 
-inline double component(const ipr::Point &point, Axis axis) {
+inline double component(const lightmorph::Point &point, Axis axis) {
     return axis == Axis::Horizontal ? point.x : point.y;
 }
 
 struct FrameResult {
     enum class Kind { Item, Supplementary, Decoration };
 
-    ipr::Rect frame;
+    lightmorph::Rect frame;
     Kind kind = Kind::Item;
     // Items: the leaf index within the solution. Item-level supplementaries: the owning item's index.
     // Boundary supplementaries: the index among items of the kind.
@@ -53,24 +53,24 @@ struct FrameResult {
 struct ItemSolution {
     std::vector<FrameResult> frames;
     size_t itemFrameCount = 0;
-    ipr::Size layoutSize;
-    ipr::Rect fittingFrame;
+    lightmorph::Size layoutSize;
+    lightmorph::Rect fittingFrame;
     std::string error;
 };
 
 // Measured sizes of leaf items, by index relative to the first item of the solution.
-using PreferredSizes = std::function<std::optional<ipr::Size>(size_t)>;
+using PreferredSizes = std::function<std::optional<lightmorph::Size>(size_t)>;
 
 struct SolveParameters {
     Axis sectionAxis = Axis::Vertical;
     double displayScale = 1;
     TraitCollection traits;
     PreferredSizes preferredSizes;
-    ipr::Size largestKnownItemSize;
+    lightmorph::Size largestKnownItemSize;
 };
 
 // Resolves a CollectionLayoutSize against `container`, flooring fractional dimensions to the pixel grid.
-ipr::Size effectiveSize(
+lightmorph::Size effectiveSize(
     const CollectionLayoutSize &size,
     const CollectionLayoutContainer &container,
     double displayScale,
@@ -91,4 +91,4 @@ ItemSolution solveItem(
     size_t depth
 );
 
-} // namespace uiui::detail::compositionalLayout
+} // namespace morphglass::detail::compositionalLayout

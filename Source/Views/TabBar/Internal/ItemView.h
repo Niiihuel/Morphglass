@@ -4,29 +4,29 @@
 //
 
 #pragma once
-#include "UiUi/Views/Control/Control.h"
+#include "Morphglass/Views/Control/Control.h"
 
-namespace uiui {
+namespace morphglass {
 struct TabBarItem;
 }
 
-namespace uiui::detail::tabBar {
+namespace morphglass::detail::tabBar {
 class ItemView : public Control {
     public:
     explicit ItemView(const TabBarItem &item);
 
     ~ItemView() override;
 
-    std::shared_ptr<ipr::Layer> normalTemplate() const {
+    std::shared_ptr<lightmorph::Layer> normalTemplate() const {
         return normalTemplate_;
     }
 
-    std::shared_ptr<ipr::Layer> selectedTemplate() const {
+    std::shared_ptr<lightmorph::Layer> selectedTemplate() const {
         return selectedTemplate_;
     }
 
     // The image without the title, over which the selected template fades as the bar minimizes.
-    std::shared_ptr<ipr::Layer> minimizedTemplate() const {
+    std::shared_ptr<lightmorph::Layer> minimizedTemplate() const {
         return minimizedTemplate_;
     }
 
@@ -39,7 +39,7 @@ class ItemView : public Control {
 
     // As the bar minimizes the items fade with their row at its scale, and the image of the one that remains
     // leaves it for `middle`, that of the circle.
-    void setMinimization(double progress, ipr::Point middle, double scale, bool remains);
+    void setMinimization(double progress, lightmorph::Point middle, double scale, bool remains);
 
     protected:
     void layoutSubviews() override;
@@ -51,18 +51,18 @@ class ItemView : public Control {
     private:
     void updateScale();
 
-    std::shared_ptr<ipr::Layer> normalTemplate_;
-    std::shared_ptr<ipr::Layer> selectedTemplate_;
-    std::shared_ptr<ipr::Layer> minimizedTemplate_ = std::make_shared<ipr::Layer>();
+    std::shared_ptr<lightmorph::Layer> normalTemplate_;
+    std::shared_ptr<lightmorph::Layer> selectedTemplate_;
+    std::shared_ptr<lightmorph::Layer> minimizedTemplate_ = std::make_shared<lightmorph::Layer>();
     double minimization_ = 0;
     double scale_ = 1;
     double lift_ = 0;
     bool remains_ = false;
     double presence_ = 1;
-    ipr::Point middle_;
+    lightmorph::Point middle_;
     std::string title_;
-    ipr::Size titleSize_;
+    lightmorph::Size titleSize_;
     double titleScale_ = 0;
     bool hasSelectedContent_ = false;
 };
-} // namespace uiui::detail::tabBar
+} // namespace morphglass::detail::tabBar

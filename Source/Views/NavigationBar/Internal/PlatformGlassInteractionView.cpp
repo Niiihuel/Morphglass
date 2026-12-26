@@ -4,17 +4,17 @@
 //
 
 #include "Source/Views/NavigationBar/Internal/PlatformGlassInteractionView.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Application/Window.h"
 #include <algorithm>
 
-namespace uiui::detail::navigationBar {
+namespace morphglass::detail::navigationBar {
 namespace {
 class PlatterFlexDelegate final : public FlexInteractionDelegate {
     public:
     std::weak_ptr<View> owner_;
     std::function<void()> didUpdate_;
 
-    bool shouldBeginAtPoint(const FlexInteraction &interaction, ipr::Point point) override {
+    bool shouldBeginAtPoint(const FlexInteraction &interaction, lightmorph::Point point) override {
         const auto host = interaction.view();
         const auto owner = owner_.lock();
         const auto window = host ? host->window() : nullptr;
@@ -69,7 +69,7 @@ void PlatformGlassInteractionView::cancelFlexContact() {
 }
 
 // The view itself takes no touches; its items do.
-std::shared_ptr<View> PlatformGlassInteractionView::hitTest(ipr::Point point) {
+std::shared_ptr<View> PlatformGlassInteractionView::hitTest(lightmorph::Point point) {
     auto result = View::hitTest(point);
     return result.get() == this ? nullptr : result;
 }
@@ -78,4 +78,4 @@ void PlatformGlassInteractionView::layoutSubviews() {
     const auto size = bounds().size;
     layer()->setCornerRadius(std::min(size.height / 2, size.width));
 }
-} // namespace uiui::detail::navigationBar
+} // namespace morphglass::detail::navigationBar

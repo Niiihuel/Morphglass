@@ -4,40 +4,40 @@
 //
 
 /**
- * @fileoverview Closure Compiler externs for the UiUi browser host page contract
- * (Platform/Web/include/UiUiCanvasHost.h) and cross-EM_JS canvas/segmentation bridges.
+ * @fileoverview Closure Compiler externs for the Morphglass browser host page contract
+ * (Platform/Web/include/MorphglassCanvasHost.h) and cross-EM_JS canvas/segmentation bridges.
  * @externs
  */
 
 /** @type {string|undefined} */
-var uiuiAppearance;
+var morphglassAppearance;
 
 /** @type {{top: (number|undefined), left: (number|undefined), bottom: (number|undefined), right: (number|undefined)}|undefined} */
-var uiuiSafeAreaInsets;
+var morphglassSafeAreaInsets;
 
 /** @type {number|undefined} */
-var uiuiDisplayCornerRadius;
+var morphglassDisplayCornerRadius;
 
 /** @type {function(string): void|undefined} */
-var uiuiStatusBarStyle;
+var morphglassStatusBarStyle;
 
 /** @type {function(string, boolean): void|undefined} */
-var uiuiHostStatus;
+var morphglassHostStatus;
 
 /** @type {!Array<!Array<number>>|undefined} */
-var uiuiWheelLog;
+var morphglassWheelLog;
 
 /** @type {?MediaQueryList|undefined} */
-var uiuiDarkSchemeQuery;
+var morphglassDarkSchemeQuery;
 
 /** @type {function(boolean): void|undefined} */
-HTMLCanvasElement.prototype.uiuiSetPrefersDrawnPointer;
+HTMLCanvasElement.prototype.morphglassSetPrefersDrawnPointer;
 
 /** @type {function(boolean, boolean, boolean, number, number, number): void|undefined} */
-HTMLCanvasElement.prototype.uiuiSetTextInput;
+HTMLCanvasElement.prototype.morphglassSetTextInput;
 
 /** @type {{canvas: !OffscreenCanvas, context: !OffscreenCanvasRenderingContext2D}|undefined} */
-var uiuiPathCanvas;
+var morphglassPathCanvas;
 
 /** @type {{canvas: !OffscreenCanvas, context: !OffscreenCanvasRenderingContext2D}|undefined} */
 var galleryCanvas;

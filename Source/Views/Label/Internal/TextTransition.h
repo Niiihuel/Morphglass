@@ -7,15 +7,15 @@
 
 #include "Scene/BlurFilter.h"
 #include "Scene/Layer.h"
-#include "UiUi/Text/ContentTransition.h"
-#include "UiUi/Text/StringLayout/StringLayout.h"
+#include "Morphglass/Text/ContentTransition.h"
+#include "Morphglass/Text/StringLayout/StringLayout.h"
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Moves the characters of a line of text to those of the next one, each in a layer of its own.
 class TextTransition {
     public:
@@ -23,7 +23,7 @@ class TextTransition {
     struct Line {
         std::shared_ptr<const StringLayout> layout;
         std::string text;
-        ipr::Size size;
+        lightmorph::Size size;
         // The distance of the text from the top of the label, and the fraction of the label its alignment
         // holds on to.
         double offset = 0;
@@ -48,9 +48,9 @@ class TextTransition {
         return waiting_;
     }
 
-    void arrive(ipr::Layer &owner, const Line &line);
+    void arrive(lightmorph::Layer &owner, const Line &line);
 
-    void update(double progress, ipr::Size size);
+    void update(double progress, lightmorph::Size size);
 
     private:
     struct State {
@@ -69,8 +69,8 @@ class TextTransition {
     };
 
     struct Item {
-        std::shared_ptr<ipr::Layer> layer;
-        std::shared_ptr<ipr::BlurFilter> blur;
+        std::shared_ptr<lightmorph::Layer> layer;
+        std::shared_ptr<lightmorph::BlurFilter> blur;
         State from;
         State to;
         State shown;
@@ -91,4 +91,4 @@ class TextTransition {
     double anchor_ = 0;
     bool waiting_ = false;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

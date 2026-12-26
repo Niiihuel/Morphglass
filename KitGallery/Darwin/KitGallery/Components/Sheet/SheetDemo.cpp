@@ -4,11 +4,11 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Sheet/SheetDemo.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
-#include "UiUi/Views/OutlineView/OutlineView.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Views/OutlineView/OutlineView.h"
 
-using namespace uiui;
+using namespace morphglass;
 using Detent = SheetPresentationController::Detent;
 
 namespace {

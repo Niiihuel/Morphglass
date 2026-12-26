@@ -4,14 +4,14 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/StackView/StackViewDemo.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
-#include "UiUi/Views/Slider/Slider.h"
-#include "UiUi/Views/StackView/StackView.h"
-#include "UiUi/Views/Switch/Switch.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/Slider/Slider.h"
+#include "Morphglass/Views/StackView/StackView.h"
+#include "Morphglass/Views/Switch/Switch.h"
 #include <array>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 constexpr double inset = 16;
@@ -24,7 +24,7 @@ class StackCard final : public View {
         stack->setSpacing(8);
         stack->setBackgroundColor(Color::quaternarySystemFill());
         const std::array colors{Color::systemRed(), Color::systemGreen(), Color::systemBlue()};
-        const std::array<ipr::Size, 3> sizes{{{44, 40}, {88, 72}, {60, 28}}};
+        const std::array<lightmorph::Size, 3> sizes{{{44, 40}, {88, 72}, {60, 28}}};
         for (size_t index = 0; index < colors.size(); ++index) {
             auto box = std::make_shared<Label>();
             box->setText(std::to_string(index + 1));
@@ -35,7 +35,7 @@ class StackCard final : public View {
             view->setFrame({0, 0, sizes[index].width, sizes[index].height});
             view->setBackgroundColor(colors[index]);
             view->layer()->setCornerRadius(10);
-            view->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+            view->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
             view->addSubview(box);
             boxes_[index] = box;
             stack->addArrangedSubview(view);

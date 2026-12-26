@@ -4,26 +4,26 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Canvas/CanvasDemo.h"
-#include "UiUi/Text/CalendarLocale/CalendarLocale.h"
-#include "UiUi/Views/Canvas/Canvas.h"
-#include "UiUi/Views/TimelineView/TimelineView.h"
+#include "Morphglass/Text/CalendarLocale/CalendarLocale.h"
+#include "Morphglass/Views/Canvas/Canvas.h"
+#include "Morphglass/Views/TimelineView/TimelineView.h"
 #include <cmath>
 #include <numbers>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 constexpr double pi = std::numbers::pi;
 
-ipr::Path line(ipr::path::Vec2 from, ipr::path::Vec2 to) {
-    ipr::Path path;
+lightmorph::Path line(lightmorph::path::Vec2 from, lightmorph::path::Vec2 to) {
+    lightmorph::Path path;
     path.moveToPoint(from);
     path.addLineToPoint(to);
     return path;
 }
 
-ipr::Path circle(double x, double y, double radius) {
-    return ipr::Path::ellipse({x - radius, y - radius, 2 * radius, 2 * radius});
+lightmorph::Path circle(double x, double y, double radius) {
+    return lightmorph::Path::ellipse({x - radius, y - radius, 2 * radius, 2 * radius});
 }
 
 AttributedString
@@ -34,7 +34,7 @@ text(const std::string &string, double size, FontWeight weight, Color color = Co
     return AttributedString(string, attributes);
 }
 
-void drawClock(GraphicsContext &context, ipr::Size size, double seconds) {
+void drawClock(GraphicsContext &context, lightmorph::Size size, double seconds) {
     const double radius = std::min(size.width, size.height) / 2 - 8;
     context.translateBy(size.width / 2, size.height / 2);
     context.fill(circle(0, 0, radius), Color::tertiarySystemFill());
@@ -42,7 +42,7 @@ void drawClock(GraphicsContext &context, ipr::Size size, double seconds) {
         const double angle = hour * pi / 6;
         context.draw(
             text(std::to_string(hour), radius * 0.17, FontWeight::Medium),
-            ipr::Point{std::sin(angle) * radius * 0.82, -std::cos(angle) * radius * 0.82}
+            lightmorph::Point{std::sin(angle) * radius * 0.82, -std::cos(angle) * radius * 0.82}
         );
     }
     const auto hand = [&](double turn, double length, double width, Color color, double tail) {
@@ -51,7 +51,7 @@ void drawClock(GraphicsContext &context, ipr::Size size, double seconds) {
         turned.stroke(
             line({0, tail * radius}, {0, -length * radius}),
             color,
-            {.lineWidth = width, .lineCap = ipr::path::LineCap::Round}
+            {.lineWidth = width, .lineCap = lightmorph::path::LineCap::Round}
         );
     };
     hand(seconds / 43200, 0.45, 5, Color::label(), 0);
@@ -67,10 +67,10 @@ double secondsOfDay(TimelineSchedule::Date date) {
     return static_cast<double>(minutes) * 60 + seconds;
 }
 
-void drawWaves(GraphicsContext &context, ipr::Size size, double time) {
+void drawWaves(GraphicsContext &context, lightmorph::Size size, double time) {
     const Color colors[] = {Color::systemPurple(), Color::systemBlue(), Color::systemTeal()};
     for (int wave = 0; wave < 3; ++wave) {
-        ipr::Path path;
+        lightmorph::Path path;
         const auto height = [&](double x) {
             const double phase = x / size.width * 2 * pi * (1 + wave * 0.35) + time * (1.2 + wave * 0.5);
             const double envelope = std::sin(x / size.width * pi);
@@ -93,25 +93,27 @@ void drawWaves(GraphicsContext &context, ipr::Size size, double time) {
         context.stroke(
             path,
             colors[wave],
-            {.lineWidth = 3, .lineCap = ipr::path::LineCap::Round, .lineJoin = ipr::path::LineJoin::Round}
+            {.lineWidth = 3,
+             .lineCap = lightmorph::path::LineCap::Round,
+             .lineJoin = lightmorph::path::LineJoin::Round}
         );
     }
 }
 
-void drawEverything(GraphicsContext &context, ipr::Size size) {
+void drawEverything(GraphicsContext &context, lightmorph::Size size) {
     const double column = size.width / 4;
     const double y = size.height / 2 - 10;
     const auto caption = [&](int index, const char *string) {
         context.draw(
             text(string, 12, FontWeight::Regular, Color::secondaryLabel()),
-            ipr::Point{column * (index + 0.5), size.height - 16}
+            lightmorph::Point{column * (index + 0.5), size.height - 16}
         );
     };
     // What is drawn in a clip.
     auto clipped = context;
     clipped.clip(circle(column / 2, y, 30));
     clipped.fill(
-        ipr::Path::rectangle({0, 0, column, size.height}),
+        lightmorph::Path::rectangle({0, 0, column, size.height}),
         Gradient::linear(Gradient::evenly({Color::systemYellow(), Color::systemPink()}))
     );
     for (int stripe = 0; stripe < 7; ++stripe) {
@@ -146,16 +148,17 @@ void drawEverything(GraphicsContext &context, ipr::Size size) {
     blurred.fill(circle(column * 3.5, y, 24), Color::systemOrange());
     context.draw(
         Image::systemNamed("sun.max.fill", ImageSymbolConfiguration::withPointSize(26)),
-        ipr::Point{column * 3.5, y}
+        lightmorph::Point{column * 3.5, y}
     );
     caption(3, "Blur");
 }
 
-std::shared_ptr<View>
-animated(double interval, std::function<void(GraphicsContext &, ipr::Size, TimelineSchedule::Date)> draw) {
+std::shared_ptr<View> animated(
+    double interval, std::function<void(GraphicsContext &, lightmorph::Size, TimelineSchedule::Date)> draw
+) {
     const auto date = std::make_shared<TimelineSchedule::Date>();
     const auto canvas =
-        Canvas::create([date, draw = std::move(draw)](GraphicsContext &context, ipr::Size size) {
+        Canvas::create([date, draw = std::move(draw)](GraphicsContext &context, lightmorph::Size size) {
             draw(context, size, *date);
         });
     return TimelineView::create(
@@ -175,7 +178,7 @@ std::vector<GallerySection> canvasDemoSections() {
          {GalleryRow::card(
              animated(
                  1,
-                 [](GraphicsContext &context, ipr::Size size, TimelineSchedule::Date date) {
+                 [](GraphicsContext &context, lightmorph::Size size, TimelineSchedule::Date date) {
                      drawClock(context, size, std::floor(secondsOfDay(date) + 0.01));
                  }
              ),
@@ -186,7 +189,7 @@ std::vector<GallerySection> canvasDemoSections() {
          {GalleryRow::card(
              animated(
                  0,
-                 [](GraphicsContext &context, ipr::Size size, TimelineSchedule::Date date) {
+                 [](GraphicsContext &context, lightmorph::Size size, TimelineSchedule::Date date) {
                      drawWaves(
                          context,
                          size,

@@ -14,9 +14,10 @@
 
 namespace typeset::android {
 
-// Registers the JVM and static graphics helper class (`me.ktiays.uiui.AndroidPlatformGraphics`)
-// that measures, segments, and rasterizes text on Android. Standalone native executables without
-// an attached JVM leave this unset, in which case `TextLayout::isSupported()` reports false.
+// Registers the JVM and static graphics helper class
+// (`io.github.niiihuel.morphglass.AndroidPlatformGraphics`) that measures, segments, and rasterizes text on
+// Android. Standalone native executables without an attached JVM leave this unset, in which case
+// `TextLayout::isSupported()` reports false.
 void setJavaBridge(JavaVM *vm, jclass graphicsClass);
 
 } // namespace typeset::android

@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "UiUi/Events/InputEvents.h"
+#include "Morphglass/Events/InputEvents.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -15,7 +15,7 @@
 #include <variant>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 // The browser host's reading of the page's wheel and Safari gesture events as the window scene's scroll
 // and transform input. A page does not say which device scrolls, has no scroll phases and delivers the
@@ -42,7 +42,7 @@ namespace uiui::detail {
 // in place and changes by the event's delta) and the next ones change it; a sequence ends when no event
 // came for `pause` (`tick`), or when an event of another type or input arrives. The pause is longer than
 // the 0.13 s after which an ended pan drops its velocity: content that stood still for the pause is not
-// thrown when the end arrives. - Inertia. UiUi's scroll view ignores system momentum and decelerates by
+// thrown when the end arrives. - Inertia. Morphglass's scroll view ignores system momentum and decelerates by
 // itself from the drag's velocity. The system's inertia is a smooth exponential decay at the display's
 // tick cadence whose factor per 1/120 s lies between `inertiaStepFactorMinimum` (0.93) and
 // `inertiaStepFactorMaximum` (0.992), perturbed by whole-pixel remainder rounding and by browser
@@ -87,11 +87,11 @@ class WheelEventInterpreter {
     enum class DeltaMode { Pixel = 0, Line = 1, Page = 2 };
 
     struct Wheel {
-        ipr::Point location;
-        ipr::Point delta;
+        lightmorph::Point location;
+        lightmorph::Point delta;
         DeltaMode mode = DeltaMode::Pixel;
         // The legacy wheelDeltaX and wheelDeltaY, zero when the page does not report them.
-        ipr::Point wheelDelta;
+        lightmorph::Point wheelDelta;
         bool controlKey = false;
         uint32_t modifiers = 0;
         // The event's time (Event.timeStamp), in seconds.
@@ -106,7 +106,7 @@ class WheelEventInterpreter {
 
     struct Gesture {
         GesturePhase phase = GesturePhase::Start;
-        ipr::Point location;
+        lightmorph::Point location;
         // GestureEvent.scale and GestureEvent.rotation (degrees, clockwise positive).
         double scale = 1;
         double rotation = 0;
@@ -335,10 +335,10 @@ class WheelEventInterpreter {
 
     struct Sample {
         double timestamp = 0;
-        ipr::Point delta;
+        lightmorph::Point delta;
     };
 
-    static bool sameSign(ipr::Point delta, ipr::Point previous) {
+    static bool sameSign(lightmorph::Point delta, lightmorph::Point previous) {
         const auto same = [](double a, double b) { return a == 0 || b == 0 || (a > 0) == (b > 0); };
         return same(delta.x, previous.x) && same(delta.y, previous.y);
     }
@@ -355,8 +355,8 @@ class WheelEventInterpreter {
         }
         std::array<double, inertiaSteps> intervals{};
         std::array<double, inertiaSteps> magnitudes{};
-        ipr::Point direction{};
-        ipr::Point totalDelta{};
+        lightmorph::Point direction{};
+        lightmorph::Point totalDelta{};
         for (int index = 0; index < inertiaSteps; ++index) {
             const auto &previous = samples_[static_cast<size_t>(index)];
             const auto &sample = samples_[static_cast<size_t>(index + 1)];
@@ -561,7 +561,7 @@ class WheelEventInterpreter {
     ScrollFrame lastScroll_;
     // The inertia check: the continuous scroll's last speeds, and the swallowed inertia's fit and last delta.
     std::deque<Sample> samples_;
-    ipr::Point lastDelta_;
+    lightmorph::Point lastDelta_;
     InertiaFit inertia_;
     bool suppressing_ = false;
     // The Control wheel pinch.
@@ -575,4 +575,4 @@ class WheelEventInterpreter {
     double gestureRotation_ = 0;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

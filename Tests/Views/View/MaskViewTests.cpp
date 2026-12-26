@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -25,12 +25,12 @@ template <typename Function> void requireThrows(Function &&function, const char 
     throw std::runtime_error(message);
 }
 
-bool near(ipr::Point point, double x, double y) {
+bool near(lightmorph::Point point, double x, double y) {
     return std::abs(point.x - x) < 1e-9 && std::abs(point.y - y) < 1e-9;
 }
 
-std::shared_ptr<uiui::View> makeView(ipr::Rect frame) {
-    auto view = std::make_shared<uiui::View>();
+std::shared_ptr<morphglass::View> makeView(lightmorph::Rect frame) {
+    auto view = std::make_shared<morphglass::View>();
     view->setFrame(frame);
     return view;
 }
@@ -50,11 +50,11 @@ void installation() {
     require(view->layer()->sublayers().empty(), "the mask layer is not a sublayer");
     require(mask->isDescendantOfView(view), "the mask view descends from the masked view");
     require(
-        mask->traitOverrides().vibrancy == uiui::UserInterfaceVibrancy::None,
+        mask->traitOverrides().vibrancy == morphglass::UserInterfaceVibrancy::None,
         "a mask view does not draw vibrant"
     );
     require(
-        mask->traitOverrides().userInterfaceRenderingMode == uiui::UserInterfaceRenderingMode::Standard,
+        mask->traitOverrides().userInterfaceRenderingMode == morphglass::UserInterfaceRenderingMode::Standard,
         "a mask view does not render materials"
     );
     require(!mask->shouldAdaptToMaterials(), "a mask view does not adapt to materials");
@@ -88,9 +88,9 @@ void replacementAndRemoval() {
     require(!first->superview(), "the previous mask view leaves the masked view");
     require(!first->layer()->superlayer(), "the previous mask layer is detached");
     require(
-        first->traitOverrides().vibrancy == uiui::UserInterfaceVibrancy::Unspecified &&
+        first->traitOverrides().vibrancy == morphglass::UserInterfaceVibrancy::Unspecified &&
             first->traitOverrides().userInterfaceRenderingMode ==
-                uiui::UserInterfaceRenderingMode::Unspecified,
+                morphglass::UserInterfaceRenderingMode::Unspecified,
         "the previous mask view's overrides are removed"
     );
     require(first->shouldAdaptToMaterials(), "the previous mask view adapts to materials again");
@@ -146,14 +146,14 @@ void moving() {
 // the masked view.
 void ownership() {
     auto view = makeView({0, 0, 100, 100});
-    std::weak_ptr<uiui::View> weakMask;
+    std::weak_ptr<morphglass::View> weakMask;
     {
         const auto mask = makeView({0, 0, 50, 50});
         weakMask = mask;
         view->setMask(mask);
     }
     require(!weakMask.expired(), "the masked view retains its mask view");
-    std::weak_ptr<uiui::View> weakView = view;
+    std::weak_ptr<morphglass::View> weakView = view;
     view.reset();
     require(weakView.expired(), "the mask view does not retain the masked view");
     require(weakMask.expired(), "the masked view's destruction releases the mask view");
@@ -166,7 +166,7 @@ void ownership() {
     require(!held->superview(), "a mask view outlives the masked view without a superview");
     require(!held->layer()->superlayer(), "the mask layer is detached from the destroyed view's layer");
     require(
-        held->traitOverrides().vibrancy == uiui::UserInterfaceVibrancy::Unspecified,
+        held->traitOverrides().vibrancy == morphglass::UserInterfaceVibrancy::Unspecified,
         "the destroyed view removes the mask's overrides"
     );
 
@@ -244,7 +244,7 @@ void animations() {
 
 // It is laid out with the masked view, although it is not among the subviews.
 void layout() {
-    struct Mask final : uiui::View {
+    struct Mask final : morphglass::View {
         int layouts = 0;
 
         void layoutSubviews() override {
@@ -272,7 +272,7 @@ int main() {
         ownership();
         multiLayer();
         animations();
-        std::cout << "UiUi mask view tests passed\n";
+        std::cout << "Morphglass mask view tests passed\n";
         return 0;
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

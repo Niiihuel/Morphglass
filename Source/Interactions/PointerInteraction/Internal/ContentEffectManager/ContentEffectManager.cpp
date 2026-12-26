@@ -7,7 +7,7 @@
 #include "Source/Interactions/PointerInteraction/Internal/PointerContentEffect/PointerContentEffect.h"
 #include <algorithm>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 bool canTransitionInPlaceToEffectWithDescriptor(const PointerStyle &style, const PointerStyle &descriptor) {
     if (style.type() != PointerStyleType::Effect || !style.targetedPreview() ||
@@ -86,4 +86,4 @@ std::vector<std::shared_ptr<PointerContentEffect>> ContentEffectManager::effects
     return result;
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

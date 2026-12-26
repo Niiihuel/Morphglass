@@ -5,9 +5,9 @@
 
 #include "Platform/Apple/Presentation/DrawableProvider.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 DrawableProvider::DrawableProvider()
-    : queue_(dispatch_queue_create("me.ktiays.UiUi.drawable", DISPATCH_QUEUE_SERIAL)) {}
+    : queue_(dispatch_queue_create("io.github.niiihuel.Morphglass.drawable", DISPATCH_QUEUE_SERIAL)) {}
 
 void DrawableProvider::request(std::function<id<CAMetalDrawable>()> acquire, std::function<void()> ready) {
     if (pending_ || drawable_) {
@@ -52,4 +52,4 @@ void DrawableProvider::cancel() {
     pending_ = false;
     drawable_ = nil;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

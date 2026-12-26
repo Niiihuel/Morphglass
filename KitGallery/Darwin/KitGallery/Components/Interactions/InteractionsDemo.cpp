@@ -4,16 +4,16 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Interactions/InteractionsDemo.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Interactions/EditMenuInteraction/EditMenuInteraction.h"
-#include "UiUi/Interactions/ToolTipInteraction/ToolTipInteraction.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Interactions/EditMenuInteraction/EditMenuInteraction.h"
+#include "Morphglass/Interactions/ToolTipInteraction/ToolTipInteraction.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/Label/Label.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 class InteractionsDemo final : public ViewController, public EditMenuInteractionDelegate {

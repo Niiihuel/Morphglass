@@ -6,13 +6,13 @@
 #include "Source/Controllers/NavigationController/Internal/NavigationPopGestureRecognizer.h"
 #include "Source/Interactions/PassthroughScrollInteraction/PassthroughScrollGestureRecognizer.h"
 
-namespace uiui {
+namespace morphglass {
 void NavigationPopGestureRecognizer::pointerEvent(const PointerEvent &event) {
     timestamp_ = event.timestamp;
     ScreenEdgePanGestureRecognizer::pointerEvent(event);
 }
 
-bool NavigationPopGestureRecognizer::shouldTryToBegin(ipr::Point movement) {
+bool NavigationPopGestureRecognizer::shouldTryToBegin(lightmorph::Point movement) {
     setHysteresis(15);
     return ScreenEdgePanGestureRecognizer::shouldTryToBegin(movement);
 }
@@ -27,4 +27,4 @@ bool NavigationPopGestureRecognizer::shouldRequireFailureOf(
 ) {
     return dynamic_cast<const detail::PassthroughScrollGestureRecognizer *>(&other) != nullptr;
 }
-} // namespace uiui
+} // namespace morphglass

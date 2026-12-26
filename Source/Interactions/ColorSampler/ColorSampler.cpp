@@ -3,24 +3,24 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Interactions/ColorSampler/ColorSampler.h"
+#include "Morphglass/Interactions/ColorSampler/ColorSampler.h"
 #include "Scene/BackdropLayer.h"
-#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/KeyCommand/KeyCommand.h"
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
-#include "UiUi/Interactions/PointerInteraction/PointerInteraction.h"
-#include "UiUi/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/KeyCommand/KeyCommand.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerInteraction.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // Measured from NSColorSampler in macOS 27.
 constexpr double discDiameter = 120;
@@ -40,7 +40,7 @@ constexpr double closedScale = 0.5;
 // The color of the last place arrives a few frames after it.
 constexpr double measuringDelay = 0.1;
 
-ipr::Rect centered(double side) {
+lightmorph::Rect centered(double side) {
     return {(discDiameter - side) / 2, (discDiameter - side) / 2, side, side};
 }
 
@@ -63,22 +63,22 @@ std::shared_ptr<ShapeView> edge(double side, double width, Shape shape = Shape::
 // The disc has the color, around the ring, and the ring has the pixels.
 class LoupeView final : public View {
     public:
-    std::function<void(ipr::Color)> measured;
+    std::function<void(lightmorph::Color)> measured;
 
     LoupeView() {
         layer()->setName("ColorLoupe");
         pixels_->setCornerRadius(pixelsDiameter / 2);
         pixels_->setClipToBounds(true);
-        pixels_->setMagnificationFilter(ipr::ContentFilter::Nearest);
+        pixels_->setMagnificationFilter(lightmorph::ContentFilter::Nearest);
         pixels_->setTracksLuma(true);
         pixels_->setLumaUpdateRate(0);
-        pixels_->setColorMeasuredHandler([this](ipr::Color color) {
+        pixels_->setColorMeasuredHandler([this](lightmorph::Color color) {
             disc_->setStroke(Color(color));
             if (measured) {
                 measured(color);
             }
         });
-        shadow_->layer()->setShadowColor(ipr::Color{0, 0, 0, 1});
+        shadow_->layer()->setShadowColor(lightmorph::Color{0, 0, 0, 1});
         shadow_->layer()->setShadowOpacity(shadowOpacity);
         shadow_->layer()->setShadowRadius(shadowRadius);
         shadow_->layer()->setShadowOffset({0, 0});
@@ -109,8 +109,9 @@ class LoupeView final : public View {
         for (double place = cellSide / 2; place < pixelsDiameter / 2; place += cellSide) {
             for (const double offset : {-place, place}) {
                 const double start = pixelsDiameter / 2 + offset - 0.5;
-                for (const ipr::Rect &frame :
-                     {ipr::Rect{start, 0, 1, pixelsDiameter}, ipr::Rect{0, start, pixelsDiameter, 1}}) {
+                for (const lightmorph::Rect &frame :
+                     {lightmorph::Rect{start, 0, 1, pixelsDiameter},
+                      lightmorph::Rect{0, start, pixelsDiameter, 1}}) {
                     const auto line = std::make_shared<View>();
                     grid_->addSubview(line);
                     line->setFrame(frame);
@@ -131,7 +132,7 @@ class LoupeView final : public View {
     }
 
     private:
-    std::shared_ptr<ipr::BackdropLayer> pixels_ = std::make_shared<ipr::BackdropLayer>();
+    std::shared_ptr<lightmorph::BackdropLayer> pixels_ = std::make_shared<lightmorph::BackdropLayer>();
     std::shared_ptr<View> shadow_ = disc(discDiameter);
     std::shared_ptr<ShapeView> disc_ = edge(discDiameter, (discDiameter - pixelsDiameter) / 2);
     std::shared_ptr<View> grid_ = disc(pixelsDiameter);
@@ -158,7 +159,7 @@ class SamplerView final : public View {
         setFrame(window->bounds());
         loupe_ = std::make_shared<LoupeView>();
         loupe_->install();
-        loupe_->measured = [this](ipr::Color color) { color_ = color; };
+        loupe_->measured = [this](lightmorph::Color color) { color_ = color; };
         addSubview(loupe_);
         moveTo({bounds().size.width / 2, bounds().size.height / 2});
 
@@ -191,7 +192,7 @@ class SamplerView final : public View {
     }
 
     // Everything is its own while it is there.
-    bool pointInside(ipr::Point) const override {
+    bool pointInside(lightmorph::Point) const override {
         return true;
     }
 
@@ -260,7 +261,7 @@ class SamplerView final : public View {
         }
     }
 
-    void moveTo(ipr::Point point) {
+    void moveTo(lightmorph::Point point) {
         const double scale = std::max(1.0, traitCollection().displayScale);
         const auto size = window()->bounds().size;
         point_ = {
@@ -275,7 +276,9 @@ class SamplerView final : public View {
 
     void setOpen(bool open) {
         loupe_->setAlpha(open ? 1 : 0);
-        loupe_->setTransform(open ? ipr::Transform3D{} : ipr::Transform3D::scale(closedScale, closedScale));
+        loupe_->setTransform(
+            open ? lightmorph::Transform3D{} : lightmorph::Transform3D::scale(closedScale, closedScale)
+        );
     }
 
     void finish(std::optional<Color> color) {
@@ -311,8 +314,8 @@ class SamplerView final : public View {
     std::shared_ptr<HiddenPointer> hiddenPointer_ = std::make_shared<HiddenPointer>();
     std::shared_ptr<Timer> timer_;
     std::weak_ptr<Touch> touch_;
-    std::optional<ipr::Color> color_;
-    ipr::Point point_;
+    std::optional<lightmorph::Color> color_;
+    lightmorph::Point point_;
     bool drewPointer_ = false;
     bool isFinishing_ = false;
 };
@@ -324,4 +327,4 @@ void ColorSampler::show(const std::shared_ptr<Window> &window, Handler handler) 
     }
     std::make_shared<SamplerView>(std::move(handler))->install(window);
 }
-} // namespace uiui
+} // namespace morphglass

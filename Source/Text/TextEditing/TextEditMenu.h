@@ -5,18 +5,18 @@
 
 #pragma once
 
-#include "UiUi/Application/Pasteboard.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Interactions/DropInteraction/DropInteraction.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/ContextMenuInteraction/ContextMenuInteraction.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Text/TextInput/TextInput.h"
+#include "Morphglass/Application/Pasteboard.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Interactions/DropInteraction/DropInteraction.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/ContextMenuInteraction/ContextMenuInteraction.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Text/TextInput/TextInput.h"
 #include <limits>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 #if defined(__APPLE__)
 inline constexpr uint32_t shortcutModifiers = Command;
 inline constexpr uint32_t wordModifiers = Option;
@@ -50,7 +50,7 @@ class TextEditMenu final : public ContextMenuInteractionDelegate, public DropInt
     explicit TextEditMenu(const std::shared_ptr<Input> &field) : field_(field) {}
 
     std::shared_ptr<ContextMenuConfiguration>
-    configurationForMenuAtLocation(ContextMenuInteraction &, ipr::Point location) override {
+    configurationForMenuAtLocation(ContextMenuInteraction &, lightmorph::Point location) override {
         const auto field = field_.lock();
         if (!field || !field->canBecomeFirstResponder()) {
             return nullptr;
@@ -70,7 +70,7 @@ class TextEditMenu final : public ContextMenuInteractionDelegate, public DropInt
                 return std::shared_ptr<Menu>();
             }
             const auto item = [&](std::string title, std::string_view symbol, std::string action) {
-                auto element = uiui::Action::create(
+                auto element = morphglass::Action::create(
                     std::move(title),
                     symbol.empty() ? nullptr : Image::systemNamed(symbol),
                     {},
@@ -229,4 +229,4 @@ inline void resetCaretBlink(
         window->eventDispatcher()->addTimer(timer);
     }
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

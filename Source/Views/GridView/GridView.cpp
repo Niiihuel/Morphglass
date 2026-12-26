@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/GridView/GridView.h"
+#include "Morphglass/Views/GridView/GridView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double unlimited = 1e9;
 
@@ -181,7 +181,7 @@ double GridView::rowHeight(const Row &row, const std::vector<double> &widths) co
     return height;
 }
 
-ipr::Size GridView::sizeThatFits(ipr::Size size) const {
+lightmorph::Size GridView::sizeThatFits(lightmorph::Size size) const {
     const auto widths = columnWidths(size.width > 0 ? size.width : unlimited);
     double height = rows_.empty() ? 0 : -verticalSpacing_;
     for (const auto &row : rows_) {
@@ -227,4 +227,4 @@ void GridView::layoutSubviews() {
 void GridView::subviewIntrinsicContentSizeDidChange(View &) {
     changed();
 }
-} // namespace uiui
+} // namespace morphglass

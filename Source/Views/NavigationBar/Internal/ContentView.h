@@ -5,22 +5,22 @@
 
 #pragma once
 
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Views/NavigationBar/NavigationBar.h"
-#include "UiUi/Views/Button/Button.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Views/NavigationBar/NavigationBar.h"
+#include "Morphglass/Views/Button/Button.h"
 #include <set>
 #include "Source/Views/NavigationBar/Internal/GlassItemID.h"
 #include "Scene/BlurFilter.h"
 #include <optional>
 
-namespace uiui {
+namespace morphglass {
 class NavigationBarContentView : public View {
     public:
     NavigationBarContentView(
         std::weak_ptr<NavigationBar> bar, std::vector<std::shared_ptr<NavigationItem>> items
     );
 
-    const std::map<unsigned, ipr::Rect> &platterFrames() const {
+    const std::map<unsigned, lightmorph::Rect> &platterFrames() const {
         return platterFrames_;
     }
 
@@ -36,9 +36,9 @@ class NavigationBarContentView : public View {
         detail::navigationBar::GlassItemID id;
         detail::navigationBar::GlassUnionID unionID;
         unsigned section = 0;
-        ipr::Rect box;
+        lightmorph::Rect box;
         // The item's platter frame as laid out (the box keeps its offset from it).
-        ipr::Rect sectionFrame;
+        lightmorph::Rect sectionFrame;
         std::shared_ptr<View> view;
         // An item the navigation item no longer has: its view stays while its element disappears.
         bool retired = false;
@@ -51,7 +51,7 @@ class NavigationBarContentView : public View {
     // How an item presents while its element animates: the box at the element's presented origin, and the
     // item's match appearance: opacity, a scale about the item's centre and a Gaussian blur.
     struct ItemPresentation {
-        ipr::Point boxOrigin;
+        lightmorph::Point boxOrigin;
         double opacity = 1;
         double scale = 1;
         double blurRadius = 0;
@@ -95,7 +95,7 @@ class NavigationBarContentView : public View {
         return platterContents_;
     }
 
-    std::shared_ptr<View> hitTest(ipr::Point point) override;
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override;
 
     std::shared_ptr<View> titleTransitionView();
 
@@ -142,7 +142,7 @@ class NavigationBarContentView : public View {
     // The show spring the last hide stored (damping ratio, response); Spring(duration: 0.45) at rest.
     std::pair<double, double> inlineTitleShowSpring_{1, 0.45};
     double inlineTitleTimestamp_ = -1;
-    std::shared_ptr<ipr::BlurFilter> inlineTitleBlur_;
+    std::shared_ptr<lightmorph::BlurFilter> inlineTitleBlur_;
     bool titleTransitionActive_ = false;
     bool titleTransitionPush_ = true;
     bool titleTransitionIncoming_ = true;
@@ -154,7 +154,7 @@ class NavigationBarContentView : public View {
         std::shared_ptr<View>,
         std::owner_less<std::shared_ptr<BarButtonItem>>>
         itemViews_;
-    std::map<unsigned, ipr::Rect> platterFrames_;
+    std::map<unsigned, lightmorph::Rect> platterFrames_;
     std::map<unsigned, Color> platterTints_;
     std::map<unsigned, std::set<View *>> platterContents_;
     std::map<unsigned, std::shared_ptr<View>> buttonGroups_;
@@ -200,7 +200,11 @@ class NavigationBarContentView : public View {
     };
 
     void updateHostedView(
-        HostedWrapper &wrapper, bool hosted, const std::shared_ptr<View> &view, ipr::Rect frame, bool animated
+        HostedWrapper &wrapper,
+        bool hosted,
+        const std::shared_ptr<View> &view,
+        lightmorph::Rect frame,
+        bool animated
     );
 
     // Advances a wrapper's running springs: whether they still run, or nothing when none ran.
@@ -243,4 +247,4 @@ class NavigationBarContentView : public View {
     std::shared_ptr<View> customTitle_;
     std::shared_ptr<View> displayedTitle_;
 };
-} // namespace uiui
+} // namespace morphglass

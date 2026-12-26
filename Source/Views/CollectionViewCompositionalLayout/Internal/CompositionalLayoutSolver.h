@@ -6,8 +6,8 @@
 #pragma once
 
 #include "Source/Views/CollectionViewCompositionalLayout/Internal/ItemSolver.h"
-#include "UiUi/Views/CollectionView/CollectionViewLayout.h"
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionLayoutSection.h"
+#include "Morphglass/Views/CollectionView/CollectionViewLayout.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionLayoutSection.h"
 #include <map>
 #include <memory>
 #include <optional>
@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace uiui::detail::compositionalLayout {
+namespace morphglass::detail::compositionalLayout {
 
 struct ContentInsetsEnvironment {
     ContentInsetsReference reference = ContentInsetsReference::SafeArea;
@@ -34,7 +34,7 @@ struct SolvedElement {
     CollectionElementCategory category = CollectionElementCategory::Cell;
     std::string elementKind;
     IndexPath indexPath;
-    ipr::Rect frame;
+    lightmorph::Rect frame;
     long zIndex = 0;
     bool estimatedWidth = false;
     bool estimatedHeight = false;
@@ -47,7 +47,7 @@ itemDecorationElement(const SolvedElement &item, const CollectionLayoutItemDecor
 
 // One boundary supplementary item solved against its host.
 struct AuxiliaryFrame {
-    ipr::Rect frame;
+    lightmorph::Rect frame;
     std::string elementKind;
     size_t index = 0;
     long zIndex = 0;
@@ -59,12 +59,13 @@ struct AuxiliaryFrame {
 
 class AuxiliaryItemSolver {
     public:
-    using PreferredSize = std::function<std::optional<ipr::Size>(const std::string &kind, size_t index)>;
+    using PreferredSize =
+        std::function<std::optional<lightmorph::Size>(const std::string &kind, size_t index)>;
 
     void solve(
         const std::vector<std::shared_ptr<CollectionLayoutBoundarySupplementaryItem>> &items,
         const CollectionLayoutContainer &hostContainer,
-        ipr::Size hostContentSize,
+        lightmorph::Size hostContentSize,
         Axis layoutAxis,
         double displayScale,
         const PreferredSize &preferredSize
@@ -76,11 +77,11 @@ class AuxiliaryItemSolver {
     }
 
     // Where the host's own content starts within the extended rect.
-    ipr::Point hostContentOffset() const {
+    lightmorph::Point hostContentOffset() const {
         return hostContentOffset_;
     }
 
-    ipr::Size contentSize() const {
+    lightmorph::Size contentSize() const {
         return contentSize_;
     }
 
@@ -88,13 +89,13 @@ class AuxiliaryItemSolver {
 
     private:
     std::vector<AuxiliaryFrame> frames_;
-    ipr::Point hostContentOffset_;
-    ipr::Size contentSize_;
+    lightmorph::Point hostContentOffset_;
+    lightmorph::Size contentSize_;
 };
 
 // A pinned element's frame and z-index for the current visible rect.
 struct PinnedFrame {
-    ipr::Rect frame;
+    lightmorph::Rect frame;
     long zIndex = 0;
     // How much of it the end of its section has pushed out of the visible part, from 0 to all of it, 1.
     double pushed = 0;
@@ -103,7 +104,7 @@ struct PinnedFrame {
 // Keeps pinned frames inside the visible part of their pinning rect and stacks pinned frames that would
 // overlap.
 std::vector<PinnedFrame> pinnedNonOverlappingFrames(
-    const std::vector<AuxiliaryFrame> &frames, ipr::Rect sectionRect, ipr::Rect visibleRect
+    const std::vector<AuxiliaryFrame> &frames, lightmorph::Rect sectionRect, lightmorph::Rect visibleRect
 );
 
 // Returns the elevated zIndex assigned to a pinned boundary supplementary item.
@@ -119,9 +120,9 @@ struct SectionSolveInput {
     size_t itemCount = 0;
     double displayScale = 1;
     TraitCollection traits;
-    std::function<std::optional<ipr::Size>(size_t item)> preferredItemSize;
+    std::function<std::optional<lightmorph::Size>(size_t item)> preferredItemSize;
     AuxiliaryItemSolver::PreferredSize preferredSupplementarySize;
-    ipr::Size largestPreferredItemSize;
+    lightmorph::Size largestPreferredItemSize;
 };
 
 // The solution of one section: the root group solved once and repeated arithmetically, or, when the
@@ -155,11 +156,11 @@ class SectionSolution {
     }
 
     // The groups' content, without the section's insets.
-    ipr::Rect primaryContentFrame() const {
+    lightmorph::Rect primaryContentFrame() const {
         return {primaryOrigin_.x, primaryOrigin_.y, primarySize_.width, primarySize_.height};
     }
 
-    ipr::Size contentSizeIncludingAuxiliaries() const {
+    lightmorph::Size contentSizeIncludingAuxiliaries() const {
         return contentSizeIncludingAuxiliaries_;
     }
 
@@ -183,13 +184,13 @@ class SectionSolution {
     // Items and item supplementaries with a local frame intersecting `rect`, placed at `origin` in
     // content coordinates.
     void queryItemElements(
-        ipr::Rect rect, size_t section, ipr::Point origin, std::vector<SolvedElement> &result
+        lightmorph::Rect rect, size_t section, lightmorph::Point origin, std::vector<SolvedElement> &result
     ) const;
 
-    std::optional<SolvedElement> item(size_t item, size_t section, ipr::Point origin) const;
+    std::optional<SolvedElement> item(size_t item, size_t section, lightmorph::Point origin) const;
 
     std::optional<SolvedElement>
-    itemSupplementary(const std::string &kind, size_t index, size_t section, ipr::Point origin) const;
+    itemSupplementary(const std::string &kind, size_t index, size_t section, lightmorph::Point origin) const;
 
     std::string error() const {
         return error_;
@@ -218,17 +219,21 @@ class SectionSolution {
 
     void appendGroupElements(
         const GroupInstance &group,
-        ipr::Rect rect,
+        lightmorph::Rect rect,
         size_t section,
-        ipr::Point origin,
+        lightmorph::Point origin,
         std::vector<SolvedElement> &result
     ) const;
 
     SolvedElement makeElement(
-        const FrameResult &frame, const GroupInstance &group, size_t index, size_t section, ipr::Point origin
+        const FrameResult &frame,
+        const GroupInstance &group,
+        size_t index,
+        size_t section,
+        lightmorph::Point origin
     ) const;
 
-    ipr::Point groupOrigin(const GroupInstance &group) const;
+    lightmorph::Point groupOrigin(const GroupInstance &group) const;
 
     std::shared_ptr<CollectionLayoutSection> section_;
     size_t itemCount_ = 0;
@@ -258,16 +263,16 @@ class SectionSolution {
 
     std::vector<EstimatedGroup> estimatedGroups_;
     std::vector<std::string> itemSupplementaryKinds_;
-    ipr::Point primaryOrigin_;
-    ipr::Size primarySize_;
-    ipr::Size contentSizeIncludingAuxiliaries_;
+    lightmorph::Point primaryOrigin_;
+    lightmorph::Size primarySize_;
+    lightmorph::Size contentSizeIncludingAuxiliaries_;
     AuxiliaryItemSolver auxiliary_;
     std::string error_;
 };
 
 // Everything the layout is solved with.
 struct LayoutSolveInput {
-    ipr::Size containerSize;
+    lightmorph::Size containerSize;
     ContentInsetsEnvironment insetsEnvironment;
     TraitCollection traits;
     Axis layoutAxis = Axis::Vertical;
@@ -276,8 +281,8 @@ struct LayoutSolveInput {
     std::vector<std::shared_ptr<CollectionLayoutBoundarySupplementaryItem>> globalSupplementaryItems;
     std::vector<std::shared_ptr<CollectionLayoutSection>> sections;
     std::vector<size_t> itemCounts;
-    std::function<std::optional<ipr::Size>(const IndexPath &)> preferredItemSize;
-    std::function<std::optional<ipr::Size>(const std::string &, const IndexPath &)>
+    std::function<std::optional<lightmorph::Size>(const IndexPath &)> preferredItemSize;
+    std::function<std::optional<lightmorph::Size>(const std::string &, const IndexPath &)>
         preferredSupplementarySize;
 };
 
@@ -297,7 +302,7 @@ class CompositionalLayoutSolver {
         return input_;
     }
 
-    ipr::Size contentSize() const {
+    lightmorph::Size contentSize() const {
         return contentSize_;
     }
 
@@ -311,7 +316,7 @@ class CompositionalLayoutSolver {
 
     // Elements intersecting `rect`. Orthogonal sections are queried at their scroll offsets.
     std::vector<SolvedElement>
-    queryElements(ipr::Rect rect, const std::map<size_t, ipr::Point> &orthogonalOffsets) const;
+    queryElements(lightmorph::Rect rect, const std::map<size_t, lightmorph::Point> &orthogonalOffsets) const;
 
     std::optional<SolvedElement> item(const IndexPath &indexPath) const;
 
@@ -325,29 +330,30 @@ class CompositionalLayoutSolver {
 
     // Moves pinned boundary items for the visible rect and returns the index paths whose frames changed,
     // by kind.
-    std::map<std::string, std::vector<IndexPath>> updatePinnedItems(ipr::Rect visibleRect);
+    std::map<std::string, std::vector<IndexPath>> updatePinnedItems(lightmorph::Rect visibleRect);
 
     // MARK: Orthogonal sections
 
     bool hasOrthogonalSections() const;
 
     // The section's descriptor frames: orthogonalScrollViewLayoutFrame and contentFrame.
-    ipr::Rect orthogonalScrollViewFrame(size_t section) const;
+    lightmorph::Rect orthogonalScrollViewFrame(size_t section) const;
 
-    ipr::Rect orthogonalContentFrame(size_t section) const;
+    lightmorph::Rect orthogonalContentFrame(size_t section) const;
 
     // The proposed scroll offset (relative to the resting position) snapped for the section's behavior and
     // clamped to the content.
-    ipr::Point validatedOrthogonalOffset(size_t section, ipr::Point proposed, ipr::Point current) const;
+    lightmorph::Point
+    validatedOrthogonalOffset(size_t section, lightmorph::Point proposed, lightmorph::Point current) const;
 
     // The extra inset on both scroll-axis edges that centers groups (groupPagingCentered).
     double centeringInset(size_t section) const;
 
     // The section's frame in content coordinates, including insets and boundary items.
-    ipr::Rect sectionFrame(size_t section) const;
+    lightmorph::Rect sectionFrame(size_t section) const;
 
     // The background decoration frame of the section (the descriptor's layoutFrame).
-    ipr::Rect sectionLayoutFrame(size_t section) const;
+    lightmorph::Rect sectionLayoutFrame(size_t section) const;
 
     Axis containerSizeDependentAxes() const {
         return containerSizeDependentAxes_;
@@ -357,8 +363,8 @@ class CompositionalLayoutSolver {
     struct SectionEntry {
         SectionSolution solution;
         // The origin of the section's local coordinates in content coordinates.
-        ipr::Point origin;
-        ipr::Size size;
+        lightmorph::Point origin;
+        lightmorph::Size size;
         CollectionLayoutContainer container;
         // Where the supplementary container's local coordinates start relative to the section's.
         double supplementaryShift = 0;
@@ -366,21 +372,23 @@ class CompositionalLayoutSolver {
 
     void solveSections(const ResizedItems *resized);
 
-    SolvedElement boundaryElement(const AuxiliaryFrame &frame, size_t section, ipr::Point origin) const;
+    SolvedElement
+    boundaryElement(const AuxiliaryFrame &frame, size_t section, lightmorph::Point origin) const;
 
     // Sections whose extent along the scroll axis intersects [minimum, maximum].
     std::pair<size_t, size_t> sectionRange(double minimum, double maximum) const;
 
-    void appendSectionElements(size_t section, ipr::Rect rect, std::vector<SolvedElement> &result) const;
+    void
+    appendSectionElements(size_t section, lightmorph::Rect rect, std::vector<SolvedElement> &result) const;
 
     LayoutSolveInput input_;
     std::vector<SectionEntry> sections_;
     AuxiliaryItemSolver globalAuxiliary_;
-    ipr::Point globalOffset_;
-    ipr::Size contentSize_;
+    lightmorph::Point globalOffset_;
+    lightmorph::Size contentSize_;
     Axis containerSizeDependentAxes_ = Axis::Neither;
     // Pinned frames for the last visible rect, by section (NotFound for global items) and frame index.
     std::map<std::pair<size_t, size_t>, PinnedFrame> pinnedFrames_;
 };
 
-} // namespace uiui::detail::compositionalLayout
+} // namespace morphglass::detail::compositionalLayout

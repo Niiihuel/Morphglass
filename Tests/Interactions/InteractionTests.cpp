@@ -5,18 +5,18 @@
 
 #include "Tests/Support/ComponentScene.h"
 #include "Tests/Support/ScrollInput.h"
-#include "UiUi/Interactions/EditMenuInteraction/EditMenuInteraction.h"
-#include "UiUi/Interactions/ToolTipInteraction/ToolTipInteraction.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Interactions/EditMenuInteraction/EditMenuInteraction.h"
+#include "Morphglass/Interactions/ToolTipInteraction/ToolTipInteraction.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 std::shared_ptr<View> named(const std::shared_ptr<View> &parent, const std::string &name) {
     for (const auto &child : parent->subviews()) {
@@ -150,7 +150,7 @@ void tellsWhatAViewDoes() {
     const auto interaction = std::make_shared<ToolTipInteraction>("Sends the message");
     view->addInteraction(interaction);
     f.advance();
-    const auto hover = [&](ipr::Point point) {
+    const auto hover = [&](lightmorph::Point point) {
         HoverFrame frame;
         frame.location = point;
         frame.timestamp = f.time;

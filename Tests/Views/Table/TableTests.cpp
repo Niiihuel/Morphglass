@@ -4,15 +4,15 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/InspectorController/InspectorController.h"
-#include "UiUi/Views/Table/Table.h"
-#include "UiUi/Views/TableView/TableView.h"
+#include "Morphglass/Controllers/InspectorController/InspectorController.h"
+#include "Morphglass/Views/Table/Table.h"
+#include "Morphglass/Views/TableView/TableView.h"
 #include <algorithm>
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 void sortsRows() {
     ComponentScene f({900, 700});
@@ -81,7 +81,7 @@ void resizesColumns() {
     const auto width = [&](size_t column) { return table->columnFrames()[column].size.width; };
     const auto edge = [&](size_t column) {
         const auto frame = table->columnFrames()[column];
-        return ipr::Point{frame.origin.x + frame.size.width + 6, 16};
+        return lightmorph::Point{frame.origin.x + frame.size.width + 6, 16};
     };
     const double first = width(0);
     const double third = width(2);

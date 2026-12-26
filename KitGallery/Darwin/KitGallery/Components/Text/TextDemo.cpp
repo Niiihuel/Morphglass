@@ -4,15 +4,15 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Text/TextDemo.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/SearchBar/SearchBar.h"
-#include "UiUi/Views/TextView/TextView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Views/TextView/TextView.h"
 #include <algorithm>
 #include <array>
 #include <cctype>
 
 namespace {
-using namespace uiui;
+using namespace morphglass;
 
 TextAttributes attributes(Font font, Color color) {
     TextAttributes result;

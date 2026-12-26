@@ -6,9 +6,9 @@
 #include "Source/Controllers/NavigationController/Internal/ParallaxDimmingView.h"
 #include <algorithm>
 
-namespace uiui {
+namespace morphglass {
 std::shared_ptr<ParallaxDimmingView>
-ParallaxDimmingView::make(ipr::Rect frame, std::optional<Color> overrideDimmingColor) {
+ParallaxDimmingView::make(lightmorph::Rect frame, std::optional<Color> overrideDimmingColor) {
     auto view = std::make_shared<ParallaxDimmingView>(overrideDimmingColor.value_or(Color{0, 0, 0, 0.1f}));
     view->layer()->setName("ParallaxDimmingView");
     view->setFrame(frame);
@@ -25,4 +25,4 @@ void ParallaxDimmingView::setBackgroundDimmingAmount(double amount) {
     // The progress spring can overshoot; clamp dimming opacity to [0, 1].
     setAlpha(std::clamp(amount, 0.0, 1.0));
 }
-} // namespace uiui
+} // namespace morphglass

@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Controllers/Presentation/PresentationController.h"
-#include "UiUi/Events/UndoManager/UndoManager.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Text/TextInput/TextInput.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Controllers/Presentation/PresentationController.h"
+#include "Morphglass/Events/UndoManager/UndoManager.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Text/TextInput/TextInput.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include <algorithm>
 #include <cmath>
@@ -19,7 +19,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 Window::Window() {
     View::setHidden(true);
     setClipsToBounds(true);
@@ -120,17 +120,17 @@ bool isInVisibleHierarchy(const View &view, const Window &window) {
 }
 
 // The view's untransformed frame in window coordinates.
-ipr::Rect frameInWindow(const View &view, const std::shared_ptr<Window> &window) {
+lightmorph::Rect frameInWindow(const View &view, const std::shared_ptr<Window> &window) {
     const auto size = view.bounds().size;
     const auto center = view.center();
-    const ipr::Point origin{center.x - size.width / 2, center.y - size.height / 2};
+    const lightmorph::Point origin{center.x - size.width / 2, center.y - size.height / 2};
     const auto parent = view.superview();
     const auto point = parent ? parent->convertPointToView(origin, window).value_or(origin) : origin;
     return {point.x, point.y, size.width, size.height};
 }
 } // namespace
 
-bool Window::scrollToTopViewsUnderScreenPointIfNecessary(ipr::Point location) {
+bool Window::scrollToTopViewsUnderScreenPointIfNecessary(lightmorph::Point location) {
     std::vector<std::shared_ptr<View>> registered;
     for (const auto &weak : scrollToTopViews_) {
         if (auto view = weak.lock()) {
@@ -421,4 +421,4 @@ void Window::layoutSubviews() {
         }
     }
 }
-} // namespace uiui
+} // namespace morphglass

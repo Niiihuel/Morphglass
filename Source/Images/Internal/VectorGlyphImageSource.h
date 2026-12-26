@@ -8,8 +8,8 @@
 #include "Scene/Color.h"
 #include "Scene/ImageContent.h"
 
-namespace uiui::detail {
-class VectorGlyphImageSource final : public ipr::ImageSource {
+namespace morphglass::detail {
+class VectorGlyphImageSource final : public lightmorph::ImageSource {
     public:
     struct PixelInsets {
         double top = 0;
@@ -19,21 +19,25 @@ class VectorGlyphImageSource final : public ipr::ImageSource {
     };
 
     // Null when the resulting image is empty or larger than 16 million pixels.
-    static std::shared_ptr<const VectorGlyphImageSource>
-    create(std::shared_ptr<const VectorGlyph> glyph, double pointSize, double displayScale, ipr::Color color);
+    static std::shared_ptr<const VectorGlyphImageSource> create(
+        std::shared_ptr<const VectorGlyph> glyph,
+        double pointSize,
+        double displayScale,
+        lightmorph::Color color
+    );
 
     std::shared_ptr<const VectorGlyphImageSource> contentRendition() const;
     // The content drawn over `width` x `height` pixels, scaling the unrounded reference alignment rect
     // onto the target on each axis. Returns null for an empty or oversized target.
     std::shared_ptr<const VectorGlyphImageSource> renditionWithPixelSize(size_t width, size_t height) const;
     // The content (the rounded alignment rect) in pixels.
-    ipr::Size contentPixelSize() const;
+    lightmorph::Size contentPixelSize() const;
     // The margins around the content in pixels.
     PixelInsets contentInsets() const;
 
-    ipr::Size pixelSize() const override;
+    lightmorph::Size pixelSize() const override;
     bool rasterize(
-        size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+        size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
     ) const override;
     // In pixels from the bottom edge.
     double baselinePixels() const;
@@ -44,7 +48,7 @@ class VectorGlyphImageSource final : public ipr::ImageSource {
     std::shared_ptr<const VectorGlyph> glyph_;
     double scaleX_ = 1;
     double scaleY_ = 1;
-    ipr::Color color_;
+    lightmorph::Color color_;
     size_t width_ = 0;
     size_t height_ = 0;
     double contentWidth_ = 0;
@@ -53,4 +57,4 @@ class VectorGlyphImageSource final : public ipr::ImageSource {
     double originY_ = 0;
     double baseline_ = 0;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -3,19 +3,19 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include <cmath>
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 
-namespace uiui {
+namespace morphglass {
 
 namespace {
 
-ipr::Point centroid(const std::map<uint64_t, ipr::Point> &points) {
-    ipr::Point result;
+lightmorph::Point centroid(const std::map<uint64_t, lightmorph::Point> &points) {
+    lightmorph::Point result;
     for (const auto &[identifier, point] : points) {
         result.x += point.x;
         result.y += point.y;
@@ -53,14 +53,16 @@ void PanGestureRecognizer::setMaximumNumberOfTouches(unsigned count) {
     maximumTouches_ = count;
 }
 
-void PanGestureRecognizer::setTranslation(ipr::Point translation) {
+void PanGestureRecognizer::setTranslation(lightmorph::Point translation) {
     if (!std::isfinite(translation.x) || !std::isfinite(translation.y)) {
         throw std::invalid_argument("Translation must be finite");
     }
     translation_ = translation;
 }
 
-bool PanGestureRecognizer::setTranslation(ipr::Point translation, const std::shared_ptr<View> &source) {
+bool PanGestureRecognizer::setTranslation(
+    lightmorph::Point translation, const std::shared_ptr<View> &source
+) {
     if (!source) {
         setTranslation(translation);
         return true;
@@ -104,7 +106,7 @@ double PanGestureRecognizer::movementThreshold() const {
     return hysteresis;
 }
 
-bool PanGestureRecognizer::shouldTryToBegin(ipr::Point movement) {
+bool PanGestureRecognizer::shouldTryToBegin(lightmorph::Point movement) {
     const double threshold = movementThreshold();
     if (shouldTryToBeginEventType_ == EventType::Touches && points_.size() < minimumTouches_) {
         return false;
@@ -112,7 +114,7 @@ bool PanGestureRecognizer::shouldTryToBegin(ipr::Point movement) {
     return std::abs(movement.x) >= threshold || std::abs(movement.y) >= threshold;
 }
 
-ipr::Point PanGestureRecognizer::adjustedMovement(ipr::Point movement, double) {
+lightmorph::Point PanGestureRecognizer::adjustedMovement(lightmorph::Point movement, double) {
     return movement;
 }
 
@@ -126,8 +128,9 @@ void PanGestureRecognizer::willBeginAfterSatisfyingFailureRequirements() {
 }
 
 namespace {
-std::optional<ipr::Point>
-convertVector(const std::shared_ptr<View> &owner, const std::shared_ptr<View> &target, ipr::Point vector) {
+std::optional<lightmorph::Point> convertVector(
+    const std::shared_ptr<View> &owner, const std::shared_ptr<View> &target, lightmorph::Point vector
+) {
     if (!owner) {
         return std::nullopt;
     }
@@ -143,22 +146,23 @@ convertVector(const std::shared_ptr<View> &owner, const std::shared_ptr<View> &t
     if (!a || !b) {
         return std::nullopt;
     }
-    return ipr::Point{b->x - a->x, b->y - a->y};
+    return lightmorph::Point{b->x - a->x, b->y - a->y};
 }
 } // namespace
 
-std::optional<ipr::Point> PanGestureRecognizer::translationInView(const std::shared_ptr<View> &target) const {
+std::optional<lightmorph::Point>
+PanGestureRecognizer::translationInView(const std::shared_ptr<View> &target) const {
     return convertVector(view(), target, translation_);
 }
 
-ipr::Point PanGestureRecognizer::convertVelocitySample(const std::optional<VelocitySample> &sample) {
+lightmorph::Point PanGestureRecognizer::convertVelocitySample(const std::optional<VelocitySample> &sample) {
     if (!sample || sample->dt < .001) {
         return {};
     }
     return {sample->displacement.x / sample->dt, sample->displacement.y / sample->dt};
 }
 
-ipr::Point PanGestureRecognizer::velocity() const {
+lightmorph::Point PanGestureRecognizer::velocity() const {
     auto result = convertVelocitySample(velocitySample_);
     if (previousVelocitySample_ && previousVelocitySample_->dt > std::numeric_limits<float>::epsilon()) {
         const auto previous = convertVelocitySample(previousVelocitySample_);
@@ -167,16 +171,17 @@ ipr::Point PanGestureRecognizer::velocity() const {
     return result;
 }
 
-std::optional<ipr::Point>
-PanGestureRecognizer::vectorInView(ipr::Point vector, const std::shared_ptr<View> &target) const {
+std::optional<lightmorph::Point>
+PanGestureRecognizer::vectorInView(lightmorph::Point vector, const std::shared_ptr<View> &target) const {
     return convertVector(view(), target, vector);
 }
 
-std::optional<ipr::Point> PanGestureRecognizer::velocityInView(const std::shared_ptr<View> &target) const {
+std::optional<lightmorph::Point>
+PanGestureRecognizer::velocityInView(const std::shared_ptr<View> &target) const {
     return convertVector(view(), target, velocity());
 }
 
-void PanGestureRecognizer::centroidMovedTo(ipr::Point location, double timestamp) {
+void PanGestureRecognizer::centroidMovedTo(lightmorph::Point location, double timestamp) {
     // Apply subclass movement adjustment before accumulating translation and velocity.
     const auto delta =
         adjustedMovement({location.x - previousCentroid_.x, location.y - previousCentroid_.y}, timestamp);
@@ -193,7 +198,8 @@ void PanGestureRecognizer::centroidMovedTo(ipr::Point location, double timestamp
     previousTimestamp_ = timestamp;
 }
 
-std::optional<ipr::Point> PanGestureRecognizer::locationInView(const std::shared_ptr<View> &target) const {
+std::optional<lightmorph::Point>
+PanGestureRecognizer::locationInView(const std::shared_ptr<View> &target) const {
     auto root = view();
     if (!root) {
         return std::nullopt;
@@ -284,7 +290,7 @@ bool PanGestureRecognizer::shouldReceiveEvent(const Event &event) const {
 void PanGestureRecognizer::scrollingChangedWithEvent(const detail::ScrollEvent &event) {
     switch (event.phase()) {
         case ScrollPhase::Began: {
-            const auto location = event.locationInView(nullptr).value_or(ipr::Point{});
+            const auto location = event.locationInView(nullptr).value_or(lightmorph::Point{});
             previousCentroid_ = location;
             previousTimestamp_ = event.timestamp();
             if (event.scrollType() == ScrollType::Discrete) {
@@ -332,4 +338,4 @@ void PanGestureRecognizer::processScrollPhaseChanged(const detail::ScrollEvent &
     }
 }
 
-} // namespace uiui
+} // namespace morphglass

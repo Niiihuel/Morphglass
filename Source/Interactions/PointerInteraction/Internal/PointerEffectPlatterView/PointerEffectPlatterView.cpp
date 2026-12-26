@@ -7,17 +7,17 @@
 #include "Scene/PortalLayer.h"
 #include "Scene/ShapeLayer.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 // A view drawing a filled path, the content view's mask.
 class ShapeMaskView final : public View {
     public:
-    explicit ShapeMaskView(const ipr::Path &path) {
+    explicit ShapeMaskView(const lightmorph::Path &path) {
         setUserInteractionEnabled(false);
-        shape_ = std::make_shared<ipr::ShapeLayer>();
+        shape_ = std::make_shared<lightmorph::ShapeLayer>();
         shape_->setPath(path.data());
         shape_->setFills(true);
-        shape_->setFillColor(ipr::Color{0, 0, 0, 1});
+        shape_->setFillColor(lightmorph::Color{0, 0, 0, 1});
         layer()->addSublayer(shape_);
     }
 
@@ -28,7 +28,7 @@ class ShapeMaskView final : public View {
     }
 
     private:
-    std::shared_ptr<ipr::ShapeLayer> shape_;
+    std::shared_ptr<lightmorph::ShapeLayer> shape_;
 };
 } // namespace
 
@@ -51,7 +51,7 @@ void PointerEffectPlatterView::setUp() {
     contentView_->setUserInteractionEnabled(false);
     contentView_->setHidden(portalSuppressed_);
     contentView_->layer()->setName("PointerEffectPlatterView.ContentPortal");
-    portal_ = std::make_shared<ipr::PortalLayer>();
+    portal_ = std::make_shared<lightmorph::PortalLayer>();
     portal_->setSourceLayer(view->outermostLayer());
     portal_->setHidesSourceLayer(!portalSuppressed_);
     portal_->setMatchesOpacity(true);
@@ -115,7 +115,7 @@ void PointerEffectPlatterView::updateContentMask() {
         contentView_->setMask(nullptr);
         return;
     }
-    const auto box = path->boundingBox().value_or(ipr::Rect{});
+    const auto box = path->boundingBox().value_or(lightmorph::Rect{});
     const auto contentBounds = contentView_->bounds();
     contentView_->setFrame(
         {-box.origin.x, -box.origin.y, contentBounds.size.width, contentBounds.size.height}
@@ -133,7 +133,7 @@ void PointerEffectPlatterView::layoutSubviews() {
     const auto rect = bounds();
     const auto &path = targetedPreview_.parameters().visiblePath;
     if (path) {
-        const auto box = path->boundingBox().value_or(ipr::Rect{});
+        const auto box = path->boundingBox().value_or(lightmorph::Rect{});
         const auto contentBounds = contentView_->bounds();
         contentView_->setFrame(
             {-box.origin.x, -box.origin.y, contentBounds.size.width, contentBounds.size.height}
@@ -145,4 +145,4 @@ void PointerEffectPlatterView::layoutSubviews() {
     }
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -4,14 +4,14 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Table/TableDemo.h"
-#include "UiUi/Controllers/InspectorController/InspectorController.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/Form/Form.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/Table/Table.h"
+#include "Morphglass/Controllers/InspectorController/InspectorController.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/Form/Form.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/Table/Table.h"
 #include <algorithm>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 struct Peak {

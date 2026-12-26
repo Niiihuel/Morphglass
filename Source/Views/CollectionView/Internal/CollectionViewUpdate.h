@@ -6,7 +6,7 @@
 #pragma once
 
 #include "Source/Views/CollectionView/Internal/CollectionViewData.h"
-#include "UiUi/Views/CollectionView/CollectionViewUpdateItem.h"
+#include "Morphglass/Views/CollectionView/CollectionViewUpdateItem.h"
 #include <map>
 #include <memory>
 #include <optional>
@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace uiui::detail::collectionView {
+namespace morphglass::detail::collectionView {
 
 // Orders update items by the index path of their action: section first, then item, with a section-level
 // item after the items of its section.
@@ -105,8 +105,8 @@ class CollectionViewUpdate {
     std::optional<IndexPath>
     initialIndexPathForSupplementaryElementOfKind(const std::string &kind, const IndexPath &indexPath) const;
 
-    ipr::Point oldContentOffset;
-    ipr::Point newContentOffset;
+    lightmorph::Point oldContentOffset;
+    lightmorph::Point newContentOffset;
     bool animated = false;
 
     private:
@@ -131,4 +131,4 @@ class CollectionViewUpdate {
     std::string error_;
 };
 
-} // namespace uiui::detail::collectionView
+} // namespace morphglass::detail::collectionView

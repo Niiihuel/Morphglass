@@ -4,14 +4,14 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Form/FormDemo.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Views/Form/Form.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/Slider/Slider.h"
-#include "UiUi/Views/TextField/TextField.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Views/Form/Form.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/Slider/Slider.h"
+#include "Morphglass/Views/TextField/TextField.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 class FormDemo final : public ViewController {

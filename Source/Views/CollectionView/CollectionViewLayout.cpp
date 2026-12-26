@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionView/CollectionViewLayout.h"
-#include "UiUi/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionView/CollectionViewLayout.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewState.h"
 #include "Source/Views/CollectionView/Internal/Geometry.h"
 #include <algorithm>
 
-namespace uiui {
+namespace morphglass {
 std::optional<Color> CollectionViewLayout::defaultBackgroundColor() const {
     return std::nullopt;
 }
@@ -145,12 +145,12 @@ CollectionViewLayout::makeDecorationView(const std::string &elementKind) const {
 
 void CollectionViewLayout::prepareLayout() {}
 
-ipr::Size CollectionViewLayout::collectionViewContentSize() {
+lightmorph::Size CollectionViewLayout::collectionViewContentSize() {
     return {};
 }
 
 std::vector<std::shared_ptr<CollectionViewLayoutAttributes>>
-CollectionViewLayout::layoutAttributesForElementsInRect(ipr::Rect) {
+CollectionViewLayout::layoutAttributesForElementsInRect(lightmorph::Rect) {
     return {};
 }
 
@@ -169,14 +169,14 @@ CollectionViewLayout::layoutAttributesForDecorationViewOfKind(const std::string 
     return nullptr;
 }
 
-ipr::Point CollectionViewLayout::targetContentOffsetForProposedContentOffset(
-    ipr::Point proposedContentOffset, ipr::Point
+lightmorph::Point CollectionViewLayout::targetContentOffsetForProposedContentOffset(
+    lightmorph::Point proposedContentOffset, lightmorph::Point
 ) {
     return proposedContentOffset;
 }
 
-ipr::Point
-CollectionViewLayout::targetContentOffsetForProposedContentOffset(ipr::Point proposedContentOffset) {
+lightmorph::Point
+CollectionViewLayout::targetContentOffsetForProposedContentOffset(lightmorph::Point proposedContentOffset) {
     // Clamps the coordinate along the layout axis to the valid offsets for the layout's content size.
     const auto view = collectionView();
     const auto axis = layoutAxis();
@@ -198,12 +198,12 @@ CollectionViewLayout::targetContentOffsetForProposedContentOffset(ipr::Point pro
     return proposedContentOffset;
 }
 
-bool CollectionViewLayout::shouldInvalidateLayoutForBoundsChange(ipr::Rect) {
+bool CollectionViewLayout::shouldInvalidateLayoutForBoundsChange(lightmorph::Rect) {
     return false;
 }
 
 std::shared_ptr<CollectionViewLayoutInvalidationContext>
-CollectionViewLayout::invalidationContextForBoundsChange(ipr::Rect) {
+CollectionViewLayout::invalidationContextForBoundsChange(lightmorph::Rect) {
     return makeInvalidationContext();
 }
 
@@ -224,7 +224,7 @@ CollectionViewLayout::invalidationContextForPreferredLayoutAttributes(
     return context;
 }
 
-void CollectionViewLayout::prepareForAnimatedBoundsChange(ipr::Rect) {}
+void CollectionViewLayout::prepareForAnimatedBoundsChange(lightmorph::Rect) {}
 
 void CollectionViewLayout::finalizeAnimatedBoundsChange() {}
 
@@ -523,8 +523,9 @@ void CollectionViewLayout::prepareForTransitionFromLayout(const std::shared_ptr<
 
 void CollectionViewLayout::finalizeLayoutTransition() {}
 
-std::optional<IndexPath>
-CollectionViewLayout::targetIndexPathForInteractivelyMovingItem(const IndexPath &, ipr::Point position) {
+std::optional<IndexPath> CollectionViewLayout::targetIndexPathForInteractivelyMovingItem(
+    const IndexPath &, lightmorph::Point position
+) {
     // The item under the position.
     const auto view = collectionView();
     return view ? view->indexPathForItemAtPoint(position) : std::nullopt;
@@ -532,7 +533,7 @@ CollectionViewLayout::targetIndexPathForInteractivelyMovingItem(const IndexPath 
 
 std::shared_ptr<CollectionViewLayoutAttributes>
 CollectionViewLayout::layoutAttributesForInteractivelyMovingItemAtIndexPath(
-    const IndexPath &indexPath, ipr::Point targetPosition
+    const IndexPath &indexPath, lightmorph::Point targetPosition
 ) {
     // The moving item follows the position above every other item.
     const auto attributes = layoutAttributesForItemAtIndexPath(indexPath);
@@ -548,9 +549,9 @@ CollectionViewLayout::layoutAttributesForInteractivelyMovingItemAtIndexPath(
 std::shared_ptr<CollectionViewLayoutInvalidationContext>
 CollectionViewLayout::invalidationContextForInteractivelyMovingItems(
     const std::vector<IndexPath> &targetIndexPaths,
-    ipr::Point targetPosition,
+    lightmorph::Point targetPosition,
     const std::vector<IndexPath> &previousIndexPaths,
-    ipr::Point
+    lightmorph::Point
 ) {
     auto context = makeInvalidationContext();
     context->targetIndexPathsForMovingItems_ = targetIndexPaths;
@@ -610,4 +611,4 @@ double CollectionViewLayout::displayScale() const {
     return scale > 0 ? scale : 1;
 }
 
-} // namespace uiui
+} // namespace morphglass

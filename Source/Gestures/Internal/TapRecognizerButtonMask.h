@@ -5,10 +5,10 @@
 
 #pragma once
 
-#include "UiUi/Events/Event.h"
+#include "Morphglass/Events/Event.h"
 #include <algorithm>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 inline bool tapRecognizerTouchesBeganMeetButtonMask(
     const Touches &touches, const Event &event, EventButtonMask required, bool &hasPointerTouch
@@ -28,4 +28,4 @@ inline bool tapRecognizerTouchesBeganMeetButtonMask(
     return (mask & static_cast<uint64_t>(required)) != 0;
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

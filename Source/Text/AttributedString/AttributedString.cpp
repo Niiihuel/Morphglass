@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Text/AttributedString/AttributedString.h"
+#include "Morphglass/Text/AttributedString/AttributedString.h"
 
-namespace uiui {
+namespace morphglass {
 AttributedString::AttributedString(std::string text, TextAttributes attributes) {
     runs_.push_back({std::move(text), std::move(attributes)});
 }
@@ -47,4 +47,4 @@ bool AttributedString::operator==(const AttributedString &other) const {
     }
     return true;
 }
-} // namespace uiui
+} // namespace morphglass

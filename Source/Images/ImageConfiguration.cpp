@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Images/ImageConfiguration.h"
+#include "Morphglass/Images/ImageConfiguration.h"
 
-namespace uiui {
+namespace morphglass {
 ImageSymbolConfiguration
 ImageSymbolConfiguration::withPointSize(double pointSize, ImageSymbolWeight weight, ImageSymbolScale scale) {
     ImageSymbolConfiguration configuration;
@@ -61,4 +61,4 @@ ImageSymbolConfiguration ImageSymbolConfiguration::applying(const ImageSymbolCon
     }
     return result;
 }
-} // namespace uiui
+} // namespace morphglass

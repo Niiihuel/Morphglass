@@ -7,10 +7,10 @@
 #include "Source/Menus/ContextMenu/Internal/SelectionView.h"
 #include "Source/Animation/ViewAnimation/InProcessAnimationHost.h"
 #include "Source/Menus/ContextMenu/Internal/SymbolFallback.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/DeferredMenuElement/DeferredMenuElement.h"
-#include "UiUi/Animation/Spring.h"
-#include "UiUi/Text/StringLayout/StringLayout.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/DeferredMenuElement/DeferredMenuElement.h"
+#include "Morphglass/Animation/Spring.h"
+#include "Morphglass/Text/StringLayout/StringLayout.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -18,7 +18,7 @@
 #include <numbers>
 #include <tuple>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 namespace {
 // Row titles and symbols use label at 0.96 alpha, destructive rows use systemRed, and disabled rows
 // use tertiaryLabel.
@@ -35,7 +35,7 @@ Color separatorColor() {
 }
 
 // Measuring text does not render it, so its color is irrelevant.
-constexpr ipr::Color measurementColor{0, 0, 0, 1};
+constexpr lightmorph::Color measurementColor{0, 0, 0, 1};
 constexpr double unbounded = 100000;
 
 double roundToPixel(double value, double scale) {
@@ -44,7 +44,7 @@ double roundToPixel(double value, double scale) {
 
 struct Text {
     std::shared_ptr<const Image> image;
-    ipr::Size size;
+    lightmorph::Size size;
     double firstBaseline = 0;
     double lastBaseline = 0;
     size_t lines = 0;
@@ -53,7 +53,7 @@ struct Text {
 std::shared_ptr<const StringLayout> makeLayout(
     const std::string &string,
     const Font &font,
-    ipr::Color color,
+    lightmorph::Color color,
     double maximumWidth,
     size_t maximumLines,
     TextAlignment alignment
@@ -77,7 +77,7 @@ std::shared_ptr<const StringLayout> makeLayout(
 Text makeText(
     const std::string &string,
     const Font &font,
-    ipr::Color color,
+    lightmorph::Color color,
     double maximumWidth,
     size_t maximumLines,
     double renderScale,
@@ -138,7 +138,7 @@ Text makeText(
     return result;
 }
 
-std::shared_ptr<ImageView> makeImageView(const std::shared_ptr<const Image> &image, ipr::Rect frame) {
+std::shared_ptr<ImageView> makeImageView(const std::shared_ptr<const Image> &image, lightmorph::Rect frame) {
     auto view = std::make_shared<ImageView>(image);
     view->setUserInteractionEnabled(false);
     view->setFrame(frame);
@@ -147,20 +147,21 @@ std::shared_ptr<ImageView> makeImageView(const std::shared_ptr<const Image> &ima
 
 // Draws an image as a single-color template so icons composite directly wherever rendered, including
 // through morph portals.
-std::shared_ptr<ImageView>
-makeTemplateImageView(const std::shared_ptr<const Image> &image, ipr::Rect frame, ipr::Color color) {
+std::shared_ptr<ImageView> makeTemplateImageView(
+    const std::shared_ptr<const Image> &image, lightmorph::Rect frame, lightmorph::Color color
+) {
     const auto tinted = image->withTintColor(Color(color));
     return makeImageView(tinted ? tinted : image, frame);
 }
 
 // A view's frame before any transform: its bounds' size about its centre.
-ipr::Rect untransformedFrame(const View &view) {
+lightmorph::Rect untransformedFrame(const View &view) {
     const auto size = view.bounds().size;
     const auto center = view.center();
     return {center.x - size.width / 2, center.y - size.height / 2, size.width, size.height};
 }
 
-ipr::Size fittedImageSize(const std::shared_ptr<const Image> &image, double maximum) {
+lightmorph::Size fittedImageSize(const std::shared_ptr<const Image> &image, double maximum) {
     const auto size = image->size();
     if (!(size.width > 0) || !(size.height > 0)) {
         return {};
@@ -212,7 +213,7 @@ TraitCollection rowContentTraits() {
 
 // A template glyph in `color`: the image view's tint, which a material turns into a content effect.
 std::shared_ptr<ImageView>
-makeMaterialGlyphView(const std::shared_ptr<const Image> &image, ipr::Rect frame, const Color &color) {
+makeMaterialGlyphView(const std::shared_ptr<const Image> &image, lightmorph::Rect frame, const Color &color) {
     auto view = makeImageView(image->withRenderingMode(ImageRenderingMode::AlwaysTemplate), frame);
     view->setTintColor(color);
     return view;
@@ -263,7 +264,7 @@ struct ListView::Row {
     bool imageColumn = false;
     double y = 0;
     double height = 0;
-    std::vector<ipr::Rect> itemRects;
+    std::vector<lightmorph::Rect> itemRects;
     std::shared_ptr<View> view;
     // A submenu's title drawn as the parent's row, which the title expands from.
     std::shared_ptr<View> rowStyleView;
@@ -426,10 +427,10 @@ RowLeading ListView::titleLeading() const {
     return result;
 }
 
-std::pair<ipr::Rect, double> ListView::groupItemHighlightShape(const Row &row, size_t index) const {
+std::pair<lightmorph::Rect, double> ListView::groupItemHighlightShape(const Row &row, size_t index) const {
     const auto &rect = row.itemRects[index];
     if (!row.palette) {
-        const ipr::Rect frame{
+        const lightmorph::Rect frame{
             rect.origin.x + 2,
             rect.origin.y + metrics().highlightInset,
             std::max(0.0, rect.size.width - 4),
@@ -462,7 +463,7 @@ std::pair<ipr::Rect, double> ListView::groupItemHighlightShape(const Row &row, s
                            .size.width;
     }
     const double width = std::min(rect.size.width, std::max(height, contentWidth + 2 * inset));
-    const ipr::Rect frame{
+    const lightmorph::Rect frame{
         rect.origin.x + (rect.size.width - width) / 2,
         rect.origin.y + (rect.size.height - height) / 2,
         width,
@@ -954,7 +955,7 @@ double ListView::widthForShortcuts() const {
     return std::ceil(width);
 }
 
-ipr::Size ListView::preferredSize(double width) const {
+lightmorph::Size ListView::preferredSize(double width) const {
     width = std::max(0.0, width);
     measureRows(width);
     return {width, std::min(contentHeight_, metrics::maximumMenuHeight)};
@@ -993,7 +994,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
         if (!text.image) {
             return nullptr;
         }
-        const ipr::Rect frame{
+        const lightmorph::Rect frame{
             mirroredX(x, text.size.width, width),
             baseline - text.firstBaseline,
             text.size.width,
@@ -1007,7 +1008,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
     };
     // A template image in the content colour.
     const auto placeImage = [&](const std::shared_ptr<const Image> &image,
-                                ipr::Rect frame,
+                                lightmorph::Rect frame,
                                 const Color &color,
                                 bool flat = false) {
         if (!flat && drawsAsMaterial(color, glyphTraits)) {
@@ -1026,8 +1027,8 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
                                  bool flat = false) -> std::shared_ptr<View> {
         std::shared_ptr<View> placed;
         const bool material = !flat && drawsAsMaterial(color, glyphTraits);
-        const auto place = [&](const std::shared_ptr<const Image> &image, ipr::Size size) {
-            const ipr::Rect frame{
+        const auto place = [&](const std::shared_ptr<const Image> &image, lightmorph::Size size) {
+            const lightmorph::Rect frame{
                 mirroredX(centerX - size.width / 2, size.width, width),
                 centerY - size.height / 2,
                 size.width,
@@ -1219,7 +1220,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
                     selectedBackground->setBackgroundColor(Color::tertiarySystemFill());
                     selectedBackground->setClipsToBounds(true);
                     selectedBackground->setFrame(shapeFrame);
-                    selectedBackground->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+                    selectedBackground->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
                     const double limit =
                         std::max(0.0, std::min(shapeFrame.size.width, shapeFrame.size.height) / 2);
                     selectedBackground->layer()->setCornerRadius(std::clamp(shapeRadius, 0.0, limit));
@@ -1250,7 +1251,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
                         TextAlignment::Center
                     );
                     if (text.image) {
-                        const ipr::Rect frame{
+                        const lightmorph::Rect frame{
                             rect.origin.x + (rect.size.width - text.size.width) / 2,
                             l.mediumCaptionBaseline - text.firstBaseline,
                             text.size.width,
@@ -1361,14 +1362,14 @@ void ListView::applyTitleExpansion() {
         parts.title->setCenter(
             {leading + direction * frame.size.width * scale / 2, frame.origin.y + frame.size.height / 2}
         );
-        parts.title->setTransform(ipr::Transform3D::scale(scale, 1));
+        parts.title->setTransform(lightmorph::Transform3D::scale(scale, 1));
     };
     for (const auto &row : rows_) {
         if (!row->view) {
             continue;
         }
         if (row->rowStyleView) {
-            ipr::Rect frame{0, row->y, builtWidth_, row->height};
+            lightmorph::Rect frame{0, row->y, builtWidth_, row->height};
             frame.origin.x = direction * shift * (1 - p);
             row->view->setFrame(frame);
             row->view->setAlpha(p);
@@ -1383,7 +1384,7 @@ void ListView::applyTitleExpansion() {
             }
             if (const auto &chevron = row->titleParts.chevron) {
                 const double angle = direction * std::numbers::pi / 2 * p;
-                chevron->setTransform(ipr::Transform3D::rotation(angle, 0, 0, 1));
+                chevron->setTransform(lightmorph::Transform3D::rotation(angle, 0, 0, 1));
             }
         } else {
             row->view->setAlpha(titleCollapsing_ ? p : 1);
@@ -1406,7 +1407,7 @@ void ListView::setContentAlpha(double alpha) {
     contentView_->setAlpha(alpha);
 }
 
-std::shared_ptr<MenuElement> ListView::elementAtPoint(ipr::Point point) const {
+std::shared_ptr<MenuElement> ListView::elementAtPoint(lightmorph::Point point) const {
     const auto size = bounds().size;
     if (point.x < 0 || point.y < 0 || point.x > size.width || point.y > size.height) {
         return nullptr;
@@ -1468,18 +1469,18 @@ void ListView::scrollToElement(const MenuElement &element) {
     setHighlightedElement(highlighted_.lock());
 }
 
-bool ListView::isHeaderPoint(ipr::Point point) const {
+bool ListView::isHeaderPoint(lightmorph::Point point) const {
     return submenu_ && elementAtPoint(point) == menu_;
 }
 
-std::optional<ipr::Rect> ListView::rectForElement(const MenuElement &element) const {
+std::optional<lightmorph::Rect> ListView::rectForElement(const MenuElement &element) const {
     const auto size = bounds().size;
     measureRows(size.width);
     const double offset = scrollView_ ? scrollView_->contentOffset().y : 0;
     for (const auto &row : rows_) {
         if ((row->kind == Row::Kind::Large || row->kind == Row::Kind::Loading) &&
             row->element.get() == &element) {
-            return ipr::Rect{0, row->y - offset, size.width, row->height};
+            return lightmorph::Rect{0, row->y - offset, size.width, row->height};
         }
         for (size_t index = 0; index < row->items.size(); ++index) {
             if (row->items[index].get() == &element) {
@@ -1501,7 +1502,7 @@ void ListView::clearHighlightImmediately() {
 void ListView::setHighlightedElement(const std::shared_ptr<MenuElement> &element) {
     highlighted_ = element;
     ensureViews();
-    std::optional<ipr::Rect> rect;
+    std::optional<lightmorph::Rect> rect;
     if (element) {
         rect = rectForElement(*element);
     }
@@ -1513,7 +1514,7 @@ void ListView::setHighlightedElement(const std::shared_ptr<MenuElement> &element
         return;
     }
     const double offset = scrollView_ ? scrollView_->contentOffset().y : 0;
-    ipr::Rect frame = *rect;
+    lightmorph::Rect frame = *rect;
     frame.origin.y += offset;
     double radius = metrics().largeItemCornerRadius;
     bool grouped = false;
@@ -1548,4 +1549,4 @@ void ListView::setEmphasized(bool emphasized) {
         }
     }
 }
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

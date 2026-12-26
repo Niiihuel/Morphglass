@@ -4,13 +4,13 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Animation/Animation.h"
-#include "UiUi/Views/BackgroundExtensionView/BackgroundExtensionView.h"
+#include "Morphglass/Animation/Animation.h"
+#include "Morphglass/Views/BackgroundExtensionView/BackgroundExtensionView.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 struct Fixture : ComponentScene {
     std::shared_ptr<View> picture = std::make_shared<View>();

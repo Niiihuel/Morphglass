@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Controllers/ViewController.h"
 
 // A table of each style: contacts with an index, and lists whose rows are edited, moved and swiped.
-std::shared_ptr<uiui::ViewController> makeTableViewDemoController();
+std::shared_ptr<morphglass::ViewController> makeTableViewDemoController();

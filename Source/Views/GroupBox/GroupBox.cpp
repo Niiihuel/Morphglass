@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/GroupBox/GroupBox.h"
+#include "Morphglass/Views/GroupBox/GroupBox.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // No limit to the height that content may ask for.
 constexpr double unlimited = 1e9;
@@ -33,7 +33,7 @@ std::shared_ptr<GroupBox> GroupBox::create(std::string title, std::shared_ptr<Vi
 void GroupBox::install(std::shared_ptr<View> content) {
     setBackgroundColor(Color::secondarySystemBackground());
     layer()->setCornerRadius(cornerRadius);
-    layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     label_ = std::make_shared<Label>();
     label_->setFont(Font::systemFont(17, FontWeight::Semibold));
     label_->setNumberOfLines(0);
@@ -54,7 +54,7 @@ double GroupBox::titleHeight(double width) const {
     return title_.empty() ? 0 : label_->sizeThatFits({width, unlimited}).height + spacing;
 }
 
-ipr::Size GroupBox::sizeThatFits(ipr::Size size) const {
+lightmorph::Size GroupBox::sizeThatFits(lightmorph::Size size) const {
     const double width = size.width > 0 ? size.width : 320;
     const double inner = std::max(0.0, width - padding * 2);
     const auto content = content_->sizeThatFits({inner, unlimited});
@@ -79,4 +79,4 @@ void GroupBox::subviewIntrinsicContentSizeDidChange(View &) {
     invalidateIntrinsicContentSize();
     setNeedsLayout();
 }
-} // namespace uiui
+} // namespace morphglass

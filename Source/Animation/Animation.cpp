@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Animation/Animation.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Animation/Animation.h"
+#include "Morphglass/Views/View/View.h"
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 double validated(double time) {
     if (!std::isfinite(time) || time < 0) {
@@ -93,4 +93,4 @@ Animation::perform(const std::function<void()> &changes, ViewAnimation::Completi
                  )
                : View::animate(duration_, delay_, options_, changes, std::move(completion));
 }
-} // namespace uiui
+} // namespace morphglass

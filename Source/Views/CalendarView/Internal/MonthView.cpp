@@ -4,12 +4,12 @@
 //
 
 #include "Source/Views/CalendarView/Internal/MonthView.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::calendar {
+namespace morphglass::detail::calendar {
 namespace {
 constexpr double circleDiameter = 44;
 constexpr float highlightedAlpha = 0.5F;
@@ -63,8 +63,8 @@ void DayView::showDecoration(const std::optional<CalendarDecoration> &decoration
     const auto size = static_cast<size_t>(decoration->size);
     if (decoration->customView) {
         decoration_ = decoration->customView();
-        decorationSize_ =
-            decoration_ ? decoration_->sizeThatFits({bounds().size.width, decorationHeight}) : ipr::Size{};
+        decorationSize_ = decoration_ ? decoration_->sizeThatFits({bounds().size.width, decorationHeight})
+                                      : lightmorph::Size{};
     } else if (decoration->image) {
         const auto configuration = ImageSymbolConfiguration::withPointSize(
             std::array{8.7, 11.1, 14.4}[size], ImageSymbolWeight::Regular
@@ -94,7 +94,7 @@ void DayView::layoutSubviews() {
     const double below = decorated_ ? std::min(decorationHeight, size.height) : 0;
     const double diameter = std::min({circleDiameter, size.width, size.height - below});
     const double top = (size.height - diameter - below) / 2;
-    const ipr::Rect circle{(size.width - diameter) / 2, top, diameter, diameter};
+    const lightmorph::Rect circle{(size.width - diameter) / 2, top, diameter, diameter};
     circle_->setFrame(circle);
     circle_->layer()->setCornerRadius(diameter / 2);
     number_->setFrame({0, circle.origin.y, size.width, diameter});
@@ -187,4 +187,4 @@ void MonthView::layoutSubviews() {
         days_[index]->setFrame({left, cell / columns * height, width, height});
     }
 }
-} // namespace uiui::detail::calendar
+} // namespace morphglass::detail::calendar

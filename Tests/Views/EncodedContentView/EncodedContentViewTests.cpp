@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/EncodedContentView/EncodedContentView.h"
-#include "UiUi/Application/WindowScene.h"
+#include "Morphglass/Views/EncodedContentView/EncodedContentView.h"
+#include "Morphglass/Application/WindowScene.h"
 #include <array>
 #include <cstring>
 #include <iostream>
 #include <stdexcept>
 #include <vector>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 void require(bool value, const char *message) {
@@ -45,17 +45,19 @@ void contentConfiguration() {
     Fixture f;
     require(f.view_->layer()->content() == f.view_->content(), "the layer shows the view's content");
     require(f.view_->encoder() == "light", "the content names the view's encoder");
-    require(f.view_->pixelFormat() == ipr::PixelFormat::BGRA8Unorm, "pixel format defaults to BGRA8Unorm");
-    require(f.view_->setPixelFormat(ipr::PixelFormat::RG16Float), "RG16Float is admitted");
-    require(!f.view_->setPixelFormat(ipr::PixelFormat::RGBA16Unorm), "RGBA16Unorm is not");
-    require(f.view_->pixelFormat() == ipr::PixelFormat::RG16Float, "a refused format changes nothing");
-    require(!f.view_->drawableSize(), "the drawable follows the bounds by default");
-    require(f.view_->setDrawableSize(ipr::Size{50, 37.5}), "a drawable size in range is kept");
     require(
-        f.view_->drawableSize() == std::optional<ipr::Size>(ipr::Size{50, 37}),
+        f.view_->pixelFormat() == lightmorph::PixelFormat::BGRA8Unorm, "pixel format defaults to BGRA8Unorm"
+    );
+    require(f.view_->setPixelFormat(lightmorph::PixelFormat::RG16Float), "RG16Float is admitted");
+    require(!f.view_->setPixelFormat(lightmorph::PixelFormat::RGBA16Unorm), "RGBA16Unorm is not");
+    require(f.view_->pixelFormat() == lightmorph::PixelFormat::RG16Float, "a refused format changes nothing");
+    require(!f.view_->drawableSize(), "the drawable follows the bounds by default");
+    require(f.view_->setDrawableSize(lightmorph::Size{50, 37.5}), "a drawable size in range is kept");
+    require(
+        f.view_->drawableSize() == std::optional<lightmorph::Size>(lightmorph::Size{50, 37}),
         "and truncated to whole pixels"
     );
-    require(!f.view_->setDrawableSize(ipr::Size{0, 10}), "an empty side is ignored");
+    require(!f.view_->setDrawableSize(lightmorph::Size{0, 10}), "an empty side is ignored");
     f.view_->setContentOpaque(true);
     require(f.view_->isContentOpaque() && f.view_->content()->isOpaque(), "opaque content");
     const auto pixels = f.view_->content()->drawnPixelSize({400, 300}, 3);

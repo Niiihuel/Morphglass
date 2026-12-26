@@ -5,6 +5,6 @@
 
 #pragma once
 
-namespace uiui::detail {
+namespace morphglass::detail {
 bool defaultWritingDirectionIsRightToLeft();
-} // namespace uiui::detail
+} // namespace morphglass::detail

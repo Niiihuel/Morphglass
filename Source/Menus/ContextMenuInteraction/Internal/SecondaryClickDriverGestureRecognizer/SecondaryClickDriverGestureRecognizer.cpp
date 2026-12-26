@@ -5,8 +5,8 @@
 
 #include "Source/Menus/ContextMenuInteraction/Internal/SecondaryClickDriverGestureRecognizer/SecondaryClickDriverGestureRecognizer.h"
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 SecondaryClickDriverGestureRecognizer::SecondaryClickDriverGestureRecognizer() = default;
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

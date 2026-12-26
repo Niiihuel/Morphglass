@@ -5,10 +5,10 @@
 
 #pragma once
 
-#include "UiUi/Views/CalendarView/CalendarView.h"
-#include "UiUi/Views/Control/Control.h"
+#include "Morphglass/Views/CalendarView/CalendarView.h"
+#include "Morphglass/Views/Control/Control.h"
 
-namespace uiui::detail::calendar {
+namespace morphglass::detail::calendar {
 constexpr int columns = 7;
 constexpr int rows = 6;
 // Months of fewer weeks have days as tall as those of this many.
@@ -52,7 +52,7 @@ class DayView final : public Control {
     std::shared_ptr<View> circle_;
     std::shared_ptr<Label> number_;
     std::shared_ptr<View> decoration_;
-    ipr::Size decorationSize_;
+    lightmorph::Size decorationSize_;
 };
 
 // The days of a month in weeks.
@@ -81,4 +81,4 @@ class MonthView final : public View {
     // The first day's column.
     int offset_ = 0;
 };
-} // namespace uiui::detail::calendar
+} // namespace morphglass::detail::calendar

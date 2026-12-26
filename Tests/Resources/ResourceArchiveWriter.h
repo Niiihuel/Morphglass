@@ -13,7 +13,7 @@
 
 // Writes resource archives in the format of script/resources/build_resources.py, so tests can
 // build small or deliberately damaged archives without the build's Python step.
-namespace uiui::testing {
+namespace morphglass::testing {
 struct ArchiveLayer {
     uint8_t operation = 0;
     uint8_t fillRule = 0;
@@ -122,4 +122,4 @@ inline std::vector<uint8_t> writeArchive(std::vector<ArchiveEntry> entries, bool
     }
     return archive;
 }
-} // namespace uiui::testing
+} // namespace morphglass::testing

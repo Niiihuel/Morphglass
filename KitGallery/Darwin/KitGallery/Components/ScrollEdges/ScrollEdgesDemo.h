@@ -5,8 +5,8 @@
 
 #pragma once
 
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Controllers/ViewController.h"
 #include <memory>
 
 // Pictures that fade under the title and under a control that floats over them.
-std::shared_ptr<uiui::ViewController> makeScrollEdgesDemoController();
+std::shared_ptr<morphglass::ViewController> makeScrollEdgesDemoController();

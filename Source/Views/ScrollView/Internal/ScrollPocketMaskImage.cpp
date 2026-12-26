@@ -4,12 +4,12 @@
 //
 
 #include "Source/Views/ScrollView/Internal/ScrollPocketMaskImage.h"
-#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
+#include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 constexpr double softPocketGradientStartFractionOfBarHeight = 0.0;
 constexpr double softPocketGradientStartOffsetFromLastFloatingElement = -60.0;
@@ -64,16 +64,17 @@ PocketMaskGradient orderedGradient(PocketMaskGradient gradient) {
     return {gradient.end, gradient.endValue, gradient.start, gradient.startValue};
 }
 
-class PocketMaskImageSource final : public ipr::ImageSource {
+class PocketMaskImageSource final : public lightmorph::ImageSource {
     public:
     PocketMaskImageSource(PocketMaskImage image, size_t channelOffset)
         : image_(std::move(image)), channelOffset_(channelOffset) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {static_cast<double>(image_.width), static_cast<double>(image_.height)};
     }
 
-    bool rasterize(size_t width, size_t height, ipr::Size, std::vector<uint8_t> &pixels) const override {
+    bool
+    rasterize(size_t width, size_t height, lightmorph::Size, std::vector<uint8_t> &pixels) const override {
         if (image_.width == 0 || image_.height == 0) {
             return false;
         }
@@ -174,12 +175,14 @@ PocketMaskImage createPocketBlurAndFillMaskImage(
     return image;
 }
 
-std::shared_ptr<ipr::ImageContent>
+std::shared_ptr<lightmorph::ImageContent>
 pocketMaskContent(const PocketMaskImage &image, PocketMaskChannel channel) {
     size_t channelOffset = 1;
     if (image.format == PocketMaskImageFormat::BlurAndFill) {
         channelOffset = channel == PocketMaskChannel::Blur ? 2 : 1;
     }
-    return std::make_shared<ipr::ImageContent>(std::make_shared<PocketMaskImageSource>(image, channelOffset));
+    return std::make_shared<lightmorph::ImageContent>(
+        std::make_shared<PocketMaskImageSource>(image, channelOffset)
+    );
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

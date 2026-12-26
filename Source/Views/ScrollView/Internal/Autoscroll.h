@@ -9,7 +9,7 @@
 #include <array>
 #include <cmath>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Measured on iOS 26.2: while the edge of a dragged row is this far past the edge of the table, or inside it
 // when negative, the table scrolls these whole points in every tick.
 constexpr double autoscrollTick = 0.02;
@@ -30,4 +30,4 @@ inline double autoscrollStep(double depth) {
     }
     return steps.back();
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

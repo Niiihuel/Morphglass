@@ -4,14 +4,14 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include <iostream>
 #include <limits>
 #include <stdexcept>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 struct Fixture : ComponentScene {
     std::shared_ptr<View> card = std::make_shared<View>();
@@ -77,7 +77,7 @@ void cornersFollowWhatIsAroundThem() {
     f.card->layer()->setCornerRadius(50);
     f.advance();
     require(near(topLeft(), 40, 1e-6), "The corners do not follow a layer's radius");
-    f.between->setTransform(ipr::Transform3D::translation(5, 5, 0));
+    f.between->setTransform(lightmorph::Transform3D::translation(5, 5, 0));
     f.advance();
     require(near(topLeft(), 35, 1e-6), "The corners do not follow a transform");
     f.between->setTransform({});

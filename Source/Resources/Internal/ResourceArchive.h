@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // One weight and size class of a symbol: layered outlines and metrics, in points per point of
 // symbol size, y up. Layer coordinates are relative to the alignment rect's origin.
 struct VectorGlyph {
@@ -52,7 +52,7 @@ struct ImageVariant {
     std::span<const uint8_t> data;
 };
 
-// Reads the UiUi resource archive format written by script/resources/build_resources.py. The
+// Reads the Morphglass resource archive format written by script/resources/build_resources.py. The
 // whole structure is validated on load; an archive that fails any check is rejected.
 class ResourceArchive {
     public:
@@ -85,4 +85,4 @@ class ResourceArchive {
     std::span<const uint8_t> data_;
     std::vector<Entry> entries_;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

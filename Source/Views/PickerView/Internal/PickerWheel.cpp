@@ -9,7 +9,7 @@
 #include <limits>
 #include <numbers>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 struct WheelGeometry {
     explicit WheelGeometry(double viewportHeight, double rowHeight) {
@@ -45,7 +45,7 @@ std::shared_ptr<PickerWheel> PickerWheel::create(const std::shared_ptr<PickerVie
         region.clip_->setUserInteractionEnabled(false);
         wheel->addSubview(region.clip_);
         if (i != centerRegion) {
-            region.mask_ = std::make_shared<ipr::GradientLayer>();
+            region.mask_ = std::make_shared<lightmorph::GradientLayer>();
             region.mask_->setColors(
                 {{0, 0, 0, 0}, {0, 0, 0, .71f}, {0, 0, 0, .8f}, {0, 0, 0, .8f}, {0, 0, 0, .71f}, {0, 0, 0, 0}}
             );
@@ -97,7 +97,9 @@ double PickerWheel::requestedHeight(double defaultHeight) const {
     return height_.value_or(defaultHeight);
 }
 
-void PickerWheel::layoutWheel(ipr::Rect newFrame, double height, double bandHeight, double pickerWidth) {
+void PickerWheel::layoutWheel(
+    lightmorph::Rect newFrame, double height, double bandHeight, double pickerWidth
+) {
     const bool resize = bounds().size != newFrame.size ||
                         center().x != newFrame.origin.x + newFrame.size.width / 2 || height != rowHeight_;
     configuring_ = true;
@@ -248,7 +250,7 @@ void PickerWheel::placeRows() {
                 configureRow(row, index, center);
                 region.clip_->addSubview(row.holder_);
             }
-            const ipr::Rect bounds{0, 0, size.width, rowHeight_};
+            const lightmorph::Rect bounds{0, 0, size.width, rowHeight_};
             row.holder_->setBounds(bounds);
             if (row.custom_) {
                 if (row.fillsRow_) {
@@ -266,7 +268,7 @@ void PickerWheel::placeRows() {
                 row.label_->setFrame({9, 0, std::max(0.0, size.width - 18), rowHeight_});
             }
             const double delta = (index - position) * rowHeight_;
-            ipr::Transform3D transform;
+            lightmorph::Transform3D transform;
             double y = delta;
             double x = size.width / 2;
             if (!center) {
@@ -348,7 +350,7 @@ void PickerWheel::tapped(TapGestureRecognizer &tap) {
 }
 
 void PickerWheel::notched(PanGestureRecognizer &pan) {
-    const double distance = pan.translationInView(shared_from_this()).value_or(ipr::Point{}).y;
+    const double distance = pan.translationInView(shared_from_this()).value_or(lightmorph::Point{}).y;
     if (distance == 0 || !count_ || rowHeight_ <= 0) {
         return;
     }
@@ -383,7 +385,7 @@ void PickerWheel::settle() {
     setContentOffset(
         {0, offset.y + distance},
         Spring::fromResponse(2 * std::numbers::pi / rate, 1),
-        ipr::Point{0, distance * rate}
+        lightmorph::Point{0, distance * rate}
     );
 }
 
@@ -405,7 +407,9 @@ void PickerWheel::scrollViewWillBeginDragging(ScrollView &) {
     feedback_->prepare();
 }
 
-void PickerWheel::scrollViewWillEndDragging(ScrollView &, ipr::Point velocity, ipr::Point &target) {
+void PickerWheel::scrollViewWillEndDragging(
+    ScrollView &, lightmorph::Point velocity, lightmorph::Point &target
+) {
     // As measured on iOS 26.2: a release slower than this does not coast.
     constexpr double minimumSpeed = 250;
     const double offset = contentOffset().y;
@@ -448,4 +452,4 @@ void PickerWheel::scrollViewDidEndScrollingAnimation(ScrollView &) {
     finishSelection();
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

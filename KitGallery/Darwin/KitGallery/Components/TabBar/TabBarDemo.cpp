@@ -6,8 +6,8 @@
 #include "KitGallery/Darwin/KitGallery/Components/TabBar/TabBarDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Drawing/GalleryCanvas.h"
 #include "Scene/ImageContent.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Text/StringLayout/StringLayout.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Text/StringLayout/StringLayout.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -17,12 +17,12 @@
 
 namespace {
 // The symbol above the title; the title alone, centered, without system resources.
-std::shared_ptr<ipr::LayerContent>
+std::shared_ptr<lightmorph::LayerContent>
 tabContent(const char *title, const char *symbolName, bool selected = false) {
-    const auto symbol = uiui::Image::systemNamed(
+    const auto symbol = morphglass::Image::systemNamed(
         symbolName,
-        uiui::ImageSymbolConfiguration::withPointSize(
-            18, uiui::ImageSymbolWeight::Medium, uiui::ImageSymbolScale::Large
+        morphglass::ImageSymbolConfiguration::withPointSize(
+            18, morphglass::ImageSymbolWeight::Medium, morphglass::ImageSymbolScale::Large
         )
     );
     const auto icon = symbol ? symbol->withTintColor({1, 1, 1, 1}) : nullptr;
@@ -38,17 +38,18 @@ tabContent(const char *title, const char *symbolName, bool selected = false) {
                  drawn.height}
             );
         }
-        uiui::ParagraphStyle paragraph;
-        paragraph.alignment = uiui::TextAlignment::Center;
-        uiui::TextAttributes style;
-        style.font =
-            uiui::Font::systemFont(10, selected ? uiui::FontWeight::Semibold : uiui::FontWeight::Medium);
-        style.foregroundColor = uiui::Color::white();
+        morphglass::ParagraphStyle paragraph;
+        paragraph.alignment = morphglass::TextAlignment::Center;
+        morphglass::TextAttributes style;
+        style.font = morphglass::Font::systemFont(
+            10, selected ? morphglass::FontWeight::Semibold : morphglass::FontWeight::Medium
+        );
+        style.foregroundColor = morphglass::Color::white();
         style.paragraphStyle = paragraph;
-        const uiui::AttributedString attributed(text, style);
-        const auto measured = uiui::StringLayout::create(attributed, {});
+        const morphglass::AttributedString attributed(text, style);
+        const auto measured = morphglass::StringLayout::create(attributed, {});
         const double width = measured ? std::ceil(measured->size().width * 3) / 3 : 94;
-        const auto layout = uiui::StringLayout::create(attributed, {}, {{width, 12}});
+        const auto layout = morphglass::StringLayout::create(attributed, {}, {{width, 12}});
         if (const auto image = layout ? layout->image({width, 12}, 3) : nullptr) {
             canvas.drawImage(image, {std::round((94 - width) * 1.5) / 3, icon ? 35.0 : 18.0, width, 12});
         }
@@ -73,7 +74,7 @@ std::shared_ptr<TabBarDemoScene> TabBarDemoScene::create() {
     return result;
 }
 
-std::vector<uiui::TabBarItem> makeDemoTabItems() {
+std::vector<morphglass::TabBarItem> makeDemoTabItems() {
     return {
         {"home", "Home", tabContent("Home", "house.fill"), true, tabContent("Home", "house.fill", true)},
         {"search",
@@ -91,20 +92,22 @@ std::vector<uiui::TabBarItem> makeDemoTabItems() {
 }
 
 void TabBarDemoScene::configure() {
-    setBackgroundColor(uiui::Color::systemBackground());
+    setBackgroundColor(morphglass::Color::systemBackground());
     wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Waves);
     wallpaper_->setUserInteractionEnabled(false);
     addSubview(wallpaper_);
-    captionCard_ = std::make_shared<uiui::View>();
+    captionCard_ = std::make_shared<morphglass::View>();
     captionCard_->setUserInteractionEnabled(false);
-    captionCard_->setBackgroundColor(uiui::Color::secondarySystemBackground().withAlphaComponent(0.82f));
+    captionCard_->setBackgroundColor(
+        morphglass::Color::secondarySystemBackground().withAlphaComponent(0.82f)
+    );
     captionCard_->layer()->setCornerRadius(20);
-    captionCard_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    captionCard_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     addSubview(captionCard_);
-    caption_ = std::make_shared<uiui::View>();
+    caption_ = std::make_shared<morphglass::View>();
     caption_->setUserInteractionEnabled(false);
     captionCard_->addSubview(caption_);
-    tabBar_ = std::make_shared<uiui::TabBar>();
+    tabBar_ = std::make_shared<morphglass::TabBar>();
     tabBar_->setItems(makeDemoTabItems());
     addSubview(tabBar_);
     std::weak_ptr<TabBarDemoScene> weak = std::static_pointer_cast<TabBarDemoScene>(shared_from_this());
@@ -116,7 +119,7 @@ void TabBarDemoScene::configure() {
     updateSelection();
 }
 
-void TabBarDemoScene::traitCollectionDidChange(const uiui::TraitCollection &previous) {
+void TabBarDemoScene::traitCollectionDidChange(const morphglass::TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
     if (previous.userInterfaceStyle != traitCollection().userInterfaceStyle) {
         captionContents_.fill(nullptr);
@@ -145,31 +148,33 @@ void TabBarDemoScene::updateCaption() {
     caption_->layer()->setContent(captionContent(index, width));
 }
 
-std::shared_ptr<ipr::ImageContent> TabBarDemoScene::captionContent(size_t index, double width) {
+std::shared_ptr<lightmorph::ImageContent> TabBarDemoScene::captionContent(size_t index, double width) {
     if (captionContents_[index]) {
         return captionContents_[index];
     }
     const auto selected = std::array{"Home", "Search", "Profile"}[index];
     const auto &traits = traitCollection();
-    const uiui::Color primary(uiui::Color::label().resolvedColor(traits));
-    const uiui::Color secondary(uiui::Color::secondaryLabel().resolvedColor(traits));
-    uiui::ParagraphStyle paragraph;
+    const morphglass::Color primary(morphglass::Color::label().resolvedColor(traits));
+    const morphglass::Color secondary(morphglass::Color::secondaryLabel().resolvedColor(traits));
+    morphglass::ParagraphStyle paragraph;
     paragraph.paragraphSpacing = 6;
-    const auto style = [&](double size, uiui::FontWeight weight, uiui::Color color) {
-        uiui::TextAttributes attributes;
-        attributes.font = uiui::Font::systemFont(size, weight);
+    const auto style = [&](double size, morphglass::FontWeight weight, morphglass::Color color) {
+        morphglass::TextAttributes attributes;
+        attributes.font = morphglass::Font::systemFont(size, weight);
         attributes.foregroundColor = color;
         attributes.paragraphStyle = paragraph;
         return attributes;
     };
-    uiui::AttributedString text("Tab Bar\n", style(28, uiui::FontWeight::Bold, primary));
-    text.append(std::string("Selected: ") + selected + "\n", style(15, uiui::FontWeight::Semibold, primary));
+    morphglass::AttributedString text("Tab Bar\n", style(28, morphglass::FontWeight::Bold, primary));
+    text.append(
+        std::string("Selected: ") + selected + "\n", style(15, morphglass::FontWeight::Semibold, primary)
+    );
     text.append(
         "Tap a tab, or hold and slide across the Liquid Glass lens. Switching tabs changes the wallpaper.",
-        style(13, uiui::FontWeight::Regular, secondary)
+        style(13, morphglass::FontWeight::Regular, secondary)
     );
-    const ipr::Size size{width, 126};
-    const auto layout = uiui::StringLayout::create(text, {}, {{size.width, size.height}});
+    const lightmorph::Size size{width, 126};
+    const auto layout = morphglass::StringLayout::create(text, {}, {{size.width, size.height}});
     const auto image = layout ? layout->image(size, 3) : nullptr;
     captionContents_[index] = image ? image->makeContent() : nullptr;
     return captionContents_[index];
@@ -190,7 +195,7 @@ void TabBarDemoScene::layoutSubviews() {
     // In the compact layout, the bar spans the bottom edge, its height including
     // the bottom safe area; elsewhere its platter is centered in the safe area, above its bottom.
     const auto fitted = tabBar_->sizeThatFits(size);
-    const bool phone = traitCollection().userInterfaceIdiom == uiui::UserInterfaceIdiom::Phone;
+    const bool phone = traitCollection().userInterfaceIdiom == morphglass::UserInterfaceIdiom::Phone;
     tabBar_->setFrame(
         {phone ? 0 : safe.left + (safeWidth - fitted.width) / 2,
          size.height - fitted.height - (phone ? 0 : safe.bottom),

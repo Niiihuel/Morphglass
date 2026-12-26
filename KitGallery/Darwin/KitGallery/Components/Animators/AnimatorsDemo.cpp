@@ -4,15 +4,15 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Animators/AnimatorsDemo.h"
-#include "UiUi/Animation/PropertyAnimator.h"
-#include "UiUi/Interactions/KeyframeAnimator/KeyframeAnimator.h"
-#include "UiUi/Interactions/PhaseAnimator/PhaseAnimator.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/ShapeView/ShapeView.h"
-#include "UiUi/Views/Slider/Slider.h"
+#include "Morphglass/Animation/PropertyAnimator.h"
+#include "Morphglass/Interactions/KeyframeAnimator/KeyframeAnimator.h"
+#include "Morphglass/Interactions/PhaseAnimator/PhaseAnimator.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Views/Slider/Slider.h"
 #include <numbers>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 constexpr double pi = std::numbers::pi;
@@ -20,7 +20,7 @@ constexpr double pi = std::numbers::pi;
 // Keeps a view in its middle, or at its leading edge, whatever its transform is.
 class Stage final : public View {
     public:
-    void create(std::shared_ptr<View> actor, ipr::Size size, bool leading = false) {
+    void create(std::shared_ptr<View> actor, lightmorph::Size size, bool leading = false) {
         actor_ = std::move(actor);
         size_ = size;
         leading_ = leading;
@@ -45,7 +45,7 @@ class Stage final : public View {
 
     private:
     std::shared_ptr<View> actor_;
-    ipr::Size size_;
+    lightmorph::Size size_;
     bool leading_ = false;
 };
 
@@ -58,21 +58,21 @@ std::shared_ptr<Stage> stage(std::shared_ptr<View> actor, double size, bool lead
 std::shared_ptr<View> tile(Color color) {
     auto view = std::make_shared<View>();
     view->setBackgroundColor(std::move(color));
-    view->layer()->setCornerRadii(ipr::CornerRadii{12, 12, 12, 12});
+    view->layer()->setCornerRadii(lightmorph::CornerRadii{12, 12, 12, 12});
     return view;
 }
 
 std::shared_ptr<ImageView> symbol(const char *name) {
     auto view =
         std::make_shared<ImageView>(Image::systemNamed(name, ImageSymbolConfiguration::withPointSize(48)));
-    view->setContentGravity(ipr::ContentGravity::Center);
+    view->setContentGravity(lightmorph::ContentGravity::Center);
     return view;
 }
 
-ipr::Transform3D placed(double x, double y, double angle, double scale = 1) {
-    return ipr::Transform3D::scale(scale, scale)
-        .concatenated(ipr::Transform3D::rotation(angle, 0, 0, 1))
-        .concatenated(ipr::Transform3D::translation(x, y));
+lightmorph::Transform3D placed(double x, double y, double angle, double scale = 1) {
+    return lightmorph::Transform3D::scale(scale, scale)
+        .concatenated(lightmorph::Transform3D::rotation(angle, 0, 0, 1))
+        .concatenated(lightmorph::Transform3D::translation(x, y));
 }
 
 // An animation that the slider and the buttons share.
@@ -114,7 +114,7 @@ std::vector<GallerySection> animatorsDemoSections() {
         View::animateKeyframes(2, 0, AnimationOptions(AnimationCurve::EaseInOut), mode, [square] {
             constexpr double x = 90;
             constexpr double y = 32;
-            const ipr::Point corners[] = {{x, -y}, {x, y}, {-x, y}, {-x, -y}, {0, 0}};
+            const lightmorph::Point corners[] = {{x, -y}, {x, y}, {-x, y}, {-x, -y}, {0, 0}};
             for (int corner = 0; corner < 5; ++corner) {
                 View::addKeyframe(corner * 0.2, 0.2, [&] {
                     square->actor()->setTransform(

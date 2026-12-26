@@ -5,8 +5,8 @@
 
 #pragma once
 
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Controllers/ViewController.h"
 #include <memory>
 
 // A picture that goes on under the sidebar and the bar.
-std::shared_ptr<uiui::ViewController> makeBackgroundExtensionDemoController();
+std::shared_ptr<morphglass::ViewController> makeBackgroundExtensionDemoController();

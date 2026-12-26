@@ -4,16 +4,16 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Animation/PropertyAnimator.h"
-#include "UiUi/Interactions/KeyframeAnimator/KeyframeAnimator.h"
-#include "UiUi/Interactions/PhaseAnimator/PhaseAnimator.h"
-#include "UiUi/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Animation/PropertyAnimator.h"
+#include "Morphglass/Interactions/KeyframeAnimator/KeyframeAnimator.h"
+#include "Morphglass/Interactions/PhaseAnimator/PhaseAnimator.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 #include <iostream>
 #include <vector>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 struct Fixture : ComponentScene {
     std::shared_ptr<View> view = std::make_shared<View>();
@@ -181,7 +181,7 @@ void turns() {
     // Every angle can be animated and touched, whatever its cosine rounds to.
     Fixture f;
     for (int degrees = 0; degrees < 360; ++degrees) {
-        const auto turn = ipr::Transform3D::rotation(degrees * 3.14159265358979 / 180, 0, 0, 1);
+        const auto turn = lightmorph::Transform3D::rotation(degrees * 3.14159265358979 / 180, 0, 0, 1);
         View::animate(0.1, [&] { f.view->setTransform(turn); });
         f.view->setTransform(turn);
         require(f.view->convertPointToView({25, 25}, f.window).has_value(), "A turned view has no place");

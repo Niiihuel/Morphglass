@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
-#include "UiUi/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include <algorithm>
 #include <functional>
 #include <iostream>
@@ -20,8 +20,8 @@
 #include "Tests/Support/GestureActions.h"
 
 namespace {
-using uiui::GestureState;
-using uiui::PointerPhase;
+using morphglass::GestureState;
+using morphglass::PointerPhase;
 
 void require(bool value, const char *message) {
     if (!value) {
@@ -34,10 +34,10 @@ bool recognizing(GestureState state) {
 }
 
 // A recognizer whose transitions are scripted by the test. It sets no state on its own.
-struct Probe : uiui::GestureRecognizer {
+struct Probe : morphglass::GestureRecognizer {
     std::function<void(Probe &, PointerPhase)> script;
-    std::function<bool(const uiui::GestureRecognizer &)> requiresFailure;
-    std::map<const uiui::GestureRecognizer *, int> dynamicQueries;
+    std::function<bool(const morphglass::GestureRecognizer &)> requiresFailure;
+    std::map<const morphglass::GestureRecognizer *, int> dynamicQueries;
     std::vector<GestureState> actions;
     int began = 0;
     int moved = 0;
@@ -50,13 +50,13 @@ struct Probe : uiui::GestureRecognizer {
     bool cancellable = false;
 
     // The probe's own target records its actions; the probe owns it, so it lives as long as the probe.
-    std::shared_ptr<uiui::testing::ActionTarget> recorder =
-        std::make_shared<uiui::testing::ActionTarget>([this](auto recognizer) {
+    std::shared_ptr<morphglass::testing::ActionTarget> recorder =
+        std::make_shared<morphglass::testing::ActionTarget>([this](auto recognizer) {
             actions.push_back(recognizer->state());
         });
 
     Probe() {
-        addTarget(recorder, &uiui::testing::ActionTarget::perform);
+        addTarget(recorder, &morphglass::testing::ActionTarget::perform);
     }
 
     void request(GestureState state) {
@@ -64,28 +64,28 @@ struct Probe : uiui::GestureRecognizer {
         setState(state);
     }
 
-    void touchesBegan(const uiui::Touches &, const uiui::Event &) override {
+    void touchesBegan(const morphglass::Touches &, const morphglass::Event &) override {
         ++began;
         if (script) {
             script(*this, PointerPhase::Began);
         }
     }
 
-    void touchesMoved(const uiui::Touches &, const uiui::Event &) override {
+    void touchesMoved(const morphglass::Touches &, const morphglass::Event &) override {
         ++moved;
         if (script) {
             script(*this, PointerPhase::Moved);
         }
     }
 
-    void touchesEnded(const uiui::Touches &, const uiui::Event &) override {
+    void touchesEnded(const morphglass::Touches &, const morphglass::Event &) override {
         ++ended;
         if (script) {
             script(*this, PointerPhase::Ended);
         }
     }
 
-    void touchesCancelled(const uiui::Touches &, const uiui::Event &) override {
+    void touchesCancelled(const morphglass::Touches &, const morphglass::Event &) override {
         ++cancelled;
     }
 
@@ -93,15 +93,16 @@ struct Probe : uiui::GestureRecognizer {
         ++resets;
     }
 
-    bool canBePreventedBy(const std::shared_ptr<uiui::GestureRecognizer> &) const override {
+    bool canBePreventedBy(const std::shared_ptr<morphglass::GestureRecognizer> &) const override {
         return preventable;
     }
 
-    bool canBeCancelledBy(const std::shared_ptr<uiui::GestureRecognizer> &) const override {
+    bool canBeCancelledBy(const std::shared_ptr<morphglass::GestureRecognizer> &) const override {
         return cancellable;
     }
 
-    bool needsDynamicFailureRequirementForGestureRecognizer(const uiui::GestureRecognizer &other) override {
+    bool
+    needsDynamicFailureRequirementForGestureRecognizer(const morphglass::GestureRecognizer &other) override {
         ++dynamicQueries[&other];
         return requiresFailure && requiresFailure(other);
     }
@@ -111,18 +112,18 @@ struct Probe : uiui::GestureRecognizer {
     }
 };
 
-struct CountingPan : uiui::PanGestureRecognizer {
+struct CountingPan : morphglass::PanGestureRecognizer {
     int resets = 0;
     int touchesReceived = 0;
 
     void reset() override {
         ++resets;
-        uiui::PanGestureRecognizer::reset();
+        morphglass::PanGestureRecognizer::reset();
     }
 
-    void pointerEvent(const uiui::PointerEvent &event) override {
+    void pointerEvent(const morphglass::PointerEvent &event) override {
         ++touchesReceived;
-        uiui::PanGestureRecognizer::pointerEvent(event);
+        morphglass::PanGestureRecognizer::pointerEvent(event);
     }
 };
 
@@ -133,62 +134,64 @@ void beginOnFirstMove(Probe &probe, PointerPhase phase) {
     }
 }
 
-struct Simultaneous : uiui::GestureRecognizerDelegate {
-    bool
-    shouldRecognizeSimultaneously(const uiui::GestureRecognizer &, const uiui::GestureRecognizer &) override {
+struct Simultaneous : morphglass::GestureRecognizerDelegate {
+    bool shouldRecognizeSimultaneously(
+        const morphglass::GestureRecognizer &, const morphglass::GestureRecognizer &
+    ) override {
         return true;
     }
 };
 
 // Declines the touches hit-tested into `declined`.
-struct Declining : uiui::GestureRecognizerDelegate {
-    std::shared_ptr<uiui::View> declined;
+struct Declining : morphglass::GestureRecognizerDelegate {
+    std::shared_ptr<morphglass::View> declined;
     std::vector<uint64_t> declinedTouches;
 
-    bool shouldReceiveTouch(const uiui::GestureRecognizer &, const uiui::Touch &touch) override {
+    bool shouldReceiveTouch(const morphglass::GestureRecognizer &, const morphglass::Touch &touch) override {
         return touch.view() != declined &&
                std::find(declinedTouches.begin(), declinedTouches.end(), touch.identifier()) ==
                    declinedTouches.end();
     }
 };
 
-struct ShouldBegin : uiui::GestureRecognizerDelegate {
+struct ShouldBegin : morphglass::GestureRecognizerDelegate {
     int asked = 0;
     bool allows = true;
 
-    bool gestureRecognizerShouldBegin(const uiui::GestureRecognizer &) override {
+    bool gestureRecognizerShouldBegin(const morphglass::GestureRecognizer &) override {
         ++asked;
         return allows;
     }
 };
 
 struct Scene {
-    std::shared_ptr<uiui::View> root = std::make_shared<uiui::View>();
-    std::shared_ptr<uiui::EventDispatcher> dispatcher;
+    std::shared_ptr<morphglass::View> root = std::make_shared<morphglass::View>();
+    std::shared_ptr<morphglass::EventDispatcher> dispatcher;
     double time = 1;
 
     Scene() {
         root->setFrame({0, 0, 400, 400});
-        dispatcher = uiui::EventDispatcher::create(root);
+        dispatcher = morphglass::EventDispatcher::create(root);
     }
 
-    std::shared_ptr<uiui::View> add(const std::shared_ptr<uiui::View> &parent, ipr::Rect frame) {
-        auto view = std::make_shared<uiui::View>();
+    std::shared_ptr<morphglass::View>
+    add(const std::shared_ptr<morphglass::View> &parent, lightmorph::Rect frame) {
+        auto view = std::make_shared<morphglass::View>();
         view->setFrame(frame);
         parent->addSubview(view);
         return view;
     }
 
     template <typename Recognizer = Probe>
-    std::shared_ptr<Recognizer> attach(const std::shared_ptr<uiui::View> &view) {
+    std::shared_ptr<Recognizer> attach(const std::shared_ptr<morphglass::View> &view) {
         auto recognizer = std::make_shared<Recognizer>();
         view->addGestureRecognizer(recognizer);
         return recognizer;
     }
 
     void touch(uint64_t identifier, PointerPhase phase, double x, double y) {
-        uiui::testing::sendTouch(
-            dispatcher, {identifier, phase, {x, y}, time += .01, uiui::PointerKind::Touch}
+        morphglass::testing::sendTouch(
+            dispatcher, {identifier, phase, {x, y}, time += .01, morphglass::PointerKind::Touch}
         );
     }
 
@@ -212,7 +215,7 @@ void exclusionWithoutSetState() {
     winner->script = beginOnFirstMove;
     auto stateAtAction = GestureState::Possible;
     const auto winnerTarget =
-        uiui::testing::addAction(winner, [&](auto) { stateAtAction = competitor->state(); });
+        morphglass::testing::addAction(winner, [&](auto) { stateAtAction = competitor->state(); });
     s.touch(1, PointerPhase::Began, 150, 150);
     s.touch(1, PointerPhase::Moved, 160, 150);
     require(
@@ -287,7 +290,7 @@ void activeRecognizersAreNotCancelledByDefault() {
             }
         };
         auto stateAtBegan = GestureState::Possible;
-        const auto bTarget = uiui::testing::addAction(b, [&](auto) { stateAtBegan = a->state(); });
+        const auto bTarget = morphglass::testing::addAction(b, [&](auto) { stateAtBegan = a->state(); });
         s.touch(1, PointerPhase::Began, 100, 100);
         s.touch(1, PointerPhase::Moved, 110, 100);
         s.touch(1, PointerPhase::Moved, 120, 100);
@@ -635,7 +638,9 @@ void sameBranch() {
             const auto c = s.attach(second);
             a->setGloballyScoped(global);
             if (dynamic) {
-                a->requiresFailure = [&](const uiui::GestureRecognizer &other) { return &other == c.get(); };
+                a->requiresFailure = [&](const morphglass::GestureRecognizer &other) {
+                    return &other == c.get();
+                };
             } else {
                 a->requireFailureOf(c);
             }
@@ -673,15 +678,15 @@ void sameBranch() {
         Scene s;
         const auto first = s.add(s.root, {0, 0, 200, 400});
         const auto second = s.add(s.root, {200, 0, 200, 400});
-        const auto left = s.attach<uiui::PanGestureRecognizer>(first);
-        const auto right = s.attach<uiui::PanGestureRecognizer>(second);
+        const auto left = s.attach<morphglass::PanGestureRecognizer>(first);
+        const auto right = s.attach<morphglass::PanGestureRecognizer>(second);
         left->setGloballyScoped(global);
         std::vector<GestureState> leftStates;
         std::vector<GestureState> rightStates;
-        const auto leftTarget = uiui::testing::addAction(left, [&](auto recognizer) {
+        const auto leftTarget = morphglass::testing::addAction(left, [&](auto recognizer) {
             leftStates.push_back(recognizer->state());
         });
-        const auto rightTarget = uiui::testing::addAction(right, [&](auto recognizer) {
+        const auto rightTarget = morphglass::testing::addAction(right, [&](auto recognizer) {
             rightStates.push_back(recognizer->state());
         });
         s.touch(1, PointerPhase::Began, 50, 100);
@@ -783,13 +788,13 @@ void containerOrder() {
     );
     require(a->compareGestureRecognizerContainer(*a) == 0, "16: a container is not equal to itself");
 
-    auto scene = std::make_shared<uiui::WindowScene>();
-    auto first = std::make_shared<uiui::Window>();
-    auto second = std::make_shared<uiui::Window>();
+    auto scene = std::make_shared<morphglass::WindowScene>();
+    auto first = std::make_shared<morphglass::Window>();
+    auto second = std::make_shared<morphglass::Window>();
     scene->addWindow(first);
     scene->addWindow(second);
-    auto inFirst = std::make_shared<uiui::View>();
-    auto inSecond = std::make_shared<uiui::View>();
+    auto inFirst = std::make_shared<morphglass::View>();
+    auto inSecond = std::make_shared<morphglass::View>();
     first->addSubview(inFirst);
     second->addSubview(inSecond);
     const int expected = scene->windows().front() == first ? 1 : -1;
@@ -811,9 +816,9 @@ void disjointAncestorExclusion() {
     const auto declining = std::make_shared<Declining>();
     declining->declined = child;
     hold->setDelegate(declining);
-    const auto tap = s.attach<uiui::TapGestureRecognizer>(child);
+    const auto tap = s.attach<morphglass::TapGestureRecognizer>(child);
     auto holdStateAtTap = GestureState::Possible;
-    const auto tapTarget = uiui::testing::addAction(tap, [&](auto) { holdStateAtTap = hold->state(); });
+    const auto tapTarget = morphglass::testing::addAction(tap, [&](auto) { holdStateAtTap = hold->state(); });
     s.touch(1, PointerPhase::Began, 300, 300);
     s.touch(2, PointerPhase::Began, 150, 150);
     s.touch(2, PointerPhase::Ended, 150, 150);
@@ -832,13 +837,13 @@ void disjointAncestorPans() {
     Scene s;
     const auto parent = s.add(s.root, {0, 0, 400, 400});
     const auto child = s.add(parent, {100, 100, 100, 100});
-    const auto outer = s.attach<uiui::PanGestureRecognizer>(parent);
+    const auto outer = s.attach<morphglass::PanGestureRecognizer>(parent);
     const auto declining = std::make_shared<Declining>();
     declining->declined = child;
     outer->setDelegate(declining);
     const auto inner = s.attach<CountingPan>(child);
     int innerActions = 0;
-    const auto innerTarget = uiui::testing::addAction(inner, [&](auto) { ++innerActions; });
+    const auto innerTarget = morphglass::testing::addAction(inner, [&](auto) { ++innerActions; });
     s.touch(1, PointerPhase::Began, 300, 300);
     s.touch(1, PointerPhase::Moved, 330, 300);
     require(recognizing(outer->state()), "Scope 2: the ancestor's pan did not begin");
@@ -866,12 +871,13 @@ void endedTouchStaysTracked() {
     const auto parent = s.add(s.root, {0, 0, 400, 400});
     const auto child = s.add(parent, {100, 100, 100, 100});
     const auto delayed = s.attach(child);
-    const auto tap = s.attach<uiui::TapGestureRecognizer>(parent);
+    const auto tap = s.attach<morphglass::TapGestureRecognizer>(parent);
     const auto declining = std::make_shared<Declining>();
     declining->declined = child;
     tap->setDelegate(declining);
     auto delayedStateAtTap = GestureState::Possible;
-    const auto tapTarget = uiui::testing::addAction(tap, [&](auto) { delayedStateAtTap = delayed->state(); });
+    const auto tapTarget =
+        morphglass::testing::addAction(tap, [&](auto) { delayedStateAtTap = delayed->state(); });
     s.touch(1, PointerPhase::Began, 150, 150);
     s.touch(1, PointerPhase::Ended, 150, 150);
     require(
@@ -890,7 +896,7 @@ void endedTouchStaysTracked() {
     s.touch(3, PointerPhase::Began, 150, 150);
     const auto &tracked = delayed->node()->trackedEvents();
     require(
-        tracked.size() == 2 && tracked.contains(uiui::detail::GestureEventIdentifier::touch(3)),
+        tracked.size() == 2 && tracked.contains(morphglass::detail::GestureEventIdentifier::touch(3)),
         "Scope 6: the next touch did not track only the event and that touch"
     );
     s.touch(3, PointerPhase::Ended, 150, 150);
@@ -900,10 +906,11 @@ void endedTouchStaysTracked() {
 void differentEventsDoNotIntersect() {
     Scene s;
     const auto view = s.add(s.root, {0, 0, 400, 400});
-    const auto hover = s.attach<uiui::HoverGestureRecognizer>(view);
+    const auto hover = s.attach<morphglass::HoverGestureRecognizer>(view);
     std::vector<GestureState> hoverStates;
-    const auto hoverTarget =
-        uiui::testing::addAction(hover, [&](auto recognizer) { hoverStates.push_back(recognizer->state()); });
+    const auto hoverTarget = morphglass::testing::addAction(hover, [&](auto recognizer) {
+        hoverStates.push_back(recognizer->state());
+    });
     const auto touch = s.attach(view);
     s.dispatcher->dispatchHover({{100, 100}, false});
     require(recognizing(hover->state()), "Scope 7: the hover did not begin");
@@ -929,15 +936,15 @@ void differentEventsDoNotIntersect() {
 void eventAndTouchKeysAreSeparate() {
     Scene s;
     const auto view = s.add(s.root, {0, 0, 400, 400});
-    const auto pinch = s.attach<uiui::PinchGestureRecognizer>(view);
+    const auto pinch = s.attach<morphglass::PinchGestureRecognizer>(view);
     // The pinch receives touches as well as transform events; it takes only pencil touches here, so the
     // probe's touch meets only the probe.
-    pinch->setAllowedPointerKinds({uiui::PointerKind::Pen});
+    pinch->setAllowedPointerKinds({morphglass::PointerKind::Pen});
     s.dispatcher->dispatchTransform(
-        uiui::testing::pinchTransform({100, 100}, 0.2, s.time += .01, uiui::InputPhase::Began)
+        morphglass::testing::pinchTransform({100, 100}, 0.2, s.time += .01, morphglass::InputPhase::Began)
     );
     s.dispatcher->dispatchTransform(
-        uiui::testing::pinchTransform({100, 100}, 0.1, s.time += .01, uiui::InputPhase::Changed)
+        morphglass::testing::pinchTransform({100, 100}, 0.1, s.time += .01, morphglass::InputPhase::Changed)
     );
     require(recognizing(pinch->state()), "Scope 8: the pinch did not begin");
     const auto &tracked = pinch->node()->trackedEvents();
@@ -952,7 +959,7 @@ void eventAndTouchKeysAreSeparate() {
 
 // Changes outside an event (here disabling a requirement and removing a requirement) leave work for the
 // coordinator; the environment requests the host's next display update through the root layer, and that
-// update processes it (UiUi's counterpart of the run-loop processing).
+// update processes it (Morphglass's counterpart of the run-loop processing).
 void updatesOutsideAnEvent() {
     for (const bool disable : {true, false}) {
         Scene s;
@@ -967,7 +974,9 @@ void updatesOutsideAnEvent() {
             a->actions.empty() && a->hasUnmetFailureRequirements(), "Outside an event: A was not blocked"
         );
         int requests = 0;
-        s.root->layer()->addRenderingObserver(&requests, [&](ipr::Layer &, ipr::LayerChange) { ++requests; });
+        s.root->layer()->addRenderingObserver(&requests, [&](lightmorph::Layer &, lightmorph::LayerChange) {
+            ++requests;
+        });
         if (disable) {
             c->setEnabled(false);
         } else {
@@ -991,24 +1000,24 @@ void updatesOutsideAnEvent() {
 // when it next joins.
 void coordinatorChanged() {
     for (const bool teardown : {false, true}) {
-        auto firstRoot = std::make_shared<uiui::View>();
-        auto secondRoot = std::make_shared<uiui::View>();
+        auto firstRoot = std::make_shared<morphglass::View>();
+        auto secondRoot = std::make_shared<morphglass::View>();
         firstRoot->setFrame({0, 0, 400, 400});
         secondRoot->setFrame({0, 0, 400, 400});
-        auto first = uiui::EventDispatcher::create(firstRoot);
-        const auto second = uiui::EventDispatcher::create(secondRoot);
-        const auto view = std::make_shared<uiui::View>();
+        auto first = morphglass::EventDispatcher::create(firstRoot);
+        const auto second = morphglass::EventDispatcher::create(secondRoot);
+        const auto view = std::make_shared<morphglass::View>();
         view->setFrame({0, 0, 400, 400});
         firstRoot->addSubview(view);
         const auto r = std::make_shared<Probe>();
         r->script = beginOnFirstMove;
         view->addGestureRecognizer(r);
         double time = 1;
-        uiui::testing::sendTouch(
-            first, {1, PointerPhase::Began, {100, 100}, time += .01, uiui::PointerKind::Touch}
+        morphglass::testing::sendTouch(
+            first, {1, PointerPhase::Began, {100, 100}, time += .01, morphglass::PointerKind::Touch}
         );
-        uiui::testing::sendTouch(
-            first, {1, PointerPhase::Moved, {110, 100}, time += .01, uiui::PointerKind::Touch}
+        morphglass::testing::sendTouch(
+            first, {1, PointerPhase::Moved, {110, 100}, time += .01, morphglass::PointerKind::Touch}
         );
         require(
             r->actions == std::vector{GestureState::Began}, "coordinatorChanged: the recognizer did not begin"
@@ -1018,8 +1027,8 @@ void coordinatorChanged() {
             require(r->state() == GestureState::Began, "coordinatorChanged: the teardown changed the phase");
         }
         secondRoot->addSubview(view);
-        uiui::testing::sendTouch(
-            second, {2, PointerPhase::Began, {100, 100}, time += .01, uiui::PointerKind::Touch}
+        morphglass::testing::sendTouch(
+            second, {2, PointerPhase::Began, {100, 100}, time += .01, morphglass::PointerKind::Touch}
         );
         require(
             r->actions == std::vector{GestureState::Began, GestureState::Cancelled},
@@ -1032,8 +1041,8 @@ void coordinatorChanged() {
             r->resets == 1 && r->began == 1 && r->state() == GestureState::Possible,
             "coordinatorChanged: the failed recognizer received the new touch or did not reset"
         );
-        uiui::testing::sendTouch(
-            second, {2, PointerPhase::Ended, {100, 100}, time += .01, uiui::PointerKind::Touch}
+        morphglass::testing::sendTouch(
+            second, {2, PointerPhase::Ended, {100, 100}, time += .01, morphglass::PointerKind::Touch}
         );
     }
 }
@@ -1095,8 +1104,8 @@ void requirementDestroyedWhileBlocking() {
         }
     };
     std::weak_ptr<Probe> weakC = c;
-    std::weak_ptr<uiui::View> weakView = view;
-    const auto wTarget = uiui::testing::addAction(w, [&](auto) {
+    std::weak_ptr<morphglass::View> weakView = view;
+    const auto wTarget = morphglass::testing::addAction(w, [&](auto) {
         if (const auto requirement = weakC.lock()) {
             weakView.lock()->removeGestureRecognizer(requirement);
         }
@@ -1130,8 +1139,10 @@ void processingOrder() {
     outer->script = beginOnFirstMove;
     inner->script = beginOnFirstMove;
     std::vector<const Probe *> order;
-    const auto outerTarget = uiui::testing::addAction(outer, [&](auto) { order.push_back(outer.get()); });
-    const auto innerTarget = uiui::testing::addAction(inner, [&](auto) { order.push_back(inner.get()); });
+    const auto outerTarget =
+        morphglass::testing::addAction(outer, [&](auto) { order.push_back(outer.get()); });
+    const auto innerTarget =
+        morphglass::testing::addAction(inner, [&](auto) { order.push_back(inner.get()); });
     s.touch(1, PointerPhase::Began, 150, 150);
     s.touch(1, PointerPhase::Moved, 160, 150);
     require(inner->moved == 1 && outer->moved == 1, "Processing order: a recognizer missed the movement");

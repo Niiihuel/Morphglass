@@ -5,19 +5,19 @@
 
 #include "Source/Text/TextEditing/TextSelection.h"
 #include "Source/Text/TextEditing/TextSpans.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Events/Event.h"
-#include "UiUi/Events/Touch.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Interactions/TextLoupeSession/TextLoupeSession.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Events/Event.h"
+#include "Morphglass/Events/Touch.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Interactions/TextLoupeSession/TextLoupeSession.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <utility>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 constexpr double knobRadius = 25.0 / 3;
 // How far the knob's middle is beyond the end of the stem.
@@ -30,7 +30,7 @@ class Handle final : public View {
     explicit Handle(bool leading) : leading_(leading) {
         layer()->setName(leading ? "TextSelectionStart" : "TextSelectionEnd");
         layer()->setCornerRadius(1);
-        dot_ = std::make_shared<ipr::Layer>();
+        dot_ = std::make_shared<lightmorph::Layer>();
         dot_->setCornerRadius(knobRadius);
         dot_->setShadowOpacity(0.3f);
         dot_->setShadowRadius(8);
@@ -38,7 +38,7 @@ class Handle final : public View {
         layer()->addSublayer(dot_);
     }
 
-    bool pointInside(ipr::Point point) const override {
+    bool pointInside(lightmorph::Point point) const override {
         return std::abs(point.x - 1) <= 12 && std::abs(point.y - knob()) < 11;
     }
 
@@ -55,9 +55,9 @@ class Handle final : public View {
     }
 
     // It is placed by the selection, and its knob is seen beyond the text.
-    void updatePrivateSubviewGeometry(ipr::Rect) override {}
+    void updatePrivateSubviewGeometry(lightmorph::Rect) override {}
 
-    void updatePrivateSubviewClipping(const std::shared_ptr<ipr::Layer> &) override {}
+    void updatePrivateSubviewClipping(const std::shared_ptr<lightmorph::Layer> &) override {}
 
     void traitCollectionDidChange(const TraitCollection &previous) override {
         View::traitCollectionDidChange(previous);
@@ -70,15 +70,15 @@ class Handle final : public View {
     }
 
     bool leading_;
-    std::shared_ptr<ipr::Layer> dot_;
+    std::shared_ptr<lightmorph::Layer> dot_;
 };
 } // namespace
 
 TextSelection::TextSelection(
     TextEditor &editor,
-    std::function<ipr::Rect(size_t)> caret,
-    std::function<ipr::Rect(bool)> edge,
-    std::function<size_t(ipr::Point)> offset,
+    std::function<lightmorph::Rect(size_t)> caret,
+    std::function<lightmorph::Rect(bool)> edge,
+    std::function<size_t(lightmorph::Point)> offset,
     std::function<void()> changed
 )
     : editor_(editor), caret_(std::move(caret)), edge_(std::move(edge)), offset_(std::move(offset)),
@@ -176,7 +176,7 @@ void TextSelection::end() {
 }
 
 // The caret goes to the nearest end of the word, and the menu opens where the caret already was.
-void TextSelection::tap(ipr::Point point) {
+void TextSelection::tap(lightmorph::Point point) {
     const auto owner = owner_.lock();
     if (!owner || loupe_) {
         return;
@@ -286,7 +286,7 @@ void TextSelection::dragged(LongPressGestureRecognizer &gesture) {
     }
 }
 
-bool TextSelection::containsHandle(ipr::Point point) const {
+bool TextSelection::containsHandle(lightmorph::Point point) const {
     for (const auto &handle : handles_) {
         if (handle && !handle->isHidden()) {
             const auto local = handle->convertPointFromSuperview(point);
@@ -340,8 +340,8 @@ void TextSelection::layout() {
     }
 }
 
-void TextSelection::showLoupe(ipr::Rect caret) {
-    const ipr::Point point{caret.origin.x, caret.origin.y + caret.size.height / 2};
+void TextSelection::showLoupe(lightmorph::Rect caret) {
+    const lightmorph::Point point{caret.origin.x, caret.origin.y + caret.size.height / 2};
     if (!loupe_) {
         loupe_ = TextLoupeSession::begin(point, owner_.lock());
     }
@@ -391,7 +391,7 @@ TextSelection::menuForConfiguration(EditMenuInteraction &, const EditMenuConfigu
     return Menu::create(std::move(elements));
 }
 
-std::optional<ipr::Rect>
+std::optional<lightmorph::Rect>
 TextSelection::targetRectForConfiguration(EditMenuInteraction &, const EditMenuConfiguration &) {
     const auto start = edge_(true);
     const auto end = edge_(false);
@@ -399,10 +399,10 @@ TextSelection::targetRectForConfiguration(EditMenuInteraction &, const EditMenuC
     if (bottom > start.origin.y + start.size.height + 1) {
         // It fills the lines that it goes on to.
         const auto bounds = owner_.lock()->bounds();
-        return ipr::Rect{bounds.origin.x, start.origin.y, bounds.size.width, bottom - start.origin.y};
+        return lightmorph::Rect{bounds.origin.x, start.origin.y, bounds.size.width, bottom - start.origin.y};
     }
     const auto [left, right] = std::minmax(start.origin.x, end.origin.x);
-    return ipr::Rect{left, start.origin.y, right + end.size.width - left, start.size.height};
+    return lightmorph::Rect{left, start.origin.y, right + end.size.width - left, start.size.height};
 }
 
 void TextSelection::perform(std::string action) {
@@ -414,4 +414,4 @@ void TextSelection::perform(std::string action) {
         }
     }
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

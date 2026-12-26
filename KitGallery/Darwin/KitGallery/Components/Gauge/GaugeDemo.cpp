@@ -4,11 +4,11 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Gauge/GaugeDemo.h"
-#include "UiUi/Views/Gauge/Gauge.h"
-#include "UiUi/Views/Slider/Slider.h"
+#include "Morphglass/Views/Gauge/Gauge.h"
+#include "Morphglass/Views/Slider/Slider.h"
 #include <cmath>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 // Gauges side by side, each in the middle of its part.

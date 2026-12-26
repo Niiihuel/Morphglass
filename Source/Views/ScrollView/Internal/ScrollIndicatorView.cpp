@@ -5,7 +5,7 @@
 
 #include "Source/Views/ScrollView/Internal/ScrollIndicatorView.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 ScrollIndicatorView::ScrollIndicatorView(bool vertical) : vertical_(vertical) {
     layer()->setName(vertical ? "VerticalScrollIndicator" : "HorizontalScrollIndicator");
@@ -18,7 +18,7 @@ void ScrollIndicatorView::ensureFill() {
     }
     fill_ = std::make_shared<View>();
     fill_->setUserInteractionEnabled(false);
-    fill_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    fill_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     addSubview(fill_);
     View::performWithoutAnimation([&] {
         fill_->setBackgroundColor(color_);
@@ -34,15 +34,15 @@ void ScrollIndicatorView::setFillColor(Color color) {
     }
 }
 
-ipr::Rect ScrollIndicatorView::fillFrame() const {
+lightmorph::Rect ScrollIndicatorView::fillFrame() const {
     const auto size = bounds().size;
     if (!expanded_) {
         return {0, 0, size.width, size.height};
     }
     const double growth = ExpandedThickness - Thickness;
     // The fill grows away from the edge the indicator sits against.
-    return vertical_ ? ipr::Rect{-growth, 0, ExpandedThickness, size.height}
-                     : ipr::Rect{0, -growth, size.width, ExpandedThickness};
+    return vertical_ ? lightmorph::Rect{-growth, 0, ExpandedThickness, size.height}
+                     : lightmorph::Rect{0, -growth, size.width, ExpandedThickness};
 }
 
 void ScrollIndicatorView::setExpanded(bool expanded, bool animated) {
@@ -71,4 +71,4 @@ void ScrollIndicatorView::layoutSubviews() {
     }
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

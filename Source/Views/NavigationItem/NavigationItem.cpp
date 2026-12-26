@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItemGroup.h"
-#include "UiUi/Views/NavigationBar/NavigationBar.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItemGroup.h"
+#include "Morphglass/Views/NavigationBar/NavigationBar.h"
 #include <algorithm>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 NavigationItem::NavigationItem(std::string title) : title_(std::move(title)) {}
 
 void NavigationItem::setTitle(std::string title) {
@@ -243,4 +243,4 @@ bool NavigationItem::setManualScrollEdgeAppearanceProgress(double progress) {
     manualScrollEdgeAppearanceProgress_ = progress;
     return true;
 }
-} // namespace uiui
+} // namespace morphglass

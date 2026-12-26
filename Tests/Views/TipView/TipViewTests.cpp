@@ -4,14 +4,14 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/TipPopoverController/TipPopoverController.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Views/TipView/TipView.h"
+#include "Morphglass/Controllers/TipPopoverController/TipPopoverController.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Views/TipView/TipView.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 void status() {
     const auto tip = Tip::create("favorites", {.title = "Save as a Favorite"});

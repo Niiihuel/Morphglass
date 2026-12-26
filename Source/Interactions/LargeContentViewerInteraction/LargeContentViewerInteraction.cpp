@@ -3,17 +3,17 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Interactions/LargeContentViewerInteraction/LargeContentViewerInteraction.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
-#include "UiUi/VisualEffects/BlurEffect.h"
+#include "Morphglass/Interactions/LargeContentViewerInteraction/LargeContentViewerInteraction.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/VisualEffects/BlurEffect.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double panelSide = 220;
 constexpr double panelRadius = 32;
@@ -62,7 +62,7 @@ void LargeContentViewerInteraction::didMoveToWindow(
     show(std::nullopt);
 }
 
-std::optional<LargeContent> LargeContentViewerInteraction::contentAt(ipr::Point point) {
+std::optional<LargeContent> LargeContentViewerInteraction::contentAt(lightmorph::Point point) {
     if (const auto delegate = delegate_.lock()) {
         return delegate->largeContentAt(*this, point);
     }
@@ -100,7 +100,7 @@ void LargeContentViewerInteraction::show(std::optional<LargeContent> content) {
                 {},
                 [&] {
                     panel->setAlpha(0);
-                    panel->setTransform(ipr::Transform3D::scale(closedScale, closedScale));
+                    panel->setTransform(lightmorph::Transform3D::scale(closedScale, closedScale));
                 },
                 [panel](bool) { panel->removeFromSuperview(); }
             );
@@ -142,7 +142,8 @@ void LargeContentViewerInteraction::show(std::optional<LargeContent> content) {
             const auto large = std::make_shared<ImageView>(image);
             large->setTintColor(Color::label());
             large->setContentGravity(
-                image->isSymbolImage() ? ipr::ContentGravity::Center : ipr::ContentGravity::ResizeAspect
+                image->isSymbolImage() ? lightmorph::ContentGravity::Center
+                                       : lightmorph::ContentGravity::ResizeAspect
             );
             large->setFrame({(panelSide - imageSide) / 2, y, imageSide, imageSide});
             body->addSubview(large);
@@ -155,7 +156,7 @@ void LargeContentViewerInteraction::show(std::optional<LargeContent> content) {
         panel_->setCenter({bounds.size.width / 2, bounds.size.height / 2});
         if (appears) {
             panel_->setAlpha(0);
-            panel_->setTransform(ipr::Transform3D::scale(closedScale, closedScale));
+            panel_->setTransform(lightmorph::Transform3D::scale(closedScale, closedScale));
         }
     });
     if (appears) {
@@ -165,4 +166,4 @@ void LargeContentViewerInteraction::show(std::optional<LargeContent> content) {
         });
     }
 }
-} // namespace uiui
+} // namespace morphglass

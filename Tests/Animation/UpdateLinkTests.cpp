@@ -2,14 +2,14 @@
 //  Created by ktiays on 2026/9/21.
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include "Tests/Support/TouchInput.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 void require(bool condition) {
     if (!condition) {
@@ -83,8 +83,8 @@ int main() {
     window->addSubview(targetView);
     auto shortPress = std::make_shared<FlexInteraction>();
     targetView->addInteraction(shortPress);
-    uiui::testing::sendTouch(inputScene, {1, PointerPhase::Began, {100, 100}, 20});
-    uiui::testing::sendTouch(inputScene, {1, PointerPhase::Ended, {100, 100}, 20.001});
+    morphglass::testing::sendTouch(inputScene, {1, PointerPhase::Began, {100, 100}, 20});
+    morphglass::testing::sendTouch(inputScene, {1, PointerPhase::Ended, {100, 100}, 20.001});
     inputScene->update(20.008);
     inputScene->update(20.016);
     require(shortPress->currentUpdate().scale.x > 1);

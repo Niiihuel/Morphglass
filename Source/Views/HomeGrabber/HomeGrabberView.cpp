@@ -3,24 +3,24 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/HomeGrabber/HomeGrabberView.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Gestures/GestureRecognizer.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Interactions/PointerInteraction/PointerEffect.h"
-#include "UiUi/Interactions/PointerInteraction/PointerInteraction.h"
-#include "UiUi/Interactions/PointerInteraction/PointerRegion.h"
-#include "UiUi/Interactions/PointerInteraction/PointerShape.h"
-#include "UiUi/Interactions/PointerInteraction/PointerStyle.h"
-#include "UiUi/Interactions/TargetedPreview/TargetedPreview.h"
+#include "Morphglass/Views/HomeGrabber/HomeGrabberView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerEffect.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerInteraction.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerRegion.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerShape.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerStyle.h"
+#include "Morphglass/Interactions/TargetedPreview/TargetedPreview.h"
 #include <algorithm>
 #include <cmath>
 #include <set>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 
 // Capsule pointer shape outsets around the home grabber pill.
@@ -29,7 +29,7 @@ constexpr double kPointerCapsuleVerticalOutset = 4.0;
 constexpr double kBottomEdgeRevealBandHeight = 20.0;
 constexpr double kBottomEdgeRevealMinUpwardTranslation = 8.0;
 
-UserInterfaceIdiom resolvedIdiom(UserInterfaceIdiom traitIdiom, ipr::Size referenceSize) {
+UserInterfaceIdiom resolvedIdiom(UserInterfaceIdiom traitIdiom, lightmorph::Size referenceSize) {
     if (traitIdiom != UserInterfaceIdiom::Unspecified) {
         return traitIdiom;
     }
@@ -37,7 +37,7 @@ UserInterfaceIdiom resolvedIdiom(UserInterfaceIdiom traitIdiom, ipr::Size refere
                                                                         : UserInterfaceIdiom::Phone;
 }
 
-bool rectContainsPoint(ipr::Rect rect, ipr::Point point) {
+bool rectContainsPoint(lightmorph::Rect rect, lightmorph::Point point) {
     return point.x >= rect.origin.x && point.x <= rect.origin.x + rect.size.width &&
            point.y >= rect.origin.y && point.y <= rect.origin.y + rect.size.height;
 }
@@ -72,7 +72,7 @@ class HomeGrabberView::PointerDelegate final : public PointerInteractionDelegate
         if (!grabber || grabber->isHidden() || grabber->isEdgeProtectEnabled()) {
             return nullptr;
         }
-        const ipr::Rect regionRect = grabber->pointerInteractionHitTestRect(grabber->bounds());
+        const lightmorph::Rect regionRect = grabber->pointerInteractionHitTestRect(grabber->bounds());
         if (!rectContainsPoint(regionRect, request.location)) {
             return nullptr;
         }
@@ -87,8 +87,8 @@ class HomeGrabberView::PointerDelegate final : public PointerInteractionDelegate
             return std::nullopt;
         }
         grabber->layoutIfNeeded();
-        const ipr::Rect pillFrame = grabber->homeAffordanceView_->bounds().size.width > 0.0
-                                        ? ipr::Rect{
+        const lightmorph::Rect pillFrame = grabber->homeAffordanceView_->bounds().size.width > 0.0
+                                        ? lightmorph::Rect{
                                               grabber->homeAffordanceView_->center().x -
                                                   grabber->homeAffordanceView_->bounds().size.width * 0.5,
                                               grabber->homeAffordanceView_->center().y -
@@ -97,7 +97,7 @@ class HomeGrabberView::PointerDelegate final : public PointerInteractionDelegate
                                               grabber->homeAffordanceView_->bounds().size.height,
                                           }
                                         : grabber->grabberFrameForBounds(grabber->bounds());
-        const ipr::Rect capsuleRect{
+        const lightmorph::Rect capsuleRect{
             pillFrame.origin.x - kPointerCapsuleHorizontalOutset,
             pillFrame.origin.y - kPointerCapsuleVerticalOutset,
             pillFrame.size.width + kPointerCapsuleHorizontalOutset * 2.0,
@@ -157,7 +157,7 @@ HomeGrabberView::HomeGrabberView()
     updateEffectiveSettings();
 }
 
-HomeGrabberView::HomeGrabberView(ipr::Rect frame) : HomeGrabberView() {
+HomeGrabberView::HomeGrabberView(lightmorph::Rect frame) : HomeGrabberView() {
     layer()->setBounds({0.0, 0.0, frame.size.width, frame.size.height});
     layer()->setPosition({frame.origin.x + frame.size.width * 0.5, frame.origin.y + frame.size.height * 0.5});
     updateEffectiveSettings();
@@ -231,8 +231,8 @@ void HomeGrabberView::setCustomSettings(std::optional<LumaDodgePillSettings> set
 }
 
 // Computes the bottom-centered pill frame for the given view bounds.
-ipr::Rect HomeGrabberView::grabberFrameForBounds(ipr::Rect bounds) const {
-    const ipr::Size refSize = effectiveReferenceSize(bounds.size);
+lightmorph::Rect HomeGrabberView::grabberFrameForBounds(lightmorph::Rect bounds) const {
+    const lightmorph::Size refSize = effectiveReferenceSize(bounds.size);
     const LumaDodgePillSettings settings =
         customSettings_ ? *customSettings_
                         : LumaDodgePillSettings::settingsForIdiom(
@@ -256,8 +256,8 @@ ipr::Rect HomeGrabberView::grabberFrameForBounds(ipr::Rect bounds) const {
 
 // Centered on effectiveHomeAffordanceViewFrame with hitTestOutsetSides (10 pt) on left/right and
 // hitTestOutsetTop (10 pt) on top/bottom.
-ipr::Rect HomeGrabberView::pointerInteractionHitTestRect(ipr::Rect bounds) const {
-    const ipr::Rect pillFrame = grabberFrameForBounds(bounds);
+lightmorph::Rect HomeGrabberView::pointerInteractionHitTestRect(lightmorph::Rect bounds) const {
+    const lightmorph::Rect pillFrame = grabberFrameForBounds(bounds);
     const double outset = pillView_->settings().edgeOutset;
     const double width = pillFrame.size.width + outset * 2.0;
     const double height = pillFrame.size.height + outset * 2.0;
@@ -272,8 +272,8 @@ ipr::Rect HomeGrabberView::pointerInteractionHitTestRect(ipr::Rect bounds) const
 }
 
 // Expands the pill frame by the interactive touch outsets.
-ipr::Rect HomeGrabberView::interactiveRectForBounds(ipr::Rect bounds) const {
-    const ipr::Rect pillFrame = grabberFrameForBounds(bounds);
+lightmorph::Rect HomeGrabberView::interactiveRectForBounds(lightmorph::Rect bounds) const {
+    const lightmorph::Rect pillFrame = grabberFrameForBounds(bounds);
     const double outset = pillView_->settings().edgeOutset;
     const double bottomOutset = std::max(outset, pillView_->suggestedEdgeSpacing());
     return {
@@ -300,8 +300,8 @@ void HomeGrabberView::observeSceneTouches(const TouchesFrame &frame) {
         bottomEdgeTouchOrigins_.clear();
         return;
     }
-    const ipr::Rect viewBounds = bounds();
-    const ipr::Rect hitRect = interactiveRectForBounds(viewBounds);
+    const lightmorph::Rect viewBounds = bounds();
+    const lightmorph::Rect hitRect = interactiveRectForBounds(viewBounds);
     const double bottomBandMinY = viewBounds.size.height - kBottomEdgeRevealBandHeight;
 
     std::set<uint64_t> activeIdentifiers;
@@ -347,11 +347,11 @@ void HomeGrabberView::observeSceneTouches(const TouchesFrame &frame) {
     });
 }
 
-bool HomeGrabberView::pointInside(ipr::Point point) const {
+bool HomeGrabberView::pointInside(lightmorph::Point point) const {
     return rectContainsPoint(interactiveRectForBounds(bounds()), point);
 }
 
-std::shared_ptr<View> HomeGrabberView::hitTest(ipr::Point point) {
+std::shared_ptr<View> HomeGrabberView::hitTest(lightmorph::Point point) {
     if (!isUserInteractionEnabled() || isHidden() || alpha() <= 0.01) {
         return nullptr;
     }
@@ -366,7 +366,7 @@ void HomeGrabberView::layoutSubviews() {
     View::layoutSubviews();
     ensurePrepared();
     updateEffectiveSettings();
-    const ipr::Rect pillFrame = grabberFrameForBounds(bounds());
+    const lightmorph::Rect pillFrame = grabberFrameForBounds(bounds());
     homeAffordanceView_->setFrame(pillFrame);
     pillView_->setFrame({0.0, 0.0, pillFrame.size.width, pillFrame.size.height});
 }
@@ -435,7 +435,7 @@ void HomeGrabberView::ensurePrepared() {
 }
 
 void HomeGrabberView::updateEffectiveSettings() {
-    const ipr::Size refSize = effectiveReferenceSize(bounds().size);
+    const lightmorph::Size refSize = effectiveReferenceSize(bounds().size);
     pillView_->setReferenceBounds(refSize);
     if (customSettings_) {
         pillView_->setSettings(*customSettings_);
@@ -620,7 +620,7 @@ void HomeGrabberView::didTapGrabber() {
     pillView_->bounce();
 }
 
-ipr::Size HomeGrabberView::effectiveReferenceSize(ipr::Size fallbackSize) const {
+lightmorph::Size HomeGrabberView::effectiveReferenceSize(lightmorph::Size fallbackSize) const {
     if (const auto win = window()) {
         const auto winSize = win->bounds().size;
         if (winSize.width > 0.0 && winSize.height > 0.0) {
@@ -634,4 +634,4 @@ ipr::Size HomeGrabberView::effectiveReferenceSize(ipr::Size fallbackSize) const 
     return fallbackSize;
 }
 
-} // namespace uiui
+} // namespace morphglass

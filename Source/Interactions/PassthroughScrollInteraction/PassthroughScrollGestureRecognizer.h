@@ -5,10 +5,10 @@
 
 #pragma once
 
-#include "UiUi/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
 #include <functional>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Why a passthrough contact ended.
 enum class PassthroughEndReason {
     None = 0,
@@ -30,7 +30,7 @@ class PassthroughScrollGestureRecognizer final : public GestureRecognizer {
         return endReason_;
     }
 
-    ipr::Point startLocation() const {
+    lightmorph::Point startLocation() const {
         return start_;
     }
 
@@ -41,7 +41,7 @@ class PassthroughScrollGestureRecognizer final : public GestureRecognizer {
     }
 
     // The wheel over the content behind counts as a drag of it.
-    void setShouldReceiveScroll(std::function<bool(ipr::Point)> callback) {
+    void setShouldReceiveScroll(std::function<bool(lightmorph::Point)> callback) {
         shouldReceiveScroll_ = std::move(callback);
     }
 
@@ -68,9 +68,9 @@ class PassthroughScrollGestureRecognizer final : public GestureRecognizer {
     void end(PassthroughEndReason reason);
 
     std::optional<uint64_t> identifier_;
-    ipr::Point start_;
+    lightmorph::Point start_;
     double startTime_ = 0;
-    std::function<bool(ipr::Point)> shouldReceiveScroll_;
+    std::function<bool(lightmorph::Point)> shouldReceiveScroll_;
     PassthroughEndReason endReason_ = PassthroughEndReason::None;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

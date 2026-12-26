@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Events/Internal/ScrollEvent/ScrollEvent.h"
-#include "UiUi/Gestures/GestureRecognizer.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Events/Internal/ScrollEvent/ScrollEvent.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 // DiscreteScrollMinimumDelta.
 constexpr double discreteScrollMinimumDelta = 3;
@@ -97,7 +97,7 @@ ScrollDeviceCategory ScrollEvent::scrollDeviceCategory() const {
     return ScrollDeviceCategory::Unknown;
 }
 
-std::optional<ipr::Point> ScrollEvent::locationInView(const std::shared_ptr<View> &view) const {
+std::optional<lightmorph::Point> ScrollEvent::locationInView(const std::shared_ptr<View> &view) const {
     const auto window = window_.lock();
     if (!view || view == window) {
         return sceneReferenceLocation_;
@@ -108,15 +108,15 @@ std::optional<ipr::Point> ScrollEvent::locationInView(const std::shared_ptr<View
     return window->convertPointToView(sceneReferenceLocation_, view);
 }
 
-ipr::Point ScrollEvent::acceleratedDelta() const {
-    return frame_ ? frame_->delta : ipr::Point{};
+lightmorph::Point ScrollEvent::acceleratedDelta() const {
+    return frame_ ? frame_->delta : lightmorph::Point{};
 }
 
-ipr::Point ScrollEvent::nonAcceleratedDelta() const {
-    return frame_ ? frame_->nonAcceleratedDelta.value_or(frame_->delta) : ipr::Point{};
+lightmorph::Point ScrollEvent::nonAcceleratedDelta() const {
+    return frame_ ? frame_->nonAcceleratedDelta.value_or(frame_->delta) : lightmorph::Point{};
 }
 
-ipr::Point
+lightmorph::Point
 ScrollEvent::adjustedDeltaForPan(bool withAcceleration, bool honoringScrollDirectionPreference) const {
     auto delta = withAcceleration ? acceleratedDelta() : nonAcceleratedDelta();
     if (scrollType() == ScrollType::Discrete) {
@@ -222,4 +222,4 @@ void ScrollEvent::removeGestureRecognizersSendingCancelledEvent(
     }
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

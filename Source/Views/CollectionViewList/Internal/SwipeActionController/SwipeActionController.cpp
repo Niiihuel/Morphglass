@@ -4,16 +4,16 @@
 //
 
 #include "Source/Views/CollectionViewList/Internal/SwipeActionController/SwipeActionController.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Application/Window.h"
 #include "Source/Views/CollectionViewList/Internal/SwipeActionPanGestureRecognizer/SwipeActionPanGestureRecognizer.h"
 #include "Source/Views/CollectionViewList/Internal/SwipeDismissalGestureRecognizer/SwipeDismissalGestureRecognizer.h"
 #include "Source/Views/CollectionViewList/Internal/SwipeActionButtonView/SwipeActionButtonView.h"
-#include "UiUi/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
-namespace uiui::detail::list {
+namespace morphglass::detail::list {
 namespace {
 constexpr double padding = 10;
 constexpr double trackingSpringResponse = 0.35;
@@ -64,20 +64,21 @@ void SwipeActionController::didMoveToView(const std::shared_ptr<View> &destinati
     pan_->addTarget(self, &SwipeActionController::handlePan);
     destination->addGestureRecognizer(pan_);
     std::static_pointer_cast<CollectionView>(destination)->panGestureRecognizer()->requireFailureOf(pan_);
-    dismissal_ = std::make_shared<SwipeDismissalGestureRecognizer>([weak](ipr::Point point, bool touchUp) {
-        const auto self = weak.lock();
-        const auto row = self ? self->cell() : nullptr;
-        const auto window = row ? row->window() : nullptr;
-        if (!window || self->performing_) {
-            return false;
-        }
-        if (touchUp) {
-            const auto hit = window->hitTest(point);
-            return hit && !hit->isDescendantOfView(self->pull_);
-        }
-        const auto local = window->convertPointToView(point, row);
-        return local && (local->y < 0 || local->y > row->bounds().size.height);
-    });
+    dismissal_ =
+        std::make_shared<SwipeDismissalGestureRecognizer>([weak](lightmorph::Point point, bool touchUp) {
+            const auto self = weak.lock();
+            const auto row = self ? self->cell() : nullptr;
+            const auto window = row ? row->window() : nullptr;
+            if (!window || self->performing_) {
+                return false;
+            }
+            if (touchUp) {
+                const auto hit = window->hitTest(point);
+                return hit && !hit->isDescendantOfView(self->pull_);
+            }
+            const auto local = window->convertPointToView(point, row);
+            return local && (local->y < 0 || local->y > row->bounds().size.height);
+        });
     dismissal_->setEnabled(false);
     dismissal_->addTarget(self, &SwipeActionController::dismiss);
     destination->addGestureRecognizer(dismissal_);
@@ -213,9 +214,9 @@ void SwipeActionController::showActions(
     cell_ = cell;
     dismissal_->setEnabled(true);
     cell->setSwiped(true);
-    mask_ = std::make_shared<ipr::Layer>();
+    mask_ = std::make_shared<lightmorph::Layer>();
     mask_->setBackgroundColor({0, 0, 0, 1});
-    mask_->setCornerCurve(ipr::CornerCurve::Continuous);
+    mask_->setCornerCurve(lightmorph::CornerCurve::Continuous);
     mask_->setCornerRadii(cell->layer()->cornerRadii());
     previousMask_ = cell->layer()->mask();
     if (previousMask_) {
@@ -319,7 +320,7 @@ void SwipeActionController::updateLayout() {
         }
         wrapper->setBounds({0, 0, width, frame.size.height});
         wrapper->setCenter({x + width / 2, frame.size.height / 2});
-        wrapper->setTransform(ipr::Transform3D::scale(scale, scale));
+        wrapper->setTransform(lightmorph::Transform3D::scale(scale, scale));
         wrapper->setAlpha(opacity);
         const bool expanded = confirms_ && i == 0 && width > preferredWidth &&
                               configuration_.performsFirstActionWithFullSwipe &&
@@ -427,4 +428,4 @@ void SwipeActionController::reset() {
     tracking_ = false;
     confirms_ = false;
 }
-} // namespace uiui::detail::list
+} // namespace morphglass::detail::list

@@ -6,8 +6,8 @@
 #pragma once
 
 #import <UIKit/UIKit.h>
-#include "UiUi/Feedback/FeedbackGenerator/FeedbackPerformer.h"
+#include "Morphglass/Feedback/FeedbackGenerator/FeedbackPerformer.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 FeedbackPerformerProvider makeUIKitFeedbackPerformerProvider(UIView *_Nullable hostView);
-} // namespace uiui::detail
+} // namespace morphglass::detail

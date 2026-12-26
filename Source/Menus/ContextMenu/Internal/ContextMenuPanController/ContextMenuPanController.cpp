@@ -5,13 +5,13 @@
 
 #include "Source/Menus/ContextMenu/Internal/ContextMenuPanController/ContextMenuPanController.h"
 #include "Source/Menus/ContextMenu/Internal/ActionScrubbingHandoffGestureRecognizer/ActionScrubbingHandoffGestureRecognizer.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Gestures/ContinuousSelectionGestureRecognizer/ContinuousSelectionGestureRecognizer.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Gestures/ContinuousSelectionGestureRecognizer/ContinuousSelectionGestureRecognizer.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 namespace {
 
 const Spring panTrackingSpring = Spring::fromResponse(0.4, 0.8);
@@ -114,7 +114,8 @@ PanVisualState ContextMenuPanController::visualState() const {
     };
 }
 
-ipr::Point ContextMenuPanController::rubberBandedTranslation(ipr::Point rawTranslation, bool canSwipeDown) {
+lightmorph::Point
+ContextMenuPanController::rubberBandedTranslation(lightmorph::Point rawTranslation, bool canSwipeDown) {
     const double threshold = canSwipeDown ? swipeDownTearOffThreshold : scrubbingRubberbandThreshold;
     if (!canSwipeDown || rawTranslation.y < 0) {
         const double radius = std::hypot(rawTranslation.x, rawTranslation.y);
@@ -128,7 +129,7 @@ ipr::Point ContextMenuPanController::rubberBandedTranslation(ipr::Point rawTrans
 }
 
 double ContextMenuPanController::platterScaleMultiplierForTranslation(
-    ipr::Point rubberBanded, double restingPlatterHeight
+    lightmorph::Point rubberBanded, double restingPlatterHeight
 ) {
     if (rubberBanded.y <= 0) {
         if (restingPlatterHeight <= upDragTargetHeight) {
@@ -144,7 +145,7 @@ double ContextMenuPanController::platterScaleMultiplierForTranslation(
 }
 
 bool ContextMenuPanController::shouldDismissForRelease(
-    ipr::Point rawTranslation, ipr::Point velocity, bool canSwipeDown
+    lightmorph::Point rawTranslation, lightmorph::Point velocity, bool canSwipeDown
 ) {
     if (!canSwipeDown) {
         return false;
@@ -180,8 +181,8 @@ void ContextMenuPanController::handlePan() {
         return;
     }
     const auto state = pan_->state();
-    const auto raw = pan_->translationInView(container).value_or(ipr::Point{});
-    const auto velocity = pan_->velocityInView(container).value_or(ipr::Point{});
+    const auto raw = pan_->translationInView(container).value_or(lightmorph::Point{});
+    const auto velocity = pan_->velocityInView(container).value_or(lightmorph::Point{});
 
     if (state == GestureState::Began || state == GestureState::Changed) {
         dragging_ = true;
@@ -241,4 +242,4 @@ bool ContextMenuPanController::advance(double delta) {
     return pending;
 }
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

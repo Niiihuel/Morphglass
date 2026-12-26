@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Gestures/Internal/GestureDelayedEventComponentDispatcher/GestureDelayedEventComponentDispatcher.h"
-#include "UiUi/Events/Internal/TouchesEvent/TouchesEvent.h"
-#include "UiUi/Gestures/GestureRecognizer.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Gestures/Internal/GestureDelayedEventComponentDispatcher/GestureDelayedEventComponentDispatcher.h"
+#include "Morphglass/Events/Internal/TouchesEvent/TouchesEvent.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <unordered_set>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 namespace {
 // Copies a touch's state snapshot; only the fields restored by Touch::loadStateFromTouch are read back.
@@ -310,4 +310,4 @@ void GestureDelayedEventComponentDispatcher::removeTouch(const Touch &touch) {
     }
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

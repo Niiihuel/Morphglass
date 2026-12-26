@@ -5,12 +5,12 @@
 
 #include "Source/Text/TextEditing/TextSpans.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Text/StringLayout/StringLayout.h"
-#include "UiUi/Views/TextView/TextView.h"
+#include "Morphglass/Text/StringLayout/StringLayout.h"
+#include "Morphglass/Views/TextView/TextView.h"
 #include "Typeset/TextLayout.h"
 
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 namespace {
 struct Delegate : TextViewDelegate {

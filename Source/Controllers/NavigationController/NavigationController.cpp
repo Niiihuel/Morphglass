@@ -3,22 +3,22 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
-#include "UiUi/Controllers/SearchController/SearchController.h"
-#include "UiUi/Controllers/TabBarController/TabBarController.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/SearchBar/SearchBar.h"
-#include "UiUi/Views/Toolbar/Toolbar.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
+#include "Morphglass/Controllers/SearchController/SearchController.h"
+#include "Morphglass/Controllers/TabBarController/TabBarController.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Views/Toolbar/Toolbar.h"
 #include "Source/Controllers/NavigationController/Internal/LargeTitleView.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Controllers/Transition/TransitionCoordinator.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Controllers/Transition/TransitionCoordinator.h"
 #include "Source/Controllers/NavigationController/Internal/NavigationInteractionController.h"
 #include "Source/Controllers/NavigationController/Internal/NavigationTransitionAnimator.h"
 #include "Source/Views/NavigationBar/Internal/LargeTitlePresentation.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
-#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
 #include "Source/Controllers/Transition/Internal/TransitionView.h"
 #include <algorithm>
 #include <numbers>
@@ -26,7 +26,7 @@
 #include <stdexcept>
 #include <unordered_set>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // Around the search bar: its sides, the room below it, and the one above it while it takes the bar's place.
 constexpr double searchMargin = 16;
@@ -136,7 +136,7 @@ void NavigationController::viewDidLoad() {
 
     content->childFrame_ = [weakSelf](const auto &controller) {
         auto self = weakSelf.lock();
-        return self ? self->frameForChild(controller) : ipr::Rect{};
+        return self ? self->frameForChild(controller) : lightmorph::Rect{};
     };
     contentView_ = content;
     contentView_->setClipsToBounds(true);
@@ -305,7 +305,7 @@ bool NavigationController::searchTakesTopBar() const {
     return inlineTitleCovered_ && searchJoinsBar() && search_->isActive();
 }
 
-void NavigationController::layoutSearchButton(const ipr::Rect *frame) {
+void NavigationController::layoutSearchButton(const lightmorph::Rect *frame) {
     const bool collapsed = frame && searchCollapses();
     if (!frame || (!collapsed && !searchButton_)) {
         if (const auto previous = std::exchange(searchButton_, nullptr)) {
@@ -369,7 +369,7 @@ double NavigationController::bottomCoverage() {
     return floatingSearchMargin() + search_->searchBar()->sizeThatFits({}).height + toolbarSpacing;
 }
 
-double NavigationController::topBarsHeight(ipr::Size size) {
+double NavigationController::topBarsHeight(lightmorph::Size size) {
     if (navigationBarHidden_) {
         return 0;
     }
@@ -500,7 +500,7 @@ void NavigationController::layoutSearch() {
                       : std::min(search_->isActive() ? activeJoinedSearchWidth : joinedSearchWidth, room / 2);
         const bool rtl =
             view()->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-        const ipr::Rect frame{rtl ? left : left + room - width, safe.top, width, height};
+        const lightmorph::Rect frame{rtl ? left : left + room - width, safe.top, width, height};
         bar->setFrame(frame);
         if (collapsed || searchButton_) {
             bar->setAlpha(collapsed ? 0 : 1);
@@ -573,7 +573,7 @@ void NavigationController::viewDidDisappear(bool) {
     }
 }
 
-ipr::Rect NavigationController::frameForChild(const std::shared_ptr<ViewController> &controller) {
+lightmorph::Rect NavigationController::frameForChild(const std::shared_ptr<ViewController> &controller) {
     // A push or pop switches the bar to the new top's large title state before the child is placed.
     if (controller == topViewController()) {
         updateSearch();
@@ -1071,7 +1071,7 @@ NavigationController::possibleTopViewsHeightBasedOnContentOffsetForScrollView(co
 double NavigationController::calculateTopViewFramesFromLayoutHeights(const ScrollView *scrollView) {
     const double minimum = barRowHeight;
     const double preferred = barRowHeight + largeTitleRestingHeight_;
-    const auto content = scrollView ? scrollView->contentSize() : ipr::Size{};
+    const auto content = scrollView ? scrollView->contentSize() : lightmorph::Size{};
     double proposed = preferred;
     if (content.width > 0 && content.height > 0) {
         proposed = possibleTopViewsHeightBasedOnContentOffsetForScrollView(*scrollView);
@@ -1205,8 +1205,8 @@ void NavigationController::updateLargeTitle() {
     const double width = host->bounds().size.width;
     View::performWithoutAnimation([&] {
         largeTitleView_->setFrame(
-            scrollView ? ipr::Rect{0, -resting - searchCoverage(), width, resting}
-                       : ipr::Rect{0, barRowHeight, width, resting}
+            scrollView ? lightmorph::Rect{0, -resting - searchCoverage(), width, resting}
+                       : lightmorph::Rect{0, barRowHeight, width, resting}
         );
     });
     navigationBar_->setLargeTitleHeight(
@@ -1391,7 +1391,9 @@ EdgeInsets NavigationController::collapsableContentPaddingForObservedScrollView(
     return {std::max(0.0, largeTitleHeight_), 0, 0, 0};
 }
 
-void NavigationController::largeTitleScrollViewWillEndDragging(ScrollView &scrollView, ipr::Point &target) {
+void NavigationController::largeTitleScrollViewWillEndDragging(
+    ScrollView &scrollView, lightmorph::Point &target
+) {
     if (largeTitleScrollView_.lock().get() != &scrollView || !largeTitleController_.lock() ||
         !insetsOfTopViewControllerScrollViewAutomaticallyAdjustedForLargeTitleView(scrollView)) {
         return;
@@ -1415,7 +1417,7 @@ void NavigationController::largeTitleScrollViewWillEndDragging(ScrollView &scrol
     target.y = target.y <= (folded + expanded) * 0.5 ? expanded : folded;
 }
 
-void NavigationController::setPreferredContentSize(ipr::Size size) {
+void NavigationController::setPreferredContentSize(lightmorph::Size size) {
     if (size.width != 0 || size.height != 0) {
         if (!navigationBarHidden_ && navigationBar_) {
             size.height += navigationBar_->bounds().size.height;
@@ -1424,7 +1426,7 @@ void NavigationController::setPreferredContentSize(ipr::Size size) {
     ViewController::setPreferredContentSize(size);
 }
 
-ipr::Size NavigationController::preferredContentSize() const {
+lightmorph::Size NavigationController::preferredContentSize() const {
     auto size = ViewController::preferredContentSize();
     if (size.width != 0 || size.height != 0) {
         return size;
@@ -1441,4 +1443,4 @@ ipr::Size NavigationController::preferredContentSize() const {
     }
     return size;
 }
-} // namespace uiui
+} // namespace morphglass

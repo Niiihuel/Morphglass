@@ -6,10 +6,10 @@
 #pragma once
 #include "Source/Application/Internal/GlobalState.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include <vector>
 
-namespace uiui::detail::navigationBar {
+namespace morphglass::detail::navigationBar {
 // The bar's platter container: every platter is one element of a single glass group whose contour is their
 // SDF union (smoothness 12). A platter that grows out of or merges into a neighbor therefore shares its
 // glass rather than drawing a separate glass surface. The platter views above the glass carry each element's
@@ -21,14 +21,14 @@ class PlatterContainerView final : public View {
     ~PlatterContainerView() override;
 
     // A platter that appears or disappears on its own: its whole group, glass included, springs its
-    // opacity. An SDF element has no opacity of its own (IPR counts an element only at opacity zero or not
-    // at all), so such a platter is drawn as a glass of its own at its opacity instead of as an element of
-    // the union, and the material resolves for its laid-out size. So is a platter with a tint, whose glass
+    // opacity. An SDF element has no opacity of its own (Lightmorph counts an element only at opacity zero or
+    // not at all), so such a platter is drawn as a glass of its own at its opacity instead of as an element
+    // of the union, and the material resolves for its laid-out size. So is a platter with a tint, whose glass
     // has the tint in proportion to `tintAmount`.
     struct SeparatePlatter {
         glass::GlassShape shape;
         double opacity = 1;
-        ipr::Size materialSize;
+        lightmorph::Size materialSize;
         Color tint;
         double tintAmount = 0;
     };
@@ -37,7 +37,7 @@ class PlatterContainerView final : public View {
     // then the platters with a glass of their own.
     void setPlatterShapes(
         std::vector<glass::GlassShape> shapes,
-        ipr::Size materialSize,
+        lightmorph::Size materialSize,
         std::vector<SeparatePlatter> separate = {}
     );
 
@@ -51,7 +51,7 @@ class PlatterContainerView final : public View {
     const glass::ResolvedGlass &resolvedGlass() const;
 
     // The container takes no touches; the items in its glass interaction views do.
-    std::shared_ptr<View> hitTest(ipr::Point point) override;
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override;
 
     protected:
     void traitCollectionDidChange(const TraitCollection &previous) override;
@@ -64,14 +64,15 @@ class PlatterContainerView final : public View {
 
     std::shared_ptr<glass::GlassGroupView> makeGlass() const;
 
-    glass::ResolvedGlass resolvedGlassFor(ipr::Size size, const std::optional<ipr::Color> &tint = {}) const;
+    glass::ResolvedGlass
+    resolvedGlassFor(lightmorph::Size size, const std::optional<lightmorph::Color> &tint = {}) const;
 
     glass::ResolvedGlass resolvedGlassFor(const SeparatePlatter &platter) const;
 
     std::shared_ptr<glass::GlassGroupView> glass_;
-    ipr::Size materialSize_;
+    lightmorph::Size materialSize_;
     std::vector<std::shared_ptr<glass::GlassGroupView>> separateGlasses_;
     std::vector<SeparatePlatter> separatePlatters_;
     Subscription glassTintSubscription_;
 };
-} // namespace uiui::detail::navigationBar
+} // namespace morphglass::detail::navigationBar

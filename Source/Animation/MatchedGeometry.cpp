@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Animation/MatchedGeometry.h"
+#include "Morphglass/Animation/MatchedGeometry.h"
 #include "Source/Animation/Internal/PlacedGeometry.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 using namespace detail::placed;
 
 std::shared_ptr<MatchedGeometry>
@@ -103,4 +103,4 @@ void MatchedGeometry::show(
         }
     );
 }
-} // namespace uiui
+} // namespace morphglass

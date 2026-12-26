@@ -5,15 +5,15 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/Corners/CornersDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/Slider/Slider.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
-#include "UiUi/VisualEffects/GlassEffect.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/Slider/Slider.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/VisualEffects/GlassEffect.h"
 #include <algorithm>
 #include <array>
 #include <string>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 // A panel, a picture in it, and glass on the picture: each as far from the last.
@@ -37,7 +37,7 @@ class Nested final : public View {
         const double width = std::min(420.0, size.width - 40);
         const double height = size.height - 40;
         panel_->setFrame({(size.width - width) / 2, 20, width, height});
-        const ipr::Size inner{width - 2 * gap_, height - 2 * gap_};
+        const lightmorph::Size inner{width - 2 * gap_, height - 2 * gap_};
         picture_->setFrame({gap_, gap_, inner.width, inner.height});
         const double glass = std::max(44.0, inner.height * 0.36);
         glass_->setFrame({gap_, inner.height - gap_ - glass, inner.width - 2 * gap_, glass});

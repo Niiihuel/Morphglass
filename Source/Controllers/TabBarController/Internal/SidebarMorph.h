@@ -7,12 +7,12 @@
 
 #include "Source/Animation/Morph/MagicMorphLayer/MagicMorphLayer.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Views/View/View.h"
 #include <functional>
 #include <optional>
 
-namespace uiui {
+namespace morphglass {
 class VisualEffectView;
 
 namespace detail {
@@ -22,7 +22,7 @@ class SidebarMorph final : public View {
     public:
     // What it is at one end.
     struct End {
-        ipr::Rect frame;
+        lightmorph::Rect frame;
         double cornerRadius = 0;
         // Shown through the morph, and hidden in place, while it runs. Its size is the frame's.
         std::shared_ptr<View> content;
@@ -58,4 +58,4 @@ class SidebarMorph final : public View {
     std::function<void()> completion_;
 };
 } // namespace detail
-} // namespace uiui
+} // namespace morphglass

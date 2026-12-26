@@ -4,15 +4,15 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Application/Pasteboard.h"
-#include "UiUi/Controllers/ActivityViewController/ActivityViewController.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/Link/Link.h"
+#include "Morphglass/Application/Pasteboard.h"
+#include "Morphglass/Controllers/ActivityViewController/ActivityViewController.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/Link/Link.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 // The view whose label has the text and can be pressed.
 std::shared_ptr<View> cellWithTitle(const std::shared_ptr<View> &view, const std::string &title) {

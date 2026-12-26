@@ -4,16 +4,16 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/DisclosureGroup/DisclosureGroup.h"
-#include "UiUi/Views/GroupBox/GroupBox.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/StackView/StackView.h"
+#include "Morphglass/Views/DisclosureGroup/DisclosureGroup.h"
+#include "Morphglass/Views/GroupBox/GroupBox.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/StackView/StackView.h"
 #include <vector>
 
 namespace {
 // Gives its content the height that it asks for, as a list or a page does.
-struct Holder final : uiui::View {
-    static std::shared_ptr<Holder> create(std::shared_ptr<uiui::View> content) {
+struct Holder final : morphglass::View {
+    static std::shared_ptr<Holder> create(std::shared_ptr<morphglass::View> content) {
         auto holder = std::make_shared<Holder>();
         holder->addSubview(std::move(content));
         return holder;
@@ -25,13 +25,13 @@ struct Holder final : uiui::View {
         content->setFrame({0, 0, width, content->sizeThatFits({width, 1e9}).height});
     }
 
-    void subviewIntrinsicContentSizeDidChange(uiui::View &) override {
+    void subviewIntrinsicContentSizeDidChange(morphglass::View &) override {
         setNeedsLayout();
     }
 };
 
-std::shared_ptr<uiui::Label> makeLabel(const char *text) {
-    auto label = std::make_shared<uiui::Label>();
+std::shared_ptr<morphglass::Label> makeLabel(const char *text) {
+    auto label = std::make_shared<morphglass::Label>();
     label->setText(text);
     return label;
 }
@@ -39,8 +39,8 @@ std::shared_ptr<uiui::Label> makeLabel(const char *text) {
 // Opened and closed again and again before it ends, everything keeps its place: what is below never covers
 // the content, and what does not change size keeps the one it has.
 void keepsUpWithSeveralTaps() {
-    using namespace uiui;
-    using namespace uiui::testing;
+    using namespace morphglass;
+    using namespace morphglass::testing;
     ComponentScene f;
     const auto content = makeLabel("Content");
     const auto group = DisclosureGroup::create("Group", content);
@@ -60,7 +60,7 @@ void keepsUpWithSeveralTaps() {
     f.advance(0.1);
     const double height = other->bounds().size.height;
     const auto top = [&](const std::shared_ptr<View> &view) {
-        return view->convertPointToView(ipr::Point{0, view->bounds().origin.y}, f.window).value().y;
+        return view->convertPointToView(lightmorph::Point{0, view->bounds().origin.y}, f.window).value().y;
     };
     const auto bottom = [&](const std::shared_ptr<View> &view) {
         return top(view) + view->bounds().size.height;
@@ -82,8 +82,8 @@ void keepsUpWithSeveralTaps() {
 
 int main() {
     keepsUpWithSeveralTaps();
-    using namespace uiui;
-    using namespace uiui::testing;
+    using namespace morphglass;
+    using namespace morphglass::testing;
     ComponentScene f;
     const auto inner = DisclosureGroup::create("Inner", makeLabel("Deep"));
     const auto group = DisclosureGroup::create("Outer", inner);

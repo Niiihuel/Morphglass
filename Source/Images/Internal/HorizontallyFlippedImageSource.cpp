@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 // Mirrors the first `columns` pixels of each row of a `width` pixel wide BGRA8 buffer.
 void mirrorRows(std::vector<uint8_t> &pixels, size_t width, size_t columns) {
@@ -21,18 +21,20 @@ void mirrorRows(std::vector<uint8_t> &pixels, size_t width, size_t columns) {
 }
 } // namespace
 
-HorizontallyFlippedImageSource::HorizontallyFlippedImageSource(std::shared_ptr<const ipr::ImageSource> source)
+HorizontallyFlippedImageSource::HorizontallyFlippedImageSource(
+    std::shared_ptr<const lightmorph::ImageSource> source
+)
     : source_(std::move(source)) {}
 
-std::shared_ptr<const ipr::ImageSource>
-HorizontallyFlippedImageSource::flipping(std::shared_ptr<const ipr::ImageSource> source) {
+std::shared_ptr<const lightmorph::ImageSource>
+HorizontallyFlippedImageSource::flipping(std::shared_ptr<const lightmorph::ImageSource> source) {
     if (const auto flipped = std::dynamic_pointer_cast<const HorizontallyFlippedImageSource>(source)) {
         return flipped->source_;
     }
     return std::make_shared<HorizontallyFlippedImageSource>(std::move(source));
 }
 
-ipr::Size HorizontallyFlippedImageSource::pixelSize() const {
+lightmorph::Size HorizontallyFlippedImageSource::pixelSize() const {
     return source_->pixelSize();
 }
 
@@ -41,7 +43,7 @@ bool HorizontallyFlippedImageSource::rasterizesOnOwningThread() const {
 }
 
 bool HorizontallyFlippedImageSource::rasterize(
-    size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+    size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
 ) const {
     if (!source_->rasterize(width, height, contentSize, pixels)) {
         return false;
@@ -52,9 +54,11 @@ bool HorizontallyFlippedImageSource::rasterize(
     return true;
 }
 
-bool HorizontallyFlippedImageSource::rasterizeRegion(ipr::Rect region, std::vector<uint8_t> &pixels) const {
+bool HorizontallyFlippedImageSource::rasterizeRegion(
+    lightmorph::Rect region, std::vector<uint8_t> &pixels
+) const {
     const double width = pixelSize().width;
-    const ipr::Rect mirrored{
+    const lightmorph::Rect mirrored{
         width - region.origin.x - region.size.width, region.origin.y, region.size.width, region.size.height
     };
     if (!source_->rasterizeRegion(mirrored, pixels)) {
@@ -64,4 +68,4 @@ bool HorizontallyFlippedImageSource::rasterizeRegion(ipr::Rect region, std::vect
     mirrorRows(pixels, columns, columns);
     return true;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -6,9 +6,9 @@
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Animation/Internal/RectInterpolation.h"
 #include "Source/Animation/ViewAnimation/InProcessAnimationHost.h"
-#include "UiUi/Views/View/View.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
+#include "Morphglass/Views/View/View.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
 #include "Scene/InterpolatedContent.h"
 #include <algorithm>
 #include <cmath>
@@ -17,7 +17,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 thread_local std::vector<detail::ViewAnimationState *> captureStack;
 thread_local bool applyingValues = false;
@@ -50,7 +50,7 @@ class CaptureSuspension {
     std::vector<detail::ViewAnimationState *> previous_;
 };
 
-bool isAffine(const ipr::Transform3D &transform) {
+bool isAffine(const lightmorph::Transform3D &transform) {
     return transform.isFinite() && transform.isAffine();
 }
 
@@ -61,7 +61,7 @@ struct AffineComponents {
     double shear_;
 };
 
-AffineComponents decompose(const ipr::Transform3D &transform) {
+AffineComponents decompose(const lightmorph::Transform3D &transform) {
     const double scaleX = std::hypot(transform.m11, transform.m12);
     if (scaleX < 1e-12) {
         return {std::atan2(-transform.m21, transform.m22), 0, std::hypot(transform.m21, transform.m22), 0};
@@ -74,7 +74,8 @@ AffineComponents decompose(const ipr::Transform3D &transform) {
     };
 }
 
-ipr::Transform3D interpolate(const ipr::Transform3D &from, const ipr::Transform3D &to, double progress) {
+lightmorph::Transform3D
+interpolate(const lightmorph::Transform3D &from, const lightmorph::Transform3D &to, double progress) {
     const auto a = decompose(from);
     const auto b = decompose(to);
     const double angle =
@@ -84,7 +85,7 @@ ipr::Transform3D interpolate(const ipr::Transform3D &from, const ipr::Transform3
     const double shear = std::lerp(a.shear_, b.shear_, progress);
     const double c = std::cos(angle);
     const double s = std::sin(angle);
-    ipr::Transform3D result;
+    lightmorph::Transform3D result;
     result.m11 = c * scaleX;
     result.m12 = s * scaleX;
     result.m21 = c * shear - s * scaleY;
@@ -108,29 +109,29 @@ interpolate(const detail::AnimatedValue &from, const detail::AnimatedValue &to, 
             const auto &b = std::get<T>(to);
             if constexpr (std::is_same_v<T, double>) {
                 return std::lerp(a, b, progress);
-            } else if constexpr (std::is_same_v<T, ipr::Point>) {
-                return ipr::Point{std::lerp(a.x, b.x, progress), std::lerp(a.y, b.y, progress)};
-            } else if constexpr (std::is_same_v<T, ipr::Rect>) {
+            } else if constexpr (std::is_same_v<T, lightmorph::Point>) {
+                return lightmorph::Point{std::lerp(a.x, b.x, progress), std::lerp(a.y, b.y, progress)};
+            } else if constexpr (std::is_same_v<T, lightmorph::Rect>) {
                 return detail::interpolateRect(a, b, progress);
             } else if constexpr (std::is_same_v<T, Color>) {
                 // Colors are resolved to components before interpolation.
                 return progress < 1 ? a : b;
-            } else if constexpr (std::is_same_v<T, std::shared_ptr<ipr::LayerContent>>) {
+            } else if constexpr (std::is_same_v<T, std::shared_ptr<lightmorph::LayerContent>>) {
                 // An animation of `contents` shows the images' interpolation.
-                return ipr::interpolateContents(a, b, progress);
+                return lightmorph::interpolateContents(a, b, progress);
             } else if constexpr (std::is_same_v<T, std::vector<double>>) {
                 auto result = b;
                 for (size_t index = 0; index < std::min(a.size(), b.size()); ++index) {
                     result[index] = std::lerp(a[index], b[index], progress);
                 }
                 return result;
-            } else if constexpr (std::is_same_v<T, ipr::Color>) {
+            } else if constexpr (std::is_same_v<T, lightmorph::Color>) {
                 const auto channel = [&](float x, float y) {
                     return static_cast<float>(
                         std::clamp(std::lerp(double(x), double(y), progress), 0.0, 1.0)
                     );
                 };
-                return ipr::Color{
+                return lightmorph::Color{
                     channel(a.red, b.red),
                     channel(a.green, b.green),
                     channel(a.blue, b.blue),
@@ -154,15 +155,15 @@ std::vector<double> components(const detail::AnimatedValue &value) {
             using T = std::decay_t<decltype(a)>;
             if constexpr (std::is_same_v<T, double>) {
                 return {a};
-            } else if constexpr (std::is_same_v<T, ipr::Point>) {
+            } else if constexpr (std::is_same_v<T, lightmorph::Point>) {
                 return {a.x, a.y};
-            } else if constexpr (std::is_same_v<T, ipr::Rect>) {
+            } else if constexpr (std::is_same_v<T, lightmorph::Rect>) {
                 return {a.origin.x, a.origin.y, a.size.width, a.size.height};
             } else if constexpr (std::is_same_v<T, std::vector<double>>) {
                 return a;
-            } else if constexpr (std::is_same_v<T, ipr::Color>) {
+            } else if constexpr (std::is_same_v<T, lightmorph::Color>) {
                 return {a.red, a.green, a.blue, a.alpha};
-            } else if constexpr (std::is_same_v<T, ipr::Transform3D>) {
+            } else if constexpr (std::is_same_v<T, lightmorph::Transform3D>) {
                 const auto parts = decompose(a);
                 return {parts.rotation_, parts.scaleX_, parts.scaleY_, parts.shear_, a.m41, a.m42};
             } else {
@@ -179,19 +180,19 @@ detail::AnimatedValue composed(const detail::AnimatedValue &like, const std::vec
             using T = std::decay_t<decltype(a)>;
             if constexpr (std::is_same_v<T, double>) {
                 return c[0];
-            } else if constexpr (std::is_same_v<T, ipr::Point>) {
-                return ipr::Point{c[0], c[1]};
-            } else if constexpr (std::is_same_v<T, ipr::Rect>) {
-                return ipr::Rect{c[0], c[1], c[2], c[3]};
+            } else if constexpr (std::is_same_v<T, lightmorph::Point>) {
+                return lightmorph::Point{c[0], c[1]};
+            } else if constexpr (std::is_same_v<T, lightmorph::Rect>) {
+                return lightmorph::Rect{c[0], c[1], c[2], c[3]};
             } else if constexpr (std::is_same_v<T, std::vector<double>>) {
                 return c;
-            } else if constexpr (std::is_same_v<T, ipr::Color>) {
+            } else if constexpr (std::is_same_v<T, lightmorph::Color>) {
                 const auto channel = [](double x) { return static_cast<float>(std::clamp(x, 0.0, 1.0)); };
-                return ipr::Color{channel(c[0]), channel(c[1]), channel(c[2]), channel(c[3])};
-            } else if constexpr (std::is_same_v<T, ipr::Transform3D>) {
+                return lightmorph::Color{channel(c[0]), channel(c[1]), channel(c[2]), channel(c[3])};
+            } else if constexpr (std::is_same_v<T, lightmorph::Transform3D>) {
                 const double cosine = std::cos(c[0]);
                 const double sine = std::sin(c[0]);
-                ipr::Transform3D result;
+                lightmorph::Transform3D result;
                 result.m11 = cosine * c[1];
                 result.m12 = sine * c[1];
                 result.m21 = cosine * c[3] - sine * c[2];
@@ -443,7 +444,7 @@ void View::performWithoutAnimation(const std::function<void()> &changes) {
     detail::ViewAnimationState::withoutAnimation(changes);
 }
 
-void View::setCenter(ipr::Point center) {
+void View::setCenter(lightmorph::Point center) {
     const auto lifetime = shared_from_this();
     detail::ViewAnimationState::record(*this, detail::AnimatedProperty::Center, this->center(), center);
     outermostLayer()->setPosition(center);
@@ -462,7 +463,7 @@ bool View::shouldAnimateProperty(AnimatableProperty property) const {
     return property != AnimatableProperty::Contents;
 }
 
-void View::setLayerContents(std::shared_ptr<ipr::LayerContent> contents) {
+void View::setLayerContents(std::shared_ptr<lightmorph::LayerContent> contents) {
     if (contents == layer_->content() &&
         !detail::ViewAnimationState::targetValue(*this, AnimatableProperty::Contents)) {
         return;
@@ -845,7 +846,7 @@ bool ViewAnimationState::shouldAnimateAdditively(
         case AnimatedProperty::Data:
             break;
         case AnimatedProperty::Transform:
-            if (!isAffine(std::get<ipr::Transform3D>(to))) {
+            if (!isAffine(std::get<lightmorph::Transform3D>(to))) {
                 return false;
             }
             break;
@@ -1086,7 +1087,8 @@ ViewAnimationState::animationAlongLayout(const View &view, AnimatedProperty prop
             continue;
         }
         if (const auto *track = state->tracks_.find(*layoutView, AnimatedProperty::Bounds);
-            track && std::get<ipr::Rect>(track->from_).size != std::get<ipr::Rect>(track->to_).size) {
+            track &&
+            std::get<lightmorph::Rect>(track->from_).size != std::get<lightmorph::Rect>(track->to_).size) {
             return state;
         }
     }
@@ -1101,7 +1103,8 @@ void ViewAnimationState::record(View &view, AnimatedProperty property, AnimatedV
     // A property the view does not animate updates immediately even inside an animation scope.
     const bool disabled = captureDisabled || !view.shouldAnimateProperty(property);
     if (!disabled && !captureStack.empty() && property == AnimatedProperty::Transform &&
-        (!isAffine(std::get<ipr::Transform3D>(from)) || !isAffine(std::get<ipr::Transform3D>(to)))) {
+        (!isAffine(std::get<lightmorph::Transform3D>(from)) ||
+         !isAffine(std::get<lightmorph::Transform3D>(to)))) {
         throw std::invalid_argument("View animations support finite 2D affine transforms");
     }
     // The layout of a view that changes size places its subviews for the size it has in this frame. One that
@@ -1314,18 +1317,18 @@ std::optional<AnimatedValue> ViewAnimationState::targetValue(const View &view, A
     return result;
 }
 
-std::optional<ipr::Rect> ViewAnimationState::targetBounds(const View &view) {
+std::optional<lightmorph::Rect> ViewAnimationState::targetBounds(const View &view) {
     const auto target = targetValue(view, AnimatedProperty::Bounds);
-    return target ? std::optional(std::get<ipr::Rect>(*target)) : std::nullopt;
+    return target ? std::optional(std::get<lightmorph::Rect>(*target)) : std::nullopt;
 }
 
-ipr::Rect ViewAnimationState::finalBounds(const View &view) {
+lightmorph::Rect ViewAnimationState::finalBounds(const View &view) {
     return targetBounds(view).value_or(view.bounds());
 }
 
-ipr::Point ViewAnimationState::finalCenter(const View &view) {
+lightmorph::Point ViewAnimationState::finalCenter(const View &view) {
     const auto target = targetValue(view, AnimatedProperty::Center);
-    return target ? std::get<ipr::Point>(*target) : view.center();
+    return target ? std::get<lightmorph::Point>(*target) : view.center();
 }
 
 AnimatedValue ViewAnimationState::resolved(const Track &track, const AnimatedValue &value) {
@@ -1342,10 +1345,10 @@ void ViewAnimationState::apply(const Track &track, const AnimatedValue &value, b
     ValueApplication application;
     switch (track.property_) {
         case AnimatedProperty::Bounds:
-            view->setBounds(std::get<ipr::Rect>(value));
+            view->setBounds(std::get<lightmorph::Rect>(value));
             break;
         case AnimatedProperty::Center:
-            view->setCenter(std::get<ipr::Point>(value));
+            view->setCenter(std::get<lightmorph::Point>(value));
             break;
         case AnimatedProperty::Alpha:
             view->setAlpha(std::clamp(std::get<double>(value), 0.0, 1.0));
@@ -1359,14 +1362,14 @@ void ViewAnimationState::apply(const Track &track, const AnimatedValue &value, b
                 }
                 view->layer_->setBackgroundColor(color->components(view->traitCollection()));
             } else {
-                view->layer_->setBackgroundColor(std::get<ipr::Color>(value));
+                view->layer_->setBackgroundColor(std::get<lightmorph::Color>(value));
             }
             break;
         case AnimatedProperty::Transform:
-            view->setTransform(std::get<ipr::Transform3D>(value));
+            view->setTransform(std::get<lightmorph::Transform3D>(value));
             break;
         case AnimatedProperty::Contents:
-            view->layer_->setContent(std::get<std::shared_ptr<ipr::LayerContent>>(value));
+            view->layer_->setContent(std::get<std::shared_ptr<lightmorph::LayerContent>>(value));
             break;
         case AnimatedProperty::Data:
             view->setAnimatableData(std::get<std::vector<double>>(value));
@@ -1531,4 +1534,4 @@ void ViewAnimationState::complete(bool finished) {
     }
 }
 } // namespace detail
-} // namespace uiui
+} // namespace morphglass

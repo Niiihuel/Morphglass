@@ -4,12 +4,12 @@
 //
 
 #pragma once
-#include "UiUi/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
 #include <functional>
 #include <memory>
 #include <utility>
 
-namespace uiui::testing {
+namespace morphglass::testing {
 // A target whose action runs a test's function. A recognizer holds its targets weakly,
 // so a test keeps the target alive for as long as it expects actions.
 class ActionTarget {
@@ -32,4 +32,4 @@ addAction(const std::shared_ptr<GestureRecognizer> &recognizer, ActionTarget::Bo
     recognizer->addTarget(target, &ActionTarget::perform);
     return target;
 }
-} // namespace uiui::testing
+} // namespace morphglass::testing

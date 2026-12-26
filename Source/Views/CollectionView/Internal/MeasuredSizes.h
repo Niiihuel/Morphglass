@@ -5,14 +5,14 @@
 
 #pragma once
 
-#include "UiUi/Views/CollectionView/CollectionViewLayout.h"
+#include "Morphglass/Views/CollectionView/CollectionViewLayout.h"
 #include <algorithm>
 #include <functional>
 #include <optional>
 #include <utility>
 #include <vector>
 
-namespace uiui::detail::collectionView {
+namespace morphglass::detail::collectionView {
 // What a layout measured follows its items as others are deleted, inserted or moved. Reloaded items and moved
 // sections are measured again. The keys are index paths, or have one.
 template <typename Map, typename IndexPathOf, typename WithIndexPath>
@@ -104,4 +104,4 @@ void shiftMeasuredSizes(
     }
     sizes = std::move(shifted);
 }
-} // namespace uiui::detail::collectionView
+} // namespace morphglass::detail::collectionView

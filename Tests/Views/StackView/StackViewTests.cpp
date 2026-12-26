@@ -4,15 +4,15 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/StackView/StackView.h"
+#include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/StackView/StackView.h"
 #include <cmath>
 #include <iostream>
 #include <string>
 #include <vector>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 int failures = 0;
@@ -29,7 +29,8 @@ struct Stage {
     std::shared_ptr<StackView> stack;
 
     explicit Stage(StackViewDistribution distribution, double spacing = 10) {
-        for (const auto size : {ipr::Size{40, 30}, ipr::Size{80, 50}, ipr::Size{60, 20}}) {
+        for (const auto size :
+             {lightmorph::Size{40, 30}, lightmorph::Size{80, 50}, lightmorph::Size{60, 20}}) {
             boxes.push_back(std::make_shared<View>());
             boxes.back()->setFrame({0, 0, size.width, size.height});
         }
@@ -43,12 +44,12 @@ struct Stage {
         stack->layoutIfNeeded();
     }
 
-    void expectFrames(const std::string &name, const std::vector<ipr::Rect> &frames) const {
+    void expectFrames(const std::string &name, const std::vector<lightmorph::Rect> &frames) const {
         for (size_t index = 0; index < frames.size(); ++index) {
             const auto view = boxes[index];
             const auto size = view->bounds().size;
             const auto center = view->center();
-            const ipr::Rect frame{
+            const lightmorph::Rect frame{
                 center.x - size.width / 2, center.y - size.height / 2, size.width, size.height
             };
             const auto &wanted = frames[index];
@@ -111,12 +112,14 @@ void fillFollowsPriorities() {
 void hiddenViewsTakeNoRoom() {
     Stage stage(StackViewDistribution::EqualSpacing);
     stage.stack->setAxis(Axis::Vertical);
-    expect(stage.stack->sizeThatFits({500, 500}) == ipr::Size(80, 120), "a column's fitting size");
+    expect(stage.stack->sizeThatFits({500, 500}) == lightmorph::Size(80, 120), "a column's fitting size");
     stage.layout(100, 120);
     expect(!stage.stack->needsLayout(), "laid out");
     stage.boxes[1]->setHidden(true);
     expect(stage.stack->needsLayout(), "hiding a view lays out the rest");
-    expect(stage.stack->sizeThatFits({500, 500}) == ipr::Size(60, 60), "a hidden view's gap goes with it");
+    expect(
+        stage.stack->sizeThatFits({500, 500}) == lightmorph::Size(60, 60), "a hidden view's gap goes with it"
+    );
     stage.stack->setCustomSpacing(30, stage.boxes[0]);
     expect(stage.stack->sizeThatFits({500, 500}).height == 80, "custom spacing");
     std::make_shared<View>()->addSubview(stage.boxes[2]);

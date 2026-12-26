@@ -8,19 +8,19 @@
 #include "Scene/Color.h"
 #include "Scene/GradientLayer.h"
 #include "Scene/ShapeLayer.h"
-#include "UiUi/Views/Control/Control.h"
+#include "Morphglass/Views/Control/Control.h"
 #include <functional>
 #include <optional>
 #include <string>
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 class Button;
 class Label;
 class TextField;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail::colorPicker {
+namespace morphglass::detail::colorPicker {
 // Hue, saturation and lightness, from 0 to 1.
 struct HSL {
     double hue = 0;
@@ -28,21 +28,21 @@ struct HSL {
     double lightness = 0;
 };
 
-HSL hslOf(const ipr::Color &color);
+HSL hslOf(const lightmorph::Color &color);
 
-ipr::Color colorOf(const HSL &value, float alpha = 1);
+lightmorph::Color colorOf(const HSL &value, float alpha = 1);
 
 // "FF9500".
-std::string hexOf(const ipr::Color &color);
+std::string hexOf(const lightmorph::Color &color);
 
-std::optional<ipr::Color> colorFromHex(std::string text);
+std::optional<lightmorph::Color> colorFromHex(std::string text);
 
 // Fills its bounds with a gradient.
 class GradientView final : public View {
     public:
     GradientView();
 
-    const std::shared_ptr<ipr::GradientLayer> &gradient() const {
+    const std::shared_ptr<lightmorph::GradientLayer> &gradient() const {
         return gradient_;
     }
 
@@ -50,7 +50,7 @@ class GradientView final : public View {
     void layoutSubviews() override;
 
     private:
-    std::shared_ptr<ipr::GradientLayer> gradient_;
+    std::shared_ptr<lightmorph::GradientLayer> gradient_;
 };
 
 // The squares that show through a translucent color.
@@ -62,7 +62,7 @@ class CheckerboardView final : public View {
     void layoutSubviews() override;
 
     private:
-    std::shared_ptr<ipr::ShapeLayer> squares_;
+    std::shared_ptr<lightmorph::ShapeLayer> squares_;
 };
 
 // Something a touch slides over to choose. It sends ValueChanged, once more when the touch ends, and keeps
@@ -78,7 +78,7 @@ class SlidingControl : public Control {
 
     protected:
     // The touch is at a point, maybe out of the bounds.
-    virtual void choose(ipr::Point point) = 0;
+    virtual void choose(lightmorph::Point point) = 0;
 
     bool beginTracking(const std::shared_ptr<Touch> &touch, const Event &event) override;
 
@@ -97,19 +97,19 @@ class SlidingControl : public Control {
 class ColorArea : public SlidingControl {
     public:
     // The color shown, or chosen when it sends ValueChanged.
-    virtual void setColor(const ipr::Color &color) = 0;
+    virtual void setColor(const lightmorph::Color &color) = 0;
 
-    const ipr::Color &color() const {
+    const lightmorph::Color &color() const {
         return color_;
     }
 
     protected:
     // The color under a point, within the bounds.
-    virtual ipr::Color colorAt(ipr::Point point) const = 0;
+    virtual lightmorph::Color colorAt(lightmorph::Point point) const = 0;
 
-    void choose(ipr::Point point) override;
+    void choose(lightmorph::Point point) override;
 
-    ipr::Color color_;
+    lightmorph::Color color_;
 };
 
 std::shared_ptr<ColorArea> makeColorGrid();
@@ -128,12 +128,12 @@ class ColorSlider final : public SlidingControl {
 
     void setValue(double value);
 
-    void setColors(std::vector<ipr::Color> colors);
+    void setColors(std::vector<lightmorph::Color> colors);
 
     protected:
     void layoutSubviews() override;
 
-    void choose(ipr::Point point) override;
+    void choose(lightmorph::Point point) override;
 
     private:
     void commitField();
@@ -152,11 +152,11 @@ class SlidersView final : public Control {
     public:
     static std::shared_ptr<SlidersView> create();
 
-    const ipr::Color &color() const {
+    const lightmorph::Color &color() const {
         return color_;
     }
 
-    void setColor(const ipr::Color &color);
+    void setColor(const lightmorph::Color &color);
 
     // Whether a touch is still on one of its tracks.
     bool isContinuous() const {
@@ -167,7 +167,7 @@ class SlidersView final : public Control {
     void layoutSubviews() override;
 
     private:
-    ipr::Color color_;
+    lightmorph::Color color_;
     bool continuous_ = false;
     std::vector<std::shared_ptr<Label>> titles_;
     std::vector<std::shared_ptr<ColorSlider>> sliders_;
@@ -181,11 +181,11 @@ class SwatchView final : public Control {
     static std::shared_ptr<SwatchView> create();
 
     // The color a swatch gave when it sends ValueChanged.
-    const ipr::Color &color() const {
+    const lightmorph::Color &color() const {
         return color_;
     }
 
-    void setColor(const ipr::Color &color);
+    void setColor(const lightmorph::Color &color);
 
     size_t count() const {
         return circles_.size();
@@ -197,10 +197,10 @@ class SwatchView final : public Control {
     private:
     void rebuild();
 
-    ipr::Color color_;
+    lightmorph::Color color_;
     std::shared_ptr<View> shown_;
     std::shared_ptr<View> fill_;
     std::vector<std::shared_ptr<View>> circles_;
     std::shared_ptr<Button> add_;
 };
-} // namespace uiui::detail::colorPicker
+} // namespace morphglass::detail::colorPicker

@@ -6,22 +6,22 @@
 #include "KitGallery/Darwin/KitGallery/Components/ScrollView/ScrollViewDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <algorithm>
 #include <array>
 #include <string>
 
 namespace {
-class ScrollViewDemo final : public uiui::View {
+class ScrollViewDemo final : public morphglass::View {
     public:
     void configure() {
-        scroll_ = std::make_shared<uiui::ScrollView>();
-        scroll_->setBackgroundColor(uiui::Color::secondarySystemBackground());
+        scroll_ = std::make_shared<morphglass::ScrollView>();
+        scroll_->setBackgroundColor(morphglass::Color::secondarySystemBackground());
         scroll_->layer()->setCornerRadius(16);
         scroll_->setAlwaysBounceVertical(true);
         scroll_->setDirectionalLockEnabled(true);
         addSubview(scroll_);
-        pages_ = std::make_shared<uiui::ScrollView>();
+        pages_ = std::make_shared<morphglass::ScrollView>();
         pages_->setPagingEnabled(true);
         pages_->setDirectionalLockEnabled(true);
         scroll_->addSubview(pages_);
@@ -33,17 +33,17 @@ class ScrollViewDemo final : public uiui::View {
         for (unsigned i = 0; i < 3; ++i) {
             auto page = std::make_shared<GalleryWallpaperView>(wallpapers[i]);
             page->layer()->setCornerRadius(14);
-            page->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
-            auto badge = std::make_shared<uiui::View>();
-            badge->setBackgroundColor(uiui::Color::black().withAlphaComponent(0.36f));
+            page->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
+            auto badge = std::make_shared<morphglass::View>();
+            badge->setBackgroundColor(morphglass::Color::black().withAlphaComponent(0.36f));
             badge->layer()->setCornerRadius(16);
-            badge->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+            badge->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
             auto title = makeGalleryLabel(
                 "Page " + std::to_string(i + 1) + " · " + std::string(galleryWallpaperTitle(wallpapers[i])),
                 17,
                 true
             );
-            title->setTextColor(uiui::Color::white());
+            title->setTextColor(morphglass::Color::white());
             badge->setFrame({16, 16, 260, 32});
             title->setFrame({12, 4, 236, 24});
             badge->addSubview(title);
@@ -51,8 +51,8 @@ class ScrollViewDemo final : public uiui::View {
             pages_->addSubview(page);
         }
         for (unsigned i = 0; i < 18; ++i) {
-            auto row = std::make_shared<uiui::View>();
-            row->setBackgroundColor(uiui::Color::tertiarySystemBackground());
+            auto row = std::make_shared<morphglass::View>();
+            row->setBackgroundColor(morphglass::Color::tertiarySystemBackground());
             row->layer()->setCornerRadius(10);
             auto title = makeGalleryLabel("Scroll item " + std::to_string(i + 1), 17);
             title->setFrame({18, 20, 240, 24});
@@ -80,13 +80,13 @@ class ScrollViewDemo final : public uiui::View {
     }
 
     private:
-    std::shared_ptr<uiui::ScrollView> scroll_;
-    std::shared_ptr<uiui::ScrollView> pages_;
-    std::vector<std::shared_ptr<uiui::View>> rows_;
+    std::shared_ptr<morphglass::ScrollView> scroll_;
+    std::shared_ptr<morphglass::ScrollView> pages_;
+    std::vector<std::shared_ptr<morphglass::View>> rows_;
 };
 } // namespace
 
-std::shared_ptr<uiui::View> makeScrollViewDemo() {
+std::shared_ptr<morphglass::View> makeScrollViewDemo() {
     auto view = std::make_shared<ScrollViewDemo>();
     view->configure();
     return view;

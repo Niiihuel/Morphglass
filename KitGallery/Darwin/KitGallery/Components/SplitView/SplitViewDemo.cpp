@@ -4,10 +4,10 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/SplitView/SplitViewDemo.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/SplitView/SplitView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/SplitView/SplitView.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 // A color with its name in the middle.

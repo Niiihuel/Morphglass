@@ -9,7 +9,7 @@
 #include <cmath>
 #include <limits>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 // Never clips (cells keep drawing into the section's insets), does not delay content touches, and takes
 // touches across the collection view's whole extent on its axis.
@@ -25,7 +25,9 @@ class OrthogonalScrollView : public ScrollView {
             }
         }
 
-        void scrollViewWillEndDragging(ScrollView &, ipr::Point, ipr::Point &targetContentOffset) override {
+        void scrollViewWillEndDragging(
+            ScrollView &, lightmorph::Point, lightmorph::Point &targetContentOffset
+        ) override {
             if (auto controller = scrollView_.controller_.lock()) {
                 controller->scrollViewWillEndDragging(scrollView_, targetContentOffset);
             }
@@ -53,7 +55,7 @@ class OrthogonalScrollView : public ScrollView {
         setDelegate(delegate_);
     }
 
-    bool pointInside(ipr::Point point) const override {
+    bool pointInside(lightmorph::Point point) const override {
         if (hitExtent_) {
             const auto &rect = *hitExtent_;
             return point.x >= rect.origin.x && point.y >= rect.origin.y &&
@@ -66,9 +68,9 @@ class OrthogonalScrollView : public ScrollView {
     std::weak_ptr<OrthogonalScrollerSectionController> controller_;
     std::shared_ptr<Delegate> delegate_;
     // The hit area in the scroll view's bounds coordinates.
-    std::optional<ipr::Rect> hitExtent_;
+    std::optional<lightmorph::Rect> hitExtent_;
     // The content offset at the resting position without centering: the frame origin.
-    ipr::Point baseOffset_;
+    lightmorph::Point baseOffset_;
     bool horizontal_ = true;
     bool configuring_ = false;
 };
@@ -164,8 +166,8 @@ void OrthogonalScrollerSectionController::configure(
         // paging steps by the paging dimension: the interpage spacing takes the difference from the
         // viewport off the page size. Centered group paging moves the paging origin back by the centering
         // inset and adds the inset to both scroll-axis edges.
-        ipr::Point pagingOrigin = frame.origin;
-        ipr::Size interpageSpacing;
+        lightmorph::Point pagingOrigin = frame.origin;
+        lightmorph::Size interpageSpacing;
         if (descriptor.horizontal) {
             scrollView.setContentInset(
                 {-frame.origin.y, -frame.origin.x + centering, 0, frame.origin.x + centering}
@@ -189,7 +191,7 @@ void OrthogonalScrollerSectionController::configure(
     // Touches across the collection view's whole extent on the scroll axis reach the section.
     const auto bounds = scrollView.bounds();
     const auto collectionBounds = collectionView_.bounds();
-    ipr::Rect extent = bounds;
+    lightmorph::Rect extent = bounds;
     if (descriptor.horizontal) {
         extent.origin.x -= frame.origin.x - collectionBounds.origin.x;
         extent.size.width = collectionBounds.size.width;
@@ -211,7 +213,7 @@ void OrthogonalScrollerSectionController::configure(
         }
     }
     constexpr double epsilon = std::numeric_limits<float>::epsilon();
-    const ipr::Point offset{frame.origin.x + validated.x, frame.origin.y + validated.y};
+    const lightmorph::Point offset{frame.origin.x + validated.x, frame.origin.y + validated.y};
     const auto current = scrollView.contentOffset();
     if (std::abs(current.x - offset.x) >= epsilon || std::abs(current.y - offset.y) >= epsilon) {
         View::performWithoutAnimation([&] { scrollView.setContentOffset(offset); });
@@ -228,7 +230,9 @@ void OrthogonalScrollerSectionController::scrollViewDidScroll(OrthogonalScrollVi
         return;
     }
     const auto offset = scrollView.contentOffset();
-    const ipr::Point relative{offset.x - scrollView.baseOffset_.x, offset.y - scrollView.baseOffset_.y};
+    const lightmorph::Point relative{
+        offset.x - scrollView.baseOffset_.x, offset.y - scrollView.baseOffset_.y
+    };
     const auto found = descriptors_.find(scrollView.section_);
     if (found != descriptors_.end()) {
         found->second.contentOffset = relative;
@@ -237,14 +241,14 @@ void OrthogonalScrollerSectionController::scrollViewDidScroll(OrthogonalScrollVi
 }
 
 void OrthogonalScrollerSectionController::scrollViewWillEndDragging(
-    OrthogonalScrollView &scrollView, ipr::Point &targetContentOffset
+    OrthogonalScrollView &scrollView, lightmorph::Point &targetContentOffset
 ) {
     const auto found = descriptors_.find(scrollView.section_);
     if (found == descriptors_.end()) {
         return;
     }
     const auto base = scrollView.baseOffset_;
-    const ipr::Point proposed{targetContentOffset.x - base.x, targetContentOffset.y - base.y};
+    const lightmorph::Point proposed{targetContentOffset.x - base.x, targetContentOffset.y - base.y};
     const auto validated = collectionView_.layout_->targetOrthogonalScrollOffset(
         scrollView.section_, proposed, found->second.contentOffset
     );
@@ -294,4 +298,4 @@ bool OrthogonalScrollerSectionController::isScrollView(const View *view) const {
     });
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

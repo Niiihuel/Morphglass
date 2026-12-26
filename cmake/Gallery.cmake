@@ -4,16 +4,16 @@
 # What KitGallery shares between the browser, Android and desktop builds: the split-view gallery with the
 # scenes its pages use, and KitGallery.resources compiled into static storage, which is read in place instead
 # of through a file system. Each build adds its entry point and its GalleryCanvas.
-set(UIUI_GALLERY_EMBEDDED_RESOURCES "${CMAKE_CURRENT_BINARY_DIR}/Resources/KitGalleryResources.cpp")
-add_custom_command(OUTPUT "${UIUI_GALLERY_EMBEDDED_RESOURCES}"
-    COMMAND "${Python3_EXECUTABLE}" "${UIUI_RESOURCE_COMPILER}" "${UIUI_GALLERY_RESOURCE_MANIFEST}"
+set(MORPHGLASS_GALLERY_EMBEDDED_RESOURCES "${CMAKE_CURRENT_BINARY_DIR}/Resources/KitGalleryResources.cpp")
+add_custom_command(OUTPUT "${MORPHGLASS_GALLERY_EMBEDDED_RESOURCES}"
+    COMMAND "${Python3_EXECUTABLE}" "${MORPHGLASS_RESOURCE_COMPILER}" "${MORPHGLASS_GALLERY_RESOURCE_MANIFEST}"
         --allow-missing-images
         --symbol kitGalleryResourceArchive
-        --embed "${UIUI_GALLERY_EMBEDDED_RESOURCES}"
-    DEPENDS "${UIUI_GALLERY_RESOURCE_MANIFEST}" ${UIUI_GALLERY_RESOURCE_INPUTS} "${UIUI_RESOURCE_COMPILER}"
+        --embed "${MORPHGLASS_GALLERY_EMBEDDED_RESOURCES}"
+    DEPENDS "${MORPHGLASS_GALLERY_RESOURCE_MANIFEST}" ${MORPHGLASS_GALLERY_RESOURCE_INPUTS} "${MORPHGLASS_RESOURCE_COMPILER}"
     VERBATIM)
-set(UIUI_GALLERY_SOURCES
-    "${UIUI_GALLERY_EMBEDDED_RESOURCES}"
+set(MORPHGLASS_GALLERY_SOURCES
+    "${MORPHGLASS_GALLERY_EMBEDDED_RESOURCES}"
     KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListViewController.cpp
     KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.cpp
     KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.cpp
@@ -83,34 +83,34 @@ set(UIUI_GALLERY_SOURCES
 )
 
 # Uses every page of the gallery that <library> holds.
-function(uiui_add_gallery_tests library)
-    add_executable(UiUiGalleryTests Tests/Gallery/GalleryTests.cpp)
-    target_include_directories(UiUiGalleryTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    target_link_libraries(UiUiGalleryTests PRIVATE ${library})
+function(morphglass_add_gallery_tests library)
+    add_executable(MorphglassGalleryTests Tests/Gallery/GalleryTests.cpp)
+    target_include_directories(MorphglassGalleryTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(MorphglassGalleryTests PRIVATE ${library})
     if(APPLE)
         # The library leaves the resources to the application's bundle, which the tests do not have.
-        target_sources(UiUiGalleryTests PRIVATE "${UIUI_GALLERY_EMBEDDED_RESOURCES}")
+        target_sources(MorphglassGalleryTests PRIVATE "${MORPHGLASS_GALLERY_EMBEDDED_RESOURCES}")
     endif()
-    uiui_add_system_resources(UiUiGalleryTests)
+    morphglass_add_system_resources(MorphglassGalleryTests)
     foreach(first RANGE 0 70 10)
         math(EXPR end "${first} + 10")
-        add_test(NAME UiUiGallery${first}Tests COMMAND UiUiGalleryTests ${first} ${end})
+        add_test(NAME MorphglassGallery${first}Tests COMMAND MorphglassGalleryTests ${first} ${end})
         # An application may lack the file with the symbols: components show without them.
-        add_test(NAME UiUiGalleryWithoutSymbols${first}Tests COMMAND UiUiGalleryTests ${first} ${end})
-        set_tests_properties(UiUiGalleryWithoutSymbols${first}Tests PROPERTIES
-            ENVIRONMENT "UIUI_RESOURCES_PATH=${CMAKE_CURRENT_BINARY_DIR}/None.resources"
+        add_test(NAME MorphglassGalleryWithoutSymbols${first}Tests COMMAND MorphglassGalleryTests ${first} ${end})
+        set_tests_properties(MorphglassGalleryWithoutSymbols${first}Tests PROPERTIES
+            ENVIRONMENT "MORPHGLASS_RESOURCES_PATH=${CMAKE_CURRENT_BINARY_DIR}/None.resources"
         )
     endforeach()
 endfunction()
 
 # The galleries of macOS and iOS link the pages as a library, and have the resources as a file.
 if(APPLE)
-    list(REMOVE_ITEM UIUI_GALLERY_SOURCES "${UIUI_GALLERY_EMBEDDED_RESOURCES}")
-    add_library(UiUiGallery STATIC
+    list(REMOVE_ITEM MORPHGLASS_GALLERY_SOURCES "${MORPHGLASS_GALLERY_EMBEDDED_RESOURCES}")
+    add_library(MorphglassGallery STATIC
         KitGallery/Darwin/KitGallery/Gallery/Drawing/GalleryCanvas.mm
-        ${UIUI_GALLERY_SOURCES}
+        ${MORPHGLASS_GALLERY_SOURCES}
     )
-    target_include_directories(UiUiGallery PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    target_compile_options(UiUiGallery PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
-    target_link_libraries(UiUiGallery PUBLIC UiUi::UiUi)
+    target_include_directories(MorphglassGallery PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(MorphglassGallery PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+    target_link_libraries(MorphglassGallery PUBLIC Morphglass::Morphglass)
 endif()

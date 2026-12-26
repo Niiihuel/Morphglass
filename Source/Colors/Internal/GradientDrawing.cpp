@@ -4,12 +4,12 @@
 //
 
 #include "Source/Colors/Internal/GradientDrawing.h"
-#include "UiUi/Traits/TraitCollection.h"
+#include "Morphglass/Traits/TraitCollection.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 constexpr size_t geometryCount = 4;
 constexpr size_t stopCount = 5;
@@ -23,7 +23,7 @@ struct Perceived {
 };
 
 // The Oklab color space: https://bottosson.github.io/posts/oklab
-Perceived perceived(const ipr::Color &color) {
+Perceived perceived(const lightmorph::Color &color) {
     const auto linear = [](double value) {
         return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
     };
@@ -40,7 +40,7 @@ Perceived perceived(const ipr::Color &color) {
     };
 }
 
-ipr::Color displayed(const Perceived &color, double alpha) {
+lightmorph::Color displayed(const Perceived &color, double alpha) {
     const auto cubed = [](double value) { return value * value * value; };
     const double l = cubed(color.lightness + 0.3963377774 * color.a + 0.2158037573 * color.b);
     const double m = cubed(color.lightness - 0.1055613458 * color.a - 0.0638541728 * color.b);
@@ -60,8 +60,8 @@ ipr::Color displayed(const Perceived &color, double alpha) {
 }
 } // namespace
 
-void setColorStops(ipr::GradientLayer &layer, const std::vector<ColorStop> &stops) {
-    std::vector<ipr::Color> colors;
+void setColorStops(lightmorph::GradientLayer &layer, const std::vector<ColorStop> &stops) {
+    std::vector<lightmorph::Color> colors;
     std::vector<double> locations;
     for (size_t index = 0; index < stops.size(); ++index) {
         const auto &stop = stops[index];
@@ -111,11 +111,11 @@ size_t gradientDataSize(const Gradient &gradient) {
 }
 
 void drawGradient(
-    ipr::GradientLayer &layer,
+    lightmorph::GradientLayer &layer,
     Gradient::Kind kind,
     std::span<const double> data,
-    ipr::Rect rect,
-    ipr::Rect covered
+    lightmorph::Rect rect,
+    lightmorph::Rect covered
 ) {
     std::vector<ColorStop> stops;
     for (size_t index = geometryCount; index + stopCount <= data.size(); index += stopCount) {
@@ -128,10 +128,10 @@ void drawGradient(
         layer.setColors({});
         return;
     }
-    const ipr::Point center{
+    const lightmorph::Point center{
         rect.origin.x + data[0] * rect.size.width, rect.origin.y + data[1] * rect.size.height
     };
-    ipr::Rect frame = covered;
+    lightmorph::Rect frame = covered;
     if (kind == Gradient::Kind::Angular) {
         // The layer measures angles in its own proportions, which a square leaves as they are.
         const double side = 2 * std::max(
@@ -143,8 +143,8 @@ void drawGradient(
                                 );
         frame = {center.x - side / 2, center.y - side / 2, side, side};
     }
-    const auto unit = [&](ipr::Point point) {
-        return ipr::Point{
+    const auto unit = [&](lightmorph::Point point) {
+        return lightmorph::Point{
             (point.x - frame.origin.x) / frame.size.width, (point.y - frame.origin.y) / frame.size.height
         };
     };
@@ -154,17 +154,17 @@ void drawGradient(
         }
     };
     const auto start = unit(center);
-    ipr::Point end = start;
+    lightmorph::Point end = start;
     switch (kind) {
         case Gradient::Kind::Linear: {
             // The layer's bands cross its diagonal, not the line itself, unless the end moves to correct it.
             const double x = (data[2] - data[0]) * rect.size.width;
             const double y = (data[3] - data[1]) * rect.size.height;
             const double length = std::max(x * x + y * y, 1e-9);
-            const ipr::Point slope{x * frame.size.width / length, y * frame.size.height / length};
+            const lightmorph::Point slope{x * frame.size.width / length, y * frame.size.height / length};
             const double squared = std::max(slope.x * slope.x + slope.y * slope.y, 1e-18);
             end = {start.x + slope.x / squared, start.y + slope.y / squared};
-            layer.setType(ipr::GradientType::Axial);
+            layer.setType(lightmorph::GradientType::Axial);
             break;
         }
         case Gradient::Kind::Radial:
@@ -179,7 +179,7 @@ void drawGradient(
             relocate([&](double location) { return (inner + location * (outer - inner)) / outer; });
             end.x += outer * (points ? 1 : rect.size.width) / frame.size.width;
             end.y += outer * (points ? 1 : rect.size.height) / frame.size.height;
-            layer.setType(ipr::GradientType::Radial);
+            layer.setType(lightmorph::GradientType::Radial);
             break;
         }
         case Gradient::Kind::Angular: {
@@ -207,7 +207,7 @@ void drawGradient(
                 }
             }
             end = {start.x + std::cos(from) / 2, start.y + std::sin(from) / 2};
-            layer.setType(ipr::GradientType::Conic);
+            layer.setType(lightmorph::GradientType::Conic);
             break;
         }
     }
@@ -220,4 +220,4 @@ void drawGradient(
     layer.setBounds({0, 0, frame.size.width, frame.size.height});
     layer.setPosition({frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2});
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

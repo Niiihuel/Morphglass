@@ -5,18 +5,18 @@
 
 #pragma once
 
-#include "UiUi/Events/PointerEvent.h"
+#include "Morphglass/Events/PointerEvent.h"
 #include <os/log.h>
 #include <os/signpost.h>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 /// The log the hosts emit their signposts to: display-link ticks, the model update, deferred
 /// layout, the frame render or commit, pointer events, deferred frames and scenes. It is in the
 /// Points of Interest category, so a Time Profiler, System Trace or Metal System Trace recording
-/// shows these intervals next to its samples; IPR emits its encode, commit and GPU intervals under
-/// `me.ktiays.IPR`. While no tool records the log, a signpost costs one enabled check.
+/// shows these intervals next to its samples; Lightmorph emits its encode, commit and GPU intervals under
+/// `io.github.niiihuel.Lightmorph`. While no tool records the log, a signpost costs one enabled check.
 inline os_log_t signpostLog() {
-    static os_log_t log = os_log_create("me.ktiays.UiUi", OS_LOG_CATEGORY_POINTS_OF_INTEREST);
+    static os_log_t log = os_log_create("io.github.niiihuel.Morphglass", OS_LOG_CATEGORY_POINTS_OF_INTEREST);
     return log;
 }
 
@@ -34,4 +34,4 @@ inline const char *pointerPhaseName(PointerPhase phase) {
     }
     return "unknown";
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -4,22 +4,22 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Application/Application.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Controllers/SearchController/SearchController.h"
-#include "UiUi/Controllers/TabBarController/TabBarController.h"
-#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Controllers/TableViewController/TableViewController.h"
-#include "UiUi/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Application/Application.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/SearchController/SearchController.h"
+#include "Morphglass/Controllers/TabBarController/TabBarController.h"
+#include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Controllers/TableViewController/TableViewController.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
 #include <algorithm>
 #include <iostream>
 #include <vector>
 
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 namespace {
 class Page final : public ViewController {
@@ -283,7 +283,7 @@ void minimizesAsThePageScrolls() {
     stage.tabs->setTabBarMinimizeBehavior(TabBarMinimizeBehavior::OnScrollDown);
     scroll(300);
     require(!bar->isMinimized(), "Only the person's scrolls minimize it");
-    const ipr::Point middle{200, 400};
+    const lightmorph::Point middle{200, 400};
     // Up from there, which scrolls down.
     const auto drag = [&](double distance) {
         stage.drag(middle, {middle.x, middle.y - distance});
@@ -352,7 +352,7 @@ void searchesFromItsOwnTab() {
     require(bar->items().size() == 4 && bar->items().back().pinned, "The search is the last one of the bar");
     const auto frame = [&](const std::shared_ptr<View> &view) {
         const auto origin = *view->convertPointToView({0, 0}, stage.window);
-        return ipr::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
+        return lightmorph::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
     };
     const auto platter = frame(bar->itemPlatterView());
     const std::shared_ptr<View> field = search->searchBar();
@@ -371,7 +371,7 @@ void searchesFromItsOwnTab() {
     };
     minimize();
     const auto circle = frame(bar->itemPlatterView());
-    const ipr::Point trailing{platter.origin.x + platter.size.width - 31, platter.origin.y + 31};
+    const lightmorph::Point trailing{platter.origin.x + platter.size.width - 31, platter.origin.y + 31};
     require(bar->pointInside(*stage.window->convertPointToView(trailing, bar)), "The circle takes touches");
     stage.tap(trailing);
     stage.advance(1);
@@ -484,7 +484,7 @@ void showsASidebar() {
     require(tabs->tabBar()->isHidden(), "The bar shows along with the sidebar");
 
     // The rows are the home, the group's title and its tabs.
-    std::vector<ipr::Point> rows;
+    std::vector<lightmorph::Point> rows;
     const auto collect = [&](const auto &self, const std::shared_ptr<View> &view) -> void {
         for (const auto &subview : view->subviews()) {
             if (std::dynamic_pointer_cast<CollectionViewListCell>(subview) && !subview->isHidden()) {
@@ -494,7 +494,7 @@ void showsASidebar() {
         }
     };
     collect(collect, tabs->view());
-    std::ranges::sort(rows, {}, &ipr::Point::y);
+    std::ranges::sort(rows, {}, &lightmorph::Point::y);
     require(rows.size() == 4, "The sidebar has " + std::to_string(rows.size()) + " rows");
     scene.tap(rows[3]);
     scene.advance(0.5);
@@ -556,7 +556,7 @@ void opensTheSidebarOverThePageOfATablet() {
 
     // The button before the first tab.
     const auto first = scene.centerOf(bar->itemViews().front());
-    const ipr::Point button{bar->center().x - bar->bounds().size.width / 2 + 32, first.y};
+    const lightmorph::Point button{bar->center().x - bar->bounds().size.width / 2 + 32, first.y};
     require(button.x < first.x - bar->itemViews().front()->bounds().size.width / 2, "It has no room");
     scene.tap(button);
     scene.advance(0.05);
@@ -568,11 +568,11 @@ void opensTheSidebarOverThePageOfATablet() {
     const auto rows = rowsIn(tabs->view());
     require(rows.size() == 5, "The rows are the tabs, the group and those in it");
     require(rows.front()->isSelected(), "The selected tab is not marked");
-    std::vector<ipr::Point> places;
+    std::vector<lightmorph::Point> places;
     for (const auto &row : rows) {
         places.push_back(scene.centerOf(row));
     }
-    std::ranges::sort(places, {}, &ipr::Point::y);
+    std::ranges::sort(places, {}, &lightmorph::Point::y);
     require(near(places[0].y, 32 + 54 + 9 + 22), "The first row is not below the bar of the sidebar");
     require(
         near(places[2].y - places[1].y, 54) && near(places[3].y - places[2].y, 44),

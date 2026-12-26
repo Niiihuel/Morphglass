@@ -4,19 +4,19 @@
 //
 
 #include "Source/Views/Button/Internal/Text.h"
-#include "UiUi/Text/StringLayout/StringLayout.h"
+#include "Morphglass/Text/StringLayout/StringLayout.h"
 #include <cmath>
 #include <string>
 #include <unordered_map>
 #include <stdexcept>
 
-namespace uiui::detail::button {
+namespace morphglass::detail::button {
 namespace {
 std::shared_ptr<const StringLayout> makeLayout(
     std::string_view text,
     double fontSize,
     FontWeight weight,
-    ipr::Color color,
+    lightmorph::Color color,
     size_t lines,
     const std::optional<Font> &font
 ) {
@@ -37,7 +37,7 @@ std::shared_ptr<const StringLayout> makeLayout(
 }
 } // namespace
 
-ipr::Size measureText(
+lightmorph::Size measureText(
     std::string_view text, double fontSize, FontWeight weight, size_t lines, const std::optional<Font> &font
 ) {
     if (text.empty()) {
@@ -64,12 +64,12 @@ ipr::Size measureText(
         }
     };
 
-    thread_local std::unordered_map<Key, ipr::Size, KeyHash> measured;
+    thread_local std::unordered_map<Key, lightmorph::Size, KeyHash> measured;
     Key key{std::string(text), fontSize, weight, lines, font};
     if (const auto found = measured.find(key); found != measured.end()) {
         return found->second;
     }
-    ipr::Size result;
+    lightmorph::Size result;
     if (const auto layout = makeLayout(text, fontSize, weight, {0, 0, 0, 1}, lines, font)) {
         const auto size = layout->size();
         // The typographic size; the button rounds it up to its display's pixels.
@@ -82,4 +82,4 @@ ipr::Size measureText(
     return result;
 }
 
-} // namespace uiui::detail::button
+} // namespace morphglass::detail::button

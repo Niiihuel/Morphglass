@@ -5,14 +5,14 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/Zooming/ZoomingDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <algorithm>
 #include <cstdio>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 // A picture as Photos shows it: whole at first, in the middle, and two taps fill the view with it.
@@ -30,7 +30,7 @@ class PhotoView final : public View, public ScrollViewDelegate {
         const auto bundle = galleryResourceBundle();
         const auto image = bundle ? Image::named(name, *bundle) : nullptr;
         view->picture_ = std::make_shared<ImageView>(image);
-        view->pictureSize_ = image ? image->size() : ipr::Size{4, 3};
+        view->pictureSize_ = image ? image->size() : lightmorph::Size{4, 3};
         view->scrollView_->addSubview(view->picture_);
         auto tap = std::make_shared<TapGestureRecognizer>();
         tap->setNumberOfTapsRequired(2);
@@ -55,7 +55,7 @@ class PhotoView final : public View, public ScrollViewDelegate {
     }
 
     // Fills the view, or shows it whole again.
-    void toggle(ipr::Point point) {
+    void toggle(lightmorph::Point point) {
         if (scrollView_->zoomScale() > scrollView_->minimumZoomScale()) {
             scrollView_->setZoomScale(scrollView_->minimumZoomScale(), true);
             return;
@@ -63,7 +63,7 @@ class PhotoView final : public View, public ScrollViewDelegate {
         const auto size = bounds().size;
         const auto picture = picture_->bounds().size;
         const double scale = std::max(size.width / picture.width, size.height / picture.height);
-        const ipr::Size seen{size.width / scale, size.height / scale};
+        const lightmorph::Size seen{size.width / scale, size.height / scale};
         scrollView_->zoomToRect(
             {point.x - seen.width / 2, point.y - seen.height / 2, seen.width, seen.height}, true
         );
@@ -80,7 +80,7 @@ class PhotoView final : public View, public ScrollViewDelegate {
         scrollView_->setZoomScale(1);
         scrollView_->setFrame({0, 0, size.width, size.height});
         const double scale = std::min(size.width / pictureSize_.width, size.height / pictureSize_.height);
-        const ipr::Size fitted{pictureSize_.width * scale, pictureSize_.height * scale};
+        const lightmorph::Size fitted{pictureSize_.width * scale, pictureSize_.height * scale};
         picture_->setFrame({0, 0, fitted.width, fitted.height});
         scrollView_->setContentSize(fitted);
         scrollView_->setMinimumZoomScale(1);
@@ -98,14 +98,14 @@ class PhotoView final : public View, public ScrollViewDelegate {
     }
 
     void tapped(TapGestureRecognizer &tap) {
-        toggle(tap.locationInView(picture_).value_or(ipr::Point{}));
+        toggle(tap.locationInView(picture_).value_or(lightmorph::Point{}));
     }
 
     std::shared_ptr<ScrollView> scrollView_;
     std::shared_ptr<ImageView> picture_;
     std::shared_ptr<Label> said_;
-    ipr::Size pictureSize_;
-    ipr::Size laidOut_;
+    lightmorph::Size pictureSize_;
+    lightmorph::Size laidOut_;
 };
 } // namespace
 

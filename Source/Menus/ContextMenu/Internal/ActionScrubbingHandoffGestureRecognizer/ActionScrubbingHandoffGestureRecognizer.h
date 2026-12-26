@@ -5,10 +5,10 @@
 
 #pragma once
 
-#include "UiUi/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
 #include <optional>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 // The menu container adds it when the menu presents. It receives the touch that presented the menu by
 // touch continuation, records where the finger was, and begins once the finger has moved its hysteresis
 // from there; its action then transfers the touch to the menu's selection recognizer. It fails or cancels
@@ -62,6 +62,6 @@ class ActionScrubbingHandoffGestureRecognizer final : public GestureRecognizer {
 
     double hysteresis_ = 10;
     // Initial contact location in root coordinates, preserved between touches.
-    ipr::Point initialLocation_;
+    lightmorph::Point initialLocation_;
 };
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

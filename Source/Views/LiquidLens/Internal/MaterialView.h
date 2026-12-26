@@ -4,23 +4,25 @@
 //
 
 #pragma once
-#include "UiUi/Views/LiquidLens/LiquidLensView.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/LiquidLens/LiquidLensView.h"
+#include "Morphglass/Views/View/View.h"
 #include "Scene/ColorMatrix.h"
-#include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
+#include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
 
-namespace uiui::detail::liquidLens {
+namespace morphglass::detail::liquidLens {
 class MaterialView : public View {
     public:
     MaterialView();
 
     ~MaterialView() override;
 
-    void setSelectedContent(std::shared_ptr<ipr::Layer> content);
+    void setSelectedContent(std::shared_ptr<lightmorph::Layer> content);
 
-    void update(ipr::Rect lens, double lift, double expansion, FlexUpdate flex, bool small, bool warpsBelow);
+    void update(
+        lightmorph::Rect lens, double lift, double expansion, FlexUpdate flex, bool small, bool warpsBelow
+    );
 
-    std::shared_ptr<ipr::Layer> materialLayer() const;
+    std::shared_ptr<lightmorph::Layer> materialLayer() const;
 
     /// Amount of the local/external handoff. At or above the pair filter's transparent cutoff
     /// the local replay contributes nothing and is detached from the material layer so it is not
@@ -41,7 +43,7 @@ class MaterialView : public View {
     void setRetainsInactiveMaterialLayers(bool retains);
 
     // When unset, a solid resting fill uses the default control foreground color.
-    void setRestingBackgroundColor(std::optional<uiui::Color> color);
+    void setRestingBackgroundColor(std::optional<morphglass::Color> color);
 
     void setRestingOpacity(double opacity);
 
@@ -61,17 +63,17 @@ class MaterialView : public View {
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
     // It covers the lens, which its owner places, not the view it is in.
-    void updatePrivateSubviewGeometry(ipr::Rect) override {}
+    void updatePrivateSubviewGeometry(lightmorph::Rect) override {}
 
     private:
     void updateLocalPortalAttachment();
 
     void updateMaterialLayerAttachment();
 
-    ipr::ColorMatrix currentColorMatrixValue() const;
+    lightmorph::ColorMatrix currentColorMatrixValue() const;
 
     void applyResting(double lift, bool small);
     struct Storage;
     std::unique_ptr<Storage> storage_;
 };
-} // namespace uiui::detail::liquidLens
+} // namespace morphglass::detail::liquidLens

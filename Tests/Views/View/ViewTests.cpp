@@ -3,10 +3,10 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/View/View.h"
-#include "UiUi/Views/View/LayoutStatistics.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Views/View/View.h"
+#include "Morphglass/Views/View/LayoutStatistics.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -19,7 +19,7 @@ void require(bool condition, const char *message) {
     }
 }
 
-class LayoutView : public uiui::View {
+class LayoutView : public morphglass::View {
     public:
     int count_ = 0;
     bool invalidateDuringLayout_ = false;
@@ -36,12 +36,12 @@ class LayoutView : public uiui::View {
 
 void runTests() {
     auto first = std::make_shared<LayoutView>();
-    auto second = std::make_shared<uiui::View>();
+    auto second = std::make_shared<morphglass::View>();
     auto child = std::make_shared<LayoutView>();
     first->addSubview(child);
     require(child->superview() == first, "View parent missing");
     require(child->layer()->superlayer() == first->layer().get(), "Layer parent missing");
-    auto sibling = std::make_shared<uiui::View>();
+    auto sibling = std::make_shared<morphglass::View>();
     first->addSubview(sibling);
     first->addSubview(child);
     require(first->subviews().size() == 2 && first->subviews().back() == child, "View reorder failed");
@@ -80,7 +80,7 @@ void runTests() {
     first->layoutIfNeeded();
     require(child->count_ == 4 && !child->needsLayout(), "Deferred layout missing");
     child->setFrame({10, 20, 100, 80});
-    require(child->center() == ipr::Point{60, 60}, "Frame not delegated to IPR");
+    require(child->center() == lightmorph::Point{60, 60}, "Frame not delegated to Lightmorph");
     child->setAlpha(0.5);
     child->setClipsToBounds(true);
     require(child->layer()->opacity() == 0.5 && child->layer()->clipToBounds(), "Properties diverged");
@@ -88,7 +88,7 @@ void runTests() {
 
 } // namespace
 
-class MarginView : public uiui::View {
+class MarginView : public morphglass::View {
     public:
     int changes_ = 0;
 
@@ -99,20 +99,20 @@ class MarginView : public uiui::View {
 
 // Layout margin resolution across plain views, windows, safe areas, and view controllers.
 void layoutMarginTests() {
-    const auto equal = [](uiui::EdgeInsets a, uiui::EdgeInsets b) {
+    const auto equal = [](morphglass::EdgeInsets a, morphglass::EdgeInsets b) {
         return std::abs(a.top - b.top) < 1e-9 && std::abs(a.left - b.left) < 1e-9 &&
                std::abs(a.bottom - b.bottom) < 1e-9 && std::abs(a.right - b.right) < 1e-9;
     };
-    auto plain = std::make_shared<uiui::View>();
+    auto plain = std::make_shared<morphglass::View>();
     require(equal(plain->layoutMargins(), {8, 8, 8, 8}), "A plain view has 8-point margins");
 
-    auto scene = std::make_shared<uiui::WindowScene>();
-    auto window = std::make_shared<uiui::Window>();
+    auto scene = std::make_shared<morphglass::WindowScene>();
+    auto window = std::make_shared<morphglass::Window>();
     scene->setBounds({0, 0, 402, 874});
     scene->setSafeAreaInsets({62, 0, 34, 0});
     scene->addWindow(window);
     window->setFrame({0, 0, 402, 874});
-    auto controller = std::make_shared<uiui::ViewController>();
+    auto controller = std::make_shared<morphglass::ViewController>();
     window->setRootViewController(controller);
     window->makeKeyAndVisible();
     window->layoutIfNeeded();
@@ -121,12 +121,12 @@ void layoutMarginTests() {
         equal(root->layoutMargins(), {62, 16, 34, 16}),
         "A 402-point root view has 16-point margins inside the safe area"
     );
-    auto wide = std::make_shared<uiui::WindowScene>();
-    auto wideWindow = std::make_shared<uiui::Window>();
+    auto wide = std::make_shared<morphglass::WindowScene>();
+    auto wideWindow = std::make_shared<morphglass::Window>();
     wide->setBounds({0, 0, 440, 956});
     wide->addWindow(wideWindow);
     wideWindow->setFrame({0, 0, 440, 956});
-    auto wideController = std::make_shared<uiui::ViewController>();
+    auto wideController = std::make_shared<morphglass::ViewController>();
     wideWindow->setRootViewController(wideController);
     wideWindow->makeKeyAndVisible();
     wideWindow->layoutIfNeeded();
@@ -178,10 +178,10 @@ void layoutMarginTests() {
     require(child->changes_ == before + 1, "Unchanged margins do not notify");
 
     // A navigation controller's children take its system minimum margins.
-    auto navigation = std::make_shared<uiui::NavigationController>();
-    auto page = std::make_shared<uiui::ViewController>();
+    auto navigation = std::make_shared<morphglass::NavigationController>();
+    auto page = std::make_shared<morphglass::ViewController>();
     navigation->setViewControllers({page});
-    auto navigationWindow = std::make_shared<uiui::Window>();
+    auto navigationWindow = std::make_shared<morphglass::Window>();
     wide->addWindow(navigationWindow);
     navigationWindow->setFrame({0, 0, 440, 956});
     wide->setSafeAreaInsets({62, 0, 34, 0});
@@ -193,12 +193,12 @@ void layoutMarginTests() {
     );
 
     // The readable column on a wide view.
-    auto padScene = std::make_shared<uiui::WindowScene>();
-    auto padWindow = std::make_shared<uiui::Window>();
+    auto padScene = std::make_shared<morphglass::WindowScene>();
+    auto padWindow = std::make_shared<morphglass::Window>();
     padScene->setBounds({0, 0, 1200, 800});
     padScene->addWindow(padWindow);
     padWindow->setFrame({0, 0, 1200, 800});
-    auto readable = std::make_shared<uiui::View>();
+    auto readable = std::make_shared<morphglass::View>();
     padWindow->addSubview(readable);
     readable->setFrame({0, 0, 1200, 400});
     const auto frame = readable->readableContentFrame();
@@ -213,7 +213,7 @@ void layoutMarginTests() {
     );
 }
 
-// The counters hosts print in UIUI_STATS: one entry per outermost pass, one visit per view the
+// The counters hosts print in MORPHGLASS_STATS: one entry per outermost pass, one visit per view the
 // pass reaches, and layoutSubviews only for views that needed layout.
 void layoutStatisticsTests() {
     auto root = std::make_shared<LayoutView>();
@@ -222,17 +222,17 @@ void layoutStatisticsTests() {
     root->addSubview(middle);
     middle->addSubview(leaf);
     root->layoutIfNeeded();
-    const auto before = uiui::layoutStatistics();
+    const auto before = morphglass::layoutStatistics();
     root->layoutIfNeeded();
-    auto after = uiui::layoutStatistics();
+    auto after = morphglass::layoutStatistics();
     require(after.entries - before.entries == 1, "A layout pass is one entry");
     require(after.visits - before.visits == 1, "A clean pass visits only the view it starts at");
     require(after.skippedSubviews - before.skippedSubviews == 1, "A clean pass skips the clean subtree");
     require(after.layoutSubviewsCalls == before.layoutSubviewsCalls, "A clean pass lays nothing out");
     leaf->setNeedsLayout();
-    const auto invalidated = uiui::layoutStatistics();
+    const auto invalidated = morphglass::layoutStatistics();
     root->layoutIfNeeded();
-    after = uiui::layoutStatistics();
+    after = morphglass::layoutStatistics();
     require(after.visits - invalidated.visits == 3, "An invalid leaf is reached from the root");
     require(
         after.layoutSubviewsCalls - invalidated.layoutSubviewsCalls == 1, "Only the invalid view lays out"
@@ -244,7 +244,7 @@ int main() {
         runTests();
         layoutMarginTests();
         layoutStatisticsTests();
-        std::cout << "UiUi view tests passed\n";
+        std::cout << "Morphglass view tests passed\n";
         return 0;
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

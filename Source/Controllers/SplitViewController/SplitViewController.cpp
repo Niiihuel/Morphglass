@@ -3,20 +3,20 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Controllers/SplitViewController/SplitViewController.h"
+#include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/VisualEffectView/SidebarMaterial.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/NavigationBar/NavigationBar.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/NavigationBar/NavigationBar.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <algorithm>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double secondaryMinimumWidth = 448;
 // What a column that covers the secondary one leaves of it.
@@ -437,7 +437,7 @@ void SplitViewController::layoutColumns() {
     const size_t count = shownCount();
     const auto behavior = splitBehavior();
     const auto place = [&](double x, double width) {
-        return ipr::Rect{
+        return lightmorph::Rect{
             bounds.origin.x + (reverse ? bounds.size.width - x - width : x),
             bounds.origin.y,
             width,
@@ -566,8 +566,8 @@ bool SplitViewController::canPresentWithGesture() const {
 void SplitViewController::handlePresentation(PanGestureRecognizer &pan) {
     const bool reverse =
         view_->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-    const double way = (reverse ? -1 : 1) * pan.translationInView(view_).value_or(ipr::Point{}).x;
-    const double speed = (reverse ? -1 : 1) * pan.velocityInView(view_).value_or(ipr::Point{}).x;
+    const double way = (reverse ? -1 : 1) * pan.translationInView(view_).value_or(lightmorph::Point{}).x;
+    const double speed = (reverse ? -1 : 1) * pan.velocityInView(view_).value_or(lightmorph::Point{}).x;
     const bool brings = &pan == edgePan_.get();
     if (pan.state() == GestureState::Began && brings) {
         setShownCount(shownCount() + 1, false);
@@ -617,7 +617,7 @@ void SplitViewController::handleResizing(PanGestureRecognizer &pan) {
         }
         const bool reverse =
             view_->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-        const double way = pan.translationInView(view_).value_or(ipr::Point{}).x;
+        const double way = pan.translationInView(view_).value_or(lightmorph::Point{}).x;
         const double wanted = slot.edge->startWidth + (reverse ? -way : way);
         slot.draggedWidth = std::clamp(wanted, slot.width.minimum, slot.width.maximum);
         if (wanted < slot.width.minimum / 2) {
@@ -963,4 +963,4 @@ void SplitViewController::setColumnVisible(Column column, bool visible) {
         navigation->endAppearanceTransition();
     }
 }
-} // namespace uiui
+} // namespace morphglass

@@ -3,55 +3,55 @@
 # Copyright (c) 2026 ktiays. All rights reserved.
 set -euo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-UIUI_ROOT="$(cd "$SRCROOT/../.." && pwd)"
-UIUI_IPR_SOURCE_DIR="$(python3 -c 'import os, sys; print(os.path.normpath(sys.argv[1]))' "${UIUI_IPR_SOURCE_DIR:-$UIUI_ROOT/External/IPR}")"
-if [[ ! -f "$UIUI_IPR_SOURCE_DIR/CMakeLists.txt" && "$UIUI_IPR_SOURCE_DIR" == "$UIUI_ROOT/External/IPR" ]]; then
-    python3 "$UIUI_ROOT/script/fetch_ipr.py" --dest "$UIUI_IPR_SOURCE_DIR"
+MORPHGLASS_ROOT="$(cd "$SRCROOT/../.." && pwd)"
+MORPHGLASS_LIGHTMORPH_SOURCE_DIR="$(python3 -c 'import os, sys; print(os.path.normpath(sys.argv[1]))' "${MORPHGLASS_LIGHTMORPH_SOURCE_DIR:-$MORPHGLASS_ROOT/External/Lightmorph}")"
+if [[ ! -f "$MORPHGLASS_LIGHTMORPH_SOURCE_DIR/CMakeLists.txt" && "$MORPHGLASS_LIGHTMORPH_SOURCE_DIR" == "$MORPHGLASS_ROOT/External/Lightmorph" ]]; then
+    python3 "$MORPHGLASS_ROOT/script/fetch_lightmorph.py" --dest "$MORPHGLASS_LIGHTMORPH_SOURCE_DIR"
 fi
-# The CMake build type of UiUi and IPR; keyed per build type and platform so trees stay isolated.
-UIUI_BUILD_TYPE="${UIUI_DEPENDENCIES_BUILD_TYPE:-$CONFIGURATION}"
-UIUI_CMAKE_DIR="$PROJECT_TEMP_DIR/UiUiDependencies/$UIUI_BUILD_TYPE-$PLATFORM_NAME"
-UIUI_METALLIB="$(xcrun --find metallib)"
-# UIUI_SYSTEM_RESOURCES=YES ships UiUi.resources, the archive of vector symbols: those of Resources/Symbols, or
-# another set's with UIUI_SYSTEM_SYMBOLS_DIR (see Documentation/SystemSymbols.md). Default is NO.
-UIUI_SYMBOL_ARGS=()
-if [[ "${UIUI_SYSTEM_RESOURCES:-NO}" == YES ]]; then
-    UIUI_SYSTEM_RESOURCES_OPTION=ON
-    if [[ -n "${UIUI_SYSTEM_SYMBOLS_DIR:-}" ]]; then
-        UIUI_SYMBOL_ARGS+=("-DUIUI_SYSTEM_SYMBOLS_DIR=$UIUI_SYSTEM_SYMBOLS_DIR")
+# The CMake build type of Morphglass and Lightmorph; keyed per build type and platform so trees stay isolated.
+MORPHGLASS_BUILD_TYPE="${MORPHGLASS_DEPENDENCIES_BUILD_TYPE:-$CONFIGURATION}"
+MORPHGLASS_CMAKE_DIR="$PROJECT_TEMP_DIR/MorphglassDependencies/$MORPHGLASS_BUILD_TYPE-$PLATFORM_NAME"
+MORPHGLASS_METALLIB="$(xcrun --find metallib)"
+# MORPHGLASS_SYSTEM_RESOURCES=YES ships Morphglass.resources, the archive of vector symbols: those of Resources/Symbols, or
+# another set's with MORPHGLASS_SYSTEM_SYMBOLS_DIR (see Documentation/SystemSymbols.md). Default is NO.
+MORPHGLASS_SYMBOL_ARGS=()
+if [[ "${MORPHGLASS_SYSTEM_RESOURCES:-NO}" == YES ]]; then
+    MORPHGLASS_SYSTEM_RESOURCES_OPTION=ON
+    if [[ -n "${MORPHGLASS_SYSTEM_SYMBOLS_DIR:-}" ]]; then
+        MORPHGLASS_SYMBOL_ARGS+=("-DMORPHGLASS_SYSTEM_SYMBOLS_DIR=$MORPHGLASS_SYSTEM_SYMBOLS_DIR")
     fi
 else
-    UIUI_SYSTEM_RESOURCES_OPTION=OFF
+    MORPHGLASS_SYSTEM_RESOURCES_OPTION=OFF
 fi
 if [[ "$PLATFORM_NAME" == iphone* ]]; then
-    UIUI_EXTRA_LIBRARIES="libUiUiUIKit.a libUiUiGallery.a"
-    UIUI_PLATFORM_ARGS=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$SDKROOT"
+    MORPHGLASS_EXTRA_LIBRARIES="libMorphglassUIKit.a libMorphglassGallery.a"
+    MORPHGLASS_PLATFORM_ARGS=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$SDKROOT"
         -DCMAKE_OSX_DEPLOYMENT_TARGET="$IPHONEOS_DEPLOYMENT_TARGET"
-        -DUIUI_BUILD_APPKIT=OFF -DUIUI_BUILD_UIKIT=ON)
-    UIUI_TARGETS=(UiUiUIKit UiUiGallery UiUiShaders)
+        -DMORPHGLASS_BUILD_APPKIT=OFF -DMORPHGLASS_BUILD_UIKIT=ON)
+    MORPHGLASS_TARGETS=(MorphglassUIKit MorphglassGallery MorphglassShaders)
 else
-    UIUI_EXTRA_LIBRARIES="libUiUiAppKit.a libUiUiGallery.a"
-    UIUI_PLATFORM_ARGS=(-DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
-        -DUIUI_BUILD_APPKIT=ON -DUIUI_BUILD_UIKIT=OFF)
-    UIUI_TARGETS=(UiUiAppKit UiUiGallery UiUiShaders)
+    MORPHGLASS_EXTRA_LIBRARIES="libMorphglassAppKit.a libMorphglassGallery.a"
+    MORPHGLASS_PLATFORM_ARGS=(-DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
+        -DMORPHGLASS_BUILD_APPKIT=ON -DMORPHGLASS_BUILD_UIKIT=OFF)
+    MORPHGLASS_TARGETS=(MorphglassAppKit MorphglassGallery MorphglassShaders)
 fi
-cmake -S "$UIUI_ROOT" -B "$UIUI_CMAKE_DIR" \
-    -DUIUI_METAL_COMPILER="$(dirname "$UIUI_METALLIB")/metal" \
-    -DCMAKE_BUILD_TYPE="$UIUI_BUILD_TYPE" "${UIUI_PLATFORM_ARGS[@]}" \
+cmake -S "$MORPHGLASS_ROOT" -B "$MORPHGLASS_CMAKE_DIR" \
+    -DMORPHGLASS_METAL_COMPILER="$(dirname "$MORPHGLASS_METALLIB")/metal" \
+    -DCMAKE_BUILD_TYPE="$MORPHGLASS_BUILD_TYPE" "${MORPHGLASS_PLATFORM_ARGS[@]}" \
     -DCMAKE_OSX_ARCHITECTURES="${ARCHS// /;}" \
-    -DUIUI_IPR_SOURCE_DIR="$UIUI_IPR_SOURCE_DIR" -DUIUI_BUILD_TESTS=OFF \
-    -DUIUI_BUILD_SYSTEM_RESOURCES="$UIUI_SYSTEM_RESOURCES_OPTION" \
-    ${UIUI_SYMBOL_ARGS[@]+"${UIUI_SYMBOL_ARGS[@]}"} # macOS's bash 3.2 takes an empty array for an unset one.
-cmake --build "$UIUI_CMAKE_DIR" --target "${UIUI_TARGETS[@]}" UiUiSystemResources UiUiGalleryResources --parallel 8
-mkdir -p "$BUILT_PRODUCTS_DIR/UiUiLibraries" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
-for library in libUiUi.a $UIUI_EXTRA_LIBRARIES \
-    libUiUiIPRMetal.a Typeset/libTypeset.a IPR/libIPRCore.a IPR/libIPRClipper2.a; do
-    cp "$UIUI_CMAKE_DIR/$library" "$BUILT_PRODUCTS_DIR/UiUiLibraries/"
+    -DMORPHGLASS_LIGHTMORPH_SOURCE_DIR="$MORPHGLASS_LIGHTMORPH_SOURCE_DIR" -DMORPHGLASS_BUILD_TESTS=OFF \
+    -DMORPHGLASS_BUILD_SYSTEM_RESOURCES="$MORPHGLASS_SYSTEM_RESOURCES_OPTION" \
+    ${MORPHGLASS_SYMBOL_ARGS[@]+"${MORPHGLASS_SYMBOL_ARGS[@]}"} # macOS's bash 3.2 takes an empty array for an unset one.
+cmake --build "$MORPHGLASS_CMAKE_DIR" --target "${MORPHGLASS_TARGETS[@]}" MorphglassSystemResources MorphglassGalleryResources --parallel 8
+mkdir -p "$BUILT_PRODUCTS_DIR/MorphglassLibraries" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+for library in libMorphglass.a $MORPHGLASS_EXTRA_LIBRARIES \
+    libMorphglassLightmorphMetal.a Typeset/libTypeset.a Lightmorph/libLightmorphCore.a Lightmorph/libLightmorphClipper2.a; do
+    cp "$MORPHGLASS_CMAKE_DIR/$library" "$BUILT_PRODUCTS_DIR/MorphglassLibraries/"
 done
-cp "$UIUI_CMAKE_DIR/default.metallib" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"
-cp "$UIUI_CMAKE_DIR/KitGallery.resources" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"
-if [[ "$UIUI_SYSTEM_RESOURCES_OPTION" == ON ]]; then
-    cp "$UIUI_CMAKE_DIR/UiUi.resources" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"
+cp "$MORPHGLASS_CMAKE_DIR/default.metallib" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"
+cp "$MORPHGLASS_CMAKE_DIR/KitGallery.resources" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"
+if [[ "$MORPHGLASS_SYSTEM_RESOURCES_OPTION" == ON ]]; then
+    cp "$MORPHGLASS_CMAKE_DIR/Morphglass.resources" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"
 else
-    rm -f "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/UiUi.resources"
+    rm -f "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Morphglass.resources"
 fi

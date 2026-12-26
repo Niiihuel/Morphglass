@@ -5,17 +5,17 @@
 
 #pragma once
 
-#include "UiUi/Views/Control/Control.h"
+#include "Morphglass/Views/Control/Control.h"
 #include <functional>
 #include <string>
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 class Label;
 class SelectionFeedbackGenerator;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail::tableView {
+namespace morphglass::detail::tableView {
 // The column of letters along a table's trailing edge. Sliding over it chooses a section.
 class IndexView final : public Control {
     public:
@@ -31,7 +31,7 @@ class IndexView final : public Control {
         handler_ = std::move(handler);
     }
 
-    ipr::Size sizeThatFits(ipr::Size size) const override;
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override;
 
     // The table does not scroll with a touch on the index.
     bool gestureRecognizerShouldBegin(const GestureRecognizer &gestureRecognizer) override;
@@ -55,4 +55,4 @@ class IndexView final : public Control {
     std::optional<Color> color_;
     std::function<void(size_t)> handler_;
 };
-} // namespace uiui::detail::tableView
+} // namespace morphglass::detail::tableView

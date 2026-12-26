@@ -4,10 +4,10 @@
 //
 
 #include "Source/Controllers/NavigationController/Internal/LargeTitleView.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include <algorithm>
 
-namespace uiui::detail::navigationController {
+namespace morphglass::detail::navigationController {
 void LargeTitleView::setTitle(const std::string &title) {
     if (!label_) {
         setUserInteractionEnabled(false);
@@ -94,7 +94,7 @@ void LargeTitleScrollObserver::scrollViewDidScroll(ScrollView &scrollView) {
 }
 
 void LargeTitleScrollObserver::scrollViewWillEndDragging(
-    ScrollView &scrollView, ipr::Point, ipr::Point &target
+    ScrollView &scrollView, lightmorph::Point, lightmorph::Point &target
 ) {
     if (auto navigation = navigation_.lock()) {
         navigation->largeTitleScrollViewWillEndDragging(scrollView, target);
@@ -135,4 +135,4 @@ EdgeInsets LargeTitleScrollObserver::collapsableContentPaddingForObservedScrollV
     const auto navigation = navigation_.lock();
     return navigation ? navigation->collapsableContentPaddingForObservedScrollView(scrollView) : EdgeInsets{};
 }
-} // namespace uiui::detail::navigationController
+} // namespace morphglass::detail::navigationController

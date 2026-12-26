@@ -4,16 +4,16 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/GridView/GridViewDemo.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/GridView/GridView.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/LabeledContent/LabeledContent.h"
-#include "UiUi/Views/ProgressView/ProgressView.h"
-#include "UiUi/Views/Slider/Slider.h"
-#include "UiUi/Views/ViewThatFits/ViewThatFits.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/GridView/GridView.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/LabeledContent/LabeledContent.h"
+#include "Morphglass/Views/ProgressView/ProgressView.h"
+#include "Morphglass/Views/Slider/Slider.h"
+#include "Morphglass/Views/ViewThatFits/ViewThatFits.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 std::shared_ptr<Label> label(std::string text, FontWeight weight = FontWeight::Regular) {
@@ -78,7 +78,7 @@ class Narrow final : public View {
     public:
     explicit Narrow(std::shared_ptr<View> content) : content_(std::move(content)) {}
 
-    ipr::Size sizeThatFits(ipr::Size size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
         return {size.width, content_->sizeThatFits({width, 0}).height};
     }
 

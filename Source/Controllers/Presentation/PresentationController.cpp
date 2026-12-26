@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Controllers/Presentation/PresentationController.h"
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Controllers/Presentation/PresentationController.h"
+#include "Morphglass/Controllers/ViewController.h"
 #include "Source/Controllers/Transition/Internal/TransitionView.h"
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 PresentationController::PresentationController(
     std::shared_ptr<ViewController> presented,
     std::shared_ptr<ViewController> presenting,
@@ -25,8 +25,8 @@ std::shared_ptr<View> PresentationController::presentedView() const {
     return controller ? controller->view() : nullptr;
 }
 
-ipr::Rect PresentationController::frameOfPresentedViewInContainerView() const {
-    return container_ ? container_->bounds() : ipr::Rect{};
+lightmorph::Rect PresentationController::frameOfPresentedViewInContainerView() const {
+    return container_ ? container_->bounds() : lightmorph::Rect{};
 }
 
 void PresentationController::changePreferredContentSize(const std::function<void()> &change) {
@@ -61,4 +61,4 @@ void PresentationController::updateTintBeneath(bool presented, bool animated) {
 bool PresentationController::shouldRemovePresentersView() const {
     return style_ == PresentationStyle::FullScreen;
 }
-} // namespace uiui
+} // namespace morphglass

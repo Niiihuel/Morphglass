@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/ContentConfiguration/HostingConfiguration.h"
+#include "Morphglass/Views/ContentConfiguration/HostingConfiguration.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double unlimited = 1e9;
 
@@ -47,7 +47,7 @@ class HostingView final : public View, public ContentView {
         setNeedsLayout();
     }
 
-    ipr::Size sizeThatFits(ipr::Size size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
         const double width = std::isfinite(size.width) && size.width > 0 ? size.width : bounds().size.width;
         if (!configuration_ || !configuration_->view()) {
             return {width, 0};
@@ -83,7 +83,7 @@ class HostingView final : public View, public ContentView {
     }
 
     private:
-    ipr::Rect frameForSize(ipr::Size size) const {
+    lightmorph::Rect frameForSize(lightmorph::Size size) const {
         if (configuration_->ignoresMargins) {
             return {0, 0, size.width, size.height};
         }
@@ -114,4 +114,4 @@ std::shared_ptr<View> HostingConfiguration::makeContentView() const {
     view->setConfiguration(std::make_shared<HostingConfiguration>(*this));
     return view;
 }
-} // namespace uiui
+} // namespace morphglass

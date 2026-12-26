@@ -5,10 +5,10 @@
 
 #pragma once
 
-#include "UiUi/Menus/ContextMenuInteraction/ContextMenuInteraction.h"
+#include "Morphglass/Menus/ContextMenuInteraction/ContextMenuInteraction.h"
 #include <functional>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 class VariableGestureContextMenuInteraction final : public ContextMenuInteraction {
     public:
@@ -50,4 +50,4 @@ class VariableGestureContextMenuInteraction final : public ContextMenuInteractio
     bool prefersCompactAppearance_ = false;
 };
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

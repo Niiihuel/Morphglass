@@ -5,34 +5,35 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/RoutePicker/RoutePickerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <numbers>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 constexpr double imageScale = 3;
 
 // An image drawn by a function from a point, in points, to its color. The gallery ships no symbols for
 // audio outputs, so the demo's icons are drawn here.
-class DrawnImageSource final : public ipr::ImageSource {
+class DrawnImageSource final : public lightmorph::ImageSource {
     public:
-    using Shader = std::function<ipr::Color(double x, double y)>;
+    using Shader = std::function<lightmorph::Color(double x, double y)>;
 
-    DrawnImageSource(ipr::Size size, Shader shader) : size_(size), shader_(std::move(shader)) {}
+    DrawnImageSource(lightmorph::Size size, Shader shader) : size_(size), shader_(std::move(shader)) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {size_.width * imageScale, size_.height * imageScale};
     }
 
-    bool rasterize(size_t width, size_t height, ipr::Size, std::vector<uint8_t> &pixels) const override {
+    bool
+    rasterize(size_t width, size_t height, lightmorph::Size, std::vector<uint8_t> &pixels) const override {
         const auto channel = [](double value) {
             return static_cast<uint8_t>(std::lround(std::clamp(value, 0.0, 1.0) * 255));
         };
@@ -54,12 +55,12 @@ class DrawnImageSource final : public ipr::ImageSource {
     }
 
     private:
-    ipr::Size size_;
+    lightmorph::Size size_;
     Shader shader_;
 };
 
 // Signed distances in points, negative inside; an icon is the coverage of one.
-double box(double x, double y, ipr::Rect rect, double radius = 0) {
+double box(double x, double y, lightmorph::Rect rect, double radius = 0) {
     const double dx = std::abs(x - rect.origin.x - rect.size.width / 2) - rect.size.width / 2 + radius;
     const double dy = std::abs(y - rect.origin.y - rect.size.height / 2) - rect.size.height / 2 + radius;
     return std::hypot(std::max(dx, 0.0), std::max(dy, 0.0)) + std::min(std::max(dx, dy), 0.0) - radius;
@@ -73,10 +74,10 @@ double outline(double distance, double width) {
     return std::abs(distance + width / 2) - width / 2;
 }
 
-std::shared_ptr<const Image> icon(ipr::Size size, std::function<double(double x, double y)> distance) {
+std::shared_ptr<const Image> icon(lightmorph::Size size, std::function<double(double x, double y)> distance) {
     auto source =
         std::make_shared<DrawnImageSource>(size, [distance = std::move(distance)](double x, double y) {
-            return ipr::Color{
+            return lightmorph::Color{
                 0, 0, 0, static_cast<float>(std::clamp(0.5 - distance(x, y) * imageScale, 0.0, 1.0))
             };
         });

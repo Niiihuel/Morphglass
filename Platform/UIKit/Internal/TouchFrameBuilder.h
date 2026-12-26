@@ -5,14 +5,14 @@
 
 #pragma once
 
-#include "UiUi/Events/PointerEvent.h"
-#include "UiUi/Events/Touch.h"
+#include "Morphglass/Events/PointerEvent.h"
+#include "Morphglass/Events/Touch.h"
 #include <algorithm>
 #include <optional>
 #include <utility>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 class TouchFrameBuilder {
     public:
@@ -21,7 +21,7 @@ class TouchFrameBuilder {
     // A touch a touches method delivers, with its location in the host view.
     struct DeliveredTouch {
         Key key = nullptr;
-        ipr::Point location;
+        lightmorph::Point location;
         double pressure = 0;
         PointerKind kind = PointerKind::Touch;
     };
@@ -30,7 +30,7 @@ class TouchFrameBuilder {
     struct ViewTouch {
         Key key = nullptr;
         TouchPhase phase = TouchPhase::Stationary;
-        ipr::Point location;
+        lightmorph::Point location;
         double pressure = 0;
     };
 
@@ -51,7 +51,7 @@ class TouchFrameBuilder {
         struct Change {
             Key key;
             PointerPhase phase;
-            ipr::Point location;
+            lightmorph::Point location;
             double pressure;
             PointerKind kind;
         };
@@ -146,4 +146,4 @@ class TouchFrameBuilder {
     uint64_t nextIdentifier_ = 0;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

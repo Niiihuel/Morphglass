@@ -5,11 +5,11 @@
 
 #pragma once
 
-#include "UiUi/Views/BackgroundConfiguration/BackgroundConfiguration.h"
-#include "UiUi/Views/View/CornerMask.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/BackgroundConfiguration/BackgroundConfiguration.h"
+#include "Morphglass/Views/View/CornerMask.h"
+#include "Morphglass/Views/View/View.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // The custom view and the fill inset by the configuration's insets (plus the owner's margins on the chosen
 // edges), rounded on the masked corners.
 class SystemBackgroundView final : public View {
@@ -43,4 +43,4 @@ class SystemBackgroundView final : public View {
     std::optional<double> listCornerRadius_;
     EdgeInsets ownerMargins_;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -3,19 +3,19 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Interactions/PointerInteraction/PointerStyle.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerStyle.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerGeometry.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 using namespace detail::pointerInteraction;
 
-std::optional<ipr::Path>
-pathConvertedToPreviewContainerSpace(const TargetedPreview &preview, ipr::Path path) {
+std::optional<lightmorph::Path>
+pathConvertedToPreviewContainerSpace(const TargetedPreview &preview, lightmorph::Path path) {
     const auto view = preview.view();
     const auto container = preview.container();
     if (!view || !container) {
@@ -49,7 +49,7 @@ const PointerEffectSizeRuleSettings &PointerStyle::sizeRuleSettings() {
 }
 
 std::shared_ptr<PointerEffect> PointerStyle::resolveEffectBySize(
-    const std::shared_ptr<PointerEffect> &effect, ipr::Size size, bool &determinesScaleAutomatically
+    const std::shared_ptr<PointerEffect> &effect, lightmorph::Size size, bool &determinesScaleAutomatically
 ) {
     determinesScaleAutomatically = false;
     const auto &rules = sizeRuleSettings();
@@ -127,7 +127,7 @@ PointerStyle::styleWithEffect(std::shared_ptr<PointerEffect> effect, std::option
             const auto view = preview.view();
             const double viewRadius = view ? view->layer()->cornerRadius() : 0;
             const double radius = std::max(viewRadius, resolved->settings().defaultPointerCornerRadius);
-            const auto bounds = view ? view->bounds() : ipr::Rect{};
+            const auto bounds = view ? view->bounds() : lightmorph::Rect{};
             derived = PointerShape::shapeWithRoundedRect(
                 rectCenteredAboutPoint(bounds.size, preview.target().center), radius
             );
@@ -168,7 +168,7 @@ double PointerStyle::contentScale() const {
         return 1;
     }
     const auto &preview = pointerEffect_->preview();
-    ipr::Size measured;
+    lightmorph::Size measured;
     if (pointerMergesWithContent() || (options_ & pointerStyleOption::SystemPointer) != 0 || !pointerShape_) {
         measured = preview.size();
     } else {
@@ -186,7 +186,7 @@ double PointerStyle::contentScale() const {
         const double width = size.height * target.c + size.width * target.a;
         const double height = size.height * target.d + size.width * target.b;
         const auto container = preview.container();
-        const ipr::Size containerSize = container ? container->bounds().size : ipr::Size{};
+        const lightmorph::Size containerSize = container ? container->bounds().size : lightmorph::Size{};
         double limit = INFINITY;
         if (width != 0) {
             limit = std::min(limit, containerSize.width / width);
@@ -211,4 +211,4 @@ bool PointerStyle::operator==(const PointerStyle &other) const {
     return !pointerEffect_ || pointerEffect_->isEqual(*other.pointerEffect_);
 }
 
-} // namespace uiui
+} // namespace morphglass

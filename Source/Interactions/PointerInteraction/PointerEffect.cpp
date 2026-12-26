@@ -3,10 +3,10 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Interactions/PointerInteraction/PointerEffect.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerEffect.h"
 #include <typeinfo>
 
-namespace uiui {
+namespace morphglass {
 
 const PointerEffectSettings &PointerEffect::highlightEffectSettings() {
     static const PointerEffectSettings settings{};
@@ -127,4 +127,4 @@ bool PointerHoverEffect::isEqual(const PointerEffect &other) const {
            hover.tintViewUsesPointerMaterial_ == tintViewUsesPointerMaterial_;
 }
 
-} // namespace uiui
+} // namespace morphglass

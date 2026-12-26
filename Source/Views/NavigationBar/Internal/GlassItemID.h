@@ -10,11 +10,11 @@
 #include <string>
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 class BarButtonItem;
 }
 
-namespace uiui::detail::navigationBar {
+namespace morphglass::detail::navigationBar {
 // The transition identity of a bar item: the first that applies of its identifier, its custom view, its
 // system item, its image's identity, a non-empty title and the item object itself. The back button's
 // identity is the fixed "NavigationBarBackButton".
@@ -57,4 +57,4 @@ struct GlassUnionID {
 
 // `overflowCount` is the counter shared by the bar's platters; `section` is the platter's own key.
 GlassUnionID sectionUnionID(const std::vector<GlassItemID> &items, unsigned section, unsigned &overflowCount);
-} // namespace uiui::detail::navigationBar
+} // namespace morphglass::detail::navigationBar

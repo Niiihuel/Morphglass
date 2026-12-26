@@ -7,7 +7,7 @@
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include <cmath>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 Color controlForegroundColor() {
     static const Color color = Color::dynamic([](const TraitCollection &traits) {
         if (traits.userInterfaceStyle != UserInterfaceStyle::Dark) {
@@ -22,7 +22,7 @@ Color controlForegroundColor() {
 namespace {
 // Converts an sRGB color to an extended-gray white level: linear luminance in the D50
 // connection space (Bradford-adapted sRGB matrix) re-encoded with the sRGB transfer function.
-double extendedGrayWhite(const ipr::Color &color) {
+double extendedGrayWhite(const lightmorph::Color &color) {
     const auto linear = [](double value) {
         const double magnitude = std::abs(value);
         const double result =
@@ -75,4 +75,4 @@ Color disabledColor() {
     static const Color color = disabledColorForColor(Color::tintColor());
     return color;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Interactions/PointerInteraction/PointerShape.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerShape.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double freeformDefaultPointerCornerRadius = 8;
 constexpr double freeformSlipFactorX = 0.25;
@@ -26,18 +26,18 @@ PointerShape::PointerShape()
     : defaultCornerRadius_(freeformDefaultPointerCornerRadius),
       inherentConstrainedSlip_{freeformSlipFactorX, freeformSlipFactorY} {}
 
-PointerShape PointerShape::shapeWithPath(ipr::Path path) {
+PointerShape PointerShape::shapeWithPath(lightmorph::Path path) {
     PointerShape shape;
     shape.kind_ = Kind::Path;
     shape.path_ = std::move(path);
     return shape;
 }
 
-PointerShape PointerShape::shapeWithRoundedRect(ipr::Rect rect) {
+PointerShape PointerShape::shapeWithRoundedRect(lightmorph::Rect rect) {
     return shapeWithRoundedRect(rect, defaultCornerRadius);
 }
 
-PointerShape PointerShape::shapeWithRoundedRect(ipr::Rect rect, double cornerRadius) {
+PointerShape PointerShape::shapeWithRoundedRect(lightmorph::Rect rect, double cornerRadius) {
     PointerShape shape;
     shape.kind_ = Kind::RoundedRect;
     shape.rect_ = rect;
@@ -45,7 +45,7 @@ PointerShape PointerShape::shapeWithRoundedRect(ipr::Rect rect, double cornerRad
     return shape;
 }
 
-PointerShape PointerShape::capsuleShapeWithRect(ipr::Rect rect) {
+PointerShape PointerShape::capsuleShapeWithRect(lightmorph::Rect rect) {
     return shapeWithRoundedRect(rect, std::min(rect.size.width, rect.size.height) * 0.5);
 }
 
@@ -65,14 +65,14 @@ PointerShape PointerShape::beamWithPreferredLength(double length, Axis axis) {
     return shape;
 }
 
-ipr::Rect PointerShape::bounds() const {
+lightmorph::Rect PointerShape::bounds() const {
     if (path_) {
-        return path_->boundingBox().value_or(ipr::Rect{});
+        return path_->boundingBox().value_or(lightmorph::Rect{});
     }
     return rect_;
 }
 
-ipr::Size PointerShape::size() const {
+lightmorph::Size PointerShape::size() const {
     return bounds().size;
 }
 
@@ -111,4 +111,4 @@ bool PointerShape::operator==(const PointerShape &other) const {
     return !path_ || path_->data() == other.path_->data();
 }
 
-} // namespace uiui
+} // namespace morphglass

@@ -5,12 +5,12 @@
 
 // Per-frame touch delivery and the frames hosts and test input build.
 
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Gestures/GestureRecognizer.h"
-#include "UiUi/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
-#include "UiUi/Testing/TouchDigitizer.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
+#include "Morphglass/Testing/TouchDigitizer.h"
 #include <functional>
 #include <iostream>
 #include <set>
@@ -18,8 +18,8 @@
 
 namespace {
 
-using uiui::PointerPhase;
-using uiui::TouchPhase;
+using morphglass::PointerPhase;
+using morphglass::TouchPhase;
 
 void require(bool value, const char *message) {
     if (!value) {
@@ -32,7 +32,7 @@ struct Call {
     std::vector<uint64_t> identifiers;
 };
 
-std::vector<uint64_t> identifiers(const uiui::Touches &touches) {
+std::vector<uint64_t> identifiers(const morphglass::Touches &touches) {
     std::vector<uint64_t> result;
     for (const auto &touch : touches) {
         result.push_back(touch->identifier());
@@ -41,7 +41,7 @@ std::vector<uint64_t> identifiers(const uiui::Touches &touches) {
 }
 
 // Records every touches call and never changes state, so it stays Possible and receives every frame.
-class RecordingGestureRecognizer : public uiui::GestureRecognizer {
+class RecordingGestureRecognizer : public morphglass::GestureRecognizer {
     public:
     RecordingGestureRecognizer() {
         setCancelsTouchesInView(false);
@@ -49,31 +49,31 @@ class RecordingGestureRecognizer : public uiui::GestureRecognizer {
     }
 
     void fail() {
-        setState(uiui::GestureState::Failed);
+        setState(morphglass::GestureState::Failed);
     }
 
     std::vector<Call> calls_;
-    std::function<void(TouchPhase, const uiui::Touches &, const uiui::Event &)> observer_;
+    std::function<void(TouchPhase, const morphglass::Touches &, const morphglass::Event &)> observer_;
 
     protected:
-    void touchesBegan(const uiui::Touches &touches, const uiui::Event &event) override {
+    void touchesBegan(const morphglass::Touches &touches, const morphglass::Event &event) override {
         record(TouchPhase::Began, touches, event);
     }
 
-    void touchesMoved(const uiui::Touches &touches, const uiui::Event &event) override {
+    void touchesMoved(const morphglass::Touches &touches, const morphglass::Event &event) override {
         record(TouchPhase::Moved, touches, event);
     }
 
-    void touchesEnded(const uiui::Touches &touches, const uiui::Event &event) override {
+    void touchesEnded(const morphglass::Touches &touches, const morphglass::Event &event) override {
         record(TouchPhase::Ended, touches, event);
     }
 
-    void touchesCancelled(const uiui::Touches &touches, const uiui::Event &event) override {
+    void touchesCancelled(const morphglass::Touches &touches, const morphglass::Event &event) override {
         record(TouchPhase::Cancelled, touches, event);
     }
 
     private:
-    void record(TouchPhase phase, const uiui::Touches &touches, const uiui::Event &event) {
+    void record(TouchPhase phase, const morphglass::Touches &touches, const morphglass::Event &event) {
         calls_.push_back({phase, identifiers(touches)});
         if (observer_) {
             observer_(phase, touches, event);
@@ -81,36 +81,36 @@ class RecordingGestureRecognizer : public uiui::GestureRecognizer {
     }
 };
 
-class RecordingView : public uiui::View {
+class RecordingView : public morphglass::View {
     public:
     std::vector<Call> calls_;
     // The touches' locations in root coordinates at each call.
-    std::vector<std::vector<ipr::Point>> locations_;
-    uiui::Touches touches_;
-    std::function<void(TouchPhase, const uiui::Touches &)> observer_;
+    std::vector<std::vector<lightmorph::Point>> locations_;
+    morphglass::Touches touches_;
+    std::function<void(TouchPhase, const morphglass::Touches &)> observer_;
 
-    void touchesBegan(const uiui::Touches &touches, const uiui::Event &) override {
+    void touchesBegan(const morphglass::Touches &touches, const morphglass::Event &) override {
         record(TouchPhase::Began, touches);
     }
 
-    void touchesMoved(const uiui::Touches &touches, const uiui::Event &) override {
+    void touchesMoved(const morphglass::Touches &touches, const morphglass::Event &) override {
         record(TouchPhase::Moved, touches);
     }
 
-    void touchesEnded(const uiui::Touches &touches, const uiui::Event &) override {
+    void touchesEnded(const morphglass::Touches &touches, const morphglass::Event &) override {
         record(TouchPhase::Ended, touches);
     }
 
-    void touchesCancelled(const uiui::Touches &touches, const uiui::Event &) override {
+    void touchesCancelled(const morphglass::Touches &touches, const morphglass::Event &) override {
         record(TouchPhase::Cancelled, touches);
     }
 
     private:
-    void record(TouchPhase phase, const uiui::Touches &touches) {
+    void record(TouchPhase phase, const morphglass::Touches &touches) {
         calls_.push_back({phase, identifiers(touches)});
-        std::vector<ipr::Point> locations;
+        std::vector<lightmorph::Point> locations;
         for (const auto &touch : touches) {
-            locations.push_back(touch->locationInView(nullptr).value_or(ipr::Point{-1, -1}));
+            locations.push_back(touch->locationInView(nullptr).value_or(lightmorph::Point{-1, -1}));
         }
         locations_.push_back(std::move(locations));
         touches_.insert(touches_.end(), touches.begin(), touches.end());
@@ -120,10 +120,13 @@ class RecordingView : public uiui::View {
     }
 };
 
-uiui::TouchContact contact(
-    uint64_t identifier, PointerPhase phase, ipr::Point location, std::optional<uint32_t> pathIndex = {}
+morphglass::TouchContact contact(
+    uint64_t identifier,
+    PointerPhase phase,
+    lightmorph::Point location,
+    std::optional<uint32_t> pathIndex = {}
 ) {
-    uiui::TouchContact value;
+    morphglass::TouchContact value;
     value.identifier = identifier;
     value.phase = phase;
     value.location = location;
@@ -136,11 +139,11 @@ bool sameCall(const Call &call, TouchPhase phase, const std::vector<uint64_t> &e
 }
 
 struct Fixture {
-    std::shared_ptr<uiui::View> root = std::make_shared<uiui::View>();
+    std::shared_ptr<morphglass::View> root = std::make_shared<morphglass::View>();
     std::shared_ptr<RecordingView> left = std::make_shared<RecordingView>();
     std::shared_ptr<RecordingView> right = std::make_shared<RecordingView>();
     std::shared_ptr<RecordingGestureRecognizer> recognizer = std::make_shared<RecordingGestureRecognizer>();
-    std::shared_ptr<uiui::EventDispatcher> dispatcher;
+    std::shared_ptr<morphglass::EventDispatcher> dispatcher;
 
     Fixture() {
         root->setFrame({0, 0, 400, 400});
@@ -150,10 +153,10 @@ struct Fixture {
         root->addSubview(left);
         root->addSubview(right);
         root->addGestureRecognizer(recognizer);
-        dispatcher = uiui::EventDispatcher::create(root);
+        dispatcher = morphglass::EventDispatcher::create(root);
     }
 
-    void send(double timestamp, std::vector<uiui::TouchContact> contacts) {
+    void send(double timestamp, std::vector<morphglass::TouchContact> contacts) {
         dispatcher->dispatchTouches({timestamp, std::move(contacts)});
     }
 };
@@ -187,7 +190,7 @@ void framesBatchContactsAndSkipStationaryTouches() {
 
     // Contact 2 moves while contacts 1 and 3 hold still.
     bool observed = false;
-    f.recognizer->observer_ = [&](TouchPhase, const uiui::Touches &, const uiui::Event &event) {
+    f.recognizer->observer_ = [&](TouchPhase, const morphglass::Touches &, const morphglass::Event &event) {
         observed = true;
         require(event.allTouches().size() == 3, "The frame's event did not hold every contact");
         require(touches[0]->phase() == TouchPhase::Stationary, "The held contact was not Stationary");
@@ -269,12 +272,13 @@ void phasesArriveInExpectedOrder() {
 void touchLocationsAndCentroids() {
     {
         Fixture f;
-        auto target = std::make_shared<uiui::View>();
+        auto target = std::make_shared<morphglass::View>();
         target->setFrame({10, 10, 100, 100});
         target->setUserInteractionEnabled(false);
         f.root->addSubview(target);
         require(
-            f.recognizer->locationInView(target) == ipr::Point{} && f.recognizer->numberOfTouches() == 0,
+            f.recognizer->locationInView(target) == lightmorph::Point{} &&
+                f.recognizer->numberOfTouches() == 0,
             "A recognizer without touches did not report the zero point"
         );
         // In the target: (5, 5), (-0.5, -0.5), and (1, 1); centroid is (5.5 / 3, 5.5 / 3).
@@ -306,7 +310,9 @@ void touchLocationsAndCentroids() {
 
         // An ended touch counts in its last frame.
         bool observed = false;
-        f.recognizer->observer_ = [&](TouchPhase phase, const uiui::Touches &, const uiui::Event &) {
+        f.recognizer->observer_ = [&](TouchPhase phase,
+                                      const morphglass::Touches &,
+                                      const morphglass::Event &) {
             if (phase == TouchPhase::Ended) {
                 observed = true;
                 require(f.recognizer->numberOfTouches() == 3, "The ended touch did not count in its frame");
@@ -321,7 +327,7 @@ void touchLocationsAndCentroids() {
     {
         // Centroid of (-3, -3) and (-4, -4) is (-3.5, -3.5).
         Fixture f;
-        auto target = std::make_shared<uiui::View>();
+        auto target = std::make_shared<morphglass::View>();
         target->setFrame({10, 10, 100, 100});
         target->setUserInteractionEnabled(false);
         f.root->addSubview(target);
@@ -344,7 +350,7 @@ void pressureChangeMovesATouch() {
     pressed.phase = PointerPhase::Moved;
     pressed.pressure = 0.5;
     TouchPhase observed = TouchPhase::Stationary;
-    f.recognizer->observer_ = [&](TouchPhase, const uiui::Touches &touches, const uiui::Event &) {
+    f.recognizer->observer_ = [&](TouchPhase, const morphglass::Touches &touches, const morphglass::Event &) {
         observed = touches.front()->phase();
     };
     f.send(2, {pressed});
@@ -355,10 +361,10 @@ void pressureChangeMovesATouch() {
     );
 }
 
-std::set<uint64_t> trackedEventIdentifiers(const uiui::GestureRecognizer &recognizer) {
+std::set<uint64_t> trackedEventIdentifiers(const morphglass::GestureRecognizer &recognizer) {
     std::set<uint64_t> result;
     for (const auto &identifier : recognizer.node()->trackedEvents()) {
-        if (identifier.kind == uiui::detail::GestureEventIdentifier::Kind::Event) {
+        if (identifier.kind == morphglass::detail::GestureEventIdentifier::Kind::Event) {
             result.insert(identifier.value);
         }
     }
@@ -374,7 +380,9 @@ void touchesEventIdentifierIsStable() {
     f.send(2, {contact(1, PointerPhase::Moved, {60, 50})});
     f.send(3, {contact(1, PointerPhase::Moved, {70, 50}), contact(2, PointerPhase::Began, {80, 50})});
     require(trackedEventIdentifiers(*f.recognizer) == first, "A later frame tracked another event");
-    f.right->observer_ = [](TouchPhase, const uiui::Touches &) { throw std::runtime_error("callback"); };
+    f.right->observer_ = [](TouchPhase, const morphglass::Touches &) {
+        throw std::runtime_error("callback");
+    };
     bool threw = false;
     try {
         f.send(4, {contact(1, PointerPhase::Moved, {70, 50}), contact(3, PointerPhase::Began, {300, 50})});
@@ -395,7 +403,7 @@ void touchesEventIdentifierIsStable() {
 // callback that removes the view of a later responder, leave delivery and lifetime intact.
 void removalsDuringBatchedDelivery() {
     {
-        auto root = std::make_shared<uiui::View>();
+        auto root = std::make_shared<morphglass::View>();
         root->setFrame({0, 0, 400, 400});
         auto view = std::make_shared<RecordingView>();
         view->setFrame({0, 0, 400, 400});
@@ -407,7 +415,7 @@ void removalsDuringBatchedDelivery() {
         root->addGestureRecognizer(second);
         std::weak_ptr<RecordingGestureRecognizer> weakSecond = second;
         std::weak_ptr<RecordingView> weakView = view;
-        first->observer_ = [&](TouchPhase phase, const uiui::Touches &, const uiui::Event &) {
+        first->observer_ = [&](TouchPhase phase, const morphglass::Touches &, const morphglass::Event &) {
             if (phase == TouchPhase::Began) {
                 root->removeGestureRecognizer(second);
                 second.reset();
@@ -415,7 +423,7 @@ void removalsDuringBatchedDelivery() {
                 view.reset();
             }
         };
-        auto dispatcher = uiui::EventDispatcher::create(root);
+        auto dispatcher = morphglass::EventDispatcher::create(root);
         dispatcher->dispatchTouches(
             {1, {contact(1, PointerPhase::Began, {10, 10}), contact(2, PointerPhase::Began, {20, 10})}}
         );
@@ -432,7 +440,7 @@ void removalsDuringBatchedDelivery() {
     }
     {
         Fixture f;
-        f.left->observer_ = [&](TouchPhase phase, const uiui::Touches &) {
+        f.left->observer_ = [&](TouchPhase phase, const morphglass::Touches &) {
             if (phase == TouchPhase::Began && f.right) {
                 f.right->removeFromSuperview();
                 f.right.reset();
@@ -451,11 +459,11 @@ void removalsDuringBatchedDelivery() {
 // The base location while the recognizer has its touches event, the origin (no driver) once it has reset.
 void pinchBaseLocation() {
     Fixture f;
-    auto target = std::make_shared<uiui::View>();
+    auto target = std::make_shared<morphglass::View>();
     target->setFrame({10, 10, 100, 100});
     target->setUserInteractionEnabled(false);
     f.root->addSubview(target);
-    auto pinch = std::make_shared<uiui::PinchGestureRecognizer>();
+    auto pinch = std::make_shared<morphglass::PinchGestureRecognizer>();
     f.root->addGestureRecognizer(pinch);
     f.send(1, {contact(1, PointerPhase::Began, {10.6, 10}), contact(2, PointerPhase::Began, {20.6, 10})});
     const auto during = pinch->locationInView(nullptr);
@@ -464,21 +472,21 @@ void pinchBaseLocation() {
         "Pinch did not report the base location"
     );
     f.send(2, {});
-    require(pinch->state() == uiui::GestureState::Possible, "The pinch did not reset");
+    require(pinch->state() == morphglass::GestureState::Possible, "The pinch did not reset");
     const auto after = pinch->locationInView(target);
     require(after && after->x == -10 && after->y == -10, "The reset pinch did not report the origin");
 }
 
 // The digitizer that test input and playback use: every contact that is down is in each frame.
 void digitizerReportsEveryContact() {
-    uiui::testing::TouchDigitizer digitizer;
+    morphglass::testing::TouchDigitizer digitizer;
     auto frame = digitizer.frame({1, PointerPhase::Began, {10, 10}, 1});
     require(frame.timestamp == 1 && frame.contacts.size() == 1, "The first contact's frame is wrong");
     frame = digitizer.frame({2, PointerPhase::Began, {20, 20}, 2});
     require(
         frame.contacts.size() == 2 && frame.contacts[0].identifier == 1 &&
             frame.contacts[0].phase == PointerPhase::Moved &&
-            frame.contacts[0].location == ipr::Point{10, 10} &&
+            frame.contacts[0].location == lightmorph::Point{10, 10} &&
             frame.contacts[1].phase == PointerPhase::Began,
         "A contact that was not sampled left the frame"
     );
@@ -495,11 +503,11 @@ void digitizerReportsEveryContact() {
 // A scene frame reaches each window with the contacts it holds, in its coordinates; a contact missing
 // from the frame ends in the window that holds it.
 void sceneSplitsFramesByWindow() {
-    auto scene = std::make_shared<uiui::WindowScene>();
+    auto scene = std::make_shared<morphglass::WindowScene>();
     scene->setBounds({0, 0, 400, 400});
     std::vector<std::shared_ptr<RecordingView>> views;
     for (const double x : {0.0, 200.0}) {
-        auto window = std::make_shared<uiui::Window>();
+        auto window = std::make_shared<morphglass::Window>();
         window->setFrame({x, 0, 200, 400});
         auto view = std::make_shared<RecordingView>();
         view->setFrame({0, 0, 200, 400});
@@ -518,7 +526,7 @@ void sceneSplitsFramesByWindow() {
         "The scene did not route each contact to the window it hit"
     );
     require(
-        views[1]->touches_[0]->locationInView(views[1]) == ipr::Point{50, 50},
+        views[1]->touches_[0]->locationInView(views[1]) == lightmorph::Point{50, 50},
         "The contact was not converted to its window's coordinates"
     );
     scene->sendEvent({3, {contact(2, PointerPhase::Moved, {260, 50})}});
@@ -608,7 +616,7 @@ void exclusiveTouchAsSecondTouch() {
 // The window retains its exclusive-touch view: a view removed mid-touch stays the window's exclusive view,
 // and alive, until the window's touches end.
 void exclusiveTouchViewRemovedMidTouch() {
-    auto root = std::make_shared<uiui::View>();
+    auto root = std::make_shared<morphglass::View>();
     root->setFrame({0, 0, 400, 400});
     auto recognizer = std::make_shared<RecordingGestureRecognizer>();
     root->addGestureRecognizer(recognizer);
@@ -619,7 +627,7 @@ void exclusiveTouchViewRemovedMidTouch() {
     auto other = std::make_shared<RecordingView>();
     other->setFrame({200, 0, 200, 400});
     root->addSubview(other);
-    const auto dispatcher = uiui::EventDispatcher::create(root);
+    const auto dispatcher = morphglass::EventDispatcher::create(root);
     const std::weak_ptr<RecordingView> weakExclusive = exclusive;
     dispatcher->dispatchTouches({1, {contact(31, PointerPhase::Began, {50, 50})}});
     exclusive->removeFromSuperview();
@@ -685,10 +693,10 @@ void exclusiveTouchSecondTouchOnDescendant() {
 // In a window with a safe area, a touch outside it does not count toward the window's touches, neither as
 // the new touch nor as an existing one.
 void touchesOutsideTheSafeAreaDoNotCount() {
-    auto scene = std::make_shared<uiui::WindowScene>();
+    auto scene = std::make_shared<morphglass::WindowScene>();
     scene->setBounds({0, 0, 400, 400});
     scene->setSafeAreaInsets({50, 0, 0, 0});
-    auto window = std::make_shared<uiui::Window>();
+    auto window = std::make_shared<morphglass::Window>();
     window->setFrame({0, 0, 400, 400});
     scene->addWindow(window);
     window->makeKeyAndVisible();

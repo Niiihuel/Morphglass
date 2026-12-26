@@ -6,22 +6,22 @@
 #pragma once
 
 #include "Source/Views/Control/Internal/ArrowStep.h"
-#include "UiUi/Interactions/LargeContentViewerInteraction/LargeContentViewerInteraction.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/Button/Button.h"
+#include "Morphglass/Interactions/LargeContentViewerInteraction/LargeContentViewerInteraction.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/Button/Button.h"
 #include <functional>
 #include <memory>
 
-namespace uiui {
+namespace morphglass {
 class Timer;
 class ContextMenuInteractionDelegate;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 class VariableGestureContextMenuInteraction;
 }
 
-namespace uiui::detail::navigationBar {
+namespace morphglass::detail::navigationBar {
 class ItemButton final : public Button {
     public:
     enum class MenuTrigger { None, TouchDown, LongPress };
@@ -76,7 +76,7 @@ class ItemButton final : public Button {
     }
 
     // The button's context menu interaction, present while the button has a menu. Only its secondary click
-    // driver is UiUi's: a secondary click (or Control-click) on a button whose menu is not its primary
+    // driver is Morphglass's: a secondary click (or Control-click) on a button whose menu is not its primary
     // action presents the menu through the menu presenter, anchored as the long press presents it (the
     // control styles the menu against itself). A primary menu's interaction presents on touch down and has
     // no secondary click driver. Null without a menu.
@@ -100,7 +100,7 @@ class ItemButton final : public Button {
         slotOutsets_ = outsets;
     }
 
-    bool pointInside(ipr::Point point) const override;
+    bool pointInside(lightmorph::Point point) const override;
 
     std::shared_ptr<PointerRegion> pointerInteractionRegionForRequest(
         PointerInteraction &interaction,
@@ -133,7 +133,7 @@ class ItemButton final : public Button {
     bool beginTracking(const std::shared_ptr<Touch> &touch, const Event &event) override;
 
     // A touch stays inside within 15 points of the slot, for leaving and returning alike.
-    bool pointMostlyInside(ipr::Point point, const Event *event) const override;
+    bool pointMostlyInside(lightmorph::Point point, const Event *event) const override;
 
     // A touch that presented the menu never also performs the item's action.
     void sendActionsForEvents(ControlEvent events, const Event *event) override;
@@ -169,7 +169,7 @@ class ItemButton final : public Button {
 
     void cancelActivationDelay();
 
-    ipr::Rect slotRect() const;
+    lightmorph::Rect slotRect() const;
 
     EdgeInsets slotOutsets_;
     MenuTrigger menuTrigger_ = MenuTrigger::None;
@@ -182,7 +182,7 @@ class ItemButton final : public Button {
     std::shared_ptr<Touch> touch_;
     // Timer for the touch-down menu activation delay, scheduled on the window's event dispatcher.
     std::shared_ptr<Timer> activationDelay_;
-    ipr::Point initialLocation_;
+    lightmorph::Point initialLocation_;
     double holdStart_ = -1;
     bool holding_ = false;
     // The long press passed its click-down duration: a lift presents the menu.
@@ -195,4 +195,4 @@ class ItemButton final : public Button {
     std::function<void(bool)> ownershipHandler_;
     bool enableMonochromaticTreatmentOnImageAndTitle_ = false;
 };
-} // namespace uiui::detail::navigationBar
+} // namespace morphglass::detail::navigationBar

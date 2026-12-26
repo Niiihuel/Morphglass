@@ -2,7 +2,7 @@
 # Copyright (c) 2026 ktiays. All rights reserved.
 
 # Typeset: fonts, attributed strings, line layout and text rasterization over the platform's text
-# engine. It depends on no UI library; UiUi builds its fonts, string drawing and labels on it.
+# engine. It depends on no UI library; Morphglass builds its fonts, string drawing and labels on it.
 cmake_minimum_required(VERSION 3.21)
 project(Typeset LANGUAGES CXX)
 
@@ -32,7 +32,7 @@ elseif(EMSCRIPTEN)
         Platform/Web/CanvasText.cpp
     )
     # Fonts reject invalid sizes with exceptions, which Emscripten catches only with WebAssembly's
-    # native exceptions; IPR compiles and links with the same option, and 128-bit SIMD is baseline too.
+    # native exceptions; Lightmorph compiles and links with the same option, and 128-bit SIMD is baseline too.
     target_compile_options(Typeset PUBLIC -fwasm-exceptions -msimd128
         $<$<NOT:$<CONFIG:Debug>>:-flto>
         $<$<NOT:$<CONFIG:Debug>>:-fvisibility=hidden>)

@@ -26,17 +26,17 @@ int packGalleryColorARGB(GalleryColor color) {
     return static_cast<int>((a << 24) | (r << 16) | (g << 8) | b);
 }
 
-class PixelSource final : public ipr::ImageSource {
+class PixelSource final : public lightmorph::ImageSource {
     public:
     PixelSource(size_t width, size_t height, std::vector<uint8_t> pixels)
         : width_(width), height_(height), pixels_(std::move(pixels)) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {static_cast<double>(width_), static_cast<double>(height_)};
     }
 
     bool rasterize(
-        size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+        size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
     ) const override {
         if (contentSize != pixelSize() || width < width_ || height < height_) {
             return false;
@@ -56,15 +56,15 @@ class PixelSource final : public ipr::ImageSource {
 
 class AndroidGalleryCanvas final : public GalleryCanvas {
     public:
-    void fillRect(ipr::Rect rect, GalleryColor color) override {
+    void fillRect(lightmorph::Rect rect, GalleryColor color) override {
         fill(false, rect, color);
     }
 
-    void fillEllipse(ipr::Rect rect, GalleryColor color) override {
+    void fillEllipse(lightmorph::Rect rect, GalleryColor color) override {
         fill(true, rect, color);
     }
 
-    void drawImage(const std::shared_ptr<const uiui::Image> &image, ipr::Rect frame) override {
+    void drawImage(const std::shared_ptr<const morphglass::Image> &image, lightmorph::Rect frame) override {
         if (!image) {
             return;
         }
@@ -76,8 +76,8 @@ class AndroidGalleryCanvas final : public GalleryCanvas {
             )) {
             return;
         }
-        JNIEnv *env = uiui::android::currentJNIEnv();
-        jclass bridge = uiui::android::graphicsBridgeClass();
+        JNIEnv *env = morphglass::android::currentJNIEnv();
+        jclass bridge = morphglass::android::graphicsBridgeClass();
         if (!env || !bridge) {
             return;
         }
@@ -87,7 +87,7 @@ class AndroidGalleryCanvas final : public GalleryCanvas {
         jmethodID drawMethod =
             env->GetStaticMethodID(bridge, "drawGalleryImage", "(Landroid/graphics/Bitmap;DDDD)V");
         if (!createMethod || !drawMethod) {
-            uiui::android::clearJNIException(env);
+            morphglass::android::clearJNIException(env);
             return;
         }
         jbyteArray bytes = env->NewByteArray(static_cast<jsize>(bgra.size()));
@@ -101,7 +101,7 @@ class AndroidGalleryCanvas final : public GalleryCanvas {
             bridge, createMethod, bytes, static_cast<jint>(size.width), static_cast<jint>(size.height)
         );
         env->DeleteLocalRef(bytes);
-        uiui::android::clearJNIException(env);
+        morphglass::android::clearJNIException(env);
         if (!bitmap) {
             return;
         }
@@ -115,19 +115,19 @@ class AndroidGalleryCanvas final : public GalleryCanvas {
             static_cast<jdouble>(frame.size.height)
         );
         env->DeleteLocalRef(bitmap);
-        uiui::android::clearJNIException(env);
+        morphglass::android::clearJNIException(env);
     }
 
     private:
-    static void fill(bool ellipse, ipr::Rect rect, GalleryColor color) {
-        JNIEnv *env = uiui::android::currentJNIEnv();
-        jclass bridge = uiui::android::graphicsBridgeClass();
+    static void fill(bool ellipse, lightmorph::Rect rect, GalleryColor color) {
+        JNIEnv *env = morphglass::android::currentJNIEnv();
+        jclass bridge = morphglass::android::graphicsBridgeClass();
         if (!env || !bridge) {
             return;
         }
         jmethodID method = env->GetStaticMethodID(bridge, "fillGalleryShape", "(ZDDDDI)V");
         if (!method) {
-            uiui::android::clearJNIException(env);
+            morphglass::android::clearJNIException(env);
             return;
         }
         env->CallStaticVoidMethod(
@@ -140,21 +140,21 @@ class AndroidGalleryCanvas final : public GalleryCanvas {
             static_cast<jdouble>(rect.size.height),
             static_cast<jint>(packGalleryColorARGB(color))
         );
-        uiui::android::clearJNIException(env);
+        morphglass::android::clearJNIException(env);
     }
 };
 
 } // namespace
 
-std::shared_ptr<ipr::ImageContent>
-makeGalleryImageContent(ipr::Size size, const std::function<void(GalleryCanvas &)> &draw) {
+std::shared_ptr<lightmorph::ImageContent>
+makeGalleryImageContent(lightmorph::Size size, const std::function<void(GalleryCanvas &)> &draw) {
     const double scale = 3.0;
     const auto width = static_cast<size_t>(std::max(1.0, std::ceil(size.width * scale)));
     const auto height = static_cast<size_t>(std::max(1.0, std::ceil(size.height * scale)));
     std::vector<uint8_t> pixels(width * height * 4, 0);
 
-    JNIEnv *env = uiui::android::currentJNIEnv();
-    jclass bridge = uiui::android::graphicsBridgeClass();
+    JNIEnv *env = morphglass::android::currentJNIEnv();
+    jclass bridge = morphglass::android::graphicsBridgeClass();
     if (env && bridge) {
         jmethodID beginMethod = env->GetStaticMethodID(bridge, "beginGalleryCanvas", "(IID)V");
         jmethodID finishMethod =
@@ -167,7 +167,7 @@ makeGalleryImageContent(ipr::Size size, const std::function<void(GalleryCanvas &
                 static_cast<jint>(height),
                 static_cast<jdouble>(scale)
             );
-            uiui::android::clearJNIException(env);
+            morphglass::android::clearJNIException(env);
 
             AndroidGalleryCanvas canvas;
             if (draw) {
@@ -175,7 +175,7 @@ makeGalleryImageContent(ipr::Size size, const std::function<void(GalleryCanvas &
             }
 
             jobject bitmap = env->CallStaticObjectMethod(bridge, finishMethod);
-            uiui::android::clearJNIException(env);
+            morphglass::android::clearJNIException(env);
             if (bitmap) {
                 AndroidBitmapInfo info{};
                 void *address = nullptr;
@@ -203,12 +203,13 @@ makeGalleryImageContent(ipr::Size size, const std::function<void(GalleryCanvas &
                 env->DeleteLocalRef(bitmap);
             }
         } else {
-            uiui::android::clearJNIException(env);
+            morphglass::android::clearJNIException(env);
         }
     }
 
-    auto result =
-        std::make_shared<ipr::ImageContent>(std::make_shared<PixelSource>(width, height, std::move(pixels)));
+    auto result = std::make_shared<lightmorph::ImageContent>(
+        std::make_shared<PixelSource>(width, height, std::move(pixels))
+    );
     result->setScale(scale);
     return result;
 }

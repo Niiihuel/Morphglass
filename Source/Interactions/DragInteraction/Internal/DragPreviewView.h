@@ -5,21 +5,21 @@
 
 #pragma once
 
-#include "UiUi/Interactions/DragSession/DragSession.h"
-#include "UiUi/Interactions/TargetedPreview/TargetedPreview.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Interactions/DragSession/DragSession.h"
+#include "Morphglass/Interactions/TargetedPreview/TargetedPreview.h"
+#include "Morphglass/Views/View/View.h"
 #include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 class ImageView;
 class Label;
 class Window;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail {
+namespace morphglass::detail {
 class PointerEffectPlatterView;
 
 // What follows a drag: the lifted views in a pile, with a badge at the corner of the first. It covers the
@@ -34,7 +34,7 @@ class DragPreviewView final : public View {
     static std::shared_ptr<DragPreviewView> create(
         const std::shared_ptr<Window> &window,
         const std::vector<TargetedPreview> &previews,
-        ipr::Point location
+        lightmorph::Point location
     );
 
     void lift();
@@ -42,7 +42,7 @@ class DragPreviewView final : public View {
     // Piles up the views and leaves what they came from in its place.
     void gather();
 
-    void follow(ipr::Point location);
+    void follow(lightmorph::Point location);
 
     void setBadge(DropOperation operation, size_t count);
 
@@ -73,7 +73,7 @@ class DragPreviewView final : public View {
         std::shared_ptr<PointerEffectPlatterView> portal;
         double liftedScale = 1;
         double liftedAlpha = 1;
-        ipr::Point center;
+        lightmorph::Point center;
         // What is seen in place of the content over whoever would take it.
         std::shared_ptr<View> change;
     };
@@ -82,7 +82,7 @@ class DragPreviewView final : public View {
 
     void add(const TargetedPreview &preview);
 
-    std::shared_ptr<View> makeShadow(ipr::Size size) const;
+    std::shared_ptr<View> makeShadow(lightmorph::Size size) const;
 
     void show(const std::vector<std::shared_ptr<View>> &views);
 
@@ -91,7 +91,7 @@ class DragPreviewView final : public View {
     std::shared_ptr<View> change(Item &item, const std::shared_ptr<View> &view);
 
     // Where a target is, in this view as it is now.
-    std::optional<ipr::Point> centerOf(const PreviewTarget &target) const;
+    std::optional<lightmorph::Point> centerOf(const PreviewTarget &target) const;
 
     void remove(std::function<void()> completion, bool returns, const std::function<void()> &animations);
 
@@ -99,12 +99,12 @@ class DragPreviewView final : public View {
     std::shared_ptr<View> badge_;
     std::shared_ptr<Label> count_;
     std::shared_ptr<ImageView> symbol_;
-    ipr::Point start_;
-    ipr::Point translation_;
+    lightmorph::Point start_;
+    lightmorph::Point translation_;
     std::optional<std::pair<DropOperation, size_t>> shown_;
     bool desktop_ = false;
     Views views_;
     // When to ask for the views.
     std::optional<double> due_;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

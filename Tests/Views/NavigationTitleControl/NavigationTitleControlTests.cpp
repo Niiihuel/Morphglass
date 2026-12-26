@@ -4,18 +4,18 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/NavigationTitleControl/NavigationTitleControl.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/NavigationTitleControl/NavigationTitleControl.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <algorithm>
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 std::shared_ptr<TextField> fieldIn(const std::shared_ptr<View> &view) {
     for (const auto &subview : view->subviews()) {
@@ -95,7 +95,7 @@ class BelowBar final : public ViewController {
     }
 };
 
-bool showsEdgeEffect(const ipr::Layer &layer) {
+bool showsEdgeEffect(const lightmorph::Layer &layer) {
     return (layer.name() == "ScrollEdgeEffect" && layer.opacity() > 0.01) ||
            std::ranges::any_of(layer.sublayers(), [](const auto &child) { return showsEdgeEffect(*child); });
 }

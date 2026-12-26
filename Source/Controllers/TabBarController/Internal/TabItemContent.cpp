@@ -5,13 +5,13 @@
 
 #include "Source/Controllers/TabBarController/Internal/TabItemContent.h"
 #include "Source/Images/Internal/PixelImageSource.h"
-#include "UiUi/Text/StringLayout/StringLayout.h"
+#include "Morphglass/Text/StringLayout/StringLayout.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
-constexpr ipr::Size cell{94, 54};
+constexpr lightmorph::Size cell{94, 54};
 constexpr double titleHeight = 12;
 constexpr double topCellHeight = 36;
 constexpr double topTitleHeight = 20;
@@ -25,7 +25,7 @@ struct Canvas {
     double scale;
     std::vector<uint8_t> pixels;
 
-    static Canvas create(ipr::Size size, double displayScale) {
+    static Canvas create(lightmorph::Size size, double displayScale) {
         // The lens magnifies the items, so they keep the detail of a dense display on a sparse one.
         const double scale = std::max(3.0, displayScale);
         Canvas canvas{
@@ -38,16 +38,16 @@ struct Canvas {
         return canvas;
     }
 
-    std::shared_ptr<ipr::ImageContent> content() {
-        auto content = std::make_shared<ipr::ImageContent>(
-            std::make_shared<PixelImageSource>(ipr::Size{double(width), double(height)}, std::move(pixels))
-        );
+    std::shared_ptr<lightmorph::ImageContent> content() {
+        auto content = std::make_shared<lightmorph::ImageContent>(std::make_shared<PixelImageSource>(
+            lightmorph::Size{double(width), double(height)}, std::move(pixels)
+        ));
         content->setScale(scale);
         return content;
     }
 
     // One line as wide as the canvas.
-    void draw(const std::string &title, const Font &font, ipr::Size size, double top) {
+    void draw(const std::string &title, const Font &font, lightmorph::Size size, double top) {
         ParagraphStyle paragraph;
         paragraph.alignment = TextAlignment::Center;
         paragraph.lineBreakMode = LineBreakMode::TruncatingTail;
@@ -63,7 +63,7 @@ struct Canvas {
     }
 
     // Draws the image centered on x. The two images of an item do not overlap, so their pixels are copied.
-    void draw(const Image &image, ipr::Size size, double centerX, double top) {
+    void draw(const Image &image, lightmorph::Size size, double centerX, double top) {
         const auto columns = static_cast<size_t>(std::lround(size.width * scale));
         const auto rows = static_cast<size_t>(std::lround(size.height * scale));
         std::vector<uint8_t> source;
@@ -91,7 +91,7 @@ struct Canvas {
 };
 
 // The image as it is drawn, with its size.
-std::pair<std::shared_ptr<const Image>, ipr::Size>
+std::pair<std::shared_ptr<const Image>, lightmorph::Size>
 itemImage(const std::shared_ptr<const Image> &image, double scale) {
     const auto configuration =
         ImageSymbolConfiguration::withPointSize(18, ImageSymbolWeight::Medium, ImageSymbolScale::Large)
@@ -120,7 +120,7 @@ double tabItemImageWidth(const std::shared_ptr<const Image> &image, double displ
     return itemImage(image, displayScale).second.width;
 }
 
-std::shared_ptr<ipr::ImageContent> tabItemContent(
+std::shared_ptr<lightmorph::ImageContent> tabItemContent(
     const std::shared_ptr<const Image> &image, const std::string &title, bool selected, double displayScale
 ) {
     auto canvas = Canvas::create(cell, displayScale);
@@ -149,10 +149,10 @@ topTabItemWidth(const std::shared_ptr<const Image> &image, const std::string &ti
     return (layout ? std::ceil(layout->size().width * scale) / scale : 0) + 2 * topTitleMargin;
 }
 
-std::shared_ptr<ipr::ImageContent> topTabItemContent(
+std::shared_ptr<lightmorph::ImageContent> topTabItemContent(
     const std::shared_ptr<const Image> &image, const std::string &title, bool selected, double displayScale
 ) {
-    const ipr::Size cell{topTabItemWidth(image, title, displayScale), topCellHeight};
+    const lightmorph::Size cell{topTabItemWidth(image, title, displayScale), topCellHeight};
     auto canvas = Canvas::create(cell, displayScale);
     if (image) {
         const auto drawn = topTabImage(image, selected, canvas.scale);
@@ -164,4 +164,4 @@ std::shared_ptr<ipr::ImageContent> topTabItemContent(
     canvas.draw(title, font, {cell.width, topTitleHeight}, (cell.height - topTitleHeight) / 2);
     return canvas.content();
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

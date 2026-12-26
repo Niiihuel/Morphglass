@@ -3,24 +3,24 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/TableView/TableView.h"
+#include "Morphglass/Views/TableView/TableView.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Views/CollectionViewList/Internal/SwipeActionController/SwipeActionController.h"
 #include "Source/Views/ScrollView/Internal/Autoscroll.h"
 #include "Source/Views/CollectionViewList/Internal/ListLayoutSection.h"
 #include "Source/Views/TableView/Internal/IndexView.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
-const std::string tableHeaderKind = "UiUi.TableHeader";
-const std::string tableFooterKind = "UiUi.TableFooter";
-const std::string titleIdentifier = "UiUi.TableTitle";
-const std::string viewIdentifier = "UiUi.TableBoundary";
+const std::string tableHeaderKind = "Morphglass.TableHeader";
+const std::string tableFooterKind = "Morphglass.TableFooter";
+const std::string titleIdentifier = "Morphglass.TableTitle";
+const std::string viewIdentifier = "Morphglass.TableBoundary";
 
 CollectionViewScrollPosition collectionPosition(TableViewScrollPosition position) {
     switch (position) {
@@ -53,7 +53,7 @@ class HostView final : public CollectionReusableView {
         setNeedsLayout();
     }
 
-    ipr::Size sizeThatFits(ipr::Size size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
         return {size.width, height_ ? *height_ : view_ ? view_->sizeThatFits(size).height : 0};
     }
 
@@ -145,7 +145,7 @@ class TableLayout final : public CollectionViewCompositionalLayout {
             return attributes;
         }
         const auto size = attributes->size();
-        ipr::Point offset;
+        lightmorph::Point offset;
         switch (animation) {
             case TableViewRowAnimation::Left:
                 offset.x = -size.width;
@@ -347,7 +347,7 @@ class TableContent final : public CollectionViewDataSource, public CollectionVie
     }
 
     std::shared_ptr<ContextMenuConfiguration> contextMenuConfigurationForItemsAtIndexPaths(
-        CollectionView &, const std::vector<IndexPath> &indexPaths, ipr::Point point
+        CollectionView &, const std::vector<IndexPath> &indexPaths, lightmorph::Point point
     ) override {
         const auto delegate = receiver.lock();
         return delegate && !indexPaths.empty()
@@ -670,7 +670,7 @@ void TableView::selectRowAtIndexPath(
     selectItemAtIndexPath(indexPath, animated, collectionPosition(position));
 }
 
-bool TableView::contentTakesTouch(ipr::Point point) const {
+bool TableView::contentTakesTouch(lightmorph::Point point) const {
     return isEditing() && std::ranges::any_of(visibleCells(), [&](const auto &cell) {
                const auto row = std::dynamic_pointer_cast<CollectionViewListCell>(cell);
                const auto inside = row ? convertPointToView(point, row) : std::nullopt;
@@ -897,4 +897,4 @@ void TableView::layoutSubviews() {
          size.height}
     );
 }
-} // namespace uiui
+} // namespace morphglass

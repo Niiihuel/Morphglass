@@ -4,9 +4,9 @@
 //
 
 #include "Source/Views/CollectionViewList/Internal/ListBackgroundView.h"
-#include "UiUi/Views/CollectionViewList/ListLayoutAttributes.h"
+#include "Morphglass/Views/CollectionViewList/ListLayoutAttributes.h"
 
-namespace uiui::detail::list {
+namespace morphglass::detail::list {
 void ListBackgroundView::applyLayoutAttributes(const CollectionViewLayoutAttributes &attributes) {
     CollectionReusableView::applyLayoutAttributes(attributes);
     setUserInteractionEnabled(false);
@@ -14,4 +14,4 @@ void ListBackgroundView::applyLayoutAttributes(const CollectionViewLayoutAttribu
         setBackgroundColor(list->backgroundColor);
     }
 }
-} // namespace uiui::detail::list
+} // namespace morphglass::detail::list

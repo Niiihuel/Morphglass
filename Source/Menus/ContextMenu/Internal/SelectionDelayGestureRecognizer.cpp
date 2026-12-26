@@ -4,9 +4,9 @@
 //
 
 #include "Source/Menus/ContextMenu/Internal/SelectionDelayGestureRecognizer.h"
-#include "UiUi/Events/Touch.h"
+#include "Morphglass/Events/Touch.h"
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 void SelectionDelayGestureRecognizer::touchesBegan(const Touches &touches, const Event &) {
     if (!deadline_ && !touches.empty()) {
         deadline_ = touches.front()->pointerEvent().timestamp + delay;
@@ -30,4 +30,4 @@ void SelectionDelayGestureRecognizer::advanceTime(double timestamp) {
 void SelectionDelayGestureRecognizer::reset() {
     deadline_.reset();
 }
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

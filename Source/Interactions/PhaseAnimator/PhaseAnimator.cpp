@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Interactions/PhaseAnimator/PhaseAnimator.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Interactions/PhaseAnimator/PhaseAnimator.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 PhaseAnimator::PhaseAnimator(size_t phases, Content content, AnimationProvider animation, bool repeating)
     : phases_(phases), content_(std::move(content)), animation_(std::move(animation)), repeating_(repeating),
       playing_(repeating) {}
@@ -67,4 +67,4 @@ bool PhaseAnimator::advanceAnimations(double timestamp) {
     animation.perform([&] { content_(*target, phase_); });
     return true;
 }
-} // namespace uiui
+} // namespace morphglass

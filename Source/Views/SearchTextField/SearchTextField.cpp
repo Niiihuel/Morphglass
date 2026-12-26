@@ -3,16 +3,16 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/SearchTextField/SearchTextField.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
-#include "UiUi/VisualEffects/GlassEffect.h"
+#include "Morphglass/Views/SearchTextField/SearchTextField.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/VisualEffects/GlassEffect.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double fieldHeight = 44;
 // The room within the capsule, to the magnifying glass and to the clear button.
@@ -35,13 +35,13 @@ class TokenView final : public Control {
     public:
     explicit TokenView(const SearchToken &token) {
         layer()->setCornerRadius(tokenRadius);
-        layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         label_ = std::make_shared<Label>();
         label_->setText(token.text);
         label_->setFont(Font::systemFont(fontSize));
         label_->setTextColor(Color::white());
         icon_ = std::make_shared<ImageView>(token.icon);
-        icon_->setContentGravity(ipr::ContentGravity::ResizeAspect);
+        icon_->setContentGravity(lightmorph::ContentGravity::ResizeAspect);
         icon_->setTintColor(Color::white());
         hasIcon_ = token.icon != nullptr;
     }
@@ -58,7 +58,7 @@ class TokenView final : public Control {
         setBackgroundColor(chosen ? tintColor() : color.value_or(Color::systemGray()));
     }
 
-    ipr::Size sizeThatFits(ipr::Size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size) const override {
         const auto text = label_->sizeThatFits({});
         return {
             std::min(
@@ -98,7 +98,7 @@ class SearchTextField::LeadingView final : public View {
     void install() {
         icon_ = std::make_shared<ImageView>();
         setWeight(ImageSymbolWeight::Regular);
-        icon_->setContentGravity(ipr::ContentGravity::Center);
+        icon_->setContentGravity(lightmorph::ContentGravity::Center);
         icon_->setTintColor(Color::label());
         icon_->setUserInteractionEnabled(false);
         addSubview(icon_);
@@ -140,14 +140,14 @@ class SearchTextField::LeadingView final : public View {
     }
 
     // Only the tokens take touches; the rest is the field's.
-    std::shared_ptr<View> hitTest(ipr::Point point) override {
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override {
         const auto hit = View::hitTest(point);
         return hit.get() == this ? nullptr : hit;
     }
 
-    ipr::Size sizeThatFits(ipr::Size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size) const override {
         const auto icon = icon_->sizeThatFits({});
-        ipr::Size size{icon.width + gap_, icon.height};
+        lightmorph::Size size{icon.width + gap_, icon.height};
         for (const auto &view : views_) {
             const auto token = view->sizeThatFits({});
             size.width += tokenLeading + token.width + tokenTrailing;
@@ -213,7 +213,7 @@ bool SearchTextField::drawsBorder() const {
     return TextField::drawsBorder() && !hasGlass();
 }
 
-ipr::Size SearchTextField::sizeThatFits(ipr::Size size) const {
+lightmorph::Size SearchTextField::sizeThatFits(lightmorph::Size size) const {
     const auto fitted = TextField::sizeThatFits(size);
     return {fitted.width, hasGlass() ? fieldHeight : fitted.height};
 }
@@ -316,4 +316,4 @@ void SearchTextField::firstResponderStatusDidChange(bool isFirstResponder) {
         setSelectedToken(std::nullopt);
     }
 }
-} // namespace uiui
+} // namespace morphglass

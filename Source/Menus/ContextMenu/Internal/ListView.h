@@ -5,17 +5,17 @@
 
 #pragma once
 
-#include "UiUi/Menus/DeferredMenuElement/DeferredMenuElement.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Text/Font/Font.h"
+#include "Morphglass/Menus/DeferredMenuElement/DeferredMenuElement.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Text/Font/Font.h"
 #include <functional>
 #include <optional>
 #include <set>
 #include <utility>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 namespace metrics {
 // As wide as one with keyboard shortcuts gets.
 inline constexpr double maximumMenuWidth = 360;
@@ -105,7 +105,7 @@ class ListView final : public View {
 
     // The list laid out at the menu's width: that width and the rows' height, up to the maximum menu
     // height.
-    ipr::Size preferredSize(double width) const;
+    lightmorph::Size preferredSize(double width) const;
 
     // What the titles with a keyboard shortcut take in one line. Zero without shortcuts.
     double widthForShortcuts() const;
@@ -128,10 +128,10 @@ class ListView final : public View {
     void setExpansionSource(const RowLeading &leading);
 
     // The highlightable element at a point in the receiver, or null.
-    std::shared_ptr<MenuElement> elementAtPoint(ipr::Point point) const;
+    std::shared_ptr<MenuElement> elementAtPoint(lightmorph::Point point) const;
 
     // The row of an element in the receiver's coordinates.
-    std::optional<ipr::Rect> rectForElement(const MenuElement &element) const;
+    std::optional<lightmorph::Rect> rectForElement(const MenuElement &element) const;
 
     std::shared_ptr<MenuElement> highlightedElement() const {
         return highlighted_.lock();
@@ -161,7 +161,7 @@ class ListView final : public View {
     void scrollToElement(const MenuElement &element);
 
     // The submenu header row, which navigates back when selected.
-    bool isHeaderPoint(ipr::Point point) const;
+    bool isHeaderPoint(lightmorph::Point point) const;
 
     // Content alpha multiplier while a submenu covers this list. A covered parent list disables its scroll
     // view's pan; the menu view fades its content.
@@ -206,7 +206,7 @@ class ListView final : public View {
 
     struct RowParts {
         std::shared_ptr<View> title;
-        ipr::Rect titleFrame;
+        lightmorph::Rect titleFrame;
         std::shared_ptr<View> chevron;
     };
 
@@ -229,7 +229,7 @@ class ListView final : public View {
     RowLeading titleLeading() const;
 
     // The highlight and selection background shape of a grouped item in row coordinates.
-    std::pair<ipr::Rect, double> groupItemHighlightShape(const Row &row, size_t index) const;
+    std::pair<lightmorph::Rect, double> groupItemHighlightShape(const Row &row, size_t index) const;
 
     std::shared_ptr<View>
     makeRowView(const Row &row, double width, bool rowStyle = false, RowParts *parts = nullptr) const;
@@ -265,4 +265,4 @@ class ListView final : public View {
     std::set<const DeferredMenuElement *> requestedElements_;
     bool requestsPending_ = false;
 };
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

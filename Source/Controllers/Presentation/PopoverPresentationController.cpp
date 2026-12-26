@@ -3,31 +3,31 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
 #include "Source/Controllers/Presentation/Internal/PopoverArrow.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Source/Interactions/PassthroughScrollInteraction/PassthroughScrollInteraction.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
-#include "UiUi/Animation/Spring.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
-#include "UiUi/Controllers/AlertController/AlertController.h"
-#include "UiUi/Controllers/Transition/AnimatedTransitioning.h"
-#include "UiUi/Controllers/Transition/TransitionContext.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
-#include "UiUi/VisualEffects/GlassContainerEffect.h"
-#include "UiUi/VisualEffects/GlassEffect.h"
+#include "Morphglass/Animation/Spring.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
+#include "Morphglass/Controllers/Transition/AnimatedTransitioning.h"
+#include "Morphglass/Controllers/Transition/TransitionContext.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/VisualEffects/GlassContainerEffect.h"
+#include "Morphglass/VisualEffects/GlassEffect.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <numbers>
 #include <tuple>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // Measured from UIKit in iOS 27, and AppKit's.
 constexpr double cornerRadius = 34;
@@ -42,7 +42,7 @@ constexpr double arrowInset = 22;
 // A context menu's when a submenu opens.
 constexpr double resizeDuration = 0.4;
 constexpr double resizeBounce = 0.15;
-constexpr ipr::Size defaultSize{320, 480};
+constexpr lightmorph::Size defaultSize{320, 480};
 using detail::popover::arrowLength;
 
 // Measured from UIKit in iOS 26.2: a popover grows out of the source's edge from almost nothing, and from
@@ -73,8 +73,8 @@ const Transition &transitionOf(bool panel) {
 // A Mac's leaves in the same way, but nothing waits for its spring to rest: it cannot be seen by now.
 constexpr double macClosingDuration = 0.28;
 
-std::optional<ipr::Rect>
-frameIn(const std::shared_ptr<View> &container, const View &view, const ipr::Rect &rect) {
+std::optional<lightmorph::Rect>
+frameIn(const std::shared_ptr<View> &container, const View &view, const lightmorph::Rect &rect) {
     const auto start = view.convertPointToView(rect.origin, container);
     const auto end = view.convertPointToView(
         {rect.origin.x + rect.size.width, rect.origin.y + rect.size.height}, container
@@ -82,7 +82,7 @@ frameIn(const std::shared_ptr<View> &container, const View &view, const ipr::Rec
     if (!start || !end) {
         return std::nullopt;
     }
-    return ipr::Rect{
+    return lightmorph::Rect{
         std::min(start->x, end->x),
         std::min(start->y, end->y),
         std::abs(end->x - start->x),
@@ -124,7 +124,7 @@ class BackdropView final : public View {
     BackdropView() {
         layer()->setName("PopoverBackdropView");
         press->setSimultaneousRecognition([](const auto &) { return true; });
-        passthrough->setDidRecognize([this](PassthroughEndReason, ipr::Point) { return pressed(); });
+        passthrough->setDidRecognize([this](PassthroughEndReason, lightmorph::Point) { return pressed(); });
     }
 
     void install() {
@@ -189,7 +189,7 @@ class SourceObserver final : public ScrollViewDelegate {
     }
 
     // Where the source is in a list that removed its row, which it does out of sight.
-    std::optional<ipr::Rect> lastFrameIn(const std::shared_ptr<View> &container) const {
+    std::optional<lightmorph::Rect> lastFrameIn(const std::shared_ptr<View> &container) const {
         const auto scrollView = scrollViews_.empty() ? nullptr : scrollViews_.front().lock();
         return scrollView && last_ ? frameIn(container, *scrollView, *last_) : std::nullopt;
     }
@@ -210,7 +210,7 @@ class SourceObserver final : public ScrollViewDelegate {
     PopoverPresentationController &owner_;
     std::vector<std::weak_ptr<ScrollView>> scrollViews_;
     // In the first of them.
-    std::optional<ipr::Rect> last_;
+    std::optional<lightmorph::Rect> last_;
 };
 
 class PopoverView final : public View {
@@ -225,7 +225,7 @@ class PopoverView final : public View {
             square->layer()->setCornerRadius(arrowRadius);
         }
         clip_->setClipsToBounds(true);
-        clip_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        clip_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         // What is above other content has the lighter backgrounds in dark mode.
         TraitCollection elevated;
         elevated.userInterfaceLevel = UserInterfaceLevel::Elevated;
@@ -299,7 +299,10 @@ class PopoverView final : public View {
     // The arrow ends at a point of the superview, whatever the popover's size on its way to another. While it
     // grows out of its source it has a scale, and its content the size it will have.
     void point(
-        PopoverArrowDirection direction, ipr::Point anchor, double scale, std::optional<ipr::Size> content
+        PopoverArrowDirection direction,
+        lightmorph::Point anchor,
+        double scale,
+        std::optional<lightmorph::Size> content
     ) {
         direction_ = direction;
         anchor_ = anchor;
@@ -329,7 +332,7 @@ class PopoverView final : public View {
         if (morph_ && morph_->morph.isRunning() && size != morph_->size) {
             startMorph(morph_->opening);
         }
-        ipr::Rect body{0, 0, size.width, size.height};
+        lightmorph::Rect body{0, 0, size.width, size.height};
         glass_->setFrame(body);
         layoutArrow(body);
         balloon_->setFrame(body);
@@ -344,7 +347,7 @@ class PopoverView final : public View {
 
         contextMenu::ContextMenuSource source;
         contextMenu::SourceMorph morph{source};
-        ipr::Size size;
+        lightmorph::Size size;
         double timestamp = -1;
         bool opening = true;
     };
@@ -394,7 +397,7 @@ class PopoverView final : public View {
     }
 
     // Takes its room from the body.
-    void layoutArrow(ipr::Rect &body) {
+    void layoutArrow(lightmorph::Rect &body) {
         const auto whole = body.size;
         arrow_->setHidden(direction_ == PopoverArrowDirection::None);
         const double radius = this->radius();
@@ -402,7 +405,7 @@ class PopoverView final : public View {
             setCorners({radius, radius, radius, radius});
             return;
         }
-        const ipr::Point end{
+        const lightmorph::Point end{
             whole.width / 2 + (anchor_.x - center().x) / scale_,
             whole.height / 2 + (anchor_.y - center().y) / scale_
         };
@@ -415,7 +418,7 @@ class PopoverView final : public View {
         const double depth = arrowSide / std::numbers::sqrt2 - arrowRadius * (std::numbers::sqrt2 - 1);
         const bool vertical =
             direction_ == PopoverArrowDirection::Up || direction_ == PopoverArrowDirection::Down;
-        ipr::Point middle{along(end.x, whole.width), along(end.y, whole.height)};
+        lightmorph::Point middle{along(end.x, whole.width), along(end.y, whole.height)};
         const double position = vertical ? middle.x : middle.y;
         const double before = std::clamp(position - arrowRoom, 0.0, radius);
         const double after =
@@ -447,9 +450,9 @@ class PopoverView final : public View {
         arrow_->setBounds({0, 0, arrowSide, arrowSide});
         arrow_->setCenter(middle);
         arrow_->setTransform(
-            ipr::concat(
-                ipr::Transform3D::rotation(std::numbers::pi / 4, 0, 0, 1),
-                ipr::Transform3D::scale(vertical ? arrowNarrowing : 1, vertical ? 1 : arrowNarrowing)
+            lightmorph::concat(
+                lightmorph::Transform3D::rotation(std::numbers::pi / 4, 0, 0, 1),
+                lightmorph::Transform3D::scale(vertical ? arrowNarrowing : 1, vertical ? 1 : arrowNarrowing)
             )
         );
     }
@@ -463,14 +466,14 @@ class PopoverView final : public View {
 
     std::shared_ptr<View> content_;
     std::shared_ptr<View> clip_ = std::make_shared<View>();
-    std::optional<ipr::Size> contentSize_;
+    std::optional<lightmorph::Size> contentSize_;
     std::optional<double> cornerRadius_;
     // The body and its arrow are one piece of glass.
     std::shared_ptr<VisualEffectView> glass_;
     std::shared_ptr<VisualEffectView> balloon_;
     std::shared_ptr<VisualEffectView> arrow_;
     PopoverArrowDirection direction_ = PopoverArrowDirection::None;
-    ipr::Point anchor_;
+    lightmorph::Point anchor_;
     double scale_ = 1;
     std::unique_ptr<Morph> morph_;
 };
@@ -570,7 +573,7 @@ void PopoverPresentationController::setSourceItem(const std::shared_ptr<BarButto
     invalidateLayout();
 }
 
-void PopoverPresentationController::setSourceRect(std::optional<ipr::Rect> rect) {
+void PopoverPresentationController::setSourceRect(std::optional<lightmorph::Rect> rect) {
     sourceRect_ = rect;
     invalidateLayout();
 }
@@ -614,7 +617,7 @@ std::shared_ptr<View> PopoverPresentationController::presentedView() const {
 PopoverPresentationController::Source PopoverPresentationController::source() const {
     const auto container = containerView();
     const auto view = sourceView();
-    std::optional<ipr::Rect> frame;
+    std::optional<lightmorph::Rect> frame;
     if (view && container && view->window()) {
         frame = frameIn(container, *view, sourceRect_.value_or(view->bounds()));
     } else if (container && observer_) {
@@ -622,7 +625,7 @@ PopoverPresentationController::Source PopoverPresentationController::source() co
     }
     if (!frame) {
         // Without a source it is in the middle.
-        const auto bounds = container ? container->bounds() : ipr::Rect{};
+        const auto bounds = container ? container->bounds() : lightmorph::Rect{};
         return {{bounds.size.width / 2, bounds.size.height / 2, 0, 0}};
     }
     bool isShown = true;
@@ -690,7 +693,7 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
     struct Side {
         PopoverArrowDirection direction;
         bool vertical;
-        ipr::Size room;
+        lightmorph::Size room;
     };
 
     const std::array sides{
@@ -740,8 +743,10 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
         (vertical ? size.height : size.width) += arrowLength;
     }
     // Up to the source, which the arrow touches.
-    ipr::Point anchor{source.origin.x + source.size.width / 2, source.origin.y + source.size.height / 2};
-    ipr::Point origin{anchor.x - size.width / 2, anchor.y - size.height / 2};
+    lightmorph::Point anchor{
+        source.origin.x + source.size.width / 2, source.origin.y + source.size.height / 2
+    };
+    lightmorph::Point origin{anchor.x - size.width / 2, anchor.y - size.height / 2};
     switch (chosen->direction) {
         case PopoverArrowDirection::Up:
             anchor.y = sourceBottom;
@@ -788,10 +793,10 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
 // The edges are where it may be. It ends a little before the middle of the source, on the side with more
 // room.
 PopoverPresentationController::Placement
-PopoverPresentationController::panelPlacement(ipr::Size size, const EdgeInsets &edges) const {
+PopoverPresentationController::panelPlacement(lightmorph::Size size, const EdgeInsets &edges) const {
     const auto source = this->source().frame;
     const auto container = containerView();
-    const ipr::Point middle{
+    const lightmorph::Point middle{
         source.origin.x + source.size.width / 2, source.origin.y + source.size.height / 2
     };
     const double scale = std::max(1.0, container->traitCollection().displayScale);
@@ -802,7 +807,7 @@ PopoverPresentationController::panelPlacement(ipr::Size size, const EdgeInsets &
     const bool below = edges.bottom - middle.y >= middle.y - edges.top;
     const bool reversed =
         container->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-    const ipr::Rect frame{
+    const lightmorph::Rect frame{
         within(
             reversed ? pixel(middle.x + panelGap) : pixel(middle.x - panelGap) - size.width,
             edges.left,
@@ -825,11 +830,11 @@ PopoverPresentationController::panelPlacement(ipr::Size size, const EdgeInsets &
 }
 
 PopoverPresentationController::Placement
-PopoverPresentationController::morphPlacement(ipr::Size size, const EdgeInsets &edges) const {
+PopoverPresentationController::morphPlacement(lightmorph::Size size, const EdgeInsets &edges) const {
     const auto &group = view_->morphSource()->groupRect;
     const auto &item = view_->morphSource()->itemRect;
     const auto container = containerView();
-    const ipr::Point middle{item.origin.x + item.size.width / 2, item.origin.y + item.size.height / 2};
+    const lightmorph::Point middle{item.origin.x + item.size.width / 2, item.origin.y + item.size.height / 2};
     const bool below = middle.y <= container->bounds().size.height / 2;
     const double bottom = std::min(
         group.origin.y + group.size.height,
@@ -839,7 +844,7 @@ PopoverPresentationController::morphPlacement(ipr::Size size, const EdgeInsets &
     size.height = std::clamp(
         size.height, 0.0, std::max(0.0, below ? edges.bottom - group.origin.y : bottom - edges.top)
     );
-    const ipr::Rect frame{
+    const lightmorph::Rect frame{
         std::round(std::clamp(middle.x - size.width / 2, edges.left, edges.right - size.width)),
         below ? group.origin.y : bottom - size.height,
         size.width,
@@ -853,7 +858,7 @@ PopoverPresentationController::morphPlacement(ipr::Size size, const EdgeInsets &
     };
 }
 
-ipr::Rect PopoverPresentationController::frameOfPresentedViewInContainerView() const {
+lightmorph::Rect PopoverPresentationController::frameOfPresentedViewInContainerView() const {
     return placement().frame;
 }
 
@@ -864,7 +869,7 @@ void PopoverPresentationController::presentationTransitionWillBegin() {
             const auto self = std::static_pointer_cast<PopoverPresentationController>(weak.lock());
             return self && self->dismissFromOutside();
         };
-        backdrop_->passthrough->setShouldInteract([this](ipr::Point point) {
+        backdrop_->passthrough->setShouldInteract([this](lightmorph::Point point) {
             return !isOnMac(containerView()) && isBeneath(point);
         });
         backdrop_->press->setShouldReceive([this](const PointerEvent &event) {
@@ -904,7 +909,7 @@ bool PopoverPresentationController::dimsTint() const {
     return !panel_ && !isOnMac(containerView());
 }
 
-bool PopoverPresentationController::isBeneath(ipr::Point point) const {
+bool PopoverPresentationController::isBeneath(lightmorph::Point point) const {
     const auto controller = presentedViewController();
     const auto container = containerView();
     const auto window = container ? container->window() : nullptr;
@@ -1036,7 +1041,7 @@ void PopoverPresentationController::place(const Placement &placement, double pro
     }
     const double scale = std::lerp(transition.closedScale, 1.0, progress);
     // The content keeps its size while the popover opens, and shows as much as there is room for.
-    std::optional<ipr::Size> content;
+    std::optional<lightmorph::Size> content;
     if (progress != 1) {
         content = frame.size;
         if (panel_) {
@@ -1053,7 +1058,9 @@ void PopoverPresentationController::place(const Placement &placement, double pro
         {std::lerp(anchor.x, shown.origin.x + shown.size.width / 2, scale),
          std::lerp(anchor.y, shown.origin.y + shown.size.height / 2, scale)}
     );
-    view_->setTransform(progress == 1 ? ipr::Transform3D{} : ipr::Transform3D::scale(scale, scale));
+    view_->setTransform(
+        progress == 1 ? lightmorph::Transform3D{} : lightmorph::Transform3D::scale(scale, scale)
+    );
     view_->setAlpha(static_cast<float>(std::clamp(progress, 0.0, 1.0)));
 }
 
@@ -1075,7 +1082,7 @@ PopoverPresentationController::preferredAnimationController(bool presenting) {
                 view->setCenter(
                     {std::lerp(anchor.x, x, morphClosedScale), std::lerp(anchor.y, y, morphClosedScale)}
                 );
-                view->setTransform(ipr::Transform3D::scale(morphClosedScale, morphClosedScale));
+                view->setTransform(lightmorph::Transform3D::scale(morphClosedScale, morphClosedScale));
                 view->setAlpha(0);
             };
         }
@@ -1112,4 +1119,4 @@ bool PopoverPresentationController::dismissFromOutside() {
     });
     return true;
 }
-} // namespace uiui
+} // namespace morphglass

@@ -5,15 +5,15 @@
 
 #pragma once
 
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include <memory>
 #include <string>
 
-namespace uiui::detail::glass {
+namespace morphglass::detail::glass {
 class GlassGroupView;
 }
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 // The window-level container a liquid morph draws into. It passes touches through, holds a position-
 // tracking view with a kick view inside it, and is never drawn in place: two ReparentingViews show it. The
 // kick view holds the morph's glass group (z −1, live) and the morph lensing layer above it.
@@ -38,7 +38,7 @@ class MorphAnimationContainerView final : public View {
         return glass_;
     }
 
-    std::shared_ptr<View> hitTest(ipr::Point point) override;
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override;
 
     protected:
     void layoutSubviews() override;
@@ -52,4 +52,4 @@ class MorphAnimationContainerView final : public View {
     std::shared_ptr<View> kickView_;
     std::shared_ptr<glass::GlassGroupView> glass_;
 };
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

@@ -5,6 +5,6 @@
 
 #pragma once
 
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 
-std::shared_ptr<uiui::View> makeScrollViewDemo();
+std::shared_ptr<morphglass::View> makeScrollViewDemo();

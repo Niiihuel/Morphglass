@@ -3,20 +3,20 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Colors/Color.h"
+#include "Morphglass/Colors/Color.h"
 #include "Source/Colors/Internal/SystemColors.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include <algorithm>
 #include <iterator>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace detail {
 class DynamicColor {
     public:
     virtual ~DynamicColor() = default;
 
-    virtual ipr::Color resolve(const TraitCollection &traits) const = 0;
+    virtual lightmorph::Color resolve(const TraitCollection &traits) const = 0;
 
     virtual bool isEqual(const DynamicColor &other) const {
         return this == &other;
@@ -39,7 +39,7 @@ class SystemDynamicColor final : public DynamicColor {
     explicit SystemDynamicColor(SystemColor color)
         : variants_(systemColorVariants(color)), mac_(macSystemColor(color)) {}
 
-    ipr::Color resolve(const TraitCollection &traits) const override {
+    lightmorph::Color resolve(const TraitCollection &traits) const override {
         if (mac_ && traits.userInterfaceIdiom == UserInterfaceIdiom::Mac &&
             traits.accessibilityContrast != AccessibilityContrast::High) {
             return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? mac_->dark : mac_->light;
@@ -56,7 +56,7 @@ class ProviderDynamicColor final : public DynamicColor {
     public:
     explicit ProviderDynamicColor(Color::Provider provider) : provider_(std::move(provider)) {}
 
-    ipr::Color resolve(const TraitCollection &traits) const override {
+    lightmorph::Color resolve(const TraitCollection &traits) const override {
         return provider_(traits).components(traits);
     }
 
@@ -68,7 +68,7 @@ class AlphaDynamicColor final : public DynamicColor {
     public:
     AlphaDynamicColor(Color base, float alpha) : base_(std::move(base)), alpha_(alpha) {}
 
-    ipr::Color resolve(const TraitCollection &traits) const override {
+    lightmorph::Color resolve(const TraitCollection &traits) const override {
         auto components = base_.components(traits);
         components.alpha = alpha_;
         return components;
@@ -101,7 +101,7 @@ Color Color::resolvedColor(const TraitCollection &traits) const {
     return dynamic_ ? Color(dynamic_->resolve(traits)) : *this;
 }
 
-ipr::Color Color::components(const TraitCollection &traits) const {
+lightmorph::Color Color::components(const TraitCollection &traits) const {
     return dynamic_ ? dynamic_->resolve(traits) : components_;
 }
 
@@ -262,52 +262,52 @@ Color Color::darkText() {
     return withWhite(0);
 }
 
-#define UIUI_SYSTEM_COLOR(name, value)                                                                       \
+#define MORPHGLASS_SYSTEM_COLOR(name, value)                                                                 \
     Color Color::name() {                                                                                    \
         static const Color color = detail::systemColor(detail::SystemColor::value);                          \
         return color;                                                                                        \
     }
 
-UIUI_SYSTEM_COLOR(systemRed, SystemRed)
-UIUI_SYSTEM_COLOR(systemOrange, SystemOrange)
-UIUI_SYSTEM_COLOR(systemYellow, SystemYellow)
-UIUI_SYSTEM_COLOR(systemGreen, SystemGreen)
-UIUI_SYSTEM_COLOR(systemMint, SystemMint)
-UIUI_SYSTEM_COLOR(systemTeal, SystemTeal)
-UIUI_SYSTEM_COLOR(systemCyan, SystemCyan)
-UIUI_SYSTEM_COLOR(systemBlue, SystemBlue)
-UIUI_SYSTEM_COLOR(systemIndigo, SystemIndigo)
-UIUI_SYSTEM_COLOR(systemPurple, SystemPurple)
-UIUI_SYSTEM_COLOR(systemPink, SystemPink)
-UIUI_SYSTEM_COLOR(systemBrown, SystemBrown)
-UIUI_SYSTEM_COLOR(systemGray, SystemGray)
-UIUI_SYSTEM_COLOR(systemGray2, SystemGray2)
-UIUI_SYSTEM_COLOR(systemGray3, SystemGray3)
-UIUI_SYSTEM_COLOR(systemGray4, SystemGray4)
-UIUI_SYSTEM_COLOR(systemGray5, SystemGray5)
-UIUI_SYSTEM_COLOR(systemGray6, SystemGray6)
-UIUI_SYSTEM_COLOR(label, Label)
-UIUI_SYSTEM_COLOR(secondaryLabel, SecondaryLabel)
-UIUI_SYSTEM_COLOR(tertiaryLabel, TertiaryLabel)
-UIUI_SYSTEM_COLOR(quaternaryLabel, QuaternaryLabel)
-UIUI_SYSTEM_COLOR(link, Link)
-UIUI_SYSTEM_COLOR(placeholderText, PlaceholderText)
-UIUI_SYSTEM_COLOR(separator, Separator)
-UIUI_SYSTEM_COLOR(opaqueSeparator, OpaqueSeparator)
-UIUI_SYSTEM_COLOR(systemBackground, SystemBackground)
-UIUI_SYSTEM_COLOR(secondarySystemBackground, SecondarySystemBackground)
-UIUI_SYSTEM_COLOR(tertiarySystemBackground, TertiarySystemBackground)
-UIUI_SYSTEM_COLOR(systemGroupedBackground, SystemGroupedBackground)
-UIUI_SYSTEM_COLOR(secondarySystemGroupedBackground, SecondarySystemGroupedBackground)
-UIUI_SYSTEM_COLOR(tertiarySystemGroupedBackground, TertiarySystemGroupedBackground)
-UIUI_SYSTEM_COLOR(systemFill, SystemFill)
-UIUI_SYSTEM_COLOR(secondarySystemFill, SecondarySystemFill)
-UIUI_SYSTEM_COLOR(tertiarySystemFill, TertiarySystemFill)
-UIUI_SYSTEM_COLOR(quaternarySystemFill, QuaternarySystemFill)
+MORPHGLASS_SYSTEM_COLOR(systemRed, SystemRed)
+MORPHGLASS_SYSTEM_COLOR(systemOrange, SystemOrange)
+MORPHGLASS_SYSTEM_COLOR(systemYellow, SystemYellow)
+MORPHGLASS_SYSTEM_COLOR(systemGreen, SystemGreen)
+MORPHGLASS_SYSTEM_COLOR(systemMint, SystemMint)
+MORPHGLASS_SYSTEM_COLOR(systemTeal, SystemTeal)
+MORPHGLASS_SYSTEM_COLOR(systemCyan, SystemCyan)
+MORPHGLASS_SYSTEM_COLOR(systemBlue, SystemBlue)
+MORPHGLASS_SYSTEM_COLOR(systemIndigo, SystemIndigo)
+MORPHGLASS_SYSTEM_COLOR(systemPurple, SystemPurple)
+MORPHGLASS_SYSTEM_COLOR(systemPink, SystemPink)
+MORPHGLASS_SYSTEM_COLOR(systemBrown, SystemBrown)
+MORPHGLASS_SYSTEM_COLOR(systemGray, SystemGray)
+MORPHGLASS_SYSTEM_COLOR(systemGray2, SystemGray2)
+MORPHGLASS_SYSTEM_COLOR(systemGray3, SystemGray3)
+MORPHGLASS_SYSTEM_COLOR(systemGray4, SystemGray4)
+MORPHGLASS_SYSTEM_COLOR(systemGray5, SystemGray5)
+MORPHGLASS_SYSTEM_COLOR(systemGray6, SystemGray6)
+MORPHGLASS_SYSTEM_COLOR(label, Label)
+MORPHGLASS_SYSTEM_COLOR(secondaryLabel, SecondaryLabel)
+MORPHGLASS_SYSTEM_COLOR(tertiaryLabel, TertiaryLabel)
+MORPHGLASS_SYSTEM_COLOR(quaternaryLabel, QuaternaryLabel)
+MORPHGLASS_SYSTEM_COLOR(link, Link)
+MORPHGLASS_SYSTEM_COLOR(placeholderText, PlaceholderText)
+MORPHGLASS_SYSTEM_COLOR(separator, Separator)
+MORPHGLASS_SYSTEM_COLOR(opaqueSeparator, OpaqueSeparator)
+MORPHGLASS_SYSTEM_COLOR(systemBackground, SystemBackground)
+MORPHGLASS_SYSTEM_COLOR(secondarySystemBackground, SecondarySystemBackground)
+MORPHGLASS_SYSTEM_COLOR(tertiarySystemBackground, TertiarySystemBackground)
+MORPHGLASS_SYSTEM_COLOR(systemGroupedBackground, SystemGroupedBackground)
+MORPHGLASS_SYSTEM_COLOR(secondarySystemGroupedBackground, SecondarySystemGroupedBackground)
+MORPHGLASS_SYSTEM_COLOR(tertiarySystemGroupedBackground, TertiarySystemGroupedBackground)
+MORPHGLASS_SYSTEM_COLOR(systemFill, SystemFill)
+MORPHGLASS_SYSTEM_COLOR(secondarySystemFill, SecondarySystemFill)
+MORPHGLASS_SYSTEM_COLOR(tertiarySystemFill, TertiarySystemFill)
+MORPHGLASS_SYSTEM_COLOR(quaternarySystemFill, QuaternarySystemFill)
 
-UIUI_SYSTEM_COLOR(groupTableViewBackground, SystemGroupedBackground)
+MORPHGLASS_SYSTEM_COLOR(groupTableViewBackground, SystemGroupedBackground)
 
-#undef UIUI_SYSTEM_COLOR
+#undef MORPHGLASS_SYSTEM_COLOR
 
 Color Color::tintColor() {
     // The Mac's accent, which is not its systemBlue. Measured in macOS 27 in both appearances.
@@ -329,4 +329,4 @@ Color Color::underPageBackground() {
 Color Color::viewFlipsideBackground() {
     return {31 / 255.f, 33 / 255.f, 36 / 255.f, 1};
 }
-} // namespace uiui
+} // namespace morphglass

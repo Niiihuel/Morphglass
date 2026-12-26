@@ -6,12 +6,12 @@
 #import "Platform/UIKit/Internal/UIKitFeedbackPerformer.h"
 #include <variant>
 
-@protocol UiUiFeedbackGeneratorActivation
+@protocol MorphglassFeedbackGeneratorActivation
 - (void)activateWithCompletionBlock:(nullable void (^)(void))completion;
 - (void)deactivate;
 @end
 
-@protocol UiUiClickFeedbackGenerator
+@protocol MorphglassClickFeedbackGenerator
 - (instancetype)initWithView:(UIView *)view;
 - (void)pressedDown;
 - (void)pressedDownAtLocation:(CGPoint)location;
@@ -19,7 +19,7 @@
 - (void)pressedUpAtLocation:(CGPoint)location;
 @end
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 UIImpactFeedbackStyle impactStyle(ImpactFeedbackStyle style) {
     switch (style) {
@@ -104,7 +104,7 @@ UIFeedbackGenerator *_Nullable makeGenerator(
     }
     if (view && [clickClass instancesRespondToSelector:@selector(initWithView:)]) {
         if (@available(iOS 17.5, *)) {
-            return (UIFeedbackGenerator *)[(id<UiUiClickFeedbackGenerator>)[clickClass alloc]
+            return (UIFeedbackGenerator *)[(id<MorphglassClickFeedbackGenerator>)[clickClass alloc]
                 initWithView:view];
         }
     }
@@ -132,7 +132,7 @@ class UIKitFeedbackPerformer final : public FeedbackPerformer {
 
     void activate() override {
         if ([generator_ respondsToSelector:@selector(activateWithCompletionBlock:)]) {
-            [(id<UiUiFeedbackGeneratorActivation>)generator_ activateWithCompletionBlock:nil];
+            [(id<MorphglassFeedbackGeneratorActivation>)generator_ activateWithCompletionBlock:nil];
         } else {
             [generator_ prepare];
         }
@@ -140,7 +140,7 @@ class UIKitFeedbackPerformer final : public FeedbackPerformer {
 
     void deactivate() override {
         if ([generator_ respondsToSelector:@selector(deactivate)]) {
-            [(id<UiUiFeedbackGeneratorActivation>)generator_ deactivate];
+            [(id<MorphglassFeedbackGeneratorActivation>)generator_ deactivate];
         }
     }
 
@@ -155,14 +155,14 @@ class UIKitFeedbackPerformer final : public FeedbackPerformer {
     // the occurrences of the configuration it was made for.
 
     // The location methods are iOS 17.5 API; earlier systems play the feedback without a location.
-    static std::optional<CGPoint> point(const std::optional<ipr::Point> &location) {
+    static std::optional<CGPoint> point(const std::optional<lightmorph::Point> &location) {
         if (!location) {
             return std::nullopt;
         }
         return CGPointMake(location->x, location->y);
     }
 
-    void perform(const Feedback::Impact &impact, const std::optional<ipr::Point> &location) {
+    void perform(const Feedback::Impact &impact, const std::optional<lightmorph::Point> &location) {
         auto *generator = static_cast<UIImpactFeedbackGenerator *>(generator_);
         if (const auto at = point(location)) {
             if (@available(iOS 17.5, *)) {
@@ -173,7 +173,7 @@ class UIKitFeedbackPerformer final : public FeedbackPerformer {
         [generator impactOccurredWithIntensity:impact.intensity];
     }
 
-    void perform(const Feedback::SelectionChange &, const std::optional<ipr::Point> &location) {
+    void perform(const Feedback::SelectionChange &, const std::optional<lightmorph::Point> &location) {
         auto *generator = static_cast<UISelectionFeedbackGenerator *>(generator_);
         if (const auto at = point(location)) {
             if (@available(iOS 17.5, *)) {
@@ -184,7 +184,7 @@ class UIKitFeedbackPerformer final : public FeedbackPerformer {
         [generator selectionChanged];
     }
 
-    void perform(const Feedback::Notification &notification, const std::optional<ipr::Point> &location) {
+    void perform(const Feedback::Notification &notification, const std::optional<lightmorph::Point> &location) {
         auto *generator = static_cast<UINotificationFeedbackGenerator *>(generator_);
         const UINotificationFeedbackType type = notificationType(notification.type);
         if (const auto at = point(location)) {
@@ -196,7 +196,7 @@ class UIKitFeedbackPerformer final : public FeedbackPerformer {
         [generator notificationOccurred:type];
     }
 
-    void perform(const Feedback::Alignment &, const std::optional<ipr::Point> &location) {
+    void perform(const Feedback::Alignment &, const std::optional<lightmorph::Point> &location) {
         if (@available(iOS 17.5, *)) {
             // UIKit's canvas generator takes a location only; a generator in no scene has none to give.
             const CGPoint at = point(location).value_or(CGPointZero);
@@ -204,15 +204,15 @@ class UIKitFeedbackPerformer final : public FeedbackPerformer {
         }
     }
 
-    void perform(const Feedback::PathCompletion &, const std::optional<ipr::Point> &location) {
+    void perform(const Feedback::PathCompletion &, const std::optional<lightmorph::Point> &location) {
         if (@available(iOS 17.5, *)) {
             const CGPoint at = point(location).value_or(CGPointZero);
             [static_cast<UICanvasFeedbackGenerator *>(generator_) pathCompletedAtLocation:at];
         }
     }
 
-    void perform(const Feedback::PressedDown &, const std::optional<ipr::Point> &location) {
-        auto click = (id<UiUiClickFeedbackGenerator>)generator_;
+    void perform(const Feedback::PressedDown &, const std::optional<lightmorph::Point> &location) {
+        auto click = (id<MorphglassClickFeedbackGenerator>)generator_;
         const auto at = point(location);
         if (at && [generator_ respondsToSelector:@selector(pressedDownAtLocation:)]) {
             [click pressedDownAtLocation:*at];
@@ -221,8 +221,8 @@ class UIKitFeedbackPerformer final : public FeedbackPerformer {
         }
     }
 
-    void perform(const Feedback::PressedUp &, const std::optional<ipr::Point> &location) {
-        auto click = (id<UiUiClickFeedbackGenerator>)generator_;
+    void perform(const Feedback::PressedUp &, const std::optional<lightmorph::Point> &location) {
+        auto click = (id<MorphglassClickFeedbackGenerator>)generator_;
         const auto at = point(location);
         if (at && [generator_ respondsToSelector:@selector(pressedUpAtLocation:)]) {
             [click pressedUpAtLocation:*at];
@@ -258,4 +258,4 @@ FeedbackPerformerProvider makeUIKitFeedbackPerformerProvider(UIView *_Nullable h
         return std::make_unique<UIKitFeedbackPerformer>(native, view);
     };
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

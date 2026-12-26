@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Feedback/ClickFeedbackGenerator/ClickFeedbackGenerator.h"
+#include "Morphglass/Feedback/ClickFeedbackGenerator/ClickFeedbackGenerator.h"
 
-namespace uiui {
+namespace morphglass {
 std::shared_ptr<ClickFeedbackGenerator> ClickFeedbackGenerator::create(const std::shared_ptr<View> &view) {
     auto generator = std::make_shared<ClickFeedbackGenerator>();
     addToView(generator, view);
@@ -16,7 +16,7 @@ void ClickFeedbackGenerator::pressedDown() {
     play(Feedback::PressedDown{}, std::nullopt);
 }
 
-void ClickFeedbackGenerator::pressedDown(ipr::Point location) {
+void ClickFeedbackGenerator::pressedDown(lightmorph::Point location) {
     play(Feedback::PressedDown{}, location);
 }
 
@@ -24,7 +24,7 @@ void ClickFeedbackGenerator::pressedUp() {
     play(Feedback::PressedUp{}, std::nullopt);
 }
 
-void ClickFeedbackGenerator::pressedUp(ipr::Point location) {
+void ClickFeedbackGenerator::pressedUp(lightmorph::Point location) {
     play(Feedback::PressedUp{}, location);
 }
 
@@ -32,7 +32,7 @@ void ClickFeedbackGenerator::userInteractionStarted() {
     activate();
 }
 
-void ClickFeedbackGenerator::userInteractionStarted(ipr::Point) {
+void ClickFeedbackGenerator::userInteractionStarted(lightmorph::Point) {
     activate();
 }
 
@@ -42,7 +42,7 @@ void ClickFeedbackGenerator::userInteractionEnded() {
     }
 }
 
-void ClickFeedbackGenerator::userInteractionEnded(ipr::Point) {
+void ClickFeedbackGenerator::userInteractionEnded(lightmorph::Point) {
     userInteractionEnded();
 }
 
@@ -52,7 +52,7 @@ void ClickFeedbackGenerator::userInteractionCancelled() {
     }
 }
 
-void ClickFeedbackGenerator::userInteractionCancelled(ipr::Point) {
+void ClickFeedbackGenerator::userInteractionCancelled(lightmorph::Point) {
     userInteractionCancelled();
 }
-} // namespace uiui
+} // namespace morphglass

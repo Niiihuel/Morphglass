@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Application/Application.h"
+#include "Morphglass/Application/Application.h"
 #include "Source/Application/Internal/DefaultWritingDirection.h"
 #include <algorithm>
 #include <cmath>
 #include <optional>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 std::optional<UserInterfaceLayoutDirection> applicationLayoutDirection;
 
@@ -106,4 +106,4 @@ const FeedbackPerformerProvider &Application::feedbackPerformerProvider() {
 void Application::setFeedbackPerformerProvider(FeedbackPerformerProvider provider) {
     applicationFeedbackPerformerProvider() = std::move(provider);
 }
-} // namespace uiui
+} // namespace morphglass

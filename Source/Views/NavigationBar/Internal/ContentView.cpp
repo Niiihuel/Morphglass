@@ -5,12 +5,12 @@
 
 #include "Source/Views/NavigationBar/Internal/ContentView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItemGroup.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItemGroup.h"
 #include <limits>
 #include "Source/Views/NavigationBar/Internal/HostedView.h"
 #include "Source/Views/NavigationBar/Internal/LargeTitlePresentation.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Controllers/ViewController.h"
 #include "Source/Views/NavigationBar/Internal/ItemButton.h"
 #include "Scene/BlurFilter.h"
 #include <algorithm>
@@ -18,9 +18,9 @@
 #include <numbers>
 #include <set>
 
-namespace uiui {
+namespace morphglass {
 namespace {
-void setButtonFrame(const std::shared_ptr<View> &view, ipr::Rect frame) {
+void setButtonFrame(const std::shared_ptr<View> &view, lightmorph::Rect frame) {
     auto bounds = view->bounds();
     bounds.size = frame.size;
     const auto anchor = view->outermostLayer()->anchorPoint();
@@ -33,7 +33,7 @@ void setButtonFrame(const std::shared_ptr<View> &view, ipr::Rect frame) {
 using BarSection = std::vector<std::shared_ptr<BarButtonItem>>;
 
 // An item that requires its own section takes one; the others collect into a section until the next such
-// item. Two collected items are also separated when their override glass differs; UiUi items have no
+// item. Two collected items are also separated when their override glass differs; Morphglass items have no
 // override glass, so collected items stay together. A space is the other boundary.
 std::vector<BarSection>
 addImplicitTopBarSectionsFromItems(const std::vector<std::shared_ptr<BarButtonItem>> &items) {
@@ -138,7 +138,7 @@ class ButtonGroupView final : public View {
     void setBlurRadius(double radius) {
         if (radius > 0) {
             if (!blur_) {
-                blur_ = std::make_shared<ipr::BlurFilter>();
+                blur_ = std::make_shared<lightmorph::BlurFilter>();
                 layer()->setFilters({blur_});
             }
             blur_->setRadius(radius);
@@ -148,13 +148,13 @@ class ButtonGroupView final : public View {
         }
     }
 
-    std::shared_ptr<View> hitTest(ipr::Point point) override {
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override {
         auto result = View::hitTest(point);
         return result.get() == this ? nullptr : result;
     }
 
     private:
-    std::shared_ptr<ipr::BlurFilter> blur_;
+    std::shared_ptr<lightmorph::BlurFilter> blur_;
 };
 
 // Wraps a bar item view in a matching-size container that applies match opacity, centered scale,
@@ -164,7 +164,7 @@ class ItemAppearanceView final : public View {
     void setBlurRadius(double radius) {
         if (radius > 0.001) {
             if (!blur_) {
-                blur_ = std::make_shared<ipr::BlurFilter>();
+                blur_ = std::make_shared<lightmorph::BlurFilter>();
                 layer()->setFilters({blur_});
             }
             blur_->setRadius(radius);
@@ -175,7 +175,7 @@ class ItemAppearanceView final : public View {
     }
 
     // The item's hit area (its slot in the platter) reaches past the box, so the item decides.
-    bool pointInside(ipr::Point point) const override {
+    bool pointInside(lightmorph::Point point) const override {
         for (const auto &child : subviews()) {
             const auto local = convertPointToView(point, child);
             if (local && child->pointInside(*local)) {
@@ -185,13 +185,13 @@ class ItemAppearanceView final : public View {
         return false;
     }
 
-    std::shared_ptr<View> hitTest(ipr::Point point) override {
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override {
         auto result = View::hitTest(point);
         return result.get() == this ? nullptr : result;
     }
 
     private:
-    std::shared_ptr<ipr::BlurFilter> blur_;
+    std::shared_ptr<lightmorph::BlurFilter> blur_;
 };
 } // namespace
 
@@ -304,7 +304,7 @@ void NavigationBarContentView::applyItemPresentation(const ItemLayout &layout) {
         wrapper,
         {presentation.boxOrigin.x, presentation.boxOrigin.y, layout.box.size.width, layout.box.size.height}
     );
-    wrapper->setTransform(ipr::Transform3D::scale(presentation.scale, presentation.scale));
+    wrapper->setTransform(lightmorph::Transform3D::scale(presentation.scale, presentation.scale));
     wrapper->setAlpha(std::clamp(presentation.opacity, 0.0, 1.0));
     std::static_pointer_cast<ItemAppearanceView>(wrapper)->setBlurRadius(presentation.blurRadius);
     wrapper->setClipsToBounds(itemContentClipped_);
@@ -333,7 +333,7 @@ NavigationBarContentView::NavigationBarContentView(
     : bar_(std::move(bar)), items_(std::move(items)) {}
 
 namespace {
-ipr::Rect presentedFrame(const std::array<SpringState, 4> &frame) {
+lightmorph::Rect presentedFrame(const std::array<SpringState, 4> &frame) {
     return {
         frame[0].value(), frame[1].value(), std::max(0.0, frame[2].value()), std::max(0.0, frame[3].value())
     };
@@ -446,7 +446,7 @@ void NavigationBarContentView::applyInlineTitleProgress() {
     const double radius = inlineTitleBlurRadius_.clampedValue(0.0);
     if (radius > 0) {
         if (!inlineTitleBlur_) {
-            inlineTitleBlur_ = std::make_shared<ipr::BlurFilter>();
+            inlineTitleBlur_ = std::make_shared<lightmorph::BlurFilter>();
             titleContentView_->layer()->setFilters({inlineTitleBlur_});
         }
         inlineTitleBlur_->setRadius(radius);
@@ -456,7 +456,7 @@ void NavigationBarContentView::applyInlineTitleProgress() {
     }
 }
 
-std::shared_ptr<View> NavigationBarContentView::hitTest(ipr::Point point) {
+std::shared_ptr<View> NavigationBarContentView::hitTest(lightmorph::Point point) {
     auto result = View::hitTest(point);
     return result.get() == this ? nullptr : result;
 }
@@ -637,7 +637,7 @@ void NavigationBarContentView::layoutSubviews() {
     struct Slot {
         std::shared_ptr<View> view;
         unsigned key;
-        ipr::Rect frame;
+        lightmorph::Rect frame;
     };
 
     std::vector<Slot> slots;
@@ -669,14 +669,16 @@ void NavigationBarContentView::layoutSubviews() {
             wrapper->addSubview(view);
         }
         platterContents_[key].insert(view.get());
-        const ipr::Rect target{
+        const lightmorph::Rect target{
             rtl ? size.width - x - width : x,
             rowY + (platterHeight - buttonHeight) / 2,
             std::max(0.0, width),
             buttonHeight
         };
         slots.push_back({view, key, target});
-        const ipr::Rect box{target.origin.x - padding, rowY, target.size.width + 2 * padding, platterHeight};
+        const lightmorph::Rect box{
+            target.origin.x - padding, rowY, target.size.width + 2 * padding, platterHeight
+        };
         setButtonFrame(
             view,
             {target.origin.x - box.origin.x,
@@ -1099,7 +1101,7 @@ void NavigationBarContentView::layoutSubviews() {
     const double titleGapMaxX =
         std::min(trailingBarMinX - (trailingSections.empty() ? 0 : elementSpacing), layoutMaxX);
     const double available = std::max(0.0, titleGapMaxX - titleGapMinX);
-    // Title placement follows below: UiUi items have the navigator style and automatic title alignment,
+    // Title placement follows below: Morphglass items have the navigator style and automatic title alignment,
     // the case that centres.
 
     if (!titleClippingView_->superview()) {
@@ -1176,7 +1178,7 @@ void NavigationBarContentView::layoutSubviews() {
     };
     const double titleY =
         subtitleWidth > 0 ? centerY - (titleHeight + subtitleHeight) / 2 : centerY - titleHeight / 2;
-    const ipr::Rect titleFrame{placedX(shownTitleWidth), titleY, shownTitleWidth, titleHeight};
+    const lightmorph::Rect titleFrame{placedX(shownTitleWidth), titleY, shownTitleWidth, titleHeight};
     // The title elements leave the hosted views when the width pass leaves them no width. A wrapper that
     // leaves keeps its frame while it fades.
     if (inlineLargeTitle_) {
@@ -1200,7 +1202,7 @@ void NavigationBarContentView::layoutSubviews() {
     applyHostedInlineLargeTitle();
     if (subtitleLabel_) {
         const bool shown = !titleHidden && subtitleWidth > 0;
-        const ipr::Rect subtitleFrame{
+        const lightmorph::Rect subtitleFrame{
             placedX(subtitleWidth), titleY + titleHeight, subtitleWidth, subtitleHeight
         };
         const auto update = [&](HostedWrapper &wrapper, const std::shared_ptr<Label> &label, bool hosted) {
@@ -1220,7 +1222,11 @@ void NavigationBarContentView::layoutSubviews() {
 }
 
 void NavigationBarContentView::updateHostedView(
-    HostedWrapper &wrapper, bool hosted, const std::shared_ptr<View> &view, ipr::Rect frame, bool animated
+    HostedWrapper &wrapper,
+    bool hosted,
+    const std::shared_ptr<View> &view,
+    lightmorph::Rect frame,
+    bool animated
 ) {
     const std::array<double, 4> values{frame.origin.x, frame.origin.y, frame.size.width, frame.size.height};
     const bool sameView = wrapper.view.lock() == view;
@@ -1444,4 +1450,4 @@ void NavigationBarContentView::traitCollectionDidChange(const TraitCollection &p
 double NavigationBarContentView::barButtonTitleFontSize() const {
     return Font::preferredFont(FontTextStyle::Body, traitCollection()).pointSize();
 }
-} // namespace uiui
+} // namespace morphglass

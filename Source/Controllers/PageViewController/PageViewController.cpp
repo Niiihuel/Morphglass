@@ -3,16 +3,16 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Controllers/PageViewController/PageViewController.h"
+#include "Morphglass/Controllers/PageViewController/PageViewController.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Colors/Internal/ControlColors.h"
-#include "UiUi/Views/PageControl/PageControl.h"
+#include "Morphglass/Views/PageControl/PageControl.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 class PageViewController::PageScrollView final : public ScrollView {
     public:
     using ScrollView::setInterpageSpacing;
@@ -104,9 +104,9 @@ std::vector<std::shared_ptr<ViewController>> PageViewController::childrenForAppe
 void PageViewController::viewWillLayoutSubviews() {
     ViewController::viewWillLayoutSubviews();
     const auto size = view()->bounds().size;
-    const auto control = pageControl_ ? pageControl_->sizeThatFits(size) : ipr::Size{};
+    const auto control = pageControl_ ? pageControl_->sizeThatFits(size) : lightmorph::Size{};
     const double footer = pageControl_ ? control.height + view()->safeAreaInsets().bottom : 0;
-    const ipr::Rect frame{0, 0, size.width, std::max(0.0, size.height - footer)};
+    const lightmorph::Rect frame{0, 0, size.width, std::max(0.0, size.height - footer)};
     if (pageControl_) {
         const auto safe = view()->safeAreaInsets();
         pageControl_->setFrame(
@@ -144,7 +144,9 @@ void PageViewController::layoutPages(double offset) {
         origin += step();
     }
     const double length = std::max(0.0, origin - spacing_);
-    scrollView_->setContentSize(horizontal ? ipr::Size{length, size.height} : ipr::Size{size.width, length});
+    scrollView_->setContentSize(
+        horizontal ? lightmorph::Size{length, size.height} : lightmorph::Size{size.width, length}
+    );
     setPosition(resting + offset);
     placing_ = false;
 }
@@ -244,7 +246,7 @@ void PageViewController::setViewController(
         const double target = after_ ? step() : 0;
         placing_ = true;
         scrollView_->setContentOffset(
-            orientation_ == Axis::Horizontal ? ipr::Point{target, 0} : ipr::Point{0, target}
+            orientation_ == Axis::Horizontal ? lightmorph::Point{target, 0} : lightmorph::Point{0, target}
         );
         placing_ = false;
         settle(true);
@@ -269,7 +271,8 @@ void PageViewController::setViewController(
         completion_ = std::move(completion);
         const double target = forward ? step() : 0;
         scrollView_->setContentOffset(
-            orientation_ == Axis::Horizontal ? ipr::Point{target, 0} : ipr::Point{0, target}, true
+            orientation_ == Axis::Horizontal ? lightmorph::Point{target, 0} : lightmorph::Point{0, target},
+            true
         );
         return;
     }
@@ -404,4 +407,4 @@ void PageViewController::settle(bool interrupted) {
         completion(completed && !interrupted);
     }
 }
-} // namespace uiui
+} // namespace morphglass

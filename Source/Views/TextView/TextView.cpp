@@ -3,18 +3,18 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/TextView/TextView.h"
+#include "Morphglass/Views/TextView/TextView.h"
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Source/Text/TextEditing/TextEditMenu.h"
 #include "Source/Text/TextEditing/TextSelection.h"
 #include "Source/Text/TextEditing/TextSpans.h"
-#include "UiUi/Interactions/FindInteraction/FindInteraction.h"
-#include "UiUi/Text/StringLayout/StringLayout.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Interactions/FindInteraction/FindInteraction.h"
+#include "Morphglass/Text/StringLayout/StringLayout.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 using Unit = detail::TextEditor::Unit;
 
@@ -140,7 +140,7 @@ void TextView::scrollRangeToVisible(TextRange range) {
     layoutIfNeeded();
 }
 
-ipr::Size TextView::sizeThatFits(ipr::Size size) const {
+lightmorph::Size TextView::sizeThatFits(lightmorph::Size size) const {
     const auto width = std::isfinite(size.width) && size.width > 0 ? size.width : 1000000;
     const auto measured = measure(std::max(1., width - inset_.left - inset_.right));
     return {
@@ -183,7 +183,7 @@ std::string TextView::selectedText() const {
     return detail::utf8FromUTF16(std::u16string_view(editor_->text()).substr(range.location, range.length));
 }
 
-ipr::Rect TextView::caretRect() const {
+lightmorph::Rect TextView::caretRect() const {
     auto rect = caretAt(editor_->head(), visualLine_);
     rect.origin = convertPointToView(rect.origin, window()).value_or(rect.origin);
     return rect;
@@ -349,7 +349,7 @@ void TextView::performAction(
     }
 }
 
-bool TextView::pointInside(ipr::Point point) const {
+bool TextView::pointInside(lightmorph::Point point) const {
     return ScrollView::pointInside(point) || (selection_ && selection_->containsHandle(point));
 }
 
@@ -478,7 +478,7 @@ size_t TextView::lineEnd(size_t index) const {
     return end > line.location && editor_->text()[end - 1] == '\n' ? end - 1 : end;
 }
 
-ipr::Rect TextView::caretAt(size_t offset, std::optional<size_t> visual) const {
+lightmorph::Rect TextView::caretAt(size_t offset, std::optional<size_t> visual) const {
     const auto &lines = layout();
     const size_t index = visual.value_or(lineAt(offset));
     if (lines && index < lines->lines().size()) {
@@ -493,7 +493,7 @@ ipr::Rect TextView::caretAt(size_t offset, std::optional<size_t> visual) const {
     return {inset_.left + x, inset_.top, 2, font_.lineHeight()};
 }
 
-size_t TextView::offsetAt(ipr::Point point) const {
+size_t TextView::offsetAt(lightmorph::Point point) const {
     const auto &lines = layout();
     const auto hit =
         lines ? lines->typesetLayout().hitTest({point.x - inset_.left, point.y - inset_.top}) : std::nullopt;
@@ -533,7 +533,7 @@ std::pair<double, double> TextView::extentOf(size_t index, TextRange selection) 
     return {std::round(top * scale) / scale, std::round(bottom * scale) / scale};
 }
 
-ipr::Rect TextView::selectionEdge(bool start) const {
+lightmorph::Rect TextView::selectionEdge(bool start) const {
     const auto range = editor_->selection();
     const size_t offset = start ? range.location : range.end();
     if (!range.length || !layout_ || layout_->lines().empty()) {
@@ -547,8 +547,8 @@ ipr::Rect TextView::selectionEdge(bool start) const {
 }
 
 // Only the lines in view, for a range may span many pages.
-std::vector<ipr::Rect> TextView::visibleRects(TextRange range, bool selection) const {
-    std::vector<ipr::Rect> rects;
+std::vector<lightmorph::Rect> TextView::visibleRects(TextRange range, bool selection) const {
+    std::vector<lightmorph::Rect> rects;
     if (!range.length || !layout_ || layout_->lines().empty()) {
         return rects;
     }
@@ -612,7 +612,7 @@ void TextView::drawRange(TextRange range, bool marked) {
 }
 
 void TextView::drawHighlights() {
-    std::vector<ipr::Rect> rects;
+    std::vector<lightmorph::Rect> rects;
     if (!highlights_.empty() && layout_) {
         // The first one that may be in view.
         const size_t first = offsetAt({inset_.left, bounds().origin.y});
@@ -656,8 +656,8 @@ void TextView::drawHighlights() {
         view->setCenter({rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2});
         view->setAlpha(lifted.size() == 1 ? 1 : 0.5);
         if (lifts_) {
-            view->setTransform(ipr::Transform3D::scale(1.3, 1.3));
-            View::animateSpring(0.3, 0.3, 0, 0, {}, [&] { view->setTransform(ipr::Transform3D()); });
+            view->setTransform(lightmorph::Transform3D::scale(1.3, 1.3));
+            View::animateSpring(0.3, 0.3, 0, 0, {}, [&] { view->setTransform(lightmorph::Transform3D()); });
         }
     }
     if (!lifted.empty()) {
@@ -707,7 +707,7 @@ void TextView::layoutSubviews() {
             *editor_,
             [this](size_t offset) { return caretAt(offset); },
             [this](bool start) { return selectionEdge(start); },
-            [this](ipr::Point point) { return offsetAt(point); },
+            [this](lightmorph::Point point) { return offsetAt(point); },
             [this] { selectionDidChange(); }
         );
         selection_->install(shared_from_this());
@@ -720,7 +720,7 @@ void TextView::layoutSubviews() {
     }
     const auto &lines = layout();
     const double h = height(lines, font_);
-    const ipr::Size size{layoutWidth_, h};
+    const lightmorph::Size size{layoutWidth_, h};
     textView_->setFrame({inset_.left, inset_.top, size.width, h});
     if (drawn_ != lines) {
         drawn_ = lines;
@@ -753,4 +753,4 @@ void TextView::tintColorDidChange() {
     ScrollView::tintColorDidChange();
     setNeedsLayout();
 }
-} // namespace uiui
+} // namespace morphglass

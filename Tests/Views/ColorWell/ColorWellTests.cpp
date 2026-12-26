@@ -6,15 +6,15 @@
 #include "Scene/BackdropLayer.h"
 #include "Source/Controllers/ColorPickerViewController/Internal/ColorViews.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/ColorPickerViewController/ColorPickerViewController.h"
-#include "UiUi/Controllers/Presentation/PresentationController.h"
-#include "UiUi/Views/ColorWell/ColorWell.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Controllers/ColorPickerViewController/ColorPickerViewController.h"
+#include "Morphglass/Controllers/Presentation/PresentationController.h"
+#include "Morphglass/Views/ColorWell/ColorWell.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include <iostream>
 
-using namespace uiui;
-using namespace uiui::testing;
-using namespace uiui::detail::colorPicker;
+using namespace morphglass;
+using namespace morphglass::testing;
+using namespace morphglass::detail::colorPicker;
 
 namespace {
 template <class T> std::shared_ptr<T> find(const std::shared_ptr<View> &view, bool visible = true) {
@@ -49,7 +49,7 @@ struct Receiver final : ColorPickerViewControllerDelegate {
 
 void convertsColors() {
     for (const uint32_t value : {0x000000u, 0xFFFFFFu, 0xFF9500u, 0x34C759u, 0x1A0A52u, 0x808080u}) {
-        const ipr::Color color{
+        const lightmorph::Color color{
             ((value >> 16) & 255) / 255.f, ((value >> 8) & 255) / 255.f, (value & 255) / 255.f, 1
         };
         require(hexOf(colorOf(hslOf(color))) == hexOf(color), "Hue, saturation and lightness round trip");
@@ -69,7 +69,7 @@ struct PickerStage : ComponentScene {
         advance(0.1);
     }
 
-    ipr::Point at(const std::shared_ptr<View> &view, double x, double y) const {
+    lightmorph::Point at(const std::shared_ptr<View> &view, double x, double y) const {
         const auto center = centerOf(view);
         const auto size = view->bounds().size;
         return {center.x + (x - 0.5) * size.width, center.y + (y - 0.5) * size.height};
@@ -171,7 +171,7 @@ void takesWhatTheWindowShows() {
     require(sampler->layer()->name() == "ColorSampler", "The eyedropper shows the loupe");
     const auto container = picker->presentationController()->containerView();
     require(container->alpha() == 0, "Without the picker over the colors");
-    const auto pixels = std::dynamic_pointer_cast<ipr::BackdropLayer>(
+    const auto pixels = std::dynamic_pointer_cast<lightmorph::BackdropLayer>(
         sampler->subviews().front()->layer()->sublayers().front()
     );
     pixels->notifyColorMeasured({1, 0, 0, 1});

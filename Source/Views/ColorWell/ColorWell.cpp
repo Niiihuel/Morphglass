@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/ColorWell/ColorWell.h"
+#include "Morphglass/Views/ColorWell/ColorWell.h"
 #include "Source/Controllers/ColorPickerViewController/Internal/ColorViews.h"
-#include "UiUi/Controllers/ColorPickerViewController/ColorPickerViewController.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Controllers/ColorPickerViewController/ColorPickerViewController.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 using detail::colorPicker::CheckerboardView;
 using detail::colorPicker::GradientView;
@@ -38,7 +38,7 @@ constexpr std::array<std::array<uint8_t, 3>, 12> hues{{
 }};
 constexpr std::array<uint8_t, 3> white{231, 230, 230};
 
-ipr::Color color(const std::array<uint8_t, 3> &value, float alpha = 1) {
+lightmorph::Color color(const std::array<uint8_t, 3> &value, float alpha = 1) {
     return {value[0] / 255.0F, value[1] / 255.0F, value[2] / 255.0F, alpha};
 }
 
@@ -48,25 +48,25 @@ class HueRing final : public View {
     void install() {
         setUserInteractionEnabled(false);
         hues_ = std::make_shared<GradientView>();
-        std::vector<ipr::Color> colors;
+        std::vector<lightmorph::Color> colors;
         for (size_t step = 0; step <= hues.size(); ++step) {
             colors.push_back(color(hues[step % hues.size()]));
         }
         const auto &gradient = hues_->gradient();
-        gradient->setType(ipr::GradientType::Conic);
+        gradient->setType(lightmorph::GradientType::Conic);
         gradient->setColors(std::move(colors));
         gradient->setStartPoint({0.5, 0.5});
         gradient->setEndPoint({0.5, 0});
-        hole_ = std::make_shared<ipr::ShapeLayer>();
+        hole_ = std::make_shared<lightmorph::ShapeLayer>();
         auto fade = std::make_shared<GradientView>();
-        fade->gradient()->setType(ipr::GradientType::Radial);
+        fade->gradient()->setType(lightmorph::GradientType::Radial);
         fade->gradient()->setColors({color(white), color(white, 0)});
         fade->gradient()->setStartPoint({0.5, 0.5});
         fade->gradient()->setEndPoint({1, 1});
         fade_ = std::move(fade);
         hues_->addSubview(fade_);
         hole_->setStrokeColor({0, 0, 0, 1});
-        hole_->setStroke(ipr::path::StrokeStyle{.width = ringWidth});
+        hole_->setStroke(lightmorph::path::StrokeStyle{.width = ringWidth});
         hues_->layer()->setMask(hole_);
         addSubview(hues_);
         setHollow(false);
@@ -85,7 +85,7 @@ class HueRing final : public View {
         hole_->setBounds({0, 0, size.width, size.height});
         hole_->setPosition({size.width / 2, size.height / 2});
         hole_->setPath(
-            ipr::Path::ellipse(
+            lightmorph::Path::ellipse(
                 {ringWidth / 2, ringWidth / 2, size.width - ringWidth, size.height - ringWidth}
             )
                 .data()
@@ -95,7 +95,7 @@ class HueRing final : public View {
     private:
     std::shared_ptr<GradientView> hues_;
     std::shared_ptr<View> fade_;
-    std::shared_ptr<ipr::ShapeLayer> hole_;
+    std::shared_ptr<lightmorph::ShapeLayer> hole_;
 };
 
 class WellSwatch final : public View {
@@ -175,7 +175,7 @@ void ColorWell::setSelectedColor(std::optional<Color> color) {
     }
 }
 
-ipr::Size ColorWell::sizeThatFits(ipr::Size) const {
+lightmorph::Size ColorWell::sizeThatFits(lightmorph::Size) const {
     return {side, side};
 }
 
@@ -231,4 +231,4 @@ void ColorWell::openPicker() {
     picker_ = picker;
     presenter->present(picker);
 }
-} // namespace uiui
+} // namespace morphglass

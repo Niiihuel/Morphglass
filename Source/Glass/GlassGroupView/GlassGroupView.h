@@ -6,25 +6,25 @@
 #pragma once
 
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include "Scene/SDFLayer.h"
 #include <optional>
 #include <string>
 #include <vector>
 
-namespace uiui::detail::glass {
+namespace morphglass::detail::glass {
 // One element of a glass contour, in the view's coordinates.
 struct GlassShape {
-    ipr::Rect rect;
+    lightmorph::Rect rect;
     double cornerRadius = 0;
-    ipr::CornerCurve cornerCurve = ipr::CornerCurve::Continuous;
+    lightmorph::CornerCurve cornerCurve = lightmorph::CornerCurve::Continuous;
     // Per-corner radii in place of `cornerRadius`.
-    std::optional<ipr::CornerRadii> cornerRadii;
+    std::optional<lightmorph::CornerRadii> cornerRadii;
     // Turns the rectangle about its middle. Identity leaves it along the axes.
-    ipr::Transform3D transform;
+    lightmorph::Transform3D transform;
 
     // Around the rectangle once it is turned.
-    ipr::Rect extent() const;
+    lightmorph::Rect extent() const;
 
     bool operator==(const GlassShape &) const = default;
 };
@@ -60,10 +60,10 @@ class GlassGroupView final : public View {
     }
 
     // Smooth-union width on the contour SDF layer across neighbouring shapes; zero takes the exact
-    // minimum. See ipr::SDFLayer::smoothness.
+    // minimum. See lightmorph::SDFLayer::smoothness.
     void setSmoothness(double smoothness);
 
-    // Gaussian blur radius on the contour SDF layer; see ipr::SDFLayer::gaussianRadius.
+    // Gaussian blur radius on the contour SDF layer; see lightmorph::SDFLayer::gaussianRadius.
     void setGaussianRadius(double radius);
 
     double gaussianRadius() const;
@@ -87,4 +87,4 @@ class GlassGroupView final : public View {
     std::vector<GlassShape> shapes_;
     std::vector<GlassShape> contourShapes_;
 };
-} // namespace uiui::detail::glass
+} // namespace morphglass::detail::glass

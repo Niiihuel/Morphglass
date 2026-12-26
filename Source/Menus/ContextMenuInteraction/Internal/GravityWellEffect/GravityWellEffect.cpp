@@ -4,18 +4,18 @@
 //
 
 #include "Source/Menus/ContextMenuInteraction/Internal/GravityWellEffect/GravityWellEffect.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 namespace {
 
 constexpr double secondaryNearPullPoints = 20.0;
 constexpr double secondaryFarPullPoints = 10.0;
 
-ipr::Point rectCenter(ipr::Rect rect) {
+lightmorph::Point rectCenter(lightmorph::Rect rect) {
     return {rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2};
 }
 
@@ -101,7 +101,7 @@ void GravityWellEffect::updateWithProgress(double progress) {
             body.distanceFromPrimary,
             clamped * (falloff * secondaryNearPullPoints + (1.0 - falloff) * secondaryFarPullPoints)
         );
-        const ipr::Point offset{
+        const lightmorph::Point offset{
             -pull * std::cos(body.angleFromPrimary), -pull * std::sin(body.angleFromPrimary)
         };
         body.platter->setSecondaryHighlightState(clamped, offset);
@@ -180,4 +180,4 @@ GravityWellHandoff GravityWellEffect::endForHandOff() {
     return handoff;
 }
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

@@ -6,7 +6,7 @@
 #include "Source/Views/Canvas/Internal/CanvasGroup.h"
 #include <utility>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 void CanvasGroup::remove(Entry &entry) {
     if (auto *path = std::get_if<PathDrawing>(&entry)) {
         path->remove();
@@ -47,16 +47,16 @@ PathDrawing &CanvasGroup::path() {
 CanvasGroup::Content &CanvasGroup::content() {
     auto &content = next<Content>();
     if (!content.layer) {
-        content.layer = std::make_shared<ipr::Layer>();
+        content.layer = std::make_shared<lightmorph::Layer>();
         layer_->insertSublayer(content.layer, index());
     }
     return content;
 }
 
-CanvasGroup &CanvasGroup::nested(ipr::Size size) {
+CanvasGroup &CanvasGroup::nested(lightmorph::Size size) {
     auto &nested = next<Nested>();
     if (!nested.group) {
-        nested.group = std::make_unique<CanvasGroup>(std::make_shared<ipr::Layer>());
+        nested.group = std::make_unique<CanvasGroup>(std::make_shared<lightmorph::Layer>());
         layer_->insertSublayer(nested.group->layer(), index());
     }
     if (nested.mask) {
@@ -69,8 +69,9 @@ CanvasGroup &CanvasGroup::nested(ipr::Size size) {
     return *nested.group;
 }
 
-CanvasGroup &
-CanvasGroup::clipped(size_t clip, const ipr::Path &path, ipr::path::FillRule rule, ipr::Size size) {
+CanvasGroup &CanvasGroup::clipped(
+    size_t clip, const lightmorph::Path &path, lightmorph::path::FillRule rule, lightmorph::Size size
+) {
     if (used_ > 0) {
         if (const auto *last = std::get_if<Nested>(&entries_[used_ - 1]); last && last->clip == clip) {
             return *last->group;
@@ -79,7 +80,7 @@ CanvasGroup::clipped(size_t clip, const ipr::Path &path, ipr::path::FillRule rul
     auto &group = nested(size);
     auto &entry = std::get<Nested>(entries_[used_ - 1]);
     entry.clip = clip;
-    entry.mask = std::make_shared<ipr::ShapeLayer>();
+    entry.mask = std::make_shared<lightmorph::ShapeLayer>();
     entry.mask->setBounds({0, 0, size.width, size.height});
     entry.mask->setPosition({size.width / 2, size.height / 2});
     entry.mask->setFillRule(rule);
@@ -88,4 +89,4 @@ CanvasGroup::clipped(size_t clip, const ipr::Path &path, ipr::path::FillRule rul
     group.layer()->setPosition({size.width / 2, size.height / 2});
     return group;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

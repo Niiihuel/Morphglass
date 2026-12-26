@@ -5,13 +5,13 @@
 
 // Monochromatic treatment and content effects on View.
 
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Scene/VibrantColorMatrixFilter.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 
 VibrantColorMatrixConfiguration monochromaticConfiguration(UserInterfaceStyle style) {
@@ -28,9 +28,9 @@ VibrantColorMatrixConfiguration monochromaticConfiguration(UserInterfaceStyle st
 // Replaces `filter` in the layer's filters by `replacement` (removing it when null), keeping the others
 // and their order; a new filter is appended.
 void replaceFilter(
-    const std::shared_ptr<ipr::Layer> &layer,
-    const std::shared_ptr<ipr::Filter> &filter,
-    const std::shared_ptr<ipr::Filter> &replacement
+    const std::shared_ptr<lightmorph::Layer> &layer,
+    const std::shared_ptr<lightmorph::Filter> &filter,
+    const std::shared_ptr<lightmorph::Filter> &replacement
 ) {
     auto filters = layer->filters();
     const auto existing = filter ? std::find(filters.begin(), filters.end(), filter) : filters.end();
@@ -48,10 +48,10 @@ void replaceFilter(
     layer->setFilters(std::move(filters));
 }
 
-// Configures a vibrantColorMatrix filter. The IPR clamp limit corresponds to the linear clamp value
+// Configures a vibrantColorMatrix filter. The Lightmorph clamp limit corresponds to the linear clamp value
 // raised to 1 / 2.2; zero leaves color components unclamped.
 void configureFilter(
-    ipr::VibrantColorMatrixFilter &filter, const VibrantColorMatrixConfiguration &configuration
+    lightmorph::VibrantColorMatrixFilter &filter, const VibrantColorMatrixConfiguration &configuration
 ) {
     filter.setColorMatrix(configuration.colorMatrix);
     filter.setClampLimit(
@@ -180,7 +180,7 @@ void View::applyMonochromaticInputs(MonochromaticTreatment preferred, bool suppr
 }
 
 // Applies the automatic vibrantColorMatrix treatment ("monochromaticVCM", backdrop-aware) on the
-// view's layer while the treatment is active and vibrancy is enabled. Because IPR filters have no
+// view's layer while the treatment is active and vibrancy is enabled. Because Lightmorph filters have no
 // disabled flag, the filter is removed when inactive.
 void View::applyMonochromaticData() {
     if (!monochromaticData_ || monochromaticData_->supported != MonochromaticTreatment::VibrantColorMatrix ||
@@ -195,7 +195,7 @@ void View::applyMonochromaticData() {
         return;
     }
     if (!monochromaticVCMFilter_) {
-        monochromaticVCMFilter_ = std::make_shared<ipr::VibrantColorMatrixFilter>();
+        monochromaticVCMFilter_ = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
         monochromaticVCMFilter_->setBackdropAware(true);
         replaceFilter(layer_, nullptr, monochromaticVCMFilter_);
     }
@@ -241,7 +241,7 @@ void View::updateContentEffects() {
     }
     outermostLayer()->setAllowsGroupBlending(false);
     if (!contentEffectFilter_) {
-        contentEffectFilter_ = std::make_shared<ipr::VibrantColorMatrixFilter>();
+        contentEffectFilter_ = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
         contentEffectFilter_->setBackdropAware(true);
         replaceFilter(outermostLayer(), nullptr, contentEffectFilter_);
     }
@@ -258,4 +258,4 @@ void View::updateMonochromaticTraits(const TraitCollection &previous) {
     }
 }
 
-} // namespace uiui
+} // namespace morphglass

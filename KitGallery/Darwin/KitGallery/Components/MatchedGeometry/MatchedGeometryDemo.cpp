@@ -5,13 +5,13 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/MatchedGeometry/MatchedGeometryDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Animation/MatchedGeometry.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Animation/MatchedGeometry.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 // A small player that becomes a large one: the cover, the title and the panel each are the same thing in
@@ -34,7 +34,9 @@ class Player final : public View {
         }
         laidOut_ = size;
         const double small = 64;
-        const auto place = [](const std::shared_ptr<View> &view, ipr::Rect frame) { view->setFrame(frame); };
+        const auto place = [](const std::shared_ptr<View> &view, lightmorph::Rect frame) {
+            view->setFrame(frame);
+        };
         const auto name = titles_[0]->sizeThatFits({});
         const auto largeName = titles_[1]->sizeThatFits({});
         place(panels_[0], {16, size.height - small - 16, size.width - 32, small});
@@ -55,7 +57,7 @@ class Player final : public View {
         for (const bool large : {false, true}) {
             auto panel = std::make_shared<View>();
             panel->setBackgroundColor(Color::tertiarySystemBackground());
-            panel->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+            panel->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
             panel->layer()->setCornerRadius(large ? 28 : 22);
             addSubview(panel);
             panels_.push_back(panel);
@@ -63,8 +65,8 @@ class Player final : public View {
         for (const bool large : {false, true}) {
             auto cover = std::make_shared<ImageView>(image);
             cover->setClipsToBounds(true);
-            cover->setContentGravity(ipr::ContentGravity::ResizeAspectFill);
-            cover->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+            cover->setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
+            cover->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
             cover->layer()->setCornerRadius(large ? 20 : 12);
             addSubview(cover);
             covers_.push_back(cover);
@@ -73,7 +75,7 @@ class Player final : public View {
             auto title = std::make_shared<Label>();
             title->setText("Last Light");
             title->setFont(Font::systemFont(large ? 24 : 17, FontWeight::Semibold));
-            title->layer()->setContentGravity(ipr::ContentGravity::Center);
+            title->layer()->setContentGravity(lightmorph::ContentGravity::Center);
             addSubview(title);
             titles_.push_back(title);
         }
@@ -92,7 +94,7 @@ class Player final : public View {
         }
     }
 
-    ipr::Size laidOut_;
+    lightmorph::Size laidOut_;
     std::vector<std::shared_ptr<View>> panels_;
     std::vector<std::shared_ptr<View>> covers_;
     std::vector<std::shared_ptr<View>> titles_;

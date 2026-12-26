@@ -4,12 +4,12 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/PageViewController/PageViewController.h"
+#include "Morphglass/Controllers/PageViewController/PageViewController.h"
 #include <iostream>
 #include <vector>
 
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 namespace {
 class Page final : public ViewController {

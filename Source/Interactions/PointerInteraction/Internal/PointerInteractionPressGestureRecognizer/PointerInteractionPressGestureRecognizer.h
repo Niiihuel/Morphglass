@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
 
-namespace uiui::detail::pointerInteraction {
+namespace morphglass::detail::pointerInteraction {
 
 class PointerInteractionPressGestureRecognizer final : public LongPressGestureRecognizer {
     public:
@@ -27,4 +27,4 @@ class PointerInteractionPressGestureRecognizer final : public LongPressGestureRe
     }
 };
 
-} // namespace uiui::detail::pointerInteraction
+} // namespace morphglass::detail::pointerInteraction

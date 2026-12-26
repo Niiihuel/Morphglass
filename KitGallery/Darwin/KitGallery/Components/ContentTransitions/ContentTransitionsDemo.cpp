@@ -4,12 +4,12 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/ContentTransitions/ContentTransitionsDemo.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/Stepper/Stepper.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/Stepper/Stepper.h"
 #include <cmath>
 #include <cstdio>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 std::shared_ptr<Label> number(const std::string &text, ContentTransition transition) {

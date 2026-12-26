@@ -4,10 +4,10 @@
 //
 
 #include "Source/Menus/ContextMenuInteraction/Internal/ClickPresentationInteraction/ClickPresentationInteraction.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/View/View.h"
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 std::shared_ptr<ClickPresentationInteraction>
 ClickPresentationInteraction::create(const std::shared_ptr<ClickPresentationInteractionDelegate> &delegate) {
@@ -67,12 +67,12 @@ unsigned ClickPresentationInteraction::activatedDriverStyle() const {
     return driver ? driver->driverStyle() : 0;
 }
 
-std::optional<ipr::Point>
+std::optional<lightmorph::Point>
 ClickPresentationInteraction::locationInView(const std::shared_ptr<View> &view) const {
     if (const auto driver = activeDriver_.lock()) {
         return driver->locationInCoordinateSpace(view);
     }
-    return ipr::Point{};
+    return lightmorph::Point{};
 }
 
 void ClickPresentationInteraction::beginHighlightEffectIfNeeded(ClickInteractionDriver &driver) {
@@ -113,7 +113,7 @@ void ClickPresentationInteraction::clickDriverShouldBegin(
     endHighlightEffect(false);
     activeDriver_ = driver.weak_from_this();
     const auto view = view_.lock();
-    const auto location = driver.locationInCoordinateSpace(view).value_or(ipr::Point{});
+    const auto location = driver.locationInCoordinateSpace(view).value_or(lightmorph::Point{});
     const auto weak = weak_from_this();
     const auto weakDriver = driver.weak_from_this();
     delegate->interactionShouldBeginAtPoint(location, [weak, weakDriver, completion](bool begins) {
@@ -180,4 +180,4 @@ void ClickPresentationInteraction::clickDriverDidPerformEvent(
     }
 }
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

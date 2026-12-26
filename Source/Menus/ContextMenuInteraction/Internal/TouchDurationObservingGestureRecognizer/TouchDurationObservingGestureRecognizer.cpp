@@ -4,12 +4,12 @@
 //
 
 #include "Source/Menus/ContextMenuInteraction/Internal/TouchDurationObservingGestureRecognizer/TouchDurationObservingGestureRecognizer.h"
-#include "UiUi/Views/View/View.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Views/View/View.h"
+#include "Morphglass/Application/Window.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 TouchDurationObservingGestureRecognizer::TouchDurationObservingGestureRecognizer(bool pointer)
     : pointer_(pointer) {
     setCancelsTouchesInView(false);
@@ -31,7 +31,7 @@ void TouchDurationObservingGestureRecognizer::reset() {
     clickedDown_ = false;
 }
 
-std::optional<ipr::Point>
+std::optional<lightmorph::Point>
 TouchDurationObservingGestureRecognizer::locationInView(const std::shared_ptr<View> &target) const {
     const auto owner = view();
     const auto window = owner ? owner->window() : nullptr;
@@ -96,4 +96,4 @@ void TouchDurationObservingGestureRecognizer::advanceTime(double timestamp) {
         setState(GestureState::Changed);
     }
 }
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

@@ -1,7 +1,7 @@
 #include "Source/Application/Internal/GlobalState.h"
 #include <stdexcept>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 GlobalState &GlobalState::shared() {
     static GlobalState state;
     return state;
@@ -35,4 +35,4 @@ Subscription GlobalState::observeGlassTintAmount(std::function<void()> callback)
     glassTintAmountObservers_.push_back(registration);
     return Subscription(std::move(registration));
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

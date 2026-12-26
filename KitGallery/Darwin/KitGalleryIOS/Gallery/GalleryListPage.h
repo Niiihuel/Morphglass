@@ -5,8 +5,8 @@
 
 #pragma once
 
-#include "UiUi/Controllers/CollectionViewController/CollectionViewController.h"
-#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "Morphglass/Controllers/CollectionViewController/CollectionViewController.h"
+#include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
 #include <functional>
 #include <optional>
 #include <string>
@@ -25,18 +25,19 @@ struct GalleryRow {
         Action
     };
 
-    static GalleryRow value(std::string text, std::shared_ptr<uiui::View> control);
+    static GalleryRow value(std::string text, std::shared_ptr<morphglass::View> control);
 
     // The sample is as tall as its sizeThatFits for the row's width, unless a height is given.
-    static GalleryRow sample(std::shared_ptr<uiui::View> view, std::optional<double> height = std::nullopt);
+    static GalleryRow
+    sample(std::shared_ptr<morphglass::View> view, std::optional<double> height = std::nullopt);
 
-    static GalleryRow card(std::shared_ptr<uiui::View> view, double height);
+    static GalleryRow card(std::shared_ptr<morphglass::View> view, double height);
 
     static GalleryRow action(std::string text, std::function<void()> handler);
 
     Style style = Style::Sample;
     std::string text;
-    std::shared_ptr<uiui::View> view;
+    std::shared_ptr<morphglass::View> view;
     std::optional<double> height;
     std::function<void()> handler;
 };
@@ -49,7 +50,7 @@ struct GallerySection {
 
 // A component page laid out as an inset grouped settings-style list:
 // each section names a variant and its rows hold the components themselves.
-class GalleryListPage final : public uiui::CollectionViewController {
+class GalleryListPage final : public morphglass::CollectionViewController {
     public:
     GalleryListPage(std::string title, std::vector<GallerySection> sections);
 
@@ -57,29 +58,34 @@ class GalleryListPage final : public uiui::CollectionViewController {
         return sections_;
     }
 
-    size_t numberOfSections(uiui::CollectionView &collectionView) override;
+    size_t numberOfSections(morphglass::CollectionView &collectionView) override;
 
-    size_t numberOfItemsInSection(uiui::CollectionView &collectionView, size_t section) override;
+    size_t numberOfItemsInSection(morphglass::CollectionView &collectionView, size_t section) override;
 
-    std::shared_ptr<uiui::CollectionViewCell>
-    cellForItemAtIndexPath(uiui::CollectionView &collectionView, const uiui::IndexPath &indexPath) override;
+    std::shared_ptr<morphglass::CollectionViewCell> cellForItemAtIndexPath(
+        morphglass::CollectionView &collectionView, const morphglass::IndexPath &indexPath
+    ) override;
 
-    std::shared_ptr<uiui::CollectionReusableView> viewForSupplementaryElementOfKind(
-        uiui::CollectionView &collectionView, const std::string &kind, const uiui::IndexPath &indexPath
+    std::shared_ptr<morphglass::CollectionReusableView> viewForSupplementaryElementOfKind(
+        morphglass::CollectionView &collectionView,
+        const std::string &kind,
+        const morphglass::IndexPath &indexPath
     ) override;
 
     bool shouldHighlightItemAtIndexPath(
-        uiui::CollectionView &collectionView, const uiui::IndexPath &indexPath
+        morphglass::CollectionView &collectionView, const morphglass::IndexPath &indexPath
     ) override;
 
-    void
-    didSelectItemAtIndexPath(uiui::CollectionView &collectionView, const uiui::IndexPath &indexPath) override;
+    void didSelectItemAtIndexPath(
+        morphglass::CollectionView &collectionView, const morphglass::IndexPath &indexPath
+    ) override;
 
     private:
-    const GalleryRow &row(const uiui::IndexPath &indexPath) const;
+    const GalleryRow &row(const morphglass::IndexPath &indexPath) const;
 
     std::vector<GallerySection> sections_;
-    uiui::CollectionView::CellRegistration<uiui::CollectionViewListCell, const GalleryRow *> cells_;
-    uiui::CollectionView::SupplementaryRegistration<uiui::CollectionViewListCell> headers_;
-    uiui::CollectionView::SupplementaryRegistration<uiui::CollectionViewListCell> footers_;
+    morphglass::CollectionView::CellRegistration<morphglass::CollectionViewListCell, const GalleryRow *>
+        cells_;
+    morphglass::CollectionView::SupplementaryRegistration<morphglass::CollectionViewListCell> headers_;
+    morphglass::CollectionView::SupplementaryRegistration<morphglass::CollectionViewListCell> footers_;
 };

@@ -3,22 +3,22 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
 #include <stdexcept>
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Internal/HoverEvent/HoverEvent.h"
-#include "UiUi/Events/Internal/TouchesEvent/TouchesEvent.h"
-#include "UiUi/Gestures/Internal/GestureDelayedEventComponentDispatcher/GestureDelayedEventComponentDispatcher.h"
-#include "UiUi/Gestures/Internal/GestureEnvironment.h"
-#include "UiUi/Gestures/Internal/GestureNodeCoordinator/GestureNodeCoordinator.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Internal/HoverEvent/HoverEvent.h"
+#include "Morphglass/Events/Internal/TouchesEvent/TouchesEvent.h"
+#include "Morphglass/Gestures/Internal/GestureDelayedEventComponentDispatcher/GestureDelayedEventComponentDispatcher.h"
+#include "Morphglass/Gestures/Internal/GestureEnvironment.h"
+#include "Morphglass/Gestures/Internal/GestureNodeCoordinator/GestureNodeCoordinator.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <limits>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 
 // The gesture node starts with default relations and active-requirement exclusion enabled.
 // The node's delegate is wired in updateContainer once the recognizer has a shared owner.
@@ -112,10 +112,11 @@ size_t GestureRecognizer::numberOfTouches() const {
     return activeEventTouches().size();
 }
 
-std::optional<ipr::Point> GestureRecognizer::locationInView(const std::shared_ptr<View> &target) const {
+std::optional<lightmorph::Point>
+GestureRecognizer::locationInView(const std::shared_ptr<View> &target) const {
     const auto touches = activeEventTouches();
     if (touches.empty()) {
-        return ipr::Point{};
+        return lightmorph::Point{};
     }
     double sumX = 0.0;
     double sumY = 0.0;
@@ -128,10 +129,10 @@ std::optional<ipr::Point> GestureRecognizer::locationInView(const std::shared_pt
         sumY += location->y;
     }
     const double count = static_cast<double>(touches.size());
-    return ipr::Point{sumX / count, sumY / count};
+    return lightmorph::Point{sumX / count, sumY / count};
 }
 
-std::optional<ipr::Point>
+std::optional<lightmorph::Point>
 GestureRecognizer::locationOfTouchInView(size_t index, const std::shared_ptr<View> &target) const {
     auto touches = activeEventTouches();
     if (index >= touches.size()) {
@@ -258,7 +259,7 @@ bool GestureRecognizer::isDescendantOfContainer(
     const detail::GestureNodeContainer &, const detail::GestureNode &referenceNode
 ) const {
     const auto recognizer = gestureRecognizerForNode(referenceNode);
-    return recognizer && uiui::isDescendantOfContainer(view(), recognizer->view(), nullptr);
+    return recognizer && morphglass::isDescendantOfContainer(view(), recognizer->view(), nullptr);
 }
 
 bool GestureRecognizer::isDeeperThanContainer(
@@ -918,29 +919,29 @@ void GestureRecognizer::advanceTime(double) {}
 
 void GestureRecognizer::reset() {}
 
-} // namespace uiui
+} // namespace morphglass
 
-void uiui::GestureRecognizer::pointerEvent(const PointerEvent &) {}
+void morphglass::GestureRecognizer::pointerEvent(const PointerEvent &) {}
 
-void uiui::GestureRecognizer::touchesBegan(const Touches &touches, const Event &) {
+void morphglass::GestureRecognizer::touchesBegan(const Touches &touches, const Event &) {
     for (const auto &touch : touches) {
         pointerEvent(touch->pointerEvent());
     }
 }
 
-void uiui::GestureRecognizer::touchesMoved(const Touches &touches, const Event &) {
+void morphglass::GestureRecognizer::touchesMoved(const Touches &touches, const Event &) {
     for (const auto &touch : touches) {
         pointerEvent(touch->pointerEvent());
     }
 }
 
-void uiui::GestureRecognizer::touchesEnded(const Touches &touches, const Event &) {
+void morphglass::GestureRecognizer::touchesEnded(const Touches &touches, const Event &) {
     for (const auto &touch : touches) {
         pointerEvent(touch->pointerEvent());
     }
 }
 
-void uiui::GestureRecognizer::touchesCancelled(const Touches &touches, const Event &) {
+void morphglass::GestureRecognizer::touchesCancelled(const Touches &touches, const Event &) {
     for (const auto &touch : touches) {
         pointerEvent(touch->pointerEvent());
     }

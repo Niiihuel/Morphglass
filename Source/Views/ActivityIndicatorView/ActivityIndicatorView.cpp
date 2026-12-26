@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/ActivityIndicatorView/ActivityIndicatorView.h"
+#include "Morphglass/Views/ActivityIndicatorView/ActivityIndicatorView.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <string>
 
-namespace uiui {
+namespace morphglass {
 
 namespace {
 
@@ -62,7 +62,7 @@ ActivityIndicatorViewStyle normalizeStyle(ActivityIndicatorViewStyle style) {
 } // namespace
 
 ActivityIndicatorView::ActivityIndicatorView(ActivityIndicatorViewStyle style)
-    : gearLayer_(std::make_shared<ipr::Layer>()), activityIndicatorViewStyle_(normalizeStyle(style)) {
+    : gearLayer_(std::make_shared<lightmorph::Layer>()), activityIndicatorViewStyle_(normalizeStyle(style)) {
     layer()->setName("ActivityIndicatorView");
     setHidden(true);
 
@@ -70,16 +70,16 @@ ActivityIndicatorView::ActivityIndicatorView(ActivityIndicatorViewStyle style)
     layer()->addSublayer(gearLayer_);
 
     for (size_t cw = 0; cw < kSpokeCount; ++cw) {
-        auto spoke = std::make_shared<ipr::Layer>();
+        auto spoke = std::make_shared<lightmorph::Layer>();
         spoke->setName("Spoke" + std::to_string(cw));
         spoke->setAnchorPoint({0.5, 0.5});
-        spoke->setCornerCurve(ipr::CornerCurve::Circular);
+        spoke->setCornerCurve(lightmorph::CornerCurve::Circular);
         spoke->setAllowsEdgeAntialiasing(true);
         gearLayer_->addSublayer(spoke);
         spokeLayers_[cw] = std::move(spoke);
     }
 
-    const ipr::Size initial = defaultSizeForStyle(activityIndicatorViewStyle_);
+    const lightmorph::Size initial = defaultSizeForStyle(activityIndicatorViewStyle_);
     layer()->setBounds({0.0, 0.0, initial.width, initial.height});
     layer()->setPosition({initial.width * 0.5, initial.height * 0.5});
 
@@ -90,7 +90,7 @@ ActivityIndicatorView::ActivityIndicatorView(ActivityIndicatorViewStyle style)
 
 ActivityIndicatorView::~ActivityIndicatorView() = default;
 
-ipr::Size ActivityIndicatorView::defaultSizeForStyle(ActivityIndicatorViewStyle style) {
+lightmorph::Size ActivityIndicatorView::defaultSizeForStyle(ActivityIndicatorViewStyle style) {
     if (style == ActivityIndicatorViewStyle::Large) {
         return {37.0, 37.0};
     }
@@ -200,7 +200,7 @@ void ActivityIndicatorView::stopAnimating() {
     }
 }
 
-ipr::Size ActivityIndicatorView::sizeThatFits(ipr::Size) const {
+lightmorph::Size ActivityIndicatorView::sizeThatFits(lightmorph::Size) const {
     return gearSize();
 }
 
@@ -211,17 +211,17 @@ void ActivityIndicatorView::setGear(Gear gear) {
     setNeedsLayout();
 }
 
-ipr::Size ActivityIndicatorView::gearSize() const {
-    return gear_ ? ipr::Size{gear_->diameter, gear_->diameter}
+lightmorph::Size ActivityIndicatorView::gearSize() const {
+    return gear_ ? lightmorph::Size{gear_->diameter, gear_->diameter}
                  : defaultSizeForStyle(activityIndicatorViewStyle_);
 }
 
-void ActivityIndicatorView::setBounds(ipr::Rect bounds) {
+void ActivityIndicatorView::setBounds(lightmorph::Rect bounds) {
     View::setBounds(bounds);
     updateSubviewFramesWithBounds(this->bounds());
 }
 
-void ActivityIndicatorView::setFrame(ipr::Rect frame) {
+void ActivityIndicatorView::setFrame(lightmorph::Rect frame) {
     View::setFrame(frame);
     updateSubviewFramesWithBounds(bounds());
 }
@@ -280,8 +280,8 @@ bool ActivityIndicatorView::advanceAnimations(double timestamp) {
     return true;
 }
 
-ipr::Rect ActivityIndicatorView::animatingImageViewFrameForBounds(ipr::Rect bounds) const {
-    const ipr::Size gearBoxSize = gearSize();
+lightmorph::Rect ActivityIndicatorView::animatingImageViewFrameForBounds(lightmorph::Rect bounds) const {
+    const lightmorph::Size gearBoxSize = gearSize();
     return {
         std::floor((bounds.size.width - gearBoxSize.width) * 0.5),
         std::floor((bounds.size.height - gearBoxSize.height) * 0.5),
@@ -290,7 +290,7 @@ ipr::Rect ActivityIndicatorView::animatingImageViewFrameForBounds(ipr::Rect boun
     };
 }
 
-void ActivityIndicatorView::updateSubviewFramesWithBounds(ipr::Rect bounds) {
+void ActivityIndicatorView::updateSubviewFramesWithBounds(lightmorph::Rect bounds) {
     gearLayer_->setFrame(animatingImageViewFrameForBounds(bounds));
 }
 
@@ -324,7 +324,7 @@ void ActivityIndicatorView::updateGearGeometry() {
         spoke->setCornerRadius(spokeHalfWidth);
         spoke->setPosition({outerRadius + radialCenter * cosAngle, outerRadius + radialCenter * sinAngle});
 
-        ipr::Transform3D rotation;
+        lightmorph::Transform3D rotation;
         rotation.m11 = cosAngle;
         rotation.m12 = sinAngle;
         rotation.m21 = sinAngle == 0.0 ? 0.0 : -sinAngle;
@@ -341,7 +341,7 @@ void ActivityIndicatorView::showSpokes(const std::array<double, kSpokeCount> &al
 }
 
 void ActivityIndicatorView::applyStep(int step) {
-    const ipr::Color resolved = color().components(traitCollection());
+    const lightmorph::Color resolved = color().components(traitCollection());
     // The spokes start at nine o'clock.
     constexpr size_t top = 2;
     for (size_t cw = 0; cw < kSpokeCount; ++cw) {
@@ -353,4 +353,4 @@ void ActivityIndicatorView::applyStep(int step) {
     }
 }
 
-} // namespace uiui
+} // namespace morphglass

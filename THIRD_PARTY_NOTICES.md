@@ -1,12 +1,12 @@
 # Third-Party Notices
 
-UiUi uses or adapts the following third-party software components and assets.
+Morphglass uses or adapts the following third-party software components and assets.
 
 ---
 
 ## Respring
 
-- **Location:** `include/UiUi/Animation/Spring.h`, `Source/Animation/Spring.cpp`
+- **Location:** `include/Morphglass/Animation/Spring.h`, `Source/Animation/Spring.cpp`
 - **Upstream:** https://github.com/ktiays/Respring
 - **License:** MIT License (`Documentation/Licenses/Respring.txt`)
 
@@ -36,13 +36,13 @@ SOFTWARE.
 
 ---
 
-## IPR
+## Lightmorph
 
-- **Location:** Fetched automatically into `External/IPR` during build
+- **Location:** Fetched automatically into `External/Lightmorph` during build
 - **Upstream:** https://github.com/ktiays/IPR
 - **License:** MIT License
 
-IPR bundles Clipper2 (Boost Software License 1.0), RTree (Public Domain / MIT), and MaxRects (Public Domain). See IPR's `THIRD_PARTY_NOTICES.md` for full license texts.
+Lightmorph bundles Clipper2 (Boost Software License 1.0), RTree (Public Domain / MIT), and MaxRects (Public Domain). See Lightmorph's `THIRD_PARTY_NOTICES.md` for full license texts.
 
 ---
 
@@ -77,7 +77,7 @@ The Linux build links these shared libraries of the system and distributes none 
 
 ## Phosphor Icons
 
-- **Location:** `Resources/Symbols` (outlines converted by `script/resources/import_phosphor.py` from commit 2b75f3ad12b420c9504ef05df8d2564a28f8500e), compiled into every application that ships `UiUi.resources`
+- **Location:** `Resources/Symbols` (outlines converted by `script/resources/import_phosphor.py` from commit 2b75f3ad12b420c9504ef05df8d2564a28f8500e), compiled into every application that ships `Morphglass.resources`
 - **Upstream:** https://github.com/phosphor-icons/core
 - **License:** MIT License, Copyright (c) 2023 Phosphor Icons (`Documentation/Licenses/Phosphor.txt`)
 
@@ -103,6 +103,6 @@ The Linux build links these shared libraries of the system and distributes none 
 
 ## Vector Symbols & Apple SF Symbols Notice
 
-UIKit does not commit, bundle, or extract Apple SF Symbols artwork: its system symbols are Phosphor's outlines, and `UIUI_SYSTEM_SYMBOLS_DIR` replaces them.
+UIKit does not commit, bundle, or extract Apple SF Symbols artwork: its system symbols are Phosphor's outlines, and `MORPHGLASS_SYSTEM_SYMBOLS_DIR` replaces them.
 
 Apple's SF Symbols are subject to Apple's license terms, which prohibit redistribution and use on non-Apple platforms. Do not use Apple SF Symbols in commercial products, and avoid relying on extracted SF Symbols in formal or production projects. See [Documentation/SystemSymbols.md](Documentation/SystemSymbols.md) for details.

@@ -4,15 +4,15 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Tips/TipsDemo.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Controllers/TipPopoverController/TipPopoverController.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/StackView/StackView.h"
-#include "UiUi/Views/TipView/TipView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Controllers/TipPopoverController/TipPopoverController.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/StackView/StackView.h"
+#include "Morphglass/Views/TipView/TipView.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 std::shared_ptr<Tip> albumTip() {
@@ -50,7 +50,7 @@ std::vector<GallerySection> tipsDemoSections() {
     auto camera = std::make_shared<ImageView>(
         Image::systemNamed("camera", ImageSymbolConfiguration::withPointSize(24))
     );
-    camera->setContentGravity(ipr::ContentGravity::ResizeAspect);
+    camera->setContentGravity(lightmorph::ContentGravity::ResizeAspect);
     camera->setTintColor(Color::systemBlue());
     auto pointed = StackView::create({pointing, camera});
     pointed->setAxis(Axis::Vertical);

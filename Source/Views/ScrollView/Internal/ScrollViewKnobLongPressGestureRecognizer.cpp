@@ -4,9 +4,9 @@
 //
 
 #include "Source/Views/ScrollView/Internal/ScrollViewKnobLongPressGestureRecognizer.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 ScrollViewKnobLongPressGestureRecognizer::ScrollViewKnobLongPressGestureRecognizer()
     : LongPressGestureRecognizer(0.1) {
@@ -36,4 +36,4 @@ bool ScrollViewKnobLongPressGestureRecognizer::acceptsPointer(const PointerEvent
     return true;
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

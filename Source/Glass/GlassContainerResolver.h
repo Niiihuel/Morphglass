@@ -10,7 +10,7 @@
 #include <limits>
 #include <optional>
 
-namespace uiui::detail::glass {
+namespace morphglass::detail::glass {
 // Geometric relationship between a candidate platter/item shape and a target shape.
 struct GeometryResult {
     // The distance between the shapes: the per-axis gaps, 0 where they overlap, rounded to the pixel.
@@ -18,26 +18,29 @@ struct GeometryResult {
     // Disjoint, or overlapping by less than half the smaller area.
     bool loose = false;
     // The target's centre minus the candidate's centre, when the shapes are disjoint.
-    std::optional<ipr::Point> offset;
+    std::optional<lightmorph::Point> offset;
 };
 
-GeometryResult geometryResult(const ipr::Rect &candidate, const ipr::Rect &target, double pixelScale);
+GeometryResult
+geometryResult(const lightmorph::Rect &candidate, const lightmorph::Rect &target, double pixelScale);
 
 // Whether a loose candidate at least three times the other shape's area and no smaller than it is
 // excluded from matching.
-bool isUnmatchable(const GeometryResult &result, const ipr::Rect &candidate, const ipr::Rect &target);
+bool isUnmatchable(
+    const GeometryResult &result, const lightmorph::Rect &candidate, const lightmorph::Rect &target
+);
 
 template <typename Key>
 bool hasCloseElement(
-    const ipr::Rect &potentialSource,
+    const lightmorph::Rect &potentialSource,
     const Key &target,
-    const ipr::Rect &targetFrame,
+    const lightmorph::Rect &targetFrame,
     double closestDistance,
-    const std::map<Key, ipr::Rect> &elements,
+    const std::map<Key, lightmorph::Rect> &elements,
     double maxDistance,
     double pixelScale
 ) {
-    std::optional<ipr::Rect> closestElement;
+    std::optional<lightmorph::Rect> closestElement;
     for (const auto &[key, frame] : elements) {
         if (key == target) {
             continue;
@@ -64,9 +67,9 @@ bool hasCloseElement(
 template <typename Key>
 std::optional<Key> sourceElement(
     const Key &target,
-    const ipr::Rect &targetFrame,
-    const std::map<Key, ipr::Rect> &candidates,
-    const std::map<Key, ipr::Rect> &otherElements,
+    const lightmorph::Rect &targetFrame,
+    const std::map<Key, lightmorph::Rect> &candidates,
+    const std::map<Key, lightmorph::Rect> &otherElements,
     double maxDistance,
     double pixelScale
 ) {
@@ -94,14 +97,14 @@ std::optional<Key> sourceElement(
 
 // Whether the content of a source blurs during its pulse: when the areas of the two shapes differ by less
 // than a factor of 3.
-bool blursContent(const ipr::Rect &a, const ipr::Rect &b);
+bool blursContent(const lightmorph::Rect &a, const lightmorph::Rect &b);
 
 // The unit point a source's pulse scales about.
-ipr::Point transitionAnchor(const ipr::Rect &source, ipr::Size containerSize);
+lightmorph::Point transitionAnchor(const lightmorph::Rect &source, lightmorph::Size containerSize);
 
 // The delay before a matched entry starts to move. `sourceChanges` is whether the source itself
 // takes part in the change: inserted, for a removed entry; removed, for an inserted one.
 std::optional<double> resolvedScheduledDelay(
-    const GeometryResult &sourceResult, bool isRemoval, bool sourceChanges, ipr::Size containerSize
+    const GeometryResult &sourceResult, bool isRemoval, bool sourceChanges, lightmorph::Size containerSize
 );
-} // namespace uiui::detail::glass
+} // namespace morphglass::detail::glass

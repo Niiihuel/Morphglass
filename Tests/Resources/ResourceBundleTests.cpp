@@ -3,8 +3,8 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Images/Image.h"
-#include "UiUi/Resources/ResourceBundle.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Resources/ResourceBundle.h"
 #include "Source/Resources/Internal/ResourceLocation.h"
 #include "Tests/Resources/ResourceArchiveWriter.h"
 #include <cstdlib>
@@ -15,11 +15,11 @@
 #include <random>
 #include <stdexcept>
 
-#ifndef UIUI_TESTS_EXPECT_SYSTEM_RESOURCES
-#define UIUI_TESTS_EXPECT_SYSTEM_RESOURCES 1
+#ifndef MORPHGLASS_TESTS_EXPECT_SYSTEM_RESOURCES
+#define MORPHGLASS_TESTS_EXPECT_SYSTEM_RESOURCES 1
 #endif
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 void require(bool condition, const char *message) {
@@ -32,9 +32,9 @@ void require(bool condition, const char *message) {
 void setResourcesVariable(const std::filesystem::path *path) {
     const auto value = path ? path->string() : std::string();
 #if defined(_WIN32)
-    _putenv_s("UIUI_RESOURCES_PATH", value.c_str());
+    _putenv_s("MORPHGLASS_RESOURCES_PATH", value.c_str());
 #else
-    path ? setenv("UIUI_RESOURCES_PATH", value.c_str(), 1) : unsetenv("UIUI_RESOURCES_PATH");
+    path ? setenv("MORPHGLASS_RESOURCES_PATH", value.c_str(), 1) : unsetenv("MORPHGLASS_RESOURCES_PATH");
 #endif
 }
 
@@ -141,7 +141,7 @@ void structuralValidation() {
 
 void systemResourcesLookup() {
     const auto directory =
-        std::filesystem::temp_directory_path() / ("UiUiResourceBundleTests-" + std::to_string(std::random_device{}()));
+        std::filesystem::temp_directory_path() / ("MorphglassResourceBundleTests-" + std::to_string(std::random_device{}()));
     std::filesystem::create_directories(directory);
     const auto archive = directory / "Custom.resources";
     write(archive, validArchive());
@@ -160,17 +160,17 @@ void systemResourcesLookup() {
 
     // Without an explicit path the environment variable is authoritative.
     ResourceBundle::setSystemResourcesPath(std::nullopt);
-    require(ResourceBundle::system() != nullptr, "UIUI_RESOURCES_PATH was not loaded");
+    require(ResourceBundle::system() != nullptr, "MORPHGLASS_RESOURCES_PATH was not loaded");
     setResourcesVariable(&missing);
     ResourceBundle::setSystemResourcesPath(std::nullopt);
-    require(!ResourceBundle::system(), "A missing UIUI_RESOURCES_PATH fell back to another location");
+    require(!ResourceBundle::system(), "A missing MORPHGLASS_RESOURCES_PATH fell back to another location");
 
-    // The default lookup finds the build's UiUi.resources beside this executable.
+    // The default lookup finds the build's Morphglass.resources beside this executable.
     setResourcesVariable(nullptr);
     ResourceBundle::setSystemResourcesPath(std::nullopt);
     require(
-        (ResourceBundle::system() != nullptr) == UIUI_TESTS_EXPECT_SYSTEM_RESOURCES,
-        "The default lookup disagrees with UIUI_BUILD_SYSTEM_RESOURCES"
+        (ResourceBundle::system() != nullptr) == MORPHGLASS_TESTS_EXPECT_SYSTEM_RESOURCES,
+        "The default lookup disagrees with MORPHGLASS_BUILD_SYSTEM_RESOURCES"
     );
 
     write(archive, {'U', 'I', 'R', 'S'});
@@ -181,7 +181,7 @@ void systemResourcesLookup() {
 
 void embeddedResourcesLookup() {
     static const auto archive = validArchive();
-    constexpr std::string_view name = "UiUiEmbeddedTest.resources";
+    constexpr std::string_view name = "MorphglassEmbeddedTest.resources";
     require(!ResourceBundle::fromResourceNamed(name), "An unregistered embedded archive was found");
 
     detail::registerEmbeddedResource(name, archive);

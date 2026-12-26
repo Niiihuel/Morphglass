@@ -5,7 +5,7 @@
 
 #include "Source/Views/ScrollView/Internal/ScrollViewDelayedTouchesBeganGestureRecognizer.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 ScrollViewDelayedTouchesBeganGestureRecognizer::ScrollViewDelayedTouchesBeganGestureRecognizer() {
     setDelaysTouchesBegan(true);
@@ -44,4 +44,4 @@ void ScrollViewDelayedTouchesBeganGestureRecognizer::reset() {
     deadline_ = 0;
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

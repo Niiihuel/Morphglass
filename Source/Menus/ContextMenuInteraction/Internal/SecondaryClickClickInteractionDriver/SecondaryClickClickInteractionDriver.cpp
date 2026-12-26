@@ -4,9 +4,9 @@
 //
 
 #include "Source/Menus/ContextMenuInteraction/Internal/SecondaryClickClickInteractionDriver/SecondaryClickClickInteractionDriver.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 std::shared_ptr<SecondaryClickClickInteractionDriver> SecondaryClickClickInteractionDriver::create() {
     std::shared_ptr<SecondaryClickClickInteractionDriver> driver(new SecondaryClickClickInteractionDriver());
@@ -31,11 +31,11 @@ void SecondaryClickClickInteractionDriver::setView(const std::shared_ptr<View> &
     }
 }
 
-std::optional<ipr::Point>
+std::optional<lightmorph::Point>
 SecondaryClickClickInteractionDriver::locationInCoordinateSpace(const std::shared_ptr<View> &space) const {
     const auto owner = view();
     if (!owner) {
-        return ipr::Point{};
+        return lightmorph::Point{};
     }
     const auto location = gestureRecognizer_->locationInView(owner);
     if (!location) {
@@ -93,4 +93,4 @@ void SecondaryClickClickInteractionDriver::attemptSecondaryClick() {
     });
 }
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

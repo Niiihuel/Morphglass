@@ -4,15 +4,15 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Toolbar/Toolbar.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Toolbar/Toolbar.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include <functional>
 #include <iostream>
 
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 namespace {
 std::shared_ptr<BarButtonItem> box(double width) {
@@ -20,7 +20,7 @@ std::shared_ptr<BarButtonItem> box(double width) {
         public:
         double width = 0;
 
-        ipr::Size sizeThatFits(ipr::Size) const override {
+        lightmorph::Size sizeThatFits(lightmorph::Size) const override {
             return {width, 36};
         }
     };
@@ -42,8 +42,8 @@ struct Stage : ComponentScene {
     }
 
     // The glass capsules, from the left.
-    std::vector<ipr::Rect> capsules() const {
-        std::vector<ipr::Rect> result;
+    std::vector<lightmorph::Rect> capsules() const {
+        std::vector<lightmorph::Rect> result;
         for (const auto &view : bar->subviews()) {
             const auto size = view->bounds().size;
             result.push_back({view->center().x - size.width / 2, 0, size.width, size.height});
@@ -81,7 +81,7 @@ void performsActions() {
     stage.bar->setItems({item});
     stage.advance();
     const auto button = stage.capsules()[0];
-    const ipr::Point point{button.origin.x + button.size.width / 2, 722};
+    const lightmorph::Point point{button.origin.x + button.size.width / 2, 722};
     stage.tap(point);
     require(performed == 1, "A tap performs the action");
     item->setEnabled(false);

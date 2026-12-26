@@ -10,11 +10,11 @@
 #include <utility>
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 class View;
 }
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 class MorphAnimationContainerView;
 class ReparentingView;
 
@@ -82,4 +82,4 @@ class LiquidMorphAnimationContext final : public morph::MorphAnimationContext {
     std::vector<std::pair<std::weak_ptr<View>, std::shared_ptr<ReparentingView>>> reparentingViews_;
     std::weak_ptr<View> previousReparentingReferenceView_;
 };
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

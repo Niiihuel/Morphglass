@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewState.h"
 #include "Source/Views/CollectionView/Internal/Geometry.h"
@@ -13,7 +13,7 @@
 #include <map>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 
 using namespace detail::collectionView;
 using namespace detail::collectionView::geometry;
@@ -100,7 +100,7 @@ void CollectionView::transitionToLayout(
         candidates = selected;
     }
     const auto visible = visibleBounds();
-    const ipr::Point center{midX(visible), midY(visible)};
+    const lightmorph::Point center{midX(visible), midY(visible)};
     std::optional<IndexPath> key;
     double nearest = std::numeric_limits<double>::infinity();
     for (const auto &indexPath : candidates) {
@@ -115,7 +115,7 @@ void CollectionView::transitionToLayout(
             nearest = distance;
         }
     }
-    ipr::Point origin = visible.origin;
+    lightmorph::Point origin = visible.origin;
     if (key) {
         if (const auto attributes = newData->layoutAttributesForItemAtIndexPath(*key)) {
             origin = {
@@ -134,8 +134,9 @@ void CollectionView::transitionToLayout(
     origin.x = clampAxis(origin.x, visible.size.width, content.size.width);
     origin.y = clampAxis(origin.y, visible.size.height, content.size.height);
     const auto inset = adjustedContentInset();
-    ipr::Point proposed = candidates.empty() ? ipr::Point{-inset.left_, -inset.top_}
-                                             : ipr::Point{origin.x - inset.left_, origin.y - inset.top_};
+    lightmorph::Point proposed = candidates.empty()
+                                     ? lightmorph::Point{-inset.left_, -inset.top_}
+                                     : lightmorph::Point{origin.x - inset.left_, origin.y - inset.top_};
     // The proposal is expressed in the new layout: clamp against its content size.
     std::swap(collectionViewData_, newData);
     proposed = newLayout->targetContentOffsetForProposedContentOffset(proposed);
@@ -170,7 +171,7 @@ void CollectionView::transitionToLayout(
         }
         return std::shared_ptr<CollectionViewLayoutAttributes>();
     };
-    const ipr::Rect target{proposed.x, proposed.y, visible.size.width, visible.size.height};
+    const lightmorph::Rect target{proposed.x, proposed.y, visible.size.width, visible.size.height};
     for (const auto &attributes : newData->layoutAttributesForElementsInRect(target)) {
         const auto category = attributes->representedElementCategory();
         const auto &kind = attributes->representedElementKind();
@@ -311,7 +312,7 @@ bool CollectionView::beginInteractiveMovementForItemAtIndexPath(const IndexPath 
     return true;
 }
 
-void CollectionView::updateInteractiveMovementTargetPosition(ipr::Point targetPosition) {
+void CollectionView::updateInteractiveMovementTargetPosition(lightmorph::Point targetPosition) {
     // A change of target index path becomes a tentative move of the displayed model; the data source is
     // not told until the movement ends.
     if (!interactiveMovement_) {
@@ -350,7 +351,7 @@ void CollectionView::updateInteractiveMovementTargetPosition(ipr::Point targetPo
 }
 
 void CollectionView::moveInteractively(
-    const IndexPath &target, ipr::Point position, ipr::Point previousPosition
+    const IndexPath &target, lightmorph::Point position, lightmorph::Point previousPosition
 ) {
     auto &movement = *interactiveMovement_;
     const auto previous = movement.currentIndexPath;
@@ -459,4 +460,4 @@ void CollectionView::cancelInteractiveMovement() {
     setNeedsVisibleCellsUpdate(true, true);
 }
 
-} // namespace uiui
+} // namespace morphglass

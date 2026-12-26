@@ -4,12 +4,12 @@
 //
 
 #include "Source/Views/Button/Internal/ContentTransition.h"
-#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
+#include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
 #include "Source/Images/Internal/PixelImageSource.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::button {
+namespace morphglass::detail::button {
 void ContentTransition::begin(const std::shared_ptr<const Image> &from, std::shared_ptr<const Image> to) {
     clear();
     target_ = std::move(to);
@@ -54,4 +54,4 @@ void ContentTransition::clear() {
 double feedbackProgress(double fraction) {
     return ViewAnimation::progress(AnimationCurve::Default, fraction);
 }
-} // namespace uiui::detail::button
+} // namespace morphglass::detail::button

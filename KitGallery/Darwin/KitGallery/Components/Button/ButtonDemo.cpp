@@ -4,11 +4,11 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Button/ButtonDemo.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Resources/ResourceBundle.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Resources/ResourceBundle.h"
 
-std::shared_ptr<uiui::View> makeButtonDemo() {
-    using namespace uiui;
+std::shared_ptr<morphglass::View> makeButtonDemo() {
+    using namespace morphglass;
     auto root = std::make_shared<View>();
     root->setBackgroundColor(Color::systemGroupedBackground());
     auto custom = std::make_shared<Button>();

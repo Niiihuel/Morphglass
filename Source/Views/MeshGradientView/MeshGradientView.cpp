@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/MeshGradientView/MeshGradientView.h"
+#include "Morphglass/Views/MeshGradientView/MeshGradientView.h"
 #include "Source/Images/Internal/PixelImageSource.h"
-#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
+#include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // Colors without edges stay smooth when a small image is enlarged.
 constexpr int side = 96;
@@ -21,10 +21,10 @@ constexpr int divisions = 12;
 struct Vertex {
     double x = 0;
     double y = 0;
-    ipr::Color color;
+    lightmorph::Color color;
 };
 
-ipr::Color mix(const ipr::Color &from, const ipr::Color &to, double fraction) {
+lightmorph::Color mix(const lightmorph::Color &from, const lightmorph::Color &to, double fraction) {
     const auto amount = static_cast<float>(fraction);
     return {
         std::lerp(from.red, to.red, amount),
@@ -44,7 +44,7 @@ std::array<double, 4> weights(double t) {
 struct Canvas {
     std::vector<uint8_t> pixels = std::vector<uint8_t>(side * side * 4);
 
-    void set(int x, int y, const ipr::Color &color) {
+    void set(int x, int y, const lightmorph::Color &color) {
         const auto channel = [&](float value) {
             return static_cast<uint8_t>(std::lround(std::clamp(value * color.alpha, 0.0f, 1.0f) * 255));
         };
@@ -82,7 +82,7 @@ struct Canvas {
 } // namespace
 
 std::shared_ptr<MeshGradientView> MeshGradientView::create(
-    size_t width, size_t height, std::vector<ipr::Point> points, std::vector<Color> colors
+    size_t width, size_t height, std::vector<lightmorph::Point> points, std::vector<Color> colors
 ) {
     if (width < 2 || height < 2 || points.size() != width * height || colors.size() != points.size()) {
         throw std::invalid_argument("A mesh has a point and a color at each of its crossings");
@@ -98,7 +98,7 @@ std::shared_ptr<MeshGradientView> MeshGradientView::create(
 
 MeshGradientView::~MeshGradientView() = default;
 
-void MeshGradientView::setPoints(std::vector<ipr::Point> points, bool animated) {
+void MeshGradientView::setPoints(std::vector<lightmorph::Point> points, bool animated) {
     if (points.size() != points_.size()) {
         throw std::invalid_argument("A mesh keeps its number of points");
     }
@@ -242,9 +242,9 @@ void MeshGradientView::draw() {
         }
     }
     layer()->setContent(
-        std::make_shared<ipr::ImageContent>(
-            std::make_shared<detail::PixelImageSource>(ipr::Size{side, side}, std::move(canvas.pixels))
+        std::make_shared<lightmorph::ImageContent>(
+            std::make_shared<detail::PixelImageSource>(lightmorph::Size{side, side}, std::move(canvas.pixels))
         )
     );
 }
-} // namespace uiui
+} // namespace morphglass

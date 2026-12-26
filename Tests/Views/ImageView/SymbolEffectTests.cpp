@@ -5,15 +5,15 @@
 
 #include "Source/Images/Internal/SymbolImage.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 #include <cmath>
 #include <initializer_list>
 #include <iostream>
 #include <numbers>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 std::shared_ptr<const Image> symbol(const char *name) {
     const auto image = Image::systemNamed(name, ImageSymbolConfiguration::withPointSize(40));
@@ -30,7 +30,7 @@ struct Fixture : ComponentScene {
         advance();
     }
 
-    std::shared_ptr<ipr::Layer> drawing() const {
+    std::shared_ptr<lightmorph::Layer> drawing() const {
         require(!view->layer()->sublayers().empty(), "The effect draws nothing");
         return view->layer()->sublayers().back();
     }

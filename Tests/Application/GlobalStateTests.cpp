@@ -7,8 +7,8 @@
 #include <vector>
 
 namespace {
-using uiui::detail::GlobalState;
-using uiui::detail::Subscription;
+using morphglass::detail::GlobalState;
+using morphglass::detail::Subscription;
 
 void require(bool condition, const std::string &message) {
     if (!condition) {
@@ -130,7 +130,7 @@ int main() {
         subscriptions();
         delivery();
         unsubscribeBeforeNestedChange();
-        std::cout << "UiUi global state tests passed\n";
+        std::cout << "Morphglass global state tests passed\n";
         return 0;
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

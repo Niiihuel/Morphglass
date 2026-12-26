@@ -5,11 +5,11 @@
 
 #pragma once
 
-#include "UiUi/Views/CollectionViewListCell/CellAccessory.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/CollectionViewListCell/CellAccessory.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
 
-namespace uiui::detail::list {
+namespace morphglass::detail::list {
 class AccessoryView final : public View {
     public:
     explicit AccessoryView(CellAccessory accessory) : accessory_(std::move(accessory)) {}
@@ -33,7 +33,7 @@ class AccessoryView final : public View {
     // The chevron of an outline turns down while its item is expanded.
     void setExpanded(bool expanded);
 
-    ipr::Size sizeThatFits(ipr::Size size) const override;
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override;
 
     protected:
     void layoutSubviews() override;
@@ -58,4 +58,4 @@ class AccessoryView final : public View {
     std::shared_ptr<ImageView> image_;
     std::shared_ptr<Label> label_;
 };
-} // namespace uiui::detail::list
+} // namespace morphglass::detail::list

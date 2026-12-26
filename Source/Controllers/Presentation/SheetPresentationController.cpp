@@ -3,28 +3,28 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
 #include "Source/Application/Internal/GlobalState.h"
 #include "Source/Controllers/Presentation/Internal/SheetLayout.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
-#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Colors/Color.h"
-#include "UiUi/Controllers/Transition/AnimatedTransitioning.h"
-#include "UiUi/Controllers/Transition/TransitionContext.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Animation/Spring.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
-#include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Colors/Color.h"
+#include "Morphglass/Controllers/Transition/AnimatedTransitioning.h"
+#include "Morphglass/Controllers/Transition/TransitionContext.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Animation/Spring.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
-namespace uiui {
+namespace morphglass {
 namespace detail::sheet {
 double lerp(double t, double from, double to) {
     return from + (to - from) * t;
@@ -52,13 +52,13 @@ double sheetTransitionProgress(double fraction) {
 
 // Visual appearance values computed from a sheet layout.
 struct SheetAppearance {
-    ipr::Rect frame;
+    lightmorph::Rect frame;
     double scale = 1;
     double translationY = 0;
-    ipr::CornerRadii radii;
+    lightmorph::CornerRadii radii;
     double percentDimmed = 0;
     double grabberAlpha = 0;
-    ipr::Size grabberSize;
+    lightmorph::Size grabberSize;
     bool largeBackground = true;
     // How much of that background covers the glass.
     double background = 1;
@@ -139,7 +139,7 @@ class SheetGrabberView final : public View {
         }
     }
 
-    bool pointInside(ipr::Point point) const override {
+    bool pointInside(lightmorph::Point point) const override {
         const auto size = bounds().size;
         const double dx = std::max(0.0, (44 - size.width) / 2);
         const double dy = std::max(0.0, (44 - size.height) / 2);
@@ -185,7 +185,7 @@ class SheetPresentationState {
     // Sheet glass behind the content below the large detent: the sheet's own glass group, whose element
     // follows the clipping view's rounded shape.
     std::shared_ptr<glass::GlassGroupView> glassGroup;
-    ipr::Size glassSize;
+    lightmorph::Size glassSize;
     Subscription glassTintSubscription;
     std::shared_ptr<SheetGrabberView> grabber;
     // The sheet's own dimming view (clear, receives taps) and its confined dimming view, which dims the
@@ -232,7 +232,7 @@ class SheetPresentationState {
     struct FlexDelegate final : FlexInteractionDelegate {
         bool floats = false;
 
-        bool shouldBeginAtPoint(const FlexInteraction &, ipr::Point) override {
+        bool shouldBeginAtPoint(const FlexInteraction &, lightmorph::Point) override {
             return floats;
         }
     };
@@ -294,8 +294,8 @@ void SheetTransitionAnimator::animateTransition(const std::shared_ptr<Transition
 }
 } // namespace detail::sheet
 
-const std::string SheetPresentationController::largeDetentIdentifier = "uiui.sheet.detent.large";
-const std::string SheetPresentationController::mediumDetentIdentifier = "uiui.sheet.detent.medium";
+const std::string SheetPresentationController::largeDetentIdentifier = "morphglass.sheet.detent.large";
+const std::string SheetPresentationController::mediumDetentIdentifier = "morphglass.sheet.detent.medium";
 
 SheetPresentationController::Detent SheetPresentationController::Detent::large() {
     // The maximum detent value.
@@ -446,7 +446,7 @@ detail::sheet::SheetLayoutInput SheetPresentationController::layoutInput() const
     return input;
 }
 
-ipr::Size SheetPresentationController::preferredSize() const {
+lightmorph::Size SheetPresentationController::preferredSize() const {
     const auto container = containerView();
     const auto presented = presentedViewController();
     if (!container) {
@@ -466,12 +466,12 @@ ipr::Size SheetPresentationController::preferredSize() const {
         const double margin = readable + 32 <= 402 || (safe.left > 0 && safe.right > 0) ? 16 : 20;
         return {readable + 2 * margin, bounds.size.height};
     }
-    const auto preferred = presented ? presented->preferredContentSize() : ipr::Size{};
+    const auto preferred = presented ? presented->preferredContentSize() : lightmorph::Size{};
     if (preferred.width > 0 && preferred.height > 0) {
         return preferred;
     }
     // The screen's size: the display the scene is on, else the container's.
-    ipr::Size screen = bounds.size;
+    lightmorph::Size screen = bounds.size;
     if (const auto window = container->window(); window && window->windowScene()) {
         const auto display = window->windowScene()->displayFrame().size;
         if (display.width > 0 && display.height > 0) {
@@ -504,7 +504,7 @@ void SheetPresentationController::ensureViews() {
     state.clippingView = std::make_shared<View>();
     state.clippingView->layer()->setName("SheetDropShadowClippingView");
     state.clippingView->setClipsToBounds(true);
-    state.clippingView->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    state.clippingView->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     state.glassGroup = std::make_shared<detail::glass::GlassGroupView>();
     state.glassGroup->layer()->setName("SheetGlassGroup");
     state.glassGroup->setUserInteractionEnabled(false);
@@ -545,7 +545,7 @@ void SheetPresentationController::ensureViews() {
     state.panHandler = handler;
     state.pan->addTarget(handler, &detail::sheet::SheetPanHandler::handlePan);
     state.flex->setDelegate(state.flexDelegate);
-    state.dropShadowView->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    state.dropShadowView->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     state.dropShadowView->addInteraction(state.flex);
     dropShadowView->tick = [weak](double timestamp) {
         const auto sheet = weak.lock();
@@ -565,7 +565,7 @@ std::shared_ptr<View> SheetPresentationController::presentedView() const {
     return state_->dropShadowView;
 }
 
-ipr::Rect SheetPresentationController::frameOfPresentedViewInContainerView() const {
+lightmorph::Rect SheetPresentationController::frameOfPresentedViewInContainerView() const {
     if (!containerView()) {
         return {};
     }
@@ -680,7 +680,7 @@ void SheetPresentationController::applyAppearance(const detail::sheet::SheetAppe
         sheet.setBounds({0, 0, frame.size.width, frame.size.height});
         sheet.setCenter({frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2});
         // Floating-chrome inset: scale about the centre, then vertical translation.
-        ipr::Transform3D transform;
+        lightmorph::Transform3D transform;
         transform.m11 = appearance.scale;
         transform.m22 = appearance.scale;
         transform.m42 = appearance.translationY;
@@ -1073,4 +1073,4 @@ void SheetPresentationController::invalidateLayout() {
         container->setNeedsLayout();
     }
 }
-} // namespace uiui
+} // namespace morphglass

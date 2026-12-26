@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewState.h"
 #include "Source/Views/CollectionView/Internal/Geometry.h"
-#include "UiUi/Views/Control/Control.h"
+#include "Morphglass/Views/Control/Control.h"
 #include <algorithm>
 #include <stdexcept>
 #include <string>
 
-namespace uiui {
+namespace morphglass {
 
 using namespace detail::collectionView;
 using namespace detail::collectionView::geometry;
@@ -439,7 +439,7 @@ void CollectionView::scrollToItemAtIndexPath(
     setContentOffset(contentOffsetForScrollingToItem(indexPath, position), animated);
 }
 
-ipr::Point CollectionView::contentOffsetForScrollingToItem(
+lightmorph::Point CollectionView::contentOffsetForScrollingToItem(
     const IndexPath &indexPath, CollectionViewScrollPosition position
 ) {
     const unsigned value = static_cast<unsigned>(position);
@@ -476,13 +476,13 @@ ipr::Point CollectionView::contentOffsetForScrollingToItem(
     const double insetLeft = std::max(0.0, inset.left_);
     const double insetBottom = std::max(0.0, inset.bottom_);
     const double insetRight = std::max(0.0, inset.right_);
-    const ipr::Rect visible{
+    const lightmorph::Rect visible{
         current.origin.x + insetLeft,
         current.origin.y + insetTop,
         current.size.width - insetLeft - insetRight,
         current.size.height - insetTop - insetBottom,
     };
-    ipr::Point proposed = visible.origin;
+    lightmorph::Point proposed = visible.origin;
     using Position = CollectionViewScrollPosition;
     const bool vertical = (value & 7) != 0;
     const bool horizontal = ((value >> 3) & 7) != 0;
@@ -530,7 +530,7 @@ ipr::Point CollectionView::contentOffsetForScrollingToItem(
             }
         }
     }
-    ipr::Point offset{proposed.x - insetLeft, proposed.y - insetTop};
+    lightmorph::Point offset{proposed.x - insetLeft, proposed.y - insetTop};
     // Clamp the proposed scroll offset within the scrollable content range.
     const auto content = collectionViewData_->collectionViewContentRect().size;
     if (std::abs(content.width * content.height) >= std::numeric_limits<double>::epsilon()) {
@@ -543,4 +543,4 @@ ipr::Point CollectionView::contentOffsetForScrollingToItem(
     return offset;
 }
 
-} // namespace uiui
+} // namespace morphglass

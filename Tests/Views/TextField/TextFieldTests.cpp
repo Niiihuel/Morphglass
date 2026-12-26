@@ -5,18 +5,18 @@
 
 // A text field driven as a host drives it: touches, keys, typed text and compositions go through the scene.
 
-#include "UiUi/Application/Pasteboard.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/TextField/TextField.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Application/Pasteboard.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/TextField/TextField.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include <iostream>
 #include <string>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 #if defined(__APPLE__)
@@ -75,7 +75,8 @@ struct Stage {
         window->layoutIfNeeded();
     }
 
-    void touch(PointerPhase phase, ipr::Point point, KeyModifierFlags modifiers = KeyModifierFlags::None) {
+    void
+    touch(PointerPhase phase, lightmorph::Point point, KeyModifierFlags modifiers = KeyModifierFlags::None) {
         static uint64_t identifier = 0;
         TouchContact contact;
         contact.identifier = phase == PointerPhase::Began ? ++identifier : identifier;
@@ -92,7 +93,7 @@ struct Stage {
         window->layoutIfNeeded();
     }
 
-    void click(ipr::Point point, KeyModifierFlags modifiers = KeyModifierFlags::None) {
+    void click(lightmorph::Point point, KeyModifierFlags modifiers = KeyModifierFlags::None) {
         touch(PointerPhase::Began, point, modifiers);
         touch(PointerPhase::Ended, point, modifiers);
     }
@@ -118,7 +119,7 @@ struct Stage {
     }
 
     // The window's point at the caret of an offset.
-    ipr::Point pointAt(size_t offset) {
+    lightmorph::Point pointAt(size_t offset) {
         const auto selection = field->selectedTextRange();
         field->setSelectedTextRange({offset, 0});
         window->layoutIfNeeded();

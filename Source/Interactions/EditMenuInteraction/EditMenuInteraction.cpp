@@ -3,22 +3,22 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Interactions/EditMenuInteraction/EditMenuInteraction.h"
+#include "Morphglass/Interactions/EditMenuInteraction/EditMenuInteraction.h"
 #include "Source/Animation/ViewAnimation/InProcessAnimationHost.h"
 #include "Source/Interactions/PassthroughScrollInteraction/PassthroughScrollGestureRecognizer.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Source/Menus/ContextMenu/Internal/SelectionView.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
-#include "UiUi/VisualEffects/GlassEffect.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/VisualEffects/GlassEffect.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double barHeight = 44;
 constexpr double itemHeight = 36;
@@ -204,7 +204,7 @@ bool EditMenuInteraction::showBar() {
     bar_->setBounds({0, 0, width, barHeight});
     const bool reversed =
         owner->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-    const auto place = [&](const std::shared_ptr<View> &view, double x, ipr::Size size) {
+    const auto place = [&](const std::shared_ptr<View> &view, double x, lightmorph::Size size) {
         view->setFrame(
             {reversed ? width - x - size.width : x, (barHeight - size.height) / 2, size.width, size.height}
         );
@@ -266,7 +266,7 @@ bool EditMenuInteraction::showBar() {
     const auto press = std::make_shared<LongPressGestureRecognizer>(0);
     const auto scroll = std::make_shared<detail::PassthroughScrollGestureRecognizer>();
     scroll->setShouldReceive([](const PointerEvent &) { return false; });
-    scroll->setShouldReceiveScroll([this](ipr::Point location) {
+    scroll->setShouldReceiveScroll([this](lightmorph::Point location) {
         const auto point = bar_ ? bar_->convertPointFromSuperview(location) : std::nullopt;
         return point && expanded_.expired() && !bar_->pointInside(*point);
     });
@@ -344,7 +344,7 @@ void EditMenuInteraction::perform(const std::shared_ptr<MenuElement> &element) {
     action->performWithSender(view());
 }
 
-ipr::Rect EditMenuInteraction::anchor() const {
+lightmorph::Rect EditMenuInteraction::anchor() const {
     const auto owner = view();
     const auto delegate = delegate_.lock();
     const auto target =
@@ -352,22 +352,22 @@ ipr::Rect EditMenuInteraction::anchor() const {
             ? delegate->targetRectForConfiguration(const_cast<EditMenuInteraction &>(*this), configuration_)
             : std::nullopt;
     auto anchor =
-        target.value_or(ipr::Rect{configuration_.sourcePoint.x, configuration_.sourcePoint.y, 0, 0});
+        target.value_or(lightmorph::Rect{configuration_.sourcePoint.x, configuration_.sourcePoint.y, 0, 0});
     anchor.origin = owner->convertPointToView(anchor.origin, owner->window()).value_or(anchor.origin);
     return anchor;
 }
 
 // It opens from what it points at.
-ipr::Transform3D EditMenuInteraction::closedTransform(const View &bar) const {
+lightmorph::Transform3D EditMenuInteraction::closedTransform(const View &bar) const {
     const double side = anchor_.origin.y < bar.center().y ? -barHeight / 2 : barHeight / 2;
     const double across = anchor_.origin.x + anchor_.size.width / 2 - bar.center().x;
-    auto transform = ipr::Transform3D::scale(closedScale, closedScale);
+    auto transform = lightmorph::Transform3D::scale(closedScale, closedScale);
     transform.m41 = across * (1 - closedScale);
     transform.m42 = side * (1 - closedScale);
     return transform;
 }
 
-ipr::Rect EditMenuInteraction::frame() {
+lightmorph::Rect EditMenuInteraction::frame() {
     const auto window = view()->window();
     anchor_ = anchor();
     const auto bounds = window->bounds();
@@ -388,4 +388,4 @@ ipr::Rect EditMenuInteraction::frame() {
         size.height
     };
 }
-} // namespace uiui
+} // namespace morphglass

@@ -5,7 +5,7 @@
 
     import_phosphor.py <checkout of https://github.com/phosphor-icons/core> [--output Resources/Symbols]
 
-Symbols keep the names UiUi asks for (Image::systemNamed), and take the sizes, the strokes and the room around
+Symbols keep the names Morphglass asks for (Image::systemNamed), and take the sizes, the strokes and the room around
 them that the platform's have, measured on it. Phosphor's strokes are 12, 16 and 24 units for a circle of 208;
 the weights lie between those outlines, so that a symbol drawn larger or smaller keeps its stroke.
 """

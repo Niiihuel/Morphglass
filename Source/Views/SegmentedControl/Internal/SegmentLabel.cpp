@@ -5,8 +5,8 @@
 
 #include "Source/Views/SegmentedControl/Internal/SegmentLabel.h"
 
-namespace uiui::detail::segmentedControl {
+namespace morphglass::detail::segmentedControl {
 bool SegmentLabel::shouldAnimateProperty(AnimatableProperty property) const {
     return property == AnimatableProperty::Contents || Label::shouldAnimateProperty(property);
 }
-} // namespace uiui::detail::segmentedControl
+} // namespace morphglass::detail::segmentedControl

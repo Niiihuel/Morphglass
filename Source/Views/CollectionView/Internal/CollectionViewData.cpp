@@ -5,13 +5,13 @@
 
 #include "Source/Views/CollectionView/Internal/CollectionViewData.h"
 #include "Source/Views/CollectionView/Internal/Geometry.h"
-#include "UiUi/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <string>
 
-namespace uiui::detail::collectionView {
+namespace morphglass::detail::collectionView {
 namespace {
 
 using namespace geometry;
@@ -157,12 +157,12 @@ void CollectionViewData::validateContentSize() {
     contentSizeIsValid_ = true;
 }
 
-ipr::Rect CollectionViewData::collectionViewContentRect() {
+lightmorph::Rect CollectionViewData::collectionViewContentRect() {
     prepareToLoadData();
     return {0, 0, contentSize_.width, contentSize_.height};
 }
 
-void CollectionViewData::validateLayoutInRect(ipr::Rect rect) {
+void CollectionViewData::validateLayoutInRect(lightmorph::Rect rect) {
     // A targeted invalidation runs prepareLayout again.
     if (layoutLocked_) {
         return;
@@ -211,7 +211,7 @@ void CollectionViewData::validateLayoutInRect(ipr::Rect rect) {
     }
 }
 
-void CollectionViewData::validateAttributesMapInRect(ipr::Rect query) {
+void CollectionViewData::validateAttributesMapInRect(lightmorph::Rect query) {
     if (!isFinite(query)) {
         return;
     }
@@ -219,7 +219,7 @@ void CollectionViewData::validateAttributesMapInRect(ipr::Rect query) {
         return;
     }
     const auto page = collectionViewPointer_->visibleBounds().size;
-    ipr::Rect fault = query;
+    lightmorph::Rect fault = query;
     if (page.width > 0 && page.height > 0 && std::isfinite(page.width) && std::isfinite(page.height)) {
         validateContentSize();
         fault.origin.x = page.width * std::floor(query.origin.x / page.width);
@@ -230,7 +230,7 @@ void CollectionViewData::validateAttributesMapInRect(ipr::Rect query) {
     if (isEmpty(fault) && (!validLayoutRect_ || isEmpty(*validLayoutRect_))) {
         return;
     }
-    ipr::Rect newValid = fault;
+    lightmorph::Rect newValid = fault;
     if (validLayoutRect_) {
         const auto merged = unionRect(*validLayoutRect_, fault);
         const bool growsAlongOneAxis = merged.size.width == validLayoutRect_->size.width ||
@@ -308,7 +308,7 @@ void CollectionViewData::setLayoutAttributes(
     globalItemMap_[globalIndex] = attributes;
 }
 
-std::vector<size_t> CollectionViewData::indexesOfItemsInRect(ipr::Rect rect) const {
+std::vector<size_t> CollectionViewData::indexesOfItemsInRect(lightmorph::Rect rect) const {
     std::vector<size_t> indexes;
     for (const auto &[frame, globalIndex] : cellFrames_) {
         if (intersects(frame, rect)) {
@@ -321,7 +321,7 @@ std::vector<size_t> CollectionViewData::indexesOfItemsInRect(ipr::Rect rect) con
 }
 
 std::vector<std::shared_ptr<CollectionViewLayoutAttributes>>
-CollectionViewData::layoutAttributesForElementsInRect(ipr::Rect rect, bool cellsOnly) {
+CollectionViewData::layoutAttributesForElementsInRect(lightmorph::Rect rect, bool cellsOnly) {
     std::vector<std::shared_ptr<CollectionViewLayoutAttributes>> result;
     if (!isFinite(rect)) {
         return result;
@@ -543,4 +543,4 @@ void CollectionViewData::invalidateDecorationIndexPaths(
     }
 }
 
-} // namespace uiui::detail::collectionView
+} // namespace morphglass::detail::collectionView

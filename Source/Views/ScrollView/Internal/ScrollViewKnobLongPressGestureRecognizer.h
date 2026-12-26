@@ -5,10 +5,10 @@
 
 #pragma once
 
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Views/View/Axis.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Views/View/Axis.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 // Long-press recognizer on or near a visible scroll indicator that initiates indicator scrubbing.
 // scrubbing. It receives only finger and pencil contacts that land within 20 points of an indicator that
@@ -33,4 +33,4 @@ class ScrollViewKnobLongPressGestureRecognizer final : public LongPressGestureRe
     mutable Axis axis_ = Axis::Neither;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -20,7 +20,7 @@ typedef NSBezierPath PlatformPath;
 // The Core Graphics canvas: a top-down bitmap context with the platform's color and path classes,
 // as the tab bar scene drew its contents before the canvas was shared with the browser build.
 namespace {
-class BitmapSource : public ipr::ImageSource {
+class BitmapSource : public lightmorph::ImageSource {
     public:
     explicit BitmapSource(CGImageRef image) : image_(CGImageRetain(image)) {}
 
@@ -28,12 +28,12 @@ class BitmapSource : public ipr::ImageSource {
         CGImageRelease(image_);
     }
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {double(CGImageGetWidth(image_)), double(CGImageGetHeight(image_))};
     }
 
     bool rasterize(
-        size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+        size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
     ) const override {
         pixels.assign(width * height * 4, 0);
         auto colorSpace = CGColorSpaceCreateDeviceRGB();
@@ -59,7 +59,7 @@ class BitmapSource : public ipr::ImageSource {
     CGImageRef image_;
 };
 
-CGRect rect(ipr::Rect value) {
+CGRect rect(lightmorph::Rect value) {
     return CGRectMake(value.origin.x, value.origin.y, value.size.width, value.size.height);
 }
 
@@ -67,18 +67,18 @@ class CoreGraphicsCanvas final : public GalleryCanvas {
     public:
     explicit CoreGraphicsCanvas(CGContextRef context) : context_(context) {}
 
-    void fillRect(ipr::Rect value, GalleryColor color) override {
+    void fillRect(lightmorph::Rect value, GalleryColor color) override {
         [[PlatformColor colorWithRed:color.red green:color.green blue:color.blue alpha:color.alpha] setFill];
         [[PlatformPath bezierPathWithRect:rect(value)] fill];
     }
 
-    void fillEllipse(ipr::Rect value, GalleryColor color) override {
+    void fillEllipse(lightmorph::Rect value, GalleryColor color) override {
         [[PlatformColor colorWithRed:color.red green:color.green blue:color.blue alpha:color.alpha] setFill];
         [[PlatformPath bezierPathWithOvalInRect:rect(value)] fill];
     }
 
     // Draws the image into the top-down context at `frame`, in points.
-    void drawImage(const std::shared_ptr<const uiui::Image> &image, ipr::Rect value) override {
+    void drawImage(const std::shared_ptr<const morphglass::Image> &image, lightmorph::Rect value) override {
         const CGRect frame = rect(value);
         std::vector<uint8_t> pixels;
         const auto size = image->pixelSize();
@@ -114,8 +114,8 @@ class CoreGraphicsCanvas final : public GalleryCanvas {
 };
 } // namespace
 
-std::shared_ptr<ipr::ImageContent>
-makeGalleryImageContent(ipr::Size size, const std::function<void(GalleryCanvas &)> &draw) {
+std::shared_ptr<lightmorph::ImageContent>
+makeGalleryImageContent(lightmorph::Size size, const std::function<void(GalleryCanvas &)> &draw) {
     const double scale = 3;
     auto colorSpace = CGColorSpaceCreateDeviceRGB();
     auto context = CGBitmapContextCreate(
@@ -142,7 +142,7 @@ makeGalleryImageContent(ipr::Size size, const std::function<void(GalleryCanvas &
     [NSGraphicsContext restoreGraphicsState];
 #endif
     auto image = CGBitmapContextCreateImage(context);
-    auto result = std::make_shared<ipr::ImageContent>(std::make_shared<BitmapSource>(image));
+    auto result = std::make_shared<lightmorph::ImageContent>(std::make_shared<BitmapSource>(image));
     result->setScale(scale);
     CGImageRelease(image);
     CGContextRelease(context);

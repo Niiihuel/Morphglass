@@ -5,17 +5,17 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/GlassTransitions/GlassTransitionsDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Animation/MatchedGeometry.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
-#include "UiUi/Views/Switch/Switch.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
-#include "UiUi/VisualEffects/GlassContainerEffect.h"
-#include "UiUi/VisualEffects/GlassEffect.h"
+#include "Morphglass/Animation/MatchedGeometry.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/Switch/Switch.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/VisualEffects/GlassContainerEffect.h"
+#include "Morphglass/VisualEffects/GlassEffect.h"
 #include <array>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 constexpr double toolSize = 60;
@@ -23,7 +23,7 @@ constexpr double toolSpacing = 14;
 
 std::shared_ptr<ImageView> symbol(const char *name) {
     auto image = std::make_shared<ImageView>(Image::systemNamed(name));
-    image->setContentGravity(ipr::ContentGravity::ResizeAspect);
+    image->setContentGravity(lightmorph::ContentGravity::ResizeAspect);
     image->setTintColor(Color::label());
     image->setUserInteractionEnabled(false);
     return image;
@@ -169,7 +169,7 @@ class Panel final : public Stage {
     private:
     std::vector<std::shared_ptr<View>> forms_;
     std::shared_ptr<MatchedGeometry> geometry_;
-    ipr::Size laidOut_;
+    lightmorph::Size laidOut_;
 };
 
 // Two and two.

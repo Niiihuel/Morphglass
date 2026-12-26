@@ -7,21 +7,21 @@
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Traits/Internal/FallbackEnvironment.h"
 #include "Source/Views/ScrollView/Internal/ScrollViewDelayedTouchesBeganGestureRecognizer.h"
-#include "UiUi/Animation/Spring.h"
-#include "UiUi/Resources/ResourceBundle.h"
-#include "UiUi/Views/Switch/Switch.h"
+#include "Morphglass/Animation/Spring.h"
+#include "Morphglass/Resources/ResourceBundle.h"
+#include "Morphglass/Views/Switch/Switch.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
-constexpr ipr::Size preferredContentSize{63, 28};
+constexpr lightmorph::Size preferredContentSize{63, 28};
 constexpr double longPressMinimumDuration = 0.01;
 constexpr double knobMinimumPosition = 20.5;
 constexpr double knobMaximumPosition = 42.5;
 constexpr double knobCenterY = 14;
-constexpr ipr::Size knobRestingSize{37, 24};
-constexpr ipr::Size knobPressedSize{58, 115.0 / 3};
+constexpr lightmorph::Size knobRestingSize{37, 24};
+constexpr lightmorph::Size knobPressedSize{58, 115.0 / 3};
 constexpr double wellImageHeight = 31;
 constexpr double wellCornerRadius = 14;
 // The gradient's vertical center.
@@ -124,7 +124,7 @@ void SwitchModernVisualElement::invalidateWell() {
     switchWellContainerView_->layer()->setName("SwitchWellContainer");
     switchWellContainerView_->setFrame(bounds());
     switchWellContainerView_->layer()->setCornerRadius(wellCornerRadius);
-    switchWellContainerView_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    switchWellContainerView_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     switchWellContainerView_->setClipsToBounds(false);
     switchWellContainerView_->addSubview(switchWellImageView_);
     switchWellView_ = std::make_shared<View>();
@@ -133,7 +133,7 @@ void SwitchModernVisualElement::invalidateWell() {
     switchWellView_->setFrame(bounds());
     switchWellView_->setBackgroundColor(effectiveTintColor());
     switchWellView_->layer()->setCornerRadius(wellCornerRadius);
-    switchWellView_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    switchWellView_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     orderSubviews();
     transitionWellViewToPressed(false, on_, false);
     transitionKnobToPressed(pressed_, on_, false);
@@ -248,11 +248,11 @@ bool SwitchModernVisualElement::shouldRequireFailureOf(
 }
 
 void SwitchModernVisualElement::handleLongPress() {
-    const auto location = longPress_->locationInView(shared_from_this()).value_or(ipr::Point{});
+    const auto location = longPress_->locationInView(shared_from_this()).value_or(lightmorph::Point{});
     handleLongPressWithGestureLocationInBounds(location, longPress_->state());
 }
 
-void SwitchModernVisualElement::handleLongPressWithGestureLocationInBounds(ipr::Point, GestureState state) {
+void SwitchModernVisualElement::handleLongPressWithGestureLocationInBounds(lightmorph::Point, GestureState state) {
     auto &session = *gestureTrackingSession_;
     // The press remains active even when the touch leaves the control.
     const bool wasOn = on();
@@ -313,15 +313,15 @@ void SwitchModernVisualElement::handleLongPressWithGestureLocationInBounds(ipr::
 
 void SwitchModernVisualElement::handlePan() {
     const auto self = shared_from_this();
-    const double translation = pan_->translationInView(self).value_or(ipr::Point{}).x - zeroOffset_;
-    const auto location = pan_->locationInView(self).value_or(ipr::Point{});
+    const double translation = pan_->translationInView(self).value_or(lightmorph::Point{}).x - zeroOffset_;
+    const auto location = pan_->locationInView(self).value_or(lightmorph::Point{});
     handlePanWithGestureLocationInBounds(location, translation, pan_->state(), [this] {
-        zeroOffset_ = pan_->translationInView(shared_from_this()).value_or(ipr::Point{}).x;
+        zeroOffset_ = pan_->translationInView(shared_from_this()).value_or(lightmorph::Point{}).x;
     });
 }
 
 void SwitchModernVisualElement::handlePanWithGestureLocationInBounds(
-    ipr::Point,
+    lightmorph::Point,
     double horizontalTranslation,
     GestureState state,
     const std::function<void()> &resetPanTranslation
@@ -365,7 +365,7 @@ void SwitchModernVisualElement::transitionKnobToPressed(bool pressed, bool on, b
         pressed ? knobPositionAdjusted(
                       true,
                       startedOn_,
-                      pan_ ? pan_->translationInView(shared_from_this()).value_or(ipr::Point{}).x : 0,
+                      pan_ ? pan_->translationInView(shared_from_this()).value_or(lightmorph::Point{}).x : 0,
                       true
                   )
                 : knobPositionOn(on, false);
@@ -375,7 +375,7 @@ void SwitchModernVisualElement::transitionKnobToPressed(bool pressed, bool on, b
     } else {
         knobPosition_.snap(target);
     }
-    // The lens's completion returns the well to static mode when its lift animation finishes; UiUi's lens
+    // The lens's completion returns the well to static mode when its lift animation finishes; Morphglass's lens
     // reports no completion, so the well's own animation does.
     knobView_->setLifted(pressed, animated);
     if (!animated) {
@@ -406,7 +406,7 @@ void SwitchModernVisualElement::transitionWellViewToPressed(bool, bool on, bool 
     updateAppearance();
 }
 
-ipr::Point SwitchModernVisualElement::wellImagePresentedPosition() const {
+lightmorph::Point SwitchModernVisualElement::wellImagePresentedPosition() const {
     if (wellPositionAnimation_) {
         return {wellPositionAnimation_->position.value(), wellImagePosition_.y};
     }
@@ -434,7 +434,7 @@ SwitchModernVisualElement::knobPositionAdjusted(bool adjusted, bool on, double o
     return roundToScale(position - width / 2, traitCollection().displayScale) + width / 2;
 }
 
-ipr::Point SwitchModernVisualElement::wellPositionOn(bool on) const {
+lightmorph::Point SwitchModernVisualElement::wellPositionOn(bool on) const {
     // The gradient's on end fills the well when its left edge meets the element's left edge; in a
     // reversed element the flipped gradient does so when its right edge meets the element's right edge.
     const auto size = switchWellImageView_->bounds().size;
@@ -514,4 +514,4 @@ bool SwitchModernVisualElement::advanceAnimations(double timestamp) {
     return pending;
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

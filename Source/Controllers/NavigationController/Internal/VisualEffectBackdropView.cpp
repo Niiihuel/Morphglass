@@ -6,9 +6,9 @@
 #include "Source/Controllers/NavigationController/Internal/VisualEffectBackdropView.h"
 #include "Scene/BackdropLayer.h"
 
-namespace uiui {
+namespace morphglass {
 VisualEffectBackdropView::VisualEffectBackdropView()
-    : backdropLayer_(std::make_shared<ipr::BackdropLayer>()) {
+    : backdropLayer_(std::make_shared<lightmorph::BackdropLayer>()) {
     layer()->setName("VisualEffectBackdropView");
     backdropLayer_->setName("VisualEffectBackdropLayer");
     layer()->addSublayer(backdropLayer_);
@@ -40,4 +40,4 @@ void VisualEffectBackdropView::layoutSubviews() {
     backdropLayer_->setBounds({0, 0, size.width, size.height});
     backdropLayer_->setPosition({size.width / 2, size.height / 2});
 }
-} // namespace uiui
+} // namespace morphglass

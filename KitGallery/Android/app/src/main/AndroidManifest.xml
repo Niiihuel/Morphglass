@@ -7,7 +7,7 @@
         android:required="true" />
 
     <application
-        android:label="UIKit Gallery"
+        android:label="Morphglass Gallery"
         android:hardwareAccelerated="true"
         android:enableOnBackInvokedCallback="false"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">

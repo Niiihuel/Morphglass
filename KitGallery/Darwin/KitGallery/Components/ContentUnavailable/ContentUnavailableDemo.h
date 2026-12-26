@@ -8,4 +8,4 @@
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
 
 // Switches between an empty screen, a loading one and a search with no results.
-std::shared_ptr<uiui::ViewController> makeContentUnavailableDemoController();
+std::shared_ptr<morphglass::ViewController> makeContentUnavailableDemoController();

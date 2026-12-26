@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 void PathDrawing::remove() {
     if (const auto shown = layer()) {
         shown->removeFromSuperlayer();
@@ -19,25 +19,25 @@ void PathDrawing::remove() {
     gradient_.reset();
 }
 
-std::shared_ptr<ipr::Layer> PathDrawing::layer() const {
-    return clip_ ? clip_ : std::static_pointer_cast<ipr::Layer>(outline_);
+std::shared_ptr<lightmorph::Layer> PathDrawing::layer() const {
+    return clip_ ? clip_ : std::static_pointer_cast<lightmorph::Layer>(outline_);
 }
 
 void PathDrawing::draw(
-    ipr::Layer &parent,
+    lightmorph::Layer &parent,
     size_t index,
-    ipr::Path path,
-    ipr::Rect rect,
+    lightmorph::Path path,
+    lightmorph::Rect rect,
     const Paint &paint,
     const StrokeStyle *stroke,
-    ipr::path::FillRule rule
+    lightmorph::path::FillRule rule
 ) {
     if (!outline_ || paint.gradient.has_value() != static_cast<bool>(gradient_)) {
         remove();
-        outline_ = std::make_shared<ipr::ShapeLayer>();
+        outline_ = std::make_shared<lightmorph::ShapeLayer>();
         if (paint.gradient) {
-            clip_ = std::make_shared<ipr::Layer>();
-            gradient_ = std::make_shared<ipr::GradientLayer>();
+            clip_ = std::make_shared<lightmorph::Layer>();
+            gradient_ = std::make_shared<lightmorph::GradientLayer>();
             clip_->addSublayer(gradient_);
             clip_->setMask(outline_);
         }
@@ -48,7 +48,7 @@ void PathDrawing::draw(
     }
     // A layer draws nothing outside its bounds: they hold the line and its corners too.
     const double reach = stroke ? stroke->lineWidth * std::max(1.0, stroke->miterLimit / 2) + 1 : 1;
-    ipr::Rect covered = rect;
+    lightmorph::Rect covered = rect;
     if (const auto box = path.boundingBox()) {
         const double left = std::min(rect.origin.x, box->origin.x);
         const double top = std::min(rect.origin.y, box->origin.y);
@@ -65,13 +65,13 @@ void PathDrawing::draw(
         covered.size.width + 2 * reach,
         covered.size.height + 2 * reach
     };
-    const auto place = [&](ipr::Layer &layer) {
+    const auto place = [&](lightmorph::Layer &layer) {
         layer.setBounds(covered);
         layer.setPosition(
             {covered.origin.x + covered.size.width / 2, covered.origin.y + covered.size.height / 2}
         );
     };
-    ipr::Color color(0, 0, 0, 1);
+    lightmorph::Color color(0, 0, 0, 1);
     if (paint.gradient) {
         place(*clip_);
         drawGradient(*gradient_, *paint.gradient, paint.data, rect, covered);
@@ -88,7 +88,7 @@ void PathDrawing::draw(
     outline_->setStrokeColor(color);
     outline_->setStroke(
         stroke ? std::optional(
-                     ipr::path::StrokeStyle{
+                     lightmorph::path::StrokeStyle{
                          stroke->lineWidth, stroke->lineJoin, stroke->lineCap, stroke->miterLimit
                      }
                  )
@@ -96,4 +96,4 @@ void PathDrawing::draw(
     );
     outline_->setPath(path.data());
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

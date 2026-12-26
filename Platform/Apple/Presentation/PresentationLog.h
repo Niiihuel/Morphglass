@@ -16,37 +16,37 @@
 #include <dispatch/dispatch.h>
 #include <memory>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 /// Correlated update, submission, and presentation records printed to stderr when
-/// `UIUI_PRESENT_LOG` is set.
+/// `MORPHGLASS_PRESENT_LOG` is set.
 ///
-/// - `UIUI_INTERVAL phase=open|close time=<s>`: the host's display link resumed or paused, so the
+/// - `MORPHGLASS_INTERVAL phase=open|close time=<s>`: the host's display link resumed or paused, so the
 ///   interval between an open and its close is the time in which a frame could be due.
-/// - `UIUI_UPDATE update=<id> kind=tick|input time=<s> timestamp=<s> target=<s> refresh=<s>
+/// - `MORPHGLASS_UPDATE update=<id> kind=tick|input time=<s> timestamp=<s> target=<s> refresh=<s>
 ///   required=<0|1> input=<s|-> preference=spring60|maximum|pointer rate=<Hz>`: one display-link
 ///   tick or one input event handled outside a tick. `required` is whether a redraw or an update
 ///   was pending before it ran; `input` is the earliest event time consumed by this update.
-/// - `UIUI_SUBMIT update=<id> submission=<id> time=<s>`: a frame scheduled for presentation after
+/// - `MORPHGLASS_SUBMIT update=<id> submission=<id> time=<s>`: a frame scheduled for presentation after
 ///   the given update. Submission identifiers are the host's own and increase monotonically.
-/// - `UIUI_SKIP update=<id> reason=noRedraw|inFlight|noDrawable`: the host rendered nothing after
+/// - `MORPHGLASS_SKIP update=<id> reason=noRedraw|inFlight|noDrawable`: the host rendered nothing after
 ///   the given update. `noRedraw` means the update left nothing to draw, so its refresh needs no
 ///   new frame; the other reasons are frames that were due and could not be submitted.
-/// - `UIUI_PRESENT submission=<id> presented=<s>|invalid`: the drawable's raw `presentedTime`; zero
+/// - `MORPHGLASS_PRESENT submission=<id> presented=<s>|invalid`: the drawable's raw `presentedTime`; zero
 ///   means the drawable was never shown and is reported as invalid, never replaced by another clock.
-/// - `UIUI_SURFACE submission=<id> surface=<IOSurface ID>`: the IOSurface ID of the `CAMetalLayer`
+/// - `MORPHGLASS_SURFACE submission=<id> surface=<IOSurface ID>`: the IOSurface ID of the `CAMetalLayer`
 ///   drawable that the submission draws into.
-/// - `UIUI_PACING submission=<id> minimumDuration=<s>`: the submission's drawable was presented
-///   with `presentDrawable:afterMinimumDuration:`, a measurement switch (`UIUI_PRESENT_MIN_DURATION=1`,
+/// - `MORPHGLASS_PACING submission=<id> minimumDuration=<s>`: the submission's drawable was presented
+///   with `presentDrawable:afterMinimumDuration:`, a measurement switch (`MORPHGLASS_PRESENT_MIN_DURATION=1`,
 ///   one refresh of the preferred rate); absent when it was presented with `presentDrawable:`.
-/// - `UIUI_GPU submission=<id> start=<s> end=<s>`: the command buffer's GPU start and end times of
+/// - `MORPHGLASS_GPU submission=<id> start=<s> end=<s>`: the command buffer's GPU start and end times of
 ///   the submission (host time, the clock of every other record); omitted when the GPU reported
 ///   none or the buffer failed.
-/// - `UIUI_DRAWABLE requested=<s> ready=<s>`: a drawable requested ahead of a frame and the time it
+/// - `MORPHGLASS_DRAWABLE requested=<s> ready=<s>`: a drawable requested ahead of a frame and the time it
 ///   arrived on the main thread (synchronous host only).
-/// - `UIUI_TOUCH event=<s> delivered=<s>`: a touch's own timestamp and the time UIKit delivered it
+/// - `MORPHGLASS_TOUCH event=<s> delivered=<s>`: a touch's own timestamp and the time UIKit delivered it
 ///   to the host.
 ///
-/// Under `UIUI_RENDER_THREAD=1` an update posts a commit (`noteCommit`) and the render thread
+/// Under `MORPHGLASS_RENDER_THREAD=1` an update posts a commit (`noteCommit`) and the render thread
 /// submits the frame that draws it (`submitCommit`), so a submission names the update of the
 /// newest commit it drew and its line can follow later updates. The host records only `noRedraw`
 /// skips there: a frame that was due and not produced has no submission.
@@ -60,7 +60,7 @@ class PresentationLog final {
     enum class RefreshPreference { spring60, maximum, pointer };
 
     static bool isEnabled() {
-        return getenv("UIUI_PRESENT_LOG") != nullptr;
+        return getenv("MORPHGLASS_PRESENT_LOG") != nullptr;
     }
 
     void noteInput(double eventTime) {
@@ -82,7 +82,8 @@ class PresentationLog final {
         }
         fprintf(
             stderr,
-            "UIUI_UPDATE update=%llu kind=%s time=%.6f timestamp=%.6f target=%.6f refresh=%.6f required=%d "
+            "MORPHGLASS_UPDATE update=%llu kind=%s time=%.6f timestamp=%.6f target=%.6f refresh=%.6f "
+            "required=%d "
             "input=%s preference=%s rate=%.1f\n",
             (unsigned long long)update_,
             kind == UpdateKind::tick ? "tick" : "input",
@@ -103,7 +104,7 @@ class PresentationLog final {
             return;
         }
         open_ = true;
-        fprintf(stderr, "UIUI_INTERVAL phase=open time=%.6f\n", CACurrentMediaTime());
+        fprintf(stderr, "MORPHGLASS_INTERVAL phase=open time=%.6f\n", CACurrentMediaTime());
     }
 
     void closeInterval() {
@@ -111,14 +112,14 @@ class PresentationLog final {
             return;
         }
         open_ = false;
-        fprintf(stderr, "UIUI_INTERVAL phase=close time=%.6f\n", CACurrentMediaTime());
+        fprintf(stderr, "MORPHGLASS_INTERVAL phase=close time=%.6f\n", CACurrentMediaTime());
     }
 
     uint64_t submit() {
         const uint64_t submission = reserveSubmission();
         fprintf(
             stderr,
-            "UIUI_SUBMIT update=%llu submission=%llu time=%.6f\n",
+            "MORPHGLASS_SUBMIT update=%llu submission=%llu time=%.6f\n",
             (unsigned long long)update_,
             (unsigned long long)submission,
             CACurrentMediaTime()
@@ -159,7 +160,7 @@ class PresentationLog final {
           log->lastSubmittedUpdate_ = update;
           fprintf(
               stderr,
-              "UIUI_SUBMIT update=%llu submission=%llu time=%.6f\n",
+              "MORPHGLASS_SUBMIT update=%llu submission=%llu time=%.6f\n",
               (unsigned long long)update,
               (unsigned long long)submission,
               time
@@ -173,16 +174,16 @@ class PresentationLog final {
         const char *name = reason == SkipReason::noRedraw   ? "noRedraw"
                            : reason == SkipReason::inFlight ? "inFlight"
                                                             : "noDrawable";
-        fprintf(stderr, "UIUI_SKIP update=%llu reason=%s\n", (unsigned long long)update_, name);
+        fprintf(stderr, "MORPHGLASS_SKIP update=%llu reason=%s\n", (unsigned long long)update_, name);
     }
 
     /// Any thread: the drawable of `submission` was presented with
-    /// `presentDrawable:afterMinimumDuration:` (`UIUI_PRESENT_MIN_DURATION=1`).
+    /// `presentDrawable:afterMinimumDuration:` (`MORPHGLASS_PRESENT_MIN_DURATION=1`).
     static void pacing(uint64_t submission, double minimumDuration) {
         dispatch_async(dispatch_get_main_queue(), ^{
           fprintf(
               stderr,
-              "UIUI_PACING submission=%llu minimumDuration=%.6f\n",
+              "MORPHGLASS_PACING submission=%llu minimumDuration=%.6f\n",
               (unsigned long long)submission,
               minimumDuration
           );
@@ -196,13 +197,15 @@ class PresentationLog final {
           if (presentedTime > 0) {
               fprintf(
                   stderr,
-                  "UIUI_PRESENT submission=%llu presented=%.6f\n",
+                  "MORPHGLASS_PRESENT submission=%llu presented=%.6f\n",
                   (unsigned long long)submission,
                   presentedTime
               );
           } else {
               fprintf(
-                  stderr, "UIUI_PRESENT submission=%llu presented=invalid\n", (unsigned long long)submission
+                  stderr,
+                  "MORPHGLASS_PRESENT submission=%llu presented=invalid\n",
+                  (unsigned long long)submission
               );
           }
         });
@@ -213,7 +216,7 @@ class PresentationLog final {
     static void contents(uint64_t submission, double scheduled, double set) {
         fprintf(
             stderr,
-            "UIUI_CONTENTS submission=%llu scheduled=%.6f set=%.6f\n",
+            "MORPHGLASS_CONTENTS submission=%llu scheduled=%.6f set=%.6f\n",
             (unsigned long long)submission,
             scheduled,
             set
@@ -227,7 +230,10 @@ class PresentationLog final {
         const unsigned identifier = IOSurfaceGetID(surface);
         dispatch_async(dispatch_get_main_queue(), ^{
           fprintf(
-              stderr, "UIUI_SURFACE submission=%llu surface=%u\n", (unsigned long long)submission, identifier
+              stderr,
+              "MORPHGLASS_SURFACE submission=%llu surface=%u\n",
+              (unsigned long long)submission,
+              identifier
           );
         });
     }
@@ -242,7 +248,7 @@ class PresentationLog final {
           dispatch_async(dispatch_get_main_queue(), ^{
             fprintf(
                 stderr,
-                "UIUI_GPU submission=%llu start=%.6f end=%.6f\n",
+                "MORPHGLASS_GPU submission=%llu start=%.6f end=%.6f\n",
                 (unsigned long long)submission,
                 start,
                 end
@@ -252,11 +258,11 @@ class PresentationLog final {
     }
 
     void touchDelivered(double eventTime) {
-        fprintf(stderr, "UIUI_TOUCH event=%.6f delivered=%.6f\n", eventTime, CACurrentMediaTime());
+        fprintf(stderr, "MORPHGLASS_TOUCH event=%.6f delivered=%.6f\n", eventTime, CACurrentMediaTime());
     }
 
     void drawableReady(double requested, double ready) {
-        fprintf(stderr, "UIUI_DRAWABLE requested=%.6f ready=%.6f\n", requested, ready);
+        fprintf(stderr, "MORPHGLASS_DRAWABLE requested=%.6f ready=%.6f\n", requested, ready);
     }
 
     private:
@@ -288,4 +294,4 @@ class PresentationLog final {
     bool open_ = false;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

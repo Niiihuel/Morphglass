@@ -3,8 +3,8 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Images/Image.h"
-#include "UiUi/Resources/ResourceBundle.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Resources/ResourceBundle.h"
 #include "Source/Images/Internal/HorizontallyFlippedImageSource.h"
 #include "Source/Images/Internal/ImageDecoder.h"
 #include "Source/Images/Internal/SymbolImage.h"
@@ -13,11 +13,12 @@
 #include <cmath>
 #include <fstream>
 
-namespace uiui {
-Image::Image(std::shared_ptr<const ipr::ImageSource> source, double scale)
+namespace morphglass {
+Image::Image(std::shared_ptr<const lightmorph::ImageSource> source, double scale)
     : source_(std::move(source)), scale_(scale) {}
 
-std::shared_ptr<const Image> Image::fromSource(std::shared_ptr<const ipr::ImageSource> source, double scale) {
+std::shared_ptr<const Image>
+Image::fromSource(std::shared_ptr<const lightmorph::ImageSource> source, double scale) {
     if (!source || !std::isfinite(scale) || scale <= 0) {
         return nullptr;
     }
@@ -95,12 +96,12 @@ Image::systemNamed(std::string_view name, const ImageSymbolConfiguration &config
                : nullptr;
 }
 
-ipr::Size Image::size() const {
+lightmorph::Size Image::size() const {
     const auto pixels = pixelSize();
     return {pixels.width / scale_, pixels.height / scale_};
 }
 
-ipr::Size Image::pixelSize() const {
+lightmorph::Size Image::pixelSize() const {
     return source_->pixelSize();
 }
 
@@ -108,12 +109,12 @@ double Image::scale() const {
     return scale_;
 }
 
-const std::shared_ptr<const ipr::ImageSource> &Image::source() const {
+const std::shared_ptr<const lightmorph::ImageSource> &Image::source() const {
     return source_;
 }
 
-std::shared_ptr<ipr::ImageContent> Image::makeContent() const {
-    auto content = std::make_shared<ipr::ImageContent>(source_);
+std::shared_ptr<lightmorph::ImageContent> Image::makeContent() const {
+    auto content = std::make_shared<lightmorph::ImageContent>(source_);
     content->setScale(scale_);
     return content;
 }
@@ -245,4 +246,4 @@ std::shared_ptr<const Image> Image::copyWithRenderingMode(ImageRenderingMode mod
     image->horizontallyFlipped_ = horizontallyFlipped_;
     return image;
 }
-} // namespace uiui
+} // namespace morphglass

@@ -6,16 +6,16 @@
 #include "Source/Views/SegmentedControl/Internal/ContentView.h"
 #include "Source/Views/SegmentedControl/Internal/SegmentView.h"
 #include "Scene/LayerOutput.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 
-namespace uiui::detail::segmentedControl {
+namespace morphglass::detail::segmentedControl {
 Font titleFont(bool selected, bool overGlass) {
     return overGlass ? Font::systemFont(15, FontWeight::Medium)
                      : Font::systemFont(13, selected ? FontWeight::Medium : FontWeight::Regular);
 }
 
-ipr::Size titleSize(const std::string &title, bool overGlass) {
+lightmorph::Size titleSize(const std::string &title, bool overGlass) {
     const auto label = std::make_shared<Label>();
     label->setText(title);
     label->setFont(titleFont(false, overGlass));
@@ -28,7 +28,7 @@ ipr::Size titleSize(const std::string &title, bool overGlass) {
 struct ContentView::Storage {
     std::shared_ptr<View> row_;
     std::vector<std::shared_ptr<SegmentView>> segments_;
-    std::shared_ptr<ipr::Layer> displayed_ = std::make_shared<ipr::Layer>();
+    std::shared_ptr<lightmorph::Layer> displayed_ = std::make_shared<lightmorph::Layer>();
 };
 
 ContentView::ContentView() : storage_(std::make_unique<Storage>()) {
@@ -62,8 +62,8 @@ void ContentView::ensureRow() {
 void ContentView::resetCapture() {
     if (storage_->row_) {
         storage_->displayed_->setContent(
-            std::make_shared<ipr::LayerOutputContent>(
-                std::make_shared<ipr::LayerOutput>(storage_->row_->layer())
+            std::make_shared<lightmorph::LayerOutputContent>(
+                std::make_shared<lightmorph::LayerOutput>(storage_->row_->layer())
             )
         );
     }
@@ -93,7 +93,7 @@ const std::vector<std::shared_ptr<SegmentView>> &ContentView::segmentViews() con
     return storage_->segments_;
 }
 
-void ContentView::layoutSegments(const std::vector<ipr::Rect> &frames) {
+void ContentView::layoutSegments(const std::vector<lightmorph::Rect> &frames) {
     for (size_t index = 0; index < storage_->segments_.size(); ++index) {
         storage_->segments_[index]->setFrame(frames[index]);
     }
@@ -105,8 +105,8 @@ void ContentView::layoutSubviews() {
     storage_->displayed_->setFrame(bounds());
 }
 
-std::shared_ptr<ipr::Layer> ContentView::contentSource() const {
+std::shared_ptr<lightmorph::Layer> ContentView::contentSource() const {
     return storage_->row_ ? storage_->row_->layer() : nullptr;
 }
 
-} // namespace uiui::detail::segmentedControl
+} // namespace morphglass::detail::segmentedControl

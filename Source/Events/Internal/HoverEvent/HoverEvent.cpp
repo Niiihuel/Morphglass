@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Events/Internal/HoverEvent/HoverEvent.h"
-#include "UiUi/Gestures/GestureRecognizer.h"
-#include "UiUi/Gestures/Internal/GestureNode/GestureNode.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Events/Internal/HoverEvent/HoverEvent.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/Internal/GestureNode/GestureNode.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 using RecognizerSet = std::vector<std::weak_ptr<GestureRecognizer>>;
 
@@ -149,7 +149,7 @@ void HoverTouchDeliveryTable::updateForEvent(HoverEvent &event, bool forcingHitT
                     if (!updating->canBePreventedBy(began)) {
                         continue;
                     }
-                    if (!uiui::isDescendantOfContainer(began->view(), updating->view(), nullptr)) {
+                    if (!morphglass::isDescendantOfContainer(began->view(), updating->view(), nullptr)) {
                         continue;
                     }
                 }
@@ -209,7 +209,7 @@ HoverTouchDeliveryTable &HoverEvent::deliveryTableByTouchCreateIfNeeded(const st
     return *deliveryTable_;
 }
 
-// UiUi's event belongs to one window, so the window's hover touches are the event's.
+// Morphglass's event belongs to one window, so the window's hover touches are the event's.
 void HoverEvent::setNeedsUpdateForWindow(const View *, bool forcingHitTest) {
     if (const auto touch = hoverTouch_) {
         deliveryTableByTouchCreateIfNeeded(touch).updateForEvent(*this, forcingHitTest);
@@ -327,4 +327,4 @@ void HoverEvent::removeTouchFromGestureRecognizer(const Touch &touch, const Gest
     }
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

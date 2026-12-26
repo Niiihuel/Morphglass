@@ -10,7 +10,7 @@
 #include "Metal/RenderContext.h"
 #include "Metal/RenderOutput.h"
 #include "Rendering/FrameMetrics.h"
-#include "UiUi/Views/View/LayoutStatistics.h"
+#include "Morphglass/Views/View/LayoutStatistics.h"
 #import <Foundation/Foundation.h>
 #import <TargetConditionals.h>
 #include <algorithm>
@@ -23,7 +23,7 @@
 #include <cstdio>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 /// GPU and encode times of the frames that completed on the GPU, recorded from the renderer's
 /// frame metrics on the thread that renders and summarized by the per-second line on the main
 /// thread. Frames that were skipped or not submitted are not recorded.
@@ -42,7 +42,7 @@ class CompletedFrameSamples {
         uint64_t frames = 0;
     };
 
-    void record(const ipr::FrameMetrics &metrics) {
+    void record(const lightmorph::FrameMetrics &metrics) {
         if (!metrics.completed) {
             return;
         }
@@ -103,7 +103,7 @@ class CompletedFrameSamples {
     uint64_t frames_ = 0;
 };
 
-/// Per-second host counters, printed to stderr when `UIUI_FRAME_STATS` is set. Main thread only.
+/// Per-second host counters, printed to stderr when `MORPHGLASS_FRAME_STATS` is set. Main thread only.
 struct FrameStatistics {
     double periodStart = 0;
     uint64_t ticks = 0;
@@ -134,7 +134,7 @@ struct FrameStatistics {
     /// The owning thread's layout counters at the start of the period; the line reports the
     /// difference.
     LayoutStatistics layoutAtPeriodStart = layoutStatistics();
-    /// The device the host renders with; the line reports its total allocation, as `IPR_FRAME`
+    /// The device the host renders with; the line reports its total allocation, as `LIGHTMORPH_FRAME`
     /// lines do, so a timing run records memory without frame metrics.
     id<MTLDevice> device = nil;
     /// Completed frames of the period, recorded by the frame metrics handler the host installs;
@@ -192,7 +192,7 @@ struct FrameStatistics {
         const CompletedFrameSamples::Summary gpu = completedFrames->take();
         fprintf(
             stderr,
-            "UIUI_STATS ticks=%llu presented=%llu deferredNoDrawable=%llu deferredInFlight=%llu "
+            "MORPHGLASS_STATS ticks=%llu presented=%llu deferredNoDrawable=%llu deferredInFlight=%llu "
             "skippedNoRedraw=%llu updateMs=%.2f renderMs=%.2f maxTickMs=%.2f maxGapMs=%.2f ticksOver33=%llu "
             "presentIntervalMeanMs=%.2f presentIntervalMaxMs=%.2f requestToReadyMeanMs=%.2f "
             "requestToReadyMaxMs=%.2f readyToSubmitMeanMs=%.2f readyToSubmitMaxMs=%.2f "
@@ -259,15 +259,15 @@ struct FrameStatistics {
     }
 };
 
-// UIUI_PRESENT_MIN_DURATION=1 presents every `CAMetalLayer` drawable with
+// MORPHGLASS_PRESENT_MIN_DURATION=1 presents every `CAMetalLayer` drawable with
 // `presentDrawable:afterMinimumDuration:` for one refresh of the host's preferred rate instead of
 // `presentDrawable:`: a measurement switch for ProMotion pacing (Apple's suggestion for a 12.5 and
 // 20.8 ms cadence), off by default. The choice is fixed for the host's lifetime.
 inline bool usesMinimumPresentationDuration() {
-    return getenv("UIUI_PRESENT_MIN_DURATION") != nullptr;
+    return getenv("MORPHGLASS_PRESENT_MIN_DURATION") != nullptr;
 }
 
-class LayerOutput final : public ipr::metal::RenderOutput {
+class LayerOutput final : public lightmorph::metal::RenderOutput {
     public:
     explicit LayerOutput(CAMetalLayer *layer) : layer_(layer) {}
 
@@ -316,8 +316,9 @@ class LayerOutput final : public ipr::metal::RenderOutput {
         return false;
     }
 
-    void
-    render(ipr::metal::RenderContext &context, const std::function<void(id<MTLTexture>)> &draw) override {
+    void render(
+        lightmorph::metal::RenderContext &context, const std::function<void(id<MTLTexture>)> &draw
+    ) override {
         CAMetalLayer *layer = layer_;
         if (!layer) {
             return;
@@ -340,8 +341,9 @@ class LayerOutput final : public ipr::metal::RenderOutput {
         current_ = nil;
     }
 
-    void
-    schedulePresentation(ipr::metal::RenderContext &context, id<MTLCommandBuffer> commandBuffer) override {
+    void schedulePresentation(
+        lightmorph::metal::RenderContext &context, id<MTLCommandBuffer> commandBuffer
+    ) override {
         id<CAMetalDrawable> drawable = current_;
         current_ = nil;
         if (!drawable) {
@@ -394,7 +396,7 @@ class LayerOutput final : public ipr::metal::RenderOutput {
     }
 
     // Presents with `presentDrawable:afterMinimumDuration:` for `seconds` when positive, with
-    // `presentDrawable:` otherwise (`UIUI_PRESENT_MIN_DURATION=1`, a measurement switch).
+    // `presentDrawable:` otherwise (`MORPHGLASS_PRESENT_MIN_DURATION=1`, a measurement switch).
     void setMinimumPresentationDuration(double seconds) {
         minimumPresentationDuration_.store(seconds, std::memory_order_relaxed);
     }
@@ -412,8 +414,8 @@ class LayerOutput final : public ipr::metal::RenderOutput {
     __weak CAMetalLayer *layer_;
     id<CAMetalDrawable> drawable_;
     id<CAMetalDrawable> current_;
-    std::shared_ptr<uiui::detail::DrawableProvider> provider_ =
-        std::make_shared<uiui::detail::DrawableProvider>();
+    std::shared_ptr<morphglass::detail::DrawableProvider> provider_ =
+        std::make_shared<morphglass::detail::DrawableProvider>();
     std::shared_ptr<FrameStatistics> statistics_;
     std::shared_ptr<PresentationLog> presentationLog_;
     std::atomic<double> minimumPresentationDuration_{0};
@@ -421,4 +423,4 @@ class LayerOutput final : public ipr::metal::RenderOutput {
     double readyAt_ = 0;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

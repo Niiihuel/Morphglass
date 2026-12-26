@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/Label/Label.h"
 #include "Source/Views/Label/Internal/TextTransition.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include <algorithm>
@@ -11,7 +11,7 @@
 #include <limits>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double unlimited = 1000000;
 
@@ -298,7 +298,7 @@ bool Label::fitsInLine(double width) const {
     if (!lineSize_) {
         const auto layout = createLayout(unlimited, unlimited, numberOfLines_, 1);
         constexpr double none = std::numeric_limits<double>::infinity();
-        lineSize_ = layout && layout->lines().size() == 1 ? layout->size() : ipr::Size{none, none};
+        lineSize_ = layout && layout->lines().size() == 1 ? layout->size() : lightmorph::Size{none, none};
     }
     // Text a hair narrower than its place may still wrap.
     return lineSize_->width + 0.01 <= width;
@@ -339,7 +339,7 @@ Label::createLayout(double width, double height, size_t lines, double fontScale)
 
 // The layout drawn in a size: the label's font, or the largest scale down to the minimum scale
 // factor at which the text fits when the label adjusts its font size to fit.
-std::shared_ptr<const StringLayout> Label::fittedLayout(ipr::Size size, double &fontScale) const {
+std::shared_ptr<const StringLayout> Label::fittedLayout(lightmorph::Size size, double &fontScale) const {
     fontScale = 1;
     auto layout = makeLayout(size.width, size.height, numberOfLines_, 1);
     if (!layout || !adjustsFontSizeToFitWidth_ || minimumScaleFactor_ <= 0 || minimumScaleFactor_ >= 1 ||
@@ -365,7 +365,7 @@ std::shared_ptr<const StringLayout> Label::fittedLayout(ipr::Size size, double &
     return best ? best : layout;
 }
 
-ipr::Size Label::sizeThatFits(ipr::Size size) const {
+lightmorph::Size Label::sizeThatFits(lightmorph::Size size) const {
     if (text_.empty()) {
         return {0, 0};
     }
@@ -377,7 +377,7 @@ ipr::Size Label::sizeThatFits(ipr::Size size) const {
             width = preferredMaxLayoutWidth_;
         }
     }
-    ipr::Size measured;
+    lightmorph::Size measured;
     if (fitsInLine(width)) {
         measured = *lineSize_;
     } else if (const auto layout = makeLayout(width, unlimited, numberOfLines_, 1)) {
@@ -387,11 +387,11 @@ ipr::Size Label::sizeThatFits(ipr::Size size) const {
     return {std::ceil(measured.width * scale) / scale, std::ceil(measured.height * scale) / scale};
 }
 
-ipr::Size Label::intrinsicContentSize() const {
+lightmorph::Size Label::intrinsicContentSize() const {
     return sizeThatFits({preferredMaxLayoutWidth_, unlimited});
 }
 
-ipr::Rect Label::textRectForBounds(ipr::Rect bounds, size_t numberOfLines) const {
+lightmorph::Rect Label::textRectForBounds(lightmorph::Rect bounds, size_t numberOfLines) const {
     if (text_.empty()) {
         return {bounds.origin.x, bounds.origin.y, 0, 0};
     }
@@ -444,9 +444,9 @@ void Label::layoutSubviews() {
     // The label draws for the bounds where an animation ends, and that text keeps its shape on the way.
     const double anchor = alignmentAnchor();
     layer()->setContentGravity(
-        anchor == 0   ? ipr::ContentGravity::Left
-        : anchor == 1 ? ipr::ContentGravity::Right
-                      : ipr::ContentGravity::Center
+        anchor == 0   ? lightmorph::ContentGravity::Left
+        : anchor == 1 ? lightmorph::ContentGravity::Right
+                      : lightmorph::ContentGravity::Center
     );
     const auto size = detail::ViewAnimationState::targetBounds(*this).value_or(bounds()).size;
     const double scale = pixelScale();
@@ -603,4 +603,4 @@ void Label::resolveMaterialColor() {
         setNeedsDisplay();
     }
 }
-} // namespace uiui
+} // namespace morphglass

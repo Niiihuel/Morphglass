@@ -4,13 +4,13 @@
 //
 
 #include "Source/Views/Control/Internal/ArrowStep.h"
-#include "UiUi/Views/Stepper/Stepper.h"
+#include "Morphglass/Views/Stepper/Stepper.h"
 #include "Source/Views/Stepper/Internal/StepperHorizontalVisualElement.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 
 uint64_t normalizedStateKey(ControlState state) {
@@ -220,19 +220,19 @@ std::shared_ptr<const Image> Stepper::decrementImage(ControlState state) const {
     return visualElement_->decrementImage(state);
 }
 
-void Stepper::setFrame(ipr::Rect frame) {
+void Stepper::setFrame(lightmorph::Rect frame) {
     const auto fitted = sizeThatFits(frame.size);
     Control::setFrame({frame.origin.x, frame.origin.y, fitted.width, fitted.height});
 }
 
-ipr::Size Stepper::sizeThatFits(ipr::Size availableSize) const {
+lightmorph::Size Stepper::sizeThatFits(lightmorph::Size availableSize) const {
     if (visualElement_) {
         return visualElement_->sizeThatFitsForControl(availableSize);
     }
     return detail::StepperHorizontalVisualElement::initialSize();
 }
 
-std::shared_ptr<View> Stepper::hitTest(ipr::Point point) {
+std::shared_ptr<View> Stepper::hitTest(lightmorph::Point point) {
     auto hit = Control::hitTest(point);
     if (hit && visualElement_ && hit == visualElement_) {
         return shared_from_this();
@@ -240,7 +240,7 @@ std::shared_ptr<View> Stepper::hitTest(ipr::Point point) {
     return hit;
 }
 
-bool Stepper::pointMostlyInside(ipr::Point point, const Event *event) const {
+bool Stepper::pointMostlyInside(lightmorph::Point point, const Event *event) const {
     if (visualElement_) {
         if (const auto local = convertPointToView(point, visualElement_)) {
             return visualElement_->pointMostlyInside(*local, event);
@@ -329,4 +329,4 @@ std::optional<FocusEffect> Stepper::focusEffect() const {
     return detail::capsuleFocusEffect(*this);
 }
 
-} // namespace uiui
+} // namespace morphglass

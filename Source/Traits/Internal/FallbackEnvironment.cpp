@@ -4,11 +4,11 @@
 //
 
 #include "Source/Traits/Internal/FallbackEnvironment.h"
-#include "UiUi/Application/Application.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Application/Application.h"
+#include "Morphglass/Views/View/View.h"
 #include <utility>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 const View *currentEnvironment = nullptr;
 } // namespace
@@ -27,4 +27,4 @@ TraitCollection currentFallbackTraitCollection() {
                               : Application::baseFallbackTraitCollection();
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -5,30 +5,30 @@
 
 #include "Tests/Support/ComponentScene.h"
 #include "Source/Images/Internal/PixelImageSource.h"
-#include "UiUi/Views/AsyncImageView/AsyncImageView.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/MeshGradientView/MeshGradientView.h"
+#include "Morphglass/Views/AsyncImageView/AsyncImageView.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/MeshGradientView/MeshGradientView.h"
 #include <map>
 
 namespace {
-using namespace uiui;
+using namespace morphglass;
 
 std::vector<uint8_t> pixels(const View &view) {
     std::vector<uint8_t> result;
-    std::dynamic_pointer_cast<ipr::ImageContent>(view.layer()->content())->copyPixels(96, 96, result);
+    std::dynamic_pointer_cast<lightmorph::ImageContent>(view.layer()->content())->copyPixels(96, 96, result);
     return result;
 }
 } // namespace
 
 int main() {
-    using namespace uiui::testing;
+    using namespace morphglass::testing;
     ComponentScene f;
     std::map<std::string, AsyncImageView::Completion> waiting;
     AsyncImageView::setLoader([&](const std::string &url, AsyncImageView::Completion completion) {
         waiting[url] = std::move(completion);
     });
     const auto picture = Image::fromSource(
-        std::make_shared<detail::PixelImageSource>(ipr::Size{2, 2}, std::vector<uint8_t>(16, 255))
+        std::make_shared<detail::PixelImageSource>(lightmorph::Size{2, 2}, std::vector<uint8_t>(16, 255))
     );
     int changes = 0;
     const auto view = AsyncImageView::create("one");

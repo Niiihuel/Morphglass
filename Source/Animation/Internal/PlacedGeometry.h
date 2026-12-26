@@ -6,15 +6,15 @@
 #pragma once
 
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <optional>
 
 // Where a view is, for the changes that take it from the place of another one.
-namespace uiui::detail::placed {
+namespace morphglass::detail::placed {
 struct Geometry {
-    ipr::Point center;
-    ipr::Size size;
+    lightmorph::Point center;
+    lightmorph::Size size;
 };
 
 // The place as the superview of another view has it.
@@ -58,4 +58,4 @@ inline void beginAt(View &view, const Geometry &start, const Geometry &before, c
         );
     });
 }
-} // namespace uiui::detail::placed
+} // namespace morphglass::detail::placed

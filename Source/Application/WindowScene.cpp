@@ -3,19 +3,19 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Application/WindowScene.h"
+#include "Morphglass/Application/WindowScene.h"
 #include "Source/Interactions/DropInteraction/Internal/DropTracker.h"
 #include <set>
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Application/Application.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Interactions/DragInteraction/DragInteraction.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Application/Application.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Interactions/DragInteraction/DragInteraction.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
-WindowScene::WindowScene() : layer_(std::make_shared<ipr::Layer>()) {}
+namespace morphglass {
+WindowScene::WindowScene() : layer_(std::make_shared<lightmorph::Layer>()) {}
 
 WindowScene::~WindowScene() {
     for (const auto &window : windows_) {
@@ -36,7 +36,7 @@ std::shared_ptr<Responder> WindowScene::nextResponder() const {
     return application_.lock();
 }
 
-void WindowScene::setBounds(ipr::Rect bounds) {
+void WindowScene::setBounds(lightmorph::Rect bounds) {
     if (bounds == layer_->bounds()) {
         return;
     }
@@ -92,7 +92,7 @@ void WindowScene::setSafeAreaInsets(EdgeInsets insets) {
     }
 }
 
-void WindowScene::setDisplayCorners(double radius, ipr::Rect displayFrame) {
+void WindowScene::setDisplayCorners(double radius, lightmorph::Rect displayFrame) {
     if (!std::isfinite(radius) || radius < 0) {
         throw std::invalid_argument("A display corner radius must be finite and nonnegative");
     }
@@ -202,7 +202,7 @@ void WindowScene::orderWindows() {
     }
 }
 
-std::shared_ptr<Window> WindowScene::windowAt(ipr::Point location) {
+std::shared_ptr<Window> WindowScene::windowAt(lightmorph::Point location) {
     const auto snapshot = windows_;
     for (auto it = snapshot.rbegin(); it != snapshot.rend(); ++it) {
         const auto &window = *it;
@@ -343,14 +343,14 @@ std::shared_ptr<TextInput> WindowScene::textInput() const {
     return input && input->isEditable() ? input : nullptr;
 }
 
-bool WindowScene::hasTextInputAt(ipr::Point location) {
+bool WindowScene::hasTextInputAt(lightmorph::Point location) {
     const auto window = windowAt(location);
     const auto point = window ? window->convertPointFromSuperview(location) : std::nullopt;
     const auto hit = point ? window->hitTest(*point) : nullptr;
     return std::dynamic_pointer_cast<TextInput>(hit) && hit->canBecomeFirstResponder();
 }
 
-bool WindowScene::prefersPointerAt(ipr::Point location) {
+bool WindowScene::prefersPointerAt(lightmorph::Point location) {
     if (hasTextInputAt(location)) {
         return true;
     }
@@ -449,7 +449,7 @@ void WindowScene::contentDidScroll() {
     contentScrolled_ = true;
 }
 
-DropOperation WindowScene::dispatchDrag(ipr::Point location, std::vector<DragItem> items) {
+DropOperation WindowScene::dispatchDrag(lightmorph::Point location, std::vector<DragItem> items) {
     if (!std::isfinite(location.x) || !std::isfinite(location.y)) {
         throw std::invalid_argument("Drag input must be finite");
     }
@@ -469,7 +469,7 @@ DropOperation WindowScene::dispatchDrag(ipr::Point location, std::vector<DragIte
     );
 }
 
-bool WindowScene::dispatchDrop(ipr::Point location, std::vector<DragItem> items) {
+bool WindowScene::dispatchDrop(lightmorph::Point location, std::vector<DragItem> items) {
     dispatchDrag(location, std::move(items));
     const auto drop = std::exchange(drop_, nullptr);
     if (!drop) {
@@ -650,4 +650,4 @@ bool WindowScene::hasPendingGestures() const {
     }
     return false;
 }
-} // namespace uiui
+} // namespace morphglass

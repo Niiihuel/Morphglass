@@ -7,14 +7,14 @@
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 namespace {
 
-ipr::Point rectCenter(ipr::Rect rect) {
+lightmorph::Point rectCenter(lightmorph::Rect rect) {
     return {rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2};
 }
 
-ipr::Rect unionRect(ipr::Rect a, ipr::Rect b) {
+lightmorph::Rect unionRect(lightmorph::Rect a, lightmorph::Rect b) {
     const double minX = std::min(a.origin.x, b.origin.x);
     const double minY = std::min(a.origin.y, b.origin.y);
     const double maxX = std::max(a.origin.x + a.size.width, b.origin.x + b.size.width);
@@ -22,7 +22,7 @@ ipr::Rect unionRect(ipr::Rect a, ipr::Rect b) {
     return {minX, minY, std::max(0.0, maxX - minX), std::max(0.0, maxY - minY)};
 }
 
-ipr::Rect constrainRectWithin(ipr::Rect rect, ipr::Rect bounds) {
+lightmorph::Rect constrainRectWithin(lightmorph::Rect rect, lightmorph::Rect bounds) {
     const double maxX = std::max(bounds.origin.x, bounds.origin.x + bounds.size.width - rect.size.width);
     const double maxY = std::max(bounds.origin.y, bounds.origin.y + bounds.size.height - rect.size.height);
     rect.origin.x = std::clamp(rect.origin.x, bounds.origin.x, maxX);
@@ -30,7 +30,7 @@ ipr::Rect constrainRectWithin(ipr::Rect rect, ipr::Rect bounds) {
     return rect;
 }
 
-double horizontalRichMargin(ipr::Size containerSize, EdgeInsets safe) {
+double horizontalRichMargin(lightmorph::Size containerSize, EdgeInsets safe) {
     if (containerSize.width < 320.0) {
         return ContextMenuLayoutArbiter::minimumContainerInset;
     }
@@ -54,7 +54,7 @@ ContextMenuLayoutResult ContextMenuLayoutArbiter::computeLayout(const ContextMen
     const double left = std::max(horizontalBase, safe.left);
     const double right = std::max(horizontalBase, safe.right);
 
-    const ipr::Rect content{
+    const lightmorph::Rect content{
         left, top, std::max(0.0, size.width - left - right), std::max(0.0, size.height - top - bottom)
     };
     result.contentBounds = content;
@@ -66,7 +66,7 @@ ContextMenuLayoutResult ContextMenuLayoutArbiter::computeLayout(const ContextMen
         const auto point = input.attachmentPoint;
         double x = input.rightToLeft ? point.x - 2.0 - menuWidth : point.x + 2.0;
         double y = point.y;
-        const ipr::Rect menuRect = constrainRectWithin({x, y, menuWidth, menuHeight}, content);
+        const lightmorph::Rect menuRect = constrainRectWithin({x, y, menuWidth, menuHeight}, content);
         const double anchorX = menuWidth > 0 ? std::clamp((point.x - menuRect.origin.x) / menuWidth, 0.0, 1.0)
                                              : (input.rightToLeft ? 1.0 : 0.0);
         const double anchorY =
@@ -111,10 +111,10 @@ ContextMenuLayoutResult ContextMenuLayoutArbiter::computeLayout(const ContextMen
     double previewWidth = 0;
     double previewHeight = 0;
     double previewScale = 1.0;
-    ipr::Size previewBoundsSize = sourceRect.size;
+    lightmorph::Size previewBoundsSize = sourceRect.size;
 
     if (input.hasCustomPreview) {
-        ipr::Size preferred = input.customPreviewPreferredSize;
+        lightmorph::Size preferred = input.customPreviewPreferredSize;
         if (preferred.width <= 0 || preferred.height <= 0) {
             preferred = {
                 std::min(content.size.width, customPreviewMaxWidth),
@@ -215,7 +215,7 @@ ContextMenuLayoutResult ContextMenuLayoutArbiter::computeLayout(const ContextMen
         }
     }
 
-    auto computeMenuRectForPreview = [&](ipr::Rect preview) -> ipr::Rect {
+    auto computeMenuRectForPreview = [&](lightmorph::Rect preview) -> lightmorph::Rect {
         if (edge == MenuAttachmentEdge::Right) {
             return {
                 preview.origin.x + preview.size.width + richContentSpacing,
@@ -242,20 +242,20 @@ ContextMenuLayoutResult ContextMenuLayoutArbiter::computeLayout(const ContextMen
     };
 
     // Union-constrained positioning of the preview platter and menu frames.
-    const ipr::Rect tentativePreview{
+    const lightmorph::Rect tentativePreview{
         sourceCenter.x - previewWidth / 2, sourceCenter.y - previewHeight / 2, previewWidth, previewHeight
     };
-    const ipr::Rect tentativeMenu = computeMenuRectForPreview(tentativePreview);
-    const ipr::Rect combined = unionRect(tentativePreview, tentativeMenu);
-    const ipr::Rect constrainedCombined = constrainRectWithin(combined, content);
+    const lightmorph::Rect tentativeMenu = computeMenuRectForPreview(tentativePreview);
+    const lightmorph::Rect combined = unionRect(tentativePreview, tentativeMenu);
+    const lightmorph::Rect constrainedCombined = constrainRectWithin(combined, content);
     const double shiftX = constrainedCombined.origin.x - combined.origin.x;
     const double shiftY = constrainedCombined.origin.y - combined.origin.y;
 
-    const ipr::Rect previewFrame = constrainRectWithin(
+    const lightmorph::Rect previewFrame = constrainRectWithin(
         {tentativePreview.origin.x + shiftX, tentativePreview.origin.y + shiftY, previewWidth, previewHeight},
         content
     );
-    const ipr::Rect menuFrame = constrainRectWithin(computeMenuRectForPreview(previewFrame), content);
+    const lightmorph::Rect menuFrame = constrainRectWithin(computeMenuRectForPreview(previewFrame), content);
 
     // Menu anchor point relative to the preview platter.
     double anchorX = 0.5;
@@ -287,4 +287,4 @@ ContextMenuLayoutResult ContextMenuLayoutArbiter::computeLayout(const ContextMen
     return result;
 }
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

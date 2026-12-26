@@ -3,20 +3,20 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/DisclosureGroup/DisclosureGroup.h"
+#include "Morphglass/Views/DisclosureGroup/DisclosureGroup.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
-#include "UiUi/Views/Control/Control.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/TableView/TableViewCell.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "Morphglass/Views/Control/Control.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/TableView/TableViewCell.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // No limit to the height that content may ask for.
 constexpr double unlimited = 1e9;
@@ -147,7 +147,7 @@ double DisclosureGroup::headerHeight(double width) const {
     return label_->sizeThatFits({std::max(0.0, width - chevron - spacing), unlimited}).height + 2 * margin;
 }
 
-ipr::Size DisclosureGroup::sizeThatFits(ipr::Size size) const {
+lightmorph::Size DisclosureGroup::sizeThatFits(lightmorph::Size size) const {
     const double width = size.width > 0 ? size.width : 320;
     double height = headerHeight(width);
     if (expanded_) {
@@ -172,8 +172,8 @@ void DisclosureGroup::layoutSubviews() {
     chevron_->setCenter({reversed ? inset : size.width - inset, header / 2});
     const double turn = std::numbers::pi / 2;
     chevron_->setTransform(
-        reversed ? ipr::Transform3D::rotation(expanded_ ? turn : 2 * turn, 0, 0, 1)
-                 : ipr::Transform3D::rotation(expanded_ ? turn : 0, 0, 0, 1)
+        reversed ? lightmorph::Transform3D::rotation(expanded_ ? turn : 2 * turn, 0, 0, 1)
+                 : lightmorph::Transform3D::rotation(expanded_ ? turn : 0, 0, 0, 1)
     );
     const double height = content_->sizeThatFits({size.width, unlimited}).height;
     clip_->setFrame({0, header, size.width, expanded_ ? height : 0});
@@ -194,4 +194,4 @@ void DisclosureGroup::didMoveToWindow() {
     View::didMoveToWindow();
     updateColors();
 }
-} // namespace uiui
+} // namespace morphglass

@@ -11,7 +11,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 constexpr double maximumPixels = 16 * 1024 * 1024;
 
@@ -36,7 +36,7 @@ Extent pixelExtent(double origin, double length, double content) {
 } // namespace
 
 std::shared_ptr<const VectorGlyphImageSource> VectorGlyphImageSource::create(
-    std::shared_ptr<const VectorGlyph> glyph, double pointSize, double displayScale, ipr::Color color
+    std::shared_ptr<const VectorGlyph> glyph, double pointSize, double displayScale, lightmorph::Color color
 ) {
     if (!glyph || !std::isfinite(pointSize) || !(pointSize > 0) || !std::isfinite(displayScale) ||
         !(displayScale > 0)) {
@@ -97,7 +97,7 @@ VectorGlyphImageSource::renditionWithPixelSize(size_t width, size_t height) cons
     return source;
 }
 
-ipr::Size VectorGlyphImageSource::contentPixelSize() const {
+lightmorph::Size VectorGlyphImageSource::contentPixelSize() const {
     return {contentWidth_, contentHeight_};
 }
 
@@ -111,7 +111,7 @@ VectorGlyphImageSource::PixelInsets VectorGlyphImageSource::contentInsets() cons
     };
 }
 
-ipr::Size VectorGlyphImageSource::pixelSize() const {
+lightmorph::Size VectorGlyphImageSource::pixelSize() const {
     return {double(width_), double(height_)};
 }
 
@@ -120,7 +120,7 @@ double VectorGlyphImageSource::baselinePixels() const {
 }
 
 bool VectorGlyphImageSource::rasterize(
-    size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+    size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
 ) const {
     if (contentSize != pixelSize() || width < width_ || height < height_ || width > SIZE_MAX / 4 ||
         height > SIZE_MAX / (width * 4)) {
@@ -165,4 +165,4 @@ bool VectorGlyphImageSource::rasterize(
     }
     return true;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

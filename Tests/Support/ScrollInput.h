@@ -4,11 +4,12 @@
 //
 
 #pragma once
-#include "UiUi/Events/InputEvents.h"
+#include "Morphglass/Events/InputEvents.h"
 
-namespace uiui::testing {
+namespace morphglass::testing {
 // A trackpad's scroll (continuous) at `location`, `delta` points the content follows.
-inline ScrollFrame trackpadScroll(ipr::Point location, ipr::Point delta, double timestamp, InputPhase phase) {
+inline ScrollFrame
+trackpadScroll(lightmorph::Point location, lightmorph::Point delta, double timestamp, InputPhase phase) {
     ScrollFrame frame;
     frame.location = location;
     frame.delta = delta;
@@ -20,7 +21,8 @@ inline ScrollFrame trackpadScroll(ipr::Point location, ipr::Point delta, double 
 }
 
 // A low-resolution mouse wheel's scroll (discrete).
-inline ScrollFrame wheelScroll(ipr::Point location, ipr::Point delta, double timestamp, InputPhase phase) {
+inline ScrollFrame
+wheelScroll(lightmorph::Point location, lightmorph::Point delta, double timestamp, InputPhase phase) {
     ScrollFrame frame = trackpadScroll(location, delta, timestamp, phase);
     frame.source = ScrollSource::Mouse;
     frame.hasDigitizerSurface = false;
@@ -29,7 +31,7 @@ inline ScrollFrame wheelScroll(ipr::Point location, ipr::Point delta, double tim
 
 // A trackpad pinch's scale component.
 inline TransformFrame
-pinchTransform(ipr::Point location, double scaleDelta, double timestamp, InputPhase phase) {
+pinchTransform(lightmorph::Point location, double scaleDelta, double timestamp, InputPhase phase) {
     TransformFrame frame;
     frame.location = location;
     frame.timestamp = timestamp;
@@ -40,7 +42,7 @@ pinchTransform(ipr::Point location, double scaleDelta, double timestamp, InputPh
 
 // A trackpad rotation's component, radians counterclockwise.
 inline TransformFrame
-rotationTransform(ipr::Point location, double rotationDelta, double timestamp, InputPhase phase) {
+rotationTransform(lightmorph::Point location, double rotationDelta, double timestamp, InputPhase phase) {
     TransformFrame frame;
     frame.location = location;
     frame.timestamp = timestamp;
@@ -48,4 +50,4 @@ rotationTransform(ipr::Point location, double rotationDelta, double timestamp, I
     frame.rotationDelta = rotationDelta;
     return frame;
 }
-} // namespace uiui::testing
+} // namespace morphglass::testing

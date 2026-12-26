@@ -5,15 +5,15 @@
 
 #pragma once
 
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include <memory>
 
-namespace ipr {
+namespace lightmorph {
 class OpacityPairFilter;
 class PortalLayer;
-} // namespace ipr
+} // namespace lightmorph
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 // Shows a liquid morph's window-level container inside another view's hierarchy through a portal that
 // hides the container in place. One exists per container a morph item lives in (the bar's platter host,
 // the menu view); the context cross-fades them.
@@ -28,12 +28,12 @@ class ReparentingView final : public View {
         return source_.lock();
     }
 
-    const std::shared_ptr<ipr::PortalLayer> &portal() const {
+    const std::shared_ptr<lightmorph::PortalLayer> &portal() const {
         return portal_;
     }
 
     // Forwards hit testing through the portal to its source view while user interaction is enabled.
-    std::shared_ptr<View> hitTest(ipr::Point point) override;
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override;
 
     protected:
     void layoutSubviews() override;
@@ -45,7 +45,7 @@ class ReparentingView final : public View {
     void configureFilters();
 
     std::weak_ptr<View> source_;
-    std::shared_ptr<ipr::PortalLayer> portal_;
-    std::shared_ptr<ipr::OpacityPairFilter> opacityPair_;
+    std::shared_ptr<lightmorph::PortalLayer> portal_;
+    std::shared_ptr<lightmorph::OpacityPairFilter> opacityPair_;
 };
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

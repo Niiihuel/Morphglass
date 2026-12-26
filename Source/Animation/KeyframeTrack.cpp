@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Animation/KeyframeTrack.h"
+#include "Morphglass/Animation/KeyframeTrack.h"
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 KeyframeTrack &KeyframeTrack::add(Keyframe keyframe) {
     if (!std::isfinite(keyframe.value) || !std::isfinite(keyframe.duration) || keyframe.duration < 0) {
         throw std::invalid_argument("A keyframe needs a finite value and a nonnegative duration");
@@ -135,4 +135,4 @@ double KeyframeTrack::value(double time) const {
 double KeyframeTrack::velocity(double time) const {
     return sample(time).velocity;
 }
-} // namespace uiui
+} // namespace morphglass

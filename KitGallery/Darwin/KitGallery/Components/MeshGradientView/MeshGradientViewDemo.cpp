@@ -4,12 +4,12 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/MeshGradientView/MeshGradientViewDemo.h"
-#include "UiUi/Views/MeshGradientView/MeshGradientView.h"
-#include "UiUi/Views/Switch/Switch.h"
+#include "Morphglass/Views/MeshGradientView/MeshGradientView.h"
+#include "Morphglass/Views/Switch/Switch.h"
 #include <cmath>
 #include <optional>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 // Moves the middle of a mesh without rest.
@@ -62,7 +62,7 @@ class Flow final : public View {
     }
 
     private:
-    static std::vector<ipr::Point> points(double time) {
+    static std::vector<lightmorph::Point> points(double time) {
         const auto wave = [time](double speed, double phase) {
             return 0.5 + 0.28 * std::sin(time * speed + phase);
         };

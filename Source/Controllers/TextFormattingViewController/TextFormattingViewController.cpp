@@ -3,24 +3,24 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Controllers/TextFormattingViewController/TextFormattingViewController.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
-#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ColorWell/ColorWell.h"
-#include "UiUi/Views/ControlGroup/ControlGroup.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Controllers/TextFormattingViewController/TextFormattingViewController.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ColorWell/ColorWell.h"
+#include "Morphglass/Views/ControlGroup/ControlGroup.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 using Component = TextFormattingComponent;
 using Kind = TextFormattingChange::Kind;
@@ -480,7 +480,7 @@ void TextFormattingViewController::makeGroups() {
                 group = makeStyles();
             } else if (component == Component::TextColor) {
                 const auto well = std::make_shared<Well>(*this);
-                well->setTransform(ipr::Transform3D::scale(wellScale, wellScale));
+                well->setTransform(lightmorph::Transform3D::scale(wellScale, wellScale));
                 well->addAction(
                     [this, alive = std::weak_ptr(receiver_)](const std::shared_ptr<Control> &sender) {
                         if (!alive.expired()) {
@@ -537,7 +537,7 @@ double TextFormattingViewController::contentHeight(double width) const {
 void TextFormattingViewController::prepareSheet(SheetPresentationController &sheet) {
     using Sheet = SheetPresentationController;
     const double height = contentHeight(sheetWidth);
-    if (preferredContentSize() == ipr::Size{popoverWidth, margin + contentHeight(popoverWidth)}) {
+    if (preferredContentSize() == lightmorph::Size{popoverWidth, margin + contentHeight(popoverWidth)}) {
         // Where it is not as wide as the screen.
         setPreferredContentSize({sheetWidth, headerHeight + height});
     }
@@ -684,4 +684,4 @@ void TextFormattingViewController::viewDidDisappear(bool animated) {
         receiver->textFormattingViewControllerDidFinish(*this);
     }
 }
-} // namespace uiui
+} // namespace morphglass

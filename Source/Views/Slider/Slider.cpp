@@ -4,17 +4,17 @@
 //
 
 #include "Source/Views/Control/Internal/ArrowStep.h"
-#include "UiUi/Views/Slider/Slider.h"
+#include "Morphglass/Views/Slider/Slider.h"
 #include "Source/Views/Slider/Internal/SliderDataModel.h"
 #include "Source/Views/Slider/Internal/SliderGlassVisualElement.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 namespace {
-constexpr ipr::Size defaultSliderSize{100.0, 34.0};
-constexpr ipr::Size defaultRestingThumbSize{37.0, 24.0};
+constexpr lightmorph::Size defaultSliderSize{100.0, 34.0};
+constexpr lightmorph::Size defaultRestingThumbSize{37.0, 24.0};
 constexpr double minimumControlHeight = 34.0;
 constexpr double defaultTrackHeight = 6.0;
 constexpr double thumblessTrackHeight = 7.0;
@@ -214,38 +214,38 @@ std::shared_ptr<const Image> Slider::currentThumbImage() const {
     return data_->thumbImage(ControlState::Normal);
 }
 
-ipr::Rect Slider::minimumValueImageRectForBounds(ipr::Rect bounds) const {
+lightmorph::Rect Slider::minimumValueImageRectForBounds(lightmorph::Rect bounds) const {
     const auto &image = data_->minimumValueImage();
     if (!image) {
         return {};
     }
-    const ipr::Size size = image->size();
+    const lightmorph::Size size = image->size();
     const bool isRTL = layoutsRightToLeft();
     const double x = isRTL ? (bounds.origin.x + bounds.size.width - size.width) : bounds.origin.x;
     const double y = bounds.origin.y + (bounds.size.height - size.height) * 0.5;
     return {x, y, size.width, size.height};
 }
 
-ipr::Rect Slider::maximumValueImageRectForBounds(ipr::Rect bounds) const {
+lightmorph::Rect Slider::maximumValueImageRectForBounds(lightmorph::Rect bounds) const {
     const auto &image = data_->maximumValueImage();
     if (!image) {
         return {};
     }
-    const ipr::Size size = image->size();
+    const lightmorph::Size size = image->size();
     const bool isRTL = layoutsRightToLeft();
     const double x = isRTL ? bounds.origin.x : (bounds.origin.x + bounds.size.width - size.width);
     const double y = bounds.origin.y + (bounds.size.height - size.height) * 0.5;
     return {x, y, size.width, size.height};
 }
 
-ipr::Rect Slider::trackRectForBounds(ipr::Rect bounds) const {
+lightmorph::Rect Slider::trackRectForBounds(lightmorph::Rect bounds) const {
     const bool isRTL = layoutsRightToLeft();
     double x = bounds.origin.x;
     double w = bounds.size.width;
     const double h = (sliderStyle() == SliderStyle::Thumbless) ? thumblessTrackHeight : defaultTrackHeight;
     const double y = bounds.origin.y + (bounds.size.height - h) * 0.5;
 
-    const ipr::Rect minRect = minimumValueImageRectForBounds(bounds);
+    const lightmorph::Rect minRect = minimumValueImageRectForBounds(bounds);
     if (minRect.size.width > 0.0) {
         w -= minRect.size.width + valueImageSpacing;
         if (!isRTL) {
@@ -253,7 +253,7 @@ ipr::Rect Slider::trackRectForBounds(ipr::Rect bounds) const {
         }
     }
 
-    const ipr::Rect maxRect = maximumValueImageRectForBounds(bounds);
+    const lightmorph::Rect maxRect = maximumValueImageRectForBounds(bounds);
     if (maxRect.size.width > 0.0) {
         w -= maxRect.size.width + valueImageSpacing;
         if (isRTL) {
@@ -264,9 +264,9 @@ ipr::Rect Slider::trackRectForBounds(ipr::Rect bounds) const {
     return {x, y, std::max(0.0, w), h};
 }
 
-ipr::Rect Slider::thumbRectForBounds(ipr::Rect, ipr::Rect trackRect, float value) const {
+lightmorph::Rect Slider::thumbRectForBounds(lightmorph::Rect, lightmorph::Rect trackRect, float value) const {
     const auto customThumb = data_->thumbImage(ControlState::Normal);
-    const ipr::Size thumbSize = customThumb ? customThumb->size() : defaultRestingThumbSize;
+    const lightmorph::Size thumbSize = customThumb ? customThumb->size() : defaultRestingThumbSize;
 
     const float span = data_->maximumValue() - data_->minimumValue();
     float t = span > 0.0f ? (value - data_->minimumValue()) / span : 0.0f;
@@ -297,7 +297,7 @@ bool Slider::isInteractivelyTracking() const {
     return visualElement_ && visualElement_->isInteractivelyChanging();
 }
 
-ipr::Size Slider::sizeThatFits(ipr::Size availableSize) const {
+lightmorph::Size Slider::sizeThatFits(lightmorph::Size availableSize) const {
     double minWidth = defaultRestingThumbSize.width;
     double height = minimumControlHeight;
 
@@ -315,7 +315,7 @@ ipr::Size Slider::sizeThatFits(ipr::Size availableSize) const {
     return {width, height};
 }
 
-void Slider::setBounds(ipr::Rect bounds) {
+void Slider::setBounds(lightmorph::Rect bounds) {
     Control::setBounds(bounds);
     ensureVisualElement();
     if (visualElement_) {
@@ -325,7 +325,7 @@ void Slider::setBounds(ipr::Rect bounds) {
     setNeedsLayout();
 }
 
-void Slider::setFrame(ipr::Rect frame) {
+void Slider::setFrame(lightmorph::Rect frame) {
     Control::setFrame(frame);
     ensureVisualElement();
     if (visualElement_) {
@@ -345,7 +345,7 @@ void Slider::setSemanticContentAttribute(SemanticContentAttribute attribute) {
     setNeedsLayout();
 }
 
-std::shared_ptr<View> Slider::hitTest(ipr::Point point) {
+std::shared_ptr<View> Slider::hitTest(lightmorph::Point point) {
     ensureVisualElement();
     return Control::hitTest(point);
 }
@@ -408,4 +408,4 @@ std::optional<FocusEffect> Slider::focusEffect() const {
     return detail::capsuleFocusEffect(*this, visualElement_ ? visualElement_->lensView() : nullptr);
 }
 
-} // namespace uiui
+} // namespace morphglass

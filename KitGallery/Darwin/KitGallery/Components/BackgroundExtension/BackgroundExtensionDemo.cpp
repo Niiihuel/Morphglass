@@ -5,14 +5,14 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/BackgroundExtension/BackgroundExtensionDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Views/BackgroundExtensionView/BackgroundExtensionView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/BackgroundExtensionView/BackgroundExtensionView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include <algorithm>
 #include <array>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 constexpr double margin = 20;

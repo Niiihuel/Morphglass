@@ -10,11 +10,11 @@
 #include <memory>
 #include <optional>
 
-namespace uiui {
+namespace morphglass {
 class View;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 class ClickInteractionDriver;
 
@@ -71,9 +71,10 @@ class ClickInteractionDriver : public std::enable_shared_from_this<ClickInteract
         return false;
     }
 
-    virtual std::optional<ipr::Point> locationInCoordinateSpace(const std::shared_ptr<View> &space) const = 0;
+    virtual std::optional<lightmorph::Point>
+    locationInCoordinateSpace(const std::shared_ptr<View> &space) const = 0;
 
     virtual void cancelInteraction() = 0;
 };
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

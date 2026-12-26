@@ -5,10 +5,10 @@
 
 #pragma once
 
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
-#include "UiUi/Views/View/Axis.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Views/View/Axis.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 class ScrollViewPanGestureRecognizer final : public PanGestureRecognizer {
     public:
@@ -17,7 +17,7 @@ class ScrollViewPanGestureRecognizer final : public PanGestureRecognizer {
     double eventTimestamp() const;
 
     // The contact's movement since it went down.
-    ipr::Point contactMovement() const {
+    lightmorph::Point contactMovement() const {
         return movement();
     }
 
@@ -28,15 +28,16 @@ class ScrollViewPanGestureRecognizer final : public PanGestureRecognizer {
 
     // None while a caught view has not moved the threshold, and none while the active scroll event is
     // discrete.
-    ipr::Point velocity() const override;
+    lightmorph::Point velocity() const override;
 
-    std::optional<ipr::Point> velocityInView(const std::shared_ptr<View> &view) const override;
+    std::optional<lightmorph::Point> velocityInView(const std::shared_ptr<View> &view) const override;
 
     // The pan's velocity, discrete scrolls included; none while a caught view has not moved the threshold.
-    std::optional<ipr::Point> velocityIncludingDiscreteScrollInView(const std::shared_ptr<View> &view) const;
+    std::optional<lightmorph::Point>
+    velocityIncludingDiscreteScrollInView(const std::shared_ptr<View> &view) const;
 
     // The pan's translation scaled by the discrete fast scroll multiplier.
-    std::optional<ipr::Point> translationInView(const std::shared_ptr<View> &view) const override;
+    std::optional<lightmorph::Point> translationInView(const std::shared_ptr<View> &view) const override;
 
     void setDiscreteFastScrollMultiplier(double multiplier) {
         discreteFastScrollMultiplier_ = multiplier;
@@ -77,9 +78,9 @@ class ScrollViewPanGestureRecognizer final : public PanGestureRecognizer {
 
     void reset() override;
 
-    bool shouldTryToBegin(ipr::Point movement) override;
+    bool shouldTryToBegin(lightmorph::Point movement) override;
 
-    ipr::Point adjustedMovement(ipr::Point movement, double timestamp) override;
+    lightmorph::Point adjustedMovement(lightmorph::Point movement, double timestamp) override;
 
     private:
     // When the scroll view should begin scrolling and track immediately while decelerating, the pan
@@ -106,4 +107,4 @@ class ScrollViewPanGestureRecognizer final : public PanGestureRecognizer {
     std::optional<double> lastSampleTimestamp_;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -5,7 +5,7 @@
 
 #include "Source/Views/CollectionViewList/Internal/SwipeActionPanGestureRecognizer/SwipeActionPanGestureRecognizer.h"
 
-namespace uiui::detail::list {
+namespace morphglass::detail::list {
 SwipeActionPanGestureRecognizer::SwipeActionPanGestureRecognizer() {
     setAllowedPointerKinds({PointerKind::Touch, PointerKind::Pen});
     setMaximumNumberOfTouches(1);
@@ -16,7 +16,7 @@ bool SwipeActionPanGestureRecognizer::isGestureType(GestureType type) const {
     return type == GestureType::SwipeActionPan || PanGestureRecognizer::isGestureType(type);
 }
 
-bool SwipeActionPanGestureRecognizer::shouldTryToBegin(ipr::Point movement) {
+bool SwipeActionPanGestureRecognizer::shouldTryToBegin(lightmorph::Point movement) {
     const auto scroll = activeEventOfType(EventType::Scroll);
     if (scroll && static_cast<const detail::ScrollEvent &>(*scroll).scrollType() == ScrollType::Discrete &&
         velocity().x == 0) {
@@ -34,4 +34,4 @@ void SwipeActionPanGestureRecognizer::scrollingChangedWithEvent(const detail::Sc
         setState(GestureState::Failed);
     }
 }
-} // namespace uiui::detail::list
+} // namespace morphglass::detail::list

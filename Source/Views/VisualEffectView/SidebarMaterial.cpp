@@ -4,10 +4,10 @@
 //
 
 #include "Source/Views/VisualEffectView/SidebarMaterial.h"
-#include "UiUi/Colors/Color.h"
-#include "UiUi/VisualEffects/BlurEffect.h"
+#include "Morphglass/Colors/Color.h"
+#include "Morphglass/VisualEffects/BlurEffect.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 constexpr double blurRadius = 9;
 
@@ -39,4 +39,4 @@ void setSidebarMaterialTraits(TraitCollection &traits) {
     traits.vibrancy = UserInterfaceVibrancy::Vibrant;
     traits.userInterfaceRenderingMode = UserInterfaceRenderingMode::Materials;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

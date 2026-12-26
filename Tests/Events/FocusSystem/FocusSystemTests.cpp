@@ -5,23 +5,23 @@
 
 #include "Scene/ShapeLayer.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
-#include "UiUi/Views/Slider/Slider.h"
-#include "UiUi/Views/Stepper/Stepper.h"
-#include "UiUi/Views/Switch/Switch.h"
-#include "UiUi/Views/TableView/TableView.h"
-#include "UiUi/Views/TextField/TextField.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/Slider/Slider.h"
+#include "Morphglass/Views/Stepper/Stepper.h"
+#include "Morphglass/Views/Switch/Switch.h"
+#include "Morphglass/Views/TableView/TableView.h"
+#include "Morphglass/Views/TextField/TextField.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 struct Form : ComponentScene {
     std::shared_ptr<Button> second = std::make_shared<Button>(ButtonType::System);
@@ -31,7 +31,7 @@ struct Form : ComponentScene {
 
     // Two buttons in a row, added from the last to the first, a field, and a switch.
     Form() {
-        const auto place = [this](const std::shared_ptr<View> &view, ipr::Rect frame) {
+        const auto place = [this](const std::shared_ptr<View> &view, lightmorph::Rect frame) {
             root->view()->addSubview(view);
             view->setFrame(frame);
         };
@@ -165,16 +165,17 @@ class Rows final : public TableViewDataSource, public TableViewDelegate {
 };
 
 // The frame of the ring in the window, without the half of its line that is outside.
-std::optional<ipr::Rect> ringIn(const std::shared_ptr<ipr::Layer> &layer, ipr::Point origin = {0, 0}) {
+std::optional<lightmorph::Rect>
+ringIn(const std::shared_ptr<lightmorph::Layer> &layer, lightmorph::Point origin = {0, 0}) {
     const auto bounds = layer->bounds();
     const auto position = layer->position();
-    const ipr::Point corner{
+    const lightmorph::Point corner{
         origin.x + position.x - bounds.size.width / 2 - bounds.origin.x,
         origin.y + position.y - bounds.size.height / 2 - bounds.origin.y
     };
-    const auto shape = std::dynamic_pointer_cast<ipr::ShapeLayer>(layer);
+    const auto shape = std::dynamic_pointer_cast<lightmorph::ShapeLayer>(layer);
     if (shape && shape->stroke() && shape->stroke()->width == 4) {
-        return ipr::Rect{corner.x + 2, corner.y + 2, bounds.size.width - 4, bounds.size.height - 4};
+        return lightmorph::Rect{corner.x + 2, corner.y + 2, bounds.size.width - 4, bounds.size.height - 4};
     }
     for (const auto &child : layer->sublayers()) {
         if (const auto ring = ringIn(child, corner)) {
@@ -190,7 +191,7 @@ void followingWhatTheArrowsMove() {
     traits.userInterfaceIdiom = UserInterfaceIdiom::Mac;
     form.scene->setTraitCollection(traits);
     form.advance(0.1);
-    const auto near = [](ipr::Rect a, ipr::Rect b) {
+    const auto near = [](lightmorph::Rect a, lightmorph::Rect b) {
         return testing::near(a.origin.x, b.origin.x) && testing::near(a.origin.y, b.origin.y) &&
                testing::near(a.size.width, b.size.width) && testing::near(a.size.height, b.size.height);
     };
@@ -265,7 +266,9 @@ void goingThroughRows() {
 void openingAMenu() {
     Form form;
     int chosen = 0;
-    form.first->setMenu(Menu::create({uiui::Action::create("One", [&](uiui::Action &) { ++chosen; })}));
+    form.first->setMenu(
+        Menu::create({morphglass::Action::create("One", [&](morphglass::Action &) { ++chosen; })})
+    );
     form.first->setShowsMenuAsPrimaryAction(true);
     form.key(Key::Tab);
     form.key(Key::Space);

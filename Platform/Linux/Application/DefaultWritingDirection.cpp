@@ -6,7 +6,7 @@
 #include "Source/Application/Internal/DefaultWritingDirection.h"
 #include <pango/pango.h>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // The direction of the language the user prefers (LANGUAGE, LC_ALL, LC_MESSAGES or LANG).
 bool defaultWritingDirectionIsRightToLeft() {
     PangoLanguage *language = pango_language_from_string(g_get_language_names()[0]);
@@ -26,4 +26,4 @@ bool defaultWritingDirectionIsRightToLeft() {
             return false;
     }
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

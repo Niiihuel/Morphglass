@@ -5,16 +5,16 @@
 
 #include "Source/Views/CollectionViewListCell/Internal/AccessoryView.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/CollectionViewController/CollectionViewController.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/TableView/TableView.h"
+#include "Morphglass/Controllers/CollectionViewController/CollectionViewController.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/TableView/TableView.h"
 #include <iostream>
 #include <numbers>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 class Rows final : public TableViewDataSource {
     public:
@@ -87,7 +87,7 @@ void openArrow() {
     accessory->configure();
     accessory->setExpanded(true);
     const auto turned = [&] {
-        const auto quarter = ipr::Transform3D::rotation(std::numbers::pi / 2, 0, 0, 1);
+        const auto quarter = lightmorph::Transform3D::rotation(std::numbers::pi / 2, 0, 0, 1);
         return accessory->subviews().front()->transform() == quarter;
     };
     require(turned(), "The arrow of an open row does not turn");
@@ -108,7 +108,7 @@ void naturalAlignment() {
     const auto inkedAtTheRight = [&] {
         natural->layoutIfNeeded();
         std::vector<uint8_t> pixels;
-        std::dynamic_pointer_cast<ipr::ImageContent>(natural->layer()->content())
+        std::dynamic_pointer_cast<lightmorph::ImageContent>(natural->layer()->content())
             ->copyPixels(100, 20, pixels);
         double left = 0;
         double right = 0;

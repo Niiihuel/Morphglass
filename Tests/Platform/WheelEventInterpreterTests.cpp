@@ -7,9 +7,9 @@
 // scroll view driven by trackpad streams shaped as Chromium's trackpad event builder reports them.
 
 #include "Platform/Web/Internal/WheelEventInterpreter.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Internal/ScrollEvent/ScrollEvent.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Internal/ScrollEvent/ScrollEvent.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <cmath>
 #include <iostream>
 #include <numbers>
@@ -18,10 +18,10 @@
 #include <string>
 
 namespace {
-using Interpreter = uiui::detail::WheelEventInterpreter;
-using uiui::InputPhase;
-using uiui::ScrollFrame;
-using uiui::TransformFrame;
+using Interpreter = morphglass::detail::WheelEventInterpreter;
+using morphglass::InputPhase;
+using morphglass::ScrollFrame;
+using morphglass::TransformFrame;
 
 void require(bool value, const std::string &message) {
     if (!value) {
@@ -59,7 +59,9 @@ void classification() {
     lines.mode = Interpreter::DeltaMode::Line;
     auto frames = interpreter.wheel(lines);
     const auto &line = scroll(frames);
-    require(line.source == uiui::ScrollSource::Mouse && !line.hasDigitizerSurface, "Lines were not discrete");
+    require(
+        line.source == morphglass::ScrollSource::Mouse && !line.hasDigitizerSurface, "Lines were not discrete"
+    );
     near(line.delta.y, -48, "A line is 16 points");
     require(line.phase == InputPhase::Began, "The first wheel did not begin");
     auto page = pixels(1, 1.01);
@@ -136,9 +138,9 @@ struct TrackpadStream {
 };
 
 struct ScrollFixture {
-    std::shared_ptr<uiui::View> root = std::make_shared<uiui::View>();
-    std::shared_ptr<uiui::ScrollView> view = std::make_shared<uiui::ScrollView>();
-    std::shared_ptr<uiui::EventDispatcher> dispatcher;
+    std::shared_ptr<morphglass::View> root = std::make_shared<morphglass::View>();
+    std::shared_ptr<morphglass::ScrollView> view = std::make_shared<morphglass::ScrollView>();
+    std::shared_ptr<morphglass::EventDispatcher> dispatcher;
 
     ScrollFixture() {
         root->setFrame({0, 0, 320, 600});
@@ -146,7 +148,7 @@ struct ScrollFixture {
         root->addSubview(view);
         view->setContentSize({320, 40000});
         view->layoutIfNeeded();
-        dispatcher = uiui::EventDispatcher::create(root);
+        dispatcher = morphglass::EventDispatcher::create(root);
     }
 
     void send(const std::vector<Interpreter::Frame> &frames) {
@@ -155,10 +157,10 @@ struct ScrollFixture {
         }
     }
 
-    bool isOverscrolled(ipr::Point pageDelta) const {
-        const ipr::Point delta{-pageDelta.x, -pageDelta.y};
+    bool isOverscrolled(lightmorph::Point pageDelta) const {
+        const lightmorph::Point delta{-pageDelta.x, -pageDelta.y};
         for (const auto &recognizer : dispatcher->scrollEvent()->keptGestureRecognizers()) {
-            const auto scrollView = std::dynamic_pointer_cast<uiui::ScrollView>(recognizer->view());
+            const auto scrollView = std::dynamic_pointer_cast<morphglass::ScrollView>(recognizer->view());
             if (!scrollView || !scrollView->isTracking()) {
                 continue;
             }

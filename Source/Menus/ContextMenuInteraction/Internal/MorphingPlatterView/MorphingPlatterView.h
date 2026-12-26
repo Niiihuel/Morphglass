@@ -5,21 +5,21 @@
 
 #pragma once
 
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Views/View/View.h"
 #include <functional>
 #include <memory>
 
-namespace ipr {
+namespace lightmorph {
 class PortalLayer;
-} // namespace ipr
+} // namespace lightmorph
 
-namespace uiui {
+namespace morphglass {
 class MultiLayerAssertion;
 class Window;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 struct PlatterHandoffState {
     double scale = 1;
@@ -28,8 +28,8 @@ struct PlatterHandoffState {
     double shadowVelocity = 0;
     double radiusProgress = 0;
     double radiusVelocity = 0;
-    ipr::Point offset;
-    ipr::Rect sourceFrame;
+    lightmorph::Point offset;
+    lightmorph::Rect sourceFrame;
 };
 
 // Floating platter replaying a source view through a portal (hiding the source layer in place),
@@ -57,11 +57,11 @@ class MorphingPlatterView final : public View {
         return sourceView_.lock();
     }
 
-    ipr::Size collapsedSize() const {
+    lightmorph::Size collapsedSize() const {
         return collapsedSize_;
     }
 
-    ipr::Size expandedSize() const {
+    lightmorph::Size expandedSize() const {
         return expandedSize_;
     }
 
@@ -76,12 +76,12 @@ class MorphingPlatterView final : public View {
     // Installs a custom expanded preview view (from ContextMenuConfiguration::previewProvider) with its
     // resolved layout size. Morphing interpolates platter bounds between collapsedSize and expandedSize
     // while scaling both contents uniformly along the preferred morphing axis.
-    void setExpandedPreview(std::shared_ptr<View> previewView, ipr::Size targetSize);
+    void setExpandedPreview(std::shared_ptr<View> previewView, lightmorph::Size targetSize);
 
     // Highlight mode controls (driven by GravityWellEffect before handoff).
     void setHighlightProgress(double progress);
 
-    void setSecondaryHighlightState(double progress, ipr::Point targetOffset);
+    void setSecondaryHighlightState(double progress, lightmorph::Point targetOffset);
 
     void endHighlight(bool animated, std::function<void()> onFinish = {});
 
@@ -97,7 +97,7 @@ class MorphingPlatterView final : public View {
     void setPresentationAppearance(double shadowOpacity, double radiusProgress, double expansionProgress);
 
     // Computes the current source frame in `window` coordinates (if the source view is still attached).
-    std::optional<ipr::Rect> currentSourceFrameInView(const std::shared_ptr<View> &targetView) const;
+    std::optional<lightmorph::Rect> currentSourceFrameInView(const std::shared_ptr<View> &targetView) const;
 
     // Detaches the portal, restores source visibility, releases assertions, and removes from superview.
     void tearDown();
@@ -126,17 +126,17 @@ class MorphingPlatterView final : public View {
     std::shared_ptr<MultiLayerAssertion> multiLayerAssertion_;
     std::shared_ptr<View> collapsedClippingView_;
     std::shared_ptr<View> collapsedTransformView_;
-    std::shared_ptr<ipr::PortalLayer> portalLayer_;
+    std::shared_ptr<lightmorph::PortalLayer> portalLayer_;
     std::shared_ptr<View> expandedClippingView_;
     std::shared_ptr<View> expandedTransformView_;
     std::shared_ptr<View> expandedPreviewView_;
 
-    ipr::Size collapsedSize_;
-    ipr::Size expandedSize_;
-    ipr::CornerRadii sourceRadii_;
-    ipr::CornerRadii targetCollapsedRadii_;
-    ipr::CornerRadii expandedRadii_;
-    ipr::Rect lastSourceFrame_;
+    lightmorph::Size collapsedSize_;
+    lightmorph::Size expandedSize_;
+    lightmorph::CornerRadii sourceRadii_;
+    lightmorph::CornerRadii targetCollapsedRadii_;
+    lightmorph::CornerRadii expandedRadii_;
+    lightmorph::Rect lastSourceFrame_;
 
     SpringState scale_{1.0};
     SpringState shadowOpacity_{0.0};
@@ -152,4 +152,4 @@ class MorphingPlatterView final : public View {
     std::function<void()> onFinish_;
 };
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

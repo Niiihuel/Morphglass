@@ -3,18 +3,18 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Gestures/RotationGestureRecognizer/RotationGestureRecognizer.h"
+#include "Morphglass/Gestures/RotationGestureRecognizer/RotationGestureRecognizer.h"
 #include "Source/Gestures/Internal/TransformAnalyzer.h"
 #include "Source/Gestures/Internal/ContactGeometry.h"
 #include <numbers>
 #include <stdexcept>
-#include "UiUi/Views/View/View.h"
-#include "UiUi/Events/Internal/TransformEvent/TransformEvent.h"
+#include "Morphglass/Views/View/View.h"
+#include "Morphglass/Events/Internal/TransformEvent/TransformEvent.h"
 
-namespace uiui {
+namespace morphglass {
 struct RotationGestureRecognizer::Tracking {
-    std::map<uint64_t, ipr::Point> points_;
-    std::map<uint64_t, ipr::Point> retainedPoints_;
+    std::map<uint64_t, lightmorph::Point> points_;
+    std::map<uint64_t, lightmorph::Point> retainedPoints_;
     std::array<uint64_t, 2> pair_{};
     bool hasPair_ = false;
     detail::TransformAnalyzer analyzer_;
@@ -23,9 +23,9 @@ struct RotationGestureRecognizer::Tracking {
     double angle_ = 0, base_ = 0;
     int turns_ = 0;
     // Transform anchor point in window coordinates, set once a transform event arrives.
-    std::optional<ipr::Point> anchor_;
+    std::optional<lightmorph::Point> anchor_;
 
-    std::array<ipr::Point, 2> pairPoints() const {
+    std::array<lightmorph::Point, 2> pairPoints() const {
         return {retainedPoints_.at(pair_[0]), retainedPoints_.at(pair_[1])};
     }
 };
@@ -38,7 +38,7 @@ double RotationGestureRecognizer::velocity() const {
     return tracking_->velocity_;
 }
 
-std::optional<ipr::Point>
+std::optional<lightmorph::Point>
 RotationGestureRecognizer::locationInView(const std::shared_ptr<View> &target) const {
     if (activeTouchesEvent()) {
         return GestureRecognizer::locationInView(target);
@@ -50,7 +50,7 @@ RotationGestureRecognizer::locationInView(const std::shared_ptr<View> &target) c
     while (root->superview()) {
         root = root->superview();
     }
-    const auto anchor = tracking_->anchor_.value_or(ipr::Point{});
+    const auto anchor = tracking_->anchor_.value_or(lightmorph::Point{});
     return target ? root->convertPointToView(anchor, target) : std::optional(anchor);
 }
 
@@ -118,7 +118,7 @@ void RotationGestureRecognizer::touchesMoved(const Touches &touches, const Event
 
 void RotationGestureRecognizer::movePair(const std::vector<PointerEvent> &samples) {
     auto &t = *tracking_;
-    const auto previous = t.hasPair_ ? t.pairPoints() : std::array<ipr::Point, 2>{};
+    const auto previous = t.hasPair_ ? t.pairPoints() : std::array<lightmorph::Point, 2>{};
     for (const auto &sample : samples) {
         t.retainedPoints_[sample.identifier] = sample.location;
         t.points_[sample.identifier] = sample.location;
@@ -172,7 +172,7 @@ void RotationGestureRecognizer::movePair(const std::vector<PointerEvent> &sample
 
 void RotationGestureRecognizer::transformChangedWithEvent(const detail::TransformEvent &event) {
     auto &t = *tracking_;
-    t.anchor_ = event.locationInView(nullptr).value_or(ipr::Point{});
+    t.anchor_ = event.locationInView(nullptr).value_or(lightmorph::Point{});
     switch (event.phase()) {
         case TransformPhase::Began:
             t.base_ = 0;
@@ -216,4 +216,4 @@ void RotationGestureRecognizer::transformChangedWithEvent(const detail::Transfor
             break;
     }
 }
-} // namespace uiui
+} // namespace morphglass

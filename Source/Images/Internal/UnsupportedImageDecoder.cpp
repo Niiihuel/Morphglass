@@ -5,9 +5,9 @@
 
 #include "Source/Images/Internal/ImageDecoder.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Encoded image loading requires a platform decoder. Native ImageSource inputs remain usable.
-std::shared_ptr<const ipr::ImageSource> decodeImage(std::span<const uint8_t>) {
+std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8_t>) {
     return nullptr;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

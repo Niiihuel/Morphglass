@@ -1,34 +1,34 @@
 # Created by niihuel on 2026/12/25.
 # Copyright (c) 2026 niihuel. All rights reserved.
 
-# The desktop host for Linux and Windows: UiUi in an SDL 3 window over IPR's Vulkan backend
+# The desktop host for Linux and Windows: Morphglass in an SDL 3 window over Lightmorph's Vulkan backend
 # (Documentation/Roadmap.md). It needs SDL 3.4, Vulkan's headers and loader, and glslc.
 find_package(SDL3 3.4 REQUIRED CONFIG)
 
-add_library(UiUiSDL STATIC Platform/SDL/UiUiSDLHost.cpp)
-add_library(UiUi::SDL ALIAS UiUiSDL)
-target_include_directories(UiUiSDL PUBLIC Platform/SDL/include PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(UiUiSDL PUBLIC UiUi::UiUi IPRVulkan PRIVATE SDL3::SDL3)
-set_target_properties(UiUiSDL PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+add_library(MorphglassSDL STATIC Platform/SDL/MorphglassSDLHost.cpp)
+add_library(Morphglass::SDL ALIAS MorphglassSDL)
+target_include_directories(MorphglassSDL PUBLIC Platform/SDL/include PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(MorphglassSDL PUBLIC Morphglass::Morphglass LightmorphVulkan PRIVATE SDL3::SDL3)
+set_target_properties(MorphglassSDL PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 
 include(cmake/Gallery.cmake)
-add_library(KitGalleryPages OBJECT KitGallery/Linux/Drawing/GalleryCanvas.cpp ${UIUI_GALLERY_SOURCES})
+add_library(KitGalleryPages OBJECT KitGallery/Linux/Drawing/GalleryCanvas.cpp ${MORPHGLASS_GALLERY_SOURCES})
 target_include_directories(KitGalleryPages PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(KitGalleryPages PUBLIC UiUi::UiUi PkgConfig::PANGOCAIRO)
+target_link_libraries(KitGalleryPages PUBLIC Morphglass::Morphglass PkgConfig::PANGOCAIRO)
 set_target_properties(KitGalleryPages PROPERTIES CXX_EXTENSIONS OFF)
 add_executable(KitGallery KitGallery/Desktop/main.cpp)
-target_link_libraries(KitGallery PRIVATE KitGalleryPages UiUi::SDL)
+target_link_libraries(KitGallery PRIVATE KitGalleryPages Morphglass::SDL)
 set_target_properties(KitGallery PROPERTIES CXX_EXTENSIONS OFF)
 # Found beside the executable.
-uiui_add_system_resources(KitGallery)
+morphglass_add_system_resources(KitGallery)
 
-if(UIUI_BUILD_TESTS)
-    uiui_add_gallery_tests(KitGalleryPages)
+if(MORPHGLASS_BUILD_TESTS)
+    morphglass_add_gallery_tests(KitGalleryPages)
     # Runs in SDL's offscreen video driver, which needs a Vulkan driver but no display.
-    add_executable(UiUiSDLHostTests Tests/Platform/SDLHostTests.cpp)
-    target_link_libraries(UiUiSDLHostTests PRIVATE UiUi::SDL SDL3::SDL3)
-    add_test(NAME UiUiSDLHostTests COMMAND UiUiSDLHostTests)
-    set_tests_properties(UiUiSDLHostTests PROPERTIES
+    add_executable(MorphglassSDLHostTests Tests/Platform/SDLHostTests.cpp)
+    target_link_libraries(MorphglassSDLHostTests PRIVATE Morphglass::SDL SDL3::SDL3)
+    add_test(NAME MorphglassSDLHostTests COMMAND MorphglassSDLHostTests)
+    set_tests_properties(MorphglassSDLHostTests PROPERTIES
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;XDG_CACHE_HOME=${CMAKE_CURRENT_BINARY_DIR}/TestCache"
         SKIP_RETURN_CODE 77
     )

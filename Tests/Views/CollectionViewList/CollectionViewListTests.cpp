@@ -6,14 +6,14 @@
 #include "Source/Views/CollectionViewList/Internal/ListBackgroundView.h"
 #include "Source/Views/CollectionViewList/Internal/ListSeparatorView.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/CollectionView/CollectionView.h"
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
-#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
+#include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <iostream>
 
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 namespace {
 using Appearance = CollectionLayoutListAppearance;

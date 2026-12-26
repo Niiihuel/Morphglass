@@ -5,7 +5,7 @@
 
 #include "Source/Interactions/PassthroughScrollInteraction/PassthroughGateGestureRecognizer.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 PassthroughGateGestureRecognizer::PassthroughGateGestureRecognizer() {
     setCancelsTouchesInView(true);
     setEatsTouches(true);
@@ -31,4 +31,4 @@ void PassthroughGateGestureRecognizer::endClosed() {
 void PassthroughGateGestureRecognizer::touchesCancelled(const Touches &, const Event &) {
     open();
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

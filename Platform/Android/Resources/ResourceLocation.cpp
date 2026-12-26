@@ -7,12 +7,12 @@
 #include <unistd.h>
 #include <array>
 
-// Android applications embed their pruned `UiUi.resources` archive directly into static storage,
+// Android applications embed their pruned `Morphglass.resources` archive directly into static storage,
 // avoiding APK asset decompression and runtime copies, while standalone native test binaries can
 // also discover files placed beside `/proc/self/exe`.
-namespace uiui::detail {
+namespace morphglass::detail {
 
-#if defined(UIUI_ANDROID_SYSTEM_RESOURCES)
+#if defined(MORPHGLASS_ANDROID_SYSTEM_RESOURCES)
 std::span<const uint8_t> androidSystemResourceArchive();
 #endif
 
@@ -31,8 +31,8 @@ std::optional<std::filesystem::path> executableDirectory() {
 }
 
 std::span<const uint8_t> platformEmbeddedResource(std::string_view name) {
-#if defined(UIUI_ANDROID_SYSTEM_RESOURCES)
-    if (name == "UiUi.resources") {
+#if defined(MORPHGLASS_ANDROID_SYSTEM_RESOURCES)
+    if (name == "Morphglass.resources") {
         return androidSystemResourceArchive();
     }
 #else
@@ -41,4 +41,4 @@ std::span<const uint8_t> platformEmbeddedResource(std::string_view name) {
     return {};
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

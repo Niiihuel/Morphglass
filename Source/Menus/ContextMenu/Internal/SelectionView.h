@@ -7,11 +7,11 @@
 
 #include "Source/Animation/ViewAnimation/InProcessAnimationHost.h"
 #include "Scene/VibrantColorMatrixFilter.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <memory>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 // The highlight of a command on a glass: it darkens or lightens the glass by the same amount over any
 // backdrop.
 class SelectionView final : public View {
@@ -20,7 +20,7 @@ class SelectionView final : public View {
     explicit SelectionView(float light = -0.12f, float dark = 0.11f) : light_(light), dark_(dark) {
         setUserInteractionEnabled(false);
         layer()->setName("ContextMenuSelection");
-        layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         // View backgrounds do not follow the layer's corner radius; clipping rounds them.
         setClipsToBounds(true);
         layer()->setBackgroundColor({1, 1, 1, 1});
@@ -31,7 +31,7 @@ class SelectionView final : public View {
         layer()->setFilters({matrix_});
     }
 
-    void moveTo(ipr::Rect frame, double cornerRadius) {
+    void moveTo(lightmorph::Rect frame, double cornerRadius) {
         const auto place = [&] {
             setFrame(frame);
             // Clamp the corner radius to half the shorter side (a 42 pt row becomes a capsule); corner
@@ -71,16 +71,16 @@ class SelectionView final : public View {
 
     private:
     void updateMatrix() {
-        ipr::ColorMatrix matrix;
+        lightmorph::ColorMatrix matrix;
         matrix.m15 = matrix.m25 = matrix.m35 =
             traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark ? dark_ : light_;
         matrix_->setColorMatrix(matrix);
     }
 
-    std::shared_ptr<ipr::VibrantColorMatrixFilter> matrix_ =
-        std::make_shared<ipr::VibrantColorMatrixFilter>();
+    std::shared_ptr<lightmorph::VibrantColorMatrixFilter> matrix_ =
+        std::make_shared<lightmorph::VibrantColorMatrixFilter>();
     float light_;
     float dark_;
     bool shown_ = false;
 };
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

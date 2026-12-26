@@ -5,7 +5,7 @@
 
 #include "Source/Interactions/PointerInteraction/Internal/PointerInteractionPressGestureRecognizer/PointerInteractionPressGestureRecognizer.h"
 
-namespace uiui::detail::pointerInteraction {
+namespace morphglass::detail::pointerInteraction {
 
 PointerInteractionPressGestureRecognizer::PointerInteractionPressGestureRecognizer()
     : LongPressGestureRecognizer(0) {
@@ -29,4 +29,4 @@ bool PointerInteractionPressGestureRecognizer::canBePreventedBy(
     return std::dynamic_pointer_cast<PointerInteractionPressGestureRecognizer>(other) != nullptr;
 }
 
-} // namespace uiui::detail::pointerInteraction
+} // namespace morphglass::detail::pointerInteraction

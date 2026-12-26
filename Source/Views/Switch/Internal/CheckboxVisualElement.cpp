@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 // The proportions of the box of macOS, 14 points beside text of 13. From memory: not measured.
 constexpr double sidePerPointSize = 14.0 / 13;
@@ -22,10 +22,10 @@ const std::vector<double> dash{0.28, 0.5, 0.5, 0.5, 0.72, 0.5};
 Shape markShape(const std::vector<double> &points) {
     return Shape::custom(
         "checkbox.mark",
-        [](ipr::Rect rect, const std::vector<double> &points) {
-            ipr::Path path;
+        [](lightmorph::Rect rect, const std::vector<double> &points) {
+            lightmorph::Path path;
             for (size_t index = 0; index + 1 < points.size(); index += 2) {
-                const ipr::path::Vec2 point{
+                const lightmorph::path::Vec2 point{
                     rect.origin.x + points[index] * rect.size.width,
                     rect.origin.y + points[index + 1] * rect.size.height
                 };
@@ -132,7 +132,7 @@ void CheckboxVisualElement::setPressed(bool pressed) {
     press_->setAlpha(pressed ? 1 : 0);
 }
 
-ipr::Size CheckboxVisualElement::sizeThatFits(ipr::Size availableSize) const {
+lightmorph::Size CheckboxVisualElement::sizeThatFits(lightmorph::Size availableSize) const {
     const double box = side();
     if (title_->text().empty()) {
         return {box, box};
@@ -142,7 +142,7 @@ ipr::Size CheckboxVisualElement::sizeThatFits(ipr::Size availableSize) const {
     return {box + titleGap + text.width, std::max(box, text.height)};
 }
 
-ipr::Rect CheckboxVisualElement::boxFrame() const {
+lightmorph::Rect CheckboxVisualElement::boxFrame() const {
     const double box = side();
     const auto size = bounds().size;
     const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
@@ -177,8 +177,8 @@ void CheckboxVisualElement::layoutSubviews() {
     mark_->setFrame(frame);
     mark_->setStrokeStyle(
         {.lineWidth = box * linePerSide,
-         .lineCap = ipr::path::LineCap::Round,
-         .lineJoin = ipr::path::LineJoin::Round}
+         .lineCap = lightmorph::path::LineCap::Round,
+         .lineJoin = lightmorph::path::LineJoin::Round}
     );
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -6,21 +6,21 @@
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Tests/Support/ScrollInput.h"
-#include "UiUi/Controllers/AlertController/AlertController.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/OutlineView/OutlineView.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/OutlineView/OutlineView.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include <array>
 #include <iostream>
 
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 namespace {
 struct Stage : ComponentScene {
@@ -34,7 +34,8 @@ struct Stage : ComponentScene {
     }
 
     // Opens it from a source and returns its frame.
-    ipr::Rect open(ipr::Rect from, PopoverArrowDirection permitted = PopoverArrowDirection::Any) {
+    lightmorph::Rect
+    open(lightmorph::Rect from, PopoverArrowDirection permitted = PopoverArrowDirection::Any) {
         source->setFrame(from);
         const auto popover = content->popoverPresentationController();
         popover->setSourceView(source);
@@ -57,7 +58,7 @@ void opensNextToItsSource() {
         below.direction() == PopoverArrowDirection::Up && frame.origin.y >= 140, "Below, with room there"
     );
     require(near(frame.origin.x + frame.size.width / 2, 430), "Centered on the source");
-    require(frame.size == ipr::Size{240, 173}, "At its preferred size, with the arrow beyond it");
+    require(frame.size == lightmorph::Size{240, 173}, "At its preferred size, with the arrow beyond it");
     require(near(below.content->view()->bounds().size.height, 160), "Which is not the content's");
     Stage above;
     frame = above.open({400, 600, 60, 40});
@@ -86,9 +87,9 @@ void takesTheSideOfApples() {
                    left = Direction::Right;
 
     struct Case {
-        ipr::Size screen;
+        lightmorph::Size screen;
         EdgeInsets safe;
-        ipr::Size content;
+        lightmorph::Size content;
         std::array<double, 5> rows;
         std::array<std::array<Direction, 3>, 5> sides;
     };
@@ -186,7 +187,7 @@ void pointsAtItsSource() {
     );
     Stage none;
     frame = none.open({400, 300, 60, 40}, PopoverArrowDirection::None);
-    require(frame == ipr::Rect{310, 240, 240, 160}, "Without an arrow it is over the source");
+    require(frame == lightmorph::Rect{310, 240, 240, 160}, "Without an arrow it is over the source");
     require(shapesOf(none).size() == 1, "It has an arrow that nobody permitted");
 }
 
@@ -336,7 +337,8 @@ void flexesWhileItIsGlass() {
     // What an interaction adds is in the layers alone.
     const auto scale = [&] {
         double result = 1;
-        for (const ipr::Layer *layer = content->view()->layer().get(); layer; layer = layer->superlayer()) {
+        for (const lightmorph::Layer *layer = content->view()->layer().get(); layer;
+             layer = layer->superlayer()) {
             result *= layer->transform().m11;
         }
         return result;
@@ -420,7 +422,7 @@ void comesOutOfABarsGlass() {
         stage.advance(1.5);
         const auto frame = popover->frameOfPresentedViewInContainerView();
         require(popover->arrowDirection() == PopoverArrowDirection::None, "It has no arrow");
-        require(frame.size == ipr::Size{220, 160}, "It is as large as it asks");
+        require(frame.size == lightmorph::Size{220, 160}, "It is as large as it asks");
         require(
             isBelow ? frame.origin.y + 160 == stage.window->bounds().size.height - 34 && frame.origin.y < top
                     : frame.origin.y <= top && frame.origin.y + 160 > top,
@@ -456,7 +458,9 @@ void opensFromAnother() {
     popover->setSourceView(button);
     stage.content->present(second);
     stage.advance(1);
-    require(popover->containerView()->bounds().size == ipr::Size{1000, 700}, "It is not kept in the first");
+    require(
+        popover->containerView()->bounds().size == lightmorph::Size{1000, 700}, "It is not kept in the first"
+    );
     require(near(second->view()->bounds().size.height, 400), "It is as tall as it asks");
     second->dismiss();
     stage.advance(1);
@@ -487,7 +491,7 @@ void letsAMacUseWhatIsBeneath() {
     scrollView->setFrame({0, 100, 1000, 500});
     scrollView->setContentSize({1000, 3000});
     scrollView->setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
-    const auto button = [&](ipr::Rect frame, std::function<void()> action) {
+    const auto button = [&](lightmorph::Rect frame, std::function<void()> action) {
         const auto result = std::make_shared<Button>();
         result->addAction(
             [action = std::move(action)](const auto &) { action(); }, ControlEvent::TouchUpInside
@@ -518,7 +522,7 @@ void letsAMacUseWhatIsBeneath() {
     const auto shownFrame = [&] {
         const auto view = popover->presentedView();
         const auto size = view->bounds().size;
-        return ipr::Rect{
+        return lightmorph::Rect{
             view->center().x - size.width / 2, view->center().y - size.height / 2, size.width, size.height
         };
     };

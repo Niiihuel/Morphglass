@@ -7,11 +7,11 @@
 
 #include "Source/Menus/ContextMenuInteraction/Internal/ContextualMenuGestureRecognizer/ContextualMenuGestureRecognizer.h"
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 class SecondaryClickDriverGestureRecognizer final : public ContextualMenuGestureRecognizer {
     public:
     SecondaryClickDriverGestureRecognizer();
 };
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

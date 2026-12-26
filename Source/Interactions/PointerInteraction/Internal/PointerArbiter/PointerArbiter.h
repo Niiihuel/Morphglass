@@ -5,27 +5,27 @@
 
 #pragma once
 
-#include "UiUi/Colors/Color.h"
-#include "UiUi/Interactions/PointerInteraction/PointerRegion.h"
-#include "UiUi/Interactions/PointerInteraction/PointerStyle.h"
+#include "Morphglass/Colors/Color.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerRegion.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerStyle.h"
 #include "Source/Interactions/PointerInteraction/Internal/ContentEffectManager/ContentEffectManager.h"
 #include <functional>
 #include <memory>
 #include <optional>
 
-namespace uiui {
+namespace morphglass {
 class EventDispatcher;
 class View;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail {
+namespace morphglass::detail {
 class DrawnPointerView;
 
 struct PointerLens {
     // Lens center in window coordinates, bounds size, corner radius, uniform scale, alpha, and tint
     // color.
-    ipr::Point center;
-    ipr::Size size;
+    lightmorph::Point center;
+    lightmorph::Size size;
     double cornerRadius = 0;
     double scale = 1;
     double alpha = 0;
@@ -55,7 +55,7 @@ class PointerArbiter : public std::enable_shared_from_this<PointerArbiter> {
     // The arbiter of the window (or detached root) `view` is in, or null outside one.
     static std::shared_ptr<PointerArbiter> arbiterForView(const View &view);
 
-    // Pointer arbiter state (always active in UiUi).
+    // Pointer arbiter state (always active in Morphglass).
     int pointerState() const {
         return 1;
     }
@@ -104,15 +104,15 @@ class PointerArbiter : public std::enable_shared_from_this<PointerArbiter> {
         return root_.lock();
     }
 
-    // UiUi design. The dispatcher reports the pointer's location in window coordinates after each hover frame
-    // and each frame of a pressed pointer; `exited` when it left the window. `pressed` while a button is
-    // down.
-    void pointerDidMove(ipr::Point location, bool exited, bool pressed);
+    // Morphglass design. The dispatcher reports the pointer's location in window coordinates after each hover
+    // frame and each frame of a pressed pointer; `exited` when it left the window. `pressed` while a button
+    // is down.
+    void pointerDidMove(lightmorph::Point location, bool exited, bool pressed);
 
-    // UiUi design: while the pointer is locked the drawn pointer is hidden.
+    // Morphglass design: while the pointer is locked the drawn pointer is hidden.
     void setPointerLocked(bool locked);
 
-    // UiUi design: the scene's drawsPointer changed.
+    // Morphglass design: the scene's drawsPointer changed.
     void updateDrawnPointer();
 
     // The drawn pointer view while the scene draws the pointer and it was shown once; for inspection.
@@ -121,7 +121,7 @@ class PointerArbiter : public std::enable_shared_from_this<PointerArbiter> {
     }
 
     // The pointer's last location in window coordinates, while it is in the window.
-    const std::optional<ipr::Point> &pointerLocation() const {
+    const std::optional<lightmorph::Point> &pointerLocation() const {
         return pointerLocation_;
     }
 
@@ -146,9 +146,9 @@ class PointerArbiter : public std::enable_shared_from_this<PointerArbiter> {
     ContentEffectManager contentEffectManager_;
     PointerLens lens_;
     std::shared_ptr<DrawnPointerView> drawnPointerView_;
-    std::optional<ipr::Point> pointerLocation_;
+    std::optional<lightmorph::Point> pointerLocation_;
     bool pointerPressed_ = false;
     bool pointerLocked_ = false;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <string>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 char16_t lowercased(char16_t unit) {
     const auto shifted = [&](char16_t first, char16_t last, int distance) {
@@ -81,4 +81,4 @@ rangesOfText(std::u16string_view text, std::u16string_view query, bool matchesCa
     }
     return ranges;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

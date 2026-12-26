@@ -6,18 +6,18 @@
 #include "Tests/Support/GestureActions.h"
 #include "Tests/Support/TouchInput.h"
 #include "Typeset/TextLayout.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Controllers/RoutePickerController/RoutePickerController.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Controllers/RoutePickerController/RoutePickerController.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 
 namespace {
-using namespace uiui;
+using namespace morphglass;
 
 void require(bool condition, const std::string &message) {
     if (!condition) {
@@ -57,7 +57,7 @@ struct Fixture {
         }
     }
 
-    void send(PointerPhase phase, ipr::Point point) {
+    void send(PointerPhase phase, lightmorph::Point point) {
         PointerEvent sample;
         sample.identifier = 1;
         sample.phase = phase;
@@ -68,7 +68,7 @@ struct Fixture {
     }
 
     // Touches down at `from`, moves by `dx` and `dy` in ten steps, and lifts.
-    void drag(ipr::Point from, double dx, double dy = 0) {
+    void drag(lightmorph::Point from, double dx, double dy = 0) {
         send(PointerPhase::Began, from);
         for (int step = 1; (dx != 0 || dy != 0) && step <= 10; ++step) {
             send(PointerPhase::Moved, {from.x + dx * step / 10, from.y + dy * step / 10});
@@ -203,7 +203,7 @@ struct ChangingDrag {
             volumeIndex = index;
             volume = value;
         });
-        const ipr::Point start{150, Fixture::rowY(selectedBefore)};
+        const lightmorph::Point start{150, Fixture::rowY(selectedBefore)};
         f.send(PointerPhase::Began, start);
         for (int moved = 0; moved <= 10; ++moved) {
             if (moved > 0) {

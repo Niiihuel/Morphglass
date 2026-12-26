@@ -3,10 +3,10 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Application/Pasteboard.h"
+#include "Morphglass/Application/Pasteboard.h"
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 Pasteboard &Pasteboard::general() {
     static Pasteboard pasteboard;
     return pasteboard;
@@ -34,4 +34,4 @@ void Pasteboard::setSystem(
     write_ = std::move(write);
     read_ = std::move(read);
 }
-} // namespace uiui
+} // namespace morphglass

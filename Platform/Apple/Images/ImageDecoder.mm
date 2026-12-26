@@ -11,19 +11,19 @@
 #include <cmath>
 #include <cstring>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
-class DecodedImageSource final : public ipr::ImageSource {
+class DecodedImageSource final : public lightmorph::ImageSource {
     public:
     DecodedImageSource(size_t width, size_t height, std::vector<uint8_t> pixels)
         : width_(width), height_(height), pixels_(std::move(pixels)) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {double(width_), double(height_)};
     }
 
     bool rasterize(
-        size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+        size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
     ) const override {
         if (contentSize != pixelSize() || width < width_ || height < height_ || width > SIZE_MAX / 4 ||
             height > SIZE_MAX / (width * 4)) {
@@ -36,9 +36,9 @@ class DecodedImageSource final : public ipr::ImageSource {
         return true;
     }
 
-    // The region's rows, copied from the decoded pixels: IPR asks for one when the image is too
+    // The region's rows, copied from the decoded pixels: Lightmorph asks for one when the image is too
     // large for its shared atlas, and each window it draws copies only that window's pixels.
-    bool rasterizeRegion(ipr::Rect region, std::vector<uint8_t> &pixels) const override {
+    bool rasterizeRegion(lightmorph::Rect region, std::vector<uint8_t> &pixels) const override {
         if (!(region.origin.x >= 0) || !(region.origin.y >= 0) || !(region.size.width >= 1) ||
             !(region.size.height >= 1) || region.origin.x + region.size.width > double(width_) ||
             region.origin.y + region.size.height > double(height_) ||
@@ -68,7 +68,7 @@ class DecodedImageSource final : public ipr::ImageSource {
 };
 } // namespace
 
-std::shared_ptr<const ipr::ImageSource> decodeImage(std::span<const uint8_t> data) {
+std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8_t> data) {
     if (data.empty() || data.size() > 64 * 1024 * 1024) {
         return nullptr;
     }
@@ -122,4 +122,4 @@ std::shared_ptr<const ipr::ImageSource> decodeImage(std::span<const uint8_t> dat
     CGImageRelease(image);
     return std::make_shared<DecodedImageSource>(w, h, std::move(pixels));
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

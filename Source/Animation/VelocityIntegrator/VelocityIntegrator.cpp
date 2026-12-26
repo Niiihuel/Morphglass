@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Animation/VelocityIntegrator/VelocityIntegrator.h"
+#include "Morphglass/Animation/VelocityIntegrator/VelocityIntegrator.h"
 #include <cmath>
 #include <limits>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
-ipr::Point filter(ipr::Point input, std::optional<ipr::Point> &previous, double weight) {
+lightmorph::Point filter(lightmorph::Point input, std::optional<lightmorph::Point> &previous, double weight) {
     if (previous) {
         input = {
             weight * input.x + (1 - weight) * previous->x, weight * input.y + (1 - weight) * previous->y
@@ -39,7 +39,7 @@ void VelocityIntegrator::reset() {
     accelerationFilter_.reset();
 }
 
-VelocityIntegrator::Sample VelocityIntegrator::sample(ipr::Point point, double timestamp) {
+VelocityIntegrator::Sample VelocityIntegrator::sample(lightmorph::Point point, double timestamp) {
     const auto previous = samples_.empty() ? Sample{} : samples_.back().motion;
     if (!std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(timestamp)) {
         return previous;
@@ -95,16 +95,16 @@ bool VelocityIntegrator::hasVelocity() const {
            std::abs(velocity.y) >= std::numeric_limits<double>::epsilon();
 }
 
-ipr::Point VelocityIntegrator::position() const {
-    return samples_.empty() ? ipr::Point{} : samples_.back().position;
+lightmorph::Point VelocityIntegrator::position() const {
+    return samples_.empty() ? lightmorph::Point{} : samples_.back().position;
 }
 
-ipr::Point VelocityIntegrator::offset() const {
-    ipr::Point result{};
+lightmorph::Point VelocityIntegrator::offset() const {
+    lightmorph::Point result{};
     for (const auto &entry : samples_) {
         result.x += entry.displacement.x;
         result.y += entry.displacement.y;
     }
     return result;
 }
-} // namespace uiui
+} // namespace morphglass

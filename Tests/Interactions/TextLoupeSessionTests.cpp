@@ -4,12 +4,12 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Interactions/TextLoupeSession/TextLoupeSession.h"
+#include "Morphglass/Interactions/TextLoupeSession/TextLoupeSession.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 std::shared_ptr<View> loupeIn(const ComponentScene &scene) {
     for (const auto &view : scene.window->subviews()) {
@@ -42,20 +42,21 @@ void run() {
     // The point, enlarged, is in the middle of what it shows. A portal has its source around its own middle.
     const auto middle = loupe->subviews().at(0);
     require(near(middle->center().x, 57.5) && near(middle->center().y, 42.5), "Its middle is elsewhere");
-    const auto portal = std::dynamic_pointer_cast<ipr::PortalLayer>(middle->layer()->sublayers().back());
+    const auto portal =
+        std::dynamic_pointer_cast<lightmorph::PortalLayer>(middle->layer()->sublayers().back());
     require(portal && portal->sourceLayer() == view->layer(), "It does not show the view");
-    require(portal->anchorPoint() == ipr::Point{0.5, 0.5}, "The portal is not around its middle");
+    require(portal->anchorPoint() == lightmorph::Point{0.5, 0.5}, "The portal is not around its middle");
     require(
         near(portal->position().x, 1.2 * (150 - 100)) && near(portal->position().y, 1.2 * (100 - 50)),
         "It shows another place"
     );
-    session->moveTo({200, 63}, ipr::Rect{180, 50, 2, 20}, true);
+    session->moveTo({200, 63}, lightmorph::Rect{180, 50, 2, 20}, true);
     scene.advance(0.5);
     require(
         near(loupe->center().x, 231) && near(loupe->center().y, 250 - 22.5 - 42.5),
         "It does not follow the caret"
     );
-    session->moveTo({300, 63}, ipr::Rect{180, 50, 2, 20});
+    session->moveTo({300, 63}, lightmorph::Rect{180, 50, 2, 20});
     scene.advance(0.5);
     require(near(loupe->center().x, 400 - 6 - 57.5), "It leaves the window");
     // Too near the top to be above.

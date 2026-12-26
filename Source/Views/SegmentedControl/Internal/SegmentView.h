@@ -5,14 +5,14 @@
 
 #pragma once
 
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include <optional>
 
-namespace uiui {
+namespace morphglass {
 class LiquidLensView;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail::segmentedControl {
+namespace morphglass::detail::segmentedControl {
 class SegmentLabel;
 
 // A scalar animated with the default cubic timing curve from its current displayed value, starting at
@@ -135,7 +135,7 @@ class SegmentView final : public View {
     std::shared_ptr<View> info_;
     std::shared_ptr<SegmentLabel> title_;
     std::shared_ptr<LiquidLensView> selectionIndicatorView_;
-    ipr::Size contentSize_;
+    lightmorph::Size contentSize_;
     TimedValue selectionScale_{1, 1, 1};
     TimedValue selectionOpacity_{1, 1, 1};
     bool selected_ = false;
@@ -151,4 +151,4 @@ class SegmentView final : public View {
     // A background and content update is pending.
     bool needsBackgroundAndContentViewUpdate_ = false;
 };
-} // namespace uiui::detail::segmentedControl
+} // namespace morphglass::detail::segmentedControl

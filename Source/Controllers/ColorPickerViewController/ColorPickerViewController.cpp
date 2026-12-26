@@ -3,21 +3,21 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Controllers/ColorPickerViewController/ColorPickerViewController.h"
+#include "Morphglass/Controllers/ColorPickerViewController/ColorPickerViewController.h"
 #include "Source/Controllers/ColorPickerViewController/Internal/ColorViews.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Interactions/ColorSampler/ColorSampler.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/NavigationBar/NavigationBar.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Interactions/ColorSampler/ColorSampler.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/NavigationBar/NavigationBar.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include <algorithm>
 
-namespace uiui {
+namespace morphglass {
 using namespace detail::colorPicker;
 
 namespace {
@@ -227,7 +227,7 @@ void ColorPickerViewController::choose(Color color, bool continuously) {
     }
 }
 
-void ColorPickerViewController::chooseWithOpacity(ipr::Color color, bool continuously) {
+void ColorPickerViewController::chooseWithOpacity(lightmorph::Color color, bool continuously) {
     color.alpha = color_.components(traitCollection()).alpha;
     choose(Color(color), continuously);
 }
@@ -261,7 +261,7 @@ void ColorPickerViewController::viewDidLayoutSubviews() {
     double y = headerHeight;
     modes_->setFrame({left, y, width, modesHeight});
     y += modesHeight + gap;
-    const ipr::Rect area{left, y, width, width / 12 * 10};
+    const lightmorph::Rect area{left, y, width, width / 12 * 10};
     grid_->setFrame(area);
     spectrum_->setFrame(area);
     sliders_->setFrame(area);
@@ -287,4 +287,4 @@ void ColorPickerViewController::viewDidDisappear(bool animated) {
         receiver->colorPickerViewControllerDidFinish(*this);
     }
 }
-} // namespace uiui
+} // namespace morphglass

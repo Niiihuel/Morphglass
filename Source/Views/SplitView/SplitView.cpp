@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/SplitView/SplitView.h"
+#include "Morphglass/Views/SplitView/SplitView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include <algorithm>
 #include <numeric>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double thickness = 1;
 // As far as a finger or a pointer is from the line, it still takes it.
@@ -134,7 +134,7 @@ void SplitView::dragged(PanGestureRecognizer &pan) {
     if (pan.state() != GestureState::Began && pan.state() != GestureState::Changed) {
         return;
     }
-    const auto way = pan.translationInView(shared_from_this()).value_or(ipr::Point{});
+    const auto way = pan.translationInView(shared_from_this()).value_or(lightmorph::Point{});
     const bool reversed =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     setLength(pane, draggedLength_ + (axis_ == Axis::Vertical ? way.y : reversed ? -way.x : way.x));
@@ -155,9 +155,9 @@ void SplitView::layoutSubviews() {
         horizontal && effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     const auto frame = [&](double start, double length) {
         if (!horizontal) {
-            return ipr::Rect{0, start, size.width, length};
+            return lightmorph::Rect{0, start, size.width, length};
         }
-        return ipr::Rect{reversed ? size.width - start - length : start, 0, length, size.height};
+        return lightmorph::Rect{reversed ? size.width - start - length : start, 0, length, size.height};
     };
     double place = 0;
     for (size_t index = 0; index < panes_.size(); ++index) {
@@ -167,11 +167,11 @@ void SplitView::layoutSubviews() {
             const double around = (handleThickness - thickness) / 2;
             dividers_[index].handle->setFrame(frame(place - around, handleThickness));
             dividers_[index].line->setFrame(
-                horizontal ? ipr::Rect{around, 0, thickness, size.height}
-                           : ipr::Rect{0, around, size.width, thickness}
+                horizontal ? lightmorph::Rect{around, 0, thickness, size.height}
+                           : lightmorph::Rect{0, around, size.width, thickness}
             );
             place += thickness;
         }
     }
 }
-} // namespace uiui
+} // namespace morphglass

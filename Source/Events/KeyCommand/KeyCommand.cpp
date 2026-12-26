@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Events/KeyCommand/KeyCommand.h"
+#include "Morphglass/Events/KeyCommand/KeyCommand.h"
 #include <algorithm>
 #include <string_view>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 #if defined(__APPLE__)
 constexpr bool usesSymbols = true;
@@ -103,4 +103,4 @@ std::string KeyCommand::displayText() const {
     }
     return text + (input.empty() ? nameOf(key) : folded(input, true));
 }
-} // namespace uiui
+} // namespace morphglass

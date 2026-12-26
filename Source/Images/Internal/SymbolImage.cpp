@@ -12,7 +12,7 @@
 #include <cmath>
 #include <iterator>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 constexpr double defaultDisplayScale = 3;
 
@@ -44,7 +44,7 @@ struct Outline {
     double right = 0;
     double bottom = 0;
     // The end points of its curves, which are enough to tell what is inside.
-    std::vector<ipr::Point> corners;
+    std::vector<lightmorph::Point> corners;
     size_t depth = 0;
     std::optional<size_t> parent;
 };
@@ -85,16 +85,18 @@ std::vector<Outline> outlinesOf(const VectorGlyph &glyph) {
     }
     for (auto &outline : result) {
         const auto [left, right] =
-            std::ranges::minmax(outline.corners, {}, [](const ipr::Point &corner) { return corner.x; });
+            std::ranges::minmax(outline.corners, {}, [](const lightmorph::Point &corner) {
+                return corner.x;
+            });
         outline.left = left.x;
         outline.right = right.x;
         outline.bottom =
-            std::ranges::min(outline.corners, {}, [](const ipr::Point &corner) { return corner.y; }).y;
+            std::ranges::min(outline.corners, {}, [](const lightmorph::Point &corner) { return corner.y; }).y;
     }
     return result;
 }
 
-bool contains(const Outline &outline, ipr::Point point) {
+bool contains(const Outline &outline, lightmorph::Point point) {
     bool inside = false;
     for (size_t index = 0, last = outline.corners.size() - 1; index < outline.corners.size();
          last = index++) {
@@ -118,7 +120,7 @@ std::shared_ptr<const Image> SymbolImageDescription::image(
     std::shared_ptr<const ResourceBundle> bundle,
     std::string_view name,
     const ImageSymbolConfiguration &configuration,
-    std::optional<ipr::Color> tint
+    std::optional<lightmorph::Color> tint
 ) {
     const double pointSize = configuration.pointSize.value_or(defaultPointSize);
     const double displayScale = configuration.displayScale.value_or(defaultDisplayScale);
@@ -133,7 +135,7 @@ std::shared_ptr<const Image> SymbolImageDescription::image(
     const int weight = glyphWeight(configuration.weight);
     const int sizeClass = glyphSizeClass(configuration.scale);
     const bool hierarchical = configuration.renderingMode == ImageSymbolRenderingMode::Hierarchical;
-    const auto color = tint.value_or(ipr::Color{0, 0, 0, 1});
+    const auto color = tint.value_or(lightmorph::Color{0, 0, 0, 1});
     const SymbolImageKey key{
         std::string(name),
         pointSize,
@@ -281,7 +283,7 @@ SymbolImageDescription::Parts SymbolImageDescription::parts(const Image &image) 
             std::move(part),
             configuration.pointSize.value_or(defaultPointSize),
             displayScale,
-            description->tint.value_or(ipr::Color{0, 0, 0, 1})
+            description->tint.value_or(lightmorph::Color{0, 0, 0, 1})
         );
         if (!source) {
             return {};
@@ -294,4 +296,4 @@ SymbolImageDescription::Parts SymbolImageDescription::parts(const Image &image) 
     }
     return result;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

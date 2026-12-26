@@ -7,14 +7,14 @@
 
 #include <cstddef>
 #include <memory>
-#include "UiUi/Traits/TraitCollection.h"
+#include "Morphglass/Traits/TraitCollection.h"
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 class NavigationItem;
 }
 
-namespace uiui::detail::navigationBar {
+namespace morphglass::detail::navigationBar {
 // How an item of a navigation stack shows its title, as the visual provider's display mode answer: in the
 // bar's row only, with a large title below the row, or as a large title drawn in the row (an inline large
 // title, answer 2).
@@ -30,4 +30,4 @@ LargeTitlePresentation largeTitlePresentation(
 );
 
 bool rendersInlineLargeTitle(double manualScrollEdgeAppearanceProgress, bool managed);
-} // namespace uiui::detail::navigationBar
+} // namespace morphglass::detail::navigationBar

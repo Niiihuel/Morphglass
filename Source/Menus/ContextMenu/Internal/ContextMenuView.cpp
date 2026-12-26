@@ -13,24 +13,24 @@
 #include "Source/Menus/ContextMenu/Internal/LiquidMorph/ReparentingView/ReparentingView.h"
 #include "Source/Menus/ContextMenu/Internal/SelectionDelayGestureRecognizer.h"
 #include "Source/Menus/ContextMenuInteraction/Internal/MorphingPlatterView/MorphingPlatterView.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Touch.h"
-#include "UiUi/Gestures/ContinuousSelectionGestureRecognizer/ContinuousSelectionGestureRecognizer.h"
-#include "UiUi/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Touch.h"
+#include "Morphglass/Gestures/ContinuousSelectionGestureRecognizer/ContinuousSelectionGestureRecognizer.h"
+#include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "Source/Interactions/PassthroughScrollInteraction/PassthroughScrollInteraction.h"
-#include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
-#include "UiUi/Menus/Action/Action.h"
+#include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
+#include "Morphglass/Menus/Action/Action.h"
 #include "Scene/PortalLayer.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 namespace {
 constexpr double scrollingSelectionAllowableMovement = 10;
 constexpr double autoNavigationDelay = 0.5;
@@ -49,21 +49,21 @@ double lerp(double a, double b, double t) {
     return a + (b - a) * t;
 }
 
-ipr::Point lerp(ipr::Point a, ipr::Point b, double t) {
+lightmorph::Point lerp(lightmorph::Point a, lightmorph::Point b, double t) {
     return {lerp(a.x, b.x, t), lerp(a.y, b.y, t)};
 }
 
-ipr::Point rectCenter(ipr::Rect rect) {
+lightmorph::Point rectCenter(lightmorph::Rect rect) {
     return {rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2};
 }
 
-bool contains(ipr::Rect rect, ipr::Point point) {
+bool contains(lightmorph::Rect rect, lightmorph::Point point) {
     return point.x >= rect.origin.x && point.y >= rect.origin.y &&
            point.x < rect.origin.x + rect.size.width && point.y < rect.origin.y + rect.size.height;
 }
 
-ipr::Transform3D scaleTransform(double scale, ipr::Point translation = {}) {
-    ipr::Transform3D transform;
+lightmorph::Transform3D scaleTransform(double scale, lightmorph::Point translation = {}) {
+    lightmorph::Transform3D transform;
     transform.m11 = scale;
     transform.m22 = scale;
     transform.m41 = translation.x;
@@ -73,7 +73,7 @@ ipr::Transform3D scaleTransform(double scale, ipr::Point translation = {}) {
 
 // The frame a view presents under its center-anchored transform, matching the glass SDF element
 // scale and position.
-ipr::Rect presentedFrame(const View &view) {
+lightmorph::Rect presentedFrame(const View &view) {
     const auto &m = view.outermostLayer()->transform();
     const auto size = view.bounds().size;
     const auto center = view.center();
@@ -113,10 +113,10 @@ void contextMenuItemLayoutApply(const auto &layout, View &view) {
 
 class MenuFlexDelegate final : public FlexInteractionDelegate {
     public:
-    std::function<bool(const FlexInteraction &, ipr::Point)> shouldBegin_;
+    std::function<bool(const FlexInteraction &, lightmorph::Point)> shouldBegin_;
     std::function<void()> didUpdate_;
 
-    bool shouldBeginAtPoint(const FlexInteraction &interaction, ipr::Point point) override {
+    bool shouldBeginAtPoint(const FlexInteraction &interaction, lightmorph::Point point) override {
         return shouldBegin_ && shouldBegin_(interaction, point);
     }
 
@@ -133,7 +133,7 @@ class ClipView final : public View {
         layer()->setCornerRadius(radius);
     }
 
-    std::shared_ptr<View> hitTest(ipr::Point point) override {
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override {
         auto result = View::hitTest(point);
         return result.get() == this ? nullptr : result;
     }
@@ -145,7 +145,8 @@ class ContextMenuView::PanDelegate final : public ContextMenuPanControllerDelega
     public:
     explicit PanDelegate(ContextMenuView &owner) : owner_(&owner) {}
 
-    bool panControllerShouldBeginAtLocation(ipr::Point locationInContainer, bool allowSwipeDown) override {
+    bool
+    panControllerShouldBeginAtLocation(lightmorph::Point locationInContainer, bool allowSwipeDown) override {
         if (!owner_ || owner_->dismissing_ || owner_->dismissed_) {
             return false;
         }
@@ -181,7 +182,7 @@ class ContextMenuView::PanDelegate final : public ContextMenuPanControllerDelega
     ContextMenuView *owner_ = nullptr;
 };
 
-std::optional<ipr::Rect> frameInWindow(const View &view, bool presented) {
+std::optional<lightmorph::Rect> frameInWindow(const View &view, bool presented) {
     const auto parent = view.superview();
     const auto window = view.window();
     if (!parent || !window) {
@@ -202,7 +203,7 @@ std::optional<ipr::Rect> frameInWindow(const View &view, bool presented) {
     if (!middle) {
         return std::nullopt;
     }
-    return ipr::Rect{middle->x - size.width / 2, middle->y - size.height / 2, size.width, size.height};
+    return lightmorph::Rect{middle->x - size.width / 2, middle->y - size.height / 2, size.width, size.height};
 }
 
 std::optional<ContextMenuSource>
@@ -310,7 +311,7 @@ void ContextMenuView::buildHierarchy() {
     menuView_->addSubview(glass_);
     contentHost_ = std::make_shared<View>();
     contentHost_->layer()->setName("ContextMenuContent");
-    contentHost_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    contentHost_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     contentClip_ = std::make_shared<ClipView>();
     contentClip_->setClipsToBounds(true);
     contentHost_->addSubview(contentClip_);
@@ -378,7 +379,7 @@ void ContextMenuView::buildHierarchy() {
         // Phone glass menus pass background contacts through. A tap outside dismisses and is eaten; a drag
         // outside dismisses once it moves 10 points and continues in the content behind.
         passthrough_ = std::make_shared<detail::PassthroughScrollInteraction>();
-        passthrough_->setShouldInteract([weak](ipr::Point windowPoint) {
+        passthrough_->setShouldInteract([weak](lightmorph::Point windowPoint) {
             const auto self = weak.lock();
             const auto window = self ? self->window() : nullptr;
             if (!window || self->dismissing_) {
@@ -387,7 +388,7 @@ void ContextMenuView::buildHierarchy() {
             window->hitTest(windowPoint);
             return self->lastHitTestPassedThrough_;
         });
-        passthrough_->setDidRecognize([weak](detail::PassthroughEndReason, ipr::Point) {
+        passthrough_->setDidRecognize([weak](detail::PassthroughEndReason, lightmorph::Point) {
             if (const auto self = weak.lock()) {
                 self->dismiss(DismissalReason::OutsideTap, true);
             }
@@ -411,7 +412,7 @@ void ContextMenuView::installFlex(Level &level) {
     if (!flexDelegate_) {
         const auto weak = std::weak_ptr(std::static_pointer_cast<ContextMenuView>(shared_from_this()));
         auto delegate = std::make_shared<MenuFlexDelegate>();
-        delegate->shouldBegin_ = [weak](const FlexInteraction &interaction, ipr::Point point) {
+        delegate->shouldBegin_ = [weak](const FlexInteraction &interaction, lightmorph::Point point) {
             const auto self = weak.lock();
             if (!self || self->dismissing_) {
                 return false;
@@ -515,7 +516,7 @@ void ContextMenuView::computeMenuFrame() {
     const double left = std::max(minimumContainerInset, safe.left);
     const double bottom = std::max(minimumContainerInset, safe.bottom);
     const double right = std::max(minimumContainerInset, safe.right);
-    const ipr::Rect content{
+    const lightmorph::Rect content{
         left, top, std::max(0.0, size.width - left - right), std::max(0.0, size.height - top - bottom)
     };
     const auto list = lists_.front().list;
@@ -634,7 +635,7 @@ void ContextMenuView::startMorph(bool expanding) {
 ContextMenuView::ContextMenuItemLayout ContextMenuView::presentedMenuLayout() const {
     const auto size = bounds().size;
     const auto item = rectCenter(source_.itemRect);
-    const ipr::Point attachment{
+    const lightmorph::Point attachment{
         std::clamp(item.x, menuFrame_.origin.x, menuFrame_.origin.x + menuFrame_.size.width),
         std::clamp(item.y, menuFrame_.origin.y, menuFrame_.origin.y + menuFrame_.size.height)
     };
@@ -739,7 +740,7 @@ void ContextMenuView::present(bool animated) {
     becomeFirstResponder();
     setNeedsLayout();
     setNeedsAnimationUpdate();
-    // Once the transition has prepared its views (UiUi: laid out the menu), the presentation's
+    // Once the transition has prepared its views (Morphglass: laid out the menu), the presentation's
     // customViewForTouchContinuation, when it is in a window, takes the touches still down.
     if (const auto window = this->window()) {
         layoutIfNeeded();
@@ -1017,7 +1018,7 @@ void ContextMenuView::updatePreviewTransition() {
         const auto liveSourceRect =
             previewPlatter_->currentSourceFrameInView(self).value_or(source_.groupRect);
         const auto origin = rectCenter(liveSourceRect);
-        const ipr::Point platterCenter{
+        const lightmorph::Point platterCenter{
             std::lerp(origin.x, previewCenter_.x, t) + panState.platterOffset.x,
             std::lerp(origin.y, previewCenter_.y, t) + panState.platterOffset.y
         };
@@ -1026,7 +1027,7 @@ void ContextMenuView::updatePreviewTransition() {
         if (previewPlatter_->hasExpandedPreview()) {
             const auto collapsedSize = previewPlatter_->collapsedSize();
             const auto expandedSize = layoutResult_.previewBoundsSize;
-            const ipr::Size morphedSize{
+            const lightmorph::Size morphedSize{
                 std::max(1.0, std::lerp(collapsedSize.width, expandedSize.width, t)),
                 std::max(1.0, std::lerp(collapsedSize.height, expandedSize.height, t))
             };
@@ -1069,8 +1070,10 @@ void ContextMenuView::updateGlass() {
         basicMorph ? std::max(1.0, menuView_->bounds().size.height) : menuFrame_.size.height;
     const double displayedRadius =
         std::min(metrics::cornerRadius, std::min(menuFrame_.size.width, displayedHeight) / 2);
-    const ipr::Point corner{menuFrame_.origin.x + menuFrame_.size.width * anchor_, menuFrame_.origin.y};
-    const auto origin = basicMorph ? menuFrame_.origin : ipr::Point{};
+    const lightmorph::Point corner{
+        menuFrame_.origin.x + menuFrame_.size.width * anchor_, menuFrame_.origin.y
+    };
+    const auto origin = basicMorph ? menuFrame_.origin : lightmorph::Point{};
     contentHost_->setBounds({0, 0, menuFrame_.size.width, displayedHeight});
     contentHost_->setCenter(
         {corner.x - origin.x + (menuFrame_.origin.x + menuFrame_.size.width / 2 - corner.x) * levelScale,
@@ -1194,7 +1197,7 @@ bool ContextMenuView::advanceAnimations(double timestamp) {
     return pending;
 }
 
-ipr::Rect ContextMenuView::displayedFrame(const Level &level) {
+lightmorph::Rect ContextMenuView::displayedFrame(const Level &level) {
     return {
         level.frame[0].value(),
         level.frame[1].value(),
@@ -1219,7 +1222,7 @@ void ContextMenuView::updateSubmenus() {
         const double radius =
             std::min(metrics::cornerRadius, std::min(frame.size.width, frame.size.height) / 2);
         level.host->setBounds({0, 0, frame.size.width, frame.size.height});
-        const auto origin = usesBasicMorph() ? menuFrame_.origin : ipr::Point{};
+        const auto origin = usesBasicMorph() ? menuFrame_.origin : lightmorph::Point{};
         level.host->setCenter(
             {frame.origin.x - origin.x + frame.size.width / 2,
              frame.origin.y - origin.y + frame.size.height / 2}
@@ -1267,7 +1270,7 @@ void ContextMenuView::pushSubmenu(const std::shared_ptr<Menu> &menu) {
     level.glass = std::make_shared<glass::GlassGroupView>();
     level.host = std::make_shared<View>();
     level.host->layer()->setName("ContextMenuSubmenuContent");
-    level.host->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    level.host->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     level.clip = std::make_shared<ClipView>();
     level.clip->setClipsToBounds(true);
     level.host->addSubview(level.clip);
@@ -1279,7 +1282,7 @@ void ContextMenuView::pushSubmenu(const std::shared_ptr<Menu> &menu) {
     // Row rectangles are in the parent list; convert through its host and scale.
     const auto origin = parent.list->convertPointToView({row->origin.x, row->origin.y}, shared_from_this());
     const double parentLevelScale = parent.scale.value();
-    ipr::Rect start{
+    lightmorph::Rect start{
         (origin ? origin->x : menuFrame_.origin.x) + metricsFor(traitCollection()).highlightInset,
         origin ? origin->y : menuFrame_.origin.y,
         (row->size.width - 2 * metricsFor(traitCollection()).highlightInset) * parentLevelScale,
@@ -1393,7 +1396,7 @@ void ContextMenuView::selectElement(const std::shared_ptr<MenuElement> &element)
     });
 }
 
-std::shared_ptr<MenuElement> ContextMenuView::elementAt(ipr::Point point) const {
+std::shared_ptr<MenuElement> ContextMenuView::elementAt(lightmorph::Point point) const {
     if (lists_.empty()) {
         return nullptr;
     }
@@ -1408,7 +1411,7 @@ std::shared_ptr<MenuElement> ContextMenuView::elementAt(ipr::Point point) const 
     return local ? level.list->elementAtPoint(*local) : nullptr;
 }
 
-bool ContextMenuView::isInsideMenu(ipr::Point point) const {
+bool ContextMenuView::isInsideMenu(lightmorph::Point point) const {
     const auto self = std::const_pointer_cast<ContextMenuView>(
         std::static_pointer_cast<const ContextMenuView>(shared_from_this())
     );
@@ -1566,7 +1569,7 @@ bool ContextMenuView::handleKeyEvent(const KeyEvent &event) {
     }
 }
 
-bool ContextMenuView::scrollToTopFromTouchAtScreenLocation(ipr::Point) {
+bool ContextMenuView::scrollToTopFromTouchAtScreenLocation(lightmorph::Point) {
     return true;
 }
 
@@ -1597,7 +1600,7 @@ void ContextMenuView::dismissFromPan(double verticalVelocity) {
     dismiss(DismissalReason::Cancel, true);
 }
 
-std::shared_ptr<View> ContextMenuView::hitTest(ipr::Point point) {
+std::shared_ptr<View> ContextMenuView::hitTest(lightmorph::Point point) {
     lastHitTestPassedThrough_ = false;
     if (dismissing_ || isHidden()) {
         return nullptr;
@@ -1677,4 +1680,4 @@ bool ContextMenuView::kickstartActionScrubbingWithGesture(ActionScrubbingHandoff
     }
     return selection_->state() != GestureState::Possible;
 }
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

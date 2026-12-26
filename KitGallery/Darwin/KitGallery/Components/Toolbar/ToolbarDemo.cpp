@@ -5,11 +5,11 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/Toolbar/ToolbarDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/Switch/Switch.h"
-#include "UiUi/Views/Toolbar/Toolbar.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/Switch/Switch.h"
+#include "Morphglass/Views/Toolbar/Toolbar.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 class ToolbarCard final : public View {
@@ -17,7 +17,7 @@ class ToolbarCard final : public View {
     static std::shared_ptr<ToolbarCard> create(GalleryWallpaper wallpaper) {
         auto card = std::make_shared<ToolbarCard>();
         card->wallpaper_ = std::make_shared<GalleryWallpaperView>(wallpaper);
-        card->wallpaper_->setContentGravity(ipr::ContentGravity::ResizeAspectFill);
+        card->wallpaper_->setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
         card->addSubview(card->wallpaper_);
         card->bar = std::make_shared<Toolbar>();
         card->addSubview(card->bar);

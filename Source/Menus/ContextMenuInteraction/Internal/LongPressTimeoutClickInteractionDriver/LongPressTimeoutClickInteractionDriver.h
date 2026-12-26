@@ -10,7 +10,7 @@
 #include <memory>
 #include <vector>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 // Drives sustained touch and primary pointer long-press interactions, emitting highlight progress
 // from minimumPressDuration (0.15s) through clickDownDuration (0.4s phone / 0.325s pad) and
@@ -46,7 +46,8 @@ class LongPressTimeoutClickInteractionDriver final : public ClickInteractionDriv
         return activeGesture_ != nullptr;
     }
 
-    std::optional<ipr::Point> locationInCoordinateSpace(const std::shared_ptr<View> &space) const override;
+    std::optional<lightmorph::Point>
+    locationInCoordinateSpace(const std::shared_ptr<View> &space) const override;
 
     void cancelInteraction() override;
 
@@ -73,4 +74,4 @@ class LongPressTimeoutClickInteractionDriver final : public ClickInteractionDriv
     bool endedSent_ = false;
 };
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

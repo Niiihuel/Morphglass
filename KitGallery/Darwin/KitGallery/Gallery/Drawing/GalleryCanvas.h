@@ -5,11 +5,11 @@
 
 #pragma once
 
-#include "UiUi/Images/Image.h"
+#include "Morphglass/Images/Image.h"
 #include <functional>
 #include <memory>
 
-namespace ipr {
+namespace lightmorph {
 class ImageContent;
 }
 
@@ -27,14 +27,14 @@ class GalleryCanvas {
     public:
     virtual ~GalleryCanvas() = default;
 
-    virtual void fillRect(ipr::Rect rect, GalleryColor color) = 0;
+    virtual void fillRect(lightmorph::Rect rect, GalleryColor color) = 0;
 
-    virtual void fillEllipse(ipr::Rect rect, GalleryColor color) = 0;
+    virtual void fillEllipse(lightmorph::Rect rect, GalleryColor color) = 0;
 
-    // Draws a UiUi image's pixels into `frame`.
-    virtual void drawImage(const std::shared_ptr<const uiui::Image> &image, ipr::Rect frame) = 0;
+    // Draws a Morphglass image's pixels into `frame`.
+    virtual void drawImage(const std::shared_ptr<const morphglass::Image> &image, lightmorph::Rect frame) = 0;
 };
 
 // An image content of `size` points that `draw` paints at three pixels per point.
-std::shared_ptr<ipr::ImageContent>
-makeGalleryImageContent(ipr::Size size, const std::function<void(GalleryCanvas &)> &draw);
+std::shared_ptr<lightmorph::ImageContent>
+makeGalleryImageContent(lightmorph::Size size, const std::function<void(GalleryCanvas &)> &draw);

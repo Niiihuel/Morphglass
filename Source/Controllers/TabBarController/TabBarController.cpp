@@ -3,32 +3,32 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Controllers/TabBarController/TabBarController.h"
+#include "Morphglass/Controllers/TabBarController/TabBarController.h"
 #include "Source/Animation/Internal/RectInterpolation.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Images/Internal/SymbolImage.h"
-#include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
+#include "Morphglass/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
 #include "Source/Controllers/TabBarController/Internal/MoreController.h"
 #include "Source/Controllers/TabBarController/Internal/SidebarMorph.h"
 #include "Source/Views/VisualEffectView/SidebarMaterial.h"
 #include "Source/Controllers/TabBarController/Internal/TabItemContent.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Controllers/SearchController/SearchController.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/NavigationBar/NavigationBar.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/SearchBar/SearchBar.h"
-#include "UiUi/Views/OutlineView/OutlineView.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Controllers/SearchController/SearchController.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/NavigationBar/NavigationBar.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Views/OutlineView/OutlineView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <unordered_set>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // The margin of the floating bar, at its sides and below it.
 constexpr double barMargin = 21;
@@ -82,7 +82,7 @@ class TabBarController::Sidebar final : public View {
     void install(const std::shared_ptr<TabBarController> &owner) {
         content_ = std::make_shared<View>();
         content_->setClipsToBounds(true);
-        content_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        content_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         TraitCollection traits;
         detail::setSidebarMaterialTraits(traits);
         content_->setTraitOverrides(traits);
@@ -191,7 +191,7 @@ class TabBarController::Sidebar final : public View {
     protected:
     void layoutSubviews() override {
         View::layoutSubviews();
-        const ipr::Rect frame{0, 0, bounds().size.width, bounds().size.height};
+        const lightmorph::Rect frame{0, 0, bounds().size.width, bounds().size.height};
         background_->setFrame(frame);
         content_->setFrame(frame);
         const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
@@ -577,7 +577,7 @@ void TabBarController::setMode(TabBarControllerMode mode) {
 
 bool TabBarController::sidebarOverlaps() const {
     // By the page's, which has the size of the view.
-    const auto size = pageView_ ? pageView_->bounds().size : ipr::Size{};
+    const auto size = pageView_ ? pageView_->bounds().size : lightmorph::Size{};
     return traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Pad && size.width < size.height;
 }
 
@@ -615,7 +615,7 @@ void TabBarController::setSidebarHidden(bool hidden, bool animated) {
     }
     const auto place = [](const View &shown) {
         const auto size = shown.bounds().size;
-        return ipr::Rect{
+        return lightmorph::Rect{
             shown.center().x - size.width / 2, shown.center().y - size.height / 2, size.width, size.height
         };
     };
@@ -1128,7 +1128,7 @@ void TabBarController::viewWillLayoutSubviews() {
 void TabBarController::layoutBars() {
     const auto size = view()->bounds().size;
     const auto safe = view()->safeAreaInsets();
-    const ipr::Rect bounds{0, 0, size.width, size.height};
+    const lightmorph::Rect bounds{0, 0, size.width, size.height};
     pageView_->setFrame(bounds);
     const bool phone = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone;
     const bool rtl =
@@ -1159,7 +1159,7 @@ void TabBarController::layoutBars() {
     // From the leading edge.
     const auto place = [&](double x, double y, double itemWidth, double height) {
         itemWidth = std::max(0.0, itemWidth);
-        return ipr::Rect{left + (rtl ? width - x - itemWidth : x), y, itemWidth, height};
+        return lightmorph::Rect{left + (rtl ? width - x - itemWidth : x), y, itemWidth, height};
     };
 
     // A phone's bar includes the safe area below it, and draws its platter from its top.
@@ -1216,7 +1216,7 @@ void TabBarController::layoutBars() {
         const bool sidebarShown = sidebar_ && !isSidebarHidden();
         const bool overlaps = sidebarOverlaps();
         const double row = safe.top + (pad ? 0 : (topRowHeight - topBarHeight) / 2);
-        const auto fromLeading = [&](ipr::Rect frame) {
+        const auto fromLeading = [&](lightmorph::Rect frame) {
             if (rtl) {
                 frame.origin.x = size.width - frame.origin.x - frame.size.width;
             }
@@ -1239,7 +1239,7 @@ void TabBarController::layoutBars() {
         bar_->setHidden(sidebarShown || sidebarMorph_);
         if (sidebar_) {
             const double margin = pad ? 0 : sidebarMargin;
-            const ipr::Rect panel{
+            const lightmorph::Rect panel{
                 (pad ? 0 : safe.left) + margin,
                 margin,
                 pad ? safe.left + tabletSidebarWidth : sidebarWidth,
@@ -1289,10 +1289,10 @@ void TabBarController::layoutBars() {
         const auto minimized = place(
             start, accessoryInline_ ? row : above + minimizedInset, width - start - end, accessoryHeight
         );
-        const auto progress = hidden ? ipr::Point{} : bar_->accessoryProgress();
+        const auto progress = hidden ? lightmorph::Point{} : bar_->accessoryProgress();
         auto frame = detail::interpolateRect(whole, minimized, progress.x);
         frame.origin.y = std::lerp(whole.origin.y, minimized.origin.y, progress.y);
-        const ipr::Rect content{0, 0, frame.size.width, frame.size.height};
+        const lightmorph::Rect content{0, 0, frame.size.width, frame.size.height};
         accessoryView_->setFrame(frame);
         accessoryView_->contentView()->setFrame(content);
         accessory_->contentView()->setFrame(content);
@@ -1361,4 +1361,4 @@ void TabBarController::layoutSearchResults() {
     search_->view()->setFrame(container->bounds());
     search_->setContentOverlayInsets(page->view()->safeAreaInsets());
 }
-} // namespace uiui
+} // namespace morphglass

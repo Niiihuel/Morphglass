@@ -5,12 +5,12 @@
 
 #include "Source/Views/ScrollView/Internal/ScrollEdgeEffectView.h"
 #include "Source/Views/ScrollView/Internal/ScrollPocketMaskImage.h"
-#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
+#include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
 #include "Scene/ImageContent.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 // Distance the edge effect extends beyond the edge inset.
 constexpr double effectOverhang = 40;
@@ -20,19 +20,20 @@ constexpr double glassFadeOverlap = 12;
 constexpr double fillRadius = 16;
 constexpr double switchDuration = 0.2;
 
-class AxialGradientImageSource final : public ipr::ImageSource {
+class AxialGradientImageSource final : public lightmorph::ImageSource {
     public:
     AxialGradientImageSource(
-        ipr::Color color, double start, double startAlpha, double endAlpha, size_t rows, bool flipped
+        lightmorph::Color color, double start, double startAlpha, double endAlpha, size_t rows, bool flipped
     )
         : color_(color), start_(start), startAlpha_(startAlpha), endAlpha_(endAlpha),
           rows_(std::max<size_t>(1, rows)), flipped_(flipped) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {1, static_cast<double>(rows_)};
     }
 
-    bool rasterize(size_t width, size_t height, ipr::Size, std::vector<uint8_t> &pixels) const override {
+    bool
+    rasterize(size_t width, size_t height, lightmorph::Size, std::vector<uint8_t> &pixels) const override {
         const auto channel = [](double value) {
             return static_cast<uint8_t>(std::lround(std::clamp(value, 0.0, 1.0) * 255.0));
         };
@@ -57,7 +58,7 @@ class AxialGradientImageSource final : public ipr::ImageSource {
     }
 
     private:
-    ipr::Color color_;
+    lightmorph::Color color_;
     double start_;
     double startAlpha_;
     double endAlpha_;
@@ -65,19 +66,24 @@ class AxialGradientImageSource final : public ipr::ImageSource {
     bool flipped_;
 };
 
-std::shared_ptr<ipr::ImageContent> gradientContent(
-    ipr::Color color, double start, double startAlpha, double endAlpha, size_t rows, bool flipped = false
+std::shared_ptr<lightmorph::ImageContent> gradientContent(
+    lightmorph::Color color,
+    double start,
+    double startAlpha,
+    double endAlpha,
+    size_t rows,
+    bool flipped = false
 ) {
-    return std::make_shared<ipr::ImageContent>(
+    return std::make_shared<lightmorph::ImageContent>(
         std::make_shared<AxialGradientImageSource>(color, start, startAlpha, endAlpha, rows, flipped)
     );
 }
 
-std::shared_ptr<ipr::ImageContent> colorContent(ipr::Color color) {
+std::shared_ptr<lightmorph::ImageContent> colorContent(lightmorph::Color color) {
     return gradientContent(color, 0, 1, 1, 1);
 }
 
-void setLayerFrame(ipr::Layer &layer, ipr::Rect frame) {
+void setLayerFrame(lightmorph::Layer &layer, lightmorph::Rect frame) {
     layer.setBounds({0, 0, frame.size.width, frame.size.height});
     layer.setPosition({frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2});
 }
@@ -140,23 +146,23 @@ bool ScrollEdgeEffectView::Transition::advance(double delta) {
 ScrollEdgeEffectView::ScrollEdgeEffectView() {
     setUserInteractionEnabled(false);
     layer()->setName("ScrollEdgeEffect");
-    container_ = std::make_shared<ipr::Layer>();
+    container_ = std::make_shared<lightmorph::Layer>();
     container_->setClipToBounds(true);
-    replay_ = std::make_shared<ipr::Layer>();
+    replay_ = std::make_shared<lightmorph::Layer>();
     replay_->setName("Replay");
-    background_ = std::make_shared<ipr::BackdropLayer>();
+    background_ = std::make_shared<lightmorph::BackdropLayer>();
     background_->setName("Background");
     background_->setEnabled(false);
-    backgroundMask_ = std::make_shared<ipr::Layer>();
+    backgroundMask_ = std::make_shared<lightmorph::Layer>();
     background_->setMask(backgroundMask_);
-    pocket_ = std::make_shared<ipr::BackdropLayer>();
+    pocket_ = std::make_shared<lightmorph::BackdropLayer>();
     pocket_->setName("Pocket");
     // Capture the edge effect backdrop at half resolution across all variants.
     pocket_->setScale(0.5);
-    blurMask_ = std::make_shared<ipr::Layer>();
+    blurMask_ = std::make_shared<lightmorph::Layer>();
     blurMask_->setCompositesInParent(false);
     pocket_->addSublayer(blurMask_);
-    keyline_ = std::make_shared<ipr::Layer>();
+    keyline_ = std::make_shared<lightmorph::Layer>();
     keyline_->setName("Keyline");
     container_->addSublayer(replay_);
     container_->addSublayer(background_);
@@ -165,7 +171,7 @@ ScrollEdgeEffectView::ScrollEdgeEffectView() {
     layer()->addSublayer(container_);
     blur_->setNormalizesEdges(true);
     blur_->setFillRadius(fillRadius);
-    ipr::ColorMatrix matrix = ipr::ColorMatrix::saturation(1.25f);
+    lightmorph::ColorMatrix matrix = lightmorph::ColorMatrix::saturation(1.25f);
     matrix.m15 = 0.03f;
     matrix.m25 = 0.03f;
     matrix.m35 = 0.03f;
@@ -261,7 +267,8 @@ void ScrollEdgeEffectView::applyFilters() {
             if (c.tint) {
                 replay_->setContent(colorContent(*c.tint));
             }
-            const ipr::Color line = c.dark ? ipr::Color{1, 1, 1, 0.1} : ipr::Color{0, 0, 0, 0.1};
+            const lightmorph::Color line =
+                c.dark ? lightmorph::Color{1, 1, 1, 0.1} : lightmorph::Color{0, 0, 0, 0.1};
             keyline_->setContent(colorContent(line));
             break;
         }
@@ -301,7 +308,7 @@ void ScrollEdgeEffectView::applyFilters() {
             blur_->setFillMask(blurMask_);
             pocket_->setFilters({blur_});
             const double rows = std::ceil(replayHeight_ * std::max(1.0, c.displayScale));
-            const auto fading = [&](ipr::Color color) {
+            const auto fading = [&](lightmorph::Color color) {
                 return gradientContent(
                     color,
                     gradient.start,
@@ -326,7 +333,7 @@ void ScrollEdgeEffectView::applyGeometry() {
     const double width = c.width;
     const double viewHeight = c.effectInset + effectOverhang;
     const double height = std::max(0.0, pocketHeight_.value);
-    const auto place = [&](ipr::Layer &layer, double y, double length) {
+    const auto place = [&](lightmorph::Layer &layer, double y, double length) {
         setLayerFrame(layer, {0, c.atBottom ? viewHeight - y - length : y, width, length});
     };
     place(*container_, 0, viewHeight);
@@ -390,4 +397,4 @@ bool ScrollEdgeEffectView::advanceAnimations(double timestamp) {
     }
     return pending;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

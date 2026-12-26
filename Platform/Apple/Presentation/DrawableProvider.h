@@ -8,7 +8,7 @@
 #include <functional>
 #include <memory>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // All methods run on the main thread. Only acquisition executes on the private queue.
 class DrawableProvider : public std::enable_shared_from_this<DrawableProvider> {
     public:
@@ -33,4 +33,4 @@ class DrawableProvider : public std::enable_shared_from_this<DrawableProvider> {
     bool pending_ = false;
     uint64_t generation_ = 0;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

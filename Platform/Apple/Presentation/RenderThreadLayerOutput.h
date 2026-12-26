@@ -19,24 +19,24 @@
 #include <memory>
 #include <mutex>
 
-namespace uiui::detail {
-// UIUI_RENDER_THREAD=1 renders on an IPR render thread, when every registered factory accepts
+namespace morphglass::detail {
+// MORPHGLASS_RENDER_THREAD=1 renders on a Lightmorph render thread, when every registered factory accepts
 // frozen input; the choice is fixed for the host's lifetime.
 inline bool usesRenderThread() {
-    if (!getenv("UIUI_RENDER_THREAD")) {
+    if (!getenv("MORPHGLASS_RENDER_THREAD")) {
         return false;
     }
-    if (!ipr::metal::registeredFactoriesAcceptFrozenInput()) {
+    if (!lightmorph::metal::registeredFactoriesAcceptFrozenInput()) {
         os_log_error(
             OS_LOG_DEFAULT,
-            "UiUi: UIUI_RENDER_THREAD ignored: a registered factory does not accept frozen input"
+            "Morphglass: MORPHGLASS_RENDER_THREAD ignored: a registered factory does not accept frozen input"
         );
         return false;
     }
     return true;
 }
 
-// The output an IPR render thread draws into (`UIUI_RENDER_THREAD=1`). `render` and
+// The output a Lightmorph render thread draws into (`MORPHGLASS_RENDER_THREAD=1`). `render` and
 // `schedulePresentation` run on the render thread and never wait for a drawable: without one of
 // the frame's size, `render` draws nothing and asks for one, which a private queue acquires. Every
 // request that completes wakes the render thread, which asks again while it still owes a frame: a
@@ -45,14 +45,15 @@ inline bool usesRenderThread() {
 // host that goes idle calls `releaseHeldDrawable`. The layer's drawable size is set on the main
 // thread.
 // `discard` and `presentedFrames` may be called from any thread.
-class RenderThreadLayerOutput final : public ipr::metal::RenderOutput {
+class RenderThreadLayerOutput final : public lightmorph::metal::RenderOutput {
     public:
     RenderThreadLayerOutput(CAMetalLayer *layer, std::shared_ptr<FrameStatistics> statistics)
         : state_(std::make_shared<State>()), statistics_(std::move(statistics)) {
         state_->layer = layer;
         dispatch_queue_attr_t attributes =
             dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0);
-        state_->queue = dispatch_queue_create("me.ktiays.UiUi.render-thread-drawable", attributes);
+        state_->queue =
+            dispatch_queue_create("io.github.niiihuel.Morphglass.render-thread-drawable", attributes);
     }
 
     // Wakes the render thread when a drawable arrives; set before the first frame.
@@ -69,8 +70,9 @@ class RenderThreadLayerOutput final : public ipr::metal::RenderOutput {
         drawnCommitVersion_ = std::move(drawnCommitVersion);
     }
 
-    void
-    render(ipr::metal::RenderContext &context, const std::function<void(id<MTLTexture>)> &draw) override {
+    void render(
+        lightmorph::metal::RenderContext &context, const std::function<void(id<MTLTexture>)> &draw
+    ) override {
         const size_t width = static_cast<size_t>(context.drawablePixelSize.width);
         const size_t height = static_cast<size_t>(context.drawablePixelSize.height);
         id<CAMetalDrawable> drawable;
@@ -91,8 +93,9 @@ class RenderThreadLayerOutput final : public ipr::metal::RenderOutput {
         request(width, height);
     }
 
-    void
-    schedulePresentation(ipr::metal::RenderContext &context, id<MTLCommandBuffer> commandBuffer) override {
+    void schedulePresentation(
+        lightmorph::metal::RenderContext &context, id<MTLCommandBuffer> commandBuffer
+    ) override {
         id<CAMetalDrawable> drawable = current_;
         current_ = nil;
         if (!drawable) {
@@ -273,4 +276,4 @@ class RenderThreadLayerOutput final : public ipr::metal::RenderOutput {
     uint64_t currentGeneration_ = 0;
     std::atomic<size_t> presentedFrames_{0};
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

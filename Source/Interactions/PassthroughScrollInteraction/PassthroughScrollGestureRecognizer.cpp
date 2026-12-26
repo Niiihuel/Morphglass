@@ -4,11 +4,11 @@
 //
 
 #include "Source/Interactions/PassthroughScrollInteraction/PassthroughScrollGestureRecognizer.h"
-#include "UiUi/Events/Internal/ScrollEvent/ScrollEvent.h"
-#include "UiUi/Events/Touch.h"
+#include "Morphglass/Events/Internal/ScrollEvent/ScrollEvent.h"
+#include "Morphglass/Events/Touch.h"
 #include <cmath>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 constexpr double hysteresis = 10;
 constexpr double tapDuration = 1.5;
@@ -35,7 +35,7 @@ bool PassthroughScrollGestureRecognizer::shouldReceiveEvent(const Event &event) 
 void PassthroughScrollGestureRecognizer::scrollingChangedWithEvent(const ScrollEvent &event) {
     const auto delta = event.adjustedDeltaForPan(true, true);
     if (state() == GestureState::Possible && (delta.x != 0 || delta.y != 0)) {
-        start_ = event.locationInView(nullptr).value_or(ipr::Point{});
+        start_ = event.locationInView(nullptr).value_or(lightmorph::Point{});
         end(PassthroughEndReason::Drag);
     }
 }
@@ -92,4 +92,4 @@ void PassthroughScrollGestureRecognizer::reset() {
     identifier_.reset();
     endReason_ = PassthroughEndReason::None;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -4,12 +4,12 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/SymbolEffects/SymbolEffectsDemo.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/StackView/StackView.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/StackView/StackView.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 std::shared_ptr<const Image> symbol(const char *name) {
@@ -28,7 +28,7 @@ class Item final : public StackView {
     void create(const Sample &sample) {
         play_ = sample.play;
         image_ = std::make_shared<ImageView>(symbol(sample.symbol));
-        image_->setContentGravity(ipr::ContentGravity::Center);
+        image_->setContentGravity(lightmorph::ContentGravity::Center);
         auto label = std::make_shared<Label>();
         label->setText(sample.title);
         label->setFont(Font::preferredFont(FontTextStyle::Caption1));

@@ -4,29 +4,29 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/GridView/GridView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/LabeledContent/LabeledContent.h"
-#include "UiUi/Views/ViewThatFits/ViewThatFits.h"
+#include "Morphglass/Views/GridView/GridView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/LabeledContent/LabeledContent.h"
+#include "Morphglass/Views/ViewThatFits/ViewThatFits.h"
 
 namespace {
-using namespace uiui;
+using namespace morphglass;
 
 // As big as it is told, or as the room it is offered.
 class Block final : public View {
     public:
-    explicit Block(ipr::Size size) : size_(size) {}
+    explicit Block(lightmorph::Size size) : size_(size) {}
 
-    ipr::Size sizeThatFits(ipr::Size offered) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size offered) const override {
         return {size_.width > 0 ? size_.width : offered.width, size_.height};
     }
 
     private:
-    ipr::Size size_;
+    lightmorph::Size size_;
 };
 
 std::shared_ptr<View> block(double width, double height) {
-    return std::make_shared<Block>(ipr::Size{width, height});
+    return std::make_shared<Block>(lightmorph::Size{width, height});
 }
 
 double leading(const std::shared_ptr<View> &view) {
@@ -39,7 +39,7 @@ double top(const std::shared_ptr<View> &view) {
 } // namespace
 
 int main() {
-    using namespace uiui::testing;
+    using namespace morphglass::testing;
     ComponentScene f;
     const auto small = block(20, 10);
     const auto wide = block(60, 30);

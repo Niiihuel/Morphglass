@@ -5,8 +5,8 @@
 
 #pragma once
 
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Controllers/ViewController.h"
 #include <memory>
 
 // Buttons along the edges of a wallpaper and one in the bar, each with a popover that finds its side.
-std::shared_ptr<uiui::ViewController> makePopoverDemoController();
+std::shared_ptr<morphglass::ViewController> makePopoverDemoController();

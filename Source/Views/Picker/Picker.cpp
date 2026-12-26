@@ -3,16 +3,16 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/Picker/Picker.h"
+#include "Morphglass/Views/Picker/Picker.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/PickerView/PickerView.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/PickerView/PickerView.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include <algorithm>
 
-namespace uiui {
+namespace morphglass {
 class Picker::Wheel final : public PickerViewDataSource, public PickerViewDelegate {
     public:
     explicit Wheel(Picker &owner) : owner_(owner) {}
@@ -123,8 +123,8 @@ void Picker::updateMenu() {
     const auto weak = std::weak_ptr(std::static_pointer_cast<Picker>(shared_from_this()));
     std::vector<std::shared_ptr<MenuElement>> elements;
     for (size_t index = 0; index < options_.size(); ++index) {
-        auto action = uiui::Action::create(
-            options_[index].title, options_[index].image, {}, [weak, index](uiui::Action &) {
+        auto action = morphglass::Action::create(
+            options_[index].title, options_[index].image, {}, [weak, index](morphglass::Action &) {
                 if (const auto picker = weak.lock()) {
                     picker->choose(index);
                 }
@@ -205,8 +205,8 @@ void Picker::setSelectedIndex(std::optional<size_t> index, bool animated) {
     }
 }
 
-ipr::Size Picker::sizeThatFits(ipr::Size size) const {
-    return content_ ? content_->sizeThatFits(size) : ipr::Size{};
+lightmorph::Size Picker::sizeThatFits(lightmorph::Size size) const {
+    return content_ ? content_->sizeThatFits(size) : lightmorph::Size{};
 }
 
 void Picker::layoutSubviews() {
@@ -222,4 +222,4 @@ void Picker::subviewIntrinsicContentSizeDidChange(View &) {
     invalidateIntrinsicContentSize();
     setNeedsLayout();
 }
-} // namespace uiui
+} // namespace morphglass

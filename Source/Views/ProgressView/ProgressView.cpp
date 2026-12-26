@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/ProgressView/ProgressView.h"
+#include "Morphglass/Views/ProgressView/ProgressView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/ImageView/Internal/ImageContentLayout.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 
 namespace {
 
@@ -29,7 +29,8 @@ bool isValidStyle(ProgressViewStyle style) {
 } // namespace
 
 ProgressView::ProgressView(ProgressViewStyle style)
-    : trackLayer_(std::make_shared<ipr::Layer>()), progressLayer_(std::make_shared<ipr::Layer>()),
+    : trackLayer_(std::make_shared<lightmorph::Layer>()),
+      progressLayer_(std::make_shared<lightmorph::Layer>()),
       progressViewStyle_(isValidStyle(style) ? style : ProgressViewStyle::Default) {
     layer()->setName("ProgressView");
     setClipsToBounds(false);
@@ -39,7 +40,7 @@ ProgressView::ProgressView(ProgressViewStyle style)
     layer()->addSublayer(trackLayer_);
     layer()->addSublayer(progressLayer_);
 
-    const ipr::Size initial = sizeThatFits(defaultSize());
+    const lightmorph::Size initial = sizeThatFits(defaultSize());
     layer()->setBounds({0.0, 0.0, initial.width, initial.height});
     layer()->setPosition({initial.width * 0.5, initial.height * 0.5});
 
@@ -49,7 +50,7 @@ ProgressView::ProgressView(ProgressViewStyle style)
 
 ProgressView::~ProgressView() = default;
 
-ipr::Size ProgressView::defaultSize() {
+lightmorph::Size ProgressView::defaultSize() {
     return {160.0, 11.0};
 }
 
@@ -207,7 +208,7 @@ EdgeInsets ProgressView::alignmentRectInsets() const {
     return {};
 }
 
-ipr::Size ProgressView::sizeThatFits(ipr::Size availableSize) const {
+lightmorph::Size ProgressView::sizeThatFits(lightmorph::Size availableSize) const {
     double height = 4.0;
     if (progressViewStyle_ == ProgressViewStyle::Bar) {
         const double scale = traitCollection().displayScale > 0.0 ? traitCollection().displayScale : 1.0;
@@ -216,9 +217,9 @@ ipr::Size ProgressView::sizeThatFits(ipr::Size availableSize) const {
     return {availableSize.width, height};
 }
 
-void ProgressView::setBounds(ipr::Rect bounds) {
+void ProgressView::setBounds(lightmorph::Rect bounds) {
     bounds.size = sizeThatFits(bounds.size);
-    const ipr::Size previousSize = this->bounds().size;
+    const lightmorph::Size previousSize = this->bounds().size;
     View::setBounds(bounds);
     updateImages();
     layoutProgressLayers();
@@ -230,9 +231,9 @@ void ProgressView::setBounds(ipr::Rect bounds) {
     }
 }
 
-void ProgressView::setFrame(ipr::Rect frame) {
+void ProgressView::setFrame(lightmorph::Rect frame) {
     frame.size = sizeThatFits(frame.size);
-    const ipr::Size previousSize = bounds().size;
+    const lightmorph::Size previousSize = bounds().size;
     View::setFrame(frame);
     updateImages();
     layoutProgressLayers();
@@ -324,7 +325,7 @@ void ProgressView::updateImages() {
         trackLayer_->setContent(nullptr);
         trackLayer_->setContentTransform({});
         trackLayer_->setAllowsEdgeAntialiasing(false);
-        trackLayer_->setCornerCurve(ipr::CornerCurve::Circular);
+        trackLayer_->setCornerCurve(lightmorph::CornerCurve::Circular);
         trackLayer_->setCornerRadius(cornerRadius);
         const Color trackColor = trackTintColor_.value_or(defaultTrackColorForCurrentStyle());
         trackLayer_->setBackgroundColor(trackColor.components(traitCollection()));
@@ -337,7 +338,7 @@ void ProgressView::updateImages() {
         progressLayer_->setContent(nullptr);
         progressLayer_->setContentTransform({});
         progressLayer_->setAllowsEdgeAntialiasing(false);
-        progressLayer_->setCornerCurve(ipr::CornerCurve::Circular);
+        progressLayer_->setCornerCurve(lightmorph::CornerCurve::Circular);
         progressLayer_->setCornerRadius(cornerRadius);
         const Color fillColor = progressTintColor_.value_or(tintColor());
         progressLayer_->setBackgroundColor(fillColor.components(traitCollection()));
@@ -348,7 +349,9 @@ void ProgressView::updateImages() {
 }
 
 void ProgressView::applyCustomImage(
-    const std::shared_ptr<ipr::Layer> &targetLayer, const std::shared_ptr<const Image> &image, ipr::Size size
+    const std::shared_ptr<lightmorph::Layer> &targetLayer,
+    const std::shared_ptr<const Image> &image,
+    lightmorph::Size size
 ) const {
     if (!image || !(size.height > 0.0)) {
         targetLayer->setContent(nullptr);
@@ -369,7 +372,10 @@ void ProgressView::applyCustomImage(
     const double layoutWidth =
         size.width > 0.0 ? size.width : std::max(resolved ? resolved->size().width : 0.0, 1.0);
     const auto layout = detail::ImageContentLayout::layoutForSource(
-        resolved, ipr::ContentGravity::Resize, traitCollection().displayScale, {layoutWidth, size.height}
+        resolved,
+        lightmorph::ContentGravity::Resize,
+        traitCollection().displayScale,
+        {layoutWidth, size.height}
     );
     if (layout.hasContents()) {
         layout.applyTo(*targetLayer);
@@ -382,7 +388,7 @@ void ProgressView::applyCustomImage(
 }
 
 void ProgressView::layoutProgressLayers() {
-    const ipr::Size size = bounds().size;
+    const lightmorph::Size size = bounds().size;
     const double barWidth = size.width;
     const double barHeight = size.height;
 
@@ -417,16 +423,16 @@ void ProgressView::layoutProgressLayers() {
 }
 
 void ProgressView::resizeHeightToFit() {
-    const ipr::Rect currentBounds = bounds();
-    const ipr::Size fitted = sizeThatFits(currentBounds.size);
+    const lightmorph::Rect currentBounds = bounds();
+    const lightmorph::Size fitted = sizeThatFits(currentBounds.size);
     if (fitted == currentBounds.size) {
         return;
     }
     const auto outer = outermostLayer();
-    const ipr::Point anchor = outer->anchorPoint();
-    const ipr::Point pos = center();
-    if (transform() == ipr::Transform3D{}) {
-        const ipr::Rect nextFrame{
+    const lightmorph::Point anchor = outer->anchorPoint();
+    const lightmorph::Point pos = center();
+    if (transform() == lightmorph::Transform3D{}) {
+        const lightmorph::Rect nextFrame{
             pos.x - currentBounds.size.width * anchor.x,
             pos.y - currentBounds.size.height * anchor.y,
             fitted.width,
@@ -441,7 +447,7 @@ void ProgressView::resizeHeightToFit() {
             );
         }
     } else {
-        const ipr::Rect nextBounds{
+        const lightmorph::Rect nextBounds{
             currentBounds.origin.x, currentBounds.origin.y, fitted.width, fitted.height
         };
         if (weak_from_this().lock()) {
@@ -452,4 +458,4 @@ void ProgressView::resizeHeightToFit() {
     }
 }
 
-} // namespace uiui
+} // namespace morphglass

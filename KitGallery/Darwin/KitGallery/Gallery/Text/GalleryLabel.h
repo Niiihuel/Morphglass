@@ -4,9 +4,9 @@
 //
 
 #pragma once
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <string>
 
 // A label in the system font for the gallery's own text; zero lines wraps as many lines as fit.
-std::shared_ptr<uiui::Label>
+std::shared_ptr<morphglass::Label>
 makeGalleryLabel(std::string text, double fontSize, bool emphasized = false, size_t lines = 1);

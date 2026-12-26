@@ -5,13 +5,13 @@
 
 #include "Scene/VariableBlurFilter.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Controllers/TabBarController/TabBarController.h"
-#include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/TableView/TableView.h"
-#include "UiUi/Views/Toolbar/Toolbar.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/TabBarController/TabBarController.h"
+#include "Morphglass/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/TableView/TableView.h"
+#include "Morphglass/Views/Toolbar/Toolbar.h"
 #include <algorithm>
 #include <iostream>
 #include <stdexcept>
@@ -19,8 +19,8 @@
 #include <vector>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 // The effects that cover an edge of a scroll view, from the viewport's top.
 struct Effect {
@@ -31,7 +31,7 @@ struct Effect {
 
 std::vector<Effect> effects(const ScrollView &scrollView) {
     std::vector<Effect> found;
-    const auto search = [&](const auto &self, const ipr::Layer &layer) -> void {
+    const auto search = [&](const auto &self, const lightmorph::Layer &layer) -> void {
         for (const auto &sublayer : layer.sublayers()) {
             if (sublayer->name() == "ScrollEdgeEffect") {
                 const double height = sublayer->bounds().size.height;
@@ -164,10 +164,10 @@ void theBarsCoverTheirEdge() {
 }
 
 // The images the blurs of the edges are masked with.
-std::vector<const void *> masks(const ipr::Layer &layer) {
+std::vector<const void *> masks(const lightmorph::Layer &layer) {
     std::vector<const void *> found;
     for (const auto &filter : layer.filters()) {
-        if (const auto *blur = dynamic_cast<const ipr::VariableBlurFilter *>(filter.get())) {
+        if (const auto *blur = dynamic_cast<const lightmorph::VariableBlurFilter *>(filter.get())) {
             found.push_back(blur->mask() ? blur->mask()->content().get() : nullptr);
         }
     }

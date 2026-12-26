@@ -4,11 +4,11 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/DatePicker/DatePickerDemo.h"
-#include "UiUi/Views/DatePicker/DatePicker.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/Switch/Switch.h"
+#include "Morphglass/Views/DatePicker/DatePicker.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/Switch/Switch.h"
 
-using namespace uiui;
+using namespace morphglass;
 using namespace std::chrono;
 
 namespace {
@@ -33,7 +33,7 @@ std::string describe(const DatePicker &picker) {
 // Keeps its width while the digits change.
 class Readout final : public Label {
     public:
-    ipr::Size sizeThatFits(ipr::Size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size) const override {
         return {170, 22};
     }
 };

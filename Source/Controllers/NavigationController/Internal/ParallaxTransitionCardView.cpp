@@ -7,7 +7,7 @@
 #include "Source/Controllers/NavigationController/Internal/VisualEffectBackdropView.h"
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double shadowRadius = 12;
 constexpr double shadowOpacity = 0.04;
@@ -15,7 +15,7 @@ constexpr double shadowOpacity = 0.04;
 
 ParallaxTransitionCardView::ParallaxTransitionCardView() : contentView_(std::make_shared<View>()) {
     layer()->setName("ParallaxTransitionCard");
-    layer()->setShadowColor(ipr::Color{0, 0, 0, 1});
+    layer()->setShadowColor(lightmorph::Color{0, 0, 0, 1});
     layer()->setShadowRadius(shadowRadius);
     layer()->setShadowPathIsBounds(true);
 }
@@ -49,7 +49,7 @@ void ParallaxTransitionCardView::setNeedsUpdateProperties() {
 
 void ParallaxTransitionCardView::updateProperties() {
     needsUpdateProperties_ = false;
-    ipr::CornerRadii radii;
+    lightmorph::CornerRadii radii;
     const auto container = superview();
     if (roundsCorners_ && container) {
         // The superview's concentric radius for each corner: 1 top left, 2 top right, 4 bottom
@@ -61,11 +61,11 @@ void ParallaxTransitionCardView::updateProperties() {
     }
     // Apply the continuous rounded corner radii to the card, its content view, and its backdrop view.
     for (const auto &target : {layer(), contentView()->layer()}) {
-        target->setCornerCurve(ipr::CornerCurve::Continuous);
+        target->setCornerCurve(lightmorph::CornerCurve::Continuous);
         target->setCornerRadii(radii);
     }
     if (backdropView_) {
-        backdropView_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        backdropView_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         backdropView_->layer()->setCornerRadii(radii);
     }
     layer()->setShadowOpacity(hasShadow_ ? shadowOpacity : 0);
@@ -86,7 +86,7 @@ void ParallaxTransitionCardView::setBackdropCaptureGroup(std::optional<std::stri
     backdropView_->setCaptureGroup(std::move(group));
     // The corner configuration clips the backdrop to the card's rounded shape.
     backdropView_->setClipsToBounds(true);
-    backdropView_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    backdropView_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     backdropView_->layer()->setCornerRadii(layer()->cornerRadii());
     insertSubview(backdropView_, 0);
 }
@@ -103,4 +103,4 @@ void ParallaxTransitionCardView::layoutSubviews() {
         updateProperties();
     }
 }
-} // namespace uiui
+} // namespace morphglass

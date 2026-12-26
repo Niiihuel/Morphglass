@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Keeps an observer registered. Destroying it, or assigning another one over it, unregisters the observer.
 class [[nodiscard]] Subscription {
     public:
@@ -62,4 +62,4 @@ class GlobalState {
     double glassTintAmount_ = defaultGlassTintAmount;
     std::vector<std::weak_ptr<Subscription::Registration>> glassTintAmountObservers_;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -4,9 +4,9 @@
 //
 
 #include "Source/Views/CollectionViewList/Internal/ListSeparatorView.h"
-#include "UiUi/Views/CollectionViewList/ListLayoutAttributes.h"
+#include "Morphglass/Views/CollectionViewList/ListLayoutAttributes.h"
 
-namespace uiui::detail::list {
+namespace morphglass::detail::list {
 void ListSeparatorView::applyLayoutAttributes(const CollectionViewLayoutAttributes &attributes) {
     CollectionReusableView::applyLayoutAttributes(attributes);
     setUserInteractionEnabled(false);
@@ -14,4 +14,4 @@ void ListSeparatorView::applyLayoutAttributes(const CollectionViewLayoutAttribut
         setBackgroundColor(list->separatorColor);
     }
 }
-} // namespace uiui::detail::list
+} // namespace morphglass::detail::list

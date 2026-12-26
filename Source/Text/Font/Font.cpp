@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Text/Font/Font.h"
+#include "Morphglass/Text/Font/Font.h"
 #include "Source/Text/Font/Internal/TextStyleTable.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 Font::Font() : font_(typeset::Font::system(labelFontSize)) {}
 
 Font::Font(typeset::Font font) : font_(std::move(font)) {}
@@ -159,4 +159,4 @@ double FontMetrics::scaledValue(double value, const TraitCollection &traits) con
     const auto current = detail::font::textStyleFont(style_, traits.preferredContentSizeCategory).lineSpacing;
     return roundToPixel(value * current / designed, traits.displayScale);
 }
-} // namespace uiui
+} // namespace morphglass

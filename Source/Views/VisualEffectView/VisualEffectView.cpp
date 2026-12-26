@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include "Rendering/RectGeometry.h"
 #include "Scene/BackdropLayer.h"
 #include "Scene/BlurFilter.h"
@@ -19,9 +19,9 @@
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Source/Glass/ScalePulse.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -32,7 +32,7 @@
 #include <utility>
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // That of the items of the navigation bar.
 constexpr double contentTransitionBlurRadius = 10;
@@ -44,12 +44,12 @@ class AppearanceInteraction final : public Interaction {
     explicit AppearanceInteraction(std::function<void()> blurDidChange)
         : blurDidChange_(std::move(blurDidChange)) {}
 
-    void setScale(ipr::Point scale) {
+    void setScale(lightmorph::Point scale) {
         scale_ = scale;
         updateTransform();
     }
 
-    void pulse(ipr::Point anchor, bool blurs) {
+    void pulse(lightmorph::Point anchor, bool blurs) {
         anchor_ = anchor;
         pulse_.start(blurs);
         timestamp_.reset();
@@ -72,19 +72,22 @@ class AppearanceInteraction final : public Interaction {
     private:
     void updateTransform() {
         const auto host = view();
-        const auto transform =
-            detail::glass::pulseTransform(pulse_, anchor_, host ? host->bounds().size : ipr::Size{}, scale_);
-        setTransformContribution(transform == ipr::Transform3D{} ? std::nullopt : std::optional(transform));
+        const auto transform = detail::glass::pulseTransform(
+            pulse_, anchor_, host ? host->bounds().size : lightmorph::Size{}, scale_
+        );
+        setTransformContribution(
+            transform == lightmorph::Transform3D{} ? std::nullopt : std::optional(transform)
+        );
     }
 
     std::function<void()> blurDidChange_;
     detail::glass::ScalePulse pulse_;
-    ipr::Point anchor_{0.5, 0.5};
-    ipr::Point scale_{1, 1};
+    lightmorph::Point anchor_{0.5, 0.5};
+    lightmorph::Point scale_{1, 1};
     std::optional<double> timestamp_;
 };
 
-ipr::Rect frameOf(const detail::placed::Geometry &geometry) {
+lightmorph::Rect frameOf(const detail::placed::Geometry &geometry) {
     const auto &[center, size] = geometry;
     return {center.x - size.width / 2, center.y - size.height / 2, size.width, size.height};
 }
@@ -93,7 +96,7 @@ ipr::Rect frameOf(const detail::placed::Geometry &geometry) {
 class BackdropHostView final : public View {
     public:
     explicit BackdropHostView(const std::optional<std::string> &groupName)
-        : backdropLayer_(std::make_shared<ipr::BackdropLayer>()) {
+        : backdropLayer_(std::make_shared<lightmorph::BackdropLayer>()) {
         setUserInteractionEnabled(false);
         setShouldAdaptToMaterials(false);
         layer()->setName("VisualEffectBackdropView");
@@ -102,7 +105,7 @@ class BackdropHostView final : public View {
         layer()->addSublayer(backdropLayer_);
     }
 
-    const std::shared_ptr<ipr::BackdropLayer> &backdropLayer() const {
+    const std::shared_ptr<lightmorph::BackdropLayer> &backdropLayer() const {
         return backdropLayer_;
     }
 
@@ -115,7 +118,7 @@ class BackdropHostView final : public View {
     }
 
     private:
-    std::shared_ptr<ipr::BackdropLayer> backdropLayer_;
+    std::shared_ptr<lightmorph::BackdropLayer> backdropLayer_;
 };
 
 enum class BlurFilterOrder {
@@ -381,22 +384,22 @@ BlurRecipe interpolateBlurRecipe(const BlurRecipe &from, const BlurRecipe &to, d
     return result;
 }
 
-std::vector<std::shared_ptr<ipr::Filter>>
+std::vector<std::shared_ptr<lightmorph::Filter>>
 buildBackdropFilters(const BlurRecipe &recipe, bool forceBrightnessFilter) {
-    std::vector<std::shared_ptr<ipr::Filter>> filters;
+    std::vector<std::shared_ptr<lightmorph::Filter>> filters;
     switch (recipe.order) {
         case BlurFilterOrder::None:
             break;
         case BlurFilterOrder::Classic: {
             // Classic styles (0..5): BlurFilter(radius, normalizesEdges=true) ->
             // ColorMatrixFilter(saturation).
-            auto blur = std::make_shared<ipr::BlurFilter>();
+            auto blur = std::make_shared<lightmorph::BlurFilter>();
             blur->setRadius(recipe.blurRadius);
             blur->setNormalizesEdges(true);
             filters.push_back(std::move(blur));
 
-            auto saturation = std::make_shared<ipr::ColorMatrixFilter>();
-            saturation->setColorMatrix(ipr::ColorMatrix::saturation(recipe.saturation));
+            auto saturation = std::make_shared<lightmorph::ColorMatrixFilter>();
+            saturation->setColorMatrix(lightmorph::ColorMatrix::saturation(recipe.saturation));
             filters.push_back(std::move(saturation));
             break;
         }
@@ -404,29 +407,29 @@ buildBackdropFilters(const BlurRecipe &recipe, bool forceBrightnessFilter) {
             // System material blur styles: 1. LuminanceCurveMapFilter(values, amount) 2.
             // ColorMatrixFilter(saturation) 3. ColorBrightnessFilter(brightness) (when non-zero or
             // interpolating brightness) 4. BlurFilter(blurRadius, normalizesEdges=true).
-            auto luminance = std::make_shared<ipr::LuminanceCurveMapFilter>(
+            auto luminance = std::make_shared<lightmorph::LuminanceCurveMapFilter>(
                 recipe.luminanceValues, recipe.luminanceAmount
             );
             filters.push_back(std::move(luminance));
 
-            auto saturation = std::make_shared<ipr::ColorMatrixFilter>();
-            saturation->setColorMatrix(ipr::ColorMatrix::saturation(recipe.saturation));
+            auto saturation = std::make_shared<lightmorph::ColorMatrixFilter>();
+            saturation->setColorMatrix(lightmorph::ColorMatrix::saturation(recipe.saturation));
             filters.push_back(std::move(saturation));
 
             if (forceBrightnessFilter || recipe.brightness != 0.0) {
-                auto brightness = std::make_shared<ipr::ColorBrightnessFilter>();
+                auto brightness = std::make_shared<lightmorph::ColorBrightnessFilter>();
                 brightness->setAmount(recipe.brightness);
                 filters.push_back(std::move(brightness));
             }
 
-            auto blur = std::make_shared<ipr::BlurFilter>();
+            auto blur = std::make_shared<lightmorph::BlurFilter>();
             blur->setRadius(recipe.blurRadius);
             blur->setNormalizesEdges(true);
             filters.push_back(std::move(blur));
             break;
         }
         case BlurFilterOrder::CustomRadius: {
-            auto blur = std::make_shared<ipr::BlurFilter>();
+            auto blur = std::make_shared<lightmorph::BlurFilter>();
             blur->setRadius(recipe.blurRadius);
             blur->setNormalizesEdges(true);
             filters.push_back(std::move(blur));
@@ -524,7 +527,8 @@ bool effectsEqual(
 // remain unclipped even when clipsToBounds is true on the VisualEffectView.
 void detachPrivateGlassClipping(const std::shared_ptr<detail::glass::GlassGroupView> &group) {
     group->layer()->removePropertyMatches(
-        ipr::LayerProperty::CornerRadii | ipr::LayerProperty::CornerCurve | ipr::LayerProperty::ClipToBounds
+        lightmorph::LayerProperty::CornerRadii | lightmorph::LayerProperty::CornerCurve |
+        lightmorph::LayerProperty::ClipToBounds
     );
     group->layer()->setCornerRadius(0.0);
     group->setClipsToBounds(false);
@@ -533,7 +537,7 @@ void detachPrivateGlassClipping(const std::shared_ptr<detail::glass::GlassGroupV
 
 detail::glass::GlassConfiguration makeGlassConfiguration(
     detail::glass::GlassVariant variant,
-    ipr::Size size,
+    lightmorph::Size size,
     const TraitCollection &traits,
     const std::optional<Color> &tintColor,
     std::optional<double> tintAmount
@@ -553,7 +557,8 @@ detail::glass::GlassConfiguration makeGlassConfiguration(
     return configuration;
 }
 
-ipr::Size contourBoundsSize(const detail::glass::GlassGroupView &group, ipr::Size fallbackSize) {
+lightmorph::Size
+contourBoundsSize(const detail::glass::GlassGroupView &group, lightmorph::Size fallbackSize) {
     const auto &shapes = group.contourShapes();
     if (shapes.empty()) {
         return fallbackSize;
@@ -592,7 +597,7 @@ struct VisualEffectView::Storage {
         GlassEffectStyle style = GlassEffectStyle::Regular;
         std::optional<Color> tintColor;
         std::shared_ptr<detail::glass::GlassGroupView> groupView;
-        ipr::Size lastResolvedSize{-1.0, -1.0};
+        lightmorph::Size lastResolvedSize{-1.0, -1.0};
     };
 
     std::shared_ptr<detail::glass::GlassGroupView> standaloneGlassGroupView;
@@ -600,7 +605,7 @@ struct VisualEffectView::Storage {
     std::weak_ptr<detail::glass::GlassGroupView> registeredGlassGroup;
     std::vector<std::weak_ptr<VisualEffectView>> trackedDescendants;
     std::shared_ptr<FlexInteraction> flexInteraction;
-    ipr::Size lastResolvedGlassSize{-1.0, -1.0};
+    lightmorph::Size lastResolvedGlassSize{-1.0, -1.0};
     detail::Subscription glassTintSubscription;
 
     // Coming and going: which of the times this is, where the view belongs while it leaves, and the effect it
@@ -611,16 +616,16 @@ struct VisualEffectView::Storage {
     // The glass into which this one goes while it leaves, or out of which it comes.
     std::weak_ptr<VisualEffectView> glassGoal;
     std::shared_ptr<VisualEffect> withheldGlass;
-    std::shared_ptr<ipr::BlurFilter> contentBlur;
+    std::shared_ptr<lightmorph::BlurFilter> contentBlur;
     std::shared_ptr<AppearanceInteraction> appearance;
     // Whether it comes out of other glass, or goes into it, and does not materialize.
     bool matches = false;
 
     // Corner state.
     std::optional<ExplicitCornerConfiguration> explicitCornerConfig;
-    ipr::CornerRadii lastSyncedLayerRadii;
+    lightmorph::CornerRadii lastSyncedLayerRadii;
     bool lastSyncedExplicitRadii = false;
-    ipr::CornerCurve lastSyncedLayerCurve = ipr::CornerCurve::Continuous;
+    lightmorph::CornerCurve lastSyncedLayerCurve = lightmorph::CornerCurve::Continuous;
 
     // Presented blur state & in-process setEffect transition state.
     BlurRecipe presentedBlur;
@@ -720,7 +725,7 @@ void VisualEffectView::setGlassUnionIdentifier(std::optional<std::string> identi
     }
 }
 
-std::shared_ptr<VisualEffectView> VisualEffectView::glassNear(ipr::Rect frame, bool appears) const {
+std::shared_ptr<VisualEffectView> VisualEffectView::glassNear(lightmorph::Rect frame, bool appears) const {
     using namespace detail::placed;
     const auto *container = ancestorGlassContainerView();
     const auto *glass = dynamic_cast<const GlassEffect *>(storage_->effect.get());
@@ -732,7 +737,7 @@ std::shared_ptr<VisualEffectView> VisualEffectView::glassNear(ipr::Rect frame, b
         const auto geometry = converted(view.storage_->glassRest.value_or(finalGeometry(view)), view, *this);
         return geometry ? std::optional(frameOf(*geometry)) : std::nullopt;
     };
-    const auto distance = [](const ipr::Rect &a, const ipr::Rect &b) {
+    const auto distance = [](const lightmorph::Rect &a, const lightmorph::Rect &b) {
         return detail::glass::geometryResult(a, b, 0).distance;
     };
     const double reach = dynamic_cast<const GlassContainerEffect &>(*container->storage_->effect).spacing();
@@ -829,7 +834,7 @@ void VisualEffectView::updateContentBlur() {
         return;
     }
     if (!blur) {
-        blur = std::make_shared<ipr::BlurFilter>();
+        blur = std::make_shared<lightmorph::BlurFilter>();
         contentView()->layer()->setFilters({blur});
     }
     blur->setRadius(radius);
@@ -844,17 +849,17 @@ void VisualEffectView::appear(bool matched) {
     }
 }
 
-void VisualEffectView::pulseGlass(const VisualEffectView &source, ipr::Rect other, bool blurs) {
+void VisualEffectView::pulseGlass(const VisualEffectView &source, lightmorph::Rect other, bool blurs) {
     using namespace detail::placed;
     // Of all the glass that there will be, whose nearest side stays where it is.
-    std::optional<ipr::Rect> all;
+    std::optional<lightmorph::Rect> all;
     for (const auto &entry : ancestorGlassContainerView()->storage_->trackedDescendants) {
         const auto view = entry.lock();
         if (!view || view->isHidden() || view->isLeaving()) {
             continue;
         }
         if (const auto geometry = converted(finalGeometry(*view), *view, source)) {
-            all = ipr::rendering::united(all, frameOf(*geometry));
+            all = lightmorph::rendering::united(all, frameOf(*geometry));
         }
     }
     auto place = frameOf(finalGeometry(source));
@@ -1143,7 +1148,7 @@ void VisualEffectView::setEffect(std::shared_ptr<const VisualEffect> effect) {
                         insertSubview(storage_->tintOverlayView, overlayIndex);
                     }
                     storage_->tintOverlayView->layer()->setBackgroundColor(
-                        ipr::Color{
+                        lightmorph::Color{
                             initial.overlayWhite,
                             initial.overlayWhite,
                             initial.overlayWhite,
@@ -1267,13 +1272,14 @@ void VisualEffectView::setCornerRadius(double radius, bool continuous, CornerMas
     const double sanitized = std::isfinite(radius) ? std::max(0.0, radius) : 0.0;
     storage_->explicitCornerConfig = ExplicitCornerConfiguration{sanitized, continuous, maskedCorners};
 
-    const ipr::CornerCurve curve = continuous ? ipr::CornerCurve::Continuous : ipr::CornerCurve::Circular;
+    const lightmorph::CornerCurve curve =
+        continuous ? lightmorph::CornerCurve::Continuous : lightmorph::CornerCurve::Circular;
     storage_->syncingLayerCorners = true;
     if (maskedCorners == CornerMask::All || sanitized == 0.0) {
         const double uniform = (maskedCorners == CornerMask::None) ? 0.0 : sanitized;
         layer()->setCornerRadius(uniform);
     } else {
-        const ipr::CornerRadii radii{
+        const lightmorph::CornerRadii radii{
             contains(maskedCorners, CornerMask::MinXMinY) ? sanitized : 0.0,
             contains(maskedCorners, CornerMask::MinXMaxY) ? sanitized : 0.0,
             contains(maskedCorners, CornerMask::MaxXMaxY) ? sanitized : 0.0,
@@ -1309,7 +1315,7 @@ double VisualEffectView::effectiveCornerRadius() const {
 // true and no subview inside `contentView` was hit. GlassEffect platters likewise hit-test their filled
 // bounds so interactive Flex platters receive contact, while empty/container/vibrancy-only views pass
 // through untouched regions.
-std::shared_ptr<View> VisualEffectView::hitTest(ipr::Point point) {
+std::shared_ptr<View> VisualEffectView::hitTest(lightmorph::Point point) {
     ensureConfigured();
     if (isHidden() || !isUserInteractionEnabled() || alpha() <= 0.01 || !pointInside(point)) {
         return nullptr;
@@ -1363,7 +1369,7 @@ std::shared_ptr<detail::glass::GlassGroupView> VisualEffectView::glassGroupViewF
     return nullptr;
 }
 
-std::shared_ptr<ipr::BackdropLayer> VisualEffectView::backdropLayerForTesting() const {
+std::shared_ptr<lightmorph::BackdropLayer> VisualEffectView::backdropLayerForTesting() const {
     const_cast<VisualEffectView *>(this)->ensureConfigured();
     if (storage_->backdropView && storage_->backdropView->superview().get() == this) {
         return storage_->backdropView->backdropLayer();
@@ -1371,7 +1377,7 @@ std::shared_ptr<ipr::BackdropLayer> VisualEffectView::backdropLayerForTesting() 
     return nullptr;
 }
 
-std::shared_ptr<ipr::Layer> VisualEffectView::tintOverlayLayerForTesting() const {
+std::shared_ptr<lightmorph::Layer> VisualEffectView::tintOverlayLayerForTesting() const {
     const_cast<VisualEffectView *>(this)->ensureConfigured();
     if (storage_->tintOverlayView && storage_->tintOverlayView->superview().get() == this) {
         return storage_->tintOverlayView->layer();
@@ -1385,7 +1391,7 @@ void VisualEffectView::layoutSubviews() {
     View::layoutSubviews();
     ensureConfigured();
 
-    const ipr::Rect rect = bounds();
+    const lightmorph::Rect rect = bounds();
     if (storage_->backdropView && storage_->backdropView->superview().get() == this) {
         storage_->backdropView->setFrame(rect);
         storage_->backdropView->layoutIfNeeded();
@@ -1624,7 +1630,7 @@ bool VisualEffectView::advanceAnimations(double timestamp) {
         }
         if (current.hasOverlay && storage_->tintOverlayView) {
             storage_->tintOverlayView->layer()->setBackgroundColor(
-                ipr::Color{
+                lightmorph::Color{
                     current.overlayWhite, current.overlayWhite, current.overlayWhite, current.overlayAlpha
                 }
             );
@@ -1661,7 +1667,7 @@ void VisualEffectView::ensureConfigured() {
     storage_->lastSyncedExplicitRadii = layer()->hasExplicitCornerRadii();
     storage_->lastSyncedLayerCurve = layer()->cornerCurve();
 
-    layer()->addChangeObserver(storage_.get(), [this](ipr::LayerChange) {
+    layer()->addChangeObserver(storage_.get(), [this](lightmorph::LayerChange) {
         if (storage_->syncingLayerCorners) {
             return;
         }
@@ -1731,7 +1737,7 @@ void VisualEffectView::applyEffectImmediate() {
         storage_->presentedBlur = BlurRecipe{};
     }
 
-    const ipr::Rect rect = bounds();
+    const lightmorph::Rect rect = bounds();
 
     if (blur) {
         const BlurRecipe recipe = resolveBlurRecipe(*blur, traitCollection());
@@ -1760,7 +1766,9 @@ void VisualEffectView::applyEffectImmediate() {
                 insertSubview(storage_->tintOverlayView, 1);
             }
             storage_->tintOverlayView->layer()->setBackgroundColor(
-                ipr::Color{recipe.overlayWhite, recipe.overlayWhite, recipe.overlayWhite, recipe.overlayAlpha}
+                lightmorph::Color{
+                    recipe.overlayWhite, recipe.overlayWhite, recipe.overlayWhite, recipe.overlayAlpha
+                }
             );
         } else if (storage_->tintOverlayView) {
             storage_->tintOverlayView->removeFromSuperview();
@@ -1886,7 +1894,7 @@ void VisualEffectView::refreshGlassContainerAttachment() {
     storage_->registeredGlassGroup = storage_->standaloneGlassGroupView;
 
     if (storage_->transitionKind != Storage::TransitionKind::Glass) {
-        const ipr::Size size = bounds().size;
+        const lightmorph::Size size = bounds().size;
         const auto resolved = detail::glass::GlassMaterialProvider::resolve(makeGlassConfiguration(
             glass->style() == GlassEffectStyle::Clear ? detail::glass::GlassVariant::Clear
                                                       : detail::glass::GlassVariant::Regular,
@@ -1975,7 +1983,7 @@ VisualEffectView::ensureContainerGlassBucket(GlassEffectStyle style, const std::
     insertPrivateSubview(groupView, static_cast<size_t>(storage_->containerGlassBuckets.size()));
     detachPrivateGlassClipping(groupView);
 
-    const ipr::Size size = bounds().size;
+    const lightmorph::Size size = bounds().size;
     const auto resolved = detail::glass::GlassMaterialProvider::resolve(makeGlassConfiguration(
         style == GlassEffectStyle::Clear ? detail::glass::GlassVariant::Clear
                                          : detail::glass::GlassVariant::Regular,
@@ -2002,7 +2010,7 @@ void VisualEffectView::refreshContainerBucketMaterials(bool force) {
         if (!bucket.groupView) {
             continue;
         }
-        const ipr::Size materialSize = contourBoundsSize(*bucket.groupView, bounds().size);
+        const lightmorph::Size materialSize = contourBoundsSize(*bucket.groupView, bounds().size);
         if (!force && materialSize == bucket.lastResolvedSize) {
             continue;
         }
@@ -2023,12 +2031,12 @@ void VisualEffectView::refreshContainerBucketMaterials(bool force) {
 // content layers.
 void VisualEffectView::syncCornerGeometry() {
     const bool explicitRadii = layer()->hasExplicitCornerRadii();
-    const ipr::CornerRadii radii = layer()->cornerRadii();
+    const lightmorph::CornerRadii radii = layer()->cornerRadii();
     const double uniformRadius = explicitRadii ? 0.0 : layer()->cornerRadius();
-    const ipr::CornerCurve curve = layer()->cornerCurve();
+    const lightmorph::CornerCurve curve = layer()->cornerCurve();
     const bool hasRounded = layer()->hasRoundedCorners();
 
-    const auto applyToLayer = [&](const std::shared_ptr<ipr::Layer> &target, bool clipWhenRounded) {
+    const auto applyToLayer = [&](const std::shared_ptr<lightmorph::Layer> &target, bool clipWhenRounded) {
         if (!target) {
             return;
         }
@@ -2109,4 +2117,4 @@ void VisualEffectView::updateContentViewTraits() {
     storage_->contentView->setTraitOverrides(overrides);
 }
 
-} // namespace uiui
+} // namespace morphglass

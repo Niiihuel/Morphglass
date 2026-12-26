@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/View/View.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
+#include "Morphglass/Views/View/View.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
 #include "Scene/InterpolatedContent.h"
 #include "Source/Animation/ViewAnimation/InProcessAnimationHost.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Animation/SpringState.h"
+#include "Morphglass/Animation/SpringState.h"
 #include <cmath>
 #include <functional>
 #include <iostream>
@@ -18,7 +18,7 @@
 #include <stdexcept>
 
 namespace {
-using namespace uiui;
+using namespace morphglass;
 
 void require(bool value, const char *message) {
     if (!value) {
@@ -36,7 +36,7 @@ void near(double value, double expected, const char *message, double tolerance =
 }
 
 // The fill a view displays; during an animation it differs from backgroundColor().
-ipr::Color displayedBackground(const View &view) {
+lightmorph::Color displayedBackground(const View &view) {
     return view.layer()->backgroundColor();
 }
 
@@ -147,7 +147,10 @@ void interruption() {
     // 17 + (100 − 200)(1 − 0.8).
     near(view->center().x, -3, "The offset adds to the new model value");
     near(
-        std::get<ipr::Point>(*detail::ViewAnimationState::targetValue(*view, AnimatableProperty::Center)).x,
+        std::get<lightmorph::Point>(
+            *detail::ViewAnimationState::targetValue(*view, AnimatableProperty::Center)
+        )
+            .x,
         17,
         "The model value is the assigned one"
     );
@@ -296,7 +299,7 @@ void repeatAndSpring() {
 void transformsAndBacking() {
     auto view = std::make_shared<View>();
     view->setFrame({0, 0, 100, 100});
-    ipr::Transform3D rotation;
+    lightmorph::Transform3D rotation;
     rotation.m11 = 0;
     rotation.m12 = 1;
     rotation.m21 = -1;
@@ -374,7 +377,7 @@ void springAnimationBehaviors() {
 class LayoutHost final : public View {
     public:
     std::shared_ptr<View> child_ = std::make_shared<View>();
-    ipr::Rect childFrame_{0, 0, 20, 20};
+    lightmorph::Rect childFrame_{0, 0, 20, 20};
 
     protected:
     void layoutSubviews() override {
@@ -401,12 +404,14 @@ void layoutAndFrame() {
     auto assertion = view->takeMultiLayerAssertion();
     view->outermostLayer()->setAnchorPoint({0.25, 0.75});
     view->setFrame({20, 30, 80, 100});
-    require(view->bounds().origin == ipr::Point{3, 4}, "Frame preserves multilayer client bounds origin");
-    near(view->center().x, 40, "Frame preserves IPR anchor semantics");
+    require(
+        view->bounds().origin == lightmorph::Point{3, 4}, "Frame preserves multilayer client bounds origin"
+    );
+    near(view->center().x, 40, "Frame preserves Lightmorph anchor semantics");
     auto frame = View::animate(1, 0, {AnimationCurve::Linear}, [&] { view->setFrame({80, 60, 120, 140}); });
     view->updateAnimations(0);
     view->updateAnimations(0.5);
-    require(view->bounds().origin == ipr::Point{3, 4}, "Animation preserves multilayer bounds origin");
+    require(view->bounds().origin == lightmorph::Point{3, 4}, "Animation preserves multilayer bounds origin");
     near(view->center().x, 75, "Animated frame preserves anchor semantics");
     frame.finish();
 }
@@ -575,15 +580,16 @@ void nestedScopesInheritDurationAndCurve() {
 }
 
 // A solid premultiplied BGRA image.
-class SolidImage final : public ipr::ImageSource {
+class SolidImage final : public lightmorph::ImageSource {
     public:
     SolidImage(double width, uint8_t value) : width_(width), value_(value) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {width_, 4};
     }
 
-    bool rasterize(size_t width, size_t height, ipr::Size, std::vector<uint8_t> &pixels) const override {
+    bool
+    rasterize(size_t width, size_t height, lightmorph::Size, std::vector<uint8_t> &pixels) const override {
         pixels.assign(width * height * 4, value_);
         return true;
     }
@@ -610,9 +616,10 @@ class PlainView final : public View {
 };
 
 double interpolationFraction(const View &view) {
-    const auto image = std::dynamic_pointer_cast<ipr::ImageContent>(view.layer()->content());
+    const auto image = std::dynamic_pointer_cast<lightmorph::ImageContent>(view.layer()->content());
     const auto mix =
-        image ? std::dynamic_pointer_cast<const ipr::InterpolatedImageSource>(image->source()) : nullptr;
+        image ? std::dynamic_pointer_cast<const lightmorph::InterpolatedImageSource>(image->source())
+              : nullptr;
     return mix ? mix->fraction() : -1;
 }
 
@@ -620,9 +627,9 @@ double interpolationFraction(const View &view) {
 // images' interpolation at the scope's timing, and an interrupting change starts from the image the
 // running crossfade was heading to.
 void contentsCrossfade() {
-    const auto first = std::make_shared<ipr::ImageContent>(std::make_shared<SolidImage>(10, 0));
-    const auto second = std::make_shared<ipr::ImageContent>(std::make_shared<SolidImage>(12, 200));
-    const auto third = std::make_shared<ipr::ImageContent>(std::make_shared<SolidImage>(12, 100));
+    const auto first = std::make_shared<lightmorph::ImageContent>(std::make_shared<SolidImage>(10, 0));
+    const auto second = std::make_shared<lightmorph::ImageContent>(std::make_shared<SolidImage>(12, 200));
+    const auto third = std::make_shared<lightmorph::ImageContent>(std::make_shared<SolidImage>(12, 100));
     auto plain = std::make_shared<PlainView>();
     plain->setLayerContents(first);
     View::animate(0.2, 0, AnimationOptions(AnimationCurve::Default), [&] {
@@ -650,16 +657,17 @@ void contentsCrossfade() {
         1e-12
     );
     require(
-        ipr::interpolationDestination(view->layer()->content()) == second,
+        lightmorph::interpolationDestination(view->layer()->content()) == second,
         "The crossfade heads to the new image"
     );
     View::animate(0.2, 0, AnimationOptions(AnimationCurve::Default), [&] { view->setLayerContents(third); });
     require(!animation.isRunning(), "A new contents change takes over the running crossfade");
     view->updateAnimations(1.15);
     view->updateAnimations(1.25);
-    const auto image = std::dynamic_pointer_cast<ipr::ImageContent>(view->layer()->content());
+    const auto image = std::dynamic_pointer_cast<lightmorph::ImageContent>(view->layer()->content());
     const auto mix =
-        image ? std::dynamic_pointer_cast<const ipr::InterpolatedImageSource>(image->source()) : nullptr;
+        image ? std::dynamic_pointer_cast<const lightmorph::InterpolatedImageSource>(image->source())
+              : nullptr;
     require(
         mix && mix->from() == second->source() && mix->to() == third->source(),
         "The interrupting crossfade starts from the image the first was heading to"
@@ -763,12 +771,12 @@ void additiveKeys() {
     // 100 + (100 − 200)(1 − 0.75) + (200 − 100)(1 − 0.25).
     near(view->bounds().size.width, 150, "Bounds sum their offsets");
 
-    const auto scaled = ipr::Transform3D::scale(2, 2);
+    const auto scaled = lightmorph::Transform3D::scale(2, 2);
     auto spinning = std::make_shared<View>();
     View::animate(1, 0, {AnimationCurve::Linear}, [&] { spinning->setTransform(scaled); });
     spinning->updateAnimations(0);
     spinning->updateAnimations(0.5);
-    View::animate(1, 0, {AnimationCurve::Linear}, [&] { spinning->setTransform(ipr::Transform3D{}); });
+    View::animate(1, 0, {AnimationCurve::Linear}, [&] { spinning->setTransform(lightmorph::Transform3D{}); });
     near(spinning->transform().m11, 1.5, "An affine transform animates additively");
 
     auto repeating = std::make_shared<View>();
@@ -826,7 +834,10 @@ void additiveModelFollowsCommittedBlocks() {
     // 150 + (0 − 100)(1 − 0.5) + (100 − 200)(1 − 0).
     near(moved->center().x, 0, "The model plus both offsets");
     near(
-        std::get<ipr::Point>(*detail::ViewAnimationState::targetValue(*moved, AnimatableProperty::Center)).x,
+        std::get<lightmorph::Point>(
+            *detail::ViewAnimationState::targetValue(*moved, AnimatableProperty::Center)
+        )
+            .x,
         150,
         "The model is the value set without animation"
     );
@@ -1011,7 +1022,7 @@ int main() {
         contentsCrossfade();
         animationsBeginWhenCommitted();
         animationsEndWithoutAWindow();
-        std::cout << "UiUi view animation tests passed\n";
+        std::cout << "Morphglass view animation tests passed\n";
         return 0;
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

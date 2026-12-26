@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Controllers/Transition/PercentDrivenInteractiveTransition.h"
+#include "Morphglass/Controllers/Transition/PercentDrivenInteractiveTransition.h"
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 void PercentDrivenInteractiveTransition::startInteractiveTransition(
     const std::shared_ptr<TransitionContext> &context
 ) {
@@ -49,4 +49,4 @@ double PercentDrivenInteractiveTransition::percentComplete() const {
     }
     return 0;
 }
-} // namespace uiui
+} // namespace morphglass

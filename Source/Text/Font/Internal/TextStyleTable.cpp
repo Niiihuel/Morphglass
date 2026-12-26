@@ -6,7 +6,7 @@
 #include "Source/Text/Font/Internal/TextStyleTable.h"
 #include <array>
 
-namespace uiui::detail::font {
+namespace morphglass::detail::font {
 namespace {
 constexpr size_t categoryCount = 12;
 
@@ -256,4 +256,4 @@ TextStyleFont textStyleFont(FontTextStyle style, ContentSizeCategory category) {
                              : static_cast<size_t>(category) - 1;
     return {entry.metrics[index].pointSize, entry.metrics[index].lineSpacing, entry.weight};
 }
-} // namespace uiui::detail::font
+} // namespace morphglass::detail::font

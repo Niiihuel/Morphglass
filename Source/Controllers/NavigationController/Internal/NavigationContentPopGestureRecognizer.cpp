@@ -7,11 +7,11 @@
 #include "Source/Gestures/ScreenEdgePanGestureRecognizer/Internal/GestureFeature.h"
 #include "Source/Interactions/PassthroughScrollInteraction/PassthroughScrollGestureRecognizer.h"
 #include "Source/Views/ScrollView/Internal/ScrollViewPanGestureRecognizer.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // 30 points for touches, 50 for scroll events.
 constexpr double touchHysteresis = 30;
@@ -31,7 +31,7 @@ bool NavigationContentPopGestureRecognizer::acceptsPointer(const PointerEvent &e
     return event.kind != PointerKind::Mouse && ScreenEdgePanGestureRecognizer::acceptsPointer(event);
 }
 
-bool NavigationContentPopGestureRecognizer::shouldTryToBegin(ipr::Point translation) {
+bool NavigationContentPopGestureRecognizer::shouldTryToBegin(lightmorph::Point translation) {
     // The content swipe recognizes without an edge, so it always uses the complex hysteresis.
     const double hysteresis =
         shouldTryToBeginEventType() == EventType::Scroll ? scrollHysteresis : touchHysteresis;
@@ -100,4 +100,4 @@ bool NavigationContentPopGestureRecognizer::needsDynamicDependentRequirementForG
     }
     return false;
 }
-} // namespace uiui
+} // namespace morphglass

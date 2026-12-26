@@ -4,12 +4,12 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/SplitView/SplitView.h"
+#include "Morphglass/Views/SplitView/SplitView.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 std::shared_ptr<View> pane() {
     return std::make_shared<View>();

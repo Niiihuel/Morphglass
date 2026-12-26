@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/EncodedContentView/EncodedContentView.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
+#include "Morphglass/Views/EncodedContentView/EncodedContentView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
 
-namespace uiui {
+namespace morphglass {
 
 EncodedContentView::EncodedContentView(std::string encoder)
-    : content_(std::make_shared<ipr::EncodedContent>(std::move(encoder))) {
+    : content_(std::make_shared<lightmorph::EncodedContent>(std::move(encoder))) {
     layer()->setContent(content_);
 }
 
@@ -66,4 +66,4 @@ void EncodedContentView::updateUpdateLink() {
     linkedScene_ = scene;
 }
 
-} // namespace uiui
+} // namespace morphglass

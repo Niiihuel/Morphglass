@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewState.h"
 #include "Source/Views/CollectionView/Internal/Geometry.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace uiui {
+namespace morphglass {
 
 using namespace detail::collectionView;
 using namespace detail::collectionView::geometry;
@@ -20,7 +20,7 @@ namespace {
 constexpr double epsilon = std::numeric_limits<double>::epsilon();
 
 // The band of 0.75 viewport just beyond the leading edge in the scroll direction.
-ipr::Rect futureVisibleBounds(ipr::Point direction, ipr::Rect bounds) {
+lightmorph::Rect futureVisibleBounds(lightmorph::Point direction, lightmorph::Rect bounds) {
     const double width = bounds.size.width;
     const double height = bounds.size.height;
     if (std::abs(direction.x) < epsilon || std::abs(direction.y) < epsilon) {
@@ -46,7 +46,7 @@ ipr::Rect futureVisibleBounds(ipr::Point direction, ipr::Rect bounds) {
         ax = 0;
     }
     const double length = std::hypot(direction.x, direction.y);
-    const ipr::Point unit{direction.x / length, direction.y / length};
+    const lightmorph::Point unit{direction.x / length, direction.y / length};
     return {
         bounds.origin.x + 0.5 * width * ax * unit.x,
         bounds.origin.y + 0.5 * height * ay * unit.y,
@@ -56,7 +56,7 @@ ipr::Rect futureVisibleBounds(ipr::Point direction, ipr::Rect bounds) {
 }
 
 // Expands the union of current and projected visible bounds by 25% on each side for cache retention.
-ipr::Rect cacheValidationBounds(ipr::Point direction, ipr::Rect bounds) {
+lightmorph::Rect cacheValidationBounds(lightmorph::Point direction, lightmorph::Rect bounds) {
     const auto merged = unionRect(bounds, futureVisibleBounds(direction, bounds));
     return {
         merged.origin.x - 0.25 * bounds.size.width,
@@ -137,16 +137,16 @@ void CollectionView::updatePrefetchedCells(bool canPrefetch) {
     auto &state = *prefetch_;
     const auto bounds = visibleBounds();
     const auto origin = bounds.origin;
-    ipr::Point direction;
+    lightmorph::Point direction;
     if (state.lastOrigin) {
         direction = {origin.x - state.lastOrigin->x, origin.y - state.lastOrigin->y};
     }
     state.lastOrigin = origin;
-    if (direction == ipr::Point{}) {
+    if (direction == lightmorph::Point{}) {
         return;
     }
     // A scroll direction change exceeding 60 degrees cancels outstanding prefetch requests.
-    if (state.direction != ipr::Point{}) {
+    if (state.direction != lightmorph::Point{}) {
         const double dot = direction.x * state.direction.x + direction.y * state.direction.y;
         const double lengths =
             std::hypot(direction.x, direction.y) * std::hypot(state.direction.x, state.direction.y);
@@ -216,11 +216,11 @@ void CollectionView::updatePrefetchedCells(bool canPrefetch) {
                     }
                     return maxY(first) > maxY(second);
                 }
-                const ipr::Point corner{
+                const lightmorph::Point corner{
                     direction.x > 0 ? maxX(bounds) : minX(bounds),
                     direction.y > 0 ? maxY(bounds) : minY(bounds)
                 };
-                const auto distance = [&](const ipr::Rect &rect) {
+                const auto distance = [&](const lightmorph::Rect &rect) {
                     return std::hypot(midX(rect) - corner.x, midY(rect) - corner.y);
                 };
                 return distance(first) < distance(second);
@@ -254,4 +254,4 @@ void CollectionView::updatePrefetchedCells(bool canPrefetch) {
     }
 }
 
-} // namespace uiui
+} // namespace morphglass

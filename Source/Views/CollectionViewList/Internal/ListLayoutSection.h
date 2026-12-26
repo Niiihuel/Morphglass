@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionLayoutSection.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionLayoutSection.h"
 
-namespace uiui::detail::list {
+namespace morphglass::detail::list {
 // The element kind of a list section's background color decoration.
 inline const std::string backgroundElementKind = "CollectionViewListLayoutSectionBackgroundColorElementKind";
 
@@ -73,4 +73,4 @@ Color defaultBackgroundColor(CollectionLayoutListAppearance appearance);
 inline constexpr double tableMargin = 20;
 
 double defaultRowHeight(CollectionLayoutListAppearance appearance, const TraitCollection &traits);
-} // namespace uiui::detail::list
+} // namespace morphglass::detail::list

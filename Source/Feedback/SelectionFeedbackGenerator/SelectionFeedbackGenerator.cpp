@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Feedback/SelectionFeedbackGenerator/SelectionFeedbackGenerator.h"
+#include "Morphglass/Feedback/SelectionFeedbackGenerator/SelectionFeedbackGenerator.h"
 
-namespace uiui {
+namespace morphglass {
 std::shared_ptr<SelectionFeedbackGenerator> SelectionFeedbackGenerator::create(const std::shared_ptr<View> &view) {
     auto generator = std::make_shared<SelectionFeedbackGenerator>();
     addToView(generator, view);
@@ -16,7 +16,7 @@ void SelectionFeedbackGenerator::selectionChanged() {
     play(Feedback::SelectionChange{}, std::nullopt);
 }
 
-void SelectionFeedbackGenerator::selectionChanged(ipr::Point location) {
+void SelectionFeedbackGenerator::selectionChanged(lightmorph::Point location) {
     play(Feedback::SelectionChange{}, location);
 }
-} // namespace uiui
+} // namespace morphglass

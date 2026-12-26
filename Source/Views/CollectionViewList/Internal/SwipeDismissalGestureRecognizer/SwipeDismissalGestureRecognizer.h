@@ -5,12 +5,12 @@
 
 #pragma once
 
-#include "UiUi/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
 
-namespace uiui::detail::list {
+namespace morphglass::detail::list {
 class SwipeDismissalGestureRecognizer final : public GestureRecognizer {
     public:
-    using ShouldDismiss = std::function<bool(ipr::Point, bool touchUp)>;
+    using ShouldDismiss = std::function<bool(lightmorph::Point, bool touchUp)>;
 
     explicit SwipeDismissalGestureRecognizer(ShouldDismiss shouldDismiss);
 
@@ -19,6 +19,6 @@ class SwipeDismissalGestureRecognizer final : public GestureRecognizer {
 
     private:
     ShouldDismiss shouldDismiss_;
-    ipr::Point origin_;
+    lightmorph::Point origin_;
 };
-} // namespace uiui::detail::list
+} // namespace morphglass::detail::list

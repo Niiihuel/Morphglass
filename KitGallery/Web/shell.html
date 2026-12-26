@@ -7,11 +7,11 @@ Copyright (c) 2026 ktiays. All rights reserved.
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>UIKit Gallery</title>
+    <title>Morphglass Gallery</title>
     <link rel="icon" href="data:,">
     <style>
         /* The page is the app's window: the canvas fills it, and the scene lays itself out as an iPad
-           app's window of that size (Platform/Web/include/UiUiCanvasHost.h). The background is the
+           app's window of that size (Platform/Web/include/MorphglassCanvasHost.h). The background is the
            gallery list's grouped background, shown until the first frame. */
         :root {
             color-scheme: light dark;
@@ -126,7 +126,7 @@ Copyright (c) 2026 ktiays. All rights reserved.
 <body>
     <canvas id="canvas" tabindex="0"></canvas>
     <div id="safe-area"></div>
-    <div id="loading" role="status" aria-label="Loading UIKit Gallery">
+    <div id="loading" role="status" aria-label="Loading Morphglass Gallery">
         <div class="spinner" aria-hidden="true">
             <span style="--spoke: 0"></span>
             <span style="--spoke: 1"></span>
@@ -146,8 +146,8 @@ Copyright (c) 2026 ktiays. All rights reserved.
             var failure = document.getElementById("failure");
             var parameters = new URLSearchParams(location.search);
 
-            // The host reports the backend and adapter, or why it cannot render (Platform/Web/include/UiUiCanvasHost.h).
-            window.uiuiHostStatus = function(text, failed) {
+            // The host reports the backend and adapter, or why it cannot render (Platform/Web/include/MorphglassCanvasHost.h).
+            window.morphglassHostStatus = function(text, failed) {
                 if (!loading.classList.contains("hidden")) {
                     loading.classList.add("hidden");
                     loading.addEventListener("transitionend", function() {
@@ -160,26 +160,26 @@ Copyright (c) 2026 ktiays. All rights reserved.
                     failure.textContent = text;
                     failure.classList.add("visible");
                 } else {
-                    console.info("UIKit Gallery: " + text);
+                    console.info("Morphglass Gallery: " + text);
                 }
             };
 
             // `?appearance=light` or `?appearance=dark` overrides the browser's setting, which the host
-            // follows otherwise through `uiuiAppearance`.
+            // follows otherwise through `morphglassAppearance`.
             var appearance = parameters.get("appearance");
             if (appearance == "light" || appearance == "dark") {
-                window.uiuiAppearance = appearance;
+                window.morphglassAppearance = appearance;
                 document.documentElement.setAttribute("data-appearance", appearance);
             }
 
             // Reserve the iPad window's insets, expanding them on edge-to-edge displays.
             var statusBarHeight = 32;
             var homeIndicatorHeight = 20;
-            window.uiuiDisplayCornerRadius = 0;
+            window.morphglassDisplayCornerRadius = 0;
             var safeArea = document.getElementById("safe-area");
             function updateSafeArea() {
                 var style = getComputedStyle(safeArea);
-                window.uiuiSafeAreaInsets = {
+                window.morphglassSafeAreaInsets = {
                     top: Math.max(statusBarHeight, parseFloat(style.paddingTop) || 0),
                     left: parseFloat(style.paddingLeft) || 0,
                     bottom: Math.max(homeIndicatorHeight, parseFloat(style.paddingBottom) || 0),
@@ -194,8 +194,8 @@ Copyright (c) 2026 ktiays. All rights reserved.
             // Select and load the separate WebGPU or WebGL 2 Wasm artifact (`?backend=webgl` or
             // `?backend=webgpu` overrides automatic selection).
             var AVAILABLE_BACKENDS = {
-                webgpu: @UIUI_WEB_HAS_WEBGPU@,
-                webgl: @UIUI_WEB_HAS_WEBGL@
+                webgpu: @MORPHGLASS_WEB_HAS_WEBGPU@,
+                webgl: @MORPHGLASS_WEB_HAS_WEBGL@
             };
             var ARTIFACTS = {
                 webgpu: "KitGalleryWebGPU.js",
@@ -247,13 +247,13 @@ Copyright (c) 2026 ktiays. All rights reserved.
             }
 
             function loadBackend(key, name) {
-                window.uiuiSelectedBackend = name;
+                window.morphglassSelectedBackend = name;
                 document.documentElement.setAttribute("data-backend", name);
                 var script = document.createElement("script");
                 script.async = true;
                 script.src = ARTIFACTS[key];
                 script.onerror = function() {
-                    window.uiuiHostStatus("Failed to load " + ARTIFACTS[key] + " (" + name + ").", true);
+                    window.morphglassHostStatus("Failed to load " + ARTIFACTS[key] + " (" + name + ").", true);
                 };
                 document.body.appendChild(script);
             }
@@ -262,11 +262,11 @@ Copyright (c) 2026 ktiays. All rights reserved.
                 var requested = (parameters.get("backend") || "").toLowerCase();
                 if (requested === "webgl" || requested === "webgl2") {
                     if (!AVAILABLE_BACKENDS.webgl) {
-                        window.uiuiHostStatus("The WebGL 2 build (KitGalleryWebGL.js) is not present in this build.", true);
+                        window.morphglassHostStatus("The WebGL 2 build (KitGalleryWebGL.js) is not present in this build.", true);
                         return;
                     }
                     if (!hasWebGL2Context()) {
-                        window.uiuiHostStatus("WebGL 2 is not available in this browser.", true);
+                        window.morphglassHostStatus("WebGL 2 is not available in this browser.", true);
                         return;
                     }
                     loadBackend("webgl", "webgl2");
@@ -274,18 +274,18 @@ Copyright (c) 2026 ktiays. All rights reserved.
                 }
                 if (requested === "webgpu") {
                     if (!AVAILABLE_BACKENDS.webgpu) {
-                        window.uiuiHostStatus("The WebGPU build (KitGalleryWebGPU.js) is not present in this build.", true);
+                        window.morphglassHostStatus("The WebGPU build (KitGalleryWebGPU.js) is not present in this build.", true);
                         return;
                     }
                     if (!(await hasWebGPUAdapter())) {
-                        window.uiuiHostStatus("WebGPU is not available in this browser.", true);
+                        window.morphglassHostStatus("WebGPU is not available in this browser.", true);
                         return;
                     }
                     loadBackend("webgpu", "webgpu");
                     return;
                 }
                 if (requested && requested !== "auto") {
-                    window.uiuiHostStatus(
+                    window.morphglassHostStatus(
                         "Unknown backend \"" + requested + "\". Use ?backend=webgpu, ?backend=webgl, or ?backend=webgl2.",
                         true
                     );
@@ -300,7 +300,7 @@ Copyright (c) 2026 ktiays. All rights reserved.
                     loadBackend("webgl", "webgl2");
                     return;
                 }
-                window.uiuiHostStatus(
+                window.morphglassHostStatus(
                     AVAILABLE_BACKENDS.webgl
                         ? "Neither WebGPU nor WebGL 2 is available in this browser."
                         : "WebGPU is not available in this browser.",

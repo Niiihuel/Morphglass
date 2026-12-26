@@ -8,8 +8,8 @@
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::liquidLens {
-using namespace ipr;
+namespace morphglass::detail::liquidLens {
+using namespace lightmorph;
 
 void setGeometry(const std::shared_ptr<Layer> &layer, Rect rect) {
     layer->setBounds({0, 0, rect.size.width, rect.size.height});
@@ -58,7 +58,7 @@ bool SolidImageSource::rasterize(size_t width, size_t height, Size, std::vector<
     return true;
 }
 
-std::shared_ptr<ImageContent> solidContent(ipr::Color color) {
+std::shared_ptr<ImageContent> solidContent(lightmorph::Color color) {
     return std::make_shared<ImageContent>(std::make_shared<SolidImageSource>(color));
 }
-} // namespace uiui::detail::liquidLens
+} // namespace morphglass::detail::liquidLens

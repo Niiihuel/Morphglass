@@ -4,10 +4,10 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Outline/OutlineDemo.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Views/OutlineView/OutlineView.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Views/OutlineView/OutlineView.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 class OutlineDemo final : public ViewController {

@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/VisualEffects/BlurEffect.h"
+#include "Morphglass/VisualEffects/BlurEffect.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 
 std::shared_ptr<BlurEffect> BlurEffect::effectWithStyle(BlurEffectStyle style) {
     return std::shared_ptr<BlurEffect>(new BlurEffect(style));
@@ -33,4 +33,4 @@ std::shared_ptr<VisualEffect> BlurEffect::clone() const {
     return std::shared_ptr<BlurEffect>(new BlurEffect(*this));
 }
 
-} // namespace uiui
+} // namespace morphglass

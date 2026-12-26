@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Controllers/TabBarController/Tab.h"
-#include "UiUi/Controllers/TabBarController/TabBarController.h"
+#include "Morphglass/Controllers/TabBarController/Tab.h"
+#include "Morphglass/Controllers/TabBarController/TabBarController.h"
 #include <algorithm>
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 Tab::Tab(
     std::string title,
     std::shared_ptr<const Image> image,
@@ -121,4 +121,4 @@ void Tab::changed() {
         owner->tabsChanged();
     }
 }
-} // namespace uiui
+} // namespace morphglass

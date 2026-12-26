@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Interactions/PointerInteraction/PointerRegion.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerRegion.h"
+#include "Morphglass/Views/View/View.h"
 
-namespace uiui {
+namespace morphglass {
 
-std::shared_ptr<PointerRegion> PointerRegion::regionWithRect(ipr::Rect rect, std::string identifier) {
+std::shared_ptr<PointerRegion> PointerRegion::regionWithRect(lightmorph::Rect rect, std::string identifier) {
     auto region = std::make_shared<PointerRegion>();
     region->rect_ = rect;
     region->identifier_ = std::move(identifier);
@@ -35,4 +35,4 @@ bool pointerRegionsEqual(const std::shared_ptr<PointerRegion> &a, const std::sha
     return a && b && a->isEqual(*b);
 }
 
-} // namespace uiui
+} // namespace morphglass

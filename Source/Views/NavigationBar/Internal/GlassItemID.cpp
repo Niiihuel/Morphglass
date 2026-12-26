@@ -4,10 +4,10 @@
 //
 
 #include "Source/Views/NavigationBar/Internal/GlassItemID.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
 #include <algorithm>
 
-namespace uiui::detail::navigationBar {
+namespace morphglass::detail::navigationBar {
 BarButtonItemTransitionIdentity barButtonItemTransitionIdentity(const BarButtonItem &item) {
     using Kind = BarButtonItemTransitionIdentity::Kind;
     if (!item.identifier().empty()) {
@@ -48,4 +48,4 @@ sectionUnionID(const std::vector<GlassItemID> &items, unsigned section, unsigned
     }
     return result;
 }
-} // namespace uiui::detail::navigationBar
+} // namespace morphglass::detail::navigationBar

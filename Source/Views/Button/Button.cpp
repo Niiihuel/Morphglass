@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
-#include "UiUi/VisualEffects/GlassEffect.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Configuration/BehaviorSettings/BehaviorSettings.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Interactions/PointerInteraction/PointerInteraction.h"
-#include "UiUi/Menus/Action/Action.h"
+#include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/VisualEffects/GlassEffect.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Configuration/BehaviorSettings/BehaviorSettings.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerInteraction.h"
+#include "Morphglass/Menus/Action/Action.h"
 #include "Source/Views/Button/Internal/Text.h"
 #include "Source/Views/Button/Internal/ContentTransition.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
@@ -19,7 +19,7 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // Between the title and the indicator of a menu.
 constexpr double indicatorGap = 4;
@@ -34,7 +34,7 @@ uint64_t contentKey(ControlState state) {
     return value;
 }
 
-ipr::Rect inset(ipr::Rect rect, ButtonInsets insets) {
+lightmorph::Rect inset(lightmorph::Rect rect, ButtonInsets insets) {
     return {
         rect.origin.x + insets.left,
         rect.origin.y + insets.top,
@@ -51,7 +51,7 @@ void validate(ButtonInsets insets) {
 }
 
 // A title's size rounded up to display pixels.
-ipr::Size textSize(
+lightmorph::Size textSize(
     const std::optional<std::string> &text,
     double fontSize,
     FontWeight weight,
@@ -104,7 +104,9 @@ std::shared_ptr<Label> makeTextLabel() {
 }
 
 // Shows the text in the label and draws it at once, so a transition can start from the result.
-void updateTextLabel(Label &label, const std::optional<std::string> &text, Font font, ipr::Color color) {
+void updateTextLabel(
+    Label &label, const std::optional<std::string> &text, Font font, lightmorph::Color color
+) {
     label.setFont(std::move(font));
     label.setTextColor(Color(color));
     label.setText(text.value_or(std::string{}));
@@ -117,7 +119,7 @@ void updateTextLabel(Label &label, const std::optional<std::string> &text, Font 
 // content during a fade transition, and the label draws the target again when
 // its text or geometry next changes.
 std::shared_ptr<const Image> labelContentImage(const Label &label) {
-    const auto content = std::dynamic_pointer_cast<ipr::ImageContent>(label.layer()->content());
+    const auto content = std::dynamic_pointer_cast<lightmorph::ImageContent>(label.layer()->content());
     return content ? Image::fromSource(content->source(), content->scale()) : nullptr;
 }
 
@@ -176,7 +178,7 @@ Color systemDisabledColor() {
 }
 
 // Dark-appearance highlights draw white over the color with `amount` opacity.
-ipr::Color overlayingWhite(ipr::Color color, float amount) {
+lightmorph::Color overlayingWhite(lightmorph::Color color, float amount) {
     const float alpha = color.alpha + amount * (1 - color.alpha);
     if (alpha <= 0) {
         return color;
@@ -194,10 +196,10 @@ struct Button::Content {
 };
 
 struct Button::Geometry {
-    ipr::Rect title;
-    ipr::Rect image;
-    ipr::Rect subtitle;
-    ipr::Rect indicator;
+    lightmorph::Rect title;
+    lightmorph::Rect image;
+    lightmorph::Rect subtitle;
+    lightmorph::Rect indicator;
 };
 
 void ButtonConfiguration::setButtonSize(Size size) {
@@ -254,8 +256,8 @@ struct Button::Storage {
     detail::button::ContentTransition indicatorTransition;
     double imageAlphaFrom = 1;
     double imageAlphaTarget = 1;
-    ipr::Color backgroundFrom;
-    ipr::Color backgroundTarget;
+    lightmorph::Color backgroundFrom;
+    lightmorph::Color backgroundTarget;
 
     bool needsLegacyContentUpdate = false;
     ButtonInsets internalTitleInsets;
@@ -267,7 +269,7 @@ struct Button::Storage {
     std::shared_ptr<View> background;
     std::shared_ptr<VisualEffectView> glass;
     bool glassHidden = false;
-    ipr::Color displayedBackground{0, 0, 0, 0};
+    lightmorph::Color displayedBackground{0, 0, 0, 0};
     std::shared_ptr<FlexInteraction> flex;
     std::shared_ptr<ImageView> backgroundImage;
     std::shared_ptr<ImageView> image;
@@ -275,15 +277,15 @@ struct Button::Storage {
     std::shared_ptr<ImageView> indicator;
     std::shared_ptr<Label> title;
     std::shared_ptr<Label> subtitle;
-    ipr::Size titleRasterSize;
-    ipr::Size subtitleRasterSize;
+    lightmorph::Size titleRasterSize;
+    lightmorph::Size subtitleRasterSize;
     std::shared_ptr<const Image> templateImage;
-    ipr::Color templateColor;
+    lightmorph::Color templateColor;
     std::shared_ptr<const Image> tintedTemplateImage;
 
     // Template images draw in the foreground color; the tinted copy is kept until the image or
     // color changes.
-    std::shared_ptr<const Image> tinted(const std::shared_ptr<const Image> &image, ipr::Color color) {
+    std::shared_ptr<const Image> tinted(const std::shared_ptr<const Image> &image, lightmorph::Color color) {
         if (!image || !image->rendersAsTemplate()) {
             return image;
         }
@@ -392,7 +394,7 @@ std::optional<Color> Button::titleColorForState(ControlState state) const {
     return (static_cast<uint64_t>(state) & 2) == 0 ? tintColor() : systemDisabledColor();
 }
 
-ipr::Color Button::displayedTitleColor() const {
+lightmorph::Color Button::displayedTitleColor() const {
     const auto &traits = traitCollection();
     if (const auto &config = storage_->configuration) {
         const auto style = displayedStyle();
@@ -635,11 +637,11 @@ std::shared_ptr<Label> Button::subtitleLabel() {
     return storage_->subtitle;
 }
 
-ipr::Rect Button::backgroundRectForBounds(ipr::Rect rect) const {
+lightmorph::Rect Button::backgroundRectForBounds(lightmorph::Rect rect) const {
     return rect;
 }
 
-ipr::Rect Button::contentRectForBounds(ipr::Rect rect) const {
+lightmorph::Rect Button::contentRectForBounds(lightmorph::Rect rect) const {
     if (storage_->configuration) {
         auto insets = storage_->configuration->contentInsets;
         if (layoutsRightToLeft()) {
@@ -653,7 +655,7 @@ ipr::Rect Button::contentRectForBounds(ipr::Rect rect) const {
     return inset(rect, insets);
 }
 
-Button::Geometry Button::contentGeometry(ipr::Rect content) const {
+Button::Geometry Button::contentGeometry(lightmorph::Rect content) const {
     Geometry result;
     const auto &config = storage_->configuration;
     auto title = titleSize();
@@ -663,9 +665,9 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
                                  FontWeight::Regular,
                                  traitCollection().displayScale
                              )
-                           : ipr::Size{};
+                           : lightmorph::Size{};
     const auto image = displayedImage();
-    auto imageSize = image ? image->size() : ipr::Size{};
+    auto imageSize = image ? image->size() : lightmorph::Size{};
     auto horizontal = storage_->horizontal;
     if (horizontal == ButtonHorizontalAlignment::Leading) {
         horizontal =
@@ -676,7 +678,7 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
     }
     if (config) {
         const auto indicator = indicatorImage();
-        const auto indicatorSize = indicator ? indicator->size() : ipr::Size{};
+        const auto indicatorSize = indicator ? indicator->size() : lightmorph::Size{};
         // It is at the end of the button, and the rest is laid out in the room that leaves.
         const double indicatorX =
             content.origin.x + (layoutsRightToLeft() ? 0 : content.size.width - indicatorSize.width);
@@ -697,7 +699,7 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
             }
         }
         const double titleGap = title.height > 0 && subtitle.height > 0 ? config->titlePadding : 0;
-        const ipr::Size text{
+        const lightmorph::Size text{
             std::max(title.width, subtitle.width), title.height + subtitle.height + titleGap
         };
         double imageGap = image && text.height > 0 ? config->imagePadding : 0;
@@ -705,7 +707,7 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
             // The title goes to one end and the image to the other.
             imageGap = std::max(imageGap, content.size.width - imageSize.width - text.width);
         }
-        ipr::Size group{
+        lightmorph::Size group{
             stacked ? std::max(imageSize.width, text.width) : imageSize.width + text.width + imageGap,
             stacked ? imageSize.height + text.height + imageGap : std::max(imageSize.height, text.height)
         };
@@ -816,7 +818,7 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
                                   (layoutsRightToLeft() ? -imageSize.width : imageSize.width)) /
                                  2;
     }
-    auto alignVertical = [&](ipr::Rect &rect, ipr::Rect area, bool clamp) {
+    auto alignVertical = [&](lightmorph::Rect &rect, lightmorph::Rect area, bool clamp) {
         if (storage_->vertical == ButtonVerticalAlignment::Fill) {
             rect.size.height = area.size.height;
         } else if (storage_->vertical == ButtonVerticalAlignment::Bottom) {
@@ -831,21 +833,21 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
     return result;
 }
 
-ipr::Rect Button::titleRectForContentRect(ipr::Rect content) const {
+lightmorph::Rect Button::titleRectForContentRect(lightmorph::Rect content) const {
     return contentGeometry(content).title;
 }
 
-ipr::Rect Button::imageRectForContentRect(ipr::Rect content) const {
+lightmorph::Rect Button::imageRectForContentRect(lightmorph::Rect content) const {
     return contentGeometry(content).image;
 }
 
-ipr::Size Button::sizeThatFits(ipr::Size) const {
+lightmorph::Size Button::sizeThatFits(lightmorph::Size) const {
     storage_->internalTitleInsets = {};
     const auto &config = storage_->configuration;
     const auto title = titleSize();
     const auto image = displayedImage();
-    const auto imageSize = image ? image->size() : ipr::Size{};
-    ipr::Size result;
+    const auto imageSize = image ? image->size() : lightmorph::Size{};
+    lightmorph::Size result;
     ButtonInsets insets = config ? config->contentInsets : storage_->contentInsets;
     if (config) {
         const auto subtitle = textSize(
@@ -854,7 +856,7 @@ ipr::Size Button::sizeThatFits(ipr::Size) const {
             FontWeight::Regular,
             traitCollection().displayScale
         );
-        const ipr::Size text{
+        const lightmorph::Size text{
             std::max(title.width, subtitle.width),
             title.height + subtitle.height +
                 (title.height > 0 && subtitle.height > 0 ? config->titlePadding : 0)
@@ -1004,7 +1006,7 @@ void Button::layoutSubviews() {
     storage_->dirtyText = false;
     updatePressFeedback();
     applyFeedbackAlpha();
-    ipr::Color background{0, 0, 0, 0};
+    lightmorph::Color background{0, 0, 0, 0};
     if (config) {
         switch (style) {
             case ButtonConfiguration::Style::Plain:
@@ -1167,7 +1169,7 @@ void Button::updateGlass() {
     s.flex->setGlowEnabled(isEnabled() && !s.glassHidden);
     // The glow takes the shape of the button's layer.
     layer()->setCornerRadius(configuredCornerRadius());
-    layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     s.glass->setContinuousCornerRadius(configuredCornerRadius());
     s.glass->setFrame(bounds());
 }
@@ -1177,7 +1179,7 @@ void Button::setGlassHidden(bool hidden) {
     updateGlass();
 }
 
-void Button::displayBackground(const ipr::Color &color) {
+void Button::displayBackground(const lightmorph::Color &color) {
     storage_->displayedBackground = color;
     storage_->background->setBackgroundColor(storage_->glass ? Color::clear() : Color(color));
     if (storage_->glass) {
@@ -1333,7 +1335,7 @@ bool Button::advanceAnimations(double timestamp) {
     return s.feedbackAnimating || s.configurationAnimating;
 }
 
-bool Button::pointMostlyInside(ipr::Point point, const Event *event) const {
+bool Button::pointMostlyInside(lightmorph::Point point, const Event *event) const {
     const auto touch = event ? event->firstTouchForView(*this) : nullptr;
     if (touch && touch->type() == PointerKind::Mouse && BehaviorSettings::isDesktopInteractionEnabled()) {
         return pointInside(point);
@@ -1464,7 +1466,7 @@ FontWeight Button::titleFontWeight() const {
     return storage_->fontWeight;
 }
 
-ipr::Size Button::titleSize() const {
+lightmorph::Size Button::titleSize() const {
     const auto &config = storage_->configuration;
     return textSize(
         displayedTitle(),
@@ -1499,7 +1501,7 @@ std::shared_ptr<PointerRegion> Button::pointerInteractionRegionForRequest(
     if (isSelected()) {
         return defaultRegion;
     }
-    return PointerRegion::regionWithRect(defaultRegion->rect(), "uiui.button.selectedRegion");
+    return PointerRegion::regionWithRect(defaultRegion->rect(), "morphglass.button.selectedRegion");
 }
 
 std::optional<PointerStyle> Button::pointerInteractionStyleForRegion(
@@ -1521,12 +1523,12 @@ PreviewParameters Button::pointerEffectPreviewParameters() {
     PreviewParameters parameters;
     if (const auto &config = storage_->configuration) {
         if (displayedStyle() != ButtonConfiguration::Style::Plain || config->backgroundColor) {
-            parameters.shadowPath = ipr::Path::roundedRectangle(bounds(), configuredCornerRadius());
+            parameters.shadowPath = lightmorph::Path::roundedRectangle(bounds(), configuredCornerRadius());
         }
         return parameters;
     }
     if (buttonType() == ButtonType::Close) {
-        parameters.shadowPath = ipr::Path::ellipse(bounds());
+        parameters.shadowPath = lightmorph::Path::ellipse(bounds());
     }
     // A separate selection indicator bounds override is not modeled for selected buttons.
     return parameters;
@@ -1570,7 +1572,7 @@ std::optional<PointerShape> Button::shapeInContainer(const std::shared_ptr<View>
     if (!origin) {
         return std::nullopt;
     }
-    const ipr::Rect converted{origin->x, origin->y, rect.size.width, rect.size.height};
+    const lightmorph::Rect converted{origin->x, origin->y, rect.size.width, rect.size.height};
     return radius >= 0 ? PointerShape::shapeWithRoundedRect(converted, radius)
                        : PointerShape::shapeWithRoundedRect(converted);
 }
@@ -1580,4 +1582,4 @@ std::optional<FocusEffect> Button::focusEffect() const {
     return FocusEffect{{0, 0, size.width, size.height}, configuration() ? configuredCornerRadius() : 6};
 }
 
-} // namespace uiui
+} // namespace morphglass

@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Controllers/Transition/AnimatedTransitioning.h"
+#include "Morphglass/Controllers/Transition/AnimatedTransitioning.h"
 
-namespace uiui {
+namespace morphglass {
 // The owner retains execution resources. Context uses weak references back to
 // animator/interactor so a custom animator may safely retain its context.
 struct TransitionRequest {
@@ -15,4 +15,4 @@ struct TransitionRequest {
     std::shared_ptr<AnimatedTransitioning> animator_;
     std::shared_ptr<InteractiveTransitioning> interactor_;
 };
-} // namespace uiui
+} // namespace morphglass

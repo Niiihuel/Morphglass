@@ -5,12 +5,12 @@
 
 #pragma once
 
-#include "UiUi/Views/View/EdgeInsets.h"
+#include "Morphglass/Views/View/EdgeInsets.h"
 #include "Scene/Layer.h"
 #include <optional>
 #include <vector>
 
-namespace uiui::detail::flowLayout {
+namespace morphglass::detail::flowLayout {
 
 // Horizontal alignment of a line: 0 leading, 1 center, 2 trailing, 3 justified. Defaults use
 // justified full lines and a leading final line.
@@ -20,9 +20,9 @@ class FlowLayoutInfo;
 class FlowLayoutSection;
 
 struct FlowLayoutItem {
-    ipr::Size size;
+    lightmorph::Size size;
     // Relative to the item's line after FlowLayoutRow::layoutRow.
-    ipr::Rect frame;
+    lightmorph::Rect frame;
 };
 
 struct FlowLayoutRow {
@@ -30,9 +30,9 @@ struct FlowLayoutRow {
     bool complete = false;
     // All items share one extent along the line (estimated sizes only).
     bool fixedItemSize = false;
-    ipr::Size rowSize;
+    lightmorph::Size rowSize;
     // Relative to the section.
-    ipr::Rect rowFrame;
+    lightmorph::Rect rowFrame;
 
     void layoutRow(FlowLayoutSection &section, const FlowLayoutInfo &info);
 };
@@ -44,7 +44,7 @@ class FlowLayoutSection {
     size_t itemsCount = 0;
     // Every item has `itemSize`; frames come from grid arithmetic and no item objects exist.
     bool fixedItemSize = true;
-    ipr::Size itemSize;
+    lightmorph::Size itemSize;
     std::vector<FlowLayoutItem> items;
     std::vector<FlowLayoutRow> rows;
     std::vector<size_t> rowOfItem;
@@ -68,14 +68,14 @@ class FlowLayoutSection {
     std::optional<size_t> indexOfIncompleteRow;
     bool lastRowIncomplete = false;
 
-    ipr::Rect frame;
-    ipr::Rect headerFrame;
-    ipr::Rect footerFrame;
+    lightmorph::Rect frame;
+    lightmorph::Rect headerFrame;
+    lightmorph::Rect footerFrame;
 
     void computeLayout(const FlowLayoutInfo &info, bool estimating);
 
     // The item's frame relative to the section, unrounded.
-    ipr::Rect frameForItem(size_t item, const FlowLayoutInfo &info) const;
+    lightmorph::Rect frameForItem(size_t item, const FlowLayoutInfo &info) const;
 
     private:
     void computeUniformLayout(const FlowLayoutInfo &info);
@@ -89,7 +89,7 @@ class FlowLayoutInfo {
     // The collection view's extent across the scroll direction, less the content inset.
     double dimension = 0;
     std::vector<FlowLayoutSection> sections;
-    ipr::Size contentSize;
+    lightmorph::Size contentSize;
 };
 
-} // namespace uiui::detail::flowLayout
+} // namespace morphglass::detail::flowLayout

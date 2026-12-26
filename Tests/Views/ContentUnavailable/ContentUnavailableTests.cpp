@@ -4,12 +4,12 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/ContentUnavailable/ContentUnavailableView.h"
+#include "Morphglass/Views/ContentUnavailable/ContentUnavailableView.h"
 #include <cmath>
 #include <iostream>
 
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 namespace {
 std::shared_ptr<ContentUnavailableView> cover(const View &view) {

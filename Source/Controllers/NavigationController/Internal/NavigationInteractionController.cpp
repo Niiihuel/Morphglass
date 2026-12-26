@@ -4,12 +4,12 @@
 //
 
 #include "Source/Controllers/NavigationController/Internal/NavigationInteractionController.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Application/Window.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 bool NavigationInteractionController::canPop(const NavigationController &navigation) {
     // A controller that zooms is dragged back by its own gesture.
     const auto top = navigation.topViewController();
@@ -59,8 +59,9 @@ void NavigationInteractionController::attach(const std::shared_ptr<View> &view) 
         auto self = weakSelf.lock();
         auto navigation = self ? self->navigation_.lock() : nullptr;
         return navigation && canPop(*navigation) &&
-               self->direction_ *
-                       self->gesture_->translationInView(self->gesture_->view()).value_or(ipr::Point{}).x >=
+               self->direction_ * self->gesture_->translationInView(self->gesture_->view())
+                                      .value_or(lightmorph::Point{})
+                                      .x >=
                    0;
     });
     gesture_->addTarget(shared_from_this(), &NavigationInteractionController::handleEdgePop);
@@ -73,7 +74,7 @@ void NavigationInteractionController::attach(const std::shared_ptr<View> &view) 
         auto navigation = self ? self->navigation_.lock() : nullptr;
         return navigation && canPop(*navigation) &&
                self->direction_ * self->contentGesture_->translationInView(self->contentGesture_->view())
-                                      .value_or(ipr::Point{})
+                                      .value_or(lightmorph::Point{})
                                       .x >=
                    0;
     });
@@ -96,12 +97,13 @@ void NavigationInteractionController::sample(bool first) {
     const double displacement =
         std::max(
             0.0,
-            direction_ * activeGesture_->translationInView(activeGesture_->view()).value_or(ipr::Point{}).x
+            direction_ *
+                activeGesture_->translationInView(activeGesture_->view()).value_or(lightmorph::Point{}).x
         ) /
         totalDistance_;
-    const double velocity = direction_ *
-                            activeGesture_->velocityInView(activeGesture_->view()).value_or(ipr::Point{}).x /
-                            totalDistance_;
+    const double velocity =
+        direction_ * activeGesture_->velocityInView(activeGesture_->view()).value_or(lightmorph::Point{}).x /
+        totalDistance_;
     if (first) {
         previousTime_ = skipTime_ = time;
         previousDisplacement_ = displacement;
@@ -189,7 +191,9 @@ void NavigationInteractionController::handleGesture(
             }
             gestureProgress_ = std::clamp(
                 direction_ *
-                    activeGesture_->translationInView(activeGesture_->view()).value_or(ipr::Point{}).x /
+                    activeGesture_->translationInView(activeGesture_->view())
+                        .value_or(lightmorph::Point{})
+                        .x /
                     totalDistance_,
                 0.0,
                 .999
@@ -216,7 +220,7 @@ void NavigationInteractionController::handleGesture(
                                             ? previousVelocity_
                                             : direction_ *
                                                   activeGesture_->velocityInView(activeGesture_->view())
-                                                      .value_or(ipr::Point{})
+                                                      .value_or(lightmorph::Point{})
                                                       .x /
                                                   totalDistance_;
                 context->navigationVelocity_ = velocity * (edgeFlickPhase_ ? 4.25 : 1);
@@ -245,4 +249,4 @@ void NavigationInteractionController::handleGesture(
             break;
     }
 }
-} // namespace uiui
+} // namespace morphglass

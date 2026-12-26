@@ -4,12 +4,12 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/Switch/Switch.h"
+#include "Morphglass/Views/Switch/Switch.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 void checkbox() {
     ComponentScene f;

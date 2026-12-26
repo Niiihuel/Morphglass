@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionViewDiffableDataSource/Internal/DiffableDataSourceState.h"
+#include "Morphglass/Views/CollectionViewDiffableDataSource/Internal/DiffableDataSourceState.h"
 #include <algorithm>
 #include <atomic>
 #include <stdexcept>
 #include <string>
 #include <unordered_set>
 
-namespace uiui::detail::diffable {
+namespace morphglass::detail::diffable {
 namespace {
 
 using Action = SnapshotUpdate::Action;
@@ -608,4 +608,4 @@ bool SnapshotStorage::operator==(const SnapshotStorage &other) const {
            state_->items == other.state_->items;
 }
 
-} // namespace uiui::detail::diffable
+} // namespace morphglass::detail::diffable

@@ -3,10 +3,10 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/PasteControl/PasteControl.h"
-#include "UiUi/Application/Pasteboard.h"
+#include "Morphglass/Views/PasteControl/PasteControl.h"
+#include "Morphglass/Application/Pasteboard.h"
 
-namespace uiui {
+namespace morphglass {
 std::shared_ptr<PasteControl> PasteControl::create(Handler handler, PasteControlDisplayMode displayMode) {
     auto control = std::make_shared<PasteControl>();
     control->displayMode_ = displayMode;
@@ -34,4 +34,4 @@ std::shared_ptr<PasteControl> PasteControl::create(Handler handler, PasteControl
     });
     return control;
 }
-} // namespace uiui
+} // namespace morphglass

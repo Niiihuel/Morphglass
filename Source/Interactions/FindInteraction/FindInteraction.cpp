@@ -3,24 +3,24 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Interactions/FindInteraction/FindInteraction.h"
+#include "Morphglass/Interactions/FindInteraction/FindInteraction.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Source/Text/TextEditing/TextSearch.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/TextField/TextField.h"
-#include "UiUi/Views/TextView/TextView.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
-#include "UiUi/VisualEffects/GlassEffect.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/TextField/TextField.h"
+#include "Morphglass/Views/TextView/TextView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/VisualEffects/GlassEffect.h"
 #include <algorithm>
 #include <limits>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double rowHeight = 44;
 constexpr double gap = 8;
@@ -169,7 +169,7 @@ struct Capsule {
 
     static Capsule filled() {
         const auto view = std::make_shared<View>();
-        view->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        view->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         return {view, view};
     }
 };
@@ -303,8 +303,8 @@ class FindInteraction::Navigator final : public View {
             replaceOne_->setAction([replace = replacement(false)](const auto &) { replace(); });
             // Held, as there is no room for another button.
             replaceOne_->setMenu(
-                Menu::create({uiui::Action::create(
-                    "Replace All", [replace = replacement(true)](uiui::Action &) { replace(); }
+                Menu::create({morphglass::Action::create(
+                    "Replace All", [replace = replacement(true)](morphglass::Action &) { replace(); }
                 )})
             );
             const auto applyGlass = makeGlass(radius);
@@ -312,7 +312,7 @@ class FindInteraction::Navigator final : public View {
             applyFill_ = std::make_shared<View>();
             applyFill_->setBackgroundColor(Color::tertiarySystemFill());
             applyFill_->layer()->setCornerRadius(radius);
-            applyFill_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+            applyFill_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
             applyCapsule_.content->addSubview(applyFill_);
             applyCapsule_.content->addSubview(replaceOne_);
         } else {
@@ -380,7 +380,7 @@ class FindInteraction::Navigator final : public View {
         }
         const auto weak = owner_;
         const auto option = [weak](std::string title, bool on, auto change) {
-            auto action = uiui::Action::create(std::move(title), [weak, change](uiui::Action &) {
+            auto action = morphglass::Action::create(std::move(title), [weak, change](morphglass::Action &) {
                 if (const auto interaction = weak.lock()) {
                     change(*interaction);
                 }
@@ -460,24 +460,24 @@ class FindInteraction::Navigator final : public View {
     }
 
     // Before it appears: on a phone it grows from the corner next to the keyboard.
-    ipr::Transform3D hiddenTransform() const {
+    lightmorph::Transform3D hiddenTransform() const {
         if (!phone_) {
-            return ipr::Transform3D::translation(0, rowHeight + margin);
+            return lightmorph::Transform3D::translation(0, rowHeight + margin);
         }
-        const ipr::Size size{bounds().size.width, height()};
+        const lightmorph::Size size{bounds().size.width, height()};
         const bool reversed =
             effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
         constexpr double scale = 0.01;
         const double x = (size.width / 2 + phone::margin) * (1 - scale);
-        auto transform = ipr::Transform3D::scale(scale, scale, 1);
+        auto transform = lightmorph::Transform3D::scale(scale, scale, 1);
         transform.m41 = reversed ? x : -x;
         transform.m42 = (size.height + phone::bottomMargin - bounds().size.height / 2) * (1 - scale);
         return transform;
     }
 
     // On a phone it leaves with the keyboard, beyond the bottom of the window.
-    ipr::Transform3D leavingTransform() const {
-        return phone_ ? ipr::Transform3D::translation(0, bounds().size.height) : hiddenTransform();
+    lightmorph::Transform3D leavingTransform() const {
+        return phone_ ? lightmorph::Transform3D::translation(0, bounds().size.height) : hiddenTransform();
     }
 
     double bottomMargin() const {
@@ -509,7 +509,7 @@ class FindInteraction::Navigator final : public View {
         return commands;
     }
 
-    std::shared_ptr<View> hitTest(ipr::Point point) override {
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override {
         // Between its parts the content is touched.
         const auto hit = View::hitTest(point);
         return hit.get() == this ? nullptr : hit;
@@ -539,7 +539,7 @@ class FindInteraction::Navigator final : public View {
     }
 
     private:
-    void place(const std::shared_ptr<View> &view, ipr::Rect frame, double whole) const {
+    void place(const std::shared_ptr<View> &view, lightmorph::Rect frame, double whole) const {
         if (effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft) {
             frame.origin.x = whole - frame.origin.x - frame.size.width;
         }
@@ -560,7 +560,7 @@ class FindInteraction::Navigator final : public View {
         using namespace phone;
         using phone::gap;
         using phone::rowHeight;
-        const ipr::Size size{bounds().size.width, height()};
+        const lightmorph::Size size{bounds().size.width, height()};
         place(closeGlass_, {0, size.height - closeSide, closeSide, closeSide}, size.width);
         place(close_, {0, 0, closeSide, closeSide}, closeSide);
         const double cardX = closeSide + gap;
@@ -741,7 +741,7 @@ void FindInteraction::presentFindNavigator(bool showingReplace) {
         navigator_->update();
         placeNavigator();
         navigator_->layoutIfNeeded();
-        navigator_->setTransform(ipr::Transform3D());
+        navigator_->setTransform(lightmorph::Transform3D());
         navigator_->setAlpha(1);
     });
     navigator_->focus();
@@ -894,4 +894,4 @@ void FindInteraction::willMoveToView(const std::shared_ptr<View> &view) {
         dismissFindNavigator();
     }
 }
-} // namespace uiui
+} // namespace morphglass

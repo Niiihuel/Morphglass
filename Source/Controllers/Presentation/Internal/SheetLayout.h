@@ -5,19 +5,19 @@
 
 #pragma once
 
-#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
-#include "UiUi/Views/View/EdgeInsets.h"
+#include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Views/View/EdgeInsets.h"
 #include "Scene/CornerRadii.h"
 #include "Scene/Layer.h"
 #include <optional>
 #include <string>
 #include <vector>
 
-namespace uiui::detail::sheet {
+namespace morphglass::detail::sheet {
 // Layout inputs for a sheet presented from the window's root. The parent surface is treated as
 // functionally full screen without scale-down and dims via the sheet's confined dimming view.
 struct SheetLayoutInput {
-    ipr::Rect containerBounds;
+    lightmorph::Rect containerBounds;
     EdgeInsets safeArea;
     TraitCollection traits;
     // Whether the device uses a physical home button layout (compact phone idiom only).
@@ -29,7 +29,7 @@ struct SheetLayoutInput {
     int mode = 1;
     // The sheet's preferred size: form sheet size, or page sheet readable width and container height,
     // computed by the presentation controller.
-    ipr::Size preferredSize;
+    lightmorph::Size preferredSize;
     std::vector<SheetPresentationController::Detent> detents;
     std::optional<std::string> selectedDetentIdentifier;
     std::optional<std::string> largestUndimmedDetentIdentifier;
@@ -66,12 +66,12 @@ class SheetLayout {
     }
 
     // Presented view frame at full height.
-    const ipr::Rect &fullHeightFrame() const {
+    const lightmorph::Rect &fullHeightFrame() const {
         return fullFrame_;
     }
 
     // Alignment frame used to position the sheet stack.
-    const ipr::Rect &stackAlignmentFrame() const {
+    const lightmorph::Rect &stackAlignmentFrame() const {
         return stackFrame_;
     }
 
@@ -99,10 +99,10 @@ class SheetLayout {
     }
 
     // Sheet frame at the current drag/animation offset before floating-chrome transform.
-    ipr::Rect untransformedFrame() const;
+    lightmorph::Rect untransformedFrame() const;
 
     // Sheet frame at the currently selected detent.
-    ipr::Rect frameOfPresentedViewInContainerView() const;
+    lightmorph::Rect frameOfPresentedViewInContainerView() const;
 
     // The height the sheet has with its top edge at `offset`.
     double heightAtOffset(double offset) const;
@@ -126,14 +126,14 @@ class SheetLayout {
 
     double transformTranslationY() const;
 
-    ipr::CornerRadii cornerRadii() const;
+    lightmorph::CornerRadii cornerRadii() const;
 
     // Whether the background uses the opaque full-height surface (systemBackground) rather than sheet glass.
     bool usesLargeBackground() const;
 
     double grabberAlpha() const;
 
-    ipr::Size grabberSize() const;
+    lightmorph::Size grabberSize() const;
 
     // Whether the dimming view should pass touches through to underlying content.
     bool dimmingIgnoresTouches(bool dragging) const;
@@ -167,7 +167,7 @@ class SheetLayout {
 
     bool computeEdgeAttached() const;
 
-    ipr::Rect computeStackAlignmentFrame() const;
+    lightmorph::Rect computeStackAlignmentFrame() const;
 
     void resolveDetents();
 
@@ -181,7 +181,7 @@ class SheetLayout {
 
     Bracket bracket(double offset) const;
 
-    ipr::CornerRadii cornerRadiiAtOffset(double offset, double percentMaximum) const;
+    lightmorph::CornerRadii cornerRadiiAtOffset(double offset, double percentMaximum) const;
 
     struct InsetTransform {
         double scale = 1;
@@ -200,8 +200,8 @@ class SheetLayout {
     bool edgeAttached_ = false;
     bool functionallyFullScreen_ = false;
     bool effectiveFloatingChrome_ = false;
-    ipr::Rect stackFrame_;
-    ipr::Rect fullFrame_;
+    lightmorph::Rect stackFrame_;
+    lightmorph::Rect fullFrame_;
     double maximumDetentValue_ = 0;
     double fullDetentValue_ = 0;
     std::vector<SheetActiveDetent> activeDetents_;
@@ -211,4 +211,4 @@ class SheetLayout {
     double dismissOffset_ = 0;
     double currentOffset_ = 0;
 };
-} // namespace uiui::detail::sheet
+} // namespace morphglass::detail::sheet

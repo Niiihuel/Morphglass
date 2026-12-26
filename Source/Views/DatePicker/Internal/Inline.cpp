@@ -4,11 +4,11 @@
 //
 
 #include "Source/Views/DatePicker/Internal/Element.h"
-#include "UiUi/Views/CalendarView/CalendarView.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/CalendarView/CalendarView.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 
-namespace uiui::detail::datePicker {
+namespace morphglass::detail::datePicker {
 namespace {
 using namespace std::chrono;
 
@@ -67,7 +67,7 @@ class Inline final : public Element, public CalendarViewDelegate {
         }
     }
 
-    ipr::Size sizeThatFits(ipr::Size size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
         if (!calendar_) {
             return {std::max(size.width, time_->sizeThatFits(size).width + 2 * margin), timeHeight};
         }
@@ -99,7 +99,7 @@ class Inline final : public Element, public CalendarViewDelegate {
         }
         const double height = time_->sizeThatFits(size).height;
         const double top = calendar_ ? size.height - timeRowBottom - height : (size.height - height) / 2;
-        const ipr::Rect row{margin, top, std::max(0.0, size.width - 2 * margin), height};
+        const lightmorph::Rect row{margin, top, std::max(0.0, size.width - 2 * margin), height};
         time_->setFrame(row);
         if (title_) {
             title_->setFrame(row);
@@ -119,4 +119,4 @@ std::shared_ptr<Element> makeInline(const std::shared_ptr<DatePicker> &picker) {
     element->install();
     return element;
 }
-} // namespace uiui::detail::datePicker
+} // namespace morphglass::detail::datePicker

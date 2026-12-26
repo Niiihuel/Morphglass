@@ -6,38 +6,38 @@
 #pragma once
 
 #include "Source/Views/ShapeView/PathDrawing.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Text/StringLayout/StringLayout.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Text/StringLayout/StringLayout.h"
 #include <memory>
 #include <optional>
 #include <variant>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // The drawings of a canvas in the order they were made, each in a layer. A canvas that draws again takes the
 // layers it had for the same kind of drawing in the same place.
 class CanvasGroup {
     public:
     // An image or a text.
     struct Content {
-        std::shared_ptr<ipr::Layer> layer;
+        std::shared_ptr<lightmorph::Layer> layer;
         std::shared_ptr<const Image> image;
         std::optional<AttributedString> text;
         std::shared_ptr<const StringLayout> layout;
-        ipr::Size constraint;
+        lightmorph::Size constraint;
         double scale = 0;
     };
 
     struct Nested {
         std::unique_ptr<CanvasGroup> group;
-        std::shared_ptr<ipr::ShapeLayer> mask;
+        std::shared_ptr<lightmorph::ShapeLayer> mask;
         // Zero is a layer that is no clip.
         size_t clip = 0;
     };
 
-    explicit CanvasGroup(std::shared_ptr<ipr::Layer> layer) : layer_(std::move(layer)) {}
+    explicit CanvasGroup(std::shared_ptr<lightmorph::Layer> layer) : layer_(std::move(layer)) {}
 
-    const std::shared_ptr<ipr::Layer> &layer() const {
+    const std::shared_ptr<lightmorph::Layer> &layer() const {
         return layer_;
     }
 
@@ -57,10 +57,12 @@ class CanvasGroup {
 
     Content &content();
 
-    CanvasGroup &nested(ipr::Size size);
+    CanvasGroup &nested(lightmorph::Size size);
 
     // The group of a clip goes on while nothing else is drawn after it.
-    CanvasGroup &clipped(size_t clip, const ipr::Path &path, ipr::path::FillRule rule, ipr::Size size);
+    CanvasGroup &clipped(
+        size_t clip, const lightmorph::Path &path, lightmorph::path::FillRule rule, lightmorph::Size size
+    );
 
     private:
     using Entry = std::variant<PathDrawing, Content, Nested>;
@@ -69,8 +71,8 @@ class CanvasGroup {
 
     static void remove(Entry &entry);
 
-    std::shared_ptr<ipr::Layer> layer_;
+    std::shared_ptr<lightmorph::Layer> layer_;
     std::vector<Entry> entries_;
     size_t used_ = 0;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

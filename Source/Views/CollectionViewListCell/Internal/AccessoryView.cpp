@@ -4,11 +4,11 @@
 //
 
 #include "Source/Views/CollectionViewListCell/Internal/AccessoryView.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include <algorithm>
 #include <numbers>
 
-namespace uiui::detail::list {
+namespace morphglass::detail::list {
 namespace {
 using Kind = CellAccessory::Kind;
 
@@ -143,7 +143,7 @@ void AccessoryView::turnImage() {
         const bool reversed =
             effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
         const double angle = expanded_ ? (reversed ? -1 : 1) * std::numbers::pi / 2 : 0;
-        image_->setTransform(ipr::Transform3D::rotation(angle, 0, 0, 1));
+        image_->setTransform(lightmorph::Transform3D::rotation(angle, 0, 0, 1));
     }
 }
 
@@ -198,7 +198,7 @@ double AccessoryView::slotWidth(bool sidebar, bool table) const {
     }
 }
 
-ipr::Size AccessoryView::sizeThatFits(ipr::Size size) const {
+lightmorph::Size AccessoryView::sizeThatFits(lightmorph::Size size) const {
     if (label_) {
         return label_->sizeThatFits({0, 0});
     }
@@ -232,4 +232,4 @@ void AccessoryView::traitCollectionDidChange(const TraitCollection &previous) {
         updateImage();
     }
 }
-} // namespace uiui::detail::list
+} // namespace morphglass::detail::list

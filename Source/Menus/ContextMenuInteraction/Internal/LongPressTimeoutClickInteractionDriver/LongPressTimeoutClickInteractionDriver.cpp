@@ -4,9 +4,9 @@
 //
 
 #include "Source/Menus/ContextMenuInteraction/Internal/LongPressTimeoutClickInteractionDriver/LongPressTimeoutClickInteractionDriver.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 std::shared_ptr<LongPressTimeoutClickInteractionDriver> LongPressTimeoutClickInteractionDriver::create() {
     std::shared_ptr<LongPressTimeoutClickInteractionDriver> driver(
@@ -38,11 +38,11 @@ void LongPressTimeoutClickInteractionDriver::setView(const std::shared_ptr<View>
     }
 }
 
-std::optional<ipr::Point>
+std::optional<lightmorph::Point>
 LongPressTimeoutClickInteractionDriver::locationInCoordinateSpace(const std::shared_ptr<View> &space) const {
     const auto owner = view();
     if (!owner) {
-        return ipr::Point{};
+        return lightmorph::Point{};
     }
     const auto gesture = activeGesture_ ? activeGesture_ : lastGesture_;
     if (!gesture) {
@@ -185,4 +185,4 @@ void LongPressTimeoutClickInteractionDriver::handleGestureRecognizer(
     }
 }
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

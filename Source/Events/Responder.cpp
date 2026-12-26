@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Events/Responder.h"
-#include "UiUi/Events/KeyCommand/KeyCommand.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Events/Responder.h"
+#include "Morphglass/Events/KeyCommand/KeyCommand.h"
+#include "Morphglass/Application/Window.h"
 #include <unordered_set>
 
-namespace uiui {
+namespace morphglass {
 std::shared_ptr<Responder> Responder::nextResponder() const {
     return nullptr;
 }
@@ -104,4 +104,4 @@ void Responder::touchesCancelled(const Touches &touches, const Event &event) {
         next->touchesCancelled(touches, event);
     }
 }
-} // namespace uiui
+} // namespace morphglass

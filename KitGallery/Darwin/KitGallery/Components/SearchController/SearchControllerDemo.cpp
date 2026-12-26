@@ -4,15 +4,15 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/SearchController/SearchControllerDemo.h"
-#include "UiUi/Controllers/SearchController/SearchController.h"
-#include "UiUi/Controllers/TableViewController/TableViewController.h"
-#include "UiUi/Views/ListContent/ListContentConfiguration.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Controllers/SearchController/SearchController.h"
+#include "Morphglass/Controllers/TableViewController/TableViewController.h"
+#include "Morphglass/Views/ListContent/ListContentConfiguration.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
 #include <algorithm>
 #include <cctype>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 struct Person {

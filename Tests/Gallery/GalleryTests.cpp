@@ -7,22 +7,22 @@
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.h"
 #include "Source/Resources/Internal/ResourceLocation.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include <iostream>
 #include <random>
 #include <span>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 std::span<const uint8_t> kitGalleryResourceArchive();
-} // namespace uiui::detail
+} // namespace morphglass::detail
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 // Opens a page of the gallery, uses it at random and closes it in the middle of whatever it is doing.
 // Nothing may throw, and nothing of the page may stay.
-void use(size_t page, UserInterfaceIdiom idiom, ipr::Size size, std::mt19937 &random) {
+void use(size_t page, UserInterfaceIdiom idiom, lightmorph::Size size, std::mt19937 &random) {
     std::weak_ptr<ViewController> controller;
     std::weak_ptr<View> view;
     std::weak_ptr<Window> window;
@@ -40,7 +40,7 @@ void use(size_t page, UserInterfaceIdiom idiom, ipr::Size size, std::mt19937 &ra
         f.advance(0.3);
         view = navigation->topViewController()->view();
         const auto anywhere = [&] {
-            return ipr::Point{
+            return lightmorph::Point{
                 std::uniform_real_distribution<>(1, size.width - 1)(random),
                 std::uniform_real_distribution<>(1, size.height - 1)(random)
             };
@@ -76,7 +76,7 @@ void use(size_t page, UserInterfaceIdiom idiom, ipr::Size size, std::mt19937 &ra
 }
 } // namespace
 
-// UiUiGalleryTests <first page> <end> [seed]
+// MorphglassGalleryTests <first page> <end> [seed]
 int main(int argc, char **argv) {
     const size_t first = argc > 1 ? std::stoul(argv[1]) : 0;
     const size_t end = std::min(argc > 2 ? std::stoul(argv[2]) : first + 1, galleryCatalogSize);

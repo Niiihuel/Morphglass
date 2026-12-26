@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/Canvas/Canvas.h"
+#include "Morphglass/Views/Canvas/Canvas.h"
 #include "Scene/BlurFilter.h"
 #include "Source/Colors/Internal/GradientDrawing.h"
 #include "Source/Views/Canvas/Internal/CanvasGroup.h"
@@ -12,9 +12,9 @@
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 namespace {
-ipr::Point applied(const ipr::Transform3D &transform, double x, double y) {
+lightmorph::Point applied(const lightmorph::Transform3D &transform, double x, double y) {
     return {
         transform.m11 * x + transform.m21 * y + transform.m41,
         transform.m12 * x + transform.m22 * y + transform.m42
@@ -23,14 +23,16 @@ ipr::Point applied(const ipr::Transform3D &transform, double x, double y) {
 
 // Text is drawn with the pixels it takes, in steps so that it is not drawn again in every frame while it
 // grows.
-double textScale(const ipr::Transform3D &transform, double displayScale) {
+double textScale(const lightmorph::Transform3D &transform, double displayScale) {
     const double scale =
         std::max(std::hypot(transform.m11, transform.m12), std::hypot(transform.m21, transform.m22));
     return displayScale * (scale > 1 ? std::exp2(std::ceil(std::log2(std::min(scale, 16.0)))) : 1);
 }
 } // namespace
 
-GraphicsContext::GraphicsContext(detail::CanvasGroup &group, const TraitCollection &traits, ipr::Size size)
+GraphicsContext::GraphicsContext(
+    detail::CanvasGroup &group, const TraitCollection &traits, lightmorph::Size size
+)
     : group_(&group), traits_(&traits), size_(size) {}
 
 const TraitCollection &GraphicsContext::traitCollection() const {
@@ -46,27 +48,27 @@ void GraphicsContext::setBlur(double radius) {
 }
 
 void GraphicsContext::translateBy(double x, double y) {
-    concatenate(ipr::Transform3D::translation(x, y));
+    concatenate(lightmorph::Transform3D::translation(x, y));
 }
 
 void GraphicsContext::scaleBy(double x, double y) {
-    concatenate(ipr::Transform3D::scale(x, y));
+    concatenate(lightmorph::Transform3D::scale(x, y));
 }
 
 void GraphicsContext::rotateBy(double angle) {
-    auto turn = ipr::Transform3D::rotation(angle, 0, 0, 1);
+    auto turn = lightmorph::Transform3D::rotation(angle, 0, 0, 1);
     turn.m33 = 1;
     concatenate(turn);
 }
 
-void GraphicsContext::concatenate(const ipr::Transform3D &transform) {
+void GraphicsContext::concatenate(const lightmorph::Transform3D &transform) {
     if (!transform.isFinite() || !transform.isAffine()) {
         throw std::invalid_argument("A canvas draws with finite transforms in the plane");
     }
     state_.transform = transform.concatenated(state_.transform);
 }
 
-void GraphicsContext::clip(ipr::Path path, ipr::path::FillRule rule) {
+void GraphicsContext::clip(lightmorph::Path path, lightmorph::path::FillRule rule) {
     // One number for each clip of the canvas, so that a copy goes on in the group of the original.
     static thread_local size_t identifiers = 0;
     const auto &t = state_.transform;
@@ -82,7 +84,7 @@ detail::CanvasGroup &GraphicsContext::destination() const {
     return *group;
 }
 
-void GraphicsContext::apply(ipr::Layer &layer) const {
+void GraphicsContext::apply(lightmorph::Layer &layer) const {
     // The layer was laid out without the transform.
     const auto &t = state_.transform;
     const auto bounds = layer.bounds();
@@ -94,10 +96,10 @@ void GraphicsContext::apply(ipr::Layer &layer) const {
     const auto position = layer.position();
     layer.setTransform(linear);
     layer.setPosition(applied(t, position.x, position.y));
-    layer.setAllowsEdgeAntialiasing(linear != ipr::Transform3D() && x > 0 && y > 0);
+    layer.setAllowsEdgeAntialiasing(linear != lightmorph::Transform3D() && x > 0 && y > 0);
     layer.setOpacity(state_.opacity);
     if (state_.blur > 0) {
-        auto blur = std::make_shared<ipr::BlurFilter>();
+        auto blur = std::make_shared<lightmorph::BlurFilter>();
         blur->setRadius(state_.blur);
         layer.setFilters({blur});
     } else if (!layer.filters().empty()) {
@@ -112,21 +114,23 @@ void GraphicsContext::apply(ipr::Layer &layer) const {
     }
     switch (state_.blendMode) {
         case BlendMode::Normal:
-            layer.setCompositingMode(ipr::CompositingMode::SourceOver);
+            layer.setCompositingMode(lightmorph::CompositingMode::SourceOver);
             break;
         case BlendMode::Multiply:
-            layer.setCompositingMode(ipr::CompositingMode::Multiply);
+            layer.setCompositingMode(lightmorph::CompositingMode::Multiply);
             break;
         case BlendMode::DestinationOut:
-            layer.setCompositingMode(ipr::CompositingMode::DestinationOut);
+            layer.setCompositingMode(lightmorph::CompositingMode::DestinationOut);
             break;
         case BlendMode::DestinationIn:
-            layer.setCompositingMode(ipr::CompositingMode::DestinationIn);
+            layer.setCompositingMode(lightmorph::CompositingMode::DestinationIn);
             break;
     }
 }
 
-void GraphicsContext::fill(const ipr::Path &path, const Paint &paint, ipr::path::FillRule rule) {
+void GraphicsContext::fill(
+    const lightmorph::Path &path, const Paint &paint, lightmorph::path::FillRule rule
+) {
     const auto box = path.boundingBox();
     if (!box) {
         return;
@@ -146,7 +150,7 @@ void GraphicsContext::fill(const ipr::Path &path, const Paint &paint, ipr::path:
     apply(*drawing.layer());
 }
 
-void GraphicsContext::stroke(const ipr::Path &path, const Paint &paint, StrokeStyle style) {
+void GraphicsContext::stroke(const lightmorph::Path &path, const Paint &paint, StrokeStyle style) {
     const auto box = path.boundingBox();
     if (!box || !(style.lineWidth > 0)) {
         return;
@@ -166,7 +170,7 @@ void GraphicsContext::stroke(const ipr::Path &path, const Paint &paint, StrokeSt
     apply(*drawing.layer());
 }
 
-void GraphicsContext::draw(const std::shared_ptr<const Image> &image, ipr::Rect rect) {
+void GraphicsContext::draw(const std::shared_ptr<const Image> &image, lightmorph::Rect rect) {
     if (!image || rect.size.width <= 0 || rect.size.height <= 0) {
         return;
     }
@@ -183,45 +187,45 @@ void GraphicsContext::draw(const std::shared_ptr<const Image> &image, ipr::Rect 
     apply(*content.layer);
 }
 
-void GraphicsContext::draw(const std::shared_ptr<const Image> &image, ipr::Point center) {
+void GraphicsContext::draw(const std::shared_ptr<const Image> &image, lightmorph::Point center) {
     if (image) {
         const auto size = image->size();
         draw(image, {center.x - size.width / 2, center.y - size.height / 2, size.width, size.height});
     }
 }
 
-void GraphicsContext::draw(const AttributedString &text, ipr::Point point, ipr::Point anchor) {
+void GraphicsContext::draw(const AttributedString &text, lightmorph::Point point, lightmorph::Point anchor) {
     drawText(text, {}, 0, point, anchor);
 }
 
-void GraphicsContext::draw(const AttributedString &text, ipr::Rect rect) {
+void GraphicsContext::draw(const AttributedString &text, lightmorph::Rect rect) {
     if (rect.size.width > 0 && rect.size.height > 0) {
         drawText(text, rect.size.width, rect.size.height, rect.origin, {0, 0});
     }
 }
 
-ipr::Size GraphicsContext::measure(const AttributedString &text, std::optional<double> width) const {
+lightmorph::Size GraphicsContext::measure(const AttributedString &text, std::optional<double> width) const {
     typeset::LayoutConstraints constraints;
     if (width) {
         constraints.size.width = *width;
     }
     const auto layout = StringLayout::create(text, *traits_, constraints);
-    return layout ? layout->size() : ipr::Size{};
+    return layout ? layout->size() : lightmorph::Size{};
 }
 
 void GraphicsContext::drawText(
     const AttributedString &text,
     std::optional<double> width,
     double height,
-    ipr::Point origin,
-    ipr::Point anchor
+    lightmorph::Point origin,
+    lightmorph::Point anchor
 ) {
     if (text.empty()) {
         return;
     }
     auto &content = destination().content();
     const double scale = textScale(state_.transform, std::max(traits_->displayScale, 1.0));
-    const ipr::Size constraint{width.value_or(0), height};
+    const lightmorph::Size constraint{width.value_or(0), height};
     const bool sameText = content.text == text && content.constraint == constraint;
     if (!sameText || content.scale != scale) {
         typeset::LayoutConstraints constraints;
@@ -234,8 +238,8 @@ void GraphicsContext::drawText(
         content.text = text;
         content.constraint = constraint;
         content.scale = scale;
-        const auto size = content.layout ? content.layout->size() : ipr::Size{};
-        const ipr::Size canvas{width.value_or(std::ceil(size.width)), std::ceil(size.height)};
+        const auto size = content.layout ? content.layout->size() : lightmorph::Size{};
+        const lightmorph::Size canvas{width.value_or(std::ceil(size.width)), std::ceil(size.height)};
         content.image = content.layout ? content.layout->image(canvas, scale) : nullptr;
         content.layer->setContent(content.image ? content.image->makeContent() : nullptr);
         content.layer->setBounds({0, 0, canvas.width, canvas.height});
@@ -304,4 +308,4 @@ void Canvas::traitCollectionDidChange(const TraitCollection &previous) {
     group_->end();
     setNeedsDisplay();
 }
-} // namespace uiui
+} // namespace morphglass

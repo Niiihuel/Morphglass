@@ -21,20 +21,20 @@ import build as web_build  # noqa: E402
 import build_resources  # noqa: E402
 
 
-def populate_sdk(ipr):
-    emsdk = ipr / "External/emsdk"
+def populate_sdk(lightmorph):
+    emsdk = lightmorph / "External/emsdk"
     (emsdk / "upstream/emscripten/cmake/Modules/Platform").mkdir(parents=True, exist_ok=True)
     (emsdk / ".emscripten").write_text("LLVM_ROOT = ''\n", encoding="utf-8")
     (emsdk / "upstream/emscripten/emcc.py").write_text("# stub\n", encoding="utf-8")
     toolchain = emsdk / "upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake"
     toolchain.write_text("# toolchain\n", encoding="utf-8")
-    dawn = ipr / "External/emdawnwebgpu/emdawnwebgpu_pkg"
+    dawn = lightmorph / "External/emdawnwebgpu/emdawnwebgpu_pkg"
     dawn.mkdir(parents=True, exist_ok=True)
     (dawn / "emdawnwebgpu.port.py").write_text("# port\n", encoding="utf-8")
     return toolchain
 
 
-def write_cache(build_dir, root, ipr, toolchain, build_type="Release", backend="webgpu"):
+def write_cache(build_dir, root, lightmorph, toolchain, build_type="Release", backend="webgpu"):
     build_dir.mkdir(parents=True, exist_ok=True)
     (build_dir / "build.ninja").write_text("# ninja\n", encoding="utf-8")
     (build_dir / "CMakeCache.txt").write_text(
@@ -42,10 +42,10 @@ def write_cache(build_dir, root, ipr, toolchain, build_type="Release", backend="
             f"CMAKE_BUILD_TYPE:STRING={build_type}",
             "CMAKE_CXX_FLAGS_RELEASE:STRING=-Os -DNDEBUG",
             f"CMAKE_TOOLCHAIN_FILE:UNINITIALIZED={toolchain}",
-            f"UIUI_IPR_SOURCE_DIR:PATH={ipr}",
-            "UIUI_BUILD_WEB:BOOL=ON",
-            f"IPR_WEBGPU:BOOL={'ON' if backend == 'webgpu' else 'OFF'}",
-            f"IPR_WEBGL:BOOL={'ON' if backend == 'webgl' else 'OFF'}",
+            f"MORPHGLASS_LIGHTMORPH_SOURCE_DIR:PATH={lightmorph}",
+            "MORPHGLASS_BUILD_WEB:BOOL=ON",
+            f"LIGHTMORPH_WEBGPU:BOOL={'ON' if backend == 'webgpu' else 'OFF'}",
+            f"LIGHTMORPH_WEBGL:BOOL={'ON' if backend == 'webgl' else 'OFF'}",
             f"CMAKE_HOME_DIRECTORY:INTERNAL={root}",
         ]) + "\n",
         encoding="utf-8",
@@ -100,15 +100,15 @@ class WebBuildScriptTests(unittest.TestCase):
     def test_skips_cmake_configure_when_cache_and_ninja_file_match(self):
         with tempfile.TemporaryDirectory() as workspace:
             base = Path(workspace)
-            root = base / "UiUi"
-            ipr = base / "IPR"
+            root = base / "Morphglass"
+            lightmorph = base / "Lightmorph"
             build_dir = root / ".build/Web"
             root.mkdir()
-            (ipr / "Scripts").mkdir(parents=True)
-            ipr.mkdir(parents=True, exist_ok=True)
-            (ipr / "CMakeLists.txt").write_text("# ipr\n", encoding="utf-8")
-            toolchain = populate_sdk(ipr)
-            write_cache(build_dir, root, ipr, toolchain, build_type="Release")
+            (lightmorph / "Scripts").mkdir(parents=True)
+            lightmorph.mkdir(parents=True, exist_ok=True)
+            (lightmorph / "CMakeLists.txt").write_text("# lightmorph\n", encoding="utf-8")
+            toolchain = populate_sdk(lightmorph)
+            write_cache(build_dir, root, lightmorph, toolchain, build_type="Release")
 
             commands = []
 
@@ -119,7 +119,7 @@ class WebBuildScriptTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 code = web_build.build_gallery(
                     build_dir,
-                    ipr,
+                    lightmorph,
                     environment={},
                     debug=False,
                     reconfigure=False,
@@ -132,13 +132,13 @@ class WebBuildScriptTests(unittest.TestCase):
     def test_reconfigures_when_build_type_differs_or_toolchain_moved(self):
         with tempfile.TemporaryDirectory() as workspace:
             base = Path(workspace)
-            root = base / "UiUi"
-            ipr = base / "IPR"
+            root = base / "Morphglass"
+            lightmorph = base / "Lightmorph"
             build_dir = root / ".build/Web"
             root.mkdir()
-            ipr.mkdir()
-            toolchain = populate_sdk(ipr)
-            write_cache(build_dir, root, ipr, base / "OldIPR/Emscripten.cmake", build_type="Release")
+            lightmorph.mkdir()
+            toolchain = populate_sdk(lightmorph)
+            write_cache(build_dir, root, lightmorph, base / "OldLightmorph/Emscripten.cmake", build_type="Release")
             (build_dir / "CMakeFiles").mkdir()
             (build_dir / "CMakeFiles/marker").write_text("stale", encoding="utf-8")
 
@@ -151,7 +151,7 @@ class WebBuildScriptTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 code = web_build.build_gallery(
                     build_dir,
-                    ipr,
+                    lightmorph,
                     environment={},
                     debug=True,
                     reconfigure=False,
@@ -166,54 +166,54 @@ class WebBuildScriptTests(unittest.TestCase):
 
     def test_auto_fetches_missing_emsdk_and_dawn_port(self):
         with tempfile.TemporaryDirectory() as workspace:
-            ipr = Path(workspace) / "IPR"
-            (ipr / "Scripts").mkdir(parents=True)
-            ipr.mkdir(parents=True, exist_ok=True)
-            (ipr / "CMakeLists.txt").write_text("# ipr\n", encoding="utf-8")
-            (ipr / "Scripts/fetch-emsdk.py").write_text("# fetch emsdk\n", encoding="utf-8")
-            (ipr / "Scripts/fetch-dawn.py").write_text("# fetch dawn\n", encoding="utf-8")
+            lightmorph = Path(workspace) / "Lightmorph"
+            (lightmorph / "Scripts").mkdir(parents=True)
+            lightmorph.mkdir(parents=True, exist_ok=True)
+            (lightmorph / "CMakeLists.txt").write_text("# lightmorph\n", encoding="utf-8")
+            (lightmorph / "Scripts/fetch-emsdk.py").write_text("# fetch emsdk\n", encoding="utf-8")
+            (lightmorph / "Scripts/fetch-dawn.py").write_text("# fetch dawn\n", encoding="utf-8")
 
             calls = []
 
             def fake_runner(arguments, environment=None, cwd=None):
                 calls.append((arguments[1], cwd))
-                populate_sdk(ipr)
+                populate_sdk(lightmorph)
                 return 0
 
             with contextlib.redirect_stderr(io.StringIO()):
-                self.assertIsNone(web_build.ensure_sdk(ipr, allow_fetch=False, runner=fake_runner))
+                self.assertIsNone(web_build.ensure_sdk(lightmorph, allow_fetch=False, runner=fake_runner))
             self.assertEqual(calls, [])
 
             with contextlib.redirect_stdout(io.StringIO()):
-                environment = web_build.ensure_sdk(ipr, allow_fetch=True, runner=fake_runner)
+                environment = web_build.ensure_sdk(lightmorph, allow_fetch=True, runner=fake_runner)
             self.assertIsNotNone(environment)
-            self.assertEqual(calls[0], ("Scripts/fetch-emsdk.py", ipr))
+            self.assertEqual(calls[0], ("Scripts/fetch-emsdk.py", lightmorph))
             self.assertIn("EM_CONFIG", environment)
 
-    def test_auto_fetches_missing_default_ipr_checkout(self):
+    def test_auto_fetches_missing_default_lightmorph_checkout(self):
         with tempfile.TemporaryDirectory() as workspace:
-            root = Path(workspace) / "UiUi"
+            root = Path(workspace) / "Morphglass"
             (root / "script").mkdir(parents=True)
-            (root / "script/fetch_ipr.py").write_text("# fetch ipr\n", encoding="utf-8")
-            ipr = root / "External/IPR"
+            (root / "script/fetch_lightmorph.py").write_text("# fetch lightmorph\n", encoding="utf-8")
+            lightmorph = root / "External/Lightmorph"
 
             calls = []
 
             def fake_runner(arguments, environment=None, cwd=None):
                 calls.append(([str(item) for item in arguments], cwd))
-                (ipr / "Scripts").mkdir(parents=True, exist_ok=True)
-                (ipr / "CMakeLists.txt").write_text("# ipr\n", encoding="utf-8")
-                populate_sdk(ipr)
+                (lightmorph / "Scripts").mkdir(parents=True, exist_ok=True)
+                (lightmorph / "CMakeLists.txt").write_text("# lightmorph\n", encoding="utf-8")
+                populate_sdk(lightmorph)
                 return 0
 
             with contextlib.redirect_stderr(io.StringIO()):
-                self.assertIsNone(web_build.ensure_sdk(ipr, allow_fetch=False, runner=fake_runner, root=root))
+                self.assertIsNone(web_build.ensure_sdk(lightmorph, allow_fetch=False, runner=fake_runner, root=root))
             self.assertEqual(calls, [])
 
             with contextlib.redirect_stdout(io.StringIO()):
-                environment = web_build.ensure_sdk(ipr, allow_fetch=True, runner=fake_runner, root=root)
+                environment = web_build.ensure_sdk(lightmorph, allow_fetch=True, runner=fake_runner, root=root)
             self.assertIsNotNone(environment)
-            self.assertEqual(calls[0][0][1], str(root / "script/fetch_ipr.py"))
+            self.assertEqual(calls[0][0][1], str(root / "script/fetch_lightmorph.py"))
             self.assertIn("EM_CONFIG", environment)
 
     def test_handler_serves_gallery_at_root_and_preserves_direct_routes(self):
@@ -348,17 +348,17 @@ class WebBuildScriptTests(unittest.TestCase):
     def test_webgl_backend_configures_without_dawn_and_stages_dual_artifacts(self):
         with tempfile.TemporaryDirectory() as workspace:
             base = Path(workspace)
-            root = base / "UiUi"
-            ipr = base / "IPR"
+            root = base / "Morphglass"
+            lightmorph = base / "Lightmorph"
             (root / "KitGallery/Web").mkdir(parents=True)
             (root / "KitGallery/Web/shell.html").write_text(
-                '<script>var B={webgpu:@UIUI_WEB_HAS_WEBGPU@,webgl:@UIUI_WEB_HAS_WEBGL@};'
+                '<script>var B={webgpu:@MORPHGLASS_WEB_HAS_WEBGPU@,webgl:@MORPHGLASS_WEB_HAS_WEBGL@};'
                 'var A={webgpu:"KitGalleryWebGPU.js",webgl:"KitGalleryWebGL.js"};</script>\n',
                 encoding="utf-8",
             )
-            ipr.mkdir(parents=True, exist_ok=True)
-            (ipr / "CMakeLists.txt").write_text("# ipr\n", encoding="utf-8")
-            emsdk = ipr / "External/emsdk"
+            lightmorph.mkdir(parents=True, exist_ok=True)
+            (lightmorph / "CMakeLists.txt").write_text("# lightmorph\n", encoding="utf-8")
+            emsdk = lightmorph / "External/emsdk"
             (emsdk / "upstream/emscripten/cmake/Modules/Platform").mkdir(parents=True, exist_ok=True)
             (emsdk / ".emscripten").write_text("LLVM_ROOT = ''\n", encoding="utf-8")
             (emsdk / "upstream/emscripten/emcc.py").write_text("# stub\n", encoding="utf-8")
@@ -366,10 +366,10 @@ class WebBuildScriptTests(unittest.TestCase):
             toolchain.write_text("# toolchain\n", encoding="utf-8")
 
             # WebGL-only SDK check does not require Dawn emdawnwebgpu.
-            environment = web_build.ensure_sdk(ipr, allow_fetch=False, needs_webgpu=False)
+            environment = web_build.ensure_sdk(lightmorph, allow_fetch=False, needs_webgpu=False)
             self.assertIsNotNone(environment)
             with contextlib.redirect_stderr(io.StringIO()):
-                self.assertIsNone(web_build.ensure_sdk(ipr, allow_fetch=False, needs_webgpu=True))
+                self.assertIsNone(web_build.ensure_sdk(lightmorph, allow_fetch=False, needs_webgpu=True))
 
             webgl_dir = root / ".build/Web/webgl"
             commands = []
@@ -381,7 +381,7 @@ class WebBuildScriptTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 code = web_build.build_gallery(
                     webgl_dir,
-                    ipr,
+                    lightmorph,
                     environment={},
                     debug=False,
                     reconfigure=False,
@@ -390,8 +390,8 @@ class WebBuildScriptTests(unittest.TestCase):
                     runner=fake_runner,
                 )
             self.assertEqual(code, 0)
-            self.assertIn("-DIPR_WEBGL=ON", commands[0])
-            self.assertIn("-DIPR_WEBGPU=OFF", commands[0])
+            self.assertIn("-DLIGHTMORPH_WEBGL=ON", commands[0])
+            self.assertIn("-DLIGHTMORPH_WEBGPU=OFF", commands[0])
 
             # Stage both WebGPU and WebGL 2 artifacts together and verify stamping and distribution.
             webgpu_dir = root / ".build/Web/webgpu"

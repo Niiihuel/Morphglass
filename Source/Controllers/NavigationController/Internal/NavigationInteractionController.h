@@ -4,12 +4,12 @@
 //
 
 #pragma once
-#include "UiUi/Controllers/Transition/PercentDrivenInteractiveTransition.h"
+#include "Morphglass/Controllers/Transition/PercentDrivenInteractiveTransition.h"
 #include "Source/Controllers/NavigationController/Internal/NavigationPopGestureRecognizer.h"
 #include "Source/Controllers/NavigationController/Internal/NavigationContentPopGestureRecognizer.h"
 #include <array>
 
-namespace uiui {
+namespace morphglass {
 class NavigationController;
 
 class NavigationInteractionController final
@@ -67,4 +67,4 @@ class NavigationInteractionController final
     double averageAcceleration_ = 0;
     double direction_ = 1;
 };
-} // namespace uiui
+} // namespace morphglass

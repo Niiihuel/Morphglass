@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Traits/TraitCollection.h"
+#include "Morphglass/Traits/TraitCollection.h"
 
-namespace uiui {
+namespace morphglass {
 namespace {
 bool isDark(const TraitCollection &traits) {
     return traits.userInterfaceStyle == UserInterfaceStyle::Dark;
@@ -81,4 +81,4 @@ bool TraitCollection::hasDifferentColorAppearance(const TraitCollection &other) 
            isHighContrast(*this) != isHighContrast(other) || vibrancy != other.vibrancy ||
            userInterfaceRenderingMode != other.userInterfaceRenderingMode;
 }
-} // namespace uiui
+} // namespace morphglass

@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionView/CollectionViewCell.h"
-#include "UiUi/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionView/CollectionViewCell.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/BackgroundConfiguration/Internal/SystemBackgroundView.h"
-#include "UiUi/Views/CollectionViewList/ListLayoutAttributes.h"
+#include "Morphglass/Views/CollectionViewList/ListLayoutAttributes.h"
 #include <algorithm>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 
 void animateCellState(bool animated, const std::function<void()> &changes) {
@@ -139,7 +139,7 @@ bool CollectionViewCell::backgroundFillIsCustomized() const {
     return appliedFill_ && normalFill_ && *appliedFill_ != *normalFill_;
 }
 
-ipr::Size CollectionViewCell::sizeThatFits(ipr::Size size) const {
+lightmorph::Size CollectionViewCell::sizeThatFits(lightmorph::Size size) const {
     return contentView_ ? contentView_->sizeThatFits(size) : CollectionReusableView::sizeThatFits(size);
 }
 
@@ -226,7 +226,7 @@ void CollectionViewCell::updateHighlighted(bool highlighted, bool animated) {
     animateCellState(animated, [&] { setHighlighted(highlighted); });
 }
 
-ipr::Point CollectionViewCell::centerForLayoutInsets() const {
+lightmorph::Point CollectionViewCell::centerForLayoutInsets() const {
     return swiped_ && layoutAttributes() ? layoutAttributes()->center() : center();
 }
 
@@ -360,7 +360,7 @@ void CollectionViewCell::prepareForReuse() {
 void CollectionViewCell::layoutSubviews() {
     updateConfigurationIfNeeded();
     const auto size = bounds().size;
-    const ipr::Rect rect{0, 0, size.width, size.height};
+    const lightmorph::Rect rect{0, 0, size.width, size.height};
     // The content view fills the bounds.
     for (const auto &view : {backgroundView_, selectedBackgroundView_, contentView_}) {
         if (view) {
@@ -374,4 +374,4 @@ void CollectionViewCell::traitCollectionDidChange(const TraitCollection &previou
     setNeedsUpdateConfiguration();
 }
 
-} // namespace uiui
+} // namespace morphglass

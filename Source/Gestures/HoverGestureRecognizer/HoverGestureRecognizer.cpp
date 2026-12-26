@@ -3,15 +3,16 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
-#include "UiUi/Events/Internal/HoverEvent/HoverEvent.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
+#include "Morphglass/Events/Internal/HoverEvent/HoverEvent.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 
-namespace uiui {
-std::optional<ipr::Point> HoverGestureRecognizer::locationInView(const std::shared_ptr<View> &view) const {
+namespace morphglass {
+std::optional<lightmorph::Point>
+HoverGestureRecognizer::locationInView(const std::shared_ptr<View> &view) const {
     if (!currentTouch_) {
-        return ipr::Point{};
+        return lightmorph::Point{};
     }
     return currentTouch_->locationInView(view);
 }
@@ -39,7 +40,7 @@ void HoverGestureRecognizer::hoverEntered(const Touches &touches, const Event &e
     }
     currentHoverEvent_ = static_cast<const detail::HoverEvent &>(event).shared_from_this();
     currentTouch_ = touches.front();
-    // UiUi's hover event reports none.
+    // Morphglass's hover event reports none.
     trackpadFingerDownCount_ = 0;
     setState(GestureState::Began);
 }
@@ -84,4 +85,4 @@ void HoverGestureRecognizer::reset() {
     previousTrackpadFingerDownCount_ = 0;
     trackpadFingerDownCount_ = 0;
 }
-} // namespace uiui
+} // namespace morphglass

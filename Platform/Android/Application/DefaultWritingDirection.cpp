@@ -6,7 +6,7 @@
 #include "Source/Application/Internal/DefaultWritingDirection.h"
 #include "Platform/Android/Internal/AndroidGraphicsBridge.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 bool defaultWritingDirectionIsRightToLeft() {
     JNIEnv *env = android::currentJNIEnv();
@@ -24,4 +24,4 @@ bool defaultWritingDirectionIsRightToLeft() {
     return result == JNI_TRUE;
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

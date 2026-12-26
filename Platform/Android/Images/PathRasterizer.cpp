@@ -10,7 +10,7 @@
 #include <cmath>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 namespace {
 
@@ -358,4 +358,4 @@ bool rasterizeVectorGlyph(
     return succeeded;
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

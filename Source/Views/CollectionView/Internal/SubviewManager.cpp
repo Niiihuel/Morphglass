@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::collectionView {
+namespace morphglass::detail::collectionView {
 
 std::shared_ptr<CollectionReusableView> SubviewCollection::view(
     CollectionElementCategory category, const std::string &kind, const IndexPath &indexPath
@@ -211,4 +211,4 @@ std::vector<std::shared_ptr<CollectionReusableView>> SubviewManager::takeAllQueu
     return views;
 }
 
-} // namespace uiui::detail::collectionView
+} // namespace morphglass::detail::collectionView

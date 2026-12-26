@@ -16,13 +16,13 @@
 #include <cmath>
 #include <numbers>
 
-namespace uiui::detail::glass {
+namespace morphglass::detail::glass {
 namespace {
 // At the very edge the lights add up to more than full coverage. Coverage reaches the vibrant matrix through
 // 8 bits, so the lights draw divided by this and the matrix multiplies it back.
 constexpr float highlightGain = 1.6f;
 
-ipr::ColorMatrix makeLuminanceChromaMatrix(float luminanceGain, float chromaGain, float bias) {
+lightmorph::ColorMatrix makeLuminanceChromaMatrix(float luminanceGain, float chromaGain, float bias) {
     constexpr float lumaRed = 0.2126f;
     constexpr float lumaGreen = 0.7152f;
     constexpr float lumaBlue = 0.0722f;
@@ -37,7 +37,7 @@ ipr::ColorMatrix makeLuminanceChromaMatrix(float luminanceGain, float chromaGain
 }
 } // namespace
 
-ipr::ColorMatrix highlightVibrancy(const ResolvedGlass &glass) {
+lightmorph::ColorMatrix highlightVibrancy(const ResolvedGlass &glass) {
     return makeLuminanceChromaMatrix(
         static_cast<float>(glass.highlightLuminance),
         static_cast<float>(glass.highlightChroma),
@@ -45,7 +45,7 @@ ipr::ColorMatrix highlightVibrancy(const ResolvedGlass &glass) {
     );
 }
 
-void applyBackground(ipr::GlassBackgroundFilter &filter, const ResolvedGlass &glass) {
+void applyBackground(lightmorph::GlassBackgroundFilter &filter, const ResolvedGlass &glass) {
     const auto f = [](double value) { return static_cast<float>(value); };
     filter.setKeyFillHighlight(
         {glass.lightingAmount,
@@ -100,7 +100,7 @@ void applyBackground(ipr::GlassBackgroundFilter &filter, const ResolvedGlass &gl
     );
 }
 
-void applyForeground(ipr::GlassForegroundFilter &filter, const ResolvedGlass &glass) {
+void applyForeground(lightmorph::GlassForegroundFilter &filter, const ResolvedGlass &glass) {
     filter.setRefractionAmount(0);
     filter.setRefractionHeight(glass.foregroundRefractionHeight);
     filter.setRefractionOffset(glass.foregroundRefractionOffset);
@@ -114,11 +114,11 @@ void applyForeground(ipr::GlassForegroundFilter &filter, const ResolvedGlass &gl
     filter.setEdgeOpacityEnd(glass.foregroundEdgeOpacityEnd);
 }
 
-void applyDropShadow(ipr::GlassBackgroundFilter &filter, const ResolvedGlass &glass) {
+void applyDropShadow(lightmorph::GlassBackgroundFilter &filter, const ResolvedGlass &glass) {
     filter.setDropShadow({glass.shadowOpacity, glass.shadowRadius, 0, glass.shadowOffset, glass.shadowColor});
 }
 
-void applyHighlight(ipr::SDFKeyFillHighlightEffect &effect, const ResolvedGlass &glass) {
+void applyHighlight(lightmorph::SDFKeyFillHighlightEffect &effect, const ResolvedGlass &glass) {
     // Both lights are white, 1 pt high with amount 0.5, unscaled and unoffset; the key light at
     // angle 0 and the fill light opposite it.
     effect.keyColor = {1, 1, 1, 1 / highlightGain};
@@ -179,8 +179,8 @@ double sdfBackdropMargin(const ResolvedGlass &glass) {
     return std::max({refraction, bleed, keyFill, glass.minimumBackdropMargin});
 }
 
-ipr::SDFKeyFillHighlightEffect makeHighlight() {
-    ipr::SDFKeyFillHighlightEffect result;
+lightmorph::SDFKeyFillHighlightEffect makeHighlight() {
+    lightmorph::SDFKeyFillHighlightEffect result;
     result.curvature = 0.75;
     result.diffuseHeightScale = 8;
     result.diffuseAmountScale = 0.15;
@@ -189,9 +189,9 @@ ipr::SDFKeyFillHighlightEffect makeHighlight() {
 }
 
 GlassLayers::GlassLayers(
-    std::shared_ptr<ipr::SDFLayer> contour, std::shared_ptr<ipr::SDFLayer> highlightContour
+    std::shared_ptr<lightmorph::SDFLayer> contour, std::shared_ptr<lightmorph::SDFLayer> highlightContour
 ) {
-    using namespace ipr;
+    using namespace lightmorph;
     auto background = std::make_shared<BackdropLayer>();
     background_ = std::make_shared<GlassBackgroundFilter>();
     contour->setEffect(SDFOutputEffect{});
@@ -220,9 +220,9 @@ GlassLayers::~GlassLayers() = default;
 
 // Propagates the material's gradient ovalization to every SDF element layer in `layer`'s subtree,
 // steering each element's gradient toward its elliptical radial direction by `value`.
-static void applyOvalization(ipr::Layer &layer, double value) {
+static void applyOvalization(lightmorph::Layer &layer, double value) {
     for (const auto &sublayer : layer.sublayers()) {
-        if (auto *element = dynamic_cast<ipr::SDFElementLayer *>(sublayer.get())) {
+        if (auto *element = dynamic_cast<lightmorph::SDFElementLayer *>(sublayer.get())) {
             element->setGradientOvalization(value);
         } else {
             applyOvalization(*sublayer, value);
@@ -260,7 +260,7 @@ void GlassLayers::setDisplayScale(double displayScale) {
 }
 
 void GlassLayers::applyBackdrop() {
-    auto &backdrop = static_cast<ipr::BackdropLayer &>(*stages_[0]);
+    auto &backdrop = static_cast<lightmorph::BackdropLayer &>(*stages_[0]);
     backdrop.setScale(backdropScale(glass_, 1 / displayScale_));
 }
-} // namespace uiui::detail::glass
+} // namespace morphglass::detail::glass

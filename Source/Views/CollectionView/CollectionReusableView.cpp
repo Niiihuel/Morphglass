@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionView/CollectionReusableView.h"
-#include "UiUi/Views/CollectionView/CollectionView.h"
-#include "UiUi/Views/CollectionViewList/ListLayoutAttributes.h"
+#include "Morphglass/Views/CollectionView/CollectionReusableView.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionViewList/ListLayoutAttributes.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace uiui {
+namespace morphglass {
 
 CollectionReusableView::CollectionReusableView() {
     layer()->setName("CollectionReusableView");
@@ -43,7 +43,7 @@ CollectionReusableView::preferredLayoutAttributesFittingAttributes(
         constrainsWidth_ ? proposed.width : unbounded,
         constrainsHeight_ ? proposed.height : unbounded,
     });
-    const ipr::Size size{
+    const lightmorph::Size size{
         constrainsWidth_ || !std::isfinite(fitting.width) ? proposed.width : fitting.width,
         constrainsHeight_ || !std::isfinite(fitting.height) ? proposed.height : fitting.height,
     };
@@ -109,10 +109,10 @@ void CollectionReusableView::updateMaskingUsingAttributes(const CollectionViewLa
         // The corner provider resolves each corner of the configuration to at most half the view's shorter
         // side, so a 44-point single-row inset grouped cell takes 22, not the section's 26. The backing
         // layer renders the clamped radius directly.
-        const ipr::Size size = bounds().size;
+        const lightmorph::Size size = bounds().size;
         const double radius = std::min(attributes->cornerRadius(), std::min(size.width, size.height) * 0.5);
         const auto cornerRadius = [&](CornerMask corner) { return contains(corners, corner) ? radius : 0.0; };
-        layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         layer()->setCornerRadii({
             cornerRadius(CornerMask::MinXMinY),
             cornerRadius(CornerMask::MinXMaxY),
@@ -139,4 +139,4 @@ void CollectionReusableView::traitCollectionDidChange(const TraitCollection &pre
     }
 }
 
-} // namespace uiui
+} // namespace morphglass

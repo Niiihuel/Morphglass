@@ -5,13 +5,13 @@
 
 #include "Source/Views/CalendarView/Internal/MonthView.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/CalendarView/CalendarView.h"
+#include "Morphglass/Views/CalendarView/CalendarView.h"
 #include <algorithm>
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <iostream>
 
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 using namespace std::chrono_literals;
 using detail::calendar::DayView;
 using detail::calendar::MonthView;
@@ -67,7 +67,7 @@ struct Stage : ComponentScene {
         return nullptr;
     }
 
-    ipr::Point place(CalendarDay day) {
+    lightmorph::Point place(CalendarDay day) {
         const auto view = find(calendar, day);
         require(view != nullptr, "The day is loaded");
         return centerOf(view);

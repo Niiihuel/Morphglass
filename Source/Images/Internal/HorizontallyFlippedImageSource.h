@@ -6,25 +6,26 @@
 #pragma once
 #include "Scene/ImageContent.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Draws another image source mirrored left to right.
-class HorizontallyFlippedImageSource final : public ipr::ImageSource {
+class HorizontallyFlippedImageSource final : public lightmorph::ImageSource {
     public:
-    explicit HorizontallyFlippedImageSource(std::shared_ptr<const ipr::ImageSource> source);
+    explicit HorizontallyFlippedImageSource(std::shared_ptr<const lightmorph::ImageSource> source);
 
     // The source mirrored once more: a flipped source's own source, otherwise a flipped wrapper.
-    static std::shared_ptr<const ipr::ImageSource> flipping(std::shared_ptr<const ipr::ImageSource> source);
+    static std::shared_ptr<const lightmorph::ImageSource>
+    flipping(std::shared_ptr<const lightmorph::ImageSource> source);
 
-    ipr::Size pixelSize() const override;
+    lightmorph::Size pixelSize() const override;
     bool rasterize(
-        size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+        size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
     ) const override;
     // The wrapped source's mirrored region, mirrored.
-    bool rasterizeRegion(ipr::Rect region, std::vector<uint8_t> &pixels) const override;
+    bool rasterizeRegion(lightmorph::Rect region, std::vector<uint8_t> &pixels) const override;
     // The wrapped source's requirement.
     bool rasterizesOnOwningThread() const override;
 
     private:
-    std::shared_ptr<const ipr::ImageSource> source_;
+    std::shared_ptr<const lightmorph::ImageSource> source_;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

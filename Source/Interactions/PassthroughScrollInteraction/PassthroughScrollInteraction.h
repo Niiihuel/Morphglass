@@ -6,10 +6,10 @@
 #pragma once
 
 #include "Source/Interactions/PassthroughScrollInteraction/PassthroughScrollGestureRecognizer.h"
-#include "UiUi/Interactions/Interaction.h"
+#include "Morphglass/Interactions/Interaction.h"
 #include <functional>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 class PassthroughGateGestureRecognizer;
 
 // Lets contacts on a view's background reach the content behind it while the view reacts to them. Its view
@@ -23,12 +23,12 @@ class PassthroughScrollInteraction final : public Interaction {
     ~PassthroughScrollInteraction() override;
 
     // Predicate queried in window coordinates to decide whether the interaction handles a touch.
-    void setShouldInteract(std::function<bool(ipr::Point)> callback) {
+    void setShouldInteract(std::function<bool(lightmorph::Point)> callback) {
         shouldInteract_ = std::move(callback);
     }
 
     // Callback invoked when recognition completes; returning true forwards the contact to the content.
-    void setDidRecognize(std::function<bool(PassthroughEndReason, ipr::Point)> callback) {
+    void setDidRecognize(std::function<bool(PassthroughEndReason, lightmorph::Point)> callback) {
         didRecognize_ = std::move(callback);
     }
 
@@ -50,13 +50,13 @@ class PassthroughScrollInteraction final : public Interaction {
 
     void handlePassthroughRecognizer(PassthroughScrollGestureRecognizer &recognizer);
 
-    void handleEnd(PassthroughEndReason reason, ipr::Point location);
+    void handleEnd(PassthroughEndReason reason, lightmorph::Point location);
 
     std::shared_ptr<PassthroughScrollGestureRecognizer> passthrough_;
     std::shared_ptr<PassthroughGateGestureRecognizer> gate_;
-    std::function<bool(ipr::Point)> shouldInteract_;
-    std::function<bool(PassthroughEndReason, ipr::Point)> didRecognize_;
+    std::function<bool(lightmorph::Point)> shouldInteract_;
+    std::function<bool(PassthroughEndReason, lightmorph::Point)> didRecognize_;
     std::weak_ptr<Window> window_;
     bool eatsTouches_ = true;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

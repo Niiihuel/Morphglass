@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Controllers/ViewController.h"
 #include "Typeset/TextLayout.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 #include "Scene/ImageContent.h"
 #include <iostream>
 #include <stdexcept>
@@ -15,7 +15,7 @@
 #include <vector>
 
 namespace {
-using namespace uiui;
+using namespace morphglass;
 
 void require(bool condition, const std::string &message) {
     if (!condition) {
@@ -90,25 +90,26 @@ class RecordingController : public ViewController {
 };
 
 // Opaque white pixels, drawn as a template.
-class WhitePixels : public ipr::ImageSource {
+class WhitePixels : public lightmorph::ImageSource {
     public:
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {2, 2};
     }
 
-    bool rasterize(size_t width, size_t height, ipr::Size, std::vector<uint8_t> &pixels) const override {
+    bool
+    rasterize(size_t width, size_t height, lightmorph::Size, std::vector<uint8_t> &pixels) const override {
         pixels.assign(width * height * 4, 255);
         return true;
     }
 };
 
-ipr::Color displayedBackground(const View &view) {
+lightmorph::Color displayedBackground(const View &view) {
     return view.layer()->backgroundColor();
 }
 
 // The first pixel of an image view's content, as premultiplied BGRA.
 std::vector<uint8_t> firstPixel(const ImageView &view) {
-    const auto content = std::dynamic_pointer_cast<ipr::ImageContent>(view.layer()->content());
+    const auto content = std::dynamic_pointer_cast<lightmorph::ImageContent>(view.layer()->content());
     require(content != nullptr, "Image view has no image content");
     std::vector<uint8_t> pixels;
     require(content->source()->rasterize(2, 2, {2, 2}, pixels), "Image content did not rasterize");
@@ -212,10 +213,11 @@ void backgrounds() {
     fixed->setBackgroundColor(Color::systemRed().resolvedColor(light));
     hierarchy.window->addSubview(view);
     hierarchy.window->addSubview(fixed);
-    require(displayedBackground(*view) == ipr::Color{1, 1, 1, 1}, "Background must resolve as light");
+    require(displayedBackground(*view) == lightmorph::Color{1, 1, 1, 1}, "Background must resolve as light");
     hierarchy.scene->setTraitCollection(dark);
     require(
-        displayedBackground(*view) == ipr::Color{0, 0, 0, 1}, "Background did not follow the dark appearance"
+        displayedBackground(*view) == lightmorph::Color{0, 0, 0, 1},
+        "Background did not follow the dark appearance"
     );
     require(view->backgroundColor() == Color::systemBackground(), "The view must keep its dynamic color");
     require(
@@ -240,7 +242,9 @@ void backgrounds() {
         "A running animation did not resolve its endpoints for the dark appearance"
     );
     view->updateAnimations(12);
-    require(displayedBackground(*view) == ipr::Color{1, 1, 1, 1}, "Animation did not end on dark label");
+    require(
+        displayedBackground(*view) == lightmorph::Color{1, 1, 1, 1}, "Animation did not end on dark label"
+    );
 
     bool thrown = false;
     try {
@@ -437,7 +441,7 @@ void buttons() {
     require(system->currentTitleColor() == Color::tintColor(), "System title must use the dynamic tint");
     system->setEnabled(false);
     require(
-        system->currentTitleColor().components(dark) == ipr::Color{0.550f, 0.550f, 0.550f, 0.35f},
+        system->currentTitleColor().components(dark) == lightmorph::Color{0.550f, 0.550f, 0.550f, 0.35f},
         "Disabled System title color did not match expected dark gray"
     );
     if (typeset::TextLayout::isSupported()) {
@@ -467,7 +471,7 @@ int main() {
         images();
         tints();
         buttons();
-        std::cout << "UiUi trait propagation tests passed\n";
+        std::cout << "Morphglass trait propagation tests passed\n";
         return 0;
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "UiUi/Events/PointerEvent.h"
+#include "Morphglass/Events/PointerEvent.h"
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -13,7 +13,7 @@
 #include <numbers>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 
 enum class GestureFeatureState { Possible = 0, Recognized = 1, Failed = 2 };
@@ -22,7 +22,7 @@ struct GestureFeatureSample {
     enum class Phase { Began = 0, Moved = 1, Ended = 2 };
     Phase phase = Phase::Began;
     uint64_t touchIdentifier = 0;
-    ipr::Point location;
+    lightmorph::Point location;
     double timestamp = 0;
 };
 
@@ -128,7 +128,7 @@ class TeleportFailGestureFeature final : public GestureFeature {
     void incorporateUndecidedSample(const GestureFeatureSample &sample) override;
 
     private:
-    ipr::Point lastLocation_;
+    lightmorph::Point lastLocation_;
 };
 
 // Recognizes once the touch has moved beyond the hysteresis away from the touched edge, and fails when it
@@ -142,7 +142,7 @@ class OrthogonalHysteresisGestureFeature final : public GestureFeature {
 
     private:
     std::shared_ptr<GestureFeatureSettings> settings_;
-    ipr::Point initialLocation_;
+    lightmorph::Point initialLocation_;
     double initialTimestamp_ = 0;
 };
 
@@ -160,9 +160,9 @@ class VelocityDirectionEdgesGestureFeature final : public GestureFeature {
 
     private:
     std::shared_ptr<GestureFeatureSettings> settings_;
-    ipr::Point initialLocation_;
+    lightmorph::Point initialLocation_;
     ScreenEdge touchedEdges_ = ScreenEdge::None;
     bool exactMatchEdges_ = false;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

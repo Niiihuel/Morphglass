@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <sstream>
 
-namespace uiui::detail::collectionView {
+namespace morphglass::detail::collectionView {
 namespace {
 
 bool isSectionItem(const IndexPath &indexPath) {
@@ -467,4 +467,4 @@ std::optional<IndexPath> CollectionViewUpdate::initialIndexPathForSupplementaryE
     return IndexPath{*section, item};
 }
 
-} // namespace uiui::detail::collectionView
+} // namespace morphglass::detail::collectionView

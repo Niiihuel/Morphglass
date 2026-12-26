@@ -3,10 +3,10 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Text/CalendarLocale/CalendarLocale.h"
+#include "Morphglass/Text/CalendarLocale/CalendarLocale.h"
 #include <ctime>
 
-namespace uiui {
+namespace morphglass {
 std::chrono::local_seconds currentCalendarDate() {
     // Not std::chrono::current_zone, which libc++ does not have on every platform.
     const std::time_t now = std::time(nullptr);
@@ -56,4 +56,4 @@ std::string CalendarLocale::time(int hour, int minute) const {
     }
     return std::to_string((hour + 11) % 12 + 1) + minutes + " " + (hour < 12 ? am : pm);
 }
-} // namespace uiui
+} // namespace morphglass

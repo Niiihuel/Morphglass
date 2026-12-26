@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
-#include "UiUi/Views/NavigationBar/NavigationBar.h"
-#include "UiUi/Views/Toolbar/Toolbar.h"
+#include "Morphglass/Views/NavigationBar/NavigationBar.h"
+#include "Morphglass/Views/Toolbar/Toolbar.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 BarButtonItem::BarButtonItem(std::string title, Action action)
     : title_(std::move(title)), action_(std::move(action)) {}
 
@@ -168,8 +168,8 @@ void BarButtonItem::setMenu(std::shared_ptr<Menu> menu) {
     }
 }
 
-void BarButtonItem::setPrimaryAction(std::shared_ptr<uiui::Action> action) {
-    primaryAction_ = action ? std::static_pointer_cast<uiui::Action>(action->copy()) : nullptr;
+void BarButtonItem::setPrimaryAction(std::shared_ptr<morphglass::Action> action) {
+    primaryAction_ = action ? std::static_pointer_cast<morphglass::Action>(action->copy()) : nullptr;
     if (primaryAction_) {
         if (!primaryAction_->title().empty()) {
             title_ = primaryAction_->title();
@@ -203,7 +203,7 @@ void BarButtonItem::updateForAutomaticSelection() {
         return;
     }
     const auto weak = weak_from_this();
-    menu_->setForcesAutomaticSelection(true, [weak](const std::shared_ptr<uiui::Action> &selected) {
+    menu_->setForcesAutomaticSelection(true, [weak](const std::shared_ptr<morphglass::Action> &selected) {
         auto self = weak.lock();
         if (!self) {
             return;
@@ -274,4 +274,4 @@ void BarButtonItem::invalidate() {
         }
     }
 }
-} // namespace uiui
+} // namespace morphglass

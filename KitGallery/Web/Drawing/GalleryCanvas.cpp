@@ -81,17 +81,17 @@ EM_JS(void, gallery_canvas_finish, (int width, int height, uint8_t *out), {
 
 namespace {
 // Pixels drawn once: top-down rows of premultiplied BGRA8.
-class PixelSource final : public ipr::ImageSource {
+class PixelSource final : public lightmorph::ImageSource {
     public:
     PixelSource(size_t width, size_t height, std::vector<uint8_t> pixels)
         : width_(width), height_(height), pixels_(std::move(pixels)) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {double(width_), double(height_)};
     }
 
     bool rasterize(
-        size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+        size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
     ) const override {
         if (contentSize != pixelSize() || width < width_ || height < height_) {
             return false;
@@ -111,15 +111,15 @@ class PixelSource final : public ipr::ImageSource {
 
 class BrowserCanvas final : public GalleryCanvas {
     public:
-    void fillRect(ipr::Rect rect, GalleryColor color) override {
+    void fillRect(lightmorph::Rect rect, GalleryColor color) override {
         fill(false, rect, color);
     }
 
-    void fillEllipse(ipr::Rect rect, GalleryColor color) override {
+    void fillEllipse(lightmorph::Rect rect, GalleryColor color) override {
         fill(true, rect, color);
     }
 
-    void drawImage(const std::shared_ptr<const uiui::Image> &image, ipr::Rect frame) override {
+    void drawImage(const std::shared_ptr<const morphglass::Image> &image, lightmorph::Rect frame) override {
         std::vector<uint8_t> pixels;
         const auto size = image->pixelSize();
         if (!(size.width >= 1) || !(size.height >= 1) ||
@@ -138,7 +138,7 @@ class BrowserCanvas final : public GalleryCanvas {
     }
 
     private:
-    static void fill(bool ellipse, ipr::Rect rect, GalleryColor color) {
+    static void fill(bool ellipse, lightmorph::Rect rect, GalleryColor color) {
         gallery_canvas_fill(
             ellipse ? 1 : 0,
             rect.origin.x,
@@ -154,8 +154,8 @@ class BrowserCanvas final : public GalleryCanvas {
 };
 } // namespace
 
-std::shared_ptr<ipr::ImageContent>
-makeGalleryImageContent(ipr::Size size, const std::function<void(GalleryCanvas &)> &draw) {
+std::shared_ptr<lightmorph::ImageContent>
+makeGalleryImageContent(lightmorph::Size size, const std::function<void(GalleryCanvas &)> &draw) {
     const double scale = 3;
     const auto width = static_cast<size_t>(std::ceil(size.width * scale));
     const auto height = static_cast<size_t>(std::ceil(size.height * scale));
@@ -164,8 +164,9 @@ makeGalleryImageContent(ipr::Size size, const std::function<void(GalleryCanvas &
     draw(canvas);
     std::vector<uint8_t> pixels(width * height * 4);
     gallery_canvas_finish(int(width), int(height), pixels.data());
-    auto result =
-        std::make_shared<ipr::ImageContent>(std::make_shared<PixelSource>(width, height, std::move(pixels)));
+    auto result = std::make_shared<lightmorph::ImageContent>(
+        std::make_shared<PixelSource>(width, height, std::move(pixels))
+    );
     result->setScale(scale);
     return result;
 }

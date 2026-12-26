@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Images/Image.h"
-#include "UiUi/Resources/ResourceBundle.h"
-#include "UiUi/Views/ImageView/ImageView.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Resources/ResourceBundle.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 #include "Tests/Resources/ResourceArchiveWriter.h"
 #include <algorithm>
 #include <iostream>
@@ -14,7 +14,7 @@
 #include <string_view>
 #include <vector>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 void require(bool condition, const char *message) {
@@ -82,7 +82,7 @@ std::vector<uint8_t> coordinatePNG(uint32_t width, uint32_t height) {
 }
 
 // The rows of `region` cut from a whole top-down BGRA8 raster `width` pixels wide.
-std::vector<uint8_t> cut(const std::vector<uint8_t> &whole, size_t width, ipr::Rect region) {
+std::vector<uint8_t> cut(const std::vector<uint8_t> &whole, size_t width, lightmorph::Rect region) {
     std::vector<uint8_t> pixels;
     for (size_t row = 0; row < size_t(region.size.height); ++row) {
         const auto begin = whole.begin() +
@@ -92,20 +92,20 @@ std::vector<uint8_t> cut(const std::vector<uint8_t> &whole, size_t width, ipr::R
     return pixels;
 }
 
-// Counts which rasterization IPR's calls reach, forwarding to a solid source.
-class CountingSource final : public ipr::ImageSource {
+// Counts which rasterization Lightmorph's calls reach, forwarding to a solid source.
+class CountingSource final : public lightmorph::ImageSource {
     public:
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {40, 3000};
     }
 
-    bool rasterize(size_t width, size_t height, ipr::Size, std::vector<uint8_t> &pixels) const override {
+    bool rasterize(size_t width, size_t height, lightmorph::Size, std::vector<uint8_t> &pixels) const override {
         ++wholeRequests;
         pixels.assign(width * height * 4, 200);
         return true;
     }
 
-    bool rasterizeRegion(ipr::Rect region, std::vector<uint8_t> &pixels) const override {
+    bool rasterizeRegion(lightmorph::Rect region, std::vector<uint8_t> &pixels) const override {
         ++regionRequests;
         pixels.assign(size_t(region.size.width) * size_t(region.size.height) * 4, 200);
         return true;
@@ -116,21 +116,21 @@ class CountingSource final : public ipr::ImageSource {
 };
 
 // A decoded image draws a region from its decoded pixels, and a tint draws its source's region:
-// neither rasterizes the whole image for a region IPR asks for.
+// neither rasterizes the whole image for a region Lightmorph asks for.
 void imageRegions() {
     const auto png = coordinatePNG(300, 6000);
     const auto image = Image::fromData(png);
-    require(image && image->pixelSize() == ipr::Size{300, 6000}, "The tall PNG did not decode");
+    require(image && image->pixelSize() == lightmorph::Size{300, 6000}, "The tall PNG did not decode");
     std::vector<uint8_t> whole;
     require(image->source()->rasterize(300, 6000, {300, 6000}, whole), "The tall PNG did not rasterize");
     std::vector<uint8_t> pixels;
-    for (const ipr::Rect region :
-         {ipr::Rect{0, 0, 300, 6000},
-          ipr::Rect{0, 0, 300, 1800},
-          ipr::Rect{0, 2999, 300, 1800},
-          ipr::Rect{0, 4200, 300, 1800},
-          ipr::Rect{17, 5999, 283, 1},
-          ipr::Rect{299, 0, 1, 6000}}) {
+    for (const lightmorph::Rect region :
+         {lightmorph::Rect{0, 0, 300, 6000},
+          lightmorph::Rect{0, 0, 300, 1800},
+          lightmorph::Rect{0, 2999, 300, 1800},
+          lightmorph::Rect{0, 4200, 300, 1800},
+          lightmorph::Rect{17, 5999, 283, 1},
+          lightmorph::Rect{299, 0, 1, 6000}}) {
         require(image->source()->rasterizeRegion(region, pixels), "A decoded region was not drawn");
         require(pixels == cut(whole, 300, region), "A decoded region differs from the whole image");
     }
@@ -165,7 +165,7 @@ int main() {
                                            0xf8, 0x03, 0xfd, 0x75, 0x02, 0x2e, 0x48, 0x00, 0x00, 0x00, 0x00,
                                            0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
         const auto oriented = Image::fromData(twoRows);
-        require(oriented && oriented->pixelSize() == ipr::Size{1, 2}, "Two-row image decode failed");
+        require(oriented && oriented->pixelSize() == lightmorph::Size{1, 2}, "Two-row image decode failed");
         std::vector<uint8_t> decoded;
         require(oriented->source()->rasterize(1, 2, {1, 2}, decoded), "Two-row image rasterization failed");
         // BGRA8, first row first: the decoder keeps the file's top row at the top.
@@ -175,8 +175,8 @@ int main() {
         // The built-in archive has only the scale 3 variant; lower requests select it.
         auto image = Image::named("Switch/Track", bundle, ImageSymbolConfiguration::withDisplayScale(2));
         require(
-            image && image->scale() == 3 && image->pixelSize() == ipr::Size{1890, 3} &&
-                image->size() == ipr::Size{630, 1},
+            image && image->scale() == 3 && image->pixelSize() == lightmorph::Size{1890, 3} &&
+                image->size() == lightmorph::Size{630, 1},
             "Image pixel/point size mismatch"
         );
         require(
@@ -189,7 +189,7 @@ int main() {
         require(!Image::fromData({}) && !Image::fromData(twoRows, 0), "Invalid data or scale accepted");
         const std::vector<uint8_t> bad = {0, 1, 2};
         require(
-            !Image::fromData(bad) && !Image::fromFile("/definitely-missing-uiui-image.png"),
+            !Image::fromData(bad) && !Image::fromFile("/definitely-missing-morphglass-image.png"),
             "Invalid encoded image accepted"
         );
         const auto variants = ResourceBundle::fromData(
@@ -241,7 +241,7 @@ int main() {
         require(view->layer()->content() == original, "Resizing an image view replaced its raster content");
         view->setImage(nullptr);
         require(
-            !view->layer()->content() && view->sizeThatFits({}) == ipr::Size{},
+            !view->layer()->content() && view->sizeThatFits({}) == lightmorph::Size{},
             "Clearing an image left content"
         );
         auto second = image->makeContent();

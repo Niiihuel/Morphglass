@@ -5,15 +5,15 @@
 
 #include "Source/Controllers/Transition/Internal/ZoomTransitionAnimator.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerEffectPlatterView/PointerEffectPlatterView.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 // Measured from SwiftUI's zoom in iOS 27.
 const Spring openingSpring = Spring::fromResponse(0.33, 1);
@@ -47,7 +47,7 @@ ZoomTransitionAnimator::Placement
 ZoomTransitionAnimator::interpolated(const Placement &from, const Placement &to, double fraction) {
     const auto mix = [&](double a, double b) { return a + (b - a) * fraction; };
     // The middle and the size, as the card grows about its middle.
-    const ipr::Size size{
+    const lightmorph::Size size{
         std::max(1.0, mix(from.rect.size.width, to.rect.size.width)),
         std::max(1.0, mix(from.rect.size.height, to.rect.size.height))
     };
@@ -160,9 +160,9 @@ void ZoomTransitionAnimator::apply(const Placement &placement) {
     card_->layer()->setCornerRadii({radius, radius, radius, radius});
     dimming_->setAlpha(placement.openness);
     // The page and the thumbnail cover the card and hold on to its top.
-    const auto cover = [&](View &view, ipr::Size full) {
+    const auto cover = [&](View &view, lightmorph::Size full) {
         const double scale = std::max(size.width / full.width, size.height / full.height);
-        view.setTransform(ipr::Transform3D::scale(scale, scale));
+        view.setTransform(lightmorph::Transform3D::scale(scale, scale));
         view.setCenter({size.width / 2, full.height * scale / 2});
     };
     const auto page = opened().rect.size;
@@ -176,7 +176,7 @@ void ZoomTransitionAnimator::apply(const Placement &placement) {
     }
 }
 
-void ZoomTransitionAnimator::drag(ipr::Point translation) {
+void ZoomTransitionAnimator::drag(lightmorph::Point translation) {
     const auto whole = opened();
     const auto size = whole.rect.size;
     const double length = std::hypot(translation.x, translation.y);
@@ -197,7 +197,7 @@ void ZoomTransitionAnimator::drag(ipr::Point translation) {
     apply(placement);
 }
 
-double ZoomTransitionAnimator::release(bool finishes, double progress, ipr::Point velocity) {
+double ZoomTransitionAnimator::release(bool finishes, double progress, lightmorph::Point velocity) {
     dragging_ = false;
     from_ = shown_;
     to_ = finishes ? closed() : opened();
@@ -267,7 +267,7 @@ void ZoomInteraction::startInteractiveTransition(const std::shared_ptr<Transitio
     PercentDrivenInteractiveTransition::startInteractiveTransition(context);
 }
 
-double ZoomInteraction::distance(ipr::Point translation) const {
+double ZoomInteraction::distance(lightmorph::Point translation) const {
     const auto view = pan_->view();
     const bool rightToLeft =
         view && view->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
@@ -283,11 +283,11 @@ bool ZoomInteraction::gestureRecognizerShouldBegin(const GestureRecognizer &) {
     }
     const auto &transition = controller->preferredTransition();
     // The way it goes: what it has gone is counted from here.
-    auto translation = pan_->translationInView(view).value_or(ipr::Point{});
-    if (translation == ipr::Point{}) {
-        translation = pan_->velocityInView(view).value_or(ipr::Point{});
+    auto translation = pan_->translationInView(view).value_or(lightmorph::Point{});
+    if (translation == lightmorph::Point{}) {
+        translation = pan_->velocityInView(view).value_or(lightmorph::Point{});
     }
-    const auto location = pan_->locationInView(view).value_or(ipr::Point{});
+    const auto location = pan_->locationInView(view).value_or(lightmorph::Point{});
     if (!transition || distance(translation) <= 0 || !transition->sourceView(*controller) ||
         (transition->interactiveDismissShouldBegin && !transition->interactiveDismissShouldBegin(location))) {
         return false;
@@ -349,7 +349,7 @@ void ZoomInteraction::handlePan(PanGestureRecognizer &pan) {
         return;
     }
     const auto container = context->containerView();
-    const auto translation = pan.translationInView(container).value_or(ipr::Point{});
+    const auto translation = pan.translationInView(container).value_or(lightmorph::Point{});
     const double height = std::max(container->bounds().size.height, 1.0);
     const double progress = std::clamp(std::hypot(translation.x, translation.y) / height * 0.5, 0.01, 0.6);
     switch (pan.state()) {
@@ -360,8 +360,8 @@ void ZoomInteraction::handlePan(PanGestureRecognizer &pan) {
             break;
         case GestureState::Ended:
         case GestureState::Cancelled: {
-            const auto velocity = pan.velocityInView(container).value_or(ipr::Point{});
-            const ipr::Point reached{
+            const auto velocity = pan.velocityInView(container).value_or(lightmorph::Point{});
+            const lightmorph::Point reached{
                 translation.x + velocity.x * decelerationTime, translation.y + velocity.y * decelerationTime
             };
             const bool finishes =
@@ -378,4 +378,4 @@ void ZoomInteraction::handlePan(PanGestureRecognizer &pan) {
             break;
     }
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -5,12 +5,12 @@
 
 #include "Scene/BackdropLayer.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Interactions/ColorSampler/ColorSampler.h"
+#include "Morphglass/Interactions/ColorSampler/ColorSampler.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 struct Stage : ComponentScene {
     int calls = 0;
@@ -37,11 +37,11 @@ struct Stage : ComponentScene {
         return sampler()->subviews().front();
     }
 
-    std::shared_ptr<ipr::BackdropLayer> pixels() const {
-        return std::dynamic_pointer_cast<ipr::BackdropLayer>(loupe()->layer()->sublayers().front());
+    std::shared_ptr<lightmorph::BackdropLayer> pixels() const {
+        return std::dynamic_pointer_cast<lightmorph::BackdropLayer>(loupe()->layer()->sublayers().front());
     }
 
-    void hover(ipr::Point point) {
+    void hover(lightmorph::Point point) {
         HoverFrame frame;
         frame.location = point;
         frame.timestamp = time;
@@ -52,17 +52,19 @@ struct Stage : ComponentScene {
 
 void takesThePixelUnderThePointer() {
     Stage stage;
-    require(stage.sampler() && stage.loupe()->center() == ipr::Point{200, 300}, "It is in the middle");
+    require(stage.sampler() && stage.loupe()->center() == lightmorph::Point{200, 300}, "It is in the middle");
     require(stage.scene->prefersDrawnPointer(), "In the pointer's place");
     stage.hover({120, 80});
-    require(stage.loupe()->center() == ipr::Point{120, 80}, "It follows the pointer");
+    require(stage.loupe()->center() == lightmorph::Point{120, 80}, "It follows the pointer");
     const auto pixels = stage.pixels();
     // Whose pixel is the one below and to the right of its point.
     require(
         near(pixels->position().x - pixels->bounds().size.width / 2 + pixels->lumaSubrect().origin.x, 60),
         "The pixel under it is in the middle"
     );
-    require(pixels->zoom() == 11 && pixels->lumaSubrect().size == ipr::Size{1, 1}, "A pixel is a cell");
+    require(
+        pixels->zoom() == 11 && pixels->lumaSubrect().size == lightmorph::Size{1, 1}, "A pixel is a cell"
+    );
     pixels->notifyColorMeasured({0.2f, 0.4f, 0.6f, 1});
     stage.tap({120, 80});
     require(stage.calls == 0, "It waits for the color of the last place");
@@ -78,7 +80,7 @@ void movesWithAFinger() {
     Stage stage;
     stage.pixels()->notifyColorMeasured({0, 0, 1, 1});
     stage.drag({300, 500}, {250, 400});
-    require(stage.loupe()->center() == ipr::Point{150, 200}, "It moves as much as the finger");
+    require(stage.loupe()->center() == lightmorph::Point{150, 200}, "It moves as much as the finger");
     stage.advance(1);
     require(stage.calls == 1 && stage.chosen->components({}).blue == 1, "Lifting it chooses");
 }

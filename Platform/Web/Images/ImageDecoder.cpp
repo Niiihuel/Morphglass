@@ -13,8 +13,8 @@
 // The browser decodes images only asynchronously, so the browser build decodes PNG and JPEG data
 // itself with the stb_image that ships in the Emscripten SDK (third_party/stb_image.h, cmake/Web.cmake
 // adds its directory). That decoder is old (v2.08) and is meant for the application's own resources:
-// UiUi.resources and the built-in archive. The Linux build uses this file with ThirdParty/stb. Pixels are
-// taken as sRGB; embedded color profiles and gamma are ignored.
+// Morphglass.resources and the built-in archive. The Linux build uses this file with ThirdParty/stb. Pixels
+// are taken as sRGB; embedded color profiles and gamma are ignored.
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_STATIC
 #define STBI_ONLY_PNG
@@ -31,17 +31,17 @@
 #pragma clang diagnostic pop
 #endif
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 using StbiBuffer = std::unique_ptr<stbi_uc, void (*)(void *)>;
 
 // Decoded pixels: top-down rows of premultiplied BGRA8, matching the native image decoder format.
-class DecodedImageSource final : public ipr::ImageSource {
+class DecodedImageSource final : public lightmorph::ImageSource {
     public:
     DecodedImageSource(size_t width, size_t height, bool opaque, StbiBuffer pixels)
         : width_(width), height_(height), opaque_(opaque), pixels_(std::move(pixels)) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {double(width_), double(height_)};
     }
 
@@ -50,7 +50,7 @@ class DecodedImageSource final : public ipr::ImageSource {
     }
 
     bool rasterize(
-        size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+        size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
     ) const override {
         if (contentSize != pixelSize() || width < width_ || height < height_ || width > SIZE_MAX / 4 ||
             height > SIZE_MAX / (width * 4)) {
@@ -68,7 +68,7 @@ class DecodedImageSource final : public ipr::ImageSource {
         return true;
     }
 
-    bool rasterizeRegion(ipr::Rect region, std::vector<uint8_t> &pixels) const override {
+    bool rasterizeRegion(lightmorph::Rect region, std::vector<uint8_t> &pixels) const override {
         if (!(region.origin.x >= 0) || !(region.origin.y >= 0) || !(region.size.width >= 1) ||
             !(region.size.height >= 1) || region.origin.x + region.size.width > double(width_) ||
             region.origin.y + region.size.height > double(height_) ||
@@ -99,7 +99,7 @@ class DecodedImageSource final : public ipr::ImageSource {
 };
 } // namespace
 
-std::shared_ptr<const ipr::ImageSource> decodeImage(std::span<const uint8_t> data) {
+std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8_t> data) {
     if (data.empty() || data.size() > 64 * 1024 * 1024) {
         return nullptr;
     }
@@ -149,4 +149,4 @@ std::shared_ptr<const ipr::ImageSource> decodeImage(std::span<const uint8_t> dat
     }
     return std::make_shared<DecodedImageSource>(size_t(width), size_t(height), opaque, std::move(pixels));
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

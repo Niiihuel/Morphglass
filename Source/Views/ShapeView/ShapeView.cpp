@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 #include "Source/Colors/Internal/GradientDrawing.h"
 #include "Source/Views/ShapeView/PathDrawing.h"
 #include "Source/Views/ShapeView/PathMeasure.h"
@@ -11,7 +11,7 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // What is drawn, in numbers: the part of the outline, the line, the shape's own, the fill and the stroke.
 enum Number : size_t { TrimStart, TrimEnd, LineWidth, DashPhase, ShapeNumbers };
@@ -74,7 +74,7 @@ void ShapeView::setFill(std::optional<Paint> fill) {
     updateData(animates);
 }
 
-void ShapeView::setFillRule(ipr::path::FillRule rule) {
+void ShapeView::setFillRule(lightmorph::path::FillRule rule) {
     fillRule_ = rule;
     setNeedsLayout();
 }
@@ -117,11 +117,11 @@ void ShapeView::updateData(bool animates) {
     }
 }
 
-ipr::Path ShapeView::presentedPath() const {
+lightmorph::Path ShapeView::presentedPath() const {
     return presentedPath(0);
 }
 
-ipr::Path ShapeView::presentedPath(double inset) const {
+lightmorph::Path ShapeView::presentedPath(double inset) const {
     const auto &data = animatableData();
     const auto size = bounds().size;
     const auto first = data.begin() + ShapeNumbers;
@@ -135,7 +135,7 @@ ipr::Path ShapeView::presentedPath(double inset) const {
     if (start <= 0 && end >= 1) {
         return path;
     }
-    ipr::Path part;
+    lightmorph::Path part;
     if (end > start) {
         const detail::PathMeasure measure(path);
         measure.append(start * measure.length(), end * measure.length(), part);
@@ -185,4 +185,4 @@ void ShapeView::traitCollectionDidChange(const TraitCollection &previous) {
         updateData(false);
     }
 }
-} // namespace uiui
+} // namespace morphglass

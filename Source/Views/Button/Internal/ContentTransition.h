@@ -4,10 +4,10 @@
 //
 
 #pragma once
-#include "UiUi/Images/Image.h"
+#include "Morphglass/Images/Image.h"
 #include <vector>
 
-namespace uiui::detail::button {
+namespace morphglass::detail::button {
 // Retains finished pixels, including the current blend when a transition is interrupted.
 // Text shaping never runs during animation or from the renderer's image callback.
 class ContentTransition {
@@ -20,11 +20,11 @@ class ContentTransition {
 
     private:
     std::shared_ptr<const Image> target_;
-    ipr::Size pixelSize_;
+    lightmorph::Size pixelSize_;
     double scale_ = 1;
     std::vector<uint8_t> from_;
     std::vector<uint8_t> to_;
 };
 
 double feedbackProgress(double fraction);
-} // namespace uiui::detail::button
+} // namespace morphglass::detail::button

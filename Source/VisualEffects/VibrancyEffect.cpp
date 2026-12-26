@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/VisualEffects/VibrancyEffect.h"
+#include "Morphglass/VisualEffects/VibrancyEffect.h"
 
-namespace uiui {
+namespace morphglass {
 namespace {
 
 enum class MaterialFamily {
@@ -77,7 +77,7 @@ void classifySystemBlurStyle(
 
 // Builds a Rec. 709 luminance-and-chroma vibrancy matrix:
 // out = luminanceGain * luma + chromaGain * (rgb - luma) + bias.
-constexpr ipr::ColorMatrix makeVibrancyMatrix(float luminanceGain, float chromaGain, float bias) {
+constexpr lightmorph::ColorMatrix makeVibrancyMatrix(float luminanceGain, float chromaGain, float bias) {
     constexpr float lumaRed = 0.2126f;
     constexpr float lumaGreen = 0.7152f;
     constexpr float lumaBlue = 0.0722f;
@@ -93,28 +93,28 @@ constexpr ipr::ColorMatrix makeVibrancyMatrix(float luminanceGain, float chromaG
     };
 }
 
-constexpr ipr::ColorMatrix kLightSecondary = makeVibrancyMatrix(0.50f, 2.00f, 0.044f);
-constexpr ipr::ColorMatrix kThinLightSecondary = makeVibrancyMatrix(0.55f, 1.10f, 0.049f);
-constexpr ipr::ColorMatrix kLightTertiaryAndSeparator = makeVibrancyMatrix(0.72f, 1.70f, 0.019f);
-constexpr ipr::ColorMatrix kThinLightTertiary = makeVibrancyMatrix(0.74f, 1.00f, 0.020f);
-constexpr ipr::ColorMatrix kLightQuaternaryAndSecondaryFill = makeVibrancyMatrix(0.85f, 1.40f, 0.000f);
-constexpr ipr::ColorMatrix kLightPrimaryFill = makeVibrancyMatrix(0.375f, 2.00f, 0.0625f);
-constexpr ipr::ColorMatrix kChromeLightPrimaryFill = makeVibrancyMatrix(0.50f, 1.50f, 0.100f);
-constexpr ipr::ColorMatrix kLightTertiaryFill = makeVibrancyMatrix(1.01f, 1.25f, -0.084f);
+constexpr lightmorph::ColorMatrix kLightSecondary = makeVibrancyMatrix(0.50f, 2.00f, 0.044f);
+constexpr lightmorph::ColorMatrix kThinLightSecondary = makeVibrancyMatrix(0.55f, 1.10f, 0.049f);
+constexpr lightmorph::ColorMatrix kLightTertiaryAndSeparator = makeVibrancyMatrix(0.72f, 1.70f, 0.019f);
+constexpr lightmorph::ColorMatrix kThinLightTertiary = makeVibrancyMatrix(0.74f, 1.00f, 0.020f);
+constexpr lightmorph::ColorMatrix kLightQuaternaryAndSecondaryFill = makeVibrancyMatrix(0.85f, 1.40f, 0.000f);
+constexpr lightmorph::ColorMatrix kLightPrimaryFill = makeVibrancyMatrix(0.375f, 2.00f, 0.0625f);
+constexpr lightmorph::ColorMatrix kChromeLightPrimaryFill = makeVibrancyMatrix(0.50f, 1.50f, 0.100f);
+constexpr lightmorph::ColorMatrix kLightTertiaryFill = makeVibrancyMatrix(1.01f, 1.25f, -0.084f);
 
-constexpr ipr::ColorMatrix kDarkSecondary = makeVibrancyMatrix(0.41f, 1.50f, 0.556f);
-constexpr ipr::ColorMatrix kThinDarkSecondary = makeVibrancyMatrix(0.425f, 1.00f, 0.538f);
-constexpr ipr::ColorMatrix kDarkTertiaryAndSeparator = makeVibrancyMatrix(0.684f, 1.70f, 0.298f);
-constexpr ipr::ColorMatrix kThinDarkTertiary = makeVibrancyMatrix(0.665f, 1.20f, 0.318f);
-constexpr ipr::ColorMatrix kDarkQuaternaryAndSecondaryFill = makeVibrancyMatrix(0.82f, 1.40f, 0.180f);
-constexpr ipr::ColorMatrix kDarkPrimaryFill = makeVibrancyMatrix(0.50f, 1.75f, 0.500f);
-constexpr ipr::ColorMatrix kChromeDarkPrimaryFill = makeVibrancyMatrix(0.45f, 0.75f, 0.460f);
-constexpr ipr::ColorMatrix kDarkTertiaryFill = makeVibrancyMatrix(0.97f, 1.10f, 0.120f);
+constexpr lightmorph::ColorMatrix kDarkSecondary = makeVibrancyMatrix(0.41f, 1.50f, 0.556f);
+constexpr lightmorph::ColorMatrix kThinDarkSecondary = makeVibrancyMatrix(0.425f, 1.00f, 0.538f);
+constexpr lightmorph::ColorMatrix kDarkTertiaryAndSeparator = makeVibrancyMatrix(0.684f, 1.70f, 0.298f);
+constexpr lightmorph::ColorMatrix kThinDarkTertiary = makeVibrancyMatrix(0.665f, 1.20f, 0.318f);
+constexpr lightmorph::ColorMatrix kDarkQuaternaryAndSecondaryFill = makeVibrancyMatrix(0.82f, 1.40f, 0.180f);
+constexpr lightmorph::ColorMatrix kDarkPrimaryFill = makeVibrancyMatrix(0.50f, 1.75f, 0.500f);
+constexpr lightmorph::ColorMatrix kChromeDarkPrimaryFill = makeVibrancyMatrix(0.45f, 0.75f, 0.460f);
+constexpr lightmorph::ColorMatrix kDarkTertiaryFill = makeVibrancyMatrix(0.97f, 1.10f, 0.120f);
 
-ipr::ColorMatrix vibrantMatrixFor(MaterialFamily family, VibrancyEffectStyle style, bool dark) {
+lightmorph::ColorMatrix vibrantMatrixFor(MaterialFamily family, VibrancyEffectStyle style, bool dark) {
     switch (style) {
         case VibrancyEffectStyle::Label:
-            return ipr::ColorMatrix{};
+            return lightmorph::ColorMatrix{};
         case VibrancyEffectStyle::SecondaryLabel:
             if (family == MaterialFamily::Thin) {
                 return dark ? kThinDarkSecondary : kThinLightSecondary;
@@ -138,7 +138,7 @@ ipr::ColorMatrix vibrantMatrixFor(MaterialFamily family, VibrancyEffectStyle sty
         case VibrancyEffectStyle::Separator:
             return dark ? kDarkTertiaryAndSeparator : kLightTertiaryAndSeparator;
     }
-    return ipr::ColorMatrix{};
+    return lightmorph::ColorMatrix{};
 }
 
 } // namespace
@@ -195,4 +195,4 @@ std::shared_ptr<VisualEffect> VibrancyEffect::clone() const {
     return std::make_shared<VibrancyEffect>(*this);
 }
 
-} // namespace uiui
+} // namespace morphglass

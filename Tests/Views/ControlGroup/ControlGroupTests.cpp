@@ -4,16 +4,16 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Application/Application.h"
-#include "UiUi/Application/Pasteboard.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ControlGroup/ControlGroup.h"
-#include "UiUi/Views/Link/Link.h"
-#include "UiUi/Views/PasteControl/PasteControl.h"
+#include "Morphglass/Application/Application.h"
+#include "Morphglass/Application/Pasteboard.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ControlGroup/ControlGroup.h"
+#include "Morphglass/Views/Link/Link.h"
+#include "Morphglass/Views/PasteControl/PasteControl.h"
 
 int main() {
-    using namespace uiui;
-    using namespace uiui::testing;
+    using namespace morphglass;
+    using namespace morphglass::testing;
     ComponentScene f;
     std::string tapped;
     std::vector<std::shared_ptr<Button>> buttons;

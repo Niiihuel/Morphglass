@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/ShapeView/Shape.h"
+#include "Morphglass/Views/ShapeView/Shape.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <stdexcept>
 #include <string>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 struct CornerPoint {
     double along;
@@ -46,8 +46,9 @@ constexpr std::array<CornerPoint, 10> circularCorner{
      {0, 1}}
 };
 
-ipr::Path roundedPath(ipr::Rect rect, const std::vector<double> &radii, ipr::CornerCurve curve) {
-    ipr::Path path;
+lightmorph::Path
+roundedPath(lightmorph::Rect rect, const std::vector<double> &radii, lightmorph::CornerCurve curve) {
+    lightmorph::Path path;
     const double side = std::max(0.0, std::min(rect.size.width, rect.size.height) / 2);
     const double left = rect.origin.x;
     const double top = rect.origin.y;
@@ -58,8 +59,8 @@ ipr::Path roundedPath(ipr::Rect rect, const std::vector<double> &radii, ipr::Cor
     struct Corner {
         double x;
         double y;
-        ipr::path::Vec2 before;
-        ipr::path::Vec2 after;
+        lightmorph::path::Vec2 before;
+        lightmorph::path::Vec2 after;
     };
 
     const std::array<Corner, 4> corners{
@@ -73,10 +74,10 @@ ipr::Path roundedPath(ipr::Rect rect, const std::vector<double> &radii, ipr::Cor
         const double radius = std::clamp(radii[index % radii.size()], 0.0, side);
         // A smooth corner is longer than its radius. Where it does not fit, it nears the arc.
         const double extent = continuousCorner.front().along;
-        const double smooth = curve != ipr::CornerCurve::Continuous || radius <= 0
+        const double smooth = curve != lightmorph::CornerCurve::Continuous || radius <= 0
                                   ? 0
                                   : std::clamp((side / radius - 1) / (extent - 1), 0.0, 1.0);
-        std::array<ipr::path::Vec2, 10> points;
+        std::array<lightmorph::path::Vec2, 10> points;
         for (size_t point = 0; point < points.size(); ++point) {
             const double along =
                 std::lerp(circularCorner[point].along, continuousCorner[point].along, smooth) * radius;
@@ -114,14 +115,14 @@ Shape Shape::rectangle() {
     return roundedRectangle(0);
 }
 
-Shape Shape::roundedRectangle(double radius, ipr::CornerCurve curve) {
+Shape Shape::roundedRectangle(double radius, lightmorph::CornerCurve curve) {
     return unevenRoundedRectangle({radius, radius, radius, radius}, curve);
 }
 
-Shape Shape::unevenRoundedRectangle(ipr::CornerRadii radii, ipr::CornerCurve curve) {
+Shape Shape::unevenRoundedRectangle(lightmorph::CornerRadii radii, lightmorph::CornerCurve curve) {
     return {
-        curve == ipr::CornerCurve::Continuous ? "rounded" : "rounded with arcs",
-        [curve](ipr::Rect rect, const std::vector<double> &values) {
+        curve == lightmorph::CornerCurve::Continuous ? "rounded" : "rounded with arcs",
+        [curve](lightmorph::Rect rect, const std::vector<double> &values) {
             return roundedPath(rect, values, curve);
         },
         {radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft},
@@ -132,9 +133,9 @@ Shape Shape::unevenRoundedRectangle(ipr::CornerRadii radii, ipr::CornerCurve cur
 Shape Shape::circle() {
     return {
         "circle",
-        [](ipr::Rect rect, const std::vector<double> &) {
+        [](lightmorph::Rect rect, const std::vector<double> &) {
             const double side = std::min(rect.size.width, rect.size.height);
-            return ipr::Path::ellipse(
+            return lightmorph::Path::ellipse(
                 {rect.origin.x + (rect.size.width - side) / 2,
                  rect.origin.y + (rect.size.height - side) / 2,
                  side,
@@ -149,7 +150,7 @@ Shape Shape::circle() {
 Shape Shape::ellipse() {
     return {
         "ellipse",
-        [](ipr::Rect rect, const std::vector<double> &) { return ipr::Path::ellipse(rect); },
+        [](lightmorph::Rect rect, const std::vector<double> &) { return lightmorph::Path::ellipse(rect); },
         {},
         false
     };
@@ -158,9 +159,9 @@ Shape Shape::ellipse() {
 Shape Shape::capsule() {
     return {
         "capsule",
-        [](ipr::Rect rect, const std::vector<double> &) {
+        [](lightmorph::Rect rect, const std::vector<double> &) {
             const double radius = std::min(rect.size.width, rect.size.height) / 2;
-            return roundedPath(rect, {radius}, ipr::CornerCurve::Circular);
+            return roundedPath(rect, {radius}, lightmorph::CornerCurve::Circular);
         },
         {},
         false
@@ -171,12 +172,13 @@ Shape Shape::custom(std::string name, Builder builder, std::vector<double> param
     return {"custom " + name, std::move(builder), std::move(parameters), false};
 }
 
-ipr::Path Shape::path(ipr::Rect rect) const {
+lightmorph::Path Shape::path(lightmorph::Rect rect) const {
     return path(rect, parameters_, 0);
 }
 
-ipr::Path Shape::path(ipr::Rect rect, const std::vector<double> &parameters, double inset) const {
-    const ipr::Rect inner{
+lightmorph::Path
+Shape::path(lightmorph::Rect rect, const std::vector<double> &parameters, double inset) const {
+    const lightmorph::Rect inner{
         rect.origin.x + inset,
         rect.origin.y + inset,
         std::max(0.0, rect.size.width - 2 * inset),
@@ -191,4 +193,4 @@ ipr::Path Shape::path(ipr::Rect rect, const std::vector<double> &parameters, dou
     }
     return (*builder_)(inner, radii);
 }
-} // namespace uiui
+} // namespace morphglass

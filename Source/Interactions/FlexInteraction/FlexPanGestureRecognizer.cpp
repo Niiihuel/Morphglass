@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 #include "Source/Interactions/FlexInteraction/FlexPanGestureRecognizer.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 FlexPanGestureRecognizer::FlexPanGestureRecognizer() {
     setCancelsTouchesInView(false);
     setDelaysTouchesEnded(false);
@@ -24,10 +24,10 @@ bool FlexPanGestureRecognizer::canCancel(const std::shared_ptr<GestureRecognizer
 }
 
 // Initial touch location is stored in root (window) coordinates.
-std::optional<ipr::Point>
+std::optional<lightmorph::Point>
 FlexPanGestureRecognizer::translationInView(const std::shared_ptr<View> &view) const {
     if (!initialTouchLocation_) {
-        return ipr::Point{};
+        return lightmorph::Point{};
     }
     auto initial = std::optional(*initialTouchLocation_);
     if (view) {
@@ -38,13 +38,13 @@ FlexPanGestureRecognizer::translationInView(const std::shared_ptr<View> &view) c
         initial = root->convertPointToView(*initialTouchLocation_, view);
     }
     if (!initial) {
-        return ipr::Point{};
+        return lightmorph::Point{};
     }
     const auto location = locationInView(view);
     if (!location) {
         return std::nullopt;
     }
-    return ipr::Point{location->x - initial->x, location->y - initial->y};
+    return lightmorph::Point{location->x - initial->x, location->y - initial->y};
 }
 
 void FlexPanGestureRecognizer::touchesBegan(const Touches &, const Event &) {
@@ -66,4 +66,4 @@ void FlexPanGestureRecognizer::reset() {
     initialTouchLocation_.reset();
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

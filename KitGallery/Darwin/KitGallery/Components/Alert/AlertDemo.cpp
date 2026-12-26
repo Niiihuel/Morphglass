@@ -4,13 +4,13 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Alert/AlertDemo.h"
-#include "UiUi/Colors/Color.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/TextField/TextField.h"
+#include "Morphglass/Colors/Color.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/TextField/TextField.h"
 #include <algorithm>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 using Style = AlertAction::Style;

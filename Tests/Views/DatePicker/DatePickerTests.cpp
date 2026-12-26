@@ -4,15 +4,15 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
-#include "UiUi/Views/DatePicker/DatePicker.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/PickerView/PickerView.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Views/DatePicker/DatePicker.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/PickerView/PickerView.h"
 #include <functional>
 #include <iostream>
 
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 using namespace std::chrono;
 
 namespace {
@@ -196,7 +196,7 @@ void opensAPanel() {
     traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
     traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
     scene.scene->setTraitCollection(traits);
-    const auto panel = [&](DatePickerMode mode, ipr::Rect frame) {
+    const auto panel = [&](DatePickerMode mode, lightmorph::Rect frame) {
         const auto picker = std::make_shared<DatePicker>();
         picker->setMode(mode);
         picker->setPreferredStyle(DatePickerStyle::Compact);
@@ -217,10 +217,10 @@ void opensAPanel() {
         return result;
     };
     const auto below = panel(DatePickerMode::Date, {16, 120, 130, 34});
-    require(below.size == ipr::Size{320, 332}, "The calendar's");
+    require(below.size == lightmorph::Size{320, 332}, "The calendar's");
     require(near(below.origin.x, 16) && near(below.origin.y, 143), "Below, and inside the margins");
     const auto above = panel(DatePickerMode::Time, {296, 780, 90, 36});
-    require(above.size == ipr::Size{232, 204}, "The wheels'");
+    require(above.size == lightmorph::Size{232, 204}, "The wheels'");
     require(near(above.origin.y + above.size.height, 792), "Above, where there is more room");
     require(above.origin.x > 16 && above.origin.x + above.size.width < 386, "Beside the middle");
 }

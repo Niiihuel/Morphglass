@@ -4,17 +4,17 @@
 //
 
 #include "Source/Views/CollectionView/Internal/CollectionViewContextMenuInteraction/CollectionViewContextMenuInteraction.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Views/CollectionView/CollectionView.h"
-#include "UiUi/Views/Control/Control.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/Control/Control.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::collectionView {
+namespace morphglass::detail::collectionView {
 class CollectionViewContextMenuInteraction::Delegate final : public ContextMenuInteractionDelegate {
     public:
     std::shared_ptr<ContextMenuConfiguration>
-    configurationForMenuAtLocation(ContextMenuInteraction &interaction, ipr::Point point) override {
+    configurationForMenuAtLocation(ContextMenuInteraction &interaction, lightmorph::Point point) override {
         const auto collection = std::static_pointer_cast<CollectionView>(interaction.view());
         const auto delegate = collection ? collection->delegate() : nullptr;
         if (!delegate) {
@@ -105,7 +105,8 @@ void CollectionViewContextMenuInteraction::cellWillBeReused(const std::shared_pt
     }
 }
 
-std::shared_ptr<View> CollectionViewContextMenuInteraction::previewSourceAtLocation(ipr::Point point) const {
+std::shared_ptr<View>
+CollectionViewContextMenuInteraction::previewSourceAtLocation(lightmorph::Point point) const {
     const auto collection = std::static_pointer_cast<CollectionView>(view());
     const auto row = collectionDelegate_->preview_.lock();
     const auto path = collection ? collection->indexPathForItemAtPoint(point) : std::nullopt;
@@ -113,7 +114,7 @@ std::shared_ptr<View> CollectionViewContextMenuInteraction::previewSourceAtLocat
 }
 
 std::vector<std::shared_ptr<View>>
-CollectionViewContextMenuInteraction::secondaryPreviewSourcesAtLocation(ipr::Point point) const {
+CollectionViewContextMenuInteraction::secondaryPreviewSourcesAtLocation(lightmorph::Point point) const {
     const auto primary = previewSourceAtLocation(point);
     const auto window = primary ? primary->window() : nullptr;
     if (!primary || !window) {
@@ -163,4 +164,4 @@ CollectionViewContextMenuInteraction::secondaryPreviewSourcesAtLocation(ipr::Poi
     }
     return result;
 }
-} // namespace uiui::detail::collectionView
+} // namespace morphglass::detail::collectionView

@@ -3,25 +3,25 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/TabBar/TabBar.h"
-#include "UiUi/Animation/Spring.h"
+#include "Morphglass/Views/TabBar/TabBar.h"
+#include "Morphglass/Animation/Spring.h"
 #include "Source/Animation/Internal/RectInterpolation.h"
 #include "Source/Application/Internal/GlobalState.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Source/Views/TabBar/Internal/ContentView.h"
 #include "Source/Views/ScrollView/Internal/ScrollPhysics.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/LiquidLens/LiquidLensView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/LiquidLens/LiquidLensView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Application/Window.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <unordered_set>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double badgeHeight = 55.0 / 3;
 // Below the top of the item, and over the image's trailing edge.
@@ -39,7 +39,7 @@ constexpr double pageButtonWidth = 26.5;
 constexpr double pageButtonInset = 8;
 
 // A touch may be a little out of it.
-bool touches(const ipr::Rect &rect, const ipr::Point &point) {
+bool touches(const lightmorph::Rect &rect, const lightmorph::Point &point) {
     return point.x >= rect.origin.x - 8 && point.y >= rect.origin.y - 8 &&
            point.x <= rect.origin.x + rect.size.width + 8 && point.y <= rect.origin.y + rect.size.height + 8;
 }
@@ -98,7 +98,7 @@ void TabBar::ensureSubviews() {
     itemPlatterView_->addInteraction(flexInteraction_);
     pinnedPlatterView_ = std::make_shared<View>();
     pinnedPlatterView_->layer()->setName("TabBarPinnedPlatterView");
-    pinnedPlatterView_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    pinnedPlatterView_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     pinnedPlatterView_->setHidden(true);
     addSubview(pinnedPlatterView_);
     pinnedContentView_ = std::make_shared<detail::tabBar::ContentView>();
@@ -276,13 +276,13 @@ std::shared_ptr<View> TabBar::itemPlatterView() const {
     return itemPlatterView_;
 }
 
-ipr::Rect TabBar::platterFrame() const {
+lightmorph::Rect TabBar::platterFrame() const {
     const auto platter = itemPlatterView();
     const auto origin = platter->outermostLayer()->layoutOrigin();
     return {origin.x, origin.y, platter->bounds().size.width, platter->bounds().size.height};
 }
 
-ipr::Rect TabBar::expandedPlatterFrame() const {
+lightmorph::Rect TabBar::expandedPlatterFrame() const {
     auto frame = rowFrame();
     if (hasItemApart()) {
         const double taken = platterHeight + apartSpacing;
@@ -299,7 +299,7 @@ double TabBar::rowWidth(double available) const {
     return fillsRow() ? available : std::min(available, items);
 }
 
-ipr::Rect TabBar::rowFrame() const {
+lightmorph::Rect TabBar::rowFrame() const {
     const auto barBounds = bounds();
     if (isPaged()) {
         const auto shown = turn();
@@ -323,12 +323,12 @@ ipr::Rect TabBar::rowFrame() const {
     };
 }
 
-ipr::Point TabBar::layoutLocation(ipr::Point platterLocation) const {
+lightmorph::Point TabBar::layoutLocation(lightmorph::Point platterLocation) const {
     const auto origin = platterFrame().origin;
     return {platterLocation.x + origin.x, platterLocation.y + origin.y};
 }
 
-ipr::Size TabBar::sizeThatFits(ipr::Size available) const {
+lightmorph::Size TabBar::sizeThatFits(lightmorph::Size available) const {
     if (hasItemWidths()) {
         return {
             std::min(std::max(0.0, available.width), leadingWidth() + itemWidths() + 2 * itemInset),
@@ -348,12 +348,12 @@ void TabBar::safeAreaInsetsDidChange() {
     setNeedsLayout();
 }
 
-bool TabBar::pointInside(ipr::Point point) const {
+bool TabBar::pointInside(lightmorph::Point point) const {
     return !items_.empty() &&
            (touches(itemPlatterView_ ? platterFrame() : bounds(), point) || touchesPinnedItem(point));
 }
 
-bool TabBar::touchesPinnedItem(ipr::Point point) const {
+bool TabBar::touchesPinnedItem(lightmorph::Point point) const {
     return showsPinnedPlatter() && touches(minimizedFrame(true), point);
 }
 
@@ -385,7 +385,7 @@ void TabBar::setFillsWidth(bool fills) {
     }
 }
 
-ipr::Rect TabBar::minimizedFrame(bool pinned) const {
+lightmorph::Rect TabBar::minimizedFrame(bool pinned) const {
     const auto whole = rowFrame();
     const double inset = (whole.size.height - minimizedHeight) / 2;
     const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
@@ -709,7 +709,7 @@ void TabBar::handlePaging(PanGestureRecognizer &pan) {
         pagingOrigin_ = pageOffset_.value();
     }
     if (state == GestureState::Began || state == GestureState::Changed) {
-        const double moved = pan.translationInView(self).value_or(ipr::Point{}).x;
+        const double moved = pan.translationInView(self).value_or(lightmorph::Point{}).x;
         bool outside = false;
         pageOffset_.snap(
             detail::rubberBandOffsetWithoutDecorationForOffset(
@@ -720,7 +720,7 @@ void TabBar::handlePaging(PanGestureRecognizer &pan) {
         return;
     }
     // As a scroll view with pages.
-    const double speed = pan.velocityInView(self).value_or(ipr::Point{}).x * (rtl ? 1 : -1);
+    const double speed = pan.velocityInView(self).value_or(lightmorph::Point{}).x * (rtl ? 1 : -1);
     const double offset = pageOffset_.value();
     size_t page = 0;
     while (page + 1 < pages_.size() && pages_[page + 1].start <= offset) {
@@ -818,13 +818,13 @@ void TabBar::layoutSubviews() {
     itemPlatterView_->setFrame(frame);
     const auto rect = itemPlatterView_->bounds();
     itemPlatterView_->layer()->setCornerRadius(std::min(rect.size.width, rect.size.height) / 2);
-    itemPlatterView_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    itemPlatterView_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     glassGroupView_->setFrame(barBounds);
     glassGroupView_->setBounds(barBounds);
     updatePlatterGlass();
     contentView_->setFrame(rect);
     selectionLensView_->setFrame(rect);
-    std::vector<ipr::Rect> frames;
+    std::vector<lightmorph::Rect> frames;
     std::vector<double> presences;
     // The row shrinks at the leading edge of the platter as this closes.
     const double scale = rowScale();
@@ -834,7 +834,7 @@ void TabBar::layoutSubviews() {
         );
         const double width = itemWidth(i) * scale;
         const double itemHeight = std::max(0.0, expanded.size.height - 8) * scale;
-        const ipr::Rect local{
+        const lightmorph::Rect local{
             rowPosition(itemCenter(i)) - width / 2, (rect.size.height - itemHeight) / 2, width, itemHeight
         };
         frames.push_back(local);
@@ -896,7 +896,7 @@ void TabBar::layoutPinnedPlatter() {
     const double inset = apart ? 0 : 4;
     const double width = itemWidth(index);
     const double height = std::max(0.0, expanded.size.height - 2 * inset);
-    const ipr::Rect item{itemCenter(index) - width / 2, expanded.origin.y + inset, width, height};
+    const lightmorph::Rect item{itemCenter(index) - width / 2, expanded.origin.y + inset, width, height};
     pinnedPlatterView_->setFrame(detail::interpolateRect(item, minimizedFrame(true), minimization_.value()));
     const auto rect = pinnedPlatterView_->bounds();
     pinnedPlatterView_->layer()->setCornerRadius(std::min(rect.size.width, rect.size.height) / 2);
@@ -918,7 +918,7 @@ void TabBar::layoutPinnedPlatter() {
     glassGroupView_->addTrackedElement(pinnedPlatterView_);
 }
 
-ipr::Point TabBar::circleCenter() const {
+lightmorph::Point TabBar::circleCenter() const {
     const auto size = platterFrame().size;
     const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     return {rtl ? size.width - minimizedHeight / 2 : minimizedHeight / 2, size.height / 2};
@@ -1008,7 +1008,7 @@ bool TabBar::acceptsTouch(const Touch &touch) const {
     return index && items_[*index].enabled;
 }
 
-std::optional<LargeContent> TabBar::largeContentAt(LargeContentViewerInteraction &, ipr::Point point) {
+std::optional<LargeContent> TabBar::largeContentAt(LargeContentViewerInteraction &, lightmorph::Point point) {
     const auto index = touchesPinnedItem(point)            ? pinnedIndex()
                        : pointInside(point) && !minimized_ ? itemAtPosition(point.x)
                                                            : std::nullopt;
@@ -1324,4 +1324,4 @@ std::optional<FocusEffect> TabBar::focusEffect() const {
     return FocusEffect{rect, rect.size.height / 2};
 }
 
-} // namespace uiui
+} // namespace morphglass

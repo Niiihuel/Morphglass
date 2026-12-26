@@ -4,20 +4,20 @@
 //
 
 // KitGallery on the desktop: the same split-view gallery as in the browser, in an SDL window rendered by
-// IPR's Vulkan backend. The first argument, if any, names the initial component page.
+// Lightmorph's Vulkan backend. The first argument, if any, names the initial component page.
 
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListViewController.h"
-#include "Platform/SDL/include/UiUiSDLHost.h"
+#include "Platform/SDL/include/MorphglassSDLHost.h"
 #include "Source/Resources/Internal/ResourceLocation.h"
 #include <cstdlib>
 #include <iostream>
 #include <optional>
 #include <string_view>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 std::span<const uint8_t> kitGalleryResourceArchive();
-} // namespace uiui::detail
+} // namespace morphglass::detail
 
 int main(int argc, char **argv) {
     std::optional<size_t> component;
@@ -35,19 +35,21 @@ int main(int argc, char **argv) {
             return EXIT_FAILURE;
         }
     }
-    uiui::detail::registerEmbeddedResource("KitGallery.resources", uiui::detail::kitGalleryResourceArchive());
-    uiui::SDLHost::Options options;
-    options.title = "UIKit Gallery";
+    morphglass::detail::registerEmbeddedResource(
+        "KitGallery.resources", morphglass::detail::kitGalleryResourceArchive()
+    );
+    morphglass::SDLHost::Options options;
+    options.title = "Morphglass Gallery";
     // The bar buttons would touch the title bar.
     options.safeAreaInsets.top = 10;
-    options.enablesValidation = std::getenv("IPR_REQUIRE_VALIDATION_LAYERS") != nullptr;
-    const auto host = uiui::SDLHost::create(options, [&] {
+    options.enablesValidation = std::getenv("LIGHTMORPH_REQUIRE_VALIDATION_LAYERS") != nullptr;
+    const auto host = morphglass::SDLHost::create(options, [&] {
         auto split = makeGallerySplitViewController(component);
-        if (const auto navigation = std::dynamic_pointer_cast<uiui::NavigationController>(
-                split->viewController(uiui::SplitViewController::Column::Primary)
+        if (const auto navigation = std::dynamic_pointer_cast<morphglass::NavigationController>(
+                split->viewController(morphglass::SplitViewController::Column::Primary)
             )) {
             if (!navigation->viewControllers().empty()) {
-                navigation->viewControllers().front()->setTitle("UIKit Gallery");
+                navigation->viewControllers().front()->setTitle("Morphglass Gallery");
             }
         }
         return split;

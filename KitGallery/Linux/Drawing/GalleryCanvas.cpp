@@ -15,17 +15,17 @@
 // premultiplied BGRA8 in memory.
 namespace {
 // Pixels drawn once: top-down rows of premultiplied BGRA8.
-class PixelSource final : public ipr::ImageSource {
+class PixelSource final : public lightmorph::ImageSource {
     public:
     PixelSource(size_t width, size_t height, std::vector<uint8_t> pixels)
         : width_(width), height_(height), pixels_(std::move(pixels)) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {double(width_), double(height_)};
     }
 
     bool rasterize(
-        size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+        size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
     ) const override {
         if (contentSize != pixelSize() || width < width_ || height < height_) {
             return false;
@@ -57,12 +57,12 @@ class CairoCanvas final : public GalleryCanvas {
     public:
     explicit CairoCanvas(cairo_t *context) : context_(context) {}
 
-    void fillRect(ipr::Rect rect, GalleryColor color) override {
+    void fillRect(lightmorph::Rect rect, GalleryColor color) override {
         cairo_rectangle(context_, rect.origin.x, rect.origin.y, rect.size.width, rect.size.height);
         fill(color);
     }
 
-    void fillEllipse(ipr::Rect rect, GalleryColor color) override {
+    void fillEllipse(lightmorph::Rect rect, GalleryColor color) override {
         cairo_save(context_);
         cairo_translate(context_, rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2);
         cairo_scale(context_, rect.size.width / 2, rect.size.height / 2);
@@ -72,7 +72,7 @@ class CairoCanvas final : public GalleryCanvas {
         fill(color);
     }
 
-    void drawImage(const std::shared_ptr<const uiui::Image> &image, ipr::Rect frame) override {
+    void drawImage(const std::shared_ptr<const morphglass::Image> &image, lightmorph::Rect frame) override {
         std::vector<uint8_t> pixels;
         const auto size = image->pixelSize();
         if (!(size.width >= 1) || !(size.height >= 1) ||
@@ -100,8 +100,8 @@ class CairoCanvas final : public GalleryCanvas {
 };
 } // namespace
 
-std::shared_ptr<ipr::ImageContent>
-makeGalleryImageContent(ipr::Size size, const std::function<void(GalleryCanvas &)> &draw) {
+std::shared_ptr<lightmorph::ImageContent>
+makeGalleryImageContent(lightmorph::Size size, const std::function<void(GalleryCanvas &)> &draw) {
     const double scale = 3;
     const auto width = static_cast<size_t>(std::ceil(size.width * scale));
     const auto height = static_cast<size_t>(std::ceil(size.height * scale));
@@ -113,8 +113,9 @@ makeGalleryImageContent(ipr::Size size, const std::function<void(GalleryCanvas &
     draw(canvas);
     cairo_destroy(context);
     cairo_surface_destroy(surface);
-    auto result =
-        std::make_shared<ipr::ImageContent>(std::make_shared<PixelSource>(width, height, std::move(pixels)));
+    auto result = std::make_shared<lightmorph::ImageContent>(
+        std::make_shared<PixelSource>(width, height, std::move(pixels))
+    );
     result->setScale(scale);
     return result;
 }

@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Interactions/LargeContentViewerInteraction/LargeContentViewerInteraction.h"
+#include "Morphglass/Interactions/LargeContentViewerInteraction/LargeContentViewerInteraction.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/TabBar/TabBar.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/TabBar/TabBar.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 struct Stage : ComponentScene {
     explicit Stage(ContentSizeCategory category) {

@@ -5,21 +5,21 @@
 
 #pragma once
 
-#include "UiUi/Interactions/DropInteraction/DropInteraction.h"
+#include "Morphglass/Interactions/DropInteraction/DropInteraction.h"
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 class Window;
 }
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Finds who takes a drag as it moves, and tells them.
 class DropTracker {
     public:
     explicit DropTracker(std::shared_ptr<DragSession> session) : session_(std::move(session)) {}
 
     // The window may be null: the drag is over none.
-    DropOperation move(const std::shared_ptr<Window> &window, ipr::Point location);
+    DropOperation move(const std::shared_ptr<Window> &window, lightmorph::Point location);
 
     // Lets go where it last moved. Returns what was done.
     DropOperation drop();
@@ -43,4 +43,4 @@ class DropTracker {
     std::vector<std::shared_ptr<DropInteraction>> entered_;
     DropOperation operation_ = DropOperation::Cancel;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

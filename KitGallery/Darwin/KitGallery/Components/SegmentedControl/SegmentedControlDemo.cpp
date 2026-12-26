@@ -4,22 +4,22 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/SegmentedControl/SegmentedControlDemo.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include <algorithm>
 #include <array>
 #include <cstdio>
 
 namespace {
-class DemoIconSource final : public ipr::ImageSource {
+class DemoIconSource final : public lightmorph::ImageSource {
     public:
     DemoIconSource(size_t kind, size_t width) : kind_(kind), width_(width) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {double(width_ * 3), 54};
     }
 
     bool rasterize(
-        size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+        size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
     ) const override {
         if (width < width_ * 3 || height < 54 || contentSize != pixelSize() || width > SIZE_MAX / 4 ||
             height > SIZE_MAX / (width * 4)) {
@@ -57,33 +57,33 @@ class DemoIconSource final : public ipr::ImageSource {
     size_t width_;
 };
 
-std::shared_ptr<const uiui::Image> demoIcon(size_t kind, size_t width = 18) {
-    return uiui::Image::fromSource(std::make_shared<DemoIconSource>(kind, width), 3);
+std::shared_ptr<const morphglass::Image> demoIcon(size_t kind, size_t width = 18) {
+    return morphglass::Image::fromSource(std::make_shared<DemoIconSource>(kind, width), 3);
 }
 
-class SegmentedControlDemoScene final : public uiui::View {
+class SegmentedControlDemoScene final : public morphglass::View {
     public:
     void configure() {
-        setBackgroundColor(uiui::Color::systemGroupedBackground());
-        const ipr::Color colors[] = {
+        setBackgroundColor(morphglass::Color::systemGroupedBackground());
+        const lightmorph::Color colors[] = {
             {0.74, 0.83, 0.98, 1}, {0.80, 0.92, 0.85, 1}, {0.95, 0.84, 0.76, 1}, {0.87, 0.80, 0.95, 1}
         };
         for (size_t index = 0; index < controls_.size(); ++index) {
-            auto panel = std::make_shared<uiui::View>();
-            panel->setBackgroundColor(uiui::Color(colors[index]));
+            auto panel = std::make_shared<morphglass::View>();
+            panel->setBackgroundColor(morphglass::Color(colors[index]));
             panel->layer()->setCornerRadius(18);
             panel->setUserInteractionEnabled(false);
             addSubview(panel);
             panels_[index] = panel;
-            auto control = std::make_shared<uiui::SegmentedControl>();
+            auto control = std::make_shared<morphglass::SegmentedControl>();
             control->addAction(
-                [index](const std::shared_ptr<uiui::Control> &sender) {
-                    const auto segmented = std::static_pointer_cast<uiui::SegmentedControl>(sender);
+                [index](const std::shared_ptr<morphglass::Control> &sender) {
+                    const auto segmented = std::static_pointer_cast<morphglass::SegmentedControl>(sender);
                     if (const auto selected = segmented->selectedSegmentIndex()) {
                         std::fprintf(stderr, "Segmented control row %zu selected %zu\n", index, *selected);
                     }
                 },
-                uiui::ControlEvent::ValueChanged
+                morphglass::ControlEvent::ValueChanged
             );
             addSubview(control);
             controls_[index] = control;
@@ -112,12 +112,12 @@ class SegmentedControlDemoScene final : public uiui::View {
     }
 
     private:
-    std::array<std::shared_ptr<uiui::SegmentedControl>, 4> controls_;
-    std::array<std::shared_ptr<uiui::View>, 4> panels_;
+    std::array<std::shared_ptr<morphglass::SegmentedControl>, 4> controls_;
+    std::array<std::shared_ptr<morphglass::View>, 4> panels_;
 };
 } // namespace
 
-std::shared_ptr<uiui::View> makeSegmentedControlDemo() {
+std::shared_ptr<morphglass::View> makeSegmentedControlDemo() {
     auto scene = std::make_shared<SegmentedControlDemoScene>();
     scene->configure();
     return scene;

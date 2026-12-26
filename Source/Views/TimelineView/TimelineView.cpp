@@ -3,16 +3,16 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/TimelineView/TimelineView.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Timer/Timer.h"
+#include "Morphglass/Views/TimelineView/TimelineView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Timer/Timer.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 using Date = TimelineSchedule::Date;
 using Seconds = std::chrono::duration<double>;
@@ -144,7 +144,7 @@ void TimelineView::show(Date date) {
     window->eventDispatcher()->addTimer(timer_);
 }
 
-ipr::Size TimelineView::sizeThatFits(ipr::Size size) const {
+lightmorph::Size TimelineView::sizeThatFits(lightmorph::Size size) const {
     return content_->sizeThatFits(size);
 }
 
@@ -170,4 +170,4 @@ bool TimelineView::advanceAnimations(double timestamp) {
     }
     return true;
 }
-} // namespace uiui
+} // namespace morphglass

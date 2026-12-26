@@ -6,13 +6,13 @@
 #pragma once
 
 #include "Scene/Layer.h"
-#include "UiUi/Images/SymbolEffect.h"
+#include "Morphglass/Images/SymbolEffect.h"
 #include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 class Image;
 
 namespace detail {
@@ -44,7 +44,7 @@ class SymbolEffectPlayer {
     bool isIdle() const;
 
     // Shows the image in the layer of the view, which draws nothing itself meanwhile.
-    void show(ipr::Layer &owner, const std::shared_ptr<const Image> &image, const Layout &layout);
+    void show(lightmorph::Layer &owner, const std::shared_ptr<const Image> &image, const Layout &layout);
 
     void removeLayers();
 
@@ -62,8 +62,8 @@ class SymbolEffectPlayer {
     };
 
     struct Drawing {
-        std::shared_ptr<ipr::Layer> layer;
-        std::vector<std::shared_ptr<ipr::Layer>> parts;
+        std::shared_ptr<lightmorph::Layer> layer;
+        std::vector<std::shared_ptr<lightmorph::Layer>> parts;
         size_t fixed = 0;
     };
 
@@ -131,9 +131,9 @@ class SymbolEffectPlayer {
     Completion presenceCompletion_;
     Completion scaleCompletion_;
     Drawing drawing_;
-    ipr::Size size_;
+    lightmorph::Size size_;
     double fontSize_ = 0;
     std::optional<double> timestamp_;
 };
 } // namespace detail
-} // namespace uiui
+} // namespace morphglass

@@ -3,10 +3,10 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/ScrollView/ScrollEdgeEffect.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/ScrollView/ScrollEdgeEffect.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 
-namespace uiui {
+namespace morphglass {
 void ScrollEdgeEffect::setStyle(ScrollEdgeEffectStyle style) {
     if (style == style_) {
         return;
@@ -22,4 +22,4 @@ void ScrollEdgeEffect::setHidden(bool hidden) {
     hidden_ = hidden;
     owner_.updateEdgeEffects();
 }
-} // namespace uiui
+} // namespace morphglass

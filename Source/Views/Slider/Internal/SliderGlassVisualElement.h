@@ -6,22 +6,22 @@
 #pragma once
 
 #include "Source/Views/Slider/Internal/SliderDataModel.h"
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Feedback/ImpactFeedbackGenerator/ImpactFeedbackGenerator.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/LiquidLens/LiquidLensView.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Feedback/ImpactFeedbackGenerator/ImpactFeedbackGenerator.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/LiquidLens/LiquidLensView.h"
 #include <cmath>
 #include <memory>
 #include <optional>
 
-namespace uiui {
+namespace morphglass {
 class Slider;
 enum class SliderStyle : uint8_t;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 class SliderGlassVisualElement final : public View, public GestureRecognizerDelegate {
     public:
@@ -148,13 +148,13 @@ class SliderGlassVisualElement final : public View, public GestureRecognizerDele
 
     void handlePan();
 
-    bool shouldBeginAtLocation(ipr::Point pointInElement, const Slider &slider) const;
+    bool shouldBeginAtLocation(lightmorph::Point pointInElement, const Slider &slider) const;
 
     void updateBoundaryFeedback(double clampedNormalizedValue, bool interactive);
 
-    ipr::Size restingThumbSize() const;
+    lightmorph::Size restingThumbSize() const;
 
-    ipr::Size liftedThumbSize() const;
+    lightmorph::Size liftedThumbSize() const;
 
     bool layoutsRightToLeft() const;
 
@@ -185,4 +185,4 @@ class SliderGlassVisualElement final : public View, public GestureRecognizerDele
     bool hasPendingNonContinuousEvent_ = false;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

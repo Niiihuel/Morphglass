@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "UiUi/Views/CollectionView/CollectionViewLayout.h"
+#include "Morphglass/Views/CollectionView/CollectionViewLayout.h"
 #include <map>
 #include <memory>
 #include <optional>
@@ -14,7 +14,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace uiui::detail::collectionView {
+namespace morphglass::detail::collectionView {
 
 // Caches data source section/item counts and layout attributes for CollectionView.
 // Counts are fetched for every section at once, lazily. prepareLayout runs at most once per
@@ -57,12 +57,12 @@ class CollectionViewData {
     // Runs prepareLayout when the layout is invalid, then loads counts and the content size.
     void prepareToLoadData();
 
-    void validateLayoutInRect(ipr::Rect rect);
+    void validateLayoutInRect(lightmorph::Rect rect);
 
     // Cells in global item order, then supplementary views, then decoration views. The cached
     // attribute objects are returned.
     std::vector<std::shared_ptr<CollectionViewLayoutAttributes>>
-    layoutAttributesForElementsInRect(ipr::Rect rect, bool cellsOnly = false);
+    layoutAttributesForElementsInRect(lightmorph::Rect rect, bool cellsOnly = false);
 
     std::shared_ptr<CollectionViewLayoutAttributes>
     layoutAttributesForItemAtIndexPath(const IndexPath &indexPath);
@@ -84,13 +84,13 @@ class CollectionViewData {
 
     std::set<std::string> knownDecorationElementKinds() const;
 
-    ipr::Rect collectionViewContentRect();
+    lightmorph::Rect collectionViewContentRect();
 
-    ipr::Size contentSize() const {
+    lightmorph::Size contentSize() const {
         return contentSize_;
     }
 
-    void setContentSize(ipr::Size size) {
+    void setContentSize(lightmorph::Size size) {
         contentSize_ = size;
     }
 
@@ -123,13 +123,13 @@ class CollectionViewData {
 
     void validateContentSize();
 
-    void validateAttributesMapInRect(ipr::Rect rect);
+    void validateAttributesMapInRect(lightmorph::Rect rect);
 
     void setLayoutAttributes(
         const std::shared_ptr<CollectionViewLayoutAttributes> &attributes, size_t globalIndex
     );
 
-    std::vector<size_t> indexesOfItemsInRect(ipr::Rect rect) const;
+    std::vector<size_t> indexesOfItemsInRect(lightmorph::Rect rect) const;
 
     std::weak_ptr<CollectionView> collectionView_;
     CollectionView *collectionViewPointer_ = nullptr;
@@ -146,9 +146,9 @@ class CollectionViewData {
     std::map<std::string, std::set<IndexPath>> invalidatedSupplementaries_;
     std::map<std::string, std::set<IndexPath>> invalidatedDecorations_;
     // Cached layout coverage rectangle and linear list of cached cell frames for hit/rect queries.
-    std::optional<ipr::Rect> validLayoutRect_;
-    std::vector<std::pair<ipr::Rect, size_t>> cellFrames_;
-    ipr::Size contentSize_;
+    std::optional<lightmorph::Rect> validLayoutRect_;
+    std::vector<std::pair<lightmorph::Rect, size_t>> cellFrames_;
+    lightmorph::Size contentSize_;
     bool contentSizeIsValid_ = false;
     bool itemCountsAreValid_ = false;
     bool layoutIsPreparing_ = false;
@@ -156,4 +156,4 @@ class CollectionViewData {
     bool layoutLocked_ = false;
 };
 
-} // namespace uiui::detail::collectionView
+} // namespace morphglass::detail::collectionView

@@ -7,4 +7,4 @@
 
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
 
-std::shared_ptr<uiui::ViewController> makeSheetDemo();
+std::shared_ptr<morphglass::ViewController> makeSheetDemo();

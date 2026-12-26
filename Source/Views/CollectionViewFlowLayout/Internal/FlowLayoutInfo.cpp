@@ -7,14 +7,14 @@
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::flowLayout {
+namespace morphglass::detail::flowLayout {
 namespace {
 
-double along(const ipr::Size &size, bool horizontal) {
+double along(const lightmorph::Size &size, bool horizontal) {
     return horizontal ? size.height : size.width;
 }
 
-double across(const ipr::Size &size, bool horizontal) {
+double across(const lightmorph::Size &size, bool horizontal) {
     return horizontal ? size.width : size.height;
 }
 
@@ -33,7 +33,7 @@ void FlowLayoutRow::layoutRow(FlowLayoutSection &section, const FlowLayoutInfo &
         sum += along(section.items[index].size, horizontal);
         maximumCross = std::max(maximumCross, across(section.items[index].size, horizontal));
     }
-    rowSize = horizontal ? ipr::Size{maximumCross, length} : ipr::Size{length, maximumCross};
+    rowSize = horizontal ? lightmorph::Size{maximumCross, length} : lightmorph::Size{length, maximumCross};
     const double count = static_cast<double>(items.size());
     const auto alignment = complete ? section.commonAlignment : section.lastAlignment;
     double start = begin;
@@ -81,9 +81,9 @@ void FlowLayoutRow::layoutRow(FlowLayoutSection &section, const FlowLayoutInfo &
 void FlowLayoutSection::computeLayout(const FlowLayoutInfo &info, bool estimating) {
     const double length = info.dimension;
     const bool vertical = !info.horizontal;
-    headerFrame = headerDimension > 0 ? (vertical ? ipr::Rect{0, 0, length, headerDimension}
-                                                  : ipr::Rect{0, 0, headerDimension, length})
-                                      : ipr::Rect{};
+    headerFrame = headerDimension > 0 ? (vertical ? lightmorph::Rect{0, 0, length, headerDimension}
+                                                  : lightmorph::Rect{0, 0, headerDimension, length})
+                                      : lightmorph::Rect{};
     if (fixedItemSize && !estimating) {
         computeUniformLayout(info);
     } else {
@@ -175,11 +175,11 @@ void FlowLayoutSection::computeUniformLayout(const FlowLayoutInfo &info) {
         crossEnd = otherMargin + (lineSpacing + itemCross) * static_cast<double>(rowsCount) - lineSpacing;
     }
     crossEnd += vertical ? margins.bottom : margins.right;
-    footerFrame = footerDimension > 0 ? (vertical ? ipr::Rect{0, crossEnd, length, footerDimension}
-                                                  : ipr::Rect{crossEnd, 0, footerDimension, length})
-                                      : ipr::Rect{};
+    footerFrame = footerDimension > 0 ? (vertical ? lightmorph::Rect{0, crossEnd, length, footerDimension}
+                                                  : lightmorph::Rect{crossEnd, 0, footerDimension, length})
+                                      : lightmorph::Rect{};
     crossEnd += footerDimension;
-    frame = vertical ? ipr::Rect{0, 0, length, crossEnd} : ipr::Rect{0, 0, crossEnd, length};
+    frame = vertical ? lightmorph::Rect{0, 0, length, crossEnd} : lightmorph::Rect{0, 0, crossEnd, length};
 }
 
 void FlowLayoutSection::computeRowLayout(const FlowLayoutInfo &info, bool estimating) {
@@ -196,11 +196,13 @@ void FlowLayoutSection::computeRowLayout(const FlowLayoutInfo &info, bool estima
     rows.clear();
     if (items.empty()) {
         double crossEnd = crossStart + (vertical ? margins.bottom : margins.right);
-        footerFrame = footerDimension > 0 ? (vertical ? ipr::Rect{0, crossEnd, length, footerDimension}
-                                                      : ipr::Rect{crossEnd, 0, footerDimension, length})
-                                          : ipr::Rect{};
+        footerFrame = footerDimension > 0
+                          ? (vertical ? lightmorph::Rect{0, crossEnd, length, footerDimension}
+                                      : lightmorph::Rect{crossEnd, 0, footerDimension, length})
+                          : lightmorph::Rect{};
         crossEnd += footerDimension;
-        frame = vertical ? ipr::Rect{0, 0, length, crossEnd} : ipr::Rect{0, 0, crossEnd, length};
+        frame =
+            vertical ? lightmorph::Rect{0, 0, length, crossEnd} : lightmorph::Rect{0, 0, crossEnd, length};
         return;
     }
     const auto sameAlong = [&](const FlowLayoutRow &row) {
@@ -250,22 +252,22 @@ void FlowLayoutSection::computeRowLayout(const FlowLayoutInfo &info, bool estima
     rowOfItem.assign(items.size(), 0);
     for (size_t rowIndex = 0; rowIndex < rows.size(); ++rowIndex) {
         auto &row = rows[rowIndex];
-        row.rowFrame = vertical ? ipr::Rect{0, cross, row.rowSize.width, row.rowSize.height}
-                                : ipr::Rect{cross, 0, row.rowSize.width, row.rowSize.height};
+        row.rowFrame = vertical ? lightmorph::Rect{0, cross, row.rowSize.width, row.rowSize.height}
+                                : lightmorph::Rect{cross, 0, row.rowSize.width, row.rowSize.height};
         cross += gapBetween + (vertical ? row.rowSize.height : row.rowSize.width);
         for (const auto index : row.items) {
             rowOfItem[index] = rowIndex;
         }
     }
     double crossEnd = cross - gapBetween + (vertical ? margins.bottom : margins.right);
-    footerFrame = footerDimension > 0 ? (vertical ? ipr::Rect{0, crossEnd, length, footerDimension}
-                                                  : ipr::Rect{crossEnd, 0, footerDimension, length})
-                                      : ipr::Rect{};
+    footerFrame = footerDimension > 0 ? (vertical ? lightmorph::Rect{0, crossEnd, length, footerDimension}
+                                                  : lightmorph::Rect{crossEnd, 0, footerDimension, length})
+                                      : lightmorph::Rect{};
     crossEnd += footerDimension;
-    frame = vertical ? ipr::Rect{0, 0, length, crossEnd} : ipr::Rect{0, 0, crossEnd, length};
+    frame = vertical ? lightmorph::Rect{0, 0, length, crossEnd} : lightmorph::Rect{0, 0, crossEnd, length};
 }
 
-ipr::Rect FlowLayoutSection::frameForItem(size_t item, const FlowLayoutInfo &info) const {
+lightmorph::Rect FlowLayoutSection::frameForItem(size_t item, const FlowLayoutInfo &info) const {
     const bool vertical = !info.horizontal;
     if (fixedItemSize && rows.empty()) {
         // The full lines' begin and gap place an incomplete last line in the grid columns unless the lines
@@ -301,4 +303,4 @@ ipr::Rect FlowLayoutSection::frameForItem(size_t item, const FlowLayoutInfo &inf
     };
 }
 
-} // namespace uiui::detail::flowLayout
+} // namespace morphglass::detail::flowLayout

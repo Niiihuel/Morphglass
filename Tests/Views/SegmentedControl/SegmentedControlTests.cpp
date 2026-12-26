@@ -5,15 +5,15 @@
 
 #include "Scene/BackdropLayer.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/LiquidLens/LiquidLensView.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/LiquidLens/LiquidLensView.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
-const ipr::Layer *layerNamed(const ipr::Layer &layer, std::string_view name) {
+const lightmorph::Layer *layerNamed(const lightmorph::Layer &layer, std::string_view name) {
     if (layer.name() == name) {
         return &layer;
     }
@@ -26,7 +26,7 @@ const ipr::Layer *layerNamed(const ipr::Layer &layer, std::string_view name) {
 }
 
 // The middle of a layer of a control without transforms.
-double middleOf(const ipr::Layer *layer, const ipr::Layer *control) {
+double middleOf(const lightmorph::Layer *layer, const lightmorph::Layer *control) {
     double x = layer->position().x;
     for (layer = layer->superlayer(); layer != control; layer = layer->superlayer()) {
         x += layer->position().x - layer->bounds().size.width / 2 - layer->bounds().origin.x;
@@ -53,10 +53,10 @@ void restsWhileHeld() {
     const auto lens = control->liquidLensView();
     const auto rests = [&] {
         const auto flex = lens->flexOutput();
-        return flex.scale == ipr::Point{1, 1} && flex.translation == ipr::Point{};
+        return flex.scale == lightmorph::Point{1, 1} && flex.translation == lightmorph::Point{};
     };
     require(!rests(), "A dragged lens flexes");
-    const auto *warp = dynamic_cast<const ipr::BackdropLayer *>(
+    const auto *warp = dynamic_cast<const lightmorph::BackdropLayer *>(
         layerNamed(*control->outermostLayer(), "LiquidLensBackgroundWarp")
     );
     require(warp && warp->marginWidth() > 8, "The rim reaches what is beside the lens");

@@ -2,18 +2,18 @@
 # Created by ktiays on 2026/11/11.
 # Copyright (c) 2026 ktiays. All rights reserved.
 set -euo pipefail
-UIUI_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-UIUI_WEB_ARGS=(--serve --watch)
-if [[ "${UIUI_BUILD_TYPE:-Release}" == "Debug" ]]; then
-    UIUI_WEB_ARGS+=(--debug)
+MORPHGLASS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MORPHGLASS_WEB_ARGS=(--serve --watch)
+if [[ "${MORPHGLASS_BUILD_TYPE:-Release}" == "Debug" ]]; then
+    MORPHGLASS_WEB_ARGS+=(--debug)
 fi
-if [[ -n "${UIUI_BUILD_DIR:-}" ]]; then
-    UIUI_WEB_ARGS+=(--build-dir "$UIUI_BUILD_DIR")
+if [[ -n "${MORPHGLASS_BUILD_DIR:-}" ]]; then
+    MORPHGLASS_WEB_ARGS+=(--build-dir "$MORPHGLASS_BUILD_DIR")
 fi
-if [[ -n "${UIUI_IPR_SOURCE_DIR:-}" ]]; then
-    UIUI_WEB_ARGS+=(--ipr "$UIUI_IPR_SOURCE_DIR")
+if [[ -n "${MORPHGLASS_LIGHTMORPH_SOURCE_DIR:-}" ]]; then
+    MORPHGLASS_WEB_ARGS+=(--lightmorph "$MORPHGLASS_LIGHTMORPH_SOURCE_DIR")
 fi
-if [[ -n "${UIUI_WEB_PORT:-}" ]]; then
-    UIUI_WEB_ARGS+=(--port "$UIUI_WEB_PORT")
+if [[ -n "${MORPHGLASS_WEB_PORT:-}" ]]; then
+    MORPHGLASS_WEB_ARGS+=(--port "$MORPHGLASS_WEB_PORT")
 fi
-exec python3 "$UIUI_ROOT/script/web/build.py" "${UIUI_WEB_ARGS[@]}" "$@"
+exec python3 "$MORPHGLASS_ROOT/script/web/build.py" "${MORPHGLASS_WEB_ARGS[@]}" "$@"

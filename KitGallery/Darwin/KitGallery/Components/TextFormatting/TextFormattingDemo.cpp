@@ -4,15 +4,15 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/TextFormatting/TextFormattingDemo.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
-#include "UiUi/Controllers/TextFormattingViewController/TextFormattingViewController.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Controllers/TextFormattingViewController/TextFormattingViewController.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 using Component = TextFormattingComponent;

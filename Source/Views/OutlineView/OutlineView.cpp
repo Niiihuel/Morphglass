@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/OutlineView/OutlineView.h"
+#include "Morphglass/Views/OutlineView/OutlineView.h"
 #include "Source/Views/CollectionViewList/Internal/ListLayoutSection.h"
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
-#include "UiUi/Views/CollectionViewDiffableDataSource/CollectionViewDiffableDataSource.h"
-#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
-#include "UiUi/Views/ListContent/ListContentConfiguration.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
+#include "Morphglass/Views/CollectionViewDiffableDataSource/CollectionViewDiffableDataSource.h"
+#include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "Morphglass/Views/ListContent/ListContentConfiguration.h"
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 struct Section {
     std::string header;
@@ -365,4 +365,4 @@ void OutlineView::setExpansionHandler(std::function<void(const Path &, bool)> ha
 std::shared_ptr<CollectionViewListCell> OutlineView::cellForNode(const Path &path) const {
     return outline_->cell(outline_->item(path));
 }
-} // namespace uiui
+} // namespace morphglass

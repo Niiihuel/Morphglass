@@ -4,11 +4,11 @@
 //
 
 #include "Source/Views/Control/Internal/ArrowStep.h"
-#include "UiUi/Views/Switch/Switch.h"
+#include "Morphglass/Views/Switch/Switch.h"
 #include "Source/Views/Switch/Internal/CheckboxVisualElement.h"
 #include "Source/Views/Switch/Internal/SwitchModernVisualElement.h"
 
-namespace uiui {
+namespace morphglass {
 Switch::Switch() {
     layer()->setName("Switch");
 }
@@ -98,7 +98,7 @@ void Switch::ensureVisualElement() {
     visualElement_->setSemanticContentAttribute(semanticContentAttribute());
 }
 
-ipr::Size Switch::sizeThatFits(ipr::Size availableSize) const {
+lightmorph::Size Switch::sizeThatFits(lightmorph::Size availableSize) const {
     if (checkbox_) {
         return checkbox_->sizeThatFits(availableSize);
     }
@@ -200,4 +200,4 @@ void Switch::sendActionsForEvents(ControlEvent events, const Event *event) {
     }
 }
 
-} // namespace uiui
+} // namespace morphglass

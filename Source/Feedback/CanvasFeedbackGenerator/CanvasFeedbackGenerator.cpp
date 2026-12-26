@@ -3,20 +3,20 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Feedback/CanvasFeedbackGenerator/CanvasFeedbackGenerator.h"
+#include "Morphglass/Feedback/CanvasFeedbackGenerator/CanvasFeedbackGenerator.h"
 
-namespace uiui {
+namespace morphglass {
 std::shared_ptr<CanvasFeedbackGenerator> CanvasFeedbackGenerator::create(const std::shared_ptr<View> &view) {
     auto generator = std::make_shared<CanvasFeedbackGenerator>();
     addToView(generator, view);
     return generator;
 }
 
-void CanvasFeedbackGenerator::alignmentOccurred(ipr::Point location) {
+void CanvasFeedbackGenerator::alignmentOccurred(lightmorph::Point location) {
     play(Feedback::Alignment{}, location);
 }
 
-void CanvasFeedbackGenerator::pathCompleted(ipr::Point location) {
+void CanvasFeedbackGenerator::pathCompleted(lightmorph::Point location) {
     play(Feedback::PathCompletion{}, location);
 }
-} // namespace uiui
+} // namespace morphglass

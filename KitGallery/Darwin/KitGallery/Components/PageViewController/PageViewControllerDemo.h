@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Controllers/ViewController.h"
 
 // Wallpapers to swipe between, with a page control below them.
-std::shared_ptr<uiui::ViewController> makePageViewControllerDemo();
+std::shared_ptr<morphglass::ViewController> makePageViewControllerDemo();

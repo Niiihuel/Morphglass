@@ -5,12 +5,12 @@
 
 #pragma once
 
-#include "UiUi/Views/CollectionView/CollectionReusableView.h"
+#include "Morphglass/Views/CollectionView/CollectionReusableView.h"
 
-namespace uiui::detail::list {
+namespace morphglass::detail::list {
 // A list section's background color decoration: it fills with the list's background color.
 class ListBackgroundView final : public CollectionReusableView {
     protected:
     void applyLayoutAttributes(const CollectionViewLayoutAttributes &attributes) override;
 };
-} // namespace uiui::detail::list
+} // namespace morphglass::detail::list

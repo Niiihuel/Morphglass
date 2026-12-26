@@ -4,13 +4,13 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Interactions/DragInteraction/DragInteraction.h"
-#include "UiUi/Interactions/DropInteraction/DropInteraction.h"
-#include "UiUi/Views/CollectionView/CollectionViewCell.h"
-#include "UiUi/Views/CollectionView/CollectionViewDragAndDrop.h"
-#include "UiUi/Views/CollectionViewFlowLayout/CollectionViewFlowLayout.h"
-#include "UiUi/Views/TableView/TableView.h"
-#include "UiUi/Views/TableView/TableViewCell.h"
+#include "Morphglass/Interactions/DragInteraction/DragInteraction.h"
+#include "Morphglass/Interactions/DropInteraction/DropInteraction.h"
+#include "Morphglass/Views/CollectionView/CollectionViewCell.h"
+#include "Morphglass/Views/CollectionView/CollectionViewDragAndDrop.h"
+#include "Morphglass/Views/CollectionViewFlowLayout/CollectionViewFlowLayout.h"
+#include "Morphglass/Views/TableView/TableView.h"
+#include "Morphglass/Views/TableView/TableViewCell.h"
 #include <algorithm>
 #include <iostream>
 #include <map>
@@ -18,8 +18,8 @@
 #include <optional>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 struct List final : TableViewDataSource, CollectionViewDragDelegate, CollectionViewDropDelegate {
     std::vector<int> rows = std::vector<int>(20);
@@ -160,7 +160,7 @@ struct Fixture : ComponentScene {
         advance();
     }
 
-    void point(PointerPhase phase, ipr::Point point) {
+    void point(PointerPhase phase, lightmorph::Point point) {
         PointerEvent event;
         event.phase = phase;
         event.kind = PointerKind::Mouse;
@@ -171,7 +171,7 @@ struct Fixture : ComponentScene {
         advance();
     }
 
-    void pull(ipr::Point from, ipr::Point to) {
+    void pull(lightmorph::Point from, lightmorph::Point to) {
         point(PointerPhase::Began, from);
         for (int step = 1; step <= 10; ++step) {
             point(
@@ -182,17 +182,19 @@ struct Fixture : ComponentScene {
     }
 
     // Where the line is, or nothing.
-    std::optional<ipr::Rect> line() const {
+    std::optional<lightmorph::Rect> line() const {
         const auto marker = layerNamed(window, "DropMarker");
         if (!marker) {
             return std::nullopt;
         }
         const auto center = centerOf(marker);
         const auto size = marker->bounds().size;
-        return ipr::Rect{center.x - size.width / 2, center.y - size.height / 2, size.width, size.height};
+        return lightmorph::Rect{
+            center.x - size.width / 2, center.y - size.height / 2, size.width, size.height
+        };
     }
 
-    static ipr::Point row(double index) {
+    static lightmorph::Point row(double index) {
         return {200, index * 50 + 25};
     }
 
@@ -313,7 +315,7 @@ void takesFromElsewhere() {
     Fixture f;
 
     struct Source final : DragInteractionDelegate {
-        std::vector<DragItem> itemsForBeginningDrag(DragInteraction &, ipr::Point) override {
+        std::vector<DragItem> itemsForBeginningDrag(DragInteraction &, lightmorph::Point) override {
             return {{.item = {}, .localObject = 77}};
         }
 
@@ -416,7 +418,7 @@ void marksThePlaceOnTheDesktop(bool drops) {
     require(preview->layer()->name() == "DragPreview", "Nothing is dragged");
     require(
         roundest(*preview) == 0 && preview->subviews().front()->alpha() == 1 &&
-            preview->subviews().front()->transform() == ipr::Transform3D(),
+            preview->subviews().front()->transform() == lightmorph::Transform3D(),
         "A row grows or is seen through"
     );
     // At once, on the other half of the row.
@@ -508,10 +510,10 @@ struct Grid final : CollectionViewDataSource, CollectionViewDelegateFlowLayout, 
         return view.dequeueReusableCell("item", indexPath);
     }
 
-    std::optional<ipr::Size>
+    std::optional<lightmorph::Size>
     sizeForItemAtIndexPath(CollectionView &, CollectionViewLayout &, const IndexPath &indexPath) override {
         require(indexPath.item < count, "The grid is asked for a size that it does not have");
-        return ipr::Size{90, 60 + 20 * static_cast<double>(indexPath.item % 2)};
+        return lightmorph::Size{90, 60 + 20 * static_cast<double>(indexPath.item % 2)};
     }
 
     CollectionViewDropProposal

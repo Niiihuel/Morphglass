@@ -4,13 +4,13 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/DisclosureGroup/DisclosureGroupDemo.h"
-#include "UiUi/Views/DisclosureGroup/DisclosureGroup.h"
-#include "UiUi/Views/GroupBox/GroupBox.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/StackView/StackView.h"
-#include "UiUi/Views/Switch/Switch.h"
+#include "Morphglass/Views/DisclosureGroup/DisclosureGroup.h"
+#include "Morphglass/Views/GroupBox/GroupBox.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/StackView/StackView.h"
+#include "Morphglass/Views/Switch/Switch.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 std::shared_ptr<Label> text(const char *text, bool secondary = false) {

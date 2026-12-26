@@ -3,26 +3,26 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/HomeGrabber/LumaDodgePillView.h"
+#include "Morphglass/Views/HomeGrabber/LumaDodgePillView.h"
 #include "Scene/BlurFilter.h"
 #include "Scene/ColorBrightnessFilter.h"
 #include "Scene/ColorMatrix.h"
 #include "Scene/ColorMatrixFilter.h"
 #include "Scene/LuminanceColorMapFilter.h"
 #include "Scene/ImageContent.h"
-#include "UiUi/Events/EventDispatcher.h"
+#include "Morphglass/Events/EventDispatcher.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <numbers>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 
 // Procedural 256x1 grayscale ramp mapping backdrop luminance to pill lift intensity.
-class LumaDodgePillMapImageSource final : public ipr::ImageSource {
+class LumaDodgePillMapImageSource final : public lightmorph::ImageSource {
     public:
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {256.0, 1.0};
     }
 
@@ -30,7 +30,7 @@ class LumaDodgePillMapImageSource final : public ipr::ImageSource {
         return true;
     }
 
-    bool rasterize(size_t width, size_t height, ipr::Size, std::vector<uint8_t> &pixels) const override {
+    bool rasterize(size_t width, size_t height, lightmorph::Size, std::vector<uint8_t> &pixels) const override {
         if (width == 0 || height == 0) {
             return false;
         }
@@ -71,14 +71,14 @@ LumaDodgePillStyleSettings interpolateStyleSettings(
 } // namespace
 
 struct LumaDodgePillView::Filters {
-    std::shared_ptr<ipr::LuminanceColorMapFilter> luminanceColorMap =
-        std::make_shared<ipr::LuminanceColorMapFilter>();
-    std::shared_ptr<ipr::BlurFilter> blur = std::make_shared<ipr::BlurFilter>();
-    std::shared_ptr<ipr::ColorBrightnessFilter> brightness = std::make_shared<ipr::ColorBrightnessFilter>();
-    std::shared_ptr<ipr::ColorMatrixFilter> saturation = std::make_shared<ipr::ColorMatrixFilter>();
+    std::shared_ptr<lightmorph::LuminanceColorMapFilter> luminanceColorMap =
+        std::make_shared<lightmorph::LuminanceColorMapFilter>();
+    std::shared_ptr<lightmorph::BlurFilter> blur = std::make_shared<lightmorph::BlurFilter>();
+    std::shared_ptr<lightmorph::ColorBrightnessFilter> brightness = std::make_shared<lightmorph::ColorBrightnessFilter>();
+    std::shared_ptr<lightmorph::ColorMatrixFilter> saturation = std::make_shared<lightmorph::ColorMatrixFilter>();
 };
 
-std::shared_ptr<const ipr::ImageSource> LumaDodgePillView::lumaDodgePillMapImageSource() {
+std::shared_ptr<const lightmorph::ImageSource> LumaDodgePillView::lumaDodgePillMapImageSource() {
     static const auto source = std::make_shared<const LumaDodgePillMapImageSource>();
     return source;
 }
@@ -90,7 +90,7 @@ LumaDodgePillView::LumaDodgePillView(LumaDodgePillSettings settings)
 }
 
 LumaDodgePillView::LumaDodgePillView(
-    ipr::Rect frame, LumaDodgePillSettings settings, ipr::Size referenceBounds
+    lightmorph::Rect frame, LumaDodgePillSettings settings, lightmorph::Size referenceBounds
 )
     : settings_(std::move(settings)), referenceBounds_(referenceBounds),
       presentedStyle_(settings_.noneSettings), filters_(std::make_unique<Filters>()) {
@@ -112,11 +112,11 @@ void LumaDodgePillView::initializeBackdrop() {
     setShouldAdaptToMaterials(false);
     layer()->setName("LumaDodgePillView");
 
-    backdropLayer_ = std::make_shared<ipr::BackdropLayer>();
+    backdropLayer_ = std::make_shared<lightmorph::BackdropLayer>();
     backdropLayer_->setName("LumaDodgePillBackdropLayer");
     backdropLayer_->setScale(1.0);
     backdropLayer_->setClipToBounds(true);
-    backdropLayer_->setCornerCurve(ipr::CornerCurve::Continuous);
+    backdropLayer_->setCornerCurve(lightmorph::CornerCurve::Continuous);
     backdropLayer_->setLumaChangedHandler([this](double luma) { updateBackgroundLuminance(luma); });
 
     filters_->luminanceColorMap->setColorMap(lumaDodgePillMapImageSource());
@@ -216,7 +216,7 @@ void LumaDodgePillView::setSettings(const LumaDodgePillSettings &settings) {
     setNeedsLayout();
 }
 
-void LumaDodgePillView::setReferenceBounds(ipr::Size referenceBounds) {
+void LumaDodgePillView::setReferenceBounds(lightmorph::Size referenceBounds) {
     if (referenceBounds_ == referenceBounds) {
         return;
     }
@@ -268,7 +268,7 @@ void LumaDodgePillView::updateBackgroundLuminance(double luminance) {
 }
 
 // Interpolates the suggested pill size between minWidth and maxWidth for the given content width.
-ipr::Size LumaDodgePillView::suggestedSizeForContentWidth(double contentWidth) const {
+lightmorph::Size LumaDodgePillView::suggestedSizeForContentWidth(double contentWidth) const {
     const double longSide = std::max(referenceBounds_.width, referenceBounds_.height);
     const double shortSide = std::min(referenceBounds_.width, referenceBounds_.height);
     double width = settings_.minWidth;
@@ -280,7 +280,7 @@ ipr::Size LumaDodgePillView::suggestedSizeForContentWidth(double contentWidth) c
 }
 
 // Returns the suggested pill size fitting the available width.
-ipr::Size LumaDodgePillView::sizeThatFits(ipr::Size availableSize) const {
+lightmorph::Size LumaDodgePillView::sizeThatFits(lightmorph::Size availableSize) const {
     return suggestedSizeForContentWidth(availableSize.width);
 }
 
@@ -356,7 +356,7 @@ void LumaDodgePillView::applyPresentedStyle() {
     filters_->blur->setRadius(presentedStyle_.blur);
     filters_->brightness->setAmount(presentedStyle_.brightness);
     filters_->saturation->setColorMatrix(
-        ipr::ColorMatrix::saturation(static_cast<float>(presentedStyle_.saturation))
+        lightmorph::ColorMatrix::saturation(static_cast<float>(presentedStyle_.saturation))
     );
 
     const bool active = styleAnimation_.has_value() || style_ != LumaDodgePillStyle::None;
@@ -380,4 +380,4 @@ std::optional<double> LumaDodgePillView::currentDispatcherTimestamp() const {
     return std::nullopt;
 }
 
-} // namespace uiui
+} // namespace morphglass

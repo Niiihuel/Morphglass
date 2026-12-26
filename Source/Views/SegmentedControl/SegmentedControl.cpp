@@ -4,7 +4,7 @@
 //
 
 #include "Source/Views/Control/Internal/ArrowStep.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Views/SegmentedControl/Internal/ContentView.h"
 #include "Source/Views/SegmentedControl/Internal/SegmentView.h"
@@ -13,13 +13,13 @@
 #include "Source/Interactions/PointerInteraction/Internal/PointerContentEffect/PointerContentEffect.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerEffectPlatterView/PointerEffectPlatterView.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerGeometry.h"
-#include "UiUi/Interactions/PointerInteraction/PointerInteraction.h"
-#include "UiUi/Views/LiquidLens/LiquidLensView.h"
-#include "UiUi/Animation/SpringState.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerInteraction.h"
+#include "Morphglass/Views/LiquidLens/LiquidLensView.h"
+#include "Morphglass/Animation/SpringState.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Events/Event.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Events/Event.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -27,7 +27,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 void validateSegment(const Segment &segment) {
     if (!std::isfinite(segment.width) || segment.width < 0) {
@@ -67,7 +67,7 @@ constexpr double glassIndicatorInset = 4;
 struct SegmentedControl::Storage {
     std::vector<Segment> segments_;
     // Physical frames in control-local coordinates, indexed by logical segment.
-    std::vector<ipr::Rect> frames_;
+    std::vector<lightmorph::Rect> frames_;
     // Whether the background is the glass of a bar.
     bool overGlass_ = false;
     // Measured once, since a title takes two labels; until the segments change.
@@ -77,7 +77,7 @@ struct SegmentedControl::Storage {
         naturalWidths_.resize(segments_.size());
         auto &width = naturalWidths_[index];
         if (!width) {
-            width = uiui::naturalWidth(segments_[index], overGlass_);
+            width = morphglass::naturalWidth(segments_[index], overGlass_);
         }
         return *width;
     }
@@ -163,7 +163,7 @@ SegmentedControl::SegmentedControl() : storage_(std::make_unique<Storage>()) {
 
 namespace {
 constexpr double dividerWidth = 0;
-constexpr const char *segmentIdentifierPrefix = "uiui.segmentedControl.segment.";
+constexpr const char *segmentIdentifierPrefix = "morphglass.segmentedControl.segment.";
 
 std::optional<std::pair<size_t, bool>> parseSegmentIdentifier(const std::string &identifier) {
     const std::string prefix = segmentIdentifierPrefix;
@@ -200,7 +200,7 @@ std::shared_ptr<PointerRegion> SegmentedControl::pointerInteractionRegionForRequ
     if (!index || *index >= s.frames_.size() || !s.content_) {
         return nullptr;
     }
-    // UiUi's segment views never take touches (the control tracks them), so the control's and segment's
+    // Morphglass's segment views never take touches (the control tracks them), so the control's and segment's
     // enabled flags stand for it.
     const auto &views = s.content_->segmentViews();
     if (*index < views.size() && !views[*index]->segment().enabled) {
@@ -303,7 +303,7 @@ std::optional<PointerStyle> SegmentedControl::pointerInteractionStyleForRegion(
         }
         PreviewTarget target;
         target.container = container;
-        target.center = convertPoint(*this, rectCenter(frame), container).value_or(ipr::Point{});
+        target.center = convertPoint(*this, rectCenter(frame), container).value_or(lightmorph::Point{});
         TargetedPreview preview(segment, {}, target);
         const auto shapeRect = convertRect(*this, inset, container).value_or(inset);
         return PointerStyle::styleWithEffect(
@@ -576,7 +576,7 @@ std::optional<size_t> SegmentedControl::highlightedSegmentIndex() const {
     return s.highlightedSegment_;
 }
 
-std::vector<ipr::Rect> SegmentedControl::segmentFrames() const {
+std::vector<lightmorph::Rect> SegmentedControl::segmentFrames() const {
     auto frames = storage_->frames_;
     for (auto &frame : frames) {
         frame.origin.x += bounds().origin.x;
@@ -589,7 +589,7 @@ std::shared_ptr<LiquidLensView> SegmentedControl::liquidLensView() const {
     return storage_->lens_;
 }
 
-ipr::Size SegmentedControl::sizeThatFits(ipr::Size) const {
+lightmorph::Size SegmentedControl::sizeThatFits(lightmorph::Size) const {
     auto &s = *storage_;
     double widest = 0;
     for (size_t index = 0; index < s.segments_.size(); ++index) {
@@ -613,7 +613,7 @@ void SegmentedControl::layoutSubviews() {
     s.background_->setFrame(rect);
     s.background_->layer()->setCornerRadius(rect.size.height / 2);
     s.wrapper_->setFrame(rect);
-    const ipr::Rect local{0, 0, rect.size.width, rect.size.height};
+    const lightmorph::Rect local{0, 0, rect.size.width, rect.size.height};
     s.content_->setFrame(local);
     s.lens_->setFrame(local);
     const size_t count = s.segments_.size();
@@ -678,11 +678,13 @@ void SegmentedControl::updateAppearance() {
         s.lens_->setHidden(!s.indicatorVisible_);
     }
     if (s.indicatorVisible_) {
-        const ipr::Size size{std::max(0.0, s.width_.value()), std::max(0.0, s.height_.value())};
+        const lightmorph::Size size{std::max(0.0, s.width_.value()), std::max(0.0, s.height_.value())};
         // The selection view's bounds are the whole lens geometry: its lifted size is set alongside
         // the lens's own lift, so the lens is given one size.
         // The lens's -bounds is the size last set alongside its lift, while the size shown animates.
-        s.lens_->setModelSize(ipr::Size{std::max(0.0, s.width_.target()), std::max(0.0, s.height_.target())});
+        s.lens_->setModelSize(
+            lightmorph::Size{std::max(0.0, s.width_.target()), std::max(0.0, s.height_.target())}
+        );
         // An animation of the control's size does not carry the lens: the layout of each frame places it.
         View::performWithoutAnimation([&] {
             s.lens_->setLensGeometry({s.centerX_.value(), bounds().size.height / 2}, size, size);
@@ -691,7 +693,7 @@ void SegmentedControl::updateAppearance() {
     updatePointerPlatters();
 }
 
-std::optional<size_t> SegmentedControl::closestSegmentIndexAtPoint(ipr::Point point) const {
+std::optional<size_t> SegmentedControl::closestSegmentIndexAtPoint(lightmorph::Point point) const {
     const auto &s = *storage_;
     point.x -= bounds().origin.x;
     point.y -= bounds().origin.y;
@@ -717,7 +719,7 @@ std::optional<size_t> SegmentedControl::closestSegmentIndexAtPoint(ipr::Point po
     return closest;
 }
 
-bool SegmentedControl::pointMostlyInside(ipr::Point point) const {
+bool SegmentedControl::pointMostlyInside(lightmorph::Point point) const {
     const auto rect = bounds();
     return point.x >= rect.origin.x - mostlyInsideMargin && point.y >= rect.origin.y - mostlyInsideMargin &&
            point.x < rect.origin.x + rect.size.width + mostlyInsideMargin &&
@@ -805,7 +807,7 @@ void SegmentedControl::insertSelectionViewForSegment(size_t index) {
 }
 
 void SegmentedControl::setIndicatorSize(
-    ipr::Size size, const std::optional<LiquidLensSpring> &spring, bool smoothDraggedWidth
+    lightmorph::Size size, const std::optional<LiquidLensSpring> &spring, bool smoothDraggedWidth
 ) {
     auto &s = *storage_;
     if (spring && window()) {
@@ -868,12 +870,12 @@ void SegmentedControl::updateSelectionToSegment(
     // Resting indicator bounds are the segment inset by 2 pt on each edge, or 4 pt over glass; lifting
     // outsets them by 12 pt horizontally and 8 pt vertically.
     const double inset = 2 * s.indicatorInset();
-    const ipr::Size resting{
+    const lightmorph::Size resting{
         std::max(0.0, frame.size.width - inset), std::max(0.0, frame.size.height - inset)
     };
-    const ipr::Size lifted{resting.width + 24, resting.height + 16};
+    const lightmorph::Size lifted{resting.width + 24, resting.height + 16};
     std::weak_ptr<SegmentedControl> weak = std::static_pointer_cast<SegmentedControl>(shared_from_this());
-    const auto alongside = [weak](ipr::Size size, bool smoothDraggedWidth = false) {
+    const auto alongside = [weak](lightmorph::Size size, bool smoothDraggedWidth = false) {
         return [weak, size, smoothDraggedWidth](const std::optional<LiquidLensSpring> &spring) {
             if (const auto control = weak.lock()) {
                 control->setIndicatorSize(size, spring, smoothDraggedWidth);
@@ -938,11 +940,11 @@ void SegmentedControl::setSelectedSegmentIndex(std::optional<size_t> index, bool
         return;
     }
     if (index == s.selectedSegment_) {
-        // Reselection notifies only with the private always-emit flag, which UiUi does not have.
+        // Reselection notifies only with the private always-emit flag, which Morphglass does not have.
         return;
     }
     ensureSubviews();
-    // UiUi animations advance with the window's display updates, so a control outside a window, or
+    // Morphglass animations advance with the window's display updates, so a control outside a window, or
     // one asked to lay out without animation, changes at once.
     const bool animates = animate && !s.animationsDisabled_ && window();
     if (animates && !disableSlidingControl() && index && *index < s.content_->segmentViews().size()) {
@@ -1115,7 +1117,7 @@ void SegmentedControl::updatePointerPlatters() {
     }
 }
 
-void SegmentedControl::tapSegmentAtPoint(ipr::Point point, bool touchDown, double deliveryTime) {
+void SegmentedControl::tapSegmentAtPoint(lightmorph::Point point, bool touchDown, double deliveryTime) {
     auto &s = *storage_;
     const auto index = closestSegmentIndexAtPoint(point);
     if (!index) {
@@ -1175,7 +1177,7 @@ void SegmentedControl::tapSegmentAtPoint(ipr::Point point, bool touchDown, doubl
     }
 }
 
-void SegmentedControl::trackingBegan(ipr::Point point, double deliveryTime) {
+void SegmentedControl::trackingBegan(lightmorph::Point point, double deliveryTime) {
     layoutIfNeeded();
     auto &s = *storage_;
     // Momentary controls do not track.
@@ -1183,7 +1185,7 @@ void SegmentedControl::trackingBegan(ipr::Point point, double deliveryTime) {
     tapSegmentAtPoint(point, true, deliveryTime);
 }
 
-void SegmentedControl::trackingMoved(ipr::Point point, ipr::Point previousPoint) {
+void SegmentedControl::trackingMoved(lightmorph::Point point, lightmorph::Point previousPoint) {
     auto &s = *storage_;
     if (!s.tracking_) {
         return;
@@ -1198,7 +1200,7 @@ void SegmentedControl::trackingMoved(ipr::Point point, ipr::Point previousPoint)
     }
 }
 
-void SegmentedControl::trackingEnded(ipr::Point point) {
+void SegmentedControl::trackingEnded(lightmorph::Point point) {
     auto &s = *storage_;
     if (!s.tracking_) {
         return;
@@ -1309,7 +1311,7 @@ bool SegmentedControl::gestureRecognizerShouldBegin(const GestureRecognizer &ges
     if (!location || !pointInside(*location)) {
         return true;
     }
-    const auto translation = pan->translationInView(self).value_or(ipr::Point{});
+    const auto translation = pan->translationInView(self).value_or(lightmorph::Point{});
     return std::abs(translation.x) <= std::abs(translation.y);
 }
 
@@ -1413,4 +1415,4 @@ std::optional<FocusEffect> SegmentedControl::focusEffect() const {
     return detail::capsuleFocusEffect(*this, storage_->lens_);
 }
 
-} // namespace uiui
+} // namespace morphglass

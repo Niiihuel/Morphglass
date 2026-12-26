@@ -4,13 +4,13 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/AlertController/AlertController.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
-#include "UiUi/Views/TextField/TextField.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Views/TextField/TextField.h"
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 void sheet() {
     ComponentScene f;
@@ -98,7 +98,7 @@ void fields() {
     require(!f.root->presentedViewController() && submitted == 1, "Escape cancels");
 }
 
-const ipr::Layer *layerNamed(const ipr::Layer &layer, std::string_view name) {
+const lightmorph::Layer *layerNamed(const lightmorph::Layer &layer, std::string_view name) {
     for (const auto &sublayer : layer.sublayers()) {
         if (sublayer->name() == name) {
             return sublayer.get();

@@ -12,12 +12,12 @@
 #include "Source/Menus/ContextMenu/Internal/LiquidMorph/SourceMorph/SourceMorph.h"
 #include "Source/Menus/ContextMenu/Internal/ListView.h"
 #include "Source/Menus/ContextMenuInteraction/Internal/GravityWellEffect/GravityWellEffect.h"
-#include "UiUi/Animation/SpringState.h"
+#include "Morphglass/Animation/SpringState.h"
 #include <functional>
 #include <optional>
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 namespace detail {
 class PassthroughScrollInteraction;
 }
@@ -27,9 +27,9 @@ class FlexInteractionDelegate;
 class HoverGestureRecognizer;
 class TapGestureRecognizer;
 class VisualEffectView;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 class ActionScrubbingHandoffGestureRecognizer;
 class ContextMenuFlocker;
 class ContextMenuPanController;
@@ -56,7 +56,7 @@ struct ContextMenuSource : MorphSource {
     // The menu's attachment point in the window, for a compact menu attached at a location without a
     // preview. The menu then has no source group: groupRect and itemRect are the point, and no group
     // content is morphed or hidden.
-    std::optional<ipr::Point> attachmentPoint;
+    std::optional<lightmorph::Point> attachmentPoint;
     // True for rich long-press presentations (preview + menu, with dimming and platter transition).
     bool isRichPresentation = false;
     // A rich presentation on the collection background has a point target and an empty preview.
@@ -74,7 +74,7 @@ struct ContextMenuSource : MorphSource {
 };
 
 // The frame of a view in its window: as laid out, or as presented now, its flex included.
-std::optional<ipr::Rect> frameInWindow(const View &view, bool presented = false);
+std::optional<lightmorph::Rect> frameInWindow(const View &view, bool presented = false);
 
 // The source of a menu that a glass grows into through an item in it; empty outside a window.
 std::optional<ContextMenuSource>
@@ -162,7 +162,7 @@ class ContextMenuView final : public View {
     }
 
     // The menu's resting frame in the receiver.
-    ipr::Rect menuFrame() const {
+    lightmorph::Rect menuFrame() const {
         return menuFrame_;
     }
 
@@ -201,10 +201,10 @@ class ContextMenuView final : public View {
     // Returns to the parent menu of a pushed submenu.
     void popSubmenu();
 
-    std::shared_ptr<View> hitTest(ipr::Point point) override;
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override;
 
     // A status bar tap while the menu shows is taken and scrolls nothing.
-    bool scrollToTopFromTouchAtScreenLocation(ipr::Point location) override;
+    bool scrollToTopFromTouchAtScreenLocation(lightmorph::Point location) override;
 
     bool canBecomeFirstResponder() const override {
         return !dismissing_;
@@ -232,8 +232,8 @@ class ContextMenuView final : public View {
         // Submenu geometry springs: x, y, width and height, in resting window coordinates.
         std::array<SpringState, 4> frame;
         // The parent row's highlight rectangle the submenu expands from, and its resting frame.
-        ipr::Rect rowRect;
-        ipr::Rect restRect;
+        lightmorph::Rect rowRect;
+        lightmorph::Rect restRect;
         SpringState opacity;
         // The title's expansion from the parent's row, on its own spring.
         SpringState title;
@@ -243,16 +243,16 @@ class ContextMenuView final : public View {
     };
 
     struct ContextMenuItemLayout {
-        ipr::Rect bounds;
-        ipr::Point center;
-        ipr::Point anchorPoint{0.5, 0.5};
-        ipr::Transform3D transform;
+        lightmorph::Rect bounds;
+        lightmorph::Point center;
+        lightmorph::Point anchorPoint{0.5, 0.5};
+        lightmorph::Transform3D transform;
         double alpha = 1;
     };
 
     void buildHierarchy();
 
-    // presentedLayout.menu for the menu view: UiUi's menu view covers the container, so its layout
+    // presentedLayout.menu for the menu view: Morphglass's menu view covers the container, so its layout
     // keeps the container's bounds with the anchor at the menu's attachment point.
     ContextMenuItemLayout presentedMenuLayout() const;
 
@@ -290,7 +290,7 @@ class ContextMenuView final : public View {
     // Resolves the menu's glass for its shape.
     void resolveGlass();
 
-    static ipr::Rect displayedFrame(const Level &level);
+    static lightmorph::Rect displayedFrame(const Level &level);
 
     void updateSubmenuGlass(const Level &level);
 
@@ -302,9 +302,9 @@ class ContextMenuView final : public View {
     // The menu's width for the traits.
     double actionsViewWidth() const;
 
-    std::shared_ptr<MenuElement> elementAt(ipr::Point point) const;
+    std::shared_ptr<MenuElement> elementAt(lightmorph::Point point) const;
 
-    bool isInsideMenu(ipr::Point point) const;
+    bool isInsideMenu(lightmorph::Point point) const;
 
     void highlight(const std::shared_ptr<MenuElement> &element, bool fromTouch);
 
@@ -358,8 +358,8 @@ class ContextMenuView final : public View {
     SpringState previewScaleChannel_;
     SpringState previewShadowChannel_;
     SpringState previewRadiusChannel_;
-    ipr::Rect previewFrame_;
-    ipr::Point previewCenter_;
+    lightmorph::Rect previewFrame_;
+    lightmorph::Point previewCenter_;
     double previewScale_ = 1;
     double pendingDismissVelocity_ = 0;
     std::shared_ptr<View> menuView_;
@@ -367,7 +367,7 @@ class ContextMenuView final : public View {
     std::shared_ptr<ContinuousSelectionGestureRecognizer> selection_;
     std::shared_ptr<SelectionDelayGestureRecognizer> selectionDelay_;
     std::shared_ptr<HoverGestureRecognizer> hover_;
-    ipr::Rect menuFrame_;
+    lightmorph::Rect menuFrame_;
     // The menu's glass, resolved for its shape.
     glass::ResolvedGlass menuGlass_;
     Subscription glassTintSubscription_;
@@ -394,4 +394,4 @@ class ContextMenuView final : public View {
     std::function<void()> didDismiss_;
     std::function<void()> willDismiss_;
 };
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

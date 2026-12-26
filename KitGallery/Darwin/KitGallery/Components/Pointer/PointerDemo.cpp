@@ -5,26 +5,26 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/Pointer/PointerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
-#include "UiUi/Gestures/RotationGestureRecognizer/RotationGestureRecognizer.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Interactions/PointerInteraction/PointerInteraction.h"
-#include "UiUi/Interactions/TargetedPreview/TargetedPreview.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/ContextMenuConfiguration/ContextMenuConfiguration.h"
-#include "UiUi/Menus/ContextMenuInteraction/ContextMenuInteraction.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/NavigationBar/NavigationBar.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
-#include "UiUi/Views/Switch/Switch.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
+#include "Morphglass/Gestures/RotationGestureRecognizer/RotationGestureRecognizer.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerInteraction.h"
+#include "Morphglass/Interactions/TargetedPreview/TargetedPreview.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/ContextMenuConfiguration/ContextMenuConfiguration.h"
+#include "Morphglass/Menus/ContextMenuInteraction/ContextMenuInteraction.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/NavigationBar/NavigationBar.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/Switch/Switch.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -32,7 +32,7 @@
 #include <string>
 #include <vector>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 constexpr double margin = 20;
@@ -217,7 +217,7 @@ class GridDelegate final : public PointerInteractionDelegate {
         if (!origin) {
             return std::nullopt;
         }
-        const ipr::Rect shape{
+        const lightmorph::Rect shape{
             origin->x, origin->y, std::max(0.0, cell.size.width - 8), std::max(0.0, cell.size.height - 8)
         };
         return PointerStyle::styleWithEffect(
@@ -252,7 +252,7 @@ class MenuDelegate final : public ContextMenuInteractionDelegate {
     explicit MenuDelegate(std::weak_ptr<Label> readout) : readout_(std::move(readout)) {}
 
     std::shared_ptr<ContextMenuConfiguration>
-    configurationForMenuAtLocation(ContextMenuInteraction &, ipr::Point) override {
+    configurationForMenuAtLocation(ContextMenuInteraction &, lightmorph::Point) override {
         const auto readout = readout_;
         return ContextMenuConfiguration::create("pointer.menu", [readout](const auto &) {
             const auto report = [readout](std::string text) {
@@ -283,7 +283,7 @@ std::shared_ptr<View> roundedView(Color color, double radius) {
     auto view = std::make_shared<View>();
     view->setBackgroundColor(color);
     view->layer()->setCornerRadius(radius);
-    view->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    view->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     return view;
 }
 
@@ -427,8 +427,8 @@ class PointerDemoView final : public ScrollView {
         setBackgroundColor(Color::systemBackground());
         setAlwaysBounceVertical(true);
 
-        // Whether UiUi draws its pointer (a UiUi design) in place of the system cursor. Off by default;
-        // while off, the host turns mouse presses into touches.
+        // Whether Morphglass draws its pointer (a Morphglass design) in place of the system cursor. Off by
+        // default; while off, the host turns mouse presses into touches.
         pointerSwitch_ = std::make_shared<Switch>();
         pointerSwitch_->addAction(
             [weak = std::weak_ptr<PointerDemoView>(self)](std::shared_ptr<Control> control) {
@@ -529,7 +529,7 @@ class PointerDemoView final : public ScrollView {
         inner_ = std::make_shared<ScrollView>();
         inner_->setBackgroundColor(Color::secondarySystemBackground());
         inner_->layer()->setCornerRadius(16);
-        inner_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        inner_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         inner_->setClipsToBounds(true);
         inner_->setAlwaysBounceVertical(true);
         for (size_t index = 0; index < 16; ++index) {
@@ -651,7 +651,7 @@ class PointerDemoView final : public ScrollView {
         );
         addButton(hover);
 
-        // A close button enables its pointer interaction itself; UiUi draws it as a custom button.
+        // A close button enables its pointer interaction itself; Morphglass draws it as a custom button.
         auto close = std::make_shared<Button>(ButtonType::Close);
         close->setTitle("Close");
         close->setTitleColor(Color::secondaryLabel());
@@ -693,7 +693,7 @@ class PointerDemoView final : public ScrollView {
     }
 
     void applyTargetTransform() {
-        target_->setTransform(ipr::Transform3D::rotation(rotation_, 0, 0, 1).scaled(scale_, scale_));
+        target_->setTransform(lightmorph::Transform3D::rotation(rotation_, 0, 0, 1).scaled(scale_, scale_));
     }
 
     std::shared_ptr<WindowScene> windowScene() const {

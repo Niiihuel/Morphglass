@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Events/EventDispatcher.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Events/EventDispatcher.h"
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 
 namespace {
 // Minimum positive timer interval substituted when a non-positive interval is requested.
@@ -42,4 +42,4 @@ void Timer::invalidate() {
     block_ = nullptr;
 }
 
-} // namespace uiui
+} // namespace morphglass

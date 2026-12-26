@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Colors/Color.h"
+#include "Morphglass/Colors/Color.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 Color controlForegroundColor();
 
 // A dynamic color that resolves `color` with the traits and takes its white level, at most.6 outside the
@@ -23,4 +23,4 @@ Color selectedContentColor();
 
 // The disabled color derived from the default systemBlue tint across appearances.
 Color disabledColor();
-} // namespace uiui::detail
+} // namespace morphglass::detail

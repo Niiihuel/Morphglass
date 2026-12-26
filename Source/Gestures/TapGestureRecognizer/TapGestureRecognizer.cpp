@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "Source/Gestures/Internal/ContactGeometry.h"
 #include "Source/Gestures/Internal/TapRecognizerButtonMask.h"
 #include <stdexcept>
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 
-namespace uiui {
+namespace morphglass {
 TapGestureRecognizer::TapGestureRecognizer(unsigned tapsRequired) {
     setNumberOfTapsRequired(tapsRequired);
 }
@@ -28,7 +28,8 @@ void TapGestureRecognizer::setNumberOfTouchesRequired(unsigned count) {
     touchesRequired_ = count;
 }
 
-std::optional<ipr::Point> TapGestureRecognizer::locationInView(const std::shared_ptr<View> &target) const {
+std::optional<lightmorph::Point>
+TapGestureRecognizer::locationInView(const std::shared_ptr<View> &target) const {
     const auto owner = view();
     if (!owner) {
         return std::nullopt;
@@ -151,4 +152,4 @@ void TapGestureRecognizer::pointerEvent(const PointerEvent &event) {
         }
     }
 }
-} // namespace uiui
+} // namespace morphglass

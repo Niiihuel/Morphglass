@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/Toolbar/Toolbar.h"
+#include "Morphglass/Views/Toolbar/Toolbar.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Source/Views/NavigationBar/Internal/ItemButton.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 using detail::navigationBar::ItemButton;
 
 namespace {
@@ -47,11 +47,11 @@ Toolbar::Toolbar() {
 
 Toolbar::~Toolbar() = default;
 
-ipr::Size Toolbar::sizeThatFits(ipr::Size available) const {
+lightmorph::Size Toolbar::sizeThatFits(lightmorph::Size available) const {
     return {available.width, metricsFor(traitCollection()).glassHeight};
 }
 
-std::shared_ptr<View> Toolbar::hitTest(ipr::Point point) {
+std::shared_ptr<View> Toolbar::hitTest(lightmorph::Point point) {
     const auto hit = View::hitTest(point);
     return hit.get() == this ? nullptr : hit;
 }
@@ -324,4 +324,4 @@ bool Toolbar::presentMenu(
     view->present(true);
     return true;
 }
-} // namespace uiui
+} // namespace morphglass

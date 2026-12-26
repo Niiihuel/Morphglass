@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <utility>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 constexpr char16_t replacement = 0xFFFD;
 
@@ -270,4 +270,4 @@ TextRange TextEditor::wordAt(size_t offset) const {
     }
     return {start, end - start};
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

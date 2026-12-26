@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Internal/HoverEvent/HoverEvent.h"
-#include "UiUi/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Interactions/PointerInteraction/PointerInteraction.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Internal/HoverEvent/HoverEvent.h"
+#include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerInteraction.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -19,7 +19,7 @@
 #include "Tests/Support/GestureActions.h"
 #include "Tests/Support/TouchInput.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 void require(bool value, const std::string &message) {
@@ -53,7 +53,7 @@ struct Fixture {
         dispatcher = EventDispatcher::create(root);
     }
 
-    void hover(ipr::Point point, KeyModifierFlags modifiers = KeyModifierFlags::None) {
+    void hover(lightmorph::Point point, KeyModifierFlags modifiers = KeyModifierFlags::None) {
         time += 0.01;
         HoverFrame frame;
         frame.location = point;
@@ -62,7 +62,7 @@ struct Fixture {
         dispatcher->dispatchHover(frame);
     }
 
-    void exit(ipr::Point point) {
+    void exit(lightmorph::Point point) {
         time += 0.01;
         HoverFrame frame;
         frame.location = point;
@@ -71,7 +71,7 @@ struct Fixture {
         dispatcher->dispatchHover(frame);
     }
 
-    void press(PointerPhase phase, ipr::Point point) {
+    void press(PointerPhase phase, lightmorph::Point point) {
         time += 0.01;
         PointerEvent sample;
         sample.identifier = 7;
@@ -80,7 +80,7 @@ struct Fixture {
         sample.timestamp = time;
         sample.kind = PointerKind::IndirectPointer;
         sample.buttons = phase == PointerPhase::Ended ? 0 : static_cast<uint32_t>(EventButtonMask::Primary);
-        uiui::testing::sendTouch(dispatcher, sample);
+        morphglass::testing::sendTouch(dispatcher, sample);
     }
 };
 
@@ -277,7 +277,7 @@ void cachedPropertiesAndExitLocation() {
     Fixture f;
     auto hover = std::make_shared<HoverGestureRecognizer>();
     f.outer->addGestureRecognizer(hover);
-    std::optional<ipr::Point> endLocation;
+    std::optional<lightmorph::Point> endLocation;
     auto target = testing::addAction(hover, [&](auto sender) {
         if (sender->state() == GestureState::Ended) {
             endLocation = sender->locationInView(nullptr);

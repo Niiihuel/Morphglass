@@ -6,10 +6,10 @@
 // Touch transfer and touch continuation, the timing of their scheduled deliveries and the ownership of the
 // objects they retain.
 
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Gestures/GestureRecognizer.h"
-#include "UiUi/Gestures/Internal/GestureEnvironment.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/Internal/GestureEnvironment.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include <functional>
 #include <iostream>
 #include <stdexcept>
@@ -17,9 +17,9 @@
 
 namespace {
 
-using uiui::GestureState;
-using uiui::PointerPhase;
-using uiui::TouchPhase;
+using morphglass::GestureState;
+using morphglass::PointerPhase;
+using morphglass::TouchPhase;
 
 void require(bool value, const char *message) {
     if (!value) {
@@ -32,7 +32,7 @@ struct Call {
     std::vector<uint64_t> identifiers;
 };
 
-Call call(TouchPhase phase, const uiui::Touches &touches) {
+Call call(TouchPhase phase, const morphglass::Touches &touches) {
     Call result{phase, {}};
     for (const auto &touch : touches) {
         result.identifiers.push_back(touch->identifier());
@@ -44,29 +44,29 @@ bool same(const Call &value, TouchPhase phase, const std::vector<uint64_t> &iden
     return value.phase == phase && value.identifiers == identifiers;
 }
 
-class RecordingView : public uiui::View {
+class RecordingView : public morphglass::View {
     public:
     std::vector<Call> calls_;
     std::function<void(TouchPhase)> observer_;
 
-    void touchesBegan(const uiui::Touches &touches, const uiui::Event &) override {
+    void touchesBegan(const morphglass::Touches &touches, const morphglass::Event &) override {
         record(TouchPhase::Began, touches);
     }
 
-    void touchesMoved(const uiui::Touches &touches, const uiui::Event &) override {
+    void touchesMoved(const morphglass::Touches &touches, const morphglass::Event &) override {
         record(TouchPhase::Moved, touches);
     }
 
-    void touchesEnded(const uiui::Touches &touches, const uiui::Event &) override {
+    void touchesEnded(const morphglass::Touches &touches, const morphglass::Event &) override {
         record(TouchPhase::Ended, touches);
     }
 
-    void touchesCancelled(const uiui::Touches &touches, const uiui::Event &) override {
+    void touchesCancelled(const morphglass::Touches &touches, const morphglass::Event &) override {
         record(TouchPhase::Cancelled, touches);
     }
 
     private:
-    void record(TouchPhase phase, const uiui::Touches &touches) {
+    void record(TouchPhase phase, const morphglass::Touches &touches) {
         calls_.push_back(call(phase, touches));
         if (const auto observer = observer_) {
             observer(phase);
@@ -76,7 +76,7 @@ class RecordingView : public uiui::View {
 
 // Records every touches call and changes state only when told to. The phase each touch reports during
 // the call is recorded with it.
-class RecordingGestureRecognizer : public uiui::GestureRecognizer {
+class RecordingGestureRecognizer : public morphglass::GestureRecognizer {
     public:
     explicit RecordingGestureRecognizer(bool supportsContinuation = true)
         : supportsContinuation_(supportsContinuation) {
@@ -96,24 +96,24 @@ class RecordingGestureRecognizer : public uiui::GestureRecognizer {
     std::vector<TouchPhase> reportedPhases_;
 
     protected:
-    void touchesBegan(const uiui::Touches &touches, const uiui::Event &) override {
+    void touchesBegan(const morphglass::Touches &touches, const morphglass::Event &) override {
         record(TouchPhase::Began, touches);
     }
 
-    void touchesMoved(const uiui::Touches &touches, const uiui::Event &) override {
+    void touchesMoved(const morphglass::Touches &touches, const morphglass::Event &) override {
         record(TouchPhase::Moved, touches);
     }
 
-    void touchesEnded(const uiui::Touches &touches, const uiui::Event &) override {
+    void touchesEnded(const morphglass::Touches &touches, const morphglass::Event &) override {
         record(TouchPhase::Ended, touches);
     }
 
-    void touchesCancelled(const uiui::Touches &touches, const uiui::Event &) override {
+    void touchesCancelled(const morphglass::Touches &touches, const morphglass::Event &) override {
         record(TouchPhase::Cancelled, touches);
     }
 
     private:
-    void record(TouchPhase phase, const uiui::Touches &touches) {
+    void record(TouchPhase phase, const morphglass::Touches &touches) {
         calls_.push_back(call(phase, touches));
         for (const auto &touch : touches) {
             reportedPhases_.push_back(touch->phase());
@@ -123,8 +123,8 @@ class RecordingGestureRecognizer : public uiui::GestureRecognizer {
     bool supportsContinuation_;
 };
 
-uiui::TouchContact contact(uint64_t identifier, PointerPhase phase, ipr::Point location) {
-    uiui::TouchContact value;
+morphglass::TouchContact contact(uint64_t identifier, PointerPhase phase, lightmorph::Point location) {
+    morphglass::TouchContact value;
     value.identifier = identifier;
     value.phase = phase;
     value.location = location;
@@ -133,11 +133,11 @@ uiui::TouchContact contact(uint64_t identifier, PointerPhase phase, ipr::Point l
 
 // A root with a button-like view on its left half; the overlay a presentation adds covers the root.
 struct Fixture {
-    std::shared_ptr<uiui::View> root = std::make_shared<uiui::View>();
+    std::shared_ptr<morphglass::View> root = std::make_shared<morphglass::View>();
     std::shared_ptr<RecordingView> button = std::make_shared<RecordingView>();
     std::shared_ptr<RecordingView> other = std::make_shared<RecordingView>();
     std::shared_ptr<RecordingView> overlay = std::make_shared<RecordingView>();
-    std::shared_ptr<uiui::EventDispatcher> dispatcher;
+    std::shared_ptr<morphglass::EventDispatcher> dispatcher;
 
     Fixture() {
         root->setFrame({0, 0, 400, 400});
@@ -148,14 +148,14 @@ struct Fixture {
         overlay->setMultipleTouchEnabled(true);
         root->addSubview(button);
         root->addSubview(other);
-        dispatcher = uiui::EventDispatcher::create(root);
+        dispatcher = morphglass::EventDispatcher::create(root);
     }
 
-    void send(double timestamp, std::vector<uiui::TouchContact> contacts) {
+    void send(double timestamp, std::vector<morphglass::TouchContact> contacts) {
         dispatcher->dispatchTouches({timestamp, std::move(contacts)});
     }
 
-    std::shared_ptr<uiui::Touch> touch(uint64_t identifier) const {
+    std::shared_ptr<morphglass::Touch> touch(uint64_t identifier) const {
         for (const auto &candidate : dispatcher->touchesEvent()->allTouches()) {
             if (candidate->identifier() == identifier) {
                 return candidate;
@@ -251,10 +251,10 @@ void laterScheduleReplacesTheEarlier() {
     auto *environment = f.dispatcher->touchesEvent()->gestureEnvironment();
     std::vector<int> ran;
     environment->scheduleTouchContinuationDeliveryForGestureRecognizer(
-        recognizer, [&](uiui::GestureRecognizer &) { ran.push_back(1); }
+        recognizer, [&](morphglass::GestureRecognizer &) { ran.push_back(1); }
     );
     environment->scheduleTouchContinuationDeliveryForGestureRecognizer(
-        recognizer, [&](uiui::GestureRecognizer &) { ran.push_back(2); }
+        recognizer, [&](morphglass::GestureRecognizer &) { ran.push_back(2); }
     );
     f.send(1.1, {contact(3, PointerPhase::Moved, {60, 50})});
     require(ran == std::vector<int>{2}, "Both schedules for one recognizer ran");
@@ -297,9 +297,9 @@ void continuationIntoAnOverlay() {
     require(f.button->calls_.size() == 2, "The button did not track the touch");
 
     auto continued = std::make_shared<RecordingGestureRecognizer>();
-    auto tap = std::make_shared<uiui::TapGestureRecognizer>();
+    auto tap = std::make_shared<morphglass::TapGestureRecognizer>();
     bool tapped = false;
-    const auto tapTarget = uiui::testing::addAction(tap, [&](auto) { tapped = true; });
+    const auto tapTarget = morphglass::testing::addAction(tap, [&](auto) { tapped = true; });
     f.overlay->addGestureRecognizer(continued);
     f.overlay->addGestureRecognizer(tap);
     f.root->addSubview(f.overlay);
@@ -386,7 +386,7 @@ void everyHeldTouchContinues() {
 
 class FailingOnCancellationRecognizer : public RecordingGestureRecognizer {
     protected:
-    void touchesCancelled(const uiui::Touches &touches, const uiui::Event &event) override {
+    void touchesCancelled(const morphglass::Touches &touches, const morphglass::Event &event) override {
         RecordingGestureRecognizer::touchesCancelled(touches, event);
         change(GestureState::Failed);
     }

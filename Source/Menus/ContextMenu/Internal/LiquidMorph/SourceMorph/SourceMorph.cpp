@@ -9,12 +9,12 @@
 #include "Source/Menus/ContextMenu/Internal/LiquidMorph/MorphAnimationContainerView/MorphAnimationContainerView.h"
 #include "Source/Menus/ContextMenu/Internal/LiquidMorph/ReparentingView/ReparentingView.h"
 #include "Scene/PortalLayer.h"
-#include "UiUi/Views/View/MultiLayer.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/MultiLayer.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <array>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 namespace {
 // The nearest container of the view that nothing clips. The closing menu is drawn there, beside the view it
 // returns to, and it is larger than the card or scroll view that may hold that view.
@@ -77,13 +77,14 @@ class PortalView final : public View {
     public:
     PortalView() {
         setUserInteractionEnabled(false);
-        portal_ = std::make_shared<ipr::PortalLayer>();
+        portal_ = std::make_shared<lightmorph::PortalLayer>();
         layer()->addSublayer(portal_);
     }
 
     // Replays `source` (a view's whole composition: its outermost layer) with `origin` of its
     // coordinates at the receiver's origin.
-    void setSource(const std::shared_ptr<ipr::Layer> &source, ipr::Point origin, bool hidesSource) {
+    void
+    setSource(const std::shared_ptr<lightmorph::Layer> &source, lightmorph::Point origin, bool hidesSource) {
         portal_->setSourceLayer(source);
         portal_->setHidesSourceLayer(hidesSource);
         if (source) {
@@ -93,7 +94,7 @@ class PortalView final : public View {
     }
 
     private:
-    std::shared_ptr<ipr::PortalLayer> portal_;
+    std::shared_ptr<lightmorph::PortalLayer> portal_;
 };
 } // namespace
 
@@ -209,7 +210,7 @@ void SourceMorph::animateReturn(const std::function<void()> &animations) {
     );
 }
 
-void SourceMorph::setWindowSize(ipr::Size size) {
+void SourceMorph::setWindowSize(lightmorph::Size size) {
     morph_.setContainerSize(size);
     if (const auto &container = context_->sharedAnimationContainerView(); container->superview()) {
         container->setFrame(container->superview()->bounds());
@@ -270,4 +271,4 @@ void SourceMorph::restoreSourceGlass() {
 std::shared_ptr<glass::GlassGroupView> SourceMorph::glassView() const {
     return context_->sharedAnimationContainerView()->glassView();
 }
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

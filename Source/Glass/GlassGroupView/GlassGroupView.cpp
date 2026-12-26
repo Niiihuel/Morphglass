@@ -9,26 +9,26 @@
 #include "Scene/PortalLayer.h"
 #include "Scene/SDFElementLayer.h"
 #include "Scene/SDFLayer.h"
-#include "UiUi/Views/View/MultiLayer.h"
+#include "Morphglass/Views/View/MultiLayer.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
 #include <optional>
 
-namespace uiui::detail::glass {
+namespace morphglass::detail::glass {
 namespace {
 // Room for the outer refraction, bleed and shadow around the contour.
 constexpr double materialMargin = 48;
 
 // A contour field: an SDF layer whose element layers are the shapes, one element per shape.
 struct Contour {
-    std::shared_ptr<ipr::SDFLayer> field;
-    std::shared_ptr<ipr::Layer> container = std::make_shared<ipr::Layer>();
-    std::vector<std::shared_ptr<ipr::SDFElementLayer>> elements;
+    std::shared_ptr<lightmorph::SDFLayer> field;
+    std::shared_ptr<lightmorph::Layer> container = std::make_shared<lightmorph::Layer>();
+    std::vector<std::shared_ptr<lightmorph::SDFElementLayer>> elements;
 
     void update(
         const std::vector<GlassShape> &shapes,
-        ipr::Rect extent,
+        lightmorph::Rect extent,
         double smoothness,
         double gaussianRadius,
         double gradientOvalization
@@ -42,7 +42,7 @@ struct Contour {
             elements.pop_back();
         }
         while (elements.size() < shapes.size()) {
-            auto element = std::make_shared<ipr::SDFElementLayer>();
+            auto element = std::make_shared<lightmorph::SDFElementLayer>();
             // Treat tracked elements as filled for SDF hit testing.
             element->setHitTestsAsFill(true);
             container->addSublayer(element);
@@ -92,13 +92,13 @@ std::optional<GlassShape> trackedElementShape(const View &group, const std::shar
         return std::nullopt;
     }
     const auto self = std::const_pointer_cast<View>(group.shared_from_this());
-    const ipr::Point corners[] = {
+    const lightmorph::Point corners[] = {
         bounds.origin,
         {bounds.origin.x + bounds.size.width, bounds.origin.y},
         {bounds.origin.x + bounds.size.width, bounds.origin.y + bounds.size.height},
         {bounds.origin.x, bounds.origin.y + bounds.size.height},
     };
-    ipr::Point mapped[4];
+    lightmorph::Point mapped[4];
     // The element matches the drawn geometry of the view's outermost layer (its property matches),
     // so the corners map through the drawn transforms, Flex included.
     for (size_t index = 0; index < 4; ++index) {
@@ -130,7 +130,7 @@ std::optional<GlassShape> trackedElementShape(const View &group, const std::shar
     constexpr double turned = 1e-6;
     if (scale > 0 && std::max(std::abs(a), std::abs(d)) > turned * length &&
         std::max(std::abs(b), std::abs(c)) > turned * length) {
-        const ipr::Size size{bounds.size.width * scale, bounds.size.height * scale};
+        const lightmorph::Size size{bounds.size.width * scale, bounds.size.height * scale};
         shape.rect = {
             (minX + maxX - size.width) / 2, (minY + maxY - size.height) / 2, size.width, size.height
         };
@@ -141,7 +141,7 @@ std::optional<GlassShape> trackedElementShape(const View &group, const std::shar
     }
     if (layer->hasExplicitCornerRadii()) {
         const auto &radii = layer->cornerRadii();
-        shape.cornerRadii = ipr::CornerRadii{
+        shape.cornerRadii = lightmorph::CornerRadii{
             radii.topLeft * scale, radii.bottomLeft * scale, radii.bottomRight * scale, radii.topRight * scale
         };
     } else {
@@ -163,12 +163,12 @@ void unite(GlassShape &shape, const GlassShape &other) {
     if (shape.cornerRadii || other.cornerRadii) {
         const auto radiiOf = [](const GlassShape &of) {
             return of.cornerRadii.value_or(
-                ipr::CornerRadii{of.cornerRadius, of.cornerRadius, of.cornerRadius, of.cornerRadius}
+                lightmorph::CornerRadii{of.cornerRadius, of.cornerRadius, of.cornerRadius, of.cornerRadius}
             );
         };
         const auto first = radiiOf(shape);
         const auto second = radiiOf(other);
-        shape.cornerRadii = ipr::CornerRadii{
+        shape.cornerRadii = lightmorph::CornerRadii{
             std::max(first.topLeft, second.topLeft),
             std::max(first.bottomLeft, second.bottomLeft),
             std::max(first.bottomRight, second.bottomRight),
@@ -180,7 +180,7 @@ void unite(GlassShape &shape, const GlassShape &other) {
 }
 } // namespace
 
-ipr::Rect GlassShape::extent() const {
+lightmorph::Rect GlassShape::extent() const {
     const double width =
         std::abs(transform.m11) * rect.size.width + std::abs(transform.m21) * rect.size.height;
     const double height =
@@ -197,7 +197,7 @@ struct GlassGroupView::Storage {
     struct TrackedElement {
         std::weak_ptr<View> view;
         // Matches the view's geometry synchronously so every geometry change propagates to the group.
-        std::shared_ptr<ipr::Layer> tracker;
+        std::shared_ptr<lightmorph::Layer> tracker;
         // Moves the geometry match to the view's new outermost layer.
         std::shared_ptr<MultiLayerObserver> observer;
         std::optional<std::string> unionIdentifier;
@@ -205,31 +205,33 @@ struct GlassGroupView::Storage {
 
     class OutermostLayerObserver final : public MultiLayerObserver {
         public:
-        explicit OutermostLayerObserver(std::shared_ptr<ipr::Layer> tracker) : tracker_(std::move(tracker)) {}
+        explicit OutermostLayerObserver(std::shared_ptr<lightmorph::Layer> tracker)
+            : tracker_(std::move(tracker)) {}
 
         void outermostLayerDidChange(const std::shared_ptr<View> &view) override {
             matchGeometry(*tracker_, *view);
         }
 
-        static void matchGeometry(ipr::Layer &tracker, const View &view) {
+        static void matchGeometry(lightmorph::Layer &tracker, const View &view) {
             tracker.setPropertyMatch(
                 view.outermostLayer(),
-                ipr::LayerProperty::Bounds | ipr::LayerProperty::Position | ipr::LayerProperty::AnchorPoint |
-                    ipr::LayerProperty::Transform | ipr::LayerProperty::CompositesInParent
+                lightmorph::LayerProperty::Bounds | lightmorph::LayerProperty::Position |
+                    lightmorph::LayerProperty::AnchorPoint | lightmorph::LayerProperty::Transform |
+                    lightmorph::LayerProperty::CompositesInParent
             );
             tracker.setPropertyMatch(
-                view.layer(), ipr::LayerProperty::CornerRadii | ipr::LayerProperty::CornerCurve
+                view.layer(), lightmorph::LayerProperty::CornerRadii | lightmorph::LayerProperty::CornerCurve
             );
         }
 
         private:
-        std::shared_ptr<ipr::Layer> tracker_;
+        std::shared_ptr<lightmorph::Layer> tracker_;
     };
 
     std::vector<TrackedElement> trackedElements_;
     Contour contour_;
-    std::shared_ptr<ipr::SDFLayer> highlightContour_;
-    std::shared_ptr<ipr::PortalLayer> highlightPortal_;
+    std::shared_ptr<lightmorph::SDFLayer> highlightContour_;
+    std::shared_ptr<lightmorph::PortalLayer> highlightPortal_;
     std::unique_ptr<GlassLayers> layers_;
     double smoothness_ = 0;
     double gaussianRadius_ = 0;
@@ -241,7 +243,7 @@ GlassGroupView::GlassGroupView(const std::optional<std::string> &backdropGroupNa
     layer()->setName("GlassGroup");
     auto &s = *storage_;
     const auto makeField = [] {
-        auto field = std::make_shared<ipr::SDFLayer>();
+        auto field = std::make_shared<lightmorph::SDFLayer>();
         field->setCompositesInParent(false);
         return field;
     };
@@ -251,12 +253,12 @@ GlassGroupView::GlassGroupView(const std::optional<std::string> &backdropGroupNa
     s.contour_.field->addSublayer(s.contour_.container);
     // The highlight contour is the coverage of the ordinary highlight layer (GlassLayers): it composites
     // in that layer, whose vibrant matrix keeps it from being drawn itself.
-    s.highlightContour_ = std::make_shared<ipr::SDFLayer>();
-    s.highlightPortal_ = std::make_shared<ipr::PortalLayer>();
+    s.highlightContour_ = std::make_shared<lightmorph::SDFLayer>();
+    s.highlightPortal_ = std::make_shared<lightmorph::PortalLayer>();
     s.highlightPortal_->setSourceLayer(s.contour_.container);
     s.highlightContour_->addSublayer(s.highlightPortal_);
     s.layers_ = std::make_unique<GlassLayers>(s.contour_.field, s.highlightContour_);
-    static_cast<ipr::BackdropLayer &>(*s.layers_->backdropStage()).setGroupName(backdropGroupName);
+    static_cast<lightmorph::BackdropLayer &>(*s.layers_->backdropStage()).setGroupName(backdropGroupName);
     for (const auto &stage : s.layers_->stages()) {
         layer()->addSublayer(stage);
     }
@@ -291,10 +293,10 @@ void GlassGroupView::addTrackedElement(const std::shared_ptr<View> &view) {
             return;
         }
     }
-    auto tracker = std::make_shared<ipr::Layer>();
+    auto tracker = std::make_shared<lightmorph::Layer>();
     tracker->setName("GlassGroupTrackedElement");
     Storage::OutermostLayerObserver::matchGeometry(*tracker, *view);
-    tracker->addChangeObserver(this, [this](ipr::LayerChange) { updateTrackedElements(); });
+    tracker->addChangeObserver(this, [this](lightmorph::LayerChange) { updateTrackedElements(); });
     auto observer = std::make_shared<Storage::OutermostLayerObserver>(tracker);
     view->addMultiLayerObserver(observer);
     s.trackedElements_.push_back({view, tracker, observer, std::nullopt});
@@ -427,7 +429,7 @@ void GlassGroupView::updateGeometry() {
         maxY = std::max(maxY, rect.origin.y + rect.size.height);
     }
     // Stages extend beyond the contour so refraction, bleed and shadow have room.
-    const ipr::Rect extent{
+    const lightmorph::Rect extent{
         minX - materialMargin,
         minY - materialMargin,
         maxX - minX + 2 * materialMargin,
@@ -441,14 +443,14 @@ void GlassGroupView::updateGeometry() {
     }
     // The backdrop's bounds are the glass's and its margin is the glass filter's: its capture covers the
     // bounds outset by the margin.
-    const ipr::Rect glassBounds{minX, minY, maxX - minX, maxY - minY};
+    const lightmorph::Rect glassBounds{minX, minY, maxX - minX, maxY - minY};
     const auto &backdrop = s.layers_->backdropStage();
     backdrop->setBounds(glassBounds);
     backdrop->setPosition(
         {glassBounds.origin.x + glassBounds.size.width / 2,
          glassBounds.origin.y + glassBounds.size.height / 2}
     );
-    if (auto *backdropLayer = dynamic_cast<ipr::BackdropLayer *>(backdrop.get())) {
+    if (auto *backdropLayer = dynamic_cast<lightmorph::BackdropLayer *>(backdrop.get())) {
         backdropLayer->setMarginWidth(sdfBackdropMargin(s.layers_->resolvedGlass()));
     }
     s.contour_.update(
@@ -463,4 +465,4 @@ void GlassGroupView::updateGeometry() {
     s.highlightContour_->setGaussianRadius(s.gaussianRadius_);
     s.highlightPortal_->setFrame({0, 0, extent.size.width, extent.size.height});
 }
-} // namespace uiui::detail::glass
+} // namespace morphglass::detail::glass

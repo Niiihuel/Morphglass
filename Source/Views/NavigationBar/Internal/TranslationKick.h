@@ -5,19 +5,19 @@
 
 #pragma once
 
-#include "UiUi/Animation/SpringState.h"
+#include "Morphglass/Animation/SpringState.h"
 #include "Scene/Layer.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
-namespace uiui::detail::navigationBar {
+namespace morphglass::detail::navigationBar {
 // Translation kick effect for matched platter insertions: pushes the source and inserted platter by a
 // fraction of the offset between them (factor 6), then springs back to zero.
 class TranslationKick {
     public:
     // Appends an offset between matched shapes and restarts the kick animation.
-    void start(ipr::Point offset) {
+    void start(lightmorph::Point offset) {
         offsets_.push_back(offset);
         elapsed_ = 0;
         active_ = true;
@@ -28,11 +28,11 @@ class TranslationKick {
     }
 
     // Mean of accumulated offsets divided by the kick factor.
-    ipr::Point kickDistance() const {
+    lightmorph::Point kickDistance() const {
         if (offsets_.empty()) {
             return {};
         }
-        ipr::Point sum;
+        lightmorph::Point sum;
         for (const auto &offset : offsets_) {
             sum.x += offset.x;
             sum.y += offset.y;
@@ -53,7 +53,7 @@ class TranslationKick {
         const Spring offsetSpring(.25, 0);
         const Spring returnSpring(.5, .166);
         bool pending = elapsed_ < returnDelay;
-        const auto run = [&](double from, double to, const Spring &spring, ipr::Point target) {
+        const auto run = [&](double from, double to, const Spring &spring, lightmorph::Point target) {
             const double step = std::max(0.0, std::min(elapsed_, to) - std::max(previous, from));
             x_.setTarget(target.x);
             y_.setTarget(target.y);
@@ -74,7 +74,7 @@ class TranslationKick {
     }
 
     // The KickEffect's translation.
-    ipr::Point translation() const {
+    lightmorph::Point translation() const {
         return {x_.value(), y_.value()};
     }
 
@@ -87,10 +87,10 @@ class TranslationKick {
     static constexpr double returnDelay = .15;
     static constexpr double kickFactor = 6;
 
-    std::vector<ipr::Point> offsets_;
+    std::vector<lightmorph::Point> offsets_;
     SpringState x_;
     SpringState y_;
     double elapsed_ = 0;
     bool active_ = false;
 };
-} // namespace uiui::detail::navigationBar
+} // namespace morphglass::detail::navigationBar

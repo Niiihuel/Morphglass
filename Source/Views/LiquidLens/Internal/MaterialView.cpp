@@ -22,9 +22,9 @@
 #include <cmath>
 #include <cstdio>
 
-namespace uiui::detail::liquidLens {
-using namespace ipr;
-using ipr::Color;
+namespace morphglass::detail::liquidLens {
+using namespace lightmorph;
+using lightmorph::Color;
 
 struct MaterialView::Storage {
     std::shared_ptr<Layer> wrapper_ = std::make_shared<Layer>();
@@ -54,7 +54,7 @@ struct MaterialView::Storage {
     std::shared_ptr<GlassForegroundFilter> foregroundFilter_ = std::make_shared<GlassForegroundFilter>();
     std::vector<std::shared_ptr<SDFLayer>> lensFields_;
     std::optional<Size> restingSize_;
-    std::optional<uiui::Color> restingBackgroundColor_;
+    std::optional<morphglass::Color> restingBackgroundColor_;
     double restingOpacity_ = 1;
     std::optional<LiquidLensRestingShadow> restingShadow_;
 
@@ -388,7 +388,7 @@ void MaterialView::updateLocalPortalAttachment() {
     }
 }
 
-void MaterialView::setRestingBackgroundColor(std::optional<uiui::Color> color) {
+void MaterialView::setRestingBackgroundColor(std::optional<morphglass::Color> color) {
     storage_->restingBackgroundColor_ = std::move(color);
     storage_->appliedResting_.reset();
 }
@@ -573,4 +573,4 @@ void MaterialView::applyResting(double lift, bool small) {
         ++s.counts_.resting;
     }
 }
-} // namespace uiui::detail::liquidLens
+} // namespace morphglass::detail::liquidLens

@@ -5,10 +5,10 @@
 
 #pragma once
 
-#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
+#include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
 #include <functional>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // A spring animation behavior defined by its damping ratio and response duration.
 struct SpringAnimationBehavior {
     double dampingRatio = 1;
@@ -29,4 +29,4 @@ ViewAnimation animateUsingSpringWithDampingRatio(
     const std::function<void()> &animations,
     ViewAnimation::Completion completion = {}
 );
-} // namespace uiui::detail
+} // namespace morphglass::detail

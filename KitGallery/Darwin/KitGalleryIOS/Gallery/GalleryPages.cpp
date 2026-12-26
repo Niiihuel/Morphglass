@@ -60,42 +60,42 @@
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
-#include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/ActivityIndicatorView/ActivityIndicatorView.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/PageControl/PageControl.h"
-#include "UiUi/Views/ProgressView/ProgressView.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
-#include "UiUi/Views/Slider/Slider.h"
-#include "UiUi/Views/Stepper/Stepper.h"
-#include "UiUi/Views/Switch/Switch.h"
-#include "UiUi/Views/TextField/TextField.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/ActivityIndicatorView/ActivityIndicatorView.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/PageControl/PageControl.h"
+#include "Morphglass/Views/ProgressView/ProgressView.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/Slider/Slider.h"
+#include "Morphglass/Views/Stepper/Stepper.h"
+#include "Morphglass/Views/Switch/Switch.h"
+#include "Morphglass/Views/TextField/TextField.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include "KitGallery/Darwin/KitGallery/Components/Text/TextDemo.h"
-#include "UiUi/Views/TextView/TextView.h"
-#include "UiUi/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Views/TextView/TextView.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 using Component = GalleryComponent;
 
 // Places a view at a size inside a row: at its fitting size, centered, unless a size is given.
-class AlignedSample final : public uiui::View {
+class AlignedSample final : public morphglass::View {
     public:
     static std::shared_ptr<AlignedSample>
-    create(std::shared_ptr<uiui::View> content, std::optional<ipr::Size> size, bool centered) {
+    create(std::shared_ptr<morphglass::View> content, std::optional<lightmorph::Size> size, bool centered) {
         auto sample = std::make_shared<AlignedSample>();
         sample->content_ = std::move(content);
         sample->size_ = size;
@@ -104,13 +104,13 @@ class AlignedSample final : public uiui::View {
         return sample;
     }
 
-    ipr::Size sizeThatFits(ipr::Size size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
         return {size.width, contentSize(size.width).height};
     }
 
     protected:
     void layoutSubviews() override {
-        uiui::View::layoutSubviews();
+        morphglass::View::layoutSubviews();
         const auto bounds = this->bounds().size;
         const auto size = contentSize(bounds.width);
         const double x = centered_ ? (bounds.width - size.width) / 2 : 0;
@@ -120,21 +120,21 @@ class AlignedSample final : public uiui::View {
     }
 
     private:
-    ipr::Size contentSize(double width) const {
+    lightmorph::Size contentSize(double width) const {
         auto size = size_.value_or(content_->sizeThatFits({width, std::numeric_limits<double>::infinity()}));
         size.width = std::min(size.width, std::max(0.0, width));
         return size;
     }
 
-    std::shared_ptr<uiui::View> content_;
-    std::optional<ipr::Size> size_;
+    std::shared_ptr<morphglass::View> content_;
+    std::optional<lightmorph::Size> size_;
     bool centered_ = true;
 };
 
 // A text field as tall as its row, so a click anywhere in the row reaches it.
-class RowField final : public uiui::View {
+class RowField final : public morphglass::View {
     public:
-    static GalleryRow row(std::shared_ptr<uiui::TextField> field, double height = 44) {
+    static GalleryRow row(std::shared_ptr<morphglass::TextField> field, double height = 44) {
         auto view = std::make_shared<RowField>();
         view->setPreservesSuperviewLayoutMargins(true);
         view->field_ = std::move(field);
@@ -144,20 +144,20 @@ class RowField final : public uiui::View {
 
     protected:
     void layoutSubviews() override {
-        uiui::View::layoutSubviews();
+        morphglass::View::layoutSubviews();
         const auto size = bounds().size;
         const auto margins = layoutMargins();
         field_->setFrame({margins.left, 0, size.width - margins.left - margins.right, size.height});
     }
 
     private:
-    std::shared_ptr<uiui::TextField> field_;
+    std::shared_ptr<morphglass::TextField> field_;
 };
 
 // Views side by side at equal widths.
-class HorizontalSample final : public uiui::View {
+class HorizontalSample final : public morphglass::View {
     public:
-    static std::shared_ptr<HorizontalSample> create(std::vector<std::shared_ptr<uiui::View>> views) {
+    static std::shared_ptr<HorizontalSample> create(std::vector<std::shared_ptr<morphglass::View>> views) {
         auto sample = std::make_shared<HorizontalSample>();
         sample->views_ = std::move(views);
         for (const auto &view : sample->views_) {
@@ -168,7 +168,7 @@ class HorizontalSample final : public uiui::View {
 
     protected:
     void layoutSubviews() override {
-        uiui::View::layoutSubviews();
+        morphglass::View::layoutSubviews();
         const auto size = bounds().size;
         constexpr double spacing = 16;
         const double count = double(views_.size());
@@ -179,7 +179,7 @@ class HorizontalSample final : public uiui::View {
     }
 
     private:
-    std::vector<std::shared_ptr<uiui::View>> views_;
+    std::vector<std::shared_ptr<morphglass::View>> views_;
 };
 
 // A right-aligned readout label with a stable accessory slot width.
@@ -196,7 +196,7 @@ class ValueReadoutLabel final : public Label {
         return label;
     }
 
-    ipr::Size sizeThatFits(ipr::Size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size) const override {
         return {width_, 22};
     }
 
@@ -205,26 +205,26 @@ class ValueReadoutLabel final : public Label {
 };
 
 // A label with a line along its first baseline.
-class BaselineSample final : public uiui::View {
+class BaselineSample final : public morphglass::View {
     public:
     static std::shared_ptr<BaselineSample> create(std::shared_ptr<Label> label) {
         auto sample = std::make_shared<BaselineSample>();
         sample->label_ = std::move(label);
         sample->addSubview(sample->label_);
-        sample->line_ = std::make_shared<uiui::View>();
+        sample->line_ = std::make_shared<morphglass::View>();
         sample->line_->setBackgroundColor(Color::systemBlue().withAlphaComponent(0.45f));
         sample->line_->setUserInteractionEnabled(false);
         sample->addSubview(sample->line_);
         return sample;
     }
 
-    ipr::Size sizeThatFits(ipr::Size size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
         return label_->sizeThatFits(size);
     }
 
     protected:
     void layoutSubviews() override {
-        uiui::View::layoutSubviews();
+        morphglass::View::layoutSubviews();
         const auto size = bounds().size;
         label_->setFrame({0, 0, size.width, size.height});
         line_->setFrame({0, label_->firstBaselineOffsetFromTop(), size.width, 0.5});
@@ -232,13 +232,13 @@ class BaselineSample final : public uiui::View {
 
     private:
     std::shared_ptr<Label> label_;
-    std::shared_ptr<uiui::View> line_;
+    std::shared_ptr<morphglass::View> line_;
 };
 
 // A page whose view is supplied whole, such as a full-screen scene.
 class ViewPage final : public ViewController {
     public:
-    ViewPage(std::string title, std::function<std::shared_ptr<uiui::View>()> makeView)
+    ViewPage(std::string title, std::function<std::shared_ptr<morphglass::View>()> makeView)
         : makeView_(std::move(makeView)) {
         setTitle(std::move(title));
         navigationItem()->setLargeTitleDisplayMode(LargeTitleDisplayMode::Never);
@@ -250,7 +250,7 @@ class ViewPage final : public ViewController {
     }
 
     private:
-    std::function<std::shared_ptr<uiui::View>()> makeView_;
+    std::function<std::shared_ptr<morphglass::View>()> makeView_;
 };
 
 // The mouse and trackpad page: the shared pointer demo, with bar buttons in the page's own navigation bar,
@@ -279,7 +279,7 @@ class ScrollViewPage final : public ViewController, public ScrollViewDelegate {
         navigationItem()->setLargeTitleDisplayMode(LargeTitleDisplayMode::Never);
     }
 
-    void scrollViewDidScroll(uiui::ScrollView &scrollView) override {
+    void scrollViewDidScroll(morphglass::ScrollView &scrollView) override {
         if (&scrollView != pages_.get() || pages_->bounds().size.width <= 0) {
             return;
         }
@@ -290,12 +290,12 @@ class ScrollViewPage final : public ViewController, public ScrollViewDelegate {
 
     protected:
     void loadView() override {
-        scroll_ = std::make_shared<uiui::ScrollView>();
+        scroll_ = std::make_shared<morphglass::ScrollView>();
         scroll_->setBackgroundColor(Color::systemBackground());
         scroll_->setAlwaysBounceVertical(true);
         scroll_->setDirectionalLockEnabled(true);
 
-        pages_ = std::make_shared<uiui::ScrollView>();
+        pages_ = std::make_shared<morphglass::ScrollView>();
         pages_->setPagingEnabled(true);
         pages_->setDirectionalLockEnabled(true);
         pages_->setShowsHorizontalScrollIndicator(false);
@@ -311,11 +311,11 @@ class ScrollViewPage final : public ViewController, public ScrollViewDelegate {
         for (size_t index = 0; index < wallpapers.size(); ++index) {
             auto page = std::make_shared<GalleryWallpaperView>(wallpapers[index]);
             page->layer()->setCornerRadius(18);
-            page->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
-            auto badge = std::make_shared<uiui::View>();
+            page->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
+            auto badge = std::make_shared<morphglass::View>();
             badge->setBackgroundColor(Color::black().withAlphaComponent(0.36f));
             badge->layer()->setCornerRadius(16);
-            badge->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+            badge->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
             auto title = std::make_shared<Label>();
             title->setFont(Font::systemFont(16, FontWeight::Semibold));
             title->setTextColor(Color::white());
@@ -333,7 +333,7 @@ class ScrollViewPage final : public ViewController, public ScrollViewDelegate {
         pageControl_->setNumberOfPages(static_cast<int>(wallpapers.size()));
         pageControl_->setCurrentPage(0);
         pageControl_->setBackgroundStyle(PageControlBackgroundStyle::Prominent);
-        const std::weak_ptr<uiui::ScrollView> weakPages = pages_;
+        const std::weak_ptr<morphglass::ScrollView> weakPages = pages_;
         const std::weak_ptr<PageControl> weakControl = pageControl_;
         pageControl_->setAction([weakPages, weakControl](auto) {
             const auto pages = weakPages.lock();
@@ -349,7 +349,7 @@ class ScrollViewPage final : public ViewController, public ScrollViewDelegate {
         scroll_->addSubview(pageControl_);
 
         for (unsigned index = 0; index < 24; ++index) {
-            auto row = std::make_shared<uiui::View>();
+            auto row = std::make_shared<morphglass::View>();
             row->setBackgroundColor(Color::secondarySystemBackground());
             row->layer()->setCornerRadius(12);
             auto title = std::make_shared<Label>();
@@ -394,19 +394,19 @@ class ScrollViewPage final : public ViewController, public ScrollViewDelegate {
     private:
     struct Slide {
         std::shared_ptr<GalleryWallpaperView> page;
-        std::shared_ptr<uiui::View> badge;
+        std::shared_ptr<morphglass::View> badge;
         std::shared_ptr<Label> title;
     };
 
-    std::shared_ptr<uiui::ScrollView> scroll_;
-    std::shared_ptr<uiui::ScrollView> pages_;
+    std::shared_ptr<morphglass::ScrollView> scroll_;
+    std::shared_ptr<morphglass::ScrollView> pages_;
     std::shared_ptr<PageControl> pageControl_;
     std::vector<Slide> slides_;
-    std::vector<std::pair<std::shared_ptr<uiui::View>, std::shared_ptr<Label>>> rows_;
+    std::vector<std::pair<std::shared_ptr<morphglass::View>, std::shared_ptr<Label>>> rows_;
 };
 
-std::shared_ptr<uiui::View>
-aligned(std::shared_ptr<uiui::View> view, std::optional<ipr::Size> size = std::nullopt) {
+std::shared_ptr<morphglass::View>
+aligned(std::shared_ptr<morphglass::View> view, std::optional<lightmorph::Size> size = std::nullopt) {
     return AlignedSample::create(std::move(view), size, true);
 }
 
@@ -496,7 +496,7 @@ std::vector<GallerySection> segmentedControlSections() {
     sized->setApportionsSegmentWidthsByContent(true);
     auto momentary = makeSegmentedControl({{"Undo"}, {"Redo"}, {"Clear"}}, std::nullopt);
     momentary->setMomentary(true);
-    const auto row = [](std::shared_ptr<uiui::View> control) {
+    const auto row = [](std::shared_ptr<morphglass::View> control) {
         return GalleryRow::sample(std::move(control), 32);
     };
     return {
@@ -515,7 +515,7 @@ std::vector<GallerySection> segmentedControlSections() {
     };
 }
 
-class LiquidLensHeroCard final : public uiui::View {
+class LiquidLensHeroCard final : public morphglass::View {
     public:
     static std::shared_ptr<LiquidLensHeroCard> create() {
         auto card = std::make_shared<LiquidLensHeroCard>();
@@ -546,7 +546,7 @@ class LiquidLensHeroCard final : public uiui::View {
 
     protected:
     void layoutSubviews() override {
-        uiui::View::layoutSubviews();
+        morphglass::View::layoutSubviews();
         const auto size = bounds().size;
         wallpaper_->setFrame({0, 0, size.width, size.height});
         const double lensWidth = std::min(220.0, std::max(120.0, size.width - 48.0));
@@ -581,7 +581,7 @@ std::shared_ptr<Control> makeFlexControl(Color color, double cornerRadius) {
     control->layer()->setCornerRadius(cornerRadius);
     control->setClipsToBounds(true);
     control->addInteraction(std::make_shared<FlexInteraction>());
-    auto mark = std::make_shared<uiui::View>();
+    auto mark = std::make_shared<morphglass::View>();
     mark->setFrame({16, 16, 28, 6});
     mark->setBackgroundColor({1, 1, 1, 0.8});
     mark->layer()->setCornerRadius(3);
@@ -592,7 +592,7 @@ std::shared_ptr<Control> makeFlexControl(Color color, double cornerRadius) {
 
 // A static page holding the three Flex block sizes directly, without a scroll view, so dragging a
 // block in any direction deforms it without competing with scrolling.
-class ControlAndFlexView final : public uiui::View {
+class ControlAndFlexView final : public morphglass::View {
     public:
     static std::shared_ptr<ControlAndFlexView> create() {
         auto view = std::make_shared<ControlAndFlexView>();
@@ -620,14 +620,14 @@ class ControlAndFlexView final : public uiui::View {
 
     protected:
     void traitCollectionDidChange(const TraitCollection &previous) override {
-        uiui::View::traitCollectionDidChange(previous);
+        morphglass::View::traitCollectionDidChange(previous);
         if (previous.preferredContentSizeCategory != traitCollection().preferredContentSizeCategory) {
             setNeedsLayout();
         }
     }
 
     void layoutSubviews() override {
-        uiui::View::layoutSubviews();
+        morphglass::View::layoutSubviews();
         constexpr double horizontalMargin = 32;
         constexpr double maximumWidth = 440;
         constexpr std::array<double, 3> baseHeights = {70, 60, 170};
@@ -669,36 +669,37 @@ class ControlAndFlexView final : public uiui::View {
     std::shared_ptr<Label> caption_;
 };
 
-std::shared_ptr<uiui::View> makeWallpaperImageSample(ipr::ContentGravity gravity) {
+std::shared_ptr<morphglass::View> makeWallpaperImageSample(lightmorph::ContentGravity gravity) {
     auto image = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Mountains);
     image->setContentGravity(gravity);
     image->setBackgroundColor(Color::tertiarySystemFill());
     image->layer()->setCornerRadius(12);
-    image->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    image->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     image->setClipsToBounds(true);
     return image;
 }
 
-std::shared_ptr<uiui::View> makeSymbolSample(const char *symbolName, Color tint) {
+std::shared_ptr<morphglass::View> makeSymbolSample(const char *symbolName, Color tint) {
     auto image = std::make_shared<ImageView>(
         Image::systemNamed(symbolName, ImageSymbolConfiguration::withPointSize(38, ImageSymbolWeight::Medium))
     );
     image->setTintColor(tint);
-    image->setContentGravity(ipr::ContentGravity::ResizeAspect);
+    image->setContentGravity(lightmorph::ContentGravity::ResizeAspect);
     image->setBackgroundColor(Color::tertiarySystemFill());
     image->layer()->setCornerRadius(12);
-    image->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    image->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     return image;
 }
 
 std::vector<GallerySection> imageViewSections() {
     return {
-        {"Scale to Fill", {GalleryRow::sample(makeWallpaperImageSample(ipr::ContentGravity::Resize), 140)}},
+        {"Scale to Fill",
+         {GalleryRow::sample(makeWallpaperImageSample(lightmorph::ContentGravity::Resize), 140)}},
         {"Aspect Fit",
-         {GalleryRow::sample(makeWallpaperImageSample(ipr::ContentGravity::ResizeAspect), 140)},
+         {GalleryRow::sample(makeWallpaperImageSample(lightmorph::ContentGravity::ResizeAspect), 140)},
          "1:1 square artwork centered without cropping."},
         {"Aspect Fill",
-         {GalleryRow::sample(makeWallpaperImageSample(ipr::ContentGravity::ResizeAspectFill), 140)}},
+         {GalleryRow::sample(makeWallpaperImageSample(lightmorph::ContentGravity::ResizeAspectFill), 140)}},
         {"Symbols & Tinting",
          {GalleryRow::sample(
              HorizontalSample::create({
@@ -711,19 +712,19 @@ std::vector<GallerySection> imageViewSections() {
     };
 }
 
-std::shared_ptr<uiui::View> makeRoundedView(double radius) {
-    auto view = std::make_shared<uiui::View>();
+std::shared_ptr<morphglass::View> makeRoundedView(double radius) {
+    auto view = std::make_shared<morphglass::View>();
     view->setBackgroundColor(Color::systemBlue());
     view->layer()->setCornerRadius(radius);
     return view;
 }
 
-std::shared_ptr<uiui::View> makeClippingView(bool clips) {
-    auto view = std::make_shared<uiui::View>();
+std::shared_ptr<morphglass::View> makeClippingView(bool clips) {
+    auto view = std::make_shared<morphglass::View>();
     view->setBackgroundColor(Color::systemIndigo());
     view->layer()->setCornerRadius(16);
     view->setClipsToBounds(clips);
-    auto child = std::make_shared<uiui::View>();
+    auto child = std::make_shared<morphglass::View>();
     child->setFrame({60, 40, 80, 80});
     child->setBackgroundColor(Color::systemOrange().withAlphaComponent(0.85f));
     view->addSubview(child);
@@ -735,7 +736,7 @@ std::vector<GallerySection> viewSections() {
         {"Corner Radius",
          {GalleryRow::sample(
              HorizontalSample::create(
-                 std::vector<std::shared_ptr<uiui::View>>{
+                 std::vector<std::shared_ptr<morphglass::View>>{
                      makeRoundedView(0), makeRoundedView(14), makeRoundedView(28)
                  }
              ),
@@ -744,7 +745,9 @@ std::vector<GallerySection> viewSections() {
         {"Clipping",
          {GalleryRow::sample(
              HorizontalSample::create(
-                 std::vector<std::shared_ptr<uiui::View>>{makeClippingView(false), makeClippingView(true)}
+                 std::vector<std::shared_ptr<morphglass::View>>{
+                     makeClippingView(false), makeClippingView(true)
+                 }
              ),
              100
          )},
@@ -772,7 +775,7 @@ class GlassButtonsCard final : public View {
     public:
     void install() {
         wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
-        wallpaper_->setContentGravity(ipr::ContentGravity::ResizeAspectFill);
+        wallpaper_->setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
         wallpaper_->setClipsToBounds(true);
         addSubview(wallpaper_);
         using Style = ButtonConfiguration::Style;
@@ -896,8 +899,8 @@ std::vector<GallerySection> buttonSections() {
          "The button toggles its selection as its primary action."},
         {"Disabled", {GalleryRow::sample(disabled, 44)}},
         {"Menus",
-         {GalleryRow::sample(aligned(sort, ipr::Size{212, 44})),
-          GalleryRow::sample(aligned(more, ipr::Size{160, 44})),
+         {GalleryRow::sample(aligned(sort, lightmorph::Size{212, 44})),
+          GalleryRow::sample(aligned(more, lightmorph::Size{160, 44})),
           GalleryRow::sample(result)},
          "The pop-up button shows the current sort order. The pull-down button performs an action."},
     };
@@ -952,14 +955,14 @@ std::vector<GallerySection> textSections() {
     };
 }
 
-class SliderHeroCard final : public uiui::View {
+class SliderHeroCard final : public morphglass::View {
     public:
     static std::shared_ptr<SliderHeroCard> create() {
         auto card = std::make_shared<SliderHeroCard>();
         card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Waves);
         card->addSubview(card->wallpaper_);
 
-        card->scrim_ = std::make_shared<uiui::View>();
+        card->scrim_ = std::make_shared<morphglass::View>();
         card->scrim_->setBackgroundColor(Color::black().withAlphaComponent(0.18f));
         card->scrim_->setUserInteractionEnabled(false);
         card->addSubview(card->scrim_);
@@ -991,7 +994,7 @@ class SliderHeroCard final : public uiui::View {
         card->slider_->setMaximumValueImage(Image::systemNamed("sun.max.fill"));
         const std::weak_ptr<Slider> weakSlider = card->slider_;
         const std::weak_ptr<Label> weakReadout = card->readout_;
-        const std::weak_ptr<uiui::View> weakScrim = card->scrim_;
+        const std::weak_ptr<morphglass::View> weakScrim = card->scrim_;
         card->slider_->setAction([weakSlider, weakReadout, weakScrim](auto) {
             const auto slider = weakSlider.lock();
             if (!slider) {
@@ -1011,7 +1014,7 @@ class SliderHeroCard final : public uiui::View {
 
     protected:
     void layoutSubviews() override {
-        uiui::View::layoutSubviews();
+        morphglass::View::layoutSubviews();
         const auto size = bounds().size;
         wallpaper_->setFrame({0, 0, size.width, size.height});
         scrim_->setFrame({0, 0, size.width, size.height});
@@ -1025,7 +1028,7 @@ class SliderHeroCard final : public uiui::View {
 
     private:
     std::shared_ptr<GalleryWallpaperView> wallpaper_;
-    std::shared_ptr<uiui::View> scrim_;
+    std::shared_ptr<morphglass::View> scrim_;
     std::shared_ptr<VisualEffectView> platter_;
     std::shared_ptr<Label> header_;
     std::shared_ptr<Label> readout_;
@@ -1108,7 +1111,7 @@ class VisualEffectPage final : public ViewController {
     std::shared_ptr<VisualEffectShowcaseView> showcase_;
 };
 
-class ProgressHeroCard final : public uiui::View {
+class ProgressHeroCard final : public morphglass::View {
     public:
     static std::shared_ptr<ProgressHeroCard> create() {
         auto card = std::make_shared<ProgressHeroCard>();
@@ -1150,7 +1153,7 @@ class ProgressHeroCard final : public uiui::View {
 
     protected:
     void layoutSubviews() override {
-        uiui::View::layoutSubviews();
+        morphglass::View::layoutSubviews();
         const auto size = bounds().size;
         wallpaper_->setFrame({0, 0, size.width, size.height});
         const double width = std::max(100.0, size.width - 40.0);
@@ -1221,7 +1224,7 @@ std::vector<GallerySection> progressViewSections() {
     };
 }
 
-class ActivityHeroCard final : public uiui::View {
+class ActivityHeroCard final : public morphglass::View {
     public:
     static std::shared_ptr<ActivityHeroCard> create() {
         auto card = std::make_shared<ActivityHeroCard>();
@@ -1253,7 +1256,7 @@ class ActivityHeroCard final : public uiui::View {
 
     protected:
     void layoutSubviews() override {
-        uiui::View::layoutSubviews();
+        morphglass::View::layoutSubviews();
         const auto size = bounds().size;
         wallpaper_->setFrame({0, 0, size.width, size.height});
         const double cardWidth = std::min(220.0, std::max(140.0, size.width - 48.0));
@@ -1328,12 +1331,12 @@ std::vector<GallerySection> textFieldSections() {
     auto text = ValueReadoutLabel::create("None", 200);
     auto event = ValueReadoutLabel::create("None", 200);
     const auto makeField = [&](std::string placeholder, std::string initialText = {}) {
-        auto field = std::make_shared<uiui::TextField>();
+        auto field = std::make_shared<morphglass::TextField>();
         field->setPlaceholder(std::move(placeholder));
         field->setText(initialText);
         const auto report = [&](ControlEvent events, std::string name) {
             field->addAction(
-                [weakField = std::weak_ptr<uiui::TextField>(field), text, event, name](const auto &) {
+                [weakField = std::weak_ptr<morphglass::TextField>(field), text, event, name](const auto &) {
                     if (const auto field = weakField.lock()) {
                         const auto value = field->text();
                         text->setText(
@@ -1470,11 +1473,11 @@ std::vector<GallerySection> stepperSections() {
     };
 }
 
-class PageControlCarouselCard final : public uiui::View, public ScrollViewDelegate {
+class PageControlCarouselCard final : public morphglass::View, public ScrollViewDelegate {
     public:
     static std::shared_ptr<PageControlCarouselCard> create() {
         auto card = std::make_shared<PageControlCarouselCard>();
-        card->scroll_ = std::make_shared<uiui::ScrollView>();
+        card->scroll_ = std::make_shared<morphglass::ScrollView>();
         card->scroll_->setPagingEnabled(true);
         card->scroll_->setShowsHorizontalScrollIndicator(false);
         card->scroll_->setDelegate(std::dynamic_pointer_cast<ScrollViewDelegate>(card));
@@ -1488,10 +1491,10 @@ class PageControlCarouselCard final : public uiui::View, public ScrollViewDelega
         };
         for (const auto wallpaper : wallpapers) {
             auto slide = std::make_shared<GalleryWallpaperView>(wallpaper);
-            auto badge = std::make_shared<uiui::View>();
+            auto badge = std::make_shared<morphglass::View>();
             badge->setBackgroundColor(Color::black().withAlphaComponent(0.38f));
             badge->layer()->setCornerRadius(15);
-            badge->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+            badge->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
             auto title = std::make_shared<Label>();
             title->setFont(Font::systemFont(15, FontWeight::Semibold));
             title->setTextColor(Color::white());
@@ -1506,7 +1509,7 @@ class PageControlCarouselCard final : public uiui::View, public ScrollViewDelega
         card->pageControl_->setNumberOfPages(static_cast<int>(wallpapers.size()));
         card->pageControl_->setCurrentPage(0);
         card->pageControl_->setBackgroundStyle(PageControlBackgroundStyle::Prominent);
-        const std::weak_ptr<uiui::ScrollView> weakScroll = card->scroll_;
+        const std::weak_ptr<morphglass::ScrollView> weakScroll = card->scroll_;
         const std::weak_ptr<PageControl> weakControl = card->pageControl_;
         card->pageControl_->setAction([weakScroll, weakControl](auto) {
             const auto scroll = weakScroll.lock();
@@ -1523,7 +1526,7 @@ class PageControlCarouselCard final : public uiui::View, public ScrollViewDelega
         return card;
     }
 
-    void scrollViewDidScroll(uiui::ScrollView &scrollView) override {
+    void scrollViewDidScroll(morphglass::ScrollView &scrollView) override {
         if (scrollView.bounds().size.width <= 0) {
             return;
         }
@@ -1534,7 +1537,7 @@ class PageControlCarouselCard final : public uiui::View, public ScrollViewDelega
 
     protected:
     void layoutSubviews() override {
-        uiui::View::layoutSubviews();
+        morphglass::View::layoutSubviews();
         const auto size = bounds().size;
         scroll_->setFrame({0, 0, size.width, size.height});
         for (size_t index = 0; index < slides_.size(); ++index) {
@@ -1556,11 +1559,11 @@ class PageControlCarouselCard final : public uiui::View, public ScrollViewDelega
     private:
     struct Slide {
         std::shared_ptr<GalleryWallpaperView> view;
-        std::shared_ptr<uiui::View> badge;
+        std::shared_ptr<morphglass::View> badge;
         std::shared_ptr<Label> title;
     };
 
-    std::shared_ptr<uiui::ScrollView> scroll_;
+    std::shared_ptr<morphglass::ScrollView> scroll_;
     std::shared_ptr<PageControl> pageControl_;
     std::vector<Slide> slides_;
 };
@@ -1624,10 +1627,11 @@ std::shared_ptr<ViewController> alertPage(std::string title) {
     return page;
 }
 
-class RoutePickerHeroCard final : public uiui::View {
+class RoutePickerHeroCard final : public morphglass::View {
     public:
-    static std::shared_ptr<RoutePickerHeroCard>
-    create(const std::string &song, std::function<void(const std::shared_ptr<uiui::View> &source)> present) {
+    static std::shared_ptr<RoutePickerHeroCard> create(
+        const std::string &song, std::function<void(const std::shared_ptr<morphglass::View> &source)> present
+    ) {
         auto card = std::make_shared<RoutePickerHeroCard>();
         card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Waves);
         card->addSubview(card->wallpaper_);
@@ -1662,7 +1666,7 @@ class RoutePickerHeroCard final : public uiui::View {
 
     protected:
     void layoutSubviews() override {
-        uiui::View::layoutSubviews();
+        morphglass::View::layoutSubviews();
         const auto size = bounds().size;
         wallpaper_->setFrame({0, 0, size.width, size.height});
         constexpr double inset = 20;

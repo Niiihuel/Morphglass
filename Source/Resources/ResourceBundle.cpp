@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Resources/ResourceBundle.h"
+#include "Morphglass/Resources/ResourceBundle.h"
 #include "Source/Resources/Internal/BuiltInResources.h"
 #include "Source/Resources/Internal/ResourceBundleAccess.h"
 #include "Source/Resources/Internal/ResourceLocation.h"
@@ -14,9 +14,9 @@
 #include <string>
 #include <unordered_map>
 
-namespace uiui {
+namespace morphglass {
 namespace {
-constexpr const char *systemResourcesName = "UiUi.resources";
+constexpr const char *systemResourcesName = "Morphglass.resources";
 constexpr std::streamoff maximumArchiveSize = 256 * 1024 * 1024;
 
 struct SystemResources {
@@ -55,14 +55,14 @@ std::optional<std::span<const uint8_t>> lookupEmbeddedResource(std::string_view 
     return std::nullopt;
 }
 
-// An explicit path or UIUI_RESOURCES_PATH is authoritative; otherwise the application's
+// An explicit path or MORPHGLASS_RESOURCES_PATH is authoritative; otherwise the application's
 // resource directory, then the executable's directory.
 std::shared_ptr<const ResourceBundle>
 locateSystemResources(const std::optional<std::filesystem::path> &path) {
     if (path) {
         return ResourceBundle::fromFile(*path);
     }
-    if (const char *environment = std::getenv("UIUI_RESOURCES_PATH"); environment && *environment) {
+    if (const char *environment = std::getenv("MORPHGLASS_RESOURCES_PATH"); environment && *environment) {
         return ResourceBundle::fromFile(environment);
     }
     return ResourceBundle::fromResourceNamed(systemResourcesName);
@@ -157,4 +157,4 @@ std::shared_ptr<const ResourceBundle> ResourceBundle::fromData(std::vector<uint8
     auto archive = detail::ResourceArchive::fromData(std::move(data));
     return archive ? std::shared_ptr<const ResourceBundle>(new ResourceBundle(std::move(archive))) : nullptr;
 }
-} // namespace uiui
+} // namespace morphglass

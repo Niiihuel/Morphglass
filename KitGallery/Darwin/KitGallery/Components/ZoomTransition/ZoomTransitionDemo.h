@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Controllers/ViewController.h"
 
 // Pictures that grow from their thumbnails, in the navigation and over the whole screen.
-std::shared_ptr<uiui::ViewController> makeZoomTransitionDemoController();
+std::shared_ptr<morphglass::ViewController> makeZoomTransitionDemoController();

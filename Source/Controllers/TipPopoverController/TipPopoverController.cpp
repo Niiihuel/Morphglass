@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Controllers/TipPopoverController/TipPopoverController.h"
-#include "UiUi/Views/TipView/TipView.h"
+#include "Morphglass/Controllers/TipPopoverController/TipPopoverController.h"
+#include "Morphglass/Views/TipView/TipView.h"
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double width = 320;
 // On a phone it takes the screen's width, up to the largest in Apple's pictures.
@@ -59,4 +59,4 @@ void TipPopoverController::leaveIfNeeded() {
         dismiss(true);
     }
 }
-} // namespace uiui
+} // namespace morphglass

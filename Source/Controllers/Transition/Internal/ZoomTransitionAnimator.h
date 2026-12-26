@@ -5,15 +5,15 @@
 
 #pragma once
 
-#include "UiUi/Animation/Spring.h"
-#include "UiUi/Controllers/Transition/AnimatedTransitioning.h"
-#include "UiUi/Controllers/Transition/PercentDrivenInteractiveTransition.h"
-#include "UiUi/Controllers/Transition/ZoomTransition.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Animation/Spring.h"
+#include "Morphglass/Controllers/Transition/AnimatedTransitioning.h"
+#include "Morphglass/Controllers/Transition/PercentDrivenInteractiveTransition.h"
+#include "Morphglass/Controllers/Transition/ZoomTransition.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include <memory>
 #include <optional>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 class PointerEffectPlatterView;
 
 // The page travels in a card between the frame of its source and its own. The source is seen on the card
@@ -28,15 +28,15 @@ class ZoomTransitionAnimator final : public AnimatedTransitioning {
     void animateTransition(const std::shared_ptr<TransitionContext> &context) override;
 
     // The card goes with a finger.
-    void drag(ipr::Point translation);
+    void drag(lightmorph::Point translation);
 
     // It goes on from there. Returns the speed that takes the spring's time from the progress of the context.
-    double release(bool finishes, double progress, ipr::Point velocity);
+    double release(bool finishes, double progress, lightmorph::Point velocity);
 
     private:
     // Where the card is, from the source at 0 to the whole page at 1.
     struct Placement {
-        ipr::Rect rect;
+        lightmorph::Rect rect;
         double radius = 0;
         double openness = 0;
         // How much of the page shows in place of the source.
@@ -66,7 +66,7 @@ class ZoomTransitionAnimator final : public AnimatedTransitioning {
     std::shared_ptr<View> dimming_;
     std::shared_ptr<View> card_;
     std::shared_ptr<PointerEffectPlatterView> thumbnail_;
-    ipr::Rect sourceRect_;
+    lightmorph::Rect sourceRect_;
     double sourceRadius_ = 0;
     // What plays: between two places, while the progress of the context goes between two values.
     Placement from_;
@@ -112,7 +112,7 @@ class ZoomInteraction final : public PercentDrivenInteractiveTransition,
     void handlePan(PanGestureRecognizer &pan);
 
     // How far a drag takes the controller away, in its view.
-    double distance(ipr::Point translation) const;
+    double distance(lightmorph::Point translation) const;
 
     std::weak_ptr<ViewController> controller_;
     std::shared_ptr<PanGestureRecognizer> pan_;
@@ -120,4 +120,4 @@ class ZoomInteraction final : public PercentDrivenInteractiveTransition,
     std::weak_ptr<TransitionContext> context_;
     bool starting_ = false;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

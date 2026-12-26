@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Colors/Color.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Views/Control/ControlState.h"
+#include "Morphglass/Colors/Color.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Views/Control/ControlState.h"
 #include <cmath>
 #include <cstdint>
 #include <map>
@@ -15,7 +15,7 @@
 #include <optional>
 #include <utility>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 // Shared backing model between Slider and its visual element, enforcing range ordering
 // and value clamping.
@@ -204,4 +204,4 @@ class SliderDataModel {
     bool enabled_ = true;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

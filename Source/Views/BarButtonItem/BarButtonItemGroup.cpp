@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/BarButtonItem/BarButtonItemGroup.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/DeferredMenuElement/DeferredMenuElement.h"
-#include "UiUi/Menus/Menu/Menu.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItemGroup.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/DeferredMenuElement/DeferredMenuElement.h"
+#include "Morphglass/Menus/Menu/Menu.h"
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 std::vector<std::shared_ptr<MenuElement>>
 menuElements(const std::vector<std::shared_ptr<BarButtonItem>> &items) {
@@ -62,4 +62,4 @@ BarButtonItemGroup::BarButtonItemGroup(
         );
     }
 }
-} // namespace uiui
+} // namespace morphglass

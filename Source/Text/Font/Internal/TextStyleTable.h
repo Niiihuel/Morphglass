@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Text/Font/Font.h"
+#include "Morphglass/Text/Font/Font.h"
 
-namespace uiui::detail::font {
+namespace morphglass::detail::font {
 struct TextStyleFont {
     double pointSize;
     // The distance between baselines (lineHeight + leading).
@@ -18,4 +18,4 @@ struct TextStyleFont {
 // The font of a text style at a content size category; Unspecified is Large. The weight is the
 // regular legibility weight's.
 TextStyleFont textStyleFont(FontTextStyle style, ContentSizeCategory category);
-} // namespace uiui::detail::font
+} // namespace morphglass::detail::font

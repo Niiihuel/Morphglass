@@ -1,24 +1,24 @@
 # Created by ktiays on 2026/11/18.
 # Copyright (c) 2026 ktiays. All rights reserved.
 
-# The Android host and KitGallery native library: UiUi over IPR's Vulkan backend, compiled with the
+# The Android host and KitGallery native library: Morphglass over Lightmorph's Vulkan backend, compiled with the
 # Android NDK (KitGallery/Android/README.md).
-if(NOT TARGET IPRVulkan)
-    message(FATAL_ERROR "The Android build requires IPR's Vulkan backend")
+if(NOT TARGET LightmorphVulkan)
+    message(FATAL_ERROR "The Android build requires Lightmorph's Vulkan backend")
 endif()
 
-add_library(UiUiAndroid STATIC
-    Platform/Android/UiUiAndroidHost.cpp
+add_library(MorphglassAndroid STATIC
+    Platform/Android/MorphglassAndroidHost.cpp
 )
-add_library(UiUi::Android ALIAS UiUiAndroid)
-target_include_directories(UiUiAndroid
+add_library(Morphglass::Android ALIAS MorphglassAndroid)
+target_include_directories(MorphglassAndroid
     PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Android/include"
     PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}"
 )
-target_link_libraries(UiUiAndroid PUBLIC UiUi::UiUi IPRVulkan IPRAndroid android log jnigraphics)
-set_target_properties(UiUiAndroid PROPERTIES
+target_link_libraries(MorphglassAndroid PUBLIC Morphglass::Morphglass LightmorphVulkan LightmorphAndroid android log jnigraphics)
+set_target_properties(MorphglassAndroid PROPERTIES
     CXX_EXTENSIONS OFF
     POSITION_INDEPENDENT_CODE ON
 )
@@ -28,10 +28,10 @@ include(cmake/Gallery.cmake)
 add_library(KitGalleryAndroid SHARED
     KitGallery/Android/jni/KitGalleryAndroid.cpp
     KitGallery/Android/Drawing/GalleryCanvas.cpp
-    ${UIUI_GALLERY_SOURCES}
+    ${MORPHGLASS_GALLERY_SOURCES}
 )
 target_include_directories(KitGalleryAndroid PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(KitGalleryAndroid PRIVATE UiUi::Android)
+target_link_libraries(KitGalleryAndroid PRIVATE Morphglass::Android)
 set_target_properties(KitGalleryAndroid PROPERTIES
     CXX_EXTENSIONS OFF
     POSITION_INDEPENDENT_CODE ON

@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/LiquidLens/LiquidLensView.h"
+#include "Morphglass/Views/LiquidLens/LiquidLensView.h"
 #include "Source/Views/LiquidLens/Internal/MaterialUtilities.h"
 #include "Source/Views/LiquidLens/Internal/MaterialView.h"
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Events/EventDispatcher.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Events/EventDispatcher.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Scene/PortalLayer.h"
 #include "Scene/ShapeLayer.h"
@@ -20,13 +20,13 @@
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 class FlexDelegate final : public FlexInteractionDelegate {
     public:
     std::function<void()> update_;
 
-    bool shouldBeginAtPoint(const FlexInteraction &, ipr::Point) override {
+    bool shouldBeginAtPoint(const FlexInteraction &, lightmorph::Point) override {
         return false;
     }
 
@@ -46,19 +46,19 @@ struct LiquidLensView::Storage {
     std::shared_ptr<detail::liquidLens::MaterialView> material_;
     std::shared_ptr<FlexInteraction> flex_ = std::make_shared<FlexInteraction>();
     std::shared_ptr<FlexDelegate> delegate_ = std::make_shared<FlexDelegate>();
-    std::weak_ptr<ipr::Layer> content_;
+    std::weak_ptr<lightmorph::Layer> content_;
     std::weak_ptr<View> container_;
-    std::weak_ptr<ipr::Layer> cutoutContainer_;
-    std::shared_ptr<ipr::Layer> cutout_;
-    std::optional<ipr::Size> cutoutSize_;
-    std::shared_ptr<ipr::PortalLayer> portal_ = std::make_shared<ipr::PortalLayer>();
+    std::weak_ptr<lightmorph::Layer> cutoutContainer_;
+    std::shared_ptr<lightmorph::Layer> cutout_;
+    std::optional<lightmorph::Size> cutoutSize_;
+    std::shared_ptr<lightmorph::PortalLayer> portal_ = std::make_shared<lightmorph::PortalLayer>();
     std::function<void()> geometryChanged_;
     SpringState expansion_{0.0, Spring::fromResponse(0.25, 1.0)};
     SpringState lift_{0.0, Spring::fromResponse(0.25, 1.0)};
-    ipr::Point center_;
-    ipr::Size restingSize_{37, 24};
-    ipr::Size liftedSize_{58, 115.0 / 3};
-    std::optional<ipr::Size> modelSize_;
+    lightmorph::Point center_;
+    lightmorph::Size restingSize_{37, 24};
+    lightmorph::Size liftedSize_{58, 115.0 / 3};
+    std::optional<lightmorph::Size> modelSize_;
     std::optional<double> timestamp_;
     // Timestamp when the last animated lift was requested; preserved after lowering.
     std::optional<double> liftTimestamp_;
@@ -127,8 +127,10 @@ void LiquidLensView::tintColorDidChange() {
     updateMaterial();
 }
 
-void LiquidLensView::setLensGeometry(ipr::Point center, ipr::Size restingSize, ipr::Size liftedSize) {
-    const auto valid = [](ipr::Size size) {
+void LiquidLensView::setLensGeometry(
+    lightmorph::Point center, lightmorph::Size restingSize, lightmorph::Size liftedSize
+) {
+    const auto valid = [](lightmorph::Size size) {
         return std::isfinite(size.width) && std::isfinite(size.height) && size.width >= 0 && size.height >= 0;
     };
     if (!std::isfinite(center.x) || !std::isfinite(center.y) || !valid(restingSize) || !valid(liftedSize)) {
@@ -142,7 +144,7 @@ void LiquidLensView::setLensGeometry(ipr::Point center, ipr::Size restingSize, i
     updateMaterial();
 }
 
-void LiquidLensView::setModelSize(std::optional<ipr::Size> size) {
+void LiquidLensView::setModelSize(std::optional<lightmorph::Size> size) {
     storage_->modelSize_ = size;
     storage_->flex_->setModelSize(
         size.value_or(storage_->lifted_ ? storage_->liftedSize_ : storage_->restingSize_)
@@ -272,7 +274,7 @@ std::shared_ptr<FlexInteraction> LiquidLensView::flexInteraction() const {
     return storage_->flex_;
 }
 
-ipr::Rect LiquidLensView::lensRect() const {
+lightmorph::Rect LiquidLensView::lensRect() const {
     const auto &s = *storage_;
     const double width = std::max(
         0.0, s.restingSize_.width + (s.liftedSize_.width - s.restingSize_.width) * s.expansion_.value()
@@ -283,7 +285,7 @@ ipr::Rect LiquidLensView::lensRect() const {
     return {s.center_.x - width / 2, s.center_.y - height / 2, width, height};
 }
 
-ipr::Rect LiquidLensView::projectedLensRect() const {
+lightmorph::Rect LiquidLensView::projectedLensRect() const {
     const auto rect = lensRect();
     const auto flex = flexOutput();
     const auto center = storage_->center_;
@@ -301,14 +303,14 @@ std::shared_ptr<View> LiquidLensView::lensPlaceView() const {
     return storage_->material_;
 }
 
-void LiquidLensView::setLiftedContent(const std::shared_ptr<ipr::Layer> &content) {
+void LiquidLensView::setLiftedContent(const std::shared_ptr<lightmorph::Layer> &content) {
     storage_->content_ = content;
     ensureMaterial();
     storage_->material_->setSelectedContent(content);
     updateMaterial();
 }
 
-void LiquidLensView::setContentCutoutContainer(const std::shared_ptr<ipr::Layer> &container) {
+void LiquidLensView::setContentCutoutContainer(const std::shared_ptr<lightmorph::Layer> &container) {
     auto &s = *storage_;
     if (s.cutout_) {
         s.cutout_->removeFromSuperlayer();
@@ -317,11 +319,11 @@ void LiquidLensView::setContentCutoutContainer(const std::shared_ptr<ipr::Layer>
     if (container && !s.cutout_) {
         // A stretched solid image with a rounded clip: the cutout resizes with the lens every
         // frame, and a size-independent raster keeps it out of the atlas.
-        s.cutout_ = std::make_shared<ipr::Layer>();
+        s.cutout_ = std::make_shared<lightmorph::Layer>();
         s.cutout_->setContent(detail::liquidLens::solidContent({1, 1, 1, 1}));
         s.cutout_->setName("LiquidLensContentCutout");
-        s.cutout_->setCompositingMode(ipr::CompositingMode::DestinationOut);
-        s.cutout_->setCornerCurve(ipr::CornerCurve::Continuous);
+        s.cutout_->setCompositingMode(lightmorph::CompositingMode::DestinationOut);
+        s.cutout_->setCornerCurve(lightmorph::CornerCurve::Continuous);
         s.cutout_->setClipToBounds(true);
     }
     updateContentCutout();
@@ -344,7 +346,7 @@ void LiquidLensView::updateContentCutout() {
     s.cutout_->setPosition(
         {projected.origin.x + projected.size.width / 2, projected.origin.y + projected.size.height / 2}
     );
-    s.cutout_->setTransform(ipr::Transform3D::scale(flex.scale.x, flex.scale.y));
+    s.cutout_->setTransform(lightmorph::Transform3D::scale(flex.scale.x, flex.scale.y));
     if (s.cutoutSize_ != rect.size) {
         s.cutout_->setCornerRadius(rect.size.height / 2);
         s.cutoutSize_ = rect.size;
@@ -480,7 +482,7 @@ bool LiquidLensView::advanceAnimations(double timestamp) {
         if (ancestor->isHidden()) {
             const auto flex = flexOutput();
             if (s.lifted_ || s.unliftDelayDeadline_ || s.expansion_.value() != 0 || s.lift_.value() != 0 ||
-                flex.scale != ipr::Point{1, 1} || flex.translation != ipr::Point{}) {
+                flex.scale != lightmorph::Point{1, 1} || flex.translation != lightmorph::Point{}) {
                 forceUnliftWithoutAnimations();
             }
             return false;
@@ -545,4 +547,4 @@ void LiquidLensView::layoutSubviews() {
         updateMaterial();
     });
 }
-} // namespace uiui
+} // namespace morphglass

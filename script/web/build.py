@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 # Created by ktiays on 2026/11/10.
 # Copyright (c) 2026 ktiays. All rights reserved.
-"""Builds KitGallery for the browser (UiUi over IPR's WebGPU and/or WebGL 2 backends) and optionally serves it.
+"""Builds KitGallery for the browser (Morphglass over Lightmorph's WebGPU and/or WebGL 2 backends) and optionally serves it.
 
     ./script/run_web.sh [--backend {both,webgpu,webgl}] [--debug] [--port 8780] [--no-watch] [--open]
-    python3 script/web/build.py [--backend {both,webgpu,webgl}] [--debug] [--serve] [--watch] [--port 8780] [--ipr External/IPR] [--build-dir DIR]
+    python3 script/web/build.py [--backend {both,webgpu,webgl}] [--debug] [--serve] [--watch] [--port 8780] [--lightmorph External/Lightmorph] [--build-dir DIR]
 
-The build resolves IPR in UiUi's ignored External/IPR directory by default (fetching it automatically with
-`script/fetch_ipr.py` unless `--no-fetch` is passed, or using `--ipr` / `UIUI_IPR_SOURCE_DIR`). It then uses
-the Emscripten SDK (and Dawn's emdawnwebgpu port when building WebGPU) in IPR's ignored External/ directory,
-running IPR's `Scripts/fetch-emsdk.py` and `Scripts/fetch-dawn.py` automatically when missing (unless
-`--no-fetch` is passed). As IPR's own browser build does, it puts the SDK's tools first on
+The build resolves Lightmorph in Morphglass's ignored External/Lightmorph directory by default (fetching it automatically with
+`script/fetch_lightmorph.py` unless `--no-fetch` is passed, or using `--lightmorph` / `MORPHGLASS_LIGHTMORPH_SOURCE_DIR`). It then uses
+the Emscripten SDK (and Dawn's emdawnwebgpu port when building WebGPU) in Lightmorph's ignored External/ directory,
+running Lightmorph's `Scripts/fetch-emsdk.py` and `Scripts/fetch-dawn.py` automatically when missing (unless
+`--no-fetch` is passed). As Lightmorph's own browser build does, it puts the SDK's tools first on
 PATH and points EM_CONFIG at the SDK's configuration for the build's processes only: no emsdk_env script,
 shell profile or ~/.emscripten is involved. CMake configuration is skipped when the build directory's cache
 already matches (`--reconfigure` forces it). CMake, Ninja and Python are the host's tools.
@@ -54,7 +54,7 @@ def first(directory, pattern):
 
 
 def sdk_environment(emsdk):
-    """The environment of IPR's SDK, as `emsdk_env` would set it for one process."""
+    """The environment of Lightmorph's SDK, as `emsdk_env` would set it for one process."""
     config = emsdk / ".emscripten"
     emscripten = emsdk / "upstream/emscripten"
     if not config.is_file() or not (emscripten / "emcc.py").is_file():
@@ -91,47 +91,47 @@ def run(arguments, environment=None, cwd=None):
     ).returncode
 
 
-def ensure_sdk(ipr, allow_fetch=True, needs_webgpu=True, runner=run, root=ROOT):
-    """Returns the Emscripten environment for `ipr`, fetching IPR and SDK components if permitted."""
-    default_ipr = (Path(root) / "External/IPR").resolve()
-    if not (ipr / "CMakeLists.txt").is_file():
-        fetch_ipr = Path(root) / "script/fetch_ipr.py"
-        if allow_fetch and ipr.resolve() == default_ipr and fetch_ipr.is_file():
-            print(f"Fetching IPR into {ipr}...", flush=True)
-            if runner([sys.executable, str(fetch_ipr), "--dest", str(ipr)], cwd=root) != 0:
+def ensure_sdk(lightmorph, allow_fetch=True, needs_webgpu=True, runner=run, root=ROOT):
+    """Returns the Emscripten environment for `lightmorph`, fetching Lightmorph and SDK components if permitted."""
+    default_lightmorph = (Path(root) / "External/Lightmorph").resolve()
+    if not (lightmorph / "CMakeLists.txt").is_file():
+        fetch_lightmorph = Path(root) / "script/fetch_lightmorph.py"
+        if allow_fetch and lightmorph.resolve() == default_lightmorph and fetch_lightmorph.is_file():
+            print(f"Fetching Lightmorph into {lightmorph}...", flush=True)
+            if runner([sys.executable, str(fetch_lightmorph), "--dest", str(lightmorph)], cwd=root) != 0:
                 return None
-        if not (ipr / "CMakeLists.txt").is_file():
+        if not (lightmorph / "CMakeLists.txt").is_file():
             print(
-                f"IPR checkout not found at {ipr}; run `python3 script/fetch_ipr.py`, pass --ipr, or set UIUI_IPR_SOURCE_DIR",
+                f"Lightmorph checkout not found at {lightmorph}; run `python3 script/fetch_lightmorph.py`, pass --lightmorph, or set MORPHGLASS_LIGHTMORPH_SOURCE_DIR",
                 file=sys.stderr,
             )
             return None
-    emsdk = ipr / "External/emsdk"
+    emsdk = lightmorph / "External/emsdk"
     environment = sdk_environment(emsdk)
     if environment is None:
-        fetch_emsdk = ipr / "Scripts/fetch-emsdk.py"
+        fetch_emsdk = lightmorph / "Scripts/fetch-emsdk.py"
         if allow_fetch and fetch_emsdk.is_file():
             print(f"Fetching the Emscripten SDK into {emsdk}...", flush=True)
-            if runner([sys.executable, "Scripts/fetch-emsdk.py"], cwd=ipr) != 0:
+            if runner([sys.executable, "Scripts/fetch-emsdk.py"], cwd=lightmorph) != 0:
                 return None
             environment = sdk_environment(emsdk)
         if environment is None:
             print(
-                f"the Emscripten SDK is not installed in {emsdk}; run `python3 Scripts/fetch-emsdk.py` in IPR",
+                f"the Emscripten SDK is not installed in {emsdk}; run `python3 Scripts/fetch-emsdk.py` in Lightmorph",
                 file=sys.stderr,
             )
             return None
     if needs_webgpu:
-        dawn_port = ipr / "External/emdawnwebgpu/emdawnwebgpu_pkg/emdawnwebgpu.port.py"
+        dawn_port = lightmorph / "External/emdawnwebgpu/emdawnwebgpu_pkg/emdawnwebgpu.port.py"
         if not dawn_port.is_file():
-            fetch_dawn = ipr / "Scripts/fetch-dawn.py"
+            fetch_dawn = lightmorph / "Scripts/fetch-dawn.py"
             if allow_fetch and fetch_dawn.is_file():
-                print(f"Fetching the emdawnwebgpu port into {ipr / 'External/emdawnwebgpu'}...", flush=True)
-                if runner([sys.executable, "Scripts/fetch-dawn.py"], cwd=ipr) != 0:
+                print(f"Fetching the emdawnwebgpu port into {lightmorph / 'External/emdawnwebgpu'}...", flush=True)
+                if runner([sys.executable, "Scripts/fetch-dawn.py"], cwd=lightmorph) != 0:
                     return None
             if not dawn_port.is_file():
                 print(
-                    f"the emdawnwebgpu port is missing in {ipr}; run `python3 Scripts/fetch-dawn.py` in IPR or pass `--backend webgl`",
+                    f"the emdawnwebgpu port is missing in {lightmorph}; run `python3 Scripts/fetch-dawn.py` in Lightmorph or pass `--backend webgl`",
                     file=sys.stderr,
                 )
                 return None
@@ -170,7 +170,7 @@ BACKEND_ARTIFACTS = {
 }
 
 
-def is_configured(build, build_type, ipr, toolchain, backend="webgpu", root=ROOT):
+def is_configured(build, build_type, lightmorph, toolchain, backend="webgpu", root=ROOT):
     cache_path = build / "CMakeCache.txt"
     if not cache_path.is_file():
         return False
@@ -181,20 +181,20 @@ def is_configured(build, build_type, ipr, toolchain, backend="webgpu", root=ROOT
         return False
     if build_type == "Release" and cache.get("CMAKE_CXX_FLAGS_RELEASE") != "-Os -DNDEBUG":
         return False
-    if cache.get("UIUI_BUILD_WEB") != "ON":
+    if cache.get("MORPHGLASS_BUILD_WEB") != "ON":
         return False
     if backend == "webgl":
-        if cache.get("IPR_WEBGL") != "ON" or cache.get("IPR_WEBGPU") == "ON":
+        if cache.get("LIGHTMORPH_WEBGL") != "ON" or cache.get("LIGHTMORPH_WEBGPU") == "ON":
             return False
     else:
-        if cache.get("IPR_WEBGPU") != "ON" or cache.get("IPR_WEBGL") == "ON":
+        if cache.get("LIGHTMORPH_WEBGPU") != "ON" or cache.get("LIGHTMORPH_WEBGL") == "ON":
             return False
     node_executable = cache.get("NODE_JS_EXECUTABLE")
     if node_executable and not Path(node_executable).is_file():
         return False
     return (
         same_path(cache.get("CMAKE_HOME_DIRECTORY"), root)
-        and same_path(cache.get("UIUI_IPR_SOURCE_DIR"), ipr)
+        and same_path(cache.get("MORPHGLASS_LIGHTMORPH_SOURCE_DIR"), lightmorph)
         and same_path(cache.get("CMAKE_TOOLCHAIN_FILE"), toolchain)
     )
 
@@ -294,8 +294,8 @@ def stage_backends(stage_dir, webgpu_dir=None, webgl_dir=None, root=ROOT):
             has_webgl = True
     shell_path = Path(root) / "KitGallery/Web/shell.html"
     shell = shell_path.read_text(encoding="utf-8")
-    shell = shell.replace("@UIUI_WEB_HAS_WEBGPU@", "true" if has_webgpu else "false")
-    shell = shell.replace("@UIUI_WEB_HAS_WEBGL@", "true" if has_webgl else "false")
+    shell = shell.replace("@MORPHGLASS_WEB_HAS_WEBGPU@", "true" if has_webgpu else "false")
+    shell = shell.replace("@MORPHGLASS_WEB_HAS_WEBGL@", "true" if has_webgl else "false")
     html_path = stage_dir / "KitGalleryWeb.html"
     html_path.write_text(shell, encoding="utf-8")
     stamp_asset_versions(html_path)
@@ -337,21 +337,21 @@ def stage_distribution(build, dist_dir):
     print(f"Staged {dist_dir}", flush=True)
 
 
-def build_gallery(build, ipr, environment, debug=False, reconfigure=False, backend="webgpu", root=ROOT, runner=run):
+def build_gallery(build, lightmorph, environment, debug=False, reconfigure=False, backend="webgpu", root=ROOT, runner=run):
     build_type = "Debug" if debug else "Release"
-    toolchain = ipr / "External/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake"
-    if reconfigure or not is_configured(build, build_type, ipr, toolchain, backend=backend, root=root):
+    toolchain = lightmorph / "External/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake"
+    if reconfigure or not is_configured(build, build_type, lightmorph, toolchain, backend=backend, root=root):
         clear_stale_cache_if_incompatible(build, toolchain, root=root)
         configure = [
             "cmake", "-S", root, "-B", build,
             f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
             f"-DCMAKE_BUILD_TYPE={build_type}",
             "-DCMAKE_CXX_FLAGS_RELEASE=-Os -DNDEBUG",
-            f"-DUIUI_IPR_SOURCE_DIR={ipr}",
-            f"-DIPR_WEBGPU={'ON' if backend == 'webgpu' else 'OFF'}",
-            f"-DIPR_WEBGL={'ON' if backend == 'webgl' else 'OFF'}",
-            "-DUIUI_BUILD_TESTS=OFF",
-            "-DUIUI_BUILD_WEB=ON",
+            f"-DMORPHGLASS_LIGHTMORPH_SOURCE_DIR={lightmorph}",
+            f"-DLIGHTMORPH_WEBGPU={'ON' if backend == 'webgpu' else 'OFF'}",
+            f"-DLIGHTMORPH_WEBGL={'ON' if backend == 'webgl' else 'OFF'}",
+            "-DMORPHGLASS_BUILD_TESTS=OFF",
+            "-DMORPHGLASS_BUILD_WEB=ON",
         ]
         if shutil.which("ninja") and not (build / "CMakeCache.txt").exists():
             configure[5:5] = ["-G", "Ninja"]
@@ -383,7 +383,7 @@ class BuildState:
             return self._version
 
 
-def watched_roots(root, ipr):
+def watched_roots(root, lightmorph):
     candidates = [
         root / "CMakeLists.txt",
         root / "cmake",
@@ -396,10 +396,10 @@ def watched_roots(root, ipr):
         root / "KitGallery/Web",
         root / "KitGallery/Darwin/KitGallery",
         root / "KitGallery/Darwin/KitGalleryIOS/Gallery",
-        ipr / "CMakeLists.txt",
-        ipr / "cmake",
-        ipr / "include",
-        ipr / "Source",
+        lightmorph / "CMakeLists.txt",
+        lightmorph / "cmake",
+        lightmorph / "include",
+        lightmorph / "Source",
     ]
     return [path for path in candidates if path.exists()]
 
@@ -453,12 +453,12 @@ def changed_paths(previous, current):
     return sorted(changed)
 
 
-def format_changes(paths, root, ipr):
+def format_changes(paths, root, lightmorph):
     labels = []
     for raw_path in paths[:3]:
         candidate = Path(raw_path)
         rendered = None
-        for base, prefix in ((root, ""), (ipr, "IPR/")):
+        for base, prefix in ((root, ""), (lightmorph, "Lightmorph/")):
             try:
                 rendered = prefix + str(candidate.relative_to(base))
                 break
@@ -695,16 +695,16 @@ def serve(directory, port, build_state=None, open_browser=False):
 
 
 def parse_arguments(argv=None):
-    default_ipr = os.environ.get("UIUI_IPR_SOURCE_DIR") or str(ROOT / "External/IPR")
-    default_port = int(os.environ.get("UIUI_WEB_PORT", "8780"))
+    default_lightmorph = os.environ.get("MORPHGLASS_LIGHTMORPH_SOURCE_DIR") or str(ROOT / "External/Lightmorph")
+    default_port = int(os.environ.get("MORPHGLASS_WEB_PORT", "8780"))
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--backend",
         choices=("both", "webgpu", "webgl"),
         default="both",
-        help="which IPR browser backend(s) to build (default: both)",
+        help="which Lightmorph browser backend(s) to build (default: both)",
     )
-    parser.add_argument("--debug", action="store_true", help="a Debug build (IPR_DEBUG, -O0) instead of Release")
+    parser.add_argument("--debug", action="store_true", help="a Debug build (LIGHTMORPH_DEBUG, -O0) instead of Release")
     parser.add_argument("--serve", action="store_true", help="serve the build directory after building")
     parser.add_argument("--serve-only", action="store_true", help="serve the existing build without building")
     parser.add_argument("--build-only", action="store_true", help="build and exit without serving or watching")
@@ -712,7 +712,7 @@ def parse_arguments(argv=None):
         "--watch",
         action=argparse.BooleanOptionalAction,
         default=False,
-        help="watch UiUi and IPR sources while serving and rebuild on changes",
+        help="watch Morphglass and Lightmorph sources while serving and rebuild on changes",
     )
     parser.add_argument("--open", action="store_true", help="open the served page in the default browser")
     parser.add_argument(
@@ -723,10 +723,10 @@ def parse_arguments(argv=None):
     parser.add_argument(
         "--no-fetch",
         action="store_true",
-        help="do not run IPR's SDK fetch scripts when Emscripten or emdawnwebgpu is missing",
+        help="do not run Lightmorph's SDK fetch scripts when Emscripten or emdawnwebgpu is missing",
     )
     parser.add_argument("--port", type=int, default=default_port, help="the port --serve listens on (default 8780)")
-    parser.add_argument("--ipr", default=default_ipr, help="the IPR checkout (default External/IPR)")
+    parser.add_argument("--lightmorph", default=default_lightmorph, help="the Lightmorph checkout (default External/Lightmorph)")
     parser.add_argument("--build-dir", help="the build directory (default .build/Web or .build/Web-Debug)")
     parser.add_argument("--dist", help="stage clean deployable assets (index.html, .js, .wasm) into this directory")
     parser.add_argument("--stamp", help=argparse.SUPPRESS)
@@ -748,10 +748,10 @@ def main(argv=None):
             return 1
         return serve(build, arguments.port, open_browser=arguments.open)
 
-    ipr = Path(arguments.ipr).resolve()
+    lightmorph = Path(arguments.lightmorph).resolve()
     needs_webgpu = arguments.backend in ("both", "webgpu")
     needs_webgl = arguments.backend in ("both", "webgl")
-    environment = ensure_sdk(ipr, allow_fetch=not arguments.no_fetch, needs_webgpu=needs_webgpu)
+    environment = ensure_sdk(lightmorph, allow_fetch=not arguments.no_fetch, needs_webgpu=needs_webgpu)
     if environment is None:
         return 1
 
@@ -762,7 +762,7 @@ def main(argv=None):
         if webgpu_build is not None:
             if build_gallery(
                 webgpu_build,
-                ipr,
+                lightmorph,
                 environment,
                 debug=arguments.debug,
                 reconfigure=reconfigure,
@@ -772,7 +772,7 @@ def main(argv=None):
         if webgl_build is not None:
             if build_gallery(
                 webgl_build,
-                ipr,
+                lightmorph,
                 environment,
                 debug=arguments.debug,
                 reconfigure=reconfigure,
@@ -799,10 +799,10 @@ def main(argv=None):
     watcher = None
     if should_watch:
         build_state = BuildState()
-        roots = watched_roots(ROOT, ipr)
+        roots = watched_roots(ROOT, lightmorph)
 
         def rebuild(changes):
-            print(f"\n[watch] Rebuilding ({format_changes(changes, ROOT, ipr)})...", flush=True)
+            print(f"\n[watch] Rebuilding ({format_changes(changes, ROOT, lightmorph)})...", flush=True)
             if build_selected(reconfigure=False) == 0:
                 build_state.advance()
             else:

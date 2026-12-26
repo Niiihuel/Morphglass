@@ -5,18 +5,18 @@
 
 #pragma once
 
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ImageView/ImageView.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 #include <map>
 #include <memory>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 class Stepper;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 // Shifts the segment content rect toward the outer rounded cap and centers the glyph rounded to the
 // display scale.
@@ -30,7 +30,7 @@ class StepperButton final : public Button {
 
     void setLeft(bool left);
 
-    ipr::Rect imageRectForContentRect(ipr::Rect contentRect) const override;
+    lightmorph::Rect imageRectForContentRect(lightmorph::Rect contentRect) const override;
 
     private:
     bool left_ = false;
@@ -46,7 +46,7 @@ class StepperHorizontalVisualElement final : public View {
 
     ~StepperHorizontalVisualElement() override;
 
-    static constexpr ipr::Size initialSize() {
+    static constexpr lightmorph::Size initialSize() {
         return {94.0, 32.0};
     }
 
@@ -120,11 +120,11 @@ class StepperHorizontalVisualElement final : public View {
 
     std::shared_ptr<const Image> decrementImage(ControlState state) const;
 
-    ipr::Size sizeThatFitsForControl(ipr::Size availableSize) const;
+    lightmorph::Size sizeThatFitsForControl(lightmorph::Size availableSize) const;
 
-    bool pointMostlyInside(ipr::Point point, const Event *event) const;
+    bool pointMostlyInside(lightmorph::Point point, const Event *event) const;
 
-    std::shared_ptr<View> hitTest(ipr::Point point) override;
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override;
 
     bool beginTracking(const std::shared_ptr<Touch> &touch, const Event &event);
 
@@ -202,7 +202,7 @@ class StepperHorizontalVisualElement final : public View {
 
     const std::shared_ptr<StepperButton> &rightOrderedButton() const;
 
-    std::shared_ptr<StepperButton> buttonAtPoint(ipr::Point point) const;
+    std::shared_ptr<StepperButton> buttonAtPoint(lightmorph::Point point) const;
 
     ControlState segmentStateForButton(const StepperButton &button) const;
 
@@ -243,4 +243,4 @@ class StepperHorizontalVisualElement final : public View {
     std::map<uint64_t, std::shared_ptr<const Image>> customDecrementImages_;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

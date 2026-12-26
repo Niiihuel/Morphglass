@@ -3,16 +3,16 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Events/EventDispatcher.h"
+#include "Morphglass/Events/EventDispatcher.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerArbiter/PointerArbiter.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Controllers/Presentation/PresentationController.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Events/KeyCommand/KeyCommand.h"
-#include "UiUi/Text/TextInput/TextInput.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/Button/Button.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Controllers/Presentation/PresentationController.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Events/KeyCommand/KeyCommand.h"
+#include "Morphglass/Text/TextInput/TextInput.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/Button/Button.h"
 #include <algorithm>
 #include <limits>
 #include <ranges>
@@ -22,7 +22,7 @@
 #include <cmath>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 
 namespace {
 bool isTerminal(PointerPhase phase) {
@@ -486,7 +486,7 @@ bool EventDispatcher::touchCountsForWindow(const Touch &touch) const {
     if (insets.top == 0 && insets.left == 0 && insets.bottom == 0 && insets.right == 0) {
         return true;
     }
-    const ipr::Rect safe{
+    const lightmorph::Rect safe{
         bounds.origin.x + insets.left,
         bounds.origin.y + insets.top,
         bounds.size.width - insets.left - insets.right,
@@ -665,8 +665,8 @@ bool EventDispatcher::updateTouchesWithDigitizerEventAndDetermineIfShouldSend(co
     const double timestamp = frame.timestamp;
     std::set<uint64_t> present;
     // A lifted contact's touch becomes Ended, or Cancelled when the frame cancels it. The tap count
-    // follows each update of a touch the frame reports and each cancellation. UiUi also ends a touch whose
-    // contact is missing, updating it without changing its location.
+    // follows each update of a touch the frame reports and each cancellation. Morphglass also ends a touch
+    // whose contact is missing, updating it without changing its location.
     const auto end = [&](Touch &touch, PointerPhase phase, const TouchContact *contact) {
         touch.previousLocation_ = touch.location_;
         if (contact) {
@@ -754,7 +754,7 @@ void EventDispatcher::finishDigitizerEventDispatch() {
     }
 }
 
-std::vector<std::shared_ptr<View>> EventDispatcher::routeAt(ipr::Point location) {
+std::vector<std::shared_ptr<View>> EventDispatcher::routeAt(lightmorph::Point location) {
     std::vector<std::shared_ptr<View>> route;
     for (auto view = rootView()->hitTest(location); view; view = view->superview()) {
         route.push_back(view);
@@ -931,12 +931,12 @@ void EventDispatcher::processHover(const HoverFrame &frame) {
     if (touch->phase() == TouchPhase::RegionExited && event->hoverTouch() == touch) {
         event->removeHoverTouch();
     }
-    // UiUi design: the drawn pointer follows the hover.
+    // Morphglass design: the drawn pointer follows the hover.
     pointerArbiter()->pointerDidMove(frame.location, frame.exited, false);
 }
 
 void EventDispatcher::updatePointerArbiterForPointerTouches(const TouchesFrame &frame) {
-    // UiUi design: the drawn pointer follows a pressed pointer, whose frames are touches.
+    // Morphglass design: the drawn pointer follows a pressed pointer, whose frames are touches.
     for (const auto &contact : frame.contacts) {
         if (contact.kind != PointerKind::IndirectPointer) {
             continue;
@@ -985,9 +985,9 @@ bool accepts(const std::optional<KeyCommand> &command, const KeyEvent &event, bo
     return command && command->isEnabled && !(typing && command->isPlain()) && command->matches(event);
 }
 
-std::shared_ptr<uiui::Action> actionForKey(const Menu &menu, const KeyEvent &event, bool typing) {
+std::shared_ptr<morphglass::Action> actionForKey(const Menu &menu, const KeyEvent &event, bool typing) {
     for (const auto &child : menu.children()) {
-        if (const auto action = std::dynamic_pointer_cast<uiui::Action>(child)) {
+        if (const auto action = std::dynamic_pointer_cast<morphglass::Action>(child)) {
             if (action->canBeHighlighted() && accepts(action->keyCommand(), event, typing)) {
                 return action;
             }
@@ -1097,4 +1097,4 @@ bool EventDispatcher::dispatchKey(KeyEvent event) {
     return false;
 }
 
-} // namespace uiui
+} // namespace morphglass

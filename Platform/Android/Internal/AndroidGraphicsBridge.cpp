@@ -7,7 +7,7 @@
 #include "Typeset/Platform/Android/AndroidText.h"
 #include <mutex>
 
-namespace uiui::android {
+namespace morphglass::android {
 
 namespace {
 
@@ -78,4 +78,4 @@ void clearJNIException(JNIEnv *env) {
     }
 }
 
-} // namespace uiui::android
+} // namespace morphglass::android

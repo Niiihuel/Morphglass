@@ -4,19 +4,19 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Document/DocumentDemo.h"
-#include "UiUi/Controllers/ActivityViewController/ActivityViewController.h"
-#include "UiUi/Events/KeyCommand/KeyCommand.h"
-#include "UiUi/Events/UndoManager/UndoManager.h"
-#include "UiUi/Interactions/FindInteraction/FindInteraction.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItemGroup.h"
-#include "UiUi/Views/Link/Link.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/NavigationTitleControl/NavigationTitleControl.h"
-#include "UiUi/Views/TextView/TextView.h"
+#include "Morphglass/Controllers/ActivityViewController/ActivityViewController.h"
+#include "Morphglass/Events/KeyCommand/KeyCommand.h"
+#include "Morphglass/Events/UndoManager/UndoManager.h"
+#include "Morphglass/Interactions/FindInteraction/FindInteraction.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItemGroup.h"
+#include "Morphglass/Views/Link/Link.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/NavigationTitleControl/NavigationTitleControl.h"
+#include "Morphglass/Views/TextView/TextView.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 constexpr std::string_view story =
@@ -43,13 +43,13 @@ class DocumentDemo final : public ViewController {
         };
         const auto command = [&](std::string title, const char *symbol, KeyCommand keys, auto action) {
             auto element =
-                uiui::Action::create(std::move(title), Image::systemNamed(symbol), {}, perform(action));
+                morphglass::Action::create(std::move(title), Image::systemNamed(symbol), {}, perform(action));
             element->setKeyCommand(std::move(keys));
             return element;
         };
         title_ = NavigationTitleControl::create(
             "Aconcagua",
-            Menu::create({uiui::Action::create(
+            Menu::create({morphglass::Action::create(
                 "Share", Image::systemNamed("square.and.arrow.up"), {}, perform([](DocumentDemo &self) {
                     self.share();
                 })

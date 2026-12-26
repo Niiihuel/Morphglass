@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Views/Control/Control.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Views/Control/Control.h"
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -16,7 +16,7 @@
 #include "Tests/Support/GestureActions.h"
 #include "Tests/Support/TouchInput.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 void require(bool value, const std::string &message) {
@@ -41,7 +41,7 @@ struct Fixture {
 
     void send(
         PointerPhase phase,
-        ipr::Point point,
+        lightmorph::Point point,
         PointerKind kind,
         EventButtonMask buttons,
         KeyModifierFlags modifiers = KeyModifierFlags::None,
@@ -56,7 +56,7 @@ struct Fixture {
         sample.kind = kind;
         sample.buttons = static_cast<uint32_t>(buttons);
         sample.modifiers = static_cast<uint32_t>(modifiers);
-        uiui::testing::sendTouch(dispatcher, sample);
+        morphglass::testing::sendTouch(dispatcher, sample);
         dispatcher->update(time);
     }
 
@@ -229,10 +229,10 @@ void sceneKeepsTheEventsButtons() {
     PointerEvent sample{1, PointerPhase::Began, {100, 100}, 1.1, PointerKind::IndirectPointer};
     sample.buttons = static_cast<uint32_t>(EventButtonMask::Primary);
     sample.modifiers = static_cast<uint32_t>(KeyModifierFlags::Shift);
-    uiui::testing::sendTouch(scene, sample);
+    morphglass::testing::sendTouch(scene, sample);
     sample.phase = PointerPhase::Ended;
     sample.timestamp = 1.15;
-    uiui::testing::sendTouch(scene, sample);
+    morphglass::testing::sendTouch(scene, sample);
     require(
         seen.size() == 1 && seen.front().first == EventButtonMask::Primary &&
             seen.front().second == KeyModifierFlags::Shift,

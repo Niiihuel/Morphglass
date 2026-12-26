@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // False on platforms without a vector rasterizer; symbol lookups then return null.
 bool canRasterizeVectorGlyphs();
 
@@ -27,4 +27,4 @@ bool rasterizeVectorGlyph(
     size_t height,
     std::vector<uint8_t> &pixels
 );
-} // namespace uiui::detail
+} // namespace morphglass::detail

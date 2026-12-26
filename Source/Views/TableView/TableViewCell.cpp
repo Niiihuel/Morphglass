@@ -3,10 +3,10 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/TableView/TableViewCell.h"
-#include "UiUi/Views/CollectionView/CellConfigurationState.h"
+#include "Morphglass/Views/TableView/TableViewCell.h"
+#include "Morphglass/Views/CollectionView/CellConfigurationState.h"
 
-namespace uiui {
+namespace morphglass {
 namespace {
 std::shared_ptr<CollectionViewLayoutAttributes>
 withHeight(std::shared_ptr<CollectionViewLayoutAttributes> attributes, std::optional<double> height) {
@@ -176,4 +176,4 @@ TableViewHeaderFooterView::preferredLayoutAttributesFittingAttributes(
         CollectionViewListCell::preferredLayoutAttributesFittingAttributes(attributes), height_
     );
 }
-} // namespace uiui
+} // namespace morphglass

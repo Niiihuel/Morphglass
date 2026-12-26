@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::list {
+namespace morphglass::detail::list {
 namespace {
 Font footnote(TraitCollection traits, ContentSizeCategory maximum) {
     const auto font = Font::preferredFont(FontTextStyle::Footnote, traits);
@@ -57,7 +57,7 @@ void SwipeActionButtonView::configure(const ContextualAction &action) {
 }
 
 void SwipeActionButtonView::prepare(
-    std::span<const std::shared_ptr<SwipeActionButtonView>> views, ipr::Size rowSize, double spacing
+    std::span<const std::shared_ptr<SwipeActionButtonView>> views, lightmorph::Size rowSize, double spacing
 ) {
     if (views.empty()) {
         return;
@@ -74,7 +74,7 @@ void SwipeActionButtonView::prepare(
     const double gaps = spacing * (views.size() + 1);
     double totalInlineWidth = gaps;
     double uniformInlineWidth = 0;
-    ipr::Size uniformCaption;
+    lightmorph::Size uniformCaption;
     for (const auto &view : views) {
         const auto &traits = view->traitCollection();
         auto &cfg = view->configuration_;
@@ -199,4 +199,4 @@ void SwipeActionButtonView::layoutSubviews() {
         {roundToPixel(midX), roundToPixel(midY + groupHeight_ / 2 - captionHeight_ + captionSize_.height / 2)}
     );
 }
-} // namespace uiui::detail::list
+} // namespace morphglass::detail::list

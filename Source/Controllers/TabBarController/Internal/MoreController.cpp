@@ -4,14 +4,14 @@
 //
 
 #include "Source/Controllers/TabBarController/Internal/MoreController.h"
-#include "UiUi/Controllers/TabBarController/Tab.h"
-#include "UiUi/Controllers/TableViewController/TableViewController.h"
-#include "UiUi/Views/ListContent/ListContentConfiguration.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Controllers/TabBarController/Tab.h"
+#include "Morphglass/Controllers/TableViewController/TableViewController.h"
+#include "Morphglass/Views/ListContent/ListContentConfiguration.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
 #include <algorithm>
 #include <utility>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 constexpr double rowHeight = 52;
 // The images are in a column, a little lighter than the tint.
@@ -155,4 +155,4 @@ void MoreController::didShow(
         returned_();
     }
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

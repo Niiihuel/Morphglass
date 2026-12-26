@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::morph {
+namespace morphglass::detail::morph {
 namespace {
 constexpr double componentEpsilon = 0.001;
 constexpr SpringTolerance lensingDisplacementTolerance{0.05, 0.5};
@@ -20,11 +20,11 @@ double lerp(double a, double b, double t) {
     return a + (b - a) * t;
 }
 
-ipr::Point rectCenter(ipr::Rect rect) {
+lightmorph::Point rectCenter(lightmorph::Rect rect) {
     return {rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2};
 }
 
-ipr::Rect centeredRect(ipr::Point center, ipr::Size size) {
+lightmorph::Rect centeredRect(lightmorph::Point center, lightmorph::Size size) {
     return {center.x - size.width / 2, center.y - size.height / 2, size.width, size.height};
 }
 
@@ -44,17 +44,17 @@ double roundedCenter(double center, double side) {
 
 // A blob's continuous rounded rectangle as an SDF element of the lensing field. The radius is at
 // most half the shorter side.
-void configureElement(ipr::SDFElementLayer &element, const MorphShape &shape) {
+void configureElement(lightmorph::SDFElementLayer &element, const MorphShape &shape) {
     const double width = std::max(0.0, shape.rect.size.width);
     const double height = std::max(0.0, shape.rect.size.height);
     element.setFrame({shape.rect.origin.x, shape.rect.origin.y, width, height});
     element.setCornerRadius(std::min(std::max(0.0, shape.cornerRadius), std::min(width, height) / 2));
-    element.setCornerCurve(ipr::CornerCurve::Continuous);
+    element.setCornerCurve(lightmorph::CornerCurve::Continuous);
 }
 
 // Configures the lensing field's glass displacement effect with the given height and curvature 1.
-ipr::SDFGlassDisplacementEffect lensingEffect(double height) {
-    ipr::SDFGlassDisplacementEffect effect;
+lightmorph::SDFGlassDisplacementEffect lensingEffect(double height) {
+    lightmorph::SDFGlassDisplacementEffect effect;
     effect.height = height;
     effect.curvature = 1;
     return effect;
@@ -64,18 +64,19 @@ ipr::SDFGlassDisplacementEffect lensingEffect(double height) {
 LiquidMorphAnimation::LiquidMorphAnimation(
     std::shared_ptr<MorphAnimationContext> context, const MorphAnimationSettings &settings
 )
-    : context_(std::move(context)), settings_(settings), lensing_(std::make_shared<ipr::Layer>()),
-      portalContainer_(std::make_shared<ipr::Layer>()), lensingField_(std::make_shared<ipr::SDFLayer>()) {
-    lensing_->setName("UiUi.LiquidMorph.LensingLayer");
-    portalContainer_->setName("UiUi.LiquidMorph.LensingPortalContainer");
+    : context_(std::move(context)), settings_(settings), lensing_(std::make_shared<lightmorph::Layer>()),
+      portalContainer_(std::make_shared<lightmorph::Layer>()),
+      lensingField_(std::make_shared<lightmorph::SDFLayer>()) {
+    lensing_->setName("Morphglass.LiquidMorph.LensingLayer");
+    portalContainer_->setName("Morphglass.LiquidMorph.LensingPortalContainer");
     lensing_->addSublayer(portalContainer_);
     portalContainer_->addSublayer(groupBlob_.layer.layer());
     portalContainer_->addSublayer(menuBlob_.layer.layer());
-    lensingField_->setName("UiUi.LiquidMorph.LensingSDFLayer");
+    lensingField_->setName("Morphglass.LiquidMorph.LensingSDFLayer");
     lensingField_->setSmoothness(0);
     lensingField_->setCompositesInParent(false);
     for (int index = 0; index < 2; ++index) {
-        auto element = std::make_shared<ipr::SDFElementLayer>();
+        auto element = std::make_shared<lightmorph::SDFElementLayer>();
         element->setGradientOvalization(0.5);
         element->setHitTestsAsFill(true);
         lensingField_->addSublayer(element);
@@ -83,8 +84,8 @@ LiquidMorphAnimation::LiquidMorphAnimation(
     }
     lensingField_->setEffect(lensingEffect(lensingHeight_.value()));
     lensing_->addSublayer(lensingField_);
-    lensingBlurFilter_ = std::make_shared<ipr::BlurFilter>();
-    lensingDisplacement_ = std::make_shared<ipr::DisplacementMapFilter>();
+    lensingBlurFilter_ = std::make_shared<lightmorph::BlurFilter>();
+    lensingDisplacement_ = std::make_shared<lightmorph::DisplacementMapFilter>();
     lensingDisplacement_->setMap(lensingField_);
     if (settings_.lensingEnabled) {
         lensing_->setFilters({lensingBlurFilter_, lensingDisplacement_});
@@ -93,7 +94,7 @@ LiquidMorphAnimation::LiquidMorphAnimation(
 
 LiquidMorphAnimation::~LiquidMorphAnimation() = default;
 
-void LiquidMorphAnimation::setContainerSize(ipr::Size size) {
+void LiquidMorphAnimation::setContainerSize(lightmorph::Size size) {
     containerSize_ = size;
     updateLayers();
 }
@@ -106,7 +107,7 @@ std::array<LiquidMorphAnimation::State, 6> LiquidMorphAnimation::states() const 
     const double H = rL.size.height;
     const auto pivotCenter = rectCenter(rP);
     // C: the button's centre clamped into the group inset by half the button.
-    const ipr::Point c{
+    const lightmorph::Point c{
         clampValue(
             pivotCenter.x, rS.origin.x + rP.size.width / 2, rS.origin.x + rS.size.width - rP.size.width / 2
         ),
@@ -119,7 +120,7 @@ std::array<LiquidMorphAnimation::State, 6> LiquidMorphAnimation::states() const 
     const double quarter = settings_.collapsedSourceRatio;
     const auto menuCenter = rectCenter(rL);
     const double inset = m * quarter * 0.5;
-    const ipr::Point q{
+    const lightmorph::Point q{
         clampValue(
             lerp(pivotCenter.x, menuCenter.x, quarter),
             rL.origin.x + inset,
@@ -243,7 +244,7 @@ void LiquidMorphAnimation::setUp(Blob &blob, const State &target) {
     blob.lastWrite = {};
 }
 
-bool LiquidMorphAnimation::setViewSize(Blob &blob, ipr::Size size) {
+bool LiquidMorphAnimation::setViewSize(Blob &blob, lightmorph::Size size) {
     if (blob.viewSize == size) {
         return false;
     }
@@ -251,7 +252,7 @@ bool LiquidMorphAnimation::setViewSize(Blob &blob, ipr::Size size) {
     return true;
 }
 
-MorphingAxis LiquidMorphAnimation::morphAxis(ipr::Size itemSize, ipr::Size bounds) const {
+MorphingAxis LiquidMorphAnimation::morphAxis(lightmorph::Size itemSize, lightmorph::Size bounds) const {
     const double dw = bounds.width != 0 ? std::abs(itemSize.width - bounds.width) / bounds.width : 0;
     const double dh = bounds.height != 0 ? std::abs(itemSize.height - bounds.height) / bounds.height : 0;
     return dh >= dw ? MorphingAxis::Width : MorphingAxis::Height;
@@ -609,7 +610,7 @@ MorphShape LiquidMorphAnimation::shape(const Blob &blob) const {
     const double sx = blob.scaleX.value();
     const double sy = blob.scaleY.value();
     const double kick = blob.kickScale.value() * blob.kickAmount.value();
-    const ipr::Point center{blob.x.value(), blob.y.value() + kick};
+    const lightmorph::Point center{blob.x.value(), blob.y.value() + kick};
     const double radius = clampValue(blob.radius.value(), 0, std::min(w / 2, h / 2));
     return {centeredRect(center, {w * sx, h * sy}), radius * std::min(sx, sy)};
 }
@@ -662,7 +663,7 @@ void LiquidMorphAnimation::updateLayers() {
     const auto collapsed = shape(groupBlob_);
     const auto center = rectCenter(expanded.rect);
     const double scale = lensingScale_.value();
-    ipr::Transform3D transform;
+    lightmorph::Transform3D transform;
     transform.m11 = scale;
     transform.m22 = scale;
     transform.m41 = (1 - scale) * (center.x - containerSize_.width / 2);
@@ -686,4 +687,4 @@ void LiquidMorphAnimation::finish() {
     menuBlob_.layer.clearContents();
     groupBlob_.layer.clearContents();
 }
-} // namespace uiui::detail::morph
+} // namespace morphglass::detail::morph

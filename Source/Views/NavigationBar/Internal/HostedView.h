@@ -5,14 +5,14 @@
 
 #pragma once
 
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include "Scene/PortalLayer.h"
 
-namespace uiui::detail::navigationBar {
+namespace morphglass::detail::navigationBar {
 class HostedView final : public View {
     public:
     explicit HostedView(std::shared_ptr<View> source) : source_(std::move(source)) {
-        portal_ = std::make_shared<ipr::PortalLayer>();
+        portal_ = std::make_shared<lightmorph::PortalLayer>();
         portal_->setSourceLayer(source_->layer());
         layer()->addSublayer(portal_);
         setUserInteractionEnabled(false);
@@ -22,7 +22,7 @@ class HostedView final : public View {
         return source_;
     }
 
-    ipr::Size sizeThatFits(ipr::Size available) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size available) const override {
         return source_->sizeThatFits(available);
     }
 
@@ -33,6 +33,6 @@ class HostedView final : public View {
 
     private:
     std::shared_ptr<View> source_;
-    std::shared_ptr<ipr::PortalLayer> portal_;
+    std::shared_ptr<lightmorph::PortalLayer> portal_;
 };
-} // namespace uiui::detail::navigationBar
+} // namespace morphglass::detail::navigationBar

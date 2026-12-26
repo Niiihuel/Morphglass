@@ -4,11 +4,11 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/RefreshControl/RefreshControl.h"
+#include "Morphglass/Views/RefreshControl/RefreshControl.h"
 #include <iostream>
 
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 namespace {
 struct Stage : ComponentScene {
@@ -64,7 +64,8 @@ void refreshesOncePerDrag() {
     const auto turn = stage.control->subviews()[0]->transform();
     stage.advance();
     require(
-        turn == ipr::Transform3D{} && turn == stage.control->subviews()[0]->transform(), "Its spinner rests"
+        turn == lightmorph::Transform3D{} && turn == stage.control->subviews()[0]->transform(),
+        "Its spinner rests"
     );
     stage.pull(500);
     require(stage.refreshes == 2, "Another drag refreshes again");

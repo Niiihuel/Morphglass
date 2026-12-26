@@ -6,16 +6,17 @@
 #pragma once
 
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
-#include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
+#include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
 
-namespace uiui::detail::glass {
+namespace morphglass::detail::glass {
 struct ViewGlass {
     GlassVariant variant = GlassVariant::Regular;
     bool flexible = false;
     FlexVariant flexVariant = FlexVariant::Automatic;
     bool allowsGrouping = true;
 
-    ResolvedGlass resolve(ipr::Size size, UserInterfaceStyle userInterfaceStyle, double displayScale) const {
+    ResolvedGlass
+    resolve(lightmorph::Size size, UserInterfaceStyle userInterfaceStyle, double displayScale) const {
         return GlassMaterialProvider::resolve(
             {variant, size, userInterfaceStyle, std::nullopt, displayScale}
         );
@@ -25,4 +26,4 @@ struct ViewGlass {
         return {GlassVariant::Regular, true, FlexVariant::Menu, false};
     }
 };
-} // namespace uiui::detail::glass
+} // namespace morphglass::detail::glass

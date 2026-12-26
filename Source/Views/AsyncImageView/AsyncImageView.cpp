@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/AsyncImageView/AsyncImageView.h"
+#include "Morphglass/Views/AsyncImageView/AsyncImageView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double fadeDuration = 0.25;
 
@@ -39,7 +39,7 @@ void AsyncImageView::install() {
     placeholder->setBackgroundColor(Color::secondarySystemFill());
     setPlaceholder(placeholder);
     image_ = std::make_shared<ImageView>();
-    image_->setContentGravity(ipr::ContentGravity::ResizeAspectFill);
+    image_->setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
     image_->setAlpha(0);
     addSubview(image_);
 }
@@ -120,7 +120,7 @@ void AsyncImageView::setFailureView(std::shared_ptr<View> view) {
     setNeedsLayout();
 }
 
-ipr::Size AsyncImageView::sizeThatFits(ipr::Size size) const {
+lightmorph::Size AsyncImageView::sizeThatFits(lightmorph::Size size) const {
     return phase_ == AsyncImagePhase::Success ? image_->sizeThatFits(size) : placeholder_->sizeThatFits(size);
 }
 
@@ -132,4 +132,4 @@ void AsyncImageView::layoutSubviews() {
         view->setFrame({0, 0, size.width, size.height});
     }
 }
-} // namespace uiui
+} // namespace morphglass

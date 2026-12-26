@@ -4,9 +4,9 @@
 //
 
 #pragma once
-#include "UiUi/Controllers/Transition/AnimatedTransitioning.h"
+#include "Morphglass/Controllers/Transition/AnimatedTransitioning.h"
 
-namespace uiui {
+namespace morphglass {
 class ParallaxTransitionCardView;
 class ParallaxDimmingView;
 class VisualEffectBackdropView;
@@ -56,4 +56,4 @@ class NavigationTransitionAnimator final : public AnimatedTransitioning {
     std::shared_ptr<VisualEffectBackdropView> captureBackdropView_;
     bool shouldReverseLayoutDirection_;
 };
-} // namespace uiui
+} // namespace morphglass

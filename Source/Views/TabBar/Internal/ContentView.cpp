@@ -6,13 +6,13 @@
 #include "Source/Views/TabBar/Internal/ContentView.h"
 #include "Source/Views/TabBar/Internal/MaterialUtilities.h"
 #include "Source/Views/TabBar/Internal/ItemView.h"
-#include "UiUi/Views/TabBar/TabBar.h"
+#include "Morphglass/Views/TabBar/TabBar.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Scene/LayerOutput.h"
 #include "Scene/VibrantColorMatrixFilter.h"
 
-namespace uiui::detail::tabBar {
-using namespace ipr;
+namespace morphglass::detail::tabBar {
+using namespace lightmorph;
 
 struct ContentView::Storage {
     std::shared_ptr<VibrantColorMatrixFilter> normalFilter_;
@@ -136,7 +136,7 @@ void ContentView::layoutItems(
     double minimization,
     double scale,
     std::optional<size_t> remaining,
-    ipr::Point middle
+    lightmorph::Point middle
 ) {
     for (size_t i = 0; i < frames.size(); ++i) {
         const auto &item = storage_->items_[i];
@@ -161,4 +161,4 @@ void ContentView::updateSelection(double lift) {
         item->setLift(lift);
     }
 }
-} // namespace uiui::detail::tabBar
+} // namespace morphglass::detail::tabBar

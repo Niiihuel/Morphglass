@@ -9,7 +9,7 @@
 #include "Source/Text/Font/Internal/TextStyleTable.h"
 #include <algorithm>
 
-namespace uiui {
+namespace morphglass {
 CollectionLayoutListConfiguration::CollectionLayoutListConfiguration(
     CollectionLayoutListAppearance listAppearance
 )
@@ -21,9 +21,9 @@ std::shared_ptr<CollectionLayoutSection> CollectionLayoutSection::list(
 ) {
     return detail::list::ListLayoutSection::make(configuration, environment);
 }
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail::list {
+namespace morphglass::detail::list {
 namespace {
 using Appearance = CollectionLayoutListAppearance;
 
@@ -373,4 +373,4 @@ void ListLayoutSection::configureSeparator(
     frame.size.width = std::max(0.0, frame.size.width - insets->leading - insets->trailing);
     attributes.setFrame(frame);
 }
-} // namespace uiui::detail::list
+} // namespace morphglass::detail::list

@@ -5,15 +5,15 @@
 
 #include "Source/Views/Slider/Internal/SliderGlassVisualElement.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Views/Slider/Slider.h"
+#include "Morphglass/Views/Slider/Slider.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <utility>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
-constexpr ipr::Size defaultThumbRestingSize{37.0, 24.0};
+constexpr lightmorph::Size defaultThumbRestingSize{37.0, 24.0};
 constexpr double liftedThumbScale = 1.55;
 constexpr double minimumThumbHitSize = 48.0;
 constexpr double thumblessExpansionFactor = 2.4;
@@ -113,7 +113,7 @@ void SliderGlassVisualElement::initSubviews() {
     clipView_->layer()->setName("SliderTrackClip");
     clipView_->setClipsToBounds(true);
     clipView_->setUserInteractionEnabled(false);
-    clipView_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    clipView_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     clipView_->layer()->setAllowsEdgeAntialiasing(true);
 
     trackView_ = std::make_shared<View>();
@@ -125,7 +125,7 @@ void SliderGlassVisualElement::initSubviews() {
     barView_ = std::make_shared<View>();
     barView_->layer()->setName("SliderMinimumTrack");
     barView_->setUserInteractionEnabled(false);
-    barView_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    barView_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     barView_->layer()->setAllowsEdgeAntialiasing(true);
     clipView_->addSubview(barView_);
 
@@ -183,15 +183,15 @@ bool SliderGlassVisualElement::layoutsRightToLeft() const {
     return effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
 }
 
-ipr::Size SliderGlassVisualElement::restingThumbSize() const {
+lightmorph::Size SliderGlassVisualElement::restingThumbSize() const {
     if (thumbImageView_ && thumbImageView_->image()) {
         return thumbImageView_->image()->size();
     }
     return defaultThumbRestingSize;
 }
 
-ipr::Size SliderGlassVisualElement::liftedThumbSize() const {
-    const ipr::Size resting = restingThumbSize();
+lightmorph::Size SliderGlassVisualElement::liftedThumbSize() const {
+    const lightmorph::Size resting = restingThumbSize();
     if (thumbImageView_) {
         return resting;
     }
@@ -421,9 +421,9 @@ bool SliderGlassVisualElement::gestureRecognizerShouldBegin(const GestureRecogni
             if (slider && data_ && slider->isEnabled() && slider->isUserInteractionEnabled() &&
                 data_->isThumbEnabled()) {
                 const auto self = shared_from_this();
-                auto movement = pan->translationInView(self).value_or(ipr::Point{});
+                auto movement = pan->translationInView(self).value_or(lightmorph::Point{});
                 if (movement.x == 0.0 && movement.y == 0.0) {
-                    movement = pan->velocityInView(self).value_or(ipr::Point{});
+                    movement = pan->velocityInView(self).value_or(lightmorph::Point{});
                 }
                 if (std::abs(movement.x) > std::abs(movement.y)) {
                     return false;
@@ -446,7 +446,9 @@ bool SliderGlassVisualElement::gestureRecognizerShouldBegin(const GestureRecogni
     return shouldBeginAtLocation(*location, *slider);
 }
 
-bool SliderGlassVisualElement::shouldBeginAtLocation(ipr::Point pointInElement, const Slider &slider) const {
+bool SliderGlassVisualElement::shouldBeginAtLocation(
+    lightmorph::Point pointInElement, const Slider &slider
+) const {
     if (slider.sliderStyle() == SliderStyle::Thumbless) {
         return true;
     }
@@ -459,15 +461,15 @@ bool SliderGlassVisualElement::shouldBeginAtLocation(ipr::Point pointInElement, 
     if (!lensView_) {
         return false;
     }
-    const ipr::Rect presentedLens = lensView_->lensRect();
-    const ipr::Point lensCenter{
+    const lightmorph::Rect presentedLens = lensView_->lensRect();
+    const lightmorph::Point lensCenter{
         presentedLens.origin.x + presentedLens.size.width * 0.5,
         presentedLens.origin.y + presentedLens.size.height * 0.5,
     };
-    const ipr::Size modelLensSize = lensView_->isLifted() ? liftedThumbSize() : restingThumbSize();
+    const lightmorph::Size modelLensSize = lensView_->isLifted() ? liftedThumbSize() : restingThumbSize();
     const double hitWidth = std::max(minimumThumbHitSize, modelLensSize.width);
     const double hitHeight = std::max(minimumThumbHitSize, modelLensSize.height);
-    const ipr::Rect hitRect{
+    const lightmorph::Rect hitRect{
         lensCenter.x - hitWidth * 0.5,
         lensCenter.y - hitHeight * 0.5,
         hitWidth,
@@ -501,7 +503,7 @@ void SliderGlassVisualElement::handleExpansionGesture() {
         if (lastTouchKind_ == PointerKind::Mouse &&
             (slider->sliderStyle() == SliderStyle::Thumbless || data_->isTrackEnabled())) {
             if (const auto location = expansionGesture_->locationInView(shared_from_this())) {
-                const ipr::Rect nominalTrack = slider->trackRectForBounds(bounds());
+                const lightmorph::Rect nominalTrack = slider->trackRectForBounds(bounds());
                 double t = nominalTrack.size.width > 0.0
                                ? std::clamp(
                                      (location->x - nominalTrack.origin.x) / nominalTrack.size.width, 0.0, 1.0
@@ -558,7 +560,7 @@ void SliderGlassVisualElement::handlePan() {
 
     const auto self = shared_from_this();
     const GestureState state = pan_->state();
-    const ipr::Rect nominalTrack = slider->trackRectForBounds(bounds());
+    const lightmorph::Rect nominalTrack = slider->trackRectForBounds(bounds());
     const double trackLength = nominalTrack.size.width;
     const bool isRTL = layoutsRightToLeft();
     const double speedMultiplier = static_cast<double>(data_->sliderSpeedMultiplier());
@@ -569,7 +571,7 @@ void SliderGlassVisualElement::handlePan() {
             previousPanTranslation_ = 0.0;
             panActive_ = true;
         }
-        const double tx = pan_->translationInView(self).value_or(ipr::Point{}).x;
+        const double tx = pan_->translationInView(self).value_or(lightmorph::Point{}).x;
         const double deltaX = (tx - previousPanTranslation_) * speedMultiplier;
         previousPanTranslation_ = tx;
         if (trackLength > 0.0) {
@@ -603,7 +605,7 @@ void SliderGlassVisualElement::handlePan() {
     }
 
     if (state == GestureState::Ended || state == GestureState::Cancelled || state == GestureState::Failed) {
-        const double vx = pan_->velocityInView(self).value_or(ipr::Point{}).x;
+        const double vx = pan_->velocityInView(self).value_or(lightmorph::Point{}).x;
         const double vNorm = trackLength > 0.0 ? ((isRTL ? -vx : vx) * speedMultiplier / trackLength) : 0.0;
         const double projected = valueSpring_.value() + releaseProjectionSeconds * vNorm;
         const double releaseCandidate =
@@ -656,7 +658,7 @@ void SliderGlassVisualElement::updateBoundaryFeedback(double clampedNormalizedVa
     }
 
     const double displayScale = traitCollection().displayScale > 0.0 ? traitCollection().displayScale : 1.0;
-    const ipr::Rect nominalTrack = slider->trackRectForBounds(bounds());
+    const lightmorph::Rect nominalTrack = slider->trackRectForBounds(bounds());
     const double epsilon = nominalTrack.size.width > 0.0
                                ? std::clamp((1.0 / displayScale) / nominalTrack.size.width, 0.0001, 1.0)
                                : 0.0001;
@@ -684,19 +686,20 @@ void SliderGlassVisualElement::updateBoundaryFeedback(double clampedNormalizedVa
 
     const bool isRTL = layoutsRightToLeft();
     const double visualT = isRTL ? (1.0 - clampedNormalizedValue) : clampedNormalizedValue;
-    ipr::Point pointInElement{
+    lightmorph::Point pointInElement{
         nominalTrack.origin.x + nominalTrack.size.width * visualT,
         nominalTrack.origin.y + nominalTrack.size.height * 0.5,
     };
     if (slider->sliderStyle() != SliderStyle::Thumbless && lensView_) {
-        const ipr::Rect lens = lensView_->lensRect();
+        const lightmorph::Rect lens = lensView_->lensRect();
         pointInElement = {
             lens.origin.x + lens.size.width * 0.5,
             lens.origin.y + lens.size.height * 0.5,
         };
     }
 
-    const ipr::Point locationInSlider = convertPointToView(pointInElement, slider).value_or(pointInElement);
+    const lightmorph::Point locationInSlider =
+        convertPointToView(pointInElement, slider).value_or(pointInElement);
     const double intensity = (nextRegion == 1) ? minEdgeFeedbackIntensity : maxEdgeFeedbackIntensity;
     feedbackGenerator_->impactOccurred(intensity, locationInSlider);
 }
@@ -708,11 +711,11 @@ void SliderGlassVisualElement::applyPresentationState() {
     }
 
     View::performWithoutAnimation([&] {
-        const ipr::Rect elemBounds = bounds();
-        const ipr::Rect nominalTrack = slider->trackRectForBounds(elemBounds);
+        const lightmorph::Rect elemBounds = bounds();
+        const lightmorph::Rect nominalTrack = slider->trackRectForBounds(elemBounds);
         const double nominalWidth = nominalTrack.size.width;
         const double nominalHeight = nominalTrack.size.height;
-        const ipr::Point nominalCenter{
+        const lightmorph::Point nominalCenter{
             nominalTrack.origin.x + nominalWidth * 0.5,
             nominalTrack.origin.y + nominalHeight * 0.5,
         };
@@ -735,7 +738,7 @@ void SliderGlassVisualElement::applyPresentationState() {
         const double tx = (isRTL ? -driftTranslationFactor : driftTranslationFactor) * pixelOverflow;
         clipView_->setBounds({0.0, 0.0, stretchedWidth, squishedHeight});
         clipView_->setCenter(nominalCenter);
-        clipView_->setTransform(ipr::Transform3D::translation(tx, 0));
+        clipView_->setTransform(lightmorph::Transform3D::translation(tx, 0));
 
         const double cornerRadius = std::min(stretchedWidth, squishedHeight) * 0.5;
         clipView_->layer()->setCornerRadius(cornerRadius);
@@ -747,7 +750,7 @@ void SliderGlassVisualElement::applyPresentationState() {
         const double rawBarMinX = isRTL ? stretchedWidth * (1.0 - clampedU) : 0.0;
         const double rawBarMaxX = isRTL ? stretchedWidth : stretchedWidth * clampedU;
 
-        const ipr::Size restingSize = restingThumbSize();
+        const lightmorph::Size restingSize = restingThumbSize();
         const double barMinX =
             isThumbless ? rawBarMinX : remapAcceleratedBarEdge(rawBarMinX, stretchedWidth, restingSize.width);
         const double barMaxX =
@@ -755,7 +758,7 @@ void SliderGlassVisualElement::applyPresentationState() {
         barView_->setFrame({barMinX, 0.0, std::max(0.0, barMaxX - barMinX), squishedHeight});
         barView_->layer()->setCornerRadius(cornerRadius);
 
-        const ipr::Rect liveClipFrame{
+        const lightmorph::Rect liveClipFrame{
             nominalCenter.x - stretchedWidth * 0.5 + tx,
             nominalCenter.y - squishedHeight * 0.5,
             stretchedWidth,
@@ -775,7 +778,7 @@ void SliderGlassVisualElement::applyPresentationState() {
                     thumbX = std::round(thumbX);
                     thumbY = std::round(thumbY);
                 }
-                const ipr::Point thumbCenter{
+                const lightmorph::Point thumbCenter{
                     thumbX + restingSize.width * 0.5,
                     thumbY + restingSize.height * 0.5,
                 };
@@ -796,7 +799,7 @@ void SliderGlassVisualElement::applyPresentationState() {
                                   (nominalTrack.origin.x + nominalTrack.size.width);
 
         if (minimumView_) {
-            const ipr::Rect minRect = slider->minimumValueImageRectForBounds(elemBounds);
+            const lightmorph::Rect minRect = slider->minimumValueImageRectForBounds(elemBounds);
             const double dx = isRTL ? rightShift : leftShift;
             minimumView_->setFrame({
                 minRect.origin.x + dx,
@@ -806,7 +809,7 @@ void SliderGlassVisualElement::applyPresentationState() {
             });
         }
         if (maximumView_) {
-            const ipr::Rect maxRect = slider->maximumValueImageRectForBounds(elemBounds);
+            const lightmorph::Rect maxRect = slider->maximumValueImageRectForBounds(elemBounds);
             const double dx = isRTL ? leftShift : rightShift;
             maximumView_->setFrame({
                 maxRect.origin.x + dx,
@@ -874,4 +877,4 @@ bool SliderGlassVisualElement::advanceAnimations(double timestamp) {
     return pending;
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

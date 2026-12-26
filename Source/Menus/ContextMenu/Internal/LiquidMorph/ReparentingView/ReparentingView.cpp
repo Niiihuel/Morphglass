@@ -4,11 +4,11 @@
 //
 
 #include "Source/Menus/ContextMenu/Internal/LiquidMorph/ReparentingView/ReparentingView.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Application/Window.h"
 #include "Scene/OpacityPairFilter.h"
 #include "Scene/PortalLayer.h"
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 std::shared_ptr<ReparentingView> ReparentingView::create(const std::shared_ptr<View> &source) {
     auto view = std::shared_ptr<ReparentingView>(new ReparentingView());
     if (source) {
@@ -17,8 +17,8 @@ std::shared_ptr<ReparentingView> ReparentingView::create(const std::shared_ptr<V
     }
     view->source_ = source;
     view->layer()->setName("ReparentingView");
-    view->portal_ = std::make_shared<ipr::PortalLayer>();
-    view->portal_->setName("UiUi.Morph.ReparentingPortal");
+    view->portal_ = std::make_shared<lightmorph::PortalLayer>();
+    view->portal_->setName("Morphglass.Morph.ReparentingPortal");
     view->portal_->setSourceLayer(source ? source->layer() : nullptr);
     view->portal_->setHidesSourceLayer(true);
     // The replay lands on the source's window position and transform, wherever the receiver is.
@@ -33,7 +33,7 @@ std::shared_ptr<ReparentingView> ReparentingView::create(const std::shared_ptr<V
 ReparentingView::~ReparentingView() = default;
 
 void ReparentingView::configureFilters() {
-    opacityPair_ = std::make_shared<ipr::OpacityPairFilter>();
+    opacityPair_ = std::make_shared<lightmorph::OpacityPairFilter>();
     opacityPair_->setAmount(0);
     layer()->setFilters({opacityPair_});
 }
@@ -43,7 +43,7 @@ void ReparentingView::layoutSubviews() {
     portal_->setFrame({0, 0, bounds().size.width, bounds().size.height});
 }
 
-std::shared_ptr<View> ReparentingView::hitTest(ipr::Point point) {
+std::shared_ptr<View> ReparentingView::hitTest(lightmorph::Point point) {
     if (!isUserInteractionEnabled() || isHidden() || alpha() < 0.01) {
         return nullptr;
     }
@@ -56,4 +56,4 @@ std::shared_ptr<View> ReparentingView::hitTest(ipr::Point point) {
     const auto inSource = inWindow ? window->convertPointToView(*inWindow, source) : std::nullopt;
     return inSource ? source->hitTest(*inSource) : nullptr;
 }
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

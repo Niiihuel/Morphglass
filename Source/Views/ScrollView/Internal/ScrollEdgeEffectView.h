@@ -5,15 +5,15 @@
 
 #pragma once
 
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Views/View/View.h"
 #include "Scene/BackdropLayer.h"
 #include "Scene/ColorMatrixFilter.h"
 #include "Scene/VariableBlurFilter.h"
 #include <optional>
 #include <string>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Visual variant of a scroll edge effect.
 enum class ScrollEdgeEffectVariant {
     // A blur under the status bar (glass/statusBar).
@@ -40,7 +40,7 @@ struct ScrollEdgeEffectConfiguration {
     // surface, and not at its edge, it would end in a line.
     bool fills = true;
     // The scroll view's background, which tints the content; none for a clear background.
-    std::optional<ipr::Color> tint;
+    std::optional<lightmorph::Color> tint;
     // The backdrop capture group of what is below the content, which a soft effect shows over the content
     // instead of a tint.
     std::optional<std::string> backgroundGroup;
@@ -92,15 +92,17 @@ class ScrollEdgeEffectView final : public View {
 
     ScrollEdgeEffectConfiguration configuration_;
     bool configured_ = false;
-    std::shared_ptr<ipr::Layer> container_;
-    std::shared_ptr<ipr::Layer> replay_;
-    std::shared_ptr<ipr::BackdropLayer> background_;
-    std::shared_ptr<ipr::Layer> backgroundMask_;
-    std::shared_ptr<ipr::BackdropLayer> pocket_;
-    std::shared_ptr<ipr::Layer> blurMask_;
-    std::shared_ptr<ipr::Layer> keyline_;
-    std::shared_ptr<ipr::VariableBlurFilter> blur_ = std::make_shared<ipr::VariableBlurFilter>();
-    std::shared_ptr<ipr::ColorMatrixFilter> saturation_ = std::make_shared<ipr::ColorMatrixFilter>();
+    std::shared_ptr<lightmorph::Layer> container_;
+    std::shared_ptr<lightmorph::Layer> replay_;
+    std::shared_ptr<lightmorph::BackdropLayer> background_;
+    std::shared_ptr<lightmorph::Layer> backgroundMask_;
+    std::shared_ptr<lightmorph::BackdropLayer> pocket_;
+    std::shared_ptr<lightmorph::Layer> blurMask_;
+    std::shared_ptr<lightmorph::Layer> keyline_;
+    std::shared_ptr<lightmorph::VariableBlurFilter> blur_ =
+        std::make_shared<lightmorph::VariableBlurFilter>();
+    std::shared_ptr<lightmorph::ColorMatrixFilter> saturation_ =
+        std::make_shared<lightmorph::ColorMatrixFilter>();
     Transition pocketHeight_;
     Transition replayOpacity_;
     // The tint's height: the thin film's pocket, kept while the tint fades out of a switch.
@@ -110,4 +112,4 @@ class ScrollEdgeEffectView final : public View {
     SpringState visibility_{0.0, Spring::fromResponse(0.35, 1.0)};
     double visibilityTimestamp_ = -1;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

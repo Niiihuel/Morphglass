@@ -3,16 +3,16 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionLayoutItem.h"
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionLayoutSection.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionLayoutItem.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionLayoutSection.h"
 #include <algorithm>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 
 // MARK: - Anchor
 
-ipr::Point CollectionLayoutAnchor::anchorPoint() const {
+lightmorph::Point CollectionLayoutAnchor::anchorPoint() const {
     // The unit point the edges select, centered on unselected axes.
     const bool leading = contains(edges_, DirectionalRectEdge::Leading);
     const bool trailing = contains(edges_, DirectionalRectEdge::Trailing);
@@ -28,17 +28,19 @@ ipr::Point CollectionLayoutAnchor::anchorPoint() const {
     };
 }
 
-ipr::Rect CollectionLayoutAnchor::itemFrame(
-    ipr::Rect containerRect, ipr::Size itemSize, const std::optional<CollectionLayoutAnchor> &itemAnchor
+lightmorph::Rect CollectionLayoutAnchor::itemFrame(
+    lightmorph::Rect containerRect,
+    lightmorph::Size itemSize,
+    const std::optional<CollectionLayoutAnchor> &itemAnchor
 ) const {
     // The item's own anchor point sits on the container's; fractional offsets are in item-size units.
     const auto containerPoint = anchorPoint();
-    const ipr::Point point{
+    const lightmorph::Point point{
         containerRect.origin.x + containerPoint.x * containerRect.size.width,
         containerRect.origin.y + containerPoint.y * containerRect.size.height,
     };
     const auto own = (itemAnchor ? *itemAnchor : *this).anchorPoint();
-    ipr::Rect frame{
+    lightmorph::Rect frame{
         point.x - own.x * itemSize.width, point.y - own.y * itemSize.height, itemSize.width, itemSize.height
     };
     const auto applyOffset = [&](const CollectionLayoutAnchor &anchor) {
@@ -50,7 +52,7 @@ ipr::Rect CollectionLayoutAnchor::itemFrame(
         frame.origin.y += offset.y;
     };
     applyOffset(*this);
-    if (itemAnchor && itemAnchor->offset() != ipr::Point{}) {
+    if (itemAnchor && itemAnchor->offset() != lightmorph::Point{}) {
         applyOffset(*itemAnchor);
     }
     return frame;
@@ -71,7 +73,7 @@ DirectionalEdgeInsets CollectionLayoutContainer::effectiveContentInsets() const 
     };
 }
 
-ipr::Size CollectionLayoutContainer::effectiveContentSize() const {
+lightmorph::Size CollectionLayoutContainer::effectiveContentSize() const {
     const auto insets = effectiveContentInsets();
     return {
         std::max(0.0, contentSize.width - insets.leading - insets.trailing),
@@ -172,7 +174,10 @@ std::shared_ptr<CollectionLayoutSupplementaryItem> CollectionLayoutSupplementary
 }
 
 CollectionLayoutBoundarySupplementaryItem::CollectionLayoutBoundarySupplementaryItem(
-    CollectionLayoutSize layoutSize, std::string elementKind, RectAlignment alignment, ipr::Point offset
+    CollectionLayoutSize layoutSize,
+    std::string elementKind,
+    RectAlignment alignment,
+    lightmorph::Point offset
 )
     : CollectionLayoutSupplementaryItem(
           layoutSize,
@@ -186,7 +191,7 @@ std::shared_ptr<CollectionLayoutBoundarySupplementaryItem> CollectionLayoutBound
     CollectionLayoutSize layoutSize,
     std::string elementKind,
     RectAlignment alignment,
-    ipr::Point absoluteOffset
+    lightmorph::Point absoluteOffset
 ) {
     if (elementKind.empty()) {
         throw std::invalid_argument("CollectionLayoutBoundarySupplementaryItem requires an element kind");
@@ -226,4 +231,4 @@ void CollectionLayoutSection::enrichLayoutAttributes(
     CollectionViewLayoutAttributes &, size_t, const CollectionLayoutInteractionState &
 ) const {}
 
-} // namespace uiui
+} // namespace morphglass

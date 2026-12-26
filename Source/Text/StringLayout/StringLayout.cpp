@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Text/StringLayout/StringLayout.h"
+#include "Morphglass/Text/StringLayout/StringLayout.h"
 #include "Source/Text/StringLayout/Internal/TextImageSource.h"
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Source/Text/TextEditing/TextSpans.h"
@@ -12,14 +12,14 @@
 #include <cstdint>
 #include <cstring>
 
-namespace uiui {
+namespace morphglass {
 namespace detail {
-ipr::Size TextImageSource::pixelSize() const {
+lightmorph::Size TextImageSource::pixelSize() const {
     return {double(pixelSize_.width), double(pixelSize_.height)};
 }
 
 bool TextImageSource::rasterize(
-    size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+    size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
 ) const {
     if (contentSize != pixelSize() || width < pixelSize_.width || height < pixelSize_.height ||
         width > SIZE_MAX / 4 || height > SIZE_MAX / (width * 4) || !layout_->isCreatingThread()) {
@@ -40,7 +40,7 @@ bool TextImageSource::rasterize(
     return true;
 }
 
-bool TextImageSource::rasterizeRegion(ipr::Rect region, std::vector<uint8_t> &pixels) const {
+bool TextImageSource::rasterizeRegion(lightmorph::Rect region, std::vector<uint8_t> &pixels) const {
     if (!layout_->isCreatingThread() || !(region.origin.x >= 0) || !(region.origin.y >= 0) ||
         !(region.size.width >= 1) || !(region.size.height >= 1)) {
         return false;
@@ -216,7 +216,7 @@ std::shared_ptr<const StringLayout> StringLayout::create(
     return result;
 }
 
-ipr::Size StringLayout::size() const {
+lightmorph::Size StringLayout::size() const {
     const auto size = layout_->size();
     return {size.width, size.height};
 }
@@ -234,13 +234,13 @@ bool StringLayout::isOverflowing() const {
 }
 
 std::shared_ptr<const Image>
-StringLayout::image(ipr::Size canvasSize, double scale, ipr::Point offset) const {
+StringLayout::image(lightmorph::Size canvasSize, double scale, lightmorph::Point offset) const {
     const typeset::Size canvas{canvasSize.width, canvasSize.height};
     const auto pixelSize = typeset::TextLayout::canvasPixelSize(canvas, scale);
     if (!pixelSize || !std::isfinite(offset.x) || !std::isfinite(offset.y)) {
         return nullptr;
     }
-    // Nothing is drawn here: IPR asks for the whole canvas or, when it is large, the region its
+    // Nothing is drawn here: Lightmorph asks for the whole canvas or, when it is large, the region its
     // draws show.
     return Image::fromSource(
         std::make_shared<detail::TextImageSource>(
@@ -249,4 +249,4 @@ StringLayout::image(ipr::Size canvasSize, double scale, ipr::Point offset) const
         scale
     );
 }
-} // namespace uiui
+} // namespace morphglass

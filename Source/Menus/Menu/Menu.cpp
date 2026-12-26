@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Menus/Action/Action.h"
 #include <atomic>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // Visits the actions of a subtree in depth-first order, skipping deferred elements.
 // The visitor returns false to stop.
@@ -58,7 +58,7 @@ std::shared_ptr<Menu> Menu::create(
     auto result = std::shared_ptr<Menu>(new Menu(std::move(title), std::move(image)));
     if (identifier.empty()) {
         static std::atomic<uint64_t> counter{0};
-        identifier = "uiui.menu.dynamic." + std::to_string(++counter);
+        identifier = "morphglass.menu.dynamic." + std::to_string(++counter);
     }
     result->identifier_ = std::move(identifier);
     result->options_ = options;
@@ -213,4 +213,4 @@ void Menu::setForcesAutomaticSelection(
         forcedSelectionDelegate_(selected);
     }
 }
-} // namespace uiui
+} // namespace morphglass

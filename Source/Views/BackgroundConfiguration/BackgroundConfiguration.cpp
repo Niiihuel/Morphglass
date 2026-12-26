@@ -3,10 +3,10 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/BackgroundConfiguration/BackgroundConfiguration.h"
+#include "Morphglass/Views/BackgroundConfiguration/BackgroundConfiguration.h"
 #include "Source/Colors/Internal/ControlColors.h"
 
-namespace uiui {
+namespace morphglass {
 BackgroundConfiguration BackgroundConfiguration::clear() {
     BackgroundConfiguration configuration(Style::Custom);
     configuration.backgroundColor = Color::clear();
@@ -84,4 +84,4 @@ Color BackgroundConfiguration::resolvedBackgroundColor(const Color &tintColor) c
     const auto color = backgroundColor.value_or(tintColor);
     return backgroundColorTransformer ? backgroundColorTransformer(color) : color;
 }
-} // namespace uiui
+} // namespace morphglass

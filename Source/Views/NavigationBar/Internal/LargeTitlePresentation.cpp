@@ -4,9 +4,9 @@
 //
 
 #include "Source/Views/NavigationBar/Internal/LargeTitlePresentation.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
 
-namespace uiui::detail::navigationBar {
+namespace morphglass::detail::navigationBar {
 bool hasSplitViewControllerContextPrimaryColumn(const TraitCollection &traits) {
     return traits.splitViewControllerContext == SplitViewControllerContext::Primary;
 }
@@ -48,4 +48,4 @@ bool rendersInlineLargeTitle(double manualScrollEdgeAppearanceProgress, bool man
     const double backgroundTransitionProgress = managed ? 1 - manualScrollEdgeAppearanceProgress : 0;
     return backgroundTransitionProgress > 0;
 }
-} // namespace uiui::detail::navigationBar
+} // namespace morphglass::detail::navigationBar

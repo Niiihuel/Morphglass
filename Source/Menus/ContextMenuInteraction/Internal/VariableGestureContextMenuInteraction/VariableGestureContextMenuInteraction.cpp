@@ -5,7 +5,7 @@
 
 #include "Source/Menus/ContextMenuInteraction/Internal/VariableGestureContextMenuInteraction/VariableGestureContextMenuInteraction.h"
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 VariableGestureContextMenuInteraction::VariableGestureContextMenuInteraction(
     const std::shared_ptr<ContextMenuInteractionDelegate> &delegate, Presenter presenter
@@ -46,4 +46,4 @@ bool VariableGestureContextMenuInteraction::presentMenuForConfiguration(
     return presenter_ && presenter_();
 }
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

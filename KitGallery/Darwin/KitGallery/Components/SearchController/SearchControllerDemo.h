@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Controllers/ViewController.h"
 
 // A list of people that a search filters by their name and, with tokens, by their field.
-std::shared_ptr<uiui::ViewController> makeSearchControllerDemo();
+std::shared_ptr<morphglass::ViewController> makeSearchControllerDemo();

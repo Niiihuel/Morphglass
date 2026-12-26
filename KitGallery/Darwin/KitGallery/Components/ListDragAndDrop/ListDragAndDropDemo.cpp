@@ -4,17 +4,17 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/ListDragAndDrop/ListDragAndDropDemo.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Views/CollectionView/CollectionViewCell.h"
-#include "UiUi/Views/CollectionView/CollectionViewDragAndDrop.h"
-#include "UiUi/Views/CollectionViewFlowLayout/CollectionViewFlowLayout.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/ListContent/ListContentConfiguration.h"
-#include "UiUi/Views/TableView/TableView.h"
-#include "UiUi/Views/TableView/TableViewCell.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Views/CollectionView/CollectionViewCell.h"
+#include "Morphglass/Views/CollectionView/CollectionViewDragAndDrop.h"
+#include "Morphglass/Views/CollectionViewFlowLayout/CollectionViewFlowLayout.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/ListContent/ListContentConfiguration.h"
+#include "Morphglass/Views/TableView/TableView.h"
+#include "Morphglass/Views/TableView/TableViewCell.h"
 #include <algorithm>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 struct Thing {
@@ -31,9 +31,9 @@ class TileCell final : public CollectionViewCell {
         if (!picture_) {
             picture_ = std::make_shared<ImageView>();
             picture_->setTintColor(Color::white());
-            picture_->setContentGravity(ipr::ContentGravity::Center);
+            picture_->setContentGravity(lightmorph::ContentGravity::Center);
             contentView()->addSubview(picture_);
-            layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+            layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
             layer()->setCornerRadius(18);
         }
         setBackgroundColor(thing.color);
@@ -192,7 +192,7 @@ class ListDragAndDropDemo final : public ViewController,
         const double height = size.height - safe.top;
         // Side by side where they fit.
         const bool wide = width > 560;
-        const ipr::Size part{wide ? width / 2 : width, wide ? height : height / 2};
+        const lightmorph::Size part{wide ? width / 2 : width, wide ? height : height / 2};
         table_->setFrame({safe.left, safe.top, part.width, part.height});
         grid_->setFrame(
             {safe.left + (wide ? part.width : 0),

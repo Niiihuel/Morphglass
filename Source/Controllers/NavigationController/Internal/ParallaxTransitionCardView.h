@@ -5,11 +5,11 @@
 
 #pragma once
 
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include <optional>
 #include <string>
 
-namespace uiui {
+namespace morphglass {
 class VisualEffectBackdropView;
 
 // A temporary card that holds a controller's view in a clipping content view whose corners follow the
@@ -61,4 +61,4 @@ class ParallaxTransitionCardView final : public View {
     bool hasShadow_ = true;
     bool needsUpdateProperties_ = true;
 };
-} // namespace uiui
+} // namespace morphglass

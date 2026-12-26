@@ -4,15 +4,15 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/PickerView/PickerViewDemo.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/PickerView/PickerView.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/PickerView/PickerView.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
 
 namespace {
-using namespace uiui;
+using namespace morphglass;
 
 constexpr std::array weekdays{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
 constexpr std::array months{
@@ -203,7 +203,7 @@ class PickerSample final : public View, public PickerViewDataSource, public Pick
 };
 } // namespace
 
-std::shared_ptr<uiui::View> makePickerViewDemo() {
+std::shared_ptr<morphglass::View> makePickerViewDemo() {
     auto sample = std::make_shared<PickerSample>();
     sample->configure();
     return sample;

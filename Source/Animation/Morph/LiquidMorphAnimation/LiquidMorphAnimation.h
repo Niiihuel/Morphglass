@@ -8,25 +8,25 @@
 #include "Source/Animation/Morph/LiquidMorphAnimation/MorphAnimationContext.h"
 #include "Source/Animation/Morph/MagicMorphLayer/MagicMorphLayer.h"
 #include "Source/Animation/Morph/MorphAnimationSettings/MorphAnimationSettings.h"
-#include "UiUi/Animation/SpringState.h"
+#include "Morphglass/Animation/SpringState.h"
 #include <array>
 #include <functional>
 #include <optional>
 #include <vector>
 
-namespace ipr {
+namespace lightmorph {
 class BlurFilter;
 class DisplacementMapFilter;
 class SDFElementLayer;
 class SDFLayer;
-} // namespace ipr
+} // namespace lightmorph
 
-namespace uiui::detail::morph {
+namespace morphglass::detail::morph {
 // One side of a morph in the container's coordinates: the item's model size about its presented
 // centre (a targeted preview's frame).
 struct MorphItem {
     MorphContent content;
-    ipr::Rect frame;
+    lightmorph::Rect frame;
     double cornerRadius = 0;
     // The presented scale the item starts from, such as a glass group's flex.
     double scale = 1;
@@ -41,13 +41,13 @@ struct MorphItem {
 // expanded item grows out of.
 struct MorphPivot {
     MorphContent content;
-    ipr::Rect frame;
+    lightmorph::Rect frame;
     std::shared_ptr<MorphItemCoordinator> coordinator;
 };
 
 // An SDF element added to the host's glass group for the morph contour.
 struct MorphShape {
-    ipr::Rect rect;
+    lightmorph::Rect rect;
     double cornerRadius = 0;
 };
 
@@ -64,11 +64,11 @@ class LiquidMorphAnimation {
 
     // The lensing layer holding both blobs, covering the container; the context's shared animation
     // container holds it above the container's glass, and the host sizes it with setContainerSize.
-    const std::shared_ptr<ipr::Layer> &layer() const {
+    const std::shared_ptr<lightmorph::Layer> &layer() const {
         return lensing_;
     }
 
-    void setContainerSize(ipr::Size size);
+    void setContainerSize(lightmorph::Size size);
 
     // Display scale used for pixel-calibrated settling tolerances on point-valued channels.
     void setPointScale(double scale) {
@@ -121,14 +121,14 @@ class LiquidMorphAnimation {
     struct State {
         StateName name = StateName::Pivot;
         ItemKind kind = ItemKind::Pivot;
-        ipr::Point center;
-        ipr::Size size;
-        ipr::Point scale{1, 1};
+        lightmorph::Point center;
+        lightmorph::Size size;
+        lightmorph::Point scale{1, 1};
         double radius = 0;
         // The destination's item size.
-        ipr::Size itemSize;
+        lightmorph::Size itemSize;
         // The centre the geometry tracking derives for the item, when it differs.
-        std::optional<ipr::Point> trackedCenter;
+        std::optional<lightmorph::Point> trackedCenter;
     };
 
     // How a write reaches the runtime: set at once, animated in a block with a spring, or
@@ -143,7 +143,7 @@ class LiquidMorphAnimation {
 
     struct Destination {
         ItemKind kind = ItemKind::Pivot;
-        ipr::Size itemSize;
+        lightmorph::Size itemSize;
         double radius = 0;
         SpringState progress{0};
     };
@@ -160,7 +160,7 @@ class LiquidMorphAnimation {
         SpringState radius;
         SpringState kickAmount;
         SpringState kickScale{1};
-        ipr::Size viewSize;
+        lightmorph::Size viewSize;
         // Bottom first; the last is the top destination.
         std::vector<Destination> destinations;
         MorphingAxis axis = MorphingAxis::None;
@@ -196,12 +196,12 @@ class LiquidMorphAnimation {
     // Updates blob layer geometry and destination progress channels.
     void layout(Blob &blob, const Write &how);
 
-    bool setViewSize(Blob &blob, ipr::Size size);
+    bool setViewSize(Blob &blob, lightmorph::Size size);
 
     // The geometry tracking frame.
     void track(Blob &blob);
 
-    MorphingAxis morphAxis(ipr::Size itemSize, ipr::Size bounds) const;
+    MorphingAxis morphAxis(lightmorph::Size itemSize, lightmorph::Size bounds) const;
 
     // (2a − 1) × base × t for the expanded item.
     double kickAmount(double base) const;
@@ -248,12 +248,12 @@ class LiquidMorphAnimation {
     SpringState lensingScale_{1};
     SpringState unionRadius_{0};
     double pointScale_ = 1;
-    ipr::Size containerSize_;
-    std::shared_ptr<ipr::Layer> lensing_;
-    std::shared_ptr<ipr::Layer> portalContainer_;
-    std::shared_ptr<ipr::SDFLayer> lensingField_;
-    std::vector<std::shared_ptr<ipr::SDFElementLayer>> lensingElements_;
-    std::shared_ptr<ipr::BlurFilter> lensingBlurFilter_;
-    std::shared_ptr<ipr::DisplacementMapFilter> lensingDisplacement_;
+    lightmorph::Size containerSize_;
+    std::shared_ptr<lightmorph::Layer> lensing_;
+    std::shared_ptr<lightmorph::Layer> portalContainer_;
+    std::shared_ptr<lightmorph::SDFLayer> lensingField_;
+    std::vector<std::shared_ptr<lightmorph::SDFElementLayer>> lensingElements_;
+    std::shared_ptr<lightmorph::BlurFilter> lensingBlurFilter_;
+    std::shared_ptr<lightmorph::DisplacementMapFilter> lensingDisplacement_;
 };
-} // namespace uiui::detail::morph
+} // namespace morphglass::detail::morph

@@ -5,7 +5,7 @@
 
 #include "Source/Animation/Morph/MorphAnimationSettings/MorphAnimationSettings.h"
 
-namespace uiui::detail::morph {
+namespace morphglass::detail::morph {
 const MorphAnimationSettings &MorphAnimationSettings::standard() {
     static const MorphAnimationSettings settings;
     return settings;
@@ -14,4 +14,4 @@ const MorphAnimationSettings &MorphAnimationSettings::standard() {
 Spring MorphAnimationSettings::spring(const SpringParameters &parameters) const {
     return Spring::fromResponse(parameters.response * speed, parameters.dampingRatio);
 }
-} // namespace uiui::detail::morph
+} // namespace morphglass::detail::morph

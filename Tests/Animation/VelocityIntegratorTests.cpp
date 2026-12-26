@@ -3,8 +3,8 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Animation/VelocityIntegrator/VelocityIntegrator.h"
-#include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
+#include "Morphglass/Animation/VelocityIntegrator/VelocityIntegrator.h"
+#include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -17,7 +17,7 @@ void near(double actual, double expected) {
 }
 
 void testMotion() {
-    uiui::VelocityIntegrator generic;
+    morphglass::VelocityIntegrator generic;
     generic.sample({0, 0}, 1);
     near(generic.sample({10, 0}, 1.01).velocity.x, 1000);
     near(generic.sample({0, 0}, 1.02).velocity.x, 0);
@@ -25,8 +25,8 @@ void testMotion() {
     if (generic.hasVelocity() || generic.sampleCount() != 0) {
         throw std::runtime_error("Reset retained samples");
     }
-    auto configuration = uiui::FlexInteraction::movementIntegratorConfiguration();
-    uiui::VelocityIntegrator flex(configuration);
+    auto configuration = morphglass::FlexInteraction::movementIntegratorConfiguration();
+    morphglass::VelocityIntegrator flex(configuration);
     flex.sample({0, 0}, 1);
     auto motion = flex.sample({10, 0}, 1.01);
     near(motion.velocity.x, 300);
@@ -46,12 +46,12 @@ void testMotion() {
     }
     configuration = {};
     configuration.useSampleWindowForDifferentiation = false;
-    uiui::VelocityIntegrator signedMotion(configuration);
+    morphglass::VelocityIntegrator signedMotion(configuration);
     signedMotion.sample({0, 0}, 1);
     signedMotion.sample({10, 0}, 1.01);
     near(signedMotion.sample({0, 0}, 1.02).acceleration.x, -200000);
     configuration.directionlessAcceleration = true;
-    uiui::VelocityIntegrator directionless(configuration);
+    morphglass::VelocityIntegrator directionless(configuration);
     directionless.sample({0, 0}, 1);
     directionless.sample({10, 0}, 1.01);
     near(directionless.sample({0, 0}, 1.02).acceleration.x, 0);

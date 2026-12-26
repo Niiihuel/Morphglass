@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/VisualEffects/GlassContainerEffect.h"
+#include "Morphglass/VisualEffects/GlassContainerEffect.h"
 
-namespace uiui {
+namespace morphglass {
 
 // Smooth-union spacing for grouped child glass views.
 std::shared_ptr<GlassContainerEffect> GlassContainerEffect::effectWithSpacing(double spacing) {
@@ -18,4 +18,4 @@ std::shared_ptr<VisualEffect> GlassContainerEffect::clone() const {
     return std::make_shared<GlassContainerEffect>(*this);
 }
 
-} // namespace uiui
+} // namespace morphglass

@@ -4,10 +4,10 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/ColorWell/ColorWellDemo.h"
-#include "UiUi/Views/ColorWell/ColorWell.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/ColorWell/ColorWell.h"
+#include "Morphglass/Views/Label/Label.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 std::vector<GallerySection> colorWellDemoSections() {
     auto sample = std::make_shared<Label>();

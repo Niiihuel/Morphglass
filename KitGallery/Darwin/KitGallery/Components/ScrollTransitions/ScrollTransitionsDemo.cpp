@@ -4,11 +4,11 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/ScrollTransitions/ScrollTransitionsDemo.h"
-#include "UiUi/Interactions/ScrollTransition/ScrollTransitionInteraction.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Interactions/ScrollTransition/ScrollTransitionInteraction.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <cmath>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 // Cards in a line that scrolls.
@@ -46,13 +46,16 @@ class Cards final : public ScrollView {
         const auto size = bounds().size;
         double place = margin;
         for (const auto &card : cards_) {
-            const ipr::Rect frame = vertical_ ? ipr::Rect{margin, place, size.width - 2 * margin, length_}
-                                              : ipr::Rect{place, margin, length_, size.height - 2 * margin};
+            const lightmorph::Rect frame =
+                vertical_ ? lightmorph::Rect{margin, place, size.width - 2 * margin, length_}
+                          : lightmorph::Rect{place, margin, length_, size.height - 2 * margin};
             card->setBounds({0, 0, frame.size.width, frame.size.height});
             card->setCenter({frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2});
             place += length_ + margin;
         }
-        setContentSize(vertical_ ? ipr::Size{size.width, place} : ipr::Size{place, size.height});
+        setContentSize(
+            vertical_ ? lightmorph::Size{size.width, place} : lightmorph::Size{place, size.height}
+        );
         ScrollView::layoutSubviews();
     }
 
@@ -84,8 +87,8 @@ std::vector<GallerySection> scrollTransitionsDemoSections() {
                          [](View &view, double phase) {
                              const double scale = 1 - 0.3 * std::abs(phase);
                              view.setTransform(
-                                 ipr::Transform3D::scale(scale, scale)
-                                     .concatenated(ipr::Transform3D::rotation(phase * 0.25, 0, 0, 1))
+                                 lightmorph::Transform3D::scale(scale, scale)
+                                     .concatenated(lightmorph::Transform3D::rotation(phase * 0.25, 0, 0, 1))
                              );
                              view.setAlpha(1 - 0.6 * std::abs(phase));
                          },
@@ -104,7 +107,7 @@ std::vector<GallerySection> scrollTransitionsDemoSections() {
                  [] {
                      return Transition::animated(
                          [](View &view, double phase) {
-                             view.setTransform(ipr::Transform3D::translation(phase == 0 ? 0 : 60, 0));
+                             view.setTransform(lightmorph::Transform3D::translation(phase == 0 ? 0 : 60, 0));
                              view.setAlpha(phase == 0 ? 1 : 0);
                          },
                          Transition::Axis::Vertical,

@@ -4,22 +4,22 @@
 //
 
 #include "Source/Views/Control/Internal/ArrowStep.h"
-#include "UiUi/Views/PageControl/PageControl.h"
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Animation/VelocityIntegrator/VelocityIntegrator.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Events/Touch.h"
-#include "UiUi/Feedback/ImpactFeedbackGenerator/ImpactFeedbackGenerator.h"
-#include "UiUi/Feedback/SelectionFeedbackGenerator/SelectionFeedbackGenerator.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Images/ImageConfiguration.h"
-#include "UiUi/Text/Font/Font.h"
-#include "UiUi/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/PageControl/PageControl.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Animation/VelocityIntegrator/VelocityIntegrator.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Events/Touch.h"
+#include "Morphglass/Feedback/ImpactFeedbackGenerator/ImpactFeedbackGenerator.h"
+#include "Morphglass/Feedback/SelectionFeedbackGenerator/SelectionFeedbackGenerator.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Images/ImageConfiguration.h"
+#include "Morphglass/Text/Font/Font.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -27,7 +27,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 
 constexpr int defaultMaxVisibleIndicators = 10;
@@ -122,7 +122,7 @@ std::shared_ptr<const Image> configureIndicatorImage(
     return image->withConfiguration(preferredConfig);
 }
 
-ipr::Size measuredSizeForConfiguredImage(
+lightmorph::Size measuredSizeForConfiguredImage(
     const std::shared_ptr<const Image> &configuredImage, const TraitCollection &traits
 ) {
     if (!configuredImage) {
@@ -130,7 +130,7 @@ ipr::Size measuredSizeForConfiguredImage(
                                                                                      : fallbackPhoneDotLength;
         return {fallback, fallback};
     }
-    ipr::Size size = configuredImage->size();
+    lightmorph::Size size = configuredImage->size();
     if (!configuredImage->isSymbolImage()) {
         const double maxExtent = std::max(size.width, size.height);
         if (maxExtent > maximumCustomRasterExtent && maxExtent > 0.0) {
@@ -144,8 +144,8 @@ ipr::Size measuredSizeForConfiguredImage(
 
 Color interpolateColor(const Color &from, const Color &to, double progress, const TraitCollection &traits) {
     const float t = static_cast<float>(std::clamp(progress, 0.0, 1.0));
-    const ipr::Color a = from.components(traits);
-    const ipr::Color b = to.components(traits);
+    const lightmorph::Color a = from.components(traits);
+    const lightmorph::Color b = to.components(traits);
     return Color(
         a.red + (b.red - a.red) * t,
         a.green + (b.green - a.green) * t,
@@ -204,9 +204,9 @@ class PageIndicatorView final : public View {
         setUserInteractionEnabled(false);
         layer()->setName("PageIndicatorView");
 
-        fallbackDotLayer_ = std::make_shared<ipr::Layer>();
+        fallbackDotLayer_ = std::make_shared<lightmorph::Layer>();
         fallbackDotLayer_->setName("PageIndicatorFallbackDot");
-        fallbackDotLayer_->setCornerCurve(ipr::CornerCurve::Circular);
+        fallbackDotLayer_->setCornerCurve(lightmorph::CornerCurve::Circular);
         fallbackDotLayer_->setCompositesInParent(false);
         layer()->addSublayer(fallbackDotLayer_);
     }
@@ -226,9 +226,9 @@ class PageIndicatorView final : public View {
 
     void configure(
         const std::shared_ptr<const Image> &passiveImage,
-        ipr::Size passiveSize,
+        lightmorph::Size passiveSize,
         const std::shared_ptr<const Image> &activeImage,
-        ipr::Size activeSize,
+        lightmorph::Size activeSize,
         const Color &inactiveColor,
         const Color &activeColor,
         double activeProgress,
@@ -241,7 +241,7 @@ class PageIndicatorView final : public View {
             passiveImageView_->setHidden(true);
             activeImageView_->setHidden(true);
             fallbackDotLayer_->setCompositesInParent(true);
-            const ipr::Size dotSize = passiveSize;
+            const lightmorph::Size dotSize = passiveSize;
             fallbackDotLayer_->setBounds({0.0, 0.0, dotSize.width, dotSize.height});
             fallbackDotLayer_->setPosition({area.width * 0.5, area.height * 0.5});
             fallbackDotLayer_->setCornerRadius(std::min(dotSize.width, dotSize.height) * 0.5);
@@ -277,13 +277,16 @@ class PageIndicatorView final : public View {
 
     private:
     static void applyImageToView(
-        ImageView &view, const std::shared_ptr<const Image> &image, ipr::Size measuredSize, ipr::Size slotSize
+        ImageView &view,
+        const std::shared_ptr<const Image> &image,
+        lightmorph::Size measuredSize,
+        lightmorph::Size slotSize
     ) {
         const bool downscaledRaster = image && !image->isSymbolImage() &&
                                       (measuredSize.width < image->size().width - 1e-5 ||
                                        measuredSize.height < image->size().height - 1e-5);
         view.setContentGravity(
-            downscaledRaster ? ipr::ContentGravity::ResizeAspect : ipr::ContentGravity::Center
+            downscaledRaster ? lightmorph::ContentGravity::ResizeAspect : lightmorph::ContentGravity::Center
         );
         view.setImage(image);
         view.setFrame(
@@ -296,15 +299,15 @@ class PageIndicatorView final : public View {
 
     std::shared_ptr<ImageView> passiveImageView_;
     std::shared_ptr<ImageView> activeImageView_;
-    std::shared_ptr<ipr::Layer> fallbackDotLayer_;
+    std::shared_ptr<lightmorph::Layer> fallbackDotLayer_;
 };
 
 struct PageImageMetrics {
     std::shared_ptr<const Image> passiveImage;
-    ipr::Size passiveSize;
+    lightmorph::Size passiveSize;
     std::shared_ptr<const Image> activeImage;
-    ipr::Size activeSize;
-    ipr::Size slotSize;
+    lightmorph::Size activeSize;
+    lightmorph::Size slotSize;
 };
 
 } // namespace
@@ -372,8 +375,8 @@ struct PageControl::Storage {
     double panDistance_ = 0.0;
     double joggingDistance_ = 0.0;
     int jogTickCounter_ = 0;
-    ipr::Point lastScrubSampleInControl_{};
-    ipr::Point lastScrubVelocity_{};
+    lightmorph::Point lastScrubSampleInControl_{};
+    lightmorph::Point lastScrubVelocity_{};
     VelocityIntegrator velocityIntegrator_{
         VelocityIntegrator::Configuration{20, 0.12, 1.0, 1.0, 1.0, false, true}
     };
@@ -453,7 +456,7 @@ struct PageControl::Storage {
             rawPassive = preferredIndicatorImage_;
         }
         const auto passive = rawPassive ? configureIndicatorImage(rawPassive, symbolConfig) : defaultSymbol;
-        const ipr::Size passiveSize = measuredSizeForConfiguredImage(passive, traits);
+        const lightmorph::Size passiveSize = measuredSizeForConfiguredImage(passive, traits);
 
         std::shared_ptr<const Image> rawActive;
         if (page >= 0 && page < numberOfPages_) {
@@ -469,9 +472,9 @@ struct PageControl::Storage {
             rawActive = rawPassive;
         }
         const auto active = rawActive ? configureIndicatorImage(rawActive, symbolConfig) : defaultSymbol;
-        const ipr::Size activeSize = measuredSizeForConfiguredImage(active, traits);
+        const lightmorph::Size activeSize = measuredSizeForConfiguredImage(active, traits);
 
-        const ipr::Size slotSize{
+        const lightmorph::Size slotSize{
             std::max(passiveSize.width, activeSize.width), std::max(passiveSize.height, activeSize.height)
         };
         return {passive, passiveSize, active, activeSize, slotSize};
@@ -767,7 +770,7 @@ struct PageControl::Storage {
 
         const double paddingLead =
             backgroundStyle_ != PageControlBackgroundStyle::Minimal ? platterAlongInset : 0.0;
-        const ipr::Size contentSize = contentView_->bounds().size;
+        const lightmorph::Size contentSize = contentView_->bounds().size;
         const double contentAlong = vertical ? contentSize.height : contentSize.width;
 
         result.reserve(static_cast<size_t>(numberOfPages_));
@@ -826,7 +829,7 @@ struct PageControl::Storage {
     }
 
     void playInteractiveStepFeedback(
-        const PageControl &control, bool isJogged, std::optional<ipr::Point> locationInControl
+        const PageControl &control, bool isJogged, std::optional<lightmorph::Point> locationInControl
     ) {
         if (!isScrubbing_) {
             return;
@@ -871,7 +874,7 @@ struct PageControl::Storage {
         int targetPage,
         bool discrete,
         bool isJogged,
-        std::optional<ipr::Point> locationInControl,
+        std::optional<lightmorph::Point> locationInControl,
         std::function<void()> emitChanged
     ) {
         if (numberOfPages_ <= 0) {
@@ -923,7 +926,7 @@ struct PageControl::Storage {
         PageControl &control,
         bool allowOverflowJogStep,
         double frameRate,
-        std::optional<ipr::Point> locationInControl,
+        std::optional<lightmorph::Point> locationInControl,
         std::function<void()> emitChanged
     ) {
         if (!isScrubbing_ || numberOfPages_ <= 1) {
@@ -1053,7 +1056,7 @@ void PageControl::ensurePrepared() {
     storage_->contentView_ = std::make_shared<View>();
     storage_->contentView_->setUserInteractionEnabled(false);
     storage_->contentView_->layer()->setName("PageControlContentView");
-    storage_->contentView_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    storage_->contentView_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     addSubview(storage_->contentView_);
 
     storage_->backgroundView_ = std::make_shared<VisualEffectView>();
@@ -1329,7 +1332,7 @@ void PageControl::setPlatterEffect(std::shared_ptr<const VisualEffect> effect) {
     setNeedsLayout();
 }
 
-ipr::Size PageControl::sizeForNumberOfPages(int pageCount) const {
+lightmorph::Size PageControl::sizeForNumberOfPages(int pageCount) const {
     if (pageCount < 0) {
         throw std::invalid_argument("PageControl::sizeForNumberOfPages requires a non-negative page count");
     }
@@ -1357,10 +1360,10 @@ ipr::Size PageControl::sizeForNumberOfPages(int pageCount) const {
         crossLength += platterCrossInset * 2.0;
     }
 
-    return vertical ? ipr::Size{crossLength, alongLength} : ipr::Size{alongLength, crossLength};
+    return vertical ? lightmorph::Size{crossLength, alongLength} : lightmorph::Size{alongLength, crossLength};
 }
 
-ipr::Size PageControl::sizeThatFits(ipr::Size availableSize) const {
+lightmorph::Size PageControl::sizeThatFits(lightmorph::Size availableSize) const {
     const_cast<PageControl *>(this)->ensurePrepared();
     if (storage_->numberOfPages_ <= 0) {
         return {0.0, 0.0};
@@ -1418,10 +1421,10 @@ ipr::Size PageControl::sizeThatFits(ipr::Size availableSize) const {
     alongLength = ceilToScale(alongLength + alongPadding, scale);
     crossLength = ceilToScale(crossLength + crossPadding, scale);
 
-    return vertical ? ipr::Size{crossLength, alongLength} : ipr::Size{alongLength, crossLength};
+    return vertical ? lightmorph::Size{crossLength, alongLength} : lightmorph::Size{alongLength, crossLength};
 }
 
-std::shared_ptr<View> PageControl::hitTest(ipr::Point point) {
+std::shared_ptr<View> PageControl::hitTest(lightmorph::Point point) {
     ensurePrepared();
     return Control::hitTest(point);
 }
@@ -1447,9 +1450,9 @@ bool PageControl::gestureRecognizerShouldBegin(const GestureRecognizer &gestureR
     if (gestureRecognizer.isGestureType(GestureType::Pan) && pan && pan->minimumNumberOfTouches() <= 1 &&
         allowsContinuousInteraction()) {
         const auto self = std::static_pointer_cast<View>(shared_from_this());
-        auto movement = pan->translationInView(self).value_or(ipr::Point{});
+        auto movement = pan->translationInView(self).value_or(lightmorph::Point{});
         if (movement.x == 0.0 && movement.y == 0.0) {
-            movement = pan->velocityInView(self).value_or(ipr::Point{});
+            movement = pan->velocityInView(self).value_or(lightmorph::Point{});
         }
         const bool alongPrimaryAxis = isVertical() ? (std::abs(movement.y) > std::abs(movement.x))
                                                    : (std::abs(movement.x) > std::abs(movement.y));
@@ -1590,7 +1593,7 @@ void PageControl::didTapPageControl(TapGestureRecognizer &recognizer) {
                 moveDirection = reversed ? +1 : -1;
             }
         } else {
-            const ipr::Size contentSize = storage_->contentView_->bounds().size;
+            const lightmorph::Size contentSize = storage_->contentView_->bounds().size;
             const double contentCenter = (vertical ? contentSize.height : contentSize.width) * 0.5;
             if (tapAlong >= contentCenter) {
                 moveDirection = reversed ? -1 : +1;
@@ -1809,7 +1812,7 @@ void PageControl::layoutSubviews() {
         pageMetrics.push_back(std::move(metrics));
     }
 
-    const ipr::Rect controlBounds = bounds();
+    const lightmorph::Rect controlBounds = bounds();
     const double controlAlong = vertical ? controlBounds.size.height : controlBounds.size.width;
     const int maxCap = storage_->maxVisibleIndicators();
     int visibleCount = std::min(storage_->numberOfPages_, maxCap);
@@ -1864,14 +1867,14 @@ void PageControl::layoutSubviews() {
 
     const double contentAlong = windowRunLength + alongInset * 2.0;
     const double contentCross = maxSlotCross + crossInset * 2.0;
-    const ipr::Size contentSize =
-        vertical ? ipr::Size{contentCross, contentAlong} : ipr::Size{contentAlong, contentCross};
+    const lightmorph::Size contentSize = vertical ? lightmorph::Size{contentCross, contentAlong}
+                                                  : lightmorph::Size{contentAlong, contentCross};
 
     const double jogOffset = (!storage_->hasGlassBackground_ && storage_->numberOfPages_ > visibleCount)
                                  ? (storage_->joggingDistance_ * storage_->scrubProgress_.value())
                                  : 0.0;
 
-    const ipr::Point controlCenter{
+    const lightmorph::Point controlCenter{
         controlBounds.origin.x + controlBounds.size.width * 0.5 + (vertical ? 0.0 : jogOffset),
         controlBounds.origin.y + controlBounds.size.height * 0.5 + (vertical ? jogOffset : 0.0)
     };
@@ -1881,7 +1884,7 @@ void PageControl::layoutSubviews() {
     storage_->contentView_->layer()->setCornerRadius(contentCross * 0.5);
 
     storage_->contentView_->setTransform(
-        ipr::Transform3D::scale(storage_->contentScale_.value(), storage_->contentScale_.value())
+        lightmorph::Transform3D::scale(storage_->contentScale_.value(), storage_->contentScale_.value())
     );
 
     // Layout platter backgroundView with capsule continuous corner radius and rubberband stretch.
@@ -1892,7 +1895,7 @@ void PageControl::layoutSubviews() {
         storage_->backgroundView_->setAlpha(storage_->platterAlpha_.value());
     }
 
-    ipr::Transform3D platterStretch;
+    lightmorph::Transform3D platterStretch;
     if (!storage_->hasGlassBackground_ && std::abs(jogOffset) > 1e-6) {
         const double absJog = std::abs(jogOffset);
         const double stretchAlong =
@@ -1951,12 +1954,12 @@ void PageControl::layoutSubviews() {
         indicatorView->setHidden(false);
         indicatorView->setBounds({0.0, 0.0, metrics.slotSize.width, metrics.slotSize.height});
         indicatorView->setCenter(
-            vertical ? ipr::Point{contentCross * 0.5, centerAlong}
-                     : ipr::Point{centerAlong, contentCross * 0.5}
+            vertical ? lightmorph::Point{contentCross * 0.5, centerAlong}
+                     : lightmorph::Point{centerAlong, contentCross * 0.5}
         );
 
         const double scale = storage_->indicatorScaleForPage(page);
-        indicatorView->setTransform(ipr::Transform3D::scale(scale, scale));
+        indicatorView->setTransform(lightmorph::Transform3D::scale(scale, scale));
 
         double activeProgress = (page == storage_->displayedPage_) ? 1.0 : 0.0;
         if (const auto rampIt = storage_->indicatorExpandProgress_.find(page);
@@ -2077,4 +2080,4 @@ std::optional<FocusEffect> PageControl::focusEffect() const {
     return detail::capsuleFocusEffect(*this);
 }
 
-} // namespace uiui
+} // namespace morphglass

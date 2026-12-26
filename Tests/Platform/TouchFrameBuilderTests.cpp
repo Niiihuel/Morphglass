@@ -12,9 +12,9 @@
 
 namespace {
 
-using Builder = uiui::detail::TouchFrameBuilder;
-using uiui::PointerPhase;
-using uiui::TouchPhase;
+using Builder = morphglass::detail::TouchFrameBuilder;
+using morphglass::PointerPhase;
+using morphglass::TouchPhase;
 
 void require(bool value, const char *message) {
     if (!value) {
@@ -28,15 +28,15 @@ int touchB = 0;
 int touchC = 0;
 int touchD = 0;
 
-Builder::DeliveredTouch delivered(const void *key, ipr::Point location) {
-    return {key, location, 0, uiui::PointerKind::Touch};
+Builder::DeliveredTouch delivered(const void *key, lightmorph::Point location) {
+    return {key, location, 0, morphglass::PointerKind::Touch};
 }
 
-Builder::ViewTouch viewTouch(const void *key, TouchPhase phase, ipr::Point location) {
+Builder::ViewTouch viewTouch(const void *key, TouchPhase phase, lightmorph::Point location) {
     return {key, phase, location, 0};
 }
 
-const uiui::TouchContact *find(const uiui::TouchesFrame &frame, uint64_t identifier) {
+const morphglass::TouchContact *find(const morphglass::TouchesFrame &frame, uint64_t identifier) {
     for (const auto &contact : frame.contacts) {
         if (contact.identifier == identifier) {
             return &contact;
@@ -70,10 +70,11 @@ void eventFormsOneFrame() {
     );
     require(frame && frame->contacts.size() == 3, "The event's frame did not hold every contact");
     require(
-        find(*frame, a)->phase == PointerPhase::Moved && find(*frame, a)->location == ipr::Point{12, 10},
+        find(*frame, a)->phase == PointerPhase::Moved &&
+            find(*frame, a)->location == lightmorph::Point{12, 10},
         "The event's moved touch was not in its frame"
     );
-    require(find(*frame, b)->location == ipr::Point{20, 20}, "A stationary contact moved");
+    require(find(*frame, b)->location == lightmorph::Point{20, 20}, "A stationary contact moved");
     frame = builder.touchesDelivered(PointerPhase::Moved, {delivered(&touchA, {12, 10})}, 2, {});
     require(!frame, "The event's touchesMoved call made a second frame");
 }
@@ -135,7 +136,8 @@ void delayedTouchArrivesOnce() {
     require(frame && frame->contacts.size() == 2, "The delayed touch did not arrive with the other contacts");
     require(frame->timestamp == 3, "The delayed touch's frame went back in time");
     require(
-        frame->contacts[0].phase == PointerPhase::Moved && frame->contacts[0].location == ipr::Point{20, 10},
+        frame->contacts[0].phase == PointerPhase::Moved &&
+            frame->contacts[0].location == lightmorph::Point{20, 10},
         "The cloned event moved the other contact back"
     );
     require(frame->contacts[1].phase == PointerPhase::Began, "The delayed touch did not begin");
@@ -164,7 +166,8 @@ void delayedReleaseInsideAnEvent() {
     );
     require(frame && frame->contacts.size() == 2, "The held began did not form a frame");
     require(
-        frame->contacts[1].phase == PointerPhase::Began && frame->contacts[1].location == ipr::Point{50, 50},
+        frame->contacts[1].phase == PointerPhase::Began &&
+            frame->contacts[1].location == lightmorph::Point{50, 50},
         "The held began did not carry its saved location"
     );
     const auto d = frame->contacts[1].identifier;
@@ -177,7 +180,7 @@ void delayedReleaseInsideAnEvent() {
     );
     require(
         frame && find(*frame, d)->phase == PointerPhase::Moved &&
-            find(*frame, d)->location == ipr::Point{58, 50},
+            find(*frame, d)->location == lightmorph::Point{58, 50},
         "The catch-up move did not form a frame"
     );
     frame = builder.touchesDelivered(
@@ -188,7 +191,7 @@ void delayedReleaseInsideAnEvent() {
          viewTouch(&touchD, TouchPhase::Moved, {58, 50})}
     );
     require(
-        frame && frame->timestamp == 3 && find(*frame, d)->location == ipr::Point{58, 50},
+        frame && frame->timestamp == 3 && find(*frame, d)->location == lightmorph::Point{58, 50},
         "The live move did not form a frame at the contact's current location"
     );
     frame = builder.touchesDelivered(PointerPhase::Moved, {delivered(&touchD, {58, 50})}, 3, {});
@@ -213,13 +216,13 @@ void endWaitsForDelivery() {
     );
     require(
         frame && frame->contacts.size() == 2 && frame->contacts[1].phase == PointerPhase::Moved &&
-            frame->contacts[1].location == ipr::Point{20, 20},
+            frame->contacts[1].location == lightmorph::Point{20, 20},
         "An undelivered end was submitted"
     );
     frame = builder.touchesDelivered(PointerPhase::Ended, {delivered(&touchB, {22, 20})}, 2, {});
     require(
         frame && frame->contacts.size() == 2 && frame->contacts[1].phase == PointerPhase::Ended &&
-            frame->contacts[1].location == ipr::Point{22, 20},
+            frame->contacts[1].location == lightmorph::Point{22, 20},
         "The delivered end did not end the contact"
     );
     require(builder.contactCount() == 1, "The ended touch stayed with the host");
@@ -247,17 +250,17 @@ void contactKindStaysFixedDuringAPress() {
     Builder builder;
     auto touch = delivered(&touchA, {10, 10});
     builder.touchesDelivered(PointerPhase::Began, {touch}, 1, {});
-    touch.kind = uiui::PointerKind::IndirectPointer;
+    touch.kind = morphglass::PointerKind::IndirectPointer;
     auto frame = builder.touchesDelivered(PointerPhase::Ended, {touch}, 2, {});
     require(
-        frame && frame->contacts.front().kind == uiui::PointerKind::Touch,
+        frame && frame->contacts.front().kind == morphglass::PointerKind::Touch,
         "Enabling the pointer interrupted a direct touch"
     );
     builder.touchesDelivered(PointerPhase::Began, {touch}, 3, {});
-    touch.kind = uiui::PointerKind::Touch;
+    touch.kind = morphglass::PointerKind::Touch;
     frame = builder.touchesDelivered(PointerPhase::Moved, {touch}, 4, {});
     require(
-        frame && frame->contacts.front().kind == uiui::PointerKind::IndirectPointer,
+        frame && frame->contacts.front().kind == morphglass::PointerKind::IndirectPointer,
         "Disabling the pointer interrupted a pointer press"
     );
 }

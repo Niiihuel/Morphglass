@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Gestures/ScreenEdgePanGestureRecognizer/ScreenEdgePanGestureRecognizer.h"
+#include "Morphglass/Gestures/ScreenEdgePanGestureRecognizer/ScreenEdgePanGestureRecognizer.h"
 #include "Source/Gestures/ScreenEdgePanGestureRecognizer/Internal/GestureFeature.h"
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 
 // Holds the recognizer's feature settings, root feature, and delegate callback.
 class ScreenEdgePanGestureRecognizer::FeatureTree final : public detail::GestureFeatureDelegate {
@@ -63,8 +63,8 @@ bool ScreenEdgePanGestureRecognizer::acceptsPointer(const PointerEvent &event) c
 void ScreenEdgePanGestureRecognizer::pointerEvent(const PointerEvent &event) {
     auto &features = *features_;
     if (event.phase == PointerPhase::Began && !features.root) {
-        // UiUi has no interface orientation: the target edges are the edges as given, and the interface's
-        // bottom edge is the portrait bottom.
+        // Morphglass has no interface orientation: the target edges are the edges as given, and the
+        // interface's bottom edge is the portrait bottom.
         features.settings->targetEdges = edges_;
         features.settings->interfaceBottomEdge = ScreenEdge::Bottom;
         const auto settings = features.settings;
@@ -110,7 +110,7 @@ void ScreenEdgePanGestureRecognizer::featureDidChangeState() {
     }
 }
 
-bool ScreenEdgePanGestureRecognizer::shouldTryToBegin(ipr::Point) {
+bool ScreenEdgePanGestureRecognizer::shouldTryToBegin(lightmorph::Point) {
     return rootFeatureState() == detail::GestureFeatureState::Recognized;
 }
 
@@ -120,4 +120,4 @@ void ScreenEdgePanGestureRecognizer::reset() {
     PanGestureRecognizer::reset();
 }
 
-} // namespace uiui
+} // namespace morphglass

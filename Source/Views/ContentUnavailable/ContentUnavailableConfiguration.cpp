@@ -3,10 +3,10 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/ContentUnavailable/ContentUnavailableConfiguration.h"
-#include "UiUi/Views/ContentUnavailable/ContentUnavailableView.h"
+#include "Morphglass/Views/ContentUnavailable/ContentUnavailableConfiguration.h"
+#include "Morphglass/Views/ContentUnavailable/ContentUnavailableView.h"
 
-namespace uiui {
+namespace morphglass {
 ContentUnavailableConfiguration ContentUnavailableConfiguration::empty() {
     ContentUnavailableConfiguration result;
     result.imageProperties.preferredSymbolConfiguration = ImageSymbolConfiguration::withPointSize(48);
@@ -46,4 +46,4 @@ std::shared_ptr<const ContentConfiguration>
 ContentUnavailableConfiguration::updated(const CellConfigurationState &) const {
     return std::make_shared<ContentUnavailableConfiguration>(*this);
 }
-} // namespace uiui
+} // namespace morphglass

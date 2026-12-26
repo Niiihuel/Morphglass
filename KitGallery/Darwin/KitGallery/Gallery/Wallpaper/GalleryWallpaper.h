@@ -4,8 +4,8 @@
 //
 
 #pragma once
-#include "UiUi/Resources/ResourceBundle.h"
-#include "UiUi/Views/ImageView/ImageView.h"
+#include "Morphglass/Resources/ResourceBundle.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -18,13 +18,13 @@ enum class GalleryWallpaper {
 };
 
 // KitGallery.resources, shipped alongside the gallery application.
-std::shared_ptr<const uiui::ResourceBundle> galleryResourceBundle();
+std::shared_ptr<const morphglass::ResourceBundle> galleryResourceBundle();
 
 std::string_view galleryWallpaperTitle(GalleryWallpaper wallpaper);
 
 // Displays one of the bundled Light/Dark wallpaper pairs, switching images automatically
 // when the view's userInterfaceStyle trait changes.
-class GalleryWallpaperView : public uiui::ImageView {
+class GalleryWallpaperView : public morphglass::ImageView {
     public:
     explicit GalleryWallpaperView(GalleryWallpaper wallpaper = GalleryWallpaper::Waves);
 
@@ -39,7 +39,7 @@ class GalleryWallpaperView : public uiui::ImageView {
 
     void didMoveToWindow() override;
 
-    void traitCollectionDidChange(const uiui::TraitCollection &previous) override;
+    void traitCollectionDidChange(const morphglass::TraitCollection &previous) override;
 
     private:
     void ensureConfigured();

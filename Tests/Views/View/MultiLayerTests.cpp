@@ -3,8 +3,8 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/View/View.h"
-#include "UiUi/Application/WindowScene.h"
+#include "Morphglass/Views/View/View.h"
+#include "Morphglass/Application/WindowScene.h"
 #include "Scene/ColorBrightnessFilter.h"
 #include <cmath>
 #include <functional>
@@ -19,7 +19,7 @@ void require(bool condition, const char *message) {
     }
 }
 
-class EffectView : public uiui::View {
+class EffectView : public morphglass::View {
     public:
     int layouts_ = 0;
     int frames_ = 0;
@@ -44,12 +44,12 @@ class EffectView : public uiui::View {
     }
 };
 
-class Observer : public uiui::MultiLayerObserver {
+class Observer : public morphglass::MultiLayerObserver {
     public:
     int changes_ = 0;
-    std::function<void(const std::shared_ptr<uiui::View> &)> callback_;
+    std::function<void(const std::shared_ptr<morphglass::View> &)> callback_;
 
-    void outermostLayerDidChange(const std::shared_ptr<uiui::View> &view) override {
+    void outermostLayerDidChange(const std::shared_ptr<morphglass::View> &view) override {
         ++changes_;
         if (callback_) {
             callback_(view);
@@ -58,17 +58,17 @@ class Observer : public uiui::MultiLayerObserver {
 };
 
 void geometryAndIdentity() {
-    const auto parent = std::make_shared<uiui::View>();
-    const auto before = std::make_shared<uiui::View>();
-    const auto host = std::make_shared<uiui::View>();
-    const auto after = std::make_shared<uiui::View>();
+    const auto parent = std::make_shared<morphglass::View>();
+    const auto before = std::make_shared<morphglass::View>();
+    const auto host = std::make_shared<morphglass::View>();
+    const auto after = std::make_shared<morphglass::View>();
     parent->addSubview(before);
     parent->addSubview(host);
     parent->addSubview(after);
     host->setBounds({7, 11, 120, 80});
     host->layer()->setAnchorPoint({0.2, 0.7});
     host->setCenter({120, 160});
-    ipr::Transform3D transform;
+    lightmorph::Transform3D transform;
     transform.m11 = 0.8;
     transform.m12 = 0.3;
     transform.m21 = -0.2;
@@ -89,17 +89,20 @@ void geometryAndIdentity() {
         outer->transform() == transform && outer->opacity() == 0.4 && host->isHidden(), "External state lost"
     );
     require(
-        client->transform() == ipr::Transform3D{} && client->opacity() == 1 && client->compositesInParent(),
+        client->transform() == lightmorph::Transform3D{} && client->opacity() == 1 &&
+            client->compositesInParent(),
         "Content state not normalized"
     );
     require(host->convertPointToSuperview({20, 30}) == mapped, "Wrapping changed point conversion");
-    require(effect->bounds() == ipr::Rect{0, 0, 120, 80}, "Private origin was overwritten");
+    require(effect->bounds() == lightmorph::Rect{0, 0, 120, 80}, "Private origin was overwritten");
     require(
-        client->anchorPoint() == ipr::Point{0.5, 0.5} && outer->bounds() == ipr::Rect{0, 0, 120, 80},
+        client->anchorPoint() == lightmorph::Point{0.5, 0.5} &&
+            outer->bounds() == lightmorph::Rect{0, 0, 120, 80},
         "Wrapper geometry not normalized"
     );
     require(
-        effect->convertPointToSuperview({20, 30}) == ipr::Point{27, 41}, "Private geometry is not coincident"
+        effect->convertPointToSuperview({20, 30}) == lightmorph::Point{27, 41},
+        "Private geometry is not coincident"
     );
     require(
         parent->layer()->sublayers()[1] == outer && parent->layer()->sublayers()[2] == after->layer(),
@@ -107,28 +110,30 @@ void geometryAndIdentity() {
     );
     host->setBounds({13, 17, 200, 100});
     require(
-        client->bounds() == host->bounds() && effect->bounds() == ipr::Rect{0, 0, 200, 100},
+        client->bounds() == host->bounds() && effect->bounds() == lightmorph::Rect{0, 0, 200, 100},
         "Bounds were not propagated"
     );
     client->setBounds({2, 3, 90, 70});
     require(
-        outer->bounds() == ipr::Rect{0, 0, 90, 70} && effect->bounds() == ipr::Rect{0, 0, 90, 70},
+        outer->bounds() == lightmorph::Rect{0, 0, 90, 70} &&
+            effect->bounds() == lightmorph::Rect{0, 0, 90, 70},
         "Direct client bounds were not observed"
     );
     outer->setBounds({4, 5, 110, 60});
     require(
-        client->bounds() == ipr::Rect{2, 3, 110, 60} && effect->bounds() == ipr::Rect{0, 0, 110, 60},
+        client->bounds() == lightmorph::Rect{2, 3, 110, 60} &&
+            effect->bounds() == lightmorph::Rect{0, 0, 110, 60},
         "Direct outer bounds were not observed"
     );
     effect->setCenter({19, 23});
     host->setAlpha(0.4);
     host->setCenter({100, 200});
-    require(effect->center() == ipr::Point{19, 23}, "Non-geometric update reset private geometry");
+    require(effect->center() == lightmorph::Point{19, 23}, "Non-geometric update reset private geometry");
     host->setHidden(false);
     host->setTransform({});
     host->setFrame({30, 40, 250, 150});
-    require(host->center() == ipr::Point{80, 145}, "Frame lost custom anchor");
-    require(effect->bounds() == ipr::Rect{0, 0, 250, 150}, "Frame did not resize effects");
+    require(host->center() == lightmorph::Point{80, 145}, "Frame lost custom anchor");
+    require(effect->bounds() == lightmorph::Rect{0, 0, 250, 150}, "Frame did not resize effects");
     const auto anchor = outer->anchorPoint();
     effect->removeFromSuperview();
     require(
@@ -143,7 +148,7 @@ void geometryAndIdentity() {
 }
 
 void traversalAndEvents() {
-    const auto host = std::make_shared<uiui::View>();
+    const auto host = std::make_shared<morphglass::View>();
     host->setFrame({0, 0, 100, 100});
     const auto publicChild = std::make_shared<EffectView>();
     publicChild->setFrame({0, 0, 100, 100});
@@ -153,11 +158,12 @@ void traversalAndEvents() {
     host->insertPrivateSubview(background, 0);
     host->addPrivateSubview(foreground);
     require(
-        host->subviews() == std::vector<std::shared_ptr<uiui::View>>{publicChild},
+        host->subviews() == std::vector<std::shared_ptr<morphglass::View>>{publicChild},
         "Private views leaked into public list"
     );
     require(
-        host->allSubviews() == std::vector<std::shared_ptr<uiui::View>>{background, publicChild, foreground},
+        host->allSubviews() ==
+            std::vector<std::shared_ptr<morphglass::View>>{background, publicChild, foreground},
         "Flattened order is incorrect"
     );
     require(host->allSublayers().size() == 3, "Backing layers were recursively flattened or omitted");
@@ -197,14 +203,14 @@ void traversalAndEvents() {
 }
 
 void clippingAndNestedBacking() {
-    const auto host = std::make_shared<uiui::View>();
+    const auto host = std::make_shared<morphglass::View>();
     host->setBounds({5, 8, 90, 70});
-    const auto effect = std::make_shared<uiui::View>();
-    const auto nested = std::make_shared<uiui::View>();
+    const auto effect = std::make_shared<morphglass::View>();
+    const auto nested = std::make_shared<morphglass::View>();
     effect->addPrivateSubview(nested);
     host->addPrivateSubview(effect);
     host->layer()->setCornerRadii({1, 2, 3, 4});
-    host->layer()->setCornerCurve(ipr::CornerCurve::Circular);
+    host->layer()->setCornerCurve(lightmorph::CornerCurve::Circular);
     host->setClipsToBounds(true);
     require(
         effect->layer()->cornerRadii() == host->layer()->cornerRadii() &&
@@ -212,7 +218,7 @@ void clippingAndNestedBacking() {
         "Nested corner sync failed"
     );
     require(
-        nested->clipsToBounds() && nested->layer()->cornerCurve() == ipr::CornerCurve::Circular,
+        nested->clipsToBounds() && nested->layer()->cornerCurve() == lightmorph::CornerCurve::Circular,
         "Nested clipping sync failed"
     );
     require(
@@ -221,28 +227,28 @@ void clippingAndNestedBacking() {
     );
     require(nested->bounds().size == host->bounds().size, "Nested geometry sync failed");
     require(
-        effect->layer()->propertyMatchSource(ipr::LayerProperty::CornerRadii) == host->layer(),
-        "Private clipping did not declare IPR matching"
+        effect->layer()->propertyMatchSource(lightmorph::LayerProperty::CornerRadii) == host->layer(),
+        "Private clipping did not declare Lightmorph matching"
     );
     nested->removeFromSuperview();
     require(effect->outermostLayer() == effect->layer(), "Nested unwrap failed");
     require(
-        !nested->layer()->propertyMatchSource(ipr::LayerProperty::CornerRadii),
+        !nested->layer()->propertyMatchSource(lightmorph::LayerProperty::CornerRadii),
         "Private detachment retained clipping dependency"
     );
     host->layer()->setCornerRadius(9);
     require(
-        nested->layer()->cornerRadii() == ipr::CornerRadii{1, 2, 3, 4},
+        nested->layer()->cornerRadii() == lightmorph::CornerRadii{1, 2, 3, 4},
         "Detached private view continued to follow host"
     );
     require(
-        host->allSubviews() == std::vector<std::shared_ptr<uiui::View>>{effect},
+        host->allSubviews() == std::vector<std::shared_ptr<morphglass::View>>{effect},
         "Nested unwrap broke traversal"
     );
 }
 
 void lifecycle() {
-    auto host = std::make_shared<uiui::View>();
+    auto host = std::make_shared<morphglass::View>();
     const auto observer = std::make_shared<Observer>();
     // A receiver attempting an early unwrap must not invalidate private insertion.
     observer->callback_ = [](const auto &view) { view->unwrapMultiLayerIfPossible(); };
@@ -252,20 +258,20 @@ void lifecycle() {
     auto outer = host->outermostLayer();
     first.reset();
     require(host->outermostLayer() == outer, "One assertion released another assertion's backing");
-    const auto effect = std::make_shared<uiui::View>();
+    const auto effect = std::make_shared<morphglass::View>();
     host->addPrivateSubview(effect);
     second.reset();
     require(host->outermostLayer() == outer, "Private child failed to retain backing");
-    const auto destination = std::make_shared<uiui::View>();
+    const auto destination = std::make_shared<morphglass::View>();
     destination->addSubview(effect);
     require(
         host->outermostLayer() == host->layer() && effect->superview() == destination,
         "Private to public reparent failed"
     );
-    effect->layer()->setPropertyMatch(destination->layer(), ipr::LayerProperty::CornerCurve);
+    effect->layer()->setPropertyMatch(destination->layer(), lightmorph::LayerProperty::CornerCurve);
     effect->removeFromSuperview();
     require(
-        effect->layer()->propertyMatchSource(ipr::LayerProperty::CornerCurve) == destination->layer(),
+        effect->layer()->propertyMatchSource(lightmorph::LayerProperty::CornerCurve) == destination->layer(),
         "Public removal changed client-owned matching"
     );
     destination->addPrivateSubview(effect);
@@ -280,19 +286,20 @@ void lifecycle() {
     );
     auto held = host->takeMultiLayerAssertion();
     outer = host->outermostLayer();
-    outer->setFilters({std::make_shared<ipr::ColorBrightnessFilter>()});
+    outer->setFilters({std::make_shared<lightmorph::ColorBrightnessFilter>()});
     held.reset();
     require(host->outermostLayer() == outer, "Unwrap discarded outer filter");
     outer->setFilters({});
     host->unwrapMultiLayerIfPossible();
     require(host->outermostLayer() == host->layer(), "Unwrap failed after effect removal");
     held = host->takeMultiLayerAssertion();
-    auto decoration = std::make_shared<ipr::Layer>();
+    auto decoration = std::make_shared<lightmorph::Layer>();
     decoration->setBounds({9, 12, 10, 20});
     host->outermostLayer()->addSublayer(decoration);
     host->setBounds({5, 6, 90, 80});
     require(
-        decoration->bounds() == ipr::Rect{9, 12, 90, 80} && decoration->position() == ipr::Point{45, 40},
+        decoration->bounds() == lightmorph::Rect{9, 12, 90, 80} &&
+            decoration->position() == lightmorph::Point{45, 40},
         "Raw backing sibling geometry not synchronized"
     );
     held.reset();
@@ -303,7 +310,7 @@ void lifecycle() {
     host->addPrivateSubview(effect);
     outer = host->outermostLayer();
     held = host->takeMultiLayerAssertion();
-    std::weak_ptr<uiui::View> weak = host;
+    std::weak_ptr<morphglass::View> weak = host;
     host.reset();
     require(
         weak.expired() && !effect->superview() && !effect->outermostLayer()->superlayer(),
@@ -314,14 +321,14 @@ void lifecycle() {
 }
 
 void windows() {
-    const auto scene = std::make_shared<uiui::WindowScene>();
-    const auto first = std::make_shared<uiui::Window>();
-    const auto second = std::make_shared<uiui::Window>();
+    const auto scene = std::make_shared<morphglass::WindowScene>();
+    const auto first = std::make_shared<morphglass::Window>();
+    const auto second = std::make_shared<morphglass::Window>();
     first->setFrame({0, 0, 100, 100});
     second->setFrame({0, 0, 100, 100});
     scene->addWindow(first);
     scene->addWindow(second);
-    const auto host = std::make_shared<uiui::View>();
+    const auto host = std::make_shared<morphglass::View>();
     const auto effect = std::make_shared<EffectView>();
     host->addPrivateSubview(effect);
     first->addSubview(host);
@@ -351,12 +358,14 @@ void renderCopy() {
     auto assertion = view->takeMultiLayerAssertion();
     const auto outermost = view->outermostLayer();
     require(
-        dynamic_cast<const uiui::MultiLayer *>(outermost.get()) != nullptr, "Wrapper is not a MultiLayer"
+        dynamic_cast<const morphglass::MultiLayer *>(outermost.get()) != nullptr,
+        "Wrapper is not a MultiLayer"
     );
     const auto copy = outermost->makeRenderCopy();
     require(copy != outermost, "Render copy is the wrapper itself");
     require(
-        dynamic_cast<const uiui::MultiLayer *>(copy.get()) != nullptr, "Render copy lost the wrapper's type"
+        dynamic_cast<const morphglass::MultiLayer *>(copy.get()) != nullptr,
+        "Render copy lost the wrapper's type"
     );
     require(copy->renderID() == outermost->renderID(), "Render copy lost the wrapper's render ID");
 }
@@ -371,7 +380,7 @@ int main() {
         lifecycle();
         windows();
         renderCopy();
-        std::cout << "UiUi MultiLayer tests passed\n";
+        std::cout << "Morphglass MultiLayer tests passed\n";
         return 0;
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

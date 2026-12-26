@@ -4,13 +4,13 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/AlertController/AlertController.h"
-#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
-#include "UiUi/Views/Button/Button.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
+#include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Views/Button/Button.h"
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 struct Counter : View {
     int changes = 0;
@@ -20,7 +20,7 @@ struct Counter : View {
     }
 };
 
-ipr::Color tintOf(const View &view) {
+lightmorph::Color tintOf(const View &view) {
     return view.tintColor().components(view.traitCollection());
 }
 

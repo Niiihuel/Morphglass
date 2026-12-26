@@ -3,18 +3,18 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Controllers/SearchController/SearchController.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/SearchBar/SearchBar.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Controllers/SearchController/SearchController.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // Lets touches through to the content where it shows nothing of its own.
 class ContainerView final : public View {
     public:
-    std::shared_ptr<View> hitTest(ipr::Point point) override {
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override {
         const auto hit = View::hitTest(point);
         return hit.get() == this ? nullptr : hit;
     }
@@ -197,4 +197,4 @@ void SearchController::setActive(bool active, bool animated) {
         finish(true);
     }
 }
-} // namespace uiui
+} // namespace morphglass

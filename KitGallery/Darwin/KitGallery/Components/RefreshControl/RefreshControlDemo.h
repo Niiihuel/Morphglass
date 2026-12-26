@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Controllers/ViewController.h"
 
 // A list to pull down, which takes two seconds to refresh.
-std::shared_ptr<uiui::ViewController> makeRefreshControlDemo(std::string title);
+std::shared_ptr<morphglass::ViewController> makeRefreshControlDemo(std::string title);

@@ -9,7 +9,7 @@
 #include "Source/Menus/ContextMenuInteraction/Internal/SecondaryClickDriverGestureRecognizer/SecondaryClickDriverGestureRecognizer.h"
 #include <memory>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 class SecondaryClickClickInteractionDriver final : public ClickInteractionDriver,
                                                    public GestureRecognizerDelegate {
@@ -47,7 +47,8 @@ class SecondaryClickClickInteractionDriver final : public ClickInteractionDriver
     }
 
     // The recognizer's location in the driver's view, converted to `space`; the zero point without a view.
-    std::optional<ipr::Point> locationInCoordinateSpace(const std::shared_ptr<View> &space) const override;
+    std::optional<lightmorph::Point>
+    locationInCoordinateSpace(const std::shared_ptr<View> &space) const override;
 
     // The recognizer is disabled and enabled again.
     void cancelInteraction() override;
@@ -84,4 +85,4 @@ class SecondaryClickClickInteractionDriver final : public ClickInteractionDriver
     std::shared_ptr<SecondaryClickDriverGestureRecognizer> gestureRecognizer_;
 };
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

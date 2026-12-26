@@ -5,14 +5,14 @@
 
 #include "Tests/Support/ComponentScene.h"
 #include "Tests/Support/ScrollInput.h"
-#include "UiUi/Views/PickerView/PickerView.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/PickerView/PickerView.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <iostream>
 #include <vector>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 constexpr double rowHeight = 32;
 
@@ -74,8 +74,8 @@ struct PickerScene : ComponentScene {
     }
 
     void scroll(double distance, InputPhase phase, bool trackpad = false) {
-        const ipr::Point location{200, 208};
-        const ipr::Point delta{0, -distance};
+        const lightmorph::Point location{200, 208};
+        const lightmorph::Point delta{0, -distance};
         scene->dispatchScroll(
             trackpad ? trackpadScroll(location, delta, time, phase)
                      : wheelScroll(location, delta, time, phase)

@@ -5,14 +5,14 @@
 
 #include "Source/Text/TextEditing/TextSearch.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Events/UndoManager/UndoManager.h"
-#include "UiUi/Interactions/FindInteraction/FindInteraction.h"
-#include "UiUi/Views/TextView/TextView.h"
+#include "Morphglass/Events/UndoManager/UndoManager.h"
+#include "Morphglass/Interactions/FindInteraction/FindInteraction.h"
+#include "Morphglass/Views/TextView/TextView.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 #if defined(__APPLE__)
 constexpr uint32_t primary = Command;

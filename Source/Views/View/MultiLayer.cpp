@@ -3,17 +3,19 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/View/View.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Views/View/View.h"
+#include "Morphglass/Application/Window.h"
 #include <algorithm>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 
-// IPR exposes append/reorder. Retain a snapshot to preserve the surrounding order.
+// Lightmorph exposes append/reorder. Retain a snapshot to preserve the surrounding order.
 void insertLayer(
-    const std::shared_ptr<ipr::Layer> &parent, const std::shared_ptr<ipr::Layer> &child, size_t index
+    const std::shared_ptr<lightmorph::Layer> &parent,
+    const std::shared_ptr<lightmorph::Layer> &child,
+    size_t index
 ) {
     auto siblings = parent->sublayers();
     std::erase(siblings, child);
@@ -24,7 +26,9 @@ void insertLayer(
     }
 }
 
-void replaceLayer(const std::shared_ptr<ipr::Layer> &oldLayer, const std::shared_ptr<ipr::Layer> &newLayer) {
+void replaceLayer(
+    const std::shared_ptr<lightmorph::Layer> &oldLayer, const std::shared_ptr<lightmorph::Layer> &newLayer
+) {
     const auto parent = oldLayer->superlayer() ? oldLayer->superlayer()->shared_from_this() : nullptr;
     if (!parent) {
         newLayer->removeFromSuperlayer();
@@ -43,7 +47,7 @@ void replaceLayer(const std::shared_ptr<ipr::Layer> &oldLayer, const std::shared
 }
 
 void copyExternalProperties(
-    const std::shared_ptr<ipr::Layer> &source, const std::shared_ptr<ipr::Layer> &destination
+    const std::shared_ptr<lightmorph::Layer> &source, const std::shared_ptr<lightmorph::Layer> &destination
 ) {
     destination->setBounds(source->bounds());
     destination->setAnchorPoint(source->anchorPoint());
@@ -79,15 +83,15 @@ MultiLayerAssertion::~MultiLayerAssertion() {
     }
 }
 
-std::shared_ptr<ipr::Layer> View::outermostLayer() const {
+std::shared_ptr<lightmorph::Layer> View::outermostLayer() const {
     return multiLayer_ ? multiLayer_ : layer_;
 }
 
-std::vector<std::shared_ptr<ipr::Layer>> View::allSublayers() const {
+std::vector<std::shared_ptr<lightmorph::Layer>> View::allSublayers() const {
     if (!multiLayer_) {
         return layer_->sublayers();
     }
-    std::vector<std::shared_ptr<ipr::Layer>> result;
+    std::vector<std::shared_ptr<lightmorph::Layer>> result;
     for (const auto &child : multiLayer_->sublayers()) {
         if (child == layer_) {
             result.insert(result.end(), layer_->sublayers().begin(), layer_->sublayers().end());
@@ -147,17 +151,17 @@ void View::ensureMultiLayer() {
         layer_->setTransform({});
         layer_->setOpacity(1);
         layer_->setCompositesInParent(true);
-        layer_->setCompositingMode(ipr::CompositingMode::SourceOver);
+        layer_->setCompositingMode(lightmorph::CompositingMode::SourceOver);
         layer_->setIsolatesCompositing(false);
         outer->addSublayer(layer_);
         multiLayer_ = outer;
-        outer->addChangeObserver(this, [this](ipr::LayerChange change) {
+        outer->addChangeObserver(this, [this](lightmorph::LayerChange change) {
             const auto lifetime = weak_from_this().lock();
             if (!lifetime) {
                 return;
             }
             layerDidChange();
-            if (change == ipr::LayerChange::Hierarchy) {
+            if (change == lightmorph::LayerChange::Hierarchy) {
                 invalidateSubviewSnapshot();
             }
             if (updatingBacking_) {
@@ -223,25 +227,26 @@ void View::synchronizeBacking(bool clientBoundsChanged) {
     updateEnvironmentGeometry();
 }
 
-void View::updatePrivateSubviewGeometry(ipr::Rect bounds) {
+void View::updatePrivateSubviewGeometry(lightmorph::Rect bounds) {
     setCenter({bounds.origin.x + bounds.size.width * 0.5, bounds.origin.y + bounds.size.height * 0.5});
     auto local = this->bounds();
     local.size = bounds.size;
     setBounds(local);
 }
 
-void View::updatePrivateSubviewClipping(const std::shared_ptr<ipr::Layer> &source) {
+void View::updatePrivateSubviewClipping(const std::shared_ptr<lightmorph::Layer> &source) {
     layer_->setPropertyMatch(
         source,
-        ipr::LayerProperty::CornerRadii | ipr::LayerProperty::CornerCurve | ipr::LayerProperty::ClipToBounds
+        lightmorph::LayerProperty::CornerRadii | lightmorph::LayerProperty::CornerCurve |
+            lightmorph::LayerProperty::ClipToBounds
     );
 }
 
-void View::removePrivateSubviewClipping(const std::shared_ptr<ipr::Layer> &source) {
+void View::removePrivateSubviewClipping(const std::shared_ptr<lightmorph::Layer> &source) {
     for (const auto property :
-         {ipr::LayerProperty::CornerRadii,
-          ipr::LayerProperty::CornerCurve,
-          ipr::LayerProperty::ClipToBounds}) {
+         {lightmorph::LayerProperty::CornerRadii,
+          lightmorph::LayerProperty::CornerCurve,
+          lightmorph::LayerProperty::ClipToBounds}) {
         if (layer_->propertyMatchSource(property) == source) {
             layer_->removePropertyMatches(property);
         }
@@ -374,14 +379,15 @@ void View::unwrapMultiLayerIfPossible() {
     // Never discard effects installed directly on either layer.
     if (outer->sublayers().size() != 1 || outer->sublayers().front() != layer_ || !outer->filters().empty() ||
         outer->content() || outer->clipToBounds() || outer->hasRoundedCorners() ||
-        layer_->transform() != ipr::Transform3D{} || layer_->opacity() != 1 ||
+        layer_->transform() != lightmorph::Transform3D{} || layer_->opacity() != 1 ||
         !layer_->compositesInParent() ||
         layer_->position() !=
-            ipr::Point{
+            lightmorph::Point{
                 outer->bounds().origin.x + outer->bounds().size.width * 0.5,
                 outer->bounds().origin.y + outer->bounds().size.height * 0.5
             } ||
-        layer_->compositingMode() != ipr::CompositingMode::SourceOver || layer_->isolatesCompositing()) {
+        layer_->compositingMode() != lightmorph::CompositingMode::SourceOver ||
+        layer_->isolatesCompositing()) {
         return;
     }
     const auto lifetime = shared_from_this();
@@ -446,4 +452,4 @@ void View::notifyOutermostLayerChange() {
 
 void View::outermostLayerDidChange() {}
 
-} // namespace uiui
+} // namespace morphglass

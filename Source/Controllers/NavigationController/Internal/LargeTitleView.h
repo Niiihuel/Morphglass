@@ -5,14 +5,14 @@
 
 #pragma once
 
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 
-namespace uiui {
+namespace morphglass {
 class NavigationController;
 }
 
-namespace uiui::detail::navigationController {
+namespace morphglass::detail::navigationController {
 // A row the navigation controller places in its top controller's content scroll view, just above the
 // content, so the title scrolls with it. The title's baseline sits 16 points above the row's bottom.
 class LargeTitleView final : public View {
@@ -56,7 +56,9 @@ class LargeTitleScrollObserver final : public ScrollViewDelegate {
 
     void scrollViewWillBeginDragging(ScrollView &scrollView) override;
 
-    void scrollViewWillEndDragging(ScrollView &scrollView, ipr::Point velocity, ipr::Point &target) override;
+    void scrollViewWillEndDragging(
+        ScrollView &scrollView, lightmorph::Point velocity, lightmorph::Point &target
+    ) override;
 
     void scrollViewDidEndDecelerating(ScrollView &scrollView) override;
 
@@ -71,4 +73,4 @@ class LargeTitleScrollObserver final : public ScrollViewDelegate {
     private:
     std::weak_ptr<NavigationController> navigation_;
 };
-} // namespace uiui::detail::navigationController
+} // namespace morphglass::detail::navigationController

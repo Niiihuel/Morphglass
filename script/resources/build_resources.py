@@ -2,7 +2,7 @@
 # Created by ktiays on 2026/9/25.
 # Copyright (c) 2026 ktiays. All rights reserved.
 
-"""Compile a resource manifest into a UiUi resource archive.
+"""Compile a resource manifest into a Morphglass resource archive.
 
 A manifest `<Name>.json` lists images (name, path, scale) and symbols (names). Image paths
 resolve inside the sibling directory `<Name>/`; symbol files `<name>.json` resolve in the
@@ -362,7 +362,7 @@ def embedded_source(data, symbol="builtInResourceArchive"):
         "",
         *headers,
         "",
-        "namespace uiui::detail {",
+        "namespace morphglass::detail {",
         "namespace {",
         "alignas(8) const uint8_t archive[] = {",
     ]
@@ -376,7 +376,7 @@ def embedded_source(data, symbol="builtInResourceArchive"):
         f"std::span<const uint8_t> {symbol}() {{",
         "    return archive;",
         "}",
-        "} // namespace uiui::detail",
+        "} // namespace morphglass::detail",
         "",
     ]
     return "\n".join(lines)
@@ -402,7 +402,7 @@ def main():
     parser.add_argument(
         "--symbol",
         default="builtInResourceArchive",
-        help="C++ accessor name in uiui::detail for --embed (default: builtInResourceArchive)",
+        help="C++ accessor name in morphglass::detail for --embed (default: builtInResourceArchive)",
     )
     parser.add_argument("--images-only", action="store_true", help="with --list-inputs, omit symbol files")
     parser.add_argument(

@@ -4,11 +4,11 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/Gauge/Gauge.h"
+#include "Morphglass/Views/Gauge/Gauge.h"
 
 int main() {
-    using namespace uiui;
-    using namespace uiui::testing;
+    using namespace morphglass;
+    using namespace morphglass::testing;
     ComponentScene f;
     auto gauge = std::make_shared<Gauge>();
     gauge->setRange(10, 50);
@@ -41,7 +41,7 @@ int main() {
           GaugeStyle::AccessoryCircularCapacity}) {
         gauge->setGaugeStyle(style);
         // Down to nothing, and to the ends, where a marker has a bar at one side only.
-        for (const auto &frame : {ipr::Rect{20, 100, 300, 80}, ipr::Rect{20, 100, 0, 0}}) {
+        for (const auto &frame : {lightmorph::Rect{20, 100, 300, 80}, lightmorph::Rect{20, 100, 0, 0}}) {
             gauge->setFrame(frame);
             for (const double value : {10.0, 30.0, 50.0}) {
                 gauge->setValue(value, true);

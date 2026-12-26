@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/DatePicker/DatePicker.h"
+#include "Morphglass/Views/DatePicker/DatePicker.h"
 #include "Source/Views/DatePicker/Internal/Element.h"
 #include <algorithm>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 using namespace std::chrono;
 
 DatePicker::DatePicker() : date_(currentCalendarDate()) {
@@ -146,7 +146,7 @@ void DatePicker::stateDidChange() {
     }
 }
 
-ipr::Size DatePicker::sizeThatFits(ipr::Size available) const {
+lightmorph::Size DatePicker::sizeThatFits(lightmorph::Size available) const {
     if (element_) {
         return element_->sizeThatFits(available);
     }
@@ -163,4 +163,4 @@ void DatePicker::layoutSubviews() {
     ensureElement();
     element_->setFrame(bounds());
 }
-} // namespace uiui
+} // namespace morphglass

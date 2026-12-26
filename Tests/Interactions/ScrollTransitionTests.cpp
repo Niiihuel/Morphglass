@@ -4,20 +4,20 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Interactions/ScrollTransition/ScrollTransitionInteraction.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Interactions/ScrollTransition/ScrollTransitionInteraction.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 using Transition = ScrollTransitionInteraction;
 
 struct Fixture : ComponentScene {
     std::shared_ptr<ScrollView> scrollView = std::make_shared<ScrollView>();
     std::shared_ptr<View> view = std::make_shared<View>();
 
-    explicit Fixture(ipr::Rect frame) {
+    explicit Fixture(lightmorph::Rect frame) {
         scrollView->setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
         scrollView->setFrame({0, 0, 400, 400});
         scrollView->setContentSize({2000, 2000});
@@ -33,7 +33,9 @@ void interactive() {
     const auto transition = Transition::interactive(
         [&](View &view, double phase) {
             shown = phase;
-            view.setTransform(ipr::Transform3D::scale(1 - 0.5 * std::abs(phase), 1 - 0.5 * std::abs(phase)));
+            view.setTransform(
+                lightmorph::Transform3D::scale(1 - 0.5 * std::abs(phase), 1 - 0.5 * std::abs(phase))
+            );
         },
         Transition::Axis::Vertical,
         AnimationCurve::Linear
@@ -44,7 +46,7 @@ void interactive() {
     f.scrollView->setContentOffset({0, 25});
     require(near(shown, 0.25), "It does not follow the scrolling");
     f.scrollView->setContentOffset({0, 200});
-    require(shown == 0 && f.view->transform() == ipr::Transform3D(), "A view that is in is not whole");
+    require(shown == 0 && f.view->transform() == lightmorph::Transform3D(), "A view that is in is not whole");
     f.scrollView->setContentOffset({0, 425});
     require(near(shown, -0.75), "It does not leave by the top");
     f.scrollView->setContentOffset({0, 900});

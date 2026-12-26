@@ -6,20 +6,20 @@
 #pragma once
 
 #include "Source/Text/TextEditing/TextEditor.h"
-#include "UiUi/Interactions/EditMenuInteraction/EditMenuInteraction.h"
-#include "UiUi/Gestures/GestureRecognizer.h"
+#include "Morphglass/Interactions/EditMenuInteraction/EditMenuInteraction.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
 #include <array>
 
-namespace ipr {
+namespace lightmorph {
 class PortalLayer;
 }
 
-namespace uiui {
+namespace morphglass {
 class LongPressGestureRecognizer;
 class TextLoupeSession;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // The selection belongs to the editor. The two views supply the metrics for their
 // respective layouts in local coordinates, including the scroll position.
 class TextSelection final : public GestureRecognizerDelegate,
@@ -28,9 +28,9 @@ class TextSelection final : public GestureRecognizerDelegate,
     public:
     TextSelection(
         TextEditor &editor,
-        std::function<ipr::Rect(size_t)> caret,
-        std::function<ipr::Rect(bool)> edge,
-        std::function<size_t(ipr::Point)> offset,
+        std::function<lightmorph::Rect(size_t)> caret,
+        std::function<lightmorph::Rect(bool)> edge,
+        std::function<size_t(lightmorph::Point)> offset,
         std::function<void()> changed
     );
     ~TextSelection() override;
@@ -43,29 +43,29 @@ class TextSelection final : public GestureRecognizerDelegate,
     void dismiss();
     void layout();
 
-    bool containsHandle(ipr::Point point) const;
+    bool containsHandle(lightmorph::Point point) const;
 
     private:
     bool shouldReceiveTouch(const GestureRecognizer &gesture, const Touch &touch) override;
-    void tap(ipr::Point point);
+    void tap(lightmorph::Point point);
     void held(LongPressGestureRecognizer &gesture);
     void dragged(LongPressGestureRecognizer &gesture);
-    void showLoupe(ipr::Rect caret);
+    void showLoupe(lightmorph::Rect caret);
     void hideLoupe();
     void showMenu();
     void perform(std::string action);
     std::shared_ptr<Menu> menuForConfiguration(
         EditMenuInteraction &interaction, const EditMenuConfiguration &configuration
     ) override;
-    std::optional<ipr::Rect> targetRectForConfiguration(
+    std::optional<lightmorph::Rect> targetRectForConfiguration(
         EditMenuInteraction &interaction, const EditMenuConfiguration &configuration
     ) override;
 
     TextEditor &editor_;
-    std::function<ipr::Rect(size_t)> caret_;
+    std::function<lightmorph::Rect(size_t)> caret_;
     // The start or the end of the selection, as tall as what is drawn of it there.
-    std::function<ipr::Rect(bool start)> edge_;
-    std::function<size_t(ipr::Point)> offset_;
+    std::function<lightmorph::Rect(bool start)> edge_;
+    std::function<size_t(lightmorph::Point)> offset_;
     std::function<void()> changed_;
     std::weak_ptr<View> owner_;
     std::shared_ptr<LongPressGestureRecognizer> press_;
@@ -73,10 +73,10 @@ class TextSelection final : public GestureRecognizerDelegate,
     std::shared_ptr<TextLoupeSession> loupe_;
     std::shared_ptr<EditMenuInteraction> menu_;
     TextRange dragOrigin_;
-    ipr::Point handleOffset_;
+    lightmorph::Point handleOffset_;
     // Where a finger that may be a tap is.
-    std::optional<ipr::Point> tap_;
+    std::optional<lightmorph::Point> tap_;
     bool dragsWords_ = false;
     bool direct_ = false;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

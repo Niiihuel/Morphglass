@@ -3,10 +3,10 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Interactions/FlexInteraction/FlexAnimation.h"
+#include "Morphglass/Interactions/FlexInteraction/FlexAnimation.h"
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr std::array<double, 4> identityValues{1, 1, 0, 0};
 } // namespace
@@ -59,4 +59,4 @@ bool FlexAnimation::isSettled() const {
     }
     return true;
 }
-} // namespace uiui
+} // namespace morphglass

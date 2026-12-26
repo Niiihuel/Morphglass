@@ -3,25 +3,25 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/StackView/StackView.h"
+#include "Morphglass/Views/StackView/StackView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double unlimited = std::numeric_limits<double>::infinity();
 
-double lengthOf(ipr::Size size, Axis axis) {
+double lengthOf(lightmorph::Size size, Axis axis) {
     return axis == Axis::Horizontal ? size.width : size.height;
 }
 
-ipr::Size sizeOf(double length, double breadth, Axis axis) {
-    return axis == Axis::Horizontal ? ipr::Size{length, breadth} : ipr::Size{breadth, length};
+lightmorph::Size sizeOf(double length, double breadth, Axis axis) {
+    return axis == Axis::Horizontal ? lightmorph::Size{length, breadth} : lightmorph::Size{breadth, length};
 }
 
 // Baselines of a view of a given size: a label's lines', and the bottom of anything else.
@@ -143,7 +143,7 @@ void StackView::layoutMarginsDidChange() {
     }
 }
 
-ipr::Size StackView::fittingSize(View &view, ipr::Size available) const {
+lightmorph::Size StackView::fittingSize(View &view, lightmorph::Size available) const {
     auto &arrangement = arrangements_[&view];
     // A plain view answers with its bounds, which the last layout may have set.
     if (arrangement.fixed && arrangement.assigned == detail::ViewAnimationState::finalBounds(view).size) {
@@ -296,11 +296,13 @@ std::vector<StackView::Item> StackView::arrange(std::optional<double> length, do
     return items;
 }
 
-ipr::Size StackView::sizeThatFits(ipr::Size size) const {
+lightmorph::Size StackView::sizeThatFits(lightmorph::Size size) const {
     const auto margins = marginsRelative_ ? layoutMargins() : EdgeInsets{};
     const double horizontal = margins.left + margins.right;
     const double vertical = margins.top + margins.bottom;
-    const ipr::Size room{std::max(0.0, size.width - horizontal), std::max(0.0, size.height - vertical)};
+    const lightmorph::Size room{
+        std::max(0.0, size.width - horizontal), std::max(0.0, size.height - vertical)
+    };
     const double available = lengthOf(room, axis_);
     const double breadth = lengthOf({room.height, room.width}, axis_);
 
@@ -333,7 +335,7 @@ void StackView::layoutSubviews() {
     // The view lays itself out during its own animations, so it goes by where they end.
     const auto bounds = detail::ViewAnimationState::finalBounds(*this);
     const auto margins = marginsRelative_ ? layoutMargins() : EdgeInsets{};
-    const ipr::Rect area{
+    const lightmorph::Rect area{
         bounds.origin.x + margins.left,
         bounds.origin.y + margins.top,
         std::max(0.0, bounds.size.width - margins.left - margins.right),
@@ -381,8 +383,8 @@ void StackView::layoutSubviews() {
                 offset = room - breadth;
                 break;
         }
-        ipr::Rect frame = horizontal ? ipr::Rect{item.position, offset, item.length, breadth}
-                                     : ipr::Rect{offset, item.position, breadth, item.length};
+        lightmorph::Rect frame = horizontal ? lightmorph::Rect{item.position, offset, item.length, breadth}
+                                            : lightmorph::Rect{offset, item.position, breadth, item.length};
         if (mirrored) {
             frame.origin.x = area.size.width - frame.origin.x - frame.size.width;
         }
@@ -399,4 +401,4 @@ void StackView::layoutSubviews() {
         arrangements_[item.view].assigned = detail::ViewAnimationState::finalBounds(*item.view).size;
     }
 }
-} // namespace uiui
+} // namespace morphglass

@@ -7,12 +7,12 @@
 // wheel, key and size changes into the scene's input. The steps run one at a time from a timer of the scene,
 // so each one's effect is laid out and drawn before the next.
 
-#include "Platform/SDL/include/UiUiSDLHost.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/Switch/Switch.h"
-#include "UiUi/Views/TextField/TextField.h"
+#include "Platform/SDL/include/MorphglassSDLHost.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/Switch/Switch.h"
+#include "Morphglass/Views/TextField/TextField.h"
 #include "Vulkan/Device.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -24,7 +24,7 @@
 #include <string>
 #include <vector>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 constexpr double stepInterval = 0.05;
@@ -152,7 +152,7 @@ std::vector<std::filesystem::path> storedPipelines() {
     std::vector<std::filesystem::path> files;
     std::error_code error;
     for (const auto &entry :
-         std::filesystem::directory_iterator(std::string(cache ? cache : "") + "/uiui", error)) {
+         std::filesystem::directory_iterator(std::string(cache ? cache : "") + "/morphglass", error)) {
         files.push_back(entry.path());
     }
     return files;
@@ -169,7 +169,7 @@ int main() {
     options.title = "SDLHostTests";
     options.size = {400, 300};
     options.appearanceOverride = UserInterfaceStyle::Dark;
-    options.enablesValidation = std::getenv("IPR_REQUIRE_VALIDATION_LAYERS") != nullptr;
+    options.enablesValidation = std::getenv("LIGHTMORPH_REQUIRE_VALIDATION_LAYERS") != nullptr;
     scene.host = SDLHost::create(options, [&] {
         const auto view = scene.controller->view();
         scene.control->setFrame({20, 20, 63, 28});
@@ -206,7 +206,7 @@ int main() {
     steps.push_back([&] {
         const auto &traits = scene.host->windowScene()->traitCollection();
         expect(
-            scene.controller->view()->bounds().size == ipr::Size{400, 300},
+            scene.controller->view()->bounds().size == lightmorph::Size{400, 300},
             "The root view does not fill the window"
         );
         expect(traits.userInterfaceStyle == UserInterfaceStyle::Dark, "The appearance override was ignored");
@@ -335,7 +335,7 @@ int main() {
     steps.push_back([] {});
     steps.push_back([&] {
         expect(
-            scene.controller->view()->bounds().size == ipr::Size{900, 500},
+            scene.controller->view()->bounds().size == lightmorph::Size{900, 500},
             "The root view did not follow the window"
         );
         expect(

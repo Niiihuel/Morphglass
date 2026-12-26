@@ -5,13 +5,13 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/RefreshControl/RefreshControlDemo.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Events/Timer/Timer.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/RefreshControl/RefreshControl.h"
-#include "UiUi/Views/Switch/Switch.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/RefreshControl/RefreshControl.h"
+#include "Morphglass/Views/Switch/Switch.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 std::shared_ptr<ViewController> makeRefreshControlDemo(std::string title) {
     auto control = std::make_shared<RefreshControl>();

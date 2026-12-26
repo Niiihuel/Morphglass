@@ -5,18 +5,18 @@
 
 #pragma once
 
-#include "UiUi/Interactions/DragInteraction/DragInteraction.h"
-#include "UiUi/Interactions/DropInteraction/DropInteraction.h"
-#include "UiUi/Views/CollectionView/CollectionView.h"
-#include "UiUi/Views/CollectionView/CollectionViewCell.h"
-#include "UiUi/Views/CollectionView/CollectionViewDragAndDrop.h"
+#include "Morphglass/Interactions/DragInteraction/DragInteraction.h"
+#include "Morphglass/Interactions/DropInteraction/DropInteraction.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionView/CollectionViewCell.h"
+#include "Morphglass/Views/CollectionView/CollectionViewDragAndDrop.h"
 #include <map>
 #include <set>
 
-namespace uiui {
+namespace morphglass {
 namespace detail::collectionView {
 // The cells that fill the room for what is dragged.
-inline const std::string gapIdentifier = "UiUiDropGap";
+inline const std::string gapIdentifier = "MorphglassDropGap";
 } // namespace detail::collectionView
 
 // The drags that begin in a collection view and those that come over it.
@@ -39,7 +39,8 @@ struct CollectionView::DragAndDrop final : DragInteractionDelegate, DropInteract
 
     // MARK: DragInteractionDelegate
 
-    std::vector<DragItem> itemsForBeginningDrag(DragInteraction &interaction, ipr::Point location) override;
+    std::vector<DragItem>
+    itemsForBeginningDrag(DragInteraction &interaction, lightmorph::Point location) override;
     std::optional<TargetedPreview>
     previewForLiftingItem(DragInteraction &interaction, const DragItem &item) override;
     bool allowsMoveOperation(DragInteraction &interaction) override;
@@ -71,20 +72,22 @@ struct CollectionView::DragAndDrop final : DragInteractionDelegate, DropInteract
     bool reorders(const DragSession &session) const;
 
     // The displayed index path to insert at, or of the item under the drag.
-    std::optional<IndexPath> destination(ipr::Point point) const;
+    std::optional<IndexPath> destination(lightmorph::Point point) const;
 
     // Between the items is where a line goes.
-    std::optional<IndexPath> nearestItem(ipr::Point point) const;
+    std::optional<IndexPath> nearestItem(lightmorph::Point point) const;
 
-    void makeRoom(const IndexPath &indexPath, ipr::Point point);
+    void makeRoom(const IndexPath &indexPath, lightmorph::Point point);
 
     // On the desktop the items stay where they are, and a line marks the place between them.
     bool marksPlace() const;
 
-    void markPlace(const IndexPath &indexPath, ipr::Point point);
+    void markPlace(const IndexPath &indexPath, lightmorph::Point point);
 
     // Between the item and its neighbor, or at its edge without one.
-    void showMarker(ipr::Rect frame, const std::optional<ipr::Rect> &neighbor, bool vertical, bool after);
+    void showMarker(
+        lightmorph::Rect frame, const std::optional<lightmorph::Rect> &neighbor, bool vertical, bool after
+    );
 
     void unmarkPlace();
 
@@ -99,7 +102,7 @@ struct CollectionView::DragAndDrop final : DragInteractionDelegate, DropInteract
     void update();
 
     // How far to scroll in a tick.
-    ipr::Point scrollStep() const;
+    lightmorph::Point scrollStep() const;
 
     CollectionView &view;
     std::weak_ptr<CollectionViewDragDelegate> dragDelegate;
@@ -128,4 +131,4 @@ struct CollectionView::DragAndDrop final : DragInteractionDelegate, DropInteract
     private:
     const DragSession *lifted_ = nullptr;
 };
-} // namespace uiui
+} // namespace morphglass

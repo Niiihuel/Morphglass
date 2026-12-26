@@ -5,10 +5,10 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/AsyncImageView/AsyncImageViewDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Views/AsyncImageView/AsyncImageView.h"
-#include "UiUi/Views/ContentUnavailable/ContentUnavailableConfiguration.h"
+#include "Morphglass/Views/AsyncImageView/AsyncImageView.h"
+#include "Morphglass/Views/ContentUnavailable/ContentUnavailableConfiguration.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 // Stands for the network: it answers after a while, and knows no address but its own.

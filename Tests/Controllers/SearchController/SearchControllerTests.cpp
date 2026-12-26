@@ -4,17 +4,17 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Controllers/SearchController/SearchController.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/SearchController/SearchController.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
 #include <functional>
 #include <vector>
 
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 namespace {
 struct Observer final : SearchResultsUpdating, SearchControllerDelegate {
@@ -122,9 +122,9 @@ void floats() {
     const auto bar = search->searchBar();
     const auto frame = [&] {
         const auto origin = bar->convertPointToView({0, 0}, f.window).value();
-        return ipr::Rect{origin.x, origin.y, bar->bounds().size.width, bar->bounds().size.height};
+        return lightmorph::Rect{origin.x, origin.y, bar->bounds().size.width, bar->bounds().size.height};
     };
-    require(frame() == ipr::Rect{28, 798, 346, 48}, "It floats above the screen's corner");
+    require(frame() == lightmorph::Rect{28, 798, 346, 48}, "It floats above the screen's corner");
     require(scroll->adjustedContentInset().top_ == 116, "The title has nothing below it");
     require(scroll->adjustedContentInset().bottom_ == 86, "The content ends above it");
 
@@ -145,7 +145,7 @@ void floats() {
 
     page->navigationItem()->setPreferredSearchBarPlacement(SearchBarPlacement::Stacked);
     f.advance(1);
-    require(frame() == ipr::Rect{16, 116, 370, 44}, "It goes below the title");
+    require(frame() == lightmorph::Rect{16, 116, 370, 44}, "It goes below the title");
     require(scroll->adjustedContentInset().bottom_ == 34, "The bottom is the content's again");
 }
 
@@ -173,15 +173,15 @@ void joinsTheBar() {
     const auto bar = search->searchBar();
     const auto place = [&](const std::shared_ptr<View> &view) {
         const auto origin = view->convertPointToView({0, 0}, f.window).value();
-        return ipr::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
+        return lightmorph::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
     };
-    require(place(bar) == ipr::Rect{584, 32, 240, 44}, "It is at the end of the row");
+    require(place(bar) == lightmorph::Rect{584, 32, 240, 44}, "It is at the end of the row");
     require(scroll->adjustedContentInset().top_ == 86, "It takes no room below the title");
     const auto edit = place(item->view());
     require(edit.origin.x + edit.size.width < 584, "The items are before it");
     f.tap(f.centerOf(bar));
     f.advance(1);
-    require(search->isActive() && place(bar) == ipr::Rect{544, 32, 280, 44}, "It grows");
+    require(search->isActive() && place(bar) == lightmorph::Rect{544, 32, 280, 44}, "It grows");
     require(navigation->navigationBar()->alpha() == 1 && !bar->showsCancelButton(), "The title stays");
     require(near(place(item->view()).origin.x, edit.origin.x - 40), "The items make room for it");
     require(f.key(Key::Escape) && !search->isActive(), "Escape leaves it");

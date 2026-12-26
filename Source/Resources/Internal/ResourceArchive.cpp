@@ -10,7 +10,7 @@
 #include <cstring>
 #include <tuple>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 static_assert(
     std::endian::native == std::endian::little, "Resource archives are read in place as little-endian"
@@ -267,4 +267,4 @@ ResourceArchive::vectorGlyph(std::string_view name, VectorGlyphVariant variant) 
     }
     return glyph;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

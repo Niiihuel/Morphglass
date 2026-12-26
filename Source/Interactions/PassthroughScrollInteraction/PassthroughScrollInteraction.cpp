@@ -5,9 +5,9 @@
 
 #include "Source/Interactions/PassthroughScrollInteraction/PassthroughScrollInteraction.h"
 #include "Source/Interactions/PassthroughScrollInteraction/PassthroughGateGestureRecognizer.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Application/Window.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 PassthroughScrollInteraction::PassthroughScrollInteraction()
     : passthrough_(std::make_shared<PassthroughScrollGestureRecognizer>()),
       gate_(std::make_shared<PassthroughGateGestureRecognizer>()) {
@@ -16,7 +16,7 @@ PassthroughScrollInteraction::PassthroughScrollInteraction()
     };
     passthrough_->setShouldReceive(shouldReceive);
     gate_->setShouldReceive(shouldReceive);
-    passthrough_->setShouldReceiveScroll([this](ipr::Point location) {
+    passthrough_->setShouldReceiveScroll([this](lightmorph::Point location) {
         return shouldInteract_ && shouldInteract_(location);
     });
     passthrough_->setSimultaneousRecognition([](auto) { return true; });
@@ -73,7 +73,7 @@ void PassthroughScrollInteraction::handlePassthroughRecognizer(
     }
 }
 
-void PassthroughScrollInteraction::handleEnd(PassthroughEndReason reason, ipr::Point location) {
+void PassthroughScrollInteraction::handleEnd(PassthroughEndReason reason, lightmorph::Point location) {
     const auto gate = gate_;
     const bool eatsTouches = eatsTouches_;
     const auto didRecognize = didRecognize_;
@@ -101,4 +101,4 @@ void PassthroughScrollInteraction::handleEnd(PassthroughEndReason reason, ipr::P
             return;
     }
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

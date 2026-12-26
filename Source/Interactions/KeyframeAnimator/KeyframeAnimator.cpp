@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Interactions/KeyframeAnimator/KeyframeAnimator.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Interactions/KeyframeAnimator/KeyframeAnimator.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 KeyframeAnimator::KeyframeAnimator(std::vector<KeyframeTrack> tracks, Update update, bool repeating)
     : tracks_(std::move(tracks)), current_(tracks_), update_(std::move(update)), repeating_(repeating) {}
 
@@ -100,4 +100,4 @@ bool KeyframeAnimator::advanceAnimations(double timestamp) {
     show(std::min(time, length));
     return playing_;
 }
-} // namespace uiui
+} // namespace morphglass

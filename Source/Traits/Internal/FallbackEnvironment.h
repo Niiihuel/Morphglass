@@ -5,13 +5,13 @@
 
 #pragma once
 
-#include "UiUi/Traits/TraitCollection.h"
+#include "Morphglass/Traits/TraitCollection.h"
 
-namespace uiui {
+namespace morphglass {
 class View;
 }
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 // Fallback trait environment: the environment whose traits a view created outside a view hierarchy
 // starts with. A view makes itself the current environment while reacting to a trait change or
@@ -42,4 +42,4 @@ class FallbackEnvironmentScope {
     const View *previous_;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

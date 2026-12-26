@@ -8,7 +8,7 @@
 #include <cmath>
 #include <limits>
 
-namespace uiui::detail::sheet {
+namespace morphglass::detail::sheet {
 namespace {
 constexpr double minimumSidePadding = 25;
 constexpr double metricsCornerRadius = 10;
@@ -140,7 +140,7 @@ bool SheetLayout::computeEdgeAttached() const {
     return vC_;
 }
 
-ipr::Rect SheetLayout::computeStackAlignmentFrame() const {
+lightmorph::Rect SheetLayout::computeStackAlignmentFrame() const {
     const auto &bounds = input_.containerBounds;
     const auto cm = containerMargins();
     const auto am = additionalMargins(true);
@@ -268,7 +268,7 @@ double SheetLayout::heightAtOffset(double offset) const {
     return std::max(0.0, roundToScale(fullFrame_.size.height - (clamped - fullFrame_.origin.y)));
 }
 
-ipr::Rect SheetLayout::untransformedFrame() const {
+lightmorph::Rect SheetLayout::untransformedFrame() const {
     return {
         fullFrame_.origin.x,
         roundToScale(currentOffset_),
@@ -277,7 +277,7 @@ ipr::Rect SheetLayout::untransformedFrame() const {
     };
 }
 
-ipr::Rect SheetLayout::frameOfPresentedViewInContainerView() const {
+lightmorph::Rect SheetLayout::frameOfPresentedViewInContainerView() const {
     const double offset = input_.presented ? offsetForCurrentActiveDetent() : dismissOffset_;
     return {fullFrame_.origin.x, roundToScale(offset), fullFrame_.size.width, heightAtOffset(offset)};
 }
@@ -387,7 +387,7 @@ double SheetLayout::transformTranslationY() const {
     return insetTransform().translationY;
 }
 
-ipr::CornerRadii SheetLayout::cornerRadiiAtOffset(double offset, double maximum) const {
+lightmorph::CornerRadii SheetLayout::cornerRadiiAtOffset(double offset, double maximum) const {
     const double height = heightAtOffset(offset);
     if (height <= capsuleHeightThreshold) {
         return {height / 2, height / 2, height / 2, height / 2};
@@ -424,7 +424,7 @@ ipr::CornerRadii SheetLayout::cornerRadiiAtOffset(double offset, double maximum)
     };
 }
 
-ipr::CornerRadii SheetLayout::cornerRadii() const {
+lightmorph::CornerRadii SheetLayout::cornerRadii() const {
     if (input_.preferredCornerRadius) {
         const double r = *input_.preferredCornerRadius;
         return {r, r, r, r};
@@ -439,7 +439,7 @@ ipr::CornerRadii SheetLayout::cornerRadii() const {
     const double maximum = percentMaximum();
     const auto from = cornerRadiiAtOffset(b.from, maximum);
     const auto to = cornerRadiiAtOffset(b.to, maximum);
-    ipr::CornerRadii radii{
+    lightmorph::CornerRadii radii{
         lerp(b.fraction, from.topLeft, to.topLeft),
         lerp(b.fraction, from.bottomLeft, to.bottomLeft),
         lerp(b.fraction, from.bottomRight, to.bottomRight),
@@ -471,11 +471,11 @@ double SheetLayout::grabberAlpha() const {
     return input_.wantsGrabber ? 1 : 0;
 }
 
-ipr::Size SheetLayout::grabberSize() const {
+lightmorph::Size SheetLayout::grabberSize() const {
     if (!input_.wantsGrabber) {
         return {0, 0};
     }
-    return input_.floatingChrome ? ipr::Size{60, 4} : ipr::Size{36, 5};
+    return input_.floatingChrome ? lightmorph::Size{60, 4} : lightmorph::Size{36, 5};
 }
 
 bool SheetLayout::dimmingIgnoresTouches(bool dragging) const {
@@ -500,4 +500,4 @@ double SheetLayout::rubberBandExtentBeyondMinimumOffset() const {
 double SheetLayout::rubberBandExtentBeyondMaximumOffset() const {
     return std::clamp(0.25 * fullFrame_.size.height, 0.0, 200.0);
 }
-} // namespace uiui::detail::sheet
+} // namespace morphglass::detail::sheet

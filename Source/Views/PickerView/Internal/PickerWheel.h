@@ -5,16 +5,16 @@
 
 #pragma once
 
-#include "UiUi/Views/PickerView/PickerView.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Feedback/SelectionFeedbackGenerator/SelectionFeedbackGenerator.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/PickerView/PickerView.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Feedback/SelectionFeedbackGenerator/SelectionFeedbackGenerator.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Views/Label/Label.h"
 #include "Scene/GradientLayer.h"
 #include <array>
 #include <map>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // A row's view that grows inside the selection band, as the rows with a title do.
 class PickerRowView : public View {
     public:
@@ -35,7 +35,7 @@ class PickerWheel final : public ScrollView, private ScrollViewDelegate {
 
     double requestedHeight(double defaultHeight) const;
 
-    void layoutWheel(ipr::Rect frame, double height, double bandHeight, double pickerWidth);
+    void layoutWheel(lightmorph::Rect frame, double height, double bandHeight, double pickerWidth);
 
     int numberOfRows() const {
         return count_;
@@ -57,7 +57,7 @@ class PickerWheel final : public ScrollView, private ScrollViewDelegate {
 
     struct Region {
         std::shared_ptr<View> clip_;
-        std::shared_ptr<ipr::GradientLayer> mask_;
+        std::shared_ptr<lightmorph::GradientLayer> mask_;
         std::map<int, Row> rows_;
         std::vector<Row> reusable_;
     };
@@ -99,7 +99,7 @@ class PickerWheel final : public ScrollView, private ScrollViewDelegate {
 
     void scrollViewWillBeginDragging(ScrollView &) override;
 
-    void scrollViewWillEndDragging(ScrollView &, ipr::Point, ipr::Point &target) override;
+    void scrollViewWillEndDragging(ScrollView &, lightmorph::Point, lightmorph::Point &target) override;
 
     void scrollViewDidEndDragging(ScrollView &, bool decelerates) override;
 
@@ -107,4 +107,4 @@ class PickerWheel final : public ScrollView, private ScrollViewDelegate {
 
     void scrollViewDidEndScrollingAnimation(ScrollView &) override;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -3,17 +3,17 @@
 #include "Source/Glass/GlassLayers/GlassLayers.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Source/Views/NavigationBar/Internal/PlatterContainerView.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Controllers/AlertController/AlertController.h"
-#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/NavigationBar/NavigationBar.h"
-#include "UiUi/Views/TabBar/TabBar.h"
-#include "UiUi/Views/Toolbar/Toolbar.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
+#include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/NavigationBar/NavigationBar.h"
+#include "Morphglass/Views/TabBar/TabBar.h"
+#include "Morphglass/Views/Toolbar/Toolbar.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -23,7 +23,7 @@
 #include <vector>
 
 namespace {
-using namespace uiui;
+using namespace morphglass;
 using detail::GlobalState;
 using detail::glass::GlassMaterialProvider;
 using detail::glass::GlassVariant;
@@ -190,14 +190,14 @@ void interpolation() {
 
 // A tint colors the glass from its shade to its light: in light mode down from the tint, in dark mode up.
 void tints() {
-    const auto tinted = [](GlassVariant variant, UserInterfaceStyle style, ipr::Color tint) {
+    const auto tinted = [](GlassVariant variant, UserInterfaceStyle style, lightmorph::Color tint) {
         return GlassMaterialProvider::resolve({variant, {200, 48}, style, tint, 3, std::nullopt});
     };
-    const auto close = [](const ipr::Color &color, float red, float green, float blue) {
+    const auto close = [](const lightmorph::Color &color, float red, float green, float blue) {
         return std::abs(color.red - red) < 0.01 && std::abs(color.green - green) < 0.01 &&
                std::abs(color.blue - blue) < 0.01;
     };
-    constexpr ipr::Color blue{0, 0.533f, 1, 1};
+    constexpr lightmorph::Color blue{0, 0.533f, 1, 1};
     const auto light = tinted(GlassVariant::Regular, UserInterfaceStyle::Light, blue);
     require(light.tintOpacity == 1 && light.tintCoversRim, "A light tint must cover the glass and its rim");
     require(close(light.tintLight, 0, 0.533f, 1), "Light glass must be the tint at its lightest");
@@ -209,11 +209,16 @@ void tints() {
     require(!dark.tintCoversRim, "A dark tint must leave the rim its light");
     require(dark.tintLight.green > 0.533f, "Dark glass must lighten its tint");
     // The tint itself lies at a luminance of 0.15.
-    const auto at = [&](float ipr::Color::*channel) {
+    const auto at = [&](float lightmorph::Color::*channel) {
         return std::lerp(dark.tintShade.*channel, dark.tintLight.*channel, 0.15f);
     };
     require(
-        close({at(&ipr::Color::red), at(&ipr::Color::green), at(&ipr::Color::blue), 1}, 0, 0.533f, 1),
+        close(
+            {at(&lightmorph::Color::red), at(&lightmorph::Color::green), at(&lightmorph::Color::blue), 1},
+            0,
+            0.533f,
+            1
+        ),
         "Dark glass must be the tint where it is darkest"
     );
     const auto clear = tinted(GlassVariant::Clear, UserInterfaceStyle::Dark, blue);
@@ -242,9 +247,9 @@ void tints() {
 }
 
 // The inputs of every glass drawn in a layer tree. Lenses, which ignore the amount, have no blur fill.
-void collectGlass(const ipr::Layer &layer, std::vector<ipr::GlassBackgroundInputs> &glasses) {
+void collectGlass(const lightmorph::Layer &layer, std::vector<lightmorph::GlassBackgroundInputs> &glasses) {
     for (const auto &filter : layer.filters()) {
-        const auto *glass = dynamic_cast<const ipr::GlassBackgroundFilter *>(filter.get());
+        const auto *glass = dynamic_cast<const lightmorph::GlassBackgroundFilter *>(filter.get());
         if (glass && glass->inputs().blurFillBlurRadius > 0) {
             glasses.push_back(glass->inputs());
         }
@@ -254,8 +259,8 @@ void collectGlass(const ipr::Layer &layer, std::vector<ipr::GlassBackgroundInput
     }
 }
 
-std::vector<ipr::GlassBackgroundInputs> glassIn(const View &view) {
-    std::vector<ipr::GlassBackgroundInputs> glasses;
+std::vector<lightmorph::GlassBackgroundInputs> glassIn(const View &view) {
+    std::vector<lightmorph::GlassBackgroundInputs> glasses;
     collectGlass(*view.outermostLayer(), glasses);
     return glasses;
 }
@@ -297,13 +302,13 @@ struct Screen {
     }
 };
 
-std::shared_ptr<VisualEffectView> makeGlass(ipr::Rect frame) {
+std::shared_ptr<VisualEffectView> makeGlass(lightmorph::Rect frame) {
     auto view = std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
     view->setFrame(frame);
     return view;
 }
 
-std::shared_ptr<VisualEffectView> makeContainer(ipr::Rect frame) {
+std::shared_ptr<VisualEffectView> makeContainer(lightmorph::Rect frame) {
     auto view = std::make_shared<VisualEffectView>(GlassContainerEffect::effectWithSpacing(20));
     view->setFrame(frame);
     return view;
@@ -388,7 +393,7 @@ void views() {
         }
     }
     require(platter != nullptr, "The tab bar has no platter");
-    platter->setTransform(ipr::Transform3D::scale(1.1, 1.1, 1));
+    platter->setTransform(lightmorph::Transform3D::scale(1.1, 1.1, 1));
     const auto center = platter->center();
     const auto bounds = platter->bounds();
 
@@ -408,7 +413,7 @@ void views() {
     require(single->traitCollection() == traits, "The amount must not change the traits");
     require(
         platter->center() == center && platter->bounds() == bounds &&
-            platter->transform() == ipr::Transform3D::scale(1.1, 1.1, 1),
+            platter->transform() == lightmorph::Transform3D::scale(1.1, 1.1, 1),
         "The amount must not lay the tab bar's platter out"
     );
 
@@ -688,7 +693,7 @@ int main() {
         presentations();
         sheetAppearance();
         menus();
-        std::cout << "UiUi glass tint amount tests passed\n";
+        std::cout << "Morphglass glass tint amount tests passed\n";
         return 0;
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

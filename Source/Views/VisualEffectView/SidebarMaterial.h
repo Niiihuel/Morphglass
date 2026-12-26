@@ -5,14 +5,14 @@
 
 #pragma once
 
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include <memory>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // What is behind a sidebar that goes along a whole side: nearly one color, with something of the content
 // under it. It takes no touches.
 std::shared_ptr<VisualEffectView> makeSidebarMaterial();
 
 // Those of what is over it, which takes the light of what is under it.
 void setSidebarMaterialTraits(TraitCollection &traits);
-} // namespace uiui::detail
+} // namespace morphglass::detail

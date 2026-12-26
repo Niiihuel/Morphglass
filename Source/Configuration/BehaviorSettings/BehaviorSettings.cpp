@@ -3,10 +3,10 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Configuration/BehaviorSettings/BehaviorSettings.h"
+#include "Morphglass/Configuration/BehaviorSettings/BehaviorSettings.h"
 #include <atomic>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 std::atomic<bool> desktopInteractionEnabled{false};
 }
@@ -19,4 +19,4 @@ void BehaviorSettings::setDesktopInteractionEnabled(bool enabled) {
     desktopInteractionEnabled.store(enabled, std::memory_order_relaxed);
 }
 
-} // namespace uiui
+} // namespace morphglass

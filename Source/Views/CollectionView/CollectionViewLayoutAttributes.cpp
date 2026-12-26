@@ -3,27 +3,27 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionView/CollectionViewLayoutAttributes.h"
-#include "UiUi/Views/CollectionViewList/ListLayoutAttributes.h"
+#include "Morphglass/Views/CollectionView/CollectionViewLayoutAttributes.h"
+#include "Morphglass/Views/CollectionViewList/ListLayoutAttributes.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 
 constexpr double geometryEpsilon = std::numeric_limits<float>::epsilon();
 
-bool finite(ipr::Point point) {
+bool finite(lightmorph::Point point) {
     return std::isfinite(point.x) && std::isfinite(point.y);
 }
 
-bool finite(const ipr::Transform3D &transform) {
+bool finite(const lightmorph::Transform3D &transform) {
     return transform.isFinite();
 }
 
-ipr::Point apply(const ipr::Transform3D &transform, ipr::Point point) {
+lightmorph::Point apply(const lightmorph::Transform3D &transform, lightmorph::Point point) {
     const double x = point.x * transform.m11 + point.y * transform.m21 + transform.m41;
     const double y = point.x * transform.m12 + point.y * transform.m22 + transform.m42;
     const double w = point.x * transform.m14 + point.y * transform.m24 + transform.m44;
@@ -76,13 +76,13 @@ bool CollectionViewLayoutAttributes::isEqual(const CollectionViewLayoutAttribute
            elementKind_ == other.elementKind_;
 }
 
-ipr::Rect CollectionViewLayoutAttributes::frame() const {
+lightmorph::Rect CollectionViewLayoutAttributes::frame() const {
     if (frameValid_) {
         return frame_;
     }
     const double halfWidth = size_.width * 0.5;
     const double halfHeight = size_.height * 0.5;
-    const ipr::Point corners[] = {
+    const lightmorph::Point corners[] = {
         apply(transform_, {-halfWidth, -halfHeight}),
         apply(transform_, {halfWidth, -halfHeight}),
         apply(transform_, {-halfWidth, halfHeight}),
@@ -103,13 +103,13 @@ ipr::Rect CollectionViewLayoutAttributes::frame() const {
     return frame_;
 }
 
-void CollectionViewLayoutAttributes::setFrame(ipr::Rect frame) {
+void CollectionViewLayoutAttributes::setFrame(lightmorph::Rect frame) {
     if (!finite(frame.origin) || !std::isfinite(frame.size.width) || !std::isfinite(frame.size.height)) {
         throw std::invalid_argument("CollectionViewLayoutAttributes::setFrame requires finite members");
     }
     setSize(frame.size);
     setCenter({frame.origin.x + frame.size.width * 0.5, frame.origin.y + frame.size.height * 0.5});
-    if (transform_ == ipr::Transform3D{}) {
+    if (transform_ == lightmorph::Transform3D{}) {
         frame_ = frame;
         frameValid_ = true;
     } else {
@@ -117,7 +117,7 @@ void CollectionViewLayoutAttributes::setFrame(ipr::Rect frame) {
     }
 }
 
-void CollectionViewLayoutAttributes::setCenter(ipr::Point center) {
+void CollectionViewLayoutAttributes::setCenter(lightmorph::Point center) {
     if (!finite(center)) {
         throw std::invalid_argument("CollectionViewLayoutAttributes::setCenter requires finite coordinates");
     }
@@ -131,7 +131,7 @@ void CollectionViewLayoutAttributes::setCenter(ipr::Point center) {
     center_ = center;
 }
 
-void CollectionViewLayoutAttributes::setSize(ipr::Size size) {
+void CollectionViewLayoutAttributes::setSize(lightmorph::Size size) {
     if (!std::isfinite(size.width) || !std::isfinite(size.height)) {
         throw std::invalid_argument("CollectionViewLayoutAttributes::setSize requires finite dimensions");
     }
@@ -142,14 +142,14 @@ void CollectionViewLayoutAttributes::setSize(ipr::Size size) {
     frameValid_ = false;
 }
 
-void CollectionViewLayoutAttributes::setBounds(ipr::Rect bounds) {
+void CollectionViewLayoutAttributes::setBounds(lightmorph::Rect bounds) {
     if (bounds.origin.x != 0 || bounds.origin.y != 0) {
         throw std::invalid_argument("CollectionViewLayoutAttributes::setBounds requires a zero origin");
     }
     setSize(bounds.size);
 }
 
-void CollectionViewLayoutAttributes::setTransform3D(const ipr::Transform3D &transform) {
+void CollectionViewLayoutAttributes::setTransform3D(const lightmorph::Transform3D &transform) {
     if (!finite(transform)) {
         throw std::invalid_argument(
             "CollectionViewLayoutAttributes::setTransform3D requires finite matrix components"
@@ -162,4 +162,4 @@ void CollectionViewLayoutAttributes::setTransform3D(const ipr::Transform3D &tran
     frameValid_ = false;
 }
 
-} // namespace uiui
+} // namespace morphglass

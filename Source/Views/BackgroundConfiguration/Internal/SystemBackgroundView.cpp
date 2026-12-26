@@ -7,7 +7,7 @@
 #include "Source/Colors/Internal/MaterialFill.h"
 #include <algorithm>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 void SystemBackgroundView::setConfiguration(BackgroundConfiguration configuration) {
     configuration_ = std::move(configuration);
     setUserInteractionEnabled(false);
@@ -62,7 +62,7 @@ void SystemBackgroundView::layoutSubviews() {
     insets.leading += edges & static_cast<unsigned>(ScreenEdge::Left) ? ownerMargins_.left : 0;
     insets.bottom += edges & static_cast<unsigned>(ScreenEdge::Bottom) ? ownerMargins_.bottom : 0;
     insets.trailing += edges & static_cast<unsigned>(ScreenEdge::Right) ? ownerMargins_.right : 0;
-    const ipr::Rect frame{
+    const lightmorph::Rect frame{
         insets.leading,
         insets.top,
         std::max(0.0, size.width - insets.leading - insets.trailing),
@@ -77,7 +77,7 @@ void SystemBackgroundView::layoutSubviews() {
                                                               : configuration_.cornerRadius;
         return std::min(cap, value);
     };
-    const ipr::CornerRadii radii{
+    const lightmorph::CornerRadii radii{
         radius(CornerMask::MinXMinY),
         radius(CornerMask::MinXMaxY),
         radius(CornerMask::MaxXMaxY),
@@ -103,4 +103,4 @@ void SystemBackgroundView::tintColorDidChange() {
     View::tintColorDidChange();
     updateFill();
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

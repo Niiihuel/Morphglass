@@ -4,14 +4,14 @@
 //
 
 #pragma once
-#include "UiUi/Images/Image.h"
-#include "UiUi/Text/Font/Font.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Text/Font/Font.h"
 #include "Scene/Color.h"
 #include <string_view>
 
-namespace uiui::detail::button {
+namespace morphglass::detail::button {
 // The typographic size of a button label before rounding to display pixels.
-ipr::Size measureText(
+lightmorph::Size measureText(
     std::string_view text, double fontSize, FontWeight weight, size_t lines, const std::optional<Font> &font
 );
-} // namespace uiui::detail::button
+} // namespace morphglass::detail::button

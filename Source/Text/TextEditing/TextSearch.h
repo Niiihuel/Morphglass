@@ -5,11 +5,11 @@
 
 #pragma once
 
-#include "UiUi/Text/TextInput/TextInput.h"
+#include "Morphglass/Text/TextInput/TextInput.h"
 #include <string_view>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Letters, digits and the underscore, and everything beyond Latin punctuation.
 bool isWordUnit(char16_t unit);
 
@@ -17,4 +17,4 @@ bool isWordUnit(char16_t unit);
 // Latin, Greek and Cyrillic letters is ignored.
 std::vector<TextRange>
 rangesOfText(std::u16string_view text, std::u16string_view query, bool matchesCase, bool wholeWords);
-} // namespace uiui::detail
+} // namespace morphglass::detail

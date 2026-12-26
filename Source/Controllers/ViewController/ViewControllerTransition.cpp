@@ -3,22 +3,22 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Controllers/AlertController/AlertController.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
-#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
-#include "UiUi/Controllers/Transition/TransitioningDelegate.h"
-#include "UiUi/Controllers/Transition/TransitionCoordinator.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Controllers/Transition/TransitioningDelegate.h"
+#include "Morphglass/Controllers/Transition/TransitionCoordinator.h"
 #include "Source/Controllers/Transition/Internal/TransitionView.h"
 #include "Source/Controllers/Transition/Internal/DefaultTransitionAnimator.h"
 #include "Source/Controllers/Transition/Internal/ZoomTransitionAnimator.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Application/Window.h"
 #include <algorithm>
 #include "Source/Controllers/Transition/Internal/TransitionRequest.h"
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 class PreparationScope {
     public:
@@ -44,9 +44,9 @@ class PreparationScope {
 
 struct ViewState {
     std::shared_ptr<View> view_;
-    ipr::Rect bounds_;
-    ipr::Point center_;
-    ipr::Transform3D transform_;
+    lightmorph::Rect bounds_;
+    lightmorph::Point center_;
+    lightmorph::Transform3D transform_;
     double alpha_;
     bool interaction_;
 
@@ -69,7 +69,7 @@ struct ViewState {
     }
 };
 
-ipr::Rect frameOf(const std::shared_ptr<View> &view) {
+lightmorph::Rect frameOf(const std::shared_ptr<View> &view) {
     const auto bounds = view->bounds();
 
     const auto anchor = view->outermostLayer()->anchorPoint();
@@ -770,4 +770,4 @@ void ViewController::transition(
     const bool visible = appearance_ == AppearanceState::Appeared;
     runTransition(context, visible, visible, std::move(hierarchy), std::move(completion));
 }
-} // namespace uiui
+} // namespace morphglass

@@ -3,10 +3,10 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionView/CollectionView.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Application/Window.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewContextMenuInteraction/CollectionViewContextMenuInteraction.h"
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
 #include "Source/Views/CollectionViewList/Internal/SwipeActionController/SwipeActionController.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewDragAndDropState.h"
@@ -22,7 +22,7 @@
 #include <string>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 
 using namespace detail::collectionView;
 using namespace detail::collectionView::geometry;
@@ -817,13 +817,13 @@ CollectionView::createView(const std::shared_ptr<CollectionViewLayoutAttributes>
 
 // MARK: - Visible views
 
-ipr::Rect CollectionView::layoutBounds() const {
+lightmorph::Rect CollectionView::layoutBounds() const {
     auto rect = bounds();
     rect.size = animatedSize_.value_or(rect.size);
     return rect;
 }
 
-ipr::Rect CollectionView::visibleBounds() const {
+lightmorph::Rect CollectionView::visibleBounds() const {
     // No overscan; inside an animation the rect of the previous pass is kept so views that animate out
     // stay alive.
     auto rect = bounds();
@@ -880,7 +880,7 @@ void CollectionView::invalidateWithBlock(std::function<void()> block) {
     block();
 }
 
-void CollectionView::setContentSizeFromLayout(ipr::Size size) {
+void CollectionView::setContentSizeFromLayout(lightmorph::Size size) {
     if (size == contentSize()) {
         return;
     }
@@ -1301,7 +1301,7 @@ void CollectionView::checkForPreferredAttributes(
     }
     const double scale = traitCollection().displayScale > 0 ? traitCollection().displayScale : 1;
     const auto frame = preferred->frame();
-    const ipr::Rect rounded{
+    const lightmorph::Rect rounded{
         roundToScale(frame.origin.x, scale),
         roundToScale(frame.origin.y, scale),
         roundToScale(frame.size.width, scale),
@@ -1326,14 +1326,14 @@ void CollectionView::checkForPreferredAttributes(
 
 // MARK: - Bounds and invalidation
 
-void CollectionView::setBounds(ipr::Rect bounds) {
+void CollectionView::setBounds(lightmorph::Rect bounds) {
     if (bounds == this->bounds() && bounds == detail::ViewAnimationState::finalBounds(*this)) {
         return;
     }
     setBoundsForLayout(bounds, [&] { ScrollView::setBounds(bounds); });
 }
 
-void CollectionView::setFrame(ipr::Rect frame) {
+void CollectionView::setFrame(lightmorph::Rect frame) {
     auto newBounds = bounds();
     newBounds.size = frame.size;
     if (newBounds == bounds()) {
@@ -1343,7 +1343,7 @@ void CollectionView::setFrame(ipr::Rect frame) {
     setBoundsForLayout(newBounds, [&] { ScrollView::setFrame(frame); });
 }
 
-void CollectionView::setBoundsForLayout(ipr::Rect newBounds, const std::function<void()> &apply) {
+void CollectionView::setBoundsForLayout(lightmorph::Rect newBounds, const std::function<void()> &apply) {
     if (updatingLayout_ || weak_from_this().expired()) {
         apply();
         return;
@@ -1416,15 +1416,15 @@ void CollectionView::invalidateLayoutWithContext(
     if (intent != Intent::DeferredWork) {
         setNeedsVisibleCellsUpdate(true, !full);
     }
-    if (context->contentOffsetAdjustment_ != ipr::Point{}) {
+    if (context->contentOffsetAdjustment_ != lightmorph::Point{}) {
         const auto offset = contentOffset();
         applyContentOffset(
             {offset.x + context->contentOffsetAdjustment_.x, offset.y + context->contentOffsetAdjustment_.y}
         );
     }
-    if (context->contentSizeAdjustment_ != ipr::Size{}) {
+    if (context->contentSizeAdjustment_ != lightmorph::Size{}) {
         const auto size = collectionViewData_->contentSize();
-        const ipr::Size adjusted{
+        const lightmorph::Size adjusted{
             size.width + context->contentSizeAdjustment_.width,
             size.height + context->contentSizeAdjustment_.height
         };
@@ -1560,7 +1560,7 @@ CollectionView::indexPathForCell(const std::shared_ptr<CollectionViewCell> &cell
     return std::nullopt;
 }
 
-std::optional<IndexPath> CollectionView::indexPathForItemAtPoint(ipr::Point point) {
+std::optional<IndexPath> CollectionView::indexPathForItemAtPoint(lightmorph::Point point) {
     // The item with the greatest zIndex at the point, the first in global order on ties.
     reloadDataIfNeeded();
     attachLayoutIfNeeded();
@@ -1795,4 +1795,4 @@ void CollectionView::invalidateLayoutForEnvironmentChange(CollectionViewLayoutIn
     setNeedsVisibleCellsUpdate(true, true);
 }
 
-} // namespace uiui
+} // namespace morphglass

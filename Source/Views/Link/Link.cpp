@@ -3,10 +3,10 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/Link/Link.h"
-#include "UiUi/Application/Application.h"
+#include "Morphglass/Views/Link/Link.h"
+#include "Morphglass/Application/Application.h"
 
-namespace uiui {
+namespace morphglass {
 std::shared_ptr<Link> Link::create(std::string title, std::string destination) {
     auto link = std::make_shared<Link>();
     ButtonConfiguration configuration;
@@ -63,4 +63,4 @@ std::shared_ptr<ShareLink> ShareLink::create(SharedItem item, std::string title)
     link->setItems({std::move(item)});
     return link;
 }
-} // namespace uiui
+} // namespace morphglass

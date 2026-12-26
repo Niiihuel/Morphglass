@@ -5,15 +5,15 @@
 
 #include "Source/Views/CollectionViewCompositionalLayout/Internal/CompositionalLayoutSolver.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
-#include "UiUi/Views/ContentConfiguration/HostingConfiguration.h"
-#include "UiUi/Views/TableView/TableView.h"
+#include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
+#include "Morphglass/Views/ContentConfiguration/HostingConfiguration.h"
+#include "Morphglass/Views/TableView/TableView.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 class Growing final : public View {
     public:
@@ -22,7 +22,7 @@ class Growing final : public View {
         invalidateIntrinsicContentSize();
     }
 
-    ipr::Size sizeThatFits(ipr::Size size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
         return {size.width, height_};
     }
 
@@ -126,7 +126,7 @@ void appearing() {
 // As tall as its text needs in the width it has.
 class Wrapping final : public View {
     public:
-    ipr::Size sizeThatFits(ipr::Size size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
         return {size.width, std::ceil(20000 / std::max(1.0, size.width))};
     }
 };
@@ -205,7 +205,7 @@ void resizing() {
 
 // Sizes that change are solved into the same places as if everything were solved again.
 void solvingWhatChanged() {
-    using namespace uiui::detail::compositionalLayout;
+    using namespace morphglass::detail::compositionalLayout;
     using Dimension = CollectionLayoutDimension;
     const auto section = [](bool wraps) {
         const CollectionLayoutSize size{
@@ -223,8 +223,8 @@ void solvingWhatChanged() {
         )});
         return section;
     };
-    std::map<IndexPath, ipr::Size> items;
-    std::map<size_t, ipr::Size> headers;
+    std::map<IndexPath, lightmorph::Size> items;
+    std::map<size_t, lightmorph::Size> headers;
     LayoutSolveInput input;
     input.containerSize = {400, 800};
     input.sections = {section(false), section(true), section(false)};
@@ -267,7 +267,7 @@ void solvingWhatChanged() {
         auto apart = input;
         apart.preferredItemSize = [&](const IndexPath &indexPath) {
             const auto found = items.find(indexPath);
-            return std::optional(found == items.end() ? ipr::Size{90, 40} : found->second);
+            return std::optional(found == items.end() ? lightmorph::Size{90, 40} : found->second);
         };
         CompositionalLayoutSolver separate;
         separate.solve(apart);
@@ -318,15 +318,15 @@ void centering() {
     section->setOrthogonalScrollingBehavior(
         CollectionLayoutSectionOrthogonalScrollingBehavior::GroupPagingCentered
     );
-    section->setVisibleItemsInvalidationHandler(
-        [](std::vector<CollectionLayoutVisibleItem> &items, ipr::Point offset, const auto &environment) {
-            const double width = environment.container.contentSize.width;
-            for (auto &item : items) {
-                const double scale = 1 - std::abs(item.center().x - offset.x - width / 2) / width / 4;
-                item.setTransform3D(ipr::Transform3D::scale(scale, scale));
-            }
+    section->setVisibleItemsInvalidationHandler([](std::vector<CollectionLayoutVisibleItem> &items,
+                                                   lightmorph::Point offset,
+                                                   const auto &environment) {
+        const double width = environment.container.contentSize.width;
+        for (auto &item : items) {
+            const double scale = 1 - std::abs(item.center().x - offset.x - width / 2) / width / 4;
+            item.setTransform3D(lightmorph::Transform3D::scale(scale, scale));
         }
-    );
+    });
     const auto cards = std::make_shared<Cards>();
     const auto view =
         std::make_shared<CollectionView>(std::make_shared<CollectionViewCompositionalLayout>(section));

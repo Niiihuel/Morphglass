@@ -3,19 +3,19 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/Gauge/Gauge.h"
+#include "Morphglass/Views/Gauge/Gauge.h"
 #include "Path/Path.h"
 #include "Scene/GradientLayer.h"
 #include "Scene/ShapeLayer.h"
 #include "Source/Colors/Internal/GradientDrawing.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ProgressView/ProgressView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ProgressView/ProgressView.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // Measured from SwiftUI in iOS 27.
 constexpr double diameter = 58;
@@ -47,14 +47,16 @@ double barHeight(GaugeStyle style) {
 }
 
 // Part of a turn, clockwise from the start angle, both as fractions of it.
-ipr::Path arc(ipr::Point center, double radius, double start, double length) {
-    ipr::Path path;
+lightmorph::Path arc(lightmorph::Point center, double radius, double start, double length) {
+    lightmorph::Path path;
     const int pieces = std::max(1, static_cast<int>(std::ceil(length * 4)));
     const double step = length * 2 * std::numbers::pi / pieces;
     const double handle = 4.0 / 3 * std::tan(step / 4) * radius;
     double angle = start * 2 * std::numbers::pi;
     const auto at = [&](double angle) {
-        return ipr::path::Vec2{center.x + std::cos(angle) * radius, center.y + std::sin(angle) * radius};
+        return lightmorph::path::Vec2{
+            center.x + std::cos(angle) * radius, center.y + std::sin(angle) * radius
+        };
     };
     path.moveToPoint(at(angle));
     for (int piece = 0; piece < pieces; ++piece, angle += step) {
@@ -83,13 +85,13 @@ class Gauge::Track final : public View {
             shape->setStrokeColor({0, 0, 0, 1});
         }
         hole_->setBackgroundColor({0, 0, 0, 1});
-        hole_->setCompositingMode(ipr::CompositingMode::DestinationOut);
+        hole_->setCompositingMode(lightmorph::CompositingMode::DestinationOut);
         cut_->addSublayer(restShape_);
         cut_->addSublayer(hole_);
         rest_->setMask(cut_);
         fill_->setMask(fillShape_);
         shade_->setBackgroundColor({0, 0, 0, 1});
-        shade_->setShadowColor(ipr::Color{0, 0, 0, 1});
+        shade_->setShadowColor(lightmorph::Color{0, 0, 0, 1});
         shade_->setShadowOpacity(0.9f);
         shade_->setShadowOffset({0, 0});
         shade_->setShadowRadius(1);
@@ -97,8 +99,13 @@ class Gauge::Track final : public View {
     }
 
     // `rest` is the color of what a bar has left to fill, and `turn` how much of a turn a ring takes.
-    void
-    show(GaugeStyle style, double fraction, double turn, std::vector<ipr::Color> colors, ipr::Color rest) {
+    void show(
+        GaugeStyle style,
+        double fraction,
+        double turn,
+        std::vector<lightmorph::Color> colors,
+        lightmorph::Color rest
+    ) {
         const bool circular =
             style == GaugeStyle::AccessoryCircular || style == GaugeStyle::AccessoryCircularCapacity;
         const bool marks = style == GaugeStyle::AccessoryCircular || style == GaugeStyle::AccessoryLinear;
@@ -110,7 +117,7 @@ class Gauge::Track final : public View {
         const double width = circular ? side / diameter * ringWidth : size.height;
         // Straight down is a quarter of a turn, and the closed ring starts at the top.
         const double start = turn < 1 ? 0.25 + (1 - turn) / 2 : 0.75;
-        const ipr::Point center{size.width / 2, size.height / 2};
+        const lightmorph::Point center{size.width / 2, size.height / 2};
         const double radius = std::max(0.0, side / 2 - width / 2);
         // The caps' halves lie within the bar.
         const double length = std::max(0.0, size.width - width);
@@ -118,7 +125,7 @@ class Gauge::Track final : public View {
             if (circular) {
                 return arc(center, radius, start + from * turn, std::max(1e-4, (to - from) * turn));
             }
-            ipr::Path path;
+            lightmorph::Path path;
             path.moveToPoint({width / 2 + from * length, center.y});
             path.addLineToPoint({width / 2 + std::max(to, from + 1e-4) * length, center.y});
             return path;
@@ -126,20 +133,21 @@ class Gauge::Track final : public View {
         const auto at = [&](double fraction) {
             const double angle = (start + fraction * turn) * 2 * std::numbers::pi;
             return circular
-                       ? ipr::Point{center.x + std::cos(angle) * radius, center.y + std::sin(angle) * radius}
-                       : ipr::Point{width / 2 + fraction * length, center.y};
+                       ? lightmorph::
+                             Point{center.x + std::cos(angle) * radius, center.y + std::sin(angle) * radius}
+                       : lightmorph::Point{width / 2 + fraction * length, center.y};
         };
         // An open ring's colors start in the middle of its opening, away from the round ends.
         const double lead = (1 - turn) / 2;
         for (const auto &gradient : {rest_, fill_}) {
             gradient->setBounds({0, 0, size.width, size.height});
             gradient->setPosition(center);
-            gradient->setType(circular ? ipr::GradientType::Conic : ipr::GradientType::Axial);
+            gradient->setType(circular ? lightmorph::GradientType::Conic : lightmorph::GradientType::Axial);
             const double angle = (start - lead) * 2 * std::numbers::pi;
-            gradient->setStartPoint(circular ? ipr::Point{0.5, 0.5} : ipr::Point{0, 0.5});
+            gradient->setStartPoint(circular ? lightmorph::Point{0.5, 0.5} : lightmorph::Point{0, 0.5});
             gradient->setEndPoint(
-                circular ? ipr::Point{0.5 + std::cos(angle) / 2, 0.5 + std::sin(angle) / 2}
-                         : ipr::Point{1, 0.5}
+                circular ? lightmorph::Point{0.5 + std::cos(angle) / 2, 0.5 + std::sin(angle) / 2}
+                         : lightmorph::Point{1, 0.5}
             );
         }
         std::vector<detail::ColorStop> stops;
@@ -158,7 +166,7 @@ class Gauge::Track final : public View {
             }
         }
         detail::setColorStops(*rest_, stops);
-        const ipr::path::StrokeStyle stroke{.width = width, .cap = ipr::path::LineCap::Round};
+        const lightmorph::path::StrokeStyle stroke{.width = width, .cap = lightmorph::path::LineCap::Round};
         for (const auto &shape : {restShape_, fillShape_}) {
             shape->setBounds({0, 0, size.width, size.height});
             shape->setPosition(center);
@@ -184,25 +192,25 @@ class Gauge::Track final : public View {
             fillShape_->setPath(part(0, fraction).data());
         } else {
             // A whole bar comes in from the start, which the ends of this one cut.
-            ipr::Path path;
+            lightmorph::Path path;
             const double end = fraction * size.width - width / 2;
             path.moveToPoint({end - length, center.y});
             path.addLineToPoint({end, center.y});
             fillShape_->setPath(path.data());
         }
         setClipsToBounds(!marks && !circular);
-        layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         layer()->setCornerRadius(!marks && !circular ? width / 2 : 0);
     }
 
     private:
-    std::shared_ptr<ipr::GradientLayer> rest_ = std::make_shared<ipr::GradientLayer>();
-    std::shared_ptr<ipr::GradientLayer> fill_ = std::make_shared<ipr::GradientLayer>();
-    std::shared_ptr<ipr::ShapeLayer> restShape_ = std::make_shared<ipr::ShapeLayer>();
-    std::shared_ptr<ipr::ShapeLayer> fillShape_ = std::make_shared<ipr::ShapeLayer>();
-    std::shared_ptr<ipr::Layer> cut_ = std::make_shared<ipr::Layer>();
-    std::shared_ptr<ipr::Layer> hole_ = std::make_shared<ipr::Layer>();
-    std::shared_ptr<ipr::Layer> shade_ = std::make_shared<ipr::Layer>();
+    std::shared_ptr<lightmorph::GradientLayer> rest_ = std::make_shared<lightmorph::GradientLayer>();
+    std::shared_ptr<lightmorph::GradientLayer> fill_ = std::make_shared<lightmorph::GradientLayer>();
+    std::shared_ptr<lightmorph::ShapeLayer> restShape_ = std::make_shared<lightmorph::ShapeLayer>();
+    std::shared_ptr<lightmorph::ShapeLayer> fillShape_ = std::make_shared<lightmorph::ShapeLayer>();
+    std::shared_ptr<lightmorph::Layer> cut_ = std::make_shared<lightmorph::Layer>();
+    std::shared_ptr<lightmorph::Layer> hole_ = std::make_shared<lightmorph::Layer>();
+    std::shared_ptr<lightmorph::Layer> shade_ = std::make_shared<lightmorph::Layer>();
 };
 
 Gauge::Gauge() {
@@ -336,7 +344,7 @@ double Gauge::textHeight(size_t index) const {
     return texts_[index].empty() ? 0 : labels_[index]->sizeThatFits({}).height;
 }
 
-ipr::Size Gauge::sizeThatFits(ipr::Size size) const {
+lightmorph::Size Gauge::sizeThatFits(lightmorph::Size size) const {
     if (isCircular()) {
         return {diameter, diameter};
     }
@@ -374,7 +382,7 @@ void Gauge::layoutSubviews() {
     for (size_t index = 0; index < labels_.size(); ++index) {
         labels_[index]->setHidden(texts_[index].empty());
     }
-    const auto place = [&](const std::shared_ptr<View> &view, ipr::Rect frame) {
+    const auto place = [&](const std::shared_ptr<View> &view, lightmorph::Rect frame) {
         if (reversed) {
             frame.origin.x = size.width - frame.origin.x - frame.size.width;
         }
@@ -461,10 +469,10 @@ void Gauge::layoutSubviews() {
             return;
         }
         if (reversed) {
-            track_->setTransform(ipr::Transform3D::scale(-1, 1));
+            track_->setTransform(lightmorph::Transform3D::scale(-1, 1));
         }
     }
-    std::vector<ipr::Color> colors;
+    std::vector<lightmorph::Color> colors;
     for (const auto &color : colors_) {
         colors.push_back(color.components(traitCollection()));
     }
@@ -499,4 +507,4 @@ bool Gauge::advanceAnimations(double timestamp) {
     }
     return true;
 }
-} // namespace uiui
+} // namespace morphglass

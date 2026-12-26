@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionViewDiffableDataSource/Internal/DiffableDataSourceImpl.h"
+#include "Morphglass/Views/CollectionViewDiffableDataSource/Internal/DiffableDataSourceImpl.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include <algorithm>
 #include <set>
 #include <stdexcept>
 #include <unordered_set>
 
-namespace uiui {
+namespace morphglass {
 
 bool CollectionView::isConnectedToDiffableDataSource() const {
     return dynamic_cast<const detail::diffable::CollectionViewDiffableDataSourceBase *>(
@@ -515,4 +515,4 @@ void CollectionViewDiffableDataSourceBase::performViewUpdates(
 }
 
 } // namespace detail::diffable
-} // namespace uiui
+} // namespace morphglass

@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Feedback/NotificationFeedbackGenerator/NotificationFeedbackGenerator.h"
+#include "Morphglass/Feedback/NotificationFeedbackGenerator/NotificationFeedbackGenerator.h"
 
-namespace uiui {
+namespace morphglass {
 std::shared_ptr<NotificationFeedbackGenerator>
 NotificationFeedbackGenerator::create(const std::shared_ptr<View> &view) {
     auto generator = std::make_shared<NotificationFeedbackGenerator>();
@@ -17,7 +17,9 @@ void NotificationFeedbackGenerator::notificationOccurred(NotificationFeedbackTyp
     play(Feedback::Notification{type}, std::nullopt);
 }
 
-void NotificationFeedbackGenerator::notificationOccurred(NotificationFeedbackType type, ipr::Point location) {
+void NotificationFeedbackGenerator::notificationOccurred(
+    NotificationFeedbackType type, lightmorph::Point location
+) {
     play(Feedback::Notification{type}, location);
 }
-} // namespace uiui
+} // namespace morphglass

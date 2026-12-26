@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Colors/Gradient.h"
+#include "Morphglass/Colors/Gradient.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 Gradient::Gradient(Kind kind, Stops stops, std::vector<double> geometry)
     : kind_(kind), stops_(std::move(stops)), geometry_(std::move(geometry)) {
     const auto finite = [](double value) { return std::isfinite(value); };
@@ -32,19 +32,19 @@ Gradient::Stops Gradient::evenly(const std::vector<Color> &colors) {
     return stops;
 }
 
-Gradient Gradient::linear(Stops stops, ipr::Point start, ipr::Point end) {
+Gradient Gradient::linear(Stops stops, lightmorph::Point start, lightmorph::Point end) {
     return {Kind::Linear, std::move(stops), {start.x, start.y, end.x, end.y}};
 }
 
-Gradient Gradient::radial(Stops stops, double startRadius, double endRadius, ipr::Point center) {
+Gradient Gradient::radial(Stops stops, double startRadius, double endRadius, lightmorph::Point center) {
     return {Kind::Radial, std::move(stops), {center.x, center.y, startRadius, endRadius}};
 }
 
-Gradient Gradient::elliptical(Stops stops, double startRadius, double endRadius, ipr::Point center) {
+Gradient Gradient::elliptical(Stops stops, double startRadius, double endRadius, lightmorph::Point center) {
     return {Kind::Elliptical, std::move(stops), {center.x, center.y, startRadius, endRadius}};
 }
 
-Gradient Gradient::angular(Stops stops, double startAngle, double endAngle, ipr::Point center) {
+Gradient Gradient::angular(Stops stops, double startAngle, double endAngle, lightmorph::Point center) {
     return {Kind::Angular, std::move(stops), {center.x, center.y, startAngle, endAngle}};
 }
-} // namespace uiui
+} // namespace morphglass

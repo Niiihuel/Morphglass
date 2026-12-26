@@ -4,13 +4,13 @@
 //
 
 #include "Source/Views/DatePicker/Internal/Element.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::datePicker {
+namespace morphglass::detail::datePicker {
 namespace {
 using namespace std::chrono;
 
@@ -25,7 +25,7 @@ class Pill final : public Control {
     public:
     Pill() {
         layer()->setName("DatePickerPill");
-        layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         label_->setFont(Font::systemFont(17));
         label_->setUserInteractionEnabled(false);
     }
@@ -42,7 +42,7 @@ class Pill final : public Control {
 
     double verticalPadding = datePadding;
 
-    ipr::Size sizeThatFits(ipr::Size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size) const override {
         const auto text = label_->sizeThatFits({1000, 100});
         return {text.width + 2 * pillPadding, text.height + 2 * verticalPadding};
     }
@@ -70,9 +70,9 @@ class Pill final : public Control {
 };
 
 // Measured from UIKit in iOS 27.
-constexpr ipr::Size calendarPanel{320, 332};
-constexpr ipr::Size wheelsPanel{232, 204};
-constexpr ipr::Size wheelsMargin{7, 16};
+constexpr lightmorph::Size calendarPanel{320, 332};
+constexpr lightmorph::Size wheelsPanel{232, 204};
+constexpr lightmorph::Size wheelsMargin{7, 16};
 // A month's name and its year are wider than a time.
 constexpr double monthPanelWidth = 264;
 
@@ -85,7 +85,7 @@ class PopoverController final : public ViewController {
     void fit(bool panel) {
         const bool calendar = picker->style() == DatePickerStyle::Inline;
         if (panel) {
-            margin_ = calendar ? ipr::Size{} : wheelsMargin;
+            margin_ = calendar ? lightmorph::Size{} : wheelsMargin;
             auto size = calendar ? calendarPanel : wheelsPanel;
             if (picker->mode() == DatePickerMode::YearAndMonth) {
                 size.width = monthPanelWidth;
@@ -123,7 +123,7 @@ class PopoverController final : public ViewController {
     }
 
     private:
-    ipr::Size margin_;
+    lightmorph::Size margin_;
 };
 
 class Compact final : public Element {
@@ -174,8 +174,8 @@ class Compact final : public Element {
         setNeedsLayout();
     }
 
-    ipr::Size sizeThatFits(ipr::Size size) const override {
-        ipr::Size result;
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
+        lightmorph::Size result;
         for (const auto &pill : {date_, time_}) {
             if (pill) {
                 const auto fitting = pill->sizeThatFits(size);
@@ -288,4 +288,4 @@ std::shared_ptr<Element> makeCompact(const std::shared_ptr<DatePicker> &picker, 
     element->install();
     return element;
 }
-} // namespace uiui::detail::datePicker
+} // namespace morphglass::detail::datePicker

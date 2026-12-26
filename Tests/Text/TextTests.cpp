@@ -3,8 +3,8 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -12,7 +12,7 @@
 #include <thread>
 #include <vector>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 void require(bool condition, const char *message) {
@@ -124,7 +124,7 @@ void stringLayout() {
     require(light && darkLayout && light->lines().size() == 1, "A string must lay out on one line");
     const auto lightImage = light->image({120, 30}, 2);
     require(
-        lightImage && lightImage->size() == ipr::Size{120, 30} && lightImage->scale() == 2,
+        lightImage && lightImage->size() == lightmorph::Size{120, 30} && lightImage->scale() == 2,
         "String image geometry"
     );
     near(
@@ -168,7 +168,7 @@ void textImageRegions() {
     constraints.size = {300, 1000000};
     const auto layout = StringLayout::create(AttributedString(text, {}), {}, constraints);
     require(layout && layout->size().height > 18000, "The tall text did not lay out");
-    const ipr::Size canvas{300, std::ceil(layout->size().height)};
+    const lightmorph::Size canvas{300, std::ceil(layout->size().height)};
     const auto image = layout->image(canvas, 3);
     require(image != nullptr, "A canvas larger than one bitmap has no image");
     const auto &source = *image->source();
@@ -294,7 +294,7 @@ void label() {
         label->numberOfLines() == 1 && label->lineBreakMode() == LineBreakMode::TruncatingTail,
         "Label defaults"
     );
-    require(label->sizeThatFits({100, 100}) == ipr::Size{0, 0}, "An empty label has no size");
+    require(label->sizeThatFits({100, 100}) == lightmorph::Size{0, 0}, "An empty label has no size");
     hierarchy.window->addSubview(label);
     label->setText("A label with enough words to wrap onto several lines");
     const auto single = label->sizeThatFits({100, 100});
@@ -313,7 +313,7 @@ void label() {
     near(two.height, std::ceil(Font().lineHeight() * 2 * 3) / 3, "Two lines", 0.34);
     const auto rect = label->textRectForBounds({10, 20, 100, 200}, 2);
     require(
-        rect.origin == ipr::Point{10, 20} && rect.size.height == two.height, "Text rect at the bounds origin"
+        rect.origin == lightmorph::Point{10, 20} && rect.size.height == two.height, "Text rect at the bounds origin"
     );
 
     // Drawing: vertically centered text in the layer's content.

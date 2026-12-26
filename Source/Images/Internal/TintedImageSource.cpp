@@ -7,8 +7,8 @@
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail {
-void tintCoverage(std::vector<uint8_t> &pixels, ipr::Color color) {
+namespace morphglass::detail {
+void tintCoverage(std::vector<uint8_t> &pixels, lightmorph::Color color) {
     const auto unit = [](float value) { return std::clamp(value, 0.f, 1.f); };
     const float alpha = unit(color.alpha);
     const float premultiplied[] = {
@@ -23,10 +23,12 @@ void tintCoverage(std::vector<uint8_t> &pixels, ipr::Color color) {
     }
 }
 
-TintedImageSource::TintedImageSource(std::shared_ptr<const ipr::ImageSource> source, ipr::Color color)
+TintedImageSource::TintedImageSource(
+    std::shared_ptr<const lightmorph::ImageSource> source, lightmorph::Color color
+)
     : source_(std::move(source)), color_(color) {}
 
-ipr::Size TintedImageSource::pixelSize() const {
+lightmorph::Size TintedImageSource::pixelSize() const {
     return source_->pixelSize();
 }
 
@@ -35,7 +37,7 @@ bool TintedImageSource::rasterizesOnOwningThread() const {
 }
 
 bool TintedImageSource::rasterize(
-    size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+    size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
 ) const {
     if (!source_->rasterize(width, height, contentSize, pixels)) {
         return false;
@@ -44,11 +46,11 @@ bool TintedImageSource::rasterize(
     return true;
 }
 
-bool TintedImageSource::rasterizeRegion(ipr::Rect region, std::vector<uint8_t> &pixels) const {
+bool TintedImageSource::rasterizeRegion(lightmorph::Rect region, std::vector<uint8_t> &pixels) const {
     if (!source_->rasterizeRegion(region, pixels)) {
         return false;
     }
     tintCoverage(pixels, color_);
     return true;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

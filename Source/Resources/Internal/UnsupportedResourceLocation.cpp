@@ -5,7 +5,7 @@
 
 #include "Source/Resources/Internal/ResourceLocation.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 std::optional<std::filesystem::path> mainResourceDirectory() {
     return std::nullopt;
 }
@@ -17,4 +17,4 @@ std::optional<std::filesystem::path> executableDirectory() {
 std::span<const uint8_t> platformEmbeddedResource(std::string_view) {
     return {};
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

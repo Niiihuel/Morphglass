@@ -5,17 +5,17 @@
 
 #pragma once
 
-#include "UiUi/Text/Font/Font.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Text/Font/Font.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 
-namespace uiui::detail::segmentedControl {
+namespace morphglass::detail::segmentedControl {
 class SegmentView;
 
 // The system font at 13 points, medium when selected, or a larger one over the glass of a bar.
 Font titleFont(bool selected, bool overGlass);
 
 // The title in the wider of its two fonts.
-ipr::Size titleSize(const std::string &title, bool overGlass);
+lightmorph::Size titleSize(const std::string &title, bool overGlass);
 
 class ContentView : public View {
     public:
@@ -25,12 +25,12 @@ class ContentView : public View {
 
     void setSegments(const std::vector<Segment> &segments, bool overGlass);
 
-    void layoutSegments(const std::vector<ipr::Rect> &frames);
+    void layoutSegments(const std::vector<lightmorph::Rect> &frames);
 
     // The segment views in logical order.
     const std::vector<std::shared_ptr<SegmentView>> &segmentViews() const;
 
-    std::shared_ptr<ipr::Layer> contentSource() const;
+    std::shared_ptr<lightmorph::Layer> contentSource() const;
 
     protected:
     void layoutSubviews() override;
@@ -45,4 +45,4 @@ class ContentView : public View {
     struct Storage;
     std::unique_ptr<Storage> storage_;
 };
-} // namespace uiui::detail::segmentedControl
+} // namespace morphglass::detail::segmentedControl

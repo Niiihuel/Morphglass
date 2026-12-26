@@ -3,17 +3,17 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Menus/ContextMenuInteraction/ContextMenuInteraction.h"
+#include "Morphglass/Menus/ContextMenuInteraction/ContextMenuInteraction.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Source/Menus/ContextMenuInteraction/Internal/ClickPresentationInteraction/ClickPresentationInteraction.h"
 #include "Source/Menus/ContextMenuInteraction/Internal/GravityWellEffect/GravityWellEffect.h"
 #include "Source/Menus/ContextMenuInteraction/Internal/LongPressTimeoutClickInteractionDriver/LongPressTimeoutClickInteractionDriver.h"
 #include "Source/Menus/ContextMenuInteraction/Internal/MorphingPlatterView/MorphingPlatterView.h"
 #include "Source/Menus/ContextMenuInteraction/Internal/SecondaryClickClickInteractionDriver/SecondaryClickClickInteractionDriver.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/View/View.h"
 
-namespace uiui {
+namespace morphglass {
 
 // Forwarding delegate held weakly by ClickPresentationInteraction to dispatch callbacks back to the
 // owning ContextMenuInteraction.
@@ -22,8 +22,9 @@ class ContextMenuInteraction::PresentationDelegate final
     public:
     explicit PresentationDelegate(ContextMenuInteraction &owner) : owner_(&owner) {}
 
-    void
-    interactionShouldBeginAtPoint(ipr::Point location, const std::function<void(bool)> &completion) override {
+    void interactionShouldBeginAtPoint(
+        lightmorph::Point location, const std::function<void(bool)> &completion
+    ) override {
         if (!owner_) {
             completion(false);
             return;
@@ -145,18 +146,19 @@ void ContextMenuInteraction::didMoveToWindow(
     }
 }
 
-std::shared_ptr<View> ContextMenuInteraction::previewSourceAtLocation(ipr::Point) const {
+std::shared_ptr<View> ContextMenuInteraction::previewSourceAtLocation(lightmorph::Point) const {
     return view();
 }
 
 std::vector<std::shared_ptr<View>>
-ContextMenuInteraction::secondaryPreviewSourcesAtLocation(ipr::Point) const {
+ContextMenuInteraction::secondaryPreviewSourcesAtLocation(lightmorph::Point) const {
     return {};
 }
 
-std::optional<ipr::Point> ContextMenuInteraction::locationInView(const std::shared_ptr<View> &view) const {
+std::optional<lightmorph::Point>
+ContextMenuInteraction::locationInView(const std::shared_ptr<View> &view) const {
     if (!presentationInteraction_) {
-        return ipr::Point{};
+        return lightmorph::Point{};
     }
     return presentationInteraction_->locationInView(view);
 }
@@ -181,7 +183,7 @@ std::shared_ptr<View> ContextMenuInteraction::presentedMenuView() const {
 }
 
 void ContextMenuInteraction::interactionShouldBeginAtPoint(
-    ipr::Point location, const std::function<void(bool)> &completion
+    lightmorph::Point location, const std::function<void(bool)> &completion
 ) {
     const auto delegate = delegate_.lock();
     pendingConfiguration_ = delegate ? delegate->configurationForMenuAtLocation(*this, location) : nullptr;
@@ -332,4 +334,4 @@ void ContextMenuInteraction::menuWillEnd(const std::shared_ptr<ContextMenuConfig
     }
 }
 
-} // namespace uiui
+} // namespace morphglass

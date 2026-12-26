@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/VisualEffects/GlassEffect.h"
+#include "Morphglass/VisualEffects/GlassEffect.h"
 
-namespace uiui {
+namespace morphglass {
 
 std::shared_ptr<GlassEffect> GlassEffect::effectWithStyle(GlassEffectStyle style) {
     return std::shared_ptr<GlassEffect>(new GlassEffect(style));
@@ -15,4 +15,4 @@ std::shared_ptr<VisualEffect> GlassEffect::clone() const {
     return std::shared_ptr<GlassEffect>(new GlassEffect(*this));
 }
 
-} // namespace uiui
+} // namespace morphglass

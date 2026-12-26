@@ -5,13 +5,13 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/PageViewController/PageViewControllerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Controllers/PageViewController/PageViewController.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Controllers/PageViewController/PageViewController.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
 #include <algorithm>
 #include <cmath>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 constexpr int pageCount = 4;
@@ -27,7 +27,7 @@ class WallpaperPage final : public ViewController {
         auto view = std::make_shared<View>();
         view->setClipsToBounds(true);
         wallpaper_ = std::make_shared<GalleryWallpaperView>(static_cast<GalleryWallpaper>(index));
-        wallpaper_->setContentGravity(ipr::ContentGravity::ResizeAspectFill);
+        wallpaper_->setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
         view->addSubview(wallpaper_);
         title_ = std::make_shared<Label>();
         title_->setText(std::string(galleryWallpaperTitle(wallpaper_->wallpaper())));

@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Controllers/ViewController.h"
 
 // Opens a split view of three columns as wide as the window.
-std::shared_ptr<uiui::ViewController> makeSplitViewControllerDemo();
+std::shared_ptr<morphglass::ViewController> makeSplitViewControllerDemo();

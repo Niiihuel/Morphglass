@@ -6,7 +6,7 @@
 #include "Source/Images/Internal/PathRasterizer.h"
 #import <CoreGraphics/CoreGraphics.h>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 bool canRasterizeVectorGlyphs() {
     return true;
 }
@@ -82,4 +82,4 @@ bool rasterizeVectorGlyph(
     CGContextRelease(context);
     return true;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

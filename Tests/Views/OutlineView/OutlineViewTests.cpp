@@ -4,13 +4,13 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
-#include "UiUi/Views/OutlineView/OutlineView.h"
+#include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "Morphglass/Views/OutlineView/OutlineView.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 void expandsNodes() {
     ComponentScene f;

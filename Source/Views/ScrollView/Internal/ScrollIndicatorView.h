@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 // One axis's indicator. The view itself is transparent; a fill subview with a continuous corner curve
 // draws it (roundedFillView). While scrubbing the fill widens from 3 to 8 points outward from the scroll
@@ -38,7 +38,7 @@ class ScrollIndicatorView final : public View {
     private:
     void ensureFill();
 
-    ipr::Rect fillFrame() const;
+    lightmorph::Rect fillFrame() const;
 
     bool vertical_;
     bool expanded_ = false;
@@ -46,4 +46,4 @@ class ScrollIndicatorView final : public View {
     std::shared_ptr<View> fill_;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

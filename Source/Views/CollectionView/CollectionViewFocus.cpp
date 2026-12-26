@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Application/Window.h"
-#include "UiUi/Views/CollectionView/CollectionView.h"
-#include "UiUi/Views/CollectionView/CollectionViewCell.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionView/CollectionViewCell.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace uiui {
+namespace morphglass {
 bool CollectionView::canFocusItem(const IndexPath &indexPath) {
     const auto observer = delegate();
     return allowsEffectiveSelectionOrPrimaryAction(indexPath) &&
@@ -81,7 +81,7 @@ bool CollectionView::handleKeyEvent(const KeyEvent &event) {
     const auto content = contentSize();
     // First what a scroll of one screen would show, then all there is.
     for (const bool all : {false, true}) {
-        ipr::Rect area{
+        lightmorph::Rect area{
             0, 0, std::max(content.width, viewport.size.width), std::max(content.height, viewport.size.height)
         };
         if (!all) {
@@ -120,4 +120,4 @@ bool CollectionView::handleKeyEvent(const KeyEvent &event) {
     // At the end of the list the key does nothing, instead of leaving it.
     return true;
 }
-} // namespace uiui
+} // namespace morphglass

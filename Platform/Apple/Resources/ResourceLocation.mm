@@ -11,7 +11,7 @@
 #include <system_error>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 std::optional<std::filesystem::path> mainResourceDirectory() {
     CFBundleRef bundle = CFBundleGetMainBundle();
     if (!bundle) {
@@ -48,4 +48,4 @@ std::optional<std::filesystem::path> executableDirectory() {
 std::span<const uint8_t> platformEmbeddedResource(std::string_view) {
     return {};
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

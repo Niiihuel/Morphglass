@@ -8,15 +8,15 @@
 #include "Scene/PortalLayer.h"
 #include <algorithm>
 
-namespace uiui::detail::morph {
+namespace morphglass::detail::morph {
 namespace {
-ipr::Transform3D scaleTransform(double x, double y) {
-    return ipr::Transform3D::scale(x, y);
+lightmorph::Transform3D scaleTransform(double x, double y) {
+    return lightmorph::Transform3D::scale(x, y);
 }
 } // namespace
 
-MagicMorphLayer::MagicMorphLayer() : layer_(std::make_shared<ipr::Layer>()) {
-    layer_->setName("UiUi.MorphLayer");
+MagicMorphLayer::MagicMorphLayer() : layer_(std::make_shared<lightmorph::Layer>()) {
+    layer_->setName("Morphglass.MorphLayer");
 }
 
 MagicMorphLayer::~MagicMorphLayer() = default;
@@ -47,9 +47,9 @@ void MagicMorphLayer::setContent(Transform &transform, const MorphContent &conte
 }
 
 void MagicMorphLayer::update(
-    ipr::Size content,
-    ipr::Point center,
-    ipr::Point scale,
+    lightmorph::Size content,
+    lightmorph::Point center,
+    lightmorph::Point scale,
     MorphingAxis axis,
     const std::vector<MorphDestination> &destinations,
     double crossBlur
@@ -72,13 +72,13 @@ void MagicMorphLayer::update(
         }
         Transform transform;
         transform.identifier = destination.identifier;
-        transform.layer = std::make_shared<ipr::Layer>();
-        transform.layer->setName("UiUi.MorphTransformLayer");
+        transform.layer = std::make_shared<lightmorph::Layer>();
+        transform.layer->setName("Morphglass.MorphTransformLayer");
         transform.layer->setAnchorPoint({0.5, 0});
-        transform.portal = std::make_shared<ipr::PortalLayer>();
+        transform.portal = std::make_shared<lightmorph::PortalLayer>();
         transform.portal->setAllowsBackdropGroups(true);
-        transform.blur = std::make_shared<ipr::BlurFilter>();
-        transform.clip = std::make_shared<ipr::Layer>();
+        transform.blur = std::make_shared<lightmorph::BlurFilter>();
+        transform.clip = std::make_shared<lightmorph::Layer>();
         transform.clip->setClipToBounds(true);
         transform.clip->addSublayer(transform.portal);
         transform.layer->addSublayer(transform.clip);
@@ -142,4 +142,4 @@ void MagicMorphLayer::clearContents() {
         setContent(transform, {});
     }
 }
-} // namespace uiui::detail::morph
+} // namespace morphglass::detail::morph

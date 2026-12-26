@@ -4,13 +4,13 @@
 //
 
 #include "Source/Views/TableView/Internal/IndexView.h"
-#include "UiUi/Feedback/SelectionFeedbackGenerator/SelectionFeedbackGenerator.h"
-#include "UiUi/Gestures/GestureRecognizer.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Feedback/SelectionFeedbackGenerator/SelectionFeedbackGenerator.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::tableView {
+namespace morphglass::detail::tableView {
 namespace {
 constexpr double titleSize = 11;
 constexpr double lineHeight = 14;
@@ -45,7 +45,7 @@ void IndexView::setColor(std::optional<Color> color) {
     }
 }
 
-ipr::Size IndexView::sizeThatFits(ipr::Size size) const {
+lightmorph::Size IndexView::sizeThatFits(lightmorph::Size size) const {
     return {width, std::min(size.height, lineHeight * titles_.size())};
 }
 
@@ -117,4 +117,4 @@ void IndexView::choose(const std::shared_ptr<Touch> &touch) {
         handler_(index);
     }
 }
-} // namespace uiui::detail::tableView
+} // namespace morphglass::detail::tableView

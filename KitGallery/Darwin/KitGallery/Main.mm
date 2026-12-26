@@ -4,7 +4,7 @@
 //
 #import <AppKit/AppKit.h>
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
-#import "Platform/AppKit/include/UiUiHostView.h"
+#import "Platform/AppKit/include/MorphglassHostView.h"
 
 @interface GalleryAppDelegate : NSObject <NSApplicationDelegate>
 @end
@@ -16,8 +16,8 @@
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     auto menu = [[NSMenu alloc] init];
     auto appItem = [[NSMenuItem alloc] init];
-    auto appMenu = [[NSMenu alloc] initWithTitle:@"UIKit Gallery"];
-    [appMenu addItemWithTitle:@"Quit UIKit Gallery" action:@selector(terminate:) keyEquivalent:@"q"];
+    auto appMenu = [[NSMenu alloc] initWithTitle:@"Morphglass Gallery"];
+    [appMenu addItemWithTitle:@"Quit Morphglass Gallery" action:@selector(terminate:) keyEquivalent:@"q"];
     appItem.submenu = appMenu;
     [menu addItem:appItem];
     NSApp.mainMenu = menu;
@@ -27,14 +27,14 @@
                                               NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
                                       backing:NSBackingStoreBuffered
                                         defer:NO];
-    window_.title = @"UIKit Gallery";
+    window_.title = @"Morphglass Gallery";
     window_.contentMinSize = NSMakeSize(920, 620);
     window_.releasedWhenClosed = NO;
     auto scene = GalleryScene::create();
     if ([NSProcessInfo.processInfo.arguments containsObject:@"--navigation"]) {
         scene->selectComponent(10);
     }
-    auto host = [[UiUiHostView alloc] initWithFrame:NSMakeRect(0, 0, 920, 620) rootView:scene];
+    auto host = [[MorphglassHostView alloc] initWithFrame:NSMakeRect(0, 0, 920, 620) rootView:scene];
     window_.contentView = host;
     [window_ center];
     [window_ makeKeyAndOrderFront:nil];

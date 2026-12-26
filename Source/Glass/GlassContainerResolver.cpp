@@ -8,13 +8,13 @@
 #include <cmath>
 #include <limits>
 
-namespace uiui::detail::glass {
+namespace morphglass::detail::glass {
 namespace {
-double area(const ipr::Rect &rect) {
+double area(const lightmorph::Rect &rect) {
     return std::max(0.0, rect.size.width) * std::max(0.0, rect.size.height);
 }
 
-ipr::Point midpoint(const ipr::Rect &rect) {
+lightmorph::Point midpoint(const lightmorph::Rect &rect) {
     return {rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2};
 }
 } // namespace
@@ -22,7 +22,8 @@ ipr::Point midpoint(const ipr::Rect &rect) {
 // Computes the distance between two shapes as the length of their per-axis edge gaps (0 where overlapping),
 // rounded to pixels. Disjoint shapes record the center-to-center offset; overlapping shapes are marked
 // loose when their intersection is less than half the smaller area.
-GeometryResult geometryResult(const ipr::Rect &candidate, const ipr::Rect &target, double pixelScale) {
+GeometryResult
+geometryResult(const lightmorph::Rect &candidate, const lightmorph::Rect &target, double pixelScale) {
     const double dx = std::max(
         0.0,
         std::max(
@@ -52,20 +53,22 @@ GeometryResult geometryResult(const ipr::Rect &candidate, const ipr::Rect &targe
         result.loose = true;
         const auto from = midpoint(candidate);
         const auto to = midpoint(target);
-        result.offset = ipr::Point{to.x - from.x, to.y - from.y};
+        result.offset = lightmorph::Point{to.x - from.x, to.y - from.y};
     }
     return result;
 }
 
 // SourceElement and hasCloseElement skip a loose candidate at least three times the other shape's area and
 // no smaller than it.
-bool isUnmatchable(const GeometryResult &result, const ipr::Rect &candidate, const ipr::Rect &target) {
+bool isUnmatchable(
+    const GeometryResult &result, const lightmorph::Rect &candidate, const lightmorph::Rect &target
+) {
     const double larger = std::max(area(candidate), area(target));
     const double smaller = std::min(area(candidate), area(target));
     return result.loose && smaller > 0 && larger / smaller >= 3 && area(candidate) >= area(target);
 }
 
-bool blursContent(const ipr::Rect &a, const ipr::Rect &b) {
+bool blursContent(const lightmorph::Rect &a, const lightmorph::Rect &b) {
     const double larger = std::max(area(a), area(b));
     const double smaller = std::min(area(a), area(b));
     return larger == 0 || smaller == 0 || larger / smaller < 3;
@@ -73,7 +76,7 @@ bool blursContent(const ipr::Rect &a, const ipr::Rect &b) {
 
 // Computes the unit anchor point for scaling a source shape: per axis, 0 if its center precedes the
 // container's center, 1 if it follows, and 0.5 at the center (or for empty geometry).
-ipr::Point transitionAnchor(const ipr::Rect &source, ipr::Size containerSize) {
+lightmorph::Point transitionAnchor(const lightmorph::Rect &source, lightmorph::Size containerSize) {
     if (area(source) <= 0 || containerSize.width <= 0 || containerSize.height <= 0) {
         return {0.5, 0.5};
     }
@@ -91,7 +94,7 @@ ipr::Point transitionAnchor(const ipr::Rect &source, ipr::Size containerSize) {
 // a removed entry waits only when its source is inserted (by minDelay), and an inserted entry waits unless
 // its source is removed by minDelay + min(maxDelay, delayFactor * |offset| / |containerSize|).
 std::optional<double> resolvedScheduledDelay(
-    const GeometryResult &sourceResult, bool isRemoval, bool sourceChanges, ipr::Size containerSize
+    const GeometryResult &sourceResult, bool isRemoval, bool sourceChanges, lightmorph::Size containerSize
 ) {
     constexpr double delayFactor = 0.33;
     constexpr double minDelay = 0.083;
@@ -110,4 +113,4 @@ std::optional<double> resolvedScheduledDelay(
     const double scaled = container > 0 ? delayFactor * offset / container : 0;
     return minDelay + std::min(maxDelay, scaled);
 }
-} // namespace uiui::detail::glass
+} // namespace morphglass::detail::glass

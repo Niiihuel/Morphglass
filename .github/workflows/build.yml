@@ -1,8 +1,8 @@
 # Created by niihuel on 2026/12/25.
 # Copyright (c) 2026 niihuel. All rights reserved.
 
-# Builds every platform, and runs what a hosted runner can run. Each build fetches IPR with the
-# patches in Patches/IPR.
+# Builds every platform, and runs what a hosted runner can run. Each build fetches Lightmorph with the
+# patches in Patches/Lightmorph.
 name: Build
 
 on:
@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build
         run: |
-          cmake -G Ninja -S . -B .build/linux -DCMAKE_BUILD_TYPE=Release -DUIUI_BUILD_SDL=ON \
+          cmake -G Ninja -S . -B .build/linux -DCMAKE_BUILD_TYPE=Release -DMORPHGLASS_BUILD_SDL=ON \
               -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
           cmake --build .build/linux
       - name: Test
@@ -102,12 +102,12 @@ jobs:
           xcrun simctl install "$device" .build/KitGalleryIOS/Build/Products/Release-iphonesimulator/*.app
           mkdir -p .build/captures
           for page in "Route Picker" "Text Field" "Button"; do
-              xcrun simctl launch --terminate-running-process "$device" me.ktiays.KitGalleryIOS -component "$page"
+              xcrun simctl launch --terminate-running-process "$device" io.github.niiihuel.KitGalleryIOS -component "$page"
               sleep 10
               xcrun simctl io "$device" screenshot ".build/captures/$page.png"
           done
           # An application that crashed is no longer among the simulator's processes.
-          xcrun simctl spawn "$device" launchctl list | grep me.ktiays.KitGalleryIOS
+          xcrun simctl spawn "$device" launchctl list | grep io.github.niiihuel.KitGalleryIOS
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.ios.outcome == 'success' }}
         with:

@@ -4,8 +4,8 @@
 //
 
 #pragma once
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 
-std::shared_ptr<uiui::View> makeTextDemo();
-std::shared_ptr<uiui::View> makeTextViewDemo();
-std::shared_ptr<uiui::View> makeSearchBarDemo();
+std::shared_ptr<morphglass::View> makeTextDemo();
+std::shared_ptr<morphglass::View> makeTextViewDemo();
+std::shared_ptr<morphglass::View> makeSearchBarDemo();

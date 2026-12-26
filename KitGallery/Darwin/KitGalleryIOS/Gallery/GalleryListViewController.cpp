@@ -6,16 +6,16 @@
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListViewController.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
-#include "UiUi/Views/NavigationBar/NavigationBar.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
+#include "Morphglass/Views/NavigationBar/NavigationBar.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
 #include <array>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 std::shared_ptr<CollectionViewCompositionalLayout> makeCatalogListLayout(bool sidebar) {
@@ -195,7 +195,7 @@ GalleryListViewController::GalleryListViewController()
           }
       ),
       activeComponent_(galleryComponentAtIndexPath({0, 0})) {
-    setTitle("UIKit Gallery");
+    setTitle("Morphglass Gallery");
     setInstallsStandardGestureForInteractiveMovement(false);
 }
 

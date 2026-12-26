@@ -13,24 +13,26 @@
 #include <cstdlib>
 #include <memory>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 /// Records completed frames into `samples` for the per-second statistics line, when the host keeps
-/// one, and prints the renderer's frame and pass records to stderr as IPR_FRAME_LOG and
-/// IPR_PASS_LOG ask. `reportsFootprint` ends each frame line with the process's physical
+/// one, and prints the renderer's frame and pass records to stderr as LIGHTMORPH_FRAME_LOG and
+/// LIGHTMORPH_PASS_LOG ask. `reportsFootprint` ends each frame line with the process's physical
 /// footprint (TASK_VM_INFO), the figure the system limits an iOS app by. The handler runs on the
 /// thread that renders.
 inline void installFrameMetricsHandler(
-    ipr::metal::LayerRenderer &renderer, std::shared_ptr<CompletedFrameSamples> samples, bool reportsFootprint
+    lightmorph::metal::LayerRenderer &renderer,
+    std::shared_ptr<CompletedFrameSamples> samples,
+    bool reportsFootprint
 ) {
-    const bool logsFrames = getenv("IPR_FRAME_LOG") != nullptr;
-    const bool logsPasses = getenv("IPR_PASS_LOG") != nullptr;
+    const bool logsFrames = getenv("LIGHTMORPH_FRAME_LOG") != nullptr;
+    const bool logsPasses = getenv("LIGHTMORPH_PASS_LOG") != nullptr;
     if (!samples && !logsFrames && !logsPasses) {
         return;
     }
     renderer.setRecordsFrameMetrics(true);
     auto *target = &renderer;
     renderer.setFrameMetricsHandler(
-        [target, samples, logsFrames, logsPasses, reportsFootprint](const ipr::FrameMetrics &metrics) {
+        [target, samples, logsFrames, logsPasses, reportsFootprint](const lightmorph::FrameMetrics &metrics) {
             if (samples) {
                 samples->record(metrics);
             }
@@ -40,25 +42,25 @@ inline void installFrameMetricsHandler(
             if (logsFrames && reportsFootprint) {
                 fprintf(
                     stderr,
-                    "IPR_FRAME %s deviceAllocated=%llu footprint=%llu\n",
-                    ipr::description(metrics).c_str(),
+                    "LIGHTMORPH_FRAME %s deviceAllocated=%llu footprint=%llu\n",
+                    lightmorph::description(metrics).c_str(),
                     (unsigned long long)target->device().currentAllocatedSize,
                     (unsigned long long)FrameStatistics::physicalFootprint()
                 );
             } else if (logsFrames) {
                 fprintf(
                     stderr,
-                    "IPR_FRAME %s deviceAllocated=%llu\n",
-                    ipr::description(metrics).c_str(),
+                    "LIGHTMORPH_FRAME %s deviceAllocated=%llu\n",
+                    lightmorph::description(metrics).c_str(),
                     (unsigned long long)target->device().currentAllocatedSize
                 );
             }
             if (logsPasses) {
-                for (const auto &line : ipr::passDescriptions(metrics)) {
+                for (const auto &line : lightmorph::passDescriptions(metrics)) {
                     fprintf(stderr, "%s\n", line.c_str());
                 }
             }
         }
     );
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

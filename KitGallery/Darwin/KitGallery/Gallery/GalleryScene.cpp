@@ -22,20 +22,20 @@
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.h"
 #include "Source/Application/Internal/GlobalState.h"
-#include "UiUi/Views/ActivityIndicatorView/ActivityIndicatorView.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/PageControl/PageControl.h"
-#include "UiUi/Views/ProgressView/ProgressView.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
-#include "UiUi/Views/Slider/Slider.h"
-#include "UiUi/Views/Stepper/Stepper.h"
-#include "UiUi/Views/Switch/Switch.h"
-#include "UiUi/Views/TextField/TextField.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
-#include "UiUi/Views/TextView/TextView.h"
-#include "UiUi/Views/SearchBar/SearchBar.h"
-#include "UiUi/Controllers/TabBarController/TabBarController.h"
+#include "Morphglass/Views/ActivityIndicatorView/ActivityIndicatorView.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/PageControl/PageControl.h"
+#include "Morphglass/Views/ProgressView/ProgressView.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/Slider/Slider.h"
+#include "Morphglass/Views/Stepper/Stepper.h"
+#include "Morphglass/Views/Switch/Switch.h"
+#include "Morphglass/Views/TextField/TextField.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Views/TextView/TextView.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Controllers/TabBarController/TabBarController.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -193,53 +193,53 @@ const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "The panel that formats the selected text"
 };
 
-class GalleryButton : public uiui::Control {
+class GalleryButton : public morphglass::Control {
     public:
     // A button whose primary action triggers on TouchUpInside.
-    uiui::ControlEvent controlEventsForActionTriggered() const override {
-        return uiui::ControlEvent::TouchUpInside;
+    morphglass::ControlEvent controlEventsForActionTriggered() const override {
+        return morphglass::ControlEvent::TouchUpInside;
     }
 
     protected:
     void stateDidChange() override {
         setBackgroundColor(
-            isHighlighted() ? uiui::Color::systemFill()
-            : isSelected()  ? uiui::Color::systemBlue().withAlphaComponent(0.18f)
-                            : uiui::Color::tertiarySystemFill()
+            isHighlighted() ? morphglass::Color::systemFill()
+            : isSelected()  ? morphglass::Color::systemBlue().withAlphaComponent(0.18f)
+                            : morphglass::Color::tertiarySystemFill()
         );
     }
 };
 
-std::shared_ptr<uiui::Label>
-label(std::string_view text, ipr::Size size, double fontSize, bool emphasized, size_t lines = 1) {
+std::shared_ptr<morphglass::Label>
+label(std::string_view text, lightmorph::Size size, double fontSize, bool emphasized, size_t lines = 1) {
     auto view = makeGalleryLabel(std::string(text), fontSize, emphasized, lines);
     view->setFrame({0, 0, size.width, size.height});
     return view;
 }
 
-std::shared_ptr<uiui::Control> button(std::string_view text, double width) {
+std::shared_ptr<morphglass::Control> button(std::string_view text, double width) {
     auto control = std::make_shared<GalleryButton>();
     control->layer()->setCornerRadius(8);
-    control->setBackgroundColor(uiui::Color::tertiarySystemFill());
+    control->setBackgroundColor(morphglass::Color::tertiarySystemFill());
     auto caption = label(text, {width - 24, 22}, 13, true);
     caption->setFrame({12, 11, width - 24, 22});
     control->addSubview(caption);
     return control;
 }
 
-class SliderStandalonePreview final : public uiui::View {
+class SliderStandalonePreview final : public morphglass::View {
     public:
     static std::shared_ptr<SliderStandalonePreview> create() {
         auto view = std::make_shared<SliderStandalonePreview>();
         view->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Waves);
         view->addSubview(view->wallpaper_);
-        view->scrim_ = std::make_shared<uiui::View>();
-        view->scrim_->setBackgroundColor(uiui::Color::black().withAlphaComponent(0.13f));
+        view->scrim_ = std::make_shared<morphglass::View>();
+        view->scrim_->setBackgroundColor(morphglass::Color::black().withAlphaComponent(0.13f));
         view->scrim_->setUserInteractionEnabled(false);
         view->addSubview(view->scrim_);
 
-        view->platter_ = std::make_shared<uiui::VisualEffectView>(
-            uiui::BlurEffect::effectWithStyle(uiui::BlurEffectStyle::SystemThinMaterial)
+        view->platter_ = std::make_shared<morphglass::VisualEffectView>(
+            morphglass::BlurEffect::effectWithStyle(morphglass::BlurEffectStyle::SystemThinMaterial)
         );
         view->platter_->setContinuousCornerRadius(24);
         view->addSubview(view->platter_);
@@ -247,13 +247,13 @@ class SliderStandalonePreview final : public uiui::View {
         view->caption_ = makeGalleryLabel("DISPLAY BRIGHTNESS · 72%", 13, true);
         view->platter_->contentView()->addSubview(view->caption_);
 
-        view->brightness_ = std::make_shared<uiui::Slider>();
+        view->brightness_ = std::make_shared<morphglass::Slider>();
         view->brightness_->setValue(0.72f);
-        view->brightness_->setMinimumValueImage(uiui::Image::systemNamed("sun.min"));
-        view->brightness_->setMaximumValueImage(uiui::Image::systemNamed("sun.max.fill"));
-        const std::weak_ptr<uiui::Label> weakCaption = view->caption_;
-        const std::weak_ptr<uiui::View> weakScrim = view->scrim_;
-        const std::weak_ptr<uiui::Slider> weakSlider = view->brightness_;
+        view->brightness_->setMinimumValueImage(morphglass::Image::systemNamed("sun.min"));
+        view->brightness_->setMaximumValueImage(morphglass::Image::systemNamed("sun.max.fill"));
+        const std::weak_ptr<morphglass::Label> weakCaption = view->caption_;
+        const std::weak_ptr<morphglass::View> weakScrim = view->scrim_;
+        const std::weak_ptr<morphglass::Slider> weakSlider = view->brightness_;
         view->brightness_->setAction([weakCaption, weakScrim, weakSlider](auto) {
             const auto slider = weakSlider.lock();
             if (!slider) {
@@ -266,16 +266,16 @@ class SliderStandalonePreview final : public uiui::View {
                 );
             }
             if (const auto scrim = weakScrim.lock()) {
-                scrim->setBackgroundColor(uiui::Color::black().withAlphaComponent(0.45f * (1.0f - v)));
+                scrim->setBackgroundColor(morphglass::Color::black().withAlphaComponent(0.45f * (1.0f - v)));
             }
         });
         view->platter_->contentView()->addSubview(view->brightness_);
 
-        view->volume_ = std::make_shared<uiui::Slider>();
+        view->volume_ = std::make_shared<morphglass::Slider>();
         view->volume_->setValue(0.65f);
-        view->volume_->setMinimumTrackTintColor(uiui::Color::systemOrange());
-        view->volume_->setMinimumValueImage(uiui::Image::systemNamed("speaker.fill"));
-        view->volume_->setMaximumValueImage(uiui::Image::systemNamed("speaker.wave.3.fill"));
+        view->volume_->setMinimumTrackTintColor(morphglass::Color::systemOrange());
+        view->volume_->setMinimumValueImage(morphglass::Image::systemNamed("speaker.fill"));
+        view->volume_->setMaximumValueImage(morphglass::Image::systemNamed("speaker.wave.3.fill"));
         view->platter_->contentView()->addSubview(view->volume_);
         return view;
     }
@@ -300,22 +300,22 @@ class SliderStandalonePreview final : public uiui::View {
 
     private:
     std::shared_ptr<GalleryWallpaperView> wallpaper_;
-    std::shared_ptr<uiui::View> scrim_;
-    std::shared_ptr<uiui::VisualEffectView> platter_;
-    std::shared_ptr<uiui::Label> caption_;
-    std::shared_ptr<uiui::Slider> brightness_;
-    std::shared_ptr<uiui::Slider> volume_;
+    std::shared_ptr<morphglass::View> scrim_;
+    std::shared_ptr<morphglass::VisualEffectView> platter_;
+    std::shared_ptr<morphglass::Label> caption_;
+    std::shared_ptr<morphglass::Slider> brightness_;
+    std::shared_ptr<morphglass::Slider> volume_;
 };
 
-class ProgressStandalonePreview final : public uiui::View {
+class ProgressStandalonePreview final : public morphglass::View {
     public:
     static std::shared_ptr<ProgressStandalonePreview> create() {
         auto view = std::make_shared<ProgressStandalonePreview>();
         view->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Sunset);
         view->addSubview(view->wallpaper_);
 
-        view->platter_ = std::make_shared<uiui::VisualEffectView>(
-            uiui::BlurEffect::effectWithStyle(uiui::BlurEffectStyle::SystemThinMaterial)
+        view->platter_ = std::make_shared<morphglass::VisualEffectView>(
+            morphglass::BlurEffect::effectWithStyle(morphglass::BlurEffectStyle::SystemThinMaterial)
         );
         view->platter_->setContinuousCornerRadius(22);
         view->addSubview(view->platter_);
@@ -323,29 +323,29 @@ class ProgressStandalonePreview final : public uiui::View {
         view->caption_ = makeGalleryLabel("Transferring Assets · 65%", 14, true);
         view->platter_->contentView()->addSubview(view->caption_);
 
-        view->primary_ = std::make_shared<uiui::ProgressView>(uiui::ProgressViewStyle::Default);
+        view->primary_ = std::make_shared<morphglass::ProgressView>(morphglass::ProgressViewStyle::Default);
         view->primary_->setProgress(0.65f);
         view->platter_->contentView()->addSubview(view->primary_);
 
-        view->bar_ = std::make_shared<uiui::ProgressView>(uiui::ProgressViewStyle::Bar);
+        view->bar_ = std::make_shared<morphglass::ProgressView>(morphglass::ProgressViewStyle::Bar);
         view->bar_->setProgress(0.45f);
         view->platter_->contentView()->addSubview(view->bar_);
 
-        view->tinted_ = std::make_shared<uiui::ProgressView>(uiui::ProgressViewStyle::Default);
+        view->tinted_ = std::make_shared<morphglass::ProgressView>(morphglass::ProgressViewStyle::Default);
         view->tinted_->setProgress(0.8f);
-        view->tinted_->setProgressTintColor(uiui::Color::systemGreen());
-        view->tinted_->setTrackTintColor(uiui::Color::systemGreen().withAlphaComponent(0.2f));
+        view->tinted_->setProgressTintColor(morphglass::Color::systemGreen());
+        view->tinted_->setTrackTintColor(morphglass::Color::systemGreen().withAlphaComponent(0.2f));
         view->platter_->contentView()->addSubview(view->tinted_);
 
-        view->advance_ = std::make_shared<uiui::Button>(uiui::ButtonType::System);
-        uiui::ButtonConfiguration configuration;
-        configuration.style = uiui::ButtonConfiguration::Style::Tinted;
+        view->advance_ = std::make_shared<morphglass::Button>(morphglass::ButtonType::System);
+        morphglass::ButtonConfiguration configuration;
+        configuration.style = morphglass::ButtonConfiguration::Style::Tinted;
         configuration.title = "Advance (+25%)";
         configuration.cornerRadius = 10;
         view->advance_->setConfiguration(configuration);
         auto stepState = std::make_shared<float>(0.65f);
-        const std::weak_ptr<uiui::ProgressView> weakProgress = view->primary_;
-        const std::weak_ptr<uiui::Label> weakCaption = view->caption_;
+        const std::weak_ptr<morphglass::ProgressView> weakProgress = view->primary_;
+        const std::weak_ptr<morphglass::Label> weakCaption = view->caption_;
         view->advance_->setAction([stepState, weakProgress, weakCaption](auto) {
             *stepState = *stepState >= 1.0f ? 0.25f : std::min(1.0f, *stepState + 0.25f);
             if (const auto progress = weakProgress.lock()) {
@@ -384,48 +384,53 @@ class ProgressStandalonePreview final : public uiui::View {
 
     private:
     std::shared_ptr<GalleryWallpaperView> wallpaper_;
-    std::shared_ptr<uiui::VisualEffectView> platter_;
-    std::shared_ptr<uiui::Label> caption_;
-    std::shared_ptr<uiui::ProgressView> primary_;
-    std::shared_ptr<uiui::ProgressView> bar_;
-    std::shared_ptr<uiui::ProgressView> tinted_;
-    std::shared_ptr<uiui::Button> advance_;
+    std::shared_ptr<morphglass::VisualEffectView> platter_;
+    std::shared_ptr<morphglass::Label> caption_;
+    std::shared_ptr<morphglass::ProgressView> primary_;
+    std::shared_ptr<morphglass::ProgressView> bar_;
+    std::shared_ptr<morphglass::ProgressView> tinted_;
+    std::shared_ptr<morphglass::Button> advance_;
 };
 
-class ActivityStandalonePreview final : public uiui::View {
+class ActivityStandalonePreview final : public morphglass::View {
     public:
     static std::shared_ptr<ActivityStandalonePreview> create() {
         auto view = std::make_shared<ActivityStandalonePreview>();
         view->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
         view->addSubview(view->wallpaper_);
 
-        view->platter_ = std::make_shared<uiui::VisualEffectView>(
-            uiui::BlurEffect::effectWithStyle(uiui::BlurEffectStyle::SystemThinMaterial)
+        view->platter_ = std::make_shared<morphglass::VisualEffectView>(
+            morphglass::BlurEffect::effectWithStyle(morphglass::BlurEffectStyle::SystemThinMaterial)
         );
         view->platter_->setContinuousCornerRadius(24);
         view->addSubview(view->platter_);
 
-        view->large_ = std::make_shared<uiui::ActivityIndicatorView>(uiui::ActivityIndicatorViewStyle::Large);
+        view->large_ = std::make_shared<morphglass::ActivityIndicatorView>(
+            morphglass::ActivityIndicatorViewStyle::Large
+        );
         view->large_->startAnimating();
         view->platter_->contentView()->addSubview(view->large_);
 
-        view->blue_ = std::make_shared<uiui::ActivityIndicatorView>(uiui::ActivityIndicatorViewStyle::Medium);
-        view->blue_->setColor(uiui::Color::systemBlue());
+        view->blue_ = std::make_shared<morphglass::ActivityIndicatorView>(
+            morphglass::ActivityIndicatorViewStyle::Medium
+        );
+        view->blue_->setColor(morphglass::Color::systemBlue());
         view->blue_->startAnimating();
         view->platter_->contentView()->addSubview(view->blue_);
 
-        view->orange_ =
-            std::make_shared<uiui::ActivityIndicatorView>(uiui::ActivityIndicatorViewStyle::Medium);
-        view->orange_->setColor(uiui::Color::systemOrange());
+        view->orange_ = std::make_shared<morphglass::ActivityIndicatorView>(
+            morphglass::ActivityIndicatorViewStyle::Medium
+        );
+        view->orange_->setColor(morphglass::Color::systemOrange());
         view->orange_->startAnimating();
         view->platter_->contentView()->addSubview(view->orange_);
 
-        view->toggle_ = std::make_shared<uiui::Switch>();
+        view->toggle_ = std::make_shared<morphglass::Switch>();
         view->toggle_->setOn(true);
-        const std::weak_ptr<uiui::ActivityIndicatorView> weakLarge = view->large_;
-        const std::weak_ptr<uiui::ActivityIndicatorView> weakBlue = view->blue_;
-        const std::weak_ptr<uiui::ActivityIndicatorView> weakOrange = view->orange_;
-        const std::weak_ptr<uiui::Switch> weakToggle = view->toggle_;
+        const std::weak_ptr<morphglass::ActivityIndicatorView> weakLarge = view->large_;
+        const std::weak_ptr<morphglass::ActivityIndicatorView> weakBlue = view->blue_;
+        const std::weak_ptr<morphglass::ActivityIndicatorView> weakOrange = view->orange_;
+        const std::weak_ptr<morphglass::Switch> weakToggle = view->toggle_;
         view->toggle_->setAction([weakLarge, weakBlue, weakOrange, weakToggle](auto) {
             const auto toggle = weakToggle.lock();
             if (!toggle) {
@@ -466,22 +471,22 @@ class ActivityStandalonePreview final : public uiui::View {
 
     private:
     std::shared_ptr<GalleryWallpaperView> wallpaper_;
-    std::shared_ptr<uiui::VisualEffectView> platter_;
-    std::shared_ptr<uiui::ActivityIndicatorView> large_;
-    std::shared_ptr<uiui::ActivityIndicatorView> blue_;
-    std::shared_ptr<uiui::ActivityIndicatorView> orange_;
-    std::shared_ptr<uiui::Switch> toggle_;
+    std::shared_ptr<morphglass::VisualEffectView> platter_;
+    std::shared_ptr<morphglass::ActivityIndicatorView> large_;
+    std::shared_ptr<morphglass::ActivityIndicatorView> blue_;
+    std::shared_ptr<morphglass::ActivityIndicatorView> orange_;
+    std::shared_ptr<morphglass::Switch> toggle_;
 };
 
-class TextFieldStandalonePreview final : public uiui::View {
+class TextFieldStandalonePreview final : public morphglass::View {
     public:
     static std::shared_ptr<TextFieldStandalonePreview> create() {
         auto view = std::make_shared<TextFieldStandalonePreview>();
-        view->setBackgroundColor(uiui::Color::systemGroupedBackground());
+        view->setBackgroundColor(morphglass::Color::systemGroupedBackground());
         for (auto &field : view->fields_) {
-            field = std::make_shared<uiui::TextField>();
-            field->setBorderStyle(uiui::TextFieldBorderStyle::RoundedRect);
-            field->setClearButtonMode(uiui::TextFieldViewMode::WhileEditing);
+            field = std::make_shared<morphglass::TextField>();
+            field->setBorderStyle(morphglass::TextFieldBorderStyle::RoundedRect);
+            field->setClearButtonMode(morphglass::TextFieldViewMode::WhileEditing);
             view->addSubview(field);
         }
         view->fields_[0]->setPlaceholder("Name");
@@ -502,11 +507,11 @@ class TextFieldStandalonePreview final : public uiui::View {
     }
 
     private:
-    std::array<std::shared_ptr<uiui::TextField>, 2> fields_;
+    std::array<std::shared_ptr<morphglass::TextField>, 2> fields_;
 };
 
 // The page itself, for components without a scene of their own.
-class PagePreview final : public uiui::View {
+class PagePreview final : public morphglass::View {
     public:
     static std::shared_ptr<PagePreview> create(size_t index) {
         auto preview = std::make_shared<PagePreview>();
@@ -521,26 +526,26 @@ class PagePreview final : public uiui::View {
     }
 
     private:
-    std::shared_ptr<uiui::ViewController> page_;
+    std::shared_ptr<morphglass::ViewController> page_;
 };
 
-class StepperStandalonePreview final : public uiui::View {
+class StepperStandalonePreview final : public morphglass::View {
     public:
     static std::shared_ptr<StepperStandalonePreview> create() {
         auto view = std::make_shared<StepperStandalonePreview>();
-        view->setBackgroundColor(uiui::Color::systemGroupedBackground());
-        view->card_ = std::make_shared<uiui::View>();
-        view->card_->setBackgroundColor(uiui::Color::secondarySystemGroupedBackground());
+        view->setBackgroundColor(morphglass::Color::systemGroupedBackground());
+        view->card_ = std::make_shared<morphglass::View>();
+        view->card_->setBackgroundColor(morphglass::Color::secondarySystemGroupedBackground());
         view->card_->layer()->setCornerRadius(16);
         view->addSubview(view->card_);
 
-        auto standard = std::make_shared<uiui::Stepper>();
+        auto standard = std::make_shared<morphglass::Stepper>();
         standard->setMinimumValue(0);
         standard->setMaximumValue(10);
         standard->setValue(3);
         auto standardLabel = makeGalleryLabel("Quantity: 3", 15, true);
-        const std::weak_ptr<uiui::Label> weakStandardLabel = standardLabel;
-        const std::weak_ptr<uiui::Stepper> weakStandard = standard;
+        const std::weak_ptr<morphglass::Label> weakStandardLabel = standardLabel;
+        const std::weak_ptr<morphglass::Stepper> weakStandard = standard;
         standard->setAction([weakStandardLabel, weakStandard](auto) {
             if (const auto stepper = weakStandard.lock()) {
                 if (const auto label = weakStandardLabel.lock()) {
@@ -549,14 +554,14 @@ class StepperStandalonePreview final : public uiui::View {
             }
         });
 
-        auto wrapping = std::make_shared<uiui::Stepper>();
+        auto wrapping = std::make_shared<morphglass::Stepper>();
         wrapping->setMinimumValue(1);
         wrapping->setMaximumValue(5);
         wrapping->setValue(5);
         wrapping->setWraps(true);
         auto wrappingLabel = makeGalleryLabel("Wraps (1–5): 5", 15, false);
-        const std::weak_ptr<uiui::Label> weakWrappingLabel = wrappingLabel;
-        const std::weak_ptr<uiui::Stepper> weakWrapping = wrapping;
+        const std::weak_ptr<morphglass::Label> weakWrappingLabel = wrappingLabel;
+        const std::weak_ptr<morphglass::Stepper> weakWrapping = wrapping;
         wrapping->setAction([weakWrappingLabel, weakWrapping](auto) {
             if (const auto stepper = weakWrapping.lock()) {
                 if (const auto label = weakWrappingLabel.lock()) {
@@ -594,27 +599,27 @@ class StepperStandalonePreview final : public uiui::View {
     }
 
     private:
-    std::shared_ptr<uiui::View> card_;
-    std::array<std::pair<std::shared_ptr<uiui::Label>, std::shared_ptr<uiui::Stepper>>, 2> rows_;
+    std::shared_ptr<morphglass::View> card_;
+    std::array<std::pair<std::shared_ptr<morphglass::Label>, std::shared_ptr<morphglass::Stepper>>, 2> rows_;
 };
 
-class PageControlStandalonePreview final : public uiui::View {
+class PageControlStandalonePreview final : public morphglass::View {
     public:
     static std::shared_ptr<PageControlStandalonePreview> create() {
         auto view = std::make_shared<PageControlStandalonePreview>();
         view->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Mountains);
         view->addSubview(view->wallpaper_);
 
-        view->prominent_ = std::make_shared<uiui::PageControl>();
+        view->prominent_ = std::make_shared<morphglass::PageControl>();
         view->prominent_->setNumberOfPages(6);
         view->prominent_->setCurrentPage(2);
-        view->prominent_->setBackgroundStyle(uiui::PageControlBackgroundStyle::Prominent);
+        view->prominent_->setBackgroundStyle(morphglass::PageControlBackgroundStyle::Prominent);
         view->addSubview(view->prominent_);
 
-        view->windowed_ = std::make_shared<uiui::PageControl>();
+        view->windowed_ = std::make_shared<morphglass::PageControl>();
         view->windowed_->setNumberOfPages(12);
         view->windowed_->setCurrentPage(5);
-        view->windowed_->setBackgroundStyle(uiui::PageControlBackgroundStyle::Prominent);
+        view->windowed_->setBackgroundStyle(morphglass::PageControlBackgroundStyle::Prominent);
         view->addSubview(view->windowed_);
         return view;
     }
@@ -638,104 +643,104 @@ class PageControlStandalonePreview final : public uiui::View {
 
     private:
     std::shared_ptr<GalleryWallpaperView> wallpaper_;
-    std::shared_ptr<uiui::PageControl> prominent_;
-    std::shared_ptr<uiui::PageControl> windowed_;
+    std::shared_ptr<morphglass::PageControl> prominent_;
+    std::shared_ptr<morphglass::PageControl> windowed_;
 };
 } // namespace
 
 struct VisualEffectShowcaseView::Impl {
     struct SectionBadge {
-        std::shared_ptr<uiui::VisualEffectView> platter;
-        std::shared_ptr<uiui::VisualEffectView> vibrancy;
-        std::shared_ptr<uiui::Label> label;
+        std::shared_ptr<morphglass::VisualEffectView> platter;
+        std::shared_ptr<morphglass::VisualEffectView> vibrancy;
+        std::shared_ptr<morphglass::Label> label;
     };
 
     struct GlassTile {
-        std::shared_ptr<uiui::VisualEffectView> card;
-        std::shared_ptr<uiui::ImageView> icon;
-        std::shared_ptr<uiui::Label> title;
-        std::shared_ptr<uiui::Label> subtitle;
+        std::shared_ptr<morphglass::VisualEffectView> card;
+        std::shared_ptr<morphglass::ImageView> icon;
+        std::shared_ptr<morphglass::Label> title;
+        std::shared_ptr<morphglass::Label> subtitle;
     };
 
     struct GlassContainerPill {
-        std::shared_ptr<uiui::VisualEffectView> pill;
-        std::shared_ptr<uiui::Label> label;
+        std::shared_ptr<morphglass::VisualEffectView> pill;
+        std::shared_ptr<morphglass::Label> label;
     };
 
     struct SystemMaterialTile {
-        std::shared_ptr<uiui::VisualEffectView> card;
-        std::shared_ptr<uiui::VisualEffectView> titleVibrancy;
-        std::shared_ptr<uiui::Label> title;
-        std::shared_ptr<uiui::VisualEffectView> subtitleVibrancy;
-        std::shared_ptr<uiui::Label> subtitle;
-        std::shared_ptr<uiui::VisualEffectView> fillVibrancy;
-        std::shared_ptr<uiui::View> accentBar;
+        std::shared_ptr<morphglass::VisualEffectView> card;
+        std::shared_ptr<morphglass::VisualEffectView> titleVibrancy;
+        std::shared_ptr<morphglass::Label> title;
+        std::shared_ptr<morphglass::VisualEffectView> subtitleVibrancy;
+        std::shared_ptr<morphglass::Label> subtitle;
+        std::shared_ptr<morphglass::VisualEffectView> fillVibrancy;
+        std::shared_ptr<morphglass::View> accentBar;
     };
 
     struct ClassicBlurTile {
-        std::shared_ptr<uiui::VisualEffectView> card;
-        std::shared_ptr<uiui::Label> title;
-        std::shared_ptr<uiui::VisualEffectView> subtitleVibrancy;
-        std::shared_ptr<uiui::Label> subtitle;
+        std::shared_ptr<morphglass::VisualEffectView> card;
+        std::shared_ptr<morphglass::Label> title;
+        std::shared_ptr<morphglass::VisualEffectView> subtitleVibrancy;
+        std::shared_ptr<morphglass::Label> subtitle;
     };
 
     struct VibrancyTextRow {
-        std::shared_ptr<uiui::VisualEffectView> vibrancy;
-        std::shared_ptr<uiui::Label> title;
-        std::shared_ptr<uiui::Label> apiName;
+        std::shared_ptr<morphglass::VisualEffectView> vibrancy;
+        std::shared_ptr<morphglass::Label> title;
+        std::shared_ptr<morphglass::Label> apiName;
     };
 
     struct VibrancyFillItem {
-        std::shared_ptr<uiui::VisualEffectView> fillVibrancy;
-        std::shared_ptr<uiui::View> swatch;
-        std::shared_ptr<uiui::VisualEffectView> labelVibrancy;
-        std::shared_ptr<uiui::Label> caption;
+        std::shared_ptr<morphglass::VisualEffectView> fillVibrancy;
+        std::shared_ptr<morphglass::View> swatch;
+        std::shared_ptr<morphglass::VisualEffectView> labelVibrancy;
+        std::shared_ptr<morphglass::Label> caption;
     };
 
     std::shared_ptr<GalleryWallpaperView> wallpaper;
-    std::shared_ptr<uiui::ScrollView> scroll;
+    std::shared_ptr<morphglass::ScrollView> scroll;
 
-    std::shared_ptr<uiui::VisualEffectView> inspectorPlatter;
-    std::shared_ptr<uiui::VisualEffectView> inspectorPrimaryVibrancy;
-    std::shared_ptr<uiui::VisualEffectView> inspectorSecondaryVibrancy;
-    std::shared_ptr<uiui::Label> wallpaperHeading;
-    std::shared_ptr<uiui::SegmentedControl> wallpaperPicker;
-    std::shared_ptr<uiui::Label> radiusTitle;
-    std::shared_ptr<uiui::Label> radiusReadout;
-    std::shared_ptr<uiui::Slider> cornerRadiusSlider;
-    std::shared_ptr<uiui::Label> spacingTitle;
-    std::shared_ptr<uiui::Label> spacingReadout;
-    std::shared_ptr<uiui::Slider> spacingSlider;
-    std::shared_ptr<uiui::Label> tintAmountTitle;
-    std::shared_ptr<uiui::Label> tintAmountReadout;
-    std::shared_ptr<uiui::Button> tintAmountResetButton;
-    std::shared_ptr<uiui::Slider> tintAmountSlider;
+    std::shared_ptr<morphglass::VisualEffectView> inspectorPlatter;
+    std::shared_ptr<morphglass::VisualEffectView> inspectorPrimaryVibrancy;
+    std::shared_ptr<morphglass::VisualEffectView> inspectorSecondaryVibrancy;
+    std::shared_ptr<morphglass::Label> wallpaperHeading;
+    std::shared_ptr<morphglass::SegmentedControl> wallpaperPicker;
+    std::shared_ptr<morphglass::Label> radiusTitle;
+    std::shared_ptr<morphglass::Label> radiusReadout;
+    std::shared_ptr<morphglass::Slider> cornerRadiusSlider;
+    std::shared_ptr<morphglass::Label> spacingTitle;
+    std::shared_ptr<morphglass::Label> spacingReadout;
+    std::shared_ptr<morphglass::Slider> spacingSlider;
+    std::shared_ptr<morphglass::Label> tintAmountTitle;
+    std::shared_ptr<morphglass::Label> tintAmountReadout;
+    std::shared_ptr<morphglass::Button> tintAmountResetButton;
+    std::shared_ptr<morphglass::Slider> tintAmountSlider;
 
     std::array<SectionBadge, 6> badges;
     std::array<GlassTile, 4> glassTiles;
-    std::shared_ptr<uiui::VisualEffectView> glassContainer;
+    std::shared_ptr<morphglass::VisualEffectView> glassContainer;
     std::array<GlassContainerPill, 3> containerPills;
     std::array<SystemMaterialTile, 5> adaptiveTiles;
     std::array<SystemMaterialTile, 5> lightTiles;
     std::array<SystemMaterialTile, 5> darkTiles;
     std::array<ClassicBlurTile, 5> classicTiles;
 
-    std::shared_ptr<uiui::VisualEffectView> vibrancyPlatter;
+    std::shared_ptr<morphglass::VisualEffectView> vibrancyPlatter;
     std::array<VibrancyTextRow, 4> vibrancyTextRows;
-    std::shared_ptr<uiui::VisualEffectView> separatorVibrancy;
-    std::shared_ptr<uiui::Label> separatorLabel;
-    std::shared_ptr<uiui::View> separatorLine;
+    std::shared_ptr<morphglass::VisualEffectView> separatorVibrancy;
+    std::shared_ptr<morphglass::Label> separatorLabel;
+    std::shared_ptr<morphglass::View> separatorLine;
     std::array<VibrancyFillItem, 3> vibrancyFills;
 
     double blockCornerRadius = 20.0;
     double glassSpacing = 24.0;
     // The amount previewed in place of the system's.
     std::optional<double> tintAmountOverride;
-    uiui::detail::Subscription glassTintSubscription;
+    morphglass::detail::Subscription glassTintSubscription;
 
     void showTintAmount() {
         const double amount =
-            tintAmountOverride.value_or(uiui::detail::GlobalState::shared().glassTintAmount());
+            tintAmountOverride.value_or(morphglass::detail::GlobalState::shared().glassTintAmount());
         tintAmountSlider->setValue(static_cast<float>(amount));
         tintAmountReadout->setText(std::to_string(static_cast<int>(std::round(amount * 100.0))) + "%");
         tintAmountResetButton->setHidden(!tintAmountOverride);
@@ -753,8 +758,8 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     d.wallpaper = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
     showcase->addSubview(d.wallpaper);
 
-    d.scroll = std::make_shared<uiui::ScrollView>();
-    d.scroll->setBackgroundColor(uiui::Color::clear());
+    d.scroll = std::make_shared<morphglass::ScrollView>();
+    d.scroll->setBackgroundColor(morphglass::Color::clear());
     d.scroll->setAlwaysBounceVertical(true);
     d.scroll->setDelaysContentTouches(false);
     showcase->addSubview(d.scroll);
@@ -762,33 +767,35 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     const std::string wallpaperGroup =
         "VisualEffectShowcase.Wallpaper." + std::to_string(showcase->layer()->renderID());
     // Inspector platter over chrome material.
-    auto inspectorBlur = uiui::BlurEffect::effectWithStyle(uiui::BlurEffectStyle::SystemChromeMaterial);
-    d.inspectorPlatter = std::make_shared<uiui::VisualEffectView>(inspectorBlur, wallpaperGroup);
+    auto inspectorBlur =
+        morphglass::BlurEffect::effectWithStyle(morphglass::BlurEffectStyle::SystemChromeMaterial);
+    d.inspectorPlatter = std::make_shared<morphglass::VisualEffectView>(inspectorBlur, wallpaperGroup);
     d.inspectorPlatter->setContinuousCornerRadius(22.0);
     d.scroll->addSubview(d.inspectorPlatter);
 
-    d.inspectorPrimaryVibrancy = std::make_shared<uiui::VisualEffectView>(
-        uiui::VibrancyEffect::effectForBlurEffect(inspectorBlur, uiui::VibrancyEffectStyle::Label)
+    d.inspectorPrimaryVibrancy = std::make_shared<morphglass::VisualEffectView>(
+        morphglass::VibrancyEffect::effectForBlurEffect(inspectorBlur, morphglass::VibrancyEffectStyle::Label)
     );
     d.inspectorPrimaryVibrancy->setUserInteractionEnabled(false);
     d.inspectorPlatter->contentView()->addSubview(d.inspectorPrimaryVibrancy);
 
-    d.inspectorSecondaryVibrancy = std::make_shared<uiui::VisualEffectView>(
-        uiui::VibrancyEffect::effectForBlurEffect(inspectorBlur, uiui::VibrancyEffectStyle::SecondaryLabel)
-    );
+    d.inspectorSecondaryVibrancy =
+        std::make_shared<morphglass::VisualEffectView>(morphglass::VibrancyEffect::effectForBlurEffect(
+            inspectorBlur, morphglass::VibrancyEffectStyle::SecondaryLabel
+        ));
     d.inspectorSecondaryVibrancy->setUserInteractionEnabled(false);
     d.inspectorPlatter->contentView()->addSubview(d.inspectorSecondaryVibrancy);
 
-    d.wallpaperHeading = std::make_shared<uiui::Label>();
-    d.wallpaperHeading->setFont(uiui::Font::systemFont(11, uiui::FontWeight::Semibold));
+    d.wallpaperHeading = std::make_shared<morphglass::Label>();
+    d.wallpaperHeading->setFont(morphglass::Font::systemFont(11, morphglass::FontWeight::Semibold));
     d.wallpaperHeading->setText("BACKDROP WALLPAPER");
     d.inspectorSecondaryVibrancy->contentView()->addSubview(d.wallpaperHeading);
 
-    d.wallpaperPicker = std::make_shared<uiui::SegmentedControl>();
+    d.wallpaperPicker = std::make_shared<morphglass::SegmentedControl>();
     d.wallpaperPicker->setSegments({{"Coast"}, {"Waves"}, {"Sunset"}, {"Mountains"}});
     d.wallpaperPicker->setSelectedSegmentIndex(0);
     const std::weak_ptr<GalleryWallpaperView> weakWallpaper = d.wallpaper;
-    const std::weak_ptr<uiui::SegmentedControl> weakPicker = d.wallpaperPicker;
+    const std::weak_ptr<morphglass::SegmentedControl> weakPicker = d.wallpaperPicker;
     d.wallpaperPicker->setAction([weakWallpaper, weakPicker](auto) {
         const auto wallpaper = weakWallpaper.lock();
         const auto picker = weakPicker.lock();
@@ -806,25 +813,25 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     });
     d.inspectorPlatter->contentView()->addSubview(d.wallpaperPicker);
 
-    d.radiusTitle = std::make_shared<uiui::Label>();
-    d.radiusTitle->setFont(uiui::Font::systemFont(13, uiui::FontWeight::Semibold));
+    d.radiusTitle = std::make_shared<morphglass::Label>();
+    d.radiusTitle->setFont(morphglass::Font::systemFont(13, morphglass::FontWeight::Semibold));
     d.radiusTitle->setText("Block Corner Radius");
     d.inspectorPrimaryVibrancy->contentView()->addSubview(d.radiusTitle);
 
-    d.radiusReadout = std::make_shared<uiui::Label>();
-    d.radiusReadout->setFont(uiui::Font::systemFont(13, uiui::FontWeight::Semibold));
-    d.radiusReadout->setTextAlignment(uiui::TextAlignment::Right);
+    d.radiusReadout = std::make_shared<morphglass::Label>();
+    d.radiusReadout->setFont(morphglass::Font::systemFont(13, morphglass::FontWeight::Semibold));
+    d.radiusReadout->setTextAlignment(morphglass::TextAlignment::Right);
     d.radiusReadout->setText("20 pt");
     d.inspectorSecondaryVibrancy->contentView()->addSubview(d.radiusReadout);
 
-    d.cornerRadiusSlider = std::make_shared<uiui::Slider>();
+    d.cornerRadiusSlider = std::make_shared<morphglass::Slider>();
     d.cornerRadiusSlider->setMinimumValue(0.0f);
     d.cornerRadiusSlider->setMaximumValue(34.0f);
     d.cornerRadiusSlider->setValue(20.0f);
-    d.cornerRadiusSlider->setMinimumValueImage(uiui::Image::systemNamed("square.on.square"));
-    d.cornerRadiusSlider->setMaximumValueImage(uiui::Image::systemNamed("circlebadge.fill"));
+    d.cornerRadiusSlider->setMinimumValueImage(morphglass::Image::systemNamed("square.on.square"));
+    d.cornerRadiusSlider->setMaximumValueImage(morphglass::Image::systemNamed("circlebadge.fill"));
     const std::weak_ptr<VisualEffectShowcaseView> weakShowcase = showcase;
-    const std::weak_ptr<uiui::Slider> weakRadiusSlider = d.cornerRadiusSlider;
+    const std::weak_ptr<morphglass::Slider> weakRadiusSlider = d.cornerRadiusSlider;
     d.cornerRadiusSlider->setAction([weakShowcase, weakRadiusSlider](auto) {
         const auto owner = weakShowcase.lock();
         const auto slider = weakRadiusSlider.lock();
@@ -834,24 +841,24 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     });
     d.inspectorPlatter->contentView()->addSubview(d.cornerRadiusSlider);
 
-    d.spacingTitle = std::make_shared<uiui::Label>();
-    d.spacingTitle->setFont(uiui::Font::systemFont(13, uiui::FontWeight::Semibold));
+    d.spacingTitle = std::make_shared<morphglass::Label>();
+    d.spacingTitle->setFont(morphglass::Font::systemFont(13, morphglass::FontWeight::Semibold));
     d.spacingTitle->setText("Glass Merge Spacing");
     d.inspectorPrimaryVibrancy->contentView()->addSubview(d.spacingTitle);
 
-    d.spacingReadout = std::make_shared<uiui::Label>();
-    d.spacingReadout->setFont(uiui::Font::systemFont(13, uiui::FontWeight::Semibold));
-    d.spacingReadout->setTextAlignment(uiui::TextAlignment::Right);
+    d.spacingReadout = std::make_shared<morphglass::Label>();
+    d.spacingReadout->setFont(morphglass::Font::systemFont(13, morphglass::FontWeight::Semibold));
+    d.spacingReadout->setTextAlignment(morphglass::TextAlignment::Right);
     d.spacingReadout->setText("24 pt");
     d.inspectorSecondaryVibrancy->contentView()->addSubview(d.spacingReadout);
 
-    d.spacingSlider = std::make_shared<uiui::Slider>();
+    d.spacingSlider = std::make_shared<morphglass::Slider>();
     d.spacingSlider->setMinimumValue(0.0f);
     d.spacingSlider->setMaximumValue(44.0f);
     d.spacingSlider->setValue(24.0f);
-    d.spacingSlider->setMinimumValueImage(uiui::Image::systemNamed("rectangle.split.3x1"));
-    d.spacingSlider->setMaximumValueImage(uiui::Image::systemNamed("drop.halffull"));
-    const std::weak_ptr<uiui::Slider> weakSpacingSlider = d.spacingSlider;
+    d.spacingSlider->setMinimumValueImage(morphglass::Image::systemNamed("rectangle.split.3x1"));
+    d.spacingSlider->setMaximumValueImage(morphglass::Image::systemNamed("drop.halffull"));
+    const std::weak_ptr<morphglass::Slider> weakSpacingSlider = d.spacingSlider;
     d.spacingSlider->setAction([weakShowcase, weakSpacingSlider](auto) {
         const auto owner = weakShowcase.lock();
         const auto slider = weakSpacingSlider.lock();
@@ -861,20 +868,20 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     });
     d.inspectorPlatter->contentView()->addSubview(d.spacingSlider);
 
-    d.tintAmountTitle = std::make_shared<uiui::Label>();
-    d.tintAmountTitle->setFont(uiui::Font::systemFont(13, uiui::FontWeight::Semibold));
+    d.tintAmountTitle = std::make_shared<morphglass::Label>();
+    d.tintAmountTitle->setFont(morphglass::Font::systemFont(13, morphglass::FontWeight::Semibold));
     d.tintAmountTitle->setText("Glass Tint Amount");
     d.inspectorPrimaryVibrancy->contentView()->addSubview(d.tintAmountTitle);
 
-    d.tintAmountReadout = std::make_shared<uiui::Label>();
-    d.tintAmountReadout->setFont(uiui::Font::systemFont(13, uiui::FontWeight::Semibold));
-    d.tintAmountReadout->setTextAlignment(uiui::TextAlignment::Right);
+    d.tintAmountReadout = std::make_shared<morphglass::Label>();
+    d.tintAmountReadout->setFont(morphglass::Font::systemFont(13, morphglass::FontWeight::Semibold));
+    d.tintAmountReadout->setTextAlignment(morphglass::TextAlignment::Right);
     d.inspectorSecondaryVibrancy->contentView()->addSubview(d.tintAmountReadout);
 
-    d.tintAmountResetButton = std::make_shared<uiui::Button>(uiui::ButtonType::System);
+    d.tintAmountResetButton = std::make_shared<morphglass::Button>(morphglass::ButtonType::System);
     d.tintAmountResetButton->setTitle("Reset");
     d.tintAmountResetButton->setTitleFontSize(13);
-    d.tintAmountResetButton->setTitleFontWeight(uiui::FontWeight::Semibold);
+    d.tintAmountResetButton->setTitleFontWeight(morphglass::FontWeight::Semibold);
     d.tintAmountResetButton->setAction([weakShowcase](auto) {
         if (const auto owner = weakShowcase.lock()) {
             owner->applyGlassTintAmount(std::nullopt);
@@ -882,10 +889,10 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     });
     d.inspectorPlatter->contentView()->addSubview(d.tintAmountResetButton);
 
-    d.tintAmountSlider = std::make_shared<uiui::Slider>();
-    d.tintAmountSlider->setMinimumValueImage(uiui::Image::systemNamed("circle"));
-    d.tintAmountSlider->setMaximumValueImage(uiui::Image::systemNamed("circle.fill"));
-    const std::weak_ptr<uiui::Slider> weakTintAmountSlider = d.tintAmountSlider;
+    d.tintAmountSlider = std::make_shared<morphglass::Slider>();
+    d.tintAmountSlider->setMinimumValueImage(morphglass::Image::systemNamed("circle"));
+    d.tintAmountSlider->setMaximumValueImage(morphglass::Image::systemNamed("circle.fill"));
+    const std::weak_ptr<morphglass::Slider> weakTintAmountSlider = d.tintAmountSlider;
     d.tintAmountSlider->setAction([weakShowcase, weakTintAmountSlider](auto) {
         const auto owner = weakShowcase.lock();
         const auto slider = weakTintAmountSlider.lock();
@@ -895,11 +902,12 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     });
     d.inspectorPlatter->contentView()->addSubview(d.tintAmountSlider);
     d.showTintAmount();
-    d.glassTintSubscription = uiui::detail::GlobalState::shared().observeGlassTintAmount([weakShowcase] {
-        if (const auto owner = weakShowcase.lock()) {
-            owner->impl_->showTintAmount();
-        }
-    });
+    d.glassTintSubscription =
+        morphglass::detail::GlobalState::shared().observeGlassTintAmount([weakShowcase] {
+            if (const auto owner = weakShowcase.lock()) {
+                owner->impl_->showTintAmount();
+            }
+        });
 
     // Frosted section header capsules.
     constexpr std::array<const char *, 6> sectionTitles = {
@@ -911,16 +919,17 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
         "VIBRANCY HIERARCHY",
     };
     for (size_t i = 0; i < sectionTitles.size(); ++i) {
-        auto badgeBlur = uiui::BlurEffect::effectWithStyle(uiui::BlurEffectStyle::SystemChromeMaterial);
-        auto platter = std::make_shared<uiui::VisualEffectView>(badgeBlur, wallpaperGroup);
+        auto badgeBlur =
+            morphglass::BlurEffect::effectWithStyle(morphglass::BlurEffectStyle::SystemChromeMaterial);
+        auto platter = std::make_shared<morphglass::VisualEffectView>(badgeBlur, wallpaperGroup);
         platter->setContinuousCornerRadius(13.0);
         platter->setUserInteractionEnabled(false);
-        auto vibrancy = std::make_shared<uiui::VisualEffectView>(
-            uiui::VibrancyEffect::effectForBlurEffect(badgeBlur, uiui::VibrancyEffectStyle::Label)
+        auto vibrancy = std::make_shared<morphglass::VisualEffectView>(
+            morphglass::VibrancyEffect::effectForBlurEffect(badgeBlur, morphglass::VibrancyEffectStyle::Label)
         );
         vibrancy->setUserInteractionEnabled(false);
-        auto caption = std::make_shared<uiui::Label>();
-        caption->setFont(uiui::Font::systemFont(11, uiui::FontWeight::Semibold));
+        auto caption = std::make_shared<morphglass::Label>();
+        caption->setFont(morphglass::Font::systemFont(11, morphglass::FontWeight::Semibold));
         caption->setText(sectionTitles[i]);
         vibrancy->contentView()->addSubview(caption);
         platter->contentView()->addSubview(vibrancy);
@@ -933,37 +942,38 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
         const char *title;
         const char *subtitle;
         const char *symbol;
-        uiui::GlassEffectStyle style;
+        morphglass::GlassEffectStyle style;
         bool interactive;
     };
 
     constexpr std::array<GlassSpec, 4> glassSpecs = {{
-        {"Regular", "GlassEffectStyle::Regular", "sparkles", uiui::GlassEffectStyle::Regular, false},
-        {"Clear", "GlassEffectStyle::Clear", "drop.halffull", uiui::GlassEffectStyle::Clear, false},
-        {"Interactive Regular", "Press & drag flex", "hand.tap", uiui::GlassEffectStyle::Regular, true},
-        {"Interactive Clear", "Press & drag flex", "hand.tap", uiui::GlassEffectStyle::Clear, true},
+        {"Regular", "GlassEffectStyle::Regular", "sparkles", morphglass::GlassEffectStyle::Regular, false},
+        {"Clear", "GlassEffectStyle::Clear", "drop.halffull", morphglass::GlassEffectStyle::Clear, false},
+        {"Interactive Regular", "Press & drag flex", "hand.tap", morphglass::GlassEffectStyle::Regular, true},
+        {"Interactive Clear", "Press & drag flex", "hand.tap", morphglass::GlassEffectStyle::Clear, true},
     }};
     for (size_t i = 0; i < glassSpecs.size(); ++i) {
-        auto effect = uiui::GlassEffect::effectWithStyle(glassSpecs[i].style);
+        auto effect = morphglass::GlassEffect::effectWithStyle(glassSpecs[i].style);
         effect->setInteractive(glassSpecs[i].interactive);
-        auto card = std::make_shared<uiui::VisualEffectView>(effect, wallpaperGroup);
+        auto card = std::make_shared<morphglass::VisualEffectView>(effect, wallpaperGroup);
         card->setUserInteractionEnabled(glassSpecs[i].interactive);
 
-        auto icon = std::make_shared<uiui::ImageView>(uiui::Image::systemNamed(glassSpecs[i].symbol));
-        icon->setContentGravity(ipr::ContentGravity::ResizeAspect);
-        icon->setTintColor(uiui::Color::label());
+        auto icon =
+            std::make_shared<morphglass::ImageView>(morphglass::Image::systemNamed(glassSpecs[i].symbol));
+        icon->setContentGravity(lightmorph::ContentGravity::ResizeAspect);
+        icon->setTintColor(morphglass::Color::label());
         icon->setUserInteractionEnabled(false);
         card->contentView()->addSubview(icon);
 
-        auto title = std::make_shared<uiui::Label>();
-        title->setFont(uiui::Font::systemFont(14, uiui::FontWeight::Semibold));
-        title->setTextColor(uiui::Color::label());
+        auto title = std::make_shared<morphglass::Label>();
+        title->setFont(morphglass::Font::systemFont(14, morphglass::FontWeight::Semibold));
+        title->setTextColor(morphglass::Color::label());
         title->setText(glassSpecs[i].title);
         card->contentView()->addSubview(title);
 
-        auto subtitle = std::make_shared<uiui::Label>();
-        subtitle->setFont(uiui::Font::systemFont(11, uiui::FontWeight::Regular));
-        subtitle->setTextColor(uiui::Color::secondaryLabel());
+        auto subtitle = std::make_shared<morphglass::Label>();
+        subtitle->setFont(morphglass::Font::systemFont(11, morphglass::FontWeight::Regular));
+        subtitle->setTextColor(morphglass::Color::secondaryLabel());
         subtitle->setText(glassSpecs[i].subtitle);
         card->contentView()->addSubview(subtitle);
 
@@ -971,24 +981,24 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
         d.glassTiles[i] = {card, icon, title, subtitle};
     }
 
-    d.glassContainer = std::make_shared<uiui::VisualEffectView>(
-        uiui::GlassContainerEffect::effectWithSpacing(d.glassSpacing), wallpaperGroup
+    d.glassContainer = std::make_shared<morphglass::VisualEffectView>(
+        morphglass::GlassContainerEffect::effectWithSpacing(d.glassSpacing), wallpaperGroup
     );
     d.scroll->addSubview(d.glassContainer);
 
-    constexpr std::array<std::pair<const char *, uiui::GlassEffectStyle>, 3> containerSpecs = {{
-        {"Regular A", uiui::GlassEffectStyle::Regular},
-        {"Regular B", uiui::GlassEffectStyle::Regular},
-        {"Clear", uiui::GlassEffectStyle::Clear},
+    constexpr std::array<std::pair<const char *, morphglass::GlassEffectStyle>, 3> containerSpecs = {{
+        {"Regular A", morphglass::GlassEffectStyle::Regular},
+        {"Regular B", morphglass::GlassEffectStyle::Regular},
+        {"Clear", morphglass::GlassEffectStyle::Clear},
     }};
     for (size_t i = 0; i < containerSpecs.size(); ++i) {
-        auto effect = uiui::GlassEffect::effectWithStyle(containerSpecs[i].second);
+        auto effect = morphglass::GlassEffect::effectWithStyle(containerSpecs[i].second);
         effect->setInteractive(true);
-        auto pill = std::make_shared<uiui::VisualEffectView>(effect);
-        auto caption = std::make_shared<uiui::Label>();
-        caption->setFont(uiui::Font::systemFont(14, uiui::FontWeight::Semibold));
-        caption->setTextColor(uiui::Color::label());
-        caption->setTextAlignment(uiui::TextAlignment::Center);
+        auto pill = std::make_shared<morphglass::VisualEffectView>(effect);
+        auto caption = std::make_shared<morphglass::Label>();
+        caption->setFont(morphglass::Font::systemFont(14, morphglass::FontWeight::Semibold));
+        caption->setTextColor(morphglass::Color::label());
+        caption->setTextAlignment(morphglass::TextAlignment::Center);
         caption->setText(containerSpecs[i].first);
         pill->contentView()->addSubview(caption);
         d.glassContainer->contentView()->addSubview(pill);
@@ -998,39 +1008,40 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     // Helper for System Material tiles (Adaptive, Light, Dark).
     const auto makeSystemTile = [&](const char *titleText,
                                     const char *subtitleText,
-                                    uiui::BlurEffectStyle style) -> Impl::SystemMaterialTile {
-        auto blur = uiui::BlurEffect::effectWithStyle(style);
-        auto card = std::make_shared<uiui::VisualEffectView>(blur, wallpaperGroup);
+                                    morphglass::BlurEffectStyle style) -> Impl::SystemMaterialTile {
+        auto blur = morphglass::BlurEffect::effectWithStyle(style);
+        auto card = std::make_shared<morphglass::VisualEffectView>(blur, wallpaperGroup);
         card->setUserInteractionEnabled(false);
 
-        auto titleVibrancy = std::make_shared<uiui::VisualEffectView>(
-            uiui::VibrancyEffect::effectForBlurEffect(blur, uiui::VibrancyEffectStyle::Label)
+        auto titleVibrancy = std::make_shared<morphglass::VisualEffectView>(
+            morphglass::VibrancyEffect::effectForBlurEffect(blur, morphglass::VibrancyEffectStyle::Label)
         );
         titleVibrancy->setUserInteractionEnabled(false);
-        auto title = std::make_shared<uiui::Label>();
-        title->setFont(uiui::Font::systemFont(14, uiui::FontWeight::Semibold));
+        auto title = std::make_shared<morphglass::Label>();
+        title->setFont(morphglass::Font::systemFont(14, morphglass::FontWeight::Semibold));
         title->setText(titleText);
         titleVibrancy->contentView()->addSubview(title);
         card->contentView()->addSubview(titleVibrancy);
 
-        auto subtitleVibrancy = std::make_shared<uiui::VisualEffectView>(
-            uiui::VibrancyEffect::effectForBlurEffect(blur, uiui::VibrancyEffectStyle::SecondaryLabel)
-        );
+        auto subtitleVibrancy =
+            std::make_shared<morphglass::VisualEffectView>(morphglass::VibrancyEffect::effectForBlurEffect(
+                blur, morphglass::VibrancyEffectStyle::SecondaryLabel
+            ));
         subtitleVibrancy->setUserInteractionEnabled(false);
-        auto subtitle = std::make_shared<uiui::Label>();
-        subtitle->setFont(uiui::Font::systemFont(11, uiui::FontWeight::Regular));
+        auto subtitle = std::make_shared<morphglass::Label>();
+        subtitle->setFont(morphglass::Font::systemFont(11, morphglass::FontWeight::Regular));
         subtitle->setText(subtitleText);
         subtitleVibrancy->contentView()->addSubview(subtitle);
         card->contentView()->addSubview(subtitleVibrancy);
 
-        auto fillVibrancy = std::make_shared<uiui::VisualEffectView>(
-            uiui::VibrancyEffect::effectForBlurEffect(blur, uiui::VibrancyEffectStyle::Fill)
+        auto fillVibrancy = std::make_shared<morphglass::VisualEffectView>(
+            morphglass::VibrancyEffect::effectForBlurEffect(blur, morphglass::VibrancyEffectStyle::Fill)
         );
         fillVibrancy->setUserInteractionEnabled(false);
-        auto accentBar = std::make_shared<uiui::View>();
-        accentBar->setBackgroundColor(uiui::Color::white());
+        auto accentBar = std::make_shared<morphglass::View>();
+        accentBar->setBackgroundColor(morphglass::Color::white());
         accentBar->layer()->setCornerRadius(2.0);
-        accentBar->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        accentBar->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         fillVibrancy->contentView()->addSubview(accentBar);
         card->contentView()->addSubview(fillVibrancy);
 
@@ -1039,43 +1050,53 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     };
 
     // Section 2: Adaptive System Materials (5 styles).
-    constexpr std::array<std::tuple<const char *, const char *, uiui::BlurEffectStyle>, 5> adaptiveSpecs = {{
-        {"Ultra Thin", "systemUltraThinMaterial", uiui::BlurEffectStyle::SystemUltraThinMaterial},
-        {"Thin", "systemThinMaterial", uiui::BlurEffectStyle::SystemThinMaterial},
-        {"Regular", "systemMaterial", uiui::BlurEffectStyle::SystemMaterial},
-        {"Thick", "systemThickMaterial", uiui::BlurEffectStyle::SystemThickMaterial},
-        {"Chrome", "systemChromeMaterial", uiui::BlurEffectStyle::SystemChromeMaterial},
-    }};
+    constexpr std::array<std::tuple<const char *, const char *, morphglass::BlurEffectStyle>, 5>
+        adaptiveSpecs = {{
+            {"Ultra Thin", "systemUltraThinMaterial", morphglass::BlurEffectStyle::SystemUltraThinMaterial},
+            {"Thin", "systemThinMaterial", morphglass::BlurEffectStyle::SystemThinMaterial},
+            {"Regular", "systemMaterial", morphglass::BlurEffectStyle::SystemMaterial},
+            {"Thick", "systemThickMaterial", morphglass::BlurEffectStyle::SystemThickMaterial},
+            {"Chrome", "systemChromeMaterial", morphglass::BlurEffectStyle::SystemChromeMaterial},
+        }};
     for (size_t i = 0; i < adaptiveSpecs.size(); ++i) {
         const auto &[t, s, st] = adaptiveSpecs[i];
         d.adaptiveTiles[i] = makeSystemTile(t, s, st);
     }
 
     // Section 3: Light System Materials (5 styles).
-    constexpr std::array<std::tuple<const char *, const char *, uiui::BlurEffectStyle>, 5> lightSpecs = {{
-        {"Ultra Thin Light",
-         "systemUltraThinMaterialLight",
-         uiui::BlurEffectStyle::SystemUltraThinMaterialLight},
-        {"Thin Light", "systemThinMaterialLight", uiui::BlurEffectStyle::SystemThinMaterialLight},
-        {"Regular Light", "systemMaterialLight", uiui::BlurEffectStyle::SystemMaterialLight},
-        {"Thick Light", "systemThickMaterialLight", uiui::BlurEffectStyle::SystemThickMaterialLight},
-        {"Chrome Light", "systemChromeMaterialLight", uiui::BlurEffectStyle::SystemChromeMaterialLight},
-    }};
+    constexpr std::array<std::tuple<const char *, const char *, morphglass::BlurEffectStyle>, 5> lightSpecs =
+        {{
+            {"Ultra Thin Light",
+             "systemUltraThinMaterialLight",
+             morphglass::BlurEffectStyle::SystemUltraThinMaterialLight},
+            {"Thin Light", "systemThinMaterialLight", morphglass::BlurEffectStyle::SystemThinMaterialLight},
+            {"Regular Light", "systemMaterialLight", morphglass::BlurEffectStyle::SystemMaterialLight},
+            {"Thick Light",
+             "systemThickMaterialLight",
+             morphglass::BlurEffectStyle::SystemThickMaterialLight},
+            {"Chrome Light",
+             "systemChromeMaterialLight",
+             morphglass::BlurEffectStyle::SystemChromeMaterialLight},
+        }};
     for (size_t i = 0; i < lightSpecs.size(); ++i) {
         const auto &[t, s, st] = lightSpecs[i];
         d.lightTiles[i] = makeSystemTile(t, s, st);
     }
 
     // Section 4: Dark System Materials (5 styles).
-    constexpr std::array<std::tuple<const char *, const char *, uiui::BlurEffectStyle>, 5> darkSpecs = {{
-        {"Ultra Thin Dark",
-         "systemUltraThinMaterialDark",
-         uiui::BlurEffectStyle::SystemUltraThinMaterialDark},
-        {"Thin Dark", "systemThinMaterialDark", uiui::BlurEffectStyle::SystemThinMaterialDark},
-        {"Regular Dark", "systemMaterialDark", uiui::BlurEffectStyle::SystemMaterialDark},
-        {"Thick Dark", "systemThickMaterialDark", uiui::BlurEffectStyle::SystemThickMaterialDark},
-        {"Chrome Dark", "systemChromeMaterialDark", uiui::BlurEffectStyle::SystemChromeMaterialDark},
-    }};
+    constexpr std::array<std::tuple<const char *, const char *, morphglass::BlurEffectStyle>, 5> darkSpecs = {
+        {
+            {"Ultra Thin Dark",
+             "systemUltraThinMaterialDark",
+             morphglass::BlurEffectStyle::SystemUltraThinMaterialDark},
+            {"Thin Dark", "systemThinMaterialDark", morphglass::BlurEffectStyle::SystemThinMaterialDark},
+            {"Regular Dark", "systemMaterialDark", morphglass::BlurEffectStyle::SystemMaterialDark},
+            {"Thick Dark", "systemThickMaterialDark", morphglass::BlurEffectStyle::SystemThickMaterialDark},
+            {"Chrome Dark",
+             "systemChromeMaterialDark",
+             morphglass::BlurEffectStyle::SystemChromeMaterialDark},
+        }
+    };
     for (size_t i = 0; i < darkSpecs.size(); ++i) {
         const auto &[t, s, st] = darkSpecs[i];
         d.darkTiles[i] = makeSystemTile(t, s, st);
@@ -1085,39 +1106,40 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     struct ClassicSpec {
         const char *title;
         const char *subtitle;
-        uiui::BlurEffectStyle style;
+        morphglass::BlurEffectStyle style;
         int tone; // -1 pinned dark ink on light blur, +1 pinned light ink on dark blur, 0 adaptive
     };
 
     constexpr std::array<ClassicSpec, 5> classicSpecs = {{
-        {"Extra Light", "extraLight", uiui::BlurEffectStyle::ExtraLight, -1},
-        {"Light", "light", uiui::BlurEffectStyle::Light, -1},
-        {"Dark", "dark", uiui::BlurEffectStyle::Dark, +1},
-        {"Regular", "regular", uiui::BlurEffectStyle::Regular, 0},
-        {"Prominent", "prominent", uiui::BlurEffectStyle::Prominent, 0},
+        {"Extra Light", "extraLight", morphglass::BlurEffectStyle::ExtraLight, -1},
+        {"Light", "light", morphglass::BlurEffectStyle::Light, -1},
+        {"Dark", "dark", morphglass::BlurEffectStyle::Dark, +1},
+        {"Regular", "regular", morphglass::BlurEffectStyle::Regular, 0},
+        {"Prominent", "prominent", morphglass::BlurEffectStyle::Prominent, 0},
     }};
     for (size_t i = 0; i < classicSpecs.size(); ++i) {
-        auto blur = uiui::BlurEffect::effectWithStyle(classicSpecs[i].style);
-        auto card = std::make_shared<uiui::VisualEffectView>(blur, wallpaperGroup);
+        auto blur = morphglass::BlurEffect::effectWithStyle(classicSpecs[i].style);
+        auto card = std::make_shared<morphglass::VisualEffectView>(blur, wallpaperGroup);
         card->setUserInteractionEnabled(false);
 
-        auto title = std::make_shared<uiui::Label>();
-        title->setFont(uiui::Font::systemFont(14, uiui::FontWeight::Semibold));
+        auto title = std::make_shared<morphglass::Label>();
+        title->setFont(morphglass::Font::systemFont(14, morphglass::FontWeight::Semibold));
         if (classicSpecs[i].tone < 0) {
-            title->setTextColor(uiui::Color::withWhite(0.08f, 0.92f));
+            title->setTextColor(morphglass::Color::withWhite(0.08f, 0.92f));
         } else if (classicSpecs[i].tone > 0) {
-            title->setTextColor(uiui::Color::withWhite(1.0f, 0.94f));
+            title->setTextColor(morphglass::Color::withWhite(1.0f, 0.94f));
         } else {
-            title->setTextColor(uiui::Color::label());
+            title->setTextColor(morphglass::Color::label());
         }
         title->setText(classicSpecs[i].title);
         card->contentView()->addSubview(title);
 
-        auto subtitleVibrancy =
-            std::make_shared<uiui::VisualEffectView>(uiui::VibrancyEffect::effectForBlurEffect(blur));
+        auto subtitleVibrancy = std::make_shared<morphglass::VisualEffectView>(
+            morphglass::VibrancyEffect::effectForBlurEffect(blur)
+        );
         subtitleVibrancy->setUserInteractionEnabled(false);
-        auto subtitle = std::make_shared<uiui::Label>();
-        subtitle->setFont(uiui::Font::systemFont(11, uiui::FontWeight::Regular));
+        auto subtitle = std::make_shared<morphglass::Label>();
+        subtitle->setFont(morphglass::Font::systemFont(11, morphglass::FontWeight::Regular));
         subtitle->setText(classicSpecs[i].subtitle);
         subtitleVibrancy->contentView()->addSubview(subtitle);
         card->contentView()->addSubview(subtitleVibrancy);
@@ -1127,47 +1149,47 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     }
 
     // Section 6: Vibrancy Hierarchy (all 8 VibrancyEffectStyle values).
-    auto vibrancyBlur = uiui::BlurEffect::effectWithStyle(uiui::BlurEffectStyle::SystemMaterial);
-    d.vibrancyPlatter = std::make_shared<uiui::VisualEffectView>(vibrancyBlur, wallpaperGroup);
+    auto vibrancyBlur = morphglass::BlurEffect::effectWithStyle(morphglass::BlurEffectStyle::SystemMaterial);
+    d.vibrancyPlatter = std::make_shared<morphglass::VisualEffectView>(vibrancyBlur, wallpaperGroup);
     d.vibrancyPlatter->setUserInteractionEnabled(false);
     d.scroll->addSubview(d.vibrancyPlatter);
 
     struct VibrancyRowSpec {
         const char *title;
         const char *apiName;
-        uiui::VibrancyEffectStyle style;
-        uiui::FontWeight weight;
+        morphglass::VibrancyEffectStyle style;
+        morphglass::FontWeight weight;
     };
 
     constexpr std::array<VibrancyRowSpec, 4> textRowSpecs = {{
-        {"Primary Label", ".label", uiui::VibrancyEffectStyle::Label, uiui::FontWeight::Semibold},
+        {"Primary Label", ".label", morphglass::VibrancyEffectStyle::Label, morphglass::FontWeight::Semibold},
         {"Secondary Label",
          ".secondaryLabel",
-         uiui::VibrancyEffectStyle::SecondaryLabel,
-         uiui::FontWeight::Medium},
+         morphglass::VibrancyEffectStyle::SecondaryLabel,
+         morphglass::FontWeight::Medium},
         {"Tertiary Label",
          ".tertiaryLabel",
-         uiui::VibrancyEffectStyle::TertiaryLabel,
-         uiui::FontWeight::Regular},
+         morphglass::VibrancyEffectStyle::TertiaryLabel,
+         morphglass::FontWeight::Regular},
         {"Quaternary Label",
          ".quaternaryLabel",
-         uiui::VibrancyEffectStyle::QuaternaryLabel,
-         uiui::FontWeight::Regular},
+         morphglass::VibrancyEffectStyle::QuaternaryLabel,
+         morphglass::FontWeight::Regular},
     }};
     for (size_t i = 0; i < textRowSpecs.size(); ++i) {
-        auto vibrancy = std::make_shared<uiui::VisualEffectView>(
-            uiui::VibrancyEffect::effectForBlurEffect(vibrancyBlur, textRowSpecs[i].style)
+        auto vibrancy = std::make_shared<morphglass::VisualEffectView>(
+            morphglass::VibrancyEffect::effectForBlurEffect(vibrancyBlur, textRowSpecs[i].style)
         );
         vibrancy->setUserInteractionEnabled(false);
 
-        auto rowTitle = std::make_shared<uiui::Label>();
-        rowTitle->setFont(uiui::Font::systemFont(15, textRowSpecs[i].weight));
+        auto rowTitle = std::make_shared<morphglass::Label>();
+        rowTitle->setFont(morphglass::Font::systemFont(15, textRowSpecs[i].weight));
         rowTitle->setText(textRowSpecs[i].title);
         vibrancy->contentView()->addSubview(rowTitle);
 
-        auto apiName = std::make_shared<uiui::Label>();
-        apiName->setFont(uiui::Font::systemFont(12, uiui::FontWeight::Regular));
-        apiName->setTextAlignment(uiui::TextAlignment::Right);
+        auto apiName = std::make_shared<morphglass::Label>();
+        apiName->setFont(morphglass::Font::systemFont(12, morphglass::FontWeight::Regular));
+        apiName->setTextAlignment(morphglass::TextAlignment::Right);
         apiName->setText(textRowSpecs[i].apiName);
         vibrancy->contentView()->addSubview(apiName);
 
@@ -1175,43 +1197,45 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
         d.vibrancyTextRows[i] = {vibrancy, rowTitle, apiName};
     }
 
-    d.separatorVibrancy = std::make_shared<uiui::VisualEffectView>(
-        uiui::VibrancyEffect::effectForBlurEffect(vibrancyBlur, uiui::VibrancyEffectStyle::Separator)
-    );
+    d.separatorVibrancy =
+        std::make_shared<morphglass::VisualEffectView>(morphglass::VibrancyEffect::effectForBlurEffect(
+            vibrancyBlur, morphglass::VibrancyEffectStyle::Separator
+        ));
     d.separatorVibrancy->setUserInteractionEnabled(false);
-    d.separatorLabel = std::make_shared<uiui::Label>();
-    d.separatorLabel->setFont(uiui::Font::systemFont(12, uiui::FontWeight::Medium));
+    d.separatorLabel = std::make_shared<morphglass::Label>();
+    d.separatorLabel->setFont(morphglass::Font::systemFont(12, morphglass::FontWeight::Medium));
     d.separatorLabel->setText("Separator (.separator)");
     d.separatorVibrancy->contentView()->addSubview(d.separatorLabel);
-    d.separatorLine = std::make_shared<uiui::View>();
-    d.separatorLine->setBackgroundColor(uiui::Color::white());
+    d.separatorLine = std::make_shared<morphglass::View>();
+    d.separatorLine->setBackgroundColor(morphglass::Color::white());
     d.separatorVibrancy->contentView()->addSubview(d.separatorLine);
     d.vibrancyPlatter->contentView()->addSubview(d.separatorVibrancy);
 
-    constexpr std::array<std::pair<const char *, uiui::VibrancyEffectStyle>, 3> fillSpecs = {{
-        {"Fill", uiui::VibrancyEffectStyle::Fill},
-        {"Secondary Fill", uiui::VibrancyEffectStyle::SecondaryFill},
-        {"Tertiary Fill", uiui::VibrancyEffectStyle::TertiaryFill},
+    constexpr std::array<std::pair<const char *, morphglass::VibrancyEffectStyle>, 3> fillSpecs = {{
+        {"Fill", morphglass::VibrancyEffectStyle::Fill},
+        {"Secondary Fill", morphglass::VibrancyEffectStyle::SecondaryFill},
+        {"Tertiary Fill", morphglass::VibrancyEffectStyle::TertiaryFill},
     }};
     for (size_t i = 0; i < fillSpecs.size(); ++i) {
-        auto fillVibrancy = std::make_shared<uiui::VisualEffectView>(
-            uiui::VibrancyEffect::effectForBlurEffect(vibrancyBlur, fillSpecs[i].second)
+        auto fillVibrancy = std::make_shared<morphglass::VisualEffectView>(
+            morphglass::VibrancyEffect::effectForBlurEffect(vibrancyBlur, fillSpecs[i].second)
         );
         fillVibrancy->setUserInteractionEnabled(false);
-        auto swatch = std::make_shared<uiui::View>();
-        swatch->setBackgroundColor(uiui::Color::white());
+        auto swatch = std::make_shared<morphglass::View>();
+        swatch->setBackgroundColor(morphglass::Color::white());
         swatch->layer()->setCornerRadius(10.0);
-        swatch->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        swatch->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         fillVibrancy->contentView()->addSubview(swatch);
         d.vibrancyPlatter->contentView()->addSubview(fillVibrancy);
 
-        auto labelVibrancy = std::make_shared<uiui::VisualEffectView>(
-            uiui::VibrancyEffect::effectForBlurEffect(vibrancyBlur, uiui::VibrancyEffectStyle::Label)
-        );
+        auto labelVibrancy =
+            std::make_shared<morphglass::VisualEffectView>(morphglass::VibrancyEffect::effectForBlurEffect(
+                vibrancyBlur, morphglass::VibrancyEffectStyle::Label
+            ));
         labelVibrancy->setUserInteractionEnabled(false);
-        auto caption = std::make_shared<uiui::Label>();
-        caption->setFont(uiui::Font::systemFont(12, uiui::FontWeight::Semibold));
-        caption->setTextAlignment(uiui::TextAlignment::Center);
+        auto caption = std::make_shared<morphglass::Label>();
+        caption->setFont(morphglass::Font::systemFont(12, morphglass::FontWeight::Semibold));
+        caption->setTextAlignment(morphglass::TextAlignment::Center);
         caption->setText(fillSpecs[i].first);
         labelVibrancy->contentView()->addSubview(caption);
         d.vibrancyPlatter->contentView()->addSubview(labelVibrancy);
@@ -1223,23 +1247,23 @@ std::shared_ptr<VisualEffectShowcaseView> VisualEffectShowcaseView::create() {
     return showcase;
 }
 
-const std::shared_ptr<uiui::ScrollView> &VisualEffectShowcaseView::scrollView() const {
+const std::shared_ptr<morphglass::ScrollView> &VisualEffectShowcaseView::scrollView() const {
     return impl_->scroll;
 }
 
-const std::shared_ptr<uiui::Slider> &VisualEffectShowcaseView::cornerRadiusSlider() const {
+const std::shared_ptr<morphglass::Slider> &VisualEffectShowcaseView::cornerRadiusSlider() const {
     return impl_->cornerRadiusSlider;
 }
 
-const std::shared_ptr<uiui::Slider> &VisualEffectShowcaseView::spacingSlider() const {
+const std::shared_ptr<morphglass::Slider> &VisualEffectShowcaseView::spacingSlider() const {
     return impl_->spacingSlider;
 }
 
-const std::shared_ptr<uiui::Slider> &VisualEffectShowcaseView::tintAmountSlider() const {
+const std::shared_ptr<morphglass::Slider> &VisualEffectShowcaseView::tintAmountSlider() const {
     return impl_->tintAmountSlider;
 }
 
-const std::shared_ptr<uiui::SegmentedControl> &VisualEffectShowcaseView::wallpaperPicker() const {
+const std::shared_ptr<morphglass::SegmentedControl> &VisualEffectShowcaseView::wallpaperPicker() const {
     return impl_->wallpaperPicker;
 }
 
@@ -1273,7 +1297,7 @@ void VisualEffectShowcaseView::applyGlassSpacing(double spacing) {
     auto &d = *impl_;
     d.glassSpacing = std::clamp(spacing, 0.0, 44.0);
     d.spacingReadout->setText(std::to_string(static_cast<int>(std::round(d.glassSpacing))) + " pt");
-    d.glassContainer->setEffect(uiui::GlassContainerEffect::effectWithSpacing(d.glassSpacing));
+    d.glassContainer->setEffect(morphglass::GlassContainerEffect::effectWithSpacing(d.glassSpacing));
 }
 
 void VisualEffectShowcaseView::applyGlassTintAmount(std::optional<double> amount) {
@@ -1288,12 +1312,12 @@ void VisualEffectShowcaseView::applyGlassTintAmount(std::optional<double> amount
 }
 
 void VisualEffectShowcaseView::safeAreaInsetsDidChange() {
-    uiui::View::safeAreaInsetsDidChange();
+    morphglass::View::safeAreaInsetsDidChange();
     setNeedsLayout();
 }
 
 void VisualEffectShowcaseView::layoutSubviews() {
-    uiui::View::layoutSubviews();
+    morphglass::View::layoutSubviews();
     auto &d = *impl_;
     const auto size = bounds().size;
     const auto safe = safeAreaInsets();
@@ -1493,18 +1517,18 @@ size_t GalleryScene::selectedIndex() const {
     return selectedIndex_;
 }
 
-std::shared_ptr<uiui::View> GalleryScene::preview() const {
+std::shared_ptr<morphglass::View> GalleryScene::preview() const {
     return preview_;
 }
 
 void GalleryScene::configure() {
-    setBackgroundColor(uiui::Color::systemBackground());
-    sidebar_ = std::make_shared<uiui::View>();
-    sidebar_->setBackgroundColor(uiui::Color::secondarySystemBackground());
+    setBackgroundColor(morphglass::Color::systemBackground());
+    sidebar_ = std::make_shared<morphglass::View>();
+    sidebar_->setBackgroundColor(morphglass::Color::secondarySystemBackground());
     addSubview(sidebar_);
     heading_ = label("COMPONENTS", {180, 24}, 11, true);
     sidebar_->addSubview(heading_);
-    sidebarScroll_ = std::make_shared<uiui::ScrollView>();
+    sidebarScroll_ = std::make_shared<morphglass::ScrollView>();
     sidebarScroll_->setAlwaysBounceVertical(true);
     sidebar_->addSubview(sidebarScroll_);
     std::weak_ptr<GalleryScene> weak = std::static_pointer_cast<GalleryScene>(shared_from_this());
@@ -1578,11 +1602,11 @@ std::string_view galleryComponentDescription(size_t index) {
     return descriptions.at(index);
 }
 
-std::shared_ptr<uiui::View> makeGalleryPreview(size_t index) {
+std::shared_ptr<morphglass::View> makeGalleryPreview(size_t index) {
     if (index >= names.size()) {
         return nullptr;
     }
-    std::shared_ptr<uiui::View> preview;
+    std::shared_ptr<morphglass::View> preview;
     switch (index) {
         case 0:
             preview = TabBarDemoScene::create();
@@ -1591,10 +1615,10 @@ std::shared_ptr<uiui::View> makeGalleryPreview(size_t index) {
             preview = makeSegmentedControlDemo();
             break;
         case 2: {
-            preview = std::make_shared<uiui::View>();
+            preview = std::make_shared<morphglass::View>();
             preview->setBackgroundColor({.18, .2, .26, 1});
             for (int i = 0; i < 4; ++i) {
-                auto control = std::make_shared<uiui::Switch>();
+                auto control = std::make_shared<morphglass::Switch>();
                 control->setFrame({90.0 + i * 130, 180, 63, 28});
                 control->setOn(i % 2 != 0);
                 control->setEnabled(i < 2);

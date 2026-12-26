@@ -7,6 +7,6 @@
 #include "Scene/ImageContent.h"
 #include <span>
 
-namespace uiui::detail {
-std::shared_ptr<const ipr::ImageSource> decodeImage(std::span<const uint8_t> data);
+namespace morphglass::detail {
+std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8_t> data);
 }

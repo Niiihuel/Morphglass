@@ -5,20 +5,20 @@
 
 #pragma once
 
-#include "UiUi/Controllers/Transition/TransitionContext.h"
-#include "UiUi/Controllers/Presentation/PresentationController.h"
+#include "Morphglass/Controllers/Transition/TransitionContext.h"
+#include "Morphglass/Controllers/Presentation/PresentationController.h"
 
-namespace uiui {
+namespace morphglass {
 class TransitionView final : public View {
     public:
-    std::function<ipr::Rect(const std::shared_ptr<ViewController> &)> childFrame_;
+    std::function<lightmorph::Rect(const std::shared_ptr<ViewController> &)> childFrame_;
     std::weak_ptr<TransitionContext> context_;
     std::weak_ptr<PresentationController> presentation_;
 
-    std::shared_ptr<View> hitTest(ipr::Point point) override;
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override;
 
     protected:
     bool advanceAnimations(double timestamp) override;
     void layoutSubviews() override;
 };
-} // namespace uiui
+} // namespace morphglass

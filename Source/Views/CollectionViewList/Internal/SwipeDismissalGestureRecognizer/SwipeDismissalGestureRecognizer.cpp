@@ -6,7 +6,7 @@
 #include "Source/Views/CollectionViewList/Internal/SwipeDismissalGestureRecognizer/SwipeDismissalGestureRecognizer.h"
 #include <cmath>
 
-namespace uiui::detail::list {
+namespace morphglass::detail::list {
 SwipeDismissalGestureRecognizer::SwipeDismissalGestureRecognizer(ShouldDismiss shouldDismiss)
     : shouldDismiss_(std::move(shouldDismiss)) {
     setDelaysTouchesBegan(true);
@@ -36,4 +36,4 @@ void SwipeDismissalGestureRecognizer::pointerEvent(const PointerEvent &event) {
             break;
     }
 }
-} // namespace uiui::detail::list
+} // namespace morphglass::detail::list

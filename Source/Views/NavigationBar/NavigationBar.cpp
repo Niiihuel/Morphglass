@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/NavigationBar/NavigationBar.h"
+#include "Morphglass/Views/NavigationBar/NavigationBar.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Controllers/ViewController.h"
 #include "Source/Glass/AppearanceScale.h"
 #include "Source/Glass/GlassContainerResolver.h"
 #include "Source/Glass/ScalePulse.h"
@@ -16,8 +16,8 @@
 #include "Source/Views/NavigationBar/Internal/GlassItemID.h"
 #include "Source/Views/NavigationBar/Internal/ItemButton.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Application/Window.h"
 #include <set>
 #include <algorithm>
 #include <cmath>
@@ -26,7 +26,7 @@
 #include <stdexcept>
 #include <unordered_set>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // The height of the bar's row of items.
 constexpr double rowHeight = 54;
@@ -46,7 +46,7 @@ struct NavigationBar::ButtonAnimation {
     // between frames; its content sits top-leading at the box's origin.
     struct ItemEntry {
         std::array<SpringState, 2> origin;
-        ipr::Size size;
+        lightmorph::Size size;
         // Match appearance progress: 0 shown, 1 hidden. Opacity (1 - amount) and blur (10 * amount)
         // animate together on a single spring.
         SpringState appearance;
@@ -62,7 +62,7 @@ struct NavigationBar::ButtonAnimation {
         std::array<SpringState, 4> frame;
         SpringState opacity;
         detail::glass::ScalePulse pulse;
-        ipr::Point pulseAnchor{0.5, 0.5};
+        lightmorph::Point pulseAnchor{0.5, 0.5};
         detail::navigationBar::TranslationKick kick;
         bool matched = false;
         bool transitioning = false;
@@ -245,7 +245,7 @@ void NavigationBar::endButtonInteraction(bool cancelled) {
 }
 
 namespace {
-ipr::Rect unionRect(const ipr::Rect &a, const ipr::Rect &b) {
+lightmorph::Rect unionRect(const lightmorph::Rect &a, const lightmorph::Rect &b) {
     const double minX = std::min(a.origin.x, b.origin.x);
     const double minY = std::min(a.origin.y, b.origin.y);
     const double maxX = std::max(a.origin.x + a.size.width, b.origin.x + b.size.width);
@@ -258,10 +258,11 @@ int transitionGroupIdentifier(unsigned key) {
 }
 
 // The partner of a platter of one bar among another bar's platters: the platters of the same transition
-// group, and of the same transition identifier, which UiUi's sections do not set; without one, the platter
-// whose centre is horizontally nearest.
-std::optional<unsigned>
-interactivePartner(unsigned key, const ipr::Rect &frame, const std::map<unsigned, ipr::Rect> &candidates) {
+// group, and of the same transition identifier, which Morphglass's sections do not set; without one, the
+// platter whose centre is horizontally nearest.
+std::optional<unsigned> interactivePartner(
+    unsigned key, const lightmorph::Rect &frame, const std::map<unsigned, lightmorph::Rect> &candidates
+) {
     std::optional<unsigned> partner;
     double nearest = std::numeric_limits<double>::infinity();
     const double midX = frame.origin.x + frame.size.width / 2;
@@ -372,7 +373,7 @@ bool NavigationBar::advanceAnimations(double timestamp) {
             platters_.erase(it->first);
             it = state.platters.erase(it);
         } else {
-            const ipr::Size size{
+            const lightmorph::Size size{
                 std::max(0.0, animation.frame[2].value()), std::max(0.0, animation.frame[3].value())
             };
             platter->setBounds({0, 0, size.width, size.height});
@@ -440,7 +441,7 @@ void NavigationBar::layoutSubviews() {
 
     // Items stay in the top row; a large title row below it is laid out by the navigation controller.
     const auto size = bounds().size;
-    const ipr::Rect row{0, 0, size.width, std::min(size.height, rowHeight)};
+    const lightmorph::Rect row{0, 0, size.width, std::min(size.height, rowHeight)};
     for (const auto &content : buttonAnimation_->contents) {
         content->setFrame(row);
         content->setUserInteractionEnabled(content == content_ && !outgoingContent_);
@@ -467,10 +468,10 @@ void NavigationBar::layoutPlatters() {
         content->layoutIfNeeded();
     }
     auto &state = *buttonAnimation_;
-    const std::map<unsigned, ipr::Rect> empty;
+    const std::map<unsigned, lightmorph::Rect> empty;
     const auto &layout = state.selected ? state.selected->platterFrames() : empty;
     // The glass container spans the navigation bar row.
-    const ipr::Size containerSize{bounds().size.width, std::min(bounds().size.height, rowHeight)};
+    const lightmorph::Size containerSize{bounds().size.width, std::min(bounds().size.height, rowHeight)};
     // While a transition is interactive, the bar shows the source's platters, each moved toward the union
     // of the destination platters that partner with it by half the transition's progress. The platter's
     // items follow its centre.
@@ -481,7 +482,7 @@ void NavigationBar::layoutPlatters() {
         const auto &destination = content_->platterFrames();
         const double fraction = std::clamp(transitionProgress_, 0.0, 1.0) * 0.5;
         for (auto &[key, frame] : current) {
-            std::optional<ipr::Rect> target;
+            std::optional<lightmorph::Rect> target;
             for (const auto &[otherKey, otherFrame] : destination) {
                 if (interactivePartner(otherKey, otherFrame, layout) == key) {
                     target = target ? unionRect(*target, otherFrame) : otherFrame;
@@ -500,7 +501,7 @@ void NavigationBar::layoutPlatters() {
     // Resolve transitions between old and new platters: a removed platter merges into its nearest remaining
     // neighbor, an inserted one grows out of its nearest old neighbor, and matched entries configure scale
     // pulses, kicks, and delays. Platters keep identity by position and items by element ID.
-    std::map<unsigned, ipr::Rect> previous;
+    std::map<unsigned, lightmorph::Rect> previous;
     for (const auto &[key, animation] : state.platters) {
         if (animation.opacity.target() == 1) {
             previous[key] = {
@@ -518,7 +519,7 @@ void NavigationBar::layoutPlatters() {
     // The matched source pulses about its transition anchor.
     // One pulse per platter and update: the first request wins.
     std::set<unsigned> pulsed;
-    const auto startPulse = [&](unsigned key, ipr::Point anchor, bool blur) {
+    const auto startPulse = [&](unsigned key, lightmorph::Point anchor, bool blur) {
         if (!pulsed.insert(key).second) {
             return;
         }
@@ -536,8 +537,8 @@ void NavigationBar::layoutPlatters() {
             }
         }
     }
-    std::map<GlassItemID, ipr::Rect> previousItems;
-    std::map<GlassItemID, ipr::Rect> currentItems;
+    std::map<GlassItemID, lightmorph::Rect> previousItems;
+    std::map<GlassItemID, lightmorph::Rect> currentItems;
     for (const auto &[id, entry] : state.items) {
         if (!entry.removed) {
             previousItems[id] = {
@@ -548,7 +549,9 @@ void NavigationBar::layoutPlatters() {
     for (const auto &[id, item] : layoutItems) {
         currentItems[id] = item->box;
     }
-    const auto rectOrigin = [](const ipr::Rect &rect) { return ipr::Point{rect.origin.x, rect.origin.y}; };
+    const auto rectOrigin = [](const lightmorph::Rect &rect) {
+        return lightmorph::Point{rect.origin.x, rect.origin.y};
+    };
     // Removed items. Inside a platter that stays, the item alone disappears into its source (the nearest
     // new element): its box springs to the source's origin and its appearance to amount 1. A platter that
     // leaves takes its items with it.
@@ -567,7 +570,7 @@ void NavigationBar::layoutPlatters() {
         if (!entry.itemLevel) {
             continue;
         }
-        const ipr::Rect frame = previousItems.at(id);
+        const lightmorph::Rect frame = previousItems.at(id);
         entry.appearance.setTarget(1);
         const auto source =
             sourceElement(id, frame, currentItems, previousItems, maxMatchDistance, pixelScale);
@@ -593,7 +596,7 @@ void NavigationBar::layoutPlatters() {
     }
     // Inserted and kept items. An item inserted into a platter that stays grows out of its source (the
     // nearest old element), from amount 1.
-    std::map<unsigned, ipr::Point> kicks;
+    std::map<unsigned, lightmorph::Point> kicks;
     for (const auto &[id, item] : layoutItems) {
         auto found = state.items.find(id);
         const bool inserted = found == state.items.end() || found->second.removed;
@@ -822,7 +825,7 @@ void NavigationBar::layoutPlatters() {
         if (created) {
             animation.opacity.setValue(state.animated ? 0 : 1);
         }
-        const ipr::Size size{
+        const lightmorph::Size size{
             std::max(0.0, animation.frame[2].value()), std::max(0.0, animation.frame[3].value())
         };
         platter->setBounds({0, 0, size.width, size.height});
@@ -1003,7 +1006,7 @@ void NavigationBar::updatePlatterGlass() {
         if (!origin || !corner) {
             continue;
         }
-        const ipr::Rect rect{
+        const lightmorph::Rect rect{
             std::min(origin->x, corner->x),
             std::min(origin->y, corner->y),
             std::abs(corner->x - origin->x),
@@ -1026,9 +1029,9 @@ void NavigationBar::updatePlatterGlass() {
         shapes.push_back(shape);
     }
     // The glass resolves for the platters' laid-out size (every platter is one bar row high).
-    ipr::Size materialSize;
+    lightmorph::Size materialSize;
     if (const auto &selected = buttonAnimation_->selected) {
-        std::optional<ipr::Rect> resting;
+        std::optional<lightmorph::Rect> resting;
         for (const auto &[key, frame] : selected->platterFrames()) {
             resting = resting ? unionRect(*resting, frame) : frame;
         }
@@ -1080,7 +1083,7 @@ detail::contextMenu::ContextMenuSource
 NavigationBar::sourceOfView(const std::shared_ptr<View> &view, bool backButton) {
     const auto window = this->window();
     const auto self = std::static_pointer_cast<NavigationBar>(shared_from_this());
-    const auto toWindow = [&](const std::shared_ptr<View> &from, ipr::Rect rect) {
+    const auto toWindow = [&](const std::shared_ptr<View> &from, lightmorph::Rect rect) {
         const auto origin = from->convertPointToView(rect.origin, window);
         const auto corner = from->convertPointToView(
             {rect.origin.x + rect.size.width, rect.origin.y + rect.size.height}, window
@@ -1088,7 +1091,7 @@ NavigationBar::sourceOfView(const std::shared_ptr<View> &view, bool backButton) 
         if (!origin || !corner) {
             return rect;
         }
-        return ipr::Rect{origin->x, origin->y, corner->x - origin->x, corner->y - origin->y};
+        return lightmorph::Rect{origin->x, origin->y, corner->x - origin->x, corner->y - origin->y};
     };
     detail::contextMenu::ContextMenuSource source;
     // The pivot is the bar button's bounds (for a back button, its whole platter).
@@ -1142,7 +1145,7 @@ NavigationBar::sourceOfView(const std::shared_ptr<View> &view, bool backButton) 
             }
             bar->layoutIfNeeded();
             const auto rectInWindow = [&](const std::shared_ptr<View> &from,
-                                          ipr::Rect rect) -> std::optional<ipr::Rect> {
+                                          lightmorph::Rect rect) -> std::optional<lightmorph::Rect> {
                 const auto origin = from->convertPointToView(rect.origin, window);
                 const auto corner = from->convertPointToView(
                     {rect.origin.x + rect.size.width, rect.origin.y + rect.size.height}, window
@@ -1150,7 +1153,7 @@ NavigationBar::sourceOfView(const std::shared_ptr<View> &view, bool backButton) 
                 if (!origin || !corner) {
                     return std::nullopt;
                 }
-                return ipr::Rect{origin->x, origin->y, corner->x - origin->x, corner->y - origin->y};
+                return lightmorph::Rect{origin->x, origin->y, corner->x - origin->x, corner->y - origin->y};
             };
             const auto itemRect = rectInWindow(item, item->bounds());
             if (!itemRect) {
@@ -1308,7 +1311,7 @@ void NavigationBar::setCompact(bool compact) {
     setNeedsLayout();
 }
 
-ipr::Size NavigationBar::sizeThatFits(ipr::Size availableSize) const {
+lightmorph::Size NavigationBar::sizeThatFits(lightmorph::Size availableSize) const {
     return {availableSize.width, rowHeight + largeTitleHeight_};
 }
 
@@ -1350,4 +1353,4 @@ void NavigationBar::activateBackButton() {
         popNavigationItem();
     }
 }
-} // namespace uiui
+} // namespace morphglass

@@ -3,19 +3,19 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Application/Application.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Views/Control/Control.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
+#include "Morphglass/Application/Application.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Views/Control/Control.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
 #include <iostream>
 #include <stdexcept>
 #include "Tests/Support/TouchInput.h"
 #include "Tests/Support/GestureActions.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 void require(bool value, const char *message) {
@@ -27,7 +27,7 @@ void require(bool value, const char *message) {
 struct Recorder : View {
     std::vector<TouchPhase> phases_;
     std::shared_ptr<Touch> touch_;
-    ipr::Point previous_;
+    lightmorph::Point previous_;
     size_t allCount_ = 0;
     int keys_ = 0;
     int actions_ = 0;
@@ -63,7 +63,7 @@ struct Recorder : View {
         }
         touch_ = touches.front();
         phases_.push_back(touch_->phase());
-        previous_ = touch_->previousLocationInView(shared_from_this()).value_or(ipr::Point{-1, -1});
+        previous_ = touch_->previousLocationInView(shared_from_this()).value_or(lightmorph::Point{-1, -1});
         allCount_ = event.allTouches().size();
     }
 
@@ -119,8 +119,8 @@ struct Fixture {
         app->addScene(scene);
     }
 
-    void send(uint64_t id, PointerPhase phase, ipr::Point point = {40, 50}, double time = 1) {
-        uiui::testing::sendTouch(app, {id, phase, point, time}, scene);
+    void send(uint64_t id, PointerPhase phase, lightmorph::Point point = {40, 50}, double time = 1) {
+        morphglass::testing::sendTouch(app, {id, phase, point, time}, scene);
     }
 };
 
@@ -136,7 +136,8 @@ void responderAndTouch() {
         f.view->touch_->view() == f.view && f.view->touch_->window() == f.window, "Touch ownership incorrect"
     );
     require(
-        f.view->touch_->locationInView(f.view) == ipr::Point{20, 20}, "Touch coordinate conversion incorrect"
+        f.view->touch_->locationInView(f.view) == lightmorph::Point{20, 20},
+        "Touch coordinate conversion incorrect"
     );
     require(controller->began_ == 0, "Touch callback was broadcast automatically");
     require(
@@ -150,7 +151,7 @@ void responderAndTouch() {
     auto touch = f.view->touch_;
     f.send(1, PointerPhase::Moved, {300, 300}, 1.1);
     require(
-        f.view->touch_ == touch && f.view->previous_ == ipr::Point{20, 20},
+        f.view->touch_ == touch && f.view->previous_ == lightmorph::Point{20, 20},
         "Capture or previous location lost"
     );
     f.send(1, PointerPhase::Ended, {300, 300}, 1.2);
@@ -225,7 +226,7 @@ void capturedForwardingAndCustomGesture() {
     auto gesture = std::make_shared<CustomGesture>();
     child->addGestureRecognizer(gesture);
     int actions = 0;
-    const auto gestureTarget = uiui::testing::addAction(gesture, [&](auto) { ++actions; });
+    const auto gestureTarget = morphglass::testing::addAction(gesture, [&](auto) { ++actions; });
     f.send(2, PointerPhase::Began, {40, 50}, 2);
     f.send(2, PointerPhase::Ended, {40, 50}, 2.1);
     require(
@@ -282,7 +283,9 @@ void windowsAndLifetime() {
     require(f.scene->keyWindow() == f.window, "Showing overlay stole key window");
     f.send(1, PointerPhase::Began);
     require(content->phases_.size() == 1 && f.view->phases_.empty(), "Overlay did not isolate hit testing");
-    require(content->touch_->locationInView(content) == ipr::Point{10, 10}, "Window coordinates incorrect");
+    require(
+        content->touch_->locationInView(content) == lightmorph::Point{10, 10}, "Window coordinates incorrect"
+    );
     overlay->setWindowLevel(-1);
     f.send(1, PointerPhase::Moved, {390, 390}, 1.1);
     require(content->phases_.back() == TouchPhase::Moved, "Window capture changed after ordering");
@@ -310,7 +313,7 @@ void windowsAndLifetime() {
     f.scene->removeWindow(overlay);
     overlay.reset();
     require(weakWindow.expired() && !retainedLayer->superlayer(), "Window or dispatcher ownership cycle");
-    uiui::testing::sendTouch(retainedDispatcher, {99, PointerPhase::Began, {0, 0}});
+    morphglass::testing::sendTouch(retainedDispatcher, {99, PointerPhase::Began, {0, 0}});
     require(retainedDispatcher->activePointerCount() == 0, "Expired window accepted input");
 }
 
@@ -531,7 +534,7 @@ void controlTouchDownRepeat() {
     control->addAction(
         [&](auto) { repeats.push_back(static_cast<unsigned>(downs)); }, ControlEvent::TouchDownRepeat
     );
-    const auto tap = [&](uint64_t id, ipr::Point point, double time) {
+    const auto tap = [&](uint64_t id, lightmorph::Point point, double time) {
         f.send(id, PointerPhase::Began, point, time);
         f.send(id, PointerPhase::Ended, point, time + 0.05);
     };
@@ -589,7 +592,7 @@ void disabledControlIsNotHit() {
     child->addGestureRecognizer(onChild);
     auto tap = std::make_shared<TapGestureRecognizer>();
     int taps = 0;
-    const auto tapTarget = uiui::testing::addAction(tap, [&](auto) { ++taps; });
+    const auto tapTarget = morphglass::testing::addAction(tap, [&](auto) { ++taps; });
     f.window->addGestureRecognizer(tap);
     int downs = 0;
     control->addAction([&](auto) { ++downs; }, ControlEvent::TouchDown);
@@ -626,9 +629,9 @@ void controlUnhighlightOutlivesDispatcher() {
     control->setFrame({0, 0, 100, 100});
     root->addSubview(control);
     auto dispatcher = EventDispatcher::create(root);
-    uiui::testing::sendTouch(dispatcher, {1, PointerPhase::Began, {40, 50}, 1});
-    uiui::testing::sendTouch(dispatcher, {1, PointerPhase::Moved, {300, 300}, 1.05});
-    uiui::testing::sendTouch(dispatcher, {1, PointerPhase::Ended, {40, 50}, 1.1});
+    morphglass::testing::sendTouch(dispatcher, {1, PointerPhase::Began, {40, 50}, 1});
+    morphglass::testing::sendTouch(dispatcher, {1, PointerPhase::Moved, {300, 300}, 1.05});
+    morphglass::testing::sendTouch(dispatcher, {1, PointerPhase::Ended, {40, 50}, 1.1});
     require(control->isHighlighted() && dispatcher->hasPendingTimers(), "No delayed unhighlight was pending");
     root.reset();
     dispatcher.reset();
@@ -717,8 +720,8 @@ void dynamicDependencies() {
         a->setDelegate(delegate);
         b->setDelegate(delegate);
         int first = 0, second = 0;
-        const auto aTarget = uiui::testing::addAction(a, [&](auto) { ++first; });
-        const auto bTarget = uiui::testing::addAction(b, [&](auto) { ++second; });
+        const auto aTarget = morphglass::testing::addAction(a, [&](auto) { ++first; });
+        const auto bTarget = morphglass::testing::addAction(b, [&](auto) { ++second; });
         f.view->addGestureRecognizer(a);
         f.view->addGestureRecognizer(b);
         f.send(1, PointerPhase::Began);

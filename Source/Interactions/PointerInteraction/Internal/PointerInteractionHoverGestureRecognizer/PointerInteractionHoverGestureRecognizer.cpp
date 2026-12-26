@@ -4,11 +4,11 @@
 //
 
 #include "Source/Interactions/PointerInteraction/Internal/PointerInteractionHoverGestureRecognizer/PointerInteractionHoverGestureRecognizer.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Views/View/View.h"
 
-namespace uiui::detail::pointerInteraction {
+namespace morphglass::detail::pointerInteraction {
 
 bool PointerInteractionHoverGestureRecognizer::shouldReceiveTouch(
     const Touch &touch, const Event &event
@@ -34,7 +34,7 @@ bool PointerInteractionHoverGestureRecognizer::canBePreventedBy(
     return std::dynamic_pointer_cast<PointerInteractionHoverGestureRecognizer>(other) != nullptr;
 }
 
-std::optional<ipr::Point>
+std::optional<lightmorph::Point>
 PointerInteractionHoverGestureRecognizer::locationInView(const std::shared_ptr<View> &view) const {
     const auto current = state();
     if (!view || (current != GestureState::Began && current != GestureState::Changed)) {
@@ -43,4 +43,4 @@ PointerInteractionHoverGestureRecognizer::locationInView(const std::shared_ptr<V
     return HoverGestureRecognizer::locationInView(view);
 }
 
-} // namespace uiui::detail::pointerInteraction
+} // namespace morphglass::detail::pointerInteraction

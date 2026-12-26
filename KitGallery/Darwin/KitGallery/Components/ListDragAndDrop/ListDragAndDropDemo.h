@@ -7,8 +7,8 @@
 
 #include <memory>
 
-namespace uiui {
+namespace morphglass {
 class ViewController;
 }
 
-std::shared_ptr<uiui::ViewController> makeListDragAndDropDemo();
+std::shared_ptr<morphglass::ViewController> makeListDragAndDropDemo();

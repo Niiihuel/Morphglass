@@ -9,26 +9,26 @@
 #include "Source/Colors/Internal/GradientDrawing.h"
 #include "Source/Views/ShapeView/PathMeasure.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/GradientView/GradientView.h"
-#include "UiUi/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Views/GradientView/GradientView.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 #include <cmath>
 #include <iostream>
 #include <numbers>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 const Color red(1, 0, 0);
 const Color blue(0, 0, 1);
 
-double width(const ipr::Path &path) {
+double width(const lightmorph::Path &path) {
     const auto box = path.boundingBox();
     return box ? box->size.width : 0;
 }
 
 void measuring() {
-    ipr::Path path;
+    lightmorph::Path path;
     path.moveToPoint({0, 0});
     path.addLineToPoint({30, 0});
     path.addLineToPoint({30, 40});
@@ -36,20 +36,20 @@ void measuring() {
     path.addLineToPoint({130, 0});
     const detail::PathMeasure measure(path);
     require(near(measure.length(), 100), "The length is not that of its lines");
-    ipr::Path part;
+    lightmorph::Path part;
     measure.append(10, 50, part);
     const auto box = part.boundingBox();
     require(
         box && near(box->origin.x, 10) && near(box->size.width, 20) && near(box->size.height, 20),
         "A part does not begin and end at its distances"
     );
-    const detail::PathMeasure circle(ipr::Path::ellipse({0, 0, 20, 20}));
+    const detail::PathMeasure circle(lightmorph::Path::ellipse({0, 0, 20, 20}));
     require(
         near(circle.length(), 20 * std::numbers::pi, 0.1), "A circle is not as long as its circumference"
     );
 
     // Dashes of 10 with gaps of 10: two in the first 40, moved by the phase.
-    ipr::Path line;
+    lightmorph::Path line;
     line.moveToPoint({0, 0});
     line.addLineToPoint({40, 0});
     const auto dashed = detail::PathMeasure(line).dashed({10}, 0);
@@ -97,18 +97,18 @@ void strokingAWave() {
     };
 
     for (const Frame frame : {Frame{567, 1}, Frame{887, 1}, Frame{694, 2}}) {
-        ipr::Path path;
+        lightmorph::Path path;
         for (int index = 0; index <= 160; ++index) {
             const double x = 300.0 * index / 160;
             const double y = 80 + std::sin(x / 300 * 6.283 + frame.index / 120.0 * 1.2) *
                                       std::sin(x / 300 * 3.1416) * 57.6;
             index == 0 ? path.moveToPoint({x, y}) : path.addLineToPoint({x, y});
         }
-        ipr::path::TopologyRequest request;
+        lightmorph::path::TopologyRequest request;
         request.fill = false;
         request.stroke = true;
-        request.strokeStyle = {.width = 3, .cap = ipr::path::LineCap::Round};
-        const auto stroke = ipr::path::prepareTopology(path.data(), frame.scale, request, {});
+        request.strokeStyle = {.width = 3, .cap = lightmorph::path::LineCap::Round};
+        const auto stroke = lightmorph::path::prepareTopology(path.data(), frame.scale, request, {});
         require(stroke->ok && !stroke->unionSet.empty(), "A line disappears in one frame of its movement");
     }
 }
@@ -119,8 +119,10 @@ void drawing() {
     view->setFrame({0, 0, 100, 50});
     scene.root->view()->addSubview(view);
     scene.advance();
-    const auto fill = std::dynamic_pointer_cast<ipr::ShapeLayer>(view->layer()->sublayers()[0]);
-    require(fill && fill->fills() && fill->fillColor() == ipr::Color(1, 0, 0, 1), "The fill has no color");
+    const auto fill = std::dynamic_pointer_cast<lightmorph::ShapeLayer>(view->layer()->sublayers()[0]);
+    require(
+        fill && fill->fills() && fill->fillColor() == lightmorph::Color(1, 0, 0, 1), "The fill has no color"
+    );
 
     // The line goes over the fill, and may stay inside.
     StrokeStyle style;
@@ -129,9 +131,11 @@ void drawing() {
     view->setStrokeStyle(style);
     view->setStroke(ShapeView::Paint(blue));
     require(view->layer()->sublayers().size() == 2, "There is no line");
-    const auto line = std::dynamic_pointer_cast<ipr::ShapeLayer>(view->layer()->sublayers()[1]);
+    const auto line = std::dynamic_pointer_cast<lightmorph::ShapeLayer>(view->layer()->sublayers()[1]);
     require(line && line->stroke() && line->stroke()->width == 6, "The line has another width");
-    require(near(ipr::Path(*line->pathData()).boundingBox()->origin.x, 3), "The line leaves the outline");
+    require(
+        near(lightmorph::Path(*line->pathData()).boundingBox()->origin.x, 3), "The line leaves the outline"
+    );
 
     // A gradient is drawn through the outline.
     view->setFill(ShapeView::Paint(Gradient::linear(Gradient::evenly({red, blue}))));
@@ -180,7 +184,7 @@ void animating() {
         {}
     );
     scene.advance(0.5);
-    const auto fill = std::dynamic_pointer_cast<ipr::ShapeLayer>(view->layer()->sublayers()[0]);
+    const auto fill = std::dynamic_pointer_cast<lightmorph::ShapeLayer>(view->layer()->sublayers()[0]);
     require(
         near(fill->fillColor().red, 0.5, 0.05) && near(fill->fillColor().blue, 0.5, 0.05), "The color jumps"
     );
@@ -195,8 +199,8 @@ void animating() {
 
 void gradients() {
     const auto traits = TraitCollection();
-    ipr::GradientLayer layer;
-    const auto draw = [&](const Gradient &gradient, ipr::Rect rect) {
+    lightmorph::GradientLayer layer;
+    const auto draw = [&](const Gradient &gradient, lightmorph::Rect rect) {
         std::vector<double> data;
         detail::appendGradientData(data, gradient, traits);
         require(
@@ -209,7 +213,7 @@ void gradients() {
     require(near(layer.startPoint().y, 0) && near(layer.endPoint().y, 1), "A line down does not go down");
     // Its bands are at a right angle to the diagonal of a wide rectangle.
     draw(Gradient::linear(stops, {0, 0}, {1, 1}), {0, 0, 200, 100});
-    const auto slope = ipr::Point{
+    const auto slope = lightmorph::Point{
         (layer.endPoint().x - layer.startPoint().x) / 200, (layer.endPoint().y - layer.startPoint().y) / 100
     };
     require(near(slope.x / slope.y, 2), "The bands are not at a right angle to the line");
@@ -239,7 +243,7 @@ void gradients() {
     view->setFrame({0, 0, 100, 100});
     scene.root->view()->addSubview(view);
     scene.advance();
-    const auto drawn = std::dynamic_pointer_cast<ipr::GradientLayer>(view->layer()->sublayers()[0]);
+    const auto drawn = std::dynamic_pointer_cast<lightmorph::GradientLayer>(view->layer()->sublayers()[0]);
     View::animate(
         1,
         0,

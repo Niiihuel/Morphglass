@@ -1,22 +1,22 @@
 # Roadmap
 
-UIKit is a cross-platform interface kit built on [UiUi](https://github.com/ktiays/UiUi). It keeps UiUi's Apple-faithful look and behavior, and adds native Linux and Windows hosts, text input, accessibility and the components UiUi does not have yet.
+UIKit is a cross-platform interface kit built on [Morphglass](https://github.com/ktiays/UiUi). It keeps Morphglass's Apple-faithful look and behavior, and adds native Linux and Windows hosts, text input, accessibility and the components Morphglass does not have yet.
 
 This document records what was decided, why, and what is done. Update it in the commit that changes any of it.
 
 ## Rules
 
 - **One gallery everywhere.** KitGallery is the demo and the test bed on every platform. A new component gets one page, laid out like the existing ones: `listPage` sections, `GalleryRow` samples, and a hero card where it helps. It never gets a design of its own.
-- **Names.** The product is UIKit. The `uiui` namespace, `include/UiUi` and the CMake targets keep their names: `UIKit` would clash with Apple's framework on iOS, and a rename would make every exchange with UiUi a conflict.
-- **Branches.** `main` follows UiUi. `airplay` holds only what can be proposed to UiUi (the route picker and general fixes) and never mentions this product. `uikit` is this product and merges `airplay`.
-- **Licenses.** UiUi's MIT license and copyright notices stay. Anything added goes in `THIRD_PARTY_NOTICES.md`.
+- **Names.** The product is UIKit. The `morphglass` namespace, `include/Morphglass` and the CMake targets keep their names: `UIKit` would clash with Apple's framework on iOS, and a rename would make every exchange with Morphglass a conflict.
+- **Branches.** `main` follows Morphglass. `airplay` holds only what can be proposed to Morphglass (the route picker and general fixes) and never mentions this product. `uikit` is this product and merges `airplay`.
+- **Licenses.** Morphglass's MIT license and copyright notices stay. Anything added goes in `THIRD_PARTY_NOTICES.md`.
 - **Say what was tested.** Per platform: not tried, compiled, or run. macOS and iOS need a Mac and are never assumed to work from Linux.
 
 ## Decisions
 
 ### One SDL3 host for Linux and Windows
 
-Apple platforms, Android and the web keep UiUi's own hosts. Linux and Windows share one host over SDL 3.4 (zlib license), in `Platform/SDL`.
+Apple platforms, Android and the web keep Morphglass's own hosts. Linux and Windows share one host over SDL 3.4 (zlib license), in `Platform/SDL`.
 
 SDL covers what a host needs and would otherwise be written twice: Wayland, X11 and Win32 windows, Vulkan surfaces, pointer, touch and pen input, high density displays, clipboard, cursors and input methods. Facts from its documentation that shape the host:
 
@@ -24,7 +24,7 @@ SDL covers what a host needs and would otherwise be written twice: Wayland, X11 
 | --- | --- | --- |
 | Scale | On Wayland and macOS the window's size is in points and its pixel density is 2 on a 2x display. On Windows and X11 the size is already in pixels, the density is 1 and the display scale is 2 | Uses `SDL_GetWindowSizeInPixels` for the swapchain and `SDL_GetWindowDisplayScale` for points, and converts every event's position with both |
 | Resizing | On Windows the event loop blocks while the window is dragged or resized | Draws from an event watch on `SDL_EVENT_WINDOW_EXPOSED`, which SDL sends on the main thread |
-| Vulkan | Gives the instance extensions; the surface must be destroyed before the window | Passes the extensions to IPR's device and hands it the surface |
+| Vulkan | Gives the instance extensions; the surface must be destroyed before the window | Passes the extensions to Lightmorph's device and hands it the surface |
 | Pointers | Reports every movement of the mouse, up to thousands a second | Keeps each pointer's last one until the next display update or the next event of another kind |
 | Input methods | Reports the composition and candidates; the hint that says who draws them must be set before `SDL_Init` | Draws the composition in the text field and leaves the candidates to the system |
 | Decorations | GNOME needs libdecor for the title bar | Documents it as a runtime dependency |
@@ -61,9 +61,9 @@ The web build already decodes with `stb_image`; Linux uses the same code, with t
 
 SDL exposes no accessibility tree. AccessKit's C library has a UI Automation adapter for Windows and an AT-SPI adapter for Linux, and its SDL example uses SDL3. Two constraints for our side: on Linux it calls the handlers **from another thread**, and on Windows its adapter must exist **before the window is first shown**, so windows are created hidden. Apple, Android and the web have native trees and need their own bridge from the same view properties.
 
-### Changes to IPR
+### Changes to Lightmorph
 
-IPR, the rendering engine, is a separate repository that the build fetches. Its Vulkan backend only accepted Android windows. Our changes live as patches in `Patches/IPR`, applied by `script/fetch_ipr.py` on top of a pinned commit, until there is a fork or they are accepted upstream.
+Lightmorph, the rendering engine, is a separate repository that the build fetches. Its Vulkan backend only accepted Android windows. Our changes live as patches in `Patches/Lightmorph`, applied by `script/fetch_lightmorph.py` on top of a pinned commit, until there is a fork or they are accepted upstream.
 
 ## Stages
 
@@ -72,7 +72,7 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | # | Stage | Done when | State |
 | --- | --- | --- | --- |
 | 0 | Route picker, product name, web gallery | The picker's page follows the gallery's design | Done |
-| 1 | Linux window: SDL3 host, IPR's Vulkan on Linux, pointer, touch, wheel and keys | A scene of controls draws and responds under a Wayland compositor with Vulkan validation clean | Done |
+| 1 | Linux window: SDL3 host, Lightmorph's Vulkan on Linux, pointer, touch, wheel and keys | A scene of controls draws and responds under a Wayland compositor with Vulkan validation clean | Done |
 | 2 | Linux text, images, paths and resources | The whole gallery runs on Linux and the two tests that fail there for lack of text and resources pass | Done |
 | 3 | Windows: the same host, DirectWrite, Direct2D and WIC | The gallery compiles in CI and runs on a Windows machine | Pending |
 | 4 | Text input: `TextField`, clipboard, input methods, focus | Typing, selecting, copying and composing work on Linux and the web, then on Windows, Android and Apple | Done on Linux and the web, tried in Android's emulator; what is left is below |
@@ -101,7 +101,7 @@ Left to do:
 
 ### Text editing and controls (stages 5 and 7)
 
-`TextView` shares `TextEditor`, text selection, clipboard commands and the secondary-click menu with `TextField`. Its plain text uses a single Typeset layout for drawing through IPR, hit testing, line movement and visible selection bands. `SearchBar` combines the field with a cancel button and optional scope control.
+`TextView` shares `TextEditor`, text selection, clipboard commands and the secondary-click menu with `TextField`. Its plain text uses a single Typeset layout for drawing through Lightmorph, hit testing, line movement and visible selection bands. `SearchBar` combines the field with a cancel button and optional scope control.
 
 `StackView` uses fitting sizes and five distributions. It responds to changes to arranged views and their visibility. `Toolbar` observes bar items and uses the existing glass effect and menu presentation. `TabBarController` keeps its children alive and forwards appearance to the selected one. Its row is as wide as the bar and the search button together, the accessory included, and grows for the search field. `TabBar` now supports badges and title-only items. Buttons support both primary and secondary menus and automatic selection.
 
@@ -167,12 +167,12 @@ Known limits: `SearchController` is not placed in a toolbar and its bar does not
 
 ### Performance (stage 8)
 
-IPR takes about 3 µs of CPU per layer in every frame it draws, whether the layer changes or not. `UIUI_FRAME_LOG=<file>` makes the SDL host write what each frame costs. In this order:
+Lightmorph takes about 3 µs of CPU per layer in every frame it draws, whether the layer changes or not. `MORPHGLASS_FRAME_LOG=<file>` makes the SDL host write what each frame costs. In this order:
 
-1. Done: the Vulkan backend keeps its frame and draws only what changed (`Patches/IPR/0006`). While a switch turns that is 16 % of the pixels, and the GPU takes 0.23 ms instead of 0.30. `IPR_FULL_REDRAW=1` draws everything, to compare.
+1. Done: the Vulkan backend keeps its frame and draws only what changed (`Patches/Lightmorph/0006`). While a switch turns that is 16 % of the pixels, and the GPU takes 0.23 ms instead of 0.30. `LIGHTMORPH_FULL_REDRAW=1` draws everything, to compare.
 2. Done: an animation finds the property of a view with an index and not by looking through all of them. A frame of 800 views that animate takes 0.65 ms instead of 23.6, and one of 50, 0.04 instead of 0.12.
 3. Done: a switch or a slider at rest is 13 layers and not 21. Its lens has no content to bend, so the stages that bend it wait outside the tree like the other stages of a lifted lens.
-4. Done: the first launch. Most of it was compiling 118 pipelines one after the other. They compile on several threads (`Patches/IPR/0008`), and the SDL host keeps them in `~/.cache/uiui` for every application of the kit (`0009`), as NVIDIA's driver keeps them for each application apart. Seconds from the launch to the first frame, in a Release build:
+4. Done: the first launch. Most of it was compiling 118 pipelines one after the other. They compile on several threads (`Patches/Lightmorph/0008`), and the SDL host keeps them in `~/.cache/morphglass` for every application of the kit (`0009`), as NVIDIA's driver keeps them for each application apart. Seconds from the launch to the first frame, in a Release build:
 
    | | NVIDIA RTX 5060 | AMD integrated |
    | --- | --- | --- |
@@ -184,11 +184,11 @@ IPR takes about 3 µs of CPU per layer in every frame it draws, whether the laye
 5. Timers. While only a timer is due, such as a blinking caret's, the SDL host sleeps until it fires (`WindowScene::pendingTimerDate`), which took the gallery from 4 % of a core to under 2 %. The other hosts still update every frame.
 6. High refresh rates. Dragging a segmented control in a window of 2560x1600 pixels on a 120 Hz output, a Release build draws 118 frames per second with an NVIDIA RTX 5060 and 81 with the AMD integrated GPU of the same machine, which is not enough for 120. A Debug build draws 92 and 80, and a display that waits for its refresh shows a late frame at half the rate: judge motion only in Release.
 7. While a view animates, its `bounds` and `center` are the ones being drawn and the engine lays it out again in every frame. Views that lay out their subviews by them would move them twice, so they ask `detail::ViewAnimationState` where the animation ends. Laying out once, at the start, would save the work and that trap.
-8. A stroke costs a boolean union on the CPU in every frame its path changes: 1.4 ms for a line of 160 segments, which was 2.0, and no frame loses its line now, as up to 3 of every 2000 did (`Patches/IPR/0011`). Drawing the pieces of a line with coverage, as fills of one color need no union, would save most of what is left.
+8. A stroke costs a boolean union on the CPU in every frame its path changes: 1.4 ms for a line of 160 segments, which was 2.0, and no frame loses its line now, as up to 3 of every 2000 did (`Patches/Lightmorph/0011`). Drawing the pieces of a line with coverage, as fills of one color need no union, would save most of what is left.
 
-9. Done: an image is in memory once and not twice (`Patches/IPR/0007`), and a view that changes its size keeps its image on the GPU instead of uploading it in every frame. The gallery at rest holds 24 MB of its own instead of 34 on an AMD GPU; NVIDIA's driver adds 53. Decoded pixels stay in memory while an image is shown, next to the GPU's: dropping them would mean decoding again whenever a page comes back.
+9. Done: an image is in memory once and not twice (`Patches/Lightmorph/0007`), and a view that changes its size keeps its image on the GPU instead of uploading it in every frame. The gallery at rest holds 24 MB of its own instead of 34 on an AMD GPU; NVIDIA's driver adds 53. Decoded pixels stay in memory while an image is shown, next to the GPU's: dropping them would mean decoding again whenever a page comes back.
 
-10. Done: what the last animation needed goes back to the system when nothing has moved for 2 seconds (`Patches/IPR/0010`, only in the SDL host). Opening a menu took the gallery from 29 to 77 MB of an NVIDIA GPU for as long as nothing changed; now 45 stay.
+10. Done: what the last animation needed goes back to the system when nothing has moved for 2 seconds (`Patches/Lightmorph/0010`, only in the SDL host). Opening a menu took the gallery from 29 to 77 MB of an NVIDIA GPU for as long as nothing changed; now 45 stay.
 
 11. Done: a list solves again only the rows whose height changed, and the others move. A row that comes in used to solve them all. Instructions of the CPU per frame of a table of 10,000 rows that scrolls 20 points a frame, without drawing it:
 
@@ -204,7 +204,7 @@ IPR takes about 3 µs of CPU per layer in every frame it draws, whether the laye
 
 14. Done: `script/build_release.sh` builds the gallery with link-time optimization and a profile of its use. A frame of a list takes 62 us instead of 70, and the program 18.3 MB instead of 20.8.
 
-15. Done: the SDL host hands the scene a pointer's last place once per display update, or before any other event, as UIKit does. Each report of a mouse lays the scene out, and a gaming mouse sends 1,000 a second. Asking for layout, an animation's next step or a timer no longer redraws the whole view either (`Layer::requestUpdate`, `Patches/IPR/0051`), and a lens at rest, a line of text whose place gets wider and the masks of a scroll view's edges are not made again. Dragging the edge of a column of a split view, for each frame at 60 Hz, in a Release build:
+15. Done: the SDL host hands the scene a pointer's last place once per display update, or before any other event, as UIKit does. Each report of a mouse lays the scene out, and a gaming mouse sends 1,000 a second. Asking for layout, an animation's next step or a timer no longer redraws the whole view either (`Layer::requestUpdate`, `Patches/Lightmorph/0051`), and a lens at rest, a line of text whose place gets wider and the masks of a scroll view's edges are not made again. Dragging the edge of a column of a split view, for each frame at 60 Hz, in a Release build:
 
    | | Before | Now |
    | --- | --- | --- |
@@ -214,17 +214,17 @@ IPR takes about 3 µs of CPU per layer in every frame it draws, whether the laye
 
 At rest nothing runs: the gallery takes 0 % of a core and its threads wake up once in 4 seconds (NVIDIA's driver wakes one of its own 4 times per second).
 
-Memory: every test and every page of the gallery run without leaks, memory errors or undefined behavior under Clang's sanitizers (`-fsanitize=address,undefined`); what is left is D-Bus's and the graphics driver's. `UiUiGalleryTests <first page> <end> [seed]` opens each page, uses it at random and closes it while it moves, and fails if anything throws or stays in memory. It found that views out of their window kept their animations, and what those retained, for good, and that a second request during a transition ended the application. The tests also pass under ThreadSanitizer.
+Memory: every test and every page of the gallery run without leaks, memory errors or undefined behavior under Clang's sanitizers (`-fsanitize=address,undefined`); what is left is D-Bus's and the graphics driver's. `MorphglassGalleryTests <first page> <end> [seed]` opens each page, uses it at random and closes it while it moves, and fails if anything throws or stays in memory. It found that views out of their window kept their animations, and what those retained, for good, and that a second request during a transition ended the application. The tests also pass under ThreadSanitizer.
 
-IPR warns about two things on Linux, neither of which is a fault. `Portal unnamed layer cannot find source` comes when a menu closes: the container of its morph is drawn first, before the layers its portals show. The backdrop filter that draws beyond its margin is the lens of the glass, cropped to its shape on purpose.
+Lightmorph warns about two things on Linux, neither of which is a fault. `Portal unnamed layer cannot find source` comes when a menu closes: the container of its morph is drawn first, before the layers its portals show. The backdrop filter that draws beyond its margin is the lens of the glass, cropped to its shape on purpose.
 
 ## Platforms
 
 | Platform | Host | Compiled | Run |
 | --- | --- | --- | --- |
-| Web, WebGL 2 | UiUi's | Yes, on 2026-12-25 with everything but the tab controller's sidebar | Yes, in Chromium |
-| Web, WebGPU | UiUi's | Yes, the same | Yes, in Chromium on Linux with an AMD card. With NVIDIA's the browser loses the device, also with a page that only clears its canvas |
-| Android | UiUi's | Yes, x86_64, the same | In an emulator. Not on a device |
+| Web, WebGL 2 | Morphglass's | Yes, on 2026-12-25 with everything but the tab controller's sidebar | Yes, in Chromium |
+| Web, WebGPU | Morphglass's | Yes, the same | Yes, in Chromium on Linux with an AMD card. With NVIDIA's the browser loses the device, also with a page that only clears its canvas |
+| Android | Morphglass's | Yes, x86_64, the same | In an emulator. Not on a device |
 | Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer and keyboard; the host's test and parts of the gallery also with AMD, and under the address and undefined behavior sanitizers. Also on a physical display under another Wayland compositor, before the text field. The tests also pass in a clean Arch Linux container with Mesa's software driver. Not on X11 or GNOME |
 | Windows | SDL3 | The core, on 2026-12-26 in Actions; not the SDL host | Its tests, in Actions |
-| macOS, iOS | UiUi's | Yes, on 2026-12-26 in Actions, both galleries too | The tests, on macOS in Actions, and the iOS gallery only opened in the simulator |
+| macOS, iOS | Morphglass's | Yes, on 2026-12-26 in Actions, both galleries too | The tests, on macOS in Actions, and the iOS gallery only opened in the simulator |

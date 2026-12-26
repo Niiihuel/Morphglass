@@ -5,20 +5,20 @@
 
 #pragma once
 
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Feedback/ImpactFeedbackGenerator/ImpactFeedbackGenerator.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/LiquidLens/LiquidLensView.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Feedback/ImpactFeedbackGenerator/ImpactFeedbackGenerator.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/LiquidLens/LiquidLensView.h"
 #include "Source/Views/Switch/Internal/SwitchMVEGestureTrackingSession.h"
 #include <optional>
 
-namespace uiui {
+namespace morphglass {
 class Switch;
 }
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 // Internal visual element of a Switch that draws the well and glass knob and handles gesture
 // recognition. It reports value changes and touch-up-inside to its owning Switch control without
@@ -106,7 +106,7 @@ class SwitchModernVisualElement final : public View, public GestureRecognizerDel
 
     // The gradient's center in the element's coordinates: the active well-position spring animation's
     // presented position, or the model position when idle.
-    ipr::Point wellImagePresentedPosition() const;
+    lightmorph::Point wellImagePresentedPosition() const;
 
     bool gestureRecognizerShouldBegin(const GestureRecognizer &) override {
         return true;
@@ -150,12 +150,12 @@ class SwitchModernVisualElement final : public View, public GestureRecognizerDel
 
     void handleLongPress();
 
-    void handleLongPressWithGestureLocationInBounds(ipr::Point location, GestureState state);
+    void handleLongPressWithGestureLocationInBounds(lightmorph::Point location, GestureState state);
 
     void handlePan();
 
     void handlePanWithGestureLocationInBounds(
-        ipr::Point location,
+        lightmorph::Point location,
         double horizontalTranslation,
         GestureState state,
         const std::function<void()> &resetPanTranslation
@@ -179,7 +179,7 @@ class SwitchModernVisualElement final : public View, public GestureRecognizerDel
     double knobPositionOn(bool on, bool pressed) const;
 
     // The gradient's center for the value, for the gradient's bounds.
-    ipr::Point wellPositionOn(bool on) const;
+    lightmorph::Point wellPositionOn(bool on) const;
 
     std::shared_ptr<const Image> effectiveGradientImage() const;
 
@@ -209,9 +209,9 @@ class SwitchModernVisualElement final : public View, public GestureRecognizerDel
     double zeroOffset_ = 0;
     SpringState knobPosition_{0.0, Spring::fromResponse(0.3, 1.0)};
     // The gradient's model position and its running position animation.
-    ipr::Point wellImagePosition_;
+    lightmorph::Point wellImagePosition_;
     std::optional<WellPositionAnimation> wellPositionAnimation_;
     std::optional<double> timestamp_;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -10,12 +10,12 @@
 #include <memory>
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 class View;
 class Window;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 struct SecondaryPlatterHandoff {
     std::shared_ptr<MorphingPlatterView> platter;
@@ -82,4 +82,4 @@ class GravityWellEffect final {
     bool ended_ = false;
 };
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

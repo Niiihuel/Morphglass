@@ -5,16 +5,16 @@
 
 #pragma once
 
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include <functional>
 #include <memory>
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 class Tab;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // The tabs without room in the bar, in a list that opens them. The pages of a tab's navigation controller
 // are in this one's stack meanwhile, and it has them back afterwards.
 class MoreController final : public NavigationController, public NavigationControllerDelegate {
@@ -51,4 +51,4 @@ class MoreController final : public NavigationController, public NavigationContr
     std::shared_ptr<ViewController> root_;
     std::function<void()> returned_;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

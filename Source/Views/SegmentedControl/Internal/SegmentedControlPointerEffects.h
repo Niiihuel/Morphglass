@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Interactions/PointerInteraction/PointerEffect.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerEffect.h"
 
-namespace uiui::detail::segmentedControl {
+namespace morphglass::detail::segmentedControl {
 
 // Pointer lift effect for the selected segment, opting out of automatic size-based resolution.
 class SegmentedControlPointerLiftEffect final : public PointerLiftEffect {
@@ -37,4 +37,4 @@ class SegmentedControlPointerHighlightEffect final : public PointerHighlightEffe
     }
 };
 
-} // namespace uiui::detail::segmentedControl
+} // namespace morphglass::detail::segmentedControl

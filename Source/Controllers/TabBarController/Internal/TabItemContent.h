@@ -5,12 +5,12 @@
 
 #pragma once
 
-#include "UiUi/Images/Image.h"
+#include "Morphglass/Images/Image.h"
 #include <string>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // The 94 x 54 point template a TabBarItem draws: the image above the title, or either one centered alone.
-std::shared_ptr<ipr::ImageContent> tabItemContent(
+std::shared_ptr<lightmorph::ImageContent> tabItemContent(
     const std::shared_ptr<const Image> &image, const std::string &title, bool selected, double displayScale
 );
 
@@ -22,7 +22,7 @@ double
 topTabItemWidth(const std::shared_ptr<const Image> &image, const std::string &title, double displayScale);
 
 // Its template, as wide as that.
-std::shared_ptr<ipr::ImageContent> topTabItemContent(
+std::shared_ptr<lightmorph::ImageContent> topTabItemContent(
     const std::shared_ptr<const Image> &image, const std::string &title, bool selected, double displayScale
 );
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 class TouchDurationObservingGestureRecognizer final : public GestureRecognizer {
     public:
     explicit TouchDurationObservingGestureRecognizer(bool pointer);
@@ -24,7 +24,8 @@ class TouchDurationObservingGestureRecognizer final : public GestureRecognizer {
         return false;
     }
 
-    std::optional<ipr::Point> locationInView(const std::shared_ptr<View> &view = nullptr) const override;
+    std::optional<lightmorph::Point>
+    locationInView(const std::shared_ptr<View> &view = nullptr) const override;
 
     protected:
     void pointerEvent(const PointerEvent &event) override;
@@ -42,11 +43,11 @@ class TouchDurationObservingGestureRecognizer final : public GestureRecognizer {
 
     bool pointer_;
     std::optional<double> start_;
-    ipr::Point origin_;
-    ipr::Point location_;
+    lightmorph::Point origin_;
+    lightmorph::Point location_;
     double force_ = 0;
     double multiplier_ = 1;
     double elapsed_ = 0;
     bool clickedDown_ = false;
 };
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

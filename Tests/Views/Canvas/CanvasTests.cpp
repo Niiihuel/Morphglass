@@ -6,21 +6,21 @@
 #include "Scene/ShapeLayer.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Typeset/TextLayout.h"
-#include "UiUi/Views/Canvas/Canvas.h"
+#include "Morphglass/Views/Canvas/Canvas.h"
 #include <iostream>
 #include <numbers>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 struct Fixture : ComponentScene {
-    std::function<void(GraphicsContext &, ipr::Size)> renderer;
+    std::function<void(GraphicsContext &, lightmorph::Size)> renderer;
     int renderings = 0;
     std::shared_ptr<Canvas> canvas;
 
     Fixture() {
-        canvas = Canvas::create([this](GraphicsContext &context, ipr::Size size) {
+        canvas = Canvas::create([this](GraphicsContext &context, lightmorph::Size size) {
             ++renderings;
             if (renderer) {
                 renderer(context, size);
@@ -31,8 +31,8 @@ struct Fixture : ComponentScene {
         advance();
     }
 
-    const std::vector<std::shared_ptr<ipr::Layer>> &
-    draw(std::function<void(GraphicsContext &, ipr::Size)> next) {
+    const std::vector<std::shared_ptr<lightmorph::Layer>> &
+    draw(std::function<void(GraphicsContext &, lightmorph::Size)> next) {
         renderer = std::move(next);
         canvas->setNeedsDisplay();
         advance();
@@ -40,14 +40,14 @@ struct Fixture : ComponentScene {
     }
 };
 
-const auto square = ipr::Path::rectangle({0, 0, 10, 10});
+const auto square = lightmorph::Path::rectangle({0, 0, 10, 10});
 
 void drawing() {
     Fixture f;
     require(f.renderings == 1, "It does not draw once");
     f.advance(0.5);
     require(f.renderings == 1, "It draws without a change");
-    const auto &layers = f.draw([](GraphicsContext &context, ipr::Size size) {
+    const auto &layers = f.draw([](GraphicsContext &context, lightmorph::Size size) {
         require(size.width == 200 && size.height == 100, "The size is another");
         context.fill(square, Color::red());
         auto moved = context;
@@ -58,7 +58,7 @@ void drawing() {
         moved.fill(square, Color::green());
         context.stroke(square, Color::blue(), {.lineWidth = 3});
         context.stroke(square, Color::blue(), {.lineWidth = 0});
-        context.fill(ipr::Path(), Color::red());
+        context.fill(lightmorph::Path(), Color::red());
     });
     require(layers.size() == 3, "There is not a layer for each drawing");
     require(
@@ -71,9 +71,9 @@ void drawing() {
 
     // The same drawings keep their layers.
     const auto first = layers[0];
-    f.draw([](GraphicsContext &context, ipr::Size) { context.fill(square, Color::black()); });
+    f.draw([](GraphicsContext &context, lightmorph::Size) { context.fill(square, Color::black()); });
     require(layers.size() == 1 && layers[0] == first, "The layers are not used again");
-    f.draw([](GraphicsContext &context, ipr::Size) {
+    f.draw([](GraphicsContext &context, lightmorph::Size) {
         context.draw(AttributedString("Text"), {100, 50});
         context.fill(square, Gradient::linear(Gradient::evenly({Color::red(), Color::blue()})));
     });
@@ -86,9 +86,9 @@ void drawing() {
 
 void clips() {
     Fixture f;
-    const auto &layers = f.draw([](GraphicsContext &context, ipr::Size) {
+    const auto &layers = f.draw([](GraphicsContext &context, lightmorph::Size) {
         auto clipped = context;
-        clipped.clip(ipr::Path::ellipse({0, 0, 50, 50}));
+        clipped.clip(lightmorph::Path::ellipse({0, 0, 50, 50}));
         clipped.fill(square, Color::red());
         clipped.fill(square, Color::green());
         context.fill(square, Color::blue());
@@ -102,7 +102,7 @@ void clips() {
     require(layers[0]->mask() && layers[0]->sublayers().size() == 2, "The clip does not go on");
     require(!layers[1]->mask() && layers[2]->mask(), "The clip reaches the original");
     require(layers[2]->sublayers().size() == 2 && layers[2]->sublayers()[1]->mask(), "Clips do not add up");
-    f.draw([](GraphicsContext &context, ipr::Size) {
+    f.draw([](GraphicsContext &context, lightmorph::Size) {
         context.setOpacity(0.5);
         context.setBlur(4);
         context.translateBy(10, 0);
@@ -118,14 +118,14 @@ void clips() {
 
 void text() {
     Fixture f;
-    ipr::Size measured;
+    lightmorph::Size measured;
     TextAttributes attributes;
     attributes.font = Font::systemFont(20);
     const AttributedString string("Canvas text", attributes);
-    const auto write = [&](GraphicsContext &context, ipr::Size) {
+    const auto write = [&](GraphicsContext &context, lightmorph::Size) {
         measured = context.measure(string);
         context.draw(string, {100, 50}, {0, 1});
-        context.draw(string, ipr::Rect{0, 0, 60, 100});
+        context.draw(string, lightmorph::Rect{0, 0, 60, 100});
     };
     const auto &layers = f.draw(write);
     if (!typeset::TextLayout::isSupported()) {

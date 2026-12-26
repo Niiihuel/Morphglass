@@ -5,10 +5,10 @@
 
 #pragma once
 
-#include "UiUi/Views/CalendarView/CalendarView.h"
-#include "UiUi/Views/DatePicker/DatePicker.h"
+#include "Morphglass/Views/CalendarView/CalendarView.h"
+#include "Morphglass/Views/DatePicker/DatePicker.h"
 
-namespace uiui::detail::datePicker {
+namespace morphglass::detail::datePicker {
 // What a style shows of a date picker.
 class Element : public View {
     public:
@@ -61,4 +61,4 @@ std::shared_ptr<Element> makeCompact(const std::shared_ptr<DatePicker> &picker, 
 
 // A calendar, the time's capsule in a row of its own, or both.
 std::shared_ptr<Element> makeInline(const std::shared_ptr<DatePicker> &picker);
-} // namespace uiui::detail::datePicker
+} // namespace morphglass::detail::datePicker

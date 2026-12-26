@@ -4,14 +4,14 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Application/Application.h"
-#include "UiUi/Controllers/SplitViewController/SplitViewController.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Application/Application.h"
+#include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <vector>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 using Column = SplitViewController::Column;
 using DisplayMode = SplitViewController::DisplayMode;
 using SplitBehavior = SplitViewController::SplitBehavior;
@@ -76,7 +76,7 @@ struct Fixture : ComponentScene {
     std::shared_ptr<Page> detail = std::make_shared<Page>();
     std::shared_ptr<Watcher> watcher = std::make_shared<Watcher>();
 
-    Fixture(ipr::Size size, bool triple) : ComponentScene(size) {
+    Fixture(lightmorph::Size size, bool triple) : ComponentScene(size) {
         setSizeClass(UserInterfaceSizeClass::Regular);
         split->setViewController(sidebar, Column::Primary);
         if (triple) {
@@ -96,7 +96,7 @@ struct Fixture : ComponentScene {
     }
 
     // Where the column is on the screen.
-    ipr::Rect frame(Column column) const {
+    lightmorph::Rect frame(Column column) const {
         const auto view = split->navigationController(column)->view();
         if (!view->superview()) {
             return {};

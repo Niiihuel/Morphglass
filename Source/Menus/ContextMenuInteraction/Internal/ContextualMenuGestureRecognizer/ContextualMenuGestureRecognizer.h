@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 // Recognizes a contextual click, a pointer press with the secondary button or with Control held. It begins
 // when the press begins, changes while it moves and ends when it lifts; any other press fails it.
@@ -32,4 +32,4 @@ class ContextualMenuGestureRecognizer : public GestureRecognizer {
     void touchesCancelled(const Touches &touches, const Event &event) override;
 };
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

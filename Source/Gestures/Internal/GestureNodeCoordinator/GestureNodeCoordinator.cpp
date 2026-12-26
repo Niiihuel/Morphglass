@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Gestures/Internal/GestureNodeCoordinator/GestureNodeCoordinator.h"
+#include "Morphglass/Gestures/Internal/GestureNodeCoordinator/GestureNodeCoordinator.h"
 #include <algorithm>
 #include <set>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 bool isTerminal(const GesturePhase &phase) {
     return phase.kind == GesturePhaseKind::Ended || phase.kind == GesturePhaseKind::Failed;
@@ -671,4 +671,4 @@ bool GestureNodeCoordinator::resetFinishedNodes(const std::vector<std::shared_pt
     return reset;
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

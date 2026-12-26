@@ -8,17 +8,19 @@
 #include <algorithm>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Premultiplied BGRA8 pixels kept in memory.
-class PixelImageSource final : public ipr::ImageSource {
+class PixelImageSource final : public lightmorph::ImageSource {
     public:
-    PixelImageSource(ipr::Size size, std::vector<uint8_t> pixels) : size_(size), pixels_(std::move(pixels)) {}
+    PixelImageSource(lightmorph::Size size, std::vector<uint8_t> pixels)
+        : size_(size), pixels_(std::move(pixels)) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return size_;
     }
 
-    bool rasterize(size_t width, size_t height, ipr::Size, std::vector<uint8_t> &output) const override {
+    bool
+    rasterize(size_t width, size_t height, lightmorph::Size, std::vector<uint8_t> &output) const override {
         const auto sourceWidth = static_cast<size_t>(size_.width);
         const auto sourceHeight = static_cast<size_t>(size_.height);
         if (width == 0 || height == 0 || width > 16384 || height > 16384 || width > 16777216 / height) {
@@ -36,7 +38,7 @@ class PixelImageSource final : public ipr::ImageSource {
     }
 
     private:
-    ipr::Size size_;
+    lightmorph::Size size_;
     std::vector<uint8_t> pixels_;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

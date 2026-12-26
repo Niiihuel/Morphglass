@@ -11,7 +11,7 @@
 #include <cmath>
 #include <utility>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 // The turn between the two parts, and the springs of an opening's and of a closing's.
 constexpr double turnDelay = 0.1;
@@ -27,7 +27,7 @@ SidebarMorph::SidebarMorph()
     setUserInteractionEnabled(false);
     layer()->setName("SidebarMorph");
     contents_.layer()->setClipToBounds(true);
-    contents_.layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    contents_.layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
 }
 
 void SidebarMorph::start(End bar, End sidebar, bool opens, std::function<void()> completion) {
@@ -87,7 +87,7 @@ void SidebarMorph::traitCollectionDidChange(const TraitCollection &previous) {
 void SidebarMorph::update() {
     const double across = across_.value();
     const double down = down_.value();
-    const ipr::Rect turn{
+    const lightmorph::Rect turn{
         sidebar_.frame.origin.x, bar_.frame.origin.y, sidebar_.frame.size.width, bar_.frame.size.height
     };
     const auto frame =
@@ -130,4 +130,4 @@ void SidebarMorph::update() {
         morph::MorphAnimationSettings{}.crossfadeBlur
     );
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -5,11 +5,11 @@
 
 #pragma once
 
-#include "UiUi/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
 #include <map>
 #include <memory>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 class OrthogonalScrollView;
 
@@ -52,7 +52,7 @@ class OrthogonalScrollerSectionController
 
     void scrollViewDidScroll(OrthogonalScrollView &scrollView);
 
-    void scrollViewWillEndDragging(OrthogonalScrollView &scrollView, ipr::Point &targetContentOffset);
+    void scrollViewWillEndDragging(OrthogonalScrollView &scrollView, lightmorph::Point &targetContentOffset);
 
     std::optional<OrthogonalSectionDescriptor> descriptorForSection(size_t section) const;
 
@@ -61,4 +61,4 @@ class OrthogonalScrollerSectionController
     std::map<size_t, OrthogonalSectionDescriptor> descriptors_;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

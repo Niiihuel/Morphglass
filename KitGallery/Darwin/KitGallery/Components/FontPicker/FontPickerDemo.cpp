@@ -4,14 +4,14 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/FontPicker/FontPickerDemo.h"
-#include "UiUi/Controllers/FontPickerViewController/FontPickerViewController.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Controllers/FontPickerViewController/FontPickerViewController.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Application/Window.h"
 #include <algorithm>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 // The text whose font is chosen, with the name of the font below.

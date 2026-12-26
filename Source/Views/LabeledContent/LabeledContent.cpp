@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/LabeledContent/LabeledContent.h"
+#include "Morphglass/Views/LabeledContent/LabeledContent.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/Switch/Switch.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/Switch/Switch.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double unlimited = 1e9;
 constexpr double spacing = 8;
@@ -59,14 +59,14 @@ void LabeledContent::setSubtitle(std::string subtitle) {
     setNeedsLayout();
 }
 
-LabeledContent::Layout LabeledContent::layoutForSize(ipr::Size size) const {
+LabeledContent::Layout LabeledContent::layoutForSize(lightmorph::Size size) const {
     const double width = size.width > 0 ? size.width : unlimited;
     const auto measure = [](const View &view, double width) {
         const auto fitted = view.sizeThatFits({width, unlimited});
-        return ipr::Size{std::min(width, std::ceil(fitted.width)), std::ceil(fitted.height)};
+        return lightmorph::Size{std::min(width, std::ceil(fitted.width)), std::ceil(fitted.height)};
     };
     const auto natural = measure(*title_, unlimited);
-    const auto below = subtitleText_.empty() ? ipr::Size{} : measure(*subtitle_, unlimited);
+    const auto below = subtitleText_.empty() ? lightmorph::Size{} : measure(*subtitle_, unlimited);
     const double labels = std::max(natural.width, below.width);
     const auto wanted = measure(*content_, unlimited);
     Layout layout;
@@ -86,7 +86,7 @@ LabeledContent::Layout LabeledContent::layoutForSize(ipr::Size size) const {
         return layout;
     }
     const auto title = measure(*title_, width);
-    const auto subtitle = subtitleText_.empty() ? ipr::Size{} : measure(*subtitle_, width);
+    const auto subtitle = subtitleText_.empty() ? lightmorph::Size{} : measure(*subtitle_, width);
     const auto content = measure(*content_, width);
     double y = title.height;
     layout.title = {0, 0, title.width, title.height};
@@ -99,7 +99,7 @@ LabeledContent::Layout LabeledContent::layoutForSize(ipr::Size size) const {
     return layout;
 }
 
-ipr::Size LabeledContent::sizeThatFits(ipr::Size size) const {
+lightmorph::Size LabeledContent::sizeThatFits(lightmorph::Size size) const {
     return layoutForSize(size).size;
 }
 
@@ -114,7 +114,7 @@ void LabeledContent::layoutSubviews() {
     }
     const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     const double top = std::max(0.0, (size.height - layout.size.height) / 2);
-    const auto place = [&](const std::shared_ptr<View> &view, ipr::Rect frame) {
+    const auto place = [&](const std::shared_ptr<View> &view, lightmorph::Rect frame) {
         frame.origin.x = rtl ? size.width - frame.origin.x - frame.size.width : frame.origin.x;
         frame.origin.y += top;
         view->setFrame(frame);
@@ -128,4 +128,4 @@ void LabeledContent::subviewIntrinsicContentSizeDidChange(View &) {
     invalidateIntrinsicContentSize();
     setNeedsLayout();
 }
-} // namespace uiui
+} // namespace morphglass

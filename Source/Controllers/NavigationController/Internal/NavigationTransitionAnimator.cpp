@@ -8,12 +8,12 @@
 #include "Source/Controllers/NavigationController/Internal/ParallaxDimmingView.h"
 #include "Source/Controllers/NavigationController/Internal/ParallaxTransitionCardView.h"
 #include "Source/Controllers/NavigationController/Internal/VisualEffectBackdropView.h"
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Controllers/ViewController.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 bool isBackgroundSolidColor(const View &view) {
     return view.backgroundColor().components(view.traitCollection()).alpha == 1;
@@ -188,4 +188,4 @@ void NavigationTransitionAnimator::animationEnded(bool) {
     contentDimmingView_.reset();
     captureBackdropView_.reset();
 }
-} // namespace uiui
+} // namespace morphglass

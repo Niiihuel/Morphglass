@@ -4,12 +4,12 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/TimelineView/TimelineView.h"
+#include "Morphglass/Views/TimelineView/TimelineView.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 using namespace std::chrono_literals;
 using Date = TimelineSchedule::Date;
 

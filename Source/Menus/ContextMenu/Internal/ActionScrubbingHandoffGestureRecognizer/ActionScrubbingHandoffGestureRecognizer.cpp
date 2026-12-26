@@ -7,7 +7,7 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 ActionScrubbingHandoffGestureRecognizer::ActionScrubbingHandoffGestureRecognizer() {
     setCancelsTouchesInView(false);
 }
@@ -20,7 +20,7 @@ void ActionScrubbingHandoffGestureRecognizer::setHysteresis(double hysteresis) {
 }
 
 void ActionScrubbingHandoffGestureRecognizer::touchesBegan(const Touches &, const Event &) {
-    initialLocation_ = locationInView(nullptr).value_or(ipr::Point{});
+    initialLocation_ = locationInView(nullptr).value_or(lightmorph::Point{});
     beginGestureIfPossible();
 }
 
@@ -58,9 +58,9 @@ bool ActionScrubbingHandoffGestureRecognizer::gestureIsStillValid() const {
 }
 
 bool ActionScrubbingHandoffGestureRecognizer::satisfiedHysteresis() const {
-    const auto location = locationInView(nullptr).value_or(ipr::Point{});
+    const auto location = locationInView(nullptr).value_or(lightmorph::Point{});
     const double distance =
         std::abs(std::hypot(location.x - initialLocation_.x, location.y - initialLocation_.y));
     return distance >= hysteresis_;
 }
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

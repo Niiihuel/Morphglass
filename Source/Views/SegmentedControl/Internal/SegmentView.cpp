@@ -8,13 +8,13 @@
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Views/SegmentedControl/Internal/ContentView.h"
 #include "Source/Views/SegmentedControl/Internal/SegmentLabel.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Views/LiquidLens/LiquidLensView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Views/LiquidLens/LiquidLensView.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::segmentedControl {
+namespace morphglass::detail::segmentedControl {
 void TimedValue::setTarget(double next, double animationDuration, std::optional<double> startTime) {
     if (next == target) {
         return;
@@ -196,7 +196,7 @@ void SegmentView::updateTextColors() {
         // The selected font while the lens is dragged over the segment, and otherwise while it is
         // selected.
         const bool medium = selectionIndicatorDragged_ ? highlighted_ : selected_;
-        if (medium != mediumFont_ || contentSize_ == ipr::Size{}) {
+        if (medium != mediumFont_ || contentSize_ == lightmorph::Size{}) {
             mediumFont_ = medium;
             title_->setFont(titleFont(medium, overGlass_));
             contentSize_ = title_->intrinsicContentSize();
@@ -239,7 +239,7 @@ void SegmentView::updateHighlight() {
         return;
     }
     const auto change = [this, alpha] { info_->setAlpha(alpha); };
-    // UiUi animations advance with the window's display updates; outside a window the value is set.
+    // Morphglass animations advance with the window's display updates; outside a window the value is set.
     if (ViewAnimationState::areAnimationsEnabled() && window()) {
         // Animate over 0.47s using the default curve, beginning from the current state.
         View::animate(
@@ -322,18 +322,20 @@ void SegmentView::positionInfo() {
     const double scale = std::max(1.0, traitCollection().displayScale);
     const double width = std::min(contentSize_.width, std::max(0.0, size.width));
     const double height = std::min(contentSize_.height, std::max(0.0, size.height));
-    const ipr::Rect frame{
+    const lightmorph::Rect frame{
         std::round((size.width - width) * 0.5 * scale) / scale,
         std::round((size.height - height) * 0.5 * scale) / scale,
         std::ceil(width * scale) / scale,
         height > 1 ? height : 0
     };
-    const ipr::Point center{frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2};
+    const lightmorph::Point center{
+        frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2
+    };
     // Setting the frame it already has changes nothing, and leaves a running frame animation alone.
     const auto targetBounds = ViewAnimationState::targetBounds(*info_);
     const auto targetCenter = ViewAnimationState::targetValue(*info_, AnimatableProperty::Center);
     const auto modelSize = targetBounds ? targetBounds->size : info_->bounds().size;
-    const auto modelCenter = targetCenter ? std::get<ipr::Point>(*targetCenter) : info_->center();
+    const auto modelCenter = targetCenter ? std::get<lightmorph::Point>(*targetCenter) : info_->center();
     if (modelSize == frame.size && modelCenter == center) {
         return;
     }
@@ -348,7 +350,9 @@ void SegmentView::updateSelectionIndicatorGeometry() {
     selectionIndicatorView_->setFrame({0, 0, size.width, size.height});
     // The segment inset by two points; the transform scales it about its center.
     const double scale = selectionScale_.value;
-    const ipr::Size resting{std::max(0.0, size.width - 4) * scale, std::max(0.0, size.height - 4) * scale};
+    const lightmorph::Size resting{
+        std::max(0.0, size.width - 4) * scale, std::max(0.0, size.height - 4) * scale
+    };
     selectionIndicatorView_->setLensGeometry({size.width / 2, size.height / 2}, resting, resting);
     // selectionOpacity_ carries the enclosing block's timing itself; the value it shows each frame is
     // committed as it is, never captured by that block (otherwise an active implicit animation would
@@ -384,4 +388,4 @@ bool SegmentView::advanceAnimations(double timestamp) {
     updateSelectionIndicatorGeometry();
     return pending;
 }
-} // namespace uiui::detail::segmentedControl
+} // namespace morphglass::detail::segmentedControl

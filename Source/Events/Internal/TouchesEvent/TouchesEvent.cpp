@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Events/Internal/TouchesEvent/TouchesEvent.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Gestures/GestureRecognizer.h"
-#include "UiUi/Gestures/Internal/GestureDelayedEventComponentDispatcher/GestureDelayedEventComponentDispatcher.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Events/Internal/TouchesEvent/TouchesEvent.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/Internal/GestureDelayedEventComponentDispatcher/GestureDelayedEventComponentDispatcher.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <unordered_set>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 void TouchesEvent::clearTouches() {
     touches_.clear();
@@ -48,7 +48,7 @@ void TouchesEvent::addTouch(const std::shared_ptr<Touch> &touch, bool forDelayed
 
 namespace {
 // IsDescendantOfContainer: `view` is `container` or reaches it through its parent containers. (Acting
-// parent containers have no UiUi counterpart.).
+// parent containers have no Morphglass counterpart.).
 bool isDescendantOfContainer(const std::shared_ptr<View> &view, const View &container) {
     std::unordered_set<const View *> visited;
     for (auto current = view; current && visited.insert(current.get()).second;
@@ -299,4 +299,4 @@ std::shared_ptr<TouchesEvent> TouchesEvent::cloneEvent() const {
     return clone;
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

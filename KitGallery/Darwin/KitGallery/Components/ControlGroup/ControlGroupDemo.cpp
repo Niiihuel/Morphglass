@@ -4,13 +4,13 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/ControlGroup/ControlGroupDemo.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ControlGroup/ControlGroup.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/Link/Link.h"
-#include "UiUi/Views/PasteControl/PasteControl.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ControlGroup/ControlGroup.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/Link/Link.h"
+#include "Morphglass/Views/PasteControl/PasteControl.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 std::vector<GallerySection> controlGroupDemoSections() {
     auto result = std::make_shared<Label>();

@@ -5,14 +5,14 @@
 
 #include "Source/Controllers/Transition/Internal/TransitionView.h"
 
-namespace uiui {
+namespace morphglass {
 bool TransitionView::advanceAnimations(double timestamp) {
     auto current = context_.lock();
 
     return current && current->advance(timestamp);
 }
 
-std::shared_ptr<View> TransitionView::hitTest(ipr::Point point) {
+std::shared_ptr<View> TransitionView::hitTest(lightmorph::Point point) {
     const auto hit = View::hitTest(point);
     const auto presentation = presentation_.lock();
     return hit && presentation && presentation->isPassthrough() &&
@@ -60,4 +60,4 @@ void TransitionView::layoutSubviews() {
         controller->containerViewDidLayoutSubviews();
     }
 }
-} // namespace uiui
+} // namespace morphglass

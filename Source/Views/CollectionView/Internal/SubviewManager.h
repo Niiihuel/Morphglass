@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "UiUi/Views/CollectionView/CollectionReusableView.h"
+#include "Morphglass/Views/CollectionView/CollectionReusableView.h"
 #include <functional>
 #include <map>
 #include <memory>
@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace uiui::detail::collectionView {
+namespace morphglass::detail::collectionView {
 
 class SubviewCollection {
     public:
@@ -111,4 +111,4 @@ class SubviewManager {
 // The element kind cells are filed under in the reuse queues.
 inline const std::string CollectionElementKindCell = "CollectionElementKindCell";
 
-} // namespace uiui::detail::collectionView
+} // namespace morphglass::detail::collectionView

@@ -5,14 +5,14 @@
 
 #include "Source/Views/Stepper/Internal/StepperHorizontalVisualElement.h"
 #include "Source/Menus/ContextMenu/Internal/SelectionView.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Images/ImageConfiguration.h"
-#include "UiUi/Views/Stepper/Stepper.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Images/ImageConfiguration.h"
+#include "Morphglass/Views/Stepper/Stepper.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 
 constexpr double capsuleCornerRadius = 16.0;
@@ -71,7 +71,7 @@ void StepperButton::setLeft(bool left) {
     invalidateContent();
 }
 
-ipr::Rect StepperButton::imageRectForContentRect(ipr::Rect contentRect) const {
+lightmorph::Rect StepperButton::imageRectForContentRect(lightmorph::Rect contentRect) const {
     contentRect.origin.x += left_ ? 1.0 : 0.5;
     contentRect.size.width = std::max(0.0, contentRect.size.width - 1.5);
     const auto image = currentImage();
@@ -106,14 +106,14 @@ StepperHorizontalVisualElement::~StepperHorizontalVisualElement() {
 }
 
 void StepperHorizontalVisualElement::commonStepperInit() {
-    layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
 
     capsule_ = std::make_shared<View>();
     capsule_->setUserInteractionEnabled(false);
     capsule_->setClipsToBounds(true);
     capsule_->layer()->setName("StepperCapsule");
     capsule_->layer()->setCornerRadius(capsuleCornerRadius);
-    capsule_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    capsule_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     capsule_->setBackgroundColor(capsuleFillColor());
     addSubview(capsule_);
     highlight_ = std::make_shared<contextMenu::SelectionView>(highlightAmount, highlightAmount);
@@ -122,22 +122,22 @@ void StepperHorizontalVisualElement::commonStepperInit() {
 
     leftBackground_ = std::make_shared<ImageView>();
     leftBackground_->layer()->setName("StepperLeftBackground");
-    leftBackground_->setContentGravity(ipr::ContentGravity::Resize);
+    leftBackground_->setContentGravity(lightmorph::ContentGravity::Resize);
     addSubview(leftBackground_);
 
     rightBackground_ = std::make_shared<ImageView>();
     rightBackground_->layer()->setName("StepperRightBackground");
-    rightBackground_->setContentGravity(ipr::ContentGravity::Resize);
+    rightBackground_->setContentGravity(lightmorph::ContentGravity::Resize);
     addSubview(rightBackground_);
 
     middleView_ = std::make_shared<ImageView>();
     middleView_->layer()->setName("StepperDivider");
-    middleView_->setContentGravity(ipr::ContentGravity::Resize);
+    middleView_->setContentGravity(lightmorph::ContentGravity::Resize);
     dividerPillView_ = std::make_shared<View>();
     dividerPillView_->setUserInteractionEnabled(false);
     dividerPillView_->layer()->setName("StepperDividerPill");
     dividerPillView_->layer()->setCornerRadius(dividerPillCornerRadius);
-    dividerPillView_->layer()->setCornerCurve(ipr::CornerCurve::Circular);
+    dividerPillView_->layer()->setCornerCurve(lightmorph::CornerCurve::Circular);
     dividerPillView_->setBackgroundColor(Color::tertiaryLabel());
     middleView_->addSubview(dividerPillView_);
     addSubview(middleView_);
@@ -361,11 +361,11 @@ std::shared_ptr<const Image> StepperHorizontalVisualElement::decrementImage(Cont
     return minusButton_ ? minusButton_->imageForState(state) : nullptr;
 }
 
-ipr::Size StepperHorizontalVisualElement::sizeThatFitsForControl(ipr::Size) const {
+lightmorph::Size StepperHorizontalVisualElement::sizeThatFitsForControl(lightmorph::Size) const {
     return initialSize();
 }
 
-bool StepperHorizontalVisualElement::pointMostlyInside(ipr::Point point, const Event *) const {
+bool StepperHorizontalVisualElement::pointMostlyInside(lightmorph::Point point, const Event *) const {
     const auto area = bounds();
     const double minX = area.origin.x - mostlyInsideOutset;
     const double minY = area.origin.y - mostlyInsideOutset;
@@ -377,7 +377,7 @@ bool StepperHorizontalVisualElement::pointMostlyInside(ipr::Point point, const E
     return pointInside(point);
 }
 
-std::shared_ptr<View> StepperHorizontalVisualElement::hitTest(ipr::Point point) {
+std::shared_ptr<View> StepperHorizontalVisualElement::hitTest(lightmorph::Point point) {
     if (View::hitTest(point)) {
         return shared_from_this();
     }
@@ -420,7 +420,7 @@ const std::shared_ptr<StepperButton> &StepperHorizontalVisualElement::rightOrder
     return shouldReverseLayoutDirection() ? minusButton_ : plusButton_;
 }
 
-std::shared_ptr<StepperButton> StepperHorizontalVisualElement::buttonAtPoint(ipr::Point point) const {
+std::shared_ptr<StepperButton> StepperHorizontalVisualElement::buttonAtPoint(lightmorph::Point point) const {
     if (!pointMostlyInside(point, nullptr)) {
         return nullptr;
     }
@@ -471,8 +471,8 @@ void StepperHorizontalVisualElement::updateBackgroundForButtonState() {
         const auto size = capsule_->bounds().size;
         const double middle = onPixel(initialSize().width / 2) - onPixel(defaultDividerWidth / 2);
         highlight_->setFrame(
-            left ? ipr::Rect{0, 0, middle, size.height}
-                 : ipr::Rect{middle, 0, std::max(0.0, size.width - middle), size.height}
+            left ? lightmorph::Rect{0, 0, middle, size.height}
+                 : lightmorph::Rect{middle, 0, std::max(0.0, size.width - middle), size.height}
         );
         highlight_->setAlpha(left || right ? 1 : 0);
     });
@@ -724,4 +724,4 @@ void StepperHorizontalVisualElement::didMoveFromWindow(
     }
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

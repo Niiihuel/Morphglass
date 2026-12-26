@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 #pragma once
-#include "UiUi/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Each flex interaction attaches a recognizer to its view's window. Every touch it receives
 // re-bases tracking to the touch centroid, and any lift ends it. Touch continuation is supported
 // so a menu presented under a held touch begins flexing at the contact.
@@ -16,7 +16,7 @@ class FlexPanGestureRecognizer final : public GestureRecognizer {
 
     // The location less the initial location converted into `view`; zero when the initial location does
     // not convert.
-    std::optional<ipr::Point> translationInView(const std::shared_ptr<View> &view = nullptr) const;
+    std::optional<lightmorph::Point> translationInView(const std::shared_ptr<View> &view = nullptr) const;
 
     bool canPrevent(const std::shared_ptr<GestureRecognizer> &) const override;
 
@@ -39,6 +39,6 @@ class FlexPanGestureRecognizer final : public GestureRecognizer {
 
     private:
     // Initial touch centroid in root coordinates.
-    std::optional<ipr::Point> initialTouchLocation_;
+    std::optional<lightmorph::Point> initialTouchLocation_;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

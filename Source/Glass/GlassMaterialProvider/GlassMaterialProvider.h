@@ -7,19 +7,19 @@
 
 #include "Scene/ColorMatrix.h"
 #include "Scene/Layer.h"
-#include "UiUi/Traits/TraitCollection.h"
+#include "Morphglass/Traits/TraitCollection.h"
 #include <optional>
 
-namespace uiui::detail::glass {
+namespace morphglass::detail::glass {
 enum class GlassVariant { Regular, Clear, Control, Slider, Loupe };
 
 // Inputs from which a glass recipe is resolved. Shape size and color scheme determine the resolved
 // parameters; Unspecified user interface style resolves as Light.
 struct GlassConfiguration {
     GlassVariant variant = GlassVariant::Regular;
-    ipr::Size size;
+    lightmorph::Size size;
     UserInterfaceStyle userInterfaceStyle = UserInterfaceStyle::Light;
-    std::optional<ipr::Color> controlTint;
+    std::optional<lightmorph::Color> controlTint;
     // Display scale of the environment in which the glass resolves.
     double displayScale = 3;
     // The glass tint amount, clear (0) to tinted (1), in place of the system's (GlobalState). Lenses do not
@@ -77,8 +77,8 @@ struct ResolvedGlass {
     // Maximum face luminance on an SDR target.
     double faceMaxLuminance = 1;
     // What a tint turns the face to without luminance and at full luminance; a clear tint has no opacity.
-    ipr::Color tintShade{0, 0, 0, 1};
-    ipr::Color tintLight{1, 1, 1, 1};
+    lightmorph::Color tintShade{0, 0, 0, 1};
+    lightmorph::Color tintLight{1, 1, 1, 1};
     double tintOpacity = 0;
     // Whether the tint colors the rim outside of the shape too. Not animatable: interpolation takes the
     // destination's value.
@@ -103,7 +103,7 @@ struct ResolvedGlass {
     double shadowOpacity = 0;
     double shadowRadius = 0;
     double shadowOffset = 0;
-    ipr::Color shadowColor{0, 0, 0, 0.3f};
+    lightmorph::Color shadowColor{0, 0, 0, 0.3f};
     // Key and fill highlight inputs rendered by the background filter as glass lighting.
     double lightingAmount = 0;
     double lightingHeight = 0;
@@ -148,9 +148,10 @@ class GlassMaterialProvider {
     public:
     class ResolvedStyleProvider {
         public:
-        static ipr::ColorMatrix resolveAdaptiveColor(ipr::Color color, UserInterfaceStyle colorScheme);
+        static lightmorph::ColorMatrix
+        resolveAdaptiveColor(lightmorph::Color color, UserInterfaceStyle colorScheme);
     };
 
     static ResolvedGlass resolve(const GlassConfiguration &configuration);
 };
-} // namespace uiui::detail::glass
+} // namespace morphglass::detail::glass

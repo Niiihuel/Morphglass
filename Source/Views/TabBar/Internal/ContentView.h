@@ -4,14 +4,14 @@
 //
 
 #pragma once
-#include "UiUi/Views/View/View.h"
-#include "UiUi/Views/Control/Control.h"
+#include "Morphglass/Views/View/View.h"
+#include "Morphglass/Views/Control/Control.h"
 
-namespace uiui {
+namespace morphglass {
 struct TabBarItem;
 }
 
-namespace uiui::detail::tabBar {
+namespace morphglass::detail::tabBar {
 class ContentView : public View {
     public:
     ContentView();
@@ -23,19 +23,19 @@ class ContentView : public View {
     std::vector<std::shared_ptr<Control>> itemViews() const;
 
     void layoutItems(
-        const std::vector<ipr::Rect> &frames,
+        const std::vector<lightmorph::Rect> &frames,
         const std::vector<double> &presences,
         double minimization,
         double scale,
         std::optional<size_t> remaining,
-        ipr::Point middle
+        lightmorph::Point middle
     );
 
     void updateSelection(double lift);
 
-    std::shared_ptr<ipr::Layer> contentCutoutContainer() const;
+    std::shared_ptr<lightmorph::Layer> contentCutoutContainer() const;
 
-    std::shared_ptr<ipr::Layer> selectedContent() const;
+    std::shared_ptr<lightmorph::Layer> selectedContent() const;
 
     protected:
     void layoutSubviews() override;
@@ -54,4 +54,4 @@ class ContentView : public View {
     struct Storage;
     std::unique_ptr<Storage> storage_;
 };
-} // namespace uiui::detail::tabBar
+} // namespace morphglass::detail::tabBar

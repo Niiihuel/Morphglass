@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Animation/Spring.h"
+#include "Morphglass/Animation/Spring.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double tau = 2 * std::numbers::pi;
 
@@ -180,4 +180,4 @@ double Spring::bounce() const {
 double Spring::settlingDuration() const {
     return settlingDuration(1.0, 0.0, 0.001);
 }
-} // namespace uiui
+} // namespace morphglass

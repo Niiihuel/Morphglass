@@ -4,14 +4,14 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/TableViewController/TableViewController.h"
-#include "UiUi/Views/LiquidLens/LiquidLensView.h"
-#include "UiUi/Views/Slider/Slider.h"
+#include "Morphglass/Controllers/TableViewController/TableViewController.h"
+#include "Morphglass/Views/LiquidLens/LiquidLensView.h"
+#include "Morphglass/Views/Slider/Slider.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 // The thumb is 37 points wide, so its middle goes over 263 of these 300 points.
 struct Screen {
@@ -27,14 +27,14 @@ struct Screen {
         f.advance();
     }
 
-    ipr::Point thumb() const {
+    lightmorph::Point thumb() const {
         const auto rect = slider->thumbRectForBounds(
             slider->bounds(), slider->trackRectForBounds(slider->bounds()), slider->value()
         );
         return {50 + rect.origin.x + rect.size.width / 2, 100 + rect.origin.y + rect.size.height / 2};
     }
 
-    void move(ipr::Point point, PointerKind kind, PointerPhase phase) {
+    void move(lightmorph::Point point, PointerKind kind, PointerPhase phase) {
         PointerEvent event;
         event.phase = phase;
         event.identifier = 1;

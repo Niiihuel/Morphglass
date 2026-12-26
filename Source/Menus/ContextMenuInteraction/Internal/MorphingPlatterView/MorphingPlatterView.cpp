@@ -5,13 +5,13 @@
 
 #include "Source/Menus/ContextMenuInteraction/Internal/MorphingPlatterView/MorphingPlatterView.h"
 #include "Scene/PortalLayer.h"
-#include "UiUi/Animation/Spring.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Views/View/MultiLayer.h"
+#include "Morphglass/Animation/Spring.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/View/MultiLayer.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 namespace {
 
 constexpr double highlightGrowthPoints = 8.0;
@@ -21,14 +21,15 @@ constexpr double secondaryHighlightShadowOpacity = 0.18;
 // Underdamped highlight lift spring (dampingRatio 0.6, response 0.4).
 const Spring highlightSpring = Spring::fromResponse(0.4, 0.6);
 
-ipr::Transform3D scaleTransform(double scale) {
-    ipr::Transform3D transform;
+lightmorph::Transform3D scaleTransform(double scale) {
+    lightmorph::Transform3D transform;
     transform.m11 = scale;
     transform.m22 = scale;
     return transform;
 }
 
-ipr::CornerRadii lerpRadii(const ipr::CornerRadii &a, const ipr::CornerRadii &b, double t) {
+lightmorph::CornerRadii
+lerpRadii(const lightmorph::CornerRadii &a, const lightmorph::CornerRadii &b, double t) {
     return {
         std::lerp(a.topLeft, b.topLeft, t),
         std::lerp(a.bottomLeft, b.bottomLeft, t),
@@ -37,7 +38,7 @@ ipr::CornerRadii lerpRadii(const ipr::CornerRadii &a, const ipr::CornerRadii &b,
     };
 }
 
-bool hasPositiveRadius(const ipr::CornerRadii &radii) {
+bool hasPositiveRadius(const lightmorph::CornerRadii &radii) {
     return radii.topLeft > 0 || radii.bottomLeft > 0 || radii.bottomRight > 0 || radii.topRight > 0;
 }
 
@@ -67,7 +68,7 @@ MorphingPlatterView::createForPresentation(const std::shared_ptr<View> &sourceVi
 MorphingPlatterView::MorphingPlatterView() {
     setUserInteractionEnabled(false);
     layer()->setName("MorphingPlatterView");
-    layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     layer()->setShadowColor({0, 0, 0, 1});
     layer()->setShadowOffset({0, 0});
     layer()->setShadowRadius(shadowRadius);
@@ -77,13 +78,13 @@ MorphingPlatterView::MorphingPlatterView() {
     collapsedClippingView_->setUserInteractionEnabled(false);
     collapsedClippingView_->setClipsToBounds(true);
     collapsedClippingView_->layer()->setName("CollapsedClippingView");
-    collapsedClippingView_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    collapsedClippingView_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
 
     collapsedTransformView_ = std::make_shared<View>();
     collapsedTransformView_->setUserInteractionEnabled(false);
     collapsedTransformView_->layer()->setName("CollapsedTransformView");
 
-    portalLayer_ = std::make_shared<ipr::PortalLayer>();
+    portalLayer_ = std::make_shared<lightmorph::PortalLayer>();
     collapsedTransformView_->layer()->addSublayer(portalLayer_);
 }
 
@@ -134,7 +135,7 @@ void MorphingPlatterView::buildAndAttach(
     }
 }
 
-void MorphingPlatterView::setExpandedPreview(std::shared_ptr<View> previewView, ipr::Size targetSize) {
+void MorphingPlatterView::setExpandedPreview(std::shared_ptr<View> previewView, lightmorph::Size targetSize) {
     if (expandedPreviewView_) {
         expandedPreviewView_->removeFromSuperview();
         expandedPreviewView_.reset();
@@ -153,7 +154,7 @@ void MorphingPlatterView::setExpandedPreview(std::shared_ptr<View> previewView, 
         expandedClippingView_->setUserInteractionEnabled(false);
         expandedClippingView_->setClipsToBounds(true);
         expandedClippingView_->layer()->setName("ExpandedClippingView");
-        expandedClippingView_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        expandedClippingView_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
 
         expandedTransformView_ = std::make_shared<View>();
         expandedTransformView_->setUserInteractionEnabled(false);
@@ -168,7 +169,7 @@ void MorphingPlatterView::setExpandedPreview(std::shared_ptr<View> previewView, 
     expandedRadii_ =
         hasPositiveRadius(customRadii)
             ? customRadii
-            : ipr::CornerRadii{
+            : lightmorph::CornerRadii{
                   minimumCornerRadius, minimumCornerRadius, minimumCornerRadius, minimumCornerRadius
               };
     expandedTransformView_->addSubview(expandedPreviewView_);
@@ -198,7 +199,7 @@ void MorphingPlatterView::setHighlightProgress(double progress) {
     setNeedsAnimationUpdate();
 }
 
-void MorphingPlatterView::setSecondaryHighlightState(double progress, ipr::Point targetOffset) {
+void MorphingPlatterView::setSecondaryHighlightState(double progress, lightmorph::Point targetOffset) {
     if (handedOff_ || ending_ || tornDown_) {
         return;
     }
@@ -269,7 +270,7 @@ void MorphingPlatterView::setPresentationAppearance(
     layoutMorphingContents();
 }
 
-std::optional<ipr::Rect>
+std::optional<lightmorph::Rect>
 MorphingPlatterView::currentSourceFrameInView(const std::shared_ptr<View> &targetView) const {
     const auto source = sourceView_.lock();
     if (!source || !targetView || source->window() != targetView->window()) {
@@ -284,7 +285,7 @@ MorphingPlatterView::currentSourceFrameInView(const std::shared_ptr<View> &targe
     if (!center) {
         return std::nullopt;
     }
-    return ipr::Rect{
+    return lightmorph::Rect{
         center->x - sourceBounds.size.width / 2,
         center->y - sourceBounds.size.height / 2,
         sourceBounds.size.width,
@@ -352,9 +353,9 @@ void MorphingPlatterView::applyHighlightVisualState() {
 
 void MorphingPlatterView::applyCornerRadiiAndShadow() {
     layer()->setShadowOpacity(static_cast<float>(std::clamp(shadowOpacity_.value(), 0.0, 1.0)));
-    const ipr::CornerRadii collapsed =
+    const lightmorph::CornerRadii collapsed =
         lerpRadii(sourceRadii_, targetCollapsedRadii_, std::clamp(radiusProgress_.value(), 0.0, 1.0));
-    const ipr::CornerRadii radii =
+    const lightmorph::CornerRadii radii =
         expandedPreviewView_ ? lerpRadii(collapsed, expandedRadii_, std::clamp(expansionProgress_, 0.0, 1.0))
                              : collapsed;
     layer()->setCornerRadii(radii);
@@ -425,4 +426,4 @@ bool MorphingPlatterView::advanceAnimations(double timestamp) {
     return pending;
 }
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

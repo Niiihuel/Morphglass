@@ -11,7 +11,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace uiui::detail::glass {
+namespace morphglass::detail::glass {
 namespace {
 constexpr double pi = std::numbers::pi;
 
@@ -19,7 +19,7 @@ double lerp(double a, double b, double t) {
     return a + (b - a) * t;
 }
 
-double shorterSide(ipr::Size size) {
+double shorterSide(lightmorph::Size size) {
     return std::max(0.0, std::min(size.width, size.height));
 }
 
@@ -40,7 +40,7 @@ double tinting(double clear, double standard, double tinted, double tintAmount) 
 }
 
 // Regular glass recipe interpolated between small (<= 64 pt) and large (>= 160 pt) sizes.
-ResolvedGlass resolveRegular(ipr::Size size, bool dark, double tintAmount) {
+ResolvedGlass resolveRegular(lightmorph::Size size, bool dark, double tintAmount) {
     const double m = shorterSide(size);
     const double t = std::clamp((m - 64) / 96, 0.0, 1.0);
     ResolvedGlass result;
@@ -101,7 +101,7 @@ ResolvedGlass resolveRegular(ipr::Size size, bool dark, double tintAmount) {
 
 // Clear glass recipe: lighter blur and stronger refraction with no bleed or drop shadow, and a blur fill only
 // above the middle of the tint amount.
-ResolvedGlass resolveClear(ipr::Size size, double tintAmount) {
+ResolvedGlass resolveClear(lightmorph::Size size, double tintAmount) {
     const double m = shorterSide(size);
     ResolvedGlass result;
     result.backdropScale = {GlassBackdropScale::Kind::Fixed, 0.5};
@@ -143,7 +143,7 @@ ResolvedGlass resolveClear(ipr::Size size, double tintAmount) {
 }
 
 // A color with its HSL lightness and saturation set, which may lie outside of the displayed range.
-ipr::Color toned(const ipr::Color &color, double lightness, double chroma) {
+lightmorph::Color toned(const lightmorph::Color &color, double lightness, double chroma) {
     const auto [minimum, maximum] = std::minmax({color.red, color.green, color.blue});
     const auto channel = [&](float value) {
         return static_cast<float>(lightness + chroma * ((value - minimum) / (maximum - minimum) - 0.5));
@@ -154,7 +154,7 @@ ipr::Color toned(const ipr::Color &color, double lightness, double chroma) {
 // The two ends a tint takes along the luminance of its glass. Measured on iOS 27 with 32 tints over five
 // grays, within 3 of 255. Regular glass in dark mode has the tint at its darkest and lightens from there; any
 // other has it at its lightest and deepens.
-void applyTint(ResolvedGlass &glass, const ipr::Color &tint, bool lightens) {
+void applyTint(ResolvedGlass &glass, const lightmorph::Color &tint, bool lightens) {
     glass.tintOpacity = tint.alpha;
     const auto [minimum, maximum] = std::minmax({tint.red, tint.green, tint.blue});
     if (minimum == maximum) {
@@ -179,7 +179,8 @@ void applyTint(ResolvedGlass &glass, const ipr::Color &tint, bool lightens) {
         constexpr double darkest = 0.15;
         const double lighter = std::min(1.0, 1.14 * lightness);
         glass.tintLight = toned(tint, lighter, 0.927 * saturation * (1 - std::abs(2 * lighter - 1)));
-        for (const auto channel : {&ipr::Color::red, &ipr::Color::green, &ipr::Color::blue}) {
+        for (const auto channel :
+             {&lightmorph::Color::red, &lightmorph::Color::green, &lightmorph::Color::blue}) {
             glass.tintShade.*channel = extended(glass.tintLight.*channel, tint.*channel, 1 / (1 - darkest));
         }
         return;
@@ -188,14 +189,19 @@ void applyTint(ResolvedGlass &glass, const ipr::Color &tint, bool lightens) {
     const double lift = lightness > 0.5 ? std::pow(lightness / (1 - lightness), 1.175) : 1;
     glass.tintLight = {tint.red, tint.green, tint.blue, 1};
     glass.tintShade = toned(tint, depth * lightness, 1.265 * depth * chroma * lift);
-    for (const auto channel : {&ipr::Color::red, &ipr::Color::green, &ipr::Color::blue}) {
+    for (const auto channel :
+         {&lightmorph::Color::red, &lightmorph::Color::green, &lightmorph::Color::blue}) {
         glass.tintShade.*channel = std::max(glass.tintShade.*channel, -0.176f * tint.*channel);
     }
 }
 
 // Lifted lens glass recipe for slider (`!control`) and control (`control`) lenses.
 ResolvedGlass resolveLens(
-    ipr::Size size, bool control, bool dark, std::optional<ipr::Color> controlTint, double displayScale
+    lightmorph::Size size,
+    bool control,
+    bool dark,
+    std::optional<lightmorph::Color> controlTint,
+    double displayScale
 ) {
     const double m = shorterSide(size);
     ResolvedGlass result;
@@ -254,7 +260,7 @@ ResolvedGlass resolveLens(
 }
 
 // The lens over enlarged text: it bends only what is next to the rim, but turns it over.
-ResolvedGlass resolveLoupe(ipr::Size size, bool dark, double displayScale) {
+ResolvedGlass resolveLoupe(lightmorph::Size size, bool dark, double displayScale) {
     auto result = resolveLens(size, true, dark, std::nullopt, displayScale);
     const double m = shorterSide(size);
     result.innerRefractionAmount = -0.32 * m;
@@ -369,7 +375,8 @@ ResolvedGlass::interpolated(const ResolvedGlass &from, const ResolvedGlass &to, 
     const auto &shaded = from.tintOpacity > 0 ? from : to;
     const auto &tinted = to.tintOpacity > 0 ? to : from;
     for (const auto end : {&ResolvedGlass::tintShade, &ResolvedGlass::tintLight}) {
-        for (const auto channel : {&ipr::Color::red, &ipr::Color::green, &ipr::Color::blue}) {
+        for (const auto channel :
+             {&lightmorph::Color::red, &lightmorph::Color::green, &lightmorph::Color::blue}) {
             result.*end.*channel =
                 static_cast<float>(lerp(shaded.*end.*channel, tinted.*end.*channel, progress));
         }
@@ -428,8 +435,8 @@ ResolvedGlass GlassMaterialProvider::resolve(const GlassConfiguration &configura
     return resolveRegular(configuration.size, dark, tintAmount);
 }
 
-ipr::ColorMatrix GlassMaterialProvider::ResolvedStyleProvider::resolveAdaptiveColor(
-    ipr::Color color, UserInterfaceStyle colorScheme
+lightmorph::ColorMatrix GlassMaterialProvider::ResolvedStyleProvider::resolveAdaptiveColor(
+    lightmorph::Color color, UserInterfaceStyle colorScheme
 ) {
     constexpr float minDenominator = 1.0f / 256.0f;
     constexpr float maxBlackClamp = 255.0f / 256.0f;
@@ -479,6 +486,6 @@ ipr::ColorMatrix GlassMaterialProvider::ResolvedStyleProvider::resolveAdaptiveCo
         }
     }
     matrix[18] = color.alpha;
-    return std::bit_cast<ipr::ColorMatrix>(matrix);
+    return std::bit_cast<lightmorph::ColorMatrix>(matrix);
 }
-} // namespace uiui::detail::glass
+} // namespace morphglass::detail::glass

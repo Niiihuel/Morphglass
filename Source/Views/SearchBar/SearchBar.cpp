@@ -3,16 +3,16 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
-#include "UiUi/VisualEffects/GlassEffect.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/VisualEffects/GlassEffect.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double fieldHeight = 44;
 constexpr double floatingFieldHeight = 48;
@@ -77,7 +77,7 @@ void SearchBar::setFloating(bool floating) {
     field_->setFloating(floating);
     if (!cancelDisplayed_) {
         const double scale = floating ? materializationScale : 1;
-        cancel_->setTransform(ipr::Transform3D::scale(scale, scale, 1));
+        cancel_->setTransform(lightmorph::Transform3D::scale(scale, scale, 1));
     }
 }
 
@@ -192,7 +192,7 @@ void SearchBar::displayCancelButton(bool animated) {
     const auto change = [this] {
         cancel_->setAlpha(cancelDisplayed_ ? 1 : 0);
         const double scale = floating_ && !cancelDisplayed_ ? materializationScale : 1;
-        cancel_->setTransform(ipr::Transform3D::scale(scale, scale, 1));
+        cancel_->setTransform(lightmorph::Transform3D::scale(scale, scale, 1));
         setNeedsLayout();
         layoutIfNeeded();
     };
@@ -263,7 +263,7 @@ double SearchBar::scopeRoom() const {
     return showsScopeBar_ && !titles_.empty() ? scopeGap + scopeHeight : 0;
 }
 
-ipr::Size SearchBar::sizeThatFits(ipr::Size size) const {
+lightmorph::Size SearchBar::sizeThatFits(lightmorph::Size size) const {
     const double scope = scopeRoom();
     const double margins = embedded_   ? 0
                            : scope > 0 ? scopeTopMargin + scopeBottomMargin
@@ -301,7 +301,7 @@ void SearchBar::layoutSubviews() {
     const double height = embedded_ ? std::max(0.0, size.height - scope) : fieldHeight;
     const double width = std::max(0.0, size.width - 2 * side);
     const auto place = [&](double x, double y, double itemWidth, double itemHeight) {
-        return ipr::Rect{side + (rtl ? width - x - itemWidth : x), y, itemWidth, itemHeight};
+        return lightmorph::Rect{side + (rtl ? width - x - itemWidth : x), y, itemWidth, itemHeight};
     };
     const double fieldWidth = std::max(0.0, width - (cancelDisplayed_ ? height * (1 + cancelGap) : 0));
     background_->setContinuousCornerRadius(height / 2);
@@ -327,4 +327,4 @@ void SearchBar::layoutSubviews() {
         lines_[index]->setFrame({0, index == 0 ? 0 : size.height - line, size.width, line});
     }
 }
-} // namespace uiui
+} // namespace morphglass

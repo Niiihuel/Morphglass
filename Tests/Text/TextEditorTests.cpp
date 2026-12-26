@@ -7,7 +7,7 @@
 #include <iostream>
 #include <string>
 
-using namespace uiui;
+using namespace morphglass;
 using detail::TextEditor;
 using Unit = TextEditor::Unit;
 

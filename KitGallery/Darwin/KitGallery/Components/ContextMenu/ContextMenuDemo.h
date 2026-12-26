@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include <memory>
 
-std::shared_ptr<uiui::View> makeContextMenuDemo();
+std::shared_ptr<morphglass::View> makeContextMenuDemo();

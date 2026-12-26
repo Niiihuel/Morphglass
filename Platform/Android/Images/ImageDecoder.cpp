@@ -16,16 +16,16 @@
 #include <utility>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 namespace {
 
-class DecodedImageSource final : public ipr::ImageSource {
+class DecodedImageSource final : public lightmorph::ImageSource {
     public:
     DecodedImageSource(size_t width, size_t height, std::vector<uint8_t> pixels, bool opaque)
         : width_(width), height_(height), pixels_(std::move(pixels)), opaque_(opaque) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {static_cast<double>(width_), static_cast<double>(height_)};
     }
 
@@ -34,7 +34,7 @@ class DecodedImageSource final : public ipr::ImageSource {
     }
 
     bool rasterize(
-        size_t width, size_t height, ipr::Size contentSize, std::vector<uint8_t> &pixels
+        size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
     ) const override {
         if (contentSize != pixelSize() || width < width_ || height < height_ || width > SIZE_MAX / 4 ||
             height > SIZE_MAX / (width * 4)) {
@@ -51,7 +51,7 @@ class DecodedImageSource final : public ipr::ImageSource {
         return true;
     }
 
-    bool rasterizeRegion(ipr::Rect region, std::vector<uint8_t> &pixels) const override {
+    bool rasterizeRegion(lightmorph::Rect region, std::vector<uint8_t> &pixels) const override {
         if (!(region.origin.x >= 0) || !(region.origin.y >= 0) || !(region.size.width >= 1) ||
             !(region.size.height >= 1) || region.origin.x + region.size.width > static_cast<double>(width_) ||
             region.origin.y + region.size.height > static_cast<double>(height_) ||
@@ -134,7 +134,7 @@ const NDKImageDecoderSymbols &ndkImageDecoder() {
     return symbols;
 }
 
-std::shared_ptr<const ipr::ImageSource> decodeWithNDK(std::span<const uint8_t> data) {
+std::shared_ptr<const lightmorph::ImageSource> decodeWithNDK(std::span<const uint8_t> data) {
     const NDKImageDecoderSymbols &api = ndkImageDecoder();
     if (!api.available) {
         return nullptr;
@@ -182,7 +182,7 @@ std::shared_ptr<const ipr::ImageSource> decodeWithNDK(std::span<const uint8_t> d
     return std::make_shared<DecodedImageSource>(width, height, std::move(pixels), opaque);
 }
 
-std::shared_ptr<const ipr::ImageSource> decodeWithJNI(std::span<const uint8_t> data) {
+std::shared_ptr<const lightmorph::ImageSource> decodeWithJNI(std::span<const uint8_t> data) {
     JNIEnv *env = android::currentJNIEnv();
     jclass bridge = android::graphicsBridgeClass();
     if (!env || !bridge) {
@@ -208,7 +208,7 @@ std::shared_ptr<const ipr::ImageSource> decodeWithJNI(std::span<const uint8_t> d
     }
     AndroidBitmapInfo info{};
     void *address = nullptr;
-    std::shared_ptr<const ipr::ImageSource> result;
+    std::shared_ptr<const lightmorph::ImageSource> result;
     if (AndroidBitmap_getInfo(env, bitmap, &info) == ANDROID_BITMAP_RESULT_SUCCESS &&
         info.format == ANDROID_BITMAP_FORMAT_RGBA_8888 && info.width > 0 && info.height > 0 &&
         static_cast<double>(info.width) * static_cast<double>(info.height) <= 16 * 1024 * 1024 &&
@@ -250,7 +250,7 @@ std::shared_ptr<const ipr::ImageSource> decodeWithJNI(std::span<const uint8_t> d
 
 } // namespace
 
-std::shared_ptr<const ipr::ImageSource> decodeImage(std::span<const uint8_t> data) {
+std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8_t> data) {
     if (data.empty() || data.size() > 64 * 1024 * 1024) {
         return nullptr;
     }
@@ -260,4 +260,4 @@ std::shared_ptr<const ipr::ImageSource> decodeImage(std::span<const uint8_t> dat
     return decodeWithJNI(data);
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

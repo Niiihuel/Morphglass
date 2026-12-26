@@ -4,11 +4,11 @@
 //
 
 #include "Source/Views/ScrollView/Internal/ScrollViewPanGestureRecognizer.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <cmath>
 #include <numbers>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 
 // tan(60 degrees): the off-axis limit of a single-axis drag.
@@ -29,28 +29,28 @@ double ScrollViewPanGestureRecognizer::eventTimestamp() const {
     return eventTimestamp_;
 }
 
-ipr::Point ScrollViewPanGestureRecognizer::velocity() const {
-    return caught_ || activeEventIsDiscrete_ ? ipr::Point{} : PanGestureRecognizer::velocity();
+lightmorph::Point ScrollViewPanGestureRecognizer::velocity() const {
+    return caught_ || activeEventIsDiscrete_ ? lightmorph::Point{} : PanGestureRecognizer::velocity();
 }
 
-std::optional<ipr::Point>
+std::optional<lightmorph::Point>
 ScrollViewPanGestureRecognizer::velocityInView(const std::shared_ptr<View> &target) const {
     if (caught_ || activeEventIsDiscrete_) {
-        return view() ? std::optional<ipr::Point>(ipr::Point{}) : std::nullopt;
+        return view() ? std::optional<lightmorph::Point>(lightmorph::Point{}) : std::nullopt;
     }
     return PanGestureRecognizer::velocityInView(target);
 }
 
-std::optional<ipr::Point> ScrollViewPanGestureRecognizer::velocityIncludingDiscreteScrollInView(
+std::optional<lightmorph::Point> ScrollViewPanGestureRecognizer::velocityIncludingDiscreteScrollInView(
     const std::shared_ptr<View> &target
 ) const {
     if (caught_) {
-        return view() ? std::optional<ipr::Point>(ipr::Point{}) : std::nullopt;
+        return view() ? std::optional<lightmorph::Point>(lightmorph::Point{}) : std::nullopt;
     }
     return vectorInView(PanGestureRecognizer::velocity(), target);
 }
 
-std::optional<ipr::Point>
+std::optional<lightmorph::Point>
 ScrollViewPanGestureRecognizer::translationInView(const std::shared_ptr<View> &target) const {
     auto translation = PanGestureRecognizer::translationInView(target);
     if (translation) {
@@ -206,7 +206,7 @@ void ScrollViewPanGestureRecognizer::reset() {
     }
 }
 
-bool ScrollViewPanGestureRecognizer::shouldTryToBegin(ipr::Point movement) {
+bool ScrollViewPanGestureRecognizer::shouldTryToBegin(lightmorph::Point movement) {
     if (!PanGestureRecognizer::shouldTryToBegin(movement)) {
         return false;
     }
@@ -234,7 +234,8 @@ bool ScrollViewPanGestureRecognizer::shouldTryToBegin(ipr::Point movement) {
     return true;
 }
 
-ipr::Point ScrollViewPanGestureRecognizer::adjustedMovement(ipr::Point movement, double timestamp) {
+lightmorph::Point
+ScrollViewPanGestureRecognizer::adjustedMovement(lightmorph::Point movement, double timestamp) {
     const auto owner = std::dynamic_pointer_cast<ScrollView>(view());
     const auto previous = std::exchange(lastSampleTimestamp_, timestamp);
     if (!owner || !owner->isDirectionalLockEnabled()) {
@@ -270,4 +271,4 @@ ipr::Point ScrollViewPanGestureRecognizer::adjustedMovement(ipr::Point movement,
     return movement;
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -4,16 +4,16 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <tuple>
 #include <vector>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 using Style = ButtonConfiguration::Style;
 using Size = ButtonConfiguration::Size;
 
@@ -24,13 +24,13 @@ ButtonConfiguration titled(Style style = Style::Plain) {
     return configuration;
 }
 
-ipr::Size sizeOf(const ButtonConfiguration &configuration) {
+lightmorph::Size sizeOf(const ButtonConfiguration &configuration) {
     const auto button = std::make_shared<Button>();
     button->setConfiguration(configuration);
     return button->sizeThatFits({});
 }
 
-ipr::Size symbolSize(const std::shared_ptr<View> &button) {
+lightmorph::Size symbolSize(const std::shared_ptr<View> &button) {
     for (const auto &child : button->subviews()) {
         if (const auto view = std::dynamic_pointer_cast<ImageView>(child); view && view->image()) {
             return view->image()->size();
@@ -91,8 +91,8 @@ void marksTheSelectedState() {
         button->removeFromSuperview();
         return result;
     };
-    const ipr::Color tint{1, 0, 0, 1};
-    const ipr::Color white{1, 1, 1, 1};
+    const lightmorph::Color tint{1, 0, 0, 1};
+    const lightmorph::Color white{1, 1, 1, 1};
     require(!(color(Style::Gray, false) == tint), "A gray button has the tint");
     require(color(Style::Gray, true) == tint, "A selected gray button does not have the tint");
     require(color(Style::Tinted, false) == tint, "A tinted button does not have the tint");

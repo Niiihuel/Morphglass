@@ -6,9 +6,9 @@
 #pragma once
 
 #include "Typeset/TextLayout.h"
-#include "UiUi/Colors/Color.h"
-#include "UiUi/Text/TextInput/TextInput.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Colors/Color.h"
+#include "Morphglass/Text/TextInput/TextInput.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // The colors of a view's caret, its selection and the handles of the selection. Under the default tint iOS
 // has blues of its own for them.
 struct TextColors {
@@ -50,7 +50,7 @@ inline LineOutset lineOutsetOf(const View &view) {
 }
 
 // The caret on the leading edge of `line`: in iOS it is in the middle of the edge.
-inline ipr::Rect caretFrame(const View &view, ipr::Rect line) {
+inline lightmorph::Rect caretFrame(const View &view, lightmorph::Rect line) {
     const auto outset = lineOutsetOf(view);
     const double scale = std::max(1.0, view.traitCollection().displayScale);
     const double left = outset.above > 0 ? line.origin.x - line.size.width / 2 : line.origin.x;
@@ -116,7 +116,7 @@ spansOfRange(const typeset::TextLayout &layout, size_t line, TextRange range, st
 inline void showBands(
     View &owner,
     std::vector<std::shared_ptr<View>> &bands,
-    const std::vector<ipr::Rect> &rects,
+    const std::vector<lightmorph::Rect> &rects,
     const Color &color
 ) {
     while (bands.size() < rects.size()) {
@@ -133,4 +133,4 @@ inline void showBands(
         }
     }
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

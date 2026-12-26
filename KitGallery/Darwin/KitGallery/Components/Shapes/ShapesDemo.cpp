@@ -4,14 +4,14 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Shapes/ShapesDemo.h"
-#include "UiUi/Views/GradientView/GradientView.h"
-#include "UiUi/Views/ShapeView/ShapeView.h"
-#include "UiUi/Views/Slider/Slider.h"
-#include "UiUi/Views/StackView/StackView.h"
+#include "Morphglass/Views/GradientView/GradientView.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Views/Slider/Slider.h"
+#include "Morphglass/Views/StackView/StackView.h"
 #include <cmath>
 #include <numbers>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 constexpr double pi = std::numbers::pi;
@@ -19,8 +19,8 @@ constexpr double pi = std::numbers::pi;
 Shape star(double points, double depth) {
     return Shape::custom(
         "star",
-        [](ipr::Rect rect, const std::vector<double> &numbers) {
-            ipr::Path path;
+        [](lightmorph::Rect rect, const std::vector<double> &numbers) {
+            lightmorph::Path path;
             const double radius = std::min(rect.size.width, rect.size.height) / 2;
             const double x = rect.origin.x + rect.size.width / 2;
             const double y = rect.origin.y + rect.size.height / 2;
@@ -28,7 +28,9 @@ Shape star(double points, double depth) {
             for (int corner = 0; corner < corners; ++corner) {
                 const double angle = -pi / 2 + 2 * pi * corner / corners;
                 const double distance = corner % 2 == 0 ? radius : radius * numbers[1];
-                const ipr::path::Vec2 point{x + distance * std::cos(angle), y + distance * std::sin(angle)};
+                const lightmorph::path::Vec2 point{
+                    x + distance * std::cos(angle), y + distance * std::sin(angle)
+                };
                 if (corner == 0) {
                     path.moveToPoint(point);
                 } else {
@@ -94,7 +96,7 @@ class Ants final : public View {
     void setPhase(double phase) {
         StrokeStyle style;
         style.lineWidth = 3;
-        style.lineCap = ipr::path::LineCap::Round;
+        style.lineCap = lightmorph::path::LineCap::Round;
         style.dash = {10, 10};
         style.dashPhase = phase;
         style.isInside = true;
@@ -122,7 +124,7 @@ std::vector<GallerySection> shapesDemoSections() {
         auto view = ShapeView::create(Shape::circle(), std::nullopt);
         StrokeStyle style;
         style.lineWidth = width;
-        style.lineCap = ipr::path::LineCap::Round;
+        style.lineCap = lightmorph::path::LineCap::Round;
         style.isInside = true;
         view->setStrokeStyle(style);
         view->setStroke(
@@ -137,7 +139,7 @@ std::vector<GallerySection> shapesDemoSections() {
     const auto rings = std::make_shared<Overlay>();
     rings->addSubview(track);
     rings->addSubview(progress);
-    progress->setTransform(ipr::Transform3D::rotation(-pi / 2, 0, 0, 1));
+    progress->setTransform(lightmorph::Transform3D::rotation(-pi / 2, 0, 0, 1));
     auto slider = std::make_shared<Slider>();
     slider->setValue(0.7f);
     slider->addAction(

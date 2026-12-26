@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Views/View/LayoutStatistics.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Views/View/LayoutStatistics.h"
+#include "Morphglass/Views/View/View.h"
 #include <cmath>
 #include <functional>
 #include <iostream>
@@ -23,7 +23,7 @@ void require(bool condition, const char *message) {
     }
 }
 
-class CountingView : public uiui::View {
+class CountingView : public morphglass::View {
     public:
     int layouts_ = 0;
     int safeAreaChanges_ = 0;
@@ -51,18 +51,18 @@ class CountingView : public uiui::View {
 // A container whose propagation policies change, as a scroll view's do.
 class PolicyView : public CountingView {
     public:
-    void setPropagatedSafeAreaEdges(uiui::ScreenEdge edges) {
+    void setPropagatedSafeAreaEdges(morphglass::ScreenEdge edges) {
         propagated_ = edges;
         invalidateLayoutEnvironment();
     }
 
-    void setRequiredMarginEdges(uiui::ScreenEdge edges) {
+    void setRequiredMarginEdges(morphglass::ScreenEdge edges) {
         required_ = edges;
         invalidateLayoutEnvironment();
     }
 
     /// A subclass defect: the policy changes without invalidating the environment.
-    void setPropagatedSafeAreaEdgesWithoutInvalidation(uiui::ScreenEdge edges) {
+    void setPropagatedSafeAreaEdgesWithoutInvalidation(morphglass::ScreenEdge edges) {
         propagated_ = edges;
     }
 
@@ -71,20 +71,20 @@ class PolicyView : public CountingView {
     }
 
     protected:
-    uiui::ScreenEdge edgesPropagatingSafeAreaInsetsToSubviews() const override {
+    morphglass::ScreenEdge edgesPropagatingSafeAreaInsetsToSubviews() const override {
         return propagated_;
     }
 
-    uiui::ScreenEdge edgesRequiringLayoutMarginPropagationToSubviews() const override {
+    morphglass::ScreenEdge edgesRequiringLayoutMarginPropagationToSubviews() const override {
         return required_;
     }
 
     private:
-    uiui::ScreenEdge propagated_ = uiui::ScreenEdge::All;
-    uiui::ScreenEdge required_ = uiui::ScreenEdge::None;
+    morphglass::ScreenEdge propagated_ = morphglass::ScreenEdge::All;
+    morphglass::ScreenEdge required_ = morphglass::ScreenEdge::None;
 };
 
-class RecordingController : public uiui::ViewController {
+class RecordingController : public morphglass::ViewController {
     public:
     std::vector<std::string> *events_ = nullptr;
 
@@ -99,8 +99,8 @@ class RecordingController : public uiui::ViewController {
 };
 
 struct Fixture {
-    std::shared_ptr<uiui::WindowScene> scene = std::make_shared<uiui::WindowScene>();
-    std::shared_ptr<uiui::Window> window = std::make_shared<uiui::Window>();
+    std::shared_ptr<morphglass::WindowScene> scene = std::make_shared<morphglass::WindowScene>();
+    std::shared_ptr<morphglass::Window> window = std::make_shared<morphglass::Window>();
 
     Fixture() {
         scene->setBounds({0, 0, 400, 800});
@@ -118,19 +118,19 @@ struct Fixture {
 };
 
 struct Counts {
-    uiui::LayoutStatistics start = uiui::layoutStatistics();
+    morphglass::LayoutStatistics start = morphglass::layoutStatistics();
 
     uint64_t visits() const {
-        return uiui::layoutStatistics().visits - start.visits;
+        return morphglass::layoutStatistics().visits - start.visits;
     }
 
     uint64_t skipped() const {
-        return uiui::layoutStatistics().skippedSubviews - start.skippedSubviews;
+        return morphglass::layoutStatistics().skippedSubviews - start.skippedSubviews;
     }
 };
 
 template <class T = CountingView>
-std::shared_ptr<T> addView(const std::shared_ptr<uiui::View> &parent, ipr::Rect frame) {
+std::shared_ptr<T> addView(const std::shared_ptr<morphglass::View> &parent, lightmorph::Rect frame) {
     auto view = std::make_shared<T>();
     parent->addSubview(view);
     view->setFrame(frame);
@@ -172,7 +172,7 @@ void leafInvalidationVisitsTheAncestorChain() {
 // entered.
 void deepSafeAreaChanges() {
     Fixture f;
-    std::shared_ptr<uiui::View> parent = f.window;
+    std::shared_ptr<morphglass::View> parent = f.window;
     std::shared_ptr<CountingView> deepest;
     for (int depth = 0; depth < 6; ++depth) {
         deepest = addView(parent, {0, 0, 400, 800});
@@ -251,13 +251,13 @@ void marginPropagationPolicyChanges() {
     require(counts.skipped() >= 1, "The independent child is not visited");
 
     independentLayouts = independent->layouts_;
-    parent->setRequiredMarginEdges(uiui::ScreenEdge::All);
+    parent->setRequiredMarginEdges(morphglass::ScreenEdge::All);
     f.window->layoutIfNeeded();
     require(near(independent->layoutMargins().left, 60), "A required edge passes the margins to every child");
     require(independent->layouts_ == independentLayouts + 1, "The newly dependent child lays out");
 
     independentLayouts = independent->layouts_;
-    parent->setRequiredMarginEdges(uiui::ScreenEdge::None);
+    parent->setRequiredMarginEdges(morphglass::ScreenEdge::None);
     f.window->layoutIfNeeded();
     require(near(independent->layoutMargins().left, 0), "A child that depended on the policy recomputes");
     require(independent->layouts_ == independentLayouts + 1, "The formerly dependent child lays out");
@@ -298,7 +298,7 @@ void safeAreaAndMarginsChangeSeparately() {
 // changes; the children that depended on them recompute.
 void parentGeometryAndPolicyChanges() {
     Fixture f;
-    auto controller = std::make_shared<uiui::ViewController>();
+    auto controller = std::make_shared<morphglass::ViewController>();
     auto parent = std::make_shared<PolicyView>();
     controller->setView(parent);
     controller->setAdditionalSafeAreaInsets({0, 0, 40, 0});
@@ -324,7 +324,7 @@ void parentGeometryAndPolicyChanges() {
     require(parent->safeAreaInsets() == parentSafe, "A size change keeps the parent's insets");
     require(near(bottom->safeAreaInsets().bottom, 90), "The child's overlap follows the parent's size");
 
-    parent->setPropagatedSafeAreaEdges(uiui::ScreenEdge::None);
+    parent->setPropagatedSafeAreaEdges(morphglass::ScreenEdge::None);
     f.window->layoutIfNeeded();
     require(parent->safeAreaInsets() == parentSafe, "A policy change keeps the parent's insets");
     require(near(top->safeAreaInsets().top, 0), "A policy that turns off reaches the children");
@@ -378,7 +378,7 @@ void releasedControllerLeavesItsView() {
     Fixture f;
     auto view = std::make_shared<CountingView>();
     {
-        auto controller = std::make_shared<uiui::ViewController>();
+        auto controller = std::make_shared<morphglass::ViewController>();
         controller->setView(view);
         controller->setAdditionalSafeAreaInsets({40, 0, 0, 0});
         f.window->addSubview(view);
@@ -412,9 +412,9 @@ void releasedSuperviewLeavesItsChild() {
 
 // A window that outlives its scene no longer takes the scene's safe area.
 void releasedSceneLeavesItsWindow() {
-    auto window = std::make_shared<uiui::Window>();
+    auto window = std::make_shared<morphglass::Window>();
     {
-        auto scene = std::make_shared<uiui::WindowScene>();
+        auto scene = std::make_shared<morphglass::WindowScene>();
         scene->setBounds({0, 0, 400, 800});
         scene->setSafeAreaInsets({20, 0, 0, 0});
         scene->addWindow(window);
@@ -432,7 +432,7 @@ class ThrowingTraitsView : public CountingView {
     bool throws_ = false;
 
     protected:
-    void traitCollectionDidChange(const uiui::TraitCollection &) override {
+    void traitCollectionDidChange(const morphglass::TraitCollection &) override {
         if (throws_) {
             throw std::runtime_error("trait callback failure");
         }
@@ -448,21 +448,21 @@ void releasedControllerDefersTraitCallbacks() {
     auto child = std::make_shared<ThrowingTraitsView>();
     view->addSubview(child);
     {
-        auto controller = std::make_shared<uiui::ViewController>();
+        auto controller = std::make_shared<morphglass::ViewController>();
         controller->setView(view);
-        uiui::TraitCollection overrides;
-        overrides.userInterfaceStyle = uiui::UserInterfaceStyle::Dark;
+        morphglass::TraitCollection overrides;
+        overrides.userInterfaceStyle = morphglass::UserInterfaceStyle::Dark;
         controller->setTraitOverrides(overrides);
         f.window->addSubview(view);
         view->setFrame({0, 0, 400, 400});
         child->setFrame({0, 0, 100, 100});
         f.settle();
         require(
-            view->traitCollection().userInterfaceStyle == uiui::UserInterfaceStyle::Dark,
+            view->traitCollection().userInterfaceStyle == morphglass::UserInterfaceStyle::Dark,
             "The controller's override reaches its view"
         );
         require(
-            child->traitCollection().userInterfaceStyle == uiui::UserInterfaceStyle::Dark,
+            child->traitCollection().userInterfaceStyle == morphglass::UserInterfaceStyle::Dark,
             "The controller's override reaches its view's subviews"
         );
         view->throws_ = true;
@@ -476,17 +476,17 @@ void releasedControllerDefersTraitCallbacks() {
     require(thrown, "The trait callback's exception reaches the layout pass's caller");
     view->throws_ = false;
     require(
-        view->traitCollection().userInterfaceStyle != uiui::UserInterfaceStyle::Dark,
+        view->traitCollection().userInterfaceStyle != morphglass::UserInterfaceStyle::Dark,
         "The released controller's override is gone"
     );
     f.window->layoutIfNeeded();
     f.window->layoutIfNeeded();
     require(
-        view->traitCollection().userInterfaceStyle != uiui::UserInterfaceStyle::Dark,
+        view->traitCollection().userInterfaceStyle != morphglass::UserInterfaceStyle::Dark,
         "The view keeps its updated traits"
     );
     require(
-        child->traitCollection().userInterfaceStyle != uiui::UserInterfaceStyle::Dark,
+        child->traitCollection().userInterfaceStyle != morphglass::UserInterfaceStyle::Dark,
         "The next pass propagates the interrupted update to the subviews"
     );
 }
@@ -507,28 +507,28 @@ void interruptedTraitPropagationResumes() {
     first->throws_ = true;
     bool thrown = false;
     try {
-        root->setOverrideUserInterfaceStyle(uiui::UserInterfaceStyle::Dark);
+        root->setOverrideUserInterfaceStyle(morphglass::UserInterfaceStyle::Dark);
     } catch (const std::runtime_error &) {
         thrown = true;
     }
     require(thrown, "The subview's trait callback exception reaches the caller");
     first->throws_ = false;
     require(
-        first->traitCollection().userInterfaceStyle == uiui::UserInterfaceStyle::Dark,
+        first->traitCollection().userInterfaceStyle == morphglass::UserInterfaceStyle::Dark,
         "The throwing subview has its new traits"
     );
     require(
-        grandchild->traitCollection().userInterfaceStyle != uiui::UserInterfaceStyle::Dark &&
-            second->traitCollection().userInterfaceStyle != uiui::UserInterfaceStyle::Dark,
+        grandchild->traitCollection().userInterfaceStyle != morphglass::UserInterfaceStyle::Dark &&
+            second->traitCollection().userInterfaceStyle != morphglass::UserInterfaceStyle::Dark,
         "The interrupted propagation has not reached the remaining views"
     );
     f.window->layoutIfNeeded();
     require(
-        grandchild->traitCollection().userInterfaceStyle == uiui::UserInterfaceStyle::Dark,
+        grandchild->traitCollection().userInterfaceStyle == morphglass::UserInterfaceStyle::Dark,
         "The next pass updates the throwing subview's subviews"
     );
     require(
-        second->traitCollection().userInterfaceStyle == uiui::UserInterfaceStyle::Dark,
+        second->traitCollection().userInterfaceStyle == morphglass::UserInterfaceStyle::Dark,
         "The next pass updates the later siblings"
     );
 }
@@ -631,31 +631,32 @@ static void verificationReportsAMissedInvalidation() {
     f.window->layoutIfNeeded();
     require(near(child->safeAreaInsets().top, 50), "The child inherits the top inset");
 
-    const uint64_t before = uiui::layoutStatistics().verificationFailures;
-    parent->setPropagatedSafeAreaEdgesWithoutInvalidation(uiui::ScreenEdge::None);
+    const uint64_t before = morphglass::layoutStatistics().verificationFailures;
+    parent->setPropagatedSafeAreaEdgesWithoutInvalidation(morphglass::ScreenEdge::None);
     f.window->layoutIfNeeded();
     require(
-        uiui::layoutStatistics().verificationFailures > before,
+        morphglass::layoutStatistics().verificationFailures > before,
         "A policy change that bypasses invalidation leaves a stale inset that verification reports"
     );
 
     parent->invalidate();
     f.window->layoutIfNeeded();
-    const uint64_t after = uiui::layoutStatistics().verificationFailures;
+    const uint64_t after = morphglass::layoutStatistics().verificationFailures;
     require(near(child->safeAreaInsets().top, 0), "Invalidation brings the child up to date");
     f.window->layoutIfNeeded();
     require(
-        uiui::layoutStatistics().verificationFailures == after, "An up-to-date hierarchy verifies cleanly"
+        morphglass::layoutStatistics().verificationFailures == after,
+        "An up-to-date hierarchy verifies cleanly"
     );
 }
 
 int main() {
-    uiui::setLayoutVerificationEnabled(true);
+    morphglass::setLayoutVerificationEnabled(true);
     try {
         const uint64_t expectedFailures = [] {
-            const uint64_t before = uiui::layoutStatistics().verificationFailures;
+            const uint64_t before = morphglass::layoutStatistics().verificationFailures;
             verificationReportsAMissedInvalidation();
-            return uiui::layoutStatistics().verificationFailures - before;
+            return morphglass::layoutStatistics().verificationFailures - before;
         }();
         leafInvalidationVisitsTheAncestorChain();
         deepSafeAreaChanges();
@@ -675,10 +676,10 @@ int main() {
         removalAndReparentingInCallbacks();
         controllerOrder();
         require(
-            uiui::layoutStatistics().verificationFailures == expectedFailures,
+            morphglass::layoutStatistics().verificationFailures == expectedFailures,
             "Verification found a stale layout result"
         );
-        std::cout << "UiUi layout invalidation tests passed\n";
+        std::cout << "Morphglass layout invalidation tests passed\n";
         return 0;
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

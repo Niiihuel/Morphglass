@@ -5,8 +5,8 @@
 
 #include "Source/Application/Internal/DefaultWritingDirection.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 bool defaultWritingDirectionIsRightToLeft() {
     return false;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

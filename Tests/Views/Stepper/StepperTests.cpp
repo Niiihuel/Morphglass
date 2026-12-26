@@ -4,13 +4,13 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/Stepper/Stepper.h"
+#include "Morphglass/Views/Stepper/Stepper.h"
 #include <functional>
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 std::shared_ptr<View> named(const std::shared_ptr<View> &view, const std::string &name) {
     if (view->layer()->name() == name) {

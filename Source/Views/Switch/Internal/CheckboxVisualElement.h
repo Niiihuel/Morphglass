@@ -5,10 +5,10 @@
 
 #pragma once
 
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // A box with a mark, and what is said of it beside.
 class CheckboxVisualElement final : public View {
     public:
@@ -25,9 +25,9 @@ class CheckboxVisualElement final : public View {
 
     void setPressed(bool pressed);
 
-    ipr::Rect boxFrame() const;
+    lightmorph::Rect boxFrame() const;
 
-    ipr::Size sizeThatFits(ipr::Size availableSize) const override;
+    lightmorph::Size sizeThatFits(lightmorph::Size availableSize) const override;
 
     protected:
     void layoutSubviews() override;
@@ -44,4 +44,4 @@ class CheckboxVisualElement final : public View {
     std::optional<Color> onTintColor_;
     Mark shown_ = Mark::None;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

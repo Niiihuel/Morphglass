@@ -28,8 +28,8 @@ bool pumpUntil(const std::function<bool()> &done, double seconds) {
     return done();
 }
 
-ipr::metal::RenderContext frameContext(double width, double height) {
-    ipr::metal::RenderContext context;
+lightmorph::metal::RenderContext frameContext(double width, double height) {
+    lightmorph::metal::RenderContext context;
     context.drawablePixelSize = {width, height};
     return context;
 }
@@ -49,7 +49,7 @@ int main() {
         // A layer that has no drawable to give.
         {
             CAMetalLayer *layer = [CAMetalLayer layer];
-            auto output = std::make_shared<uiui::detail::RenderThreadLayerOutput>(layer, nullptr);
+            auto output = std::make_shared<morphglass::detail::RenderThreadLayerOutput>(layer, nullptr);
             auto wakes = std::make_shared<std::atomic<int>>(0);
             output->setWaker([wakes] { ++*wakes; });
             auto context = frameContext(64, 64);
@@ -69,7 +69,7 @@ int main() {
             CAMetalLayer *layer = [CAMetalLayer layer];
             layer.device = device;
             layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
-            auto output = std::make_shared<uiui::detail::RenderThreadLayerOutput>(layer, nullptr);
+            auto output = std::make_shared<morphglass::detail::RenderThreadLayerOutput>(layer, nullptr);
             auto wakes = std::make_shared<std::atomic<int>>(0);
             output->setWaker([wakes] { ++*wakes; });
             auto context = frameContext(64, 64);

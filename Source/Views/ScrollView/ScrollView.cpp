@@ -3,43 +3,43 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/RefreshControl/RefreshControl.h"
-#include "UiUi/Animation/Animation.h"
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Feedback/ClickFeedbackGenerator/ClickFeedbackGenerator.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/RefreshControl/RefreshControl.h"
+#include "Morphglass/Animation/Animation.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Feedback/ClickFeedbackGenerator/ClickFeedbackGenerator.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Application/Window.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Source/Controllers/NavigationController/Internal/VisualEffectBackdropView.h"
 #include "Source/Views/ScrollView/Internal/ScrollEdgeEffectView.h"
-#include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
-#include "UiUi/Views/Control/Control.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
+#include "Morphglass/Views/Control/Control.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include "Source/Views/ScrollView/Internal/ScrollIndicatorView.h"
 #include "Source/Views/ScrollView/Internal/ScrollPhysics.h"
 #include "Source/Views/ScrollView/Internal/ScrollViewKnobLongPressGestureRecognizer.h"
 #include "Source/Views/ScrollView/Internal/ScrollViewDelayedTouchesBeganGestureRecognizer.h"
 #include "Source/Views/ScrollView/Internal/ScrollViewPanGestureRecognizer.h"
-#include "UiUi/Text/TextInput/TextInput.h"
-#include "UiUi/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
+#include "Morphglass/Text/TextInput/TextInput.h"
+#include "Morphglass/Gestures/PinchGestureRecognizer/PinchGestureRecognizer.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <limits>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 
-bool finite(ipr::Point point) {
+bool finite(lightmorph::Point point) {
     return std::isfinite(point.x) && std::isfinite(point.y);
 }
 
-ipr::Point clamp(ipr::Point point, ipr::Point minimum, ipr::Point maximum) {
+lightmorph::Point clamp(lightmorph::Point point, lightmorph::Point minimum, lightmorph::Point maximum) {
     return {std::clamp(point.x, minimum.x, maximum.x), std::clamp(point.y, minimum.y, maximum.y)};
 }
 
@@ -102,7 +102,7 @@ EdgeInsets add(EdgeInsets a, EdgeInsets b) {
     return {a.top + b.top, a.left + b.left, a.bottom + b.bottom, a.right + b.right};
 }
 
-double distanceToRect(ipr::Point point, ipr::Rect rect) {
+double distanceToRect(lightmorph::Point point, lightmorph::Rect rect) {
     const double dx = std::max({rect.origin.x - point.x, 0.0, point.x - (rect.origin.x + rect.size.width)});
     const double dy = std::max({rect.origin.y - point.y, 0.0, point.y - (rect.origin.y + rect.size.height)});
     return std::hypot(dx, dy);
@@ -122,8 +122,8 @@ struct ScrollView::Storage {
     bool delaysContentTouches_ = true;
     std::weak_ptr<ScrollViewDelegate> delegate_;
     std::vector<std::weak_ptr<ScrollViewDelegate>> observers_;
-    ipr::Size contentSize_;
-    ipr::Size viewportSize_;
+    lightmorph::Size contentSize_;
+    lightmorph::Size viewportSize_;
     ScrollViewInsets inset_;
     // Safe-area contribution to the adjusted content inset, recomputed whenever its inputs change.
     ScrollViewInsets systemInset_;
@@ -140,17 +140,17 @@ struct ScrollView::Storage {
     ScrollViewContentInsetAdjustmentBehavior adjustmentBehavior_ =
         ScrollViewContentInsetAdjustmentBehavior::Automatic;
     bool appliesVerticalSafeAreaToNonscrollingContent_ = false;
-    ipr::Point dragOrigin_;
-    ipr::Point translationOrigin_;
+    lightmorph::Point dragOrigin_;
+    lightmorph::Point translationOrigin_;
     // Current scroll velocity in points per millisecond in the direction of offset movement
     // (drag velocity while dragging, deceleration velocity while decelerating).
-    ipr::Point velocity_;
+    lightmorph::Point velocity_;
     // Drag velocity captured prior to the latest pan update.
-    ipr::Point previousVelocity_;
+    lightmorph::Point previousVelocity_;
     // Per-axis adjusted deceleration factor when retargeting to a delegate-specified destination.
-    ipr::Point adjustedRate_;
+    lightmorph::Point adjustedRate_;
     // Natural logarithm of each axis's decay rate, computed when deceleration begins.
-    ipr::Point decelerationLnFactor_;
+    lightmorph::Point decelerationLnFactor_;
     // Repeated-fling acceleration state and the signs of the last nonzero drag velocity.
     unsigned fastScrollCount_ = 0;
     double fastScrollMultiplier_ = 1;
@@ -171,15 +171,15 @@ struct ScrollView::Storage {
     detail::PagingDirection pagingDirectionX_ = detail::PagingDirection::None;
     detail::PagingDirection pagingDirectionY_ = detail::PagingDirection::None;
     // Extra spacing between pages beyond the viewport size and the origin from which pages are indexed.
-    ipr::Size interpageSpacing_;
-    ipr::Point pagingOrigin_;
+    lightmorph::Size interpageSpacing_;
+    lightmorph::Point pagingOrigin_;
     // Media timestamp when dragging or deceleration last moved the content.
     double lastUpdateTime_ = 0;
     // Unrounded deceleration offset; the displayed bounds origin is rounded to pixels.
-    ipr::Point lastUpdateOffset_;
+    lightmorph::Point lastUpdateOffset_;
     bool geometryChanged_ = false;
-    ipr::Point animationOrigin_;
-    ipr::Point target_;
+    lightmorph::Point animationOrigin_;
+    lightmorph::Point target_;
     SpringState springX_{0.0};
     SpringState springY_{0.0};
     std::optional<double> timestamp_;
@@ -209,8 +209,8 @@ struct ScrollView::Storage {
     std::shared_ptr<detail::ScrollIndicatorView> horizontalIndicator_;
     std::shared_ptr<detail::ScrollIndicatorView> verticalIndicator_;
     // Indicator frames in bounds coordinates, when the axis needs one.
-    std::optional<ipr::Rect> horizontalFrame_;
-    std::optional<ipr::Rect> verticalFrame_;
+    std::optional<lightmorph::Rect> horizontalFrame_;
+    std::optional<lightmorph::Rect> verticalFrame_;
     ScrollViewIndicatorStyle indicatorStyle_ = ScrollViewIndicatorStyle::Default;
     EdgeInsets indicatorInsets_;
     std::optional<EdgeInsets> verticalIndicatorInsets_;
@@ -226,7 +226,7 @@ struct ScrollView::Storage {
     std::shared_ptr<detail::ScrollViewKnobLongPressGestureRecognizer> knob_;
     // The axis being scrubbed; Neither when the pan drags normally.
     Axis scrubAxis_ = Axis::Neither;
-    ipr::Point scrubStart_;
+    lightmorph::Point scrubStart_;
     std::optional<double> knobBeganAt_;
     // Click feedback generator triggered when a press begins indicator scrubbing.
     std::shared_ptr<ClickFeedbackGenerator> knobFeedbackGenerator_;
@@ -259,14 +259,14 @@ struct ScrollView::Storage {
     bool zooming_ = false;
     // The scale the pinch counts from, and the point of the unscaled view that stays between the fingers.
     double pinchStart_ = 1;
-    ipr::Point pinchAnchor_;
+    lightmorph::Point pinchAnchor_;
 
     // A zoom on its way: the scale and the scaled point of the view at the origin of the viewport.
     struct ZoomAnimation {
         double from = 1;
         double to = 1;
-        ipr::Point start;
-        ipr::Point end;
+        lightmorph::Point start;
+        lightmorph::Point end;
         double duration = 0;
         bool bounces = false;
         std::optional<double> begins;
@@ -286,11 +286,11 @@ ScrollView::ScrollView() : storage_(std::make_unique<Storage>()) {
 
 ScrollView::~ScrollView() = default;
 
-ipr::Point ScrollView::contentOffset() const {
+lightmorph::Point ScrollView::contentOffset() const {
     return bounds().origin;
 }
 
-ipr::Size ScrollView::contentSize() const {
+lightmorph::Size ScrollView::contentSize() const {
     return storage_->contentSize_;
 }
 
@@ -523,7 +523,7 @@ double ScrollView::maxTopOffsetAdjustedForRevealableContentPadding(double maximu
     return std::max(end, detail::roundToPixel(detail::roundToPixel(-inset.top_, scale) - reveal.top, scale));
 }
 
-ipr::Point ScrollView::minimumScrollOffset() const {
+lightmorph::Point ScrollView::minimumScrollOffset() const {
     const double scale = pixelScale();
     const auto inset = adjustedContentInset();
     const auto reveal = revealableContentPadding();
@@ -533,7 +533,7 @@ ipr::Point ScrollView::minimumScrollOffset() const {
     };
 }
 
-ipr::Point ScrollView::maximumScrollOffset() const {
+lightmorph::Point ScrollView::maximumScrollOffset() const {
     // Upper scroll bounds: the pixel-rounded end of the content plus revealable padding, clamped so
     // the horizontal maximum never precedes the horizontal minimum.
     const double scale = pixelScale();
@@ -552,7 +552,7 @@ ipr::Point ScrollView::maximumScrollOffset() const {
     };
 }
 
-ipr::Point ScrollView::clampScrollOffsetToBounds(ipr::Point offset) const {
+lightmorph::Point ScrollView::clampScrollOffsetToBounds(lightmorph::Point offset) const {
     return clamp(offset, minimumScrollOffset(), maximumScrollOffset());
 }
 
@@ -594,12 +594,12 @@ void ScrollView::layoutDonatedTitleView() {
 
 void ScrollView::layoutAdjustmentsDidChange() {}
 
-ipr::Point ScrollView::minimumContentOffset() const {
+lightmorph::Point ScrollView::minimumContentOffset() const {
     const auto inset = adjustedContentInset();
     return {-inset.left_, -inset.top_};
 }
 
-ipr::Point ScrollView::maximumContentOffset() const {
+lightmorph::Point ScrollView::maximumContentOffset() const {
     const auto inset = adjustedContentInset();
     const auto minimum = minimumContentOffset();
     return {
@@ -647,7 +647,7 @@ std::shared_ptr<ScrollViewDelegate> ScrollView::delegate() const {
     return storage_->delegate_.lock();
 }
 
-void ScrollView::applyContentOffset(ipr::Point offset) {
+void ScrollView::applyContentOffset(lightmorph::Point offset) {
     const double scale = pixelScale();
     offset = {detail::roundToPixel(offset.x, scale), detail::roundToPixel(offset.y, scale)};
     if (!storage_->programmaticScrollEnabled_ || contentOffset() == offset) {
@@ -667,7 +667,7 @@ void ScrollView::applyContentOffset(ipr::Point offset) {
     notifyObservers([&](ScrollViewDelegate &observer) { observer.scrollViewDidScroll(*this); });
 }
 
-void ScrollView::setBounds(ipr::Rect rect) {
+void ScrollView::setBounds(lightmorph::Rect rect) {
     auto &s = *storage_;
     const auto previous = bounds();
     if (rect == previous && rect == detail::ViewAnimationState::finalBounds(*this)) {
@@ -675,8 +675,8 @@ void ScrollView::setBounds(ipr::Rect rect) {
     }
     const bool moving = s.dragging_ || s.decelerating_ || s.animating_;
     if (moving && !s.skipsStartOffsetAdjustment_) {
-        const ipr::Point delta{rect.origin.x - previous.origin.x, rect.origin.y - previous.origin.y};
-        const auto shift = [&](ipr::Point &point) {
+        const lightmorph::Point delta{rect.origin.x - previous.origin.x, rect.origin.y - previous.origin.y};
+        const auto shift = [&](lightmorph::Point &point) {
             point.x += delta.x;
             point.y += delta.y;
         };
@@ -743,7 +743,7 @@ void ScrollView::stopScrollingNotify(bool notify, bool pin) {
     }
 }
 
-void ScrollView::setContentOffset(ipr::Point offset, bool animated) {
+void ScrollView::setContentOffset(lightmorph::Point offset, bool animated) {
     if (!finite(offset)) {
         throw std::invalid_argument("Content offset must be finite");
     }
@@ -775,11 +775,12 @@ void ScrollView::setContentOffset(ipr::Point offset, bool animated) {
 }
 
 void ScrollView::setContentOffset(
-    ipr::Point offset, const Spring &spring, std::optional<ipr::Point> velocity
+    lightmorph::Point offset, const Spring &spring, std::optional<lightmorph::Point> velocity
 ) {
     auto &s = *storage_;
     if (!velocity) {
-        velocity = s.springing_ ? ipr::Point{s.springX_.velocity(), s.springY_.velocity()} : ipr::Point{};
+        velocity = s.springing_ ? lightmorph::Point{s.springX_.velocity(), s.springY_.velocity()}
+                                : lightmorph::Point{};
     }
     const auto lifetime = shared_from_this();
     setContentOffset(offset, true);
@@ -797,7 +798,7 @@ void ScrollView::setContentOffset(
 }
 
 void ScrollView::setContentOffset(
-    ipr::Point offset, double duration, AnimationCurve, bool forDiscreteScroll
+    lightmorph::Point offset, double duration, AnimationCurve, bool forDiscreteScroll
 ) {
     if (!finite(offset)) {
         throw std::invalid_argument("Content offset must be finite");
@@ -822,7 +823,9 @@ void ScrollView::setContentOffset(
     }
     s.animating_ = false;
     const double scale = pixelScale();
-    const ipr::Point rounded{detail::roundToPixel(offset.x, scale), detail::roundToPixel(offset.y, scale)};
+    const lightmorph::Point rounded{
+        detail::roundToPixel(offset.x, scale), detail::roundToPixel(offset.y, scale)
+    };
     if (rounded == contentOffset()) {
         return;
     }
@@ -872,7 +875,7 @@ bool ScrollView::canScrubWithTouch(const Touch &touch) const {
     return scrubs;
 }
 
-void ScrollView::setContentSize(ipr::Size size) {
+void ScrollView::setContentSize(lightmorph::Size size) {
     if (!std::isfinite(size.width) || !std::isfinite(size.height) || size.width < 0 || size.height < 0) {
         throw std::invalid_argument("Content size must be finite and nonnegative");
     }
@@ -886,7 +889,8 @@ void ScrollView::setContentSize(ipr::Size size) {
         const auto viewport = bounds().size;
         const auto offset = contentOffset();
         const auto translation =
-            s.pan_ ? s.pan_->translationInView(shared_from_this()).value_or(ipr::Point{}) : ipr::Point{};
+            s.pan_ ? s.pan_->translationInView(shared_from_this()).value_or(lightmorph::Point{})
+                   : lightmorph::Point{};
         const auto restarts =
             [&](double position, double before, double after, double length, double previous, double next) {
                 const double minimum = detail::roundToPixel(-before, scale);
@@ -936,7 +940,7 @@ void ScrollView::setContentInset(ScrollViewInsets inset) {
     notifyAdjustedContentInsetChange();
 }
 
-void ScrollView::scrollRectToVisible(ipr::Rect rect, bool animated) {
+void ScrollView::scrollRectToVisible(lightmorph::Rect rect, bool animated) {
     if (!finite(rect.origin) || !std::isfinite(rect.size.width) || !std::isfinite(rect.size.height) ||
         rect.size.width < 0 || rect.size.height < 0) {
         throw std::invalid_argument("Scroll rectangle must be finite and nonnegative");
@@ -1236,7 +1240,7 @@ void ScrollView::advanceScrollIndicators(double timestamp) {
     hideScrollIndicators(s.hideDuration_);
 }
 
-Axis ScrollView::scrubbingAxisForPoint(ipr::Point point) const {
+Axis ScrollView::scrubbingAxisForPoint(lightmorph::Point point) const {
     // Within 20 points of an indicator that shows, or faded less than 0.4 seconds ago; the vertical one
     // wins.
     const auto &s = *storage_;
@@ -1246,7 +1250,7 @@ Axis ScrollView::scrubbingAxisForPoint(ipr::Point point) const {
     const bool recentlyFaded =
         s.lastFadeTime_ && s.indicatorClock_ && *s.indicatorClock_ - *s.lastFadeTime_ < indicatorScrubGrace;
     const auto reachable = [&](const std::shared_ptr<detail::ScrollIndicatorView> &indicator,
-                               const std::optional<ipr::Rect> &frame) {
+                               const std::optional<lightmorph::Rect> &frame) {
         return indicator && frame && (indicator->alpha() > 0 || recentlyFaded) &&
                distanceToRect(point, *frame) < indicatorScrubReach;
     };
@@ -1259,7 +1263,7 @@ Axis ScrollView::scrubbingAxisForPoint(ipr::Point point) const {
     return Axis::Neither;
 }
 
-void ScrollView::knobPressWillReceiveContact(ipr::Point point) {
+void ScrollView::knobPressWillReceiveContact(lightmorph::Point point) {
     auto &s = *storage_;
     if (!s.knobFeedbackGenerator_) {
         // Bind a click feedback generator to the scroll view for indicator scrubbing.
@@ -1284,7 +1288,7 @@ void ScrollView::knobPressChanged() {
         }
         // Emit click feedback at the press location when indicator scrubbing engages.
         if (s.knobFeedbackGenerator_) {
-            const auto location = s.knob_->locationInView(shared_from_this()).value_or(ipr::Point{});
+            const auto location = s.knob_->locationInView(shared_from_this()).value_or(lightmorph::Point{});
             s.knobFeedbackGenerator_->pressedDown(location);
         }
     } else if (state == GestureState::Ended || state == GestureState::Cancelled) {
@@ -1296,7 +1300,7 @@ void ScrollView::knobPressChanged() {
             }
         }
         // A short press that barely moved makes the next press wait longer.
-        const auto movement = s.pan_ ? s.pan_->contactMovement() : ipr::Point{};
+        const auto movement = s.pan_ ? s.pan_->contactMovement() : lightmorph::Point{};
         const bool shortTap = s.knobBeganAt_ && s.indicatorClock_ &&
                               *s.indicatorClock_ - *s.knobBeganAt_ < 0.1 &&
                               std::hypot(movement.x, movement.y) < 10;
@@ -1323,7 +1327,7 @@ void ScrollView::knobPressChanged() {
     }
 }
 
-ipr::Point ScrollView::scrubbedContentOffset(ipr::Point translation) const {
+lightmorph::Point ScrollView::scrubbedContentOffset(lightmorph::Point translation) const {
     // The finger's movement along the track maps to the whole content extent; past the ends the offset
     // resists over 0.8 of the track.
     const auto &s = *storage_;
@@ -1434,7 +1438,7 @@ void ScrollView::updateScrollIndicators() {
         y = std::clamp(
             y, b.origin.y + i.top, std::max(b.origin.y + i.top, maxY - length - i.bottom - cornerAdjust)
         );
-        s.verticalFrame_ = ipr::Rect{x, y, detail::ScrollIndicatorView::Thickness, length};
+        s.verticalFrame_ = lightmorph::Rect{x, y, detail::ScrollIndicatorView::Thickness, length};
     }
     s.horizontalFrame_.reset();
     if (needsH) {
@@ -1459,7 +1463,7 @@ void ScrollView::updateScrollIndicators() {
         x = std::clamp(
             x, b.origin.x + i.left, std::max(b.origin.x + i.left, maxX - length - i.right - cornerAdjust)
         );
-        s.horizontalFrame_ = ipr::Rect{x, y, length, detail::ScrollIndicatorView::Thickness};
+        s.horizontalFrame_ = lightmorph::Rect{x, y, length, detail::ScrollIndicatorView::Thickness};
     }
 
     if (!needsV && !needsH && !s.indicatorContainer_) {
@@ -1475,7 +1479,7 @@ void ScrollView::updateScrollIndicators() {
     // Vertical below horizontal, each created transparent.
     const auto place = [&](std::shared_ptr<detail::ScrollIndicatorView> &indicator,
                            bool vertical,
-                           const std::optional<ipr::Rect> &frame,
+                           const std::optional<lightmorph::Rect> &frame,
                            bool shown) {
         if (!shown) {
             if (indicator) {
@@ -1529,7 +1533,7 @@ bool ScrollView::isDecelerating() const {
     return storage_->decelerating_;
 }
 
-ipr::Point ScrollView::scrollingVelocity() const {
+lightmorph::Point ScrollView::scrollingVelocity() const {
     const auto &s = *storage_;
     if (s.dragging_ || s.decelerating_) {
         return {s.velocity_.x * 1000, s.velocity_.y * 1000};
@@ -1614,14 +1618,16 @@ std::shared_ptr<View> ScrollView::zoomedView() const {
 
 namespace {
 // Where a view that was scaled begins, in its superview.
-ipr::Point originOf(const View &view, double scale) {
+lightmorph::Point originOf(const View &view, double scale) {
     const auto size = view.bounds().size;
     return {view.center().x - size.width * scale / 2, view.center().y - size.height * scale / 2};
 }
 } // namespace
 
 void ScrollView::applyZoom(
-    const std::shared_ptr<View> &view, double scale, const std::function<ipr::Point(ipr::Point)> &place
+    const std::shared_ptr<View> &view,
+    double scale,
+    const std::function<lightmorph::Point(lightmorph::Point)> &place
 ) {
     auto &s = *storage_;
     if (scale != s.zoom_) {
@@ -1630,7 +1636,7 @@ void ScrollView::applyZoom(
         const double ratio = scale / s.zoom_;
         s.zoom_ = scale;
         View::performWithoutAnimation([&] {
-            view->setTransform(ipr::Transform3D::scale(scale, scale));
+            view->setTransform(lightmorph::Transform3D::scale(scale, scale));
             view->setCenter({origin.x + size.width * scale / 2, origin.y + size.height * scale / 2});
         });
         setContentSize({s.contentSize_.width * ratio, s.contentSize_.height * ratio});
@@ -1652,7 +1658,7 @@ void ScrollView::setZoomScale(double scale, bool animated) {
     const auto origin = originOf(*view, s.zoom_);
     const auto offset = contentOffset();
     const auto size = bounds().size;
-    const ipr::Point place{
+    const lightmorph::Point place{
         (offset.x - origin.x + size.width / 2) / s.zoom_ * scale - size.width / 2,
         (offset.y - origin.y + size.height / 2) / s.zoom_ * scale - size.height / 2
     };
@@ -1663,7 +1669,7 @@ void ScrollView::setZoomScale(double scale, bool animated) {
     }
 }
 
-void ScrollView::zoomToRect(ipr::Rect rect, bool animated) {
+void ScrollView::zoomToRect(lightmorph::Rect rect, bool animated) {
     const auto view = zoomedView();
     const auto size = bounds().size;
     if (!view || rect.size.width <= 0 || rect.size.height <= 0 || size.width <= 0 || size.height <= 0) {
@@ -1686,7 +1692,9 @@ void ScrollView::zoomToRect(ipr::Rect rect, bool animated) {
     }
 }
 
-void ScrollView::settleZoom(const std::shared_ptr<View> &view, double scale, ipr::Point place, bool bounces) {
+void ScrollView::settleZoom(
+    const std::shared_ptr<View> &view, double scale, lightmorph::Point place, bool bounces
+) {
     auto &s = *storage_;
     const auto origin = originOf(*view, s.zoom_);
     const auto offset = contentOffset();
@@ -1721,11 +1729,11 @@ void ScrollView::advanceZoom(double timestamp) {
     const auto mix = [part](double from, double to) { return from + (to - from) * part; };
     const auto start = animation.start;
     const auto end = animation.end;
-    applyZoom(view, mix(animation.from, animation.to), [&](ipr::Point origin) {
-        const ipr::Point offset{origin.x + mix(start.x, end.x), origin.y + mix(start.y, end.y)};
+    applyZoom(view, mix(animation.from, animation.to), [&](lightmorph::Point origin) {
+        const lightmorph::Point offset{origin.x + mix(start.x, end.x), origin.y + mix(start.y, end.y)};
         // It ends where the content may be left.
         const auto within = clamp(offset, minimumContentOffset(), maximumContentOffset());
-        return ipr::Point{mix(offset.x, within.x), mix(offset.y, within.y)};
+        return lightmorph::Point{mix(offset.x, within.x), mix(offset.y, within.y)};
     });
     if (ends) {
         s.zoomAnimation_.reset();
@@ -1773,15 +1781,17 @@ void ScrollView::handlePinch() {
         return;
     }
     const auto place = [&](double scale) {
-        return ipr::Point{s.pinchAnchor_.x * scale - location.x, s.pinchAnchor_.y * scale - location.y};
+        return lightmorph::Point{
+            s.pinchAnchor_.x * scale - location.x, s.pinchAnchor_.y * scale - location.y
+        };
     };
     if (state == GestureState::Began || state == GestureState::Changed) {
         const double wanted = s.pinchStart_ * s.pinch_->scale();
         const double scale = s.bouncesZoom_ ? overshotZoom(wanted, s.minimumZoom_, s.maximumZoom_)
                                             : std::clamp(wanted, s.minimumZoom_, s.maximumZoom_);
         const auto placed = place(scale);
-        applyZoom(view, scale, [&](ipr::Point origin) {
-            return ipr::Point{origin.x + placed.x, origin.y + placed.y};
+        applyZoom(view, scale, [&](lightmorph::Point origin) {
+            return lightmorph::Point{origin.x + placed.x, origin.y + placed.y};
         });
         return;
     }
@@ -1863,7 +1873,7 @@ std::shared_ptr<PanGestureRecognizer> ScrollView::panGestureRecognizer() {
     return storage_->pan_;
 }
 
-std::shared_ptr<View> ScrollView::hitTest(ipr::Point point) {
+std::shared_ptr<View> ScrollView::hitTest(lightmorph::Point point) {
     ensurePanGestureRecognizer();
     return View::hitTest(point);
 }
@@ -1878,8 +1888,9 @@ void ScrollView::rebaseDragging() {
         detail::offsetWithoutDecorationForRubberBandOffset(offset.x, maximum.x, minimum.x, size.width),
         detail::offsetWithoutDecorationForRubberBandOffset(offset.y, maximum.y, minimum.y, size.height)
     };
-    s.translationOrigin_ =
-        s.pan_ ? s.pan_->translationInView(shared_from_this()).value_or(ipr::Point{}) : ipr::Point{};
+    s.translationOrigin_ = s.pan_
+                               ? s.pan_->translationInView(shared_from_this()).value_or(lightmorph::Point{})
+                               : lightmorph::Point{};
 }
 
 void ScrollView::beginTrackingWithEvent(double timestamp, ScrollDeviceCategory category) {
@@ -1890,7 +1901,7 @@ void ScrollView::beginTrackingWithEvent(double timestamp, ScrollDeviceCategory c
     }
     const auto offset = contentOffset();
     const bool outside = clamp(offset, minimumContentOffset(), maximumContentOffset()) != offset;
-    const bool moving = s.decelerating_ && s.velocity_ != ipr::Point{};
+    const bool moving = s.decelerating_ && s.velocity_ != lightmorph::Point{};
     if (s.decelerating_ && !s.animating_ && !outside) {
         ++s.revision_;
         s.decelerationPaused_ = true;
@@ -1903,7 +1914,7 @@ void ScrollView::beginTrackingWithEvent(double timestamp, ScrollDeviceCategory c
     s.panUpdated_ = false;
     s.horizontalBouncing_ = false;
     s.verticalBouncing_ = false;
-    if (s.velocity_ == ipr::Point{}) {
+    if (s.velocity_ == lightmorph::Point{}) {
         s.dragging_ = false;
     }
     // The acceleration of repeated flings carries over only to a drag that catches the moving view
@@ -1999,7 +2010,7 @@ void ScrollView::handlePan() {
     }
     if (state == GestureState::Ended || state == GestureState::Cancelled) {
         if (s.dragging_ && s.paging_) {
-            ipr::Point pagingVelocity = s.velocity_;
+            lightmorph::Point pagingVelocity = s.velocity_;
             if (s.scrubAxis_ != Axis::Neither) {
                 const double speed = s.velocity_.x * s.velocity_.x + s.velocity_.y * s.velocity_.y;
                 if (speed < 0.0625) {
@@ -2071,14 +2082,14 @@ void ScrollView::updatePanGesture() {
     // Convert pan velocity (points/s) to inverted scroll offset velocity (points/ms), preserving the
     // prior sample for release handling. An axis that cannot scroll stays at zero.
     s.previousVelocity_ = s.velocity_;
-    const auto panVelocity = pan->velocityInView(shared_from_this()).value_or(ipr::Point{});
+    const auto panVelocity = pan->velocityInView(shared_from_this()).value_or(lightmorph::Point{});
     s.velocity_ = {-panVelocity.x * 0.001, -panVelocity.y * 0.001};
     // A discrete scroll animates each step to its offset over DiscreteScrollAnimationDuration (0.067 s) while
     // DiscreteScrollAnimationEnabled (on by default) holds, Reduce Motion is off and the view is in a
-    // window; otherwise the offset is set at once. UiUi has no Reduce Motion setting.
+    // window; otherwise the offset is set at once. Morphglass has no Reduce Motion setting.
     const bool discrete = scrollEvent && scrollEvent->scrollType() == ScrollType::Discrete;
     const bool animatesDiscreteScroll = discrete && window() != nullptr;
-    const auto translation = pan->translationInView(shared_from_this()).value_or(ipr::Point{});
+    const auto translation = pan->translationInView(shared_from_this()).value_or(lightmorph::Point{});
     auto offset = contentOffset();
     bool outsideX = false;
     bool outsideY = false;
@@ -2138,8 +2149,8 @@ void ScrollView::updatePanGesture() {
         // the translation is multiplied by up to 16, by DiscreteFastScrollDistanceScale (240 points) of
         // distance, and the drag restarts from the current offset.
         const auto including =
-            pan->velocityIncludingDiscreteScrollInView(shared_from_this()).value_or(ipr::Point{});
-        const ipr::Point scaled{including.x * 0.001, including.y * 0.001};
+            pan->velocityIncludingDiscreteScrollInView(shared_from_this()).value_or(lightmorph::Point{});
+        const lightmorph::Point scaled{including.x * 0.001, including.y * 0.001};
         const double speed = std::hypot(scaled.x, scaled.y);
         const double directionX = scaled.x != 0 ? scaled.x : translation.x;
         const double directionY = scaled.y != 0 ? scaled.y : translation.y;
@@ -2208,8 +2219,8 @@ void ScrollView::updatePanGesture() {
     s.lastUpdateTime_ = mediaTime(pan->eventTimestamp());
 }
 
-ipr::Point
-ScrollView::rubberBandContentOffsetForOffset(ipr::Point offset, bool &outsideX, bool &outsideY) const {
+lightmorph::Point
+ScrollView::rubberBandContentOffsetForOffset(lightmorph::Point offset, bool &outsideX, bool &outsideY) const {
     // An axis that cannot scroll keeps the current offset. Without bounces the offset is rounded to the
     // pixel and clamped to the range; with them it is resisted past the ends over the viewport's rounded
     // extent, then rounded.
@@ -2255,17 +2266,17 @@ ScrollView::PagingRange ScrollView::pagingRange() const {
     };
 }
 
-ipr::Size ScrollView::effectivePageSize() const {
+lightmorph::Size ScrollView::effectivePageSize() const {
     const auto size = bounds().size;
     const auto &spacing = storage_->interpageSpacing_;
     return {size.width + spacing.width, size.height + spacing.height};
 }
 
-void ScrollView::setInterpageSpacing(ipr::Size spacing) {
+void ScrollView::setInterpageSpacing(lightmorph::Size spacing) {
     storage_->interpageSpacing_ = spacing;
 }
 
-void ScrollView::setPagingOrigin(ipr::Point origin) {
+void ScrollView::setPagingOrigin(lightmorph::Point origin) {
     auto &s = *storage_;
     if (origin == s.pagingOrigin_) {
         return;
@@ -2274,7 +2285,7 @@ void ScrollView::setPagingOrigin(ipr::Point origin) {
     prepareToPage({});
 }
 
-void ScrollView::prepareToPage(ipr::Point velocity) {
+void ScrollView::prepareToPage(lightmorph::Point velocity) {
     auto &s = *storage_;
     const auto offset = contentOffset();
     const auto pageSize = effectivePageSize();
@@ -2334,7 +2345,7 @@ void ScrollView::prepareToPage(ipr::Point velocity) {
     );
 }
 
-bool ScrollView::contentOffsetIsAtPagingBoundary(ipr::Point offset) const {
+bool ScrollView::contentOffsetIsAtPagingBoundary(lightmorph::Point offset) const {
     const auto size = effectivePageSize();
     const auto &origin = storage_->pagingOrigin_;
     constexpr double boundaryTolerance = std::numeric_limits<float>::epsilon();
@@ -2354,8 +2365,10 @@ void ScrollView::endPanNormal(double timestamp) {
     const double scale = pixelScale();
     const auto inset = adjustedContentInset();
     const auto viewport = bounds().size;
-    const ipr::Point low{detail::roundToPixel(-inset.left_, scale), detail::roundToPixel(-inset.top_, scale)};
-    const ipr::Point high{
+    const lightmorph::Point low{
+        detail::roundToPixel(-inset.left_, scale), detail::roundToPixel(-inset.top_, scale)
+    };
+    const lightmorph::Point high{
         std::max(low.x, detail::roundToPixel(inset.right_ + s.contentSize_.width, scale) - viewport.width),
         std::max(low.y, detail::roundToPixel(inset.bottom_ + s.contentSize_.height, scale) - viewport.height)
     };
@@ -2370,7 +2383,7 @@ void ScrollView::endPanNormal(double timestamp) {
         velocity = {};
         previous = {};
     }
-    if (s.pan_->velocityInView(shared_from_this()).value_or(ipr::Point{}) == ipr::Point{}) {
+    if (s.pan_->velocityInView(shared_from_this()).value_or(lightmorph::Point{}) == lightmorph::Point{}) {
         velocity = {};
     }
     const double speed = velocity.x * velocity.x + velocity.y * velocity.y;
@@ -2411,7 +2424,7 @@ void ScrollView::endPanNormal(double timestamp) {
             };
         }
         previous = {};
-        if (!outside && velocity == ipr::Point{}) {
+        if (!outside && velocity == lightmorph::Point{}) {
             s.dragging_ = false;
             willDecelerate = s.paging_ && !contentOffsetIsAtPagingBoundary(offset);
         }
@@ -2507,7 +2520,7 @@ bool ScrollView::scrollViewWillEndDragging(bool willDecelerate) {
         const double terminal = speed < 0 ? -0.01 : 0.01;
         return detail::roundToPixel(position - (speed - terminal) / std::log(s.rate_) * multiplier, scale);
     };
-    ipr::Point proposed = offset;
+    lightmorph::Point proposed = offset;
     if (s.paging_) {
         proposed = s.target_;
     } else if (willDecelerate) {
@@ -2515,7 +2528,7 @@ bool ScrollView::scrollViewWillEndDragging(bool willDecelerate) {
     }
     auto target = proposed;
     const auto revision = s.revision_;
-    const ipr::Point reported{velocity.x * 1000, velocity.y * 1000};
+    const lightmorph::Point reported{velocity.x * 1000, velocity.y * 1000};
     notifyObservers([&](ScrollViewDelegate &observer) {
         observer.scrollViewWillEndDragging(*this, reported, target);
     });
@@ -2538,8 +2551,8 @@ bool ScrollView::scrollViewWillEndDragging(bool willDecelerate) {
     constexpr double epsilon = std::numeric_limits<float>::epsilon();
     const bool unchanged =
         std::abs(target.x - proposed.x) < epsilon && std::abs(target.y - proposed.y) < epsilon;
-    const ipr::Point distance{(target.x - offset.x) / multiplier, (target.y - offset.y) / multiplier};
-    const ipr::Point terminal{s.velocity_.x < 0 ? -0.01 : 0.01, s.velocity_.y < 0 ? -0.01 : 0.01};
+    const lightmorph::Point distance{(target.x - offset.x) / multiplier, (target.y - offset.y) / multiplier};
+    const lightmorph::Point terminal{s.velocity_.x < 0 ? -0.01 : 0.01, s.velocity_.y < 0 ? -0.01 : 0.01};
     if (s.paging_) {
         // A paging axis takes the page nearest the target: the paging origin plus a multiple of the
         // effective page size, rounded to the pixel and clamped to the range.
@@ -2662,7 +2675,7 @@ bool ScrollView::advanceAnimations(double timestamp) {
     const double elapsed = timestamp - *s.timestamp_;
     s.timestamp_ = timestamp;
     const bool toTop = s.scrollingToTop_;
-    ipr::Point offset;
+    lightmorph::Point offset;
     bool finished = false;
     if (s.springing_) {
         const auto tolerance = SpringTolerance::pixel(pixelScale());
@@ -2991,7 +3004,7 @@ void ScrollView::placeEdgeEffect(
         insertPrivateSubview(effect, 1);
     }
     // Its frame never animates; its layers clip to it.
-    const auto origin = pinned ? contentOffset() : ipr::Point{};
+    const auto origin = pinned ? contentOffset() : lightmorph::Point{};
     View::performWithoutAnimation([&] {
         effect->setFrame({origin.x, origin.y + y, bounds().size.width, std::max(0.0, height)});
     });
@@ -3206,9 +3219,9 @@ void ScrollView::registerAsScrollToTopViewIfPossible() {
     }
 }
 
-ipr::Point ScrollView::contentOffsetForScrollingToTop() const {
+lightmorph::Point ScrollView::contentOffsetForScrollingToTop() const {
     // The top of the scroll range less the revealable content padding, the horizontal offset kept within
-    // the range. UiUi has no first page offset (zero here).
+    // the range. Morphglass has no first page offset (zero here).
     const auto inset = adjustedContentInset();
     const auto size = bounds().size;
     const double pixel = pixelScale() > 0 ? pixelScale() : 1;
@@ -3216,7 +3229,7 @@ ipr::Point ScrollView::contentOffsetForScrollingToTop() const {
     const double minimumX = round(-inset.left_);
     const double maximumX =
         round(inset.right_ + contentSize().width) - std::min(size.width, contentSize().width);
-    ipr::Point offset = contentOffset();
+    lightmorph::Point offset = contentOffset();
     offset.x = std::min(std::max(offset.x, minimumX), maximumX);
     offset.y = round(-inset.top_) - revealableContentPadding().top;
     return offset;
@@ -3243,7 +3256,7 @@ bool ScrollView::scrollToTopIfPossible(bool animated) {
     setContentOffset(
         target,
         Spring::fromResponse(scrollToTopSpringResponse, 1.0),
-        ipr::Point{(target.x - origin.x) * 10.0, (target.y - origin.y) * 10.0}
+        lightmorph::Point{(target.x - origin.x) * 10.0, (target.y - origin.y) * 10.0}
     );
     if (s.animating_) {
         s.scrollingToTop_ = true;
@@ -3252,8 +3265,8 @@ bool ScrollView::scrollToTopIfPossible(bool animated) {
     return true;
 }
 
-bool ScrollView::scrollToTopFromTouchAtScreenLocation(ipr::Point) {
+bool ScrollView::scrollToTopFromTouchAtScreenLocation(lightmorph::Point) {
     return scrollToTopIfPossible(true);
 }
 
-} // namespace uiui
+} // namespace morphglass

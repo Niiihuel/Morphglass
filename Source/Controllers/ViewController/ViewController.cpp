@@ -3,27 +3,27 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Views/ContentConfiguration/ContentConfiguration.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Views/ContentConfiguration/ContentConfiguration.h"
 #include <cmath>
 #include <stdexcept>
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Controllers/SplitViewController/SplitViewController.h"
-#include "UiUi/Controllers/TabBarController/TabBarController.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
+#include "Morphglass/Controllers/TabBarController/TabBarController.h"
 #include "Source/Controllers/Transition/Internal/TransitionRequest.h"
 #include <algorithm>
-#include "UiUi/Controllers/Transition/TransitionContext.h"
-#include "UiUi/Controllers/Transition/TransitionCoordinator.h"
-#include "UiUi/Controllers/Transition/TransitioningDelegate.h"
+#include "Morphglass/Controllers/Transition/TransitionContext.h"
+#include "Morphglass/Controllers/Transition/TransitionCoordinator.h"
+#include "Morphglass/Controllers/Transition/TransitioningDelegate.h"
 #include <unordered_set>
 
-namespace uiui {
+namespace morphglass {
 ViewController::~ViewController() {
     if (view_) {
         detachView(*view_);
@@ -710,7 +710,7 @@ std::shared_ptr<PopoverPresentationController> ViewController::popoverPresentati
     return std::dynamic_pointer_cast<PopoverPresentationController>(presentationController());
 }
 
-void ViewController::setPreferredContentSize(ipr::Size size) {
+void ViewController::setPreferredContentSize(lightmorph::Size size) {
     if (size != preferredContentSize_) {
         changePreferredContentSize([&] { preferredContentSize_ = size; });
     }
@@ -769,4 +769,4 @@ void ViewController::removeAllKeyCommands() {
 std::vector<KeyCommand> ViewController::keyCommands() const {
     return keyCommands_;
 }
-} // namespace uiui
+} // namespace morphglass

@@ -3,20 +3,20 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/View/View.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Views/View/LayoutStatistics.h"
+#include "Morphglass/Views/View/View.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Views/View/LayoutStatistics.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Interactions/Interaction.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Application/Application.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Interactions/Interaction.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Application/Application.h"
 #include "Source/Traits/Internal/FallbackEnvironment.h"
 #include <tuple>
 #include <array>
-#include "UiUi/Text/StringLayout/StringLayout.h"
-#include "UiUi/Gestures/GestureRecognizer.h"
+#include "Morphglass/Text/StringLayout/StringLayout.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -26,7 +26,7 @@
 #include <stdexcept>
 #include <typeinfo>
 
-namespace uiui {
+namespace morphglass {
 
 LayoutStatistics &layoutStatistics() {
     thread_local LayoutStatistics statistics;
@@ -37,7 +37,7 @@ namespace {
 
 bool &layoutVerificationState() {
     thread_local bool enabled = [] {
-        const char *value = std::getenv("UIUI_LAYOUT_VERIFY");
+        const char *value = std::getenv("MORPHGLASS_LAYOUT_VERIFY");
         return value && std::strcmp(value, "1") == 0;
     }();
     return enabled;
@@ -70,7 +70,7 @@ void setLayoutVerificationEnabled(bool enabled) {
     layoutVerificationState() = enabled;
 }
 
-View::View() : layer_(std::make_shared<ipr::Layer>()), observedBounds_(layer_->bounds()) {
+View::View() : layer_(std::make_shared<lightmorph::Layer>()), observedBounds_(layer_->bounds()) {
     inheritedTraitCollection_ = detail::currentFallbackTraitCollection();
     traitCollection_ = inheritedTraitCollection_;
     shouldReverseLayoutDirection_ =
@@ -78,15 +78,15 @@ View::View() : layer_(std::make_shared<ipr::Layer>()), observedBounds_(layer_->b
     observedEnvironmentGeometry_ = {
         layer_->position(), layer_->anchorPoint(), layer_->bounds(), layer_->flipsHorizontalAxis()
     };
-    // IPR delivers a change of an unobserved sublayer, and a redraw request, to the nearest observed
+    // Lightmorph delivers a change of an unobserved sublayer, and a redraw request, to the nearest observed
     // ancestor as a layout change, so the geometry is compared rather than inferred from the kind.
-    layer_->addChangeObserver(this, [this](ipr::LayerChange change) {
+    layer_->addChangeObserver(this, [this](lightmorph::LayerChange change) {
         const auto lifetime = weak_from_this().lock();
         if (!lifetime) {
             return;
         }
         layerDidChange();
-        if (change == ipr::LayerChange::Hierarchy) {
+        if (change == lightmorph::LayerChange::Hierarchy) {
             invalidateSubviewSnapshot();
         }
         if (updatingBacking_) {
@@ -244,7 +244,7 @@ void View::setMask(std::shared_ptr<View> mask) {
     settingMask_ = false;
 }
 
-ipr::Point View::outermostLayerFrameOrigin() const {
+lightmorph::Point View::outermostLayerFrameOrigin() const {
     const auto outer = outermostLayer();
     const auto size = outer->bounds().size;
     const auto anchor = outer->anchorPoint();
@@ -253,7 +253,7 @@ ipr::Point View::outermostLayerFrameOrigin() const {
 }
 
 void View::applyIntermediateLayerMaskFrameOrigin() {
-    ipr::Point offset;
+    lightmorph::Point offset;
     if (const auto parent = superview(); parent && isMaskingIntermediateLayer_) {
         offset = parent->bounds().origin;
     }
@@ -381,7 +381,7 @@ void View::subtreeDidMoveFromWindow(
     }
 }
 
-void View::setBounds(ipr::Rect bounds) {
+void View::setBounds(lightmorph::Rect bounds) {
     const auto lifetime = shared_from_this();
 
     detail::ViewAnimationState::record(*this, detail::AnimatedProperty::Bounds, this->bounds(), bounds);
@@ -390,11 +390,11 @@ void View::setBounds(ipr::Rect bounds) {
     detail::ViewAnimationState::presentRunningAnimation(*this, detail::AnimatedProperty::Bounds);
 }
 
-void View::setFrame(ipr::Rect frame) {
+void View::setFrame(lightmorph::Rect frame) {
     const auto lifetime = shared_from_this();
 
     // The model transform: an interaction's contribution does not change the frame.
-    if (transform() != ipr::Transform3D{}) {
+    if (transform() != lightmorph::Transform3D{}) {
         throw std::invalid_argument("frame can only be set with an identity transform");
     }
     // A view masking its superview's MultiLayer records the frame origin and offsets the frame by the
@@ -412,7 +412,7 @@ void View::setFrame(ipr::Rect frame) {
     targetBounds.size = frame.size;
     detail::ViewAnimationState::record(*this, detail::AnimatedProperty::Bounds, bounds(), targetBounds);
 
-    const ipr::Point position{
+    const lightmorph::Point position{
         frame.origin.x + frame.size.width * anchor.x, frame.origin.y + frame.size.height * anchor.y
     };
     detail::ViewAnimationState::record(*this, detail::AnimatedProperty::Center, center(), position);
@@ -523,7 +523,7 @@ EdgeInsets View::safeAreaInsets(const EdgeInsets *superviewInsets) const {
     EdgeInsets result;
     const auto size = bounds().size;
     // The part of the container's safe area insets this view overlaps.
-    const auto overlap = [&](EdgeInsets inherited, ipr::Rect container) {
+    const auto overlap = [&](EdgeInsets inherited, lightmorph::Rect container) {
         const auto anchor = outermostLayer()->anchorPoint();
         const auto position = centerForLayoutInsets();
         const double x = position.x - size.width * anchor.x - container.origin.x;
@@ -595,7 +595,7 @@ double View::containerConcentricRadiusForCorner(CornerMask corner) const {
         display = scene->layer()->bounds();
     }
     // The provider's corner square: a radius-sized square at the display corner.
-    ipr::Rect square{display.origin.x, display.origin.y, radius, radius};
+    lightmorph::Rect square{display.origin.x, display.origin.y, radius, radius};
     if (corner == CornerMask::MaxXMinY || corner == CornerMask::MaxXMaxY) {
         square.origin.x = display.origin.x + display.size.width - radius;
     }
@@ -607,7 +607,7 @@ double View::containerConcentricRadiusForCorner(CornerMask corner) const {
     const auto windowLayer = window->outermostLayer();
     const auto windowBounds = windowLayer->bounds();
     const auto anchor = windowLayer->anchorPoint();
-    const ipr::Point windowOrigin{
+    const lightmorph::Point windowOrigin{
         windowLayer->position().x - windowBounds.size.width * anchor.x,
         windowLayer->position().y - windowBounds.size.height * anchor.y
     };
@@ -615,11 +615,11 @@ double View::containerConcentricRadiusForCorner(CornerMask corner) const {
     double minY = minX;
     double maxX = -minX;
     double maxY = -minX;
-    for (const ipr::Point point :
+    for (const lightmorph::Point point :
          {bounds.origin,
-          ipr::Point{bounds.origin.x + bounds.size.width, bounds.origin.y},
-          ipr::Point{bounds.origin.x, bounds.origin.y + bounds.size.height},
-          ipr::Point{bounds.origin.x + bounds.size.width, bounds.origin.y + bounds.size.height}}) {
+          lightmorph::Point{bounds.origin.x + bounds.size.width, bounds.origin.y},
+          lightmorph::Point{bounds.origin.x, bounds.origin.y + bounds.size.height},
+          lightmorph::Point{bounds.origin.x + bounds.size.width, bounds.origin.y + bounds.size.height}}) {
         const auto converted = convertPointToView(point, window);
         if (!converted) {
             return 0;
@@ -668,7 +668,7 @@ double View::concentricRadius(CornerMask corner) const {
     return containerConcentricRadiusForCorner(corner);
 }
 
-ipr::CornerRadii View::resolvedCornerRadii() const {
+lightmorph::CornerRadii View::resolvedCornerRadii() const {
     if (!cornerConfiguration_) {
         return layer_->cornerRadii();
     }
@@ -681,7 +681,7 @@ ipr::CornerRadii View::resolvedCornerRadii() const {
                                  : radius.value;
         return std::clamp(value, 0.0, half);
     };
-    ipr::CornerRadii radii{
+    lightmorph::CornerRadii radii{
         resolve(configuration.topLeft, CornerMask::MinXMinY),
         resolve(configuration.bottomLeft, CornerMask::MinXMaxY),
         resolve(configuration.bottomRight, CornerMask::MaxXMaxY),
@@ -718,7 +718,7 @@ void View::setCornerConfiguration(std::optional<CornerConfiguration> configurati
         window->addCornerView(shared_from_this());
     }
     if (cornerConfiguration_) {
-        layer_->setCornerCurve(ipr::CornerCurve::Continuous);
+        layer_->setCornerCurve(lightmorph::CornerCurve::Continuous);
         applyCornerConfiguration();
     }
 }
@@ -976,7 +976,7 @@ EdgeInsets View::computeLayoutMargins(
     return margins;
 }
 
-ipr::Rect View::readableContentFrame() const {
+lightmorph::Rect View::readableContentFrame() const {
     // ReadableContentGuide: centered in the margins, at most the readable width.
     const auto size = bounds().size;
     const auto margins = layoutMargins();
@@ -1195,7 +1195,7 @@ void View::verifyLayoutEnvironment(
         ++statistics.verificationFailures;
         std::fprintf(
             stderr,
-            "UIUI_LAYOUT_VERIFY %s differs on %s %p\n",
+            "MORPHGLASS_LAYOUT_VERIFY %s differs on %s %p\n",
             what,
             typeid(*this).name(),
             static_cast<const void *>(this)
@@ -1234,7 +1234,7 @@ void View::verifyLayoutEnvironment(
     }
 }
 
-ipr::Size View::sizeThatFits(ipr::Size) const {
+lightmorph::Size View::sizeThatFits(lightmorph::Size) const {
     return bounds().size;
 }
 
@@ -1396,7 +1396,7 @@ std::shared_ptr<ViewController> View::viewControllerForAncestor() const {
     return nullptr;
 }
 
-bool View::scrollToTopFromTouchAtScreenLocation(ipr::Point) {
+bool View::scrollToTopFromTouchAtScreenLocation(lightmorph::Point) {
     return false;
 }
 
@@ -1704,10 +1704,10 @@ void View::setLeaving(bool leaving) {
 
 namespace {
 
-std::optional<ipr::Point> mapLayerPoint(
-    const std::shared_ptr<ipr::Layer> &layer,
-    const ipr::Transform3D &transform,
-    ipr::Point point,
+std::optional<lightmorph::Point> mapLayerPoint(
+    const std::shared_ptr<lightmorph::Layer> &layer,
+    const lightmorph::Transform3D &transform,
+    lightmorph::Point point,
     bool inverse
 ) {
     if (!transform.isAffine()) {
@@ -1742,8 +1742,8 @@ std::optional<ipr::Point> mapLayerPoint(
     return point;
 }
 
-std::optional<ipr::Point>
-mapLayerPoint(const std::shared_ptr<ipr::Layer> &layer, ipr::Point point, bool inverse) {
+std::optional<lightmorph::Point>
+mapLayerPoint(const std::shared_ptr<lightmorph::Layer> &layer, lightmorph::Point point, bool inverse) {
     // The geometry transform includes the layer's horizontal flip.
     return mapLayerPoint(layer, layer->geometryTransform(), point, inverse);
 }
@@ -1751,7 +1751,7 @@ mapLayerPoint(const std::shared_ptr<ipr::Layer> &layer, ipr::Point point, bool i
 // The outermost layer holds the view's model transform composed with interaction contributions
 // (View::applyInteractionTransforms). Model coordinate conversions use the view's model transform
 // alone, while presented conversions include interaction deformations such as Flex.
-ipr::Transform3D outermostGeometryTransform(const View &view, bool presented) {
+lightmorph::Transform3D outermostGeometryTransform(const View &view, bool presented) {
     const auto outer = view.outermostLayer();
     const auto model = view.transform();
     if (presented || model == outer->transform()) {
@@ -1760,12 +1760,13 @@ ipr::Transform3D outermostGeometryTransform(const View &view, bool presented) {
     if (!outer->flipsHorizontalAxis()) {
         return model;
     }
-    return ipr::Layer::horizontallyFlippedTransform(
+    return lightmorph::Layer::horizontallyFlippedTransform(
         model, outer->bounds().size.width, outer->anchorPoint().x
     );
 }
 
-std::optional<ipr::Point> mapPoint(const View &view, ipr::Point point, bool inverse, bool presented) {
+std::optional<lightmorph::Point>
+mapPoint(const View &view, lightmorph::Point point, bool inverse, bool presented) {
     const auto outer = view.outermostLayer();
 
     const auto client = view.layer();
@@ -1774,7 +1775,7 @@ std::optional<ipr::Point> mapPoint(const View &view, ipr::Point point, bool inve
 
     const bool privateChild = parent && outer->superlayer() == parent->outermostLayer().get() &&
                               parent->outermostLayer() != parent->layer();
-    std::optional<ipr::Point> result = point;
+    std::optional<lightmorph::Point> result = point;
     if (inverse) {
         if (privateChild) {
             result = mapLayerPoint(parent->layer(), *result, false);
@@ -1799,8 +1800,8 @@ std::optional<ipr::Point> mapPoint(const View &view, ipr::Point point, bool inve
     return result;
 }
 
-std::optional<ipr::Point>
-convertPoint(const View &source, ipr::Point point, const std::shared_ptr<View> &view, bool presented) {
+std::optional<lightmorph::Point>
+convertPoint(const View &source, lightmorph::Point point, const std::shared_ptr<View> &view, bool presented) {
     if (!view || !std::isfinite(point.x) || !std::isfinite(point.y)) {
         return std::nullopt;
     }
@@ -1838,11 +1839,11 @@ convertPoint(const View &source, ipr::Point point, const std::shared_ptr<View> &
 
 } // namespace
 
-std::optional<ipr::Point> View::convertPointToSuperview(ipr::Point point) const {
+std::optional<lightmorph::Point> View::convertPointToSuperview(lightmorph::Point point) const {
     return mapPoint(*this, point, false, false);
 }
 
-std::optional<ipr::Point> View::convertPointFromSuperview(ipr::Point point) const {
+std::optional<lightmorph::Point> View::convertPointFromSuperview(lightmorph::Point point) const {
     return mapPoint(*this, point, true, false);
 }
 
@@ -1862,24 +1863,24 @@ std::shared_ptr<Window> View::window() const {
     return nullptr;
 }
 
-std::optional<ipr::Point>
-View::convertPointToView(ipr::Point point, const std::shared_ptr<View> &view) const {
+std::optional<lightmorph::Point>
+View::convertPointToView(lightmorph::Point point, const std::shared_ptr<View> &view) const {
     return convertPoint(*this, point, view, false);
 }
 
-std::optional<ipr::Point>
-View::convertDrawnPointToView(ipr::Point point, const std::shared_ptr<View> &view) const {
+std::optional<lightmorph::Point>
+View::convertDrawnPointToView(lightmorph::Point point, const std::shared_ptr<View> &view) const {
     return convertPoint(*this, point, view, true);
 }
 
-bool View::pointInside(ipr::Point point) const {
+bool View::pointInside(lightmorph::Point point) const {
     const auto rect = bounds();
 
     return point.x >= rect.origin.x && point.y >= rect.origin.y &&
            point.x < rect.origin.x + rect.size.width && point.y < rect.origin.y + rect.size.height;
 }
 
-std::shared_ptr<View> View::hitTest(ipr::Point point) {
+std::shared_ptr<View> View::hitTest(lightmorph::Point point) {
     const auto lifetime = shared_from_this();
 
     if (isHidden() || !userInteractionEnabled_ || alpha() <= 0.01 || !pointInside(point)) {
@@ -2081,13 +2082,14 @@ void View::setTextShouldRenderWithTintColor(bool renders) {
 
 void View::ancestorVisualEffectTintModeDidChange() {}
 
-} // namespace uiui
+} // namespace morphglass
 
 namespace {
 // The compatibility handlePointerEvent receives each touch's sample in the receiver's coordinates; the
 // touches it does not consume continue along the responder chain.
-uiui::Touches unhandledTouches(uiui::View &view, const uiui::Touches &touches, const uiui::Event &event) {
-    uiui::Touches unhandled;
+morphglass::Touches
+unhandledTouches(morphglass::View &view, const morphglass::Touches &touches, const morphglass::Event &event) {
+    morphglass::Touches unhandled;
     for (const auto &touch : touches) {
         const auto sample = event.pointerEventForView(&view, *touch);
         if (!sample || !view.handlePointerEvent(*sample)) {
@@ -2098,25 +2100,25 @@ uiui::Touches unhandledTouches(uiui::View &view, const uiui::Touches &touches, c
 }
 } // namespace
 
-void uiui::View::touchesBegan(const Touches &touches, const Event &event) {
+void morphglass::View::touchesBegan(const Touches &touches, const Event &event) {
     if (const auto unhandled = unhandledTouches(*this, touches, event); !unhandled.empty()) {
         Responder::touchesBegan(unhandled, event);
     }
 }
 
-void uiui::View::touchesMoved(const Touches &touches, const Event &event) {
+void morphglass::View::touchesMoved(const Touches &touches, const Event &event) {
     if (const auto unhandled = unhandledTouches(*this, touches, event); !unhandled.empty()) {
         Responder::touchesMoved(unhandled, event);
     }
 }
 
-void uiui::View::touchesEnded(const Touches &touches, const Event &event) {
+void morphglass::View::touchesEnded(const Touches &touches, const Event &event) {
     if (const auto unhandled = unhandledTouches(*this, touches, event); !unhandled.empty()) {
         Responder::touchesEnded(unhandled, event);
     }
 }
 
-void uiui::View::touchesCancelled(const Touches &touches, const Event &event) {
+void morphglass::View::touchesCancelled(const Touches &touches, const Event &event) {
     if (const auto unhandled = unhandledTouches(*this, touches, event); !unhandled.empty()) {
         Responder::touchesCancelled(unhandled, event);
     }

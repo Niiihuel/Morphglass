@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Interactions/Interaction.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Interactions/Interaction.h"
+#include "Morphglass/Views/View/View.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include <algorithm>
 #include <stdexcept>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 void Interaction::setNeedsAnimationUpdate() {
     animationPending_ = true;
     if (const auto host = view()) {
@@ -18,13 +18,13 @@ void Interaction::setNeedsAnimationUpdate() {
     }
 }
 
-void Interaction::setTransformContribution(std::optional<ipr::Transform3D> transform) {
+void Interaction::setTransformContribution(std::optional<lightmorph::Transform3D> transform) {
     if (const auto host = view()) {
         host->updateInteractionTransform(shared_from_this(), transform);
     }
 }
 
-void View::setTransform(ipr::Transform3D transform) {
+void View::setTransform(lightmorph::Transform3D transform) {
     // A turn in the plane leaves its depth at one but for the last bit, and then it could not be animated nor
     // touched.
     if (std::abs(transform.m33 - 1) < 1e-12) {
@@ -44,7 +44,7 @@ void View::setTransform(ipr::Transform3D transform) {
 }
 
 void View::updateInteractionTransform(
-    const std::shared_ptr<Interaction> &interaction, std::optional<ipr::Transform3D> transform
+    const std::shared_ptr<Interaction> &interaction, std::optional<lightmorph::Transform3D> transform
 ) {
     std::erase_if(interactionTransforms_, [&](const auto &entry) {
         return entry.first.expired() || entry.first.lock() == interaction;
@@ -166,4 +166,4 @@ void View::setInteractions(std::vector<std::shared_ptr<Interaction>> interaction
         addInteraction(interaction);
     }
 }
-} // namespace uiui
+} // namespace morphglass

@@ -4,12 +4,12 @@
 //
 
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
 #include <algorithm>
 #include <cmath>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 // The space above and below a sample, as list rows leave around their text.
@@ -77,7 +77,7 @@ class SampleContentView final : public View, public ContentView {
         return dynamic_cast<const SampleConfiguration *>(&configuration) != nullptr;
     }
 
-    ipr::Size sizeThatFits(ipr::Size size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
         const double width = std::isfinite(size.width) && size.width > 0 ? size.width : bounds().size.width;
         if (!configuration_) {
             return {width, 0};

@@ -3,32 +3,32 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Controllers/AlertController/AlertController.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
 #include "Source/Application/Internal/GlobalState.h"
 #include "Source/Colors/Internal/MaterialFill.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
-#include "UiUi/Animation/Spring.h"
-#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
-#include "UiUi/Colors/Color.h"
-#include "UiUi/Controllers/Presentation/PresentationController.h"
-#include "UiUi/Controllers/Transition/AnimatedTransitioning.h"
-#include "UiUi/Controllers/Transition/TransitionContext.h"
-#include "UiUi/Controllers/Transition/TransitioningDelegate.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
-#include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/TextField/TextField.h"
+#include "Morphglass/Animation/Spring.h"
+#include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
+#include "Morphglass/Colors/Color.h"
+#include "Morphglass/Controllers/Presentation/PresentationController.h"
+#include "Morphglass/Controllers/Transition/AnimatedTransitioning.h"
+#include "Morphglass/Controllers/Transition/TransitionContext.h"
+#include "Morphglass/Controllers/Transition/TransitioningDelegate.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/TextField/TextField.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace detail::alert {
 namespace {
 // Measured from UIKit in iOS 26.
@@ -235,16 +235,16 @@ class AlertView final : public View {
         layer()->setName("AlertView");
         // Regular glass behind the card, whose corners are also on the card's own layer so the flex glow
         // follows them.
-        layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         glass_ = std::make_shared<glass::GlassGroupView>();
         glass_->layer()->setName("AlertGlassGroup");
         glass_->setUserInteractionEnabled(false);
         shape_ = std::make_shared<View>();
         shape_->setUserInteractionEnabled(false);
-        shape_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        shape_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         scroll_ = std::make_shared<ScrollView>();
         scroll_->setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
-        scroll_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        scroll_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         scroll_->setDelaysContentTouches(false);
         title_ = std::make_shared<Label>();
         message_ = std::make_shared<Label>();
@@ -258,7 +258,7 @@ class AlertView final : public View {
         actionGroup_->layer()->setName("AlertActionGroup");
         fieldGroup_ = std::make_shared<View>();
         fieldFill_ = std::make_shared<View>();
-        fieldFill_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+        fieldFill_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         TraitCollection onGlass;
         onGlass.vibrancy = UserInterfaceVibrancy::Vibrant;
         onGlass.userInterfaceRenderingMode = UserInterfaceRenderingMode::Materials;
@@ -406,7 +406,7 @@ class AlertView final : public View {
         return actions;
     }
 
-    ipr::Size sizeThatFits(ipr::Size available) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size available) const override {
         const auto controller = controller_.lock();
         const auto &traits = traitCollection();
         const bool roomy = traits.userInterfaceIdiom == UserInterfaceIdiom::Pad &&
@@ -460,10 +460,10 @@ class AlertView final : public View {
         // A label's baselines come from its text laid out in its bounds, so each label takes its size at the
         // label width before they are read: measured with its previous bounds (none before the first layout),
         // a message that wraps counted as one line, and the card grew by a line in the next layout.
-        std::vector<ipr::Size> sizes;
+        std::vector<lightmorph::Size> sizes;
         for (const auto &label : labels) {
             const auto fitted = label->sizeThatFits({labelWidth, 1e9});
-            const ipr::Size size{labelWidth, std::ceil(fitted.height)};
+            const lightmorph::Size size{labelWidth, std::ceil(fitted.height)};
             if (const auto current = label->bounds().size; current != size) {
                 const auto center = label->center();
                 label->setFrame(
@@ -621,7 +621,7 @@ class AlertView final : public View {
         for (const auto &view : actionViews_) {
             const auto center = view->center();
             const auto size = view->bounds().size;
-            const ipr::Rect frame{
+            const lightmorph::Rect frame{
                 center.x - size.width / 2, center.y - size.height / 2, size.width, size.height
             };
             if (point.x >= frame.origin.x && point.x < frame.origin.x + frame.size.width &&
@@ -710,7 +710,7 @@ class AlertView final : public View {
     std::vector<std::shared_ptr<AlertActionView>> actionViews_;
     std::shared_ptr<LongPressGestureRecognizer> selection_;
     std::shared_ptr<FlexInteraction> flex_;
-    ipr::Size glassSize_;
+    lightmorph::Size glassSize_;
     Subscription glassTintSubscription_;
 };
 
@@ -727,7 +727,7 @@ class AlertPresentationController final : public PresentationController {
         return true;
     }
 
-    ipr::Rect frameOfPresentedViewInContainerView() const override {
+    lightmorph::Rect frameOfPresentedViewInContainerView() const override {
         const auto container = containerView();
         const auto presented = std::static_pointer_cast<AlertController>(presentedViewController());
         if (!container || !presented) {
@@ -852,7 +852,7 @@ class AlertTransitionAnimator final : public AnimatedTransitioning {
                         const double scale = presenting
                                                  ? detail::alert::macScale(time)
                                                  : std::lerp(1, detail::alert::macSmallScale, progress);
-                        view->setTransform(ipr::Transform3D::scale(scale, scale));
+                        view->setTransform(lightmorph::Transform3D::scale(scale, scale));
                     }
                     if (dimming) {
                         dimming->setAlpha(presenting ? progress : 1 - progress);
@@ -867,9 +867,9 @@ class AlertTransitionAnimator final : public AnimatedTransitioning {
             View::performWithoutAnimation([&] {
                 if (view) {
                     view->setAlpha(alpha);
-                    // Reduce Motion keeps the scale at 1 (not observed by UiUi yet).
+                    // Reduce Motion keeps the scale at 1 (not observed by Morphglass yet).
                     const double scale = presenting ? 1.2 + (1 - 1.2) * fraction : 1;
-                    view->setTransform(ipr::Transform3D::scale(scale, scale));
+                    view->setTransform(lightmorph::Transform3D::scale(scale, scale));
                 }
                 if (dimming) {
                     dimming->setAlpha(alpha);
@@ -1103,4 +1103,4 @@ void AlertController::dismissAnimated(bool animated, const std::shared_ptr<Alert
         run(true);
     }
 }
-} // namespace uiui
+} // namespace morphglass

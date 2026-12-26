@@ -3,8 +3,8 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Animation/Spring.h"
-#include "UiUi/Animation/SpringState.h"
+#include "Morphglass/Animation/Spring.h"
+#include "Morphglass/Animation/SpringState.h"
 #include <array>
 #include <cmath>
 #include <iostream>
@@ -73,7 +73,7 @@ struct NamedValue {
     double amount = 0;
 };
 
-template <> struct uiui::AdditiveArithmetic<NamedValue> {
+template <> struct morphglass::AdditiveArithmetic<NamedValue> {
     static NamedValue zero() {
         return {};
     }
@@ -91,7 +91,7 @@ template <> struct uiui::AdditiveArithmetic<NamedValue> {
     }
 };
 
-template <> struct uiui::VectorArithmetic<NamedValue> : uiui::AdditiveArithmetic<NamedValue> {
+template <> struct morphglass::VectorArithmetic<NamedValue> : morphglass::AdditiveArithmetic<NamedValue> {
     static double magnitudeSquared(NamedValue value) {
         return value.amount * value.amount;
     }
@@ -103,7 +103,7 @@ template <> struct uiui::VectorArithmetic<NamedValue> : uiui::AdditiveArithmetic
 
 namespace {
 void settlingDurationAndRoundTrip() {
-    using uiui::Spring;
+    using morphglass::Spring;
 
     // Boundary and degenerate cases.
     const Spring undamped(0.5, 1.0);
@@ -171,7 +171,7 @@ void settlingDurationAndRoundTrip() {
 }
 
 void springStateOperations() {
-    using namespace uiui;
+    using namespace morphglass;
 
     SpringState state(0.0, Spring::fromResponse(0.3, 0.8));
     require(!state.isRunning() && state.isSettled(), "Fresh SpringState starts settled");
@@ -231,7 +231,7 @@ void springStateOperations() {
 }
 
 void vectorArithmetic() {
-    using namespace uiui;
+    using namespace morphglass;
     static_assert(VectorArithmeticValue<float>);
     static_assert(VectorArithmeticValue<double>);
     static_assert(VectorArithmeticValue<Vector2>);
@@ -312,7 +312,7 @@ void vectorArithmetic() {
 }
 
 void valueSemantics() {
-    using uiui::Spring;
+    using morphglass::Spring;
     const Spring original(0.5, 0.3);
     Spring copy = original;
     require(copy == original, "Spring copies must compare equal");
@@ -335,7 +335,7 @@ void valueSemantics() {
 } // namespace
 
 int main() {
-    using uiui::Spring;
+    using morphglass::Spring;
     try {
         const Spring spring(0.5, 0.3);
         near(spring.stiffness(), 157.91367041742973);

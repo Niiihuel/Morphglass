@@ -4,13 +4,13 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Animation/MatchedGeometry.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Animation/MatchedGeometry.h"
+#include "Morphglass/Views/View/View.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 // With something in it as large as it.
 struct Page : View {
@@ -42,7 +42,7 @@ struct Fixture : ComponentScene {
         advance();
     }
 
-    ipr::Rect seen(const std::shared_ptr<View> &view) const {
+    lightmorph::Rect seen(const std::shared_ptr<View> &view) const {
         const auto size = view->bounds().size;
         const auto center = view->superview()->convertPointToView(view->center(), window).value();
         return {center.x - size.width / 2, center.y - size.height / 2, size.width, size.height};
@@ -71,8 +71,8 @@ void opening() {
     require(f.page->alpha() > 0.1 && f.card->alpha() < 0.9, "One does not fade into the other");
     f.advance(1.5);
     require(ended == 1 && f.card->isHidden() && f.card->alpha() == 1, "The card is not put away");
-    require(f.seen(f.page) == ipr::Rect{0, 100, 400, 600}, "The page is not in its place");
-    require(f.seen(f.card) == ipr::Rect{60, 520, 100, 80}, "The card does not wait in its place");
+    require(f.seen(f.page) == lightmorph::Rect{0, 100, 400, 600}, "The page is not in its place");
+    require(f.seen(f.card) == lightmorph::Rect{60, 520, 100, 80}, "The card does not wait in its place");
 }
 
 void turningBack() {
@@ -87,9 +87,10 @@ void turningBack() {
     f.advance(2);
     require(f.matched->shownIndex() == 0 && f.page->isHidden() && !f.card->isHidden(), "It does not go back");
     require(
-        f.seen(f.card) == ipr::Rect{60, 520, 100, 80} && f.card->alpha() == 1, "The card is out of place"
+        f.seen(f.card) == lightmorph::Rect{60, 520, 100, 80} && f.card->alpha() == 1,
+        "The card is out of place"
     );
-    require(f.seen(f.page) == ipr::Rect{0, 100, 400, 600}, "The page is out of place");
+    require(f.seen(f.page) == lightmorph::Rect{0, 100, 400, 600}, "The page is out of place");
 }
 
 // However often it turns, and whenever, they are one all the way.
@@ -118,8 +119,8 @@ void turningAgainAndAgain() {
             turn(second);
             turn(second);
             turn(3);
-            require(f.seen(f.card) == ipr::Rect{60, 520, 100, 80}, "The card is out of place");
-            require(f.seen(f.page) == ipr::Rect{0, 100, 400, 600}, "The page is out of place");
+            require(f.seen(f.card) == lightmorph::Rect{60, 520, 100, 80}, "The card is out of place");
+            require(f.seen(f.page) == lightmorph::Rect{0, 100, 400, 600}, "The page is out of place");
         }
     }
 }
@@ -130,7 +131,8 @@ void movingWhatIsShown() {
     still.matched->show(1, Animation::smooth(0.4));
     still.advance(0.1);
     require(
-        still.page->bounds().size == ipr::Size{400, 600} && still.card->bounds().size == ipr::Size{100, 80},
+        still.page->bounds().size == lightmorph::Size{400, 600} &&
+            still.card->bounds().size == lightmorph::Size{100, 80},
         "They change size when they should not"
     );
 
@@ -140,7 +142,7 @@ void movingWhatIsShown() {
     f.advance(0.05);
     require(f.seen(f.page).origin.y > 200, "The page does not begin at the card");
     f.advance(1.5);
-    require(f.seen(f.page) == ipr::Rect{20, 50, 360, 300}, "It does not go to its new place");
+    require(f.seen(f.page) == lightmorph::Rect{20, 50, 360, 300}, "It does not go to its new place");
 }
 } // namespace
 

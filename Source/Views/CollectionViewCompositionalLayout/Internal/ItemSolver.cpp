@@ -5,12 +5,12 @@
 
 #include "Source/Views/CollectionViewCompositionalLayout/Internal/ItemSolver.h"
 #include "Source/Views/CollectionView/Internal/Geometry.h"
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionLayoutItem.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionLayoutItem.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace uiui::detail::compositionalLayout {
+namespace morphglass::detail::compositionalLayout {
 namespace {
 
 using collectionView::geometry::floorToScale;
@@ -39,14 +39,14 @@ bool estimatedAlong(const CollectionLayoutSize &size, Axis axis) {
     return (axis == Axis::Horizontal ? size.widthDimension : size.heightDimension).isEstimated();
 }
 
-ipr::Rect offset(const ipr::Rect &rect, ipr::Point by) {
+lightmorph::Rect offset(const lightmorph::Rect &rect, lightmorph::Point by) {
     return {rect.origin.x + by.x, rect.origin.y + by.y, rect.size.width, rect.size.height};
 }
 
 // Item and group supplementary items anchored to the host rect.
 void appendSupplementaries(
     const CollectionLayoutItem &host,
-    ipr::Rect hostRect,
+    lightmorph::Rect hostRect,
     size_t ownerIndex,
     const SolveParameters &parameters,
     ItemSolution &solution
@@ -119,7 +119,7 @@ ItemSolution solveLeaf(
 
 } // namespace
 
-ipr::Size effectiveSize(
+lightmorph::Size effectiveSize(
     const CollectionLayoutSize &size,
     const CollectionLayoutContainer &container,
     double displayScale,
@@ -205,7 +205,7 @@ ItemSolution solveItem(
         ItemSolution solution;
         const CollectionLayoutItem *item = nullptr;
         size_t itemOffset = 0;
-        ipr::Point origin;
+        lightmorph::Point origin;
     };
 
     std::vector<Child> children;
@@ -334,7 +334,7 @@ ItemSolution solveItem(
                 }
                 solution.frames.push_back(frame);
             }
-            const ipr::Rect childRect{
+            const lightmorph::Rect childRect{
                 child.origin.x,
                 child.origin.y,
                 child.solution.layoutSize.width,
@@ -366,7 +366,7 @@ ItemSolution solveItem(
         const Axis sectionCross = orthogonal(sectionAxis);
         const auto along = edges(group->edgeSpacing(), sectionAxis);
         const auto across = edges(group->edgeSpacing(), sectionCross);
-        ipr::Point outer;
+        lightmorph::Point outer;
         component(outer, sectionAxis) = along.before.spacing;
         const size_t acrossFlexible = (across.before.isFlexible ? 1 : 0) + (across.after.isFlexible ? 1 : 0);
         const double acrossExtra = acrossFlexible > 0
@@ -376,7 +376,7 @@ ItemSolution solveItem(
                                              static_cast<double>(acrossFlexible)
                                        : 0;
         component(outer, sectionCross) = across.before.spacing + (across.before.isFlexible ? acrossExtra : 0);
-        if (outer != ipr::Point{}) {
+        if (outer != lightmorph::Point{}) {
             for (auto &frame : solution.frames) {
                 frame.frame = offset(frame.frame, outer);
             }
@@ -387,4 +387,4 @@ ItemSolution solveItem(
     return solution;
 }
 
-} // namespace uiui::detail::compositionalLayout
+} // namespace morphglass::detail::compositionalLayout

@@ -6,10 +6,10 @@
 #pragma once
 
 #include "Scene/Layer.h"
-#include "UiUi/Views/View/EdgeInsets.h"
+#include "Morphglass/Views/View/EdgeInsets.h"
 #include <functional>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 enum class MenuAlignment;
 
@@ -22,16 +22,16 @@ enum class MenuAttachmentEdge : unsigned {
 };
 
 struct ContextMenuLayoutInput {
-    ipr::Size containerSize;
+    lightmorph::Size containerSize;
     EdgeInsets safeAreaInsets;
     bool regularHorizontalSizeClass = false;
     bool rightToLeft = false;
     bool isCompact = false;
     bool hasPreview = false;
     bool hasCustomPreview = false;
-    ipr::Point attachmentPoint;
-    ipr::Rect sourcePreviewRect;
-    ipr::Size customPreviewPreferredSize;
+    lightmorph::Point attachmentPoint;
+    lightmorph::Rect sourcePreviewRect;
+    lightmorph::Size customPreviewPreferredSize;
     double menuWidth = 250.0;
     double menuPreferredHeight = 0.0;
     // The size of a lifted preview is in whole pixels of it.
@@ -39,12 +39,12 @@ struct ContextMenuLayoutInput {
 };
 
 struct ContextMenuLayoutResult {
-    ipr::Rect contentBounds;
-    ipr::Rect previewFrame;
-    ipr::Size previewBoundsSize;
+    lightmorph::Rect contentBounds;
+    lightmorph::Rect previewFrame;
+    lightmorph::Size previewBoundsSize;
     double previewScale = 1.0;
-    ipr::Rect menuFrame;
-    ipr::Point menuAnchorPoint{0.5, 0.0};
+    lightmorph::Rect menuFrame;
+    lightmorph::Point menuAnchorPoint{0.5, 0.0};
     MenuAttachmentEdge attachmentEdge = MenuAttachmentEdge::Bottom;
     bool alignedLeading = true;
     bool alignedCenter = false;
@@ -67,4 +67,4 @@ class ContextMenuLayoutArbiter final {
     static ContextMenuLayoutResult computeLayout(const ContextMenuLayoutInput &input);
 };
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

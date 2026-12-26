@@ -3,20 +3,20 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Images/Image.h"
-#include "UiUi/Resources/ResourceBundle.h"
-#include "UiUi/Views/ImageView/ImageView.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Resources/ResourceBundle.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 #include "Tests/Resources/ResourceArchiveWriter.h"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 
-#ifndef UIUI_TESTS_EXPECT_SYSTEM_RESOURCES
-#define UIUI_TESTS_EXPECT_SYSTEM_RESOURCES 1
+#ifndef MORPHGLASS_TESTS_EXPECT_SYSTEM_RESOURCES
+#define MORPHGLASS_TESTS_EXPECT_SYSTEM_RESOURCES 1
 #endif
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 void require(bool condition, const std::string &message) {
@@ -144,7 +144,7 @@ void syntheticGlyphs() {
         return result;
     };
     const auto square = Image::named("square", *bundle, configuration(ImageSymbolWeight::Regular));
-    require(square && square->pixelSize() == ipr::Size{8, 8}, "The synthetic glyph box is wrong");
+    require(square && square->pixelSize() == lightmorph::Size{8, 8}, "The synthetic glyph box is wrong");
     // Origin 2 pixels plus 0.25 x 8 = 2 pixels of baseline offset.
     require(near(square->baselineOffsetFromBottom(), 4), "The synthetic glyph baseline is wrong");
     // The middle of the capitals is 0.352 x 8 pixels above the baseline, which is in the middle of the box.
@@ -198,7 +198,7 @@ void syntheticGlyphs() {
 int main() {
     try {
         syntheticGlyphs();
-        if (UIUI_TESTS_EXPECT_SYSTEM_RESOURCES) {
+        if (MORPHGLASS_TESTS_EXPECT_SYSTEM_RESOURCES) {
             systemSymbols();
         } else {
             require(!Image::systemNamed("checkmark"), "A system symbol resolved with the resources excluded");

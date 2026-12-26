@@ -3,10 +3,10 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Controllers/TableViewController/TableViewController.h"
+#include "Morphglass/Controllers/TableViewController/TableViewController.h"
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 void TableViewController::loadView() {
     auto table = std::make_shared<TableView>(style_);
     const auto self = std::static_pointer_cast<TableViewController>(shared_from_this());
@@ -47,4 +47,4 @@ size_t TableViewController::numberOfRowsInSection(TableView &, size_t) {
 std::shared_ptr<TableViewCell> TableViewController::cellForRowAtIndexPath(TableView &, const IndexPath &) {
     throw std::logic_error("TableViewController has rows but does not provide their cells");
 }
-} // namespace uiui
+} // namespace morphglass

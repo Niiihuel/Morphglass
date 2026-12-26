@@ -7,16 +7,16 @@
 
 #include "Scene/Layer.h"
 #include "Source/Menus/ContextMenuInteraction/Internal/GravityWellEffect/GravityWellEffect.h"
-#include "UiUi/Animation/SpringState.h"
+#include "Morphglass/Animation/SpringState.h"
 #include <memory>
 #include <vector>
 
-namespace uiui {
+namespace morphglass {
 class Label;
 class View;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 // Flocks multi-selected secondary MorphingPlatterViews into a subtly offset, rotated stack behind the
 // primary preview platter with 0.5-alpha ghost portals at their original positions and a count badge
@@ -40,7 +40,9 @@ class ContextMenuFlocker final {
     bool advance(double delta);
 
     // Keeps stacked secondary platters and badge aligned with the primary platter (including during pan).
-    void updateFlockLocation(ipr::Point primaryCenter, ipr::Size primaryRenderedSize, double primaryScale);
+    void updateFlockLocation(
+        lightmorph::Point primaryCenter, lightmorph::Size primaryRenderedSize, double primaryScale
+    );
 
     size_t totalItemCount() const {
         return 1 + items_.size();
@@ -56,9 +58,9 @@ class ContextMenuFlocker final {
     struct FlockedItem {
         std::shared_ptr<MorphingPlatterView> platter;
         std::shared_ptr<View> ghostPortal;
-        ipr::Rect sourceFrame;
-        ipr::Point startCenter;
-        ipr::Point stackOffset;
+        lightmorph::Rect sourceFrame;
+        lightmorph::Point startCenter;
+        lightmorph::Point stackOffset;
         double stackRotation = 0;
         bool hiddenInStack = false;
     };
@@ -78,4 +80,4 @@ class ContextMenuFlocker final {
     bool tornDown_ = false;
 };
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

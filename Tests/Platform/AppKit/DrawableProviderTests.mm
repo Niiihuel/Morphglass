@@ -10,7 +10,7 @@
 
 int main() {
     @autoreleasepool {
-        auto provider = std::make_shared<uiui::detail::DrawableProvider>();
+        auto provider = std::make_shared<morphglass::detail::DrawableProvider>();
         auto started = dispatch_semaphore_create(0);
         auto release = dispatch_semaphore_create(0);
         std::atomic<int> requests{0};
@@ -55,7 +55,7 @@ int main() {
 
         // Cancellation drops the result of a request still in flight, and a later request is
         // served normally.
-        auto cancelled = std::make_shared<uiui::detail::DrawableProvider>();
+        auto cancelled = std::make_shared<morphglass::detail::DrawableProvider>();
         auto gate = dispatch_semaphore_create(0);
         bool staleReady = false;
         bool freshReady = false;

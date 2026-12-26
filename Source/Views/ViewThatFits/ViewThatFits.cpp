@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/ViewThatFits/ViewThatFits.h"
+#include "Morphglass/Views/ViewThatFits/ViewThatFits.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double unlimited = 1e9;
 } // namespace
@@ -26,7 +26,7 @@ std::shared_ptr<ViewThatFits> ViewThatFits::create(std::vector<std::shared_ptr<V
     return result;
 }
 
-std::shared_ptr<View> ViewThatFits::viewForSize(ipr::Size size) const {
+std::shared_ptr<View> ViewThatFits::viewForSize(lightmorph::Size size) const {
     const auto axes = static_cast<unsigned>(axes_);
     const bool horizontal = axes & static_cast<unsigned>(Axes::Horizontal);
     const bool vertical = axes & static_cast<unsigned>(Axes::Vertical);
@@ -44,7 +44,7 @@ std::shared_ptr<View> ViewThatFits::viewForSize(ipr::Size size) const {
     return views_.back();
 }
 
-ipr::Size ViewThatFits::sizeThatFits(ipr::Size size) const {
+lightmorph::Size ViewThatFits::sizeThatFits(lightmorph::Size size) const {
     return viewForSize(size)->sizeThatFits(size);
 }
 
@@ -63,4 +63,4 @@ void ViewThatFits::subviewIntrinsicContentSizeDidChange(View &) {
     invalidateIntrinsicContentSize();
     setNeedsLayout();
 }
-} // namespace uiui
+} // namespace morphglass

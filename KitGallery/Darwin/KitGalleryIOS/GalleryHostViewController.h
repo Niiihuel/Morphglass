@@ -6,7 +6,7 @@
 #pragma once
 #import <UIKit/UIKit.h>
 
-// The gallery's native host controller: a full-screen UiUiHostView rooted at the UiUi split view.
+// The gallery's native host controller: a full-screen MorphglassHostView rooted at the Morphglass split view.
 // Pass `-component <name>` on launch to open that component's page directly.
 @interface GalleryHostViewController : UIViewController
 @end

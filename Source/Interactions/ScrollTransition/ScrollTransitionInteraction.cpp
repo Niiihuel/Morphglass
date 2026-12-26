@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Interactions/ScrollTransition/ScrollTransitionInteraction.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Interactions/ScrollTransition/ScrollTransitionInteraction.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 class ScrollTransitionInteraction::Observer final : public ScrollViewDelegate {
     public:
     explicit Observer(ScrollTransitionInteraction &owner) : owner_(owner) {}
@@ -161,4 +161,4 @@ void ScrollTransitionInteraction::update() {
         View::performWithoutAnimation([&] { content_(*target, phase); });
     }
 }
-} // namespace uiui
+} // namespace morphglass

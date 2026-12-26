@@ -5,16 +5,16 @@
 
 #include "Source/Views/NavigationBar/Internal/ItemButton.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Menus/DeferredMenuElement/DeferredMenuElement.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItemGroup.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Menus/DeferredMenuElement/DeferredMenuElement.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItemGroup.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 struct Stage : ComponentScene {
     std::shared_ptr<ViewController> page = std::make_shared<ViewController>();
@@ -114,7 +114,7 @@ void collapsing() {
     deferred->fulfill([](DeferredMenuElement &) {});
     const auto &elements = deferred->fulfilledElements();
     require(elements.size() == 3 && elements.front()->title() == "star", "The menu does not have the items");
-    std::dynamic_pointer_cast<uiui::Action>(elements.front())->performWithSender(nullptr);
+    std::dynamic_pointer_cast<morphglass::Action>(elements.front())->performWithSender(nullptr);
     require(stage.performed == 1, "The menu does not do what the item does");
 
     resize(800);

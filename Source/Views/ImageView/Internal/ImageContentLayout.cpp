@@ -8,7 +8,7 @@
 #include <cmath>
 #include <limits>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 struct EdgeInsets {
     double top = 0;
@@ -22,7 +22,7 @@ struct EdgeInsets {
 };
 
 struct ImageContentDescription {
-    ipr::Size size;
+    lightmorph::Size size;
     double scale = 1;
     EdgeInsets contentInsets;
     std::shared_ptr<const VectorGlyphImageSource> vectorGlyph;
@@ -52,12 +52,13 @@ double roundToScale(double value, double scale) {
     return scale == 1 ? std::round(value) : std::round(value * scale) / scale;
 }
 
-ipr::Size sizeRoundToScale(ipr::Size size, double scale) {
+lightmorph::Size sizeRoundToScale(lightmorph::Size size, double scale) {
     return {roundToScale(size.width, scale), roundToScale(size.height, scale)};
 }
 
 // Concatenates two affine transforms so `first` applies first, then `second`.
-ipr::AffineTransform concat(const ipr::AffineTransform &first, const ipr::AffineTransform &second) {
+lightmorph::AffineTransform
+concat(const lightmorph::AffineTransform &first, const lightmorph::AffineTransform &second) {
     return {
         first.a * second.a + first.b * second.c,
         first.a * second.b + first.b * second.d,
@@ -68,7 +69,7 @@ ipr::AffineTransform concat(const ipr::AffineTransform &first, const ipr::Affine
     };
 }
 
-ipr::AffineTransform invert(const ipr::AffineTransform &t) {
+lightmorph::AffineTransform invert(const lightmorph::AffineTransform &t) {
     const double determinant = t.a * t.d - t.b * t.c;
     if (determinant == 0) {
         return t;
@@ -83,16 +84,16 @@ ipr::AffineTransform invert(const ipr::AffineTransform &t) {
     };
 }
 
-ipr::AffineTransform makeTranslation(double tx, double ty) {
+lightmorph::AffineTransform makeTranslation(double tx, double ty) {
     return {1, 0, 0, 1, tx, ty};
 }
 
-ipr::AffineTransform makeScale(double sx, double sy) {
+lightmorph::AffineTransform makeScale(double sx, double sy) {
     return {sx, 0, 0, sy, 0, 0};
 }
 
 // Returns the axis-aligned bounding box of a transformed rectangle.
-ipr::Rect applyTransform(ipr::Rect rect, const ipr::AffineTransform &t) {
+lightmorph::Rect applyTransform(lightmorph::Rect rect, const lightmorph::AffineTransform &t) {
     const double xs[] = {rect.origin.x, rect.origin.x + rect.size.width};
     const double ys[] = {rect.origin.y, rect.origin.y + rect.size.height};
     double minX = INFINITY;
@@ -113,21 +114,23 @@ ipr::Rect applyTransform(ipr::Rect rect, const ipr::AffineTransform &t) {
 }
 
 // Resize content gravities fit the image into the bounds and rasterize at the fitted size.
-bool fitsToBounds(ipr::ContentGravity gravity) {
-    return gravity == ipr::ContentGravity::Resize || gravity == ipr::ContentGravity::ResizeAspect ||
-           gravity == ipr::ContentGravity::ResizeAspectFill;
+bool fitsToBounds(lightmorph::ContentGravity gravity) {
+    return gravity == lightmorph::ContentGravity::Resize ||
+           gravity == lightmorph::ContentGravity::ResizeAspect ||
+           gravity == lightmorph::ContentGravity::ResizeAspectFill;
 }
 
 // Maps an image of `size` into `bounds` for a content gravity in top-left origin coordinates.
-ipr::AffineTransform
-layerContentModeTransform(ipr::ContentGravity gravity, ipr::Rect bounds, ipr::Size size) {
-    ipr::AffineTransform t;
+lightmorph::AffineTransform layerContentModeTransform(
+    lightmorph::ContentGravity gravity, lightmorph::Rect bounds, lightmorph::Size size
+) {
+    lightmorph::AffineTransform t;
     const double x = bounds.origin.x;
     const double y = bounds.origin.y;
     const double width = bounds.size.width;
     const double height = bounds.size.height;
     switch (gravity) {
-        case ipr::ContentGravity::Resize:
+        case lightmorph::ContentGravity::Resize:
             t.tx = x;
             t.ty = y;
             if (width != size.width) {
@@ -137,48 +140,48 @@ layerContentModeTransform(ipr::ContentGravity gravity, ipr::Rect bounds, ipr::Si
                 t.d = height / size.height;
             }
             return t;
-        case ipr::ContentGravity::ResizeAspect:
-        case ipr::ContentGravity::ResizeAspectFill: {
+        case lightmorph::ContentGravity::ResizeAspect:
+        case lightmorph::ContentGravity::ResizeAspectFill: {
             const double sx = width / size.width;
             const double sy = height / size.height;
-            const double scale =
-                gravity == ipr::ContentGravity::ResizeAspect ? (sx >= sy ? sy : sx) : (sx < sy ? sy : sx);
+            const double scale = gravity == lightmorph::ContentGravity::ResizeAspect ? (sx >= sy ? sy : sx)
+                                                                                     : (sx < sy ? sy : sx);
             t.a = scale;
             t.d = scale;
             t.tx = x + (width - size.width * scale) * 0.5;
             t.ty = y + (height - size.height * scale) * 0.5;
             return t;
         }
-        case ipr::ContentGravity::Center:
-        case ipr::ContentGravity::Top:
-        case ipr::ContentGravity::Bottom:
+        case lightmorph::ContentGravity::Center:
+        case lightmorph::ContentGravity::Top:
+        case lightmorph::ContentGravity::Bottom:
             t.tx = x + width * 0.5 - size.width * 0.5;
             break;
-        case ipr::ContentGravity::Left:
-        case ipr::ContentGravity::TopLeft:
-        case ipr::ContentGravity::BottomLeft:
+        case lightmorph::ContentGravity::Left:
+        case lightmorph::ContentGravity::TopLeft:
+        case lightmorph::ContentGravity::BottomLeft:
             t.tx = x;
             break;
-        case ipr::ContentGravity::Right:
-        case ipr::ContentGravity::TopRight:
-        case ipr::ContentGravity::BottomRight:
+        case lightmorph::ContentGravity::Right:
+        case lightmorph::ContentGravity::TopRight:
+        case lightmorph::ContentGravity::BottomRight:
             t.tx = x + width - size.width;
             break;
     }
     switch (gravity) {
-        case ipr::ContentGravity::Center:
-        case ipr::ContentGravity::Left:
-        case ipr::ContentGravity::Right:
+        case lightmorph::ContentGravity::Center:
+        case lightmorph::ContentGravity::Left:
+        case lightmorph::ContentGravity::Right:
             t.ty = y + height * 0.5 - size.height * 0.5;
             break;
-        case ipr::ContentGravity::Top:
-        case ipr::ContentGravity::TopLeft:
-        case ipr::ContentGravity::TopRight:
+        case lightmorph::ContentGravity::Top:
+        case lightmorph::ContentGravity::TopLeft:
+        case lightmorph::ContentGravity::TopRight:
             t.ty = y;
             break;
-        case ipr::ContentGravity::Bottom:
-        case ipr::ContentGravity::BottomLeft:
-        case ipr::ContentGravity::BottomRight:
+        case lightmorph::ContentGravity::Bottom:
+        case lightmorph::ContentGravity::BottomLeft:
+        case lightmorph::ContentGravity::BottomRight:
             t.ty = y + height - size.height;
             break;
         default:
@@ -187,22 +190,22 @@ layerContentModeTransform(ipr::ContentGravity gravity, ipr::Rect bounds, ipr::Si
     return t;
 }
 
-ipr::AffineTransform contentsTransformForUpOrientation(
+lightmorph::AffineTransform contentsTransformForUpOrientation(
     const ImageContentDescription &content,
-    ipr::ContentGravity gravity,
-    ipr::Rect bounds,
-    ipr::Size fullSize,
+    lightmorph::ContentGravity gravity,
+    lightmorph::Rect bounds,
+    lightmorph::Size fullSize,
     double scale,
     bool scalesToTargetResolution,
-    ipr::Size &renderSize
+    lightmorph::Size &renderSize
 ) {
-    ipr::AffineTransform transform;
+    lightmorph::AffineTransform transform;
     const bool hasInsets = !content.contentInsets.isZero();
     if (hasInsets) {
         transform = concat(transform, makeTranslation(content.contentInsets.left, content.contentInsets.top));
     }
     transform = concat(transform, layerContentModeTransform(gravity, bounds, fullSize));
-    const ipr::Rect contentRect{0, 0, content.size.width, content.size.height};
+    const lightmorph::Rect contentRect{0, 0, content.size.width, content.size.height};
     const auto displayed = applyTransform(contentRect, transform);
     const double width = roundToScale(displayed.size.width, scale);
     const double height = roundToScale(displayed.size.height, scale);
@@ -230,9 +233,9 @@ ipr::AffineTransform contentsTransformForUpOrientation(
 
 ImageContentLayout ImageContentLayout::layoutForSource(
     const std::shared_ptr<const Image> &source,
-    ipr::ContentGravity gravity,
+    lightmorph::ContentGravity gravity,
     double preferredScale,
-    ipr::Size size
+    lightmorph::Size size
 ) {
     ImageContentLayout layout;
     if (!source) {
@@ -266,7 +269,7 @@ ImageContentLayout ImageContentLayout::layoutForSource(
     if (fitsToBounds(gravity) && !(layout.renderSize_.width != 0 && layout.renderSize_.height != 0)) {
         return layout;
     }
-    std::shared_ptr<const ipr::ImageSource> contents = source->source();
+    std::shared_ptr<const lightmorph::ImageSource> contents = source->source();
     if (content.vectorGlyph) {
         constexpr double sizeTolerance = std::numeric_limits<float>::epsilon();
         if (std::abs(layout.renderSize_.width - content.size.width) < sizeTolerance &&
@@ -283,17 +286,17 @@ ImageContentLayout ImageContentLayout::layoutForSource(
     if (!contents) {
         return layout;
     }
-    layout.contents_ = std::make_shared<ipr::ImageContent>(std::move(contents));
+    layout.contents_ = std::make_shared<lightmorph::ImageContent>(std::move(contents));
     layout.contents_->setScale(scale);
     return layout;
 }
 
-const std::shared_ptr<ipr::ImageContent> &ImageContentLayout::contents() const {
+const std::shared_ptr<lightmorph::ImageContent> &ImageContentLayout::contents() const {
     return contents_;
 }
 
-void ImageContentLayout::applyTo(ipr::Layer &layer) const {
-    const auto shown = std::dynamic_pointer_cast<ipr::ImageContent>(layer.content());
+void ImageContentLayout::applyTo(lightmorph::Layer &layer) const {
+    const auto shown = std::dynamic_pointer_cast<lightmorph::ImageContent>(layer.content());
     if (!shown || !contents_ || shown->source() != contents_->source() ||
         shown->scale() != contents_->scale()) {
         layer.setContent(contents_);
@@ -305,7 +308,7 @@ bool ImageContentLayout::hasContents() const {
     return contents_ != nullptr;
 }
 
-const ipr::AffineTransform &ImageContentLayout::contentsTransform() const {
+const lightmorph::AffineTransform &ImageContentLayout::contentsTransform() const {
     return contentsTransform_;
 }
 
@@ -313,7 +316,7 @@ double ImageContentLayout::contentsScaleFactor() const {
     return contentsScaleFactor_;
 }
 
-ipr::Size ImageContentLayout::renderSize() const {
+lightmorph::Size ImageContentLayout::renderSize() const {
     return renderSize_;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

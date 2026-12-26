@@ -6,7 +6,7 @@
 #include "Source/Menus/ContextMenu/Internal/LiquidMorph/MorphAnimationContainerView/MorphAnimationContainerView.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 MorphAnimationContainerView::MorphAnimationContainerView()
     : positionTrackingView_(std::make_shared<View>()), kickView_(std::make_shared<View>()),
       glass_(std::make_shared<glass::GlassGroupView>()) {}
@@ -35,7 +35,7 @@ void MorphAnimationContainerView::setName(const std::string &name) {
     kickView_->layer()->setName(name + ".KickView");
 }
 
-std::shared_ptr<View> MorphAnimationContainerView::hitTest(ipr::Point point) {
+std::shared_ptr<View> MorphAnimationContainerView::hitTest(lightmorph::Point point) {
     // Return null when hit testing only matches the container itself.
     auto result = View::hitTest(point);
     return result.get() == this ? nullptr : result;
@@ -43,9 +43,9 @@ std::shared_ptr<View> MorphAnimationContainerView::hitTest(ipr::Point point) {
 
 void MorphAnimationContainerView::layoutSubviews() {
     // Keep position-tracking, kick, and glass subviews sized to container bounds.
-    const ipr::Rect bounds{0, 0, this->bounds().size.width, this->bounds().size.height};
+    const lightmorph::Rect bounds{0, 0, this->bounds().size.width, this->bounds().size.height};
     positionTrackingView_->setFrame(bounds);
     kickView_->setFrame(bounds);
     glass_->setFrame(bounds);
 }
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

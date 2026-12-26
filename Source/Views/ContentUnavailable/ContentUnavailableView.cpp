@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/ContentUnavailable/ContentUnavailableView.h"
-#include "UiUi/Views/ActivityIndicatorView/ActivityIndicatorView.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/ContentUnavailable/ContentUnavailableView.h"
+#include "Morphglass/Views/ActivityIndicatorView/ActivityIndicatorView.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 ContentUnavailableView::ContentUnavailableView(ContentUnavailableConfiguration configuration)
     : configuration_(std::move(configuration)) {
     layer()->setName("ContentUnavailableView");
@@ -111,7 +111,7 @@ void ContentUnavailableView::rebuild() {
     addSubview(stack_);
 }
 
-ipr::Rect ContentUnavailableView::contentArea() const {
+lightmorph::Rect ContentUnavailableView::contentArea() const {
     const auto safe = safeAreaInsets();
     const auto &margins = configuration_.directionalLayoutMargins;
     const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
@@ -127,7 +127,7 @@ ipr::Rect ContentUnavailableView::contentArea() const {
     };
 }
 
-ipr::Size ContentUnavailableView::sizeThatFits(ipr::Size size) const {
+lightmorph::Size ContentUnavailableView::sizeThatFits(lightmorph::Size size) const {
     // It fills the room it is given.
     return size;
 }
@@ -146,4 +146,4 @@ void ContentUnavailableView::layoutSubviews() {
          size.height}
     );
 }
-} // namespace uiui
+} // namespace morphglass

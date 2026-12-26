@@ -3,19 +3,19 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/TipView/TipView.h"
+#include "Morphglass/Views/TipView/TipView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Controllers/Presentation/Internal/PopoverArrow.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double unlimited = 1e9;
 // Measured in Apple's picture of a tip.
@@ -33,7 +33,7 @@ constexpr double rowHeight = 44;
 Shape balloon(ScreenEdge edge) {
     return Shape::custom(
         "balloon " + std::to_string(static_cast<int>(edge)),
-        [edge](ipr::Rect rect, const std::vector<double> &) {
+        [edge](lightmorph::Rect rect, const std::vector<double> &) {
             constexpr double length = detail::popover::arrowLength;
             const bool vertical = edge == ScreenEdge::Top || edge == ScreenEdge::Bottom;
             const bool before = edge == ScreenEdge::Top || edge == ScreenEdge::Left;
@@ -59,13 +59,13 @@ Shape balloon(ScreenEdge edge) {
                     arrow.applyTransform(1, 0, 0, -1, x, rect.origin.y + rect.size.height);
                     break;
             }
-            ipr::PathError error;
+            lightmorph::PathError error;
             return box
                 .booleanWithPath(
                     &arrow,
-                    ipr::path::BooleanOperation::Union,
-                    ipr::path::FillRule::NonZero,
-                    ipr::Path::defaultTolerance,
+                    lightmorph::path::BooleanOperation::Union,
+                    lightmorph::path::FillRule::NonZero,
+                    lightmorph::Path::defaultTolerance,
                     &error
                 )
                 .value_or(box);
@@ -92,13 +92,13 @@ TipView::~TipView() {
 void TipView::install(std::shared_ptr<Tip> tip) {
     tip_ = std::move(tip);
     setClipsToBounds(true);
-    layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     balloon_ = ShapeView::create(balloon(ScreenEdge::Bottom), Color::secondarySystemBackground());
     balloon_->setUserInteractionEnabled(false);
     addSubview(balloon_);
     const auto &content = tip_->content();
     image_ = std::make_shared<ImageView>();
-    image_->setContentGravity(ipr::ContentGravity::ResizeAspect);
+    image_->setContentGravity(lightmorph::ContentGravity::ResizeAspect);
     addSubview(image_);
     title_ = std::make_shared<Label>();
     title_->setText(content.title);
@@ -248,7 +248,7 @@ double TipView::arrange(double width, bool places) const {
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     const auto arrow = arrowInsets();
     width = std::max(0.0, width - arrow.left - arrow.right);
-    const auto place = [&](View &view, ipr::Rect frame) {
+    const auto place = [&](View &view, lightmorph::Rect frame) {
         if (reversed) {
             frame.origin.x = width - frame.origin.x - frame.size.width;
         }
@@ -284,7 +284,7 @@ double TipView::arrange(double width, bool places) const {
     return y + arrow.top + arrow.bottom;
 }
 
-ipr::Size TipView::sizeThatFits(ipr::Size size) const {
+lightmorph::Size TipView::sizeThatFits(lightmorph::Size size) const {
     const double width = size.width > 0 ? size.width : 320;
     return {width, isShown() ? arrange(width, false) : 0};
 }
@@ -295,4 +295,4 @@ void TipView::layoutSubviews() {
     arrange(detail::ViewAnimationState::finalBounds(*this).size.width, true);
     balloon_->setFrame({0, 0, bounds().size.width, bounds().size.height});
 }
-} // namespace uiui
+} // namespace morphglass

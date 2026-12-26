@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Images/SymbolEffect.h"
+#include "Morphglass/Images/SymbolEffect.h"
 
-namespace uiui {
+namespace morphglass {
 SymbolEffect SymbolEffect::appear(SymbolEffectDirection direction) {
     return {.kind = Kind::Appear, .direction = direction};
 }
@@ -46,4 +46,4 @@ SymbolEffect SymbolEffect::breathe(bool pulses) {
 SymbolEffect SymbolEffect::rotate(bool clockwise) {
     return {.kind = Kind::Rotate, .clockwise = clockwise};
 }
-} // namespace uiui
+} // namespace morphglass

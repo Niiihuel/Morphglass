@@ -5,12 +5,12 @@
 
 #pragma once
 
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Colors/Color.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Colors/Color.h"
+#include "Morphglass/Views/View/View.h"
 #include <optional>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 class DrawnPointerView final : public View {
     public:
@@ -18,8 +18,8 @@ class DrawnPointerView final : public View {
 
     struct Target {
         Mode mode = Mode::Hidden;
-        ipr::Point center;
-        ipr::Size size;
+        lightmorph::Point center;
+        lightmorph::Size size;
         double cornerRadius = 0;
         double scale = 1;
         double alpha = 0;
@@ -46,11 +46,11 @@ class DrawnPointerView final : public View {
     }
 
     // The presented values, for inspection: center, size, corner radius, scale and alpha.
-    ipr::Point presentedCenter() const {
+    lightmorph::Point presentedCenter() const {
         return {centerX_.value(), centerY_.value()};
     }
 
-    ipr::Size presentedSize() const {
+    lightmorph::Size presentedSize() const {
         return {width_.value(), height_.value()};
     }
 
@@ -71,7 +71,7 @@ class DrawnPointerView final : public View {
         return framesInMode_ > 0;
     }
 
-    std::shared_ptr<View> hitTest(ipr::Point point) override {
+    std::shared_ptr<View> hitTest(lightmorph::Point point) override {
         return nullptr;
     }
 
@@ -94,4 +94,4 @@ class DrawnPointerView final : public View {
     bool placed_ = false;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

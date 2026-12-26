@@ -7,11 +7,11 @@
 #include "Source/Views/CollectionView/Internal/CollectionViewDragAndDropState.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewState.h"
 #include "Source/Views/ScrollView/Internal/Autoscroll.h"
-#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // What is seen of an item in its place while it is dragged elsewhere.
 constexpr double draggedAlpha = 0.5;
@@ -27,9 +27,9 @@ constexpr double defaultGap = 44;
 // Fills the room for what is dragged.
 class GapCell final : public CollectionViewCell {
     public:
-    ipr::Size size{0, defaultGap};
+    lightmorph::Size size{0, defaultGap};
 
-    ipr::Size sizeThatFits(ipr::Size proposal) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size proposal) const override {
         return {size.width > 0 ? size.width : proposal.width, size.height};
     }
 };
@@ -87,7 +87,7 @@ bool CollectionView::hasActiveDrop() const {
     return dragAndDrop_ && dragAndDrop_->over;
 }
 
-void CollectionView::openGap(const IndexPath &indexPath, ipr::Size size) {
+void CollectionView::openGap(const IndexPath &indexPath, lightmorph::Size size) {
     if (!cellRegistrations_.contains(detail::collectionView::gapIdentifier)) {
         registerCell(detail::collectionView::gapIdentifier, [] { return std::make_shared<GapCell>(); });
     }
@@ -100,7 +100,7 @@ void CollectionView::openGap(const IndexPath &indexPath, ipr::Size size) {
     });
 }
 
-std::optional<ipr::Size> CollectionView::gapSizeAtIndexPath(const IndexPath &indexPath) const {
+std::optional<lightmorph::Size> CollectionView::gapSizeAtIndexPath(const IndexPath &indexPath) const {
     return interactiveMovement_ && interactiveMovement_->gap &&
                    interactiveMovement_->currentIndexPath == indexPath
                ? interactiveMovement_->gap
@@ -169,7 +169,7 @@ bool CollectionView::DragAndDrop::keeps(const std::shared_ptr<CollectionViewCell
 // MARK: - Drag
 
 std::vector<DragItem>
-CollectionView::DragAndDrop::itemsForBeginningDrag(DragInteraction &, ipr::Point location) {
+CollectionView::DragAndDrop::itemsForBeginningDrag(DragInteraction &, lightmorph::Point location) {
     const auto delegate = dragDelegate.lock();
     const auto indexPath = delegate ? view.indexPathForItemAtPoint(location) : std::nullopt;
     if (!indexPath || view.interactiveMovement_ || state != CellDragState::None) {
@@ -210,7 +210,7 @@ CollectionView::DragAndDrop::previewForLiftingItem(DragInteraction &interaction,
         delegate ? delegate->dragPreviewParametersForItemAtIndexPath(view, sources[index]) : std::nullopt;
     if (!parameters && marksPlace() && std::dynamic_pointer_cast<CollectionViewListCell>(cell)) {
         // Only what the row says.
-        return TargetedPreview(cell->contentView(), {.shadowPath = ipr::Path()});
+        return TargetedPreview(cell->contentView(), {.shadowPath = lightmorph::Path()});
     }
     if (!parameters && std::dynamic_pointer_cast<CollectionViewListCell>(cell)) {
         parameters = PreviewParameters{
@@ -307,7 +307,7 @@ DropOperation CollectionView::DragAndDrop::sessionDidUpdate(DropInteraction &, c
     return proposal.operation;
 }
 
-std::optional<IndexPath> CollectionView::DragAndDrop::destination(ipr::Point point) const {
+std::optional<IndexPath> CollectionView::DragAndDrop::destination(lightmorph::Point point) const {
     if (const auto indexPath = view.indexPathForItemAtPoint(point)) {
         return indexPath;
     }
@@ -338,7 +338,7 @@ std::optional<IndexPath> CollectionView::DragAndDrop::destination(ipr::Point poi
     return IndexPath{section, counted ? count - 1 : count};
 }
 
-std::optional<IndexPath> CollectionView::DragAndDrop::nearestItem(ipr::Point point) const {
+std::optional<IndexPath> CollectionView::DragAndDrop::nearestItem(lightmorph::Point point) const {
     std::optional<IndexPath> nearest;
     double least = 0;
     for (const auto &cell : view.visibleCells()) {
@@ -397,7 +397,7 @@ void CollectionView::DragAndDrop::update() {
     dressVisibleCells();
 }
 
-void CollectionView::DragAndDrop::makeRoom(const IndexPath &indexPath, ipr::Point point) {
+void CollectionView::DragAndDrop::makeRoom(const IndexPath &indexPath, lightmorph::Point point) {
     // It is its own room.
     const bool moves = movesOwnItem();
     if (view.interactiveMovement_ && view.interactiveMovement_->gap.has_value() == moves) {
@@ -423,7 +423,7 @@ void CollectionView::DragAndDrop::makeRoom(const IndexPath &indexPath, ipr::Poin
                                           {indexPath.section, std::min(indexPath.item, count - 1)}
                                       )
                                     : nullptr;
-    view.openGap(indexPath, neighbor ? neighbor->size() : ipr::Size{0, defaultGap});
+    view.openGap(indexPath, neighbor ? neighbor->size() : lightmorph::Size{0, defaultGap});
 }
 
 IndexPath CollectionView::DragAndDrop::retargeted(const IndexPath &indexPath) const {
@@ -437,10 +437,10 @@ bool CollectionView::DragAndDrop::marksPlace() const {
     return view.traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
 }
 
-void CollectionView::DragAndDrop::markPlace(const IndexPath &indexPath, ipr::Point point) {
+void CollectionView::DragAndDrop::markPlace(const IndexPath &indexPath, lightmorph::Point point) {
     const size_t section = indexPath.section;
     const size_t count = view.collectionViewData_->numberOfItemsInSection(section);
-    const auto frameOf = [&](size_t item) -> std::optional<ipr::Rect> {
+    const auto frameOf = [&](size_t item) -> std::optional<lightmorph::Rect> {
         const auto attributes =
             item < count ? view.collectionViewData_->layoutAttributesForItemAtIndexPath({section, item})
                          : nullptr;
@@ -455,7 +455,7 @@ void CollectionView::DragAndDrop::markPlace(const IndexPath &indexPath, ipr::Poi
         return;
     }
     // Items beside each other have a vertical line between them.
-    const auto sharesLine = [&](const std::optional<ipr::Rect> &other) {
+    const auto sharesLine = [&](const std::optional<lightmorph::Rect> &other) {
         const double middle = frame->origin.y + frame->size.height / 2;
         return other && middle > other->origin.y && middle < other->origin.y + other->size.height;
     };
@@ -488,7 +488,7 @@ void CollectionView::DragAndDrop::markPlace(const IndexPath &indexPath, ipr::Poi
 }
 
 void CollectionView::DragAndDrop::showMarker(
-    ipr::Rect frame, const std::optional<ipr::Rect> &neighbor, bool vertical, bool after
+    lightmorph::Rect frame, const std::optional<lightmorph::Rect> &neighbor, bool vertical, bool after
 ) {
     // Half way to the item on the other side, if there is one in the same line.
     const auto between = [&](double start, double length, double otherStart, double otherLength) {
@@ -497,7 +497,7 @@ void CollectionView::DragAndDrop::showMarker(
         const bool follows = neighbor && (after ? other >= edge : other <= edge);
         return (follows ? (edge + other) / 2 : edge) - markerThickness / 2;
     };
-    const auto other = neighbor.value_or(ipr::Rect{});
+    const auto other = neighbor.value_or(lightmorph::Rect{});
     auto line = frame;
     if (vertical) {
         line.origin.x = between(frame.origin.x, frame.size.width, other.origin.x, other.size.width);
@@ -612,7 +612,7 @@ std::optional<TargetedPreview> CollectionView::DragAndDrop::previewForDroppingIt
             size.height
         };
     }
-    const auto rect = landing->rect.value_or(ipr::Rect{0, 0, frame.size.width, frame.size.height});
+    const auto rect = landing->rect.value_or(lightmorph::Rect{0, 0, frame.size.width, frame.size.height});
     if (landing->rect) {
         place = std::make_shared<View>();
         place->setBounds({0, 0, rect.size.width, rect.size.height});
@@ -649,7 +649,7 @@ void CollectionView::DragAndDrop::sessionDidEnd(DropInteraction &, const DragSes
 
 // MARK: - Scrolling
 
-ipr::Point CollectionView::DragAndDrop::scrollStep() const {
+lightmorph::Point CollectionView::DragAndDrop::scrollStep() const {
     const auto point = over ? over->locationInView(view.shared_from_this()) : std::nullopt;
     if (!point) {
         return {};
@@ -662,7 +662,7 @@ ipr::Point CollectionView::DragAndDrop::scrollStep() const {
     const auto along = [](double step, double offset, double least, double most) {
         return std::clamp(offset + step, std::min(least, offset), std::max(most, offset)) - offset;
     };
-    ipr::Point step;
+    lightmorph::Point step;
     if (view.contentScrollsAlongYAxis()) {
         step.y = stepFor(point->y, offset.y + insets.top_, offset.y + size.height - insets.bottom_);
         step.y = along(step.y, offset.y, least.y, most.y);
@@ -703,4 +703,4 @@ bool CollectionView::DragAndDrop::scrollAtEdges(double timestamp) {
     }
     return tick.has_value();
 }
-} // namespace uiui
+} // namespace morphglass

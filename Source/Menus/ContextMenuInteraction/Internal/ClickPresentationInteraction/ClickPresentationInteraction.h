@@ -9,7 +9,7 @@
 #include "Source/Menus/ContextMenuInteraction/Internal/GravityWellEffect/GravityWellEffect.h"
 #include <vector>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 class ClickPresentationInteraction;
 
@@ -18,8 +18,9 @@ class ClickPresentationInteractionDelegate {
     virtual ~ClickPresentationInteractionDelegate() = default;
 
     // Asks for a configuration at `location` and answers whether the interaction begins.
-    virtual void
-    interactionShouldBeginAtPoint(ipr::Point location, const std::function<void(bool)> &completion) = 0;
+    virtual void interactionShouldBeginAtPoint(
+        lightmorph::Point location, const std::function<void(bool)> &completion
+    ) = 0;
 
     // The primary view to lift in a GravityWellEffect for a rich click driver.
     virtual std::shared_ptr<View>
@@ -70,11 +71,11 @@ class ClickPresentationInteraction final : public ClickInteractionDriverDelegate
     // Notifies the interaction that its presented menu finished dismissing.
     void presentationDidDismiss();
 
-    // The active driver's style, or the fallback style (0 for UiUi) without an active driver.
+    // The active driver's style, or the fallback style (0 for Morphglass) without an active driver.
     unsigned activatedDriverStyle() const;
 
     // The active driver's location in `view`.
-    std::optional<ipr::Point> locationInView(const std::shared_ptr<View> &view) const;
+    std::optional<lightmorph::Point> locationInView(const std::shared_ptr<View> &view) const;
 
     const std::shared_ptr<GravityWellEffect> &activeEffect() const {
         return activeEffect_;
@@ -107,4 +108,4 @@ class ClickPresentationInteraction final : public ClickInteractionDriverDelegate
     State state_ = State::Possible;
 };
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

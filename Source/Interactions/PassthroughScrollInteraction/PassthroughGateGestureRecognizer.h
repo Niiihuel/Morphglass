@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // Holds a passthrough contact's delivery to the content behind until the passthrough recognizer decides.
 // Opening fails the gate, which releases the withheld touches; closing recognizes it, which cancels them.
 class PassthroughGateGestureRecognizer final : public GestureRecognizer {
@@ -28,4 +28,4 @@ class PassthroughGateGestureRecognizer final : public GestureRecognizer {
     protected:
     void touchesCancelled(const Touches &touches, const Event &event) override;
 };
-} // namespace uiui::detail
+} // namespace morphglass::detail

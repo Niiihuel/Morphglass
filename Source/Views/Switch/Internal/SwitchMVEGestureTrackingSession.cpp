@@ -7,7 +7,7 @@
 #include "Source/Views/Switch/Internal/SwitchModernVisualElement.h"
 #include <cmath>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 SwitchMVEGestureTrackingSession::SwitchMVEGestureTrackingSession(SwitchModernVisualElement &visualElement)
     : visualElement_(visualElement),
@@ -106,4 +106,4 @@ void SwitchMVEGestureTrackingSession::updateMovementVectorForPanInitiatedChanges
     movementVectorForPanInitiatedChangeTargetOnValue_ = !displayedOnValue_;
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

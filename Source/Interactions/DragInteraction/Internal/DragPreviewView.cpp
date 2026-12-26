@@ -5,15 +5,15 @@
 
 #include "Source/Interactions/DragInteraction/Internal/DragPreviewView.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerEffectPlatterView/PointerEffectPlatterView.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 // The lift of a context menu's preview, as measured on iOS 26.2.
 constexpr double liftDuration = 0.32;
@@ -35,8 +35,8 @@ constexpr double desktopReturnDuration = 0.3;
 constexpr double changeDelay = 0.5;
 constexpr double changeDuration = 0.28;
 
-ipr::Transform3D scaled(double scale, double angle = 0) {
-    ipr::Transform3D transform;
+lightmorph::Transform3D scaled(double scale, double angle = 0) {
+    lightmorph::Transform3D transform;
     transform.m11 = scale * std::cos(angle);
     transform.m12 = scale * std::sin(angle);
     transform.m21 = -transform.m12;
@@ -45,7 +45,7 @@ ipr::Transform3D scaled(double scale, double angle = 0) {
 }
 
 // How much what is `from` grows to fit what is `to`. Rows of one list keep their scale.
-double fit(ipr::Size from, ipr::Size to) {
+double fit(lightmorph::Size from, lightmorph::Size to) {
     const double horizontal = to.width / from.width;
     return std::abs(horizontal - 1) < 0.01 ? 1 : std::min(horizontal, to.height / from.height);
 }
@@ -53,7 +53,7 @@ double fit(ipr::Size from, ipr::Size to) {
 
 class DragPreviewView::RoundedView final : public View {
     public:
-    static std::shared_ptr<RoundedView> create(ipr::Size size, double radius) {
+    static std::shared_ptr<RoundedView> create(lightmorph::Size size, double radius) {
         auto view = std::make_shared<RoundedView>();
         view->setFrame({0, 0, size.width, size.height});
         view->setRadius(radius);
@@ -73,7 +73,9 @@ class DragPreviewView::RoundedView final : public View {
 };
 
 std::shared_ptr<DragPreviewView> DragPreviewView::create(
-    const std::shared_ptr<Window> &window, const std::vector<TargetedPreview> &previews, ipr::Point location
+    const std::shared_ptr<Window> &window,
+    const std::vector<TargetedPreview> &previews,
+    lightmorph::Point location
 ) {
     std::shared_ptr<DragPreviewView> view(new DragPreviewView());
     view->layer()->setName("DragPreview");
@@ -116,13 +118,14 @@ void DragPreviewView::add(const TargetedPreview &preview) {
     item.content = RoundedView::create(size, 0);
     const auto &visible = preview.parameters().visiblePath;
     if (visible) {
-        const auto box = visible->boundingBox().value_or(ipr::Rect{});
+        const auto box = visible->boundingBox().value_or(lightmorph::Rect{});
         item.shadow->setCenter({size.width / 2 - box.origin.x, size.height / 2 - box.origin.y});
         item.shadow->layer()->setShadowPath(visible->data());
     } else {
         item.shadow->layer()->setShadowPathIsBounds(true);
         item.shadow->layer()->setCornerRadii(
-            radius > 0 ? ipr::CornerRadii{radius, radius, radius, radius} : source->layer()->cornerRadii()
+            radius > 0 ? lightmorph::CornerRadii{radius, radius, radius, radius}
+                       : source->layer()->cornerRadii()
         );
     }
     // With the content, which is not clipped on the desktop, goes its shadow when something else is seen.
@@ -131,7 +134,9 @@ void DragPreviewView::add(const TargetedPreview &preview) {
         std::shared_ptr<View> background;
         if (visible) {
             background = ShapeView::create(
-                Shape::custom("DragPreview", [path = *visible](ipr::Rect, const auto &) { return path; }),
+                Shape::custom(
+                    "DragPreview", [path = *visible](lightmorph::Rect, const auto &) { return path; }
+                ),
                 *color
             );
             background->setBounds({0, 0, size.width, size.height});
@@ -158,7 +163,7 @@ void DragPreviewView::add(const TargetedPreview &preview) {
     items_.push_back(std::move(item));
 }
 
-std::shared_ptr<View> DragPreviewView::makeShadow(ipr::Size size) const {
+std::shared_ptr<View> DragPreviewView::makeShadow(lightmorph::Size size) const {
     auto shadow = std::make_shared<View>();
     shadow->setFrame({0, 0, size.width, size.height});
     shadow->layer()->setShadowColor({0, 0, 0, 1});
@@ -168,12 +173,12 @@ std::shared_ptr<View> DragPreviewView::makeShadow(ipr::Size size) const {
     return shadow;
 }
 
-std::optional<ipr::Point> DragPreviewView::centerOf(const PreviewTarget &target) const {
+std::optional<lightmorph::Point> DragPreviewView::centerOf(const PreviewTarget &target) const {
     const auto container = target.container.lock();
     const auto owner = superview();
     const auto point =
         container && owner ? container->convertPointToView(target.center, owner) : std::nullopt;
-    return point ? std::optional(ipr::Point{point->x - translation_.x, point->y - translation_.y})
+    return point ? std::optional(lightmorph::Point{point->x - translation_.x, point->y - translation_.y})
                  : std::nullopt;
 }
 
@@ -215,10 +220,10 @@ void DragPreviewView::gather() {
     });
 }
 
-void DragPreviewView::follow(ipr::Point location) {
+void DragPreviewView::follow(lightmorph::Point location) {
     translation_ = {location.x - start_.x, location.y - start_.y};
     View::performWithoutAnimation([this] {
-        setTransform(ipr::Transform3D::translation(translation_.x, translation_.y));
+        setTransform(lightmorph::Transform3D::translation(translation_.x, translation_.y));
     });
 }
 
@@ -306,7 +311,7 @@ std::shared_ptr<View> DragPreviewView::change(Item &item, const std::shared_ptr<
          start_.y + (item.center.y - start_.y) * size.height / lifted.height}
     );
     item.platter->setAlpha(view ? (isBare ? 1 : desktopAlpha) : item.liftedAlpha);
-    const ipr::Point middle{size.width / 2, size.height / 2};
+    const lightmorph::Point middle{size.width / 2, size.height / 2};
     if (item.change) {
         item.change->setCenter(middle);
     }
@@ -348,7 +353,7 @@ void DragPreviewView::setBadge(DropOperation operation, size_t count) {
             badge_->addSubview(count_);
             symbol_ = std::make_shared<ImageView>();
             symbol_->setTintColor(Color::white());
-            symbol_->setContentGravity(ipr::ContentGravity::Center);
+            symbol_->setContentGravity(lightmorph::ContentGravity::Center);
             badge_->addSubview(symbol_);
             badge_->setAlpha(0);
             badge_->setTransform(scaled(0.2));
@@ -491,4 +496,4 @@ void DragPreviewView::remove(
         View::animateSpring(settleDuration, 0, 0, 0, {}, changes, finish);
     }
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

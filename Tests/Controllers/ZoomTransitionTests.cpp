@@ -4,13 +4,13 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 struct Fixture : ComponentScene {
     std::shared_ptr<NavigationController> navigation = std::make_shared<NavigationController>();
@@ -32,7 +32,7 @@ struct Fixture : ComponentScene {
     }
 
     // Where the page is seen.
-    ipr::Rect shown() const {
+    lightmorph::Rect shown() const {
         const auto view = page->view();
         const auto card = view->superview();
         const auto start = card->convertPointToView({0, 0}, window).value();
@@ -67,7 +67,7 @@ void pushing() {
     require(
         f.navigation->topViewController() == f.page && !f.navigation->isTransitioning(), "It does not end"
     );
-    require(f.page->view()->transform() == ipr::Transform3D(), "The page stays small");
+    require(f.page->view()->transform() == lightmorph::Transform3D(), "The page stays small");
     require(near(f.page->view()->bounds().size.width, 400), "The page is not whole");
 
     // The back button takes it to the thumbnail, wherever it is then.
@@ -106,7 +106,7 @@ void dragging() {
         f.navigation->topViewController() == f.page && !f.navigation->isTransitioning(),
         "It goes for so little"
     );
-    require(f.page->view()->transform() == ipr::Transform3D(), "The page does not come back whole");
+    require(f.page->view()->transform() == lightmorph::Transform3D(), "The page does not come back whole");
 
     // Content that is not at its start scrolls.
     f.scrollView->setContentOffset({0, 500});

@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Animation/Spring.h"
+#include "Morphglass/Animation/Spring.h"
 
-namespace uiui::detail::morph {
+namespace morphglass::detail::morph {
 // Spring parameters (damping ratio and response in seconds) before applying the global speed multiplier.
 struct SpringParameters {
     double dampingRatio = 1;
@@ -75,4 +75,4 @@ struct MorphAnimationSettings {
     // A spring for parameters, with the settings' speed applied.
     Spring spring(const SpringParameters &parameters) const;
 };
-} // namespace uiui::detail::morph
+} // namespace morphglass::detail::morph

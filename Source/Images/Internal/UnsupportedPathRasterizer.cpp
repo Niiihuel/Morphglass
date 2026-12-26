@@ -5,7 +5,7 @@
 
 #include "Source/Images/Internal/PathRasterizer.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 bool canRasterizeVectorGlyphs() {
     return false;
 }
@@ -15,4 +15,4 @@ bool rasterizeVectorGlyph(
 ) {
     return false;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

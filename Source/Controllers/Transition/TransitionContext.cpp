@@ -3,16 +3,16 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Controllers/Transition/TransitionContext.h"
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Controllers/Transition/AnimatedTransitioning.h"
-#include "UiUi/Controllers/Transition/TransitionCoordinator.h"
+#include "Morphglass/Controllers/Transition/TransitionContext.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Controllers/Transition/AnimatedTransitioning.h"
+#include "Morphglass/Controllers/Transition/TransitionCoordinator.h"
 #include "Source/Controllers/Transition/Internal/TransitionView.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 std::shared_ptr<ViewController> TransitionContext::viewControllerForKey(TransitionKey key) const {
     return key == TransitionKey::From ? from_.lock() : to_.lock();
 }
@@ -25,7 +25,7 @@ std::shared_ptr<View> TransitionContext::containerView() const {
     return container_.lock();
 }
 
-ipr::Rect
+lightmorph::Rect
 TransitionContext::initialFrameForViewController(const std::shared_ptr<ViewController> &controller) const {
     if (controller && controller == from_.lock()) {
         return fromInitial_;
@@ -36,7 +36,7 @@ TransitionContext::initialFrameForViewController(const std::shared_ptr<ViewContr
     return {};
 }
 
-ipr::Rect
+lightmorph::Rect
 TransitionContext::finalFrameForViewController(const std::shared_ptr<ViewController> &controller) const {
     if (controller && controller == from_.lock()) {
         return fromFinal_;
@@ -270,4 +270,4 @@ void TransitionContext::completeTransition(bool didComplete) {
         finalCompletion(!cancelled_);
     }
 }
-} // namespace uiui
+} // namespace morphglass

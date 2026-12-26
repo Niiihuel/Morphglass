@@ -8,13 +8,13 @@
 #include <cmath>
 #include <numeric>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 constexpr int steps = 24;
 }
 
-PathMeasure::PathMeasure(const ipr::Path &path) {
-    for (const auto &subpath : ipr::path::subpathsOf(path.data())) {
+PathMeasure::PathMeasure(const lightmorph::Path &path) {
+    for (const auto &subpath : lightmorph::path::subpathsOf(path.data())) {
         const double start = length_;
         for (const auto &curve : subpath.segments) {
             Piece piece{curve, length_, 0, {0}};
@@ -44,8 +44,8 @@ double PathMeasure::parameter(const Piece &piece, double distance) {
     return (index - 1 + (distance - before) / (*next - before)) / steps;
 }
 
-void PathMeasure::append(double from, double to, ipr::Path &result) const {
-    std::optional<ipr::path::Vec2> last;
+void PathMeasure::append(double from, double to, lightmorph::Path &result) const {
+    std::optional<lightmorph::path::Vec2> last;
     for (const auto &piece : pieces_) {
         const double start = std::max(0.0, from - piece.start);
         const double end = std::min(piece.length, to - piece.start);
@@ -55,8 +55,8 @@ void PathMeasure::append(double from, double to, ipr::Path &result) const {
         auto curve = piece.curve;
         const double first = parameter(piece, start);
         const double second = parameter(piece, end);
-        ipr::path::Cubic rest;
-        ipr::path::Cubic ignored;
+        lightmorph::path::Cubic rest;
+        lightmorph::path::Cubic ignored;
         if (second < 1) {
             curve.split(second, rest, ignored);
             curve = rest;
@@ -73,8 +73,8 @@ void PathMeasure::append(double from, double to, ipr::Path &result) const {
     }
 }
 
-ipr::Path PathMeasure::dashed(const std::vector<double> &lengths, double phase) const {
-    ipr::Path result;
+lightmorph::Path PathMeasure::dashed(const std::vector<double> &lengths, double phase) const {
+    lightmorph::Path result;
     const double pattern = std::accumulate(lengths.begin(), lengths.end(), 0.0);
     // An odd count goes on with dashes and gaps exchanged.
     const double period = lengths.size() % 2 == 0 ? pattern : 2 * pattern;
@@ -95,4 +95,4 @@ ipr::Path PathMeasure::dashed(const std::vector<double> &lengths, double phase) 
     }
     return result;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

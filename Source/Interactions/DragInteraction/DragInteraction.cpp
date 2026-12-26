@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Interactions/DragInteraction/DragInteraction.h"
+#include "Morphglass/Interactions/DragInteraction/DragInteraction.h"
 #include "Source/Interactions/DragInteraction/Internal/DragPreviewView.h"
 #include "Source/Interactions/DropInteraction/Internal/DropTracker.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 // How far a finger goes with what it lifted before the drag begins.
 constexpr double dragDistance = 10;
@@ -118,7 +118,7 @@ void DragInteraction::pulled(PanGestureRecognizer &gesture) {
     }
 }
 
-void DragInteraction::lift(ipr::Point location) {
+void DragInteraction::lift(lightmorph::Point location) {
     const auto delegate = delegate_.lock();
     if (!delegate) {
         return;
@@ -139,7 +139,7 @@ void DragInteraction::lift(ipr::Point location) {
     preview_->lift();
 }
 
-void DragInteraction::move(ipr::Point location) {
+void DragInteraction::move(lightmorph::Point location) {
     const auto delegate = delegate_.lock();
     const auto window = view() ? view()->window() : nullptr;
     if (!delegate || !session_ || !window) {
@@ -210,4 +210,4 @@ void DragInteraction::end(bool cancelled) {
     }
     preview->dropInto(places, finish);
 }
-} // namespace uiui
+} // namespace morphglass

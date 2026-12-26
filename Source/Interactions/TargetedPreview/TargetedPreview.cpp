@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Interactions/TargetedPreview/TargetedPreview.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Interactions/TargetedPreview/TargetedPreview.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Views/View/View.h"
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 
 TargetedPreview::TargetedPreview(const std::shared_ptr<View> &view, PreviewParameters parameters)
     : view_(view), parameters_(std::move(parameters)) {
@@ -30,17 +30,17 @@ TargetedPreview::TargetedPreview(
     }
 }
 
-ipr::Size TargetedPreview::size() const {
+lightmorph::Size TargetedPreview::size() const {
     if (parameters_.visiblePath) {
         if (const auto box = parameters_.visiblePath->boundingBox()) {
             return box->size;
         }
     }
     const auto view = view_.lock();
-    return view ? view->bounds().size : ipr::Size{};
+    return view ? view->bounds().size : lightmorph::Size{};
 }
 
-ipr::Size TargetedPreview::sizeRespectingTransforms(ipr::Size size) const {
+lightmorph::Size TargetedPreview::sizeRespectingTransforms(lightmorph::Size size) const {
     const double width = std::abs(size.width * target_.a) + std::abs(size.height * target_.c);
     const double height = std::abs(size.width * target_.b) + std::abs(size.height * target_.d);
     return {width, height};
@@ -57,4 +57,4 @@ bool TargetedPreview::operator==(const TargetedPreview &other) const {
            target_.b == other.target_.b && target_.c == other.target_.c && target_.d == other.target_.d;
 }
 
-} // namespace uiui
+} // namespace morphglass

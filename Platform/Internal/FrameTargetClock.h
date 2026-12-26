@@ -10,7 +10,7 @@
 #include <limits>
 #include <optional>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 // Estimates the presentation targetTimestamp for hosts whose display callback supplies only the frame start
 // time (browser requestAnimationFrame, Android Choreographer). Tracks the nominal refresh interval without
@@ -81,4 +81,4 @@ class FrameTargetClock {
     double minSlowInterval_ = std::numeric_limits<double>::infinity();
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

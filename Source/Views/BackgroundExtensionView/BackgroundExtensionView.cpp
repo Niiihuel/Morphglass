@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/BackgroundExtensionView/BackgroundExtensionView.h"
+#include "Morphglass/Views/BackgroundExtensionView/BackgroundExtensionView.h"
 #include "Path/Path.h"
 #include "Scene/BlurFilter.h"
 #include "Scene/PortalLayer.h"
@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <array>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double blurRadius = 10;
 
@@ -35,7 +35,7 @@ class Copy final : public View {
     }
 
     private:
-    std::shared_ptr<ipr::PortalLayer> portal_ = std::make_shared<ipr::PortalLayer>();
+    std::shared_ptr<lightmorph::PortalLayer> portal_ = std::make_shared<lightmorph::PortalLayer>();
 };
 } // namespace
 
@@ -48,7 +48,7 @@ class BackgroundExtensionView::Extension final : public View {
         blur_->setRadius(blurRadius);
         blur_->setHardEdges(true);
         layer()->setFilters({blur_});
-        around_->setFillRule(ipr::path::FillRule::EvenOdd);
+        around_->setFillRule(lightmorph::path::FillRule::EvenOdd);
         layer()->setMask(around_);
     }
 
@@ -57,7 +57,7 @@ class BackgroundExtensionView::Extension final : public View {
             copies_[index] = std::make_shared<Copy>();
             // The neighbours of a mirror image are not.
             copies_[index]->setTransform(
-                ipr::Transform3D::scale(index % 3 == 1 ? 1 : -1, index / 3 == 1 ? 1 : -1)
+                lightmorph::Transform3D::scale(index % 3 == 1 ? 1 : -1, index / 3 == 1 ? 1 : -1)
             );
             addSubview(copies_[index]);
         }
@@ -69,11 +69,11 @@ class BackgroundExtensionView::Extension final : public View {
         }
     }
 
-    void place(ipr::Rect content) {
+    void place(lightmorph::Rect content) {
         const auto size = bounds().size;
         // All but the content.
-        auto around = ipr::Path::rectangle({0, 0, size.width, size.height});
-        around.appendPath(ipr::Path::rectangle(content));
+        auto around = lightmorph::Path::rectangle({0, 0, size.width, size.height});
+        around.appendPath(lightmorph::Path::rectangle(content));
         around_->setBounds({0, 0, size.width, size.height});
         around_->setPosition({size.width / 2, size.height / 2});
         around_->setPath(around.data());
@@ -98,8 +98,8 @@ class BackgroundExtensionView::Extension final : public View {
 
     private:
     std::array<std::shared_ptr<Copy>, 9> copies_;
-    std::shared_ptr<ipr::BlurFilter> blur_ = std::make_shared<ipr::BlurFilter>();
-    std::shared_ptr<ipr::ShapeLayer> around_ = std::make_shared<ipr::ShapeLayer>();
+    std::shared_ptr<lightmorph::BlurFilter> blur_ = std::make_shared<lightmorph::BlurFilter>();
+    std::shared_ptr<lightmorph::ShapeLayer> around_ = std::make_shared<lightmorph::ShapeLayer>();
 };
 
 BackgroundExtensionView::BackgroundExtensionView() = default;
@@ -148,8 +148,8 @@ void BackgroundExtensionView::followContent() {
     }
     followed_ = layer;
     if (layer) {
-        layer->addChangeObserver(this, [this](ipr::LayerChange change) {
-            if (change == ipr::LayerChange::Layout) {
+        layer->addChangeObserver(this, [this](lightmorph::LayerChange change) {
+            if (change == lightmorph::LayerChange::Layout) {
                 placeExtension();
             }
         });
@@ -162,8 +162,8 @@ void BackgroundExtensionView::setAutomaticallyPlacesContentView(bool places) {
     setNeedsLayout();
 }
 
-ipr::Size BackgroundExtensionView::sizeThatFits(ipr::Size size) const {
-    return contentView_ ? contentView_->sizeThatFits(size) : ipr::Size{};
+lightmorph::Size BackgroundExtensionView::sizeThatFits(lightmorph::Size size) const {
+    return contentView_ ? contentView_->sizeThatFits(size) : lightmorph::Size{};
 }
 
 void BackgroundExtensionView::safeAreaInsetsDidChange() {
@@ -195,7 +195,7 @@ void BackgroundExtensionView::placeExtension() {
     const auto size = bounds().size;
     const auto content = contentView_->bounds().size;
     const auto center = contentView_->center();
-    const ipr::Rect frame{
+    const lightmorph::Rect frame{
         center.x - content.width / 2, center.y - content.height / 2, content.width, content.height
     };
     const bool fills = frame.origin.x <= 0 && frame.origin.y <= 0 &&
@@ -208,4 +208,4 @@ void BackgroundExtensionView::placeExtension() {
         extension_->place(frame);
     });
 }
-} // namespace uiui
+} // namespace morphglass

@@ -6,13 +6,13 @@
 #pragma once
 
 #include "Tests/Support/TouchInput.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Controllers/ViewController.h"
 #include <cmath>
 #include <stdexcept>
 #include <string>
 
-namespace uiui::testing {
+namespace morphglass::testing {
 inline void require(bool condition, const std::string &message) {
     if (!condition) {
         throw std::runtime_error(message);
@@ -30,7 +30,7 @@ struct ComponentScene {
     std::shared_ptr<ViewController> root = std::make_shared<ViewController>();
     double time = 1;
 
-    explicit ComponentScene(ipr::Size size = {400, 800}) {
+    explicit ComponentScene(lightmorph::Size size = {400, 800}) {
         scene->setBounds({0, 0, size.width, size.height});
         scene->addWindow(window);
         window->setFrame({0, 0, size.width, size.height});
@@ -57,7 +57,7 @@ struct ComponentScene {
         window->layoutIfNeeded();
     }
 
-    void send(PointerPhase phase, ipr::Point point) {
+    void send(PointerPhase phase, lightmorph::Point point) {
         PointerEvent event;
         event.phase = phase;
         event.identifier = 1;
@@ -67,12 +67,12 @@ struct ComponentScene {
         advance();
     }
 
-    void tap(ipr::Point point) {
+    void tap(lightmorph::Point point) {
         send(PointerPhase::Began, point);
         send(PointerPhase::Ended, point);
     }
 
-    void drag(ipr::Point from, ipr::Point to) {
+    void drag(lightmorph::Point from, lightmorph::Point to) {
         send(PointerPhase::Began, from);
         for (int step = 1; step <= 10; ++step) {
             send(
@@ -83,7 +83,7 @@ struct ComponentScene {
         send(PointerPhase::Ended, to);
     }
 
-    ipr::Point centerOf(const std::shared_ptr<View> &view) const {
+    lightmorph::Point centerOf(const std::shared_ptr<View> &view) const {
         return view->superview()->convertPointToView(view->center(), window).value();
     }
 
@@ -94,4 +94,4 @@ struct ComponentScene {
         return handled;
     }
 };
-} // namespace uiui::testing
+} // namespace morphglass::testing

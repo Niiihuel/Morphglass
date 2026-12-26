@@ -6,7 +6,7 @@
 #include "Source/Images/Internal/PathRasterizer.h"
 #include <cairo.h>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 bool canRasterizeVectorGlyphs() {
     return true;
 }
@@ -94,4 +94,4 @@ bool rasterizeVectorGlyph(
     cairo_surface_destroy(surface);
     return drawn;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

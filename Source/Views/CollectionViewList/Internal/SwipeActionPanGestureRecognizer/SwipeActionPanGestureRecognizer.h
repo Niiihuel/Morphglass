@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 
-namespace uiui::detail::list {
+namespace morphglass::detail::list {
 class SwipeActionPanGestureRecognizer final : public PanGestureRecognizer {
     public:
     SwipeActionPanGestureRecognizer();
@@ -15,8 +15,8 @@ class SwipeActionPanGestureRecognizer final : public PanGestureRecognizer {
     bool isGestureType(GestureType type) const override;
 
     protected:
-    bool shouldTryToBegin(ipr::Point movement) override;
+    bool shouldTryToBegin(lightmorph::Point movement) override;
 
     void scrollingChangedWithEvent(const detail::ScrollEvent &event) override;
 };
-} // namespace uiui::detail::list
+} // namespace morphglass::detail::list

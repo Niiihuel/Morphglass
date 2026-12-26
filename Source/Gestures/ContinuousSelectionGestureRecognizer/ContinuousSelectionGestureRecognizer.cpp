@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Gestures/ContinuousSelectionGestureRecognizer/ContinuousSelectionGestureRecognizer.h"
-#include "UiUi/Application/Window.h"
+#include "Morphglass/Gestures/ContinuousSelectionGestureRecognizer/ContinuousSelectionGestureRecognizer.h"
+#include "Morphglass/Application/Window.h"
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
-void ContinuousSelectionGestureRecognizer::setAllowableMovement(ipr::Point value) {
+namespace morphglass {
+void ContinuousSelectionGestureRecognizer::setAllowableMovement(lightmorph::Point value) {
     if (!std::isfinite(value.x) || !std::isfinite(value.y) || value.x < 0 || value.y < 0) {
         throw std::invalid_argument("Movement limits must be finite and nonnegative");
     }
@@ -20,7 +20,7 @@ bool ContinuousSelectionGestureRecognizer::acceptsPointer(const PointerEvent &ev
     return !identifier_ && GestureRecognizer::acceptsPointer(event);
 }
 
-std::optional<ipr::Point>
+std::optional<lightmorph::Point>
 ContinuousSelectionGestureRecognizer::locationInView(const std::shared_ptr<View> &view) const {
     auto root = root_.lock();
     if (!root) {
@@ -29,7 +29,7 @@ ContinuousSelectionGestureRecognizer::locationInView(const std::shared_ptr<View>
     return view ? root->convertPointToView(location_, view) : location_;
 }
 
-std::optional<ipr::Point>
+std::optional<lightmorph::Point>
 ContinuousSelectionGestureRecognizer::translationInView(const std::shared_ptr<View> &view) const {
     auto root = root_.lock();
     if (!root) {
@@ -40,7 +40,7 @@ ContinuousSelectionGestureRecognizer::translationInView(const std::shared_ptr<Vi
     if (!origin || !location) {
         return std::nullopt;
     }
-    return ipr::Point{location->x - origin->x, location->y - origin->y};
+    return lightmorph::Point{location->x - origin->x, location->y - origin->y};
 }
 
 void ContinuousSelectionGestureRecognizer::touchesBegan(const Touches &touches, const Event &) {
@@ -94,4 +94,4 @@ void ContinuousSelectionGestureRecognizer::reset() {
     identifier_.reset();
     origin_ = location_ = {};
 }
-} // namespace uiui
+} // namespace morphglass

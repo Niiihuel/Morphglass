@@ -4,12 +4,12 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/CalendarView/CalendarViewDemo.h"
-#include "UiUi/Views/CalendarView/CalendarView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
-#include "UiUi/Views/Switch/Switch.h"
+#include "Morphglass/Views/CalendarView/CalendarView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/Switch/Switch.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 // The calendar with the label that names its selection, which it keeps up to date.

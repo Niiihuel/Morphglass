@@ -4,20 +4,20 @@
 //
 
 #include "Source/Interactions/PointerInteraction/Internal/PointerInteractionHoverDriver/PointerInteractionHoverDriver.h"
-#include "UiUi/Interactions/PointerInteraction/PointerInteraction.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerInteraction.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerArbiter/PointerArbiter.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerInteractionHoverGestureRecognizer/PointerInteractionHoverGestureRecognizer.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerInteractionPressGestureRecognizer/PointerInteractionPressGestureRecognizer.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include <stdexcept>
 
-namespace uiui::detail::pointerInteraction {
+namespace morphglass::detail::pointerInteraction {
 
 HoverDriver::HoverDriver(PointerInteraction &sink) : sink_(&sink) {}
 
 HoverDriver::~HoverDriver() = default;
 
-std::optional<ipr::Point> HoverDriver::locationInView(const std::shared_ptr<View> &view) const {
+std::optional<lightmorph::Point> HoverDriver::locationInView(const std::shared_ptr<View> &view) const {
     return hoverGestureRecognizer_ ? hoverGestureRecognizer_->locationInView(view) : std::nullopt;
 }
 
@@ -78,10 +78,10 @@ void HoverDriver::updateHover(GestureRecognizer &recognizer, bool forced) {
     if (pointerState != 1) {
         return;
     }
-    // UiUi's pointer has no altitude, so z is 0.
+    // Morphglass's pointer has no altitude, so z is 0.
     const auto location = recognizer.locationInView(view);
     PointerUpdate update;
-    update.location = location.value_or(ipr::Point{});
+    update.location = location.value_or(lightmorph::Point{});
     update.modifiers = recognizer.modifierFlags();
     update.buttonMask = currentButtonMask();
     update.forced = forced;
@@ -97,7 +97,7 @@ void HoverDriver::handlePressGesture(GestureRecognizer &recognizer) {
     const auto lifetime = shared_from_this();
     const auto view = recognizer.view();
     PointerUpdate update;
-    update.location = recognizer.locationInView(view).value_or(ipr::Point{});
+    update.location = recognizer.locationInView(view).value_or(lightmorph::Point{});
     update.modifiers = recognizer.modifierFlags();
     update.buttonMask = currentButtonMask();
     update.forced = false;
@@ -166,4 +166,4 @@ void HoverDriver::installToView(const std::shared_ptr<View> &view) {
     view->addGestureRecognizer(pressGestureRecognizer_);
 }
 
-} // namespace uiui::detail::pointerInteraction
+} // namespace morphglass::detail::pointerInteraction

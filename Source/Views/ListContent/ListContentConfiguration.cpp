@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/ListContent/ListContentConfiguration.h"
+#include "Morphglass/Views/ListContent/ListContentConfiguration.h"
 #include "Source/Views/CollectionViewList/Internal/ListLayoutSection.h"
-#include "UiUi/Views/ListContent/ListContentView.h"
+#include "Morphglass/Views/ListContent/ListContentView.h"
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 ListContentTextProperties makeTextProperties(Font font, Color color, size_t lines = 0) {
     ListContentTextProperties properties;
@@ -209,4 +209,4 @@ ListContentConfiguration::updated(const CellConfigurationState &state) const {
     }
     return result;
 }
-} // namespace uiui
+} // namespace morphglass

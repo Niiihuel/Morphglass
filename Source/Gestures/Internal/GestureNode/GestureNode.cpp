@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Gestures/Internal/GestureNode/GestureNode.h"
-#include "UiUi/Gestures/Internal/GestureNodeCoordinator/GestureNodeCoordinator.h"
+#include "Morphglass/Gestures/Internal/GestureNode/GestureNode.h"
+#include "Morphglass/Gestures/Internal/GestureNodeCoordinator/GestureNodeCoordinator.h"
 #include <algorithm>
 #include <atomic>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 bool gestureFailureTypeIsTerminated(GestureFailureReason reason) {
     switch (reason) {
@@ -278,4 +278,4 @@ void GestureNode::detachFromCoordinator() {
     coordinator_ = nullptr;
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

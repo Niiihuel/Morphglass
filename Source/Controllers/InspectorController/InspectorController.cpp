@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Controllers/InspectorController/InspectorController.h"
+#include "Morphglass/Controllers/InspectorController/InspectorController.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 // Holds the inspector while it is in a sheet, to know when the user closes the sheet.
 class InspectorController::Sheet final : public ViewController {
     public:
@@ -197,7 +197,7 @@ void InspectorController::layoutColumns() {
         column_->setBounds({0, 0, width, size.height});
         column_->setCenter({reversed ? width / 2 : size.width - width / 2, size.height / 2});
         const double hidden = reversed ? shown - width : width - shown;
-        column_->setTransform(ipr::Transform3D::translation(hidden, 0));
+        column_->setTransform(lightmorph::Transform3D::translation(hidden, 0));
         separator_->setFrame({reversed ? width - hairline : 0, 0, hairline, size.height});
         if (inspector_->parentViewController().get() == this) {
             inspector_->view()->setFrame({reversed ? 0 : hairline, 0, width - hairline, size.height});
@@ -207,4 +207,4 @@ void InspectorController::layoutColumns() {
     // What is inside moves with them.
     content_->view()->layoutIfNeeded();
 }
-} // namespace uiui
+} // namespace morphglass

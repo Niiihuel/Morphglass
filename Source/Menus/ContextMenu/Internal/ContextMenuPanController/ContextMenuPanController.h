@@ -6,19 +6,19 @@
 #pragma once
 
 #include "Scene/Layer.h"
-#include "UiUi/Animation/SpringState.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Animation/SpringState.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include <functional>
 #include <memory>
 
-namespace uiui {
+namespace morphglass {
 class View;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 struct PanVisualState {
-    ipr::Point platterOffset;
+    lightmorph::Point platterOffset;
     double platterScaleMultiplier = 1.0;
     double menuCollapseProgress = 0.0;
     bool dragging = false;
@@ -28,7 +28,8 @@ class ContextMenuPanControllerDelegate {
     public:
     virtual ~ContextMenuPanControllerDelegate() = default;
 
-    virtual bool panControllerShouldBeginAtLocation(ipr::Point locationInContainer, bool allowSwipeDown) = 0;
+    virtual bool
+    panControllerShouldBeginAtLocation(lightmorph::Point locationInContainer, bool allowSwipeDown) = 0;
 
     virtual double panControllerRestingPlatterHeight() const = 0;
 
@@ -81,11 +82,13 @@ class ContextMenuPanController final : public GestureRecognizerDelegate,
     void detach();
 
     // Pure physics helpers (shared between runtime and unit tests).
-    static ipr::Point rubberBandedTranslation(ipr::Point rawTranslation, bool canSwipeDown);
+    static lightmorph::Point rubberBandedTranslation(lightmorph::Point rawTranslation, bool canSwipeDown);
 
-    static double platterScaleMultiplierForTranslation(ipr::Point rubberBanded, double restingPlatterHeight);
+    static double
+    platterScaleMultiplierForTranslation(lightmorph::Point rubberBanded, double restingPlatterHeight);
 
-    static bool shouldDismissForRelease(ipr::Point rawTranslation, ipr::Point velocity, bool canSwipeDown);
+    static bool
+    shouldDismissForRelease(lightmorph::Point rawTranslation, lightmorph::Point velocity, bool canSwipeDown);
 
     bool shouldRecognizeSimultaneously(
         const GestureRecognizer &recognizer, const GestureRecognizer &other
@@ -114,4 +117,4 @@ class ContextMenuPanController final : public GestureRecognizerDelegate,
     SpringState menuCollapse_{0.0};
 };
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

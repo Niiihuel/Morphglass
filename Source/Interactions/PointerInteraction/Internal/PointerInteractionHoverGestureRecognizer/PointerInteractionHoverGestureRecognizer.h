@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
+#include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
 
-namespace uiui::detail::pointerInteraction {
+namespace morphglass::detail::pointerInteraction {
 
 // Hover recognizer attached by a pointer interaction's driver. Prevents and is prevented by other
 // instances of this class so the innermost pointer interaction under the pointer wins.
@@ -23,7 +23,8 @@ class PointerInteractionHoverGestureRecognizer final : public HoverGestureRecogn
     bool canBePreventedBy(const std::shared_ptr<GestureRecognizer> &other) const override;
 
     // Returns the hover location while Began or Changed; returns std::nullopt otherwise or for a null view.
-    std::optional<ipr::Point> locationInView(const std::shared_ptr<View> &view = nullptr) const override;
+    std::optional<lightmorph::Point>
+    locationInView(const std::shared_ptr<View> &view = nullptr) const override;
 };
 
-} // namespace uiui::detail::pointerInteraction
+} // namespace morphglass::detail::pointerInteraction

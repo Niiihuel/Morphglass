@@ -1,10 +1,10 @@
-#include "UiUi/Views/CollectionViewDiffableDataSource/DiffableDataSourceSnapshot.h"
+#include "Morphglass/Views/CollectionViewDiffableDataSource/DiffableDataSourceSnapshot.h"
 #include <iostream>
 #include <stdexcept>
 #include <vector>
 
 namespace {
-using Snapshot = uiui::DiffableDataSourceSnapshot<int, int>;
+using Snapshot = morphglass::DiffableDataSourceSnapshot<int, int>;
 
 void checkSection(const Snapshot &snapshot, int section, const std::vector<int> &items) {
     if (snapshot.numberOfItemsInSection(section) != items.size() ||

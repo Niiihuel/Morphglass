@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Menus/ContextMenuConfiguration/ContextMenuConfiguration.h"
+#include "Morphglass/Menus/ContextMenuConfiguration/ContextMenuConfiguration.h"
 
-namespace uiui {
+namespace morphglass {
 
 ContextMenuConfiguration::ContextMenuConfiguration(
     std::string identifier, PreviewProvider previewProvider, ActionProvider actionProvider
@@ -26,4 +26,4 @@ std::shared_ptr<ContextMenuConfiguration> ContextMenuConfiguration::create(
     ));
 }
 
-} // namespace uiui
+} // namespace morphglass

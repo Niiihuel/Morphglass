@@ -3,21 +3,21 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/Table/Table.h"
+#include "Morphglass/Views/Table/Table.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
-#include "UiUi/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
-#include "UiUi/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Views/ContentConfiguration/HostingConfiguration.h"
-#include "UiUi/Views/Control/Control.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/TableView/TableView.h"
+#include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Views/ContentConfiguration/HostingConfiguration.h"
+#include "Morphglass/Views/Control/Control.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/TableView/TableView.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double headerHeight = 32;
 constexpr double rowHeight = 44;
@@ -26,7 +26,7 @@ constexpr double edgeWidth = 16;
 constexpr double edgeLineHeight = 16;
 const std::string cellIdentifier = "TableRow";
 
-ipr::Size finalSize(const View &view) {
+lightmorph::Size finalSize(const View &view) {
     return detail::ViewAnimationState::finalBounds(view).size;
 }
 } // namespace
@@ -52,11 +52,11 @@ class Table::Row final : public View {
             const bool reversed =
                 table.effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
             labels_[index]->layer()->setContentGravity(
-                column.alignment == TextAlignment::Center ? ipr::ContentGravity::Center
+                column.alignment == TextAlignment::Center ? lightmorph::ContentGravity::Center
                 : column.alignment == TextAlignment::Right ||
                         (column.alignment == TextAlignment::Natural && reversed)
-                    ? ipr::ContentGravity::Right
-                    : ipr::ContentGravity::Left
+                    ? lightmorph::ContentGravity::Right
+                    : lightmorph::ContentGravity::Left
             );
             // The first column names the row.
             labels_[index]->setTextColor(index == 0 ? Color::label() : Color::secondaryLabel());
@@ -69,7 +69,7 @@ class Table::Row final : public View {
         setNeedsLayout();
     }
 
-    ipr::Size sizeThatFits(ipr::Size size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
         return {size.width, rowHeight};
     }
 
@@ -88,7 +88,7 @@ class Table::Row final : public View {
 
     private:
     std::vector<std::shared_ptr<Label>> labels_;
-    std::vector<ipr::Rect> frames_;
+    std::vector<lightmorph::Rect> frames_;
 };
 
 class Table::Content final : public TableViewDataSource, public TableViewDelegate {
@@ -330,7 +330,7 @@ void Table::edgeDragged(PanGestureRecognizer &pan) {
     if (pan.state() != GestureState::Began && pan.state() != GestureState::Changed) {
         return;
     }
-    const double way = pan.translationInView(shared_from_this()).value_or(ipr::Point{}).x;
+    const double way = pan.translationInView(shared_from_this()).value_or(lightmorph::Point{}).x;
     const bool reversed =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     setWidth(column, draggedWidth_ + (reversed ? -way : way));
@@ -366,7 +366,7 @@ void Table::updateTitles() {
     setNeedsLayout();
 }
 
-std::vector<ipr::Rect> Table::columnFrames() const {
+std::vector<lightmorph::Rect> Table::columnFrames() const {
     const auto size = finalSize(*this);
     const size_t count = isCompact() ? std::min<size_t>(1, columns_.size()) : columns_.size();
     if (count == 0) {
@@ -401,7 +401,7 @@ std::vector<ipr::Rect> Table::columnFrames() const {
     }
     const bool reversed =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-    std::vector<ipr::Rect> frames;
+    std::vector<lightmorph::Rect> frames;
     double x = reversed ? margins.right : margins.left;
     for (const double width : widths) {
         frames.push_back({reversed ? size.width - x - width : x, 0, width, headerHeight});
@@ -435,7 +435,7 @@ void Table::layoutSubviews() {
         }
         const auto frame = frames[index];
         title.control->setFrame({frame.origin.x, top, frame.size.width, titles});
-        const auto chevron = title.chevron->image() ? title.chevron->image()->size() : ipr::Size{};
+        const auto chevron = title.chevron->image() ? title.chevron->image()->size() : lightmorph::Size{};
         const double room = chevron.width > 0 ? chevron.width + 4 : 0;
         const auto text = title.label->sizeThatFits({});
         const double width = std::min(std::ceil(text.width), std::max(0.0, frame.size.width - room));
@@ -484,4 +484,4 @@ void Table::traitCollectionDidChange(const TraitCollection &previous) {
         setNeedsLayout();
     }
 }
-} // namespace uiui
+} // namespace morphglass

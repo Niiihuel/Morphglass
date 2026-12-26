@@ -5,7 +5,7 @@
 
 #include "Source/Menus/ContextMenuInteraction/Internal/ContextualMenuGestureRecognizer/ContextualMenuGestureRecognizer.h"
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 
 void ContextualMenuGestureRecognizer::touchesBegan(const Touches &, const Event &event) {
     if (state() != GestureState::Possible) {
@@ -34,4 +34,4 @@ void ContextualMenuGestureRecognizer::touchesCancelled(const Touches &, const Ev
     setState(current != GestureState::Possible ? GestureState::Cancelled : GestureState::Failed);
 }
 
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

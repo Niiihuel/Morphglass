@@ -5,15 +5,15 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/Navigation/NavigationDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.h"
-#include "UiUi/Menus/DeferredMenuElement/DeferredMenuElement.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Controllers/Transition/TransitionCoordinator.h"
+#include "Morphglass/Menus/DeferredMenuElement/DeferredMenuElement.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Controllers/Transition/TransitionCoordinator.h"
 #include <algorithm>
 
 namespace {
-using namespace uiui;
+using namespace morphglass;
 
 class NavigationPage final : public ViewController {
     public:
@@ -30,7 +30,7 @@ class NavigationPage final : public ViewController {
         scroll_ = std::make_shared<ScrollView>();
         scroll_->setAlwaysBounceVertical(true);
         view()->addSubview(scroll_);
-        const std::array<ipr::Color, 6> colors{
+        const std::array<lightmorph::Color, 6> colors{
             {{.60, .80, .98, 1},
              {.75, .67, .95, 1},
              {.97, .77, .57, 1},
@@ -215,7 +215,7 @@ class NavigationPage final : public ViewController {
 };
 } // namespace
 
-std::shared_ptr<uiui::ViewController> makeNavigationDemoPage(std::string title) {
+std::shared_ptr<morphglass::ViewController> makeNavigationDemoPage(std::string title) {
     return std::make_shared<NavigationPage>(1, std::move(title));
 }
 
@@ -225,19 +225,19 @@ std::shared_ptr<NavigationDemo> NavigationDemo::create() {
     return demo;
 }
 
-std::shared_ptr<uiui::NavigationController> NavigationDemo::navigationController() const {
+std::shared_ptr<morphglass::NavigationController> NavigationDemo::navigationController() const {
     return navigation_;
 }
 
 void NavigationDemo::configure() {
-    setBackgroundColor(uiui::Color::secondarySystemBackground());
-    navigation_ = std::make_shared<uiui::NavigationController>();
+    setBackgroundColor(morphglass::Color::secondarySystemBackground());
+    navigation_ = std::make_shared<morphglass::NavigationController>();
     navigation_->setViewControllers({makeNavigationDemoPage("Library")});
     addSubview(navigation_->view());
     const auto weak = std::weak_ptr(std::static_pointer_cast<NavigationDemo>(shared_from_this()));
     const std::array titles{"Preview Back", "50%", "Finish", "Cancel"};
     for (size_t index = 0; index < titles.size(); ++index) {
-        auto button = std::make_shared<uiui::Button>(uiui::ButtonType::System);
+        auto button = std::make_shared<morphglass::Button>(morphglass::ButtonType::System);
         button->setTitle(titles[index]);
         button->setTitleFontSize(13);
         button->setAction([weak, index](auto) {
@@ -278,7 +278,7 @@ void NavigationDemo::layoutSubviews() {
     const auto size = bounds().size;
     navigation_->view()->setFrame({0, 0, size.width, std::max(0.0, size.height - 60)});
     if (auto owner = window();
-        owner && !owner->isHidden() && navigation_->appearanceState() == uiui::AppearanceState::Disappeared) {
+        owner && !owner->isHidden() && navigation_->appearanceState() == morphglass::AppearanceState::Disappeared) {
         navigation_->beginAppearanceTransition(true, false);
         navigation_->endAppearanceTransition();
     }
@@ -293,7 +293,7 @@ void NavigationDemo::didMoveToWindow() {
         if (auto coordinator = navigation_->transitionCoordinator()) {
             coordinator->context()->completeTransition(false);
         }
-        if (navigation_->appearanceState() == uiui::AppearanceState::Appeared) {
+        if (navigation_->appearanceState() == morphglass::AppearanceState::Appeared) {
             navigation_->beginAppearanceTransition(false, false);
             navigation_->endAppearanceTransition();
         }

@@ -3,13 +3,13 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Gestures/SwipeGestureRecognizer/SwipeGestureRecognizer.h"
+#include "Morphglass/Gestures/SwipeGestureRecognizer/SwipeGestureRecognizer.h"
 #include <cmath>
 #include <algorithm>
 #include <stdexcept>
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 
-namespace uiui {
+namespace morphglass {
 
 void SwipeGestureRecognizer::setDirection(SwipeDirection direction) {
     if ((static_cast<unsigned>(direction) & ~15u) || static_cast<unsigned>(direction) == 0) {
@@ -32,7 +32,8 @@ void SwipeGestureRecognizer::reset() {
     pendingFailure_ = false;
 }
 
-std::optional<ipr::Point> SwipeGestureRecognizer::locationInView(const std::shared_ptr<View> &target) const {
+std::optional<lightmorph::Point>
+SwipeGestureRecognizer::locationInView(const std::shared_ptr<View> &target) const {
     auto root = view();
     if (!root) {
         return std::nullopt;
@@ -40,7 +41,7 @@ std::optional<ipr::Point> SwipeGestureRecognizer::locationInView(const std::shar
     while (root->superview()) {
         root = root->superview();
     }
-    ipr::Point start;
+    lightmorph::Point start;
     for (const auto &[identifier, origin] : origins_) {
         start.x += origin.x / origins_.size();
         start.y += origin.y / origins_.size();
@@ -121,4 +122,4 @@ void SwipeGestureRecognizer::pointerEvent(const PointerEvent &event) {
         setState(GestureState::Ended);
     }
 }
-} // namespace uiui
+} // namespace morphglass

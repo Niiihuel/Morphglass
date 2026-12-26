@@ -4,10 +4,10 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/ContentUnavailable/ContentUnavailableDemo.h"
-#include "UiUi/Views/ContentUnavailable/ContentUnavailableConfiguration.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/ContentUnavailable/ContentUnavailableConfiguration.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 class ContentUnavailableDemoController final : public ViewController {

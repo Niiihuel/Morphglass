@@ -5,10 +5,10 @@
 
 #pragma once
 
-#include "UiUi/Views/Control/Control.h"
-#include "UiUi/Views/LiquidLens/LiquidLensView.h"
+#include "Morphglass/Views/Control/Control.h"
+#include "Morphglass/Views/LiquidLens/LiquidLensView.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // The change that an arrow asks of a focused control: 1 towards the trailing edge or up, -1 the other way,
 // and 0 for any other key.
 inline int arrowStep(const Control &control, const KeyEvent &event, bool vertical) {
@@ -48,4 +48,4 @@ inline FocusEffect capsuleFocusEffect(const View &view, const std::shared_ptr<Li
     effect.part = part;
     return effect;
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

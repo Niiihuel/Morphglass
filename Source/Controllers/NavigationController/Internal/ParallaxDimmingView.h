@@ -5,16 +5,16 @@
 
 #pragma once
 
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include <optional>
 
-namespace uiui {
+namespace morphglass {
 // A view filled with the dimming color whose opacity is the dimming amount.
 class ParallaxDimmingView final : public View {
     public:
     // The override color, or black at alpha 0.1; the dimming amount starts at 1.
     static std::shared_ptr<ParallaxDimmingView>
-    make(ipr::Rect frame, std::optional<Color> overrideDimmingColor);
+    make(lightmorph::Rect frame, std::optional<Color> overrideDimmingColor);
 
     explicit ParallaxDimmingView(Color dimmingColor) : dimmingColor_(std::move(dimmingColor)) {}
 
@@ -33,4 +33,4 @@ class ParallaxDimmingView final : public View {
     Color dimmingColor_;
     double backgroundDimmingAmount_ = 1;
 };
-} // namespace uiui
+} // namespace morphglass

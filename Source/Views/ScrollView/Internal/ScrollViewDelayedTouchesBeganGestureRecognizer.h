@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 class ScrollViewDelayedTouchesBeganGestureRecognizer final : public GestureRecognizer {
     public:
@@ -32,4 +32,4 @@ class ScrollViewDelayedTouchesBeganGestureRecognizer final : public GestureRecog
     double deadline_ = 0;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

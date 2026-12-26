@@ -9,9 +9,9 @@
 #include <cstdint>
 #include <cmath>
 
-namespace uiui::detail {
-inline ipr::Point contactCentroid(const std::map<uint64_t, ipr::Point> &points) {
-    ipr::Point result;
+namespace morphglass::detail {
+inline lightmorph::Point contactCentroid(const std::map<uint64_t, lightmorph::Point> &points) {
+    lightmorph::Point result;
     for (const auto &[id, p] : points) {
         result.x += p.x;
         result.y += p.y;
@@ -23,7 +23,7 @@ inline ipr::Point contactCentroid(const std::map<uint64_t, ipr::Point> &points) 
     return result;
 }
 
-inline double contactDistance(ipr::Point a, ipr::Point b) {
+inline double contactDistance(lightmorph::Point a, lightmorph::Point b) {
     return std::hypot(a.x - b.x, a.y - b.y);
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

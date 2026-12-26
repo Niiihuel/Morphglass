@@ -4,9 +4,9 @@
 //
 
 #pragma once
-#include "UiUi/Gestures/ScreenEdgePanGestureRecognizer/ScreenEdgePanGestureRecognizer.h"
+#include "Morphglass/Gestures/ScreenEdgePanGestureRecognizer/ScreenEdgePanGestureRecognizer.h"
 
-namespace uiui {
+namespace morphglass {
 class NavigationContentPopGestureRecognizer final : public ScreenEdgePanGestureRecognizer,
                                                     public GestureRecognizerDelegate {
     public:
@@ -41,7 +41,7 @@ class NavigationContentPopGestureRecognizer final : public ScreenEdgePanGestureR
     // Restore the resting hysteresis, then run the screen-edge pan's reset.
     void reset() override;
 
-    bool shouldTryToBegin(ipr::Point translation) override;
+    bool shouldTryToBegin(lightmorph::Point translation) override;
 
     private:
     double direction() const {
@@ -50,4 +50,4 @@ class NavigationContentPopGestureRecognizer final : public ScreenEdgePanGestureR
 
     double timestamp_ = 0;
 };
-} // namespace uiui
+} // namespace morphglass

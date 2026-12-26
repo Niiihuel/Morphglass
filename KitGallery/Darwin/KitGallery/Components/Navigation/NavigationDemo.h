@@ -5,18 +5,18 @@
 
 #pragma once
 
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Views/Button/Button.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Views/Button/Button.h"
 
 // The first page of the navigation sample: pages push further pages, and their bar items open menus.
-std::shared_ptr<uiui::ViewController> makeNavigationDemoPage(std::string title);
+std::shared_ptr<morphglass::ViewController> makeNavigationDemoPage(std::string title);
 
 // The navigation sample in its own navigation controller, with controls that drive an interactive pop.
-class NavigationDemo final : public uiui::View {
+class NavigationDemo final : public morphglass::View {
     public:
     static std::shared_ptr<NavigationDemo> create();
 
-    std::shared_ptr<uiui::NavigationController> navigationController() const;
+    std::shared_ptr<morphglass::NavigationController> navigationController() const;
 
     protected:
     void layoutSubviews() override;
@@ -26,6 +26,6 @@ class NavigationDemo final : public uiui::View {
     private:
     void configure();
 
-    std::shared_ptr<uiui::NavigationController> navigation_;
-    std::vector<std::shared_ptr<uiui::Button>> controls_;
+    std::shared_ptr<morphglass::NavigationController> navigation_;
+    std::vector<std::shared_ptr<morphglass::Button>> controls_;
 };

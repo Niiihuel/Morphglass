@@ -5,10 +5,10 @@
 
 // What a lifted lens does to the content it passes over.
 
-#include "UiUi/Application/Window.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Views/LiquidLens/LiquidLensView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Views/LiquidLens/LiquidLensView.h"
 #include "Scene/BackdropLayer.h"
 #include "Scene/DisplacementMapFilter.h"
 #include "Scene/GlassForegroundFilter.h"
@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 int failures = 0;
@@ -29,7 +29,8 @@ void expect(bool value, const std::string &message) {
     }
 }
 
-std::shared_ptr<ipr::Layer> find(const std::shared_ptr<ipr::Layer> &layer, const std::string &name) {
+std::shared_ptr<lightmorph::Layer>
+find(const std::shared_ptr<lightmorph::Layer> &layer, const std::string &name) {
     if (layer->name() == name) {
         return layer;
     }
@@ -49,7 +50,8 @@ std::shared_ptr<Filter> filterOf(const std::shared_ptr<View> &view, const std::s
 }
 
 std::optional<std::string> groupOf(const std::shared_ptr<View> &view, const std::string &name) {
-    const auto layer = std::dynamic_pointer_cast<ipr::BackdropLayer>(find(view->outermostLayer(), name));
+    const auto layer =
+        std::dynamic_pointer_cast<lightmorph::BackdropLayer>(find(view->outermostLayer(), name));
     return layer ? layer->groupName() : std::nullopt;
 }
 
@@ -67,8 +69,8 @@ std::shared_ptr<LiquidLensView> makeLens(const std::shared_ptr<View> &parent, do
 void rimFollowsTheHeight(const std::shared_ptr<View> &parent) {
     for (const double height : {28.0, 44.0, 70.0}) {
         const auto lens = makeLens(parent, height);
-        const auto warp = filterOf<ipr::DisplacementMapFilter>(lens, "LiquidLensContentWarp");
-        const auto glass = filterOf<ipr::GlassForegroundFilter>(lens, "LiquidLensForeground");
+        const auto warp = filterOf<lightmorph::DisplacementMapFilter>(lens, "LiquidLensContentWarp");
+        const auto glass = filterOf<lightmorph::GlassForegroundFilter>(lens, "LiquidLensForeground");
         expect(warp && std::abs(warp->amount() + height / 4) < 1e-9, "The warp does not follow the height");
         expect(
             glass && std::abs(glass->inputs().edgeStart + height / 5) < 1e-9,
@@ -110,8 +112,8 @@ void restsWithTheStagesThatShow(const std::shared_ptr<View> &parent) {
         return names;
     };
     lens->setRestingBackgroundColor(Color{1, 1, 1, 1});
-    const auto content = std::make_shared<ipr::Layer>();
-    for (const auto &selected : {std::shared_ptr<ipr::Layer>(), content}) {
+    const auto content = std::make_shared<lightmorph::Layer>();
+    for (const auto &selected : {std::shared_ptr<lightmorph::Layer>(), content}) {
         lens->setLiftedContent(selected);
         lens->setLifted(true, false);
         lens->layoutIfNeeded();

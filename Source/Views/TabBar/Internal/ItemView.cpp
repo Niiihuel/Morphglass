@@ -5,13 +5,14 @@
 
 #include "Source/Views/TabBar/Internal/ItemView.h"
 #include "Source/Views/TabBar/Internal/MaterialUtilities.h"
-#include "UiUi/Views/TabBar/TabBar.h"
-#include "UiUi/Text/StringLayout/StringLayout.h"
+#include "Morphglass/Views/TabBar/TabBar.h"
+#include "Morphglass/Text/StringLayout/StringLayout.h"
 #include <algorithm>
 
-namespace uiui::detail::tabBar {
+namespace morphglass::detail::tabBar {
 ItemView::ItemView(const TabBarItem &item)
-    : normalTemplate_(std::make_shared<ipr::Layer>()), selectedTemplate_(std::make_shared<ipr::Layer>()) {
+    : normalTemplate_(std::make_shared<lightmorph::Layer>()),
+      selectedTemplate_(std::make_shared<lightmorph::Layer>()) {
     layer()->setName("TabBarItemView");
     normalTemplate_->setName("TabBarItemNormalTemplate");
     normalTemplate_->setContent(item.content);
@@ -62,12 +63,12 @@ void ItemView::layoutSubviews() {
         }
     }
     const auto position = center();
-    ipr::Rect rect{position.x - size.width / 2, position.y - size.height / 2, size.width, size.height};
+    lightmorph::Rect rect{position.x - size.width / 2, position.y - size.height / 2, size.width, size.height};
     if (remains_) {
         const bool hasImage = minimizedTemplate_->content() != nullptr;
         // The middle of the image is above the title, 20 points below the top of 54.
         const double image = hasImage ? 7 * scale_ : 0;
-        const ipr::Point middle{
+        const lightmorph::Point middle{
             std::lerp(position.x, middle_.x, minimization_),
             std::lerp(position.y - image, middle_.y, minimization_)
         };
@@ -101,7 +102,7 @@ void ItemView::stateDidChange() {
     minimizedTemplate_->setOpacity(remains_ && minimized > 0 ? enabled : 0);
 }
 
-void ItemView::setMinimization(double progress, ipr::Point middle, double scale, bool remains) {
+void ItemView::setMinimization(double progress, lightmorph::Point middle, double scale, bool remains) {
     minimization_ = progress;
     middle_ = middle;
     scale_ = scale;
@@ -117,7 +118,7 @@ void ItemView::setLift(double lift) {
 
 void ItemView::updateScale() {
     const double lifted = scale_ * (1 + 0.16 * lift_);
-    normalTemplate_->setTransform(ipr::Transform3D::scale(scale_, scale_));
-    selectedTemplate_->setTransform(ipr::Transform3D::scale(lifted, lifted));
+    normalTemplate_->setTransform(lightmorph::Transform3D::scale(scale_, scale_));
+    selectedTemplate_->setTransform(lightmorph::Transform3D::scale(lifted, lifted));
 }
-} // namespace uiui::detail::tabBar
+} // namespace morphglass::detail::tabBar

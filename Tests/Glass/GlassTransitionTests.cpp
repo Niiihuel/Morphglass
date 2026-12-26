@@ -6,15 +6,15 @@
 #include "Scene/BlurFilter.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/StackView/StackView.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
-#include "UiUi/VisualEffects/GlassContainerEffect.h"
-#include "UiUi/VisualEffects/GlassEffect.h"
+#include "Morphglass/Views/StackView/StackView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/VisualEffects/GlassContainerEffect.h"
+#include "Morphglass/VisualEffects/GlassEffect.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 std::shared_ptr<VisualEffectView> glass() {
     return std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
@@ -173,7 +173,8 @@ void losesItsFocus() {
     circle->setGlassHidden(true, GlassEffectTransition::Materialize, Animation::linear(1));
     f.advance(0.5);
     const auto &filters = circle->contentView()->layer()->filters();
-    const auto blur = filters.empty() ? nullptr : std::dynamic_pointer_cast<ipr::BlurFilter>(filters[0]);
+    const auto blur =
+        filters.empty() ? nullptr : std::dynamic_pointer_cast<lightmorph::BlurFilter>(filters[0]);
     require(blur && near(blur->radius(), 5, 1), "It is not halfway");
 }
 

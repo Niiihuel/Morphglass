@@ -3,12 +3,12 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/GradientView/GradientView.h"
+#include "Morphglass/Views/GradientView/GradientView.h"
 #include "Source/Colors/Internal/GradientDrawing.h"
 
-namespace uiui {
+namespace morphglass {
 GradientView::GradientView(Gradient gradient)
-    : gradient_(std::move(gradient)), drawing_(std::make_shared<ipr::GradientLayer>()) {
+    : gradient_(std::move(gradient)), drawing_(std::make_shared<lightmorph::GradientLayer>()) {
     setClipsToBounds(true);
     layer()->addSublayer(drawing_);
 }
@@ -39,7 +39,7 @@ void GradientView::updateData() {
 
 void GradientView::animatableDataDidChange() {
     const auto size = bounds().size;
-    const ipr::Rect rect{0, 0, size.width, size.height};
+    const lightmorph::Rect rect{0, 0, size.width, size.height};
     detail::drawGradient(*drawing_, gradient_.kind(), animatableData(), rect, rect);
 }
 
@@ -54,4 +54,4 @@ void GradientView::traitCollectionDidChange(const TraitCollection &previous) {
         performWithoutAnimation([&] { updateData(); });
     }
 }
-} // namespace uiui
+} // namespace morphglass

@@ -6,18 +6,18 @@
 #include "Source/Views/CollectionViewList/Internal/ListSeparatorView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Tests/Support/ScrollInput.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Controllers/TableViewController/TableViewController.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/Control/Control.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/TableView/TableViewDiffableDataSource.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/TableViewController/TableViewController.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/Control/Control.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/TableView/TableViewDiffableDataSource.h"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
 
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 namespace {
 struct Fruits final : TableViewController {
@@ -148,14 +148,14 @@ struct Stage : ComponentScene {
         return found;
     }
 
-    ipr::Rect frame(const std::shared_ptr<View> &view) const {
+    lightmorph::Rect frame(const std::shared_ptr<View> &view) const {
         const auto center = centerOf(view);
         const auto size = view->bounds().size;
         return {center.x - size.width / 2, center.y - size.height / 2, size.width, size.height};
     }
 
     // A point of the row, from its leading edge when positive and from its trailing edge when negative.
-    ipr::Point at(size_t section, size_t row, double x) const {
+    lightmorph::Point at(size_t section, size_t row, double x) const {
         const auto rect = frame(cell(section, row));
         return {
             x < 0 ? rect.origin.x + rect.size.width + x : rect.origin.x + x,
@@ -407,7 +407,7 @@ void movesRows() {
     stage.drag(stage.at(0, 0, 200), {200, to.y + 10});
     stage.advance(1);
     require(stage.fruits->rows[0][0] == "Apple", "And only from their control");
-    const auto carry = [&](ipr::Point start, ipr::Point end) {
+    const auto carry = [&](lightmorph::Point start, lightmorph::Point end) {
         stage.send(PointerPhase::Began, start);
         stage.advance(0.2);
         for (int step = 1; step <= 10; ++step) {
@@ -417,7 +417,7 @@ void movesRows() {
     // Held near its bottom edge.
     const auto grip = stage.at(0, 0, -24);
     const auto apple = stage.cell(0, 0);
-    const ipr::Point end{to.x, stage.at(0, 2, -24).y + 25};
+    const lightmorph::Point end{to.x, stage.at(0, 2, -24).y + 25};
     carry({grip.x, grip.y + 15}, end);
     require(
         near(stage.centerOf(apple).y, end.y - 15, 0.5), "The row goes with the finger, from where it was held"

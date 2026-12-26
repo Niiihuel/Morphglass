@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
 #include "Source/Views/CollectionViewList/Internal/ListBackgroundView.h"
 #include "Source/Views/CollectionViewList/Internal/ListLayoutSection.h"
 #include "Source/Views/CollectionViewList/Internal/ListSeparatorView.h"
@@ -14,7 +14,7 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 
 using namespace detail::compositionalLayout;
 namespace geometry = detail::collectionView::geometry;
@@ -114,7 +114,7 @@ void CollectionViewCompositionalLayout::updateCollectionViewForScrollDirection()
 
 // MARK: - Solving
 
-ipr::Rect CollectionViewCompositionalLayout::visibleRect() const {
+lightmorph::Rect CollectionViewCompositionalLayout::visibleRect() const {
     const auto view = collectionView();
     if (!view) {
         return {};
@@ -218,12 +218,12 @@ void CollectionViewCompositionalLayout::fullResolve() {
         input.sections.push_back(std::move(section));
         input.itemCounts.push_back(count);
     }
-    input.preferredItemSize = [this](const IndexPath &indexPath) -> std::optional<ipr::Size> {
+    input.preferredItemSize = [this](const IndexPath &indexPath) -> std::optional<lightmorph::Size> {
         const auto found = preferredItemSizes_.find(indexPath);
         return found == preferredItemSizes_.end() ? std::nullopt : std::optional{found->second};
     };
     input.preferredSupplementarySize =
-        [this](const std::string &kind, const IndexPath &indexPath) -> std::optional<ipr::Size> {
+        [this](const std::string &kind, const IndexPath &indexPath) -> std::optional<lightmorph::Size> {
         const auto found = preferredSupplementarySizes_.find({kind, indexPath});
         return found == preferredSupplementarySizes_.end() ? std::nullopt : std::optional{found->second};
     };
@@ -347,7 +347,7 @@ void CollectionViewCompositionalLayout::prepareLayout() {
     resolveIfNeeded();
 }
 
-ipr::Size CollectionViewCompositionalLayout::collectionViewContentSize() {
+lightmorph::Size CollectionViewCompositionalLayout::collectionViewContentSize() {
     // Ensure content size is never narrower than the collection view across the scroll axis.
     resolveIfNeeded();
     const auto view = collectionView();
@@ -365,7 +365,7 @@ ipr::Size CollectionViewCompositionalLayout::collectionViewContentSize() {
 }
 
 std::vector<std::shared_ptr<CollectionViewLayoutAttributes>>
-CollectionViewCompositionalLayout::layoutAttributesForElementsInRect(ipr::Rect rect) {
+CollectionViewCompositionalLayout::layoutAttributesForElementsInRect(lightmorph::Rect rect) {
     resolveIfNeeded();
     std::vector<std::shared_ptr<CollectionViewLayoutAttributes>> result;
     if (!solver_ || geometry::isEmpty(rect)) {
@@ -494,7 +494,7 @@ void CollectionViewCompositionalLayout::invalidateLayoutWithContext(
     CollectionViewLayout::invalidateLayoutWithContext(context);
 }
 
-bool CollectionViewCompositionalLayout::shouldInvalidateLayoutForBoundsChange(ipr::Rect newBounds) {
+bool CollectionViewCompositionalLayout::shouldInvalidateLayoutForBoundsChange(lightmorph::Rect newBounds) {
     if (!solver_ || needsFullResolve_ || needsSizesResolve_) {
         return true;
     }
@@ -512,7 +512,7 @@ bool CollectionViewCompositionalLayout::shouldInvalidateLayoutForBoundsChange(ip
 }
 
 std::shared_ptr<CollectionViewLayoutInvalidationContext>
-CollectionViewCompositionalLayout::invalidationContextForBoundsChange(ipr::Rect newBounds) {
+CollectionViewCompositionalLayout::invalidationContextForBoundsChange(lightmorph::Rect newBounds) {
     // The collection view sets the scroll or size intent.
     return CollectionViewLayout::invalidationContextForBoundsChange(newBounds);
 }
@@ -817,7 +817,7 @@ bool CollectionViewCompositionalLayout::hasVisibleItemsHandlers() const {
 }
 
 std::vector<CollectionViewCompositionalLayout::ElementKey>
-CollectionViewCompositionalLayout::updateVisibleItems(ipr::Rect visibleBounds) {
+CollectionViewCompositionalLayout::updateVisibleItems(lightmorph::Rect visibleBounds) {
     std::vector<ElementKey> changed;
     for (const auto &[key, attributes] : mutatedAttributes_) {
         changed.push_back(key);
@@ -894,8 +894,8 @@ CollectionViewCompositionalLayout::orthogonalSectionDescriptors() const {
         return descriptors;
     }
     const double scale = displayScale();
-    const auto round = [&](ipr::Rect rect) {
-        return ipr::Rect{
+    const auto round = [&](lightmorph::Rect rect) {
+        return lightmorph::Rect{
             geometry::roundToScale(rect.origin.x, scale),
             geometry::roundToScale(rect.origin.y, scale),
             geometry::roundToScale(rect.size.width, scale),
@@ -925,23 +925,23 @@ CollectionViewCompositionalLayout::orthogonalSectionDescriptors() const {
                                                                   : 0;
         descriptor.centeringInset = solver_->centeringInset(section);
         const auto found = orthogonalOffsets_.find(section);
-        descriptor.contentOffset = found == orthogonalOffsets_.end() ? ipr::Point{} : found->second;
+        descriptor.contentOffset = found == orthogonalOffsets_.end() ? lightmorph::Point{} : found->second;
         descriptors.push_back(descriptor);
     }
     return descriptors;
 }
 
-std::optional<ipr::Point>
+std::optional<lightmorph::Point>
 CollectionViewCompositionalLayout::orthogonalScrollOffsetForSection(size_t section) const {
     if (!solver_ || section >= solver_->numberOfSections() ||
         !solver_->sectionSolution(section).isOrthogonal()) {
         return std::nullopt;
     }
     const auto found = orthogonalOffsets_.find(section);
-    return found == orthogonalOffsets_.end() ? ipr::Point{} : found->second;
+    return found == orthogonalOffsets_.end() ? lightmorph::Point{} : found->second;
 }
 
-void CollectionViewCompositionalLayout::setOrthogonalScrollOffset(size_t section, ipr::Point offset) {
+void CollectionViewCompositionalLayout::setOrthogonalScrollOffset(size_t section, lightmorph::Point offset) {
     // The offset is stored and the layout invalidated with the orthogonal scrolling intent.
     if (!solver_ || section >= solver_->numberOfSections() ||
         !solver_->sectionSolution(section).isOrthogonal()) {
@@ -960,8 +960,8 @@ void CollectionViewCompositionalLayout::setOrthogonalScrollOffset(size_t section
     invalidateLayoutUsingContext(context);
 }
 
-ipr::Point CollectionViewCompositionalLayout::targetOrthogonalScrollOffset(
-    size_t section, ipr::Point proposed, ipr::Point current
+lightmorph::Point CollectionViewCompositionalLayout::targetOrthogonalScrollOffset(
+    size_t section, lightmorph::Point proposed, lightmorph::Point current
 ) {
     if (!solver_ || section >= solver_->numberOfSections() ||
         !solver_->sectionSolution(section).isOrthogonal()) {
@@ -970,4 +970,4 @@ ipr::Point CollectionViewCompositionalLayout::targetOrthogonalScrollOffset(
     return solver_->validatedOrthogonalOffset(section, proposed, current);
 }
 
-} // namespace uiui
+} // namespace morphglass

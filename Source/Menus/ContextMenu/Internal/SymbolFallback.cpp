@@ -7,7 +7,7 @@
 #include <array>
 #include <utility>
 
-namespace uiui::detail::contextMenu {
+namespace morphglass::detail::contextMenu {
 std::string_view symbolFallbackText(std::string_view name) {
     static constexpr std::array<std::pair<std::string_view, std::string_view>, 5> texts{{
         {"checkmark", "✓"},
@@ -23,4 +23,4 @@ std::string_view symbolFallbackText(std::string_view name) {
     }
     return {};
 }
-} // namespace uiui::detail::contextMenu
+} // namespace morphglass::detail::contextMenu

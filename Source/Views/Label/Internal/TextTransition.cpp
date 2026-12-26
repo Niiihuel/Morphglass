@@ -9,7 +9,7 @@
 #include <cmath>
 #include <cstdlib>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 // SwiftUI's numeric text as it looks, not measured. In heights of the line.
 constexpr double rollDistance = 0.55;
@@ -171,12 +171,12 @@ std::vector<TextTransition::Character> TextTransition::characters(const Line &li
 
 TextTransition::Item TextTransition::item(const Line &line, const Character &character) const {
     Item result;
-    result.layer = std::make_shared<ipr::Layer>();
-    result.blur = std::make_shared<ipr::BlurFilter>();
+    result.layer = std::make_shared<lightmorph::Layer>();
+    result.blur = std::make_shared<lightmorph::BlurFilter>();
     result.blur->setRadius(0);
     result.layer->setFilters({result.blur});
     // The whole line is drawn, moved so that only the character is seen.
-    const ipr::Size size{std::max(character.width, 1 / line.scale), line.size.height};
+    const lightmorph::Size size{std::max(character.width, 1 / line.scale), line.size.height};
     if (const auto image = line.layout->image(size, line.scale, {-character.x, line.offset})) {
         result.layer->setContent(image->makeContent());
     }
@@ -195,7 +195,7 @@ void TextTransition::leave(const Line &line, const ContentTransition &transition
     waiting_ = true;
 }
 
-void TextTransition::arrive(ipr::Layer &owner, const Line &line) {
+void TextTransition::arrive(lightmorph::Layer &owner, const Line &line) {
     const bool numeric = transition_.kind == ContentTransition::Kind::NumericText;
     auto next = characters(line, numeric);
     anchor_ = line.anchor;
@@ -282,7 +282,7 @@ void TextTransition::arrive(ipr::Layer &owner, const Line &line) {
     }
 }
 
-void TextTransition::update(double progress, ipr::Size size) {
+void TextTransition::update(double progress, lightmorph::Size size) {
     for (auto &item : items_) {
         // Every character ends with the transition, and a spring takes it past its end.
         const double own = std::max(0.0, (progress - item.delay) / (1 - item.delay));
@@ -295,8 +295,8 @@ void TextTransition::update(double progress, ipr::Size size) {
         shown.scale = std::lerp(item.from.scale, item.to.scale, bounded);
         item.layer->setOpacity(shown.opacity);
         item.blur->setRadius(shown.blur);
-        item.layer->setTransform(ipr::Transform3D::scale(shown.scale, shown.scale));
+        item.layer->setTransform(lightmorph::Transform3D::scale(shown.scale, shown.scale));
         item.layer->setPosition({shown.x + anchor_ * size.width, shown.y + size.height / 2});
     }
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail

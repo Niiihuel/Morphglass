@@ -5,13 +5,13 @@
 
 #pragma once
 
-#include "UiUi/Interactions/PointerInteraction/PointerRegion.h"
-#include "UiUi/Interactions/PointerInteraction/PointerStyle.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerRegion.h"
+#include "Morphglass/Interactions/PointerInteraction/PointerStyle.h"
 #include <functional>
 #include <memory>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 class PointerContentEffect;
 
 // The live content effects, keyed by pointer region.
@@ -51,4 +51,4 @@ class ContentEffectManager {
 // `style` is an effect style whose preview's view is the view of `descriptor`'s preview.
 bool canTransitionInPlaceToEffectWithDescriptor(const PointerStyle &style, const PointerStyle &descriptor);
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

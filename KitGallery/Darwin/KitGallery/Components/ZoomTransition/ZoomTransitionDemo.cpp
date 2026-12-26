@@ -5,16 +5,16 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/ZoomTransition/ZoomTransitionDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <algorithm>
 #include <array>
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 constexpr double margin = 16;
@@ -52,7 +52,7 @@ class Picture final : public ImageView {
     public:
     explicit Picture(size_t place) : place_(place) {
         setClipsToBounds(true);
-        setContentGravity(ipr::ContentGravity::ResizeAspectFill);
+        setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
         show();
     }
 

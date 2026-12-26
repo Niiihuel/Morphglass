@@ -5,15 +5,15 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/Popover/PopoverDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "UiUi/Controllers/AlertController/AlertController.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
-#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/NavigationItem/NavigationItem.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/Slider/Slider.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/Slider/Slider.h"
 
-using namespace uiui;
+using namespace morphglass;
 
 namespace {
 class BrightnessController final : public ViewController {
@@ -60,7 +60,7 @@ class PopoverDemoController final : public ViewController {
     void viewDidLoad() override {
         ViewController::viewDidLoad();
         wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
-        wallpaper_->setContentGravity(ipr::ContentGravity::ResizeAspectFill);
+        wallpaper_->setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
         wallpaper_->setClipsToBounds(true);
         view()->addSubview(wallpaper_);
         for (const auto *title : {"Top", "Leading", "Actions", "Trailing", "Bottom"}) {
@@ -94,14 +94,14 @@ class PopoverDemoController final : public ViewController {
         const auto size = view()->bounds().size;
         const auto safe = view()->safeAreaInsets();
         wallpaper_->setFrame({0, 0, size.width, size.height});
-        constexpr ipr::Size button{104, 36};
+        constexpr lightmorph::Size button{104, 36};
         const double left = safe.left + 16;
         const double right = size.width - safe.right - 16 - button.width;
         const double top = safe.top + 16;
         const double bottom = size.height - safe.bottom - 16 - button.height;
         const double middleX = (left + right) / 2;
         const double middleY = (top + bottom) / 2;
-        const std::array<ipr::Point, 5> origins{
+        const std::array<lightmorph::Point, 5> origins{
             {{middleX, top}, {left, middleY}, {middleX, middleY}, {right, middleY}, {middleX, bottom}}
         };
         for (size_t index = 0; index < buttons_.size(); ++index) {

@@ -5,26 +5,26 @@
 
 #pragma once
 
-#include "UiUi/Events/Touch.h"
+#include "Morphglass/Events/Touch.h"
 #include "Scene/Layer.h"
 #include <memory>
 #include <optional>
 
-namespace uiui {
+namespace morphglass {
 class GestureRecognizer;
 class HoverGestureRecognizer;
 class LongPressGestureRecognizer;
 class PointerInteraction;
 class View;
-} // namespace uiui
+} // namespace morphglass
 
-namespace uiui::detail::pointerInteraction {
+namespace morphglass::detail::pointerInteraction {
 
 // Pointer update emitted by a driver to its interaction: 3D location in the driver's view,
 // maximum altitude, modifier flags, button mask, forced flag, system-effect support, touch force,
 // and trackpad finger-down count.
 struct PointerUpdate {
-    ipr::Point location;
+    lightmorph::Point location;
     double z = 0;
     double maximumAltitude = 0;
     KeyModifierFlags modifiers = KeyModifierFlags::None;
@@ -44,7 +44,7 @@ class HoverDriver : public std::enable_shared_from_this<HoverDriver> {
     ~HoverDriver();
 
     // The hover recognizer's location.
-    std::optional<ipr::Point> locationInView(const std::shared_ptr<View> &view) const;
+    std::optional<lightmorph::Point> locationInView(const std::shared_ptr<View> &view) const;
 
     // The hover recognizer is Began or Changed.
     bool isActive() const;
@@ -119,4 +119,4 @@ class HoverDriver : public std::enable_shared_from_this<HoverDriver> {
     bool receivedUpdateWhilePointerDisabled_ = false;
 };
 
-} // namespace uiui::detail::pointerInteraction
+} // namespace morphglass::detail::pointerInteraction

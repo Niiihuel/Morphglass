@@ -3,16 +3,16 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/NavigationTitleControl/NavigationTitleControl.h"
-#include "UiUi/Images/Image.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/NavigationBar/NavigationBar.h"
+#include "Morphglass/Views/NavigationTitleControl/NavigationTitleControl.h"
+#include "Morphglass/Images/Image.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/NavigationBar/NavigationBar.h"
 #include <algorithm>
 #include <limits>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 constexpr double height = 36;
 constexpr double indicatorSide = 18;
@@ -51,11 +51,13 @@ void NavigationTitleControl::install(std::shared_ptr<Menu> menu) {
                 nullptr,
                 {},
                 MenuOptions::DisplayInline,
-                {uiui::Action::create("Rename", Image::systemNamed("pencil"), {}, [weak](uiui::Action &) {
-                    if (const auto self = weak.lock()) {
-                        self->beginRenaming();
+                {morphglass::Action::create(
+                    "Rename", Image::systemNamed("pencil"), {}, [weak](morphglass::Action &) {
+                        if (const auto self = weak.lock()) {
+                            self->beginRenaming();
+                        }
                     }
-                })}
+                )}
             )
         );
         menu = Menu::create(std::move(elements));
@@ -109,7 +111,7 @@ void NavigationTitleControl::sizeDidChange() {
     }
 }
 
-ipr::Size NavigationTitleControl::sizeThatFits(ipr::Size size) const {
+lightmorph::Size NavigationTitleControl::sizeThatFits(lightmorph::Size size) const {
     double width = button_->sizeThatFits({std::numeric_limits<double>::max(), height}).width;
     if (renaming_) {
         width = std::max(minimumFieldWidth, field_->sizeThatFits({0, height}).width + 2 * inset);
@@ -192,4 +194,4 @@ std::shared_ptr<RenameButton> RenameButton::create(const std::shared_ptr<Navigat
     });
     return button;
 }
-} // namespace uiui
+} // namespace morphglass

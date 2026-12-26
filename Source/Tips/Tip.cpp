@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Tips/Tip.h"
+#include "Morphglass/Tips/Tip.h"
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 std::shared_ptr<Tip> Tip::create(std::string identifier, Content content) {
     if (identifier.empty() || content.title.empty()) {
         throw std::invalid_argument("A tip needs an identifier and a title");
@@ -66,4 +66,4 @@ void Tip::displayEnded() {
         invalidate(InvalidationReason::DisplayCountExceeded);
     }
 }
-} // namespace uiui
+} // namespace morphglass

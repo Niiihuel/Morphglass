@@ -4,12 +4,12 @@
 //
 
 #pragma once
-#include "UiUi/Controllers/Transition/AnimatedTransitioning.h"
+#include "Morphglass/Controllers/Transition/AnimatedTransitioning.h"
 
-namespace uiui {
+namespace morphglass {
 class DefaultTransitionAnimator final : public AnimatedTransitioning {
     public:
     double transitionDuration(const TransitionContext &context) const override;
     void animateTransition(const std::shared_ptr<TransitionContext> &context) override;
 };
-} // namespace uiui
+} // namespace morphglass

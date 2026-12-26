@@ -3,21 +3,21 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Controllers/ActivityViewController/ActivityViewController.h"
-#include "UiUi/Application/Application.h"
-#include "UiUi/Application/Pasteboard.h"
-#include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
-#include "UiUi/Controllers/Presentation/SheetPresentationController.h"
-#include "UiUi/Views/Control/Control.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Controllers/ActivityViewController/ActivityViewController.h"
+#include "Morphglass/Application/Application.h"
+#include "Morphglass/Application/Pasteboard.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Views/Control/Control.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <algorithm>
 
-namespace uiui {
-const std::string Activity::copyIdentifier = "uiui.activity.copy";
-const std::string Activity::openIdentifier = "uiui.activity.open";
-const std::string Activity::mailIdentifier = "uiui.activity.mail";
+namespace morphglass {
+const std::string Activity::copyIdentifier = "morphglass.activity.copy";
+const std::string Activity::openIdentifier = "morphglass.activity.open";
+const std::string Activity::mailIdentifier = "morphglass.activity.mail";
 
 namespace {
 constexpr double defaultWidth = 375;
@@ -44,9 +44,9 @@ std::shared_ptr<View> makeTile(double side) {
     tile->setUserInteractionEnabled(false);
     const auto &layer = tile->layer();
     layer->setCornerRadius(tileRadius(side));
-    layer->setCornerCurve(ipr::CornerCurve::Continuous);
+    layer->setCornerCurve(lightmorph::CornerCurve::Continuous);
     layer->setShadowPathIsBounds(true);
-    layer->setShadowColor(ipr::Color{0, 0, 0, 1});
+    layer->setShadowColor(lightmorph::Color{0, 0, 0, 1});
     layer->setShadowRadius(5);
     layer->setShadowOpacity(0.056f);
     return tile;
@@ -151,7 +151,7 @@ class ActivityCell final : public Control {
         if (fills_) {
             image_->setClipsToBounds(true);
             image_->layer()->setCornerRadius(tileRadius(iconSide));
-            image_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+            image_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
         }
         image_->setImage(
             activity.image && !fills_
@@ -173,7 +173,7 @@ class ActivityCell final : public Control {
         return iconSide + actionLabelGap + Font::systemFont(12).lineHeight();
     }
 
-    ipr::Size sizeThatFits(ipr::Size size) const override {
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
         return {size.width, iconSide + labelGap() + label_->sizeThatFits({textWidth(size.width), 0}).height};
     }
 
@@ -182,7 +182,8 @@ class ActivityCell final : public Control {
         Control::layoutSubviews();
         const double width = bounds().size.width;
         icon_->setFrame({(width - iconSide) / 2, 0, iconSide, iconSide});
-        const auto size = fills_ ? ipr::Size{iconSide, iconSide} : image_->sizeThatFits({iconSide, iconSide});
+        const auto size =
+            fills_ ? lightmorph::Size{iconSide, iconSide} : image_->sizeThatFits({iconSide, iconSide});
         image_->setFrame(
             {(iconSide - size.width) / 2, (iconSide - size.height) / 2, size.width, size.height}
         );
@@ -268,12 +269,12 @@ void ActivityViewController::viewDidLoad() {
                      )
     );
     previewImage_->setContentGravity(
-        item.image ? ipr::ContentGravity::ResizeAspectFill : ipr::ContentGravity::Center
+        item.image ? lightmorph::ContentGravity::ResizeAspectFill : lightmorph::ContentGravity::Center
     );
     previewImage_->setTintColor(Color(0.541, 0.541, 0.557, 1));
     previewImage_->setClipsToBounds(true);
     previewImage_->layer()->setCornerRadius(tileRadius(previewSide));
-    previewImage_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    previewImage_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     preview_->addSubview(previewImage_);
     title_ = std::make_shared<Label>();
     title_->setText(item.text.empty() ? hostOf(item.url) : item.text);
@@ -416,10 +417,10 @@ void ActivityViewController::viewDidLayoutSubviews() {
     ViewController::viewDidLayoutSubviews();
     const auto size = view()->bounds().size;
     const double scale = contentScale();
-    const ipr::Size shown{size.width / scale, size.height / scale};
+    const lightmorph::Size shown{size.width / scale, size.height / scale};
     scroll_->setBounds({0, scroll_->bounds().origin.y, shown.width, shown.height});
     scroll_->setCenter({size.width / 2, size.height / 2});
-    scroll_->setTransform(ipr::Transform3D::scale(scale, scale, 1));
+    scroll_->setTransform(lightmorph::Transform3D::scale(scale, scale, 1));
     scroll_->setContentSize({shown.width, layoutContent(shown.width)});
 }
 
@@ -499,4 +500,4 @@ void ActivityViewController::presentFromView(
     popover->setSourceView(std::static_pointer_cast<View>(source.shared_from_this()));
     presenter->present(controller);
 }
-} // namespace uiui
+} // namespace morphglass

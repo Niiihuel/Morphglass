@@ -5,7 +5,7 @@
 
 #pragma once
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 // The browser host's requestAnimationFrame loop, which runs only while something can change, as
 // display-linked hosts do: it pauses after `idleTicksBeforePause` ticks in a row found no pending redraw and
@@ -71,4 +71,4 @@ class AnimationFrameLoop {
     int idleTicks_ = 0;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

@@ -5,11 +5,13 @@
 
 #include "KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.h"
 
-std::shared_ptr<uiui::Label>
+std::shared_ptr<morphglass::Label>
 makeGalleryLabel(std::string text, double fontSize, bool emphasized, size_t lines) {
-    auto label = std::make_shared<uiui::Label>();
+    auto label = std::make_shared<morphglass::Label>();
     label->setFont(
-        uiui::Font::systemFont(fontSize, emphasized ? uiui::FontWeight::Bold : uiui::FontWeight::Regular)
+        morphglass::Font::systemFont(
+            fontSize, emphasized ? morphglass::FontWeight::Bold : morphglass::FontWeight::Regular
+        )
     );
     label->setNumberOfLines(lines);
     label->setText(std::move(text));

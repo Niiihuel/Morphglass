@@ -3,16 +3,16 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/Button/Button.h"
+#include "Morphglass/Views/Button/Button.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Source/Menus/ContextMenuInteraction/Internal/VariableGestureContextMenuInteraction/VariableGestureContextMenuInteraction.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
-#include "UiUi/Menus/Action/Action.h"
-#include "UiUi/Menus/Menu/Menu.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 
-namespace uiui {
+namespace morphglass {
 using namespace detail::contextMenu;
 
 // The held touch continues into the menu's scrubbing recognizer. A quick primary tap
@@ -40,7 +40,7 @@ class Button::MenuPresentation final : public ContextMenuInteractionDelegate,
     }
 
     std::shared_ptr<ContextMenuConfiguration>
-    configurationForMenuAtLocation(ContextMenuInteraction &, ipr::Point) override {
+    configurationForMenuAtLocation(ContextMenuInteraction &, lightmorph::Point) override {
         const auto owner = button.lock();
         return owner && owner->isEnabled() && owner->menu() ? ContextMenuConfiguration::create({}, {})
                                                             : nullptr;
@@ -97,7 +97,7 @@ void Button::updateMenuSelection() {
         const std::weak_ptr<Button> weak = std::static_pointer_cast<Button>(shared_from_this());
         menu_->setForcesAutomaticSelection(
             primaryMenu_ && changesSelectionAsPrimaryAction(),
-            [weak](const std::shared_ptr<uiui::Action> &action) {
+            [weak](const std::shared_ptr<morphglass::Action> &action) {
                 if (const auto button = weak.lock()) {
                     button->menuSelection_ = action;
                     button->invalidateContent();
@@ -186,4 +186,4 @@ void Button::performPress() {
     }
 }
 
-} // namespace uiui
+} // namespace morphglass

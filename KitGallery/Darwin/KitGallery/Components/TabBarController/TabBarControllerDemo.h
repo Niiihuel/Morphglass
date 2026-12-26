@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "UiUi/Controllers/ViewController.h"
+#include "Morphglass/Controllers/ViewController.h"
 
 // Pages behind a floating tab bar. The first one changes the bar and is long enough to scroll.
-std::shared_ptr<uiui::ViewController> makeTabBarControllerDemo();
+std::shared_ptr<morphglass::ViewController> makeTabBarControllerDemo();

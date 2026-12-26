@@ -3,17 +3,17 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Events/Event.h"
-#include "UiUi/Application/Window.h"
-#include "UiUi/Gestures/GestureRecognizer.h"
+#include "Morphglass/Events/Event.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
 #include <algorithm>
 
-namespace uiui {
+namespace morphglass {
 std::shared_ptr<Window> Touch::window() const {
     return std::dynamic_pointer_cast<Window>(root_.lock());
 }
 
-std::optional<ipr::Point> Touch::locationInView(const std::shared_ptr<View> &view) const {
+std::optional<lightmorph::Point> Touch::locationInView(const std::shared_ptr<View> &view) const {
     auto root = root_.lock();
     if (!root) {
         return std::nullopt;
@@ -21,7 +21,7 @@ std::optional<ipr::Point> Touch::locationInView(const std::shared_ptr<View> &vie
     return view ? root->convertPointToView(location_, view) : location_;
 }
 
-std::optional<ipr::Point> Touch::previousLocationInView(const std::shared_ptr<View> &view) const {
+std::optional<lightmorph::Point> Touch::previousLocationInView(const std::shared_ptr<View> &view) const {
     auto root = root_.lock();
     if (!root) {
         return std::nullopt;
@@ -216,4 +216,4 @@ std::optional<PointerEvent> Event::pointerEventForView(const View *view, const T
     sample.location = *location;
     return sample;
 }
-} // namespace uiui
+} // namespace morphglass

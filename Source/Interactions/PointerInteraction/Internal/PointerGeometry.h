@@ -5,35 +5,35 @@
 
 #pragma once
 
-#include "UiUi/Views/View/View.h"
+#include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <cmath>
 #include <optional>
 
-namespace uiui::detail::pointerInteraction {
+namespace morphglass::detail::pointerInteraction {
 
-inline ipr::Point rectCenter(ipr::Rect rect) {
+inline lightmorph::Point rectCenter(lightmorph::Rect rect) {
     return {rect.origin.x + rect.size.width * 0.5, rect.origin.y + rect.size.height * 0.5};
 }
 
 // Half-open containment test: minimum edges are inside, maximum edges outside.
-inline bool rectContainsPoint(ipr::Rect rect, ipr::Point point) {
+inline bool rectContainsPoint(lightmorph::Rect rect, lightmorph::Point point) {
     return rect.size.width > 0 && rect.size.height > 0 && point.x >= rect.origin.x &&
            point.y >= rect.origin.y && point.x < rect.origin.x + rect.size.width &&
            point.y < rect.origin.y + rect.size.height;
 }
 
-inline bool rectIsEmpty(ipr::Rect rect) {
+inline bool rectIsEmpty(lightmorph::Rect rect) {
     return !(rect.size.width > 0) || !(rect.size.height > 0);
 }
 
 // Insets a rectangle symmetrically by dx and dy.
-inline ipr::Rect insetRect(ipr::Rect rect, double dx, double dy) {
+inline lightmorph::Rect insetRect(lightmorph::Rect rect, double dx, double dy) {
     return {rect.origin.x + dx, rect.origin.y + dy, rect.size.width - 2 * dx, rect.size.height - 2 * dy};
 }
 
 // Bounding union of two rectangles, returning the other when one is empty.
-inline ipr::Rect unionRect(ipr::Rect a, ipr::Rect b) {
+inline lightmorph::Rect unionRect(lightmorph::Rect a, lightmorph::Rect b) {
     if (rectIsEmpty(a)) {
         return b;
     }
@@ -48,12 +48,12 @@ inline ipr::Rect unionRect(ipr::Rect a, ipr::Rect b) {
 }
 
 // Returns an exact rectangle of `size` centered on `center`.
-inline ipr::Rect rectCenteredAboutPoint(ipr::Size size, ipr::Point center) {
+inline lightmorph::Rect rectCenteredAboutPoint(lightmorph::Size size, lightmorph::Point center) {
     return {center.x - size.width * 0.5, center.y - size.height * 0.5, size.width, size.height};
 }
 
-inline std::optional<ipr::Point>
-convertPoint(const View &from, ipr::Point point, const std::shared_ptr<View> &to) {
+inline std::optional<lightmorph::Point>
+convertPoint(const View &from, lightmorph::Point point, const std::shared_ptr<View> &to) {
     if (!to) {
         return std::nullopt;
     }
@@ -64,15 +64,15 @@ convertPoint(const View &from, ipr::Point point, const std::shared_ptr<View> &to
 }
 
 // The bounding box of the converted corners.
-inline std::optional<ipr::Rect>
-convertRect(const View &from, ipr::Rect rect, const std::shared_ptr<View> &to) {
+inline std::optional<lightmorph::Rect>
+convertRect(const View &from, lightmorph::Rect rect, const std::shared_ptr<View> &to) {
     if (!to) {
         return std::nullopt;
     }
     if (to.get() == &from) {
         return rect;
     }
-    const ipr::Point corners[4] = {
+    const lightmorph::Point corners[4] = {
         rect.origin,
         {rect.origin.x + rect.size.width, rect.origin.y},
         {rect.origin.x, rect.origin.y + rect.size.height},
@@ -92,7 +92,7 @@ convertRect(const View &from, ipr::Rect rect, const std::shared_ptr<View> &to) {
         maxX = std::max(maxX, converted->x);
         maxY = std::max(maxY, converted->y);
     }
-    return ipr::Rect{minX, minY, maxX - minX, maxY - minY};
+    return lightmorph::Rect{minX, minY, maxX - minX, maxY - minY};
 }
 
 // The topmost ancestor of `view`: its window, or the root of a detached tree.
@@ -104,4 +104,4 @@ inline std::shared_ptr<View> rootView(const View &view) {
     return current;
 }
 
-} // namespace uiui::detail::pointerInteraction
+} // namespace morphglass::detail::pointerInteraction

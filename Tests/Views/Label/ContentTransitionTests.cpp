@@ -5,12 +5,12 @@
 
 #include "Source/Views/Label/Internal/TextTransition.h"
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 // The pairs as text: "9>0" for a digit that changes, "+1" for one that comes and "-1" for one that goes.
 std::string pairing(const std::string &from, const std::string &to) {

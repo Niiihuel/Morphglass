@@ -3,15 +3,15 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
+#include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/CollectionViewList/Internal/ListLayoutSection.h"
 #include "Source/Views/CollectionViewListCell/Internal/AccessoryView.h"
-#include "UiUi/Views/ListContent/ListContentView.h"
+#include "Morphglass/Views/ListContent/ListContentView.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 namespace {
 using Appearance = CollectionLayoutListAppearance;
 using detail::ViewAnimationState;
@@ -235,7 +235,7 @@ std::pair<double, double> CollectionViewListCell::accessoryWidths() const {
     return {leading, trailing};
 }
 
-ipr::Size CollectionViewListCell::sizeThatFits(ipr::Size size) const {
+lightmorph::Size CollectionViewListCell::sizeThatFits(lightmorph::Size size) const {
     const double width = std::isfinite(size.width) && size.width > 0 ? size.width : bounds().size.width;
     const auto [leading, trailing] = accessoryWidths();
     const double indentation = indentationLevel_ * indentationWidth_;
@@ -257,7 +257,7 @@ ipr::Size CollectionViewListCell::sizeThatFits(ipr::Size size) const {
     return {width, height};
 }
 
-bool CollectionViewListCell::reorderControlContains(ipr::Point point) const {
+bool CollectionViewListCell::reorderControlContains(lightmorph::Point point) const {
     constexpr double margin = 10;
     return point.y >= 0 && point.y < bounds().size.height &&
            std::ranges::any_of(
@@ -270,7 +270,7 @@ bool CollectionViewListCell::reorderControlContains(ipr::Point point) const {
            );
 }
 
-ipr::Rect CollectionViewListCell::separatorLayoutFrame() const {
+lightmorph::Rect CollectionViewListCell::separatorLayoutFrame() const {
     // Separator spans from the content's primary text leading edge to the trailing margin.
     const auto size = ViewAnimationState::finalBounds(*this).size;
     const double scale = traitCollection().displayScale > 0 ? traitCollection().displayScale : 1;
@@ -304,7 +304,7 @@ void CollectionViewListCell::layoutSubviews() {
     const auto pixel = [scale](double value) { return std::round(value * scale) / scale; };
     // Frames are laid out from the leading edge and mirrored in a right-to-left cell.
     const bool reverse = reversesLayout();
-    const auto mirrored = [&](ipr::Rect frame) {
+    const auto mirrored = [&](lightmorph::Rect frame) {
         if (reverse) {
             frame.origin.x = size.width - frame.origin.x - frame.size.width;
         }
@@ -397,4 +397,4 @@ CollectionViewListCell::preferredLayoutAttributesFittingAttributes(
     preferred->setListAttributes(std::move(list));
     return preferred;
 }
-} // namespace uiui
+} // namespace morphglass

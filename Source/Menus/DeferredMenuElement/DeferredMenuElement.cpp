@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Menus/DeferredMenuElement/DeferredMenuElement.h"
+#include "Morphglass/Menus/DeferredMenuElement/DeferredMenuElement.h"
 
-namespace uiui {
+namespace morphglass {
 DeferredMenuElement::DeferredMenuElement(Provider provider, bool caches)
     : MenuElement({}, nullptr), provider_(std::make_shared<Provider>(std::move(provider))),
       cachesElements_(caches) {}
@@ -77,4 +77,4 @@ std::shared_ptr<MenuElement> DeferredMenuElement::copy() const {
     }
     return result;
 }
-} // namespace uiui
+} // namespace morphglass

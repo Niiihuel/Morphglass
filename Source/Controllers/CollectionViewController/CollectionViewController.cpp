@@ -3,11 +3,11 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Controllers/CollectionViewController/CollectionViewController.h"
-#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Controllers/CollectionViewController/CollectionViewController.h"
+#include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 
 CollectionViewController::CollectionViewController(std::shared_ptr<CollectionViewLayout> layout)
     : layout_(std::move(layout)) {
@@ -153,4 +153,4 @@ CollectionViewController::cellForItemAtIndexPath(CollectionView &, const IndexPa
     throw std::logic_error("CollectionViewController subclasses must provide cells for their items");
 }
 
-} // namespace uiui
+} // namespace morphglass

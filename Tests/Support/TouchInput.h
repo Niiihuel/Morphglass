@@ -4,14 +4,14 @@
 //
 
 #pragma once
-#include "UiUi/Application/Application.h"
-#include "UiUi/Application/WindowScene.h"
-#include "UiUi/Events/EventDispatcher.h"
-#include "UiUi/Testing/TouchDigitizer.h"
+#include "Morphglass/Application/Application.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Events/EventDispatcher.h"
+#include "Morphglass/Testing/TouchDigitizer.h"
 #include <memory>
 #include <vector>
 
-namespace uiui::testing {
+namespace morphglass::testing {
 // Tests drive contacts one sample at a time. Each input target keeps a digitizer, so the contacts
 // already down on that target stay in every frame it receives, Stationary unless sampled.
 inline TouchDigitizer &digitizerFor(const std::shared_ptr<void> &target) {
@@ -50,4 +50,4 @@ inline void sendTouch(
 ) {
     application->sendEvent(digitizerFor(scene).frame(sample), scene);
 }
-} // namespace uiui::testing
+} // namespace morphglass::testing

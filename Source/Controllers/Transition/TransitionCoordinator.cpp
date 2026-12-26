@@ -3,9 +3,9 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Controllers/Transition/TransitionCoordinator.h"
+#include "Morphglass/Controllers/Transition/TransitionCoordinator.h"
 
-namespace uiui {
+namespace morphglass {
 bool TransitionCoordinator::animateAlongsideTransition(Animation animation, Callback completion) {
     auto current = context_.lock();
     if (!current || current->isCompleted()) {
@@ -58,4 +58,4 @@ void TransitionCoordinator::complete() {
         callback(*current);
     }
 }
-} // namespace uiui
+} // namespace morphglass

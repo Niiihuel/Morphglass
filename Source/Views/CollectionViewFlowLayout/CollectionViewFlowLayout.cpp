@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/CollectionViewFlowLayout/CollectionViewFlowLayout.h"
+#include "Morphglass/Views/CollectionViewFlowLayout/CollectionViewFlowLayout.h"
 #include "Source/Views/CollectionView/Internal/CollectionViewData.h"
 #include "Source/Views/CollectionView/Internal/Geometry.h"
 #include "Source/Views/CollectionView/Internal/MeasuredSizes.h"
@@ -12,7 +12,7 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace uiui {
+namespace morphglass {
 
 using namespace detail::flowLayout;
 using namespace detail::collectionView::geometry;
@@ -54,7 +54,7 @@ void CollectionViewFlowLayout::setMinimumInteritemSpacing(double spacing) {
     invalidateAfterSetterChange();
 }
 
-void CollectionViewFlowLayout::setItemSize(ipr::Size size) {
+void CollectionViewFlowLayout::setItemSize(lightmorph::Size size) {
     if (size == itemSize_) {
         return;
     }
@@ -62,7 +62,7 @@ void CollectionViewFlowLayout::setItemSize(ipr::Size size) {
     invalidateAfterSetterChange();
 }
 
-void CollectionViewFlowLayout::setEstimatedItemSize(ipr::Size size) {
+void CollectionViewFlowLayout::setEstimatedItemSize(lightmorph::Size size) {
     if (size == estimatedItemSize_) {
         return;
     }
@@ -83,7 +83,7 @@ void CollectionViewFlowLayout::setSectionInset(EdgeInsets inset) {
     invalidateAfterSetterChange();
 }
 
-void CollectionViewFlowLayout::setHeaderReferenceSize(ipr::Size size) {
+void CollectionViewFlowLayout::setHeaderReferenceSize(lightmorph::Size size) {
     if (size == headerReferenceSize_) {
         return;
     }
@@ -91,7 +91,7 @@ void CollectionViewFlowLayout::setHeaderReferenceSize(ipr::Size size) {
     invalidateAfterSetterChange();
 }
 
-void CollectionViewFlowLayout::setFooterReferenceSize(ipr::Size size) {
+void CollectionViewFlowLayout::setFooterReferenceSize(lightmorph::Size size) {
     if (size == footerReferenceSize_) {
         return;
     }
@@ -105,10 +105,10 @@ CollectionViewLayoutAxis CollectionViewFlowLayout::layoutAxis() const {
 }
 
 bool CollectionViewFlowLayout::estimatesSizes() const {
-    return estimatedItemSize_ != ipr::Size{};
+    return estimatedItemSize_ != lightmorph::Size{};
 }
 
-ipr::Size CollectionViewFlowLayout::effectiveEstimatedItemSize() const {
+lightmorph::Size CollectionViewFlowLayout::effectiveEstimatedItemSize() const {
     // For automatic size estimation, use the running mean of measured item sizes (defaulting to 50x50).
     if (estimatedItemSize_ == CollectionViewFlowLayoutAutomaticSize) {
         if (measuredCount_ == 0) {
@@ -195,7 +195,7 @@ void CollectionViewFlowLayout::getSizingInfos() {
             info.fixedItemSize = false;
             info.items.resize(info.itemsCount);
             for (size_t item = 0; item < info.itemsCount; ++item) {
-                ipr::Size size = itemSize_;
+                lightmorph::Size size = itemSize_;
                 if (estimating) {
                     size = effectiveEstimatedItemSize();
                     const auto measured = measuredSizes_.find({section, item});
@@ -246,8 +246,8 @@ void CollectionViewFlowLayout::getSizingInfos() {
         info.margins = margins;
         info.interItemSpacing = interitemSpacing_;
         info.lineSpacing = lineSpacing_;
-        ipr::Size header = headerReferenceSize_;
-        ipr::Size footer = footerReferenceSize_;
+        lightmorph::Size header = headerReferenceSize_;
+        lightmorph::Size footer = footerReferenceSize_;
         if (delegate) {
             if (const auto spacing =
                     delegate->minimumInteritemSpacingForSectionAtIndex(*view, *this, section)) {
@@ -294,7 +294,8 @@ void CollectionViewFlowLayout::updateItemsLayout() {
         }
     }
     offset += horizontal ? lead.right : lead.bottom;
-    currentLayoutSize_ = horizontal ? ipr::Size{offset, reference} : ipr::Size{reference, offset};
+    currentLayoutSize_ =
+        horizontal ? lightmorph::Size{offset, reference} : lightmorph::Size{reference, offset};
     data_->contentSize = currentLayoutSize_;
 }
 
@@ -321,12 +322,12 @@ void CollectionViewFlowLayout::prepareLayout() {
     fetchItemsInfo();
 }
 
-ipr::Size CollectionViewFlowLayout::collectionViewContentSize() {
+lightmorph::Size CollectionViewFlowLayout::collectionViewContentSize() {
     fetchItemsInfo();
     return currentLayoutSize_;
 }
 
-std::optional<ipr::Rect> CollectionViewFlowLayout::frameForItem(const IndexPath &indexPath) const {
+std::optional<lightmorph::Rect> CollectionViewFlowLayout::frameForItem(const IndexPath &indexPath) const {
     // Item frame in collection view coordinates; origins round to the display scale while sizes remain exact.
     if (!data_ || indexPath.section >= data_->sections.size()) {
         return std::nullopt;
@@ -337,7 +338,7 @@ std::optional<ipr::Rect> CollectionViewFlowLayout::frameForItem(const IndexPath 
     }
     const auto local = section.frameForItem(indexPath.item, *data_);
     const double scale = displayScale();
-    return ipr::Rect{
+    return lightmorph::Rect{
         roundToScale(section.frame.origin.x + local.origin.x, scale),
         roundToScale(section.frame.origin.y + local.origin.y, scale),
         local.size.width,
@@ -345,7 +346,7 @@ std::optional<ipr::Rect> CollectionViewFlowLayout::frameForItem(const IndexPath 
     };
 }
 
-ipr::Rect CollectionViewFlowLayout::visibleRect() const {
+lightmorph::Rect CollectionViewFlowLayout::visibleRect() const {
     const auto view = collectionView();
     if (!view) {
         return {};
@@ -356,14 +357,14 @@ ipr::Rect CollectionViewFlowLayout::visibleRect() const {
     );
 }
 
-std::optional<ipr::Rect>
-CollectionViewFlowLayout::frameForHeaderInSection(size_t index, ipr::Rect visible) const {
+std::optional<lightmorph::Rect>
+CollectionViewFlowLayout::frameForHeaderInSection(size_t index, lightmorph::Rect visible) const {
     // Compute the section header frame in collection view coordinates, applying pinning when enabled.
     if (!data_ || index >= data_->sections.size()) {
         return std::nullopt;
     }
     const auto &section = data_->sections[index];
-    if (section.headerFrame == ipr::Rect{}) {
+    if (section.headerFrame == lightmorph::Rect{}) {
         return std::nullopt;
     }
     auto frame = offset(section.headerFrame, section.frame.origin.x, section.frame.origin.y);
@@ -385,14 +386,14 @@ CollectionViewFlowLayout::frameForHeaderInSection(size_t index, ipr::Rect visibl
     return frame;
 }
 
-std::optional<ipr::Rect>
-CollectionViewFlowLayout::frameForFooterInSection(size_t index, ipr::Rect visible) const {
+std::optional<lightmorph::Rect>
+CollectionViewFlowLayout::frameForFooterInSection(size_t index, lightmorph::Rect visible) const {
     // Compute the section footer frame in collection view coordinates, applying pinning when enabled.
     if (!data_ || index >= data_->sections.size()) {
         return std::nullopt;
     }
     const auto &section = data_->sections[index];
-    if (section.footerFrame == ipr::Rect{}) {
+    if (section.footerFrame == lightmorph::Rect{}) {
         return std::nullopt;
     }
     auto frame = offset(section.footerFrame, section.frame.origin.x, section.frame.origin.y);
@@ -441,7 +442,7 @@ CollectionViewFlowLayout::layoutAttributesForSupplementaryViewOfKind(
 ) {
     // Headers and footers only; zIndex 10.
     fetchItemsInfo();
-    std::optional<ipr::Rect> frame;
+    std::optional<lightmorph::Rect> frame;
     if (elementKind == CollectionElementKindSectionHeader) {
         frame = frameForHeaderInSection(indexPath.section, visibleRect());
     } else if (elementKind == CollectionElementKindSectionFooter) {
@@ -458,7 +459,7 @@ CollectionViewFlowLayout::layoutAttributesForSupplementaryViewOfKind(
 }
 
 std::vector<std::shared_ptr<CollectionViewLayoutAttributes>>
-CollectionViewFlowLayout::layoutAttributesForElementsInRect(ipr::Rect rect) {
+CollectionViewFlowLayout::layoutAttributesForElementsInRect(lightmorph::Rect rect) {
     // Items, then headers, then footers.
     std::vector<std::shared_ptr<CollectionViewLayoutAttributes>> result;
     fetchItemsInfo();
@@ -554,7 +555,7 @@ CollectionViewFlowLayout::makeInvalidationContext() const {
     return std::make_shared<CollectionViewFlowLayoutInvalidationContext>();
 }
 
-bool CollectionViewFlowLayout::shouldInvalidateLayoutForBoundsChange(ipr::Rect newBounds) {
+bool CollectionViewFlowLayout::shouldInvalidateLayoutForBoundsChange(lightmorph::Rect newBounds) {
     const auto view = collectionView();
     if (!view) {
         return false;
@@ -587,7 +588,7 @@ bool CollectionViewFlowLayout::shouldInvalidateLayoutForBoundsChange(ipr::Rect n
 }
 
 std::shared_ptr<CollectionViewLayoutInvalidationContext>
-CollectionViewFlowLayout::invalidationContextForBoundsChange(ipr::Rect newBounds) {
+CollectionViewFlowLayout::invalidationContextForBoundsChange(lightmorph::Rect newBounds) {
     // A change across the scroll direction recomputes the lines with the delegate metrics kept; otherwise
     // only the pinned headers and footers are invalidated.
     auto context = std::static_pointer_cast<CollectionViewFlowLayoutInvalidationContext>(
@@ -726,4 +727,4 @@ CollectionViewFlowLayout::invalidationContextForPreferredLayoutAttributes(
     return context;
 }
 
-} // namespace uiui
+} // namespace morphglass

@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 enum class SystemColor : uint8_t {
     SystemRed,
     SystemOrange,
@@ -52,15 +52,15 @@ enum class SystemColor : uint8_t {
 
 // Variants in the order (style Light, Dark) x (contrast Normal, High) x (level Base, Elevated):
 // index = 4 * dark + 2 * highContrast + elevated.
-using SystemColorVariants = std::array<ipr::Color, 8>;
+using SystemColorVariants = std::array<lightmorph::Color, 8>;
 
 const SystemColorVariants &systemColorVariants(SystemColor color);
 
 // The same name stands for another color on the Mac.
 struct MacColor {
-    ipr::Color light;
-    ipr::Color dark;
+    lightmorph::Color light;
+    lightmorph::Color dark;
 };
 
 std::optional<MacColor> macSystemColor(SystemColor color);
-} // namespace uiui::detail
+} // namespace morphglass::detail

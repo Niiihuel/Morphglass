@@ -4,16 +4,16 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Controllers/NavigationController/NavigationController.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/Form/Form.h"
-#include "UiUi/Views/PickerView/PickerView.h"
-#include "UiUi/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/Form/Form.h"
+#include "Morphglass/Views/PickerView/PickerView.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 const std::vector<PickerOption> flavors{{"Lemon"}, {"Mint"}, {"Vanilla"}};
 

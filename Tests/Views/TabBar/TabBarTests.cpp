@@ -4,14 +4,14 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Views/TabBar/TabBar.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/TabBar/TabBar.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 // As the bar of a tablet with more tabs than fit.
 void pagesTurn(bool rtl) {
@@ -48,7 +48,7 @@ void pagesTurn(bool rtl) {
     require(near(place(0), 59) && near(place(12), 4 + 440 + 24), "The search does not follow the page");
     const auto at = [&](double fromLeading) {
         const double start = 154 + 263 - width() / 2;
-        return ipr::Point{rtl ? start + width() - fromLeading : start + fromLeading, 42};
+        return lightmorph::Point{rtl ? start + width() - fromLeading : start + fromLeading, 42};
     };
 
     f.tap(at(width() - 13));

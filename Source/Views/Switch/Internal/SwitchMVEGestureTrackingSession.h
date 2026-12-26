@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Gestures/GestureRecognizer.h"
+#include "Morphglass/Gestures/GestureRecognizer.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 class SwitchModernVisualElement;
 
@@ -78,4 +78,4 @@ class SwitchMVEGestureTrackingSession {
     bool lastCommittedOnValue_ = false;
 };
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

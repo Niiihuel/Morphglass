@@ -12,7 +12,7 @@
 #include <optional>
 #include <vector>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // One ramp of a scroll pocket's mask image: `startValue` up to `start`, `endValue` from `end`, eased
 // between them with a cubic ease-in-ease-out curve. Positions are fractions of the image's length.
 struct PocketMaskGradient {
@@ -91,5 +91,6 @@ enum class PocketMaskChannel {
 };
 
 // The image as a mask layer's content: white, premultiplied, with the channel's bytes as alpha.
-std::shared_ptr<ipr::ImageContent> pocketMaskContent(const PocketMaskImage &image, PocketMaskChannel channel);
-} // namespace uiui::detail
+std::shared_ptr<lightmorph::ImageContent>
+pocketMaskContent(const PocketMaskImage &image, PocketMaskChannel channel);
+} // namespace morphglass::detail

@@ -4,12 +4,12 @@
 //
 
 #include "Source/Views/ScrollView/Internal/ScrollPhysics.h"
-#include "UiUi/Animation/Spring.h"
+#include "Morphglass/Animation/Spring.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 
 double decay(double exponent) {
@@ -160,10 +160,10 @@ bool getBouncingDecelerationOffset(
 }
 
 bool getPagingDecelerationOffset(
-    ipr::Point &offset,
+    lightmorph::Point &offset,
     double timeInterval,
-    ipr::Point &velocity,
-    ipr::Point pageDecelerationTarget,
+    lightmorph::Point &velocity,
+    lightmorph::Point pageDecelerationTarget,
     PagingDirection &horizontalDirection,
     PagingDirection &verticalDirection,
     double accuracy
@@ -205,4 +205,4 @@ bool getPagingDecelerationOffset(
     return horizontal && vertical;
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

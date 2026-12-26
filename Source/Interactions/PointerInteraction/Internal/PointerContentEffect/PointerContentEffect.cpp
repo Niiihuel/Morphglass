@@ -12,7 +12,7 @@
 #include <cmath>
 #include <limits>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 using namespace pointerInteraction;
 
@@ -24,8 +24,8 @@ constexpr double lensGeometryResponse = 0.12;
 // The presented opacity below which the lens is placed without animation.
 constexpr double lensVisibleOpacity = 0.05;
 
-ipr::Transform3D transformFromAffine(const ipr::AffineTransform &t) {
-    return ipr::Transform3D::affine(t);
+lightmorph::Transform3D transformFromAffine(const lightmorph::AffineTransform &t) {
+    return lightmorph::Transform3D::affine(t);
 }
 
 // The rotation of the transform between two views, and its scale on each axis.
@@ -165,7 +165,7 @@ double PointerContentEffect::currentAnimatedLiftProgress() const {
     return pressed_ ? 0 : liftProgressProperty_;
 }
 
-void PointerContentEffect::setHoverLocation(ipr::Point location) {
+void PointerContentEffect::setHoverLocation(lightmorph::Point location) {
     if (location == hoverLocation_) {
         return;
     }
@@ -190,9 +190,9 @@ void PointerContentEffect::updateFromState(State from, State to) {
     ++animationCount_;
     const auto &effect = *style_.pointerEffect();
     const auto &settings = effect.settings();
-    ipr::AffineTransform transform;
+    lightmorph::AffineTransform transform;
     double tintScale = 1;
-    ipr::Point slip;
+    lightmorph::Point slip;
     if (to == State::Active) {
         if (platter) {
             if (const auto *preview = style_.targetedPreview()) {
@@ -200,7 +200,7 @@ void PointerContentEffect::updateFromState(State from, State to) {
             }
         }
         const auto rubberband = settings.plasmaRubberbandFactor;
-        const auto center = region_ ? rectCenter(region_->rect()) : ipr::Point{};
+        const auto center = region_ ? rectCenter(region_->rect()) : lightmorph::Point{};
         slip = {rubberband.x * (hoverLocation_.x - center.x), rubberband.y * (hoverLocation_.y - center.y)};
         const double progress = currentAnimatedLiftProgress();
         const double scale = 1 - progress + progress * style_.contentScale();
@@ -209,7 +209,7 @@ void PointerContentEffect::updateFromState(State from, State to) {
             const double parallax = settings.plasmaLensParallaxFactor;
             transform = {scale, 0, 0, scale, slip.x * parallax * scale, slip.y * parallax * scale};
         } else {
-            ipr::Point offset;
+            lightmorph::Point offset;
             if (!style_.pointerMergesWithContent() && style_.pointerShape() &&
                 initialEffectPlatterPosition_) {
                 const auto shapeCenter = rectCenter(style_.pointerShape()->bounds());
@@ -351,7 +351,7 @@ void PointerContentEffect::updateDampedValues(State to) {
     }
 }
 
-void PointerContentEffect::updateLensGeometry(State to, ipr::Point slip) {
+void PointerContentEffect::updateLensGeometry(State to, lightmorph::Point slip) {
     const auto arbiter = arbiter_.lock();
     const auto *preview = style_.targetedPreview();
     if (!arbiter || !preview || !style_.pointerShape()) {
@@ -364,14 +364,14 @@ void PointerContentEffect::updateLensGeometry(State to, ipr::Point slip) {
     }
     auto &lens = arbiter->lens();
     const auto &shape = *style_.pointerShape();
-    const auto rect = convertRect(*container, shape.rect(), window).value_or(ipr::Rect{});
+    const auto rect = convertRect(*container, shape.rect(), window).value_or(lightmorph::Rect{});
     auto center = rectCenter(rect);
     double scale = 1;
     if (to == State::Active) {
         const auto mapping = mappingBetweenViews(*container, window);
         const double cosine = std::cos(mapping.rotation);
         const double sine = std::sin(mapping.rotation);
-        const ipr::Point rotated{slip.x * cosine - slip.y * sine, slip.x * sine + slip.y * cosine};
+        const lightmorph::Point rotated{slip.x * cosine - slip.y * sine, slip.x * sine + slip.y * cosine};
         double radius = shape.effectiveCornerRadius();
         if (!rectIsEmpty(rect)) {
             const double factor = std::max(mapping.scaleX, mapping.scaleY);
@@ -431,7 +431,7 @@ void PointerContentEffect::createAndInstallPlatterView() {
             }
         }
         // The z-position match property and the subtree, sublayer and bounds observations that keep the
-        // platter ordered and sized have no UiUi counterpart.
+        // platter ordered and sized have no Morphglass counterpart.
         initialEffectPlatterPosition_.reset();
         anchorPlatterView(*platter, preview, false);
     }
@@ -470,11 +470,11 @@ void PointerContentEffect::anchorPlatterView(
         return;
     }
     const auto size = preview.size();
-    ipr::Point center;
+    lightmorph::Point center;
     if (preview.hasCustomTarget()) {
-        center = container->convertPointToView(preview.target().center, view).value_or(ipr::Point{});
+        center = container->convertPointToView(preview.target().center, view).value_or(lightmorph::Point{});
     } else if (const auto &path = preview.parameters().visiblePath) {
-        center = rectCenter(path->boundingBox().value_or(ipr::Rect{}));
+        center = rectCenter(path->boundingBox().value_or(lightmorph::Rect{}));
     } else {
         center = rectCenter(view->bounds());
     }
@@ -496,4 +496,4 @@ void PointerContentEffect::anchorPlatterView(
     }
 }
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

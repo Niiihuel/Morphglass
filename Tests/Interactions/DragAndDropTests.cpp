@@ -4,22 +4,22 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
-#include "UiUi/Interactions/DragInteraction/DragInteraction.h"
-#include "UiUi/Interactions/DropInteraction/DropInteraction.h"
-#include "UiUi/Views/ScrollView/ScrollView.h"
-#include "UiUi/Views/TextField/TextField.h"
+#include "Morphglass/Interactions/DragInteraction/DragInteraction.h"
+#include "Morphglass/Interactions/DropInteraction/DropInteraction.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/TextField/TextField.h"
 #include <iostream>
 
 namespace {
-using namespace uiui;
-using namespace uiui::testing;
+using namespace morphglass;
+using namespace morphglass::testing;
 
 struct Source final : DragInteractionDelegate {
     std::vector<DragItem> items{{.item = {.text = "Red"}, .localObject = 7}};
     std::vector<std::string> calls;
     bool moves = true;
 
-    std::vector<DragItem> itemsForBeginningDrag(DragInteraction &, ipr::Point) override {
+    std::vector<DragItem> itemsForBeginningDrag(DragInteraction &, lightmorph::Point) override {
         return items;
     }
 
@@ -53,7 +53,7 @@ struct Destination final : DropInteractionDelegate {
     std::vector<std::string> calls;
     std::vector<std::string> texts;
     std::vector<std::string> urls;
-    ipr::Point location;
+    lightmorph::Point location;
 
     bool canHandleSession(DropInteraction &, const DragSession &) override {
         return accepts;
@@ -244,7 +244,7 @@ void draggingWithAPointer() {
     scroll->setContentSize({400, 2000});
     scroll->addSubview(stage.chip);
     stage.advance(0.1);
-    const auto send = [&](PointerPhase phase, ipr::Point point) {
+    const auto send = [&](PointerPhase phase, lightmorph::Point point) {
         PointerEvent event;
         event.phase = phase;
         event.identifier = 1;

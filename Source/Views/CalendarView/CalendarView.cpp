@@ -3,19 +3,19 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "UiUi/Views/CalendarView/CalendarView.h"
+#include "Morphglass/Views/CalendarView/CalendarView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/CalendarView/Internal/MonthView.h"
-#include "UiUi/Views/Button/Button.h"
-#include "UiUi/Views/ImageView/ImageView.h"
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
 #include <utility>
 
-namespace uiui {
+namespace morphglass {
 using detail::calendar::DayView;
 using detail::calendar::MonthView;
 
@@ -441,7 +441,8 @@ void CalendarView::setShowsMonthPicker(bool shows, bool animated) {
     const auto change = [this, shows] {
         const float days = shows ? 0 : 1;
         titleChevron_->setTransform(
-            shows ? ipr::Transform3D::rotation(std::numbers::pi / 2, 0, 0, 1) : ipr::Transform3D{}
+            shows ? lightmorph::Transform3D::rotation(std::numbers::pi / 2, 0, 0, 1)
+                  : lightmorph::Transform3D{}
         );
         for (const auto &label : weekdays_) {
             label->setAlpha(days);
@@ -482,7 +483,7 @@ void CalendarView::didSelectRow(PickerView &picker, int, int) {
     }
 }
 
-ipr::Size CalendarView::sizeThatFits(ipr::Size available) const {
+lightmorph::Size CalendarView::sizeThatFits(lightmorph::Size available) const {
     const double day =
         dayHeight + (wantsDecorations_ && !delegate_.expired() ? detail::calendar::decorationHeight : 0);
     const double height = daysTop + detail::calendar::rows * day + bottomMargin;
@@ -494,7 +495,7 @@ void CalendarView::layoutSubviews() {
     const auto size = bounds().size;
     const bool reversed =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-    const auto place = [&](const std::shared_ptr<View> &view, ipr::Rect frame) {
+    const auto place = [&](const std::shared_ptr<View> &view, lightmorph::Rect frame) {
         if (reversed) {
             frame.origin.x = size.width - frame.origin.x - frame.size.width;
         }
@@ -524,7 +525,7 @@ void CalendarView::layoutSubviews() {
     for (size_t index = 0; index < weekdays_.size(); ++index) {
         place(weekdays_[index], {margin + index * column, weekdaysTop, column, weekdayHeight});
     }
-    const ipr::Rect days{0, daysTop, size.width, std::max(0.0, size.height - daysTop - bottomMargin)};
+    const lightmorph::Rect days{0, daysTop, size.width, std::max(0.0, size.height - daysTop - bottomMargin)};
     if (detail::ViewAnimationState::finalBounds(*scrollView_).size != days.size) {
         scrollView_->setFrame(days);
         layoutMonths(0);
@@ -535,4 +536,4 @@ void CalendarView::layoutSubviews() {
         monthPicker_->setFrame({0, top + (size.height - top - height) / 2, size.width, height});
     }
 }
-} // namespace uiui
+} // namespace morphglass

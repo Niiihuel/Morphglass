@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "UiUi/Views/Label/Label.h"
+#include "Morphglass/Views/Label/Label.h"
 
-namespace uiui::detail::segmentedControl {
+namespace morphglass::detail::segmentedControl {
 // Title label for a single segment. Unlike a plain label it animates its contents, so a font or
 // color change inside the selection animation crossfades the old and the new image.
 class SegmentLabel final : public Label {
@@ -15,4 +15,4 @@ class SegmentLabel final : public Label {
     // `contents`, and otherwise what a view animates.
     bool shouldAnimateProperty(AnimatableProperty property) const override;
 };
-} // namespace uiui::detail::segmentedControl
+} // namespace morphglass::detail::segmentedControl

@@ -3,14 +3,14 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-#include "UiUi/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/ImageView/Internal/ImageContentLayout.h"
 #include "Source/Views/ImageView/Internal/SymbolEffectPlayer.h"
 #include <algorithm>
 #include <cmath>
 
-namespace uiui {
+namespace morphglass {
 ImageView::ImageView(std::shared_ptr<const Image> image) {
     setUserInteractionEnabled(false);
     setImage(std::move(image));
@@ -120,11 +120,11 @@ bool ImageView::advanceAnimations(double timestamp) {
     return goesOn;
 }
 
-ipr::Size ImageView::sizeThatFits(ipr::Size) const {
-    return image_ ? image_->size() : ipr::Size{};
+lightmorph::Size ImageView::sizeThatFits(lightmorph::Size) const {
+    return image_ ? image_->size() : lightmorph::Size{};
 }
 
-void ImageView::setContentGravity(ipr::ContentGravity gravity) {
+void ImageView::setContentGravity(lightmorph::ContentGravity gravity) {
     if (layer()->setContentGravity(gravity)) {
         updateState();
     }
@@ -146,11 +146,11 @@ void ImageView::tintColorDidChange() {
     }
 }
 
-void ImageView::setBounds(ipr::Rect bounds) {
+void ImageView::setBounds(lightmorph::Rect bounds) {
     setViewGeometry(bounds, ViewGeometryMetric::Bounds);
 }
 
-void ImageView::setFrame(ipr::Rect frame) {
+void ImageView::setFrame(lightmorph::Rect frame) {
     setViewGeometry(frame, ViewGeometryMetric::Frame);
 }
 
@@ -163,7 +163,7 @@ void ImageView::traitCollectionDidChange(const TraitCollection &previous) {
 }
 
 // A size change updates the state, which lays the image out again for the new size.
-void ImageView::setViewGeometry(ipr::Rect rect, ViewGeometryMetric metric) {
+void ImageView::setViewGeometry(lightmorph::Rect rect, ViewGeometryMetric metric) {
     const auto previous = bounds().size;
     if (metric == ViewGeometryMetric::Frame) {
         View::setFrame(rect);
@@ -245,10 +245,10 @@ std::shared_ptr<const Image> ImageView::currentImage() const {
 void ImageView::setImageViewContents(const std::shared_ptr<const Image> &image) {
     const auto gravity = layer()->contentGravity();
     // Content modes from Center on place the image at its own size and need no bounds.
-    const bool positional = gravity != ipr::ContentGravity::Resize &&
-                            gravity != ipr::ContentGravity::ResizeAspect &&
-                            gravity != ipr::ContentGravity::ResizeAspectFill;
-    const auto imageSize = image ? image->size() : ipr::Size{};
+    const bool positional = gravity != lightmorph::ContentGravity::Resize &&
+                            gravity != lightmorph::ContentGravity::ResizeAspect &&
+                            gravity != lightmorph::ContentGravity::ResizeAspectFill;
+    const auto imageSize = image ? image->size() : lightmorph::Size{};
     const auto size = bounds().size;
     const bool hasImage = imageSize.width > 0 && imageSize.height > 0;
     const bool hasBounds = size.width > 0 && size.height > 0;
@@ -274,7 +274,7 @@ void ImageView::setImageViewContents(const std::shared_ptr<const Image> &image) 
 }
 
 const detail::ImageContentLayout &
-ImageView::layoutForImage(const std::shared_ptr<const Image> &image, ipr::Size size) {
+ImageView::layoutForImage(const std::shared_ptr<const Image> &image, lightmorph::Size size) {
     if (!layout_ || layoutImage_ != image) {
         layout_ = std::make_unique<detail::ImageContentLayout>(detail::ImageContentLayout::layoutForSource(
             image, layer()->contentGravity(), preferredContentScaleFactor(), size
@@ -306,4 +306,4 @@ void ImageView::setLayerAllowsEdgeAntialiasing(bool allows) {
 double ImageView::preferredContentScaleFactor() const {
     return traitCollection().displayScale;
 }
-} // namespace uiui
+} // namespace morphglass

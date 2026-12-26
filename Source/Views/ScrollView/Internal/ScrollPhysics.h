@@ -7,7 +7,7 @@
 
 #include "Scene/Layer.h"
 
-namespace uiui::detail {
+namespace morphglass::detail {
 
 // Scalar scrolling physics helpers for ScrollView. Internal computations use points for offsets,
 // milliseconds for time intervals, and points per millisecond for velocities; public ScrollView APIs
@@ -71,13 +71,13 @@ bool getBouncingDecelerationOffset(
 // low residual speed, or when it crosses the page in its direction slower than 0.1 points per millisecond;
 // finishing clears the direction. Returns whether both axes finished.
 bool getPagingDecelerationOffset(
-    ipr::Point &offset,
+    lightmorph::Point &offset,
     double timeInterval,
-    ipr::Point &velocity,
-    ipr::Point pageDecelerationTarget,
+    lightmorph::Point &velocity,
+    lightmorph::Point pageDecelerationTarget,
     PagingDirection &horizontalDirection,
     PagingDirection &verticalDirection,
     double accuracy
 );
 
-} // namespace uiui::detail
+} // namespace morphglass::detail

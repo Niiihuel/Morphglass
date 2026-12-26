@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <span>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 // The archive compiled from Resources/BuiltIn.json, in static storage.
 std::span<const uint8_t> builtInResourceArchive();
-} // namespace uiui::detail
+} // namespace morphglass::detail

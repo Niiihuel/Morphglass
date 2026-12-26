@@ -6,8 +6,8 @@
 #include "Source/Views/ImageView/Internal/SymbolEffectPlayer.h"
 #include "Source/Images/Internal/SymbolImage.h"
 #include "Source/Views/ImageView/Internal/ImageContentLayout.h"
-#include "UiUi/Animation/Animation.h"
-#include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
+#include "Morphglass/Animation/Animation.h"
+#include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -15,7 +15,7 @@
 #include <numbers>
 #include <span>
 
-namespace uiui::detail {
+namespace morphglass::detail {
 namespace {
 constexpr double pi = std::numbers::pi;
 // Apple's effects, measured from SwiftUI in iOS 27.
@@ -257,13 +257,13 @@ bool SymbolEffectPlayer::isIdle() const {
 }
 
 void SymbolEffectPlayer::show(
-    ipr::Layer &owner, const std::shared_ptr<const Image> &image, const Layout &layout
+    lightmorph::Layer &owner, const std::shared_ptr<const Image> &image, const Layout &layout
 ) {
     size_ = owner.bounds().size;
     if (drawing_.layer) {
         drawing_.layer->removeFromSuperlayer();
     }
-    drawing_ = {std::make_shared<ipr::Layer>(), {}, 0};
+    drawing_ = {std::make_shared<lightmorph::Layer>(), {}, 0};
     owner.addSublayer(drawing_.layer);
     if (image) {
         const auto configuration = image->symbolConfiguration();
@@ -280,7 +280,7 @@ void SymbolEffectPlayer::show(
         drawing_.fixed = parts.fixed;
         for (const auto &part : parts.images) {
             const auto laidOut = layout(part);
-            auto layer = std::make_shared<ipr::Layer>();
+            auto layer = std::make_shared<lightmorph::Layer>();
             layer->setContentGravity(owner.contentGravity());
             layer->setAllowsEdgeAntialiasing(true);
             if (laidOut.hasContents()) {
@@ -424,8 +424,8 @@ void SymbolEffectPlayer::apply() {
         if (!drawing.layer) {
             return;
         }
-        const ipr::Rect bounds{0, 0, size_.width, size_.height};
-        const ipr::Point center{size_.width / 2, size_.height / 2};
+        const lightmorph::Rect bounds{0, 0, size_.width, size_.height};
+        const lightmorph::Point center{size_.width / 2, size_.height / 2};
         for (const auto &part : drawing.parts) {
             part->setBounds(bounds);
             part->setPosition(center);
@@ -436,7 +436,7 @@ void SymbolEffectPlayer::apply() {
         const double scale = std::max(pose.scale, 0.001);
         const double cosine = std::cos(pose.angle) * scale;
         const double sine = std::sin(pose.angle) * scale;
-        ipr::Transform3D transform;
+        lightmorph::Transform3D transform;
         transform.m11 = cosine;
         transform.m12 = sine;
         transform.m21 = -sine;
@@ -538,4 +538,4 @@ bool SymbolEffectPlayer::advance(double timestamp) {
     }
     return !playing_.empty() || replacement_ || presence_.isRunning() || scale_.isRunning();
 }
-} // namespace uiui::detail
+} // namespace morphglass::detail
