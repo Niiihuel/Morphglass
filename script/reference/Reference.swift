@@ -309,7 +309,7 @@ final class Rows: UITableViewController {
             ("sheet", actionSheet), ("button", buttons), ("swiftui", swiftUI), ("table", table),
             ("controls", controls), ("alert", alerts), ("menu", menus), ("navigation", navigation), ("detents", detents),
             ("list", lists), ("text", texts), ("tabtouch", tabTouches), ("glass", glass), ("zoom", zoom), ("effects", effects),
-            ("sources", glassSources),
+            ("sources", glassSources), ("configurations", configurations), ("styles", styles), ("dimming", dimming),
         ]
         for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) {
             await scene()

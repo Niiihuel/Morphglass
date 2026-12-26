@@ -1,0 +1,216 @@
+//
+//  Created by niihuel on 2026/12/26.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+// Lists made of content configurations, the sizes and states of buttons, the items of bars that the system
+// draws, and what is under something presented.
+
+import UIKit
+
+private let contents: [(String, () -> UIListContentConfiguration)] = [
+    ("cell", { .cell() }), ("subtitle", { .subtitleCell() }), ("value", { .valueCell() }),
+]
+
+private func content(_ index: Int) -> UIListContentConfiguration {
+    var content = contents[index % 3].1()
+    content.text = "Title"
+    if index % 3 > 0 { content.secondaryText = "Detail" }
+    // The second three have an image.
+    if index > 2 { content.image = UIImage(systemName: ["star", "folder", "trash"][index % 3]) }
+    return content
+}
+
+private final class ConfiguredRows: UITableViewController {
+    override func numberOfSections(in table: UITableView) -> Int { 2 }
+    override func tableView(_ table: UITableView, numberOfRowsInSection section: Int) -> Int { 6 }
+    override func tableView(_ table: UITableView, titleForHeaderInSection section: Int) -> String? { section == 1 ? "Header" : nil }
+    override func tableView(_ table: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
+        let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+        cell.contentConfiguration = content(path.row)
+        cell.accessoryType = path.row == 0 ? .disclosureIndicator : .none
+        return cell
+    }
+}
+
+@MainActor private final class ConfiguredList: UIViewController, UICollectionViewDataSource {
+    let appearance: UICollectionLayoutListConfiguration.Appearance
+    lazy var list = UICollectionView(frame: view.bounds, collectionViewLayout: layout())
+    private let cell = UICollectionView.CellRegistration<UICollectionViewListCell, Int> { cell, path, _ in
+        cell.contentConfiguration = content(path.item)
+        let accessories: [[UICellAccessory]] = [
+            [.disclosureIndicator()], [.checkmark()], [.detail()], [.label(text: "Label"), .disclosureIndicator()],
+            [.outlineDisclosure()], [.multiselect(displayed: .always), .reorder(displayed: .always)],
+        ]
+        cell.accessories = path.section == 0 ? accessories[path.item] : [.delete(), .reorder()]
+    }
+    private let boundary = { (kind: String) in
+        UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: kind) { view, _, _ in
+            var content = view.defaultContentConfiguration()
+            content.text = kind == UICollectionView.elementKindSectionHeader ? "Header" : "Footer"
+            view.contentConfiguration = content
+        }
+    }
+    private lazy var header = boundary(UICollectionView.elementKindSectionHeader)
+    private lazy var footer = boundary(UICollectionView.elementKindSectionFooter)
+
+    init(_ appearance: UICollectionLayoutListConfiguration.Appearance) {
+        self.appearance = appearance
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    private func layout() -> UICollectionViewLayout {
+        UICollectionViewCompositionalLayout { [appearance] section, environment in
+            var configuration = UICollectionLayoutListConfiguration(appearance: appearance)
+            configuration.headerMode = section == 1 ? .supplementary : .none
+            configuration.footerMode = section == 1 ? .supplementary : .none
+            return .list(using: configuration, layoutEnvironment: environment)
+        }
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        _ = (header, footer)
+        list.dataSource = self
+        list.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(list)
+    }
+
+    func numberOfSections(in collectionView: UICollectionView) -> Int { 3 }
+    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int { 6 }
+    func collectionView(_ list: UICollectionView, cellForItemAt path: IndexPath) -> UICollectionViewCell {
+        list.dequeueConfiguredReusableCell(using: cell, for: path, item: path.item)
+    }
+    func collectionView(_ list: UICollectionView, viewForSupplementaryElementOfKind kind: String, at path: IndexPath) -> UICollectionReusableView {
+        list.dequeueConfiguredReusableSupplementary(using: kind == UICollectionView.elementKindSectionHeader ? header : footer, for: path)
+    }
+}
+
+extension Driver {
+    func configurations() async {
+        for (name, style) in [("plain", UITableView.Style.plain), ("inset", .insetGrouped)] {
+            let rows = ConfiguredRows(style: style)
+            rows.title = "Rows"
+            await show(UINavigationController(rootViewController: rows))
+            await snap("configured-table-" + name)
+        }
+        for (name, appearance) in [
+            ("plain", UICollectionLayoutListConfiguration.Appearance.plain), ("grouped", .grouped), ("inset", .insetGrouped),
+            ("sidebar", .sidebar), ("sidebarplain", .sidebarPlain),
+        ] {
+            let rows = ConfiguredList(appearance)
+            rows.title = "Rows"
+            await show(UINavigationController(rootViewController: rows))
+            await snap("configured-" + name)
+            rows.list.setContentOffset(CGPoint(x: 0, y: 300), animated: false)
+            await pause(0.4)
+            await snap("configured-\(name)-end")
+            await record("configured-\(name)-edit", 1) { rows.list.isEditing = true }
+            await snap("configured-\(name)-editing")
+        }
+    }
+
+    // What a button of each style looks like in each size and state, and what the bars make of the system's items.
+    func styles() async {
+        let styles: [(String, UIButton.Configuration)] = [
+            ("plain", .plain()), ("gray", .gray()), ("tinted", .tinted()), ("filled", .filled()), ("glass", .glass()),
+            ("prominent", .prominentGlass()),
+        ]
+        let sizes: [UIButton.Configuration.Size] = [.mini, .small, .medium, .large]
+        func buttons(_ change: (UIButton) -> Void) async -> Page {
+            let page = await page()
+            for (row, style) in styles.enumerated() {
+                for (column, size) in sizes.enumerated() {
+                    var configuration = style.1
+                    configuration.buttonSize = size
+                    configuration.title = "Title"
+                    if column % 2 == 1 {
+                        configuration.image = UIImage(systemName: "star")
+                        configuration.imagePadding = 4
+                    }
+                    let button = UIButton(configuration: configuration)
+                    page.view.addSubview(button)
+                    button.frame = CGRect(origin: CGPoint(x: 16 + 95 * CGFloat(column), y: 90 + 70 * CGFloat(row)), size: button.sizeThatFits(.zero))
+                    change(button)
+                }
+            }
+            return page
+        }
+        _ = await buttons { _ in }
+        await pause(0.5)
+        await snap("styles")
+        _ = await buttons { $0.isEnabled = false }
+        await pause(0.5)
+        await snap("styles-disabled")
+        _ = await buttons { $0.isHighlighted = true }
+        await pause(0.5)
+        await snap("styles-highlighted")
+        _ = await buttons { $0.isSelected = true }
+        await pause(0.5)
+        await snap("styles-selected")
+        let items: [[UIBarButtonItem.SystemItem]] = [
+            [.done, .cancel], [.close, .add], [.edit, .save], [.search, .compose], [.action, .trash], [.undo, .redo],
+        ]
+        let bars = await self.page()
+        for (index, pair) in items.enumerated() {
+            let bar = UINavigationBar(frame: CGRect(x: 0, y: 80 + 70 * CGFloat(index), width: bars.view.bounds.width, height: 54))
+            let item = UINavigationItem(title: "Title")
+            item.leftBarButtonItem = UIBarButtonItem(systemItem: pair[0])
+            item.rightBarButtonItem = UIBarButtonItem(systemItem: pair[1])
+            bar.items = [item]
+            bars.view.addSubview(bar)
+        }
+        await pause(0.5)
+        await snap("styles-items")
+    }
+
+    // The tint of what is under a popover.
+    func dimming() async {
+        let page = await page()
+        page.navigationItem.title = "Title"
+        let configurations: [UIButton.Configuration] = [.plain(), .gray(), .tinted(), .filled(), .glass(), .prominentGlass()]
+        for (index, style) in configurations.enumerated() {
+            for (column, color) in [nil, UIColor.systemRed].enumerated() {
+                var configuration = style
+                configuration.title = "Title"
+                configuration.image = UIImage(systemName: "star.fill")
+                let button = UIButton(configuration: configuration)
+                button.tintColor = color
+                button.isEnabled = true
+                page.place(button, 380 + 60 * CGFloat(index), x: 16 + 180 * CGFloat(column), width: 150, height: 44)
+            }
+        }
+        let toggle = UISwitch()
+        toggle.isOn = true
+        page.place(toggle, 750)
+        let slider = page.place(UISlider(), 750, x: 100, width: 200)
+        slider.value = 0.5
+        page.place(UIImageView(image: UIImage(systemName: "heart.fill")), 755, x: 330)
+        let source = UIView(frame: CGRect(x: 190, y: 80, width: 20, height: 20))
+        page.view.addSubview(source)
+        await pause(0.4)
+        await snap("dimming-before")
+        let content = UIViewController()
+        content.preferredContentSize = CGSize(width: 220, height: 160)
+        content.modalPresentationStyle = .popover
+        content.popoverPresentationController?.sourceView = source
+        content.popoverPresentationController?.delegate = self
+        await record("dimming-present", 1.2) { page.present(content, animated: true) }
+        await snap("dimming")
+        page.dismiss(animated: false)
+        let colors: [(String, UIColor)] = [
+            ("blue", .systemBlue), ("red", .systemRed), ("green", .systemGreen), ("purple", UIColor(red: 0.5, green: 0.1, blue: 0.9, alpha: 1)),
+            ("half", UIColor(red: 0.5, green: 0.1, blue: 0.9, alpha: 0.5)), ("white", .white), ("black", .black), ("label", .label),
+        ]
+        save(colors.map { name, color -> [String: Any] in
+            let view = UIView()
+            page.view.addSubview(view)
+            view.tintColor = color
+            view.tintAdjustmentMode = .dimmed
+            defer { view.removeFromSuperview() }
+            return ["name": name, "dimmed": hex(view.tintColor, view.traitCollection) ?? "none"]
+        }, "dimming-colors")
+    }
+}
