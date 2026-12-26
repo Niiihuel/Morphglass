@@ -996,6 +996,8 @@ size_t CollectionView::updateVisibleCellsNow(bool createViews) {
     if (createViews) {
         scheduledUpdateVisibleCells_ = false;
     }
+    // What a section that scrolls on its own invalidates from here on is for the next pass.
+    const bool refreshAttributes = std::exchange(scheduledUpdateVisibleCellLayoutAttributes_, false);
     updateOrthogonalScrollViews();
     setContentSizeFromLayout(collectionViewData_->collectionViewContentRect().size);
     SubviewCollection leftovers = subviewManager_->visibleViews();
@@ -1014,10 +1016,6 @@ size_t CollectionView::updateVisibleCellsNow(bool createViews) {
         }
     }
     removeVisibleViews(leftovers);
-    const bool refreshAttributes = scheduledUpdateVisibleCellLayoutAttributes_;
-    if (!reloadSkippedDuringSuspension_) {
-        scheduledUpdateVisibleCellLayoutAttributes_ = false;
-    }
     size_t created = createViews ? createVisibleViews(toCreate) : 0;
     if (!reloadSkippedDuringSuspension_) {
         lastVisibleBounds_ = visibleBounds();

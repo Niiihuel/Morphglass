@@ -6,6 +6,7 @@
 #include "Source/Views/CollectionViewCompositionalLayout/Internal/CompositionalLayoutSolver.h"
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
+#include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
 #include "UiUi/Views/ContentConfiguration/HostingConfiguration.h"
 #include "UiUi/Views/TableView/TableView.h"
 #include <iostream>
@@ -293,12 +294,60 @@ void solvingWhatChanged() {
     require(rowsChangedLength, "No item went to another row");
 }
 
+class Cards final : public CollectionViewDataSource {
+    public:
+    size_t numberOfItemsInSection(CollectionView &, size_t) override {
+        return 5;
+    }
+
+    std::shared_ptr<CollectionViewCell>
+    cellForItemAtIndexPath(CollectionView &view, const IndexPath &indexPath) override {
+        return view.dequeueReusableCell("card", indexPath);
+    }
+};
+
+// The cards shrink as they leave the center, and the first one stays there when the width changes.
+void centering() {
+    using Dimension = CollectionLayoutDimension;
+    ComponentScene f({1000, 700});
+    const auto item =
+        CollectionLayoutItem::make({Dimension::fractionalWidth(1), Dimension::fractionalHeight(1)});
+    const auto section = CollectionLayoutSection::make(
+        CollectionLayoutGroup::horizontal({Dimension::fractionalWidth(0.8), Dimension::absolute(150)}, {item})
+    );
+    section->setOrthogonalScrollingBehavior(
+        CollectionLayoutSectionOrthogonalScrollingBehavior::GroupPagingCentered
+    );
+    section->setVisibleItemsInvalidationHandler(
+        [](std::vector<CollectionLayoutVisibleItem> &items, ipr::Point offset, const auto &environment) {
+            const double width = environment.container.contentSize.width;
+            for (auto &item : items) {
+                const double scale = 1 - std::abs(item.center().x - offset.x - width / 2) / width / 4;
+                item.setTransform3D(ipr::Transform3D::scale(scale, scale));
+            }
+        }
+    );
+    const auto cards = std::make_shared<Cards>();
+    const auto view =
+        std::make_shared<CollectionView>(std::make_shared<CollectionViewCompositionalLayout>(section));
+    view->registerCell("card", [] { return std::make_shared<CollectionViewCell>(); });
+    view->setDataSource(cards);
+    f.root->view()->addSubview(view);
+    for (const double width : {1000.0, 720.0, 1000.0}) {
+        view->setFrame({0, 0, width, 700});
+        f.advance(0.1);
+        const double scale = view->cellForItemAtIndexPath({0, 0})->layer()->transform().m11;
+        require(near(scale, 1, 0.001), "The first card is not whole: " + std::to_string(scale));
+    }
+}
+
 int main() {
     try {
         solvingWhatChanged();
         growing();
         appearing();
         resizing();
+        centering();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;
