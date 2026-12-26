@@ -4,6 +4,7 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
+#include "UiUi/Application/Application.h"
 #include "UiUi/Controllers/SplitViewController/SplitViewController.h"
 #include "UiUi/Views/Label/Label.h"
 #include <vector>
@@ -297,6 +298,24 @@ void collapses() {
     );
 }
 
+// As on a phone, whose host says that everything is narrow before there is a controller.
+void startsCollapsed() {
+    ComponentScene f({400, 800});
+    TraitCollection traits;
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    Application::setBaseFallbackTraitCollection(traits);
+    f.scene->setTraitCollection(traits);
+    const auto split = std::make_shared<SplitViewController>();
+    split->setViewController(std::make_shared<Page>(), Column::Primary);
+    split->setViewController(std::make_shared<Page>(), Column::Secondary);
+    f.window->setRootViewController(split);
+    f.advance(0.1);
+    require(
+        split->isCollapsed() && split->navigationController(Column::Primary)->viewControllers().size() == 2,
+        "It loads as one stack"
+    );
+}
+
 void rightToLeft() {
     Fixture f({1000, 700}, false);
     TraitCollection traits;
@@ -323,4 +342,5 @@ int main() {
     threeColumns();
     collapses();
     rightToLeft();
+    startsCollapsed();
 }

@@ -775,8 +775,8 @@ void SplitViewController::traitCollectionDidChange(const TraitCollection &previo
     ViewController::traitCollectionDidChange(previous);
     // The split view collapses or expands as its size class changes, before its subtree receives the new
     // traits and before it appears in a window that gives it them; while a column's navigation controller
-    // is changing its stack, the next layout does.
-    if (isViewLoaded() && previous.horizontalSizeClass != traitCollection().horizontalSizeClass) {
+    // is changing its stack, the next layout does. A view that is still loading does it when it has loaded.
+    if (dimming_ && previous.horizontalSizeClass != traitCollection().horizontalSizeClass) {
         updateLayoutEnvironment();
         view_->setNeedsLayout();
     }
