@@ -5,6 +5,7 @@
 **Interfaces with the look, the feel and the motion of Apple's, in C++20, for desktop, mobile and the web.**
 
 [![Build](https://img.shields.io/github/actions/workflow/status/Niiihuel/Morphglass/build.yml?branch=main&label=build)](https://github.com/Niiihuel/Morphglass/actions/workflows/build.yml)
+[![Version](https://img.shields.io/github/v/release/Niiihuel/Morphglass?label=version&color=0088ff)](https://github.com/Niiihuel/Morphglass/releases)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-0088ff?logo=cplusplus&logoColor=white)](CMakeLists.txt)
 [![Platforms](https://img.shields.io/badge/platforms-iOS%20%7C%20macOS%20%7C%20Android%20%7C%20Web%20%7C%20Linux-6155f5)](#platform-hosts-and-kitgallery)
 [![MIT License](https://img.shields.io/github/license/Niiihuel/Morphglass?color=34c759)](LICENSE)
