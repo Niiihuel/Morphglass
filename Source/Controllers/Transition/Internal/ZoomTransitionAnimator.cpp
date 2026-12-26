@@ -15,11 +15,13 @@
 
 namespace uiui::detail {
 namespace {
-// As UIKit's zoom looks, not measured.
-const Spring openingSpring = Spring::fromResponse(0.42, 0.86);
-const Spring closingSpring = Spring::fromResponse(0.38, 0.9);
-// The part of the way in which the source gives way to the page.
-constexpr double sourceFade = 0.4;
+// Measured from SwiftUI's zoom in iOS 27.
+const Spring openingSpring = Spring::fromResponse(0.33, 1);
+const Spring closingSpring = Spring::fromResponse(0.35, 0.9);
+// The part of the way, either way, in which one gives way to the other.
+constexpr double sourceFade = 0.65;
+// What is left of the dimming with the page dragged as far as it goes.
+constexpr double draggedOpenness = 0.4;
 // A card that is dragged as far as the page is long is this much smaller, and has these corners.
 constexpr double dragShrinking = 0.45;
 constexpr double dragRadius = 38;
@@ -56,12 +58,13 @@ ZoomTransitionAnimator::interpolated(const Placement &from, const Placement &to,
     return {
         {x - size.width / 2, y - size.height / 2, size.width, size.height},
         std::max(0.0, mix(from.radius, to.radius)),
-        std::clamp(mix(from.openness, to.openness), 0.0, 1.0)
+        std::clamp(mix(from.openness, to.openness), 0.0, 1.0),
+        std::lerp(from.page, to.page, std::clamp(fraction / sourceFade, 0.0, 1.0))
     };
 }
 
 ZoomTransitionAnimator::Placement ZoomTransitionAnimator::closed() const {
-    return {sourceRect_, sourceRadius_, 0};
+    return {sourceRect_, sourceRadius_, 0, 0};
 }
 
 ZoomTransitionAnimator::Placement ZoomTransitionAnimator::opened() const {
@@ -69,7 +72,7 @@ ZoomTransitionAnimator::Placement ZoomTransitionAnimator::opened() const {
     const auto window = page_->window();
     const auto scene = window ? window->windowScene() : nullptr;
     const auto controller = context->viewControllerForKey(opens_ ? TransitionKey::To : TransitionKey::From);
-    return {context->finalFrameForViewController(controller), scene ? scene->displayCornerRadius() : 0, 1};
+    return {context->finalFrameForViewController(controller), scene ? scene->displayCornerRadius() : 0, 1, 1};
 }
 
 void ZoomTransitionAnimator::animateTransition(const std::shared_ptr<TransitionContext> &context) {
@@ -169,7 +172,7 @@ void ZoomTransitionAnimator::apply(const Placement &placement) {
     }
     if (thumbnail_) {
         cover(*thumbnail_, source_->bounds().size);
-        thumbnail_->setAlpha(std::clamp(1 - placement.openness / sourceFade, 0.0, 1.0));
+        thumbnail_->setAlpha(1 - placement.page);
     }
 }
 
@@ -189,7 +192,8 @@ void ZoomTransitionAnimator::drag(ipr::Point translation) {
     };
     // Round as soon as it leaves its place.
     placement.radius = std::max(whole.radius, dragRadius * std::min(length / longestShadow, 1.0));
-    placement.openness = 1 - part * (1 - sourceFade);
+    placement.openness = 1 - part * (1 - draggedOpenness);
+    placement.page = 1;
     apply(placement);
 }
 

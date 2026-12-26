@@ -39,6 +39,8 @@ class ZoomTransitionAnimator final : public AnimatedTransitioning {
         ipr::Rect rect;
         double radius = 0;
         double openness = 0;
+        // How much of the page shows in place of the source.
+        double page = 0;
     };
 
     static Placement interpolated(const Placement &from, const Placement &to, double fraction);
