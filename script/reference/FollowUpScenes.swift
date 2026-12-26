@@ -132,11 +132,27 @@ extension Driver {
         well.selectedColor = .systemTeal
         await record("color-open", 3) { await tap(well) }
         await snap("color-grid")
-        for part in ["Spectrum", "Sliders"] {
-            await tap(CGPoint(x: part == "Spectrum" ? 201 : 320, y: 470))
-            await pause(1.2)
-            await snap("color-" + part.lowercased())
+    }
+
+    // How heavy each weight of a symbol is.
+    func weights() async {
+        let page = await page()
+        let names = [
+            "plus", "xmark", "checkmark", "chevron.right", "magnifyingglass", "gear", "trash", "star", "house",
+            "folder", "clock", "square.and.arrow.up",
+        ]
+        let weights: [UIImage.SymbolWeight] = [
+            .ultraLight, .thin, .light, .regular, .medium, .semibold, .bold, .heavy, .black,
+        ]
+        for (row, name) in names.enumerated() {
+            for (column, weight) in weights.enumerated() {
+                let configuration = UIImage.SymbolConfiguration(pointSize: 28, weight: weight, scale: .medium)
+                let image = UIImageView(image: UIImage(systemName: name, withConfiguration: configuration))
+                image.tintColor = .black
+                page.place(image, 70 + CGFloat(row) * 60, x: 4 + CGFloat(column) * 44)
+            }
         }
+        await snap("weights")
     }
 
     func moretab() async {
