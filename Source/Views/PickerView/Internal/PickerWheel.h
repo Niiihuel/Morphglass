@@ -61,6 +61,8 @@ class PickerWheel final : public ScrollView, private ScrollViewDelegate {
     int count_ = 0;
     int selection_ = 0;
     int lastTick_ = -1;
+    // The row that a mouse wheel turns to.
+    std::optional<int> notchTarget_;
     bool userScrolling_ = false;
     bool configuring_ = false;
     std::optional<double> width_;
@@ -76,6 +78,11 @@ class PickerWheel final : public ScrollView, private ScrollViewDelegate {
     void configureRow(Row &row, int index, bool center);
 
     void tapped(TapGestureRecognizer &tap);
+
+    void notched(PanGestureRecognizer &pan);
+
+    // Turns the wheel to the nearest row and selects it.
+    void settle();
 
     int nearestRow(double offset) const;
 

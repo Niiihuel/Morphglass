@@ -56,6 +56,14 @@ std::shared_ptr<PickerWheel> PickerWheel::create(const std::shared_ptr<PickerVie
     tap->addTarget(wheel, &PickerWheel::tapped);
     tap->requireFailureOf(wheel->panGestureRecognizer());
     wheel->addGestureRecognizer(tap);
+    // A mouse wheel turns whole rows; only a trackpad scrolls the wheel by points.
+    wheel->panGestureRecognizer()->setAllowedScrollTypesMask(ScrollTypeMask::Continuous);
+    const auto notches = std::make_shared<PanGestureRecognizer>();
+    notches->setAllowedScrollTypesMask(ScrollTypeMask::Discrete);
+    notches->setShouldReceive([](const PointerEvent &) { return false; });
+    notches->setHysteresis(0);
+    notches->addTarget(wheel, &PickerWheel::notched);
+    wheel->addGestureRecognizer(notches);
     wheel->feedback_ = SelectionFeedbackGenerator::create(wheel);
     return wheel;
 }
@@ -63,6 +71,7 @@ std::shared_ptr<PickerWheel> PickerWheel::create(const std::shared_ptr<PickerVie
 void PickerWheel::reload(int rows, std::optional<double> width, std::optional<double> height) {
     const int selected = selectedRow();
     userScrolling_ = false;
+    notchTarget_.reset();
     configuring_ = true;
     setContentOffset(contentOffset());
     count_ = std::max(0, rows);
@@ -125,6 +134,7 @@ void PickerWheel::select(int row, bool animated) {
         return;
     }
     userScrolling_ = false;
+    notchTarget_.reset();
     selection_ = row;
     if (rowHeight_ > 0) {
         setContentOffset({0, row * rowHeight_}, animated);
@@ -324,7 +334,48 @@ void PickerWheel::tapped(TapGestureRecognizer &tap) {
     setContentOffset(contentOffset());
     userScrolling_ = true;
     lastTick_ = nearestRow(contentOffset().y);
+    notchTarget_.reset();
     setContentOffset({0, target * rowHeight_}, true);
+}
+
+void PickerWheel::notched(PanGestureRecognizer &pan) {
+    const double distance = pan.translationInView(shared_from_this()).value_or(ipr::Point{}).y;
+    if (distance == 0 || !count_ || rowHeight_ <= 0) {
+        return;
+    }
+    pan.setTranslation({});
+    // From the row the wheel is turning to: quick notches add up.
+    const int from = notchTarget_.value_or(nearestRow(contentOffset().y));
+    const int target = std::clamp(from + (distance < 0 ? 1 : -1), 0, count_ - 1);
+    if (target * rowHeight_ == contentOffset().y) {
+        return;
+    }
+    if (!userScrolling_) {
+        lastTick_ = nearestRow(contentOffset().y);
+        feedback_->prepare();
+    }
+    // Catching a wheel that coasts selects nothing.
+    userScrolling_ = false;
+    setContentOffset({0, target * rowHeight_}, Spring::smooth());
+    userScrolling_ = true;
+    notchTarget_ = target;
+}
+
+void PickerWheel::settle() {
+    const auto offset = contentOffset();
+    const double distance = std::max(0, nearestRow(offset.y)) * rowHeight_ - offset.y;
+    if (distance == 0) {
+        finishSelection();
+        return;
+    }
+    // As measured on iOS 26.2: each millisecond covers this fraction of the distance left. A critically
+    // damped spring that starts at this speed moves like that.
+    constexpr double rate = 11;
+    setContentOffset(
+        {0, offset.y + distance},
+        Spring::fromResponse(2 * std::numbers::pi / rate, 1),
+        ipr::Point{0, distance * rate}
+    );
 }
 
 void PickerWheel::scrollViewDidScroll(ScrollView &) {
@@ -341,10 +392,18 @@ void PickerWheel::scrollViewDidScroll(ScrollView &) {
 void PickerWheel::scrollViewWillBeginDragging(ScrollView &) {
     lastTick_ = nearestRow(contentOffset().y);
     userScrolling_ = true;
+    notchTarget_.reset();
     feedback_->prepare();
 }
 
-void PickerWheel::scrollViewWillEndDragging(ScrollView &, ipr::Point, ipr::Point &target) {
+void PickerWheel::scrollViewWillEndDragging(ScrollView &, ipr::Point velocity, ipr::Point &target) {
+    // As measured on iOS 26.2: a release slower than this does not coast.
+    constexpr double minimumSpeed = 250;
+    const double offset = contentOffset().y;
+    if (std::abs(velocity.y) < minimumSpeed && offset >= 0 && offset <= (count_ - 1) * rowHeight_) {
+        target = {0, offset};
+        return;
+    }
     target = {0, std::max(0, nearestRow(target.y)) * rowHeight_};
 }
 
@@ -353,6 +412,7 @@ void PickerWheel::finishSelection() {
         return;
     }
     userScrolling_ = false;
+    notchTarget_.reset();
     const int row = nearestRow(contentOffset().y);
     if (!count_ || row < 0 || row == selection_) {
         return;
@@ -367,7 +427,7 @@ void PickerWheel::finishSelection() {
 
 void PickerWheel::scrollViewDidEndDragging(ScrollView &, bool decelerates) {
     if (!decelerates) {
-        finishSelection();
+        settle();
     }
 }
 

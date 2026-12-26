@@ -114,6 +114,7 @@ Every component has an implementation, a public header, tests and a page of the 
 | --- | --- |
 | `RefreshControl`, `PageViewController`, `ContentUnavailable`, `StackView`, `Toolbar` | No |
 | `CalendarView`, `DatePicker` | Paging, titles and wheels |
+| `PickerView`: a notch of a mouse's wheel turns one row, with a spring | The release of a finger; the notch is Astryx's, not measured on a Mac |
 | `TableView`: sections, index, editing, moving, swiping, animated updates, diffable data source | Moving and swiping |
 | Popovers with an arrow, which go to a new preferred size as sheets do: animated | Opening, closing and the arrow's length |
 | `SearchBar`, `SearchController` with tokens, scopes and suggestions | No |
