@@ -112,10 +112,9 @@ void TipView::install(std::shared_ptr<Tip> tip) {
     message_->setNumberOfLines(0);
     addSubview(message_);
     close_ = std::make_shared<Button>();
-    close_->setImage(
-        Image::systemNamed("xmark", ImageSymbolConfiguration::withPointSize(12, ImageSymbolWeight::Bold))
-            ->withTintColor(Color::secondaryLabel())
-    );
+    const auto cross =
+        Image::systemNamed("xmark", ImageSymbolConfiguration::withPointSize(12, ImageSymbolWeight::Bold));
+    close_->setImage(cross ? cross->withTintColor(Color::secondaryLabel()) : nullptr);
     close_->setBackgroundColor(Color::secondarySystemFill());
     close_->layer()->setCornerRadius(closeSize / 2);
     close_->addAction(

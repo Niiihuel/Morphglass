@@ -29,6 +29,11 @@ if(UIUI_BUILD_TESTS)
     foreach(first RANGE 0 60 10)
         math(EXPR end "${first} + 10")
         add_test(NAME UiUiGallery${first}Tests COMMAND UiUiGalleryTests ${first} ${end})
+        # An application may lack the file with the symbols: components show without them.
+        add_test(NAME UiUiGalleryWithoutSymbols${first}Tests COMMAND UiUiGalleryTests ${first} ${end})
+        set_tests_properties(UiUiGalleryWithoutSymbols${first}Tests PROPERTIES
+            ENVIRONMENT "UIUI_RESOURCES_PATH=${CMAKE_CURRENT_BINARY_DIR}/None.resources"
+        )
     endforeach()
     # Runs in SDL's offscreen video driver, which needs a Vulkan driver but no display.
     add_executable(UiUiSDLHostTests Tests/Platform/SDLHostTests.cpp)
