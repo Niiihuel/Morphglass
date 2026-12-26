@@ -8,6 +8,15 @@
 
 import UIKit
 
+// The commands of an edit menu.
+private final class Commands: NSObject, UIEditMenuInteractionDelegate {
+    func editMenuInteraction(
+        _ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]
+    ) -> UIMenu? {
+        UIMenu(children: ["Share", "Rename"].map { UIAction(title: $0) { _ in } })
+    }
+}
+
 extension Driver {
     // A glass of each size, regular in the two upper rows, clear and tinted in the lower ones.
     @discardableResult private func glasses(_ page: Page, interactive: Bool = false) -> [UIVisualEffectView] {
@@ -225,8 +234,9 @@ extension Driver {
     }
     // A finger that scrolls what is behind a menu or a popover: whether it closes, and whether the content moves.
     func scrollaway() async {
+        let commands = Commands()
         var offsets: [String: [Double]] = [:]
-        for kind in ["menu", "popover", "context", "edit"] {
+        for kind in ["menu", "popover", "context", "arrow", "edit", "text"] {
             let rows = Rows()
             rows.title = "Rows"
             let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"))
@@ -250,14 +260,33 @@ extension Driver {
                 let finger = Finger(CGPoint(x: 100, y: 300))
                 await finger.hold(1)
                 finger.lift()
+            case "arrow":
+                let source = UIView(frame: CGRect(x: 60, y: 160, width: 60, height: 40))
+                source.backgroundColor = .systemBlue
+                table.addSubview(source)
+                let content = UIViewController()
+                content.preferredContentSize = CGSize(width: 180, height: 120)
+                content.modalPresentationStyle = .popover
+                content.popoverPresentationController?.sourceView = source
+                content.popoverPresentationController?.delegate = self
+                rows.present(content, animated: true)
+            case "edit":
+                let source = UIView(frame: CGRect(x: 60, y: 260, width: 120, height: 40))
+                source.backgroundColor = .systemBlue
+                table.addSubview(source)
+                let menu = UIEditMenuInteraction(delegate: commands)
+                source.addInteraction(menu)
+                menu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: 60, y: 0)))
             default:
-                let text = UITextView(frame: CGRect(x: 20, y: 60, width: width - 40, height: 60))
+                let text = UITextView(frame: CGRect(x: 20, y: 260, width: width - 40, height: 60))
                 text.font = .preferredFont(forTextStyle: .body)
                 text.text = "The quick brown fox"
+                text.isEditable = false
                 table.addSubview(text)
-                text.becomeFirstResponder()
-                await pause(1)
-                await doubleTap(CGPoint(x: 70, y: middle(text).y - 18))
+                await pause(0.5)
+                let finger = Finger(CGPoint(x: 70, y: middle(text).y - 18))
+                await finger.hold(1)
+                finger.lift()
             }
             await pause(1)
             await snap("scrollaway-\(kind)")
@@ -278,14 +307,5 @@ extension Driver {
         }
         save(offsets, "scrollaway-offsets")
 
-        // What takes a color from the screen.
-        var count: UInt32 = 0
-        var found: [String] = []
-        if let classes = objc_copyClassList(&count) {
-            found = (0..<Int(count)).map { NSStringFromClass(classes[$0]) }.filter { name in
-                ["yedropper", "ColorSampler", "ColorPick", "Magnif"].contains { name.contains($0) }
-            }
-        }
-        save(found.sorted(), "eyedropper-classes")
     }
 }
