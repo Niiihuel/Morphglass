@@ -11,7 +11,6 @@ fi
 # The CMake build type of Morphglass and Lightmorph; keyed per build type and platform so trees stay isolated.
 MORPHGLASS_BUILD_TYPE="${MORPHGLASS_DEPENDENCIES_BUILD_TYPE:-$CONFIGURATION}"
 MORPHGLASS_CMAKE_DIR="$PROJECT_TEMP_DIR/MorphglassDependencies/$MORPHGLASS_BUILD_TYPE-$PLATFORM_NAME"
-MORPHGLASS_METALLIB="$(xcrun --find metallib)"
 # MORPHGLASS_SYSTEM_RESOURCES=YES ships Morphglass.resources, the archive of vector symbols: those of Resources/Symbols, or
 # another set's with MORPHGLASS_SYSTEM_SYMBOLS_DIR (see Documentation/SystemSymbols.md). Default is NO.
 MORPHGLASS_SYMBOL_ARGS=()
@@ -36,7 +35,6 @@ else
     MORPHGLASS_TARGETS=(MorphglassAppKit MorphglassGallery MorphglassShaders)
 fi
 cmake -S "$MORPHGLASS_ROOT" -B "$MORPHGLASS_CMAKE_DIR" \
-    -DMORPHGLASS_METAL_COMPILER="$(dirname "$MORPHGLASS_METALLIB")/metal" \
     -DCMAKE_BUILD_TYPE="$MORPHGLASS_BUILD_TYPE" "${MORPHGLASS_PLATFORM_ARGS[@]}" \
     -DCMAKE_OSX_ARCHITECTURES="${ARCHS// /;}" \
     -DMORPHGLASS_LIGHTMORPH_SOURCE_DIR="$MORPHGLASS_LIGHTMORPH_SOURCE_DIR" -DMORPHGLASS_BUILD_TESTS=OFF \

@@ -11,12 +11,12 @@ target_link_libraries(MorphglassLightmorphMetal PUBLIC LightmorphCore "-framewor
 target_compile_options(MorphglassLightmorphMetal PRIVATE -fobjc-arc)
 target_link_options(MorphglassLightmorphMetal INTERFACE -ObjC)
 
-# Resolve the actual Metal toolchain, avoiding Xcode's placeholder compiler.
-execute_process(COMMAND xcrun --find metallib OUTPUT_VARIABLE MORPHGLASS_METALLIB OUTPUT_STRIP_TRAILING_WHITESPACE)
-get_filename_component(MORPHGLASS_METAL_BIN "${MORPHGLASS_METALLIB}" DIRECTORY)
-set(MORPHGLASS_METAL_COMPILER "${MORPHGLASS_METAL_BIN}/metal" CACHE FILEPATH "Metal compiler")
-if(NOT EXISTS "${MORPHGLASS_METAL_COMPILER}" OR NOT EXISTS "${MORPHGLASS_METALLIB}")
-    message(FATAL_ERROR "Install Xcode's Metal Toolchain or set MORPHGLASS_METAL_COMPILER")
+# Xcode mounts its Metal toolchain at a path that changes, also during a build, and `xcrun metal` can be
+# a placeholder: each command looks for the tools next to metallib when it runs.
+set(MORPHGLASS_METAL_TOOL sh -c [["$(dirname "$(xcrun --no-cache --find metallib)")/$0" "$@"]])
+execute_process(COMMAND ${MORPHGLASS_METAL_TOOL} metal --version RESULT_VARIABLE MORPHGLASS_METAL_RESULT OUTPUT_QUIET)
+if(NOT MORPHGLASS_METAL_RESULT EQUAL 0)
+    message(FATAL_ERROR "Install Xcode's Metal Toolchain")
 endif()
 execute_process(COMMAND xcrun --sdk ${MORPHGLASS_METAL_SDK} --show-sdk-path OUTPUT_VARIABLE MORPHGLASS_APPLE_SDK OUTPUT_STRIP_TRAILING_WHITESPACE)
 file(GLOB MORPHGLASS_SHADER_SOURCES CONFIGURE_DEPENDS "${MORPHGLASS_LIGHTMORPH_SOURCE_DIR}/Source/Platform/Metal/Shaders/*.metal")
@@ -27,11 +27,11 @@ foreach(shader IN LISTS MORPHGLASS_SHADER_SOURCES)
     set(air "${CMAKE_CURRENT_BINARY_DIR}/Shaders/${name}.air")
     add_custom_command(OUTPUT "${air}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/Shaders"
-        COMMAND "${MORPHGLASS_METAL_COMPILER}" -isysroot "${MORPHGLASS_APPLE_SDK}" ${MORPHGLASS_METAL_TARGET_FLAGS} "-fmodules-cache-path=${CMAKE_CURRENT_BINARY_DIR}/MetalModuleCache" -c "${shader}" -o "${air}"
+        COMMAND ${MORPHGLASS_METAL_TOOL} metal -isysroot "${MORPHGLASS_APPLE_SDK}" ${MORPHGLASS_METAL_TARGET_FLAGS} "-fmodules-cache-path=${CMAKE_CURRENT_BINARY_DIR}/MetalModuleCache" -c "${shader}" -o "${air}"
         DEPENDS "${shader}" ${MORPHGLASS_SHADER_HEADERS} VERBATIM)
     list(APPEND MORPHGLASS_AIR_FILES "${air}")
 endforeach()
 set(MORPHGLASS_SHADER_LIBRARY "${CMAKE_CURRENT_BINARY_DIR}/default.metallib")
-add_custom_command(OUTPUT "${MORPHGLASS_SHADER_LIBRARY}" COMMAND "${MORPHGLASS_METALLIB}" ${MORPHGLASS_AIR_FILES} -o "${MORPHGLASS_SHADER_LIBRARY}" DEPENDS ${MORPHGLASS_AIR_FILES} VERBATIM)
+add_custom_command(OUTPUT "${MORPHGLASS_SHADER_LIBRARY}" COMMAND ${MORPHGLASS_METAL_TOOL} metallib ${MORPHGLASS_AIR_FILES} -o "${MORPHGLASS_SHADER_LIBRARY}" DEPENDS ${MORPHGLASS_AIR_FILES} VERBATIM)
 add_custom_target(MorphglassShaders DEPENDS "${MORPHGLASS_SHADER_LIBRARY}")
 
