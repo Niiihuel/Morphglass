@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       scenes:
-        description: Scenes of script/reference/Reference.swift, separated by commas; all when empty
+        description: Scenes of script/reference/Reference.swift, separated by commas; all when empty; fonts measures the system font
         default: ''
       device:
         description: The simulator's device
@@ -31,7 +31,10 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
-      - run: script/reference/run.sh .build/reference "$SCENES" "$DEVICE"
+      - if: inputs.scenes == 'fonts'
+        run: mkdir -p .build/reference && swift script/fonts/Widths.swift > .build/reference/widths.tsv
+      - if: inputs.scenes != 'fonts'
+        run: script/reference/run.sh .build/reference "$SCENES" "$DEVICE"
         # Before the job's own limit, so that what there is gets uploaded.
         timeout-minutes: 65
         env:
