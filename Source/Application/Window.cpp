@@ -11,11 +11,13 @@
 #include "UiUi/Events/EventDispatcher.h"
 #include "UiUi/Text/TextInput/TextInput.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
+#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include <algorithm>
 #include <cmath>
 #include <functional>
 #include <stdexcept>
 #include <unordered_set>
+#include <utility>
 
 namespace uiui {
 Window::Window() {
@@ -31,6 +33,29 @@ void Window::addCornerView(const std::shared_ptr<View> &view) {
     if (!known) {
         cornerViews_.push_back(view);
     }
+}
+
+void Window::addDepartedView(const std::shared_ptr<View> &view) {
+    departedViews_.push_back(view);
+    setNeedsAnimationUpdate();
+}
+
+void Window::endDepartedAnimations() {
+    for (const auto &departed : std::exchange(departedViews_, {})) {
+        const auto view = departed.lock();
+        if (!view || view->window()) {
+            continue;
+        }
+        const auto animations = view->propertyAnimations_;
+        for (const auto &animation : animations) {
+            animation->viewLeftWindow(*view);
+        }
+    }
+}
+
+bool Window::advanceAnimations(double timestamp) {
+    endDepartedAnimations();
+    return View::advanceAnimations(timestamp);
 }
 
 void Window::updateCornerViews() {

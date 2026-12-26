@@ -94,6 +94,8 @@ class Window : public View {
     protected:
     void layoutSubviews() override;
 
+    bool advanceAnimations(double timestamp) override;
+
     private:
     friend class Responder;
     friend class WindowScene;
@@ -103,6 +105,12 @@ class Window : public View {
     void addCornerView(const std::shared_ptr<View> &view);
 
     void updateCornerViews();
+
+    // Animating views that left the window. The next frame ends the animations of those that have no window
+    // by then, and not at once, as a view goes to another place by leaving first.
+    void addDepartedView(const std::shared_ptr<View> &view);
+
+    void endDepartedAnimations();
 
     bool setFirstResponder(const std::shared_ptr<Responder> &responder);
     std::weak_ptr<WindowScene> scene_;
@@ -114,6 +122,7 @@ class Window : public View {
     std::shared_ptr<ViewController> controller_;
     std::vector<std::weak_ptr<View>> scrollToTopViews_;
     std::vector<std::weak_ptr<View>> cornerViews_;
+    std::vector<std::weak_ptr<View>> departedViews_;
     FocusSystem focusSystem_{*this};
     double level_ = NormalLevel;
     bool changingFirstResponder_ = false;

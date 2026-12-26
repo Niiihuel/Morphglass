@@ -23,6 +23,12 @@ WindowScene::~WindowScene() {
         // Clear the scene-derived safe area insets on detachment.
         window->setEnvironmentNeedsUpdate();
         window->outermostLayer()->removeFromSuperlayer();
+        try {
+            window->endDepartedAnimations();
+            window->endAnimations();
+        } catch (...) {
+            // A completion must not unwind through the destruction of the scene.
+        }
     }
 }
 
@@ -175,6 +181,8 @@ void WindowScene::removeWindow(const std::shared_ptr<Window> &window) {
     std::erase_if(captures_, [&](const auto &entry) { return entry.second.lock() == window; });
     window->outermostLayer()->removeFromSuperlayer();
     window->eventDispatcher()->cancelAllPointers();
+    window->endDepartedAnimations();
+    window->endAnimations();
 }
 
 void WindowScene::orderWindows() {

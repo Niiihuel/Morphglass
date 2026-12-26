@@ -1236,6 +1236,9 @@ void View::notifyWindowChange() {
                 interaction->didMoveToWindow(previous, current);
             }
         }
+        if (previous && !current && !propertyAnimations_.empty()) {
+            previous->addDepartedView(shared_from_this());
+        }
         if (current && cornerConfiguration_) {
             current->addCornerView(shared_from_this());
         }
@@ -1526,7 +1529,8 @@ bool View::hasPendingAnimations() const {
         })) {
         return true;
     }
-    for (const auto &child : *orderedSubviewSnapshot()) {
+    const auto children = orderedSubviewSnapshot();
+    for (const auto &child : *children) {
         if (child->hasPendingAnimations()) {
             return true;
         }
@@ -1571,6 +1575,18 @@ void View::updateAnimations(double timestamp) {
 
 bool View::advanceAnimations(double) {
     return false;
+}
+
+void View::endAnimations() {
+    const auto lifetime = shared_from_this();
+    const auto animations = propertyAnimations_;
+    for (const auto &animation : animations) {
+        animation->stop(false);
+    }
+    const auto children = orderedSubviewSnapshot();
+    for (const auto &child : *children) {
+        child->endAnimations();
+    }
 }
 
 void View::layoutSubviews() {}

@@ -1483,6 +1483,27 @@ void ViewAnimationState::viewWasDestroyed() {
     }
 }
 
+void ViewAnimationState::viewLeftWindow(View &view) {
+    if (!running_ || driver_) {
+        return;
+    }
+    const auto lifetime = shared_from_this();
+    std::erase(view.propertyAnimations_, lifetime);
+    const std::vector<std::shared_ptr<Track>> tracks(tracks_.begin(), tracks_.end());
+    for (const auto &track : tracks) {
+        if (track->view_.lock().get() != &view) {
+            continue;
+        }
+        tracks_.erase(track.get());
+        if (track->additive_) {
+            settleAdditive(*track, track->to_, true);
+        } else {
+            apply(*track, track->to_);
+        }
+    }
+    viewWasDestroyed();
+}
+
 void ViewAnimationState::complete(bool finished) {
     running_ = false;
     const auto lifetime = shared_from_this();

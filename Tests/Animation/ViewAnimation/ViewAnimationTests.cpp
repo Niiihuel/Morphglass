@@ -834,6 +834,79 @@ void additiveModelFollowsCommittedBlocks() {
     near(moved->center().x, 150, "The property ends at the value set without animation");
 }
 
+// Nothing gives frames to a view without a window: its animations end, with what their completions retain.
+void animationsEndWithoutAWindow() {
+    auto scene = std::make_shared<WindowScene>();
+    double clock = 0;
+    scene->setMediaTimeSource([&clock] { return clock; });
+    const auto frame = [&](double time) {
+        clock = time;
+        scene->update(time);
+    };
+    auto window = std::make_shared<Window>();
+    window->setFrame({0, 0, 100, 100});
+    scene->addWindow(window);
+    window->makeKeyAndVisible();
+    auto stays = std::make_shared<View>();
+    window->addSubview(stays);
+    std::vector<bool> ended;
+    // Animates a new view of the window together with the one that stays, and retains it to the end.
+    const auto animated = [&] {
+        auto view = std::make_shared<View>();
+        window->addSubview(view);
+        View::animate(
+            1,
+            0,
+            {AnimationCurve::Linear},
+            [&] {
+                view->setAlpha(0);
+                view->setCenter({100, 0});
+            },
+            [view, &ended](bool finished) { ended.push_back(finished); }
+        );
+        return std::weak_ptr<View>(view);
+    };
+    frame(1);
+    auto moved = animated();
+    frame(1.5);
+    auto other = std::make_shared<View>();
+    window->addSubview(other);
+    moved.lock()->removeFromSuperview();
+    other->addSubview(moved.lock());
+    frame(1.6);
+    near(moved.lock()->alpha(), 0.4, "A view that goes to another parent keeps its animations");
+    frame(3);
+    require(ended == std::vector{true}, "They finish");
+
+    ended.clear();
+    auto removed = animated();
+    View::animate(1, 0, {AnimationCurve::Linear}, [&] { stays->setAlpha(0.5); });
+    frame(3.5);
+    const auto kept = removed.lock();
+    kept->removeFromSuperview();
+    require(ended.empty(), "They do not end at once");
+    frame(3.6);
+    require(ended == std::vector{false}, "A view without a window ends its animations as unfinished");
+    near(kept->alpha(), 0, "Its properties have their final values");
+    near(kept->center().x, 100, "Its additive properties too");
+    near(stays->alpha(), 0.7, "Other views go on");
+
+    ended.clear();
+    auto left = animated();
+    frame(4);
+    scene->removeWindow(window);
+    require(ended == std::vector{false}, "A window without a scene ends its animations");
+    left.lock()->removeFromSuperview();
+    require(left.expired(), "Nothing retains the view");
+    scene->addWindow(window);
+    left = animated();
+    window.reset();
+    stays.reset();
+    other.reset();
+    scene.reset();
+    require(left.expired(), "A scene that closes leaves nothing behind");
+}
+
 int main() {
     try {
         timing();
@@ -851,6 +924,7 @@ int main() {
         nestedScopesInheritDurationAndCurve();
         contentsCrossfade();
         animationsBeginWhenCommitted();
+        animationsEndWithoutAWindow();
         std::cout << "UiUi view animation tests passed\n";
         return 0;
     } catch (const std::exception &error) {

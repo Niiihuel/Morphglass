@@ -153,6 +153,10 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
     // A destroyed view ends its own part: the animation goes on while it has other views.
     void viewWasDestroyed();
 
+    // So does one that is out of every window, where it gets no frames. Its properties take their final
+    // values. What a driver moves goes on.
+    void viewLeftWindow(View &view);
+
     bool isRunning() const;
 
     bool affects(const View &view, AnimatedProperty property) const;

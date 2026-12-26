@@ -675,6 +675,9 @@ class View : public Responder {
     friend class detail::ViewAnimationState;
     std::vector<std::shared_ptr<detail::ViewAnimationState>> propertyAnimations_;
     std::vector<detail::AdditiveModel> additiveModels_;
+
+    // Those of the view and its subviews, as unfinished: nothing will give them frames.
+    void endAnimations();
     bool leaving_ = false;
 
     friend class ViewController;
