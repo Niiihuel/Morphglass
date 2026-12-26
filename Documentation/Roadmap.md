@@ -104,23 +104,24 @@ Left to do:
 
 `StackView` uses fitting sizes and five distributions. It responds to changes to arranged views and their visibility. `Toolbar` observes bar items and uses the existing glass effect and menu presentation. `TabBarController` keeps its children alive and forwards appearance to the selected one. Its row is as wide as the bar and the search button together, the accessory included, and grows for the search field. `TabBar` now supports badges and title-only items. Buttons support both primary and secondary menus and automatic selection.
 
-Alerts accept text fields. Their text is at the leading side, and with the Mac's idiom, which the Linux host has from 700 points wide, they are 260 points wide with stacked actions, the default one first; these sizes were taken from the pictures of Apple's guidelines. A Mac's field shows the focus ring while it is edited. On a phone the fields are the rows of one box. An action sheet looks as in iOS 26: with a source view on its `popoverPresentationController` it comes out of it as a popover without a cancel button, and without one it is in the middle like an alert, with its actions stacked. Tapping outside triggers its cancel action. Regular popovers take a preferred size, a source rectangle and allowed arrow directions; their arrow is part of their glass, and with no direction allowed they have none and are centered on the source. The Linux gallery exercises these components. Other platforms still need a new build and interaction pass.
+Alerts accept text fields. Their text is at the leading side, and with the Mac's idiom, which the Linux host has from 700 points wide, they are 260 points wide with stacked actions, the default one first; these sizes were taken from the pictures of Apple's guidelines. A Mac's field shows the focus ring while it is edited. On a phone the fields are the rows of one box. An action sheet looks as in iOS 26: with a source view on its `popoverPresentationController` it comes out of it as a popover without a cancel button, and without one it is in the middle like an alert, with its actions stacked. Tapping outside triggers its cancel action. Regular popovers take a preferred size, a source rectangle and allowed arrow directions; their arrow is part of their glass, and with no direction allowed they have none and are centered on the source. With a bar's button as `sourceItem`, away from a Mac, the button's glass becomes the popover, with the menus' morph, and has no arrow. The Linux gallery exercises these components. Other platforms still need a new build and interaction pass.
 
 ### Components (stage 7)
 
 Every component has an implementation, a public header, tests and a page of the gallery. They were looked at on Linux, mostly in dark mode. "Measured" means that its numbers come from recordings of Apple's own; the others are from the documentation and from memory until they are compared.
 
-| Done | Measured on iOS 26.2 |
+| Done | Measured on Apple's |
 | --- | --- |
-| `RefreshControl`, `PageViewController`, `ContentUnavailable`, `StackView`, `Toolbar` | No |
-| `CalendarView`, `DatePicker` | Paging, titles and wheels |
+| `RefreshControl`, `PageViewController`, `ContentUnavailable`, `StackView`, `Toolbar` | The distance to refresh, the unavailable content and the toolbar |
+| `CalendarView`, `DatePicker` | Paging, titles, wheels, and the compact style's panel |
 | `PickerView`: a notch of a mouse's wheel turns one row, with a spring | The release of a finger; the notch is Astryx's, not measured on a Mac |
 | `TableView`: sections, index, editing, moving, swiping, animated updates, diffable data source | Moving and swiping |
-| Popovers with an arrow, which go to a new preferred size as sheets do: animated | Opening, closing and the arrow's length |
-| `SearchBar`, `SearchController` with tokens, scopes and suggestions | No |
-| `TabBarController`: accessory, minimizing on scroll, search tab, groups and sidebar | No |
-| `ColorPickerViewController`, `ColorWell`, glass buttons, `Gauge`, `DisclosureGroup`, `GroupBox`, `ControlGroup`, `Link`, `PasteControl` | No |
-| `Form`, `Picker`, `LabeledContent`, `HostingConfiguration`, `Table`, `InspectorController` | No |
+| Popovers with an arrow, which go to a new preferred size as sheets do: animated | Opening, closing, the arrow's length, its side, and what they do while what is behind them scrolls |
+| `SearchBar`, `SearchController` with tokens, scopes and suggestions, in the bar, under it or at the bottom | Sizes, places and motions on iPhone and iPad |
+| `TabBarController`: accessory, minimizing on scroll, search tab, groups, sidebar and the More tab. On iPad the bar is at the top, turns pages when it does not fit and becomes the sidebar | The bar of iOS 27 on iPhone and iPad with its motions; not the Edit pages, which are missing |
+| `ColorPickerViewController`, `ColorWell`, glass buttons, `Gauge`, `DisclosureGroup`, `GroupBox`, `ControlGroup`, `Link`, `PasteControl` | All but the picker's spectrum and sliders |
+| `ColorSampler`: a loupe over the window that takes the color of a pixel, which the picker's eyedropper opens | The Mac's `NSColorSampler`; with a finger, from memory |
+| `Form`, `Picker`, `LabeledContent`, `HostingConfiguration`, `Table`, `InspectorController` | The form, its groups and the pickers |
 | `OutlineView`: on the desktop the rows of a node slide out from beneath it, cut at its edge, with the arrow before the icon | On macOS 27: the 0.2 s, the cut, the arrow and the space around it |
 | `Shape`, `ShapeView` with trims and dashes, `Gradient`, `GradientView`, and numbers of a view that animate (`setAnimatableData`) | No |
 | `SymbolEffect` in `ImageView`, and symbols that replace one another | No |
@@ -139,25 +140,27 @@ Every component has an implementation, a public header, tests and a page of the 
 | `ScrollView` zooming: pinch, `zoomToRect`, limits that give way, as measured on iOS 26.2 | No |
 | `ZoomTransition`: pages that grow from a view, pushed or full screen, and are dragged back to it | No |
 | `GridView`, `ViewThatFits`, `AsyncImageView`, `MeshGradientView` | No |
-| `EditMenuInteraction`, `ToolTipInteraction`, `FindInteraction`, `TextLoupeSession` | No |
+| `EditMenuInteraction`, `ToolTipInteraction`, `FindInteraction`, `TextLoupeSession` | All but the tool tip |
 | `DragInteraction`, `DropInteraction`: lifted previews, piles, badges, drops from other applications (SDL) | No |
 | `BarButtonItemGroup`, spaces and prominent items in the navigation bar | No |
 | `LargeContentViewerInteraction`, in the tab bar, the toolbar and the navigation bar | No |
-| `FocusSystem`: Tab, arrows, Space and Return, with a ring | No |
+| `FocusSystem`: Tab, arrows, Space and Return, with a ring | The Mac's ring: on the knob of a slider and the chosen segment, and over the edge of a field |
 | `UndoManager`, `KeyCommand` with the shortcuts of controls, bar items and menus | They have no look but the menu's |
-| `ActivityViewController`, `ShareLink`, `HelpLink`, `NavigationTitleControl`, `RenameButton` | No |
-| `FontPickerViewController`, with `Font::familyNames`, `Font::faces` and `Font::ofFamily` | No |
-| `TextFormattingViewController`; `TextAttributes` with a background, an underline and a strikethrough | Against Apple's picture of Notes |
+| `ActivityViewController`, `ShareLink`, `HelpLink`, `NavigationTitleControl`, `RenameButton` | The share sheet |
+| `FontPickerViewController`, with `Font::familyNames`, `Font::faces` and `Font::ofFamily` | Yes |
+| `TextFormattingViewController`; `TextAttributes` with a background, an underline and a strikethrough | Yes |
 | `ScrollEdgeEffect` at the bottom, `ScrollEdgeElementContainerInteraction` | No |
 | `BackgroundExtensionView`: mirrors and blurs its content under the bars and the sidebar | No |
 | `CornerConfiguration`: fixed, capsule and concentric corners | No |
 | `SplitViewController`: up to three columns that tile, overlay or displace, with widths that drag, the sidebar's material and its button | Colors, measured on Apple's pictures; the 0.25 s of the desktop, on macOS 27. The Mac's titles are at the leading side of the bar and ours in the middle, as on iPad |
 
+**What is behind a menu or a popover.** On the Mac an open menu holds the scroll, and a press outside only closes it; a popover follows the visible part of its source and a press outside closes it and still reaches what is there. On iPhone and iPad dragging outside a menu, a popover or an edit menu closes it, and the same drag scrolls; only the context menu with a preview holds what is behind. Measured on macOS 27 and iOS 27.
+
 The measurements are those that Meta published with Astryx, and `script/reference` records the rest in the simulator of one of GitHub's Macs. iOS 27 was recorded that way, in light and dark, and is what the phone's metrics follow. `script/reference-mac` records AppKit and SwiftUI on one of them with a real pointer, and does finish.
 
 Left to do: what belongs to each system: pickers of images and documents, printing, custom keyboards and web views. The reduce motion and reduce transparency settings come with stage 6.
 
-Known limits: `SearchController` is not placed in a toolbar and its bar does not hide on scroll; `ColorPickerViewController` has no eyedropper; `AsyncImageView` only reads files unless the app gives it a loader; `ActivityViewController` offers copying, opening and mail, and not the apps of the system; `FontPickerViewController` lists the known families that a browser has, writes the names of symbol fonts in their own symbols and leaves out the faces that only differ in their width; the tabs of the bar at the top are all as wide; `SplitViewController` has no column at the other side (`InspectorController` does that), no compact column and no pointer of its own over the edges.
+Known limits: `SearchController` is not placed in a toolbar and its bar does not hide on scroll; `ColorSampler` only sees its own window; `AsyncImageView` only reads files unless the app gives it a loader; `ActivityViewController` offers copying, opening and mail, and not the apps of the system; `FontPickerViewController` lists the known families that a browser has, writes the names of symbol fonts in their own symbols and leaves out the faces that only differ in their width; `SplitViewController` has no column at the other side (`InspectorController` does that), no compact column and no pointer of its own over the edges.
 
 ### Performance (stage 8)
 
@@ -183,6 +186,14 @@ IPR takes about 3 µs of CPU per layer in every frame it draws, whether the laye
 9. Done: an image is in memory once and not twice (`Patches/IPR/0007`), and a view that changes its size keeps its image on the GPU instead of uploading it in every frame. The gallery at rest holds 24 MB of its own instead of 34 on an AMD GPU; NVIDIA's driver adds 53. Decoded pixels stay in memory while an image is shown, next to the GPU's: dropping them would mean decoding again whenever a page comes back.
 
 10. Done: what the last animation needed goes back to the system when nothing has moved for 2 seconds (`Patches/IPR/0010`, only in the SDL host). Opening a menu took the gallery from 29 to 77 MB of an NVIDIA GPU for as long as nothing changed; now 45 stay.
+
+11. Done: a list solves again only the rows whose height changed, and the others move. A row that comes in used to solve them all. Instructions of the CPU per frame of a table of 10,000 rows that scrolls 20 points a frame, without drawing it:
+
+   | Heights | Before | Now |
+   | --- | --- | --- |
+   | `setRowHeight` | 18.1 M | 0.57 M |
+   | The delegate's, one per row | 15.2 M | 0.59 M |
+   | Those of the content | 12.0 M | 0.66 M |
 
 At rest nothing runs: the gallery takes 0 % of a core and its threads wake up once in 4 seconds (NVIDIA's driver wakes one of its own 4 times per second).
 
