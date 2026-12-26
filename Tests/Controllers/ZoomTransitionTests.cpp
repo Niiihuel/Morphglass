@@ -167,11 +167,47 @@ void presenting() {
 }
 } // namespace
 
+// A second tap while the page opens does nothing, and neither does one that closes it.
+void ignoresASecondRequest() {
+    ComponentScene f({400, 800});
+    const auto navigation = std::make_shared<NavigationController>();
+    const auto first = std::make_shared<ViewController>();
+    navigation->setViewControllers({first}, false);
+    f.window->setRootViewController(navigation);
+    f.advance(0.1);
+    std::vector<bool> ended;
+    const auto note = [&](bool completed) { ended.push_back(completed); };
+    const auto second = std::make_shared<ViewController>();
+    navigation->pushViewController(second, true, note);
+    f.advance(0.1);
+    navigation->pushViewController(std::make_shared<ViewController>(), true, note);
+    require(!navigation->popViewController(true, note), "Nothing is popped");
+    require(ended == std::vector{false, false}, "The requests are refused");
+    f.advance(2);
+    require(ended.size() == 3 && ended.back() && navigation->topViewController() == second, "The push ends");
+
+    ended.clear();
+    const auto sheet = std::make_shared<ViewController>();
+    sheet->setModalPresentationStyle(PresentationStyle::PageSheet);
+    navigation->present(sheet, true, note);
+    f.advance(0.05);
+    f.key(Key::Escape);
+    navigation->present(std::make_shared<ViewController>(), true, note);
+    require(ended == std::vector{false}, "Another presentation is refused");
+    f.advance(2);
+    require(navigation->presentedViewController() == sheet, "The sheet stays");
+    f.key(Key::Escape);
+    f.key(Key::Escape);
+    f.advance(2);
+    require(!navigation->presentedViewController(), "Escape closes it once");
+}
+
 int main() {
     try {
         pushing();
         dragging();
         presenting();
+        ignoresASecondRequest();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

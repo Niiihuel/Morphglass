@@ -293,10 +293,13 @@ class ViewController : public Responder {
         return delegate_.lock();
     }
 
+    // Nothing happens while another transition runs or another controller is presented, as when a button is
+    // tapped twice: the completion gets false.
     void present(
         const std::shared_ptr<ViewController> &controller, bool animated = true, Completion completion = {}
     );
 
+    // Nothing happens either while a transition runs.
     void dismiss(bool animated = true, Completion completion = {});
 
     // Both controllers must already be children. The caller commits containment

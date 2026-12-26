@@ -93,6 +93,8 @@ class NavigationController : public ViewController {
 
     std::shared_ptr<ViewController> childForHomeIndicatorAutoHidden() const override;
 
+    // The stack stays as it is while a transition runs, as when a row is tapped twice: the completion gets
+    // false and nothing is popped.
     void setViewControllers(
         std::vector<std::shared_ptr<ViewController>> controllers,
         bool animated = false,

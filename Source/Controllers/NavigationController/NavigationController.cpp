@@ -545,9 +545,9 @@ void NavigationController::pushViewController(
 
 std::shared_ptr<ViewController>
 NavigationController::popViewController(bool animated, Completion completion) {
-    if (stack_.size() < 2) {
+    if (stack_.size() < 2 || changing_ || isTransitioning()) {
         if (completion) {
-            completion(true);
+            completion(stack_.size() < 2);
         }
         return nullptr;
     }
@@ -566,7 +566,7 @@ std::vector<std::shared_ptr<ViewController>> NavigationController::popToViewCont
 ) {
     const auto position = std::find(stack_.begin(), stack_.end(), controller);
 
-    if (position == stack_.end()) {
+    if (position == stack_.end() || changing_ || isTransitioning()) {
         if (completion) {
             completion(false);
         }
@@ -606,7 +606,10 @@ void NavigationController::changeStack(
     bool loadsView
 ) {
     if (changing_ || isTransitioning()) {
-        throw std::logic_error("Navigation is busy");
+        if (completion) {
+            completion(false);
+        }
+        return;
     }
     std::unordered_set<ViewController *> unique;
     for (const auto &controller : controllers) {

@@ -304,10 +304,15 @@ void ViewController::presentFrom(
 ) {
     const auto presenter = std::static_pointer_cast<ViewController>(shared_from_this());
 
+    if (controller && (isTransitioning() || presented_ || controller->isTransitioning())) {
+        if (completion) {
+            completion(false);
+        }
+        return;
+    }
     if (!controller || controller == presenter || controller->parentViewController() ||
         controller->presentingViewController() || controller->presentedViewController() ||
-        controller->window() || controller->isTransitioning() || isTransitioning() || presented_ ||
-        !window() || window()->isHidden()) {
+        controller->window() || !window() || window()->isHidden()) {
         throw std::logic_error(
             "Presentation requires an attached visible presenter and an unowned destination"
         );
@@ -491,7 +496,10 @@ void ViewController::dismiss(bool animated, Completion completion) {
         return;
     }
     if (isTransitioning() || presented_->isTransitioning()) {
-        throw std::logic_error("A transition is already active");
+        if (completion) {
+            completion(false);
+        }
+        return;
     }
     PreparationScope preparing(transitionBusy_);
 
