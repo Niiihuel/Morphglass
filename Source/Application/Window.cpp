@@ -28,10 +28,9 @@ Window::Window() {
 Window::~Window() = default;
 
 void Window::addCornerView(const std::shared_ptr<View> &view) {
-    const bool known =
-        std::ranges::any_of(cornerViews_, [&](const auto &other) { return other.lock() == view; });
-    if (!known) {
-        cornerViews_.push_back(view);
+    cornerViews_.insert(view);
+    if (view->hasConcentricCorners()) {
+        concentricViews_.insert(view);
     }
 }
 
@@ -59,13 +58,19 @@ bool Window::advanceAnimations(double timestamp) {
 }
 
 void Window::updateCornerViews() {
-    std::erase_if(cornerViews_, [&](const auto &other) {
+    auto changed = std::exchange(cornerViews_, {});
+    std::erase_if(concentricViews_, [&](const auto &other) {
         const auto view = other.lock();
-        return !view || !view->cornerConfiguration() || view->window().get() != this;
+        if (!view || !view->hasConcentricCorners() || view->window().get() != this) {
+            return true;
+        }
+        if (view->concentricCornersNeedUpdate()) {
+            changed.insert(other);
+        }
+        return false;
     });
-    const auto views = cornerViews_;
-    for (const auto &other : views) {
-        if (const auto view = other.lock()) {
+    for (const auto &other : changed) {
+        if (const auto view = other.lock(); view && view->window().get() == this) {
             view->applyCornerConfiguration();
         }
     }

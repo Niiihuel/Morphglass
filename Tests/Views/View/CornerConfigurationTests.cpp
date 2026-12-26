@@ -65,6 +65,36 @@ void cornersShareTheirCenter() {
     );
 }
 
+void cornersFollowWhatIsAroundThem() {
+    Fixture f;
+    f.inner->setCornerConfiguration(CornerConfiguration::corners(CornerRadius::containerConcentric(6)));
+    f.advance();
+    f.advance();
+    const auto topLeft = [&] { return f.inner->layer()->cornerRadii().topLeft; };
+    require(near(topLeft(), 30, 1e-6), "The corners do not begin concentric");
+    // Nothing of the view itself changes in any of these.
+    f.card->setCornerConfiguration(std::nullopt);
+    f.card->layer()->setCornerRadius(50);
+    f.advance();
+    require(near(topLeft(), 40, 1e-6), "The corners do not follow a layer's radius");
+    f.between->setTransform(ipr::Transform3D::translation(5, 5, 0));
+    f.advance();
+    require(near(topLeft(), 35, 1e-6), "The corners do not follow a transform");
+    f.between->setTransform({});
+    const auto other = std::make_shared<View>();
+    other->setFrame({0, 0, 300, 300});
+    other->layer()->setCornerRadius(24);
+    f.root->view()->addSubview(other);
+    other->addSubview(f.between);
+    f.advance();
+    require(near(topLeft(), 14, 1e-6), "The corners do not follow another container");
+    // The display is the container of a view with none.
+    other->layer()->setCornerRadius(0);
+    f.scene->setDisplayCorners(60, {});
+    f.advance();
+    require(near(topLeft(), 50, 1e-6), "The corners do not follow the display's");
+}
+
 void groupsAreAsRoundAsTheirRoundest() {
     Fixture f;
     const auto concentric = CornerRadius::containerConcentric();
@@ -128,6 +158,7 @@ void otherContainersCount() {
 int main() {
     try {
         cornersShareTheirCenter();
+        cornersFollowWhatIsAroundThem();
         groupsAreAsRoundAsTheirRoundest();
         capsulesStayCapsules();
         otherContainersCount();

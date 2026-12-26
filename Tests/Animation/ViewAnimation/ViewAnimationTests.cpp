@@ -11,6 +11,7 @@
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "UiUi/Animation/SpringState.h"
 #include <cmath>
+#include <functional>
 #include <iostream>
 #include <limits>
 #include <numbers>
@@ -915,8 +916,85 @@ void animationsEndWithoutAWindow() {
     require(left.expired(), "A scene that closes leaves nothing behind");
 }
 
+// Counts the frames it is given and goes on for as many as it is told.
+class CountingView final : public View {
+    public:
+    int frames = 0;
+    int left = 0;
+    std::function<void()> action;
+
+    bool advanceAnimations(double) override {
+        ++frames;
+        if (action) {
+            action();
+        }
+        return --left > 0;
+    }
+};
+
+void framesReachWhatAnimates() {
+    const auto window = std::make_shared<Window>();
+    const auto first = std::make_shared<View>();
+    const auto second = std::make_shared<View>();
+    const auto inner = std::make_shared<View>();
+    const auto early = std::make_shared<CountingView>();
+    const auto late = std::make_shared<CountingView>();
+    window->addSubview(first);
+    window->addSubview(second);
+    first->addSubview(early);
+    inner->addSubview(late);
+    double time = 0;
+    const auto frame = [&] { window->updateAnimations(++time); };
+    frame();
+    require(early->frames == 0 && !window->hasPendingAnimations(), "A still view was given a frame");
+
+    // Asked for away from the window.
+    late->left = 2;
+    late->setNeedsAnimationUpdate();
+    second->addSubview(inner);
+    require(window->hasPendingAnimations(), "A view that animates came without its animation");
+    frame();
+    frame();
+    require(late->frames == 2 && !window->hasPendingAnimations(), "An animation did not take its two frames");
+    frame();
+    require(late->frames == 2, "An animation that ended was given a frame");
+
+    // One that asks for a frame for another whose turn has passed.
+    late->left = 1;
+    late->action = [&] {
+        early->left = 1;
+        early->setNeedsAnimationUpdate();
+    };
+    late->setNeedsAnimationUpdate();
+    frame();
+    require(early->frames == 0 && window->hasPendingAnimations(), "The frame asked for meanwhile was lost");
+    frame();
+    require(
+        early->frames == 1 && !window->hasPendingAnimations(), "The frame asked for meanwhile did not come"
+    );
+
+    // One that moves to a place whose turn has passed.
+    late->left = 3;
+    late->action = [&] { first->addSubview(inner); };
+    late->setNeedsAnimationUpdate();
+    frame();
+    late->action = nullptr;
+    frame();
+    frame();
+    require(late->frames == 6 && !window->hasPendingAnimations(), "A view that moved lost its animation");
+
+    // A mask is no subview.
+    const auto mask = std::make_shared<CountingView>();
+    second->setMask(mask);
+    mask->left = 1;
+    mask->setNeedsAnimationUpdate();
+    frame();
+    require(mask->frames == 1 && !window->hasPendingAnimations(), "A mask was given no frame");
+}
+
 int main() {
     try {
+        framesReachWhatAnimates();
         timing();
         properties();
         inProcessSpringsRetarget();

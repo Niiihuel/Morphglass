@@ -8,6 +8,7 @@
 #include "UiUi/Events/KeyCommand/KeyCommand.h"
 #include "UiUi/Views/View/View.h"
 #include <map>
+#include <set>
 
 namespace uiui {
 class EventDispatcher;
@@ -101,7 +102,8 @@ class Window : public View {
     friend class WindowScene;
     friend class View;
 
-    // Views with a corner configuration, whose corners are worked out once everything is in its place.
+    // A view with a corner configuration that changed, whose corners are worked out once everything is in its
+    // place.
     void addCornerView(const std::shared_ptr<View> &view);
 
     void updateCornerViews();
@@ -121,7 +123,10 @@ class Window : public View {
     std::shared_ptr<UndoManager> undoManager_;
     std::shared_ptr<ViewController> controller_;
     std::vector<std::weak_ptr<View>> scrollToTopViews_;
-    std::vector<std::weak_ptr<View>> cornerViews_;
+    using WeakViews = std::set<std::weak_ptr<View>, std::owner_less<>>;
+    WeakViews cornerViews_;
+    // Those whose corners follow the views around them too.
+    WeakViews concentricViews_;
     std::vector<std::weak_ptr<View>> departedViews_;
     FocusSystem focusSystem_{*this};
     double level_ = NormalLevel;

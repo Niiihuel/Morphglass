@@ -54,6 +54,12 @@ void invalidateLayoutEnvironmentCaches() {
     ++layoutEnvironmentGeneration();
 }
 
+// How many times the layer of any view has changed.
+uint64_t &layerChangeCount() {
+    thread_local uint64_t count = 0;
+    return count;
+}
+
 } // namespace
 
 bool layoutVerificationEnabled() {
@@ -79,6 +85,7 @@ View::View() : layer_(std::make_shared<ipr::Layer>()), observedBounds_(layer_->b
         if (!lifetime) {
             return;
         }
+        layerDidChange();
         if (change == ipr::LayerChange::Hierarchy) {
             invalidateSubviewSnapshot();
         }
@@ -731,7 +738,40 @@ double View::effectiveRadius(CornerMask corners) const {
     return radius;
 }
 
+void View::layerDidChange() {
+    layerChange_ = ++layerChangeCount();
+    if (cornerConfiguration_) {
+        if (const auto window = this->window()) {
+            window->addCornerView(shared_from_this());
+        }
+    }
+}
+
+bool View::hasConcentricCorners() const {
+    if (!cornerConfiguration_) {
+        return false;
+    }
+    const auto &corners = *cornerConfiguration_;
+    return std::ranges::any_of(
+        std::array{corners.topLeft, corners.topRight, corners.bottomLeft, corners.bottomRight},
+        [](const CornerRadius &radius) { return radius.kind == CornerRadius::Kind::ContainerConcentric; }
+    );
+}
+
+bool View::concentricCornersNeedUpdate() const {
+    if (layerChange_ > cornersChange_) {
+        return true;
+    }
+    for (auto container = superview(); container; container = container->superview()) {
+        if (container->layerChange_ > cornersChange_) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void View::applyCornerConfiguration() {
+    cornersChange_ = layerChangeCount();
     const auto radii = resolvedCornerRadii();
     if (radii == layer_->cornerRadii()) {
         return;
@@ -1556,12 +1596,23 @@ void View::visitTintColorChange(bool original, bool changesMode) {
     }
 }
 
+void View::setMayAnimate() {
+    mayAnimate_ = true;
+    for (auto parent = superview(); parent && !parent->mayAnimate_; parent = parent->superview()) {
+        parent->mayAnimate_ = true;
+    }
+}
+
 void View::setNeedsAnimationUpdate() {
     animationPending_ = true;
+    setMayAnimate();
     layer_->setNeedsRedraw();
 }
 
 bool View::hasPendingAnimations() const {
+    if (!mayAnimate_) {
+        return false;
+    }
     if (animationPending_ ||
         std::any_of(propertyAnimations_.begin(), propertyAnimations_.end(), [](const auto &animation) {
             return !animation->isPaused();
@@ -1579,6 +1630,9 @@ bool View::hasPendingAnimations() const {
 }
 
 void View::updateAnimations(double timestamp) {
+    if (!mayAnimate_) {
+        return;
+    }
     const auto lifetime = shared_from_this();
 
     const auto propertyAnimations = propertyAnimations_;
@@ -1610,6 +1664,11 @@ void View::updateAnimations(double timestamp) {
     if (const auto maskView = retainedMaskView_) {
         maskView->updateAnimations(timestamp);
     }
+    // Worked out from what is left, as any of them may have asked for another frame meanwhile.
+    const auto mayAnimate = [](const std::shared_ptr<View> &view) { return view->mayAnimate_; };
+    mayAnimate_ = animationPending_ || !propertyAnimations_.empty() ||
+                  (retainedMaskView_ && mayAnimate(retainedMaskView_)) ||
+                  std::ranges::any_of(*orderedSubviewSnapshot(), mayAnimate);
 }
 
 bool View::advanceAnimations(double) {

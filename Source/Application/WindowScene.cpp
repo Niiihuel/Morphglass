@@ -96,8 +96,15 @@ void WindowScene::setDisplayCorners(double radius, ipr::Rect displayFrame) {
     if (!std::isfinite(radius) || radius < 0) {
         throw std::invalid_argument("A display corner radius must be finite and nonnegative");
     }
+    if (radius == displayCornerRadius_ && displayFrame == displayFrame_) {
+        return;
+    }
     displayCornerRadius_ = radius;
     displayFrame_ = displayFrame;
+    // Corners may be concentric with the display's.
+    for (const auto &window : windows_) {
+        window->layer()->setNeedsRedraw();
+    }
 }
 
 StatusBarStyle WindowScene::preferredStatusBarStyle() const {

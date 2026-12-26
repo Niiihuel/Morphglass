@@ -822,7 +822,12 @@ class View : public Responder {
     bool notifiedWindowAttached_ = false;
     bool hadWindow_ = false;
     bool animationPending_ = false;
+    // Whether this view or a descendant may have a pending animation, so that a frame visits only them.
+    bool mayAnimate_ = false;
     std::vector<std::shared_ptr<GestureRecognizer>> gestures_;
+
+    // Sets mayAnimate_ here and on the superview chain, up to a view that already has it.
+    void setMayAnimate();
 
     void removeAllGestureRecognizers();
     std::shared_ptr<ipr::Layer> layer_;
@@ -962,6 +967,18 @@ class View : public Responder {
     double concentricRadius(CornerMask corner) const;
 
     void applyCornerConfiguration();
+
+    // When the layer last changed, and when the corners were last worked out, as counts of the changes of
+    // every layer.
+    uint64_t layerChange_ = 0;
+    uint64_t cornersChange_ = 0;
+
+    void layerDidChange();
+
+    bool hasConcentricCorners() const;
+
+    // Whether a layer that concentric corners depend on changed since they were worked out.
+    bool concentricCornersNeedUpdate() const;
 
     // Whether the superview's pass must visit this view.
     bool needsLayoutVisit(const View &superview) const;

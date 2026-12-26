@@ -156,6 +156,7 @@ void View::ensureMultiLayer() {
             if (!lifetime) {
                 return;
             }
+            layerDidChange();
             if (change == ipr::LayerChange::Hierarchy) {
                 invalidateSubviewSnapshot();
             }
@@ -311,6 +312,9 @@ void View::attachSubview(std::shared_ptr<View> view, bool isPrivate, size_t inde
         previousParent->setNeedsLayout();
     }
     view->superview_ = lifetime;
+    if (view->mayAnimate_) {
+        setMayAnimate();
+    }
     ++view->attachmentRevision_;
     if (isPrivate) {
         children.push_back(view);
