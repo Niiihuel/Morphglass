@@ -720,6 +720,16 @@ final class Rows: UITableViewController {
             await snap("pages-" + name)
             await record("pages-\(name)-next", 1.2) { pages.setViewControllers([self.sheets[1]], direction: .forward, animated: true) }
         }
+        // Under a bar: whether what turns pages gives it an edge.
+        for orientation in [UIPageViewController.NavigationOrientation.horizontal, .vertical] {
+            let pages = UIPageViewController(transitionStyle: .scroll, navigationOrientation: orientation)
+            pages.title = "Pages"
+            pages.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .action)
+            pages.dataSource = self
+            pages.setViewControllers([sheets[1]], direction: .forward, animated: false)
+            await show(UINavigationController(rootViewController: pages))
+            await snap("pages-bar-" + (orientation == .horizontal ? "horizontal" : "vertical"))
+        }
     }
 
     func pageViewController(_ pages: UIPageViewController, viewControllerBefore controller: UIViewController) -> UIViewController? {

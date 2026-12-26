@@ -82,6 +82,8 @@ class WallpaperPages final : public PageViewController, public PageViewControlle
     protected:
     void viewDidLoad() override {
         PageViewController::viewDidLoad();
+        // The dots are white.
+        view()->setBackgroundColor(Color::black());
         setViewController(make(0));
         setDataSource(std::shared_ptr<PageViewControllerDataSource>(shared_from_this(), this));
     }
