@@ -5,8 +5,10 @@
 
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
+#include "UiUi/Views/ImageView/ImageView.h"
 #include "UiUi/Views/Toolbar/Toolbar.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
+#include <functional>
 #include <iostream>
 
 using namespace uiui;
@@ -176,6 +178,32 @@ void belongsToNavigation() {
     require(!navigation->toolbar()->subviews().front()->isHidden(), "Until it is shown");
 }
 
+// A symbol wider than the room beside the padding of a group is not squeezed in its own circle.
+void keepsTheShapeOfASymbol() {
+    ComponentScene f({402, 874});
+    auto toolbar = std::make_shared<Toolbar>();
+    f.root->view()->addSubview(toolbar);
+    toolbar->setFrame({0, 780, 402, 48});
+    auto item = std::make_shared<BarButtonItem>();
+    item->setImage(Image::systemNamed("book"));
+    toolbar->setItems({item}, false);
+    f.advance();
+    std::function<std::shared_ptr<ImageView>(const std::shared_ptr<View> &)> find =
+        [&](const std::shared_ptr<View> &view) -> std::shared_ptr<ImageView> {
+        if (auto image = std::dynamic_pointer_cast<ImageView>(view); image && image->image()) {
+            return image;
+        }
+        for (const auto &child : view->subviews()) {
+            if (auto found = find(child)) {
+                return found;
+            }
+        }
+        return nullptr;
+    };
+    const auto image = find(toolbar);
+    require(image && near(image->bounds().size.width, image->image()->size().width, 0.5), "It is squeezed");
+}
+
 void sitsAtTheBottomOfATablet() {
     ComponentScene scene({834, 1210});
     scene.becomePad();
@@ -203,6 +231,7 @@ int main() {
         opensMenus();
         closesMenusBeyondTheirCard();
         belongsToNavigation();
+        keepsTheShapeOfASymbol();
         sitsAtTheBottomOfATablet();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

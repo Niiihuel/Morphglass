@@ -72,7 +72,7 @@ class Toolbar : public View {
 
     void rebuild();
 
-    std::shared_ptr<View> itemView(const std::shared_ptr<BarButtonItem> &item);
+    std::shared_ptr<View> itemView(const std::shared_ptr<BarButtonItem> &item, bool inCircle);
 
     // The glass that holds an item's view.
     std::optional<detail::contextMenu::ContextMenuSource>

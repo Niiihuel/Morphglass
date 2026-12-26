@@ -118,7 +118,7 @@ def page(sign):
     def edge(outer, middle, inner):
         steps = [step / 6 for step in range(7)]
         return [
-            (128 + sign * 118 * (1 - t), outer * (1 - t) ** 2 + 2 * middle * t * (1 - t) + inner * t * t) for t in steps
+            (128 + sign * 106 * (1 - t), outer * (1 - t) ** 2 + 2 * middle * t * (1 - t) + inner * t * t) for t in steps
         ]
 
     top, bottom = edge(50, 34, 62), edge(200, 184, 212)
@@ -299,7 +299,7 @@ SYMBOLS = {
     "folder": ("folder", False, 1.09),
     "envelope": ("envelope-simple", False, 1),
     "book": (BOOK, False, 1),
-    "square.and.pencil": (SQUARE_AND_PENCIL, False, 1),
+    "square.and.pencil": (SQUARE_AND_PENCIL, False, 0.95),
     "chevron.up": (CHEVRONS["up"], False, 1),
     "bold": (BOLD, False, 0.8),
     "italic": ("text-italic", False, 0.8),

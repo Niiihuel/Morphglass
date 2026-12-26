@@ -144,7 +144,7 @@ std::shared_ptr<View> Toolbar::viewForItem(const std::shared_ptr<BarButtonItem> 
     return found == buttons_.end() ? nullptr : found->second;
 }
 
-std::shared_ptr<View> Toolbar::itemView(const std::shared_ptr<BarButtonItem> &item) {
+std::shared_ptr<View> Toolbar::itemView(const std::shared_ptr<BarButtonItem> &item, bool inCircle) {
     if (const auto custom = item->customView()) {
         return custom;
     }
@@ -181,7 +181,9 @@ std::shared_ptr<View> Toolbar::itemView(const std::shared_ptr<BarButtonItem> &it
     button->setTitle(item->titleInBar());
     button->setItemImage(item->image());
     const auto metrics = metricsFor(traitCollection());
-    const double padding = item->hidesSharedBackground()                 ? 7
+    // A circle has room for its symbol, however wide it is.
+    const double padding = inCircle                                      ? 0
+                           : item->hidesSharedBackground()               ? 7
                            : item->titleInBar().empty() && item->image() ? metrics.symbolPadding
                                                                          : metrics.titlePadding;
     button->setContentEdgeInsets({0, padding, 0, padding});
@@ -220,13 +222,13 @@ void Toolbar::layoutSubviews() {
         auto &row = views.emplace_back();
         for (const auto &item : group.items) {
             item->observe(std::static_pointer_cast<View>(shared_from_this()));
-            const auto view = itemView(item);
+            // A symbol on its own is in a circle.
+            const bool circle = group.items.size() == 1 && item->image() && item->titleInBar().empty();
+            const auto view = itemView(item, circle);
             if (view->superview() != group.glass->contentView()) {
                 group.glass->contentView()->addSubview(view);
             }
             const double natural = std::ceil(view->sizeThatFits({available, metrics.glassHeight}).width);
-            // A symbol on its own is in a circle.
-            const bool circle = group.items.size() == 1 && item->image() && item->titleInBar().empty();
             const double width = item->customView() ? natural
                                  : circle           ? metrics.itemHeight()
                                                     : std::max(metrics.itemHeight(), natural);
