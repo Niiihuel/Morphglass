@@ -20,6 +20,7 @@ struct ArchiveLayer {
     // 0 move, 1 line, 2 quad, 3 cubic, 4 close.
     std::vector<uint8_t> verbs;
     std::vector<float> points;
+    uint8_t level = 0;
 };
 
 struct ArchiveEntry {
@@ -53,7 +54,7 @@ inline ArchiveEntry archiveGlyph(
     const uint32_t layerCount = static_cast<uint32_t>(layers.size());
     append(&layerCount, 4);
     for (const auto &layer : layers) {
-        const uint8_t header[4] = {layer.operation, layer.fillRule, 0, 0};
+        const uint8_t header[4] = {layer.operation, layer.fillRule, layer.level, 0};
         append(header, 4);
         const uint32_t verbCount = static_cast<uint32_t>(layer.verbs.size());
         const uint32_t pointCount = static_cast<uint32_t>(layer.points.size() / 2);
@@ -67,8 +68,9 @@ inline ArchiveEntry archiveGlyph(
 }
 
 // A closed rectangle path in glyph units.
-inline ArchiveLayer archiveRectangle(float x, float y, float width, float height, uint8_t operation = 0) {
-    return {operation, 0, {0, 1, 1, 1, 4}, {x, y, x + width, y, x + width, y + height, x, y + height}};
+inline ArchiveLayer
+archiveRectangle(float x, float y, float width, float height, uint8_t operation = 0, uint8_t level = 0) {
+    return {operation, 0, {0, 1, 1, 1, 4}, {x, y, x + width, y, x + width, y + height, x, y + height}, level};
 }
 
 inline std::vector<uint8_t> writeArchive(std::vector<ArchiveEntry> entries, bool sort = true) {

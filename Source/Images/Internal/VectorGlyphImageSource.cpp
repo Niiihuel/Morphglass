@@ -7,12 +7,16 @@
 #include "Source/Images/Internal/PathRasterizer.h"
 #include "Source/Images/Internal/TintedImageSource.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
 namespace uiui::detail {
 namespace {
 constexpr double maximumPixels = 16 * 1024 * 1024;
+
+// How much of the color each level of a hierarchical symbol keeps.
+constexpr std::array levelOpacities{1.0, 0.5, 0.25};
 
 struct Extent {
     double pixels;
@@ -122,9 +126,33 @@ bool VectorGlyphImageSource::rasterize(
         height > SIZE_MAX / (width * 4)) {
         return false;
     }
+    const auto draw = [&](const VectorGlyph &glyph, std::vector<uint8_t> &result) {
+        return rasterizeVectorGlyph(glyph, originX_, originY_, scaleX_, scaleY_, width_, height_, result);
+    };
     std::vector<uint8_t> glyphPixels;
-    if (!rasterizeVectorGlyph(*glyph_, originX_, originY_, scaleX_, scaleY_, width_, height_, glyphPixels)) {
-        return false;
+    if (std::ranges::all_of(glyph_->layers, [](const auto &layer) { return layer.level == 0; })) {
+        if (!draw(*glyph_, glyphPixels)) {
+            return false;
+        }
+    } else {
+        // Each level by itself, the primary one over the others.
+        glyphPixels.assign(width_ * height_ * 4, 0);
+        for (size_t level = levelOpacities.size(); level-- > 0;) {
+            auto part = *glyph_;
+            std::erase_if(part.layers, [&](const auto &layer) { return layer.level != level; });
+            std::vector<uint8_t> partPixels;
+            if (part.layers.empty()) {
+                continue;
+            }
+            if (!draw(part, partPixels)) {
+                return false;
+            }
+            for (size_t index = 3; index < glyphPixels.size(); index += 4) {
+                const double over = partPixels[index] * levelOpacities[level];
+                glyphPixels[index] =
+                    static_cast<uint8_t>(std::lround(over + glyphPixels[index] * (1 - over / 255)));
+            }
+        }
     }
     tintCoverage(glyphPixels, color_);
     if (width == width_ && height == height_) {

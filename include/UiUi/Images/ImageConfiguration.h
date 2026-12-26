@@ -25,6 +25,9 @@ enum class ImageSymbolWeight {
 // only Unspecified leaves a configuration's value unset.
 enum class ImageSymbolScale { Default, Unspecified, Small, Medium, Large };
 
+// Hierarchical lightens the secondary parts of the symbols that have them. Unspecified is Monochrome.
+enum class ImageSymbolRenderingMode { Unspecified, Monochrome, Hierarchical };
+
 // Resolution parameters shared by every image lookup. The display scale is carried directly
 // (a view's trait collection supplies the host's); unset, it resolves to 3.
 struct ImageConfiguration {
@@ -39,6 +42,7 @@ struct ImageSymbolConfiguration : ImageConfiguration {
     std::optional<double> pointSize;
     ImageSymbolWeight weight = ImageSymbolWeight::Unspecified;
     ImageSymbolScale scale = ImageSymbolScale::Unspecified;
+    ImageSymbolRenderingMode renderingMode = ImageSymbolRenderingMode::Unspecified;
 
     static ImageSymbolConfiguration withPointSize(
         double pointSize,
@@ -49,6 +53,8 @@ struct ImageSymbolConfiguration : ImageConfiguration {
     static ImageSymbolConfiguration withWeight(ImageSymbolWeight weight);
 
     static ImageSymbolConfiguration withScale(ImageSymbolScale scale);
+
+    static ImageSymbolConfiguration withRenderingMode(ImageSymbolRenderingMode mode);
 
     static ImageSymbolConfiguration withDisplayScale(double displayScale);
 

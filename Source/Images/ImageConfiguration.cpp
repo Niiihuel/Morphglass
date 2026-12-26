@@ -27,6 +27,12 @@ ImageSymbolConfiguration ImageSymbolConfiguration::withScale(ImageSymbolScale sc
     return configuration;
 }
 
+ImageSymbolConfiguration ImageSymbolConfiguration::withRenderingMode(ImageSymbolRenderingMode mode) {
+    ImageSymbolConfiguration configuration;
+    configuration.renderingMode = mode;
+    return configuration;
+}
+
 ImageSymbolConfiguration ImageSymbolConfiguration::withDisplayScale(double displayScale) {
     ImageSymbolConfiguration configuration;
     // The scale of a view without a window is 0, which is none.
@@ -49,6 +55,9 @@ ImageSymbolConfiguration ImageSymbolConfiguration::applying(const ImageSymbolCon
     }
     if (other.scale != ImageSymbolScale::Unspecified) {
         result.scale = other.scale;
+    }
+    if (other.renderingMode != ImageSymbolRenderingMode::Unspecified) {
+        result.renderingMode = other.renderingMode;
     }
     return result;
 }

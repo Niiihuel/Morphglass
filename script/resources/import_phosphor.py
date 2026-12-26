@@ -41,6 +41,34 @@ CHEVRONS = {
     "up.down": [((67, 100), (128, 38), (189, 100)), ((67, 156), (128, 218), (189, 156))],
 }
 LINES = [((31.5, y), (224.5, y), 0.9) for y in (82, 128, 174)]
+# The lines of a text, by how much of their width they take, and those of a list after its marks.
+def text_lines(shares, side):
+    left, right, pitch = 33.6, 222.4, 54.2
+    rows = []
+    for index, share in enumerate(shares):
+        width = (right - left) * share
+        start = {"left": left, "center": 128 - width / 2, "right": right - width}[side]
+        y = 128 + (index - 1.5) * pitch
+        rows.append(((start, y), (start + width, y)))
+    return rows
+
+
+ROWS = (66.5, 128, 189.5)
+
+
+def digits():
+    """1, 2 and 3 as short lines, for what is too small for a font's."""
+    def arc(x, y, radius, first, last):
+        angles = [math.radians(first + (last - first) * step / 6) for step in range(7)]
+        return [(x + radius * math.cos(angle), y + radius * math.sin(angle)) for angle in angles]
+
+    top, middle, bottom = ROWS
+    one = [(35, top - 12), (45, top - 18), (45, top + 18)]
+    two = arc(43, middle - 8.5, 10, -170, 40) + [(32, middle + 18), (55, middle + 18)]
+    three = arc(43, bottom - 9, 9.5, -160, 90) + arc(43, bottom + 8.5, 10.5, -90, 160)
+    return [(a, b, width) for line, width in ((one, 0.85), (two, 0.66), (three, 0.66)) for a, b in zip(line, line[1:])]
+
+
 XMARK = [((54, 54), (202, 202)), ((54, 202), (202, 54))]
 # A ring, by its center and radius, and a handle that is heavier than it.
 MAGNIFIER = [((110, 110), 72.4), ((161, 161), (214, 214), 1.5)]
@@ -85,11 +113,11 @@ SYMBOLS = {
     "info.circle": ("info", False, 1),
     "keyboard": ("keyboard", False, 1),
     "line.3.horizontal": (LINES, False, 1),
-    "list.number": ("list-numbers", False, 1.04),
-    "list.dash": ("list-dashes", False, 1.04),
+    "list.number": (digits(), False, 1),
+    "list.dash": ([((36, y), (52.5, y), 1.2) for y in ROWS], False, 1),
     "location.fill": ("navigation-arrow", True, 1),
     "magnifyingglass": (MAGNIFIER, False, 1),
-    "minus": ("minus", False, 0.98),
+    "minus": ("minus", False, 0.9),
     "minus.circle.fill": ("minus-circle", True, 1),
     "nosign": ("prohibit", False, 1),
     "person.crop.circle": ("user-circle", False, 1),
@@ -148,23 +176,23 @@ SYMBOLS = {
     "book": ("book-open", False, 1),
     "square.and.pencil": ("note-pencil", False, 1.1),
     "chevron.up": (CHEVRONS["up"], False, 1),
-    "bold": ("text-b", False, 1),
-    "italic": ("text-italic", False, 1),
-    "underline": ("text-underline", False, 1),
-    "strikethrough": ("text-strikethrough", False, 1),
+    "bold": ("text-b", "bold", 0.8),
+    "italic": ("text-italic", False, 0.8),
+    "underline": ("text-underline", False, 0.92),
+    "strikethrough": ("text-strikethrough", False, 0.86),
     "checkmark.circle.fill": ("check-circle", True, 1),
     "gearshape": ("gear", False, 1),
     "radio": ("radio", False, 1),
     "arrowshape.turn.up.left": ("arrow-bend-up-left", False, 1),
     "paperplane": ("paper-plane-tilt", False, 1),
     "line.3.horizontal.decrease": ("funnel-simple", False, 1),
-    "text.alignleft": ("text-align-left", False, 1),
-    "text.aligncenter": ("text-align-center", False, 1),
-    "text.alignright": ("text-align-right", False, 1),
-    "text.justify": ("text-align-justify", False, 1),
-    "highlighter": ("highlighter", False, 1),
+    "text.alignleft": (text_lines((1, 0.592, 1, 0.592), "left"), False, 1),
+    "text.aligncenter": (text_lines((1, 0.592, 1, 0.592), "center"), False, 1),
+    "text.alignright": (text_lines((1, 0.592, 1, 0.592), "right"), False, 1),
+    "text.justify": (text_lines((1, 1, 1, 1), "left"), False, 1),
+    "highlighter": ("pencil-simple", False, 1),
     "printer": ("printer", False, 1),
-    "list.bullet": ("list-bullets", False, 1.04),
+    "list.bullet": ([((38, y), (38.1, y), 1.45) for y in ROWS], False, 1),
     "tablecells": ("table", False, 1),
     "gauge": ("gauge", False, 1),
     "link": ("link", False, 1),
@@ -189,6 +217,17 @@ SYMBOLS = {
     "photo.fill": ("image", True, 1.09),
     "pin.fill": ("push-pin", True, 1),
 }
+
+
+# Lines that complete a symbol, in its second level: hierarchical rendering lightens them.
+SECONDARY = {
+    "highlighter": [((33.6, 227), (222.4, 227))],
+    "list.bullet": [((82, y), (221.5, y), 0.95) for y in ROWS],
+    "list.dash": [((92, y), (221.5, y), 0.95) for y in ROWS],
+    "list.number": [((90, y), (221.5, y), 0.95) for y in ROWS],
+}
+# The size and the offset of the icons that leave room for those lines.
+PLACED = {"highlighter": (0.9, -0.8, -1.1)}
 
 
 def arc_to_cubics(x0, y0, rx, ry, rotation, large, sweep, x, y):
@@ -410,19 +449,22 @@ def between(light, bold, amount):
     ]
 
 
-def variant(path, weight, scale, size, room):
-    left, top, right, bottom = bounds(path)
+def variant(paths, weight, scale, size, room):
+    left, top, right, bottom = bounds([command for path in paths for command in path])
     unit = UNIT * size * SCALES[scale]
     room_x, room_y = (value * SCALES[scale] for value in room)
     number = lambda value: f"{round(value, 4) + 0:g}"
     # The archive's y points up from the outline's bottom-left corner.
-    data = " ".join(
-        command + " ".join(
-            number((value - left) * unit + room_x if index % 2 == 0 else (bottom - value) * unit + room_y)
-            for index, value in enumerate(values)
+    data = [
+        " ".join(
+            command + " ".join(
+                number((value - left) * unit + room_x if index % 2 == 0 else (bottom - value) * unit + room_y)
+                for index, value in enumerate(values)
+            )
+            for command, values in path
         )
-        for command, values in path
-    )
+        for path in paths
+    ]
     width, height = round((right - left) * unit + 2 * room_x, 4), round((bottom - top) * unit + 2 * room_y, 4)
     return {
         "weight": weight,
@@ -431,7 +473,10 @@ def variant(path, weight, scale, size, room):
         "alignmentRect": [0, 0, width, height],
         # Icons are centered on the capitals beside them.
         "baselineOffset": round((bottom - 128) * unit + room_y - CAP_CENTER, 4),
-        "layers": [{"path": data, "operation": "fill", "fillRule": "nonZero"}],
+        "layers": [
+            {"path": path, "operation": "fill", "fillRule": "nonZero", **({"level": level} if level else {})}
+            for level, path in enumerate(data)
+        ],
     }
 
 
@@ -454,12 +499,27 @@ def main():
         elif isinstance(icon, str):
             drawn = {style: outline(icon, style) for style in DRAWN}
 
+        place, move_x, move_y = PLACED.get(name, (1, 0, 0))
+
+        def lined(lines, width):
+            return [command for corners in lines for command in line(corners, width * LINE_STROKE)]
+
         def weighted(weight, scale):
+            width = STROKES[weight] * SCALE_STROKES[scale] / size
+            second = [lined(SECONDARY[name], width)] if name in SECONDARY else []
+            return [
+                [
+                    (command, tuple(value * place + (move_y if index % 2 else move_x) for index, value in enumerate(values)))
+                    for command, values in main_path(width / place)
+                ],
+                *second,
+            ]
+
+        def main_path(width):
             if filled:
                 return drawn["regular"]
-            width = STROKES[weight] * SCALE_STROKES[scale] / size
             if not isinstance(icon, str):
-                return [command for corners in icon for command in line(corners, width * LINE_STROKE)]
+                return lined(icon, width)
             width = min(max(width, DRAWN["light"]), DRAWN["bold"])
             lower, upper = ("light", "regular") if width < DRAWN["regular"] else ("regular", "bold")
             amount = (width - DRAWN[lower]) / (DRAWN[upper] - DRAWN[lower])

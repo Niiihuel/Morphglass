@@ -21,6 +21,7 @@ struct SymbolImageKey {
     double pointSize;
     int weight;
     int sizeClass;
+    bool hierarchical;
     double displayScale;
     bool tinted;
     float red;

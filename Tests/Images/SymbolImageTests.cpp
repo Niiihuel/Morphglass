@@ -126,6 +126,13 @@ void syntheticGlyphs() {
             ),
             archiveGlyph("weights", 1, 2, {1, 1, 0, 0, 1, 1, 0}, {archiveRectangle(0, 0, 1, 1)}),
             archiveGlyph("weights", 9, 2, {2, 1, 0, 0, 2, 1, 0}, {archiveRectangle(0, 0, 2, 1)}),
+            archiveGlyph(
+                "levels",
+                4,
+                2,
+                {1, 1, 0, 0, 1, 1, 0},
+                {archiveRectangle(0, 0, 0.5f, 1), archiveRectangle(0.5f, 0, 0.5f, 1, 0, 1)}
+            ),
             archiveGlyph("ties", 3, 2, {1, 1, 0, 0, 1, 1, 0}, {archiveRectangle(0, 0, 1, 1)}),
             archiveGlyph("ties", 5, 2, {2, 1, 0, 0, 2, 1, 0}, {archiveRectangle(0, 0, 2, 1)}),
         })
@@ -153,6 +160,18 @@ void syntheticGlyphs() {
             );
         }
     }
+    const auto levels = Image::named(
+        "levels",
+        *bundle,
+        configuration(ImageSymbolWeight::Regular)
+            .applying(ImageSymbolConfiguration::withRenderingMode(ImageSymbolRenderingMode::Hierarchical))
+    );
+    const auto flat = Image::named("levels", *bundle, configuration(ImageSymbolWeight::Regular));
+    require(levels && flat && levels != flat, "The rendering mode of a symbol shares its images");
+    require(
+        pixelsOf(levels)[3] == 255 && pixelsOf(levels)[7 * 4 + 3] == 128 && pixelsOf(flat)[7 * 4 + 3] == 255,
+        "Only hierarchical rendering lightens the second level of a symbol"
+    );
     const auto widthOf = [&](const char *name, ImageSymbolWeight weight) {
         return Image::named(name, *bundle, configuration(weight))->pixelSize().width;
     };

@@ -21,6 +21,8 @@ struct VectorGlyph {
     struct Layer {
         Operation operation = Operation::Fill;
         FillRule fillRule = FillRule::NonZero;
+        // Primary, secondary or tertiary in hierarchical rendering; 0 in any other.
+        uint8_t level = 0;
         std::vector<Verb> verbs;
         // x, y pairs.
         std::vector<float> points;
@@ -41,6 +43,7 @@ struct VectorGlyph {
 struct VectorGlyphVariant {
     int weight;
     int sizeClass;
+    bool hierarchical = false;
 };
 
 struct ImageVariant {

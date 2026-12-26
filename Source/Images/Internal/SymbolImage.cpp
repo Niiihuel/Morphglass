@@ -133,12 +133,14 @@ std::shared_ptr<const Image> SymbolImageDescription::image(
     }
     const int weight = glyphWeight(configuration.weight);
     const int sizeClass = glyphSizeClass(configuration.scale);
+    const bool hierarchical = configuration.renderingMode == ImageSymbolRenderingMode::Hierarchical;
     const auto color = tint.value_or(ipr::Color{0, 0, 0, 1});
     const SymbolImageKey key{
         std::string(name),
         pointSize,
         weight,
         sizeClass,
+        hierarchical,
         displayScale,
         tint.has_value(),
         color.red,
@@ -166,7 +168,7 @@ std::shared_ptr<const Image> SymbolImageDescription::image(
         image->baselineOffset_ = equivalent->baselineOffset_;
     } else {
         const auto source = VectorGlyphImageSource::create(
-            archive.vectorGlyph(name, {weight, sizeClass}), pointSize, displayScale, color
+            archive.vectorGlyph(name, {weight, sizeClass, hierarchical}), pointSize, displayScale, color
         );
         if (!source) {
             caches.symbols.erase(key);
@@ -195,11 +197,13 @@ SymbolImageDescription::Parts SymbolImageDescription::parts(const Image &image) 
         return {};
     }
     const auto &configuration = description->configuration;
-    const auto glyph =
-        ResourceBundleAccess::archive(*description->bundle)
-            .vectorGlyph(
-                description->name, {glyphWeight(configuration.weight), glyphSizeClass(configuration.scale)}
-            );
+    const auto glyph = ResourceBundleAccess::archive(*description->bundle)
+                           .vectorGlyph(
+                               description->name,
+                               {glyphWeight(configuration.weight),
+                                glyphSizeClass(configuration.scale),
+                                configuration.renderingMode == ImageSymbolRenderingMode::Hierarchical}
+                           );
     // What erases a part of the layers below cannot be divided from them.
     if (!glyph || std::ranges::any_of(glyph->layers, [](const auto &layer) {
             return layer.operation == VectorGlyph::Operation::Clear;
@@ -241,7 +245,9 @@ SymbolImageDescription::Parts SymbolImageDescription::parts(const Image &image) 
     for (const size_t root : roots) {
         auto part = std::make_shared<VectorGlyph>(*glyph);
         part->layers.clear();
-        VectorGlyph::Layer layer{.fillRule = outlines[root].layer->fillRule};
+        VectorGlyph::Layer layer{
+            .fillRule = outlines[root].layer->fillRule, .level = outlines[root].layer->level
+        };
         for (size_t index = 0; index < outlines.size(); ++index) {
             const auto &outline = outlines[index];
             if (index != root && outline.parent != root) {

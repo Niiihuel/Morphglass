@@ -154,8 +154,11 @@ def glyph_payload(variant, where):
         fill_rule = {"nonZero": 0, "evenOdd": 1}.get(layer.get("fillRule"))
         if operation is None or fill_rule is None:
             fail(f"{where} has an invalid layer operation or fill rule")
+        level = layer.get("level", 0)
+        if level not in (0, 1, 2):
+            fail(f"{where} has an invalid layer level")
         verbs, points = parse_path(layer["path"])
-        payload += struct.pack("<BBHII", operation, fill_rule, 0, len(verbs), len(points))
+        payload += struct.pack("<BBHII", operation, fill_rule, level, len(verbs), len(points))
         payload += bytes(verbs) + b"\0" * (-len(verbs) % 4)
         payload += struct.pack(f"<{2 * len(points)}f", *(value for point in points for value in point))
     return payload

@@ -86,11 +86,13 @@ bool parseGlyph(std::span<const uint8_t> payload, VectorGlyph *glyph) {
         }
         const uint8_t operation = payload[offset];
         const uint8_t fillRule = payload[offset + 1];
+        const uint8_t level = payload[offset + 2];
         const uint32_t verbCount = read<uint32_t>(payload, offset + 4);
         const uint32_t points = read<uint32_t>(payload, offset + 8);
         offset += layerHeaderSize;
         const uint64_t verbBytes = (uint64_t(verbCount) + 3) / 4 * 4;
-        if (operation > 1 || fillRule > 1 || verbCount == 0 || !fits(payload.size(), offset, verbBytes) ||
+        if (operation > 1 || fillRule > 1 || level > 2 || verbCount == 0 ||
+            !fits(payload.size(), offset, verbBytes) ||
             !fits(payload.size(), offset + verbBytes, uint64_t(points) * 8)) {
             return false;
         }
@@ -116,6 +118,7 @@ bool parseGlyph(std::span<const uint8_t> payload, VectorGlyph *glyph) {
             VectorGlyph::Layer layer;
             layer.operation = static_cast<VectorGlyph::Operation>(operation);
             layer.fillRule = static_cast<VectorGlyph::FillRule>(fillRule);
+            layer.level = level;
             layer.verbs.resize(verbCount);
             std::memcpy(layer.verbs.data(), payload.data() + offset, verbCount);
             layer.points.resize(size_t(points) * 2);
@@ -257,6 +260,11 @@ ResourceArchive::vectorGlyph(std::string_view name, VectorGlyphVariant variant) 
     }
     auto glyph = std::make_shared<VectorGlyph>();
     parseGlyph(best->payload, glyph.get());
+    if (!variant.hierarchical) {
+        for (auto &layer : glyph->layers) {
+            layer.level = 0;
+        }
+    }
     return glyph;
 }
 } // namespace uiui::detail
