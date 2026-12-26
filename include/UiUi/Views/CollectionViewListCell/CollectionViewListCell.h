@@ -104,6 +104,9 @@ class CollectionViewListCell : public CollectionViewCell {
     // The widths the displayed accessories take on each side, with the spacing between them.
     std::pair<double, double> accessoryWidths() const;
 
+    // From the cell's leading and trailing edges to its first accessories.
+    std::pair<double, double> accessoryMargins() const;
+
     std::vector<CellAccessory> accessories_;
     std::vector<AccessorySlot> slots_;
     std::shared_ptr<const ListLayoutAttributes> list_;

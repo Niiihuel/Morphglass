@@ -46,11 +46,6 @@ ListContentConfiguration TableViewCell::defaultContentConfiguration() const {
             break;
         case TableViewCellStyle::Subtitle:
             take(ListContentConfiguration::subtitleCell());
-            if (traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac) {
-                content.directionalLayoutMargins.top = 9;
-                content.directionalLayoutMargins.bottom = 11;
-                content.textToSecondaryTextVerticalPadding = 8.0 / 3;
-            }
             break;
     }
     return content;

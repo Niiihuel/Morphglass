@@ -167,11 +167,7 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
             : first && environment.wantsCollapsedTopSpacing && !table ? 0
                                                                       : metricsHeaderTopPadding
         );
-        if (table) {
-            item->setEdgeSpacing({.top = CollectionLayoutSpacing::fixed(padding)});
-        } else {
-            item->setContentInsets({padding, 0, 0, 0});
-        }
+        item->setEdgeSpacing({.top = CollectionLayoutSpacing::fixed(padding)});
         item->setPinToVisibleBounds(pins);
         item->setZIndex(200);
         boundaries.push_back(item);
@@ -219,13 +215,15 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
                                       std::max(0.0, margins.trailing - safeArea.trailing)
                                   };
     section->table_ = table;
+    if (appearance == Appearance::InsetGrouped) {
+        section->cellMargins_.leading = std::max(section->cellMargins_.leading, tableMargin);
+        section->cellMargins_.trailing = std::max(section->cellMargins_.trailing, tableMargin);
+    }
     section->boundaryMargins_ = section->cellMargins_;
-    if (table) {
-        section->cellMargins_.leading += 4;
-        section->cellMargins_.trailing += 4;
-        if (appearance == Appearance::InsetGrouped) {
-            section->boundaryMargins_ = section->cellMargins_;
-        }
+    if (appearance == Appearance::SidebarPlain) {
+        // Its headers and footers go from edge to edge, with their text above that of the rows.
+        section->boundaryMargins_.leading += margins.leading;
+        section->boundaryMargins_.trailing += margins.trailing;
     }
     section->cornerRadius_ = appearance == Appearance::InsetGrouped ? 26 : 0;
     return section;
@@ -346,12 +344,9 @@ void ListLayoutSection::configureSeparator(
     }
     if (!insets && state.preferredSeparatorInsets) {
         insets = state.preferredSeparatorInsets({indexPath.section, item});
-        if (insets) {
-            insets->trailing -= cellMargins_.trailing - boundaryMargins_.trailing;
-        }
     }
     if (!insets) {
-        insets = DirectionalEdgeInsets{0, cellMargins_.leading, 0, boundaryMargins_.trailing};
+        insets = DirectionalEdgeInsets{0, cellMargins_.leading, 0, cellMargins_.trailing};
     }
     auto frame = attributes.frame();
     // Leading is the left: a right-to-left collection view mirrors the whole solution.

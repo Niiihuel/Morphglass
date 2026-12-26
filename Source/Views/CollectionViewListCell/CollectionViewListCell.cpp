@@ -5,6 +5,7 @@
 
 #include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Views/CollectionViewList/Internal/ListLayoutSection.h"
 #include "Source/Views/CollectionViewListCell/Internal/AccessoryView.h"
 #include "UiUi/Views/ListContent/ListContentView.h"
 #include <algorithm>
@@ -29,12 +30,12 @@ ListContentConfiguration CollectionViewListCell::defaultContentConfiguration() c
     const auto appearance = list_ ? list_->appearance : Appearance::Plain;
     const bool grouped = appearance == Appearance::Grouped || appearance == Appearance::InsetGrouped;
     if (list_ && list_->styledAsHeader) {
-        auto header = isSidebar(appearance) ? ListContentConfiguration::sidebarHeader()
-                      : grouped             ? ListContentConfiguration::groupedHeader()
-                                            : ListContentConfiguration::plainHeader();
+        auto header = appearance == Appearance::Sidebar ? ListContentConfiguration::sidebarHeader()
+                      : grouped                         ? ListContentConfiguration::groupedHeader()
+                                                        : ListContentConfiguration::plainHeader();
         if (list_->isTable) {
             header.directionalLayoutMargins.top = grouped ? 11.5 : 4;
-            header.directionalLayoutMargins.bottom = grouped ? 6 : 3.5;
+            header.directionalLayoutMargins.bottom = grouped ? 6 : 11.0 / 3;
         }
         return header;
     }
@@ -89,6 +90,7 @@ void CollectionViewListCell::setExpanded(bool expanded) {
 CellConfigurationState CollectionViewListCell::configurationState() const {
     auto state = CollectionViewCell::configurationState();
     state.isExpanded = expanded_;
+    state.isInSidebar = list_ && isSidebar(list_->appearance);
     return state;
 }
 
@@ -187,6 +189,14 @@ double CollectionViewListCell::slotWidth(const AccessorySlot &slot) const {
     return slot.view->slotWidth(list_ && isSidebar(list_->appearance), list_ && list_->isTable);
 }
 
+std::pair<double, double> CollectionViewListCell::accessoryMargins() const {
+    const auto margins = layoutMargins();
+    const double least = list_ && list_->isTable ? detail::list::tableMargin : 0;
+    const double left = std::max(margins.left, least);
+    const double right = std::max(margins.right, least);
+    return reversesLayout() ? std::pair{right, left} : std::pair{left, right};
+}
+
 std::pair<double, double> CollectionViewListCell::accessoryWidths() const {
     double leading = 0;
     double trailing = 0;
@@ -200,9 +210,7 @@ std::pair<double, double> CollectionViewListCell::accessoryWidths() const {
         (slot.leading ? leading : trailing) += width;
         ++(slot.leading ? leadingCount : trailingCount);
     }
-    const auto margins = layoutMargins();
-    const double leadingMargin = reversesLayout() ? margins.right : margins.left;
-    const double trailingMargin = reversesLayout() ? margins.left : margins.right;
+    const auto [leadingMargin, trailingMargin] = accessoryMargins();
     // The content ends where the first accessory's slot begins.
     if (leadingCount) {
         leading += leadingMargin + leadingAccessorySpacing * (leadingCount - 1);
@@ -221,6 +229,11 @@ ipr::Size CollectionViewListCell::sizeThatFits(ipr::Size size) const {
     double height = 0;
     if (const auto &content = contentViewIfLoaded()) {
         height = content->sizeThatFits({contentWidth, std::numeric_limits<double>::infinity()}).height;
+        if (list_ && list_->isTable && !list_->styledAsHeader && !list_->styledAsFooter &&
+            traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac) {
+            // A table's row has its separator below the content.
+            height += 1;
+        }
     }
     for (const auto &slot : slots_) {
         if (slot.displayed) {
@@ -257,12 +270,9 @@ ipr::Rect CollectionViewListCell::separatorLayoutFrame() const {
         const double textLeft =
             origin.x - ViewAnimationState::finalBounds(*content).size.width / 2 + text.origin.x;
         double leading = reverse ? size.width - textLeft - text.size.width : textLeft;
-        if (const double room = accessoryWidths().first; room > 0 && list_ && list_->isTable) {
+        if (list_ && list_->isTable) {
             // A table's separators stay where they are while its rows make room for the editing controls.
-            const auto configuration =
-                std::static_pointer_cast<const ListContentConfiguration>(content->configuration());
-            const double margin = reverse ? right : left;
-            leading += std::max(0.0, margin - configuration->directionalLayoutMargins.leading) - room;
+            leading = std::max(leading - accessoryWidths().first, detail::list::tableMargin);
         }
         (reverse ? right : left) = leading;
     }
@@ -293,9 +303,8 @@ void CollectionViewListCell::layoutSubviews() {
         ));
     }
     // Accessories are centered in their slots, walking inward from the margins.
-    const auto margins = layoutMargins();
-    double trailingEdge = size.width - (reverse ? margins.left : margins.right);
-    double leadingEdge = reverse ? margins.right : margins.left;
+    auto [leadingEdge, trailingMargin] = accessoryMargins();
+    double trailingEdge = size.width - trailingMargin;
     for (auto slot = slots_.rbegin(); slot != slots_.rend(); ++slot) {
         if (slot->leading) {
             continue;

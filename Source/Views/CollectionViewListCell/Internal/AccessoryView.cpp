@@ -179,8 +179,8 @@ double AccessoryView::slotWidth(bool sidebar, bool table) const {
         default: {
             const double standard =
                 FontMetrics::defaultMetrics().scaledValue(sidebar ? 28 : 24, traitCollection());
-            // In a table only the reorder control takes more.
-            return table && accessory_.kind() != Kind::Reorder ? standard : std::max(item, standard);
+            // Larger images reach out of it on both sides, but for a table's reorder control.
+            return table && accessory_.kind() == Kind::Reorder ? std::max(item, standard) : standard;
         }
     }
 }

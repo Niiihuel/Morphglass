@@ -68,5 +68,8 @@ Color defaultBackgroundColor(CollectionLayoutListAppearance appearance);
 
 // The estimated row height of an appearance: the body font's line spacing, capped at the XXXL category,
 // plus 30 pt (or twice the line spacing in sidebars).
+// The least margin of a table's accessories and separators, and of the text of a list's cards.
+inline constexpr double tableMargin = 20;
+
 double defaultRowHeight(CollectionLayoutListAppearance appearance, const TraitCollection &traits);
 } // namespace uiui::detail::list

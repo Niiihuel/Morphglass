@@ -90,6 +90,8 @@ CollectionView::CollectionView(std::shared_ptr<CollectionViewLayout> layout)
         throw std::invalid_argument("CollectionView requires a non-null layout");
     }
     layer()->setName("CollectionView");
+    // Its lists take their margins from the controller's view.
+    setPreservesSuperviewLayoutMargins(true);
     collectionViewData_ = std::make_unique<CollectionViewData>(*this, layout_);
     updateFlipsHorizontalAxisForView(*this);
 }
@@ -356,8 +358,7 @@ void CollectionView::updateOrthogonalScrollViews() {
     orthogonalScrollerController_->layoutScrollViews();
 }
 
-std::shared_ptr<View>
-CollectionView::controlledSubviewParent(
+std::shared_ptr<View> CollectionView::controlledSubviewParent(
     const CollectionReusableView &view, const CollectionViewLayoutAttributes &attributes
 ) {
     for (const auto &unrolling : unrollings_) {

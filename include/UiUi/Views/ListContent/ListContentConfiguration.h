@@ -25,6 +25,8 @@ struct ListContentTextProperties {
     size_t numberOfLines = 0;
     bool adjustsFontSizeToFitWidth = false;
     double minimumScaleFactor = 0;
+
+    bool operator==(const ListContentTextProperties &) const = default;
 };
 
 // Sizing, tint, and symbol properties for the image in a list content view.
@@ -46,6 +48,7 @@ struct ListContentImageProperties {
 // fonts, colors, and margins.
 class ListContentConfiguration final : public ContentConfiguration {
     public:
+    // This and the next two take the sidebar's metrics in a sidebar's list, but for what has been changed.
     static ListContentConfiguration cell();
 
     static ListContentConfiguration subtitleCell();
@@ -109,6 +112,9 @@ class ListContentConfiguration final : public ContentConfiguration {
     // The minimum height for the traits: the default list row height.
     double minimumHeight(const TraitCollection &traits) const;
 
+    // The room that a symbol gets beside 17 point text.
+    double standardImageWidth() const;
+
     std::shared_ptr<View> makeContentView() const override;
 
     std::shared_ptr<const ContentConfiguration> updated(const CellConfigurationState &state) const override;
@@ -116,6 +122,12 @@ class ListContentConfiguration final : public ContentConfiguration {
     private:
     enum class MinimumHeight { None, Row, SidebarRow };
 
+    // Those that a sidebar changes.
+    enum class Style { Other, Cell, Subtitle, Value };
+
+    void adaptToSidebar();
+
     MinimumHeight minimumHeightStyle_ = MinimumHeight::None;
+    Style style_ = Style::Other;
 };
 } // namespace uiui

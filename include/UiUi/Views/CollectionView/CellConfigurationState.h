@@ -23,6 +23,8 @@ struct CellConfigurationState {
     bool isExpanded = false;
     bool isSwiped = false;
     bool isReordering = false;
+    // Whether the cell is in a sidebar's list.
+    bool isInSidebar = false;
     CellDragState cellDragState = CellDragState::None;
     CellDropState cellDropState = CellDropState::None;
 

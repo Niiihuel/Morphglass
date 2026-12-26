@@ -164,11 +164,11 @@ ListContentView::computeLayout(double width, double proposedHeight, bool place) 
         imageSize = {imageSize.width * factor, imageSize.height * factor};
         double reserved = properties.reservedLayoutSize.width;
         if (reserved <= 0 && image->isSymbolImage()) {
-            // As remembered, not measured: 28 beside 17 point text.
-            reserved = pixel(28.0 / 17 * textLabel_->font().pointSize());
+            reserved = pixel(configuration_.standardImageWidth() / 17 * textLabel_->font().pointSize());
         }
+        // A larger image reaches out of its room on both sides.
         slot = {
-            std::max(imageSize.width, reserved),
+            reserved > 0 ? reserved : imageSize.width,
             std::max(imageSize.height, properties.reservedLayoutSize.height)
         };
     }
@@ -223,7 +223,10 @@ ListContentView::computeLayout(double width, double proposedHeight, bool place) 
         layout.block = {std::max(text.width, secondary.width), text.height + padding + secondary.height};
     }
     const double vertical = margins.top + margins.bottom;
-    layout.height = std::max(vertical + layout.block.height, vertical + slot.height);
+    // Symbols do not make a row higher.
+    layout.height = std::max(
+        vertical + layout.block.height, slot.height + (image && image->isSymbolImage() ? 0 : vertical)
+    );
     if (configuration_.enforcesMinimumHeight()) {
         layout.height = std::max(layout.height, configuration_.minimumHeight(traitCollection()));
     }

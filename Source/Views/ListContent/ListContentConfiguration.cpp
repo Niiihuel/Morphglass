@@ -6,6 +6,7 @@
 #include "UiUi/Views/ListContent/ListContentConfiguration.h"
 #include "Source/Views/CollectionViewList/Internal/ListLayoutSection.h"
 #include "UiUi/Views/ListContent/ListContentView.h"
+#include <utility>
 
 namespace uiui {
 namespace {
@@ -37,17 +38,20 @@ ListContentConfiguration ListContentConfiguration::cell() {
     configuration.secondaryTextProperties =
         makeTextProperties(style(FontTextStyle::Subheadline), Color::secondaryLabel());
     configuration.minimumHeightStyle_ = MinimumHeight::Row;
+    configuration.style_ = Style::Cell;
     return configuration;
 }
 
 ListContentConfiguration ListContentConfiguration::subtitleCell() {
     auto configuration = cell();
+    configuration.style_ = Style::Subtitle;
     configuration.textToSecondaryTextVerticalPadding = 0;
     return configuration;
 }
 
 ListContentConfiguration ListContentConfiguration::valueCell() {
     auto configuration = cell();
+    configuration.style_ = Style::Value;
     configuration.secondaryTextProperties =
         makeTextProperties(style(FontTextStyle::Body), Color::secondaryLabel());
     configuration.prefersSideBySideTextAndSecondaryText = true;
@@ -118,7 +122,6 @@ ListContentConfiguration ListContentConfiguration::sidebarHeader() {
     auto configuration = sidebarCell();
     configuration.textProperties =
         sidebarText(style(FontTextStyle::Body).withWeight(FontWeight::Medium), Color::secondaryLabel());
-    configuration.minimumHeightStyle_ = MinimumHeight::None;
     return configuration;
 }
 
@@ -150,6 +153,43 @@ double ListContentConfiguration::minimumHeight(const TraitCollection &traits) co
     return 0;
 }
 
+void ListContentConfiguration::adaptToSidebar() {
+    ListContentConfiguration from;
+    ListContentConfiguration to;
+    switch (std::exchange(style_, Style::Other)) {
+        case Style::Other:
+            return;
+        case Style::Cell:
+            from = cell();
+            to = sidebarCell();
+            break;
+        case Style::Subtitle:
+            from = subtitleCell();
+            to = sidebarSubtitleCell();
+            break;
+        case Style::Value:
+            from = to = valueCell();
+            to.directionalLayoutMargins.leading = 8;
+            to.imageToTextPadding = 10;
+            break;
+    }
+    const auto take = [&](auto ListContentConfiguration::*property) {
+        if (this->*property == from.*property) {
+            this->*property = to.*property;
+        }
+    };
+    take(&ListContentConfiguration::textProperties);
+    take(&ListContentConfiguration::secondaryTextProperties);
+    take(&ListContentConfiguration::directionalLayoutMargins);
+    take(&ListContentConfiguration::imageToTextPadding);
+    take(&ListContentConfiguration::textToSecondaryTextVerticalPadding);
+    take(&ListContentConfiguration::minimumHeightStyle_);
+}
+
+double ListContentConfiguration::standardImageWidth() const {
+    return minimumHeightStyle_ == MinimumHeight::SidebarRow ? 28 : 24;
+}
+
 std::shared_ptr<View> ListContentConfiguration::makeContentView() const {
     auto view = std::make_shared<ListContentView>(*this);
     view->setConfiguration(std::make_shared<ListContentConfiguration>(*this));
@@ -160,6 +200,9 @@ std::shared_ptr<const ContentConfiguration>
 ListContentConfiguration::updated(const CellConfigurationState &state) const {
     auto result = std::make_shared<ListContentConfiguration>(*this);
     result->isEmphasized = state.isDesktopDropTarget();
+    if (state.isInSidebar) {
+        result->adaptToSidebar();
+    }
     return result;
 }
 } // namespace uiui
