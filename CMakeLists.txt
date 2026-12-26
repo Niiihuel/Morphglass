@@ -169,6 +169,7 @@ add_library(UiUi
     Source/Controllers/PageViewController/PageViewController.cpp
     Source/Controllers/TabBarController/Tab.cpp
     Source/Controllers/TabBarController/TabBarController.cpp
+    Source/Controllers/TabBarController/Internal/MoreController.cpp
     Source/Controllers/TabBarController/Internal/TabItemContent.cpp
     Source/Text/CalendarLocale/CalendarLocale.cpp
     Source/Controllers/CollectionViewController/CollectionViewController.cpp

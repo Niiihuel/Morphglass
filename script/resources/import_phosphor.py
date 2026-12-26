@@ -181,6 +181,7 @@ SYMBOLS = {
     "underline": ("text-underline", False, 0.92),
     "strikethrough": ("text-strikethrough", False, 0.86),
     "checkmark.circle.fill": ("check-circle", True, 1),
+    "gear": ("gear-fine", False, 1),
     "gearshape": ("gear", False, 1),
     "radio": ("radio", False, 1),
     "arrowshape.turn.up.left": ("arrow-bend-up-left", False, 1),

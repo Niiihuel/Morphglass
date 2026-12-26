@@ -67,25 +67,44 @@ class NowPlaying final : public View {
     std::shared_ptr<ImageView> play_;
 };
 
+std::shared_ptr<Tab> page(const std::string &name, const std::string &symbol, GalleryWallpaper wallpaper) {
+    return std::make_shared<Tab>(name, Image::systemNamed(symbol), name, [name, wallpaper](Tab &tab) {
+        const auto content = std::make_shared<WallpaperPage>(wallpaper);
+        content->setTitle(name);
+        const auto done =
+            std::make_shared<BarButtonItem>("Done", [weak = std::weak_ptr(tab.tabBarController())] {
+                if (const auto controller = weak.lock()) {
+                    controller->dismiss(true);
+                }
+            });
+        done->setProminent(true);
+        content->navigationItem()->setRightBarButtonItems({done});
+        const auto navigation = std::make_shared<NavigationController>();
+        navigation->pushViewController(content, false);
+        return navigation;
+    });
+}
+
+// More tabs than there is room for on a phone, whose bar this one has anywhere.
+std::shared_ptr<ViewController> crowdedApp() {
+    const auto controller = std::make_shared<TabBarController>(std::vector<std::shared_ptr<Tab>>{
+        page("Home", "house.fill", GalleryWallpaper::Coast),
+        page("Photos", "photo", GalleryWallpaper::Mountains),
+        page("Favorites", "star.fill", GalleryWallpaper::Sunset),
+        page("Documents", "doc", GalleryWallpaper::Coast),
+        page("Shared", "globe", GalleryWallpaper::Mountains),
+        page("People", "person.2", GalleryWallpaper::Sunset),
+        page("Settings", "gear", GalleryWallpaper::Coast),
+    });
+    TraitCollection traits;
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    controller->setTraitOverrides(traits);
+    controller->setModalPresentationStyle(PresentationStyle::FullScreen);
+    return controller;
+}
+
 // An app of its own, as wide as the window, for the sidebar.
 std::shared_ptr<ViewController> sidebarApp() {
-    const auto page = [](const std::string &name, const std::string &symbol, GalleryWallpaper wallpaper) {
-        return std::make_shared<Tab>(name, Image::systemNamed(symbol), name, [name, wallpaper](Tab &tab) {
-            const auto content = std::make_shared<WallpaperPage>(wallpaper);
-            content->setTitle(name);
-            const auto done =
-                std::make_shared<BarButtonItem>("Done", [weak = std::weak_ptr(tab.tabBarController())] {
-                    if (const auto controller = weak.lock()) {
-                        controller->dismiss(true);
-                    }
-                });
-            done->setProminent(true);
-            content->navigationItem()->setRightBarButtonItems({done});
-            const auto navigation = std::make_shared<NavigationController>();
-            navigation->pushViewController(content, false);
-            return navigation;
-        });
-    };
     const auto controller = std::make_shared<TabBarController>(std::vector<std::shared_ptr<Tab>>{
         page("Home", "house.fill", GalleryWallpaper::Coast),
         page("Photos", "photo", GalleryWallpaper::Mountains),
@@ -176,6 +195,14 @@ class TabsDemo final : public TabBarController {
                   [weak] {
                       if (const auto self = weak.lock()) {
                           self->present(sidebarApp(), true);
+                      }
+                  }
+              ),
+              GalleryRow::action(
+                  "Show Seven Tabs",
+                  [weak] {
+                      if (const auto self = weak.lock()) {
+                          self->present(crowdedApp(), true);
                       }
                   }
               )},

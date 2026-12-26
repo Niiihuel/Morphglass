@@ -11,6 +11,7 @@
 #include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
 #include "UiUi/Views/NavigationItem/NavigationItem.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
+#include "UiUi/Controllers/TableViewController/TableViewController.h"
 #include "UiUi/Views/SearchBar/SearchBar.h"
 #include <algorithm>
 #include <iostream>
@@ -108,6 +109,85 @@ void selectsTabs() {
     stage.advance();
     require(stage.tabs->tabBar()->selectedIndex() == 0u, "The bar follows the selection");
     require(stage.pages[0]->appeared == 2 && stage.delegate->selections.size() == 1, "By code");
+}
+
+void listsTheTabsWithoutRoom() {
+    Stage stage;
+    TraitCollection traits = stage.scene->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    stage.scene->setTraitCollection(traits);
+    auto tabs = stage.tabs->tabs();
+    std::shared_ptr<NavigationController> stack;
+    std::vector<std::shared_ptr<Page>> pages;
+    for (const std::string name : {"four", "five", "six"}) {
+        tabs.push_back(std::make_shared<Tab>(name, nullptr, name, [&, name](Tab &) {
+            pages.push_back(std::make_shared<Page>());
+            std::shared_ptr<ViewController> controller = pages.back();
+            if (name == "six") {
+                stack = std::make_shared<NavigationController>();
+                stack->setViewControllers({pages.back()}, false);
+                controller = stack;
+            }
+            return controller;
+        }));
+    }
+    stage.tabs->setTabs(tabs);
+    stage.advance();
+    const auto items = [&] { return stage.tabs->tabBar()->items(); };
+    require(items().size() == 5 && items().back().title == "More", "The last one is for the rest");
+    stage.tapTab(4);
+    const auto more =
+        std::dynamic_pointer_cast<NavigationController>(stage.tabs->selectedTab()->viewController());
+    require(more && more->viewControllers().size() == 1, "It lists them");
+    const auto list = std::dynamic_pointer_cast<TableViewController>(more->topViewController());
+    const auto row = [&](size_t index) {
+        stage.tap(stage.centerOf(list->tableView()->cellForRowAtIndexPath({0, index})));
+        stage.advance(1);
+    };
+    require(list->numberOfRowsInSection(*list->tableView(), 0) == 2, "Those without room");
+    row(1);
+    require(stage.tabs->selectedTab()->identifier() == "six", "A row opens its tab");
+    require(more->topViewController() == pages.back() && pages.back()->appeared == 1, "In the same stack");
+    require(stage.tabs->tabBar()->selectedIndex() == 4u, "Under the same item");
+    more->pushViewController(std::make_shared<Page>(), false);
+    // Another tab, and back to where it was.
+    stage.tapTab(0);
+    stage.tapTab(4);
+    require(
+        stage.tabs->selectedTab()->identifier() == "six" && more->viewControllers().size() == 3, "It keeps it"
+    );
+    stage.tapTab(4);
+    require(more->viewControllers().size() == 1, "Tapping it again returns to the list");
+    require(stage.tabs->selectedTab()->title() == "More", "Which is what shows");
+    require(
+        stack->viewControllers() == std::vector<std::shared_ptr<ViewController>>{pages.back()},
+        "It has its pages back"
+    );
+    row(0);
+    require(stage.tabs->selectedTab()->identifier() == "five", "One without a stack of its own opens too");
+    // With more room there is no list.
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Regular;
+    stage.scene->setTraitCollection(traits);
+    stage.advance(1);
+    require(
+        items().size() == 6 && stage.tabs->selectedTab()->identifier() == "five", "Every tab is in the bar"
+    );
+    require(
+        stage.tabs->selectedViewController()->parentViewController() == stage.tabs, "With its own controller"
+    );
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    stage.scene->setTraitCollection(traits);
+    stage.advance(1);
+    require(items().size() == 5 && stage.tabs->tabBar()->selectedIndex() == 4u, "And back");
+    stage.tabs->setSelectedTab(tabs[5]);
+    stage.advance(1);
+    require(stage.tabs->selectedTab()->identifier() == "six", "By code");
+    stage.tabs->setTabs({tabs[5], tabs[0]});
+    stage.advance(1);
+    require(
+        stage.tabs->selectedViewController() == stack && stack->viewControllers().size() == 1, "Fewer tabs"
+    );
 }
 
 void insetsPagesAboveTheBar() {
@@ -396,6 +476,7 @@ int main() {
         keepsItsMarginOnAPhone();
         groupsTabs();
         showsASidebar();
+        listsTheTabsWithoutRoom();
         insetsPagesAboveTheBar();
         returnsToTheStart();
         changesTabs();

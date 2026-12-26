@@ -6,6 +6,7 @@
 #include "UiUi/Controllers/TabBarController/TabBarController.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "UiUi/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
+#include "Source/Controllers/TabBarController/Internal/MoreController.h"
 #include "Source/Controllers/TabBarController/Internal/TabItemContent.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/SearchController/SearchController.h"
@@ -39,6 +40,8 @@ constexpr double topBarHeight = 44;
 constexpr double topRowHeight = 54;
 // How far a scroll goes before the bar follows it.
 constexpr double scrollSlop = 8;
+// Where the width is compact.
+constexpr size_t maximumTabs = 5;
 
 ipr::Rect mix(const ipr::Rect &from, const ipr::Rect &to, double fraction) {
     return {
@@ -239,6 +242,66 @@ std::vector<std::shared_ptr<Tab>> TabBarController::visibleTabs() const {
     return result;
 }
 
+bool TabBarController::overflows() const {
+    return !adaptsToSidebar() && traitCollection().horizontalSizeClass == UserInterfaceSizeClass::Compact &&
+           visibleTabs().size() > maximumTabs;
+}
+
+std::vector<std::shared_ptr<Tab>> TabBarController::barTabs() const {
+    auto result = visibleTabs();
+    if (moreTab_) {
+        result.resize(maximumTabs - 1);
+        result.push_back(moreTab_);
+    }
+    return result;
+}
+
+std::shared_ptr<Tab> TabBarController::barTab(const std::shared_ptr<Tab> &tab) const {
+    const auto top = topLevelTab(tab);
+    const auto shown = barTabs();
+    return !moreTab_ || std::ranges::find(shown, top) != shown.end() ? top : moreTab_;
+}
+
+void TabBarController::updateMore() {
+    if (!overflows()) {
+        if (const auto more = std::exchange(more_, nullptr)) {
+            more->close();
+        }
+        moreTab_.reset();
+        return;
+    }
+    if (!more_) {
+        const auto self = std::weak_ptr(std::static_pointer_cast<TabBarController>(shared_from_this()));
+        more_ = detail::MoreController::create(
+            [self](const std::shared_ptr<Tab> &tab) {
+                const auto controller = self.lock();
+                const auto delegate = controller ? controller->delegate() : nullptr;
+                if (controller && (!delegate || delegate->shouldSelectTab(*controller, tab))) {
+                    controller->choose(leafOf(tab));
+                }
+            },
+            [self] {
+                if (const auto controller = self.lock()) {
+                    controller->select(controller->moreTab_);
+                }
+            }
+        );
+        moreTab_ = std::make_shared<Tab>(
+            "More", Image::systemNamed("ellipsis"), "more", [more = std::weak_ptr(more_)](Tab &) {
+                return more.lock();
+            }
+        );
+        moreTab_->owner_ = self;
+    }
+    const auto visible = visibleTabs();
+    std::vector rest(visible.begin() + (maximumTabs - 1), visible.end());
+    if (const auto open = more_->openTab();
+        open && std::ranges::find(rest, topLevelTab(open)) == rest.end()) {
+        more_->close();
+    }
+    more_->setTabs(std::move(rest));
+}
+
 std::shared_ptr<Tab> TabBarController::tab(std::string_view identifier) const {
     const auto tabs = allTabs(tabs_);
     const auto found = std::ranges::find(tabs, identifier, &Tab::identifier);
@@ -293,10 +356,13 @@ void TabBarController::tabsChanged() {
     }
     const auto visible = visibleTabs();
     auto selected = selected_;
+    const bool lists = selected && selected == moreTab_ && overflows();
     if (!selected || !selected->isEnabled() || selected->isHidden() ||
-        (std::ranges::find(visible, topLevelTab(selected)) == visible.end() && selected != searchTab())) {
+        (!lists && std::ranges::find(visible, topLevelTab(selected)) == visible.end() &&
+         selected != searchTab())) {
         selected = firstLeaf(visible);
     }
+    updateMore();
     updateSearchButton();
     select(selected);
     updateItems();
@@ -311,11 +377,10 @@ void TabBarController::updateItems() {
         return;
     }
     const double scale = traitCollection().displayScale;
-    const auto visible = visibleTabs();
     // At the top the bar has only the titles.
     const bool top = adaptsToSidebar();
     std::vector<TabBarItem> items;
-    for (const auto &tab : visible) {
+    for (const auto &tab : barTabs()) {
         TabBarItem item;
         item.identifier = tab->identifier();
         item.title = tab->title();
@@ -339,7 +404,7 @@ void TabBarController::updateItems() {
 }
 
 void TabBarController::badgeChanged(const Tab &tab) {
-    const auto visible = visibleTabs();
+    const auto visible = barTabs();
     const auto found = std::ranges::find_if(visible, [&](const auto &other) { return other.get() == &tab; });
     if (bar_ && found != visible.end()) {
         bar_->setBadgeValue(static_cast<size_t>(found - visible.begin()), tab.badgeValue());
@@ -348,9 +413,9 @@ void TabBarController::badgeChanged(const Tab &tab) {
 }
 
 void TabBarController::updateBarSelection() {
-    const auto visible = visibleTabs();
+    const auto visible = barTabs();
     // The bar keeps the tab that a search came from.
-    const auto shown = topLevelTab(selected_ == searchTab() ? tabBeforeSearch_.lock() : selected_);
+    const auto shown = barTab(selected_ == searchTab() ? tabBeforeSearch_.lock() : selected_);
     const auto index = std::ranges::find(visible, shown) - visible.begin();
     if (shown && index < static_cast<std::ptrdiff_t>(visible.size())) {
         bar_->setSelectedIndex(static_cast<size_t>(index));
@@ -364,7 +429,7 @@ void TabBarController::traitCollectionDidChange(const TraitCollection &previous)
         return;
     }
     if (previous.horizontalSizeClass != traitCollection().horizontalSizeClass &&
-        mode_ == TabBarControllerMode::TabSidebar) {
+        (mode_ == TabBarControllerMode::TabSidebar || overflows() != static_cast<bool>(moreTab_))) {
         tabsChanged();
     } else if (previous.displayScale != traitCollection().displayScale) {
         updateItems();
@@ -461,9 +526,9 @@ void TabBarController::chooseFromSidebar(const std::shared_ptr<Tab> &tab) {
 }
 
 void TabBarController::setSelectedTab(const std::shared_ptr<Tab> &tab) {
-    const auto visible = visibleTabs();
+    const auto visible = barTabs();
     const auto leaf = tab ? leafOf(tab) : nullptr;
-    const auto found = std::ranges::find(visible, topLevelTab(leaf));
+    const auto found = leaf ? std::ranges::find(visible, barTab(leaf)) : visible.end();
     if (!leaf || !tab->isEnabled() || !leaf->isEnabled() || (found == visible.end() && leaf != searchTab())) {
         throw std::invalid_argument("The selected tab is enabled and in the bar");
     }
@@ -487,8 +552,14 @@ void TabBarController::select(const std::shared_ptr<Tab> &tab) {
     if (!isViewLoaded()) {
         return;
     }
-    const auto next = tab ? tab->viewController() : nullptr;
+    const bool inMore = tab && moreTab_ && tab != searchTab() && barTab(tab) == moreTab_;
+    const auto next = inMore ? moreTab_->viewController() : tab ? tab->viewController() : nullptr;
     if (next == shown_) {
+        if (inMore && tab != moreTab_) {
+            more_->open(tab, appearanceState() == AppearanceState::Appeared);
+        } else if (inMore) {
+            more_->close();
+        }
         return;
     }
     const auto self = std::static_pointer_cast<ViewController>(shared_from_this());
@@ -513,9 +584,9 @@ void TabBarController::select(const std::shared_ptr<Tab> &tab) {
         if (visible) {
             previous->endAppearanceTransition();
         }
-        const bool kept = std::ranges::any_of(allTabs(tabs_), [&](const auto &tab) {
-            return tab->viewController_ == previous;
-        });
+        const bool kept = previous == more_ || std::ranges::any_of(allTabs(tabs_), [&](const auto &tab) {
+                              return tab->viewController_ == previous;
+                          });
         if (!kept) {
             previous->willMoveToParent(nullptr);
             previous->removeFromParent();
@@ -523,6 +594,9 @@ void TabBarController::select(const std::shared_ptr<Tab> &tab) {
     }
     if (visible && next) {
         next->endAppearanceTransition();
+    }
+    if (inMore && tab != moreTab_) {
+        more_->open(tab, false);
     }
     updateSearchButton();
     updateSearch();
@@ -780,12 +854,17 @@ std::vector<std::shared_ptr<ViewController>> TabBarController::childrenForAppear
 
 bool TabBarController::shouldSelectItem(TabBar &, size_t index) {
     const auto delegate = delegate_.lock();
-    const auto tab = leafOf(visibleTabs().at(index));
+    const auto tab = tabOfItem(index);
     return tab && (!delegate || delegate->shouldSelectTab(*this, tab));
 }
 
 void TabBarController::didSelectItem(TabBar &, size_t index) {
-    choose(leafOf(visibleTabs().at(index)));
+    choose(tabOfItem(index));
+}
+
+std::shared_ptr<Tab> TabBarController::tabOfItem(size_t index) const {
+    const auto tab = leafOf(barTabs().at(index));
+    return tab == moreTab_ && moreTab_ && more_->openTab() ? more_->openTab() : tab;
 }
 
 void TabBarController::choose(const std::shared_ptr<Tab> &tab) {

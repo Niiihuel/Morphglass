@@ -12,6 +12,10 @@
 namespace uiui {
 class TabBarController;
 class VisualEffectView;
+
+namespace detail {
+class MoreController;
+}
 class Button;
 class ScrollView;
 class ScrollEdgeElementContainerInteraction;
@@ -67,8 +71,9 @@ class TabAccessory {
 };
 
 // Shows one of several pages, with a floating tab bar to choose it.
-// UITabBarController's bar at the top of an iPad shows here only along with a sidebar, and its More page is
-// not modeled.
+// Where the width is compact the bar has five tabs, and with more of them the last one lists the rest.
+// UITabBarController's bar at the top of an iPad shows here only along with a sidebar.
+// shortcut: the person cannot choose which tabs are in the bar, as with the More page's Edit in UIKit.
 class TabBarController : public ViewController, public TabBarDelegate {
     public:
     explicit TabBarController(std::vector<std::shared_ptr<Tab>> tabs = {});
@@ -84,7 +89,8 @@ class TabBarController : public ViewController, public TabBarDelegate {
 
     std::shared_ptr<Tab> tab(std::string_view identifier) const;
 
-    // Null only without a tab that is enabled and visible. Never a group, but a tab in it.
+    // Null only without a tab that is enabled and visible. Never a group, but a tab in it. While the list of
+    // the tabs without room shows, it is the one of the bar that opens it, which is not in `tabs`.
     const std::shared_ptr<Tab> &selectedTab() const {
         return selected_;
     }
@@ -175,6 +181,19 @@ class TabBarController : public ViewController, public TabBarDelegate {
     // The tabs in the bar's platter, which are not all with a search tab.
     std::vector<std::shared_ptr<Tab>> visibleTabs() const;
 
+    // Those with an item in the bar, the last of which may be for the rest of the visible ones.
+    std::vector<std::shared_ptr<Tab>> barTabs() const;
+
+    // The tab in the bar that opens another one.
+    std::shared_ptr<Tab> barTab(const std::shared_ptr<Tab> &tab) const;
+
+    bool overflows() const;
+
+    void updateMore();
+
+    // The one that an item of the bar selects: that of the rest, the tab that is open among them.
+    std::shared_ptr<Tab> tabOfItem(size_t index) const;
+
     std::shared_ptr<SearchTab> searchTab() const;
 
     // Whether the selected tab's search has its place in the bar, and not under the navigation bar.
@@ -221,6 +240,9 @@ class TabBarController : public ViewController, public TabBarDelegate {
 
     std::vector<std::shared_ptr<Tab>> tabs_;
     std::shared_ptr<Tab> selected_;
+    // The one for the tabs without room, while there are, and its controller.
+    std::shared_ptr<Tab> moreTab_;
+    std::shared_ptr<detail::MoreController> more_;
     // The controller on screen, which belongs to `selected_` once the view is loaded.
     std::shared_ptr<ViewController> shown_;
     std::shared_ptr<View> pageView_;
