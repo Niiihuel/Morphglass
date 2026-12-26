@@ -11,7 +11,7 @@
 #include <optional>
 
 namespace uiui::detail::glass {
-enum class GlassVariant { Regular, Clear, Control, Slider };
+enum class GlassVariant { Regular, Clear, Control, Slider, Loupe };
 
 // Inputs from which a glass recipe is resolved. Shape size and color scheme determine the resolved
 // parameters; Unspecified user interface style resolves as Light.
@@ -22,8 +22,8 @@ struct GlassConfiguration {
     std::optional<ipr::Color> controlTint;
     // Display scale of the environment in which the glass resolves.
     double displayScale = 3;
-    // The glass tint amount, clear (0) to tinted (1), in place of the system's (GlobalState). Control and
-    // slider lenses do not follow either.
+    // The glass tint amount, clear (0) to tinted (1), in place of the system's (GlobalState). Lenses do not
+    // follow either.
     std::optional<double> tintAmount;
     // Glass does not go on glass: over it, the regular and clear variants are a plain fill.
     bool onGlass = false;

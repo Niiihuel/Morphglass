@@ -208,6 +208,26 @@ ResolvedGlass resolveLens(
     result.contentLensingHeight = control ? 0.16 * m : 0;
     return result;
 }
+
+// The lens over enlarged text: it bends only what is next to the rim, but turns it over.
+ResolvedGlass resolveLoupe(ipr::Size size, bool dark, double displayScale) {
+    auto result = resolveLens(size, true, dark, std::nullopt, displayScale);
+    const double m = shorterSide(size);
+    result.innerRefractionAmount = -0.32 * m;
+    result.innerRefractionHeight = 0.12 * m;
+    result.aberrationAmount = 0.6;
+    // Over black it is seen as a gray.
+    result.faceFillOpacity = dark ? 0.06 : 0;
+    result.ringShadowOpacity = 0.07;
+    result.ringShadowWidth = 8;
+    result.ringShadowBlurRadius = 8;
+    result.ringShadowOffset = 0;
+    result.ringShadowMask = 1;
+    result.shadowOpacity = 0.06;
+    result.shadowRadius = 8;
+    result.shadowOffset = 8;
+    return result;
+}
 } // namespace
 
 ResolvedGlass ResolvedGlass::identity() {
@@ -327,7 +347,7 @@ ResolvedGlass GlassMaterialProvider::resolve(const GlassConfiguration &configura
     const double tintAmount =
         configuration.tintAmount ? *configuration.tintAmount : GlobalState::shared().glassTintAmount();
     const bool lens =
-        configuration.variant == GlassVariant::Control || configuration.variant == GlassVariant::Slider;
+        configuration.variant != GlassVariant::Regular && configuration.variant != GlassVariant::Clear;
     if (configuration.onGlass && !lens) {
         return resolveOnGlass(dark);
     }
@@ -346,6 +366,8 @@ ResolvedGlass GlassMaterialProvider::resolve(const GlassConfiguration &configura
             );
         case GlassVariant::Control:
             return resolveLens(configuration.size, true, dark, std::nullopt, configuration.displayScale);
+        case GlassVariant::Loupe:
+            return resolveLoupe(configuration.size, dark, configuration.displayScale);
     }
     return resolveRegular(configuration.size, dark, tintAmount);
 }

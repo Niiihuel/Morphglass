@@ -5,31 +5,33 @@
 
 #include "UiUi/Interactions/TextLoupeSession/TextLoupeSession.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
 #include "UiUi/Application/Window.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
-#include "UiUi/VisualEffects/GlassEffect.h"
 #include <algorithm>
 
 namespace uiui {
 namespace {
-constexpr ipr::Size loupeSize{100, 50};
-constexpr double rim = 3;
-constexpr double magnification = 1.45;
+// Measured in iOS 27.
+constexpr ipr::Size loupeSize{115, 85};
+constexpr double magnification = 1.2;
 // Between the loupe and what it looks at.
-constexpr double distance = 14;
+constexpr double distance = 22.5;
 constexpr double windowMargin = 6;
-constexpr double duration = 0.3;
-constexpr double closedScale = 0.2;
+constexpr ipr::Size caretSize{2, 22};
+constexpr double openingDuration = 0.5;
+constexpr double openingBounce = 0.2;
+constexpr double appearanceDuration = 0.15;
+constexpr double closingDuration = 0.2;
 constexpr double followDuration = 0.15;
 
-// Within the safe area, and under the line when it does not fit above.
+// Within the safe area except its top, which it may cover, and under the line when it does not fit above.
 ipr::Point centerBeside(const Window &window, const ipr::Rect &target) {
     const auto bounds = window.bounds();
     const auto safe = window.safeAreaInsets();
     const double left = safe.left + windowMargin + loupeSize.width / 2;
     const double right = bounds.size.width - safe.right - windowMargin - loupeSize.width / 2;
-    const double top = safe.top + windowMargin + loupeSize.height / 2;
+    const double top = windowMargin + loupeSize.height / 2;
     const double bottom = bounds.size.height - safe.bottom - windowMargin - loupeSize.height / 2;
     const double above = target.origin.y - distance - loupeSize.height / 2;
     const double below = target.origin.y + target.size.height + distance + loupeSize.height / 2;
@@ -48,42 +50,61 @@ TextLoupeSession::begin(ipr::Point point, const std::shared_ptr<View> &view) {
     }
     const std::shared_ptr<TextLoupeSession> session(new TextLoupeSession);
     session->view_ = view;
-    session->loupe_ =
-        std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
-    const auto &loupe = session->loupe_;
+    const auto &loupe = session->loupe_ = std::make_shared<View>();
     loupe->layer()->setName("TextLoupe");
-    loupe->setContinuousCornerRadius(loupeSize.height / 2);
     loupe->setUserInteractionEnabled(false);
-    loupe->setBounds({0, 0, loupeSize.width, loupeSize.height});
-    const auto viewport = std::make_shared<View>();
-    viewport->setFrame({rim, rim, loupeSize.width - 2 * rim, loupeSize.height - 2 * rim});
-    viewport->setClipsToBounds(true);
-    viewport->layer()->setCornerRadius(loupeSize.height / 2 - rim);
-    viewport->setBackgroundColor(Color::systemBackground());
-    loupe->contentView()->addSubview(viewport);
+    loupe->setClipsToBounds(true);
+    loupe->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
+    loupe->setBackgroundColor(Color::systemBackground());
+    session->middle_ = std::make_shared<View>();
+    loupe->addSubview(session->middle_);
     // It shows the layers themselves, with the caret, the selection and what hides a secure text.
     session->portal_ = std::make_shared<ipr::PortalLayer>();
     session->portal_->setSourceLayer(view->layer());
     session->portal_->setTransform(ipr::Transform3D::scale(magnification, magnification));
-    viewport->layer()->addSublayer(session->portal_);
+    session->middle_->layer()->addSublayer(session->portal_);
+    const auto &glass = session->glass_ = std::make_shared<detail::glass::GlassGroupView>();
+    glass->setUserInteractionEnabled(false);
+    glass->setResolvedGlass(
+        detail::glass::GlassMaterialProvider::resolve(
+            {detail::glass::GlassVariant::Loupe,
+             loupeSize,
+             view->traitCollection().userInterfaceStyle,
+             std::nullopt,
+             view->traitCollection().displayScale}
+        )
+    );
     window->addSubview(loupe);
-    View::performWithoutAnimation([&] { session->moveTo(point); });
-    const auto place = loupe->center();
+    window->addSubview(glass);
+    glass->setFrame(window->bounds());
+    glass->addTrackedElement(loupe);
     View::performWithoutAnimation([&] {
-        loupe->setCenter(session->focus_);
-        loupe->setTransform(ipr::Transform3D::scale(closedScale, closedScale));
+        session->resize(caretSize);
         loupe->setAlpha(0);
+        glass->setAlpha(0);
+        session->moveTo(point);
     });
-    View::animateSpring(duration, 0, 0, 0, {}, [&] {
+    const auto place = loupe->center();
+    View::performWithoutAnimation([&] { loupe->setCenter(session->focus_); });
+    View::animateSpring(openingDuration, openingBounce, 0, 0, {}, [&] {
+        session->resize(loupeSize);
         loupe->setCenter(place);
-        loupe->setTransform({});
+    });
+    View::animate(appearanceDuration, [&] {
         loupe->setAlpha(1);
+        glass->setAlpha(1);
     });
     return session;
 }
 
 TextLoupeSession::~TextLoupeSession() {
     invalidate();
+}
+
+void TextLoupeSession::resize(ipr::Size size) {
+    loupe_->setBounds({0, 0, size.width, size.height});
+    loupe_->layer()->setCornerRadius(std::min(size.width, size.height) / 2);
+    middle_->setCenter({size.width / 2, size.height / 2});
 }
 
 void TextLoupeSession::moveTo(ipr::Point point, std::optional<ipr::Rect> caretRect, bool trackingCaret) {
@@ -106,8 +127,8 @@ void TextLoupeSession::moveTo(ipr::Point point, std::optional<ipr::Rect> caretRe
     // A portal has its source in its middle.
     portal_->setBounds({0, 0, bounds.size.width, bounds.size.height});
     portal_->setPosition(
-        {loupeSize.width / 2 - rim - magnification * (focus.x - bounds.origin.x - bounds.size.width / 2),
-         loupeSize.height / 2 - rim - magnification * (focus.y - bounds.origin.y - bounds.size.height / 2)}
+        {magnification * (bounds.origin.x + bounds.size.width / 2 - focus.x),
+         magnification * (bounds.origin.y + bounds.size.height / 2 - focus.y)}
     );
     const auto origin = view->convertPointToView(target.origin, window).value_or(target.origin);
     focus_ = view->convertPointToView(focus, window).value_or(focus);
@@ -119,25 +140,30 @@ void TextLoupeSession::moveTo(ipr::Point point, std::optional<ipr::Rect> caretRe
 }
 
 void TextLoupeSession::invalidate() {
-    const auto loupe = std::exchange(loupe_, nullptr);
-    if (!loupe) {
+    if (!loupe_) {
         return;
     }
+    const auto loupe = loupe_;
+    const auto glass = std::exchange(glass_, nullptr);
     View::animateSpring(
-        duration,
+        closingDuration,
         0,
         0,
         0,
         {},
         [&] {
+            resize(caretSize);
             loupe->setCenter(focus_);
-            loupe->setTransform(ipr::Transform3D::scale(closedScale, closedScale));
             loupe->setAlpha(0);
+            glass->setAlpha(0);
         },
-        [loupe, portal = std::exchange(portal_, nullptr)](bool) {
+        [loupe, glass, portal = std::exchange(portal_, nullptr)](bool) {
+            glass->removeTrackedElement(loupe);
+            glass->removeFromSuperview();
             loupe->removeFromSuperview();
             portal->setSourceLayer(nullptr);
         }
     );
+    loupe_ = nullptr;
 }
 } // namespace uiui

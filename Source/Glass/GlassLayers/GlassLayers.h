@@ -41,8 +41,9 @@ ipr::SDFKeyFillHighlightEffect makeHighlight();
 extern const ipr::ColorMatrix highlightVibrancy;
 
 // Layers through which a resolved glass renders: the backdrop with the background glass filter
-// (including lighting and drop shadow) and the vibrant key-and-fill highlight. The owner supplies
-// the contour fields and places the stages.
+// (including lighting and drop shadow), the foreground that spreads the colors at the rim of a recipe with
+// aberration, and the vibrant key-and-fill highlight. The owner supplies the contour fields and places the
+// stages.
 class GlassLayers {
     public:
     // `contour` shapes every stage and reads as the glass's shape (its effect becomes the output
@@ -52,13 +53,13 @@ class GlassLayers {
 
     ~GlassLayers();
 
-    // Back to front: background, highlight.
+    // Back to front: background, foreground, highlight.
     const std::vector<std::shared_ptr<ipr::Layer>> &stages() const {
         return stages_;
     }
 
     const std::shared_ptr<ipr::Layer> &highlightStage() const {
-        return stages_[1];
+        return stages_.back();
     }
 
     void apply(const ResolvedGlass &glass);
@@ -77,6 +78,7 @@ class GlassLayers {
 
     private:
     std::shared_ptr<ipr::GlassBackgroundFilter> background_;
+    std::shared_ptr<ipr::GlassForegroundFilter> foreground_;
     std::shared_ptr<ipr::SDFLayer> highlightContour_;
     ipr::SDFKeyFillHighlightEffect highlight_;
     std::vector<std::shared_ptr<ipr::Layer>> stages_;

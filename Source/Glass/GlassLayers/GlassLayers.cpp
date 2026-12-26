@@ -7,6 +7,7 @@
 #include "Scene/BackdropLayer.h"
 #include "Scene/GlassBackgroundFilter.h"
 #include "Scene/GlassForegroundFilter.h"
+#include "Scene/GlassForegroundFilter.h"
 #include "Scene/SDFElementLayer.h"
 #include "Scene/SDFLayer.h"
 #include "Scene/VibrantColorMatrixFilter.h"
@@ -26,10 +27,8 @@ constexpr ipr::ColorMatrix makeLuminanceChromaMatrix(float luminanceGain, float 
     const float g = lumaDiff * lumaGreen;
     const float b = lumaDiff * lumaBlue;
     return {
-        chromaGain + r, g,              b,              0.0f, bias,
-        r,              chromaGain + g, b,              0.0f, bias,
-        r,              g,              chromaGain + b, 0.0f, bias,
-        0.0f,           0.0f,           0.0f,           1.0f, 0.0f,
+        chromaGain + r, g,    b,    0.0f, bias, r,    chromaGain + g, b,    0.0f, bias, r, g,
+        chromaGain + b, 0.0f, bias, 0.0f, 0.0f, 0.0f, 1.0f,           0.0f,
     };
 }
 } // namespace
@@ -187,6 +186,11 @@ GlassLayers::GlassLayers(
     contour->setEffect(SDFOutputEffect{});
     background_->setShape(contour);
     background->setFilters({background_});
+    auto foreground = std::make_shared<BackdropLayer>();
+    foreground_ = std::make_shared<GlassForegroundFilter>();
+    foreground_->setShape(contour);
+    foreground->setFilters({foreground_});
+    foreground->setOpacity(0);
     // An ordinary layer whose only filter is the vibrant matrix: the highlight contour, a composited
     // sublayer, is its coverage, and the matrix maps what lies beneath (not backdrop-aware).
     auto highlightLayer = std::make_shared<Layer>();
@@ -198,7 +202,7 @@ GlassLayers::GlassLayers(
     vibrant->setClampLimit(1);
     vibrant->setColorMatrix(highlightVibrancy);
     highlightLayer->setFilters({vibrant});
-    stages_ = {background, highlightLayer};
+    stages_ = {background, foreground, highlightLayer};
 }
 
 GlassLayers::~GlassLayers() = default;
@@ -225,6 +229,10 @@ void GlassLayers::apply(const ResolvedGlass &glass) {
     applyOvalization(*background_->shape(), glass.gradientOvalization);
     applyOvalization(*highlightContour_, glass.gradientOvalization);
     applyDropShadow(*background_, glass);
+    stages_[1]->setOpacity(glass.aberrationAmount == 0 ? 0 : 1);
+    if (glass.aberrationAmount != 0) {
+        applyForeground(*foreground_, glass);
+    }
     applyHighlight(highlight_, glass);
     highlightContour_->setEffect(highlight_);
     applyBackdrop();

@@ -5,7 +5,6 @@
 
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Interactions/TextLoupeSession/TextLoupeSession.h"
-#include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include <iostream>
 
 namespace {
@@ -31,34 +30,39 @@ void run() {
     const auto loupe = loupeIn(scene);
     require(loupe != nullptr, "There is no loupe");
     require(near(loupe->alpha(), 0, 0.2), "It appears at once");
-    scene.advance(0.6);
+    require(loupe->bounds().size.width < 10, "It does not grow from the caret's line");
+    scene.advance(0.4);
+    require(loupe->bounds().size.width > 115.5, "It does not go a little too far");
+    scene.advance(1);
     require(loupe->alpha() == 1, "It does not appear");
     require(
-        near(loupe->center().x, 150) && near(loupe->center().y, 250 - 14 - 25), "It is not above the point"
+        near(loupe->center().x, 150) && near(loupe->center().y, 250 - 22.5 - 42.5),
+        "It is not above the point"
     );
     // The point, enlarged, is in the middle of what it shows. A portal has its source around its own middle.
-    const auto viewport = std::static_pointer_cast<VisualEffectView>(loupe)->contentView()->subviews().at(0);
-    const auto portal = std::dynamic_pointer_cast<ipr::PortalLayer>(viewport->layer()->sublayers().back());
+    const auto middle = loupe->subviews().at(0);
+    require(near(middle->center().x, 57.5) && near(middle->center().y, 42.5), "Its middle is elsewhere");
+    const auto portal = std::dynamic_pointer_cast<ipr::PortalLayer>(middle->layer()->sublayers().back());
     require(portal && portal->sourceLayer() == view->layer(), "It does not show the view");
     require(portal->anchorPoint() == ipr::Point{0.5, 0.5}, "The portal is not around its middle");
     require(
-        near(portal->position().x + 1.45 * (100 - 150), 47) &&
-            near(portal->position().y + 1.45 * (50 - 100), 22),
+        near(portal->position().x, 1.2 * (150 - 100)) && near(portal->position().y, 1.2 * (100 - 50)),
         "It shows another place"
     );
     session->moveTo({200, 63}, ipr::Rect{180, 50, 2, 20}, true);
     scene.advance(0.5);
     require(
-        near(loupe->center().x, 231) && near(loupe->center().y, 250 - 14 - 25), "It does not follow the caret"
+        near(loupe->center().x, 231) && near(loupe->center().y, 250 - 22.5 - 42.5),
+        "It does not follow the caret"
     );
     session->moveTo({300, 63}, ipr::Rect{180, 50, 2, 20});
     scene.advance(0.5);
-    require(near(loupe->center().x, 400 - 6 - 50), "It leaves the window");
+    require(near(loupe->center().x, 400 - 6 - 57.5), "It leaves the window");
     // Too near the top to be above.
     view->setFrame({50, 0, 300, 200});
     session->moveTo({100, 20});
     scene.advance(0.5);
-    require(near(loupe->center().y, 20 + 14 + 25), "It covers what it is about");
+    require(near(loupe->center().y, 20 + 22.5 + 42.5), "It covers what it is about");
     session.reset();
     require(loupeIn(scene) != nullptr, "It goes at once");
     scene.advance(1);

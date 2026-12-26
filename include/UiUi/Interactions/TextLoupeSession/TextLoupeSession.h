@@ -11,14 +11,16 @@
 #include <optional>
 
 namespace uiui {
-class VisualEffectView;
+namespace detail::glass {
+class GlassGroupView;
+}
 
 // The loupe that text fields show while a finger moves the insertion point, over any view. Begin it when a
 // gesture does, move it as its location changes and invalidate it at the end. Points and rectangles are in
 // the view's coordinates.
 class TextLoupeSession final {
     public:
-    // The loupe comes out of the point. Null for a view without a window.
+    // The loupe comes out of the point as a caret's line. Null for a view without a window.
     static std::shared_ptr<TextLoupeSession> begin(ipr::Point point, const std::shared_ptr<View> &view);
 
     TextLoupeSession(const TextLoupeSession &) = delete;
@@ -39,8 +41,14 @@ class TextLoupeSession final {
     private:
     TextLoupeSession() = default;
 
+    void resize(ipr::Size size);
+
     std::weak_ptr<View> view_;
-    std::shared_ptr<VisualEffectView> loupe_;
+    // The glass is over what the loupe shows, whose shape it takes, and bends it at the rim.
+    std::shared_ptr<View> loupe_;
+    std::shared_ptr<detail::glass::GlassGroupView> glass_;
+    // The middle of the loupe, which stays in the middle as it grows.
+    std::shared_ptr<View> middle_;
     std::shared_ptr<ipr::PortalLayer> portal_;
     // The middle of what it shows, in the window.
     ipr::Point focus_;
