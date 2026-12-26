@@ -97,6 +97,22 @@ VibrancyEffect fieldSeparatorEffect() {
     return VibrancyEffect::vibrantEffect(light, dark, 1);
 }
 
+// The Mac's grows from nine tenths, a little past its size, and shrinks back to them. Measured from AppKit
+// and SwiftUI in macOS 27.
+constexpr double macTransitionDuration = 0.25;
+constexpr double macSmallScale = 0.9;
+constexpr double macLargeScale = 1.024;
+// When it is largest and when it stays at its size, in seconds.
+constexpr double macGrown = 0.16;
+constexpr double macSettled = 0.23;
+
+double macScale(double time) {
+    if (time < macGrown) {
+        return std::lerp(macSmallScale, macLargeScale, time * time / (macGrown * macGrown));
+    }
+    return std::lerp(macLargeScale, 1, std::min((time - macGrown) / (macSettled - macGrown), 1.0));
+}
+
 double springFraction(double progress) {
     static const Spring spring = Spring::fromSettlingDuration(transitionDuration, 1.0);
     const double clamped = std::clamp(progress, 0.0, 1.0);
@@ -807,8 +823,10 @@ class AlertTransitionAnimator final : public AnimatedTransitioning {
     public:
     explicit AlertTransitionAnimator(bool presenting) : presenting_(presenting) {}
 
-    double transitionDuration(const TransitionContext &) const override {
-        return detail::alert::transitionDuration;
+    double transitionDuration(const TransitionContext &context) const override {
+        const auto view = context.containerView();
+        return view && Metrics::of(view->traitCollection()).mac ? detail::alert::macTransitionDuration
+                                                                : detail::alert::transitionDuration;
     }
 
     void animateTransition(const std::shared_ptr<TransitionContext> &context) override {
@@ -821,7 +839,29 @@ class AlertTransitionAnimator final : public AnimatedTransitioning {
                 : nullptr;
         const auto dimming = presentation ? presentation->dimmingView() : nullptr;
         const bool presenting = presenting_;
-        context->animate(detail::alert::transitionDuration, [view, dimming, presenting](double progress) {
+        const double duration = transitionDuration(*context);
+        if (duration == detail::alert::macTransitionDuration) {
+            context->animate(duration, [view, dimming, presenting](double progress) {
+                const double time = progress * detail::alert::macTransitionDuration;
+                View::performWithoutAnimation([&] {
+                    if (view) {
+                        // It is whole when it is largest.
+                        view->setAlpha(
+                            presenting ? std::min(time / detail::alert::macGrown, 1.0) : 1 - progress
+                        );
+                        const double scale = presenting
+                                                 ? detail::alert::macScale(time)
+                                                 : std::lerp(1, detail::alert::macSmallScale, progress);
+                        view->setTransform(ipr::Transform3D::scale(scale, scale));
+                    }
+                    if (dimming) {
+                        dimming->setAlpha(presenting ? progress : 1 - progress);
+                    }
+                });
+            });
+            return;
+        }
+        context->animate(duration, [view, dimming, presenting](double progress) {
             const double fraction = springFraction(progress);
             const double alpha = presenting ? fraction : 1 - fraction;
             View::performWithoutAnimation([&] {

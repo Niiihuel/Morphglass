@@ -85,7 +85,7 @@ Shape bezel() {
 Color boxColor() {
     return Color::dynamic([](const TraitCollection &traits) {
         return traits.userInterfaceStyle != UserInterfaceStyle::Dark  ? Color::white()
-               : traits.userInterfaceIdiom == UserInterfaceIdiom::Mac ? Color::withWhite(0, 0.23f)
+               : traits.userInterfaceIdiom == UserInterfaceIdiom::Mac ? Color::withWhite(0.088f, 0.88f)
                                                                       : Color::clear();
     });
 }

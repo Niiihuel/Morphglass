@@ -36,14 +36,20 @@ size_t variantIndex(const TraitCollection &traits) {
 
 class SystemDynamicColor final : public DynamicColor {
     public:
-    explicit SystemDynamicColor(SystemColor color) : variants_(systemColorVariants(color)) {}
+    explicit SystemDynamicColor(SystemColor color)
+        : variants_(systemColorVariants(color)), mac_(macSystemColor(color)) {}
 
     ipr::Color resolve(const TraitCollection &traits) const override {
+        if (mac_ && traits.userInterfaceIdiom == UserInterfaceIdiom::Mac &&
+            traits.accessibilityContrast != AccessibilityContrast::High) {
+            return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? mac_->dark : mac_->light;
+        }
         return variants_[variantIndex(traits)];
     }
 
     private:
     const SystemColorVariants &variants_;
+    std::optional<MacColor> mac_;
 };
 
 class ProviderDynamicColor final : public DynamicColor {
@@ -125,6 +131,11 @@ TraitCollection withStyle(TraitCollection traits, UserInterfaceStyle style) {
 std::optional<VibrancyEffect> Color::resolvedMaterial(const TraitCollection &traits) const {
     if (traits.userInterfaceRenderingMode != UserInterfaceRenderingMode::Materials ||
         traits.vibrancy != UserInterfaceVibrancy::Vibrant || !dynamic_) {
+        return std::nullopt;
+    }
+    // The Mac's colors are over glass as they are anywhere else.
+    if (traits.userInterfaceIdiom == UserInterfaceIdiom::Mac && *this != tertiarySystemFill() &&
+        *this != quaternarySystemFill()) {
         return std::nullopt;
     }
     if (*this == label()) {

@@ -8,6 +8,7 @@
 #include "Scene/Color.h"
 #include <array>
 #include <cstdint>
+#include <optional>
 
 namespace uiui::detail {
 enum class SystemColor : uint8_t {
@@ -54,4 +55,12 @@ enum class SystemColor : uint8_t {
 using SystemColorVariants = std::array<ipr::Color, 8>;
 
 const SystemColorVariants &systemColorVariants(SystemColor color);
+
+// The same name stands for another color on the Mac.
+struct MacColor {
+    ipr::Color light;
+    ipr::Color dark;
+};
+
+std::optional<MacColor> macSystemColor(SystemColor color);
 } // namespace uiui::detail

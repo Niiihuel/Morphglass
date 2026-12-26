@@ -411,4 +411,29 @@ constexpr std::array<SystemColorVariants, 36> table{
 const SystemColorVariants &systemColorVariants(SystemColor color) {
     return table[static_cast<size_t>(color)];
 }
+
+// Read from NSColor in macOS 27.
+std::optional<MacColor> macSystemColor(SystemColor color) {
+    const auto shades = [](float light, float dark) {
+        return MacColor{ipr::Color{0, 0, 0, light}, ipr::Color{1, 1, 1, dark}};
+    };
+    switch (color) {
+        case SystemColor::Label:
+            return shades(0.85f, 0.85f);
+        case SystemColor::SecondaryLabel:
+        case SystemColor::PlaceholderText:
+            return shades(0.5f, 0.55f);
+        case SystemColor::TertiaryLabel:
+            return shades(0.26f, 0.25f);
+        case SystemColor::QuaternaryLabel:
+        case SystemColor::Separator:
+            return shades(0.1f, 0.1f);
+        case SystemColor::Link:
+            return MacColor{
+                ipr::Color{0, 104 / 255.f, 218 / 255.f, 1}, ipr::Color{65 / 255.f, 156 / 255.f, 1, 1}
+            };
+        default:
+            return std::nullopt;
+    }
+}
 } // namespace uiui::detail

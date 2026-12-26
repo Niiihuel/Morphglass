@@ -1617,8 +1617,7 @@ std::shared_ptr<ViewController> alertPage(std::string title) {
             });
         }));
     }
-    sections.front().footer =
-        "Fewer than three actions sit side by side when their titles fit. On the Mac they are stacked.";
+    sections.front().footer = "Fewer than three actions sit side by side when their titles fit.";
     sections.push_back({"Last Action", {GalleryRow::sample(result)}});
     auto page = listPage(std::move(title), std::move(sections));
     *presenter = page;

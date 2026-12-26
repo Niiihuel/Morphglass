@@ -43,9 +43,8 @@ void requireComponents(ipr::Color color, int red, int green, int blue, float alp
     require(
         matches(color.red, red / 255.f) && matches(color.green, green / 255.f) &&
             matches(color.blue, blue / 255.f) && matches(color.alpha, alpha),
-        name + " mismatch: " + std::to_string(color.red * 255) + ", " +
-            std::to_string(color.green * 255) + ", " + std::to_string(color.blue * 255) + ", " +
-            std::to_string(color.alpha)
+        name + " mismatch: " + std::to_string(color.red * 255) + ", " + std::to_string(color.green * 255) +
+            ", " + std::to_string(color.blue * 255) + ", " + std::to_string(color.alpha)
     );
 }
 
@@ -182,6 +181,15 @@ void systemColors() {
             }
         }
     }
+    // The Mac's have the same names and other values.
+    auto mac = light;
+    mac.userInterfaceIdiom = UserInterfaceIdiom::Mac;
+    requireComponents(Color::label().components(mac), 0, 0, 0, 0.85f, "The Mac's label");
+    requireComponents(Color::systemRed().components(mac), 255, 56, 60, 1, "The Mac's systemRed");
+    mac.userInterfaceStyle = UserInterfaceStyle::Dark;
+    requireComponents(
+        Color::secondaryLabel().components(mac), 255, 255, 255, 0.55f, "The Mac's dark secondaryLabel"
+    );
     require(Color::label() == Color::label(), "Each call must return the same system color");
     require(Color::label().resolvedColor(dark) == Color::white(), "A resolved system color must be fixed");
 }
