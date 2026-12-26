@@ -72,6 +72,7 @@ class HostingView final : public View, public ContentView {
             frame.origin.y += (frame.size.height - wanted) / 2;
             frame.size.height = wanted;
         }
+        frame.origin.y = std::ceil(frame.origin.y);
         view->setFrame(frame);
     }
 

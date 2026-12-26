@@ -50,9 +50,13 @@ struct FormRow {
         std::function<void(size_t)> changed
     );
 
-    // A row for each option, with a checkmark on the selected one.
-    static std::vector<FormRow>
-    inlinePicker(std::vector<PickerOption> options, size_t selected, std::function<void(size_t)> changed);
+    // A row for each option, with a checkmark on the selected one, below the title if there is one.
+    static std::vector<FormRow> inlinePicker(
+        std::vector<PickerOption> options,
+        size_t selected,
+        std::function<void(size_t)> changed,
+        std::string title = {}
+    );
 
     enum class Kind { Content, Button, Link, NavigationPicker, Choice };
 
@@ -77,7 +81,7 @@ class Form : public TableView {
     public:
     static std::shared_ptr<Form> create(std::vector<FormSection> sections);
 
-    Form() : TableView(TableViewStyle::InsetGrouped) {}
+    Form();
 
     ~Form() override;
 

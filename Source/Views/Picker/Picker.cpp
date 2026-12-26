@@ -146,7 +146,9 @@ void Picker::updateMenu() {
     if (!configuration.image) {
         if (const auto chevrons = Image::systemNamed("chevron.up.chevron.down")) {
             configuration.image = chevrons->withConfiguration(
-                ImageSymbolConfiguration::withPointSize(12, ImageSymbolWeight::Medium)
+                ImageSymbolConfiguration::withPointSize(
+                    13, ImageSymbolWeight::Medium, ImageSymbolScale::Medium
+                )
             );
         }
         configuration.imagePlacement = ButtonImagePlacement::Trailing;

@@ -303,6 +303,9 @@ class TableView : public CollectionView {
     protected:
     void layoutSubviews() override;
 
+    // Whether the rows and headers measure what a collection view's list gives them, as those of SwiftUI do.
+    bool hasListMetrics_ = false;
+
     private:
     friend class detail::tableView::IndexView;
     friend class detail::tableView::TableContent;

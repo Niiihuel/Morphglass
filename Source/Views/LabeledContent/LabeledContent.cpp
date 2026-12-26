@@ -6,6 +6,7 @@
 #include "UiUi/Views/LabeledContent/LabeledContent.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "UiUi/Views/Label/Label.h"
+#include "UiUi/Views/Switch/Switch.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -15,6 +16,7 @@ namespace {
 constexpr double unlimited = 1e9;
 constexpr double spacing = 8;
 constexpr double lineSpacing = 2;
+constexpr double switchOverhang = 2;
 } // namespace
 
 std::shared_ptr<LabeledContent> LabeledContent::create(std::string title, std::shared_ptr<View> content) {
@@ -105,7 +107,11 @@ void LabeledContent::layoutSubviews() {
     View::layoutSubviews();
     // The view lays itself out during its own animations, so it goes by where they end.
     const auto size = detail::ViewAnimationState::finalBounds(*this).size;
-    const auto layout = layoutForSize(size);
+    auto layout = layoutForSize(size);
+    if (dynamic_cast<const Switch *>(content_.get())) {
+        // Its last points go past the edge, as in SwiftUI.
+        layout.content.origin.x += switchOverhang;
+    }
     const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     const double top = std::max(0.0, (size.height - layout.size.height) / 2);
     const auto place = [&](const std::shared_ptr<View> &view, ipr::Rect frame) {

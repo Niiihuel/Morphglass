@@ -7,6 +7,8 @@
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/ViewController.h"
 #include "UiUi/Views/ContentConfiguration/HostingConfiguration.h"
+#include "UiUi/Views/DisclosureGroup/DisclosureGroup.h"
+#include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/LabeledContent/LabeledContent.h"
 #include "UiUi/Views/ListContent/ListContentConfiguration.h"
 #include "UiUi/Views/Switch/Switch.h"
@@ -92,11 +94,17 @@ FormRow FormRow::picker(
 }
 
 std::vector<FormRow> FormRow::inlinePicker(
-    std::vector<PickerOption> options, size_t selected, std::function<void(size_t)> changed
+    std::vector<PickerOption> options, size_t selected, std::function<void(size_t)> changed, std::string title
 ) {
     const auto choices =
         std::make_shared<FormChoices>(FormChoices{std::move(options), selected, std::move(changed)});
     std::vector<FormRow> rows;
+    if (!title.empty()) {
+        auto label = std::make_shared<Label>();
+        label->setText(std::move(title));
+        label->setNumberOfLines(0);
+        rows.push_back(content(std::move(label)));
+    }
     for (size_t index = 0; index < choices->options.size(); ++index) {
         FormRow row;
         row.kind = Kind::Choice;
@@ -120,6 +128,23 @@ FormRow FormRow::navigationPicker(
 
 namespace {
 const std::string cellIdentifier = "FormRow";
+
+// Above and below a row's content, measured from SwiftUI in iOS 27. A control that goes beside a label takes
+// no more than a row of text does.
+double verticalMargin(const View &view) {
+    if (const auto *picker = dynamic_cast<const Picker *>(&view);
+        picker && picker->pickerStyle() == PickerStyle::Segmented) {
+        return 14.5;
+    }
+    if (dynamic_cast<const DisclosureGroup *>(&view)) {
+        // It has 4 points of its own.
+        return 11;
+    }
+    constexpr double tallestInRow = 32;
+    const auto *labeled = dynamic_cast<const LabeledContent *>(&view);
+    const auto *control = labeled ? dynamic_cast<const Control *>(labeled->contentView().get()) : nullptr;
+    return control && control->sizeThatFits({}).height <= tallestInRow ? 10 : 15;
+}
 
 // The options of a picker on a screen of their own.
 class ChoicesController final : public ViewController {
@@ -217,7 +242,9 @@ class Form::Content final : public TableViewDataSource, public TableViewDelegate
         cell.setAccessoryType(TableViewCellAccessoryType::None);
         if (row.kind == FormRow::Kind::Content) {
             cell.setSelectionStyle(TableViewCellSelectionStyle::None);
-            cell.setContentConfiguration(std::make_shared<HostingConfiguration>(row.view));
+            auto hosting = std::make_shared<HostingConfiguration>(row.view);
+            hosting->verticalMargin = verticalMargin(*row.view);
+            cell.setContentConfiguration(std::move(hosting));
             return;
         }
         cell.setSelectionStyle(TableViewCellSelectionStyle::Default);
@@ -305,6 +332,10 @@ std::shared_ptr<Form> Form::create(std::vector<FormSection> sections) {
     form->setDataSource(form->formContent_);
     form->setDelegate(form->formContent_);
     return form;
+}
+
+Form::Form() : TableView(TableViewStyle::InsetGrouped) {
+    hasListMetrics_ = true;
 }
 
 Form::~Form() = default;
