@@ -289,7 +289,8 @@ void layout() {
         "Hebrew runs to the left inside a left-to-right line"
     );
     require(
-        x(mixed, 9).primary > x(mixed, 8).primary && x(mixed, 9).primary < x(mixed, 5).primary,
+        x(mixed, 9).primary > x(mixed, 8).secondary && x(mixed, 9).primary < x(mixed, 8).primary &&
+            x(mixed, 8).primary < x(mixed, 5).primary,
         "A number after Hebrew lies at its left and runs to the right"
     );
     require(

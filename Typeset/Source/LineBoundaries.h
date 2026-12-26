@@ -241,10 +241,10 @@ class LineBoundaryResolver {
                     result.push_back({edges[i], {position, position}});
                     continue;
                 }
-                // The caret stands first where a character of the paragraph's direction would go.
+                // As in Core Text, the caret stands first beside the less nested of the two characters.
                 auto &shared = result.back().position;
                 shared.secondary = position;
-                if (reversed == r_.rightToLeft && (spans[index - 1].level % 2 != 0) != r_.rightToLeft) {
+                if (span.level < spans[index - 1].level) {
                     std::swap(shared.primary, shared.secondary);
                 }
             }
