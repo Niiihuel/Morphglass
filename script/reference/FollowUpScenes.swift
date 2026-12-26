@@ -8,7 +8,7 @@
 
 import UIKit
 
-@MainActor private func doubleTap(_ point: CGPoint, _ times: Int = 2) async {
+@MainActor func doubleTap(_ point: CGPoint, _ times: Int = 2) async {
     for index in 0..<times {
         if index > 0 { await pause(0.08) }
         await tap(point)
