@@ -119,7 +119,7 @@ extension Driver {
             rows.title = "Rows"
             await show(bar ? UINavigationController(rootViewController: rows) : rows)
             let table = rows.tableView!
-            let edge = table.rect(forHeaderInSection: 1).minY - table.adjustedContentInset.top
+            let edge = table.rectForHeader(inSection: 1).minY - table.adjustedContentInset.top
             for (name, distance) in [("held", -80.0), ("pushed", -20), ("reached", 0), ("after", 30)] {
                 table.setContentOffset(CGPoint(x: 0, y: edge + distance), animated: false)
                 await pause(0.4)
