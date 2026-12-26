@@ -219,6 +219,9 @@ struct SDLHost::State {
     };
 
     std::vector<Contact> contacts;
+    // Where each pointer moved last, until the scene hears of it.
+    std::vector<SDL_Event> movements;
+    double lastDrawTime = 0;
     uint64_t nextIdentifier = 0;
     EventButtonMask buttons = EventButtonMask::None;
     ipr::Point mouseLocation;
@@ -519,6 +522,8 @@ struct SDLHost::State {
         if (drawing) {
             return false;
         }
+        lastDrawTime = now();
+        deliverMovements();
         drawing = true;
         settled = false;
         frameNeeded = false;
@@ -574,6 +579,12 @@ struct SDLHost::State {
         renderer->trimIdleResources();
     }
 
+    // The least time between two updates for movements alone: the display does not pace the ones that change
+    // nothing seen. Half a frame is short enough to never miss one.
+    double movementInterval() const {
+        return frameInterval / 2;
+    }
+
     void run() {
         bool presented = false;
         while (!closed) {
@@ -582,6 +593,9 @@ struct SDLHost::State {
             if (!frameNeeded || !visible) {
                 const bool waitsForTimer = visible && timerDate;
                 double wait = waitsForTimer ? std::clamp(*timerDate - now(), 0.0, 3600.0) : 3600.0;
+                if (visible && !movements.empty()) {
+                    wait = std::max(movementInterval() - (now() - lastDrawTime), 0.0);
+                }
                 const bool settles = !settled && wait > settlingTime;
                 if (settles) {
                     wait = settlingTime;
@@ -598,8 +612,11 @@ struct SDLHost::State {
                 received = SDL_WaitEventTimeout(&event, std::max(1, static_cast<int>(frameInterval * 1000)));
             }
             while (received && !closed) {
-                handle(event);
+                receive(event);
                 received = SDL_PollEvent(&event);
+            }
+            if (!movements.empty() && now() - lastDrawTime >= movementInterval()) {
+                frameNeeded = true;
             }
             presented = !closed && visible && frameNeeded && draw();
         }
@@ -615,6 +632,39 @@ struct SDLHost::State {
     ipr::Point pointFromWindow(double x, double y) const {
         const double pointsPerUnit = SDL_GetWindowPixelDensity(window) / displayScale;
         return {x * pointsPerUnit, y * pointsPerUnit};
+    }
+
+    // A mouse reports its place up to thousands of times a second, and the scene is laid out before each
+    // report it hears of. As in UIKit it hears of the last one, once per display update or before any other
+    // event.
+    void receive(const SDL_Event &event) {
+        const bool isMouse = event.type == SDL_EVENT_MOUSE_MOTION;
+        if (!isMouse && event.type != SDL_EVENT_FINGER_MOTION) {
+            deliverMovements();
+            handle(event);
+            return;
+        }
+        const auto earlier = std::find_if(movements.begin(), movements.end(), [&](const SDL_Event &other) {
+            return other.type == event.type && (isMouse ? other.motion.which == event.motion.which &&
+                                                              other.motion.windowID == event.motion.windowID
+                                                        : other.tfinger.fingerID == event.tfinger.fingerID);
+        });
+        if (earlier == movements.end()) {
+            movements.push_back(event);
+            return;
+        }
+        const SDL_MouseMotionEvent before = earlier->motion;
+        *earlier = event;
+        if (isMouse) {
+            earlier->motion.xrel += before.xrel;
+            earlier->motion.yrel += before.yrel;
+        }
+    }
+
+    void deliverMovements() {
+        for (const auto &event : std::exchange(movements, {})) {
+            handle(event);
+        }
     }
 
     void handle(const SDL_Event &event) {

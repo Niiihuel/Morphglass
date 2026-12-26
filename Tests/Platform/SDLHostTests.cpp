@@ -55,13 +55,20 @@ class KeyView final : public View {
         ++cancelledTouches;
     }
 
+    void touchesMoved(const Touches &touches, const Event &) override {
+        movements.push_back((*touches.begin())->locationInView(shared_from_this())->x);
+    }
+
     void touchesEnded(const Touches &, const Event &) override {
         ++endedTouches;
+        movementsAtEnd = movements.size();
     }
 
     std::vector<KeyEvent> events;
     int cancelledTouches = 0;
     int endedTouches = 0;
+    std::vector<double> movements;
+    size_t movementsAtEnd = 0;
 };
 
 struct Scene {
@@ -86,6 +93,14 @@ struct Scene {
         value.button.down = down;
         value.button.x = x;
         value.button.y = y;
+        SDL_PushEvent(&value);
+    }
+
+    void move(float x, float y) const {
+        auto value = event(SDL_EVENT_MOUSE_MOTION);
+        value.motion.state = SDL_BUTTON_LMASK;
+        value.motion.x = x;
+        value.motion.y = y;
         SDL_PushEvent(&value);
     }
 
@@ -136,7 +151,8 @@ std::vector<std::filesystem::path> storedPipelines() {
     const char *cache = std::getenv("XDG_CACHE_HOME");
     std::vector<std::filesystem::path> files;
     std::error_code error;
-    for (const auto &entry : std::filesystem::directory_iterator(std::string(cache ? cache : "") + "/uiui", error)) {
+    for (const auto &entry :
+         std::filesystem::directory_iterator(std::string(cache ? cache : "") + "/uiui", error)) {
         files.push_back(entry.path());
     }
     return files;
@@ -213,6 +229,27 @@ int main() {
         expect(
             scene.keys->cancelledTouches == 1 && scene.keys->endedTouches == 0,
             "Escape did not cancel the press in progress"
+        );
+        scene.button(true, 210, 30);
+    });
+    steps.push_back([&] {
+        scene.keys->movements.clear();
+        for (int x = 211; x <= 300; ++x) {
+            scene.move(float(x), 30);
+        }
+    });
+    steps.push_back([&] {
+        expect(
+            scene.keys->movements == std::vector{100.0},
+            "A fast mouse is not heard of once a frame, at its last place"
+        );
+        scene.move(250, 30);
+        scene.button(false, 250, 30);
+    });
+    steps.push_back([&] {
+        expect(
+            scene.keys->movementsAtEnd == 2 && scene.keys->movements.back() == 50,
+            "A press ended before its last movement"
         );
         scene.button(true, 50, 34, SDL_BUTTON_RIGHT);
         scene.button(false, 50, 34, SDL_BUTTON_RIGHT);
