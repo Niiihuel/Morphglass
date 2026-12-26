@@ -5,12 +5,15 @@
 
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Tests/Support/ComponentScene.h"
+#include "Tests/Support/ScrollInput.h"
 #include "UiUi/Controllers/AlertController/AlertController.h"
 #include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Controllers/Presentation/SheetPresentationController.h"
+#include "UiUi/Views/Button/Button.h"
 #include "UiUi/Views/OutlineView/OutlineView.h"
+#include "UiUi/Views/ScrollView/ScrollView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include <array>
@@ -472,10 +475,172 @@ void opensFromAnother() {
         "Nor their containers"
     );
 }
+
+// As in macOS 27: what is beneath scrolls and takes the presses, and the popover stays with its source.
+void letsAMacUseWhatIsBeneath() {
+    Stage stage;
+    auto traits = stage.window->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Mac;
+    stage.scene->setTraitCollection(traits);
+    const auto scrollView = std::make_shared<ScrollView>();
+    stage.root->view()->addSubview(scrollView);
+    scrollView->setFrame({0, 100, 1000, 500});
+    scrollView->setContentSize({1000, 3000});
+    scrollView->setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
+    const auto button = [&](ipr::Rect frame, std::function<void()> action) {
+        const auto result = std::make_shared<Button>();
+        result->addAction(
+            [action = std::move(action)](const auto &) { action(); }, ControlEvent::TouchUpInside
+        );
+        scrollView->addSubview(result);
+        result->setFrame(frame);
+        return result;
+    };
+    // Each presentation has its own.
+    std::shared_ptr<PopoverPresentationController> popover;
+    auto permitted = PopoverArrowDirection::Up;
+    std::shared_ptr<Button> source;
+    source = button({400, 200, 80, 40}, [&] {
+        popover = stage.content->popoverPresentationController();
+        popover->setAdaptsToSheet(false);
+        popover->setSourceView(source);
+        popover->setPermittedArrowDirections(permitted);
+        stage.root->present(stage.content);
+    });
+    int presses = 0;
+    button({100, 300, 80, 40}, [&] { ++presses; });
+    const auto other = std::make_shared<ViewController>();
+    other->setModalPresentationStyle(PresentationStyle::Popover);
+    other->setPreferredContentSize({200, 100});
+    const auto third = button({800, 300, 80, 40}, [&] { stage.root->present(other); });
+    other->popoverPresentationController()->setSourceView(third);
+    const auto isOpen = [&] { return stage.content->view()->window() != nullptr; };
+    const auto shownFrame = [&] {
+        const auto view = popover->presentedView();
+        const auto size = view->bounds().size;
+        return ipr::Rect{
+            view->center().x - size.width / 2, view->center().y - size.height / 2, size.width, size.height
+        };
+    };
+    const auto wheel = [&] {
+        for (const auto phase :
+             {InputPhase::Began, InputPhase::Changed, InputPhase::Changed, InputPhase::Ended}) {
+            const double distance = phase == InputPhase::Ended ? 0 : -20;
+            stage.scene->dispatchScroll(trackpadScroll({900, 550}, {0, distance}, stage.time, phase));
+            // Slowly, for it to stay where it is left.
+            stage.advance(0.2);
+        }
+        stage.advance(1);
+    };
+    stage.tap({440, 320});
+    stage.advance(1);
+    require(isOpen() && popover->arrowDirection() == PopoverArrowDirection::Up, "It opens below");
+    const auto frame = shownFrame();
+    require(near(frame.origin.y, 340), "At its source");
+
+    wheel();
+    const double offset = scrollView->contentOffset().y;
+    require(isOpen() && offset > 20, "The wheel goes to what is beneath");
+    require(near(shownFrame().origin.y, 340 - offset, 1), "And the popover with its source");
+    scrollView->setContentOffset({0, 220}, false);
+    stage.advance();
+    require(near(shownFrame().origin.y, 120, 1), "Which is half hidden");
+    require(popover->arrowDirection() == PopoverArrowDirection::Up, "But there");
+    scrollView->setContentOffset({0, 900}, false);
+    stage.advance();
+    require(popover->arrowDirection() == PopoverArrowDirection::None, "Nothing to point at");
+    require(near(shownFrame().origin.y, 113, 1), "It stays where its source left");
+    scrollView->setContentOffset({0, 0}, false);
+    stage.advance(1);
+    require(shownFrame() == frame, "And goes on with it when it is back");
+
+    stage.tap({440, 320});
+    stage.advance(1);
+    require(!isOpen() && !stage.root->presentedViewController(), "A press on the source only closes it");
+    stage.tap({440, 320});
+    stage.advance(1);
+    stage.tap({140, 420});
+    stage.advance(1);
+    require(!isOpen() && presses == 1, "A press beneath closes it and arrives");
+    stage.tap({440, 320});
+    stage.advance(1);
+    stage.tap({840, 420});
+    stage.advance(1);
+    require(!isOpen() && stage.root->presentedViewController() == other, "It may open another");
+    stage.root->dismiss();
+    stage.advance(1);
+
+    permitted = PopoverArrowDirection::Any;
+    stage.tap({440, 320});
+    stage.advance(1);
+    require(near(shownFrame().origin.y + shownFrame().size.height, 300), "It is above where there is room");
+    scrollView->setContentOffset({0, 200}, false);
+    stage.advance(1);
+    require(near(shownFrame().origin.y, 140), "It goes below when there is none");
+    scrollView->setContentOffset({0, 0}, false);
+    stage.advance(1);
+    require(near(shownFrame().origin.y, 340), "And stays there while it fits");
+    stage.root->dismiss();
+    stage.advance(1);
+
+    stage.content->setModalInPresentation(true);
+    stage.tap({440, 320});
+    stage.advance(1);
+    stage.tap({140, 420});
+    wheel();
+    require(isOpen() && presses == 1 && scrollView->contentOffset().y == 0, "Unless it is modal");
+}
+
+// As in iOS 27: a finger that scrolls what is beneath closes it, and a tap there does nothing else.
+void closesForAScroll() {
+    Stage stage;
+    auto traits = stage.window->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Pad;
+    stage.scene->setTraitCollection(traits);
+    const auto scrollView = std::make_shared<ScrollView>();
+    stage.root->view()->insertSubview(scrollView, 0);
+    scrollView->setFrame({0, 0, 1000, 700});
+    scrollView->setContentSize({1000, 3000});
+    int presses = 0;
+    const auto button = std::make_shared<Button>();
+    button->addAction([&](const auto &) { ++presses; }, ControlEvent::TouchUpInside);
+    scrollView->addSubview(button);
+    button->setFrame({100, 400, 80, 40});
+    const auto isOpen = [&] { return stage.content->view()->window() != nullptr; };
+    const auto open = [&] {
+        scrollView->setContentOffset({0, 0}, false);
+        stage.open({400, 100, 60, 40});
+    };
+    open();
+    stage.tap({140, 420});
+    stage.advance(1);
+    require(!isOpen() && presses == 0, "A tap only closes it");
+    open();
+    stage.drag({800, 600}, {800, 400});
+    require(scrollView->contentOffset().y > 100, "What is beneath scrolls with the same finger");
+    stage.advance(1);
+    require(!isOpen(), "Which closes it");
+    open();
+    for (const auto phase :
+         {InputPhase::Began, InputPhase::Changed, InputPhase::Changed, InputPhase::Ended}) {
+        stage.scene->dispatchScroll(trackpadScroll({800, 600}, {0, -20}, stage.time, phase));
+        stage.advance(0.03);
+    }
+    stage.advance(1);
+    require(!isOpen() && scrollView->contentOffset().y > 20, "And so does a wheel");
+    stage.content->setModalInPresentation(true);
+    open();
+    stage.drag({800, 600}, {800, 400});
+    stage.tap({140, 420});
+    stage.advance(1);
+    require(isOpen() && scrollView->contentOffset().y == 0 && presses == 0, "Not when it is modal");
+}
 } // namespace
 
 int main() {
     try {
+        closesForAScroll();
+        letsAMacUseWhatIsBeneath();
         opensNextToItsSource();
         takesTheSideOfApples();
         pointsAtItsSource();

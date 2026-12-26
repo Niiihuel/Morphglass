@@ -15,6 +15,8 @@ class TransitionView final : public View {
     std::weak_ptr<TransitionContext> context_;
     std::weak_ptr<PresentationController> presentation_;
 
+    std::shared_ptr<View> hitTest(ipr::Point point) override;
+
     protected:
     bool advanceAnimations(double timestamp) override;
     void layoutSubviews() override;

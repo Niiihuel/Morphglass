@@ -304,6 +304,22 @@ void ViewController::presentFrom(
 ) {
     const auto presenter = std::static_pointer_cast<ViewController>(shared_from_this());
 
+    const auto coordinator = coordinator_.lock();
+    if (controller && coordinator && presented_ && presented_->beingDismissed_ &&
+        presented_->presentation_->isPassthrough()) {
+        // The press that closes one may be the one that opens the next.
+        coordinator->animateAlongsideTransition(
+            {},
+            [weak = std::weak_ptr(presenter), controller, animated, completion, source](
+                const TransitionContext &
+            ) {
+                if (const auto presenter = weak.lock()) {
+                    presenter->presentFrom(controller, animated, completion, source);
+                }
+            }
+        );
+        return;
+    }
     if (controller && (isTransitioning() || presented_ || controller->isTransitioning())) {
         if (completion) {
             completion(false);

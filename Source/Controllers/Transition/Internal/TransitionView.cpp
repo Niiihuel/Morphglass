@@ -12,6 +12,15 @@ bool TransitionView::advanceAnimations(double timestamp) {
     return current && current->advance(timestamp);
 }
 
+std::shared_ptr<View> TransitionView::hitTest(ipr::Point point) {
+    const auto hit = View::hitTest(point);
+    const auto presentation = presentation_.lock();
+    return hit && presentation && presentation->isPassthrough() &&
+                   !hit->isDescendantOfView(presentation->presentedView())
+               ? nullptr
+               : hit;
+}
+
 void TransitionView::layoutSubviews() {
     auto controller = presentation_.lock();
 

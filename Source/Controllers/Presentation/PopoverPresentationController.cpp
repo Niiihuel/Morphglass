@@ -6,6 +6,7 @@
 #include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "Source/Controllers/Presentation/Internal/PopoverArrow.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
+#include "Source/Interactions/PassthroughScrollInteraction/PassthroughScrollInteraction.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "UiUi/Animation/Spring.h"
 #include "UiUi/Application/Window.h"
@@ -14,8 +15,9 @@
 #include "UiUi/Controllers/Transition/AnimatedTransitioning.h"
 #include "UiUi/Controllers/Transition/TransitionContext.h"
 #include "UiUi/Controllers/ViewController.h"
-#include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "UiUi/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
 #include "UiUi/Views/BarButtonItem/BarButtonItem.h"
+#include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include "UiUi/VisualEffects/GlassContainerEffect.h"
 #include "UiUi/VisualEffects/GlassEffect.h"
@@ -68,6 +70,31 @@ const Transition &transitionOf(bool panel) {
     return panel ? opened : popover;
 }
 
+// A Mac's leaves as its menus do, as measured in macOS 27.
+constexpr double macClosingDuration = 0.22;
+constexpr double macClosingCurve = 2.5;
+
+std::optional<ipr::Rect>
+frameIn(const std::shared_ptr<View> &container, const View &view, const ipr::Rect &rect) {
+    const auto start = view.convertPointToView(rect.origin, container);
+    const auto end = view.convertPointToView(
+        {rect.origin.x + rect.size.width, rect.origin.y + rect.size.height}, container
+    );
+    if (!start || !end) {
+        return std::nullopt;
+    }
+    return ipr::Rect{
+        std::min(start->x, end->x),
+        std::min(start->y, end->y),
+        std::abs(end->x - start->x),
+        std::abs(end->y - start->y)
+    };
+}
+
+bool isOnMac(const std::shared_ptr<View> &view) {
+    return view && view->traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+}
+
 // That panel's.
 constexpr double panelCornerRadius = 28;
 constexpr double panelGap = 6;
@@ -83,20 +110,89 @@ std::shared_ptr<AlertController> actionSheet(const std::shared_ptr<ViewControlle
 } // namespace
 
 namespace detail::popover {
-// Takes the touches outside the popover.
+// Is behind the popover, and sees the touches on their way to what is beneath it. It takes those itself
+// beneath a modal one.
 class BackdropView final : public View {
     public:
-    std::function<void()> tapped;
+    // Closes the popover, if it may.
+    std::function<bool()> pressed;
+    // On a Mac a press closes it and goes on. Elsewhere a tap only closes it, and what is beneath scrolls
+    // with the finger that closes it by moving.
+    std::shared_ptr<LongPressGestureRecognizer> press = std::make_shared<LongPressGestureRecognizer>(0);
+    std::shared_ptr<PassthroughScrollInteraction> passthrough =
+        std::make_shared<PassthroughScrollInteraction>();
 
     BackdropView() {
         layer()->setName("PopoverBackdropView");
+        press->setSimultaneousRecognition([](const auto &) { return true; });
+        passthrough->setDidRecognize([this](PassthroughEndReason, ipr::Point) { return pressed(); });
     }
 
-    void handleTap() {
-        if (tapped) {
-            tapped();
+    void install() {
+        press->addTarget(
+            std::static_pointer_cast<BackdropView>(shared_from_this()), &BackdropView::handlePress
+        );
+        addInteraction(passthrough);
+    }
+
+    void handlePress() {
+        if (press->state() == GestureState::Began) {
+            pressed();
         }
     }
+
+    protected:
+    void didMoveToWindow() override {
+        if (const auto previous = press->view()) {
+            previous->removeGestureRecognizer(press);
+        }
+        if (const auto current = window()) {
+            current->addGestureRecognizer(press);
+        }
+    }
+};
+
+class SourceObserver final : public ScrollViewDelegate {
+    public:
+    explicit SourceObserver(PopoverPresentationController &owner) : owner_(owner) {}
+
+    // Those that the view is in.
+    void observe(const std::shared_ptr<View> &source) {
+        std::vector<std::shared_ptr<ScrollView>> found;
+        for (auto view = source ? source->superview() : nullptr; view; view = view->superview()) {
+            if (auto scrollView = std::dynamic_pointer_cast<ScrollView>(view)) {
+                found.push_back(std::move(scrollView));
+            }
+        }
+        if (std::ranges::equal(found, scrollViews_, {}, {}, [](const auto &view) { return view.lock(); })) {
+            return;
+        }
+        for (const auto &previous : scrollViews_) {
+            if (const auto scrollView = previous.lock()) {
+                scrollView->removeScrollObserver(self());
+            }
+        }
+        scrollViews_.assign(found.begin(), found.end());
+        for (const auto &scrollView : found) {
+            scrollView->addScrollObserver(self());
+        }
+    }
+
+    const std::vector<std::weak_ptr<ScrollView>> &scrollViews() const {
+        return scrollViews_;
+    }
+
+    void scrollViewDidScroll(ScrollView &) override {
+        owner_.sourceDidMove();
+    }
+
+    private:
+    std::shared_ptr<ScrollViewDelegate> self() {
+        return owner_.observer_;
+    }
+
+    PopoverPresentationController &owner_;
+    std::vector<std::weak_ptr<ScrollView>> scrollViews_;
 };
 
 class PopoverView final : public View {
@@ -399,11 +495,19 @@ class TransitionAnimator final : public AnimatedTransitioning {
           presenting_(presenting) {}
 
     double transitionDuration(const TransitionContext &) const override {
-        return presenting_ ? transition_.openingDuration : transition_.closingDuration;
+        return fades()       ? macClosingDuration
+               : presenting_ ? transition_.openingDuration
+                             : transition_.closingDuration;
     }
 
     void animateTransition(const std::shared_ptr<TransitionContext> &context) override {
         const double duration = transitionDuration(*context);
+        if (fades()) {
+            context->animate(duration, [view = presentation_.lock()->view_](double progress) {
+                view->setAlpha(static_cast<float>(std::pow(1 - progress, macClosingCurve)));
+            });
+            return;
+        }
         context->animate(
             duration,
             [weak = presentation_,
@@ -421,6 +525,11 @@ class TransitionAnimator final : public AnimatedTransitioning {
     }
 
     private:
+    bool fades() const {
+        const auto presentation = presentation_.lock();
+        return !presenting_ && presentation && isOnMac(presentation->containerView());
+    }
+
     std::weak_ptr<PopoverPresentationController> presentation_;
     const Transition &transition_;
     bool presenting_;
@@ -470,6 +579,7 @@ void PopoverPresentationController::setPopoverLayoutMargins(EdgeInsets margins) 
 }
 
 void PopoverPresentationController::invalidateLayout() {
+    side_.reset();
     if (const auto container = containerView()) {
         container->setNeedsLayout();
     }
@@ -494,27 +604,41 @@ std::shared_ptr<View> PopoverPresentationController::presentedView() const {
     return view_;
 }
 
-ipr::Rect PopoverPresentationController::sourceFrame() const {
+PopoverPresentationController::Source PopoverPresentationController::source() const {
     const auto container = containerView();
-    const auto source = sourceView();
-    if (source && container) {
-        const auto rect = sourceRect_.value_or(source->bounds());
-        const auto start = source->convertPointToView(rect.origin, container);
-        const auto end = source->convertPointToView(
-            {rect.origin.x + rect.size.width, rect.origin.y + rect.size.height}, container
-        );
-        if (start && end) {
-            return {
-                std::min(start->x, end->x),
-                std::min(start->y, end->y),
-                std::abs(end->x - start->x),
-                std::abs(end->y - start->y)
-            };
+    const auto view = sourceView();
+    auto frame =
+        view && container ? frameIn(container, *view, sourceRect_.value_or(view->bounds())) : std::nullopt;
+    if (!frame) {
+        // Without a source it is in the middle.
+        const auto bounds = container ? container->bounds() : ipr::Rect{};
+        return {{bounds.size.width / 2, bounds.size.height / 2, 0, 0}};
+    }
+    bool isShown = true;
+    const auto limit = [&](double &origin, double &length, double least, double extent) {
+        const double end = origin + length, most = least + extent;
+        isShown = isShown && end > least && origin < most;
+        origin = std::clamp(origin, least, most);
+        length = std::clamp(end, least, most) - origin;
+    };
+    for (const auto &observed :
+         observer_ ? observer_->scrollViews() : std::vector<std::weak_ptr<ScrollView>>{}) {
+        const auto scrollView = observed.lock();
+        if (!scrollView) {
+            continue;
+        }
+        const auto inset = scrollView->adjustedContentInset();
+        auto bounds = scrollView->bounds();
+        bounds.origin.x += inset.left_;
+        bounds.origin.y += inset.top_;
+        bounds.size.width = std::max(0.0, bounds.size.width - inset.left_ - inset.right_);
+        bounds.size.height = std::max(0.0, bounds.size.height - inset.top_ - inset.bottom_);
+        if (const auto shown = frameIn(container, *scrollView, bounds)) {
+            limit(frame->origin.x, frame->size.width, shown->origin.x, shown->size.width);
+            limit(frame->origin.y, frame->size.height, shown->origin.y, shown->size.height);
         }
     }
-    // Without a source it is in the middle.
-    const auto bounds = container ? container->bounds() : ipr::Rect{};
-    return {bounds.size.width / 2, bounds.size.height / 2, 0, 0};
+    return {*frame, isShown};
 }
 
 PopoverPresentationController::Placement PopoverPresentationController::placement() const {
@@ -548,7 +672,7 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
     if (view_ && view_->morphSource()) {
         return morphPlacement(size, {top, left, bottom, right});
     }
-    const auto source = sourceFrame();
+    const auto [source, isShown] = this->source();
     const double sourceRight = source.origin.x + source.size.width;
     const double sourceBottom = source.origin.y + source.size.height;
 
@@ -578,6 +702,7 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
         );
         return std::tuple{
             -shown,
+            side_ && *side_ != side.direction,
             std::min(middle - start, start + length - middle) < cornerRadius,
             std::round(std::abs(start + length / 2 - middle)),
             side.vertical ? source.size.height + size.height : source.size.width + size.width,
@@ -635,6 +760,17 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
     if (!vertical) {
         anchor.y = std::clamp(anchor.y, origin.y, origin.y + size.height);
     }
+    if (!isShown && chosen != &none) {
+        // The arrow has nothing to point at, and the rest stays where it is.
+        (vertical ? size.height : size.width) -= arrowLength;
+        origin.x += chosen->direction == PopoverArrowDirection::Left ? arrowLength : 0;
+        origin.y += chosen->direction == PopoverArrowDirection::Up ? arrowLength : 0;
+        return {
+            {origin.x, origin.y, size.width, size.height},
+            PopoverArrowDirection::None,
+            {origin.x + size.width / 2, origin.y + size.height / 2}
+        };
+    }
     return {{origin.x, origin.y, size.width, size.height}, chosen->direction, anchor};
 }
 
@@ -642,7 +778,7 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
 // room.
 PopoverPresentationController::Placement
 PopoverPresentationController::panelPlacement(ipr::Size size, const EdgeInsets &edges) const {
-    const auto source = sourceFrame();
+    const auto source = this->source().frame;
     const auto container = containerView();
     const ipr::Point middle{
         source.origin.x + source.size.width / 2, source.origin.y + source.size.height / 2
@@ -713,18 +849,93 @@ ipr::Rect PopoverPresentationController::frameOfPresentedViewInContainerView() c
 void PopoverPresentationController::presentationTransitionWillBegin() {
     if (!backdrop_) {
         backdrop_ = std::make_shared<detail::popover::BackdropView>();
-        backdrop_->tapped = [weak = std::weak_ptr(shared_from_this())] {
-            if (const auto self = std::static_pointer_cast<PopoverPresentationController>(weak.lock())) {
-                self->dismissFromOutside();
-            }
+        backdrop_->pressed = [weak = std::weak_ptr(shared_from_this())] {
+            const auto self = std::static_pointer_cast<PopoverPresentationController>(weak.lock());
+            return self && self->dismissFromOutside();
         };
-        auto tap = std::make_shared<TapGestureRecognizer>();
-        tap->addTarget(backdrop_, &detail::popover::BackdropView::handleTap);
-        backdrop_->addGestureRecognizer(tap);
+        backdrop_->passthrough->setShouldInteract([this](ipr::Point point) {
+            return !isOnMac(containerView()) && isBeneath(point);
+        });
+        backdrop_->press->setShouldReceive([this](const PointerEvent &event) {
+            if (!isOnMac(containerView()) || !isBeneath(event.location)) {
+                return false;
+            }
+            // A press on the source is to close it, and not to open it again.
+            const auto point = containerView()->window()->convertPointToView(event.location, containerView());
+            const auto frame = source().frame;
+            backdrop_->press->setCancelsTouchesInView(
+                point && point->x >= frame.origin.x && point->x < frame.origin.x + frame.size.width &&
+                point->y >= frame.origin.y && point->y < frame.origin.y + frame.size.height
+            );
+            return true;
+        });
+        backdrop_->install();
+        observer_ = std::make_shared<detail::popover::SourceObserver>(*this);
     }
+    side_.reset();
     containerView()->insertSubview(backdrop_, 0);
     backdrop_->setFrame(containerView()->bounds());
+    keepBeneathInteractive();
+    observer_->observe(sourceView());
     apply(0);
+}
+
+void PopoverPresentationController::dismissalTransitionWillBegin() {
+    keepBeneathInteractive();
+}
+
+bool PopoverPresentationController::isPassthrough() const {
+    const auto controller = presentedViewController();
+    return controller && !controller->isModalInPresentation();
+}
+
+bool PopoverPresentationController::dimsTint() const {
+    return !panel_ && !isOnMac(containerView());
+}
+
+bool PopoverPresentationController::isBeneath(ipr::Point point) const {
+    const auto controller = presentedViewController();
+    const auto container = containerView();
+    const auto window = container ? container->window() : nullptr;
+    if (!window || !isPassthrough() || controller->presentedViewController()) {
+        return false;
+    }
+    // Menus are in front of it.
+    const auto parent = container->superview();
+    auto hit = window->hitTest(point);
+    while (hit && hit->superview() != parent) {
+        hit = hit->superview();
+    }
+    const auto views = parent->subviews();
+    return hit && std::ranges::find(views, hit) < std::ranges::find(views, container);
+}
+
+// A transition takes the touches of both views.
+void PopoverPresentationController::keepBeneathInteractive() {
+    const auto beneath = viewBeneath();
+    if (beneath && isPassthrough()) {
+        beneath->setUserInteractionEnabled(true);
+    }
+}
+
+void PopoverPresentationController::sourceDidMove() {
+    if (!placed_ || !view_ || view_->superview() != containerView() || view_->isClosing()) {
+        return;
+    }
+    if (!side_ && placed_->direction != PopoverArrowDirection::None) {
+        side_ = placed_->direction;
+    }
+    const auto next = placement();
+    if (next == *placed_) {
+        return;
+    }
+    if (progress_ == 1 && next.direction != placed_->direction &&
+        next.direction != PopoverArrowDirection::None && next.direction != *side_) {
+        side_ = next.direction;
+        View::animateSpring(resizeDuration, resizeBounce, 0, 0, {}, [&] { place(next, 1); });
+    } else {
+        apply(progress_);
+    }
 }
 
 void PopoverPresentationController::presentationTransitionDidEnd(bool completed) {
@@ -741,6 +952,7 @@ void PopoverPresentationController::dismissalTransitionDidEnd(bool completed) {
     apply(1);
     if (completed && backdrop_) {
         backdrop_->removeFromSuperview();
+        observer_->observe(nullptr);
     }
 }
 
@@ -868,17 +1080,17 @@ bool PopoverPresentationController::dismissForEscape() {
     return true;
 }
 
-void PopoverPresentationController::dismissFromOutside() {
+bool PopoverPresentationController::dismissFromOutside() {
     const auto controller = presentedViewController();
     const auto lifetime = shared_from_this();
     const auto observer = delegate();
     if (!controller || controller->isTransitioning() || controller->isModalInPresentation() ||
         (observer && !observer->popoverPresentationControllerShouldDismiss(*this))) {
-        return;
+        return false;
     }
     if (const auto sheet = actionSheet(controller)) {
         sheet->cancel();
-        return;
+        return true;
     }
     controller->dismiss(true, [weak = std::weak_ptr(lifetime)](bool completed) {
         const auto self = std::static_pointer_cast<PopoverPresentationController>(weak.lock());
@@ -887,5 +1099,6 @@ void PopoverPresentationController::dismissFromOutside() {
             observer->popoverPresentationControllerDidDismiss(*self);
         }
     });
+    return true;
 }
 } // namespace uiui

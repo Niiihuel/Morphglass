@@ -17,6 +17,7 @@ class PopoverPresentationController;
 
 namespace detail::popover {
 class BackdropView;
+class SourceObserver;
 class PopoverView;
 class TransitionAnimator;
 void openAsPanel(PopoverPresentationController &popover);
@@ -119,9 +120,12 @@ class PopoverPresentationController final : public PresentationController {
 
     bool dismissForEscape() override;
 
-    bool dimsTint() const override {
-        return !panel_;
-    }
+    // Unless it is modal. On a Mac what is beneath scrolls with the popover at its source, and a press there
+    // closes it and does what it does. Elsewhere a tap only closes it, and what is beneath scrolls with the
+    // finger or the wheel that closes it.
+    bool isPassthrough() const override;
+
+    bool dimsTint() const override;
 
     std::shared_ptr<View> presentedView() const override;
 
@@ -135,6 +139,8 @@ class PopoverPresentationController final : public PresentationController {
 
     void presentationTransitionDidEnd(bool completed) override;
 
+    void dismissalTransitionWillBegin() override;
+
     void dismissalTransitionDidEnd(bool completed) override;
 
     void changePreferredContentSize(const std::function<void()> &change) override;
@@ -145,6 +151,7 @@ class PopoverPresentationController final : public PresentationController {
 
     private:
     friend class detail::popover::TransitionAnimator;
+    friend class detail::popover::SourceObserver;
     friend void detail::popover::openAsPanel(PopoverPresentationController &);
 
     struct Placement {
@@ -157,8 +164,21 @@ class PopoverPresentationController final : public PresentationController {
         bool operator==(const Placement &) const = default;
     };
 
-    // The source in the container, which is where the popover opens from.
-    ipr::Rect sourceFrame() const;
+    // The source in the container, which is where the popover opens from: what its scroll views show of it,
+    // or the edge it left through.
+    struct Source {
+        ipr::Rect frame;
+        bool isShown = true;
+    };
+
+    Source source() const;
+
+    void keepBeneathInteractive();
+
+    void sourceDidMove();
+
+    // Whether a press at a point of the window is on what is beneath.
+    bool isBeneath(ipr::Point point) const;
 
     Placement placement() const;
 
@@ -174,7 +194,7 @@ class PopoverPresentationController final : public PresentationController {
 
     void place(const Placement &placement, double progress);
 
-    void dismissFromOutside();
+    bool dismissFromOutside();
 
     std::weak_ptr<View> sourceView_;
     std::weak_ptr<BarButtonItem> sourceItem_;
@@ -190,6 +210,9 @@ class PopoverPresentationController final : public PresentationController {
     double progress_ = 1;
     // The one it was last put at, which an animation may be on its way to.
     std::optional<Placement> placed_;
+    // It stays at this side of its source while it follows it, if there is room.
+    std::optional<PopoverArrowDirection> side_;
+    std::shared_ptr<detail::popover::SourceObserver> observer_;
     std::shared_ptr<detail::popover::BackdropView> backdrop_;
 };
 } // namespace uiui

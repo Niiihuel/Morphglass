@@ -67,6 +67,11 @@ class PresentationController : public std::enable_shared_from_this<PresentationC
         return nullptr;
     }
 
+    // Whether what is beneath still gets the touches outside the presented view, as beneath a popover.
+    virtual bool isPassthrough() const {
+        return false;
+    }
+
     // Whether the tint of what is beneath loses its color meanwhile, as under what dims it on iOS. Views that
     // must keep theirs can have the Normal mode.
     virtual bool dimsTint() const {
@@ -94,6 +99,10 @@ class PresentationController : public std::enable_shared_from_this<PresentationC
     protected:
     // Takes the color of the tint beneath while it is presented and dimsTint says so, and gives it back.
     void updateTintBeneath(bool presented, bool animated);
+
+    std::shared_ptr<View> viewBeneath() const {
+        return beneath_.lock();
+    }
 
     private:
     friend class ViewController;
