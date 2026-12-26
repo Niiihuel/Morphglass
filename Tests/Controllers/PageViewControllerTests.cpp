@@ -89,6 +89,14 @@ struct Stage : ComponentScene {
     }
 };
 
+// What turns the pages would otherwise blur them under a navigation bar.
+void leavesBarsWithoutAnEdge() {
+    Stage stage;
+    const auto pager = std::dynamic_pointer_cast<ScrollView>(stage.pages->view()->subviews().front());
+    require(pager != nullptr, "What turns the pages scrolls");
+    require(pager->topEdgeEffect().isHidden() && pager->bottomEdgeEffect().isHidden(), "Without edges");
+}
+
 void swipesBetweenNeighbors() {
     Stage stage;
     stage.requireShows(0, "At first");
@@ -165,6 +173,7 @@ void changesPagesByCode() {
 
 int main() {
     try {
+        leavesBarsWithoutAnEdge();
         swipesBetweenNeighbors();
         shortDragReturns();
         changesPagesByCode();

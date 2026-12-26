@@ -42,6 +42,9 @@ void PageViewController::viewDidLoad() {
     scrollView_->setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
     scrollView_->setScrollsToTop(false);
     scrollView_->setDirectionalLockEnabled(true);
+    // A bar over the pages has the edge of what scrolls in them, and none of what turns them.
+    scrollView_->topEdgeEffect().setHidden(true);
+    scrollView_->bottomEdgeEffect().setHidden(true);
     (orientation_ == Axis::Horizontal ? scrollView_->setAlwaysBounceHorizontal(true)
                                       : scrollView_->setAlwaysBounceVertical(true));
     scrollView_->setDelegate(std::shared_ptr<ScrollViewDelegate>(shared_from_this(), this));
