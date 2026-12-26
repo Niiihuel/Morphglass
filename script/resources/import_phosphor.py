@@ -21,6 +21,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 UNIT = 1 / 208
 # The room beside and above the drawing, in font sizes.
 ROOM = 0.118, 0.078
+ROOMS = {"circlebadge.fill": (0.0941, 0.0941)}
 DRAWN = {"light": 12, "regular": 16, "bold": 24}
 # The width of each weight's stroke, in units, and what each scale makes of it. Lines of their own are heavier.
 STROKES = {"light": 12, "regular": 16, "medium": 18.9, "semibold": 24, "bold": 27}
@@ -408,10 +409,10 @@ def between(light, bold, amount):
     ]
 
 
-def variant(path, weight, scale, size):
+def variant(path, weight, scale, size, room):
     left, top, right, bottom = bounds(path)
     unit = UNIT * size * SCALES[scale]
-    room_x, room_y = (value * SCALES[scale] for value in ROOM)
+    room_x, room_y = (value * SCALES[scale] for value in room)
     number = lambda value: f"{round(value, 4) + 0:g}"
     # The archive's y points up from the outline's bottom-left corner.
     data = " ".join(
@@ -471,7 +472,7 @@ def main():
             "name": name,
             "source": f"Phosphor Icons, {icon}" if isinstance(icon, str) else "UIKit",
             "variants": [
-                variant(weighted(weight, scale), weight, scale, size)
+                variant(weighted(weight, scale), weight, scale, size, ROOMS.get(name, ROOM))
                 for weight in (["regular"] if filled else STROKES)
                 for scale in SCALES
             ],

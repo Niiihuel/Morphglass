@@ -8,11 +8,12 @@
 #include "UiUi/Controllers/ColorPickerViewController/ColorPickerViewController.h"
 #include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include <algorithm>
+#include <array>
+#include <cstdint>
 
 namespace uiui {
 namespace {
 using detail::colorPicker::CheckerboardView;
-using detail::colorPicker::colorOf;
 using detail::colorPicker::GradientView;
 
 constexpr double side = 28;
@@ -20,27 +21,59 @@ constexpr double side = 28;
 constexpr double ringWidth = 3;
 constexpr double ringGap = 2;
 
-// The hues around a circle, with a hole for the color.
+// iOS's hues at the rim, clockwise from the top, and the white they come from.
+constexpr std::array<std::array<uint8_t, 3>, 12> hues{{
+    {227, 227, 56},
+    {232, 185, 58},
+    {232, 131, 54},
+    {232, 54, 53},
+    {200, 56, 155},
+    {154, 58, 217},
+    {96, 55, 231},
+    {71, 152, 231},
+    {54, 205, 197},
+    {56, 232, 131},
+    {107, 231, 74},
+    {159, 228, 54},
+}};
+constexpr std::array<uint8_t, 3> white{231, 230, 230};
+
+ipr::Color color(const std::array<uint8_t, 3> &value, float alpha = 1) {
+    return {value[0] / 255.0F, value[1] / 255.0F, value[2] / 255.0F, alpha};
+}
+
+// The hues around a circle, with a hole for the color when there is one.
 class HueRing final : public View {
     public:
     void install() {
         setUserInteractionEnabled(false);
         hues_ = std::make_shared<GradientView>();
-        std::vector<ipr::Color> hues;
-        for (int step = 0; step <= 6; ++step) {
-            hues.push_back(colorOf({step / 6.0, 1, 0.55}));
+        std::vector<ipr::Color> colors;
+        for (size_t step = 0; step <= hues.size(); ++step) {
+            colors.push_back(color(hues[step % hues.size()]));
         }
         const auto &gradient = hues_->gradient();
         gradient->setType(ipr::GradientType::Conic);
-        gradient->setColors(std::move(hues));
+        gradient->setColors(std::move(colors));
         gradient->setStartPoint({0.5, 0.5});
         gradient->setEndPoint({0.5, 0});
         hole_ = std::make_shared<ipr::ShapeLayer>();
-        hole_->setFillColor({0, 0, 0, 0});
+        auto fade = std::make_shared<GradientView>();
+        fade->gradient()->setType(ipr::GradientType::Radial);
+        fade->gradient()->setColors({color(white), color(white, 0)});
+        fade->gradient()->setStartPoint({0.5, 0.5});
+        fade->gradient()->setEndPoint({1, 1});
+        fade_ = std::move(fade);
+        hues_->addSubview(fade_);
         hole_->setStrokeColor({0, 0, 0, 1});
         hole_->setStroke(ipr::path::StrokeStyle{.width = ringWidth});
         hues_->layer()->setMask(hole_);
         addSubview(hues_);
+        setHollow(false);
+    }
+
+    void setHollow(bool hollow) {
+        hole_->setFillColor({0, 0, 0, hollow ? 0.0F : 1.0F});
     }
 
     protected:
@@ -48,6 +81,7 @@ class HueRing final : public View {
         View::layoutSubviews();
         const auto size = bounds().size;
         hues_->setFrame({0, 0, size.width, size.height});
+        fade_->setFrame({0, 0, size.width, size.height});
         hole_->setBounds({0, 0, size.width, size.height});
         hole_->setPosition({size.width / 2, size.height / 2});
         hole_->setPath(
@@ -60,6 +94,7 @@ class HueRing final : public View {
 
     private:
     std::shared_ptr<GradientView> hues_;
+    std::shared_ptr<View> fade_;
     std::shared_ptr<ipr::ShapeLayer> hole_;
 };
 
@@ -122,6 +157,7 @@ void ColorWell::install() {
     }
     auto ring = std::make_shared<HueRing>();
     ring->install();
+    ring->setHollow(color_.has_value());
     ring_ = std::move(ring);
     addSubview(ring_);
     auto swatch = std::make_shared<WellSwatch>();
@@ -134,6 +170,7 @@ void ColorWell::install() {
 void ColorWell::setSelectedColor(std::optional<Color> color) {
     color_ = std::move(color);
     if (swatch_) {
+        static_cast<HueRing &>(*ring_).setHollow(color_.has_value());
         static_cast<WellSwatch &>(*swatch_).setColor(color_);
     }
 }

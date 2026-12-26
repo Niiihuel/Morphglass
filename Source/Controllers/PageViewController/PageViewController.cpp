@@ -12,10 +12,6 @@
 #include <utility>
 
 namespace uiui {
-namespace {
-constexpr double pageControlHeight = 37;
-}
-
 class PageViewController::PageScrollView final : public ScrollView {
     public:
     using ScrollView::setInterpageSpacing;
@@ -104,15 +100,16 @@ std::vector<std::shared_ptr<ViewController>> PageViewController::childrenForAppe
 void PageViewController::viewWillLayoutSubviews() {
     ViewController::viewWillLayoutSubviews();
     const auto size = view()->bounds().size;
-    const double footer = pageControl_ ? pageControlHeight + view()->safeAreaInsets().bottom : 0;
+    const auto control = pageControl_ ? pageControl_->sizeThatFits(size) : ipr::Size{};
+    const double footer = pageControl_ ? control.height + view()->safeAreaInsets().bottom : 0;
     const ipr::Rect frame{0, 0, size.width, std::max(0.0, size.height - footer)};
     if (pageControl_) {
         const auto safe = view()->safeAreaInsets();
         pageControl_->setFrame(
-            {safe.left,
+            {(size.width + safe.left - safe.right - control.width) / 2,
              frame.size.height,
-             std::max(0.0, size.width - safe.left - safe.right),
-             pageControlHeight}
+             control.width,
+             control.height}
         );
     }
     if (scrollView_->bounds().size != frame.size) {
