@@ -70,9 +70,8 @@ const Transition &transitionOf(bool panel) {
     return panel ? opened : popover;
 }
 
-// A Mac's leaves as its menus do, as measured in macOS 27.
-constexpr double macClosingDuration = 0.22;
-constexpr double macClosingCurve = 2.5;
+// A Mac's leaves in the same way, but nothing waits for its spring to rest: it cannot be seen by now.
+constexpr double macClosingDuration = 0.28;
 
 std::optional<ipr::Rect>
 frameIn(const std::shared_ptr<View> &container, const View &view, const ipr::Rect &rect) {
@@ -513,20 +512,14 @@ class TransitionAnimator final : public AnimatedTransitioning {
         : presentation_(presentation), transition_(transitionOf(presentation->panel_)),
           presenting_(presenting) {}
 
-    double transitionDuration(const TransitionContext &) const override {
-        return fades()       ? macClosingDuration
-               : presenting_ ? transition_.openingDuration
-                             : transition_.closingDuration;
+    double transitionDuration(const TransitionContext &context) const override {
+        return presenting_                        ? transition_.openingDuration
+               : isOnMac(context.containerView()) ? macClosingDuration
+                                                  : transition_.closingDuration;
     }
 
     void animateTransition(const std::shared_ptr<TransitionContext> &context) override {
         const double duration = transitionDuration(*context);
-        if (fades()) {
-            context->animate(duration, [view = presentation_.lock()->view_](double progress) {
-                view->setAlpha(static_cast<float>(std::pow(1 - progress, macClosingCurve)));
-            });
-            return;
-        }
         context->animate(
             duration,
             [weak = presentation_,
@@ -544,11 +537,6 @@ class TransitionAnimator final : public AnimatedTransitioning {
     }
 
     private:
-    bool fades() const {
-        const auto presentation = presentation_.lock();
-        return !presenting_ && presentation && isOnMac(presentation->containerView());
-    }
-
     std::weak_ptr<PopoverPresentationController> presentation_;
     const Transition &transition_;
     bool presenting_;
