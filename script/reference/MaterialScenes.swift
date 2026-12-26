@@ -223,4 +223,69 @@ extension Driver {
             await ask("shot tints-over-" + name)
         }
     }
+    // A finger that scrolls what is behind a menu or a popover: whether it closes, and whether the content moves.
+    func scrollaway() async {
+        var offsets: [String: [Double]] = [:]
+        for kind in ["menu", "popover", "context", "edit"] {
+            let rows = Rows()
+            rows.title = "Rows"
+            let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"))
+            rows.navigationItem.rightBarButtonItem = item
+            if kind == "menu" { item.menu = UIMenu(children: ["Share", "Rename"].map { UIAction(title: $0) { _ in } }) }
+            if kind == "context" { rows.menu = UIMenu(children: ["Share", "Rename"].map { UIAction(title: $0) { _ in } }) }
+            await show(UINavigationController(rootViewController: rows))
+            guard let table = rows.tableView else { continue }
+            let width = window.bounds.width
+            switch kind {
+            case "menu":
+                await tap(CGPoint(x: width - 38, y: window.safeAreaInsets.top + 22))
+            case "popover":
+                let content = UIViewController()
+                content.preferredContentSize = CGSize(width: 220, height: 160)
+                content.modalPresentationStyle = .popover
+                content.popoverPresentationController?.sourceItem = item
+                content.popoverPresentationController?.delegate = self
+                rows.present(content, animated: true)
+            case "context":
+                let finger = Finger(CGPoint(x: 100, y: 300))
+                await finger.hold(1)
+                finger.lift()
+            default:
+                let text = UITextView(frame: CGRect(x: 20, y: 60, width: width - 40, height: 60))
+                text.font = .preferredFont(forTextStyle: .body)
+                text.text = "The quick brown fox"
+                table.addSubview(text)
+                text.becomeFirstResponder()
+                await pause(1)
+                await doubleTap(CGPoint(x: 70, y: middle(text).y - 18))
+            }
+            await pause(1)
+            await snap("scrollaway-\(kind)")
+            var seen = [Double(table.contentOffset.y)]
+            await record("scrollaway-\(kind)", 1.5) {
+                let finger = Finger(CGPoint(x: 120, y: 520))
+                for part in 1...10 {
+                    await finger.move(to: CGPoint(x: 120, y: 520 - 12 * Double(part)), 0.08)
+                    seen.append(Double(table.contentOffset.y))
+                }
+                await ask("shot scrollaway-\(kind)-dragged")
+                finger.lift()
+            }
+            seen.append(Double(table.contentOffset.y))
+            offsets[kind] = seen
+            await snap("scrollaway-\(kind)-after")
+            window.rootViewController?.dismiss(animated: false)
+        }
+        save(offsets, "scrollaway-offsets")
+
+        // What takes a color from the screen.
+        var count: UInt32 = 0
+        var found: [String] = []
+        if let classes = objc_copyClassList(&count) {
+            found = (0..<Int(count)).map { NSStringFromClass(classes[$0]) }.filter { name in
+                ["yedropper", "ColorSampler", "ColorPick", "Magnif"].contains { name.contains($0) }
+            }
+        }
+        save(found.sorted(), "eyedropper-classes")
+    }
 }

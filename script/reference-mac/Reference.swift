@@ -33,6 +33,8 @@ enum Step {
     case up
     case wait(Double)
     case still(String)
+    // Of the wheel, in points, over a time.
+    case scroll(Double, Double)
 }
 
 // In the coordinates of the screen, from its top left. Not on the main thread, which follows the drag.
@@ -55,6 +57,14 @@ func play(_ steps: [Step], into folder: URL) async {
                         let part = CGFloat(index) / CGFloat(count)
                         at = CGPoint(x: start.x + (target.x - start.x) * part, y: start.y + (target.y - start.y) * part)
                         post(pressed ? .leftMouseDragged : .mouseMoved)
+                        usleep(16_667)
+                    }
+                case let .scroll(distance, duration):
+                    let count = max(1, Int(duration * 60))
+                    for _ in 0..<count {
+                        let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(-distance / Double(count)), wheel2: 0, wheel3: 0)
+                        event?.location = at
+                        event?.post(tap: .cghidEventTap)
                         usleep(16_667)
                     }
                 case .down:
@@ -365,6 +375,7 @@ struct SplitScene: View {
 
 @MainActor final class Recorder: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     let output = URL(fileURLWithPath: CommandLine.arguments[1])
+    let wanted = Set(CommandLine.arguments.dropFirst(2).flatMap { $0.split(separator: ",").map(String.init) })
     let window = NSWindow(
         contentRect: NSRect(x: 60, y: 60, width: 640, height: 420), styleMask: [.titled, .closable], backing: .buffered,
         defer: false
@@ -382,13 +393,11 @@ struct SplitScene: View {
                 folder = output.appendingPathComponent(name)
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 NSApp.appearance = NSAppearance(named: appearance)
-                await outlines()
-                await disclosures()
-                await splits()
-                await more()
-                await tables()
-                await grid()
-                await popover()
+                let scenes: [(String, () async -> Void)] = [
+                    ("outlines", outlines), ("disclosures", disclosures), ("splits", splits), ("more", more), ("tables", tables),
+                    ("grid", grid), ("popover", popover), ("fields", fields), ("scrolling", scrolling), ("sampler", sampler),
+                ]
+                for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) { await scene() }
             }
             NSApp.terminate(nil)
         }
@@ -709,6 +718,117 @@ struct SplitScene: View {
         }
         popover.close()
         await pause(0.6)
+    }
+
+    // The borders of a field, and the ring of the one being written in.
+    func fields() async {
+        var views: [(NSView, NSRect)] = []
+        for column in 0..<2 {
+            for (index, kind) in ["bordered", "square", "rounded", "plain", "search"].enumerated() {
+                let field = kind == "search" ? NSSearchField() : NSTextField()
+                field.placeholderString = kind
+                if column == 1 { field.stringValue = "Text" }
+                switch kind {
+                case "bordered": field.isBezeled = false; field.isBordered = true
+                case "square": field.isBezeled = true; field.bezelStyle = .squareBezel
+                case "rounded": field.isBezeled = true; field.bezelStyle = .roundedBezel
+                case "plain": field.isBezeled = false; field.isBordered = false
+                default: break
+                }
+                views.append((field, NSRect(x: 20 + 310 * Double(column), y: 340 - 60 * Double(index), width: 280, height: field.fittingSize.height)))
+            }
+        }
+        await show(views)
+        lines = describe(window.contentView!)
+        save("fields")
+        for index in 0..<5 {
+            window.makeFirstResponder(views[index].0)
+            await pause(0.8)
+            capture([folder.appendingPathComponent("fields-\(index).png").path]).waitUntilExit()
+        }
+        window.makeFirstResponder(nil)
+    }
+
+    // The wheel over a content that has a menu or a popover open.
+    func scrolling() async {
+        final class Tall: NSView { override var isFlipped: Bool { true } }
+        let names: [(String, NSPopover.Behavior?)] = [
+            ("menu", nil), ("transient", .transient), ("semitransient", .semitransient), ("defined", .applicationDefined),
+        ]
+        for (name, behavior) in names {
+            let content = Tall(frame: NSRect(x: 0, y: 0, width: 600, height: 2000))
+            for index in 0..<60 {
+                let label = NSTextField(labelWithString: "Row \(index + 1)")
+                label.frame = NSRect(x: 20, y: 32 * Double(index) + 6, width: 200, height: 20)
+                content.addSubview(label)
+            }
+            let button = NSPopUpButton(frame: NSRect(x: 300, y: 120, width: 160, height: 26), pullsDown: false)
+            button.addItems(withTitles: ["One", "Two", "Three"])
+            content.addSubview(button)
+            let scroll = NSScrollView()
+            scroll.documentView = content
+            scroll.hasVerticalScroller = true
+            await show([(scroll, NSRect(x: 0, y: 0, width: 640, height: 420))])
+            let popover = NSPopover()
+            if let behavior {
+                popover.behavior = behavior
+                let controller = NSViewController()
+                controller.view = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+                popover.contentViewController = controller
+                popover.contentSize = NSSize(width: 200, height: 100)
+            }
+            let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    let frame = popover.contentViewController?.view.window?.frame ?? .zero
+                    self?.log("offset \(scroll.contentView.bounds.minY) shown \(popover.isShown) at \(numbers(frame))")
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            let place = onScreen(button, button.bounds)
+            let away = CGPoint(x: place.minX - 180, y: place.midY + 120)
+            await record("scrolling-\(name)", 7) {
+                if behavior == nil {
+                    await play([.move(CGPoint(x: place.midX, y: place.midY), 0.1), .wait(0.2), .down, .wait(0.05), .up, .wait(0.8)], into: folder)
+                } else {
+                    popover.show(relativeTo: button.bounds, of: button, preferredEdge: .maxX)
+                    await pause(1)
+                }
+                log("scroll outside")
+                await play([
+                    .move(away, 0.2), .wait(0.2), .still("scrolling-\(name)-open"), .scroll(60, 0.5), .wait(0.6), .still("scrolling-\(name)-after"),
+                ], into: folder)
+                log("scroll over it")
+                await play([.move(CGPoint(x: place.midX + 40, y: place.midY + 10), 0.2), .wait(0.2), .scroll(60, 0.5), .wait(0.6), .still("scrolling-\(name)-over")], into: folder)
+                log("click outside")
+                await play([.move(away, 0.1), .down, .wait(0.05), .up, .wait(0.6)], into: folder)
+            }
+            timer.invalidate()
+            popover.close()
+            await pause(0.4)
+        }
+    }
+
+    // The loupe that takes a color of the screen, and the panel it is in.
+    func sampler() async {
+        let picture = NSImageView(image: NSImage(systemSymbolName: "star.fill", accessibilityDescription: nil)!)
+        picture.contentTintColor = .systemRed
+        picture.imageScaling = .scaleProportionallyUpOrDown
+        await show([(picture, NSRect(x: 120, y: 10, width: 400, height: 400))])
+        let place = onScreen(picture, picture.bounds)
+        let sampler = NSColorSampler()
+        await record("sampler", 5) {
+            sampler.show { [weak self] color in self?.log("picked \(color.map { "\($0)" } ?? "nothing")") }
+            await play([
+                .move(CGPoint(x: place.midX, y: place.midY), 0.2), .wait(0.6), .still("sampler-middle"),
+                .move(CGPoint(x: place.midX + 100, y: place.midY - 28), 0.4), .wait(0.3), .still("sampler-edge"),
+                .down, .wait(0.1), .still("sampler-pressed"), .up, .wait(0.6), .still("sampler-after"),
+            ], into: folder)
+        }
+        NSColorPanel.shared.orderFront(nil)
+        await pause(1)
+        capture([folder.appendingPathComponent("color-panel.png").path]).waitUntilExit()
+        NSColorPanel.shared.orderOut(nil)
+        await pause(0.4)
     }
 }
 

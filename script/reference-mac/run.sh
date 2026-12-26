@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh <output>: builds the Swift file beside it and runs it, to record AppKit's own controls in light and dark. Needs a
+# run.sh <output> [scenes]: builds the Swift file beside it and runs it, to record AppKit's own controls in light and dark. Needs a
 # Mac whose terminal may control the mouse and record the screen; .github/workflows/reference-mac.yml runs it on GitHub's.
 set -euo pipefail
 output=$1
@@ -20,5 +20,5 @@ cat > "$app/Info.plist" <<PLIST
 PLIST
 sw_vers
 # Not through open(1): it keeps the permissions of whoever runs it. macOS has no timeout(1).
-perl -e 'alarm shift; exec @ARGV or die "$!"' 840 "$app/MacOS/Reference" "$output"
+perl -e 'alarm shift; exec @ARGV or die "$!"' 840 "$app/MacOS/Reference" "$output" ${2:+"$2"}
 ls -R "$output" | head -80

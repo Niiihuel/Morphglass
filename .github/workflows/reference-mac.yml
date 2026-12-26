@@ -3,6 +3,10 @@ name: Reference (Mac)
 
 on:
   workflow_dispatch:
+    inputs:
+      scenes:
+        description: Scenes to record, separated by commas (all of them by default)
+        default: ''
   push:
     paths: [script/reference-mac/**, .github/workflows/reference-mac.yml]
 
@@ -19,7 +23,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - run: script/reference-mac/run.sh .build/reference-mac
+      - run: script/reference-mac/run.sh .build/reference-mac "$SCENES"
+        env:
+          SCENES: ${{ inputs.scenes }}
         timeout-minutes: 20
       - uses: actions/upload-artifact@v7
         if: always()

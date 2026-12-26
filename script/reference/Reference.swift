@@ -274,6 +274,12 @@ final class Page: UIViewController {
 }
 
 final class Rows: UITableViewController {
+    // That of every row.
+    var menu: UIMenu?
+    override func tableView(_ table: UITableView, contextMenuConfigurationForRowAt path: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
+        menu.map { menu in UIContextMenuConfiguration(actionProvider: { _ in menu }) }
+    }
+
     override func tableView(_ table: UITableView, numberOfRowsInSection section: Int) -> Int { 60 }
     override func tableView(_ table: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
         let cell = UITableViewCell()
@@ -311,7 +317,7 @@ final class Rows: UITableViewController {
             ("list", lists), ("text", texts), ("tabtouch", tabTouches), ("glass", glass), ("zoom", zoom), ("effects", effects),
             ("sources", glassSources), ("barsources", barSources), ("configurations", configurations), ("pinned", pinned), ("styles", styles), ("dimming", dimming),
             ("editing", editing), ("pulling", pulling), ("opened", opened), ("moretab", moretab), ("tabsidebar", tabsidebar), ("tabsidebarwide", tabsidebarwide), ("tabpaging", tabpaging), ("minimizing", minimizing), ("minimizingback", minimizingBack), ("searchtab", searchTab), ("tabsearch", tabsearch), ("splitsidebar", splitsidebar), ("sides", sides), ("searchstyles", searchStyles), ("pushing", pushing), ("buttonshapes", buttonShapes), ("breaks", breaks), ("weights", weights), ("compact", compactPlaces), ("remaining", remaining),
-            ("material", material), ("menuheld", menuheld), ("editpages", editpages), ("selections", selections), ("pullshort", pullshort), ("tints", tinted),
+            ("material", material), ("menuheld", menuheld), ("editpages", editpages), ("selections", selections), ("pullshort", pullshort), ("tints", tinted), ("scrollaway", scrollaway),
         ]
         for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) {
             await scene()
