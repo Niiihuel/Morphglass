@@ -5,11 +5,52 @@
 
 #include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace uiui {
 BarButtonItem::BarButtonItem(std::string title, Action action)
     : title_(std::move(title)), action_(std::move(action)) {}
+
+std::shared_ptr<BarButtonItem> BarButtonItem::systemItem(BarButtonSystemItem system, Action action) {
+    struct Look {
+        const char *title;
+        const char *image;
+    };
+
+    // In the order of BarButtonSystemItem.
+    static constexpr std::array<Look, 22> looks{{
+        {"Done", "checkmark"},
+        {"Cancel", "xmark"},
+        {"Edit", nullptr},
+        {"Save", nullptr},
+        {"Add", "plus"},
+        {"Compose", "square.and.pencil"},
+        {"Reply", "arrowshape.turn.up.left"},
+        {"Share", "square.and.arrow.up"},
+        {"Organize", "folder"},
+        {"Bookmarks", "book"},
+        {"Search", "magnifyingglass"},
+        {"Refresh", "arrow.clockwise"},
+        {"Stop", "xmark"},
+        {"Camera", "camera"},
+        {"Delete", "trash"},
+        {"Play", "play.fill"},
+        {"Pause", "pause.fill"},
+        {"Rewind", "backward.fill"},
+        {"Fast Forward", "forward.fill"},
+        {"Undo", "arrow.uturn.backward"},
+        {"Redo", "arrow.uturn.forward"},
+        {"Close", "xmark"},
+    }};
+    const auto &look = looks.at(static_cast<size_t>(system));
+    auto item = std::make_shared<BarButtonItem>(look.title, std::move(action));
+    if (look.image) {
+        item->image_ = Image::systemNamed(look.image);
+    }
+    item->prominent_ = system == BarButtonSystemItem::Done || system == BarButtonSystemItem::Save;
+    return item;
+}
 
 std::shared_ptr<BarButtonItem> BarButtonItem::flexibleSpace() {
     auto item = std::make_shared<BarButtonItem>();

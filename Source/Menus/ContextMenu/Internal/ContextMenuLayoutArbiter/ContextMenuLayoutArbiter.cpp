@@ -46,8 +46,11 @@ ContextMenuLayoutResult ContextMenuLayoutArbiter::computeLayout(const ContextMen
     const auto safe = input.safeAreaInsets;
 
     const double top = std::max(minimumContainerInset, safe.top);
-    const double bottom = std::max(minimumContainerInset, safe.bottom);
     const double horizontalBase = input.isCompact ? minimumContainerInset : horizontalRichMargin(size, safe);
+    const double bottom =
+        input.isCompact ? std::max(minimumContainerInset, safe.bottom) : safe.bottom + horizontalBase;
+    // Between the preview and the menu.
+    const double richContentSpacing = horizontalBase;
     const double left = std::max(horizontalBase, safe.left);
     const double right = std::max(horizontalBase, safe.right);
 

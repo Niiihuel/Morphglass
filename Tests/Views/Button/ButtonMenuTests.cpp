@@ -9,6 +9,7 @@
 #include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Menus/Menu/Menu.h"
 #include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/ScrollView/ScrollView.h"
 
 namespace {
 using namespace uiui;
@@ -64,6 +65,67 @@ void followsItsButton() {
     require(near(rect.origin.x + rect.size.width / 2, 302, 30), "The menu goes where its button was");
 }
 
+std::shared_ptr<detail::contextMenu::ListView> listIn(const std::shared_ptr<View> &view) {
+    if (const auto list = std::dynamic_pointer_cast<detail::contextMenu::ListView>(view)) {
+        return list;
+    }
+    for (const auto &child : view->subviews()) {
+        if (const auto list = listIn(child)) {
+            return list;
+        }
+    }
+    return nullptr;
+}
+
+// A menu that opens upwards has its first elements at the bottom, next to where it comes from.
+void ordersItsElements() {
+    const auto group = Menu::create(
+        {}, nullptr, {}, MenuOptions::DisplayInline, {Action::create("Second"), Action::create("Third")}
+    );
+    const auto opensDownwards = [&](double y, MenuElementOrder order, bool scrolls) {
+        ComponentScene f({400, 800});
+        const auto button = std::make_shared<Button>(ButtonType::System);
+        button->setTitle("Menu");
+        button->setFrame({120, y, 90, 36});
+        button->setMenu(Menu::create("Title", {Action::create("First"), group}));
+        button->setShowsMenuAsPrimaryAction(true);
+        button->setPreferredMenuElementOrder(order);
+        if (scrolls) {
+            const auto scroll = std::make_shared<ScrollView>();
+            scroll->setFrame({0, 0, 400, 800});
+            scroll->addSubview(button);
+            f.root->view()->addSubview(scroll);
+        } else {
+            f.root->view()->addSubview(button);
+        }
+        f.advance(0.1);
+        f.tap(f.centerOf(button));
+        f.advance(1);
+        const auto list = listIn(f.window->subviews().back());
+        require(list != nullptr, "The menu does not open");
+        // The button shows a copy of its menu.
+        const auto &shown = list->menu()->children();
+        const auto &shownGroup = std::static_pointer_cast<Menu>(shown.back())->children();
+        const auto top = [&](const std::shared_ptr<MenuElement> &element) {
+            return list->rectForElement(*element).value().origin.y;
+        };
+        const double first = top(shown.front());
+        const double second = top(shownGroup.front());
+        const double third = top(shownGroup.back());
+        const bool ordered = second < third;
+        require(ordered == (first < second), "The groups and their elements differ in order");
+        require(std::min(first, third) > 20, "The title is not at the top");
+        return ordered;
+    };
+    require(opensDownwards(100, MenuElementOrder::Automatic, false), "A menu that hangs is reversed");
+    require(!opensDownwards(700, MenuElementOrder::Automatic, false), "A menu that rises is not reversed");
+    require(opensDownwards(700, MenuElementOrder::Fixed, false), "A fixed order is reversed");
+    require(
+        opensDownwards(700, MenuElementOrder::Automatic, true), "A menu within a scroll view is reversed"
+    );
+    require(!opensDownwards(700, MenuElementOrder::Priority, true), "Priority does not reverse the menu");
+}
+
 // The glass of a menu leaves nothing around a button that has none of its own.
 void fadesAroundPlainButton() {
     ComponentScene f;
@@ -95,6 +157,7 @@ void fadesAroundPlainButton() {
 int main() {
     fadesAroundPlainButton();
     followsItsButton();
+    ordersItsElements();
     ComponentScene f;
     auto button = std::make_shared<Button>(ButtonType::System);
     button->setTitle("Sort");

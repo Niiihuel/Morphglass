@@ -23,6 +23,7 @@
 #include "UiUi/Interactions/FlexInteraction/FlexInteraction.h"
 #include "UiUi/Menus/Action/Action.h"
 #include "Scene/PortalLayer.h"
+#include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include <algorithm>
 #include <array>
@@ -256,6 +257,21 @@ class ContextMenuView::PanDelegate final : public ContextMenuPanControllerDelega
 
     ContextMenuView *owner_ = nullptr;
 };
+
+bool prioritizesFirstElements(MenuElementOrder order, const View &source) {
+    if (order != MenuElementOrder::Automatic) {
+        return order == MenuElementOrder::Priority;
+    }
+    if (source.traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac) {
+        return false;
+    }
+    for (auto view = source.superview(); view; view = view->superview()) {
+        if (std::dynamic_pointer_cast<ScrollView>(view)) {
+            return false;
+        }
+    }
+    return true;
+}
 
 ContextMenuView::ContextMenuView(std::shared_ptr<Menu> menu, ContextMenuSource source)
     : menu_(std::move(menu)), source_(std::move(source)),
@@ -506,7 +522,7 @@ double ContextMenuView::actionsViewWidth() const {
     // screen, and the smaller wins.
     if (!isAccessibilityCategory(traitCollection().preferredContentSizeCategory)) {
         const double needed = lists_.empty() ? 0 : lists_.front().list->widthForShortcuts();
-        return std::clamp(needed, metrics::defaultMenuWidth, metrics::maximumMenuWidth);
+        return std::clamp(needed, metricsFor(traitCollection()).defaultMenuWidth, metrics::maximumMenuWidth);
     }
     const auto size = bounds().size;
     const auto safe = safeAreaInsets();
@@ -587,6 +603,7 @@ void ContextMenuView::computeMenuFrame() {
     const auto &group =
         source_.presentedGroupRect.size.width > 0 ? source_.presentedGroupRect : source_.groupRect;
     hangsDown_ = rectCenter(group).y <= size.height / 2;
+    list->setReversed(!hangsDown_ && source_.prioritizesFirstElements);
     double y = hangsDown_ ? group.origin.y : group.origin.y + group.size.height - menuSize.height;
     const double offset = rectCenter(source_.itemRect).x - size.width / 2;
     const double deadZone = std::max(size.width * 0.05, 2.0);
@@ -1392,7 +1409,7 @@ void ContextMenuView::updateSubmenus() {
         const auto size = level.list->preferredSize(menuFrame_.size.width);
         level.list->setFrame(
             {level.restRect.origin.x - frame.origin.x,
-             -metrics::sectionInset * (1 - expansion),
+             -metricsFor(traitCollection()).sectionInset * (1 - expansion),
              menuFrame_.size.width,
              std::min(size.height, bounds().size.height)}
         );
@@ -1433,9 +1450,9 @@ void ContextMenuView::pushSubmenu(const std::shared_ptr<Menu> &menu) {
     const auto origin = parent.list->convertPointToView({row->origin.x, row->origin.y}, shared_from_this());
     const double parentLevelScale = parent.scale.value();
     ipr::Rect start{
-        (origin ? origin->x : menuFrame_.origin.x) + metrics::highlightInset,
+        (origin ? origin->x : menuFrame_.origin.x) + metricsFor(traitCollection()).highlightInset,
         origin ? origin->y : menuFrame_.origin.y,
-        (row->size.width - 2 * metrics::highlightInset) * parentLevelScale,
+        (row->size.width - 2 * metricsFor(traitCollection()).highlightInset) * parentLevelScale,
         row->size.height * parentLevelScale
     };
     // The submenu keeps the menu's width and puts its title row where the
@@ -1443,7 +1460,7 @@ void ContextMenuView::pushSubmenu(const std::shared_ptr<Menu> &menu) {
     const double anchorY = menuFrame_.origin.y;
     const double rowTop = anchorY + (start.origin.y - anchorY) * parentScale / parentLevelScale;
     const auto size = level.list->preferredSize(menuFrame_.size.width);
-    const double top = std::max(minimumContainerInset, rowTop - metrics::sectionInset);
+    const double top = std::max(minimumContainerInset, rowTop - metricsFor(traitCollection()).sectionInset);
     const double height = std::min(size.height, bounds().size.height - top - minimumContainerInset);
     const std::array<double, 4> starts{start.origin.x, start.origin.y, start.size.width, start.size.height};
     const std::array<double, 4> targets{menuFrame_.origin.x, top, menuFrame_.size.width, height};
@@ -1489,11 +1506,11 @@ void ContextMenuView::popSubmenu() {
         const auto origin =
             parent.list->convertPointToView({row->origin.x, row->origin.y}, shared_from_this());
         if (origin) {
-            level.frame[0].setTarget(origin->x + metrics::highlightInset);
+            level.frame[0].setTarget(origin->x + metricsFor(traitCollection()).highlightInset);
             level.frame[1].setTarget(
                 menuFrame_.origin.y + (origin->y - menuFrame_.origin.y) / parent.scale.value()
             );
-            level.frame[2].setTarget(row->size.width - 2 * metrics::highlightInset);
+            level.frame[2].setTarget(row->size.width - 2 * metricsFor(traitCollection()).highlightInset);
             level.frame[3].setTarget(row->size.height);
             level.rowRect = {
                 level.frame[0].target(),

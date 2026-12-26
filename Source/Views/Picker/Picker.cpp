@@ -75,6 +75,7 @@ void Picker::rebuild() {
         case PickerStyle::Palette: {
             auto button = std::make_shared<Button>(ButtonType::System);
             button->setShowsMenuAsPrimaryAction(true);
+            button->setPreferredMenuElementOrder(MenuElementOrder::Fixed);
             content_ = button;
             updateMenu();
             break;

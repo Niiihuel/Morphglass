@@ -100,7 +100,7 @@ void opensMenus() {
     const auto last = stage.bar->viewForItem(sort);
     stage.tap(stage.centerOf(last));
     stage.advance(0.6);
-    stage.key(Key::Down);
+    // The menu rises from the bar, so its last element is its uppermost.
     stage.key(Key::Down);
     stage.key(Key::Return);
     stage.advance(0.6);

@@ -19,13 +19,39 @@ class NavigationBar;
 class NavigationBarContentView;
 class Toolbar;
 
-// The order of menu elements relative to the menu's presentation source.
-enum class MenuElementOrder { Automatic, Priority, Fixed };
+// What a bar's common items do, which tells what they look like.
+enum class BarButtonSystemItem {
+    Done,
+    Cancel,
+    Edit,
+    Save,
+    Add,
+    Compose,
+    Reply,
+    Action,
+    Organize,
+    Bookmarks,
+    Search,
+    Refresh,
+    Stop,
+    Camera,
+    Trash,
+    Play,
+    Pause,
+    Rewind,
+    FastForward,
+    Undo,
+    Redo,
+    Close,
+};
 
 class BarButtonItem : public std::enable_shared_from_this<BarButtonItem> {
     public:
     using Action = std::function<void()>;
     explicit BarButtonItem(std::string title = {}, Action action = {});
+
+    // The system's item for it. Done and Save are prominent.
+    static std::shared_ptr<BarButtonItem> systemItem(BarButtonSystemItem item, Action action = {});
 
     // Empty room in a Toolbar, which also separates the glass of the items beside it. Flexible spaces share
     // the room the items leave. In a navigation bar either one only separates the glass.

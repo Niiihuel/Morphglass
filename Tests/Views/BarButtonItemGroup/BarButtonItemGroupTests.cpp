@@ -122,10 +122,29 @@ void collapsing() {
         stage.position(items[0]) && !stage.position(more->representativeItem()), "The items did not come back"
     );
 }
+
+void systemItems() {
+    for (int index = 0; index <= static_cast<int>(BarButtonSystemItem::Close); ++index) {
+        const auto system = static_cast<BarButtonSystemItem>(index);
+        const auto item = BarButtonItem::systemItem(system);
+        const bool written = system == BarButtonSystemItem::Edit || system == BarButtonSystemItem::Save;
+        require(!item->title().empty(), "A system item has no name");
+        require((item->image() == nullptr) == written, "A system item does not have its image");
+        require(
+            item->isProminent() ==
+                (system == BarButtonSystemItem::Done || system == BarButtonSystemItem::Save),
+            "The wrong items are prominent"
+        );
+    }
+    int times = 0;
+    BarButtonItem::systemItem(BarButtonSystemItem::Add, [&] { ++times; })->performAction();
+    require(times == 1, "A system item does not perform its action");
+}
 } // namespace
 
 int main() {
     try {
+        systemItems();
         separating();
         collapsing();
     } catch (const std::exception &error) {

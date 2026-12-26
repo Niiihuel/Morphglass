@@ -55,7 +55,6 @@ struct ContextMenuLayoutResult {
 class ContextMenuLayoutArbiter final {
     public:
     static constexpr double minimumContainerInset = 8.0;
-    static constexpr double richContentSpacing = 16.0;
     static constexpr double maxLiftScale = 1.15;
     static constexpr double maxLiftScaleUpPoints = 26.0;
     static constexpr double customPreviewMaxWidth = 343.0;

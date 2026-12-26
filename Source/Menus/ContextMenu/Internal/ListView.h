@@ -9,6 +9,7 @@
 #include "UiUi/Menus/Menu/Menu.h"
 #include "UiUi/Views/ImageView/ImageView.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
+#include "UiUi/Text/Font/Font.h"
 #include <functional>
 #include <optional>
 #include <set>
@@ -16,58 +17,66 @@
 
 namespace uiui::detail::contextMenu {
 namespace metrics {
-// The menu is this wide whatever its titles, except at accessibility sizes.
-inline constexpr double defaultMenuWidth = 250;
 // As wide as one with keyboard shortcuts gets.
 inline constexpr double maximumMenuWidth = 360;
 inline constexpr double maximumMenuHeight = 520;
 inline constexpr double cornerRadius = 32;
-inline constexpr double sectionInset = 10;
-inline constexpr double separatorInset = 24;
 inline constexpr double separatorHeight = 1;
-// menuItemInternalPadding {0, 28, 0, 28}: the cells' unscaled leading and trailing padding.
-inline constexpr double menuItemInternalPadding = 28;
 // The selection (checkmark) column a menu with a selected element adds to its leading margin.
 inline constexpr double leadingIndentationWidth = 15;
-// The leading image column: its box, the offset of its centre and the gap to the text.
-inline constexpr double dynamicImageBoxWidth = 40;
-inline constexpr double leadingImageOffset = -8;
 inline constexpr double minIntraItemSpacing = 4;
 // Between a title and its keyboard shortcut.
 inline constexpr double shortcutSpacing = 16;
 inline constexpr double maximumImageWidth = 36;
 inline constexpr double leadingDecorationViewOffset = 6;
-inline constexpr double trailingDecorationViewOffset = 11;
 // menuGutterWidth, set only by the base metrics.
 inline constexpr double menuGutterWidth = 12;
-inline constexpr double itemTopToFirstBaseline = 27;
 inline constexpr double itemBaselineToBaseline = 19;
-inline constexpr double itemLastBaselineToBottom = 15;
-inline constexpr double itemLastBaselineToBottomWithSubtitle = 14;
 // MenuTitlePadding {20, 24, 8, 24} and headerPadding {12, 24, 16, 24}: the menu title's and a section
 // title's top and bottom margins; their leading margins follow the rows' (alignMenuHeaderAndItemContents).
 inline constexpr double menuTitleTop = 20;
 inline constexpr double menuTitleBottom = 8;
 inline constexpr double headerTop = 12;
 inline constexpr double headerBottom = 16;
-// Default height of a menu row without a title or subtitle.
-inline constexpr double emptyRowHeight = 44;
-// The icon centred (41 + 15) / 2 points down, the caption's first baseline 41 + 15 points down and 21
-// points below its last; captions keep 2 points from the item's sides.
-inline constexpr double mediumItemTopToFirstBaseline = 41;
-inline constexpr double mediumItemBaselineToBaseline = 15;
-inline constexpr double mediumItemLastBaselineToBottom = 21;
-inline constexpr double mediumItemMinimumHorizontalMargin = 2;
 inline constexpr double smallRowHeight = 52;
-inline constexpr double groupHorizontalInset = 8;
-inline constexpr double highlightInset = 10;
-inline constexpr double largeItemCornerRadius = 22;
 inline constexpr double mediumItemCornerRadius = 24;
 inline constexpr double paletteItemHighlightInset = 8;
 inline constexpr double paletteItemCornerRadius = 8;
 // A one-line title shrinks to 90% before it truncates.
 inline constexpr double titleMinimumScaleFactor = 0.9;
 } // namespace metrics
+
+// What differs between a phone and an iPad. These are the phone's, which the Mac takes too.
+struct Metrics {
+    FontTextStyle title = FontTextStyle::Body;
+    FontTextStyle mediumTitle = FontTextStyle::Caption1;
+    // The menu is this wide whatever its titles, except at accessibility sizes.
+    double defaultMenuWidth = 250;
+    double sectionInset = 10;
+    double separatorInset = 24;
+    // menuItemInternalPadding {0, 28, 0, 28}: the cells' unscaled leading and trailing padding.
+    double menuItemInternalPadding = 28;
+    // The leading image column: its box, the offset of its centre and the gap to the text.
+    double dynamicImageBoxWidth = 40;
+    double leadingImageOffset = -8;
+    double trailingDecorationViewOffset = 11;
+    double itemTopToFirstBaseline = 27;
+    double itemLastBaselineToBottom = 15;
+    double itemLastBaselineToBottomWithSubtitle = 14;
+    // Default height of a menu row without a title or subtitle.
+    double emptyRowHeight = 44;
+    // The icon centred (41 + 15) / 2 points down, the caption's first baseline 41 + 15 points down and 21
+    // points below its last; captions keep 2 points from the item's sides.
+    double mediumItemTopToFirstBaseline = 41;
+    double mediumItemBaselineToBaseline = 15;
+    double mediumItemLastBaselineToBottom = 21;
+    double mediumItemMinimumHorizontalMargin = 2;
+    double groupHorizontalInset = 8;
+    double highlightInset = 10;
+    double largeItemCornerRadius = 22;
+};
+
+const Metrics &metricsFor(const TraitCollection &traits);
 
 // Where a large row draws its text, its leading image and its selection indicator, for a submenu's
 // title that expands from it.
@@ -90,6 +99,9 @@ class ListView final : public View {
     }
 
     void setMenu(std::shared_ptr<Menu> menu);
+
+    // Lists the elements from the bottom, below the title.
+    void setReversed(bool reversed);
 
     // The list laid out at the menu's width: that width and the rows' height, up to the maximum menu
     // height.
@@ -186,6 +198,10 @@ class ListView final : public View {
     // Row geometry for the list's traits: the title font's scaled metrics, rounded to pixels.
     struct Layout;
 
+    const Metrics &metrics() const {
+        return metricsFor(traitCollection());
+    }
+
     const Layout &layout() const;
 
     struct RowParts {
@@ -226,6 +242,7 @@ class ListView final : public View {
 
     std::shared_ptr<Menu> menu_;
     bool submenu_ = false;
+    bool reversed_ = false;
     bool rightToLeft_ = false;
     mutable std::vector<std::unique_ptr<Row>> rows_;
     std::shared_ptr<ScrollView> scrollView_;

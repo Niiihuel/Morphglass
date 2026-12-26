@@ -78,6 +78,8 @@ struct ContextMenuSource {
     // left its window. Dismissal morphs back to these resolved frames.
     std::function<std::optional<ContextMenuSourceLayout>()> resolveLayout;
     bool allowsImmediateSelection = false;
+    // Whether the first elements stay closest to the source.
+    bool prioritizesFirstElements = false;
     // The menu's attachment point in the window, for a compact menu attached at a location without a
     // preview. The menu then has no source group: groupRect and itemRect are the point, and no group
     // content is morphed or hidden.
@@ -97,6 +99,9 @@ struct ContextMenuSource {
     // Invoked when the user taps the preview platter (willPerformPreviewActionForMenu).
     std::function<void()> onPreviewAction;
 };
+
+// Whether a menu that comes from `source` with that order keeps its first elements closest to it.
+bool prioritizesFirstElements(MenuElementOrder order, const View &source);
 
 // Coordinates liquid morph presentation and dismissal between a source group and the menu,
 // drives glass contours, stacked submenus, selection, hover, keyboard navigation, and dismissal.

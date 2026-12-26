@@ -294,6 +294,8 @@ bool Toolbar::presentMenu(
     source.resolveLayout = resolve;
     source.rightToLeft = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     source.sender = button;
+    source.prioritizesFirstElements =
+        detail::contextMenu::prioritizesFirstElements(item->preferredMenuElementOrder(), *this);
     source.setGlassHidden = [weakGlass, effect = group->glass->effect()](bool hidden) {
         if (const auto glass = weakGlass.lock()) {
             glass->setEffect(hidden ? nullptr : effect);

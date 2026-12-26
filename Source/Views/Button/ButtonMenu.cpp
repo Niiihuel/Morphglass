@@ -107,6 +107,14 @@ void Button::updateMenuSelection() {
     invalidateContent();
 }
 
+MenuElementOrder Button::preferredMenuElementOrder() const {
+    return menuOrder_;
+}
+
+void Button::setPreferredMenuElementOrder(MenuElementOrder order) {
+    menuOrder_ = order;
+}
+
 bool Button::showMenu() {
     const auto host = window();
     if (!menu_ || !menu_->isVisible() || !isEnabled() || !host || isHidden()) {
@@ -156,6 +164,8 @@ bool Button::showMenu() {
     source.alignment = MenuAlignment::Center;
     source.rightToLeft = layoutsRightToLeft();
     source.sender = self;
+    source.prioritizesFirstElements =
+        detail::contextMenu::prioritizesFirstElements(preferredMenuElementOrder(), *this);
     auto menu = std::make_shared<ContextMenuView>(menu_, std::move(source));
     menuPresentation_->active = menu;
     host->addSubview(menu);

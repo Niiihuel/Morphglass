@@ -1219,6 +1219,8 @@ bool NavigationBar::presentMenu(
     source.allowsImmediateSelection = backButton;
     source.rightToLeft = isRightToLeft();
     source.sender = view;
+    source.prioritizesFirstElements =
+        detail::contextMenu::prioritizesFirstElements(item->preferredMenuElementOrder(), *this);
     const auto weak = std::weak_ptr(self);
     const auto group = key.value_or(~0u);
     source.setGlassHidden = [weak, group](bool hidden) {

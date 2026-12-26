@@ -36,6 +36,11 @@ constexpr bool contains(MenuOptions value, MenuOptions flag) {
     return (value & flag) == flag && flag != MenuOptions::None;
 }
 
+// The order of a menu's elements. Priority keeps the first ones closest to where the menu comes from: one
+// that opens upwards lists them from the bottom. Automatic is Fixed within a scroll view and on the Mac, and
+// Priority elsewhere.
+enum class MenuElementOrder { Automatic, Priority, Fixed };
+
 // An immutable group of menu elements. Replace a menu to change its children.
 class Menu final : public MenuElement {
     public:
