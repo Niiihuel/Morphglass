@@ -166,4 +166,24 @@ extension Driver {
             }
         }
     }
+
+    // How far shorter views are pulled before they refresh.
+    func pullshort() async {
+        for height in [300.0, 500, 700] {
+            let page = await page()
+            let rows = Rows(style: .plain)
+            rows.refreshControl = UIRefreshControl()
+            page.addChild(rows)
+            page.view.addSubview(rows.view)
+            rows.view.frame = CGRect(x: 0, y: 60, width: 402, height: height)
+            rows.didMove(toParent: page)
+            await pause(0.6)
+            await record("pull-\(Int(height))", 3) {
+                let finger = Finger(CGPoint(x: 200, y: 100))
+                await finger.move(to: CGPoint(x: 200, y: 860), 3)
+                finger.lift()
+            }
+            rows.refreshControl?.endRefreshing()
+        }
+    }
 }
