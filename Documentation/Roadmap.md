@@ -25,6 +25,7 @@ SDL covers what a host needs and would otherwise be written twice: Wayland, X11 
 | Scale | On Wayland and macOS the window's size is in points and its pixel density is 2 on a 2x display. On Windows and X11 the size is already in pixels, the density is 1 and the display scale is 2 | Uses `SDL_GetWindowSizeInPixels` for the swapchain and `SDL_GetWindowDisplayScale` for points, and converts every event's position with both |
 | Resizing | On Windows the event loop blocks while the window is dragged or resized | Draws from an event watch on `SDL_EVENT_WINDOW_EXPOSED`, which SDL sends on the main thread |
 | Vulkan | Gives the instance extensions; the surface must be destroyed before the window | Passes the extensions to IPR's device and hands it the surface |
+| Pointers | Reports every movement of the mouse, up to thousands a second | Keeps each pointer's last one until the next display update or the next event of another kind |
 | Input methods | Reports the composition and candidates; the hint that says who draws them must be set before `SDL_Init` | Draws the composition in the text field and leaves the candidates to the system |
 | Decorations | GNOME needs libdecor for the title bar | Documents it as a runtime dependency |
 
@@ -202,6 +203,14 @@ IPR takes about 3 µs of CPU per layer in every frame it draws, whether the laye
 13. Done: a list whose size animates, as when a sidebar opens beside it, is laid out once for the size it ends with. It used to be solved again in every frame.
 
 14. Done: `script/build_release.sh` builds the gallery with link-time optimization and a profile of its use. A frame of a list takes 62 us instead of 70, and the program 18.3 MB instead of 20.8.
+
+15. Done: the SDL host hands the scene a pointer's last place once per display update, or before any other event, as UIKit does. Each report of a mouse lays the scene out, and a gaming mouse sends 1,000 a second. Asking for layout, an animation's next step or a timer no longer redraws the whole view either (`Layer::requestUpdate`, `Patches/IPR/0051`), and a lens at rest, a line of text whose place gets wider and the masks of a scroll view's edges are not made again. Dragging the edge of a column of a split view, for each frame at 60 Hz, in a Release build:
+
+   | | Before | Now |
+   | --- | --- | --- |
+   | Instructions of the CPU, mouse at 1,000 Hz | 36 M | 12 M |
+   | Pixels drawn | 100 % | 55 % |
+   | Render passes | 52 | 33 |
 
 At rest nothing runs: the gallery takes 0 % of a core and its threads wake up once in 4 seconds (NVIDIA's driver wakes one of its own 4 times per second).
 
