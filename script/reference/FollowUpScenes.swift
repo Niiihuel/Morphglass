@@ -255,7 +255,7 @@ extension Driver {
         let tabs = UITabBarController()
         let library = UITabGroup(title: "Library", image: UIImage(systemName: "folder"), identifier: "Library", children: [
             make("Favorites", "star"), make("Shared", "globe"), make("Documents", "doc"),
-        ])
+        ]) { _ in UINavigationController(rootViewController: Rows()) }
         let search = UISearchTab { _ in
             let rows = Rows()
             rows.title = "Search"

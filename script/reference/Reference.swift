@@ -309,7 +309,7 @@ final class Rows: UITableViewController {
             ("sheet", actionSheet), ("button", buttons), ("swiftui", swiftUI), ("table", table),
             ("controls", controls), ("alert", alerts), ("menu", menus), ("navigation", navigation), ("detents", detents), ("sheettouch", sheetTouches),
             ("list", lists), ("text", texts), ("tabtouch", tabTouches), ("glass", glass), ("zoom", zoom), ("effects", effects),
-            ("sources", glassSources), ("barsources", barSources), ("configurations", configurations), ("styles", styles), ("dimming", dimming),
+            ("sources", glassSources), ("barsources", barSources), ("configurations", configurations), ("pinned", pinned), ("styles", styles), ("dimming", dimming),
             ("editing", editing), ("pulling", pulling), ("opened", opened), ("moretab", moretab), ("tabsidebar", tabsidebar), ("sides", sides), ("breaks", breaks), ("weights", weights), ("compact", compactPlaces), ("remaining", remaining),
             ("material", material), ("menuheld", menuheld), ("editpages", editpages), ("selections", selections), ("pullshort", pullshort), ("tints", tinted),
         ]

@@ -339,7 +339,7 @@ extension Driver {
     }
 }
 
-private final class TableRows: UITableViewController {
+final class TableRows: UITableViewController {
     private let styles: [UITableViewCell.CellStyle] = [.default, .value1, .value2, .subtitle]
 
     override func numberOfSections(in table: UITableView) -> Int { 6 }

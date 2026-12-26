@@ -112,6 +112,36 @@ extension Driver {
         }
     }
 
+    // The headers of plain lists where they stay at the edge, and while the next one pushes them away.
+    func pinned() async {
+        for bar in [true, false] {
+            let rows = TableRows(style: .plain)
+            rows.title = "Rows"
+            await show(bar ? UINavigationController(rootViewController: rows) : rows)
+            let table = rows.tableView!
+            let edge = table.rect(forHeaderInSection: 1).minY - table.adjustedContentInset.top
+            for (name, distance) in [("held", -80.0), ("pushed", -20), ("reached", 0), ("after", 30)] {
+                table.setContentOffset(CGPoint(x: 0, y: edge + distance), animated: false)
+                await pause(0.4)
+                await snap("pinned-\(bar ? "table" : "bare")-" + name)
+            }
+        }
+        let rows = ConfiguredList(.plain)
+        rows.title = "Rows"
+        await show(UINavigationController(rootViewController: rows))
+        let list = rows.list
+        let layout = list.collectionViewLayout
+        let header = layout.layoutAttributesForSupplementaryView(ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: 1))
+        let last = layout.layoutAttributesForItem(at: IndexPath(item: 5, section: 1))
+        guard let header, let last else { return }
+        let top = list.adjustedContentInset.top
+        for (name, y) in [("before", header.frame.minY - 20), ("after", header.frame.minY + 30), ("end", last.frame.maxY - 20)] {
+            list.setContentOffset(CGPoint(x: 0, y: y - top), animated: false)
+            await pause(0.4)
+            await snap("pinned-list-" + name)
+        }
+    }
+
     // What a button of each style looks like in each size and state, and what the bars make of the system's items.
     func styles() async {
         let styles: [(String, UIButton.Configuration)] = [
