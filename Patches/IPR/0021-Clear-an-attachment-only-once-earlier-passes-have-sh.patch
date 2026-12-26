@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 11:30:20 -0300
+Subject: [PATCH 21/38] Clear an attachment only once earlier passes have
+ shaded, with RADV
+
+The driver clears with a draw shaded at 2 x 2, which loses texels while an earlier pass still shades.
+---
+ Source/Platform/Vulkan/Device.cpp       | 20 ++++++++++++++++++++
+ Source/Platform/Vulkan/Device.h         |  3 +++
+ Source/Platform/Vulkan/FrameEncoder.cpp |  6 ++++++
+ 3 files changed, 29 insertions(+)
+
+diff --git a/Source/Platform/Vulkan/Device.cpp b/Source/Platform/Vulkan/Device.cpp
+index ac8da1e..3e86916 100644
+--- a/Source/Platform/Vulkan/Device.cpp
++++ b/Source/Platform/Vulkan/Device.cpp
+@@ -482,6 +482,26 @@ bool Device::initialize(const Options &options) {
+     }
+     #endif
+ 
++    #if defined( VK_KHR_driver_properties )
++    if (hasExtension(deviceExtensions, VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME)) {
++        auto getProperties2 = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2KHR>(
++            vkGetInstanceProcAddr(instance_, "vkGetPhysicalDeviceProperties2KHR")
++        );
++        if (!getProperties2) {
++            getProperties2 = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2KHR>(
++                vkGetInstanceProcAddr(instance_, "vkGetPhysicalDeviceProperties2")
++            );
++        }
++        if (getProperties2) {
++            VkPhysicalDeviceDriverPropertiesKHR driver{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES_KHR};
++            VkPhysicalDeviceProperties2KHR properties2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2_KHR};
++            properties2.pNext = &driver;
++            getProperties2(physicalDevice_, &properties2);
++            capabilities_.clearsWaitForShading = driver.driverID == VK_DRIVER_ID_MESA_RADV_KHR;
++        }
++    }
++    #endif
++
+     #if defined( VK_EXT_rasterization_order_attachment_access )
+     VkPhysicalDeviceRasterizationOrderAttachmentAccessFeaturesEXT rasterOrderFeatures{
+         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_FEATURES_EXT
+diff --git a/Source/Platform/Vulkan/Device.h b/Source/Platform/Vulkan/Device.h
+index a2ecad9..544f85a 100644
+--- a/Source/Platform/Vulkan/Device.h
++++ b/Source/Platform/Vulkan/Device.h
+@@ -39,6 +39,9 @@ struct DeviceCapabilities {
+     bool supportsPresentationFences = false;
+     bool supportsRasterizationOrderColorAttachmentAccess = false;
+     bool supportsLazilyAllocatedMemory = false;
++    /// The driver clears an attachment with a draw shaded at 2 x 2, which loses texels while an earlier
++    /// pass still shades (RADV on RDNA 3, seen up to Mesa 26.3): a pass that clears waits for it.
++    bool clearsWaitForShading = false;
+     std::unordered_map<uint32_t, VkFormatFeatureFlags> optimalFormatFeatures;
+ 
+     VkFormatFeatureFlags optimalFeatures(VkFormat format) const;
+diff --git a/Source/Platform/Vulkan/FrameEncoder.cpp b/Source/Platform/Vulkan/FrameEncoder.cpp
+index 1a20321..857a9eb 100644
+--- a/Source/Platform/Vulkan/FrameEncoder.cpp
++++ b/Source/Platform/Vulkan/FrameEncoder.cpp
+@@ -1000,6 +1000,12 @@ void FrameEncoder::encodeDraw(const ScheduledPass &pass, RenderPassMode passMode
+     beginInfo.renderArea.offset = {0, 0};
+     beginInfo.renderArea.extent = {renderAreaWidth, renderAreaHeight};
+     if (loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR) {
++        if (device_.capabilities().clearsWaitForShading) {
++            vkCmdPipelineBarrier(
++                cmd, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
++                0, 0, nullptr, 0, nullptr, 0, nullptr
++            );
++        }
+         beginInfo.clearValueCount = passMode == RenderPassMode::cornerMaskAttachment ? 2u : 1u;
+         beginInfo.pClearValues = clearValues;
+     }

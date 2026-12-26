@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 11:30:20 -0300
+Subject: [PATCH 19/38] Remove the observers of the scene tests before what
+ they capture goes away
+
+---
+ Tests/Native/Rendering/SceneCommitTests.cpp | 2 ++
+ Tests/Native/Scene/LayerTests.cpp           | 1 +
+ Tests/Native/Scene/NotificationTests.cpp    | 2 ++
+ 3 files changed, 5 insertions(+)
+
+diff --git a/Tests/Native/Rendering/SceneCommitTests.cpp b/Tests/Native/Rendering/SceneCommitTests.cpp
+index a4c440e..c0216c3 100644
+--- a/Tests/Native/Rendering/SceneCommitTests.cpp
++++ b/Tests/Native/Rendering/SceneCommitTests.cpp
+@@ -302,6 +302,7 @@ void copiesReportChangesToTheirObservers() {
+     const int before = changes;
+     scene.commit();
+     require(changes == before, "an empty commit reports nothing");
++    scene.tree.root()->removeRenderingObserver(&changes);
+ }
+ 
+ void valuelessChangesAreReplayed() {
+@@ -328,6 +329,7 @@ void valuelessChangesAreReplayed() {
+     scene.tree.apply(mergedCommit(*older, *newer));
+     require(contentChanges == 2, "a merged commit replays a change the older commit carried");
+     require(scene.tree.layer(child->renderID())->opacity() == 0.5, "the merged commit carries the newer state");
++    scene.tree.root()->removeRenderingObserver(&contentChanges);
+ }
+ 
+ void refusedOutputsAreRefusedByTheRenderCopy() {
+diff --git a/Tests/Native/Scene/LayerTests.cpp b/Tests/Native/Scene/LayerTests.cpp
+index e188dc6..a724f09 100644
+--- a/Tests/Native/Scene/LayerTests.cpp
++++ b/Tests/Native/Scene/LayerTests.cpp
+@@ -574,6 +574,7 @@ int main() {
+             );
+             require(portal->sourceLayer() == nullptr, "a destroyed source leaves the portal empty");
+             portal->setPosition({5, 6});
++            root->removeRenderingObserver(&ownable);
+         }
+         {
+             const ipr::Transform3D identity;
+diff --git a/Tests/Native/Scene/NotificationTests.cpp b/Tests/Native/Scene/NotificationTests.cpp
+index e84e99d..e8ffb76 100644
+--- a/Tests/Native/Scene/NotificationTests.cpp
++++ b/Tests/Native/Scene/NotificationTests.cpp
+@@ -127,6 +127,7 @@ void portalSourceReachesRootOnce() {
+     root->addChangeObserver(&hostChanges, [&](ipr::LayerChange) { ++hostChanges; });
+     content->didChange();
+     CHECK(hostChanges == 1);
++    root->removeChangeObserver(&hostChanges);
+ }
+ 
+ void deepTreeWalksWithoutOverflow() {
+@@ -141,6 +142,7 @@ void deepTreeWalksWithoutOverflow() {
+     layers.front()->addRenderingObserver(&deliveries, [&](ipr::Layer &, ipr::LayerChange) { ++deliveries; });
+     layers.back()->setOpacity(0.5);
+     CHECK(deliveries == 1);
++    layers.front()->removeRenderingObserver(&deliveries);
+ }
+ } // namespace
+ 

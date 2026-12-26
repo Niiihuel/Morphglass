@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 13:56:11 -0300
+Subject: [PATCH 38/38] Draw small changes rather than move their pixels
+
+---
+ Source/Core/Rendering/FrameMove.cpp | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/Source/Core/Rendering/FrameMove.cpp b/Source/Core/Rendering/FrameMove.cpp
+index ac8380e..0eeab35 100644
+--- a/Source/Core/Rendering/FrameMove.cpp
++++ b/Source/Core/Rendering/FrameMove.cpp
+@@ -110,9 +110,10 @@ void SceneSnapshot::keepLayerShapes() {
+ std::optional<FrameMove> SceneSnapshot::frameMove() const {
+     const size_t count = nodes_.size();
+     const uint64_t frameArea = uint64_t(std::max(frameExtent_.width, 0)) * uint64_t(std::max(frameExtent_.height, 0));
+-    // A small change is drawn sooner than it is looked into.
++    // A small change is drawn sooner than it is looked into, and with fewer passes than the copies take.
++    constexpr uint64_t leastDamage = 128 * 128;
+     if (!previousFrame_ || fullDamage_ || recursivePortal_ || composition_.nodes.size() != count ||
+-        previousFrame_->changes.size() != count || damage_.rectArea() * 16 < frameArea) {
++        previousFrame_->changes.size() != count || damage_.rectArea() < std::max(leastDamage, frameArea / 16)) {
+         return std::nullopt;
+     }
+     const PreviousFrame &previous = *previousFrame_;

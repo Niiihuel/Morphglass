@@ -1,0 +1,73 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 11:45:35 -0300
+Subject: [PATCH 25/38] Redraw all of a turned group that the edge of the frame
+ cuts
+
+---
+ Source/Core/Rendering/FrameBuild.cpp | 13 ++++++++++++-
+ Tests/VulkanGPU/DamageTests.cpp      | 13 +++++++++----
+ 2 files changed, 21 insertions(+), 5 deletions(-)
+
+diff --git a/Source/Core/Rendering/FrameBuild.cpp b/Source/Core/Rendering/FrameBuild.cpp
+index bb95ec9..f2eda59 100644
+--- a/Source/Core/Rendering/FrameBuild.cpp
++++ b/Source/Core/Rendering/FrameBuild.cpp
+@@ -124,7 +124,18 @@ PixelBounds FrameBuilder::damageSurfaceClip(const PixelBounds &copyClip, const P
+                 surfaceClip = unitedPixelBounds(surfaceClip, grow(rect));
+             }
+             for (const auto &item : group.items) {
+-                surfaceClip = unitedPixelBounds(surfaceClip, grow(item.deviceRegion));
++                const PixelBounds read = grow(item.deviceRegion);
++                surfaceClip = unitedPixelBounds(surfaceClip, read);
++                if (intersectedPixelBounds(read, extent) == read) {
++                    continue;
++                }
++                // The frame's edge cuts a turned group at a slant: how far along the group its raster reaches,
++                // and with it the capture, depends on where all of the group meets that edge.
++                for (NodeID above = item.node; above != noNode; above = scene_.parentNode(above)) {
++                    if (scene_.composition().nodes[above].projected) {
++                        surfaceClip = unitedPixelBounds(surfaceClip, grow(scene_.frameBounds(above)));
++                    }
++                }
+             }
+         }
+     }
+diff --git a/Tests/VulkanGPU/DamageTests.cpp b/Tests/VulkanGPU/DamageTests.cpp
+index d675b3e..85973b4 100644
+--- a/Tests/VulkanGPU/DamageTests.cpp
++++ b/Tests/VulkanGPU/DamageTests.cpp
+@@ -116,7 +116,7 @@ private:
+                 layer->setShadowRadius(integer(0, 6));
+                 break;
+             case 8:
+-                layer->setTransform(integer(0, 1) ? Transform3D::rotation(integer(1, 8) * 0.2, 0, 0, 1) : Transform3D{});
++                layer->setTransform(transform());
+                 break;
+             case 9:
+                 layer->setBounds(Rect(0, 0, integer(8, 80), integer(8, 80)));
+@@ -145,6 +145,13 @@ private:
+         return {red, green, blue, channel(1)};
+     }
+ 
++    Transform3D transform() {
++        const int kind = integer(0, 3);
++        const double size = (kind & 2) ? integer(2, 8) * 0.25 : 1;
++        const auto turned = (kind & 1) ? Transform3D::rotation(integer(1, 8) * 0.2, 0, 0, 1) : Transform3D{};
++        return turned.scaled(size, size);
++    }
++
+     Rect frame() { return Rect(integer(-10, 130), integer(-10, 130), integer(8, 90), integer(8, 90)); }
+ 
+     void add() {
+@@ -311,9 +318,7 @@ std::vector<Step> stepsForSeed(unsigned seed) {
+ /// The first frame that shows something else than a whole redraw; nothing when all agree.
+ std::optional<std::string> firstDifference(const std::vector<Step> &steps, size_t &partial) {
+     // Rounding may differ where a blur or a glass resolves its fragments at another origin.
+-    // What may differ: a blur within a rotated group samples from its surface's origin, which follows the region
+-    // drawn (up to 5), and a corner's antialiasing changes with the way its container clips.
+-    constexpr int tolerance = 8;
++    constexpr int tolerance = 2;
+     Scene scene;
+     Renderer kept(scene.root);
+     Renderer whole(scene.root);

@@ -1,0 +1,295 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 13:41:59 -0300
+Subject: [PATCH 37/38] Take moved pixels to the window first and spare a copy
+
+---
+ Source/Core/Rendering/DamageRegion.h     | 21 +++++++
+ Source/Core/Rendering/FrameBuild.cpp     | 23 ++++++--
+ Source/Core/Rendering/FrameBuilder.h     |  9 +++
+ Source/Core/Rendering/FrameMove.cpp      | 21 -------
+ Source/Platform/Vulkan/LayerRenderer.cpp | 18 +++++-
+ Tests/VulkanGPU/WindowTests.cpp          | 73 ++++++++++++++++++++++++
+ 6 files changed, 137 insertions(+), 28 deletions(-)
+
+diff --git a/Source/Core/Rendering/DamageRegion.h b/Source/Core/Rendering/DamageRegion.h
+index 8127673..c795244 100644
+--- a/Source/Core/Rendering/DamageRegion.h
++++ b/Source/Core/Rendering/DamageRegion.h
+@@ -69,4 +69,25 @@ PixelBounds intersectedPixelBounds(PixelBounds a, PixelBounds b);
+ /// Whether `outer` contains `inner`; an empty `inner` is contained in anything.
+ bool containsPixelBounds(PixelBounds outer, PixelBounds inner);
+ 
++/// Calls `body` with the parts of `rect` that lie outside `hole`.
++template <class Body>
++void forEachOutside(PixelBounds rect, PixelBounds hole, const Body &body) {
++    hole = intersectedPixelBounds(rect, hole);
++    if (isEmptyPixelBounds(hole)) {
++        hole = {rect.x, rect.y, rect.width, 0};
++    }
++    const int32_t below = hole.y + hole.height;
++    const int32_t beside = hole.x + hole.width;
++    for (const PixelBounds part : {
++             PixelBounds{rect.x, rect.y, rect.width, hole.y - rect.y},
++             PixelBounds{rect.x, below, rect.width, rect.y + rect.height - below},
++             PixelBounds{rect.x, hole.y, hole.x - rect.x, hole.height},
++             PixelBounds{beside, hole.y, rect.x + rect.width - beside, hole.height},
++         }) {
++        if (!isEmptyPixelBounds(part)) {
++            body(part);
++        }
++    }
++}
++
+ } // namespace ipr::rendering
+diff --git a/Source/Core/Rendering/FrameBuild.cpp b/Source/Core/Rendering/FrameBuild.cpp
+index f5e4c32..6a5510b 100644
+--- a/Source/Core/Rendering/FrameBuild.cpp
++++ b/Source/Core/Rendering/FrameBuild.cpp
+@@ -289,9 +289,12 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
+         drawClip_ = damageDrawClip(scene_.damage(), extent);
+         move = drawClip_ ? scene_.frameMove() : std::nullopt;
+         if (move) {
+-            // Moving pixels costs two copies of them, so it has to spare drawing most of the damage.
++            // Moving pixels costs two copies of them, so it has to spare drawing most of the damage. While a window
++            // changes size, the scene may reach past what holds it.
+             const auto rest = damageDrawClip(move->rest, extent);
+-            if (rest && !rest->isEmpty() && rest->rectArea() * 2 <= drawClip_->rectArea()) {
++            const auto &held = retainedTarget->description();
++            if (rest && !rest->isEmpty() && rest->rectArea() * 2 <= drawClip_->rectArea() && size_t(extent.width) <= held.allocatedWidth &&
++                size_t(extent.height) <= held.allocatedHeight) {
+                 drawClip_ = rest;
+             } else {
+                 move.reset();
+@@ -322,6 +325,7 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
+     SurfaceRef damageSurface;
+     // The moved pixels on their way: a copy cannot overlap its source.
+     SurfaceRef moveSurface;
++    std::array<int32_t, 2> moveOrigin{};
+     DamageRegion surfaceClip;
+     // One surface holds the whole region, and what no rectangle of it covers stays clear.
+     PixelBounds surfaceBox{};
+@@ -339,7 +343,7 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
+             damageSurface = backend.acquireFrameSurface(static_cast<size_t>(surfaceBox.width), static_cast<size_t>(surfaceBox.height));
+         }
+         if (damageSurface && move) {
+-            moveSurface = backend.acquireFrameSurface(static_cast<size_t>(move->region.width), static_cast<size_t>(move->region.height));
++            moveSurface = backend.acquireMoveSurface(move->region, moveOrigin);
+             if (!moveSurface) {
+                 backend.releaseFrameSurface(std::exchange(damageSurface, nullptr));
+             }
+@@ -452,9 +456,12 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
+         releaseFrameSDFSurfaces(backend);
+         if (moveSurface) {
+             const PixelBounds &region = move->region;
+-            backend.copyFrameRegion(retainedTarget, {region.x - move->dx, region.y - move->dy}, moveSurface, {0, 0, region.width, region.height});
+-            backend.copyFrameRegion(moveSurface, {0, 0}, retainedTarget, region);
+-            backend.releaseFrameSurface(moveSurface);
++            backend.copyFrameRegion(retainedTarget, {region.x - move->dx, region.y - move->dy}, moveSurface,
++                {moveOrigin[0], moveOrigin[1], region.width, region.height});
++            backend.copyFrameRegion(moveSurface, moveOrigin, retainedTarget, region);
++            if (moveSurface != drawable) {
++                backend.releaseFrameSurface(moveSurface);
++            }
+         }
+         if (damageSurface) {
+             for (const PixelBounds &rect : drawClip_->rects()) {
+@@ -468,6 +475,10 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
+         result.target = retainedTarget;
+         result.changed = drawClip_ ? *drawClip_ : DamageRegion(extent);
+         if (moveSurface) {
++            if (moveSurface == drawable) {
++                result.shown = move->region;
++                result.redrawn = result.changed;
++            }
+             result.changed.add(move->region);
+         }
+         return result;
+diff --git a/Source/Core/Rendering/FrameBuilder.h b/Source/Core/Rendering/FrameBuilder.h
+index c758259..4417f35 100644
+--- a/Source/Core/Rendering/FrameBuilder.h
++++ b/Source/Core/Rendering/FrameBuilder.h
+@@ -1001,6 +1001,12 @@ public:
+     /// A sampleable render-target surface in the frame target's format covering at least `width` x `height`
+     /// pixels, from the frame's pool; null when it cannot be made.
+     virtual SurfaceRef acquireFrameSurface(size_t /*width*/, size_t /*height*/) { return nullptr; }
++    /// A surface to take the pixels of `region` through when they move within the frame target, and where in
++    /// it `region` begins. The drawable itself will do, at the region's own place: it then shows them already.
++    virtual SurfaceRef acquireMoveSurface(PixelBounds region, std::array<int32_t, 2> &origin) {
++        origin = {0, 0};
++        return acquireFrameSurface(static_cast<size_t>(region.width), static_cast<size_t>(region.height));
++    }
+     /// Returns a surface `acquireFrameSurface` gave once the passes recorded so far are encoded.
+     virtual void releaseFrameSurface(const SurfaceRef &) {}
+     /// Copies `region.width` x `region.height` pixels from `from` starting at `sourceOrigin` into `to`
+@@ -1027,6 +1033,9 @@ struct FrameBuildResult {
+     /// The region of `target` this frame changed; the rest holds what the last frame left. Empty when
+     /// nothing did.
+     DamageRegion changed;
++    /// What of `changed` the drawable already shows, but for what `redrawn` holds; empty for nothing.
++    PixelBounds shown;
++    DamageRegion redrawn;
+     double start = 0;
+     double analyzed = 0;
+     double prepared = 0;
+diff --git a/Source/Core/Rendering/FrameMove.cpp b/Source/Core/Rendering/FrameMove.cpp
+index 6e7a692..ac8380e 100644
+--- a/Source/Core/Rendering/FrameMove.cpp
++++ b/Source/Core/Rendering/FrameMove.cpp
+@@ -83,27 +83,6 @@ PixelBounds moved(PixelBounds rect, Shift by) {
+     return {rect.x + by.dx, rect.y + by.dy, rect.width, rect.height};
+ }
+ 
+-/// Calls `body` with the parts of `rect` that lie outside `hole`.
+-template <class Body>
+-void forEachOutside(PixelBounds rect, PixelBounds hole, const Body &body) {
+-    hole = intersectedPixelBounds(rect, hole);
+-    if (isEmptyPixelBounds(hole)) {
+-        hole = {rect.x, rect.y, rect.width, 0};
+-    }
+-    const int32_t below = hole.y + hole.height;
+-    const int32_t beside = hole.x + hole.width;
+-    for (const PixelBounds part : {
+-             PixelBounds{rect.x, rect.y, rect.width, hole.y - rect.y},
+-             PixelBounds{rect.x, below, rect.width, rect.y + rect.height - below},
+-             PixelBounds{rect.x, hole.y, hole.x - rect.x, hole.height},
+-             PixelBounds{beside, hole.y, rect.x + rect.width - beside, hole.height},
+-         }) {
+-        if (!isEmptyPixelBounds(part)) {
+-            body(part);
+-        }
+-    }
+-}
+-
+ } // namespace
+ 
+ SceneSnapshot::LayerShape SceneSnapshot::layerShape(const Layer &layer) {
+diff --git a/Source/Platform/Vulkan/LayerRenderer.cpp b/Source/Platform/Vulkan/LayerRenderer.cpp
+index d07c71c..6f57c5f 100644
+--- a/Source/Platform/Vulkan/LayerRenderer.cpp
++++ b/Source/Platform/Vulkan/LayerRenderer.cpp
+@@ -2312,6 +2312,15 @@ public:
+         );
+     }
+ 
++    SurfaceRef acquireMoveSurface(PixelBounds region, std::array<int32_t, 2> &origin) override {
++        constexpr VkImageUsageFlags copies = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
++        if (const Image *drawable = image(renderer_.drawable_); drawable && (drawable->usage() & copies) == copies) {
++            origin = {region.x, region.y};
++            return renderer_.drawable_;
++        }
++        return FrameBuildBackend::acquireMoveSurface(region, origin);
++    }
++
+     void releaseFrameSurface(const SurfaceRef &surface) override {
+         renderer_.releaseSurface(surface);
+     }
+@@ -3195,9 +3204,16 @@ bool LayerRenderer::renderFrame() {
+     }
+ 
+     // An image of the output lacks what changed since it was last drawn; one drawn directly lacks nothing.
+-    const DamageRegion stale = usesLogicalTarget
++    DamageRegion stale;
++    const DamageRegion lacking = usesLogicalTarget
+         ? DamageRegion({0, 0, int32_t(logicalExtent.width), int32_t(logicalExtent.height)})
+         : output_->staleRegion(built.changed);
++    for (const PixelBounds &rect : lacking.rects()) {
++        forEachOutside(rect, built.shown, [&](PixelBounds part) { stale.add(part); });
++    }
++    for (const PixelBounds &rect : built.redrawn.rects()) {
++        stale.add(intersectedPixelBounds(rect, built.shown));
++    }
+     if (built.target && built.target != drawable_ && !stale.isEmpty()) {
+         const AttributionScope attribution(
+             &encoder_.frameRecorder(),
+diff --git a/Tests/VulkanGPU/WindowTests.cpp b/Tests/VulkanGPU/WindowTests.cpp
+index e1f3f71..365c6d5 100644
+--- a/Tests/VulkanGPU/WindowTests.cpp
++++ b/Tests/VulkanGPU/WindowTests.cpp
+@@ -191,6 +191,78 @@ void everyImageHoldsAWholeFrame(bool pacedByHost) {
+ void testEveryImageHoldsAWholeFrame() { everyImageHoldsAWholeFrame(false); }
+ void testEveryImageHoldsAWholeFrameWithoutWaiting() { everyImageHoldsAWholeFrame(true); }
+ 
++/// A list of colored rows that scrolls beneath a header, whose pixels move from frame to frame.
++void testEveryImageHoldsAWholeFrameOfAScrollingList() {
++    constexpr int kHeader = 10;
++    constexpr int kRow = 7;
++    const auto rowColor = [](int row) { return std::array<int, 3>{row * 53 % 256, row * 97 % 256, row * 193 % 256}; };
++    Window window;
++    auto root = std::make_shared<Layer>();
++    root->setFrame(Rect(0, 0, kWidth, kHeight));
++    root->setBackgroundColor({1, 1, 1, 1});
++    auto list = std::make_shared<Layer>();
++    list->setFrame(Rect(0, 0, kWidth, kHeight));
++    list->setClipToBounds(true);
++    root->addSublayer(list);
++    for (int row = 0; row < 100; ++row) {
++        auto layer = std::make_shared<Layer>();
++        const auto color = rowColor(row);
++        layer->setFrame(Rect(0, row * kRow, kWidth, kRow));
++        layer->setBackgroundColor({color[0] / 255.0f, color[1] / 255.0f, color[2] / 255.0f, 1});
++        list->addSublayer(layer);
++    }
++    auto header = std::make_shared<Layer>();
++    header->setFrame(Rect(0, 0, kWidth, kHeader));
++    header->setBackgroundColor({0, 0, 0, 1});
++    root->addSublayer(header);
++
++    vulkan::LayerRenderer renderer(window.device);
++    renderer.setRecordsFrameMetrics(true);
++    renderer.setLayer(root);
++    renderer.setOutput(window.output);
++    // Every offset shown so far, the newest last.
++    std::vector<int> offsets;
++    const auto offsetShown = [&](const ReadbackContents &contents) {
++        for (size_t index = offsets.size(); index-- > 0;) {
++            bool same = true;
++            for (int y = 0; y < kHeight && same; ++y) {
++                const auto color = y < kHeader ? std::array<int, 3>{} : rowColor((y + offsets[index]) / kRow);
++                for (int x = 0; x < kWidth && same; ++x) {
++                    const auto pixel = contents.rgba(uint32_t(x), uint32_t(y));
++                    same = std::abs(pixel[0] - color[0]) <= 1 && std::abs(pixel[1] - color[1]) <= 1 && std::abs(pixel[2] - color[2]) <= 1;
++                }
++            }
++            if (same) {
++                return offsets[index];
++            }
++        }
++        return -1;
++    };
++    int offset = 200;
++    size_t moves = 0;
++    for (int frame = 0; frame < 60; ++frame) {
++        offset += (frame % 7 < 4 ? 1 : -1) * (1 + frame % 5);
++        offsets.push_back(offset);
++        list->setBounds(Rect(0, offset, kWidth, kHeight));
++        require(renderer.renderIfNeeded(), "the frame was not presented");
++        moves += renderer.frameMetrics().movedPixels > 0 ? 1 : 0;
++        for (int image = 0; image < frame % 4; ++image) {
++            if (const auto contents = window.readNextImage()) {
++                require(offsetShown(*contents) >= 0, "an image mixes frames");
++            }
++        }
++    }
++    bool showsNewest = false;
++    for (int image = 0; image < kAllImages; ++image) {
++        if (const auto contents = window.readNextImage()) {
++            showsNewest = showsNewest || offsetShown(*contents) == offset;
++        }
++    }
++    require(showsNewest, "no image shows the last frame");
++    require(moves > 50, "the list did not move the pixels it kept");
++    window.requireNoIssues();
++}
++
+ void testAnOutputTakenUpAgainIsDrawnWhole() {
+     Window first;
+     Window second;
+@@ -278,6 +350,7 @@ int main() {
+     }
+     return iprtest::runTests({
+         {"EveryImageHoldsAWholeFrame", testEveryImageHoldsAWholeFrame},
++        {"EveryImageHoldsAWholeFrameOfAScrollingList", testEveryImageHoldsAWholeFrameOfAScrollingList},
+         {"EveryImageHoldsAWholeFrameWithoutWaiting", testEveryImageHoldsAWholeFrameWithoutWaiting},
+         {"AnOutputTakenUpAgainIsDrawnWhole", testAnOutputTakenUpAgainIsDrawnWhole},
+         {"AnUnusedImageIsKept", testAnUnusedImageIsKept},

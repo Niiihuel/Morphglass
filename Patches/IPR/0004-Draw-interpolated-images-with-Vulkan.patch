@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: niihuel <231069043+Niiihuel@users.noreply.github.com>
 Date: Fri, 25 Dec 2026 12:39:51 -0300
-Subject: [PATCH 04/18] Draw interpolated images with Vulkan
+Subject: [PATCH 04/38] Draw interpolated images with Vulkan
 
 The registry matched the built-in contents by their exact type, so the image a transition interpolates between two, a type of Core's own, was not drawn. Metal, WebGL and WebGPU accept it. Factories registered from outside keep their precedence.
 

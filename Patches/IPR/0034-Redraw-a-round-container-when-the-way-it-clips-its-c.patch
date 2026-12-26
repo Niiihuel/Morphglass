@@ -1,0 +1,112 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 13:31:23 -0300
+Subject: [PATCH 34/38] Redraw a round container when the way it clips its
+ corners changes
+
+---
+ Source/Core/Rendering/SceneSnapshot.cpp | 56 ++++++++++++++++++++++++-
+ Source/Core/Rendering/SceneSnapshot.h   |  5 +++
+ 2 files changed, 60 insertions(+), 1 deletion(-)
+
+diff --git a/Source/Core/Rendering/SceneSnapshot.cpp b/Source/Core/Rendering/SceneSnapshot.cpp
+index f6f58bc..d17cb45 100644
+--- a/Source/Core/Rendering/SceneSnapshot.cpp
++++ b/Source/Core/Rendering/SceneSnapshot.cpp
+@@ -2413,6 +2413,47 @@ uint64_t SceneSnapshot::routeSignature(NodeID node) const {
+     return signature;
+ }
+ 
++uint16_t SceneSnapshot::roundedClipSignature(NodeID node) const {
++    if (!nodes_[node].clipsRoundedBounds || children_[node].sublayers.empty() || !appliesRoundedClipAfterContents(node)) {
++        return 0;
++    }
++    std::array<Rect, 4> corners{};
++    std::array<uint8_t, 4> reaching{};
++    const auto rounded = roundedClipOfLayer(*layers_[node], {});
++    for (size_t corner = 0; rounded && corner < 4; ++corner) {
++        const auto square =
++            projectedBounds({ProjectionBoundsKind::Finite, roundedClipCornerSquare(*rounded, corner)}, frameTransforms_[node]);
++        corners[corner] = square.kind == ProjectionBoundsKind::Finite ? square.rect : Rect{};
++    }
++    bool holdsPlain = true;
++    const NodeID end = subtreeEnd(node);
++    for (NodeID inner = node + 1; inner < end; ++inner) {
++        const auto &flags = nodes_[inner];
++        const auto &entry = composition_.nodes[inner];
++        const bool plain = entry.route == RenderRoute::Direct && !entry.projected && !flags.blendsSubtree && !entry.hasConsumers;
++        if (!entry.live || (plain && !flags.hasContent && !flags.hasGradient && !flags.hasShadow)) {
++            continue;
++        }
++        holdsPlain = holdsPlain && plain;
++        const auto &box = geometry_[inner].boundingBox;
++        const auto placed = box.kind == ProjectionBoundsKind::Finite ? projectedBounds(box, frameTransforms_[inner]) : box;
++        for (size_t corner = 0; corner < 4; ++corner) {
++            // With the pixel around it that antialiasing reaches.
++            const Rect square = insetRect(corners[corner], -1, -1);
++            const bool reaches = corners[corner].size.width > 0 && placed.kind != ProjectionBoundsKind::Empty &&
++                                 (placed.kind == ProjectionBoundsKind::Unbounded || overlaps(placed.rect, square));
++            if (reaches && reaching[corner] < 2) {
++                ++reaching[corner];
++            }
++        }
++    }
++    uint16_t signature = holdsPlain ? 3 : 2;
++    for (const uint8_t count : reaching) {
++        signature = static_cast<uint16_t>(signature << 2 | count);
++    }
++    return signature;
++}
++
+ void SceneSnapshot::damageRouteChanges() {
+     const auto rematched = std::exchange(rematchedNodes_, {});
+     const size_t count = nodes_.size();
+@@ -2422,18 +2463,31 @@ void SceneSnapshot::damageRouteChanges() {
+             if (std::exchange(previousRoutes_[node], route) != route) {
+                 damagePreparedNode(node);
+             }
++            for (NodeID container = nodes_[node].parent; container != noNode; container = nodes_[container].parent) {
++                if (previousRoundedClips_[container] == 0) {
++                    continue;
++                }
++                const uint16_t clip = roundedClipSignature(container);
++                if (std::exchange(previousRoundedClips_[container], clip) != clip) {
++                    damagePreparedNode(container);
++                }
++            }
+         }
+         return;
+     }
+     std::vector<uint64_t> routes(count);
++    std::vector<uint16_t> roundedClips(count);
+     for (NodeID node = 0; node < count; ++node) {
+         routes[node] = routeSignature(node);
++        roundedClips[node] = roundedClipSignature(node);
+         const NodeID previous = rematched.empty() ? node : rematched[node];
+-        if (previous < previousRoutes_.size() && previousRoutes_[previous] != routes[node]) {
++        if (previous < previousRoutes_.size() &&
++            (previousRoutes_[previous] != routes[node] || previousRoundedClips_[previous] != roundedClips[node])) {
+             damagePreparedNode(node);
+         }
+     }
+     previousRoutes_ = std::move(routes);
++    previousRoundedClips_ = std::move(roundedClips);
+ }
+ 
+ SceneSnapshot::CulledSubtrees SceneSnapshot::culledSubtrees(double threshold) const {
+diff --git a/Source/Core/Rendering/SceneSnapshot.h b/Source/Core/Rendering/SceneSnapshot.h
+index b9f47a6..f825562 100644
+--- a/Source/Core/Rendering/SceneSnapshot.h
++++ b/Source/Core/Rendering/SceneSnapshot.h
+@@ -461,6 +461,11 @@ struct NodeChildren {
+     uint64_t dependencyBuilds_ = 0;
+     /// How each node was drawn in the last frame, as `routeSignature` packs it.
+     std::vector<uint64_t> previousRoutes_;
++    /// What decided how each node clipped its sublayers to round corners in the last frame.
++    std::vector<uint16_t> previousRoundedClips_;
++    /// For a node whose corners are clipped after its contents, whether it holds only plain layers, and which
++    /// corners none, one or more of them reach (`FrameBuilder::clipEntriesToRoundedBounds`); zero for any other.
++    uint16_t roundedClipSignature(NodeID node) const;
+     /// The nodes this preparation computed again, when it kept the table.
+     std::vector<NodeID> recomputedNodeList_;
+     /// What the composition reads of each node's layer besides its flags, packed (`compositionInputs`).

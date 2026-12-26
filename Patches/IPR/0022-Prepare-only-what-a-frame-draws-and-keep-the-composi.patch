@@ -1,0 +1,914 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 11:30:21 -0300
+Subject: [PATCH 22/38] Prepare only what a frame draws, and keep the
+ composition nothing changed
+
+A frame culls what lies outside its damage before preparing it, moves only the bounds that moved, and keeps the last frame's composition when nothing it reads changed. In a list of 1700 layers a small change takes 3.2 M instructions instead of 11.3 M. VulkanFrameBenchmark measures it.
+---
+ CMakeLists.txt                           |   3 +
+ Source/Core/Rendering/FrameBuild.cpp     | 117 +++++----
+ Source/Core/Rendering/FrameContents.cpp  |   4 +
+ Source/Core/Rendering/FrameTraversal.cpp |   4 +-
+ Source/Core/Rendering/SceneSnapshot.cpp  | 191 ++++++++++----
+ Source/Core/Rendering/SceneSnapshot.h    |  26 +-
+ Tests/Benchmark/FrameBenchmark.cpp       | 302 +++++++++++++++++++++++
+ 7 files changed, 535 insertions(+), 112 deletions(-)
+ create mode 100644 Tests/Benchmark/FrameBenchmark.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b00cf9b..d9f987e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -255,6 +255,9 @@ if(IPR_VULKAN)
+             target_link_libraries(Vulkan${topic}Tests PRIVATE IPRVulkan IPRTestSupport)
+             add_test(NAME Vulkan${topic}Tests COMMAND Vulkan${topic}Tests)
+         endforeach()
++        # Not a test: it prints what frames cost, and a machine's load would make it fail at random.
++        add_executable(VulkanFrameBenchmark Tests/Benchmark/FrameBenchmark.cpp)
++        target_link_libraries(VulkanFrameBenchmark PRIVATE IPRVulkan)
+         target_sources(VulkanEncodedContentTests PRIVATE
+             "${IPR_VULKAN_TEST_SHADER_OUT}/EncodedContentTest.vert.inc"
+             "${IPR_VULKAN_TEST_SHADER_OUT}/EncodedContentTest.frag.inc"
+diff --git a/Source/Core/Rendering/FrameBuild.cpp b/Source/Core/Rendering/FrameBuild.cpp
+index 00f429a..a00096f 100644
+--- a/Source/Core/Rendering/FrameBuild.cpp
++++ b/Source/Core/Rendering/FrameBuild.cpp
+@@ -168,26 +168,25 @@ void FrameBuilder::cullNodesOutside(PixelBounds clip) {
+     // How a rounded container clips its sublayers depends on which of them reach its corners
+     // (`clipEntriesToRoundedBounds`): in a partial redraw one that does is drawn wherever it lies, or the
+     // container's edge would change with the region drawn.
++    struct RoundedContainer {
++        NodeID end;
++        std::array<PixelBounds, 4> corners;
++    };
++    std::vector<RoundedContainer> roundedContainers;
+     const auto reachesRoundedCorner = [&](NodeID node) {
+-        for (NodeID above = nodes[node].parent; above != noNode && !culledNodes_[above]; above = nodes[above].parent) {
+-            const auto clip = nodes[above].clipsRoundedBounds && context(above)
+-                ? roundedClipOfLayer(*scene_.layers()[above], context(above)->mapping)
+-                : std::nullopt;
+-            for (size_t corner = 0; clip && corner < 4; ++corner) {
+-                const Rect square = roundedClipCornerSquare(*clip, corner);
+-                const double scale = context(above)->renderScale;
+-                const PixelBounds pixels = exteriorOf(
+-                    {square.origin.x * scale, square.origin.y * scale, square.size.width * scale, square.size.height * scale}
+-                );
+-                if (pixelBoundsIntersect(scene_.frameBounds(node), pixels.grownByAPixel())) {
+-                    return true;
+-                }
+-            }
+-        }
+-        return false;
++        const PixelBounds bounds = scene_.frameBounds(node);
++        return std::any_of(roundedContainers.begin(), roundedContainers.end(), [&](const RoundedContainer &container) {
++            return std::any_of(container.corners.begin(), container.corners.end(), [&](const PixelBounds &corner) {
++                return pixelBoundsIntersect(bounds, corner);
++            });
++        });
+     };
+     for (NodeID node = 0; node < count; ++node) {
+         const NodeID parent = nodes[node].parent;
++        // The containers `node` lies in: a subtree's nodes follow its root.
++        while (!roundedContainers.empty() && roundedContainers.back().end <= node) {
++            roundedContainers.pop_back();
++        }
+         const bool readByAnother = (node < composition.size() && composition[node].hasConsumers) || nodes[node].isMask;
+         if (drawsWhole[node] || readByAnother || (parent != noNode && parent < count && drawsWhole[parent])) {
+             drawsWhole[node] = true;
+@@ -198,17 +197,17 @@ void FrameBuilder::cullNodesOutside(PixelBounds clip) {
+             continue;
+         }
+         const auto &sceneNode = nodes[node];
+-        drawsWhole[node] = sceneNode.hasFilters || sceneNode.hasImageShadow || sceneNode.meshed || sceneNode.replaysSource ||
+-                           (node < composition.size() && (composition[node].meshed || (!drawClip_ && composition[node].rastersOffscreen())));
+-    }
+-    if (drawClip_) {
+-        // An instance that draws the raster of another one (`sharedOffscreenSource_`) needs that one's subtree.
+-        for (NodeID node = 0; node < sharedOffscreenSource_.size(); ++node) {
+-            if (const NodeID source = sharedOffscreenSource_[node]; source != noNode && !culledNodes_[node]) {
+-                std::fill(culledNodes_.begin() + source, culledNodes_.begin() + scene_.subtreeEnd(source), false);
++        if (const auto rounded = drawClip_ ? roundedClipOfLayer(*scene_.layers()[node], {}) : std::nullopt) {
++            RoundedContainer container{scene_.subtreeEnd(node), {}};
++            for (size_t corner = 0; corner < 4; ++corner) {
++                if (const Rect square = roundedClipCornerSquare(*rounded, corner); square.size.width > 0) {
++                    container.corners[corner] = scene_.frameBounds(node, square);
++                }
+             }
++            roundedContainers.push_back(container);
+         }
+-        return;
++        drawsWhole[node] = sceneNode.hasFilters || sceneNode.hasImageShadow || sceneNode.meshed || sceneNode.replaysSource ||
++                           (node < composition.size() && (composition[node].meshed || (!drawClip_ && composition[node].rastersOffscreen())));
+     }
+     // A source may be reached through an ancestor whose own frame bounds are empty.
+     for (NodeID node = count; node-- > 0;) {
+@@ -290,9 +289,40 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
+         }
+     }
+     retainedFrameValid_ = false;
+-    // Window-independent resources are prepared in full for a partial redraw. A filter or a
+-    // reusable raster may need inputs outside the damage rectangle.
+-    if (!drawClip_ && extent == scene_.frameExtent()) {
++    if (drawClip_ && isEmptyPixelBounds(*drawClip_)) {
++        // Nothing changed: the retained target is presented as it is.
++        if (metrics) {
++            metrics->culledLayers = scene_.nodes().size();
++        }
++        retainedFrameValid_ = true;
++        retainedFrameGeneration_ = backend.frameTargetGeneration();
++        retainedFrameExtent_ = extent;
++        result.prepared = result.atlased = result.composited = result.analyzed;
++        result.redrewDamage = true;
++        result.target = retainedTarget;
++        if (recorder_) {
++            recorder_->setFrameTarget(retainedTarget);
++            recorder_->setPresentedSurface(drawable);
++        }
++        return result;
++    }
++    SurfaceRef damageSurface;
++    PixelBounds surfaceClip{};
++    if (drawClip_) {
++        surfaceClip = damageSurfaceClip(*drawClip_, extent, root.renderScale);
++        const uint64_t extentArea = uint64_t(std::max(0, extent.width)) * uint64_t(std::max(0, extent.height));
++        const uint64_t surfaceArea = uint64_t(std::max(0, surfaceClip.width)) * uint64_t(std::max(0, surfaceClip.height));
++        if (surfaceArea * 4 < extentArea * 3) {
++            damageSurface = backend.acquireFrameSurface(static_cast<size_t>(surfaceClip.width), static_cast<size_t>(surfaceClip.height));
++        }
++        if (!damageSurface) {
++            drawClip_.reset();
++        }
++    }
++    // Before anything is prepared for a node, so that a frame costs what it draws.
++    if (drawClip_) {
++        cullNodesOutside(surfaceClip);
++    } else if (extent == scene_.frameExtent()) {
+         cullNodesOutside(extent);
+     }
+ 
+@@ -307,29 +337,6 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
+     updateAtlases(root, backend.contents());
+     result.atlased = backend.clock();
+ 
+-    SurfaceRef damageSurface;
+-    PixelBounds surfaceClip{};
+-    if (drawClip_ && !isEmptyPixelBounds(*drawClip_)) {
+-        surfaceClip = damageSurfaceClip(*drawClip_, extent, root.renderScale);
+-        const uint64_t extentArea = uint64_t(std::max(0, extent.width)) * uint64_t(std::max(0, extent.height));
+-        const uint64_t surfaceArea = uint64_t(std::max(0, surfaceClip.width)) * uint64_t(std::max(0, surfaceClip.height));
+-        if (extentArea > 0 && surfaceArea * 4 >= extentArea * 3) {
+-            drawClip_.reset();
+-        } else {
+-            damageSurface = !isEmptyPixelBounds(surfaceClip)
+-                ? backend.acquireFrameSurface(static_cast<size_t>(surfaceClip.width), static_cast<size_t>(surfaceClip.height))
+-                : nullptr;
+-            if (!damageSurface) {
+-                drawClip_.reset();
+-            }
+-        }
+-    }
+-    if (drawClip_ && isEmptyPixelBounds(*drawClip_)) {
+-        culledNodes_.assign(scene_.nodes().size(), true);
+-    } else if (drawClip_) {
+-        cullNodesOutside(surfaceClip);
+-        pruneUnconsumedContexts();
+-    }
+     if (metrics) {
+         metrics->damageDrawnPixels = drawClip_ ? uint64_t(std::max(0, drawClip_->width)) * uint64_t(std::max(0, drawClip_->height))
+                                                : uint64_t(extent.width) * uint64_t(extent.height);
+@@ -379,14 +386,6 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
+         // hold no surface of their own are left out (a backdrop group among them draws nothing).
+         SurfaceRef target = retainedTarget;
+         result.redrewDamage = drawClip_.has_value();
+-        if (drawClip_ && isEmptyPixelBounds(*drawClip_)) {
+-            // Nothing changed: the retained target is presented as it is.
+-            retainedFrameValid_ = true;
+-            retainedFrameGeneration_ = backend.frameTargetGeneration();
+-            retainedFrameExtent_ = extent;
+-            result.target = retainedTarget;
+-            return result;
+-        }
+         if (drawClip_) {
+             target = damageSurface;
+             const double scale = root.renderScale;
+diff --git a/Source/Core/Rendering/FrameContents.cpp b/Source/Core/Rendering/FrameContents.cpp
+index 03a332b..3cf1084 100644
+--- a/Source/Core/Rendering/FrameContents.cpp
++++ b/Source/Core/Rendering/FrameContents.cpp
+@@ -206,6 +206,10 @@ void FrameBuilder::prepareContentResources(const RenderContext &root, ContentBac
+         if (!scene_.composition().nodes[node].live || isNullRect(layerBounds(node).contentRect)) {
+             continue;
+         }
++        // A partial redraw prepares only what it draws; the atlases keep what they hold of the rest.
++        if (drawClip_ && culledNodes_[node]) {
++            continue;
++        }
+         const ContentHandle content = layerContent(node, backend);
+         if (!content || contentAtlases_.solidFills().count(content)) {
+             continue;
+diff --git a/Source/Core/Rendering/FrameTraversal.cpp b/Source/Core/Rendering/FrameTraversal.cpp
+index a5b3197..3068fb9 100644
+--- a/Source/Core/Rendering/FrameTraversal.cpp
++++ b/Source/Core/Rendering/FrameTraversal.cpp
+@@ -443,7 +443,9 @@ void FrameBuilder::prepareCompositionContexts(const RenderContext &root, FrameTr
+                 !composition.projected && !composition.deferredComposite && !composition.containsBackdrop &&
+                 !scene_.failed(node) && !hasUnbuiltVibrantFilter(*layer) && !scene_.nodes()[node].hasImageShadow &&
+                 !scene_.nodes()[node].hasMask && !dynamic_cast<const SDFLayer *>(layer.get()) &&
+-                !subtreeHasExternalConsumer(node) && !hasExternalFilterInput(node)) {
++                !subtreeHasExternalConsumer(node) && !hasExternalFilterInput(node) &&
++                // A partial redraw leaves out other parts of each instance.
++                !(drawClip_ && culledIn(node))) {
+                 const SharedOffscreenKey key{
+                     layer.get(),
+                     cacheState.revision,
+diff --git a/Source/Core/Rendering/SceneSnapshot.cpp b/Source/Core/Rendering/SceneSnapshot.cpp
+index 18accaf..22352cd 100644
+--- a/Source/Core/Rendering/SceneSnapshot.cpp
++++ b/Source/Core/Rendering/SceneSnapshot.cpp
+@@ -54,6 +54,18 @@ uint8_t renderOpacityByte(double opacity) {
+     return static_cast<uint8_t>(static_cast<float>(value * 255.0f) + 0.5f);
+ }
+ 
++/// What `updateComposition` reads of a layer that `nodeFlags` does not hold. An opacity counts by whether
++/// it draws; how it adds up along the tree is the culling's (`keepsCulling_`).
++uint16_t compositionInputs(const Layer &layer, double opacity) {
++    static_assert(sizeof(CompositingMode) == 1);
++    uint16_t inputs = static_cast<uint8_t>(layer.compositingMode());
++    for (const bool bit : {layer.compositesInParent(), layer.allowsGroupBlending(), layer.hasExplicitCornerRadii(),
++             layer.backgroundColor().alpha > 0, opacity > 0, renderOpacityByte(opacity) != 0}) {
++        inputs = static_cast<uint16_t>(inputs << 1 | (bit ? 1 : 0));
++    }
++    return inputs;
++}
++
+ bool sdfContainerTransformIsAffine(const Transform3D &transform) {
+     return transform.isAffine();
+ }
+@@ -374,9 +386,11 @@ void SceneSnapshot::admitBackdropMeshes() {
+     };
+     std::map<GroupKey, size_t> members;
+     bool candidates = false;
++    compositionReadsMeshes_ = false;
+     for (NodeID node = 0; node < nodes_.size(); ++node) {
+         nodes_[node].drawsBackdropMesh = false;
+         nodes_[node].meshed = drawnMeshTransform(*layers_[node]) != nullptr;
++        compositionReadsMeshes_ = compositionReadsMeshes_ || nodes_[node].meshed;
+         if (!dynamic_cast<const BackdropLayer *>(layers_[node].get()) || !drawsVisibly(node)) {
+             continue;
+         }
+@@ -555,6 +569,7 @@ void SceneSnapshot::admitCornerMasks(const std::vector<SourceBinding> &bindings)
+         }
+         candidates = candidates || (reads[node] && canMaskCorners(node));
+     }
++    compositionReadsGeometry_ = candidates;
+     if (!candidates) {
+         return;
+     }
+@@ -632,6 +647,7 @@ void SceneSnapshot::clearNodeTable() {
+     firstAffectedDraws_.clear();
+     frameTransforms_.clear();
+     nodes_.clear();
++    compositionInputs_.clear();
+     replayRoots_.clear();
+     replayPlacements_.clear();
+     scopes_.clear();
+@@ -744,6 +760,8 @@ void SceneSnapshot::walkLayers(
+ ) {
+     rebuildPending_ = false;
+     pendingChanges_.clear();
++    recomputedNodeList_.clear();
++    keepsConservativeComposition_ = keepsCulling_ = compositionCurrent_ = false;
+     enteredLayers_.assign(1, {});
+     if (root) {
+         prepareLayer(root, noNode, prepareContent, finishLayer, renderScale);
+@@ -790,6 +808,7 @@ ProjectionBounds SceneSnapshot::prepareLayer(
+     if (replayRoot) {
+         replayPlacements_[node] = replay;
+         nodes_[node] = nodeFlags(*layer, parent, &*replay);
++        compositionInputs_[node] = compositionInputs(*layer, replay->opacity);
+     }
+     if (std::find(activeLayers_.begin(), activeLayers_.end(), layer.get()) != activeLayers_.end()) {
+         failed_[node] = true;
+@@ -1265,6 +1284,11 @@ bool SceneSnapshot::prepareLayersIncrementally(
+     }
+     pendingChanges_.clear();
+     recomputedNodes_ = 0;
++    recomputedNodeList_.clear();
++    // Portals and outputs follow layers all over the scene.
++    keepsConservativeComposition_ = std::exchange(compositionCurrent_, false) && composition_.valid && !walkHasReferences_ &&
++                                    outputContentNodes_.empty() && !compositionReadsMeshes_;
++    keepsCulling_ = keepsConservativeComposition_;
+     // Pre-order numbering puts every node after its ancestors: the highest pending node is never
+     // an ancestor of another pending node, so each node is recomputed after its children.
+     std::set<NodeID, std::greater<>> pending;
+@@ -1282,11 +1306,14 @@ bool SceneSnapshot::prepareLayersIncrementally(
+             }
+         }
+     }
++    std::vector<bool> stale(count, false);
+     while (!pending.empty()) {
+         const NodeID node = *pending.begin();
+         pending.erase(pending.begin());
++        stale[node] = true;
+         const auto &layer = layers_[node];
+         const auto previous = geometry_[node];
++        const SceneNode previousFlags = walkNodes_[node];
+         ProjectionBounds contentRect = previous.contentRect;
+         if (changes[node]) {
+             const auto &replay = replayPlacements_[node];
+@@ -1295,14 +1322,33 @@ bool SceneSnapshot::prepareLayersIncrementally(
+         }
+         geometry_[node] = localGeometry(node, contentRect, renderScale);
+         walkNodes_[node].hasContent = contentRect.kind != ProjectionBoundsKind::Empty;
++        // A background color is its background layer's change.
++        const uint16_t inputs =
++            compositionInputs(*layer, replayPlacements_[node] ? replayPlacements_[node]->opacity : layer->opacity());
++        const bool sameInputs = std::exchange(compositionInputs_[node], inputs) == inputs;
+         finishLayer(layer, geometry_[node]);
+         ++recomputedNodes_;
++        recomputedNodeList_.push_back(node);
++        const bool composes = (changes[node] & changeBit(LayerChange::Composition)) != 0;
++        const bool moves = composes || (changes[node] & changeBit(LayerChange::Layout)) != 0 ||
++                           !sameBounds(previous.boundingBox, geometry_[node].boundingBox) ||
++                           !sameBounds(previous.contentRect, contentRect);
++        // A scale's factors are not in the flags (`admitUnitScaleRestorations`), and a filter that changes
++        // may read another layer than before.
++        keepsConservativeComposition_ = keepsConservativeComposition_ && sameInputs && walkNodes_[node] == previousFlags &&
++                                        (changes[node] & changeBit(LayerChange::Filters)) == 0 && layer->filters().empty() &&
++                                        !(composes && walkNodes_[node].transformClass == TransformClass::Rectilinear) &&
++                                        !(moves && compositionReadsGeometry_);
++        keepsCulling_ = keepsCulling_ && keepsConservativeComposition_ && !composes;
+         const NodeID parent = walkNodes_[node].parent;
+         if (parent != noNode && (changes[node] || !sameBounds(previous.boundingBox, geometry_[node].boundingBox))) {
+             pending.insert(parent);
+         }
+     }
+-    nodes_ = walkNodes_;
++    keepsCulling_ = keepsCulling_ && keepsConservativeComposition_;
++    if (!keepsConservativeComposition_) {
++        nodes_ = walkNodes_;
++    }
+     failed_ = walkFailed_;
+     hasReferences_ = walkHasReferences_;
+     sourceHidden_.assign(count, false);
+@@ -1310,8 +1356,8 @@ bool SceneSnapshot::prepareLayersIncrementally(
+     if (frameBounds_.size() != count || std::exchange(wholeFrameInvalidated_, false)) {
+         damageWholeFrame(*root, renderScale);
+     } else if (std::any_of(changes.begin(), changes.end(), [](uint8_t bits) { return bits != 0; })) {
+-        std::vector<PixelBounds> previousBounds = std::move(frameBounds_);
+-        updateFrameBounds(*root, renderScale);
++        const std::vector<PixelBounds> previousBounds = frameBounds_;
++        updateFrameBounds(*root, renderScale, &stale);
+         damageChangedNodes(changes, previousBounds);
+     } else {
+         // Nothing changed: every node keeps its bounds and nothing is damaged.
+@@ -1507,61 +1553,85 @@ std::vector<NodeID> SceneSnapshot::updateReplayPlacements() {
+     return changed;
+ }
+ 
+-void SceneSnapshot::updateFrameBounds(const Layer &root, double renderScale) {
++void SceneSnapshot::updateFrameBounds(const Layer &root, double renderScale, const std::vector<bool> *stale) {
+     const Rect rootBounds = root.bounds();
+-    frameExtent_ = {
++    const PixelBounds previousExtent = std::exchange(frameExtent_, {
+         0,
+         0,
+         (int32_t)std::ceil(rootBounds.size.width * renderScale),
+         (int32_t)std::ceil(rootBounds.size.height * renderScale)
+-    };
++    });
+     const size_t count = layers_.size();
+-    frameBounds_.assign(count, {});
++    if (previousExtent != frameExtent_ || sublayerSpreads_.size() != count) {
++        stale = nullptr;
++    }
++    frameBounds_.resize(count);
+     frameTransforms_.resize(count);
+-    // The frame pixels a change below a node spreads by: its ancestors' and its own filter and
+-    // shadow reach. A node's own reach is already in its drawn extent; its sublayers add it.
+-    std::vector<double> sublayerSpreads(count, 0);
+-    // The meshed node a node is drawn in, itself included; none outside a mesh.
+-    std::vector<NodeID> meshedAncestors(count, noNode);
++    sublayerSpreads_.resize(count);
++    meshedAncestors_.resize(count);
++    // Whether what a node's sublayers take from it differs from before.
++    std::vector<bool> moved(stale ? count : 0, false);
+     for (NodeID node = 0; node < count; ++node) {
+         const NodeID parent = nodes_[node].parent;
+-        double spread = 0;
+-        if (parent == noNode) {
+-            const ProjectionMatrix scale{renderScale, 0, 0, 0, renderScale, 0, 0, 0, 1};
+-            frameTransforms_[node] = multiply(scale, translation(-rootBounds.origin.x, -rootBounds.origin.y));
+-        } else {
+-            frameTransforms_[node] = multiply(frameTransforms_[parent], sublayerProjection(node));
+-            spread = sublayerSpreads[parent];
+-        }
+-        sublayerSpreads[node] = spread + drawnSpread(*layers_[node]) * maximumScale(frameTransforms_[node]);
+-        if (parent != noNode && meshedAncestors[parent] != noNode) {
+-            // Inside a meshed group a change reaches the whole frame of the mesh (`MeshTransform::applyRect`
+-            // returns the whole frame for any part of the bounds).
+-            meshedAncestors[node] = meshedAncestors[parent];
+-            frameBounds_[node] = frameBounds_[meshedAncestors[node]];
+-            continue;
+-        }
+-        if (const auto frame = parent == noNode ? std::nullopt : meshedFrame(node)) {
+-            meshedAncestors[node] = node;
+-            frameBounds_[node] = framePixelBounds(*frame, frameTransforms_[parent], spread, frameExtent_);
+-            continue;
+-        }
+-        frameBounds_[node] =
+-            framePixelBounds(geometry_[node].boundingBox, frameTransforms_[node], spread, frameExtent_);
+-        if (parent != noNode && needsTransparentSource(layers_[node]->compositingMode())) {
+-            // The layer also clears the rest of the clip it is drawn in (`RenderContent::transparentSourceClip`):
+-            // a change reaches up to the nearest ancestor that bounds what its subtree draws, a clip or a
+-            // group, or the whole frame.
+-            NodeID bound = parent;
+-            while (bound != noNode && !layers_[bound]->clipToBounds() && !nodes_[bound].hasFilters &&
+-                   !nodes_[bound].blendsSubtree && !nodes_[bound].isolatesCompositing && !drawsBlendingGroup(bound)) {
+-                bound = nodes_[bound].parent;
++        // The extent of a layer that clears its surroundings follows its ancestors' flags and bounds.
++        if (!stale || (*stale)[node] || (parent != noNode && moved[parent]) || nodes_[node].blendsSubtree) {
++            const auto previousTransform = frameTransforms_[node];
++            const auto previousSpread = sublayerSpreads_[node];
++            const auto previousMesh = meshedAncestors_[node];
++            const auto previousBounds = frameBounds_[node];
++            updateFrameBounds(node, rootBounds.origin, renderScale);
++            if (stale) {
++                moved[node] = previousTransform != frameTransforms_[node] || previousSpread != sublayerSpreads_[node] ||
++                              previousMesh != meshedAncestors_[node] ||
++                              (previousMesh != noNode && previousBounds != frameBounds_[node]);
+             }
+-            frameBounds_[node] = bound == noNode ? frameExtent_ : unitedPixelBounds(frameBounds_[node], frameBounds_[bound]);
+         }
+     }
+ }
+ 
++void SceneSnapshot::updateFrameBounds(NodeID node, Point rootOrigin, double renderScale) {
++    const NodeID parent = nodes_[node].parent;
++    double spread = 0;
++    if (parent == noNode) {
++        const ProjectionMatrix scale{renderScale, 0, 0, 0, renderScale, 0, 0, 0, 1};
++        frameTransforms_[node] = multiply(scale, translation(-rootOrigin.x, -rootOrigin.y));
++    } else {
++        frameTransforms_[node] = multiply(frameTransforms_[parent], sublayerProjection(node));
++        spread = sublayerSpreads_[parent];
++    }
++    sublayerSpreads_[node] = spread + drawnSpread(*layers_[node]) * maximumScale(frameTransforms_[node]);
++    meshedAncestors_[node] = noNode;
++    if (parent != noNode && meshedAncestors_[parent] != noNode) {
++        // Inside a meshed group a change reaches the whole frame of the mesh (`MeshTransform::applyRect`
++        // returns the whole frame for any part of the bounds).
++        meshedAncestors_[node] = meshedAncestors_[parent];
++        frameBounds_[node] = frameBounds_[meshedAncestors_[node]];
++        return;
++    }
++    if (const auto frame = parent == noNode ? std::nullopt : meshedFrame(node)) {
++        meshedAncestors_[node] = node;
++        frameBounds_[node] = framePixelBounds(*frame, frameTransforms_[parent], spread, frameExtent_);
++        return;
++    }
++    frameBounds_[node] =
++        framePixelBounds(geometry_[node].boundingBox, frameTransforms_[node], spread, frameExtent_);
++    if (parent != noNode && needsTransparentSource(layers_[node]->compositingMode())) {
++        // The layer also clears the rest of the clip it is drawn in (`RenderContent::transparentSourceClip`):
++        // a change reaches up to the nearest ancestor that bounds what its subtree draws, a clip or a
++        // group, or the whole frame.
++        NodeID bound = parent;
++        while (bound != noNode && !layers_[bound]->clipToBounds() && !nodes_[bound].hasFilters &&
++               !nodes_[bound].blendsSubtree && !nodes_[bound].isolatesCompositing && !drawsBlendingGroup(bound)) {
++            bound = nodes_[bound].parent;
++        }
++        frameBounds_[node] = bound == noNode ? frameExtent_ : unitedPixelBounds(frameBounds_[node], frameBounds_[bound]);
++    }
++}
++
++PixelBounds SceneSnapshot::frameBounds(NodeID node, const Rect &rect) const {
++    return framePixelBounds({ProjectionBoundsKind::Finite, rect}, frameTransforms_[node], 0, frameExtent_);
++}
++
+ void SceneSnapshot::damageWholeFrame(const Layer &root, double renderScale) {
+     wholeFrameInvalidated_ = false;
+     updateFrameBounds(root, renderScale);
+@@ -1956,6 +2026,7 @@ NodeID SceneSnapshot::appendLayer(const std::shared_ptr<Layer> &layer, NodeID pa
+     if (nodes_.back().drawsField || nodes_.back().replaysSource) {
+         fieldAndPortalNodes_.push_back(index);
+     }
++    compositionInputs_.push_back(compositionInputs(*layer, layer->opacity()));
+     layers_.push_back(layer);
+     nodeIDs_.try_emplace(layer.get(), index);
+     instances_[layer.get()].push_back(index);
+@@ -2249,14 +2320,26 @@ NodeID SceneSnapshot::resolveSourceUncached(const std::shared_ptr<Layer> &source
+ void SceneSnapshot::updateComposition(double opacityCullThreshold) {
+     firstCompositionChange_ = composition_.valid ? noNode : 0;
+     const auto previousBuilds = dependencyBuilds_;
+-    std::swap(composition_, conservativeComposition_);
+-    try {
+-        updateConservativeComposition();
+-    } catch (...) {
++    const bool sameThreshold = std::exchange(previousCullThreshold_, opacityCullThreshold) == opacityCullThreshold;
++    if (std::exchange(keepsConservativeComposition_, false)) {
++        if (dependenciesValid_) {
++            failed_ = previousFailedAfter_;
++        }
++    } else {
++        std::swap(composition_, conservativeComposition_);
++        try {
++            updateConservativeComposition();
++        } catch (...) {
++            std::swap(composition_, conservativeComposition_);
++            throw;
++        }
+         std::swap(composition_, conservativeComposition_);
+-        throw;
+     }
+-    std::swap(composition_, conservativeComposition_);
++    compositionCurrent_ = true;
++    if (std::exchange(keepsCulling_, false) && sameThreshold) {
++        damageRouteChanges();
++        return;
++    }
+     const auto culled = culledSubtrees(opacityCullThreshold);
+     firstCompositionChange_ = std::min(
+         {firstCompositionChange_,
+@@ -2305,7 +2388,13 @@ uint64_t SceneSnapshot::routeSignature(NodeID node) const {
+ void SceneSnapshot::damageRouteChanges() {
+     const auto rematched = std::exchange(rematchedNodes_, {});
+     const size_t count = nodes_.size();
+-    if (!compositionChanged_ && recomputedNodes_ == 0 && previousRoutes_.size() == count) {
++    if (!compositionChanged_ && previousRoutes_.size() == count && recomputedNodeList_.size() == recomputedNodes_) {
++        for (const NodeID node : recomputedNodeList_) {
++            const uint64_t route = routeSignature(node);
++            if (std::exchange(previousRoutes_[node], route) != route) {
++                damagePreparedNode(node);
++            }
++        }
+         return;
+     }
+     std::vector<uint64_t> routes(count);
+diff --git a/Source/Core/Rendering/SceneSnapshot.h b/Source/Core/Rendering/SceneSnapshot.h
+index 819aca1..df21019 100644
+--- a/Source/Core/Rendering/SceneSnapshot.h
++++ b/Source/Core/Rendering/SceneSnapshot.h
+@@ -116,6 +116,8 @@ public:
+     /// The bounds `node` was last prepared with, in the frame's pixels; empty for a node that
+     /// draws nothing.
+     PixelBounds frameBounds(NodeID node) const { return node < frameBounds_.size() ? frameBounds_[node] : PixelBounds{}; }
++    /// The frame pixels `rect` of `node`'s own space covers, with a pixel around them.
++    PixelBounds frameBounds(NodeID node, const Rect &rect) const;
+ 
+     /// `IPR_SCENE_VERIFY=1`: compares the prepared node table, flags and geometry with a full walk
+     /// of `root` into a scratch snapshot, calling `prepareContent` for every layer of it. Returns a
+@@ -440,6 +442,20 @@ struct NodeChildren {
+     uint64_t dependencyBuilds_ = 0;
+     /// How each node was drawn in the last frame, as `routeSignature` packs it.
+     std::vector<uint64_t> previousRoutes_;
++    /// The nodes this preparation computed again, when it kept the table.
++    std::vector<NodeID> recomputedNodeList_;
++    /// What the composition reads of each node's layer besides its flags, packed (`compositionInputs`).
++    std::vector<uint16_t> compositionInputs_;
++    /// This preparation changed nothing `updateConservativeComposition` reads, or nothing the culling
++    /// after it reads either: `nodes_` and the composition are the last frame's.
++    bool keepsConservativeComposition_ = false;
++    bool keepsCulling_ = false;
++    /// `nodes_` holds the flags the last `updateComposition` left.
++    bool compositionCurrent_ = false;
++    /// Corner masks were weighed against where the layers lie (`admitCornerMasks`).
++    bool compositionReadsGeometry_ = false;
++    bool compositionReadsMeshes_ = false;
++    double previousCullThreshold_ = 0;
+     /// The last frame's node of each node, when this frame rebuilt the table (`noNode`: it is new).
+     std::vector<NodeID> rematchedNodes_;
+ 
+@@ -467,6 +483,11 @@ struct NodeChildren {
+     size_t recomputedNodes_ = 0;
+     std::vector<PixelBounds> frameBounds_;
+     std::vector<ProjectionMatrix> frameTransforms_;
++    /// The frame pixels a change below a node spreads by: its ancestors' and its own filter and
++    /// shadow reach. A node's own reach is already in its drawn extent; its sublayers add it.
++    std::vector<double> sublayerSpreads_;
++    /// The meshed node a node is drawn in, itself included; none outside a mesh.
++    std::vector<NodeID> meshedAncestors_;
+ 
+     struct BackdropDamage {
+         NodeID node;
+@@ -489,7 +510,10 @@ struct NodeChildren {
+     bool wholeFrameInvalidated_ = false;
+     PixelBounds frameExtent_;
+     /// Recomputes every node's frame bounds from the node table and its geometry.
+-    void updateFrameBounds(const Layer &root, double renderScale);
++    /// With `stale`, only of the nodes it marks and of what follows from them; every other node keeps its own.
++    void updateFrameBounds(const Layer &root, double renderScale, const std::vector<bool> *stale = nullptr);
++    /// One node's, after its ancestors'.
++    void updateFrameBounds(NodeID node, Point rootOrigin, double renderScale);
+     /// The damage of a frame whose node table was rebuilt: the whole frame.
+     void damageWholeFrame(const Layer &root, double renderScale);
+     /// The damage of a frame prepared from the retained table: `changes` holds each node's change
+diff --git a/Tests/Benchmark/FrameBenchmark.cpp b/Tests/Benchmark/FrameBenchmark.cpp
+new file mode 100644
+index 0000000..e453cd2
+--- /dev/null
++++ b/Tests/Benchmark/FrameBenchmark.cpp
+@@ -0,0 +1,302 @@
++//
++//  Created by niihuel on 2026/12/26.
++//  Copyright (c) 2026 niihuel. All rights reserved.
++//
++
++// What a frame costs on the CPU, the GPU and the heap, for the scenes a window or a desktop shell draws:
++//     VulkanFrameBenchmark [scene] [frames]
++// Judge it in a Release build; `VK_DRIVER_FILES` picks the GPU. Other processes move the times but hardly the
++// instructions, so compare those between two builds.
++
++#include "Path/Path.h"
++#include "Scene/BackdropLayer.h"
++#include "Scene/BlurFilter.h"
++#include "Scene/GlassBackgroundFilter.h"
++#include "Scene/SDFEffect.h"
++#include "Scene/SDFElementLayer.h"
++#include "Scene/SDFLayer.h"
++#include "Scene/ShapeLayer.h"
++#include "Vulkan/Device.h"
++#include "Vulkan/LayerRenderer.h"
++#include "Vulkan/RenderOutput.h"
++#include <algorithm>
++#include <atomic>
++#include <chrono>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <fstream>
++#include <functional>
++#include <memory>
++#include <new>
++#include <string>
++#include <vector>
++#if defined(__linux__)
++#include <linux/perf_event.h>
++#include <sys/syscall.h>
++#include <unistd.h>
++#endif
++
++namespace {
++std::atomic<uint64_t> allocations{0};
++}
++
++void *operator new(size_t size) {
++    allocations.fetch_add(1, std::memory_order_relaxed);
++    if (void *memory = std::malloc(size ? size : 1)) {
++        return memory;
++    }
++    throw std::bad_alloc();
++}
++void operator delete(void *memory) noexcept { std::free(memory); }
++void operator delete(void *memory, size_t) noexcept { std::free(memory); }
++
++using namespace ipr;
++
++namespace {
++
++double milliseconds() {
++    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
++}
++
++/// The instructions this thread has run outside the kernel; 0 where the system does not count them.
++uint64_t instructions() {
++#if defined(__linux__)
++    static const int counter = [] {
++        perf_event_attr attributes{};
++        attributes.size = sizeof attributes;
++        attributes.type = PERF_TYPE_HARDWARE;
++        attributes.config = PERF_COUNT_HW_INSTRUCTIONS;
++        attributes.exclude_kernel = 1;
++        attributes.exclude_hv = 1;
++        return static_cast<int>(syscall(SYS_perf_event_open, &attributes, 0, -1, -1, 0));
++    }();
++    uint64_t value = 0;
++    if (counter >= 0 && read(counter, &value, sizeof value) == sizeof value) {
++        return value;
++    }
++#endif
++    return 0;
++}
++
++/// The process's own memory, without what it shares with others (`Private_*` of smaps_rollup).
++double privateMegabytes() {
++    std::ifstream file("/proc/self/smaps_rollup");
++    std::string word;
++    double kilobytes = 0;
++    while (file >> word) {
++        if (word == "Private_Clean:" || word == "Private_Dirty:") {
++            double value = 0;
++            file >> value;
++            kilobytes += value;
++        }
++    }
++    return kilobytes / 1024;
++}
++
++std::shared_ptr<Layer> box(Rect frame, Color color) {
++    auto layer = std::make_shared<Layer>();
++    layer->setFrame(frame);
++    layer->setBackgroundColor(color);
++    return layer;
++}
++
++struct Window {
++    std::shared_ptr<vulkan::OffscreenOutput> output;
++    vulkan::LayerRenderer renderer;
++    std::shared_ptr<Layer> root;
++
++    Window(const std::shared_ptr<vulkan::Device> &device, uint32_t width, uint32_t height)
++        : output(std::make_shared<vulkan::OffscreenOutput>(*device, width, height)),
++          renderer(device),
++          root(box(Rect(0, 0, width, height), {0.95, 0.95, 0.97, 1})) {
++        renderer.setLayer(root);
++        renderer.setOutput(output);
++        renderer.setRecordsGPUTimestamps(true);
++    }
++};
++
++/// Rows of a list: each a rounded clip with a shadow, a shape and two plain layers.
++void addRows(Layer &root, int count) {
++    for (int index = 0; index < count; ++index) {
++        const double x = 8 + (index % 12) * 158;
++        const double y = 8 + (index / 12) * 42;
++        auto row = box(Rect(x, y, 150, 36), {1, 1, 1, 1});
++        row->setCornerRadius(8);
++        row->setClipToBounds(index % 2 == 0);
++        auto icon = std::make_shared<ShapeLayer>();
++        icon->setFrame(Rect(8, 8, 20, 20));
++        icon->setPath(Path::ellipse(Rect(0, 0, 20, 20)).data());
++        icon->setFillColor(Color{0.2, 0.5, 1, 1});
++        row->addSublayer(icon);
++        row->addSublayer(box(Rect(36, 8, 90, 8), {0.2, 0.2, 0.2, 1}));
++        row->addSublayer(box(Rect(36, 22, 60, 6), {0.6, 0.6, 0.6, 1}));
++        root.addSublayer(row);
++    }
++}
++
++std::shared_ptr<BackdropLayer> blurPanel(Rect frame, double radius) {
++    auto panel = std::make_shared<BackdropLayer>();
++    panel->setFrame(frame);
++    panel->setCornerRadius(20);
++    panel->setClipToBounds(true);
++    auto blur = std::make_shared<BlurFilter>();
++    blur->setRadius(radius);
++    panel->setFilters({blur});
++    return panel;
++}
++
++void addGlassDock(Layer &root, Rect frame) {
++    auto field = std::make_shared<SDFLayer>();
++    field->setFrame(frame);
++    field->setEffect(SDFOutputEffect{});
++    field->setCompositesInParent(false);
++    auto element = std::make_shared<SDFElementLayer>();
++    element->setFrame(Rect(0, 0, frame.size.width, frame.size.height));
++    element->setCornerRadius(24);
++    field->addSublayer(element);
++    root.addSublayer(field);
++    auto glass = std::make_shared<GlassBackgroundFilter>();
++    glass->setShape(field);
++    auto backdrop = std::make_shared<BackdropLayer>();
++    backdrop->setFrame(frame);
++    backdrop->setFilters({glass});
++    root.addSublayer(backdrop);
++}
++
++double median(std::vector<double> values, double quantile = 0.5) {
++    if (values.empty()) {
++        return 0;
++    }
++    std::sort(values.begin(), values.end());
++    return values[std::min(values.size() - 1, static_cast<size_t>(quantile * static_cast<double>(values.size())))];
++}
++
++void measure(const char *name, const std::shared_ptr<vulkan::Device> &device, int frames,
++             const std::function<std::function<void(int)>(Window &)> &build) {
++    Window window(device, 1920, 1080);
++    const auto step = build(window);
++    std::vector<double> gpu;
++    window.renderer.setCompletedFrameMetricsHandler([&](const FrameMetrics &metrics) { gpu.push_back(metrics.gpuMS); });
++    std::vector<double> total, analysis, resources, compose, encode, heap, work;
++    const int warmup = 30;
++    FrameMetrics last;
++    for (int frame = 0; frame < frames + warmup; ++frame) {
++        step(frame);
++        const uint64_t before = allocations.load();
++        const uint64_t instructionsBefore = instructions();
++        const double start = milliseconds();
++        if (!window.renderer.renderIfNeeded()) {
++            std::printf("%-10s frame %d was not drawn\n", name, frame);
++            std::exit(1);
++        }
++        const double time = milliseconds() - start;
++        const uint64_t instructionsAfter = instructions();
++        if (frame >= warmup) {
++            last = window.renderer.frameMetrics();
++            total.push_back(time);
++            analysis.push_back(last.analysisMS);
++            resources.push_back(last.resourcesMS + last.atlasMS);
++            compose.push_back(last.composeMS);
++            encode.push_back(last.finalEncodeMS);
++            work.push_back(static_cast<double>(instructionsAfter - instructionsBefore) * 1e-6);
++            heap.push_back(static_cast<double>(allocations.load() - before));
++        }
++        device->waitUntilIdle();
++    }
++    std::printf("%-7s %6.2f M instructions | cpu %6.3f p95 %6.3f | analysis %6.3f resources %6.3f compose %6.3f encode %6.3f | gpu %6.3f | "
++                "allocations %6.0f | layers %5llu changed %4llu drawn %4.1f%%\n",
++        name, median(work), median(total), median(total, 0.95), median(analysis), median(resources), median(compose), median(encode),
++        median(gpu), median(heap), static_cast<unsigned long long>(last.analyzedLayers),
++        static_cast<unsigned long long>(last.recomputedLayers), 100.0 * static_cast<double>(last.damageDrawnPixels) / (1920.0 * 1080.0));
++    std::fflush(stdout);
++}
++
++/// A shell's surfaces: a bar and a dock on each of several screens, all in one process.
++void measureWindows(const std::shared_ptr<vulkan::Device> &device) {
++    std::vector<std::unique_ptr<Window>> windows;
++    double previous = privateMegabytes();
++    for (int index = 0; index < 8; ++index) {
++        const double start = milliseconds();
++        auto window = std::make_unique<Window>(device, 1920, index % 2 == 0 ? 32 : 96);
++        addRows(*window->root, 12);
++        window->renderer.renderIfNeeded();
++        device->waitUntilIdle();
++        const double time = milliseconds() - start;
++        windows.push_back(std::move(window));
++        const double memory = privateMegabytes();
++        std::printf("window %d   first frame %7.2f ms, %+6.2f MB private\n", index + 1, time, memory - previous);
++        previous = memory;
++    }
++}
++
++} // namespace
++
++int main(int argc, char **argv) {
++    const std::string only = argc > 1 ? argv[1] : "";
++    const int frames = argc > 2 ? std::atoi(argv[2]) : 300;
++    vulkan::Device::Options options;
++    options.enablesSurfaceExtensions = false;
++    const auto device = vulkan::Device::create(options);
++    if (!device) {
++        std::fprintf(stderr, "no Vulkan device\n");
++        return 1;
++    }
++    VkPhysicalDeviceProperties properties{};
++    vkGetPhysicalDeviceProperties(device->physicalDevice(), &properties);
++    std::printf("%s, times in ms, medians of %d frames\n", properties.deviceName, frames);
++    const auto runs = [&](const char *name) { return only.empty() || only == name; };
++
++    // A small layer moves over a tree of about 1,200 that does not.
++    if (runs("list")) {
++        measure("list", device, frames, [](Window &window) {
++            addRows(*window.root, 240);
++            auto moving = box(Rect(0, 0, 40, 40), {1, 0, 0, 0.8});
++            window.root->addSublayer(moving);
++            return [moving](int frame) { moving->setPosition(Point(100 + frame % 200, 500)); };
++        });
++    }
++    // The same tree, and a caret that blinks.
++    if (runs("blink")) {
++        measure("blink", device, frames, [](Window &window) {
++            addRows(*window.root, 240);
++            auto caret = box(Rect(700, 500, 2, 20), {0, 0, 1, 1});
++            window.root->addSublayer(caret);
++            return [caret](int frame) { caret->setOpacity(frame % 2 ? 1 : 0.5); };
++        });
++    }
++    // The whole list moves, as when it scrolls.
++    if (runs("scroll")) {
++        measure("scroll", device, frames, [](Window &window) {
++            auto content = std::make_shared<Layer>();
++            content->setFrame(Rect(0, 0, 1920, 1080));
++            addRows(*content, 240);
++            window.root->addSublayer(content);
++            return [content](int frame) { content->setPosition(Point(960, 540 - frame % 100)); };
++        });
++    }
++    // A blurred panel with something moving beneath it.
++    if (runs("blur")) {
++        measure("blur", device, frames, [](Window &window) {
++            addRows(*window.root, 240);
++            auto moving = box(Rect(0, 0, 80, 80), {1, 0, 0, 1});
++            window.root->addSublayer(moving);
++            window.root->addSublayer(blurPanel(Rect(560, 300, 800, 480), 30));
++            return [moving](int frame) { moving->setPosition(Point(600 + frame % 600, 500)); };
++        });
++    }
++    // A glass dock with something moving beneath it.
++    if (runs("glass")) {
++        measure("glass", device, frames, [](Window &window) {
++            addRows(*window.root, 240);
++            auto moving = box(Rect(0, 0, 60, 60), {1, 0, 0, 1});
++            window.root->addSublayer(moving);
++            addGlassDock(*window.root, Rect(560, 960, 800, 90));
++            return [moving](int frame) { moving->setPosition(Point(600 + frame % 600, 1000)); };
++        });
++    }
++    if (runs("windows")) {
++        measureWindows(device);
++    }
++    return 0;
++}

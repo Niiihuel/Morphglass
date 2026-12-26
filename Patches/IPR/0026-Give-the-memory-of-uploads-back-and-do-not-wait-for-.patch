@@ -1,0 +1,360 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 11:50:50 -0300
+Subject: [PATCH 26/38] Give the memory of uploads back, and do not wait for
+ the fixed tables
+
+---
+ Source/Platform/Vulkan/Composite.cpp     | 16 ++++----
+ Source/Platform/Vulkan/Device.cpp        |  6 +--
+ Source/Platform/Vulkan/Device.h          |  7 +++-
+ Source/Platform/Vulkan/LayerRenderer.cpp | 19 +++++----
+ Source/Platform/Vulkan/UploadArena.cpp   | 50 +++++++++++++++++-------
+ Source/Platform/Vulkan/UploadArena.h     |  5 ++-
+ Tests/VulkanGPU/DeviceTests.cpp          | 44 +++++++++++++++++++++
+ 7 files changed, 112 insertions(+), 35 deletions(-)
+
+diff --git a/Source/Platform/Vulkan/Composite.cpp b/Source/Platform/Vulkan/Composite.cpp
+index 13c6c7f..8f74b63 100644
+--- a/Source/Platform/Vulkan/Composite.cpp
++++ b/Source/Platform/Vulkan/Composite.cpp
+@@ -1132,21 +1132,21 @@ VkImageView CompositePipelines::gradientNoiseView() {
+             return VK_NULL_HANDLE;
+         }
+         const auto &noise = rendering::gradientNoiseTexels();
+-        MappedBuffer staging(device_.device());
+-        if (staging.create(device_.physicalDevice(), noise.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT) != VK_SUCCESS ||
+-            !staging.contents()) {
++        const auto staging = std::make_shared<MappedBuffer>(device_.device());
++        if (staging->create(device_.physicalDevice(), noise.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT) != VK_SUCCESS ||
++            !staging->contents()) {
+             return VK_NULL_HANDLE;
+         }
+-        auto *dst = static_cast<uint8_t *>(staging.contents());
++        auto *dst = static_cast<uint8_t *>(staging->contents());
+         std::memcpy(dst, noise.data(), noise.size());
+         if (swapsBGRA) {
+             for (size_t index = 0; index < noise.size(); index += 4) {
+                 std::swap(dst[index], dst[index + 2]);
+             }
+         }
+-        const VkBuffer stagingHandle = staging.handle();
+         Image *img = created.get();
+-        const bool uploaded = device_.submitImmediate([img, stagingHandle](VkCommandBuffer cmd) {
++        const bool uploaded = device_.submitAhead([this, img, staging](VkCommandBuffer cmd) {
++            device_.retire([staging] {}, staging->size());
+             FrameEncoder::transitionImageLevels(
+                 cmd,
+                 *img,
+@@ -1163,7 +1163,7 @@ VkImageView CompositePipelines::gradientNoiseView() {
+             region.imageSubresource.baseArrayLayer = 0;
+             region.imageSubresource.layerCount = 1;
+             region.imageExtent = {kGradientNoiseWidth, kGradientNoiseWidth, 1};
+-            vkCmdCopyBufferToImage(cmd, stagingHandle, img->image(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
++            vkCmdCopyBufferToImage(cmd, staging->handle(), img->image(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+             FrameEncoder::transitionImageLevels(
+                 cmd,
+                 *img,
+@@ -1194,7 +1194,7 @@ VkImageView CompositePipelines::transparentView() {
+         transparent_ = Image::create(device_, descriptor);
+         if (transparent_) {
+             Image *img = transparent_.get();
+-            device_.submitImmediate([img](VkCommandBuffer cmd) {
++            device_.submitAhead([img](VkCommandBuffer cmd) {
+                 FrameEncoder::transitionImageLevels(
+                     cmd,
+                     *img,
+diff --git a/Source/Platform/Vulkan/Device.cpp b/Source/Platform/Vulkan/Device.cpp
+index 24105ec..508a918 100644
+--- a/Source/Platform/Vulkan/Device.cpp
++++ b/Source/Platform/Vulkan/Device.cpp
+@@ -837,8 +837,8 @@ void Device::discardCommands(VkCommandBuffer commandBuffer) {
+     }
+ }
+ 
+-bool Device::submitImmediate(const std::function<void(VkCommandBuffer)> &record) {
+-    // Save active recording state so immediate static uploads do not clobber an active frame buffer.
++bool Device::submitApart(const std::function<void(VkCommandBuffer)> &record, bool waits) {
++    // Save active recording state so static uploads do not clobber an active frame buffer.
+     VkCommandBuffer savedActive = activeCommandBuffer_;
+     std::vector<StagedCleanup> savedCleanups = std::move(activeCleanups_);
+     activeCommandBuffer_ = VK_NULL_HANDLE;
+@@ -852,7 +852,7 @@ bool Device::submitImmediate(const std::function<void(VkCommandBuffer)> &record)
+     }
+     record(cmd);
+     SubmissionOptions options;
+-    options.waitForCompletion = true;
++    options.waitForCompletion = waits;
+     VkResult result = VK_SUCCESS;
+     const uint64_t serial = submitCommands(cmd, options, &result);
+ 
+diff --git a/Source/Platform/Vulkan/Device.h b/Source/Platform/Vulkan/Device.h
+index 46552fa..491182f 100644
+--- a/Source/Platform/Vulkan/Device.h
++++ b/Source/Platform/Vulkan/Device.h
+@@ -131,7 +131,11 @@ public:
+     void discardCommands(VkCommandBuffer commandBuffer);
+ 
+     /// Executes `record` synchronously on the queue and waits for its fence.
+-    bool submitImmediate(const std::function<void(VkCommandBuffer)> &record);
++    bool submitImmediate(const std::function<void(VkCommandBuffer)> &record) { return submitApart(record, true); }
++
++    /// Submits `record` ahead of the frame being recorded and does not wait: the barriers it ends with cover
++    /// what is submitted later. What it hands to `retire` lives until the GPU is done with it.
++    bool submitAhead(const std::function<void(VkCommandBuffer)> &record) { return submitApart(record, false); }
+ 
+     /// Defers `cleanup` until the active or most recent GPU submission completes.
+     void retire(std::function<void()> cleanup, uint64_t bytes = 0);
+@@ -186,6 +190,7 @@ private:
+     Device() = default;
+     bool initialize(const Options &options);
+     bool createSamplers();
++    bool submitApart(const std::function<void(VkCommandBuffer)> &record, bool waits);
+     void loadPipelineCache(const std::filesystem::path &directory);
+     void runCleanups(std::vector<StagedCleanup> &cleanups);
+ 
+diff --git a/Source/Platform/Vulkan/LayerRenderer.cpp b/Source/Platform/Vulkan/LayerRenderer.cpp
+index f487960..98f15ff 100644
+--- a/Source/Platform/Vulkan/LayerRenderer.cpp
++++ b/Source/Platform/Vulkan/LayerRenderer.cpp
+@@ -53,20 +53,21 @@ bool uploadStaticImageLevels(
+     size_t totalBytes,
+     uint32_t mipCount
+ ) {
+-    MappedBuffer staging(device.device());
+-    if (staging.create(device.physicalDevice(), totalBytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT) != VK_SUCCESS ||
+-        !staging.contents()) {
++    const auto staging = std::make_shared<MappedBuffer>(device.device());
++    if (staging->create(device.physicalDevice(), totalBytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT) != VK_SUCCESS ||
++        !staging->contents()) {
+         return false;
+     }
+-    std::memcpy(staging.contents(), bytes, totalBytes);
++    std::memcpy(staging->contents(), bytes, totalBytes);
+ 
+     const uint32_t texelBytes = bytesPerPixel(destination.format());
+     if (texelBytes == 0) {
+         return false;
+     }
+ 
+-    const VkBuffer bufferHandle = staging.handle();
+-    const bool ok = device.submitImmediate([&](VkCommandBuffer cmd) {
++    const VkBuffer bufferHandle = staging->handle();
++    const bool ok = device.submitAhead([&](VkCommandBuffer cmd) {
++        device.retire([staging] {}, totalBytes);
+         FrameEncoder::transitionImageLevels(
+             cmd,
+             destination,
+@@ -2486,6 +2487,8 @@ bool LayerRenderer::prepare(VkFormat format) {
+ 
+ void LayerRenderer::trimIdleResources() {
+     pool_.purge();
++    uploads_.purge();
++    scratch_.purge();
+     // The images are destroyed with the submissions that used them, and leave their memory empty.
+     device_->pollCompletedSubmissions();
+     device_->imageMemory().trimEmptySlabs();
+@@ -2687,7 +2690,7 @@ SurfaceRef LayerRenderer::transparentSurface() {
+         if (!created) {
+             return nullptr;
+         }
+-        const bool cleared = device_->submitImmediate([&](VkCommandBuffer cmd) {
++        const bool cleared = device_->submitAhead([&](VkCommandBuffer cmd) {
+             FrameEncoder::transitionImageLevels(
+                 cmd,
+                 *created,
+@@ -2749,7 +2752,7 @@ SurfaceRef LayerRenderer::zeroTile(VkFormat format) {
+         if (!created) {
+             return nullptr;
+         }
+-        const bool cleared = device_->submitImmediate([&](VkCommandBuffer cmd) {
++        const bool cleared = device_->submitAhead([&](VkCommandBuffer cmd) {
+             FrameEncoder::transitionImageLevels(
+                 cmd,
+                 *created,
+diff --git a/Source/Platform/Vulkan/UploadArena.cpp b/Source/Platform/Vulkan/UploadArena.cpp
+index 25befbb..8c72be3 100644
+--- a/Source/Platform/Vulkan/UploadArena.cpp
++++ b/Source/Platform/Vulkan/UploadArena.cpp
+@@ -15,6 +15,10 @@ namespace {
+ 
+ constexpr const char *kCategory = "VulkanUploadArena";
+ 
++/// Frames a chunk stays without use. Long enough for what is uploaded in bursts, and short enough for the
++/// chunk of a photo not to outlive it by more than a moment.
++constexpr uint64_t kIdleFrames = 60;
++
+ size_t alignUp(size_t value, size_t alignment) {
+     if (alignment <= 1) {
+         return value;
+@@ -43,10 +47,8 @@ UploadArena::~UploadArena() {
+ }
+ 
+ bool UploadArena::allocateChunk(size_t minimumBytes, Chunk &outChunk) {
+-    size_t capacity = minimumChunkBytes_;
+-    while (capacity < minimumBytes) {
+-        capacity *= 2;
+-    }
++    // What needs a chunk of its own takes no more than it needs.
++    const size_t capacity = std::max(minimumChunkBytes_, minimumBytes);
+ 
+     VkBufferCreateInfo bufferInfo{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+     bufferInfo.size = capacity;
+@@ -140,17 +142,26 @@ BufferAllocation UploadArena::allocate(const void *data, size_t size, size_t ali
+         }
+     }
+ 
+-    for (size_t index = 0; index < poolState_->freeChunks.size(); ++index) {
+-        if (poolState_->freeChunks[index].capacity >= size) {
+-            Chunk reused = poolState_->freeChunks[index];
+-            poolState_->freeChunks.erase(poolState_->freeChunks.begin() + static_cast<ptrdiff_t>(index));
+-            reused.cursor = size;
+-            if (data && reused.mapped) {
+-                std::memcpy(reused.mapped, data, size);
+-            }
+-            activeChunks_.push_back(reused);
+-            return {reused.buffer, 0, size, reused.mapped};
++    // The smallest that holds it. A chunk of its own size only takes what needs one: small uploads would keep it
++    // in use for ever.
++    const bool needsOwnChunk = size > minimumChunkBytes_;
++    auto &freeChunks = poolState_->freeChunks;
++    auto best = freeChunks.end();
++    for (auto candidate = freeChunks.begin(); candidate != freeChunks.end(); ++candidate) {
++        if (candidate->capacity >= size && (needsOwnChunk || candidate->capacity == minimumChunkBytes_) &&
++            (best == freeChunks.end() || candidate->capacity <= best->capacity)) {
++            best = candidate;
++        }
++    }
++    if (best != freeChunks.end()) {
++        Chunk reused = *best;
++        freeChunks.erase(best);
++        reused.cursor = size;
++        if (data && reused.mapped) {
++            std::memcpy(reused.mapped, data, size);
+         }
++        activeChunks_.push_back(reused);
++        return {reused.buffer, 0, size, reused.mapped};
+     }
+ 
+     Chunk created{};
+@@ -166,11 +177,22 @@ BufferAllocation UploadArena::allocate(const void *data, size_t size, size_t ali
+ }
+ 
+ void UploadArena::endFrame() {
++    ++frame_;
++    std::erase_if(poolState_->freeChunks, [&](const Chunk &chunk) {
++        const bool idle = frame_ - chunk.lastFrame > kIdleFrames;
++        if (idle) {
++            destroyChunk(chunk);
++        }
++        return idle;
++    });
+     if (activeChunks_.empty()) {
+         return;
+     }
+     std::vector<Chunk> used = std::move(activeChunks_);
+     activeChunks_.clear();
++    for (Chunk &chunk : used) {
++        chunk.lastFrame = frame_;
++    }
+     VkDevice vkDevice = device_.device();
+     std::shared_ptr<PoolState> state = poolState_;
+     device_.retire([vkDevice, state, used = std::move(used)]() mutable {
+diff --git a/Source/Platform/Vulkan/UploadArena.h b/Source/Platform/Vulkan/UploadArena.h
+index 302dee6..431b25a 100644
+--- a/Source/Platform/Vulkan/UploadArena.h
++++ b/Source/Platform/Vulkan/UploadArena.h
+@@ -44,7 +44,8 @@ public:
+         return allocate(nullptr, size, alignment);
+     }
+ 
+-    /// Retires chunks touched since the previous `endFrame()` behind the latest submission fence.
++    /// Retires chunks touched since the previous `endFrame()` behind the latest submission fence, and frees
++    /// those that no frame has needed for a while.
+     void endFrame();
+ 
+     /// Releases all idle and active chunks (safe to call at any time; retired through `Device`).
+@@ -63,6 +64,7 @@ private:
+         VkDeviceSize capacity = 0;
+         VkDeviceSize cursor = 0;
+         uint8_t *mapped = nullptr;
++        uint64_t lastFrame = 0;
+     };
+ 
+     bool allocateChunk(size_t minimumBytes, Chunk &outChunk);
+@@ -73,6 +75,7 @@ private:
+     size_t minimumChunkBytes_ = 0;
+     bool hostVisible_ = true;
+     uint64_t allocationsSinceReset_ = 0;
++    uint64_t frame_ = 0;
+ 
+     std::vector<Chunk> activeChunks_;
+     struct PoolState {
+diff --git a/Tests/VulkanGPU/DeviceTests.cpp b/Tests/VulkanGPU/DeviceTests.cpp
+index 4ca524d..99cca79 100644
+--- a/Tests/VulkanGPU/DeviceTests.cpp
++++ b/Tests/VulkanGPU/DeviceTests.cpp
+@@ -5,6 +5,7 @@
+ 
+ #include "Support/VulkanTestSupport.h"
+ #include "Vulkan/PixelFormat.h"
++#include "Vulkan/UploadArena.h"
+ #include <cstdio>
+ #include <string>
+ 
+@@ -145,6 +146,47 @@ void testReentrantRetirementInsideCleanupCallback() {
+     requireNoValidationIssues(baseline);
+ }
+ 
++void testWorkSubmittedAheadIsNotWaitedFor() {
++    Device &device = sharedDevice();
++    const uint64_t baseline = device.validationIssueCount();
++    CHECK(device.waitUntilIdle());
++
++    // Only a wait or a poll takes a submission back, however soon the GPU is done with it.
++    bool retired = false;
++    CHECK(device.submitAhead([&](VkCommandBuffer) { device.retire([&] { retired = true; }, 64); }));
++    CHECK_FALSE(retired);
++    CHECK_EQUAL(device.inFlightSubmissionCount(), 1u);
++    CHECK_EQUAL(device.retiredInFlightBytes(), 64u);
++
++    CHECK(device.waitUntilIdle());
++    CHECK(retired);
++    CHECK_EQUAL(device.retiredInFlightBytes(), 0u);
++    requireNoValidationIssues(baseline);
++}
++
++void testALargeUploadGivesItsMemoryBack() {
++    Device &device = sharedDevice();
++    const uint64_t baseline = device.validationIssueCount();
++    constexpr size_t kChunk = 64 * 1024;
++    constexpr size_t kPhoto = 1024 * 1024;
++    ipr::vulkan::UploadArena arena(device, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kChunk);
++    const auto frame = [&](size_t bytes) {
++        CHECK(static_cast<bool>(arena.allocate(bytes, 4)));
++        arena.endFrame();
++        return arena.bufferAllocationsAndReset();
++    };
++    CHECK_EQUAL(frame(kPhoto), 1u);
++    CHECK_EQUAL(frame(kPhoto), 0u); // Uploads that follow one another share a chunk,
++    CHECK_EQUAL(frame(256), 1u);    // which small ones do not take.
++    uint64_t allocations = 0;
++    for (int index = 0; index < 100; ++index) {
++        allocations += frame(256);
++    }
++    CHECK_EQUAL(allocations, 0u);
++    CHECK_EQUAL(frame(kPhoto), 1u); // It was freed once idle.
++    requireNoValidationIssues(baseline);
++}
++
+ } // namespace
+ 
+ int main() {
+@@ -155,5 +197,7 @@ int main() {
+         {"SingleChannelUploadAndReadback", testSingleChannelUploadAndReadback},
+         {"FenceGatedRetirementWaitsForSubmission", testFenceGatedRetirementWaitsForSubmission},
+         {"ReentrantRetirementInsideCleanupCallback", testReentrantRetirementInsideCleanupCallback},
++        {"WorkSubmittedAheadIsNotWaitedFor", testWorkSubmittedAheadIsNotWaitedFor},
++        {"ALargeUploadGivesItsMemoryBack", testALargeUploadGivesItsMemoryBack},
+     });
+ }
