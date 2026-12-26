@@ -176,6 +176,45 @@ extension Driver {
         await snap("weights")
     }
 
+    // Where the lines of a label end at every width, with its strategy and without one.
+    func breaks() async {
+        let page = await page()
+        let sentences = [
+            "It will be removed from every device.",
+            "They will be lost if you do not save them, and there is no way to bring them back.",
+            "The quick brown fox jumps over the lazy dog",
+            "Allow access to photos and internationalization settings",
+            "One two three four five six seven eight nine ten",
+            "A first paragraph of some words\nand a second one that is longer than it",
+        ]
+        for (index, sentence) in sentences.enumerated() {
+            var report: [String] = []
+            for strategy in [NSParagraphStyle.LineBreakStrategy.standard, .pushOut, []] {
+                for width in stride(from: 60, through: 420, by: 2) {
+                    let style = NSMutableParagraphStyle()
+                    style.lineBreakStrategy = strategy
+                    let string = NSAttributedString(string: sentence, attributes: [.font: UIFont.systemFont(ofSize: 15), .paragraphStyle: style])
+                    let storage = NSTextStorage(attributedString: string)
+                    let layout = NSLayoutManager()
+                    let container = NSTextContainer(size: CGSize(width: CGFloat(width), height: 10000))
+                    container.lineFragmentPadding = 0
+                    layout.addTextContainer(container)
+                    storage.addLayoutManager(layout)
+                    layout.ensureLayout(for: container)
+                    var lines: [String] = []
+                    layout.enumerateLineFragments(forGlyphRange: layout.glyphRange(for: container)) { _, used, _, range, _ in
+                        lines.append("\(range.upperBound):\((used.width * 100).rounded() / 100)")
+                    }
+                    let drawn = string.boundingRect(with: CGSize(width: CGFloat(width), height: 10000), options: .usesLineFragmentOrigin, context: nil)
+                    report.append("\(strategy.rawValue)/\(width)/\((drawn.width * 100).rounded() / 100)/\((drawn.height * 100).rounded() / 100)/" + lines.joined(separator: ","))
+                }
+            }
+            let label = page.place(UILabel(), 80 + CGFloat(index) * 40, width: 361, height: 30)
+            label.text = report.joined(separator: ";")
+        }
+        await snap("breaks")
+    }
+
     // The side that a popover takes when it may take any, wherever its source is.
     func sides() async {
         let page = await page()

@@ -310,7 +310,7 @@ final class Rows: UITableViewController {
             ("controls", controls), ("alert", alerts), ("menu", menus), ("navigation", navigation), ("detents", detents), ("sheettouch", sheetTouches),
             ("list", lists), ("text", texts), ("tabtouch", tabTouches), ("glass", glass), ("zoom", zoom), ("effects", effects),
             ("sources", glassSources), ("barsources", barSources), ("configurations", configurations), ("styles", styles), ("dimming", dimming),
-            ("editing", editing), ("pulling", pulling), ("opened", opened), ("moretab", moretab), ("tabsidebar", tabsidebar), ("sides", sides), ("weights", weights), ("compact", compactPlaces), ("remaining", remaining),
+            ("editing", editing), ("pulling", pulling), ("opened", opened), ("moretab", moretab), ("tabsidebar", tabsidebar), ("sides", sides), ("breaks", breaks), ("weights", weights), ("compact", compactPlaces), ("remaining", remaining),
             ("material", material), ("menuheld", menuheld), ("editpages", editpages), ("selections", selections), ("pullshort", pullshort), ("tints", tinted),
         ]
         for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) {
