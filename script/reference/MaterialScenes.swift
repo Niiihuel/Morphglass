@@ -107,4 +107,33 @@ extension Driver {
             await pause(1)
         }
     }
+
+    // The pages of the menu of a selection, and a command of it under the finger.
+    func editpages() async {
+        let page = await page()
+        let view = page.place(UITextView(), 300, width: 361, height: 120)
+        view.font = .preferredFont(forTextStyle: .body)
+        view.text = "The quick brown fox jumps over the lazy dog, and the dog does not mind the fox at all."
+        view.becomeFirstResponder()
+        await pause(1)
+        await doubleTap(CGPoint(x: 206, y: 318))
+        await pause(1)
+        await snap("editpages-1")
+        for number in 2...4 {
+            guard let next = named("EditMenuPageButton").last(where: { $0.alpha > 0.5 && $0.frame.minX > 60 }) else { break }
+            await record("editpages-\(number)", 0.9) { await tap(middle(next)) }
+            await snap("editpages-\(number)")
+        }
+        if let back = named("EditMenuPageButton").first(where: { $0.alpha > 0.5 }) {
+            await record("editpages-back", 0.9) { await tap(middle(back)) }
+            await snap("editpages-back")
+        }
+        if let cell = named("EditMenuListViewCell").first {
+            let finger = Finger(middle(cell))
+            await finger.hold(0.5)
+            await ask("shot editpages-held")
+            await finger.move(to: CGPoint(x: 206, y: 700), 0.3)
+            finger.lift()
+        }
+    }
 }
