@@ -177,6 +177,31 @@ private struct GlassPage: View {
     }
 }
 
+// The same with glass that does not react to touches, more of it, and the other ways to come and go.
+private struct GlassPartsPage: View {
+    @ObservedObject var model: ReferenceModel
+    let glass: Glass
+    let transition: GlassEffectTransition
+    let reach: CGFloat
+    let symbols: [String]
+    @Namespace private var names
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [.blue, .purple, .orange], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            GlassEffectContainer(spacing: reach) {
+                HStack(spacing: 24) {
+                    ForEach(model.expanded ? symbols : [symbols[0]], id: \.self) { symbol in
+                        Image(systemName: symbol).frame(width: 64, height: 64).glassEffect(glass)
+                            .glassEffectID(symbol, in: names).glassEffectTransition(transition)
+                    }
+                }
+                .font(.title)
+            }
+        }
+    }
+}
+
 private struct ZoomPage: View {
     @ObservedObject var model: ReferenceModel
     @Namespace private var names
@@ -226,6 +251,23 @@ extension Driver {
         await record("dialog-present", 1.2) { model.asking = true }
         await snap("dialog")
         await record("dialog-dismiss", 1.2) { model.asking = false }
+    }
+
+    func glassParts() async {
+        let two = ["pencil", "eraser"]
+        let kinds: [(String, Glass, GlassEffectTransition, CGFloat, [String])] = [
+            ("still", .regular, .matchedGeometry, 24, two), ("many", .regular, .matchedGeometry, 24, two + ["scissors", "folder"]),
+            ("far", .regular, .matchedGeometry, 8, two), ("made", .regular, .materialize, 24, two),
+            ("madeflex", .regular.interactive(), .materialize, 24, two),
+        ]
+        for (name, glass, transition, reach, symbols) in kinds {
+            let model = ReferenceModel()
+            await show(UIHostingController(rootView: GlassPartsPage(
+                model: model, glass: glass, transition: transition, reach: reach, symbols: symbols)))
+            await record("glassparts-\(name)-split", 1.4) { withAnimation { model.expanded = true } }
+            await snap("glassparts-\(name)")
+            await record("glassparts-\(name)-join", 1.4) { withAnimation { model.expanded = false } }
+        }
     }
 
     func zoom() async {
