@@ -78,8 +78,8 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | 5 | `TextView` and `SearchBar` | Built on stage 4's editing core | Done on Linux; typing also tried on Android's emulator |
 | 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Pending |
 | 7 | More components, below | One gallery page each | In progress |
-| 8 | Performance | Measured before and after on a page of 40 switches | Pending |
-| 9 | Continuous integration | GitHub Actions builds every platform and runs the tests on Linux, Windows and macOS | Written in `.github/workflows/build.yml`; only its Linux job was rehearsed, in a container |
+| 8 | Performance | Measured before and after on a page of 40 switches | Under way; see below |
+| 9 | Continuous integration | GitHub Actions builds every platform and runs the tests on Linux, Windows and macOS | Done in `.github/workflows/build.yml` for Linux, Windows, macOS, Android and the web. A Mac is not always to be had: then the job ends as cancelled and is run again |
 
 For stage 9: LeakSanitizer cannot follow the offsets Fontconfig keeps instead of pointers and reports its patterns as leaks, so the Linux job needs the suppression `leak:fontconfig`. The text engine's memory does not grow between 500 and 4,000 layouts. On a machine with an NVIDIA card its driver's own leaks show too.
 
@@ -104,7 +104,7 @@ Left to do:
 
 `StackView` uses fitting sizes and five distributions. It responds to changes to arranged views and their visibility. `Toolbar` observes bar items and uses the existing glass effect and menu presentation. `TabBarController` keeps its children alive and forwards appearance to the selected one. Its row is as wide as the bar and the search button together, the accessory included, and grows for the search field. `TabBar` now supports badges and title-only items. Buttons support both primary and secondary menus and automatic selection.
 
-Alerts accept text fields. Their text is at the leading side, and with the Mac's idiom, which the Linux host has from 700 points wide, they are 260 points wide with stacked actions, the default one first; these sizes were taken from the pictures of Apple's guidelines. A Mac's field shows the focus ring while it is edited. On a phone the fields are the rows of one box. An action sheet looks as in iOS 26: with a source view on its `popoverPresentationController` it comes out of it as a popover without a cancel button, and without one it is in the middle like an alert, with its actions stacked. Tapping outside triggers its cancel action. Regular popovers take a preferred size, a source rectangle and allowed arrow directions; their arrow is part of their glass, and with no direction allowed they have none and are centered on the source. With a bar's button as `sourceItem`, away from a Mac, the button's glass becomes the popover, with the menus' morph, and has no arrow. The Linux gallery exercises these components. Other platforms still need a new build and interaction pass.
+Alerts accept text fields. Their text is at the leading side, and with the Mac's idiom, which the Linux host has from 700 points wide, they are an alert of their own: 260 points wide, texts of 13, two short actions side by side and the rest stacked with the default one first, and a transition that grows a little past its size. Those were measured on macOS 27, and the phone's, of 320 points and texts of 17, on iOS 27. A Mac's field shows the focus ring while it is edited. On a phone the fields are the rows of one box. An action sheet looks as in iOS 26: with a source view on its `popoverPresentationController` it comes out of it as a popover without a cancel button, and without one it is in the middle like an alert, with its actions stacked. Tapping outside triggers its cancel action. Regular popovers take a preferred size, a source rectangle and allowed arrow directions; their arrow is part of their glass, and with no direction allowed they have none and are centered on the source. With a bar's button as `sourceItem`, away from a Mac, the button's glass becomes the popover, with the menus' morph, and has no arrow. The Linux gallery exercises these components. Other platforms still need a new build and interaction pass.
 
 ### Components (stage 7)
 
@@ -124,7 +124,7 @@ Every component has an implementation, a public header, tests and a page of the 
 | `Form`, `Picker`, `LabeledContent`, `HostingConfiguration`, `Table`, `InspectorController` | The form, its groups and the pickers |
 | `OutlineView`: on the desktop the rows of a node slide out from beneath it, cut at its edge, with the arrow before the icon | On macOS 27: the 0.2 s, the cut, the arrow and the space around it |
 | `Shape`, `ShapeView` with trims and dashes, `Gradient`, `GradientView`, and numbers of a view that animate (`setAnimatableData`) | No |
-| `SymbolEffect` in `ImageView`, and symbols that replace one another | No |
+| `SymbolEffect` in `ImageView`, and symbols that replace one another; not `drawOn` and `drawOff`, nor the stroke that crosses a symbol out | On iOS 27: every curve, time and size |
 | `ContentTransition` in `Label`: numbers that roll and texts that fade | No |
 | `Animation`, `View::animateKeyframes`, `PropertyAnimator`, `KeyframeAnimator` and `PhaseAnimator` | No |
 | `Canvas` with `GraphicsContext`, and `TimelineView` with its schedules | No |
@@ -155,6 +155,8 @@ Every component has an implementation, a public header, tests and a page of the 
 | `SplitViewController`: up to three columns that tile, overlay or displace, with widths that drag, the sidebar's material and its button | Colors, measured on Apple's pictures; the 0.25 s of the desktop, on macOS 27. The Mac's titles are at the leading side of the bar and ours in the middle, as on iPad |
 
 **What is behind a menu or a popover.** On the Mac an open menu holds the scroll, and a press outside only closes it; a popover follows the visible part of its source and a press outside closes it and still reaches what is there. On iPhone and iPad dragging outside a menu, a popover or an edit menu closes it, and the same drag scrolls; only the context menu with a preview holds what is behind. Measured on macOS 27 and iOS 27.
+
+**Colors of the Mac.** `Color::label()`, its lighter levels, `placeholderText`, `separator`, `link` and the default tint have the values of `NSColor` with the Mac's idiom, and those of `UIColor` elsewhere. Text is black or white at 85 % on a Mac, so it looks softer than on a phone.
 
 The measurements are those that Meta published with Astryx, and `script/reference` records the rest in the simulator of one of GitHub's Macs. iOS 27 was recorded that way, in light and dark, and is what the phone's metrics follow. `script/reference-mac` records AppKit and SwiftUI on one of them with a real pointer, and does finish.
 
@@ -195,9 +197,15 @@ IPR takes about 3 µs of CPU per layer in every frame it draws, whether the laye
    | The delegate's, one per row | 15.2 M | 0.59 M |
    | Those of the content | 12.0 M | 0.66 M |
 
+12. Done: a frame visits only the views that animate and the corners that change, and no longer the whole tree twice. A window with 2,000 views that do nothing takes 0.8 us a frame instead of 95.
+
+13. Done: a list whose size animates, as when a sidebar opens beside it, is laid out once for the size it ends with. It used to be solved again in every frame.
+
+14. Done: `script/build_release.sh` builds the gallery with link-time optimization and a profile of its use. A frame of a list takes 62 us instead of 70, and the program 18.3 MB instead of 20.8.
+
 At rest nothing runs: the gallery takes 0 % of a core and its threads wake up once in 4 seconds (NVIDIA's driver wakes one of its own 4 times per second).
 
-Memory: every test and every page of the gallery run without leaks, memory errors or undefined behavior under Clang's sanitizers (`-fsanitize=address,undefined`); what is left is D-Bus's and the graphics driver's. `UiUiGalleryTests <first page> <end> [seed]` opens each page, uses it at random and closes it while it moves, and fails if anything throws or stays in memory. It found that views out of their window kept their animations, and what those retained, for good, and that a second request during a transition ended the application.
+Memory: every test and every page of the gallery run without leaks, memory errors or undefined behavior under Clang's sanitizers (`-fsanitize=address,undefined`); what is left is D-Bus's and the graphics driver's. `UiUiGalleryTests <first page> <end> [seed]` opens each page, uses it at random and closes it while it moves, and fails if anything throws or stays in memory. It found that views out of their window kept their animations, and what those retained, for good, and that a second request during a transition ended the application. The tests also pass under ThreadSanitizer.
 
 IPR warns about two things on Linux, neither of which is a fault. `Portal unnamed layer cannot find source` comes when a menu closes: the container of its morph is drawn first, before the layers its portals show. The backdrop filter that draws beyond its margin is the lens of the glass, cropped to its shape on purpose.
 
@@ -209,5 +217,5 @@ IPR warns about two things on Linux, neither of which is a fault. `Portal unname
 | Web, WebGPU | UiUi's | Yes, the same | Yes, in Chromium on Linux with an AMD card. With NVIDIA's the browser loses the device, also with a page that only clears its canvas |
 | Android | UiUi's | Yes, x86_64, the same | In an emulator. Not on a device |
 | Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer and keyboard; the host's test and parts of the gallery also with AMD, and under the address and undefined behavior sanitizers. Also on a physical display under another Wayland compositor, before the text field. The tests also pass in a clean Arch Linux container with Mesa's software driver. Not on X11 or GNOME |
-| Windows | SDL3 | No: its job in Actions failed for the line endings of our patches, fixed since and not tried again | Not tried |
-| macOS, iOS | UiUi's | Not known: its job in Actions was cancelled, as a test hung | Not tried |
+| Windows | SDL3 | The core, on 2026-12-26 in Actions; not the SDL host | Its tests, in Actions |
+| macOS, iOS | UiUi's | Yes, on 2026-12-26 in Actions, both galleries too | The tests, on macOS in Actions, and the iOS gallery only opened in the simulator |
