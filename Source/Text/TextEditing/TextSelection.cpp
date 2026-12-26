@@ -4,6 +4,7 @@
 //
 
 #include "Source/Text/TextEditing/TextSelection.h"
+#include "Source/Text/TextEditing/TextSpans.h"
 #include "UiUi/Menus/Menu/Menu.h"
 #include "UiUi/Menus/Action/Action.h"
 #include "UiUi/Application/Window.h"
@@ -13,29 +14,39 @@
 #include "UiUi/Interactions/TextLoupeSession/TextLoupeSession.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <utility>
 
 namespace uiui::detail {
 namespace {
+constexpr double knobRadius = 25.0 / 3;
+// How far the knob's middle is beyond the end of the stem.
+constexpr double knobOffset = 16.0 / 3;
+
 // The thin stems overlap the edges of the highlight. Only the knobs extend the hit area,
 // so touching the text between two close endpoints can still collapse a short selection.
 class Handle final : public View {
     public:
     explicit Handle(bool leading) : leading_(leading) {
         layer()->setName(leading ? "TextSelectionStart" : "TextSelectionEnd");
+        layer()->setCornerRadius(1);
         dot_ = std::make_shared<ipr::Layer>();
-        dot_->setCornerRadius(5);
+        dot_->setCornerRadius(knobRadius);
+        dot_->setShadowOpacity(0.3f);
+        dot_->setShadowRadius(8);
+        dot_->setShadowOffset({0, 2});
         layer()->addSublayer(dot_);
     }
 
     bool pointInside(ipr::Point point) const override {
-        return std::abs(point.x - 1) <= 12 &&
-               std::abs(point.y - (leading_ ? -4 : bounds().size.height + 4)) < 11;
+        return std::abs(point.x - 1) <= 12 && std::abs(point.y - knob()) < 11;
     }
 
     void layoutSubviews() override {
-        dot_->setFrame({-4, leading_ ? -9.0 : bounds().size.height - 1, 10, 10});
-        dot_->setBackgroundColor(tintColor().components(traitCollection()));
-        setBackgroundColor(tintColor());
+        dot_->setFrame({1 - knobRadius, knob() - knobRadius, 2 * knobRadius, 2 * knobRadius});
+        const auto color = textColorsOf(*this).handles;
+        dot_->setBackgroundColor(color.components(traitCollection()));
+        setBackgroundColor(color);
     }
 
     void tintColorDidChange() override {
@@ -43,7 +54,16 @@ class Handle final : public View {
         setNeedsLayout();
     }
 
+    void traitCollectionDidChange(const TraitCollection &previous) override {
+        View::traitCollectionDidChange(previous);
+        setNeedsLayout();
+    }
+
     private:
+    double knob() const {
+        return leading_ ? -knobOffset : bounds().size.height + knobOffset;
+    }
+
     bool leading_;
     std::shared_ptr<ipr::Layer> dot_;
 };
@@ -52,10 +72,12 @@ class Handle final : public View {
 TextSelection::TextSelection(
     TextEditor &editor,
     std::function<ipr::Rect(size_t)> caret,
+    std::function<ipr::Rect(bool)> edge,
     std::function<size_t(ipr::Point)> offset,
     std::function<void()> changed
 )
-    : editor_(editor), caret_(std::move(caret)), offset_(std::move(offset)), changed_(std::move(changed)) {}
+    : editor_(editor), caret_(std::move(caret)), edge_(std::move(edge)), offset_(std::move(offset)),
+      changed_(std::move(changed)) {}
 
 TextSelection::~TextSelection() {
     hideLoupe();
@@ -69,6 +91,7 @@ void TextSelection::install(const std::shared_ptr<View> &owner) {
     owner->addGestureRecognizer(press_);
     menu_ = std::make_shared<EditMenuInteraction>(weak_from_this());
     owner->addInteraction(menu_);
+    direct_ = owner->traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac;
 }
 
 bool TextSelection::shouldReceiveTouch(const GestureRecognizer &, const Touch &touch) {
@@ -81,18 +104,25 @@ bool TextSelection::begin(const std::shared_ptr<Touch> &touch, const Event &even
     if (!location) {
         return false;
     }
-    const bool focused = view->isFirstResponder();
-    if (!focused && !view->becomeFirstResponder()) {
+    const bool extends = (event.modifierFlags() & KeyModifierFlags::Shift) != KeyModifierFlags::None;
+    tap_.reset();
+    if (touch->type() == PointerKind::Touch && touch->tapCount() < 2 && !extends) {
+        // A finger may be there to scroll or to hold: it acts once it lifts.
+        if (!view->isFirstResponder() && !view->canBecomeFirstResponder()) {
+            return false;
+        }
+        tap_ = location;
+        return true;
+    }
+    if (!view->isFirstResponder() && !view->becomeFirstResponder()) {
         return false;
     }
     const size_t offset = offset_(*location);
     const bool secret = dynamic_cast<TextInput &>(*view).isSecureTextEntry();
-    repeatTap_ = focused && !menu_->isMenuVisible() && editor_.selection() == TextRange{offset, 0};
     menu_->dismissMenu();
     direct_ = touch->type() == PointerKind::Touch;
     dragsWords_ = touch->tapCount() == 2 && !secret;
-    if ((event.modifierFlags() & KeyModifierFlags::Shift) != KeyModifierFlags::None &&
-        touch->tapCount() < 2) {
+    if (extends && touch->tapCount() < 2) {
         dragOrigin_ = {editor_.anchor(), 0};
         editor_.select(editor_.anchor(), offset);
     } else {
@@ -112,6 +142,15 @@ void TextSelection::move(const std::shared_ptr<Touch> &touch) {
         return;
     }
     if (const auto location = touch->locationInView(owner)) {
+        if (tap_) {
+            if (std::hypot(location->x - tap_->x, location->y - tap_->y) > 10) {
+                tap_.reset();
+            }
+            return;
+        }
+        if (direct_ && !dragsWords_) {
+            return;
+        }
         const size_t offset = offset_(*location);
         const auto reached = dragsWords_ ? editor_.wordAt(offset) : TextRange{offset, 0};
         if (reached.location < dragOrigin_.location) {
@@ -124,7 +163,42 @@ void TextSelection::move(const std::shared_ptr<Touch> &touch) {
 }
 
 void TextSelection::end() {
-    if (direct_ && (repeatTap_ || editor_.selection().length)) {
+    if (const auto point = std::exchange(tap_, std::nullopt)) {
+        tap(*point);
+    } else if (direct_ && editor_.selection().length) {
+        showMenu();
+    }
+}
+
+// The caret goes to the nearest end of the word, and the menu opens where the caret already was.
+void TextSelection::tap(ipr::Point point) {
+    const auto owner = owner_.lock();
+    if (!owner || loupe_) {
+        return;
+    }
+    const bool focused = owner->isFirstResponder();
+    if (!focused && !owner->becomeFirstResponder()) {
+        return;
+    }
+    menu_->dismissMenu();
+    direct_ = true;
+    size_t offset = offset_(point);
+    const auto word = dynamic_cast<TextInput &>(*owner).isSecureTextEntry()
+                          ? TextRange{0, editor_.text().size()}
+                          : editor_.wordAt(offset);
+    const double line = caret_(offset).origin.y;
+    double nearest = std::numeric_limits<double>::infinity();
+    for (const size_t end : {word.end(), word.location}) {
+        const auto edge = caret_(end).origin;
+        if (edge.y == line && std::abs(edge.x - point.x) < nearest) {
+            nearest = std::abs(edge.x - point.x);
+            offset = end;
+        }
+    }
+    const bool repeated = focused && editor_.selection() == TextRange{offset, 0};
+    editor_.select(offset, offset);
+    changed_();
+    if (repeated) {
         showMenu();
     }
 }
@@ -145,19 +219,32 @@ void TextSelection::held(LongPressGestureRecognizer &gesture) {
     if (!owner || !owner->window()) {
         return;
     }
+    const bool editable = dynamic_cast<TextInput &>(*owner).isEditable();
     if (gesture.state() == GestureState::Began || gesture.state() == GestureState::Changed) {
         const auto location = gesture.locationInView(owner);
         if (location && (owner->isFirstResponder() || owner->becomeFirstResponder())) {
             direct_ = true;
             menu_->dismissMenu();
+            tap_.reset();
             const size_t caret = offset_(*location);
-            editor_.select(caret, caret);
+            if (editable) {
+                editor_.select(caret, caret);
+            } else {
+                // Text that is only read has no caret to place: its words are selected.
+                const auto word = editor_.wordAt(caret);
+                if (gesture.state() == GestureState::Began) {
+                    dragOrigin_ = word;
+                }
+                editor_.select(
+                    std::min(dragOrigin_.location, word.location), std::max(dragOrigin_.end(), word.end())
+                );
+            }
             changed_();
             showLoupe(caret_(caret));
         }
     } else {
         hideLoupe();
-        if (gesture.state() == GestureState::Ended) {
+        if (gesture.state() == GestureState::Ended && !editable) {
             showMenu();
         }
     }
@@ -176,8 +263,7 @@ void TextSelection::dragged(LongPressGestureRecognizer &gesture) {
         const bool start = gesture.view() == handles_[0];
         if (gesture.state() == GestureState::Began) {
             menu_->dismissMenu();
-            const auto range = editor_.selection();
-            const auto rect = caret_(start ? range.location : range.end());
+            const auto rect = edge_(start);
             handleOffset_ = {rect.origin.x - point->x, rect.origin.y + rect.size.height / 2 - point->y};
         }
         const auto offset = offset_({point->x + handleOffset_.x, point->y + handleOffset_.y});
@@ -209,8 +295,14 @@ bool TextSelection::containsHandle(ipr::Point point) const {
 
 void TextSelection::layout() {
     const auto owner = owner_.lock();
-    if (!owner || !owner->isFirstResponder() || editor_.markedRange() || !direct_) {
+    if (!direct_) {
         dismiss();
+        return;
+    }
+    if (!owner || !owner->isFirstResponder() || editor_.markedRange()) {
+        dismiss();
+        // Until a pointer or a key is used, a touch screen has handles.
+        direct_ = owner && owner->traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac;
         return;
     }
     const auto range = editor_.selection();
@@ -225,7 +317,7 @@ void TextSelection::layout() {
             owner->addSubview(handle);
         }
         if (handle) {
-            const auto frame = caret_(i == 0 ? range.location : range.end());
+            const auto frame = edge_(i == 0);
             const auto point = frame.origin;
             handle->setHidden(
                 !range.length || point.x < bounds.origin.x || point.x > bounds.origin.x + bounds.size.width ||
@@ -278,19 +370,32 @@ TextSelection::menuForConfiguration(EditMenuInteraction &, const EditMenuConfigu
     add("Cut", "cut");
     add("Copy", "copy");
     add("Paste", "paste");
+    if (!editor_.selection().length && !editor_.text().empty()) {
+        elements.push_back(Action::create("Select", [weak = weak_from_this()](auto &) {
+            if (const auto selection = weak.lock()) {
+                const auto word = selection->editor_.wordAt(selection->editor_.head());
+                selection->editor_.select(word.location, word.end());
+                selection->changed_();
+                selection->showMenu();
+            }
+        }));
+    }
     add("Select All", "selectAll");
     return Menu::create(std::move(elements));
 }
 
 std::optional<ipr::Rect>
 TextSelection::targetRectForConfiguration(EditMenuInteraction &, const EditMenuConfiguration &) {
-    const auto range = editor_.selection();
-    auto anchor = caret_(range.location);
-    const auto end = caret_(range.end());
-    if (anchor.origin.y == end.origin.y) {
-        anchor.origin.x = (anchor.origin.x + end.origin.x) / 2;
+    const auto start = edge_(true);
+    const auto end = edge_(false);
+    const double bottom = end.origin.y + end.size.height;
+    if (bottom > start.origin.y + start.size.height + 1) {
+        // It fills the lines that it goes on to.
+        const auto bounds = owner_.lock()->bounds();
+        return ipr::Rect{bounds.origin.x, start.origin.y, bounds.size.width, bottom - start.origin.y};
     }
-    return anchor;
+    const auto [left, right] = std::minmax(start.origin.x, end.origin.x);
+    return ipr::Rect{left, start.origin.y, right + end.size.width - left, start.size.height};
 }
 
 void TextSelection::perform(std::string action) {

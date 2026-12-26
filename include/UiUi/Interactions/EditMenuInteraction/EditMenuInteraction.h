@@ -80,11 +80,22 @@ class EditMenuInteraction final : public Interaction, public GestureRecognizerDe
 
     void perform(const std::shared_ptr<MenuElement> &element);
 
-    ipr::Rect frame() const;
+    // Grows into a menu with all the commands, as a menu of a glass button does.
+    void expand(const std::shared_ptr<Menu> &menu, const std::shared_ptr<View> &item);
+
+    ipr::Rect anchor() const;
+
+    ipr::Transform3D closedTransform(const View &bar) const;
+
+    ipr::Rect frame();
 
     std::weak_ptr<EditMenuInteractionDelegate> delegate_;
     EditMenuConfiguration configuration_;
     std::shared_ptr<VisualEffectView> bar_;
     std::shared_ptr<TapGestureRecognizer> outside_;
+    std::weak_ptr<View> expanded_;
+    // What the bar points at, in the window, and the room at its end that is not of its commands.
+    ipr::Rect anchor_;
+    double trailing_ = 0;
 };
 } // namespace uiui

@@ -161,7 +161,16 @@ class TextView : public ScrollView, public TextInput {
     size_t lineEnd(size_t line) const;
     ipr::Rect caretAt(size_t offset, std::optional<size_t> line = {}) const;
     size_t offsetAt(ipr::Point point) const;
-    std::vector<ipr::Rect> visibleRects(TextRange range) const;
+    // The rects of a selection also fill the lines that it goes on from and to.
+    std::vector<ipr::Rect> visibleRects(TextRange range, bool selection = false) const;
+
+    // Whether the text of the line goes to the left.
+    bool runsLeftward(size_t line) const;
+
+    // The top and the bottom of a line, or of the selection in it.
+    std::pair<double, double> extentOf(size_t line, TextRange selection = {}) const;
+
+    ipr::Rect selectionEdge(bool start) const;
     void drawRange(TextRange range, bool marked);
     void drawHighlights();
     void revealRange(TextRange range);

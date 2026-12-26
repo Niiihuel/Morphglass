@@ -29,6 +29,7 @@ class TextSelection final : public GestureRecognizerDelegate,
     TextSelection(
         TextEditor &editor,
         std::function<ipr::Rect(size_t)> caret,
+        std::function<ipr::Rect(bool)> edge,
         std::function<size_t(ipr::Point)> offset,
         std::function<void()> changed
     );
@@ -46,6 +47,7 @@ class TextSelection final : public GestureRecognizerDelegate,
 
     private:
     bool shouldReceiveTouch(const GestureRecognizer &gesture, const Touch &touch) override;
+    void tap(ipr::Point point);
     void held(LongPressGestureRecognizer &gesture);
     void dragged(LongPressGestureRecognizer &gesture);
     void showLoupe(ipr::Rect caret);
@@ -61,6 +63,8 @@ class TextSelection final : public GestureRecognizerDelegate,
 
     TextEditor &editor_;
     std::function<ipr::Rect(size_t)> caret_;
+    // The start or the end of the selection, as tall as what is drawn of it there.
+    std::function<ipr::Rect(bool start)> edge_;
     std::function<size_t(ipr::Point)> offset_;
     std::function<void()> changed_;
     std::weak_ptr<View> owner_;
@@ -70,8 +74,9 @@ class TextSelection final : public GestureRecognizerDelegate,
     std::shared_ptr<EditMenuInteraction> menu_;
     TextRange dragOrigin_;
     ipr::Point handleOffset_;
+    // Where a finger that may be a tap is.
+    std::optional<ipr::Point> tap_;
     bool dragsWords_ = false;
     bool direct_ = false;
-    bool repeatTap_ = false;
 };
 } // namespace uiui::detail

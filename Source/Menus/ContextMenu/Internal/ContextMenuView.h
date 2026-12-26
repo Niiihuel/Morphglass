@@ -26,6 +26,7 @@ class FlexInteraction;
 class FlexInteractionDelegate;
 class HoverGestureRecognizer;
 class TapGestureRecognizer;
+class VisualEffectView;
 } // namespace uiui
 
 namespace uiui::detail::contextMenu {
@@ -99,6 +100,10 @@ struct ContextMenuSource {
     // Invoked when the user taps the preview platter (willPerformPreviewActionForMenu).
     std::function<void()> onPreviewAction;
 };
+
+// The source of a menu that a glass grows into through an item in it; empty outside a window.
+std::optional<ContextMenuSource>
+sourceInGlass(const std::shared_ptr<VisualEffectView> &glass, const std::shared_ptr<View> &item);
 
 // Whether a menu that comes from `source` with that order keeps its first elements closest to it.
 bool prioritizesFirstElements(MenuElementOrder order, const View &source);

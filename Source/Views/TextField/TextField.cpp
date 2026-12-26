@@ -142,7 +142,6 @@ TextField::TextField()
     });
     setFont(Font());
     setBorderStyle(TextFieldBorderStyle::None);
-    tintColorDidChange();
     enablePointerInteractionWhenCreated();
 }
 
@@ -372,14 +371,18 @@ std::string TextField::selectedText() const {
                      );
 }
 
-ipr::Rect TextField::caretRect() const {
+ipr::Rect TextField::lineAt(size_t offset) const {
     const auto area = textRect();
-    const double height = std::ceil(font().lineHeight());
-    const ipr::Point corner{
-        area.origin.x + textOrigin_ + positionOf(editor_->head()), (area.size.height - height) / 2
+    const double height = font().lineHeight();
+    return {
+        area.origin.x + textOrigin_ + positionOf(offset), (area.size.height - height) / 2, caretWidth, height
     };
-    const auto origin = convertPointToView(corner, window()).value_or(corner);
-    return {origin.x, origin.y, caretWidth, height};
+}
+
+ipr::Rect TextField::caretRect() const {
+    auto rect = lineAt(editor_->head());
+    rect.origin = convertPointToView(rect.origin, window()).value_or(rect.origin);
+    return rect;
 }
 
 // MARK: Responder
@@ -650,15 +653,14 @@ void TextField::layoutSubviews() {
         addInteraction(std::make_shared<DropInteraction>(menuDelegate_));
         selection_ = std::make_shared<detail::TextSelection>(
             *editor_,
-            [this](size_t offset) {
-                const auto area = textRect();
-                const double height = std::ceil(font().lineHeight());
-                return ipr::Rect{
-                    area.origin.x + textOrigin_ + positionOf(offset),
-                    (area.size.height - height) / 2,
-                    caretWidth,
-                    height
-                };
+            [this](size_t offset) { return lineAt(offset); },
+            [this](bool start) {
+                const auto range = editor_->selection();
+                auto edge = lineAt(start ? range.location : range.end());
+                const auto outset = detail::lineOutsetOf(*this);
+                edge.origin.y -= outset.above;
+                edge.size.height += outset.above + outset.below;
+                return edge;
             },
             [this](ipr::Point point) { return offsetAt(point); },
             [this] { selectionDidChange(); }
@@ -742,8 +744,11 @@ void TextField::layoutSubviews() {
         {textOrigin_, 0, fits || editing_ ? std::ceil(width) + 1 : area.size.width, area.size.height}
     );
 
-    const double height = std::ceil(font().lineHeight());
-    const double top = std::round((area.size.height - height) / 2 * scale) / scale;
+    auto line = lineAt(editor_->head());
+    line.origin.x -= area.origin.x;
+    const auto outset = detail::lineOutsetOf(*this);
+    const double top = std::round((line.origin.y - outset.above) * scale) / scale;
+    const double height = std::ceil((line.size.height + outset.above + outset.below) * scale) / scale;
     const auto rects = [&](TextRange range, double y, double height) {
         std::vector<ipr::Rect> result;
         if (range.length > 0 && lines) {
@@ -759,16 +764,17 @@ void TextField::layoutSubviews() {
         *clipView_,
         selectionBands_,
         rects(editing_ ? selection : TextRange{}, top, height),
-        tintColor().withAlphaComponent(detail::selectionAlpha)
+        detail::textColorsOf(*this).selection
     );
     detail::showBands(
         *clipView_,
         markedBands_,
-        rects(editor_->markedRange().value_or(TextRange{}), top + height - 1, 1),
+        rects(editor_->markedRange().value_or(TextRange{}), top + height - outset.below - 1, 1),
         tintColor()
     );
     caretView_->setHidden(!editing_ || selection.length > 0);
-    caretView_->setFrame({std::round((textOrigin_ + caret) * scale) / scale, top, caretWidth, height});
+    caretView_->setBackgroundColor(detail::textColorsOf(*this).caret);
+    caretView_->setFrame(detail::caretFrame(*this, line));
     selection_->layout();
 }
 
@@ -781,7 +787,6 @@ void TextField::traitCollectionDidChange(const TraitCollection &previous) {
 
 void TextField::tintColorDidChange() {
     Control::tintColorDidChange();
-    caretView_->setBackgroundColor(tintColor());
     setNeedsLayout();
 }
 } // namespace uiui

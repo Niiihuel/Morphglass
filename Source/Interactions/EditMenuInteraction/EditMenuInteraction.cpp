@@ -4,6 +4,8 @@
 //
 
 #include "UiUi/Interactions/EditMenuInteraction/EditMenuInteraction.h"
+#include "Source/Animation/ViewAnimation/InProcessAnimationHost.h"
+#include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "UiUi/Application/Window.h"
 #include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "UiUi/Menus/Action/Action.h"
@@ -17,11 +19,17 @@
 namespace uiui {
 namespace {
 constexpr double barHeight = 44;
-constexpr double itemHeight = 38;
-constexpr double barPadding = 6;
-constexpr double margin = 6;
-constexpr double gap = 14;
-constexpr double closedScale = 0.9;
+constexpr double itemHeight = 36;
+constexpr double itemPadding = 16;
+constexpr double barPadding = 4;
+constexpr double separatorHeight = 18;
+// The button at the end goes a little over the last command.
+constexpr double moreOverlap = 2;
+constexpr double margin = 16;
+constexpr double gap = 15;
+constexpr double closedScale = 0.2;
+constexpr detail::SpringAnimationBehavior opening{.dampingRatio = 0.85, .response = 0.275};
+constexpr detail::SpringAnimationBehavior closing{.dampingRatio = 0.85, .response = 0.325};
 
 // What is seen of the menu: the children of menus displayed inline are its own.
 void collect(const Menu &menu, std::vector<std::shared_ptr<MenuElement>> &elements) {
@@ -36,6 +44,17 @@ void collect(const Menu &menu, std::vector<std::shared_ptr<MenuElement>> &elemen
             elements.push_back(element);
         }
     }
+}
+
+// A part of the bar that a capsule fills, and that has no separators beside it, while it is held.
+std::shared_ptr<Button> makeItem(ButtonConfiguration configuration, std::optional<Color> resting) {
+    configuration.foregroundColor = Color::label();
+    configuration.backgroundColor = resting;
+    configuration.cornerRadius = ButtonConfiguration::capsule;
+    auto button = std::make_shared<Button>();
+    button->setAutomaticallyUpdatesConfiguration(false);
+    button->setConfiguration(std::move(configuration));
+    return button;
 }
 } // namespace
 
@@ -59,9 +78,9 @@ void EditMenuInteraction::presentEditMenu(EditMenuConfiguration configuration) {
         const auto bar = bar_;
         View::performWithoutAnimation([&] {
             bar->setAlpha(0);
-            bar->setTransform(ipr::Transform3D::scale(closedScale, closedScale));
+            bar->setTransform(closedTransform(*bar));
         });
-        View::animateSpring(0.3, 0, 0, 0, {}, [&] {
+        detail::animateUsingSpringBehavior(opening, false, [&] {
             bar->setAlpha(1);
             bar->setTransform({});
         });
@@ -96,7 +115,7 @@ void EditMenuInteraction::updateVisibleMenuPosition(bool animated) {
         bar_->setCenter({rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2});
     };
     if (animated) {
-        View::animateSpring(0.3, 0, 0, 0, {}, place);
+        detail::animateUsingSpringBehavior(opening, false, place);
     } else {
         place();
     }
@@ -104,7 +123,7 @@ void EditMenuInteraction::updateVisibleMenuPosition(bool animated) {
 
 bool EditMenuInteraction::shouldReceiveTouch(const GestureRecognizer &, const Touch &touch) {
     const auto hit = touch.view();
-    return bar_ && hit && hit != bar_ && !hit->isDescendantOfView(bar_);
+    return bar_ && expanded_.expired() && hit && hit != bar_ && !hit->isDescendantOfView(bar_);
 }
 
 void EditMenuInteraction::didMoveToWindow(const std::shared_ptr<Window> &, const std::shared_ptr<Window> &) {
@@ -124,27 +143,20 @@ bool EditMenuInteraction::showBar() {
         return false;
     }
     const auto safe = window->safeAreaInsets();
-    const double available =
-        std::max(1.0, window->bounds().size.width - safe.left - safe.right - 2 * margin - 2 * barPadding);
+    const double available = window->bounds().size.width - safe.left - safe.right - 2 * margin;
     const auto weak = std::weak_ptr(std::static_pointer_cast<EditMenuInteraction>(shared_from_this()));
     std::vector<std::shared_ptr<Button>> buttons;
-    std::vector<double> widths;
-    double width = 0;
-    const auto add = [&](const std::shared_ptr<Button> &button) {
-        button->setTitleColor(Color::label());
-        button->setTintColor(Color::label());
-        button->setTitleFontSize(15);
-        widths.push_back(std::max(itemHeight, std::ceil(button->sizeThatFits({}).width) + 16));
-        width += widths.back();
-        buttons.push_back(button);
-    };
+    double width = 2 * barPadding;
     for (const auto &element : elements) {
-        auto button = std::make_shared<Button>(ButtonType::System);
+        ButtonConfiguration configuration;
+        configuration.fontSize = 15;
+        configuration.contentInsets = {0, itemPadding, 0, itemPadding};
         if (element->title().empty()) {
-            button->setImage(element->image());
+            configuration.image = element->image();
         } else {
-            button->setTitle(element->title());
+            configuration.title = element->title();
         }
+        const auto button = makeItem(std::move(configuration), std::nullopt);
         if (const auto inner = std::dynamic_pointer_cast<Menu>(element)) {
             button->setMenu(inner);
             button->setShowsMenuAsPrimaryAction(true);
@@ -156,35 +168,82 @@ bool EditMenuInteraction::showBar() {
                 }
             });
         }
-        add(button);
+        button->setBounds({0, 0, button->sizeThatFits({}).width, itemHeight});
+        width += button->bounds().size.width;
+        buttons.push_back(button);
     }
+    trailing_ = 2 * barPadding;
+    std::shared_ptr<Button> more;
     if (width > available) {
-        auto more = std::make_shared<Button>(ButtonType::System);
-        more->setImage(Image::systemNamed("chevron.forward"));
-        more->setMenu(menu);
-        more->setShowsMenuAsPrimaryAction(true);
+        ButtonConfiguration configuration;
+        configuration.image =
+            Image::systemNamed("chevron.forward", ImageSymbolConfiguration::withPointSize(15));
+        configuration.contentInsets = {};
+        more = makeItem(std::move(configuration), Color::quaternarySystemFill());
         more->layer()->setName("EditMenuMore");
-        add(more);
+        more->setBounds({0, 0, itemHeight, itemHeight});
+        more->setAction([weak, menu](const auto &sender) {
+            if (const auto self = weak.lock()) {
+                self->expand(menu, std::static_pointer_cast<View>(sender));
+            }
+        });
+        width += itemHeight - moreOverlap;
+        trailing_ = barPadding + moreOverlap;
         // The last ones before it leave until it fits.
-        while (width > available && buttons.size() > 2) {
-            const auto index = buttons.size() - 2;
-            width -= widths[index];
-            buttons.erase(buttons.begin() + static_cast<std::ptrdiff_t>(index));
-            widths.erase(widths.begin() + static_cast<std::ptrdiff_t>(index));
+        while (width > available && buttons.size() > 1) {
+            width -= buttons.back()->bounds().size.width;
+            buttons.pop_back();
         }
     }
-    bar_ = std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
+    const auto effect = GlassEffect::effectWithStyle(GlassEffectStyle::Regular);
+    effect->setInteractive(true);
+    bar_ = std::make_shared<VisualEffectView>(effect);
     bar_->layer()->setName("EditMenu");
     bar_->setContinuousCornerRadius(barHeight / 2);
-    bar_->setBounds({0, 0, width + 2 * barPadding, barHeight});
+    bar_->setBounds({0, 0, width, barHeight});
     const bool reversed =
         owner->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    const auto place = [&](const std::shared_ptr<View> &view, double x, ipr::Size size) {
+        view->setFrame(
+            {reversed ? width - x - size.width : x, (barHeight - size.height) / 2, size.width, size.height}
+        );
+        bar_->contentView()->addSubview(view);
+    };
     double x = barPadding;
+    std::vector<std::shared_ptr<View>> separators;
+    for (const auto &button : buttons) {
+        if (button != buttons.front()) {
+            separators.push_back(std::make_shared<View>());
+            separators.back()->setUserInteractionEnabled(false);
+            separators.back()->setBackgroundColor(Color::separator());
+            place(separators.back(), x, {1, separatorHeight});
+        }
+        place(button, x, button->bounds().size);
+        x += button->bounds().size.width;
+    }
+    if (more) {
+        place(more, x - moreOverlap, more->bounds().size);
+        buttons.push_back(more);
+    }
     for (size_t index = 0; index < buttons.size(); ++index) {
-        const double left = reversed ? width + 2 * barPadding - x - widths[index] : x;
-        buttons[index]->setFrame({left, (barHeight - itemHeight) / 2, widths[index], itemHeight});
-        bar_->contentView()->addSubview(buttons[index]);
-        x += widths[index];
+        const auto separator = [&](size_t index) {
+            return index < separators.size() ? separators[index] : nullptr;
+        };
+        const auto update = [resting = buttons[index]->configuration()->backgroundColor,
+                             before = std::weak_ptr(index > 0 ? separator(index - 1) : nullptr),
+                             after = std::weak_ptr(separator(index))](const std::shared_ptr<Button> &button) {
+            auto configuration = *button->configuration();
+            configuration.backgroundColor =
+                button->isHighlighted() ? std::optional(Color::tertiarySystemFill()) : resting;
+            configuration.foregroundColor = button->isEnabled() ? Color::label() : Color::tertiaryLabel();
+            button->setConfiguration(std::move(configuration));
+            for (const auto &beside : {before.lock(), after.lock()}) {
+                if (beside) {
+                    beside->setAlpha(button->isHighlighted() ? 0 : 1);
+                }
+            }
+        };
+        buttons[index]->setConfigurationUpdateHandler(update);
     }
     updateVisibleMenuPosition();
     window->addSubview(bar_);
@@ -219,18 +278,34 @@ void EditMenuInteraction::removeBar(bool animated) {
         return;
     }
     bar->setUserInteractionEnabled(false);
-    View::animateSpring(
-        0.25,
-        0,
-        0,
-        0,
-        {},
+    detail::animateUsingSpringBehavior(
+        closing,
+        false,
         [&] {
             bar->setAlpha(0);
-            bar->setTransform(ipr::Transform3D::scale(closedScale, closedScale));
+            bar->setTransform(closedTransform(*bar));
         },
         [bar](bool) { bar->removeFromSuperview(); }
     );
+}
+
+void EditMenuInteraction::expand(const std::shared_ptr<Menu> &menu, const std::shared_ptr<View> &item) {
+    auto source = detail::contextMenu::sourceInGlass(bar_, item);
+    if (!source) {
+        return;
+    }
+    source->prioritizesFirstElements = true;
+    const auto view = std::make_shared<detail::contextMenu::ContextMenuView>(menu, *std::move(source));
+    expanded_ = view;
+    view->setDidDismiss([weak = weak_from_this()] {
+        if (const auto self = weak.lock()) {
+            std::static_pointer_cast<EditMenuInteraction>(self)->dismissMenu();
+        }
+    });
+    const auto window = bar_->window();
+    window->addSubview(view);
+    view->setFrame(window->bounds());
+    view->present(true);
 }
 
 void EditMenuInteraction::perform(const std::shared_ptr<MenuElement> &element) {
@@ -242,17 +317,32 @@ void EditMenuInteraction::perform(const std::shared_ptr<MenuElement> &element) {
     action->performWithSender(view());
 }
 
-ipr::Rect EditMenuInteraction::frame() const {
+ipr::Rect EditMenuInteraction::anchor() const {
     const auto owner = view();
-    const auto window = owner->window();
     const auto delegate = delegate_.lock();
     const auto target =
         delegate
             ? delegate->targetRectForConfiguration(const_cast<EditMenuInteraction &>(*this), configuration_)
             : std::nullopt;
-    const auto anchor =
+    auto anchor =
         target.value_or(ipr::Rect{configuration_.sourcePoint.x, configuration_.sourcePoint.y, 0, 0});
-    const auto origin = owner->convertPointToView(anchor.origin, window).value_or(anchor.origin);
+    anchor.origin = owner->convertPointToView(anchor.origin, owner->window()).value_or(anchor.origin);
+    return anchor;
+}
+
+// It opens from what it points at.
+ipr::Transform3D EditMenuInteraction::closedTransform(const View &bar) const {
+    const double side = anchor_.origin.y < bar.center().y ? -barHeight / 2 : barHeight / 2;
+    const double across = anchor_.origin.x + anchor_.size.width / 2 - bar.center().x;
+    auto transform = ipr::Transform3D::scale(closedScale, closedScale);
+    transform.m41 = across * (1 - closedScale);
+    transform.m42 = side * (1 - closedScale);
+    return transform;
+}
+
+ipr::Rect EditMenuInteraction::frame() {
+    const auto window = view()->window();
+    anchor_ = anchor();
     const auto bounds = window->bounds();
     const auto safe = window->safeAreaInsets();
     const auto size = bar_->bounds().size;
@@ -260,10 +350,12 @@ ipr::Rect EditMenuInteraction::frame() const {
     const double right = bounds.origin.x + bounds.size.width - safe.right - margin - size.width;
     const double top = bounds.origin.y + safe.top + margin;
     const double bottom = bounds.origin.y + bounds.size.height - safe.bottom - margin - size.height;
-    const double above = origin.y - size.height - gap;
-    const double y = above < top ? origin.y + anchor.size.height + gap : above;
+    const double above = anchor_.origin.y - size.height - gap;
+    const double y = above < top ? anchor_.origin.y + anchor_.size.height + gap : above;
+    // The commands are in the middle, without what surrounds them at the end.
+    const double x = anchor_.origin.x + (anchor_.size.width - size.width + trailing_) / 2;
     return {
-        std::clamp(origin.x + (anchor.size.width - size.width) / 2, left, std::max(left, right)),
+        std::clamp(x, left, std::max(left, right)),
         std::clamp(y, top, std::max(top, bottom)),
         size.width,
         size.height

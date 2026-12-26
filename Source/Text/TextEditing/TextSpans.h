@@ -18,7 +18,49 @@
 #include <vector>
 
 namespace uiui::detail {
-inline constexpr float selectionAlpha = 0.2f;
+// The colors of a view's caret, its selection and the handles of the selection. Under the default tint iOS
+// has blues of its own for them.
+struct TextColors {
+    Color caret;
+    Color handles;
+    Color selection;
+};
+
+inline TextColors textColorsOf(const View &view) {
+    const auto tint = view.tintColor();
+    if (view.traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac) {
+        return {tint, tint, tint.withAlphaComponent(0.2f)};
+    }
+    const float alpha = view.traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark ? 0.35f : 0.2f;
+    if (tint == Color::systemBlue()) {
+        return {Color(0.259f, 0.42f, 0.949f), Color(0.078f, 0.435f, 0.882f), Color(0, 0.33f, 0.65f, alpha)};
+    }
+    return {tint, tint, tint.withAlphaComponent(alpha)};
+}
+
+// How far a caret and a selection reach beyond their line.
+struct LineOutset {
+    double above;
+    double below;
+};
+
+inline LineOutset lineOutsetOf(const View &view) {
+    return view.traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac ? LineOutset{0, 0}
+                                                                                : LineOutset{1, 2.0 / 3};
+}
+
+// The caret on the leading edge of `line`: in iOS it is in the middle of the edge.
+inline ipr::Rect caretFrame(const View &view, ipr::Rect line) {
+    const auto outset = lineOutsetOf(view);
+    const double scale = std::max(1.0, view.traitCollection().displayScale);
+    const double left = outset.above > 0 ? line.origin.x - line.size.width / 2 : line.origin.x;
+    return {
+        std::round(left * scale) / scale,
+        std::round((line.origin.y - outset.above) * scale) / scale,
+        line.size.width,
+        std::ceil(line.size.height + outset.above + outset.below)
+    };
+}
 
 // The horizontal extents a range covers in one line, left to right in layout coordinates: more than one when
 // it mixes writing directions.

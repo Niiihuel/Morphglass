@@ -359,7 +359,7 @@ void TextView::touchesBegan(const Touches &touches, const Event &event) {
 
 void TextView::touchesMoved(const Touches &touches, const Event &event) {
     if (selecting_) {
-        if (const auto touch = event.firstTouchForView(*this); touch && touch->type() != PointerKind::Touch) {
+        if (const auto touch = event.firstTouchForView(*this)) {
             selection_->move(touch);
         }
     } else {
@@ -481,17 +481,12 @@ ipr::Rect TextView::caretAt(size_t offset, std::optional<size_t> visual) const {
         const auto &line = lines->lines()[index];
         const auto caret = lines->typesetLayout().caretOffsets(index, offset);
         const double x = caret ? caret->primary : line.baseline.x;
-        return {
-            inset_.left + x,
-            inset_.top + line.baseline.y - line.ascent,
-            2,
-            std::ceil(line.ascent + line.descent)
-        };
+        return {inset_.left + x, inset_.top + line.baseline.y - line.ascent, 2, line.ascent + line.descent};
     }
     const double x = alignment_ == TextAlignment::Center  ? layoutWidth_ / 2
                      : alignment_ == TextAlignment::Right ? layoutWidth_
                                                           : 0;
-    return {inset_.left + x, inset_.top, 2, std::ceil(font_.lineHeight())};
+    return {inset_.left + x, inset_.top, 2, font_.lineHeight()};
 }
 
 size_t TextView::offsetAt(ipr::Point point) const {
@@ -511,8 +506,44 @@ void TextView::revealRange(TextRange range) {
     scrollRectToVisible({0, y, 0, last.origin.y + last.size.height + inset_.bottom - y});
 }
 
+bool TextView::runsLeftward(size_t line) const {
+    const double start = caretAt(layout_->lines()[line].location, line).origin.x;
+    const double end = caretAt(lineEnd(line), line).origin.x;
+    return start > end || (start == end && start - inset_.left > layoutWidth_ / 2);
+}
+
+std::pair<double, double> TextView::extentOf(size_t index, TextRange selection) const {
+    const auto &lines = layout_->lines();
+    const auto &line = lines[index];
+    double top = inset_.top + line.baseline.y - line.ascent;
+    double bottom = top + line.ascent + line.descent;
+    if (selection.length) {
+        const auto outset = detail::lineOutsetOf(*this);
+        if (selection.location >= line.location) {
+            top -= outset.above;
+        }
+        const bool goesOn = index + 1 < lines.size() && selection.end() > lines[index + 1].location;
+        bottom = goesOn ? extentOf(index + 1).first : bottom + outset.below;
+    }
+    const double scale = std::max(1.0, traitCollection().displayScale);
+    return {std::round(top * scale) / scale, std::round(bottom * scale) / scale};
+}
+
+ipr::Rect TextView::selectionEdge(bool start) const {
+    const auto range = editor_->selection();
+    const size_t offset = start ? range.location : range.end();
+    if (!range.length || !layout_ || layout_->lines().empty()) {
+        return caretAt(offset);
+    }
+    const size_t line = lineAt(start ? offset : offset - 1);
+    const auto [top, bottom] = extentOf(line, range);
+    const double x = offset <= lineEnd(line) ? caretAt(offset, line).origin.x
+                                             : inset_.left + (runsLeftward(line) ? 0 : layoutWidth_);
+    return {x, top, 2, bottom - top};
+}
+
 // Only the lines in view, for a range may span many pages.
-std::vector<ipr::Rect> TextView::visibleRects(TextRange range) const {
+std::vector<ipr::Rect> TextView::visibleRects(TextRange range, bool selection) const {
     std::vector<ipr::Rect> rects;
     if (!range.length || !layout_ || layout_->lines().empty()) {
         return rects;
@@ -528,29 +559,40 @@ std::vector<ipr::Rect> TextView::visibleRects(TextRange range) const {
          i < lines.size();
          ++i) {
         const auto &line = lines[i];
-        if (line.location >= range.end() ||
-            inset_.top + line.baseline.y - line.ascent > viewport.origin.y + viewport.size.height) {
+        const auto [top, bottom] = extentOf(i, selection ? range : TextRange{});
+        if (line.location >= range.end() || top > viewport.origin.y + viewport.size.height) {
             break;
         }
         const size_t start = std::max(range.location, line.location);
-        const size_t end = std::min(range.end(), lineEnd(i));
+        const size_t end = std::max(start, std::min(range.end(), lineEnd(i)));
         auto spans = detail::spansOfRange(layout_->typesetLayout(), i, {start, end - start}, editor_->text());
-        const auto rect = caretAt(end, i);
-        if (range.end() > lineEnd(i)) {
-            // A selected line break shows past the line's end.
-            const double edge = rect.origin.x - inset_.left;
-            const bool leftward = caretAt(line.location, i).origin.x > rect.origin.x;
-            spans.emplace_back(leftward ? edge - 3 : edge, leftward ? edge : edge + 3);
+        const bool comes = selection && range.location < line.location;
+        const bool goes = selection && range.end() > lineEnd(i);
+        if (spans.empty() && goes) {
+            const double edge = caretAt(end, i).origin.x - inset_.left;
+            spans.emplace_back(edge, edge);
+        }
+        if ((comes || goes) && !spans.empty()) {
+            const bool leftward = runsLeftward(i);
+            if (leftward ? goes : comes) {
+                spans.front().first = 0;
+            }
+            if (leftward ? comes : goes) {
+                spans.back().second = layoutWidth_;
+            }
+            if (comes && goes) {
+                spans = {{0, layoutWidth_}};
+            }
         }
         for (const auto &[left, right] : spans) {
-            rects.push_back({inset_.left + left, rect.origin.y, right - left, rect.size.height});
+            rects.push_back({inset_.left + left, top, right - left, bottom - top});
         }
     }
     return rects;
 }
 
 void TextView::drawRange(TextRange range, bool marked) {
-    auto rects = visibleRects(range);
+    auto rects = visibleRects(range, !marked);
     if (marked) {
         for (auto &rect : rects) {
             rect.origin.y += rect.size.height - 1;
@@ -561,7 +603,7 @@ void TextView::drawRange(TextRange range, bool marked) {
         *this,
         marked ? markedRects_ : selectionRects_,
         rects,
-        marked ? tintColor() : tintColor().withAlphaComponent(detail::selectionAlpha)
+        marked ? tintColor() : detail::textColorsOf(*this).selection
     );
 }
 
@@ -660,6 +702,7 @@ void TextView::layoutSubviews() {
         selection_ = std::make_shared<detail::TextSelection>(
             *editor_,
             [this](size_t offset) { return caretAt(offset); },
+            [this](bool start) { return selectionEdge(start); },
             [this](ipr::Point point) { return offsetAt(point); },
             [this] { selectionDidChange(); }
         );
@@ -686,8 +729,8 @@ void TextView::layoutSubviews() {
     }
     const bool focused = isFirstResponder() || showsMenu_;
     caret_->setHidden(!editing_ || editor_->selection().length);
-    caret_->setBackgroundColor(tintColor());
-    caret_->setFrame(caretAt(editor_->head(), visualLine_));
+    caret_->setBackgroundColor(detail::textColorsOf(*this).caret);
+    caret_->setFrame(detail::caretFrame(*this, caretAt(editor_->head(), visualLine_)));
     drawRange(focused ? editor_->selection() : TextRange{}, false);
     drawRange(editor_->markedRange().value_or(TextRange{}), true);
     drawHighlights();

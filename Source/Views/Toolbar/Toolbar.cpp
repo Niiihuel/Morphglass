@@ -249,8 +249,6 @@ void Toolbar::traitCollectionDidChange(const TraitCollection &previous) {
 bool Toolbar::presentMenu(
     const std::shared_ptr<BarButtonItem> &item, const std::shared_ptr<ItemButton> &button
 ) {
-    using detail::contextMenu::ContextMenuSource;
-    using detail::contextMenu::ContextMenuSourceLayout;
     using detail::contextMenu::ContextMenuView;
     const auto window = this->window();
     const auto menu = item->menu();
@@ -266,42 +264,14 @@ bool Toolbar::presentMenu(
         }
         current->dismiss(detail::contextMenu::DismissalReason::Programmatic, false);
     }
-    const auto weakGlass = std::weak_ptr(group->glass);
-    const auto weakButton = std::weak_ptr(button);
-    const auto resolve = [weakGlass, weakButton]() -> std::optional<ContextMenuSourceLayout> {
-        const auto glass = weakGlass.lock();
-        const auto button = weakButton.lock();
-        const auto window = button ? button->window() : nullptr;
-        if (!glass || !window) {
-            return std::nullopt;
-        }
-        const auto rect = [&](const std::shared_ptr<View> &view) {
-            const auto origin = view->convertPointToView({0, 0}, window).value_or(ipr::Point{});
-            return ipr::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
-        };
-        return ContextMenuSourceLayout{rect(glass), rect(button)};
-    };
-    const auto layout = resolve();
-    if (!layout) {
+    auto source = detail::contextMenu::sourceInGlass(group->glass, button);
+    if (!source) {
         return false;
     }
-    ContextMenuSource source;
-    source.groupRect = layout->groupRect;
-    source.presentedGroupRect = layout->groupRect;
-    source.itemRect = layout->itemRect;
-    source.groupContent = group->glass->contentView();
-    source.itemContent = button;
-    source.resolveLayout = resolve;
-    source.rightToLeft = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-    source.sender = button;
-    source.prioritizesFirstElements =
+    source->prioritizesFirstElements =
         detail::contextMenu::prioritizesFirstElements(item->preferredMenuElementOrder(), *this);
-    source.setGlassHidden = [weakGlass, effect = group->glass->effect()](bool hidden) {
-        if (const auto glass = weakGlass.lock()) {
-            glass->setEffect(hidden ? nullptr : effect);
-        }
-    };
-    auto view = std::make_shared<ContextMenuView>(menu, std::move(source));
+    const auto weakButton = std::weak_ptr(button);
+    auto view = std::make_shared<ContextMenuView>(menu, *std::move(source));
     button->setHoldsMenuPresentation(true);
     view->setWillDismiss([weakButton] {
         if (const auto button = weakButton.lock()) {

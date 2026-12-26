@@ -47,6 +47,7 @@ struct Stage {
     int ended = 0;
     int returned = 0;
     double time = 1;
+    PointerKind pointer = PointerKind::Touch;
 
     Stage() {
         TraitCollection traits;
@@ -79,6 +80,7 @@ struct Stage {
         TouchContact contact;
         contact.identifier = phase == PointerPhase::Began ? ++identifier : identifier;
         contact.phase = phase;
+        contact.kind = pointer;
         contact.location = point;
         time += 0.02;
         TouchesFrame frame;
@@ -208,6 +210,7 @@ void testPasteboard() {
 
 void testPointerSelection() {
     Stage stage;
+    stage.pointer = PointerKind::Mouse;
     stage.field->setText("alpha beta gamma");
     stage.click(stage.pointAt(2));
     expect(stage.field->selectedTextRange() == TextRange{2, 0}, "A click did not place the caret");
@@ -252,10 +255,19 @@ void testTouchSelection() {
     expect(find(stage.window, "TextLoupe") != nullptr, "A held touch must show the loupe");
     stage.touch(PointerPhase::Moved, end);
     stage.touch(PointerPhase::Ended, end);
-    expect(find(stage.window, "EditMenu") != nullptr, "Lifting replaces the loupe with the menu");
+    expect(!find(stage.window, "EditMenu"), "A caret put in its place opens no menu");
     expect(stage.field->selectedTextRange() == TextRange{18, 0}, "A held drag places the caret");
     stage.pause();
     expect(!find(stage.window, "TextLoupe"), "The loupe stays after the touch");
+    stage.touch(PointerPhase::Began, stage.pointAt(8));
+    expect(stage.field->selectedTextRange() == TextRange{18, 0}, "The caret waits for the finger to lift");
+    stage.touch(PointerPhase::Ended, stage.pointAt(8));
+    expect(stage.field->selectedTextRange() == TextRange{6, 0}, "A tap goes to the word's nearest end");
+    expect(!find(stage.window, "EditMenu"), "The first tap only moves the caret");
+    stage.pause();
+    stage.click(stage.pointAt(7));
+    expect(find(stage.window, "EditMenu") != nullptr, "A tap where the caret is opens the menu");
+    stage.pause();
     stage.click(second);
     stage.click(second);
     auto handle = find(stage.field, "TextSelectionEnd");
@@ -277,7 +289,7 @@ void testTouchSelection() {
         stage.pause();
         for (auto &child : menu->contentView()->subviews()) {
             if (const auto button = std::dynamic_pointer_cast<Button>(child);
-                button && button->currentTitle() == "Cut") {
+                button && button->configuration()->title == "Cut") {
                 stage.click(menu->contentView()->convertPointToView(child->center(), stage.window).value());
                 break;
             }
@@ -295,7 +307,8 @@ void testTouchSelection() {
         for (const auto &child : secure->contentView()->subviews()) {
             const auto button = std::dynamic_pointer_cast<Button>(child);
             expect(
-                !button || (button->currentTitle() != "Copy" && button->currentTitle() != "Cut"),
+                !button ||
+                    (button->configuration()->title != "Copy" && button->configuration()->title != "Cut"),
                 "A secret offers no clipboard export"
             );
         }

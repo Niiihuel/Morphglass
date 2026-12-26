@@ -258,6 +258,42 @@ class ContextMenuView::PanDelegate final : public ContextMenuPanControllerDelega
     ContextMenuView *owner_ = nullptr;
 };
 
+std::optional<ContextMenuSource>
+sourceInGlass(const std::shared_ptr<VisualEffectView> &glass, const std::shared_ptr<View> &item) {
+    ContextMenuSource source;
+    source.resolveLayout = [weakGlass = std::weak_ptr(glass),
+                            weakItem = std::weak_ptr(item)]() -> std::optional<ContextMenuSourceLayout> {
+        const auto glass = weakGlass.lock();
+        const auto item = weakItem.lock();
+        const auto window = item ? item->window() : nullptr;
+        if (!glass || !window) {
+            return std::nullopt;
+        }
+        const auto rect = [&](const std::shared_ptr<View> &view) {
+            const auto origin = view->convertPointToView({0, 0}, window).value_or(ipr::Point{});
+            return ipr::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
+        };
+        return ContextMenuSourceLayout{rect(glass), rect(item)};
+    };
+    const auto layout = source.resolveLayout();
+    if (!layout) {
+        return std::nullopt;
+    }
+    source.groupRect = source.presentedGroupRect = layout->groupRect;
+    source.itemRect = layout->itemRect;
+    source.groupContent = glass->contentView();
+    source.itemContent = item;
+    source.sender = item;
+    source.rightToLeft =
+        glass->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    source.setGlassHidden = [weakGlass = std::weak_ptr(glass), effect = glass->effect()](bool hidden) {
+        if (const auto glass = weakGlass.lock()) {
+            glass->setEffect(hidden ? nullptr : effect);
+        }
+    };
+    return source;
+}
+
 bool prioritizesFirstElements(MenuElementOrder order, const View &source) {
     if (order != MenuElementOrder::Automatic) {
         return order == MenuElementOrder::Priority;

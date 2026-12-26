@@ -214,6 +214,9 @@ class TextField : public Control, public TextInput {
     // Where an offset lies in the text's own coordinates.
     double positionOf(size_t offset) const;
 
+    // The leading edge of a character, as tall as the line.
+    ipr::Rect lineAt(size_t offset) const;
+
     // The offset nearest a point of the field.
     size_t offsetAt(ipr::Point point) const;
 

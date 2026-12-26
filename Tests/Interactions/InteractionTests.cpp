@@ -57,8 +57,13 @@ void editsBesideAPoint() {
     f.advance(1);
     auto bar = std::static_pointer_cast<VisualEffectView>(named(f.window, "EditMenu"));
     require(bar != nullptr && interaction->isMenuVisible(), "The commands are shown");
-    require(near(bar->center().x, 200) && bar->center().y < 300 - 22, "Above the point, in its middle");
-    f.tap(f.centerOf(bar->contentView()->subviews()[1]));
+    require(near(bar->center().x, 204) && near(bar->center().y, 300 - 15 - 22), "Above the point");
+    const auto parts = bar->contentView()->subviews();
+    require(parts.size() == 3 && near(parts[1]->bounds().size.width, 1), "A line is between two commands");
+    f.send(PointerPhase::Began, f.centerOf(parts[2]));
+    f.advance(0.1);
+    require(near(parts[1]->alpha(), 0), "It leaves while one of them is held");
+    f.send(PointerPhase::Ended, f.centerOf(parts[2]));
     f.advance(1);
     require(commands->performed == std::vector<std::string>{"Italic"}, "A command does what it says");
     require(!named(f.window, "EditMenu") && commands->dismissed == 1, "And the menu leaves");
@@ -71,7 +76,7 @@ void editsBesideAPoint() {
     interaction->presentEditMenu({"", {10, 20}});
     f.advance(1);
     bar = std::static_pointer_cast<VisualEffectView>(named(f.window, "EditMenu"));
-    require(near(bar->center().x - bar->bounds().size.width / 2, 6), "It stays in the window");
+    require(near(bar->center().x - bar->bounds().size.width / 2, 16), "It stays in the window");
     require(bar->center().y > 20, "And goes below without room above");
     f.tap({300, 600});
     f.advance(1);
@@ -80,11 +85,20 @@ void editsBesideAPoint() {
     interaction->presentEditMenu({"", {200, 300}});
     f.advance(1);
     bar = std::static_pointer_cast<VisualEffectView>(named(f.window, "EditMenu"));
-    require(bar->bounds().size.width <= 388, "Many commands take one row");
-    const auto more = std::static_pointer_cast<Button>(bar->contentView()->subviews().back());
+    require(bar->bounds().size.width <= 400 - 32, "Many commands take one row");
+    const auto more = bar->contentView()->subviews().back();
+    require(more->layer()->name() == "EditMenuMore", "And a button for the others");
+    f.tap(f.centerOf(more));
+    f.advance(1);
+    require(named(f.window, "ContextMenuContainer") != nullptr, "Which grows into a menu");
+    f.tap({20, 700});
+    f.advance(2);
     require(
-        more->layer()->name() == "EditMenuMore" && more->menu()->children().size() == 8, "With all in a menu"
+        !named(f.window, "ContextMenuContainer") && !named(f.window, "EditMenu"),
+        "Both leave with a tap elsewhere"
     );
+    interaction->presentEditMenu({"", {200, 300}});
+    f.advance(1);
     view->removeFromSuperview();
     require(!named(f.window, "EditMenu"), "It does not outlive its view");
 }

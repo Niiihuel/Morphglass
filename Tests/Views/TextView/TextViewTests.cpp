@@ -58,6 +58,23 @@ int main() {
     require(view->text() == "First\nNext\n名Second" && !view->hasMarkedText(), "commit composition");
     view->setText("One\nTwo\nThree\nFour\nFive\nSix\nSeven\n");
     if (typeset::TextLayout::isSupported()) {
+        view->setContentOffset({});
+        // From the middle of a line to the break of the next.
+        view->setSelectedTextRange({1, 7});
+        f.advance();
+        const auto bands = view->subviews();
+        const auto first = bands[1]->bounds().size;
+        const auto second = bands[0]->bounds().size;
+        const auto edgeOf = [](const View &band) { return band.center().x + band.bounds().size.width / 2; };
+        require(
+            near(edgeOf(*bands[0]), edgeOf(*bands[1])) && edgeOf(*bands[0]) > 180 &&
+                second.width > first.width,
+            "a selection fills the lines that it goes on from"
+        );
+        require(
+            near(bands[1]->center().y + first.height / 2, bands[0]->center().y - second.height / 2),
+            "without a gap between them"
+        );
         view->setSelectedTextRange({2, 0});
         f.advance();
         const auto y = view->caretRect().origin.y;
