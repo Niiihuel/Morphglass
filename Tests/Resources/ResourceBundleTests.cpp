@@ -12,8 +12,8 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <random>
 #include <stdexcept>
-#include <unistd.h>
 
 #ifndef UIUI_TESTS_EXPECT_SYSTEM_RESOURCES
 #define UIUI_TESTS_EXPECT_SYSTEM_RESOURCES 1
@@ -26,6 +26,16 @@ void require(bool condition, const char *message) {
     if (!condition) {
         throw std::runtime_error(message);
     }
+}
+
+// Null removes the variable.
+void setResourcesVariable(const std::filesystem::path *path) {
+    const auto value = path ? path->string() : std::string();
+#if defined(_WIN32)
+    _putenv_s("UIUI_RESOURCES_PATH", value.c_str());
+#else
+    path ? setenv("UIUI_RESOURCES_PATH", value.c_str(), 1) : unsetenv("UIUI_RESOURCES_PATH");
+#endif
 }
 
 testing::ArchiveEntry squareGlyph(const char *name, uint8_t weight) {
@@ -131,7 +141,7 @@ void structuralValidation() {
 
 void systemResourcesLookup() {
     const auto directory =
-        std::filesystem::temp_directory_path() / ("UiUiResourceBundleTests-" + std::to_string(getpid()));
+        std::filesystem::temp_directory_path() / ("UiUiResourceBundleTests-" + std::to_string(std::random_device{}()));
     std::filesystem::create_directories(directory);
     const auto archive = directory / "Custom.resources";
     write(archive, validArchive());
@@ -143,7 +153,7 @@ void systemResourcesLookup() {
     require(ResourceBundle::system() == custom, "System resources were loaded more than once");
 
     // An explicit path is authoritative, even when it is missing and other locations exist.
-    setenv("UIUI_RESOURCES_PATH", archive.c_str(), 1);
+    setResourcesVariable(&archive);
     ResourceBundle::setSystemResourcesPath(missing);
     require(!ResourceBundle::system(), "A missing explicit path fell back to another location");
     require(!Image::systemNamed("square"), "A symbol resolved without system resources");
@@ -151,12 +161,12 @@ void systemResourcesLookup() {
     // Without an explicit path the environment variable is authoritative.
     ResourceBundle::setSystemResourcesPath(std::nullopt);
     require(ResourceBundle::system() != nullptr, "UIUI_RESOURCES_PATH was not loaded");
-    setenv("UIUI_RESOURCES_PATH", missing.c_str(), 1);
+    setResourcesVariable(&missing);
     ResourceBundle::setSystemResourcesPath(std::nullopt);
     require(!ResourceBundle::system(), "A missing UIUI_RESOURCES_PATH fell back to another location");
 
     // The default lookup finds the build's UiUi.resources beside this executable.
-    unsetenv("UIUI_RESOURCES_PATH");
+    setResourcesVariable(nullptr);
     ResourceBundle::setSystemResourcesPath(std::nullopt);
     require(
         (ResourceBundle::system() != nullptr) == UIUI_TESTS_EXPECT_SYSTEM_RESOURCES,
