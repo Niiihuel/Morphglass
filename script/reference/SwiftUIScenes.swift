@@ -120,6 +120,36 @@ private struct FormPage: View {
     }
 }
 
+// A group that opens among the rows of a form.
+private struct OpenFormPage: View {
+    @ObservedObject var model: ReferenceModel
+
+    var body: some View {
+        Form {
+            Section {
+                Text("Above")
+                DisclosureGroup("Disclosure", isExpanded: $model.expanded) {
+                    Text("First")
+                    Toggle("Second", isOn: .constant(true))
+                }
+                Text("Below")
+            }
+            Section { Text("Another section") }
+        }
+    }
+}
+
+private struct SharingPage: View {
+    var body: some View {
+        VStack(spacing: 24) {
+            PasteButton(payloadType: String.self) { _ in }
+            PasteButton(payloadType: String.self) { _ in }.labelStyle(.iconOnly)
+            RenameButton().renameAction {}
+            ShareLink(item: "Text")
+        }
+    }
+}
+
 // Glass that joins and splits, as a menu of buttons does.
 private struct GlassPage: View {
     @ObservedObject var model: ReferenceModel
@@ -229,6 +259,70 @@ extension Driver {
         await snap("swiftui-button")
         await show(UIHostingController(rootView: FormPage()))
         await snap("swiftui-form")
+    }
+
+    // What the scenes of texts and SwiftUI left out.
+    func remaining() async {
+        let model = ReferenceModel()
+        await show(UIHostingController(rootView: OpenFormPage(model: model)))
+        await snap("form-closed")
+        await record("form-open", 1.2) { withAnimation { model.expanded = true } }
+        await snap("form-opened")
+        await record("form-close", 1.2) { withAnimation { model.expanded = false } }
+        UIPasteboard.general.string = "copied"
+        await show(UIHostingController(rootView: SharingPage()))
+        await pause(0.6)
+        await snap("sharing-buttons")
+
+        let page = await page()
+        let view = page.place(UITextView(), 160, width: 361, height: 160)
+        view.font = .systemFont(ofSize: 17)
+        view.isFindInteractionEnabled = true
+        view.text = "The quick brown fox jumps over the lazy dog, and the dog does not mind the fox at all."
+        view.becomeFirstResponder()
+        await pause(1)
+        await record("find-present", 1.4) { view.findInteraction?.presentFindNavigator(showingReplace: false) }
+        await snap("find-alone")
+        view.findInteraction?.searchText = "fox"
+        view.findInteraction?.updateResultCount()
+        await pause(0.8)
+        await snap("find-results")
+        view.findInteraction?.findNext()
+        await pause(0.8)
+        await snap("find-next")
+        await record("find-dismiss", 1.2) { view.findInteraction?.dismissFindNavigator() }
+        view.resignFirstResponder()
+        await pause(0.8)
+
+        let items: [(String, [Any])] = [
+            ("text", ["The quick brown fox jumps over the lazy dog"]),
+            ("url", [URL(string: "https://developer.apple.com/design/")!]),
+        ]
+        for (name, shared) in items {
+            page.present(UIActivityViewController(activityItems: shared, applicationActivities: nil), animated: true)
+            await pause(3)
+            await snap("share-\(name)")
+            let finger = Finger(CGPoint(x: 201, y: 560))
+            await finger.move(to: CGPoint(x: 201, y: 300), 0.4)
+            await finger.hold(0.2)
+            finger.lift()
+            await pause(1)
+            await snap("share-\(name)-raised")
+            await tap(CGPoint(x: 201, y: 80))
+            await pause(1.2)
+            await snap("share-\(name)-outside")
+            page.dismiss(animated: false)
+            await pause(0.5)
+        }
+
+        let configuration = UIFontPickerViewController.Configuration()
+        configuration.includeFaces = true
+        page.present(UIFontPickerViewController(configuration: configuration), animated: true)
+        await pause(3)
+        await snap("font-faces")
+        await tap(CGPoint(x: 360, y: 370))
+        await pause(1.2)
+        await snap("font-faces-opened")
     }
 
     func table() async {
