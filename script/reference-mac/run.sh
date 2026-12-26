@@ -20,5 +20,5 @@ cat > "$app/Info.plist" <<PLIST
 PLIST
 sw_vers
 # Not through open(1): it keeps the permissions of whoever runs it. macOS has no timeout(1).
-perl -e 'alarm shift; exec @ARGV or die "$!"' 600 "$app/MacOS/Reference" "$output"
+perl -e 'alarm shift; exec @ARGV or die "$!"' 840 "$app/MacOS/Reference" "$output"
 ls -R "$output" | head -80

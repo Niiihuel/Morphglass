@@ -16,11 +16,11 @@ concurrency:
 jobs:
   record:
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - run: script/reference-mac/run.sh .build/reference-mac
-        timeout-minutes: 15
+        timeout-minutes: 20
       - uses: actions/upload-artifact@v7
         if: always()
         with:

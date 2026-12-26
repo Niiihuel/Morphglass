@@ -7,6 +7,7 @@
 // like, so that this kit's match them on the desktop. script/reference-mac/run.sh runs it.
 
 import AppKit
+import SwiftUI
 
 func pause(_ seconds: Double) async {
     try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9))
@@ -266,9 +267,103 @@ final class Tile: NSCollectionViewItem {
     ) -> Bool { true }
 }
 
+// MARK: - Outline
+
+final class Node: NSObject {
+    let name: String
+    let children: [Node]
+    init(_ name: String, _ children: [Node] = []) {
+        self.name = name
+        self.children = children
+    }
+}
+
+@MainActor final class Outline: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate {
+    let view = NSOutlineView()
+    let scroll = NSScrollView()
+    let roots = [
+        Node("Documents", [Node("Letters", [Node("Mother")]), Node("Invoices", [Node("March")]), Node("Notes")]),
+        Node("Pictures", [Node("Beach")]), Node("Music", [Node("Songs")]), Node("Trash"),
+    ]
+
+    init(_ style: NSTableView.Style) {
+        super.init()
+        let column = NSTableColumn(identifier: .init("name"))
+        column.width = 240
+        view.addTableColumn(column)
+        view.outlineTableColumn = column
+        view.headerView = nil
+        view.style = style
+        view.dataSource = self
+        view.delegate = self
+        scroll.documentView = view
+        scroll.hasVerticalScroller = false
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
+        (item as? Node)?.children.count ?? roots.count
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
+        (item as? Node)?.children[index] ?? roots[index]
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
+        !((item as? Node)?.children.isEmpty ?? true)
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, viewFor column: NSTableColumn?, item: Any) -> NSView? {
+        Cell((item as? Node)?.name ?? "", tall: false)
+    }
+}
+
+final class Disclosure: ObservableObject {
+    @Published var network = false
+    @Published var advanced = false
+}
+
+struct DisclosureScene: View {
+    @ObservedObject var state: Disclosure
+    @State var on = true
+
+    var groups: some View {
+        Group {
+            DisclosureGroup("Network", isExpanded: $state.network) {
+                Toggle("Wi-Fi", isOn: $on)
+                Toggle("Bluetooth", isOn: $on)
+                DisclosureGroup("Advanced", isExpanded: $state.advanced) { Text("Proxy") }
+            }
+            DisclosureGroup("About This Kit") { Text("Version") }
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 20) {
+            GroupBox("Settings") { VStack(alignment: .leading) { groups }.padding(4) }.frame(width: 270)
+            Form { Section("Settings") { groups } }.formStyle(.grouped).frame(width: 300)
+        }
+        .frame(width: 640, height: 400, alignment: .top)
+    }
+}
+
+struct SplitScene: View {
+    @State var selection: String? = "Drafts"
+
+    var body: some View {
+        NavigationSplitView {
+            List(["Inbox", "Drafts", "Sent", "Archive"], id: \.self, selection: $selection) { Label($0, systemImage: "folder") }
+        } content: {
+            List(0..<12) { Text("Message \($0)") }
+        } detail: {
+            LinearGradient(colors: [.orange, .purple], startPoint: .top, endPoint: .bottom)
+                .toolbar { Button("Add", systemImage: "plus") {} }
+        }
+    }
+}
+
 // MARK: - Recorder
 
-@MainActor final class Recorder: NSObject, NSApplicationDelegate {
+@MainActor final class Recorder: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     let output = URL(fileURLWithPath: CommandLine.arguments[1])
     let window = NSWindow(
         contentRect: NSRect(x: 60, y: 60, width: 640, height: 420), styleMask: [.titled, .closable], backing: .buffered,
@@ -287,6 +382,9 @@ final class Tile: NSCollectionViewItem {
                 folder = output.appendingPathComponent(name)
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 NSApp.appearance = NSAppearance(named: appearance)
+                await outlines()
+                await disclosures()
+                await splits()
                 await more()
                 await tables()
                 await grid()
@@ -294,6 +392,14 @@ final class Tile: NSCollectionViewItem {
             }
             NSApp.terminate(nil)
         }
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, .showColors, .inspectorTrackingSeparator, .toggleInspector]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
     }
 
     func log(_ line: String) {
@@ -411,6 +517,109 @@ final class Tile: NSCollectionViewItem {
                     .still("cancel-\(name)"), .up, .wait(1.4),
                 ], into: folder)
             }
+        }
+    }
+
+    // A press on the triangle of the first row, twice, and a second time before the first ends.
+    func outlines() async {
+        for (name, style) in [("inset", NSTableView.Style.inset), ("source", .sourceList)] {
+            let outline = Outline(style)
+            await show([(outline.scroll, NSRect(x: 20, y: 40, width: 280, height: 340))])
+            let place = onScreen(outline.view, outline.view.frameOfOutlineCell(atRow: 0))
+            let triangle = CGPoint(x: place.midX, y: place.midY)
+            capture([folder.appendingPathComponent("outline-\(name)-closed.png").path]).waitUntilExit()
+            await record("outline-\(name)", 6, rows: outline.view) {
+                await play([
+                    .move(triangle, 0.1), .wait(0.2), .down, .up, .wait(1.2), .still("outline-\(name)-open"), .down, .up, .wait(1.2),
+                    .down, .up, .wait(0.12), .down, .up, .wait(1),
+                ], into: folder)
+            }
+            lines = describe(outline.scroll)
+            save("outline-\(name)-views")
+        }
+    }
+
+    func disclosures() async {
+        let state = Disclosure()
+        await show([(NSHostingView(rootView: DisclosureScene(state: state)), NSRect(x: 0, y: 0, width: 640, height: 400))])
+        capture([folder.appendingPathComponent("disclosure-closed.png").path]).waitUntilExit()
+        await record("disclosure", 6) {
+            withAnimation { state.network = true }
+            await pause(1.2)
+            capture([folder.appendingPathComponent("disclosure-open.png").path]).waitUntilExit()
+            withAnimation { state.network = false }
+            await pause(1.2)
+            withAnimation { state.network = true }
+            await pause(0.12)
+            withAnimation { state.network = false }
+            await pause(1)
+        }
+    }
+
+    func splits() async {
+        window.orderOut(nil)
+        // AppKit's own, with a sidebar, an inspector and a toolbar.
+        let split = NSSplitViewController()
+        let page = { (color: NSColor) -> NSViewController in
+            let controller = NSViewController()
+            let box = NSBox()
+            box.boxType = .custom
+            box.borderWidth = 0
+            box.fillColor = color
+            controller.view = box
+            return controller
+        }
+        let outline = Outline(.sourceList)
+        let list = NSViewController()
+        list.view = outline.scroll
+        let sidebar = NSSplitViewItem(sidebarWithViewController: list)
+        let inspector = NSSplitViewItem(inspectorWithViewController: page(.clear))
+        split.addSplitViewItem(sidebar)
+        split.addSplitViewItem(NSSplitViewItem(viewController: page(.systemOrange)))
+        split.addSplitViewItem(inspector)
+        for (name, controller) in [
+            ("appkit", split as NSViewController), ("swiftui", NSHostingController(rootView: SplitScene())),
+        ] {
+            let other = NSWindow(
+                contentRect: NSRect(x: 40, y: 60, width: 940, height: 560),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false
+            )
+            other.isReleasedWhenClosed = false
+            other.title = "Split"
+            other.contentViewController = controller
+            if name == "appkit" {
+                let toolbar = NSToolbar(identifier: "split")
+                toolbar.delegate = self
+                other.toolbar = toolbar
+            }
+            other.setContentSize(NSSize(width: 940, height: 560))
+            other.makeKeyAndOrderFront(nil)
+            await pause(1.2)
+            capture([folder.appendingPathComponent("split-\(name).png").path]).waitUntilExit()
+            if let view = other.contentView?.superview {
+                lines = describe(view)
+                save("split-\(name)-views")
+            }
+            await record("split-\(name)", 7) {
+                let toggle = #selector(NSSplitViewController.toggleSidebar(_:))
+                NSApp.sendAction(toggle, to: nil, from: nil)
+                await pause(1.2)
+                capture([folder.appendingPathComponent("split-\(name)-hidden.png").path]).waitUntilExit()
+                NSApp.sendAction(toggle, to: nil, from: nil)
+                await pause(1.2)
+                if name == "appkit" {
+                    inspector.animator().isCollapsed = true
+                    await pause(1)
+                    // Pulls the divider to both ends.
+                    let x = 40 + sidebar.viewController.view.convert(sidebar.viewController.view.bounds, to: nil).maxX
+                    await play([
+                        .move(CGPoint(x: x, y: 400), 0.1), .wait(0.1), .down, .move(CGPoint(x: x + 260, y: 400), 0.5), .wait(0.2),
+                        .move(CGPoint(x: 60, y: 400), 0.7), .wait(0.2), .up, .wait(0.6),
+                    ], into: folder)
+                }
+            }
+            other.close()
+            await pause(0.3)
         }
     }
 
