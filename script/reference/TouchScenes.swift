@@ -354,7 +354,20 @@ extension Driver {
         await pause(1)
         guard let shown = page.presentedViewController?.view, let row = text("Row 3"), let title = text("Places") else { return print("no sheet") }
         let top = shown.convert(CGPoint(x: shown.bounds.midX, y: 8), to: nil)
-        for (name, point) in [("row", row), ("title", title), ("grabber", top), ("done", CGPoint(x: 364, y: title.y))] {
+        // Where its glass turns into a background, on the way up and at rest there.
+        let finger = Finger(title)
+        await record("sheettouch-heights", 7) {
+            for step in 1...8 {
+                await finger.move(to: CGPoint(x: title.x, y: title.y - 42 * CGFloat(step)), 0.2)
+                await finger.hold(0.6)
+                await snap("sheettouch-height-\(step)")
+            }
+        }
+        await finger.move(to: title, 0.4)
+        await finger.hold(0.3)
+        finger.lift()
+        await pause(1)
+        for (name, point) in [("row", row), ("title", title), ("done", CGPoint(x: 364, y: title.y))] {
             await record("sheettouch-\(name)", 0.8) {
                 let finger = Finger(point)
                 await finger.hold(0.5)
@@ -362,7 +375,7 @@ extension Driver {
                 finger.lift()
             }
         }
-        for (name, start, by) in [("content", row, -120.0), ("down", top, 60), ("up", top, -120)] {
+        for (name, start, by) in [("content", row, -120.0), ("down", title, 60), ("up", title, -120)] {
             await record("sheettouch-\(name)-drag", 1.2) {
                 let finger = Finger(start)
                 await finger.move(to: CGPoint(x: start.x, y: start.y + by), 0.4)
@@ -372,20 +385,9 @@ extension Driver {
                 finger.lift()
             }
         }
-        // Where its glass turns into a background, on the way up and at rest there.
-        let finger = Finger(top)
-        for step in 1...8 {
-            await finger.move(to: CGPoint(x: top.x, y: top.y - 42 * CGFloat(step)), 0.2)
-            await finger.hold(0.6)
-            await snap("sheettouch-height-\(step)")
-        }
-        await finger.move(to: top, 0.4)
-        await finger.hold(0.3)
-        finger.lift()
-        await pause(1)
         await record("sheettouch-flick", 1.4) {
-            let finger = Finger(top)
-            await finger.move(to: CGPoint(x: top.x, y: top.y - 160), 0.12)
+            let finger = Finger(title)
+            await finger.move(to: CGPoint(x: title.x, y: title.y - 160), 0.12)
             finger.lift()
         }
         page.dismiss(animated: false)
