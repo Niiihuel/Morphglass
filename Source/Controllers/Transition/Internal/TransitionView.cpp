@@ -38,7 +38,13 @@ void TransitionView::layoutSubviews() {
         current->applyProgress(current->percentComplete());
     } else if ((!current || current->isCompleted()) && controller) {
         if (auto content = controller->presentedView()) {
-            content->setFrame(controller->frameOfPresentedViewInContainerView());
+            // A sheet that floats at its detent has a transform.
+            const auto frame = controller->frameOfPresentedViewInContainerView();
+            const auto origin = content->bounds().origin;
+            content->setBounds({origin.x, origin.y, frame.size.width, frame.size.height});
+            content->setCenter(
+                {frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2}
+            );
         }
     }
     if (controller) {

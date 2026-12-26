@@ -109,6 +109,10 @@ class PopoverPresentationController final : public PresentationController {
 
     bool dismissForEscape() override;
 
+    bool dimsTint() const override {
+        return true;
+    }
+
     std::shared_ptr<View> presentedView() const override;
 
     ipr::Rect frameOfPresentedViewInContainerView() const override;

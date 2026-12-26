@@ -8,6 +8,8 @@
 #include "UiUi/Images/Image.h"
 #include "UiUi/Images/SymbolEffect.h"
 #include <functional>
+#include <memory>
+#include <optional>
 
 namespace uiui {
 namespace detail {
@@ -71,6 +73,14 @@ class ImageView : public View {
     private:
     enum class ViewGeometryMetric { Frame, Bounds };
 
+    // A change of the tint that goes along with an animation.
+    struct TintTransition {
+        Color from;
+        std::function<double(double)> curve;
+        std::optional<double> start;
+        double progress = 0;
+    };
+
     void setViewGeometry(ipr::Rect rect, ViewGeometryMetric metric);
 
     void updateState();
@@ -99,6 +109,9 @@ class ImageView : public View {
     std::shared_ptr<const Image> image_;
     std::shared_ptr<const Image> layoutImage_;
     std::unique_ptr<detail::ImageContentLayout> layout_;
+    std::unique_ptr<TintTransition> tintTransition_;
+    // What a template image is drawn in.
+    Color shownTint_;
     // While effects run, and after one that leaves the symbol changed.
     std::unique_ptr<detail::SymbolEffectPlayer> effects_;
     // the edge antialiasing the image view last gave its layer.

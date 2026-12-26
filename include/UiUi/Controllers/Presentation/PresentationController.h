@@ -67,6 +67,12 @@ class PresentationController : public std::enable_shared_from_this<PresentationC
         return nullptr;
     }
 
+    // Whether the tint of what is beneath loses its color meanwhile, as under what dims it on iOS. Views that
+    // must keep theirs can have the Normal mode.
+    virtual bool dimsTint() const {
+        return false;
+    }
+
     // Whether the touches held when the presentation begins continue into customViewForTouchContinuation.
     // False by default.
     bool shouldContinueTouchesOnTargetViewController() const {
@@ -85,8 +91,14 @@ class PresentationController : public std::enable_shared_from_this<PresentationC
         customViewForTouchContinuation_ = view;
     }
 
+    protected:
+    // Takes the color of the tint beneath while it is presented and dimsTint says so, and gives it back.
+    void updateTintBeneath(bool presented, bool animated);
+
     private:
     friend class ViewController;
+    std::weak_ptr<View> beneath_;
+    bool tintDimmed_ = false;
     std::weak_ptr<ViewController> presented_;
     std::weak_ptr<ViewController> presenting_;
     std::shared_ptr<TransitionView> container_;

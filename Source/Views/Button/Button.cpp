@@ -13,6 +13,7 @@
 #include "UiUi/Menus/Action/Action.h"
 #include "Source/Views/Button/Internal/Text.h"
 #include "Source/Views/Button/Internal/ContentTransition.h"
+#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Scene/ImageContent.h"
 #include <algorithm>
 #include <cmath>
@@ -226,6 +227,8 @@ struct Button::Storage {
     bool dirtyText = true;
     bool touchHasHighlighted = false;
     bool animateConfiguration = false;
+    // How far the animation is that the tint changes with.
+    std::function<double(double)> tintCurve;
     bool hasDisplayedContent = false;
     // The configuration's image in the size of its title, and what it was made from.
     std::shared_ptr<const Image> sizedImage;
@@ -238,6 +241,8 @@ struct Button::Storage {
     std::optional<double> feedbackStart;
     bool configurationAnimating = false;
     std::optional<double> configurationStart;
+    // That of the animation it is part of. Empty for its own.
+    std::function<double(double)> configurationCurve;
     detail::button::ContentTransition titleTransition;
     detail::button::ContentTransition subtitleTransition;
     detail::button::ContentTransition imageTransition;
@@ -387,7 +392,7 @@ ipr::Color Button::displayedTitleColor() const {
         if (!storage_->automaticallyUpdates) {
             return color;
         }
-        if (!isEnabled()) {
+        if (!looksEnabled()) {
             if (!config->foregroundColor) {
                 return Color::tertiaryLabel().components(traits);
             }
@@ -456,6 +461,10 @@ std::shared_ptr<const Image> Button::displayedImage() const {
         s.sizedImageFontSize = s.configuration->fontSize;
     }
     return s.sizedImage;
+}
+
+bool Button::looksEnabled() const {
+    return isEnabled() && tintAdjustmentMode() != TintAdjustmentMode::Dimmed;
 }
 
 ButtonConfiguration::Style Button::displayedStyle() const {
@@ -861,7 +870,7 @@ void Button::layoutSubviews() {
                                 storage_->subtitleRasterSize != geometry.subtitle.size;
     const auto style = config ? displayedStyle() : ButtonConfiguration::Style::Plain;
     // Where a press fades the content, the image view fades as a whole.
-    const bool fades = config && isEnabled() && isHighlighted() && storage_->automaticallyUpdates &&
+    const bool fades = config && looksEnabled() && isHighlighted() && storage_->automaticallyUpdates &&
                        (!isDark(traits) || style == ButtonConfiguration::Style::Filled);
     if (updatesContent) {
         auto imageColor = tintColor().components(traits);
@@ -934,7 +943,7 @@ void Button::layoutSubviews() {
         }
         if (storage_->automaticallyUpdates) {
             const bool styled = style != ButtonConfiguration::Style::Plain && background.alpha > 0;
-            if (!isEnabled()) {
+            if (!looksEnabled()) {
                 if (glassStyle(style)) {
                     // The glass keeps a tint without color.
                     background = {.5f, .5f, .5f, styled ? .29f : 0};
@@ -958,7 +967,10 @@ void Button::layoutSubviews() {
         }
     }
     const double imageAlpha = fades && !glassStyle(style) ? .75 : 1;
-    if (config && updatesContent && storage_->hasDisplayedContent && storage_->animateConfiguration) {
+    auto curve = std::exchange(storage_->tintCurve, {});
+    if (config && updatesContent && storage_->hasDisplayedContent &&
+        (storage_->animateConfiguration || curve)) {
+        storage_->configurationCurve = std::move(curve);
         storage_->titleTransition.begin(previousTitle, labelContentImage(*storage_->title));
         storage_->subtitleTransition.begin(previousSubtitle, labelContentImage(*storage_->subtitle));
         storage_->imageTransition.begin(previousImage, storage_->image->image());
@@ -1162,8 +1174,11 @@ bool Button::advanceAnimations(double timestamp) {
         if (!s.configurationStart) {
             s.configurationStart = timestamp;
         }
-        const double fraction = std::clamp((timestamp - *s.configurationStart) / .25, 0.0, 1.0);
-        const double progress = ViewAnimation::progress(AnimationCurve::EaseInOut, fraction);
+        const double elapsed = timestamp - *s.configurationStart;
+        const double fraction =
+            std::clamp(s.configurationCurve ? s.configurationCurve(elapsed) : elapsed / .25, 0.0, 1.0);
+        const double progress =
+            s.configurationCurve ? fraction : ViewAnimation::progress(AnimationCurve::EaseInOut, fraction);
         setLabelContentImage(*s.title, s.titleTransition.image(progress));
         setLabelContentImage(*s.subtitle, s.subtitleTransition.image(progress));
         s.image->setImage(s.imageTransition.image(progress));
@@ -1272,6 +1287,7 @@ void Button::setSemanticContentAttribute(SemanticContentAttribute attribute) {
 // The content draws in the inherited tint.
 void Button::tintColorDidChange() {
     Control::tintColorDidChange();
+    storage_->tintCurve = detail::ViewAnimationState::currentAnimationCurve();
     invalidateContent();
 }
 

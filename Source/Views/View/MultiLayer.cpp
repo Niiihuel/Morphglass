@@ -269,7 +269,7 @@ void View::attachSubview(std::shared_ptr<View> view, bool isPrivate, size_t inde
     }
     const auto lifetime = shared_from_this();
     const auto previousParent = view->superview();
-    const auto previousTint = view->ancestorTintColor();
+    const auto previousTint = view->ancestorTint();
     // Check the whole composition, including private effects, before changing ownership.
     if (outermostLayer()->isDescendantOfLayer(view->outermostLayer().get()) ||
         layer_->isDescendantOfLayer(view->outermostLayer().get())) {

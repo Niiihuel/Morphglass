@@ -161,6 +161,9 @@ class SheetPresentationController : public PresentationController {
 
     bool dismissForEscape() override;
 
+    // Not at a detent that does not dim.
+    bool dimsTint() const override;
+
     std::shared_ptr<View> presentedView() const override;
 
     ipr::Rect frameOfPresentedViewInContainerView() const override;
@@ -181,7 +184,7 @@ class SheetPresentationController : public PresentationController {
         animateChanges(change);
     }
 
-    void containerViewWillLayoutSubviews() override;
+    void containerViewDidLayoutSubviews() override;
 
     std::shared_ptr<AnimatedTransitioning> preferredAnimationController(bool presenting) override;
 

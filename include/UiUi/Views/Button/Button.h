@@ -13,6 +13,7 @@
 
 namespace uiui {
 class Menu;
+enum class MenuElementOrder;
 class Action;
 class VisualEffectView;
 
@@ -160,6 +161,11 @@ class Button : public Control {
     virtual std::shared_ptr<Menu> menuForShortcuts() const {
         return menu_;
     }
+
+    // How the menu lists its elements when it opens upwards.
+    MenuElementOrder preferredMenuElementOrder() const;
+
+    void setPreferredMenuElementOrder(MenuElementOrder order);
 
     void setShowsMenuAsPrimaryAction(bool shows);
 
@@ -311,6 +317,9 @@ class Button : public Control {
 
     ipr::Color displayedTitleColor() const;
 
+    // Whether a configured button is drawn as enabled, which it is not while its tint is dimmed.
+    bool looksEnabled() const;
+
     struct Content;
     struct Geometry;
     struct Storage;
@@ -323,6 +332,7 @@ class Button : public Control {
     std::shared_ptr<MenuPresentation> menuPresentation_;
     std::shared_ptr<Menu> menu_;
     std::shared_ptr<uiui::Action> menuSelection_;
+    MenuElementOrder menuOrder_{};
     bool primaryMenu_ = false;
 };
 } // namespace uiui

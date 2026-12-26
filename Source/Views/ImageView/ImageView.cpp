@@ -4,8 +4,11 @@
 //
 
 #include "UiUi/Views/ImageView/ImageView.h"
+#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/ImageView/Internal/ImageContentLayout.h"
 #include "Source/Views/ImageView/Internal/SymbolEffectPlayer.h"
+#include <algorithm>
+#include <cmath>
 
 namespace uiui {
 ImageView::ImageView(std::shared_ptr<const Image> image) {
@@ -88,7 +91,20 @@ void ImageView::setSymbolImage(
 }
 
 bool ImageView::advanceAnimations(double timestamp) {
-    const bool goesOn = View::advanceAnimations(timestamp);
+    bool goesOn = View::advanceAnimations(timestamp);
+    if (tintTransition_) {
+        auto &transition = *tintTransition_;
+        if (!transition.start) {
+            transition.start = timestamp;
+        }
+        transition.progress = std::clamp(transition.curve(timestamp - *transition.start), 0.0, 1.0);
+        if (transition.progress == 1) {
+            tintTransition_.reset();
+        } else {
+            goesOn = true;
+        }
+        updateState();
+    }
     if (!effects_) {
         return goesOn;
     }
@@ -119,6 +135,13 @@ void ImageView::setContentGravity(ipr::ContentGravity gravity) {
 void ImageView::tintColorDidChange() {
     View::tintColorDidChange();
     if (image_ && (image_->rendersAsTemplate() || image_->isSymbolImage())) {
+        // Within an animation the tint goes from the one shown to the new one.
+        if (auto curve = detail::ViewAnimationState::currentAnimationCurve(); curve && window()) {
+            tintTransition_ = std::make_unique<TintTransition>(shownTint_, std::move(curve));
+            setNeedsAnimationUpdate();
+        } else {
+            tintTransition_.reset();
+        }
         updateState();
     }
 }
@@ -156,6 +179,21 @@ void ImageView::setViewGeometry(ipr::Rect rect, ViewGeometryMetric metric) {
 void ImageView::updateState() {
     invalidateImageLayouts();
     setContentEffects(effectiveContentEffects(image_));
+    // Under content effects a template draws in the effect's white tint.
+    shownTint_ = contentEffectTintColor().value_or(tintColor()).resolvedColor(traitCollection());
+    if (tintTransition_) {
+        const auto from = tintTransition_->from.components(traitCollection());
+        const auto to = shownTint_.components(traitCollection());
+        const auto mix = [progress = static_cast<float>(tintTransition_->progress)](float a, float b) {
+            return std::lerp(a, b, progress);
+        };
+        shownTint_ = Color(
+            mix(from.red, to.red),
+            mix(from.green, to.green),
+            mix(from.blue, to.blue),
+            mix(from.alpha, to.alpha)
+        );
+    }
     setImageViewContents(currentImage());
 }
 
@@ -199,11 +237,7 @@ void ImageView::invalidateImageLayouts() {
 // The image the view displays: a template image in the tint color, resolved for the view's traits.
 // Template images are tinted directly into their rendered pixels, producing premultiplied tinted colors.
 std::shared_ptr<const Image> ImageView::currentImage() const {
-    // Under content effects a template draws in the effect's white tint.
-    const auto tint = contentEffectTintColor().value_or(tintColor());
-    auto displayed = image_ && image_->rendersAsTemplate()
-                         ? image_->withTintColor(tint.resolvedColor(traitCollection()))
-                         : image_;
+    auto displayed = image_ && image_->rendersAsTemplate() ? image_->withTintColor(shownTint_) : image_;
     return displayed ? displayed->withTraitCollection(traitCollection()) : nullptr;
 }
 

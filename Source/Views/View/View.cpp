@@ -294,7 +294,7 @@ void View::removeFromSuperview() {
     }
     parent->invalidateSubviewSnapshot();
 
-    const auto previousTint = ancestorTintColor();
+    const auto previousTint = ancestorTint();
     superview_.reset();
 
     ++attachmentRevision_;
@@ -1455,8 +1455,26 @@ void View::applyTraitCollection(const TraitCollection &traits) {
 
 void View::traitCollectionDidChange(const TraitCollection &) {}
 
+namespace {
+// A tint without its color, as UIKit measures: the luminance of sRGB seen under D50, at 80 percent.
+Color dimmedTint(const Color &color) {
+    return Color::dynamic([color](const TraitCollection &traits) {
+        const auto linear = [](float value) {
+            return value <= 0.04045f ? value / 12.92f : std::pow((value + 0.055f) / 1.055f, 2.4f);
+        };
+        const auto tint = color.components(traits);
+        const float luminance =
+            0.2225f * linear(tint.red) + 0.7169f * linear(tint.green) + 0.0606f * linear(tint.blue);
+        const float gray =
+            luminance <= 0.0031308f ? 12.92f * luminance : 1.055f * std::pow(luminance, 1 / 2.4f) - 0.055f;
+        return Color(gray, gray, gray, 0.8f * tint.alpha);
+    });
+}
+} // namespace
+
 Color View::tintColor() const {
-    return normalInheritedTintColor();
+    const auto color = normalInheritedTintColor();
+    return tintAdjustmentMode() == TintAdjustmentMode::Dimmed ? dimmedTint(color) : color;
 }
 
 void View::setTintColor(std::optional<Color> color) {
@@ -1468,41 +1486,58 @@ void View::setTintColor(std::optional<Color> color) {
     }
     const auto lifetime = shared_from_this();
     interactionTintColor_ = std::move(color);
-    dispatchTintColorVisitor();
+    visitTintColorChange(true, false);
 }
 
 void View::tintColorDidChange() {}
 
+TintAdjustmentMode View::tintAdjustmentMode() const {
+    if (tintAdjustmentMode_ != TintAdjustmentMode::Automatic) {
+        return tintAdjustmentMode_;
+    }
+    const auto parent = superview();
+    return parent ? parent->tintAdjustmentMode() : TintAdjustmentMode::Normal;
+}
+
+void View::setTintAdjustmentMode(TintAdjustmentMode mode) {
+    const auto lifetime = shared_from_this();
+    const auto previous = tintAdjustmentMode();
+    tintAdjustmentMode_ = mode;
+    if (tintAdjustmentMode() != previous) {
+        visitTintColorChange(true, true);
+    }
+}
+
 Color View::normalInheritedTintColor() const {
-    return interactionTintColor_ ? *interactionTintColor_ : ancestorTintColor();
+    return interactionTintColor_ ? *interactionTintColor_ : ancestorTint().first;
 }
 
 // The application's key color or systemBlue for the phone, pad and Mac idioms, and UiUi has no key color.
-Color View::ancestorTintColor() const {
+std::pair<Color, TintAdjustmentMode> View::ancestorTint() const {
     if (const auto parent = superview()) {
-        return parent->normalInheritedTintColor();
+        return {parent->normalInheritedTintColor(), parent->tintAdjustmentMode()};
     }
-    return Color::systemBlue();
-}
-
-void View::dispatchTintColorVisitor() {
-    visitTintColorChange(true);
+    return {Color::systemBlue(), TintAdjustmentMode::Normal};
 }
 
 // The tracking visitor enters the view's superview, the original visited view, without notifying it,
 // and then visits the moved view like any other descendant.
-void View::updateTintColorAfterMove(const Color &previous) {
-    if (definesTintColor() || ancestorTintColor() == previous) {
-        return;
+void View::updateTintColorAfterMove(const std::pair<Color, TintAdjustmentMode> &previous) {
+    const auto tint = ancestorTint();
+    if (tint.second != previous.second) {
+        visitTintColorChange(false, true);
+    } else if (!(tint.first == previous.first)) {
+        visitTintColorChange(false, false);
     }
-    visitTintColorChange(false);
 }
 
-// Notify views that inherit their tint color and continue into their subviews; stop at any
-// descendant defining its own tint. The originating view of setTintColor is always notified and entered.
-void View::visitTintColorChange(bool original) {
+// Notify views that inherit what changed and continue into their subviews; stop at any descendant that
+// defines its own. The originating view is always notified and entered.
+void View::visitTintColorChange(bool original, bool changesMode) {
     const auto lifetime = shared_from_this();
-    if (!original && definesTintColor()) {
+    const bool inherits =
+        changesMode ? tintAdjustmentMode_ == TintAdjustmentMode::Automatic : !definesTintColor();
+    if (!original && !inherits) {
         return;
     }
     {
@@ -1512,7 +1547,7 @@ void View::visitTintColorChange(bool original) {
     const auto children = orderedSubviewSnapshot();
     for (const auto &child : *children) {
         if (child->superview().get() == this) {
-            child->visitTintColorChange(false);
+            child->visitTintColorChange(false, changesMode);
         }
     }
 }

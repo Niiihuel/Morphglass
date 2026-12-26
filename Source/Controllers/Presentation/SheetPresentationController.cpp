@@ -588,7 +588,7 @@ void SheetPresentationController::dismissalTransitionDidEnd(bool completed) {
     applyLayout();
 }
 
-void SheetPresentationController::containerViewWillLayoutSubviews() {
+void SheetPresentationController::containerViewDidLayoutSubviews() {
     if (state_->transitioning) {
         layoutDimmingViews();
         return;
@@ -636,6 +636,9 @@ void SheetPresentationController::applyLayout() {
     const detail::sheet::SheetLayout layout(layoutInput());
     applyAppearance(state_->change ? currentChangeAppearance() : detail::sheet::SheetAppearance::of(layout));
     auto &state = *state_;
+    if (state.presented && !state.transitioning) {
+        updateTintBeneath(true, true);
+    }
     // Enable tap handling on the dimming view only when dimming is active and not ignoring touches.
     state.dimmingView->setUserInteractionEnabled(
         layout.percentDimmed() > 0 && !layout.dimmingIgnoresTouches(false)
@@ -764,6 +767,13 @@ void SheetPresentationController::removeDimmingViews() {
     if (state.confinedDimmingView) {
         state.confinedDimmingView->removeFromSuperview();
     }
+}
+
+bool SheetPresentationController::dimsTint() const {
+    auto input = layoutInput();
+    input.presented = true;
+    input.currentOffset.reset();
+    return detail::sheet::SheetLayout(input).percentDimmed() > 0;
 }
 
 bool SheetPresentationController::dismissForEscape() {

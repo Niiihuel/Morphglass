@@ -394,6 +394,7 @@ void ViewController::presentFrom(
     auto container = std::make_shared<TransitionView>();
 
     presentation->container_ = container;
+    presentation->beneath_ = beneath;
     presentation->originalSuperview_ = parent;
     presentation->originalIndex_ = indexOf(parent, beneath);
 
@@ -460,6 +461,7 @@ void ViewController::presentFrom(
             content->removeFromSuperview();
             unpresentedState.restore();
             container->removeFromSuperview();
+            presentation->updateTintBeneath(false, false);
             if (presenter) {
                 presenter->presented_.reset();
                 presenter->setNeedsUpdateOfHomeIndicatorAutoHidden();
@@ -475,16 +477,19 @@ void ViewController::presentFrom(
 
     preparingDestination.release();
 
-    runTransition(context, hidePresenter, true, std::move(hierarchy), std::move(completion), [presentation] {
-        presentation->presentationTransitionWillBegin();
-        if (presentation->shouldContinueTouchesOnTargetViewController()) {
-            if (const auto view = presentation->customViewForTouchContinuation()) {
-                if (const auto window = view->window()) {
-                    window->performTouchContinuation(view);
+    runTransition(
+        context, hidePresenter, true, std::move(hierarchy), std::move(completion), [presentation, animated] {
+            presentation->presentationTransitionWillBegin();
+            presentation->updateTintBeneath(true, animated);
+            if (presentation->shouldContinueTouchesOnTargetViewController()) {
+                if (const auto view = presentation->customViewForTouchContinuation()) {
+                    if (const auto window = view->window()) {
+                        window->performTouchContinuation(view);
+                    }
                 }
             }
         }
-    });
+    );
 }
 
 void ViewController::dismiss(bool animated, Completion completion) {
@@ -637,6 +642,7 @@ void ViewController::dismiss(bool animated, Completion completion) {
                     currentPresentation->frameOfPresentedViewInContainerView()
                 );
                 currentPresentation->dismissalTransitionDidEnd(false);
+                currentPresentation->updateTintBeneath(true, animated);
             }
         }
         for (const auto &controller : otherVisible) {
@@ -666,6 +672,7 @@ void ViewController::dismiss(bool animated, Completion completion) {
         [chain, otherVisible, animated] {
             for (const auto &controller : chain) {
                 controller->presentation_->dismissalTransitionWillBegin();
+                controller->presentation_->updateTintBeneath(false, animated);
             }
             for (const auto &controller : otherVisible) {
                 controller->beginAppearanceTransition(false, animated);

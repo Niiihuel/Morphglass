@@ -6,6 +6,7 @@
 #include "UiUi/Controllers/Presentation/PresentationController.h"
 #include "UiUi/Controllers/ViewController.h"
 #include "Source/Controllers/Transition/Internal/TransitionView.h"
+#include <utility>
 
 namespace uiui {
 PresentationController::PresentationController(
@@ -33,6 +34,28 @@ void PresentationController::changePreferredContentSize(const std::function<void
     if (container_) {
         container_->setNeedsLayout();
     }
+}
+
+void PresentationController::updateTintBeneath(bool presented, bool animated) {
+    const auto view = beneath_.lock();
+    if (!view || view->traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac) {
+        return;
+    }
+    const bool dims = presented && dimsTint();
+    if (std::exchange(tintDimmed_, dims) == dims) {
+        return;
+    }
+    const auto change = [&] {
+        view->setTintAdjustmentMode(dims ? TintAdjustmentMode::Dimmed : TintAdjustmentMode::Automatic);
+        view->layoutIfNeeded();
+    };
+    if (!animated) {
+        change();
+        return;
+    }
+    // Only the tint animates.
+    view->layoutIfNeeded();
+    View::animateSpring(0.345, 0.2, 0, 0, {}, change);
 }
 
 bool PresentationController::shouldRemovePresentersView() const {

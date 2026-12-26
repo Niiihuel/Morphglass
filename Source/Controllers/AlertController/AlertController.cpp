@@ -699,6 +699,10 @@ class AlertPresentationController final : public PresentationController {
         return dimming_;
     }
 
+    bool dimsTint() const override {
+        return true;
+    }
+
     ipr::Rect frameOfPresentedViewInContainerView() const override {
         const auto container = containerView();
         const auto presented = std::static_pointer_cast<AlertController>(presentedViewController());

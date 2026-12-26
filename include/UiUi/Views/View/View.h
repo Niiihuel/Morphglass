@@ -21,6 +21,7 @@
 #include "UiUi/VisualEffects/VibrancyEffect.h"
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace ipr {
@@ -38,6 +39,9 @@ class WindowScene;
 // Describes how a view's content responds to layout direction changes. Playback, Spatial, and
 // ForceLeftToRight preserve a left-to-right arrangement.
 enum class SemanticContentAttribute { Unspecified, Playback, Spatial, ForceLeftToRight, ForceRightToLeft };
+
+// How the tint color of a view and of those in it is drawn: as it is, or without color.
+enum class TintAdjustmentMode { Automatic, Normal, Dimmed };
 
 // Resolved horizontal layout direction.
 enum class UserInterfaceLayoutDirection { LeftToRight, RightToLeft };
@@ -283,10 +287,17 @@ class View : public Responder {
     void setBackgroundColor(Color color);
 
     // Effective tint color: the view's own tint, else the one inherited from its superview, else the
-    // default tint. Tint dimming modes are not modeled, so the tint is never dimmed.
+    // default tint. A gray of its luminance while the tint is dimmed.
     Color tintColor() const;
 
     void setTintColor(std::optional<Color> color);
+
+    // How the view draws its tint: as its superview while its own mode is Automatic, which this never is.
+    TintAdjustmentMode tintAdjustmentMode() const;
+
+    // Dimmed also gives configured buttons their disabled look. Alerts, popovers and sheets dim what is
+    // beneath them.
+    void setTintAdjustmentMode(TintAdjustmentMode mode);
 
     // Whether the view has its own tint.
     bool definesTintColor() const {
@@ -790,16 +801,17 @@ class View : public Responder {
 
     Color normalInheritedTintColor() const;
 
-    Color ancestorTintColor() const;
+    // What the view inherits from its superview.
+    std::pair<Color, TintAdjustmentMode> ancestorTint() const;
 
-    void dispatchTintColorVisitor();
+    void updateTintColorAfterMove(const std::pair<Color, TintAdjustmentMode> &previous);
 
-    void updateTintColorAfterMove(const Color &previous);
-
-    void visitTintColorChange(bool original);
+    // Tells the view and those that inherit its color, or its mode.
+    void visitTintColorChange(bool original, bool changesMode);
 
     // The tint set on this view.
     std::optional<Color> interactionTintColor_;
+    TintAdjustmentMode tintAdjustmentMode_ = TintAdjustmentMode::Automatic;
 
     void notifyWindowChange();
 
