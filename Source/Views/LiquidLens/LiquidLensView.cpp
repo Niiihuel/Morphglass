@@ -538,7 +538,11 @@ void LiquidLensView::setHidden(bool hidden) {
 }
 
 void LiquidLensView::layoutSubviews() {
-    ensureMaterial();
-    updateMaterial();
+    // Where setLensGeometry left it, with the animations it had then: one of the layout's own would take the
+    // lens back there while its owner places it in every frame.
+    View::performWithoutAnimation([this] {
+        ensureMaterial();
+        updateMaterial();
+    });
 }
 } // namespace uiui

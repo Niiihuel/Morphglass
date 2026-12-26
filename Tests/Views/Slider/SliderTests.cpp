@@ -4,6 +4,8 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
+#include "UiUi/Controllers/TableViewController/TableViewController.h"
+#include "UiUi/Views/LiquidLens/LiquidLensView.h"
 #include "UiUi/Views/Slider/Slider.h"
 #include <iostream>
 
@@ -78,6 +80,76 @@ void thrown() {
     require(s.slider->value() > 0.5 + 60 / 300.0 && s.slider->value() <= 1, "It was not thrown");
 }
 
+// The thumb stays at its value while an animation changes the width of the list it is in, and after it.
+void resized() {
+    struct Cell final : TableViewCell {
+        std::shared_ptr<Slider> slider = std::make_shared<Slider>();
+
+        void layoutSubviews() override {
+            TableViewCell::layoutSubviews();
+            if (!slider->superview()) {
+                contentView()->addSubview(slider);
+                slider->setValue(0.5f);
+            }
+            slider->setFrame({20, 5, contentView()->bounds().size.width - 40, 34});
+        }
+    };
+
+    struct List final : TableViewController {
+        List() : TableViewController(TableViewStyle::InsetGrouped) {}
+
+        void viewDidLoad() override {
+            TableViewController::viewDidLoad();
+            tableView()->registerCell("slider", [] { return std::make_shared<Cell>(); });
+            tableView()->setRowHeight(44);
+        }
+
+        size_t numberOfSections(TableView &) override {
+            return 1;
+        }
+
+        size_t numberOfRowsInSection(TableView &, size_t) override {
+            return 1;
+        }
+
+        std::shared_ptr<TableViewCell>
+        cellForRowAtIndexPath(TableView &table, const IndexPath &path) override {
+            return table.dequeueReusableCell("slider", path);
+        }
+    };
+
+    ComponentScene f({500, 200});
+    const auto list = std::make_shared<List>();
+    f.root->addChild(list);
+    f.root->view()->addSubview(list->view());
+    list->view()->setFrame({200, 0, 300, 200});
+    f.advance(0.5);
+    const auto cell = std::static_pointer_cast<Cell>(list->tableView()->cellForRowAtIndexPath({0, 0}));
+    const auto slider = cell->slider;
+    const auto knob = slider->liquidLensView()->allSubviews().front();
+    const auto isInTheMiddle = [&] {
+        const auto center = knob->superview()->convertPointToView(knob->center(), slider);
+        return center && near(center->x, slider->bounds().size.width / 2, 1);
+    };
+    require(isInTheMiddle(), "The thumb does not begin in the middle");
+    for (const double left : {0.0, 160.0, 40.0}) {
+        const double before = slider->bounds().size.width;
+        View::animateSpring(0.35, 0, 0, 0, {}, [&] {
+            list->view()->setFrame({left, 0, 500 - left, 200});
+            list->view()->layoutIfNeeded();
+        });
+        for (int frame = 0; frame < 12; ++frame) {
+            f.advance();
+            require(isInTheMiddle(), "The thumb leaves its value while the slider changes size");
+        }
+        f.advance(2);
+        require(
+            !near(slider->bounds().size.width, before, 10) && isInTheMiddle(),
+            "The thumb stays where the slider's old size had it"
+        );
+    }
+}
+
 void mouse() {
     Screen s;
     const auto from = s.thumb();
@@ -93,6 +165,7 @@ int main() {
         finger();
         thrown();
         mouse();
+        resized();
         std::cout << "Slider tests passed\n";
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
