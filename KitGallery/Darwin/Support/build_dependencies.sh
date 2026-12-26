@@ -30,10 +30,10 @@ if [[ "$PLATFORM_NAME" == iphone* ]]; then
         -DUIUI_BUILD_APPKIT=OFF -DUIUI_BUILD_UIKIT=ON)
     UIUI_TARGETS=(UiUiUIKit UiUiGallery UiUiShaders)
 else
-    UIUI_EXTRA_LIBRARIES="libUiUiAppKit.a"
+    UIUI_EXTRA_LIBRARIES="libUiUiAppKit.a libUiUiGallery.a"
     UIUI_PLATFORM_ARGS=(-DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
         -DUIUI_BUILD_APPKIT=ON -DUIUI_BUILD_UIKIT=OFF)
-    UIUI_TARGETS=(UiUiAppKit UiUiShaders)
+    UIUI_TARGETS=(UiUiAppKit UiUiGallery UiUiShaders)
 fi
 cmake -S "$UIUI_ROOT" -B "$UIUI_CMAKE_DIR" \
     -DUIUI_METAL_COMPILER="$(dirname "$UIUI_METALLIB")/metal" \

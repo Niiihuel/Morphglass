@@ -20,26 +20,4 @@ target_include_directories(UiUiUIKit PUBLIC Platform/UIKit/include PRIVATE "${CM
 target_compile_options(UiUiUIKit PRIVATE -fobjc-arc)
 target_link_libraries(UiUiUIKit PUBLIC UiUi::UiUi PRIVATE UiUiIPRMetal "-framework UIKit" "-framework IOSurface")
 
-add_library(UiUiGallery STATIC
-    KitGallery/Darwin/KitGallery/Gallery/GalleryScene.cpp
-    KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.cpp
-    KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.cpp
-    KitGallery/Darwin/KitGallery/Components/TabBar/TabBarDemo.cpp
-    KitGallery/Darwin/KitGallery/Gallery/Drawing/GalleryCanvas.mm
-    KitGallery/Darwin/KitGallery/Components/SegmentedControl/SegmentedControlDemo.cpp
-    KitGallery/Darwin/KitGallery/Components/PickerView/PickerViewDemo.cpp
-    KitGallery/Darwin/KitGallery/Components/RoutePicker/RoutePickerDemo.cpp
-    KitGallery/Darwin/KitGallery/Components/Pointer/PointerDemo.cpp
-    KitGallery/Darwin/KitGallery/Components/LiquidLens/LiquidLensDemo.cpp
-    KitGallery/Darwin/KitGallery/Components/Interactions/FlexDemo.cpp
-    KitGallery/Darwin/KitGallery/Components/Foundation/FoundationDemo.cpp
-    KitGallery/Darwin/KitGallery/Components/Button/ButtonDemo.cpp
-    KitGallery/Darwin/KitGallery/Components/Navigation/NavigationDemo.cpp
-    KitGallery/Darwin/KitGallery/Components/CollectionView/CollectionViewDemo.cpp
-    KitGallery/Darwin/KitGallery/Components/ContextMenu/ContextMenuDemo.cpp
-    KitGallery/Darwin/KitGallery/Components/Alert/AlertDemo.cpp
-    KitGallery/Darwin/KitGallery/Components/ScrollView/ScrollViewDemo.cpp
-    KitGallery/Darwin/KitGallery/Components/Text/TextDemo.cpp)
-target_include_directories(UiUiGallery PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_compile_options(UiUiGallery PRIVATE -fobjc-arc)
-target_link_libraries(UiUiGallery PUBLIC UiUi::UiUi PRIVATE UiUiIPRMetal "-framework UIKit")
+include(cmake/Gallery.cmake)

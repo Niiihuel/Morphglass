@@ -81,3 +81,32 @@ set(UIUI_GALLERY_SOURCES
     KitGallery/Darwin/KitGallery/Components/ContentUnavailable/ContentUnavailableDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Popover/PopoverDemo.cpp
 )
+
+# Uses every page of the gallery that <library> holds.
+function(uiui_add_gallery_tests library)
+    add_executable(UiUiGalleryTests Tests/Gallery/GalleryTests.cpp)
+    target_include_directories(UiUiGalleryTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(UiUiGalleryTests PRIVATE ${library})
+    uiui_add_system_resources(UiUiGalleryTests)
+    foreach(first RANGE 0 70 10)
+        math(EXPR end "${first} + 10")
+        add_test(NAME UiUiGallery${first}Tests COMMAND UiUiGalleryTests ${first} ${end})
+        # An application may lack the file with the symbols: components show without them.
+        add_test(NAME UiUiGalleryWithoutSymbols${first}Tests COMMAND UiUiGalleryTests ${first} ${end})
+        set_tests_properties(UiUiGalleryWithoutSymbols${first}Tests PROPERTIES
+            ENVIRONMENT "UIUI_RESOURCES_PATH=${CMAKE_CURRENT_BINARY_DIR}/None.resources"
+        )
+    endforeach()
+endfunction()
+
+# The galleries of macOS and iOS link the pages as a library, and have the resources as a file.
+if(APPLE)
+    list(REMOVE_ITEM UIUI_GALLERY_SOURCES "${UIUI_GALLERY_EMBEDDED_RESOURCES}")
+    add_library(UiUiGallery STATIC
+        KitGallery/Darwin/KitGallery/Gallery/Drawing/GalleryCanvas.mm
+        ${UIUI_GALLERY_SOURCES}
+    )
+    target_include_directories(UiUiGallery PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(UiUiGallery PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+    target_link_libraries(UiUiGallery PUBLIC UiUi::UiUi)
+endif()

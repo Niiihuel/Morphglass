@@ -86,7 +86,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: >
           xcodebuild -quiet -project KitGallery/Darwin/KitGallery.xcodeproj -scheme KitGallery
-          -configuration Release -derivedDataPath .build/KitGallery CODE_SIGNING_ALLOWED=NO build
+          -configuration Release -derivedDataPath .build/KitGallery ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
       - name: Build the iOS gallery
         id: ios
         if: ${{ !cancelled() }}

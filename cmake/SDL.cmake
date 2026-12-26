@@ -23,18 +23,7 @@ set_target_properties(KitGallery PROPERTIES CXX_EXTENSIONS OFF)
 uiui_add_system_resources(KitGallery)
 
 if(UIUI_BUILD_TESTS)
-    add_executable(UiUiGalleryTests Tests/Gallery/GalleryTests.cpp)
-    target_link_libraries(UiUiGalleryTests PRIVATE KitGalleryPages)
-    uiui_add_system_resources(UiUiGalleryTests)
-    foreach(first RANGE 0 70 10)
-        math(EXPR end "${first} + 10")
-        add_test(NAME UiUiGallery${first}Tests COMMAND UiUiGalleryTests ${first} ${end})
-        # An application may lack the file with the symbols: components show without them.
-        add_test(NAME UiUiGalleryWithoutSymbols${first}Tests COMMAND UiUiGalleryTests ${first} ${end})
-        set_tests_properties(UiUiGalleryWithoutSymbols${first}Tests PROPERTIES
-            ENVIRONMENT "UIUI_RESOURCES_PATH=${CMAKE_CURRENT_BINARY_DIR}/None.resources"
-        )
-    endforeach()
+    uiui_add_gallery_tests(KitGalleryPages)
     # Runs in SDL's offscreen video driver, which needs a Vulkan driver but no display.
     add_executable(UiUiSDLHostTests Tests/Platform/SDLHostTests.cpp)
     target_link_libraries(UiUiSDLHostTests PRIVATE UiUi::SDL SDL3::SDL3)

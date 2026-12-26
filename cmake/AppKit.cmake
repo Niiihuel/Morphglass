@@ -8,7 +8,11 @@ target_include_directories(UiUiAppKit PUBLIC Platform/AppKit/include PRIVATE Pla
 target_link_libraries(UiUiAppKit PUBLIC UiUi::UiUi PRIVATE UiUiIPRMetal "-framework AppKit" "-framework IOSurface")
 target_compile_options(UiUiAppKit PRIVATE -fobjc-arc)
 
+include(cmake/Gallery.cmake)
+
 if(UIUI_BUILD_TESTS)
+    uiui_add_gallery_tests(UiUiGallery)
+
     add_executable(UiUiDrawableProviderTests Tests/Platform/AppKit/DrawableProviderTests.mm Platform/Apple/Presentation/DrawableProvider.mm)
     target_include_directories(UiUiDrawableProviderTests PRIVATE Platform/AppKit "${CMAKE_CURRENT_SOURCE_DIR}")
     target_compile_options(UiUiDrawableProviderTests PRIVATE -fobjc-arc)
