@@ -133,6 +133,8 @@ struct CollectionLayoutItemDecoration {
 struct CollectionLayoutInteractionState {
     std::function<bool(const IndexPath &)> hasBackgroundFill;
     std::function<std::optional<DirectionalEdgeInsets>(const IndexPath &)> preferredSeparatorInsets;
+    // How much of a pinned element the end of its section has pushed away, from 0 to all of it, 1.
+    double pushed = 0;
 };
 
 // A section of a compositional layout: a group repeated along the scroll

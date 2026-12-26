@@ -37,6 +37,7 @@ struct SolvedElement {
     long zIndex = 0;
     bool estimatedWidth = false;
     bool estimatedHeight = false;
+    double pushed = 0;
 };
 
 // The element of an item decoration for the solved item it is attached to.
@@ -94,12 +95,14 @@ class AuxiliaryItemSolver {
 struct PinnedFrame {
     ipr::Rect frame;
     long zIndex = 0;
+    // How much of it the end of its section has pushed out of the visible part, from 0 to all of it, 1.
+    double pushed = 0;
 };
 
 // Keeps pinned frames inside the visible part of their pinning rect and stacks pinned frames that would
 // overlap.
 std::vector<PinnedFrame> pinnedNonOverlappingFrames(
-    const std::vector<AuxiliaryFrame> &frames, ipr::Rect pinningRect, ipr::Rect visibleRect
+    const std::vector<AuxiliaryFrame> &frames, ipr::Rect sectionRect, ipr::Rect visibleRect
 );
 
 // Returns the elevated zIndex assigned to a pinned boundary supplementary item.

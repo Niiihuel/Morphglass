@@ -173,7 +173,8 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
         );
         item->setEdgeSpacing({.top = CollectionLayoutSpacing::fixed(padding)});
         item->setPinToVisibleBounds(pins);
-        item->setZIndex(200);
+        // Above the footers, which go under the edge effect that is right below the headers.
+        item->setZIndex(201);
         boundaries.push_back(item);
     }
     if (footer) {
@@ -296,6 +297,8 @@ void ListLayoutSection::enrichLayoutAttributes(
         case CollectionElementCategory::SupplementaryView:
             list->styledAsHeader = attributes.representedElementKind() == CollectionElementKindSectionHeader;
             list->styledAsFooter = attributes.representedElementKind() == CollectionElementKindSectionFooter;
+            // It is gone before it is behind the bar.
+            attributes.setAlpha(1 - state.pushed);
             break;
         case CollectionElementCategory::DecorationView:
             break;

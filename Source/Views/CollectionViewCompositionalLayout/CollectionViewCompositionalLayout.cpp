@@ -318,6 +318,7 @@ CollectionViewCompositionalLayout::makeAttributes(const SolvedElement &element) 
             const auto found = preferredSeparatorInsets_.find(indexPath);
             return found == preferredSeparatorInsets_.end() ? std::nullopt : std::optional(found->second);
         };
+        state.pushed = element.pushed;
         input.sections[section]->enrichLayoutAttributes(*attributes, input.itemCounts[section], state);
     }
     return attributes;

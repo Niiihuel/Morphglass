@@ -248,6 +248,32 @@ void whatIsPinnedIsPartOfTheEdge() {
         require(place([&](const auto &view) { return view == row; }) < effect, "A row is over an effect");
     }
 
+    // The footer pushes the header away, which fades, and goes under the effect, which does not shrink.
+    table->setContentOffset({0, 600}, false);
+    f.advance();
+    const double height = headerEnd - headerTop;
+    const double end = std::get<0>(pinned(CollectionElementKindSectionFooter)) + 600;
+    table->setContentOffset({0, end - 60 - height / 2}, false);
+    f.advance();
+    const auto [pushedTop, pushedEnd, pushed] = pinned(CollectionElementKindSectionHeader);
+    require(near(pushedEnd, 60 + height / 2), "The footer does not push the header");
+    require(near(pushed->alpha(), 0.5), "A header does not fade as it is pushed away");
+    require(
+        std::ranges::any_of(
+            shown(),
+            [&](const auto &shownEffect) {
+                return near(shownEffect.bottom - table->contentOffset().y, 60 + height + 40);
+            }
+        ),
+        "The effect shrinks as the header is pushed away"
+    );
+    const auto leaving = std::get<2>(pinned(CollectionElementKindSectionFooter));
+    require(
+        place([&](const auto &view) { return view == leaving; }) <
+            place([&](const auto &view) { return view == pushed; }),
+        "A footer is over a header"
+    );
+
     table->setContentOffset({0, -60}, false);
     f.advance();
     require(shown().size() == 1, "The effect of the header stayed");

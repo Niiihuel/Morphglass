@@ -15,6 +15,7 @@
 #include "Source/Views/CollectionView/Internal/OrthogonalScrollerSectionController.h"
 #include "Source/Views/CollectionViewCompositionalLayout/Internal/CompositionalLayoutSolver.h"
 #include <algorithm>
+#include <limits>
 #include <atomic>
 #include <cmath>
 #include <stdexcept>
@@ -939,34 +940,36 @@ std::optional<ScrollView::PinnedContent> CollectionView::pinnedContent(ScreenEdg
     const bool top = edge == ScreenEdge::Top;
     const double place =
         top ? viewport.origin.y + insets.top_ : viewport.origin.y + viewport.size.height - insets.bottom_;
-    const auto pinned = [&](const View &view) {
+    // Of the one whose section is at the edge. The effect is as long until the next takes its place, also
+    // while the end of the section pushes it away.
+    const auto passed = [&](const View &view) -> std::optional<double> {
         const auto *reusable = dynamic_cast<const CollectionReusableView *>(&view);
         const auto attributes =
             reusable && reusable->controlledZIndex_ ? reusable->layoutAttributes() : nullptr;
         const auto &list = attributes ? attributes->listAttributes() : nullptr;
         if (!list || !(top ? list->styledAsHeader : list->styledAsFooter) || attributes->isHidden() ||
             attributes->zIndex() < detail::compositionalLayout::pinnedZIndex(0)) {
-            return 0.0;
+            return std::nullopt;
         }
         const auto frame = attributes->frame();
-        const double start = frame.origin.y;
-        const double end = start + frame.size.height;
-        if (top) {
-            return start < place + 0.001 && end > place ? end - viewport.origin.y : 0;
-        }
-        return end > place - 0.001 && start < place ? viewport.origin.y + viewport.size.height - start : 0;
+        const double distance = top ? place - frame.origin.y : frame.origin.y + frame.size.height - place;
+        return distance > -0.001 ? std::optional(distance) : std::nullopt;
     };
     bool any = false;
     subviewManager_->visibleViews().enumerate(
         [&](CollectionElementCategory category, const std::string &, const IndexPath &, const auto &view) {
-            any |= category == CollectionElementCategory::SupplementaryView && pinned(*view) > 0;
+            any |= category == CollectionElementCategory::SupplementaryView && passed(*view);
         }
     );
     if (any) {
+        double nearest = std::numeric_limits<double>::infinity();
         for (const auto &view : subviews()) {
-            if (const double length = pinned(*view); length > 0) {
+            if (const auto distance = passed(*view)) {
                 result = result.value_or(PinnedContent{0, view});
-                result->length = std::max(result->length, length);
+                if (*distance < nearest) {
+                    nearest = *distance;
+                    result->length = (top ? insets.top_ : insets.bottom_) + view->bounds().size.height;
+                }
             }
         }
     }

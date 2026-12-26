@@ -306,16 +306,50 @@ long pinnedZIndex(long zIndex) {
 }
 
 std::vector<PinnedFrame> pinnedNonOverlappingFrames(
-    const std::vector<AuxiliaryFrame> &frames, ipr::Rect pinningRect, ipr::Rect visibleRect
+    const std::vector<AuxiliaryFrame> &frames, ipr::Rect sectionRect, ipr::Rect visibleRect
 ) {
     std::vector<PinnedFrame> result;
     result.reserve(frames.size());
-    const auto visible = geometry::intersection(pinningRect, visibleRect);
+    const auto visible = geometry::intersection(sectionRect, visibleRect);
+    // A header goes as far as the footer, and a footer as the header.
+    double headersEnd = geometry::maxY(sectionRect);
+    double footersStart = geometry::minY(sectionRect);
+    for (const auto &frame : frames) {
+        if (frame.pins && pinsToBottom(frame.alignment)) {
+            headersEnd = std::min(headersEnd, geometry::minY(frame.frame));
+        } else if (frame.pins && pinsToTop(frame.alignment)) {
+            footersStart = std::max(footersStart, geometry::maxY(frame.frame));
+        }
+    }
     std::vector<size_t> moved;
     for (size_t index = 0; index < frames.size(); ++index) {
         const auto &source = frames[index];
         PinnedFrame pinned{source.frame, source.zIndex};
-        if (!source.pins || !visible) {
+        auto pinningRect = sectionRect;
+        if (pinsToTop(source.alignment)) {
+            pinningRect.size.height = headersEnd - pinningRect.origin.y;
+        } else if (pinsToBottom(source.alignment)) {
+            pinningRect.size.height = geometry::maxY(sectionRect) - footersStart;
+            pinningRect.origin.y = footersStart;
+        }
+        if (!source.pins) {
+            result.push_back(pinned);
+            continue;
+        }
+        if (!visible) {
+            // It stays at the end of its section, by which it left.
+            const double height = pinned.frame.size.height;
+            const bool above = geometry::maxY(pinningRect) <= geometry::minY(visibleRect);
+            const bool below = geometry::minY(pinningRect) >= geometry::maxY(visibleRect);
+            if (pinsToTop(source.alignment) && above) {
+                pinned = {pinned.frame, pinnedZIndex(source.zIndex), 1};
+                pinned.frame.origin.y =
+                    std::max(geometry::minY(pinningRect), geometry::maxY(pinningRect) - height);
+            } else if (pinsToBottom(source.alignment) && below) {
+                pinned = {pinned.frame, pinnedZIndex(source.zIndex), 1};
+                pinned.frame.origin.y =
+                    std::min(geometry::maxY(pinningRect) - height, geometry::minY(pinningRect));
+            }
             result.push_back(pinned);
             continue;
         }
@@ -385,6 +419,16 @@ std::vector<PinnedFrame> pinnedNonOverlappingFrames(
     stack(pinsToTrailing, [](const ipr::Rect &previous, ipr::Rect &frame) {
         frame.origin.x = previous.origin.x - frame.size.width;
     });
+    for (const auto index : moved) {
+        auto &pinned = result[index];
+        const double beyond =
+            pinsToTop(frames[index].alignment)      ? geometry::minY(*visible) - geometry::minY(pinned.frame)
+            : pinsToBottom(frames[index].alignment) ? geometry::maxY(pinned.frame) - geometry::maxY(*visible)
+                                                    : 0;
+        if (pinned.frame.size.height > 0) {
+            pinned.pushed = std::clamp(beyond / pinned.frame.size.height, 0.0, 1.0);
+        }
+    }
     return result;
 }
 
@@ -910,6 +954,14 @@ SolvedElement CompositionalLayoutSolver::boundaryElement(
     return element;
 }
 
+namespace {
+void place(SolvedElement &element, const PinnedFrame &pinned) {
+    element.frame = pinned.frame;
+    element.zIndex = pinned.zIndex;
+    element.pushed = pinned.pushed;
+}
+} // namespace
+
 void CompositionalLayoutSolver::appendSectionElements(
     size_t section, ipr::Rect rect, std::vector<SolvedElement> &result
 ) const {
@@ -929,8 +981,7 @@ void CompositionalLayoutSolver::appendSectionElements(
         auto element = boundaryElement(frames[index], section, entry.origin);
         const auto pinned = pinnedFrames_.find({section, index});
         if (pinned != pinnedFrames_.end()) {
-            element.frame = pinned->second.frame;
-            element.zIndex = pinned->second.zIndex;
+            place(element, pinned->second);
         }
         if (geometry::intersects(element.frame, rect)) {
             result.push_back(std::move(element));
@@ -947,8 +998,7 @@ std::vector<SolvedElement> CompositionalLayoutSolver::queryElements(
         auto element = boundaryElement(globalFrames[index], IndexPath::NotFound, {});
         const auto pinned = pinnedFrames_.find({IndexPath::NotFound, index});
         if (pinned != pinnedFrames_.end()) {
-            element.frame = pinned->second.frame;
-            element.zIndex = pinned->second.zIndex;
+            place(element, pinned->second);
         }
         if (geometry::intersects(element.frame, rect)) {
             result.push_back(std::move(element));
@@ -1013,8 +1063,7 @@ CompositionalLayoutSolver::supplementary(const std::string &kind, const IndexPat
                 auto element = boundaryElement(frames[index], IndexPath::NotFound, {});
                 const auto pinned = pinnedFrames_.find({IndexPath::NotFound, index});
                 if (pinned != pinnedFrames_.end()) {
-                    element.frame = pinned->second.frame;
-                    element.zIndex = pinned->second.zIndex;
+                    place(element, pinned->second);
                 }
                 return element;
             }
@@ -1031,8 +1080,7 @@ CompositionalLayoutSolver::supplementary(const std::string &kind, const IndexPat
             auto element = boundaryElement(frames[index], indexPath.section, entry.origin);
             const auto pinned = pinnedFrames_.find({indexPath.section, index});
             if (pinned != pinnedFrames_.end()) {
-                element.frame = pinned->second.frame;
-                element.zIndex = pinned->second.zIndex;
+                place(element, pinned->second);
             }
             return element;
         }
@@ -1118,7 +1166,8 @@ CompositionalLayoutSolver::updatePinnedItems(ipr::Rect visibleRect) {
             const auto previous = pinnedFrames_.find({section, index});
             const bool same = previous != pinnedFrames_.end() &&
                               previous->second.frame == result[index].frame &&
-                              previous->second.zIndex == result[index].zIndex;
+                              previous->second.zIndex == result[index].zIndex &&
+                              previous->second.pushed == result[index].pushed;
             if (!same) {
                 changed[frames[index].elementKind].push_back(
                     section == IndexPath::NotFound ? IndexPath{frames[index].index, IndexPath::NotFound}
