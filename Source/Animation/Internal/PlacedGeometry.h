@@ -39,12 +39,16 @@ inline void place(View &view, const Geometry &geometry) {
         {origin.x, origin.y, std::max(0.0, geometry.size.width), std::max(0.0, geometry.size.height)}
     );
     view.setCenter(geometry.center);
+    // What is in it has the same animations, all of them: with some it would not be as large as the view.
+    view.layoutIfNeeded();
 }
 
 // `view`, whose place goes from `before` to `end` in animations of now, is seen to leave from `start`: their
 // offsets already add to this one. What comes next animates it to `end`.
 inline void beginAt(View &view, const Geometry &start, const Geometry &before, const Geometry &end) {
-    View::performWithoutAnimation([&] {
+    // In a block without duration the view has the size that it goes by, for which it is laid out, and not
+    // the one that it is seen with.
+    View::animate(0, 0, AnimationOptions(AnimationCurve::Linear, 1, false, true, true), [&] {
         place(
             view,
             {{end.center.x + start.center.x - before.center.x,

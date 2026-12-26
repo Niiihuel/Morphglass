@@ -12,10 +12,21 @@ namespace {
 using namespace uiui;
 using namespace uiui::testing;
 
+// With something in it as large as it.
+struct Page : View {
+    std::shared_ptr<View> content = std::make_shared<View>();
+
+    void layoutSubviews() override {
+        View::layoutSubviews();
+        const auto size = bounds().size;
+        content->setFrame({0, 0, size.width, size.height});
+    }
+};
+
 struct Fixture : ComponentScene {
     std::shared_ptr<View> shelf = std::make_shared<View>();
     std::shared_ptr<View> card = std::make_shared<View>();
-    std::shared_ptr<View> page = std::make_shared<View>();
+    std::shared_ptr<Page> page = std::make_shared<Page>();
     std::shared_ptr<MatchedGeometry> matched;
 
     Fixture() {
@@ -26,6 +37,7 @@ struct Fixture : ComponentScene {
         root->view()->addSubview(shelf);
         shelf->addSubview(card);
         root->view()->addSubview(page);
+        page->addSubview(page->content);
         matched = MatchedGeometry::create({card, page});
         advance();
     }
@@ -80,6 +92,38 @@ void turningBack() {
     require(f.seen(f.page) == ipr::Rect{0, 100, 400, 600}, "The page is out of place");
 }
 
+// However often it turns, and whenever, they are one all the way.
+void turningAgainAndAgain() {
+    for (const double first : {0.05, 0.16, 0.3}) {
+        for (const double second : {0.03, 0.1, 0.25}) {
+            Fixture f;
+            size_t shown = 0;
+            const auto turn = [&](double seconds) {
+                shown = 1 - shown;
+                f.matched->show(shown, Animation::bouncy(0.5));
+                for (const double end = f.time + seconds; f.time < end;) {
+                    f.advance();
+                    require(
+                        f.card->isHidden() || f.page->isHidden() || f.together(), "They part when they turn"
+                    );
+                    const auto size = f.page->bounds().size;
+                    const auto content = f.page->content->bounds().size;
+                    require(
+                        near(content.width, size.width, 0.5) && near(content.height, size.height, 0.5),
+                        "What the page holds does not go with it"
+                    );
+                }
+            };
+            turn(first);
+            turn(second);
+            turn(second);
+            turn(3);
+            require(f.seen(f.card) == ipr::Rect{60, 520, 100, 80}, "The card is out of place");
+            require(f.seen(f.page) == ipr::Rect{0, 100, 400, 600}, "The page is out of place");
+        }
+    }
+}
+
 void movingWhatIsShown() {
     Fixture still;
     still.matched->setMatchesSize(false);
@@ -104,6 +148,7 @@ int main() {
     try {
         opening();
         turningBack();
+        turningAgainAndAgain();
         movingWhatIsShown();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
