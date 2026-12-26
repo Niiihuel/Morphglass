@@ -1,0 +1,147 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: niihuel <231069043+Niiihuel@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 00:53:13 -0300
+Subject: [PATCH 11/11] Draw the strokes whose pieces almost touch, and prepare
+ them faster
+
+A stroke is the union of its pieces. When a vertex missed an edge by less than the grid resolves, the
+crossing rounded to the vertex itself, so neither another union nor a finer grid removed it, and the stroke
+was not drawn: a moving line vanished in 1 to 3 frames of every 2000. Splitting the edge at the vertex
+cures all of them, and moves the boundary at most one grid step (1/2048 of a pixel).
+
+A stroke of 160 segments takes 1.4 ms and not 2.0: the first check of a merged stroke always failed, so it
+goes, and the check builds its tree of edges once and not twice.
+---
+ Source/Core/Path/PathGeometry.cpp | 74 +++++++++++++++++++++++++------
+ Source/Core/Path/PathValidity.cpp |  8 ++--
+ 2 files changed, 65 insertions(+), 17 deletions(-)
+
+diff --git a/Source/Core/Path/PathGeometry.cpp b/Source/Core/Path/PathGeometry.cpp
+index 60fd97c..03a4c6a 100644
+--- a/Source/Core/Path/PathGeometry.cpp
++++ b/Source/Core/Path/PathGeometry.cpp
+@@ -500,6 +500,47 @@ Clipper2Lib::Paths64 scaledBy(const Clipper2Lib::Paths64 &paths, int64_t factor)
+     return out;
+ }
+ 
++/// Splits every edge at the vertices within one grid step of it, and so moves the boundary at most that far.
++/// A vertex that misses an edge by less than the grid resolves leaves a crossing that rounds to the vertex
++/// itself, and that no further union removes; once both share the vertex, the next union merges them.
++Clipper2Lib::Paths64 splitAtNearVertices(const Clipper2Lib::Paths64 &paths) {
++    using Clipper2Lib::Point64;
++    Clipper2Lib::Paths64 out;
++    out.reserve(paths.size());
++    std::vector<std::pair<double, Point64>> near;
++    for (const auto &path : paths) {
++        Clipper2Lib::Path64 split;
++        split.reserve(path.size());
++        for (size_t i = 0; i < path.size(); ++i) {
++            const Point64 &a = path[i];
++            const Point64 &b = path[(i + 1) % path.size()];
++            split.push_back(a);
++            const double dx = (double)(b.x - a.x);
++            const double dy = (double)(b.y - a.y);
++            const double lengthSquared = dx * dx + dy * dy;
++            near.clear();
++            // Every vertex against every edge: few unions need it, and refining the grid costs more.
++            for (const auto &other : paths) {
++                for (const Point64 &v : other) {
++                    const double vx = (double)(v.x - a.x);
++                    const double vy = (double)(v.y - a.y);
++                    const double along = vx * dx + vy * dy;
++                    const double across = vx * dy - vy * dx;
++                    if (along > 0.0 && along < lengthSquared && across * across <= lengthSquared && v != a && v != b) {
++                        near.emplace_back(along, v);
++                    }
++                }
++            }
++            std::sort(near.begin(), near.end(), [](const auto &l, const auto &r) { return l.first < r.first; });
++            for (const auto &entry : near) {
++                split.push_back(entry.second);
++            }
++        }
++        out.push_back(std::move(split));
++    }
++    return out;
++}
++
+ const char *failureName(polygon::ValidityFailure f) {
+     switch (f) {
+         case polygon::ValidityFailure::None: return "none";
+@@ -530,26 +571,33 @@ GridPolygons repairLoop(BooleanOperation op, Clipper2Lib::FillRule fillRule, con
+         Clipper2Lib::Paths64 subjects, clips;
+         produce(factor, subjects, clips);
+         Clipper2Lib::Paths64 out = runBoolean(op, subjects, clips, fillRule);
+-        polygon::ValidityReport check = polygon::validatePolygons(out);
+-        if (check.valid()) {
+-            result.paths = std::move(out);
++        const auto accept = [&](Clipper2Lib::Paths64 &paths, bool reunioned) {
++            const polygon::ValidityReport check = polygon::validatePolygons(paths);
++            if (!check.valid()) {
++                last = check.failure;
++                return false;
++            }
++            result.paths = std::move(paths);
+             result.quantizer = quantizer;
+             report.ok = true;
+             report.refinements = refinement;
++            report.reunioned = reunioned;
++            return true;
++        };
++        // Merging the many pieces of a stroke leaves slivers of one grid step in all but a few of its
++        // results: the check would cost as much as the second union and fail.
++        const bool mergedPieces = subjects.size() > 8 * std::max<size_t>(out.size(), 1);
++        if (!mergedPieces && accept(out, false)) {
+             return result;
+         }
+-        last = check.failure;
+-        Clipper2Lib::Paths64 again = Clipper2Lib::Union(out, Clipper2Lib::FillRule::NonZero);
+-        polygon::ValidityReport check2 = polygon::validatePolygons(again);
+-        if (check2.valid()) {
+-            result.paths = std::move(again);
+-            result.quantizer = quantizer;
+-            report.ok = true;
+-            report.refinements = refinement;
+-            report.reunioned = true;
++        out = Clipper2Lib::Union(out, Clipper2Lib::FillRule::NonZero);
++        if (accept(out, true)) {
++            return result;
++        }
++        out = Clipper2Lib::Union(splitAtNearVertices(out), Clipper2Lib::FillRule::NonZero);
++        if (accept(out, true)) {
+             return result;
+         }
+-        last = check2.failure;
+         factor *= 4;
+     }
+     report.ok = false;
+diff --git a/Source/Core/Path/PathValidity.cpp b/Source/Core/Path/PathValidity.cpp
+index 75f8221..525e15b 100644
+--- a/Source/Core/Path/PathValidity.cpp
++++ b/Source/Core/Path/PathValidity.cpp
+@@ -280,9 +280,9 @@ ValidityReport validatePolygons(Paths64 &paths) {
+ 
+     // Step 1: pair classification and T-junction splitting.
+     std::vector<Edge> edges = buildEdges(paths);
++    EdgeTree tree;
++    insertEdges(tree, edges);
+     {
+-        EdgeTree tree;
+-        insertEdges(tree, edges);
+         std::vector<std::vector<Point64>> splits(edges.size());
+         if (!classifyPairs(edges, tree, splits, report)) {
+             return report;
+@@ -291,11 +291,11 @@ ValidityReport validatePolygons(Paths64 &paths) {
+     }
+     if (report.splitCount > 0) {
+         edges = buildEdges(paths);
++        tree.RemoveAll();
++        insertEdges(tree, edges);
+     }
+ 
+     // Step 2: two-sided winding at every edge.
+-    EdgeTree tree;
+-    insertEdges(tree, edges);
+     for (uint32_t i = 0; i < edges.size(); ++i) {
+         int left = 0;
+         int right = 0;

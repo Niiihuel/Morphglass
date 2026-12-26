@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Path/PathTopology.h"
 #include "Scene/GradientLayer.h"
 #include "Scene/ShapeLayer.h"
 #include "Source/Colors/Internal/GradientDrawing.h"
@@ -10,6 +11,7 @@
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Views/GradientView/GradientView.h"
 #include "UiUi/Views/ShapeView/ShapeView.h"
+#include <cmath>
 #include <iostream>
 #include <numbers>
 
@@ -84,6 +86,29 @@ void outlines() {
         Shape::custom("none", nullptr);
         require(false, "A shape without an outline is accepted");
     } catch (const std::invalid_argument &) {
+    }
+}
+
+// Frames of a moving wave whose pieces miss each other by less than the engine's grid resolves.
+void strokingAWave() {
+    struct Frame {
+        int index;
+        double scale;
+    };
+    for (const Frame frame : {Frame{567, 1}, Frame{887, 1}, Frame{694, 2}}) {
+        ipr::Path path;
+        for (int index = 0; index <= 160; ++index) {
+            const double x = 300.0 * index / 160;
+            const double y =
+                80 + std::sin(x / 300 * 6.283 + frame.index / 120.0 * 1.2) * std::sin(x / 300 * 3.1416) * 57.6;
+            index == 0 ? path.moveToPoint({x, y}) : path.addLineToPoint({x, y});
+        }
+        ipr::path::TopologyRequest request;
+        request.fill = false;
+        request.stroke = true;
+        request.strokeStyle = {.width = 3, .cap = ipr::path::LineCap::Round};
+        const auto stroke = ipr::path::prepareTopology(path.data(), frame.scale, request, {});
+        require(stroke->ok && !stroke->unionSet.empty(), "A line disappears in one frame of its movement");
     }
 }
 
@@ -234,6 +259,7 @@ int main() {
     try {
         measuring();
         outlines();
+        strokingAWave();
         drawing();
         animating();
         gradients();
