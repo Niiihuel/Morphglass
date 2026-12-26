@@ -233,6 +233,9 @@ void WindowScene::sendEvent(const TouchesFrame &frame) {
     }
     std::vector<std::pair<std::shared_ptr<Window>, TouchContact>> routed;
     for (const auto &contact : frame.contacts) {
+        if (contact.kind == PointerKind::IndirectPointer) {
+            lastHoverFrame_.location = contact.location;
+        }
         std::shared_ptr<Window> window;
         if (contact.phase == PointerPhase::Began) {
             if (auto it = captures_.find(contact.identifier); it != captures_.end()) {
@@ -435,6 +438,10 @@ void WindowScene::dispatchHover(HoverFrame event) {
     }
 }
 
+void WindowScene::contentDidScroll() {
+    contentScrolled_ = true;
+}
+
 DropOperation WindowScene::dispatchDrag(ipr::Point location, std::vector<DragItem> items) {
     if (!std::isfinite(location.x) || !std::isfinite(location.y)) {
         throw std::invalid_argument("Drag input must be finite");
@@ -581,6 +588,11 @@ void WindowScene::update(const UpdateInfo &info) {
         if (window->windowScene().get() == this) {
             window->eventDispatcher()->update(timestamp);
         }
+    }
+    if (std::exchange(contentScrolled_, false) && !hoveredWindow_.expired() && captures_.empty()) {
+        auto frame = lastHoverFrame_;
+        frame.timestamp = timestamp;
+        dispatchHover(frame);
     }
     std::erase_if(captures_, [&](const auto &entry) {
         auto window = entry.second.lock();

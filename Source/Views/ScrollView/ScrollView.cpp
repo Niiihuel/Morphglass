@@ -659,6 +659,9 @@ void ScrollView::applyContentOffset(ipr::Point offset) {
     storage_->skipsStartOffsetAdjustment_ = false;
     updateScrollIndicators();
     updateEdgeEffects();
+    if (const auto scene = window() ? window()->windowScene() : nullptr) {
+        scene->contentDidScroll();
+    }
     notifyObservers([&](ScrollViewDelegate &observer) { observer.scrollViewDidScroll(*this); });
 }
 

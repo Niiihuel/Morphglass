@@ -11,6 +11,7 @@
 #include "UiUi/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
 #include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "UiUi/Interactions/PointerInteraction/PointerInteraction.h"
+#include "UiUi/Views/ScrollView/ScrollView.h"
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -330,6 +331,47 @@ void platformCursorHoversWithoutPointerInteractions() {
     scene->dispatchHover({{300, 300}, false, 0, 1.2});
     require(hover->state() == GestureState::Possible, "The hover did not end outside its view");
 }
+
+// A view that scrolls from under a resting pointer is not hovered any more, and the one that comes is.
+void followsWhatScrolls() {
+    const auto scene = std::make_shared<WindowScene>();
+    scene->setBounds({0, 0, 400, 400});
+    const auto window = std::make_shared<Window>();
+    scene->addWindow(window);
+    const auto root = std::make_shared<ViewController>();
+    window->setRootViewController(root);
+    window->setFrame({0, 0, 400, 400});
+    window->setHidden(false);
+    const auto scrollView = std::make_shared<ScrollView>();
+    root->view()->addSubview(scrollView);
+    scrollView->setFrame({0, 0, 400, 400});
+    scrollView->setContentSize({400, 2000});
+    std::vector<std::shared_ptr<HoverGestureRecognizer>> hovers;
+    for (const double y : {0, 100}) {
+        const auto row = std::make_shared<View>();
+        scrollView->addSubview(row);
+        row->setFrame({0, y, 400, 100});
+        hovers.push_back(std::make_shared<HoverGestureRecognizer>());
+        row->addGestureRecognizer(hovers.back());
+    }
+    double time = 1;
+    const auto advance = [&] {
+        for (int i = 0; i < 4; ++i) {
+            scene->update(time += 1.0 / 60);
+        }
+    };
+    advance();
+    HoverFrame frame;
+    frame.location = {200, 50};
+    frame.timestamp = time;
+    scene->dispatchHover(frame);
+    advance();
+    require(recognizingState(hovers[0]->state()) && !recognizingState(hovers[1]->state()), "The first");
+    scrollView->setContentOffset({0, 100}, false);
+    advance();
+    require(!recognizingState(hovers[0]->state()) && recognizingState(hovers[1]->state()), "The second");
+}
+
 } // namespace
 
 int main() {
@@ -339,6 +381,7 @@ int main() {
         {"pointerLockCancelsAndFilters", pointerLockCancelsAndFilters},
         {"eventTypesStaySeparate", eventTypesStaySeparate},
         {"pressPausesHover", pressPausesHover},
+        {"followsWhatScrolls", followsWhatScrolls},
         {"cachedPropertiesAndExitLocation", cachedPropertiesAndExitLocation},
         {"platformCursorHoversWithoutPointerInteractions", platformCursorHoversWithoutPointerInteractions},
     };

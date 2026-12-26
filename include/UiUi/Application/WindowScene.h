@@ -158,6 +158,9 @@ class WindowScene : public Responder {
     // restyle a drawn pointer only, other hover recognizers follow the platform's cursor too.
     void dispatchHover(HoverFrame frame);
 
+    // What is under a pointer that rests may be another view now, which it hovers from the next update on.
+    void contentDidScroll();
+
     // Host input of what the user drags over the scene from another application, in scene coordinates. Hosts
     // that learn of the items with the drop leave them out. Returns what would happen if the user let go.
     DropOperation dispatchDrag(ipr::Point location, std::vector<DragItem> items = {});
@@ -269,6 +272,7 @@ class WindowScene : public Responder {
     std::weak_ptr<Window> keyWindow_;
     HoverFrame lastHoverFrame_;
     std::weak_ptr<Window> hoveredWindow_;
+    bool contentScrolled_ = false;
     std::weak_ptr<Window> scrollWindow_;
     std::weak_ptr<Window> transformWindow_;
     std::weak_ptr<Application> application_;
