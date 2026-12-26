@@ -127,6 +127,10 @@ void keepsItsCorners() {
     require(near(radius(Size::Medium), 17), "Medium");
     require(near(radius(Size::Large), 25), "Large");
     require(near(radius(Size::Medium, Style::Glass), 44), "Glass");
+    // In a page that has no width yet, less its margins.
+    button->setFrame({10, 100, -6, 44});
+    require(near(radius(Size::Medium, Style::Glass), 0), "Glass without a size");
+    button->setFrame({10, 100, 88, 150});
     const std::vector<std::tuple<ContentSizeCategory, double, double>> measured{
         {ContentSizeCategory::ExtraSmall, 14.667, 14},
         {ContentSizeCategory::ExtraExtraExtraLarge, 22.333, 23},

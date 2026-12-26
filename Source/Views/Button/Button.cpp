@@ -1117,7 +1117,8 @@ double Button::configuredCornerRadius() const {
             traitCollection()
         );
     }
-    return std::min(radius, std::min(bounds().size.width, bounds().size.height) / 2);
+    // A container that has no size yet can leave the button a negative one.
+    return std::max(0.0, std::min(radius, std::min(bounds().size.width, bounds().size.height) / 2));
 }
 
 void Button::updateGlass() {
