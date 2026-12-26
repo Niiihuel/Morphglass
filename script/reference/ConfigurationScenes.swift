@@ -35,6 +35,8 @@ private final class ConfiguredRows: UITableViewController {
 
 @MainActor private final class ConfiguredList: UIViewController, UICollectionViewDataSource {
     let appearance: UICollectionLayoutListConfiguration.Appearance
+    // Every section has a header, and none a footer.
+    var headed = false
     lazy var list = UICollectionView(frame: view.bounds, collectionViewLayout: layout())
     private let cell = UICollectionView.CellRegistration<UICollectionViewListCell, Int> { cell, path, _ in
         cell.contentConfiguration = content(path.item)
@@ -62,10 +64,10 @@ private final class ConfiguredRows: UITableViewController {
     required init?(coder: NSCoder) { nil }
 
     private func layout() -> UICollectionViewLayout {
-        UICollectionViewCompositionalLayout { [appearance] section, environment in
+        UICollectionViewCompositionalLayout { [appearance, headed] section, environment in
             var configuration = UICollectionLayoutListConfiguration(appearance: appearance)
-            configuration.headerMode = section == 1 ? .supplementary : .none
-            configuration.footerMode = section == 1 ? .supplementary : .none
+            configuration.headerMode = section == 1 || headed ? .supplementary : .none
+            configuration.footerMode = section == 1 && !headed ? .supplementary : .none
             return .list(using: configuration, layoutEnvironment: environment)
         }
     }
@@ -139,6 +141,37 @@ extension Driver {
             list.setContentOffset(CGPoint(x: 0, y: y - top), animated: false)
             await pause(0.4)
             await snap("pinned-list-" + name)
+        }
+    }
+
+    // How a pinned header leaves as the next one comes, of a table with and without footers and of a list.
+    func pushing() async {
+        let steps: [CGFloat] = [-70, -60, -52, -46, -40, -36, -32, -28, -24, -20, -16, -12, -8, -4, -1, 0, 4]
+        let rows = TableRows(style: .plain)
+        rows.title = "Rows"
+        await show(UINavigationController(rootViewController: rows))
+        let table = rows.tableView!
+        for section in 1...2 {
+            let edge = table.rectForHeader(inSection: section).minY - table.adjustedContentInset.top
+            for step in steps {
+                table.setContentOffset(CGPoint(x: 0, y: edge + step), animated: false)
+                await pause(0.3)
+                await snap("pushing-table-\(section)-\(Int(-step))")
+            }
+        }
+        let configured = ConfiguredList(.plain)
+        configured.headed = true
+        configured.title = "Rows"
+        await show(UINavigationController(rootViewController: configured))
+        let list = configured.list
+        let kind = UICollectionView.elementKindSectionHeader
+        let next = list.collectionViewLayout.layoutAttributesForSupplementaryView(ofKind: kind, at: IndexPath(item: 0, section: 1))
+        guard let next else { return }
+        let edge = next.frame.minY - list.adjustedContentInset.top
+        for step in steps {
+            list.setContentOffset(CGPoint(x: 0, y: edge + step), animated: false)
+            await pause(0.3)
+            await snap("pushing-list-\(Int(-step))")
         }
     }
 
