@@ -9,7 +9,11 @@
 #include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
 #include "UiUi/Animation/Spring.h"
 #include "UiUi/Colors/Color.h"
+#include <memory>
 #include <optional>
+#include <set>
+#include <unordered_map>
+#include <utility>
 #include "Scene/Layer.h"
 #include "Scene/LayerContent.h"
 #include "Scene/Color.h"
@@ -29,6 +33,13 @@ using AnimatedValue = std::variant<
     Color,
     std::shared_ptr<ipr::LayerContent>,
     std::vector<double>>;
+
+// The model value of a property animated additively: the value last set, in a block or not. Running
+// additive animations add their offsets to it.
+struct AdditiveModel {
+    AnimatedProperty property;
+    AnimatedValue value;
+};
 
 class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationState> {
     public:
@@ -154,6 +165,7 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
 
     struct Track {
         std::weak_ptr<View> view_;
+        const View *target_;
         AnimatedProperty property_;
         AnimatedValue from_;
         AnimatedValue to_;
@@ -172,9 +184,58 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
         std::vector<Keyframe> keyframes_;
     };
 
+    // The tracks in the order they were recorded. A property of a view has one at most, which is looked up
+    // for every value set while something animates.
+    class Tracks {
+        public:
+        // None for a view that is gone, whose address another view may have now.
+        Track *find(const View &view, AnimatedProperty property) const;
+
+        bool has(const View &view) const;
+
+        void add(Track track);
+
+        void erase(const Track *track);
+
+        void clear();
+
+        bool empty() const {
+            return tracks_.empty();
+        }
+
+        auto begin() const {
+            return tracks_.begin();
+        }
+
+        auto end() const {
+            return tracks_.end();
+        }
+
+        private:
+        using Key = std::pair<const View *, AnimatedProperty>;
+
+        struct Hash {
+            size_t operator()(const Key &key) const {
+                return std::hash<const View *>()(key.first) * 31 + static_cast<size_t>(key.second);
+            }
+        };
+
+        std::vector<std::shared_ptr<Track>> tracks_;
+        std::unordered_map<Key, Track *, Hash> index_;
+    };
+
     void capture(const std::function<void()> &animations);
 
     void attach(View &view);
+
+    static const AnimatedValue *additiveModel(const View &view, AnimatedProperty property);
+
+    static void setAdditiveModel(View &view, AnimatedProperty property, AnimatedValue value);
+
+    static void clearAdditiveModel(View &view, AnimatedProperty property);
+
+    // The additive animation of the property, if this one runs and has it.
+    const Track *additiveTrack(const View &view, AnimatedProperty property) const;
 
     AnimatedValue value(const Track &track, double progress) const;
 
@@ -209,8 +270,8 @@ class ViewAnimationState : public std::enable_shared_from_this<ViewAnimationStat
     void complete(bool finished);
 
     // The views whose layout gave way to this animation. They are laid out again when it ends.
-    std::vector<std::weak_ptr<View>> heldLayouts_;
-    std::vector<Track> tracks_;
+    std::set<std::weak_ptr<View>, std::owner_less<>> heldLayouts_;
+    Tracks tracks_;
     double duration_ = 0;
     double delay_ = 0;
     double velocity_ = 0;

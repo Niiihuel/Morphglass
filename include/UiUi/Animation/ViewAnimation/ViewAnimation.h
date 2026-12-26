@@ -13,6 +13,7 @@ namespace uiui {
 class View;
 
 namespace detail {
+struct AdditiveModel;
 class ViewAnimationState;
 }
 

@@ -160,16 +160,16 @@ Known limits: `SearchController` is not placed in a toolbar and its bar does not
 
 ### Performance (stage 8)
 
-A switch uses about 33 layers at rest, so 40 switches are about 1,345 layers and 1.1 ms of CPU per frame in IPR even though some 50 change. In this order:
+A switch uses about 33 layers at rest, so 40 switches are about 1,345 layers and 1.1 ms of CPU per frame in IPR even though some 50 change. `UIUI_FRAME_LOG=<file>` makes the SDL host write what each frame costs. In this order:
 
-1. The Vulkan backend redraws the whole frame every time: it is the only one that does not override `retainsFrameTarget`. Retaining the target helps every page, not only this one.
-2. Then fewer layers in a switch at rest.
-3. The first launch. With an empty driver shader cache the gallery's window stays black for 5.6 s on an NVIDIA RTX 5060 (debug build); with it, content shows after 0.6 s. Every new binary starts with an empty cache.
-4. Timers. While only a timer is due, such as a blinking caret's, the SDL host sleeps until it fires (`WindowScene::pendingTimerDate`), which took the gallery from 4 % of a core to under 2 %. The other hosts still update every frame.
-5. High refresh rates. Dragging a segmented control in a window of 2560x1600 pixels on a 120 Hz output, a Release build draws 118 frames per second with an NVIDIA RTX 5060 and 81 with the AMD integrated GPU of the same machine, which is not enough for 120. A Debug build draws 92 and 80, and a display that waits for its refresh shows a late frame at half the rate: judge motion only in Release.
-
-6. While a view animates, its `bounds` and `center` are the ones being drawn and the engine lays it out again in every frame. Views that lay out their subviews by them would move them twice, so they ask `detail::ViewAnimationState` where the animation ends. Laying out once, at the start, would save the work and that trap.
-7. A stroke costs a boolean union on the CPU in every frame its path changes: 2.3 ms for a line of 160 segments, and in 3 of every 1000 frames the union fails (`proper crossing`) and the line is not drawn. Drawing the pieces of a line with coverage, as fills of one color need no union, would solve both.
+1. Done: the Vulkan backend keeps its frame and draws only what changed (`Patches/IPR/0006`). While a switch turns that is 16 % of the pixels, and the GPU takes 0.23 ms instead of 0.30. `IPR_FULL_REDRAW=1` draws everything, to compare.
+2. Done: an animation finds the property of a view with an index and not by looking through all of them. A frame of 800 views that animate takes 0.65 ms instead of 23.6, and one of 50, 0.04 instead of 0.12.
+3. Then fewer layers in a switch at rest.
+4. The first launch. With an empty driver shader cache the gallery's window stays black for 5.6 s on an NVIDIA RTX 5060 (debug build); with it, content shows after 0.6 s. Every new binary starts with an empty cache.
+5. Timers. While only a timer is due, such as a blinking caret's, the SDL host sleeps until it fires (`WindowScene::pendingTimerDate`), which took the gallery from 4 % of a core to under 2 %. The other hosts still update every frame.
+6. High refresh rates. Dragging a segmented control in a window of 2560x1600 pixels on a 120 Hz output, a Release build draws 118 frames per second with an NVIDIA RTX 5060 and 81 with the AMD integrated GPU of the same machine, which is not enough for 120. A Debug build draws 92 and 80, and a display that waits for its refresh shows a late frame at half the rate: judge motion only in Release.
+7. While a view animates, its `bounds` and `center` are the ones being drawn and the engine lays it out again in every frame. Views that lay out their subviews by them would move them twice, so they ask `detail::ViewAnimationState` where the animation ends. Laying out once, at the start, would save the work and that trap.
+8. A stroke costs a boolean union on the CPU in every frame its path changes: 2.3 ms for a line of 160 segments, and in 3 of every 1000 frames the union fails (`proper crossing`) and the line is not drawn. Drawing the pieces of a line with coverage, as fills of one color need no union, would solve both.
 
 IPR warns about two things on Linux, neither of which is a fault. `Portal unnamed layer cannot find source` comes when a menu closes: the container of its morph is drawn first, before the layers its portals show. The backdrop filter that draws beyond its margin is the lens of the glass, cropped to its shape on purpose.
 
