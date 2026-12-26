@@ -712,7 +712,7 @@ void TextField::layoutSubviews() {
          clearButtonSide}
     );
     clipView_->setFrame(area);
-    placeholderLabel_->setHidden(!empty);
+    placeholderLabel_->setHidden(!empty || hidesPlaceholder());
     // As wide as its text, which would stretch while a field with another width is animated.
     const double wanted = std::ceil(placeholderLabel_->sizeThatFits({unlimited, unlimited}).width);
     const double shown =

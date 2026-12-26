@@ -174,6 +174,11 @@ class TextField : public Control, public TextInput {
         return borderStyle_ != TextFieldBorderStyle::None;
     }
 
+    // Whether what the field has besides its text takes the placeholder's place.
+    virtual bool hidesPlaceholder() const {
+        return false;
+    }
+
     void firstResponderStatusDidChange(bool isFirstResponder) override;
 
     bool beginTracking(const std::shared_ptr<Touch> &touch, const Event &event) override;

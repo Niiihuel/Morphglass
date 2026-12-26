@@ -63,6 +63,10 @@ class SearchTextField : public TextField {
 
     bool drawsBorder() const override;
 
+    bool hidesPlaceholder() const override {
+        return !tokens_.empty();
+    }
+
     private:
     friend class SearchBar;
     class LeadingView;

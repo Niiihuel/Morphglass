@@ -6,9 +6,11 @@
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
 #include "UiUi/Controllers/SearchController/SearchController.h"
+#include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Views/ScrollView/ScrollView.h"
 #include "UiUi/Views/SearchBar/SearchBar.h"
+#include <functional>
 #include <vector>
 
 using namespace uiui;
@@ -54,6 +56,20 @@ void tokens() {
     field->setTokens({{nullptr, "Photos", {}}, {nullptr, "2026", {}}});
     f.advance();
     const double start = field->textRect().origin.x;
+    const std::function<std::shared_ptr<View>(const std::shared_ptr<View> &)> placeholderIn =
+        [&](const std::shared_ptr<View> &view) -> std::shared_ptr<View> {
+        const auto label = std::dynamic_pointer_cast<Label>(view);
+        if (label && label->text() == field->placeholder()) {
+            return label;
+        }
+        for (const auto &subview : view->subviews()) {
+            if (const auto found = placeholderIn(subview)) {
+                return found;
+            }
+        }
+        return nullptr;
+    };
+    require(placeholderIn(field)->isHidden(), "The placeholder is beside the tokens");
     field->becomeFirstResponder();
     field->insertText("sea");
     changes = 0;
