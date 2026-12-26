@@ -1,0 +1,158 @@
+//
+//  Created by niihuel on 2026/12/26.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+// What the first recordings left without an answer: the edit menu, the colors of a selection, pulling a list with a finger,
+// the pickers that open.
+
+import UIKit
+
+@MainActor private func doubleTap(_ point: CGPoint, _ times: Int = 2) async {
+    for index in 0..<times {
+        if index > 0 { await pause(0.08) }
+        await tap(point)
+    }
+}
+
+extension Driver {
+    // MARK: Text
+
+    func editing() async {
+        let words = "The quick brown fox jumps over the lazy dog, and the dog does not mind the fox at all."
+        let page = await page()
+        let field = page.place(UITextField(), 120, width: 361, height: 40)
+        field.borderStyle = .roundedRect
+        field.text = "Some words to select"
+        let secret = page.place(UITextField(), 180, width: 361, height: 40)
+        secret.borderStyle = .roundedRect
+        secret.isSecureTextEntry = true
+        secret.text = "password"
+        let view = page.place(UITextView(), 300, width: 361, height: 120)
+        view.font = .preferredFont(forTextStyle: .body)
+        view.text = words
+        view.becomeFirstResponder()
+        await pause(1)
+        let word = CGPoint(x: view.frame.minX + 60, y: view.frame.minY + 18)
+        await record("edit-word", 1.2) { await doubleTap(word) }
+        await snap("edit-word")
+        // The end's handle goes over the words, and back over the start.
+        if let end = named("LollipopView").filter({ $0.window != nil && !$0.isHidden && $0.bounds.width > 0 }).last {
+            let point = CGPoint(x: middle(end).x, y: middle(end).y + 8)
+            await record("edit-handle", 1) {
+                let finger = Finger(point)
+                await finger.hold(0.2)
+                await finger.move(to: CGPoint(x: point.x + 120, y: point.y), 0.5)
+                await ask("shot edit-handle-held")
+                finger.lift()
+            }
+            await snap("edit-handle")
+        }
+        await record("edit-collapse", 1) { await tap(CGPoint(x: word.x + 180, y: word.y + 20)) }
+        await snap("edit-tapped")
+        await pause(0.6)
+        await record("edit-caret", 1) { await tap(CGPoint(x: word.x + 180, y: word.y + 20)) }
+        await snap("edit-caret")
+        await tap(CGPoint(x: word.x + 180, y: word.y + 20))
+        await pause(1)
+        await snap("edit-caret-again")
+        await record("edit-held", 0.8) {
+            let finger = Finger(word)
+            await finger.hold(1)
+            finger.lift()
+        }
+        await snap("edit-held")
+        await doubleTap(word, 3)
+        await pause(1)
+        await snap("edit-paragraph")
+        await doubleTap(CGPoint(x: field.frame.minX + 60, y: field.frame.midY))
+        await pause(1.2)
+        await snap("edit-field")
+        await doubleTap(CGPoint(x: secret.frame.minX + 40, y: secret.frame.midY))
+        await pause(1.2)
+        await snap("edit-secret")
+        for (name, tint) in [("red", UIColor.systemRed), ("green", .systemGreen), ("label", .label), ("indigo", .systemIndigo)] {
+            let other = await self.page()
+            let text = other.place(UITextView(), 300, width: 361, height: 120)
+            text.font = .preferredFont(forTextStyle: .body)
+            text.text = words
+            text.tintColor = tint
+            text.becomeFirstResponder()
+            await pause(0.8)
+            await snap("edit-tint-\(name)-caret")
+            text.selectedRange = NSRange(location: 4, length: 11)
+            await pause(0.6)
+            await snap("edit-tint-\(name)")
+        }
+    }
+
+    // MARK: Lists
+
+    // How far a finger pulls before the list refreshes, printed in the scene's log.
+    func pulling() async {
+        for title in [nil, "Updating"] as [String?] {
+            let rows = Rows()
+            rows.title = "Rows"
+            let control = UIRefreshControl()
+            control.attributedTitle = title.map { NSAttributedString(string: $0) }
+            rows.refreshControl = control
+            await show(UINavigationController(rootViewController: rows))
+            let table = rows.tableView!
+            let top = table.contentOffset.y
+            control.addAction(UIAction { _ in print("refresh at \(top - table.contentOffset.y) of \(title ?? "none")") }, for: .valueChanged)
+            let name = title == nil ? "pull" : "pull-title"
+            await record(name, 3) {
+                let start = CGPoint(x: 200, y: 260)
+                let finger = Finger(start)
+                await finger.move(to: CGPoint(x: 200, y: 660), 2.4)
+                await finger.hold(0.3)
+                finger.lift()
+            }
+            print("resting at \(top - table.contentOffset.y)")
+            await snap(name + "-refreshing")
+            await record(name + "-end", 1.4) { control.endRefreshing() }
+        }
+    }
+
+    // MARK: Pickers
+
+    func opened() async {
+        let page = await page()
+        let day = page.place(picker(.date, .compact), 120)
+        let time = page.place(picker(.time, .compact), 480)
+        await record("compact-date-open", 1.2) { await tap(day) }
+        await snap("compact-date")
+        await record("compact-date-close", 1.2) { await tap(CGPoint(x: 360, y: 760)) }
+        await record("compact-time-open", 1.2) { await tap(time) }
+        await snap("compact-time")
+        await tap(CGPoint(x: 360, y: 100))
+        await pause(1)
+        let other = await self.page()
+        let well = other.place(UIColorWell(), 120)
+        well.selectedColor = .systemTeal
+        await record("color-open", 3) { await tap(well) }
+        await snap("color-grid")
+        for part in ["Spectrum", "Sliders"] {
+            await tap(CGPoint(x: part == "Spectrum" ? 201 : 320, y: 470))
+            await pause(1.2)
+            await snap("color-" + part.lowercased())
+        }
+    }
+
+    func moretab() async {
+        let tabs = UITabBarController()
+        tabs.viewControllers = ["house", "square.grid.2x2", "music.note.list", "star", "gear", "heart", "folder"].enumerated().map { index, symbol in
+            let rows = Rows()
+            rows.title = "Tab \(index + 1)"
+            let navigation = UINavigationController(rootViewController: rows)
+            navigation.tabBarItem = UITabBarItem(title: rows.title, image: UIImage(systemName: symbol), tag: index)
+            return navigation
+        }
+        await show(tabs)
+        await snap("more")
+        await record("more-open", 1) { tabs.selectedViewController = tabs.moreNavigationController }
+        await snap("more-opened")
+        await record("more-push", 1) { await tap("Tab 6") }
+        await snap("more-pushed")
+    }
+}

@@ -310,6 +310,7 @@ final class Rows: UITableViewController {
             ("controls", controls), ("alert", alerts), ("menu", menus), ("navigation", navigation), ("detents", detents),
             ("list", lists), ("text", texts), ("tabtouch", tabTouches), ("glass", glass), ("zoom", zoom), ("effects", effects),
             ("sources", glassSources), ("configurations", configurations), ("styles", styles), ("dimming", dimming),
+            ("editing", editing), ("pulling", pulling), ("opened", opened), ("moretab", moretab),
         ]
         for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) {
             await scene()
