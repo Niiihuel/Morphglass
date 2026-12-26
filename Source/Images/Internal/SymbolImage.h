@@ -14,6 +14,8 @@ namespace uiui::detail {
 // What a symbol image was resolved from, so it can be resolved again with another
 // configuration or tint.
 struct SymbolImageDescription {
+    static constexpr double defaultPointSize = 17;
+
     std::shared_ptr<const ResourceBundle> bundle;
     std::string name;
     ImageSymbolConfiguration configuration;
@@ -27,6 +29,9 @@ struct SymbolImageDescription {
         const ImageSymbolConfiguration &configuration,
         std::optional<ipr::Color> tint
     );
+
+    // The filled variant of a symbol image, or the same image without one.
+    static std::shared_ptr<const Image> filled(const std::shared_ptr<const Image> &image);
 
     // A symbol image divided in the shapes that do not touch, each in an image of the same size: from the
     // left, or from the bottom when they are around one center. `fixed` first ones belong together.

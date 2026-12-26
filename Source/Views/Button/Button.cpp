@@ -744,7 +744,8 @@ Button::Geometry Button::contentGeometry(ipr::Rect content) const {
                 // Align the group to a display pixel, then center the shorter item within it.
                 const double origin = floorToViewScale(y, scale);
                 const double difference = std::round((text.height - imageSize.height) * scale / 2) / scale;
-                result.image.origin.y = origin + std::max(0.0, difference);
+                result.image.origin.y =
+                    origin + std::max(0.0, difference) - (image ? image->alignmentRise() : 0);
                 textY = origin - std::min(0.0, difference);
             } else {
                 result.image.origin.y += (group.height - imageSize.height) / 2;

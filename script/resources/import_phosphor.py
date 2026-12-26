@@ -360,6 +360,45 @@ SYMBOLS = {
 }
 
 
+# Symbol: the filled icon of its other variant, which is as wide as the symbol.
+FILLED = {
+    "1.circle": "number-circle-one",
+    "2.circle": "number-circle-two",
+    "archivebox": "archive",
+    "book": "book-open",
+    "bookmark": "bookmark-simple",
+    "books.vertical": "books",
+    "bubble.left": "chat-circle",
+    "clock": "clock",
+    "doc": "file",
+    "doc.on.doc": "files",
+    "envelope": "envelope-simple",
+    "exclamationmark.triangle": "warning",
+    "flag": "flag",
+    "folder": "folder",
+    "gearshape": "gear",
+    "hand.tap": "hand-tap",
+    "info.circle": "info",
+    "keyboard": "keyboard",
+    "lock": "lock",
+    "map": "map-trifold",
+    "paintbrush": "paint-brush",
+    "paintpalette": "palette",
+    "paperplane": "paper-plane-tilt",
+    "person.crop.circle": "user-circle",
+    "printer": "printer",
+    "questionmark.circle": "question",
+    "radio": "radio",
+    "rectangle.stack": "cards",
+    "safari": "compass",
+    "square.grid.2x2": "squares-four",
+    "square.on.square": "copy",
+    "square.stack": "stack",
+    "tag": "tag",
+    "trash": "trash",
+}
+
+
 # Lines that complete a symbol, in its second level: hierarchical rendering lightens them.
 SECONDARY = {
     "highlighter": [((33.6, 227), (222.4, 227))],
@@ -367,8 +406,9 @@ SECONDARY = {
     "list.dash": [((92, y), (221.5, y), 0.95) for y in ROWS],
     "list.number": [((90, y), (221.5, y), 0.95) for y in ROWS],
 }
-# The size and the offset of the icons that leave room for those lines.
-PLACED = {"highlighter": (0.9, -0.8, -1.1)}
+# The size and the offset of the icons that leave room for those lines, and of the stars, whose middle is that
+# of the circle through their points.
+PLACED = {"highlighter": (0.9, -0.8, -1.1), "star": (1, 0, -5.3), "star.fill": (1, 0, -5.3)}
 
 
 def arc_to_cubics(x0, y0, rx, ry, rotation, large, sweep, x, y):
@@ -636,7 +676,12 @@ def main():
         return [command for data in re.findall(r'<path d="([^"]+)"', text) for command in parse(data)]
 
     uneven = set()
-    for name, (icon, filled, size) in SYMBOLS.items():
+    widths = {}
+    symbols = {**SYMBOLS, **{f"{name}.fill": (icon, True, None) for name, icon in FILLED.items()}}
+    for name, (icon, filled, size) in symbols.items():
+        if size is None:
+            left, _, right, _ = bounds(outline(icon, "fill"))
+            size = widths[name.removesuffix(".fill")] / (right - left)
         if filled:
             drawn = {"regular": outline(icon, "fill" if filled is True else filled)}
         elif isinstance(icon, str):
@@ -673,6 +718,9 @@ def main():
                 path = drawn[min(DRAWN, key=lambda style: abs(DRAWN[style] - width))]
             return path
 
+        if name in FILLED:
+            left, _, right, _ = bounds(main_path("regular", STROKES["regular"] / size))
+            widths[name] = (right - left) * size
         symbol = {
             "name": name,
             "source": f"Phosphor Icons, {icon}" if isinstance(icon, str) else "UIKit",
@@ -686,10 +734,10 @@ def main():
     # The bundle only has what its catalog names.
     path = arguments.output.parent / "System.json"
     catalog = json.loads(path.read_text())
-    for name in sorted(set(SYMBOLS) - set(catalog["symbols"])):
+    for name in sorted(set(symbols) - set(catalog["symbols"])):
         bisect.insort(catalog["symbols"], name)
     path.write_text(json.dumps(catalog, indent=2) + "\n")
-    print(f"{len(SYMBOLS)} symbols; {len(uneven)} without intermediate weights: {', '.join(sorted(uneven))}")
+    print(f"{len(symbols)} symbols; {len(uneven)} without intermediate weights: {', '.join(sorted(uneven))}")
 
 
 if __name__ == "__main__":

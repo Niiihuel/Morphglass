@@ -1169,7 +1169,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
                 placeImage(
                     image,
                     {mirroredX(*leading.imageCenterX - size.width / 2, size.width, width),
-                     decorationCenter - size.height / 2,
+                     decorationCenter - size.height / 2 - image->alignmentRise(),
                      size.width,
                      size.height},
                     color,
@@ -1233,7 +1233,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
                     placeImage(
                         image,
                         {rect.origin.x + (rect.size.width - size.width) / 2,
-                         imageCenterY - size.height / 2,
+                         imageCenterY - size.height / 2 - image->alignmentRise(),
                          size.width,
                          size.height},
                         color

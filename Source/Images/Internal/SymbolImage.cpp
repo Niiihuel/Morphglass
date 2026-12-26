@@ -14,7 +14,6 @@
 
 namespace uiui::detail {
 namespace {
-constexpr double defaultPointSize = 17;
 constexpr double defaultDisplayScale = 3;
 
 int glyphWeight(ImageSymbolWeight weight) {
@@ -189,6 +188,20 @@ std::shared_ptr<const Image> SymbolImageDescription::image(
         caches.symbolPruneThreshold = std::max<size_t>(64, caches.symbols.size() * 2);
     }
     return image;
+}
+
+std::shared_ptr<const Image> SymbolImageDescription::filled(const std::shared_ptr<const Image> &image) {
+    const auto symbol = image ? image->symbol_ : nullptr;
+    if (!symbol || symbol->name.ends_with(".fill")) {
+        return image;
+    }
+    auto result = SymbolImageDescription::image(
+        symbol->bundle, symbol->name + ".fill", symbol->configuration, symbol->tint
+    );
+    if (result && image->isHorizontallyFlipped()) {
+        result = result->withHorizontallyFlippedOrientation();
+    }
+    return result ? result->withRenderingMode(image->renderingMode()) : image;
 }
 
 SymbolImageDescription::Parts SymbolImageDescription::parts(const Image &image) {

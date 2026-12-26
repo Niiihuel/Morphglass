@@ -86,6 +86,10 @@ class Image : public std::enable_shared_from_this<Image> {
     bool hasBaseline() const;
     double baselineOffsetFromBottom() const;
 
+    // How far up from the middle a symbol goes to line up with the others: what they have in the middle is
+    // the capitals beside them and not their drawings. It is zero for other images, and whole pixels.
+    double alignmentRise() const;
+
     private:
     friend struct detail::SymbolImageDescription;
     Image(std::shared_ptr<const ipr::ImageSource> source, double scale);

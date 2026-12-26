@@ -225,6 +225,17 @@ double Image::baselineOffsetFromBottom() const {
     return baselineOffset_.value_or(0);
 }
 
+double Image::alignmentRise() const {
+    if (!symbol_ || !baselineOffset_ || !(scale_ > 0)) {
+        return 0;
+    }
+    // The middle of the system font's capitals, which the symbols are drawn around.
+    constexpr double capitals = 0.352;
+    const double pointSize =
+        symbol_->configuration.pointSize.value_or(detail::SymbolImageDescription::defaultPointSize);
+    return std::round((size().height / 2 - *baselineOffset_ - capitals * pointSize) * scale_) / scale_;
+}
+
 std::shared_ptr<const Image> Image::copyWithRenderingMode(ImageRenderingMode mode) const {
     std::shared_ptr<Image> image(new Image(source_, scale_));
     image->renderingMode_ = mode;

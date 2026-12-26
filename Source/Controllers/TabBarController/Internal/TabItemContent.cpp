@@ -128,7 +128,7 @@ std::shared_ptr<ipr::ImageContent> tabItemContent(
     if (image) {
         const auto [drawn, size] = itemImage(image, scale);
         const double center = title.empty() ? cell.height / 2 : 20;
-        canvas.draw(*drawn, size, cell.width / 2, center - size.height / 2);
+        canvas.draw(*drawn, size, cell.width / 2, center - size.height / 2 - drawn->alignmentRise());
     }
     if (!title.empty()) {
         const auto font = Font::systemFont(10, selected ? FontWeight::Semibold : FontWeight::Medium);
@@ -157,7 +157,7 @@ std::shared_ptr<ipr::ImageContent> topTabItemContent(
     if (image) {
         const auto drawn = topTabImage(image, selected, canvas.scale);
         const auto size = drawn->size();
-        canvas.draw(*drawn, size, cell.width / 2, (cell.height - size.height) / 2);
+        canvas.draw(*drawn, size, cell.width / 2, (cell.height - size.height) / 2 - drawn->alignmentRise());
         return canvas.content();
     }
     const auto font = Font::systemFont(17, selected ? FontWeight::Semibold : FontWeight::Medium);

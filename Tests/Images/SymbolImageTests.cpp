@@ -147,6 +147,8 @@ void syntheticGlyphs() {
     require(square && square->pixelSize() == ipr::Size{8, 8}, "The synthetic glyph box is wrong");
     // Origin 2 pixels plus 0.25 x 8 = 2 pixels of baseline offset.
     require(near(square->baselineOffsetFromBottom(), 4), "The synthetic glyph baseline is wrong");
+    // The middle of the capitals is 0.352 x 8 pixels above the baseline, which is in the middle of the box.
+    require(near(square->alignmentRise(), -3), "The glyph does not line up with the capitals");
     const auto pixels = pixelsOf(square);
     for (size_t row = 0; row < 8; ++row) {
         for (size_t column = 0; column < 8; ++column) {
