@@ -28,10 +28,15 @@ enum class LineBreakMode {
     TruncatingMiddle
 };
 
+// What may move the end of a line from the last word that fits. PushOut keeps the last word of a paragraph of
+// two lines from being alone. Standard is what labels use.
+enum class LineBreakStrategy { None, PushOut, Standard = PushOut };
+
 // Paragraph layout attributes. Lengths are points; zero leaves a height limit or multiple unset.
 struct ParagraphStyle {
     TextAlignment alignment = TextAlignment::Natural;
     LineBreakMode lineBreakMode = LineBreakMode::WordWrapping;
+    LineBreakStrategy lineBreakStrategy = LineBreakStrategy::None;
     WritingDirection baseWritingDirection = WritingDirection::Natural;
     double lineSpacing = 0;
     double paragraphSpacing = 0;

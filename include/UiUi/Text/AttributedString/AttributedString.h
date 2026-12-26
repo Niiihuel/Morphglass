@@ -16,6 +16,7 @@
 namespace uiui {
 using TextAlignment = typeset::TextAlignment;
 using LineBreakMode = typeset::LineBreakMode;
+using LineBreakStrategy = typeset::LineBreakStrategy;
 using WritingDirection = typeset::WritingDirection;
 using ParagraphStyle = typeset::ParagraphStyle;
 

@@ -8,6 +8,7 @@
 #include "Typeset/Platform/Android/AndroidText.h"
 #include "Typeset/Source/Validation.h"
 #include "Typeset/Source/LineBoundaries.h"
+#include "Typeset/Source/LineBreakStrategy.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -471,6 +472,7 @@ TextLayout::create(const AttributedString &string, const LayoutConstraints &cons
                 }
             }
         }
+        const size_t firstLine = broken.size();
         bool first = true;
         size_t lineStart = start;
         do {
@@ -492,6 +494,16 @@ TextLayout::create(const AttributedString &string, const LayoutConstraints &cons
             lineStart = lineEnd;
             first = false;
         } while (lineStart < contentsEnd);
+        if (paragraph.lineBreakStrategy == LineBreakStrategy::PushOut && broken.size() == firstLine + 2 &&
+            paragraph.lineBreakMode != LineBreakMode::CharWrapping && constraints.maximumNumberOfLines != 1) {
+            const std::u16string_view contents(text.data() + start, contentsEnd - start);
+            const auto second = detail::pushedOutLine(contents, broken.back().start - start);
+            if (second && storage->measure(start + *second, broken.back().contentEnd) <=
+                              std::max(0.0, width - paragraph.headIndent) + kTolerance) {
+                broken[firstLine].end = broken.back().start = start + *second;
+                broken[firstLine].contentEnd = storage->trimmedEnd(start, start + *second);
+            }
+        }
         start = paragraphEnd;
     }
 

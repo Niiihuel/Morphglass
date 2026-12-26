@@ -246,6 +246,45 @@ void layout() {
         );
     }
 
+    // The last word of a paragraph of two lines is not alone, where labels ask for it.
+    auto pushing = style;
+    pushing.paragraphStyle.lineBreakStrategy = LineBreakStrategy::PushOut;
+    const std::string sentence = "It will be removed from every device.";
+    const auto starts =
+        [&](const std::string &text, const TextAttributes &attributes, LayoutConstraints limit) {
+            std::vector<size_t> result;
+            const auto layout = TextLayout::create({text, attributes}, limit);
+            for (const auto &line : layout->lines()) {
+                result.push_back(line.location);
+            }
+            return result;
+        };
+    const double upToEvery = TextLayout::create({sentence.substr(0, 29), style}, {})->size().width + 1;
+    using Starts = std::vector<size_t>;
+    require(
+        starts(sentence, style, {{upToEvery, 1000}}) == Starts{0, 30}, "The line broke before its last word"
+    );
+    require(
+        starts(sentence, pushing, {{upToEvery, 1000}}) == Starts{0, 24}, "The last word of two lines is alone"
+    );
+    require(
+        starts("One\n" + sentence, pushing, {{upToEvery, 1000}}) == Starts{0, 4, 28},
+        "The second paragraph kept its last word alone"
+    );
+    require(
+        starts(sentence, pushing, {{upToEvery, 1000}, 1}) == Starts{0},
+        "A line without another below it was not whole"
+    );
+    const double upToFrom = TextLayout::create({"removed from every", style}, {})->size().width + 1;
+    require(
+        starts(sentence, pushing, {{upToFrom, 1000}}) == starts(sentence, style, {{upToFrom, 1000}}),
+        "A paragraph of three lines changed"
+    );
+    require(
+        starts("Alpha internationalization", pushing, {{upToFrom, 1000}}) == Starts{0, 6},
+        "The only word of the first line left it"
+    );
+
     // Alignment and direction.
     auto right = style;
     right.paragraphStyle.alignment = TextAlignment::Right;

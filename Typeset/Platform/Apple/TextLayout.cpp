@@ -5,11 +5,13 @@
 
 #include "Typeset/TextLayout.h"
 #include "Typeset/Platform/Apple/CFHandle.h"
+#include "Typeset/Source/LineBreakStrategy.h"
 #include "Typeset/Source/Validation.h"
 #include <CoreGraphics/CoreGraphics.h>
 #include <CoreText/CoreText.h>
 #include <algorithm>
 #include <stdexcept>
+#include <string>
 #include <thread>
 
 namespace typeset {
@@ -189,8 +191,9 @@ double lineLeading(CTLineRef line) {
         double value = 0;
         if (auto number = static_cast<CFNumberRef>(CFDictionaryGetValue(attributes, leadingAttributeName))) {
             CFNumberGetValue(number, kCFNumberDoubleType, &value);
-        } else if (auto font =
-                       static_cast<CTFontRef>(CFDictionaryGetValue(attributes, kCTFontAttributeName))) {
+        } else if (
+            auto font = static_cast<CTFontRef>(CFDictionaryGetValue(attributes, kCTFontAttributeName))
+        ) {
             value = CTFontGetLeading(font);
         }
         leading = std::max(leading, value);
@@ -385,6 +388,59 @@ TextLayout::create(const AttributedString &string, const LayoutConstraints &cons
     }
     if (count == 0) {
         return std::shared_ptr<const TextLayout>(new TextLayout(std::move(storage)));
+    }
+    // It leaves the last word of a paragraph alone.
+    CFHandle<CFMutableArrayRef> pushed;
+    for (CFIndex index = 0; index + 1 < count && constraints.maximumNumberOfLines != 1; ++index) {
+        const auto first = static_cast<CTLineRef>(CFArrayGetValueAtIndex(lines, index));
+        const auto last = static_cast<CTLineRef>(CFArrayGetValueAtIndex(lines, index + 1));
+        const CFIndex start = CTLineGetStringRange(first).location;
+        const CFRange lastRange = CTLineGetStringRange(last);
+        const auto &paragraph = attributesAt(start).paragraphStyle;
+        if (paragraph.lineBreakStrategy != LineBreakStrategy::PushOut ||
+            paragraph.lineBreakMode == LineBreakMode::CharWrapping) {
+            continue;
+        }
+        CFIndex paragraphStart = 0;
+        CFIndex paragraphEnd = 0;
+        CFIndex contentsEnd = 0;
+        CFStringGetParagraphBounds(
+            characters, CFRangeMake(start, 0), &paragraphStart, &paragraphEnd, &contentsEnd
+        );
+        if (paragraphStart != start || lastRange.location >= contentsEnd ||
+            lastRange.location + lastRange.length < contentsEnd) {
+            continue;
+        }
+        std::u16string contents(static_cast<size_t>(contentsEnd - start), u'\0');
+        CFStringGetCharacters(
+            characters, CFRangeMake(start, contentsEnd - start), reinterpret_cast<UniChar *>(contents.data())
+        );
+        const auto second = detail::pushedOutLine(contents, static_cast<size_t>(lastRange.location - start));
+        if (!second) {
+            continue;
+        }
+        const CFIndex end = start + static_cast<CFIndex>(*second);
+        const auto typesetter = CTFramesetterGetTypesetter(setter.get());
+        CFHandle shorter(CTTypesetterCreateLine(typesetter, CFRangeMake(start, end - start)));
+        CFHandle longer(
+            CTTypesetterCreateLine(typesetter, CFRangeMake(end, lastRange.location + lastRange.length - end))
+        );
+        const auto widthOf = [](CTLineRef line) {
+            return CTLineGetTypographicBounds(line, nullptr, nullptr, nullptr) -
+                   CTLineGetTrailingWhitespaceWidth(line);
+        };
+        if (widthOf(longer.get()) > width - paragraph.headIndent) {
+            continue;
+        }
+        const double flush = flushFactor(paragraph.alignment);
+        origins[static_cast<size_t>(index)].x += (widthOf(first) - widthOf(shorter.get())) * flush;
+        origins[static_cast<size_t>(index + 1)].x += (widthOf(last) - widthOf(longer.get())) * flush;
+        if (!pushed) {
+            pushed = CFHandle(CFArrayCreateMutableCopy(kCFAllocatorDefault, 0, lines));
+            lines = pushed.get();
+        }
+        CFArraySetValueAtIndex(pushed.get(), index, shorter.get());
+        CFArraySetValueAtIndex(pushed.get(), index + 1, longer.get());
     }
     // The frame breaks and aligns the lines but rounds their origins to whole points. The lines are
     // stacked as TextKit stacks line fragments instead: a line is as tall as its ascent, descent and

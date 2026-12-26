@@ -161,6 +161,13 @@ void Label::setLineBreakMode(LineBreakMode mode) {
     setNeedsDisplay();
 }
 
+void Label::setLineBreakStrategy(LineBreakStrategy strategy) {
+    if (strategy != lineBreakStrategy_) {
+        lineBreakStrategy_ = strategy;
+        setNeedsDisplay();
+    }
+}
+
 void Label::setNumberOfLines(size_t lines) {
     if (lines == numberOfLines_) {
         return;
@@ -276,6 +283,7 @@ TextAttributes Label::defaultAttributes() const {
             ? TextAlignment::Right
             : textAlignment_;
     paragraph.lineBreakMode = lineBreakMode_;
+    paragraph.lineBreakStrategy = lineBreakStrategy_;
     attributes.paragraphStyle = paragraph;
     return attributes;
 }

@@ -75,6 +75,12 @@ class Label : public View {
 
     void setLineBreakMode(LineBreakMode mode);
 
+    LineBreakStrategy lineBreakStrategy() const {
+        return lineBreakStrategy_;
+    }
+
+    void setLineBreakStrategy(LineBreakStrategy strategy);
+
     // The most lines to show; zero shows as many as the bounds allow. One by default.
     size_t numberOfLines() const {
         return numberOfLines_;
@@ -206,6 +212,7 @@ class Label : public View {
     Color textColor_ = Color::label();
     TextAlignment textAlignment_ = TextAlignment::Natural;
     LineBreakMode lineBreakMode_ = LineBreakMode::TruncatingTail;
+    LineBreakStrategy lineBreakStrategy_ = LineBreakStrategy::Standard;
     size_t numberOfLines_ = 1;
     bool enabled_ = true;
     bool highlighted_ = false;
