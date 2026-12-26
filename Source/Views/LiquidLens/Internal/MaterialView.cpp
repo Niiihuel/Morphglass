@@ -95,7 +95,8 @@ struct MaterialView::Storage {
     std::optional<AppearanceInputs> appliedAppearance_;
     std::optional<RestingInputs> appliedResting_;
     UpdateCounts counts_;
-    std::vector<std::pair<std::shared_ptr<Layer>, size_t>> liftedLayers_;
+    /// The wrapper's sublayers while all of them are attached, in their order.
+    std::vector<std::shared_ptr<Layer>> stages_;
     bool retainsInactiveMaterialLayers_ = false;
     double portalProgress_ = 0;
     bool retainsLocalPortal_ = false;
@@ -271,9 +272,7 @@ MaterialView::MaterialView() : storage_(std::make_unique<Storage>()) {
     s.placement_->addSublayer(s.wrapper_);
     layer()->addSublayer(s.placement_);
     layer()->addSublayer(s.frontPortal_);
-    s.liftedLayers_ = {
-        {contour, 0}, {s.backgroundWarp_, 2}, {s.glass_, 5}, {s.foreground_, 8}, {s.highlight_, 9}
-    };
+    s.stages_ = s.wrapper_->sublayers();
 }
 
 MaterialView::~MaterialView() = default;
@@ -299,28 +298,36 @@ void MaterialView::updateMaterialLayerAttachment() {
     const bool solid = s.appliedResting_ && s.appliedResting_->solid;
     const bool active =
         s.retainsInactiveMaterialLayers_ || !s.appliedAppearance_ || s.appliedAppearance_->lift > 0 || !solid;
-    // A solid resting fill has no backdrop input. Keeping the unused backdrop in a captured
-    // content row creates a dependency on the row's own output, even at zero opacity.
-    if (solid) {
-        s.resting_->removeFromSuperlayer();
-    } else if (!s.resting_->superlayer()) {
-        const auto &layers = s.wrapper_->sublayers();
-        const auto fill = std::find(layers.begin(), layers.end(), s.restingFill_);
-        s.wrapper_->insertSublayer(s.resting_, std::distance(layers.begin(), fill) + 1);
-    }
     // When unlifted with a solid resting background, detach the glass and warp backdrop stages and their
     // shared contour. A live resting backdrop
     // retains the original hierarchy: removing its siblings changes capture routing when multiple lenses
-    // overlap. Restrict detachment to solid backgrounds. Keep both content displacement maps: amount zero
-    // still applies their blue-channel mask.
-    for (const auto &[layer, index] : s.liftedLayers_) {
-        if (active) {
-            if (!layer->superlayer()) {
-                s.wrapper_->insertSublayer(layer, solid && index > 4 ? index - 1 : index);
-            }
-        } else {
-            layer->removeFromSuperlayer();
+    // overlap. Restrict detachment to solid backgrounds.
+    const auto attached = [&](const std::shared_ptr<Layer> &stage) {
+        if (stage == s.restingFill_) {
+            return true;
         }
+        // A solid resting fill has no backdrop input. Keeping the unused backdrop in a captured
+        // content row creates a dependency on the row's own output, even at zero opacity.
+        if (stage == s.resting_) {
+            return !solid;
+        }
+        // The content's warps: amount zero still applies their blue-channel mask, so they stay while there
+        // is content. A switch's lens has none.
+        if (stage == s.contentMap_ || stage == s.materialMap_ || stage == s.materialWarp_) {
+            return active || s.selectedContent_;
+        }
+        return active;
+    };
+    size_t position = 0;
+    for (const auto &stage : s.stages_) {
+        if (!attached(stage)) {
+            stage->removeFromSuperlayer();
+            continue;
+        }
+        if (!stage->superlayer()) {
+            s.wrapper_->insertSublayer(stage, position);
+        }
+        ++position;
     }
 }
 
@@ -380,6 +387,7 @@ void MaterialView::setSelectedContent(std::shared_ptr<Layer> content) {
     s.selectedContent_ = std::move(content);
     s.contentPortal_->setSourceLayer(s.selectedContent_);
     s.contentPortal_->setHidesSourceLayer(true);
+    updateMaterialLayerAttachment();
 }
 
 MaterialView::UpdateCounts MaterialView::updateCounts() const {

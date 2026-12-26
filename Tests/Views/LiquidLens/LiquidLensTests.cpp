@@ -15,6 +15,7 @@
 #include <cmath>
 #include <iostream>
 #include <string>
+#include <vector>
 
 using namespace uiui;
 
@@ -84,6 +85,43 @@ void replaysShareTheirBackdrop(const std::shared_ptr<View> &parent) {
     expect(first && second, "The lens's glass takes a backdrop for each replay");
     expect(first != second, "Two lenses share a backdrop");
 }
+// At rest only what shows is in the tree, and lifting puts every stage back where it was.
+void restsWithTheStagesThatShow(const std::shared_ptr<View> &parent) {
+    const std::vector<std::string> all{
+        "LiquidLensContour",
+        "LiquidLensWarpMap",
+        "LiquidLensBackgroundWarp",
+        "LiquidLensRestingShadow",
+        "LiquidLensGlass",
+        "LiquidLensMaterialMap",
+        "",
+        "LiquidLensForeground",
+        "LiquidLensHighlight"
+    };
+    const std::vector<std::string> resting{"LiquidLensRestingShadow"};
+    const std::vector<std::string> warped{
+        "LiquidLensWarpMap", "LiquidLensRestingShadow", "LiquidLensMaterialMap", ""
+    };
+    const auto lens = makeLens(parent, 44);
+    const auto stages = [&] {
+        std::vector<std::string> names;
+        for (const auto &layer : find(lens->outermostLayer(), "LiquidLensMaterial")->sublayers()) {
+            names.push_back(layer->name().value_or(""));
+        }
+        return names;
+    };
+    lens->setRestingBackgroundColor(Color{1, 1, 1, 1});
+    const auto content = std::make_shared<ipr::Layer>();
+    for (const auto &selected : {std::shared_ptr<ipr::Layer>(), content}) {
+        lens->setLiftedContent(selected);
+        lens->setLifted(true, false);
+        lens->layoutIfNeeded();
+        expect(stages() == all, "A lifted lens has every stage in its order");
+        lens->setLifted(false, false);
+        lens->layoutIfNeeded();
+        expect(stages() == (selected ? warped : resting), "A resting lens keeps stages that do not show");
+    }
+}
 } // namespace
 
 int main() {
@@ -96,6 +134,7 @@ int main() {
     window->setRootViewController(controller);
     rimFollowsTheHeight(controller->view());
     replaysShareTheirBackdrop(controller->view());
+    restsWithTheStagesThatShow(controller->view());
     if (failures == 0) {
         std::cout << "Liquid lens tests passed\n";
     }

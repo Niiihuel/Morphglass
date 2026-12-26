@@ -160,11 +160,11 @@ Known limits: `SearchController` is not placed in a toolbar and its bar does not
 
 ### Performance (stage 8)
 
-A switch uses about 33 layers at rest, so 40 switches are about 1,345 layers and 1.1 ms of CPU per frame in IPR even though some 50 change. `UIUI_FRAME_LOG=<file>` makes the SDL host write what each frame costs. In this order:
+IPR takes about 3 µs of CPU per layer in every frame it draws, whether the layer changes or not. `UIUI_FRAME_LOG=<file>` makes the SDL host write what each frame costs. In this order:
 
 1. Done: the Vulkan backend keeps its frame and draws only what changed (`Patches/IPR/0006`). While a switch turns that is 16 % of the pixels, and the GPU takes 0.23 ms instead of 0.30. `IPR_FULL_REDRAW=1` draws everything, to compare.
 2. Done: an animation finds the property of a view with an index and not by looking through all of them. A frame of 800 views that animate takes 0.65 ms instead of 23.6, and one of 50, 0.04 instead of 0.12.
-3. Then fewer layers in a switch at rest.
+3. Done: a switch or a slider at rest is 13 layers and not 21. Its lens has no content to bend, so the stages that bend it wait outside the tree like the other stages of a lifted lens.
 4. The first launch. With an empty driver shader cache the gallery's window stays black for 5.6 s on an NVIDIA RTX 5060 (debug build); with it, content shows after 0.6 s. Every new binary starts with an empty cache.
 5. Timers. While only a timer is due, such as a blinking caret's, the SDL host sleeps until it fires (`WindowScene::pendingTimerDate`), which took the gallery from 4 % of a core to under 2 %. The other hosts still update every frame.
 6. High refresh rates. Dragging a segmented control in a window of 2560x1600 pixels on a 120 Hz output, a Release build draws 118 frames per second with an NVIDIA RTX 5060 and 81 with the AMD integrated GPU of the same machine, which is not enough for 120. A Debug build draws 92 and 80, and a display that waits for its refresh shows a late frame at half the rate: judge motion only in Release.
