@@ -670,7 +670,10 @@ PopoverPresentationController::morphPlacement(ipr::Size size, const EdgeInsets &
     const auto container = containerView();
     const ipr::Point middle{item.origin.x + item.size.width / 2, item.origin.y + item.size.height / 2};
     const bool below = middle.y <= container->bounds().size.height / 2;
-    const double bottom = group.origin.y + group.size.height;
+    const double bottom = std::min(
+        group.origin.y + group.size.height,
+        container->bounds().size.height - container->safeAreaInsets().bottom
+    );
     size.width = std::clamp(size.width, 0.0, std::max(0.0, edges.right - edges.left));
     size.height = std::clamp(
         size.height, 0.0, std::max(0.0, below ? edges.bottom - group.origin.y : bottom - edges.top)

@@ -204,7 +204,8 @@ bool ImageView::imageSupportsMaterials(const std::shared_ptr<const Image> &image
 std::vector<VibrancyEffect>
 ImageView::effectiveContentEffects(const std::shared_ptr<const Image> &image) const {
     if (shouldRenderWithMonochromatic() && imageSupportsMaterials(image)) {
-        if (const auto effect = monochromaticContentEffect()) {
+        const bool dimmed = tintAdjustmentMode() == TintAdjustmentMode::Dimmed;
+        if (const auto effect = monochromaticContentEffect(dimmed ? dimmedTintAlpha : 1)) {
             return {*effect};
         }
         return {};

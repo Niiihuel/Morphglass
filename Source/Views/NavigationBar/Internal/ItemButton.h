@@ -126,6 +126,8 @@ class ItemButton final : public Button {
     void setEnableMonochromaticTreatmentOnImageAndTitle(bool enable);
 
     protected:
+    void tintColorDidChange() override;
+
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
     bool beginTracking(const std::shared_ptr<Touch> &touch, const Event &event) override;

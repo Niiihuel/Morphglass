@@ -171,6 +171,11 @@ void ItemButton::setEnableMonochromaticTreatmentOnImageAndTitle(bool enable) {
     updateMonochromaticTreatment();
 }
 
+void ItemButton::tintColorDidChange() {
+    Button::tintColorDidChange();
+    updateMonochromaticTreatment();
+}
+
 void ItemButton::traitCollectionDidChange(const TraitCollection &previous) {
     Button::traitCollectionDidChange(previous);
     if (previous.suggestedMonochromaticTreatment != traitCollection().suggestedMonochromaticTreatment) {
@@ -186,7 +191,9 @@ void ItemButton::updateMonochromaticTreatment() {
     for (const std::shared_ptr<View> view :
          {std::static_pointer_cast<View>(imageView()), std::static_pointer_cast<View>(titleLabel())}) {
         view->setPreferredMonochromaticTreatment(treatment);
-        view->setSuppressMonochromaticTreatment(!enableMonochromaticTreatmentOnImageAndTitle_);
+        // The image dims within the treatment, the title takes the dimmed tint itself.
+        const bool dimmed = view == titleLabel() && tintAdjustmentMode() == TintAdjustmentMode::Dimmed;
+        view->setSuppressMonochromaticTreatment(!enableMonochromaticTreatmentOnImageAndTitle_ || dimmed);
     }
     // The image is drawn by the image view itself while it renders with the treatment.
     invalidateContent();

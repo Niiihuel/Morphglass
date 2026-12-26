@@ -359,9 +359,12 @@ class View : public Responder {
     // A treatment is stored, not suppressed, and the view supports it.
     bool shouldRenderWithMonochromatic() const;
 
-    // For the vibrant color matrix treatment, the vibrancy effect its labels and images apply, none
-    // without the Vibrant vibrancy.
-    std::optional<VibrancyEffect> monochromaticContentEffect() const;
+    // What is left of a tint's alpha while it is dimmed.
+    static constexpr double dimmedTintAlpha = 0.8;
+
+    // For the vibrant color matrix treatment, the vibrancy effect its labels and images apply, drawn with
+    // `alpha`, none without the Vibrant vibrancy.
+    std::optional<VibrancyEffect> monochromaticContentEffect(double alpha = 1) const;
 
     // Applies the stored inputs again, after what the view supports may have changed.
     void reevaluateSupportedMonochromaticTreatment();

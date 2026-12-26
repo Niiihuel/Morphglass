@@ -1467,7 +1467,7 @@ Color dimmedTint(const Color &color) {
             0.2225f * linear(tint.red) + 0.7169f * linear(tint.green) + 0.0606f * linear(tint.blue);
         const float gray =
             luminance <= 0.0031308f ? 12.92f * luminance : 1.055f * std::pow(luminance, 1 / 2.4f) - 0.055f;
-        return Color(gray, gray, gray, 0.8f * tint.alpha);
+        return Color(gray, gray, gray, static_cast<float>(View::dimmedTintAlpha) * tint.alpha);
     });
 }
 } // namespace

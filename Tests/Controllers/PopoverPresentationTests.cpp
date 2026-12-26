@@ -324,6 +324,7 @@ void comesOutOfABarsGlass() {
     const auto navigation = std::make_shared<NavigationController>();
     navigation->setViewControllers({page}, false);
     navigation->setToolbarHidden(false, false);
+    stage.scene->setSafeAreaInsets({0, 0, 34, 0});
     auto traits = stage.window->traitCollection();
     traits.userInterfaceIdiom = UserInterfaceIdiom::Pad;
     stage.scene->setTraitCollection(traits);
@@ -346,7 +347,7 @@ void comesOutOfABarsGlass() {
         require(popover->arrowDirection() == PopoverArrowDirection::None, "It has no arrow");
         require(frame.size == ipr::Size{220, 160}, "It is as large as it asks");
         require(
-            isBelow ? frame.origin.y + 160 >= top + view->bounds().size.height && frame.origin.y < top
+            isBelow ? frame.origin.y + 160 == stage.window->bounds().size.height - 34 && frame.origin.y < top
                     : frame.origin.y <= top && frame.origin.y + 160 > top,
             "It covers its source"
         );

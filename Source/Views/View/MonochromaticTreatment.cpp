@@ -110,7 +110,7 @@ bool View::shouldRenderWithMonochromatic() const {
            monochromaticData_->supported != MonochromaticTreatment::None;
 }
 
-std::optional<VibrancyEffect> View::monochromaticContentEffect() const {
+std::optional<VibrancyEffect> View::monochromaticContentEffect(double alpha) const {
     if (!monochromaticData_ || monochromaticData_->suppress ||
         monochromaticData_->supported != MonochromaticTreatment::VibrantColorMatrix ||
         traitCollection_.vibrancy == UserInterfaceVibrancy::None) {
@@ -119,7 +119,7 @@ std::optional<VibrancyEffect> View::monochromaticContentEffect() const {
     return VibrancyEffect::vibrantEffect(
         monochromaticConfiguration(UserInterfaceStyle::Light),
         monochromaticConfiguration(UserInterfaceStyle::Dark),
-        1
+        alpha
     );
 }
 
