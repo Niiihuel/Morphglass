@@ -172,8 +172,7 @@ void SymbolEffectPlayer::show(
             layer->setContentGravity(owner.contentGravity());
             layer->setAllowsEdgeAntialiasing(true);
             if (laidOut.hasContents()) {
-                layer->setContent(laidOut.contents());
-                layer->setContentTransform(laidOut.contentsTransform());
+                laidOut.applyTo(*layer);
             }
             drawing_.layer->addSublayer(layer);
             drawing_.parts.push_back(std::move(layer));

@@ -171,6 +171,10 @@ A switch uses about 33 layers at rest, so 40 switches are about 1,345 layers and
 7. While a view animates, its `bounds` and `center` are the ones being drawn and the engine lays it out again in every frame. Views that lay out their subviews by them would move them twice, so they ask `detail::ViewAnimationState` where the animation ends. Laying out once, at the start, would save the work and that trap.
 8. A stroke costs a boolean union on the CPU in every frame its path changes: 2.3 ms for a line of 160 segments, and in 3 of every 1000 frames the union fails (`proper crossing`) and the line is not drawn. Drawing the pieces of a line with coverage, as fills of one color need no union, would solve both.
 
+9. Done: an image is in memory once and not twice (`Patches/IPR/0007`), and a view that changes its size keeps its image on the GPU instead of uploading it in every frame. The gallery at rest holds 24 MB of its own instead of 34 on an AMD GPU; NVIDIA's driver adds 53. Decoded pixels stay in memory while an image is shown, next to the GPU's: dropping them would mean decoding again whenever a page comes back.
+
+At rest nothing runs: the gallery takes 0 % of a core and its threads wake up once in 4 seconds (NVIDIA's driver wakes one of its own 4 times per second).
+
 Memory: every test and every page of the gallery run without leaks, memory errors or undefined behavior under Clang's sanitizers (`-fsanitize=address,undefined`); what is left is D-Bus's and the graphics driver's. `UiUiGalleryTests <first page> <end> [seed]` opens each page, uses it at random and closes it while it moves, and fails if anything throws or stays in memory. It found that views out of their window kept their animations, and what those retained, for good, and that a second request during a transition ended the application.
 
 IPR warns about two things on Linux, neither of which is a fault. `Portal unnamed layer cannot find source` comes when a menu closes: the container of its morph is drawn first, before the layers its portals show. The backdrop filter that draws beyond its margin is the lens of the glass, cropped to its shape on purpose.

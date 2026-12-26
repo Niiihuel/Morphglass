@@ -21,6 +21,10 @@ class ImageContentLayout {
     // The layer contents; null when the image is not drawn at this size.
     const std::shared_ptr<ipr::ImageContent> &contents() const;
 
+    // Shows the contents in `layer`. A layer that already shows the same pixels keeps them: a view that
+    // changes its size every frame does not upload its image every frame.
+    void applyTo(ipr::Layer &layer) const;
+
     bool hasContents() const;
 
     const ipr::AffineTransform &contentsTransform() const;

@@ -250,8 +250,7 @@ ImageView::layoutForImage(const std::shared_ptr<const Image> &image, ipr::Size s
 }
 
 void ImageView::applyImageLayout(const detail::ImageContentLayout &layout) {
-    layer()->setContent(layout.contents());
-    layer()->setContentTransform(layout.contentsTransform());
+    layout.applyTo(*layer());
     // Enable edge antialiasing on the backing layer when displaying a symbol image.
     const auto image = currentImage();
     setLayerAllowsEdgeAntialiasing(image && image->isSymbolImage());

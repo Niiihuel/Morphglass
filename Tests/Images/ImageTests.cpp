@@ -210,6 +210,13 @@ int main() {
         require(view->layer()->content() == original, "Moving an image replaced its raster content");
         view->setImage(image);
         require(view->layer()->content() == original, "Setting the same image invalidated content");
+        const auto transform = view->layer()->contentTransform();
+        view->setFrame({50, 20, 315, 62});
+        view->layoutIfNeeded();
+        require(
+            view->layer()->content() == original && view->layer()->contentTransform() != transform,
+            "Resizing an image view must fit the same content"
+        );
         view->setImage(nullptr);
         require(
             !view->layer()->content() && view->sizeThatFits({}) == ipr::Size{},

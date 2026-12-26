@@ -292,6 +292,15 @@ const std::shared_ptr<ipr::ImageContent> &ImageContentLayout::contents() const {
     return contents_;
 }
 
+void ImageContentLayout::applyTo(ipr::Layer &layer) const {
+    const auto shown = std::dynamic_pointer_cast<ipr::ImageContent>(layer.content());
+    if (!shown || !contents_ || shown->source() != contents_->source() ||
+        shown->scale() != contents_->scale()) {
+        layer.setContent(contents_);
+    }
+    layer.setContentTransform(contentsTransform_);
+}
+
 bool ImageContentLayout::hasContents() const {
     return contents_ != nullptr;
 }

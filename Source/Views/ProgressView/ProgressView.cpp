@@ -372,8 +372,7 @@ void ProgressView::applyCustomImage(
         resolved, ipr::ContentGravity::Resize, traitCollection().displayScale, {layoutWidth, size.height}
     );
     if (layout.hasContents()) {
-        targetLayer->setContent(layout.contents());
-        targetLayer->setContentTransform(layout.contentsTransform());
+        layout.applyTo(*targetLayer);
         targetLayer->setAllowsEdgeAntialiasing(resolved && resolved->isSymbolImage());
     } else {
         targetLayer->setContent(nullptr);
