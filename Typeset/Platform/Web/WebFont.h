@@ -26,7 +26,13 @@ struct Font::Storage {
     }
 
     detail::canvas::FontMetrics fontMetrics() const {
-        return detail::canvas::fontMetrics(canvasFont);
+        auto metrics = detail::canvas::fontMetrics(canvasFont);
+        if (family.empty()) {
+            // The lines of San Francisco, whatever font stands in for it: layouts come out as Apple's.
+            metrics.ascent = pointSize * 1950 / 2048;
+            metrics.descent = pointSize * 494 / 2048;
+        }
+        return metrics;
     }
 };
 

@@ -384,6 +384,11 @@ void drawText(
         color.alpha = 1;
     }
     cairo_set_source_rgba(context, color.red, color.green, color.blue, color.alpha);
+    // On a whole pixel, as Core Text leaves it: between two, Cairo cuts the top row of the glyphs off.
+    double deviceX = 0;
+    cairo_user_to_device_distance(context, &deviceX, &y);
+    y = std::round(y);
+    cairo_device_to_user_distance(context, &deviceX, &y);
     for (const auto &run : shaped->runs) {
         // Not cairo_move_to: it rounds to 1/256 pixel, where glyphs sit between two subpixel positions and
         // the region drawn decides which one they take.

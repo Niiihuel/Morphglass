@@ -56,6 +56,11 @@ struct Font::Storage {
         if (!metrics || (detail::android::isAvailable() && !metricsFromRuntime)) {
             metricsFromRuntime = detail::android::isAvailable();
             metrics = detail::android::fontMetrics(font());
+            if (family.empty()) {
+                // The lines of San Francisco, whatever font stands in for it: layouts come out as Apple's.
+                metrics->ascent = pointSize * 1950 / 2048;
+                metrics->descent = pointSize * 494 / 2048;
+            }
         }
         return *metrics;
     }
