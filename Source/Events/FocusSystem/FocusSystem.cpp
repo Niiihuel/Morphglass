@@ -18,8 +18,10 @@
 
 namespace uiui {
 namespace {
-constexpr double macRingAlpha = 0.55;
 constexpr double ringWidth = 3;
+// On the desktop it covers the edge, half of it on each side.
+constexpr double macRingWidth = 4;
+constexpr double macRingAlpha = 0.5;
 constexpr double scrollMargin = 12;
 // How much two views may share of an axis and still be one after the other.
 constexpr double overlap = 4;
@@ -134,6 +136,15 @@ void scrollToVisible(const std::shared_ptr<View> &view) {
 }
 } // namespace
 
+// That of the desktop is brighter than the color of the app in the dark, and darker in the light.
+Color macRingColor(const Color &tint, const TraitCollection &traits) {
+    if (tint != Color::tintColor() && tint != Color::systemBlue()) {
+        return tint;
+    }
+    return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? Color(26 / 255.0f, 169 / 255.0f, 1, 1)
+                                                                 : Color(0, 103 / 255.0f, 244 / 255.0f, 1);
+}
+
 // A private view of the focused one, so that it moves along.
 class FocusSystem::Ring final : public View {
     public:
@@ -141,7 +152,6 @@ class FocusSystem::Ring final : public View {
         setUserInteractionEnabled(false);
         shape_ = std::make_shared<ipr::ShapeLayer>();
         shape_->setFillColor({0, 0, 0, 0});
-        shape_->setStroke(ipr::path::StrokeStyle{.width = ringWidth});
         layer()->addSublayer(shape_);
         effect_ = effect;
         host_ = view;
@@ -176,22 +186,29 @@ class FocusSystem::Ring final : public View {
             return;
         }
         const auto rect = effect_.rect;
+        const bool mac = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+        const double width = mac ? macRingWidth : ringWidth;
+        // How far its middle is from the view.
+        const double outset = mac ? 0 : width / 2;
+        shape_->setStroke(ipr::path::StrokeStyle{.width = width});
         // A layer draws nothing outside of its bounds.
-        const ipr::Size size{rect.size.width + 2 * ringWidth, rect.size.height + 2 * ringWidth};
+        const double room = outset + width / 2;
+        const ipr::Size size{rect.size.width + 2 * room, rect.size.height + 2 * room};
         shape_->setBounds({0, 0, size.width, size.height});
         shape_->setPosition({rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2});
-        const double outset = ringWidth / 2;
         const double radius = std::min({effect_.cornerRadius, rect.size.width / 2, rect.size.height / 2});
         shape_->setPath(
             ipr::Path::roundedRectangle(
-                {outset, outset, rect.size.width + ringWidth, rect.size.height + ringWidth}, radius + outset
+                {width / 2, width / 2, rect.size.width + 2 * outset, rect.size.height + 2 * outset},
+                radius + outset
             )
                 .data()
         );
         // The app's color, which a bar's buttons do not have.
         const auto owner = window();
-        auto color = (owner ? owner->tintColor() : tintColor()).components(traitCollection());
-        if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac) {
+        const auto tint = owner ? owner->tintColor() : tintColor();
+        auto color = (mac ? macRingColor(tint, traitCollection()) : tint).components(traitCollection());
+        if (mac) {
             color.alpha *= macRingAlpha;
         }
         shape_->setStrokeColor(color);

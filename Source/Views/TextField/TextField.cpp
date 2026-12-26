@@ -81,15 +81,32 @@ Shape bezel() {
     });
 }
 
-// In the dark it is as what is behind it, which can be glass.
+// In the dark it is as what is behind it, which can be glass; on the desktop a little darker.
 Color boxColor() {
     return Color::dynamic([](const TraitCollection &traits) {
-        return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? Color::clear() : Color::white();
+        return traits.userInterfaceStyle != UserInterfaceStyle::Dark  ? Color::white()
+               : traits.userInterfaceIdiom == UserInterfaceIdiom::Mac ? Color::withWhite(0, 0.23f)
+                                                                      : Color::clear();
+    });
+}
+
+Color borderColor() {
+    return Color::dynamic([](const TraitCollection &traits) {
+        if (traits.userInterfaceIdiom != UserInterfaceIdiom::Mac) {
+            return Color::label().withAlphaComponent(0.2f);
+        }
+        return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? Color::withWhite(1, 0.05f)
+                                                                     : Color::withWhite(0, 0.08f);
     });
 }
 
 constexpr double caretWidth = 2;
 constexpr double clearButtonSide = 28;
+// How much further in it is than where its own margins leave it, and how much further the text ends.
+constexpr double borderedClearButtonInset = 1.0 + 1.0 / 6;
+constexpr double borderedClearButtonGap = 6.0 + 2.0 / 3;
+// The text of a bezel is under the middle, away from its wider line.
+constexpr double bezelTopInset = 3;
 
 std::u16string singleLine(std::string_view text) {
     auto result = detail::utf16FromUTF8(text);
@@ -134,7 +151,9 @@ TextField::TextField()
           caretView_}) {
         clipView_->addSubview(view);
     }
-    clearButton_->setTintColor(Color::tertiaryLabel());
+    clearButton_->setTintColor(Color::dynamic([](const TraitCollection &traits) {
+        return Color::withWhite(traits.userInterfaceStyle == UserInterfaceStyle::Dark ? 1 : 0, 0.2f);
+    }));
     clearButton_->setImage(Image::systemNamed("xmark.circle.fill"));
     clearButton_->setAction([this](const auto &) {
         editor_->setText({});
@@ -202,7 +221,10 @@ std::optional<FocusEffect> TextField::focusEffect() const {
         return std::nullopt;
     }
     const auto size = bounds().size;
-    return FocusEffect{{0, 0, size.width, size.height}, macRadius(size.height)};
+    return FocusEffect{
+        {0, 0, size.width, size.height},
+        borderStyle_ == TextFieldBorderStyle::Line ? 0 : macRadius(size.height)
+    };
 }
 
 void TextField::setBorderStyle(TextFieldBorderStyle style) {
@@ -212,25 +234,27 @@ void TextField::setBorderStyle(TextFieldBorderStyle style) {
 }
 
 void TextField::updateBorder() {
-    if (borderStyle_ == TextFieldBorderStyle::Bezel) {
+    const auto traits = traitCollection();
+    const bool mac = traits.userInterfaceIdiom == UserInterfaceIdiom::Mac;
+    // On the desktop a bezel is the rounded border.
+    if (borderStyle_ == TextFieldBorderStyle::Bezel && !mac) {
         boxView_->setShape(bezel());
         boxView_->setFill(Color(0.5f, 0.5f, 0.5f, 1));
         boxView_->setStroke(std::nullopt);
         return;
     }
     const bool line = borderStyle_ == TextFieldBorderStyle::Line;
-    const auto traits = traitCollection();
     if (line) {
         boxView_->setShape(Shape::rectangle());
     }
     boxView_->setFill(line ? std::nullopt : std::optional<ShapeView::Paint>(boxColor()));
     boxView_->setStroke(
-        line                                                   ? Color::label()
-        : traits.userInterfaceIdiom == UserInterfaceIdiom::Mac ? Color::separator()
-                                                               : Color::label().withAlphaComponent(0.2f)
+        !line ? borderColor()
+        : mac ? Color::label().withAlphaComponent(0.25f)
+              : Color::label()
     );
     boxView_->setStrokeStyle(
-        {.lineWidth = line ? 1 : 1 / std::max(1.0, traits.displayScale), .isInside = true}
+        {.lineWidth = line || mac ? 1 : 1 / std::max(1.0, traits.displayScale), .isInside = true}
     );
 }
 
@@ -310,12 +334,16 @@ ipr::Rect TextField::textRect() const {
     const double left = widthOf(leftView_, leftViewMode_);
     const double right = widthOf(rightView_, rightViewMode_);
     const double leading = leadingInset_ + (left > 0 ? left : inset);
-    const double trailing = trailingInset_ + (showsClearButton() ? clearButtonSide
-                                              : right > 0        ? right
-                                                                 : inset);
+    const bool mac = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+    const double clear = clearButtonSide + (drawsBorder() && !mac ? borderedClearButtonGap : 0);
+    const double trailing = trailingInset_ + (showsClearButton() ? clear : right > 0 ? right : inset);
     const bool mirrored =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-    return {mirrored ? trailing : leading, 0, std::max(0.0, size.width - leading - trailing), size.height};
+    const double top =
+        borderStyle_ == TextFieldBorderStyle::Bezel && !mac ? std::min(bezelTopInset, size.height) : 0;
+    return {
+        mirrored ? trailing : leading, top, std::max(0.0, size.width - leading - trailing), size.height - top
+    };
 }
 
 ipr::Size TextField::sizeThatFits(ipr::Size) const {
@@ -379,7 +407,10 @@ ipr::Rect TextField::lineAt(size_t offset) const {
     const auto area = textRect();
     const double height = font().lineHeight();
     return {
-        area.origin.x + textOrigin_ + positionOf(offset), (area.size.height - height) / 2, caretWidth, height
+        area.origin.x + textOrigin_ + positionOf(offset),
+        area.origin.y + (area.size.height - height) / 2,
+        caretWidth,
+        height
     };
 }
 
@@ -676,8 +707,9 @@ void TextField::layoutSubviews() {
     const double scale = std::max(1.0, traitCollection().displayScale);
     boxView_->setHidden(!drawsBorder());
     boxView_->setFrame({0, 0, size.width, size.height});
-    if (borderStyle_ == TextFieldBorderStyle::RoundedRect) {
-        const bool mac = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+    const bool mac = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+    if (borderStyle_ == TextFieldBorderStyle::RoundedRect ||
+        (borderStyle_ == TextFieldBorderStyle::Bezel && mac)) {
         boxView_->setShape(Shape::roundedRectangle(mac ? macRadius(size.height) : roundedRectRadius));
     }
 
@@ -705,8 +737,9 @@ void TextField::layoutSubviews() {
     };
     placeSide(leftView_, leftViewMode_, true);
     placeSide(rightView_, rightViewMode_, false);
+    const double clearInset = trailingInset_ + (drawsBorder() && !mac ? borderedClearButtonInset : 0);
     clearButton_->setFrame(
-        {mirrored ? trailingInset_ : size.width - trailingInset_ - clearButtonSide,
+        {mirrored ? clearInset : size.width - clearInset - clearButtonSide,
          (size.height - clearButtonSide) / 2,
          clearButtonSide,
          clearButtonSide}
