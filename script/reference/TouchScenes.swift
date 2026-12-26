@@ -335,19 +335,55 @@ extension Driver {
 
     // MARK: Sheets
 
+    private func sheet(_ detents: [UISheetPresentationController.Detent], _ grabber: Bool) -> UIViewController {
+        let rows = Rows()
+        rows.title = "Places"
+        rows.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close)
+        rows.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done)
+        let navigation = UINavigationController(rootViewController: rows)
+        navigation.sheetPresentationController?.detents = detents
+        navigation.sheetPresentationController?.prefersGrabberVisible = grabber
+        return navigation
+    }
+
+    // What a sheet of half the screen does under a finger, wherever it is.
+    func sheetTouches() async {
+        let page = await page()
+        page.place(UILabel(), 200, width: 300, height: 30).text = "Behind the sheet"
+        page.present(sheet([.medium(), .large()], true), animated: true)
+        await pause(1)
+        guard let shown = page.presentedViewController?.view, let row = text("Row 3"), let title = text("Places") else { return print("no sheet") }
+        let top = shown.convert(CGPoint(x: shown.bounds.midX, y: 8), to: nil)
+        for (name, point) in [("row", row), ("title", title), ("grabber", top), ("done", CGPoint(x: 364, y: title.y))] {
+            await record("sheettouch-\(name)", 0.8) {
+                let finger = Finger(point)
+                await finger.hold(0.5)
+                if name == "row" { await self.snap("sheettouch-row-held") }
+                finger.lift()
+            }
+        }
+        for (name, start, by) in [("content", row, -120.0), ("down", top, 60), ("up", top, -120)] {
+            await record("sheettouch-\(name)-drag", 1.2) {
+                let finger = Finger(start)
+                await finger.move(to: CGPoint(x: start.x, y: start.y + by), 0.4)
+                await finger.hold(0.4)
+                await finger.move(to: start, 0.4)
+                await finger.hold(0.2)
+                finger.lift()
+            }
+        }
+        await record("sheettouch-flick", 1.4) {
+            let finger = Finger(top)
+            await finger.move(to: CGPoint(x: top.x, y: top.y - 160), 0.12)
+            finger.lift()
+        }
+        page.dismiss(animated: false)
+        await pause(0.4)
+    }
+
     func detents() async {
         let page = await page()
         page.place(UILabel(), 200, width: 300, height: 30).text = "Behind the sheet"
-        func sheet(_ detents: [UISheetPresentationController.Detent], _ grabber: Bool) -> UIViewController {
-            let rows = Rows()
-            rows.title = "Places"
-            rows.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close)
-            rows.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done)
-            let navigation = UINavigationController(rootViewController: rows)
-            navigation.sheetPresentationController?.detents = detents
-            navigation.sheetPresentationController?.prefersGrabberVisible = grabber
-            return navigation
-        }
         await record("sheet-large-present", 1.2) { page.present(sheet([.large()], false), animated: true) }
         await snap("sheet-large")
         await record("sheet-large-dismiss", 1.2) { page.dismiss(animated: true) }

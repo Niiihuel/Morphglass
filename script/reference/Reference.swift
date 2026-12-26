@@ -307,7 +307,7 @@ final class Rows: UITableViewController {
             ("tabs", tabs), ("popover", popover), ("refresh", refresh), ("date", dates), ("calendar", calendar),
             ("textview", textView), ("unavailable", unavailable), ("color", color), ("pages", pages),
             ("sheet", actionSheet), ("button", buttons), ("swiftui", swiftUI), ("table", table),
-            ("controls", controls), ("alert", alerts), ("menu", menus), ("navigation", navigation), ("detents", detents),
+            ("controls", controls), ("alert", alerts), ("menu", menus), ("navigation", navigation), ("detents", detents), ("sheettouch", sheetTouches),
             ("list", lists), ("text", texts), ("tabtouch", tabTouches), ("glass", glass), ("zoom", zoom), ("effects", effects),
             ("sources", glassSources), ("configurations", configurations), ("styles", styles), ("dimming", dimming),
             ("editing", editing), ("pulling", pulling), ("opened", opened), ("moretab", moretab),
