@@ -892,6 +892,14 @@ void animationsEndWithoutAWindow() {
     near(stays->alpha(), 0.7, "Other views go on");
 
     ended.clear();
+    View::animate(
+        1, 0, {}, [&] { kept->setAlpha(1); }, [kept, &ended](bool finished) { ended.push_back(finished); }
+    );
+    require(ended == std::vector{true}, "A view that lost its window has nothing to wait for");
+    near(kept->alpha(), 1, "It takes its value at once");
+    require(!kept->hasPendingAnimations(), "Nothing retains it");
+
+    ended.clear();
     auto left = animated();
     frame(4);
     scene->removeWindow(window);

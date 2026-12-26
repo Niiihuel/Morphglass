@@ -820,6 +820,7 @@ class View : public Responder {
 
     std::weak_ptr<Window> notifiedWindow_;
     bool notifiedWindowAttached_ = false;
+    bool hadWindow_ = false;
     bool animationPending_ = false;
     std::vector<std::shared_ptr<GestureRecognizer>> gestures_;
 

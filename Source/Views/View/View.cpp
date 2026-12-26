@@ -1233,6 +1233,7 @@ void View::notifyWindowChange() {
         const auto previous = notifiedWindow_.lock();
         notifiedWindow_ = current;
         notifiedWindowAttached_ = bool(current);
+        hadWindow_ = hadWindow_ || current;
         const auto interactions = interactions_;
         for (const auto &interaction : interactions) {
             if (interaction->view().get() == this) {

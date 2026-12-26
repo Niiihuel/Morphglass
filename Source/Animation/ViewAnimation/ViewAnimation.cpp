@@ -610,7 +610,13 @@ std::shared_ptr<ViewAnimationState> ViewAnimationState::capture(
     // The model of an additively animated property takes the new value once the block commits: as an
     // animation's target, or, for a block without duration, as a plain change that the running additive
     // animations keep adding to.
-    const bool animates = duration != 0 && !state->tracks_.empty();
+    // Nothing would advance views that lost their window, nor let go of what the completion holds. Those
+    // that never had one may be advanced by hand.
+    const bool advances = std::ranges::any_of(state->tracks_, [](const auto &track) {
+        const auto view = track->view_.lock();
+        return view && (!view->hadWindow_ || view->window());
+    });
+    const bool animates = duration != 0 && advances;
     for (const auto &track : state->tracks_) {
         const auto view = track->view_.lock();
         if (!track->additive_ || !view) {
