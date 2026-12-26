@@ -4,6 +4,7 @@
 //
 
 #include "UiUi/Views/OutlineView/OutlineView.h"
+#include "Source/Views/CollectionViewList/Internal/ListLayoutSection.h"
 #include "UiUi/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
 #include "UiUi/Views/CollectionViewDiffableDataSource/CollectionViewDiffableDataSource.h"
 #include "UiUi/Views/CollectionViewListCell/CollectionViewListCell.h"
@@ -11,11 +12,44 @@
 #include <stdexcept>
 
 namespace uiui {
+namespace {
+using Headers = std::vector<std::string>;
+
+// A list whose sections have a header where they are given one.
+class OutlineLayout final : public CollectionViewCompositionalLayout {
+    public:
+    OutlineLayout(const CollectionLayoutListConfiguration &configuration, std::shared_ptr<Headers> headers)
+        : CollectionViewCompositionalLayout([configuration, headers = std::move(headers)](
+                                                size_t section, const CollectionLayoutEnvironment &environment
+                                            ) {
+              auto own = configuration;
+              const bool titled = section < headers->size() && !(*headers)[section].empty();
+              if (titled) {
+                  own.headerMode = CollectionLayoutListHeaderMode::Supplementary;
+              }
+              // Those of the system with headers, such as the fonts, are tables.
+              const bool mac = environment.traitCollection.userInterfaceIdiom == UserInterfaceIdiom::Mac;
+              return detail::list::ListLayoutSection::make(own, environment, titled && !mac);
+          }),
+          background_(configuration.backgroundColor.value_or(
+              detail::list::defaultBackgroundColor(configuration.appearance)
+          )) {}
+
+    std::optional<Color> defaultBackgroundColor() const override {
+        return background_;
+    }
+
+    private:
+    Color background_;
+};
+} // namespace
+
 class OutlineView::Content final : public CollectionViewDelegate {
     public:
     using DataSource = CollectionViewDiffableDataSource<int, size_t>;
 
-    explicit Content(OutlineView &owner) : owner_(owner) {}
+    Content(OutlineView &owner, std::shared_ptr<Headers> headers)
+        : headers_(std::move(headers)), owner_(owner) {}
 
     void install(const std::shared_ptr<OutlineView> &view) {
         CollectionView::CellRegistration<CollectionViewListCell, size_t> cells(
@@ -30,14 +64,44 @@ class OutlineView::Content final : public CollectionViewDelegate {
                 return collection.dequeueConfiguredReusableCell(cells, indexPath, item);
             }
         );
+        CollectionView::SupplementaryRegistration<CollectionViewListCell> headers(
+            CollectionElementKindSectionHeader,
+            [headers =
+                 headers_](CollectionViewListCell &cell, const std::string &, const IndexPath &indexPath) {
+                auto content = cell.defaultContentConfiguration();
+                content.text = headers->at(indexPath.section);
+                cell.setContentConfiguration(std::make_shared<ListContentConfiguration>(std::move(content)));
+            }
+        );
+        dataSource_->setSupplementaryViewProvider(
+            [headers](CollectionView &collection, const std::string &, const IndexPath &indexPath) {
+                return collection.dequeueConfiguredReusableSupplementary(headers, indexPath);
+            }
+        );
     }
 
     void setNodes(std::vector<OutlineNode> nodes) {
         nodes_ = std::move(nodes);
         paths_.clear();
-        DataSource::SectionSnapshot snapshot;
-        append(snapshot, nodes_, {}, std::nullopt);
-        dataSource_->apply(snapshot, 0, false);
+        sections_.clear();
+        headers_->clear();
+        std::vector<DataSource::SectionSnapshot> snapshots;
+        for (size_t index = 0; index < nodes_.size(); ++index) {
+            if (snapshots.empty() || !nodes_[index].header.empty()) {
+                snapshots.emplace_back();
+                headers_->push_back(nodes_[index].header);
+            }
+            sections_.push_back(static_cast<int>(snapshots.size()) - 1);
+            append(snapshots.back(), nodes_[index], {index}, std::nullopt);
+        }
+        DataSource::Snapshot all;
+        for (int section = 0; section < static_cast<int>(snapshots.size()); ++section) {
+            all.appendSections({section});
+        }
+        dataSource_->apply(all, false);
+        for (int section = 0; section < static_cast<int>(snapshots.size()); ++section) {
+            dataSource_->apply(snapshots[section], section, false);
+        }
         owner_.reloadData();
     }
 
@@ -73,7 +137,8 @@ class OutlineView::Content final : public CollectionViewDelegate {
         }
         changed.isExpanded = expanded;
         const auto index = item(path);
-        auto snapshot = dataSource_->snapshotForSection(0);
+        const int section = sections_[path.front()];
+        auto snapshot = dataSource_->snapshotForSection(section);
         expanded ? snapshot.expand({index}) : snapshot.collapse({index});
         if (const auto shown = cell(index)) {
             const auto turn = [&] { shown->setExpanded(expanded); };
@@ -83,15 +148,20 @@ class OutlineView::Content final : public CollectionViewDelegate {
                 turn();
             }
         }
-        dataSource_->apply(snapshot, 0, animated);
+        dataSource_->apply(snapshot, section, animated);
+    }
+
+    // Where a node is shown, unless a parent is collapsed.
+    std::optional<IndexPath> indexPath(size_t item) const {
+        const auto shown = dataSource_->indexPathForItemIdentifier(item);
+        return shown && shown->section < owner_.numberOfSections() &&
+                       shown->item < owner_.numberOfItemsInSection(shown->section)
+                   ? shown
+                   : std::nullopt;
     }
 
     void setSelected(const std::optional<Path> &path) {
-        const auto index = path ? item(*path) : paths_.size();
-        const auto shown = dataSource_->indexPathForItemIdentifier(index);
-        const auto visible = shown && shown->item < static_cast<size_t>(owner_.numberOfItemsInSection(0))
-                                 ? shown
-                                 : std::nullopt;
+        const auto visible = path ? indexPath(item(*path)) : std::nullopt;
         if (owner_.indexPathsForSelectedItems() !=
             (visible ? std::vector{*visible} : std::vector<IndexPath>{})) {
             owner_.selectItemAtIndexPath(std::nullopt, false, CollectionViewScrollPosition::None);
@@ -121,20 +191,20 @@ class OutlineView::Content final : public CollectionViewDelegate {
     private:
     void append(
         DataSource::SectionSnapshot &snapshot,
-        const std::vector<OutlineNode> &nodes,
-        const Path &parent,
+        const OutlineNode &node,
+        const Path &path,
         std::optional<size_t> parentItem
     ) {
-        for (size_t index = 0; index < nodes.size(); ++index) {
-            auto path = parent;
-            path.push_back(index);
-            const size_t item = paths_.size();
-            paths_.push_back(path);
-            snapshot.appendItems({item}, parentItem);
-            append(snapshot, nodes[index].children, path, item);
-            if (nodes[index].isExpanded) {
-                snapshot.expand({item});
-            }
+        const size_t item = paths_.size();
+        paths_.push_back(path);
+        snapshot.appendItems({item}, parentItem);
+        for (size_t index = 0; index < node.children.size(); ++index) {
+            auto child = path;
+            child.push_back(index);
+            append(snapshot, node.children[index], child, item);
+        }
+        if (node.isExpanded) {
+            snapshot.expand({item});
         }
     }
 
@@ -154,7 +224,14 @@ class OutlineView::Content final : public CollectionViewDelegate {
         content.text = shown.title;
         content.image = shown.image;
         if (shown.font) {
-            content.textProperties.font = *shown.font;
+            // As tall as that font asks for, and not as a row of the system's.
+            ListContentConfiguration own;
+            own.directionalLayoutMargins = content.directionalLayoutMargins;
+            own.textProperties = content.textProperties;
+            own.textProperties.font = *shown.font;
+            own.text = std::move(content.text);
+            own.image = std::move(content.image);
+            content = std::move(own);
         }
         if (!shown.detail.empty()) {
             content.secondaryText = shown.detail;
@@ -182,8 +259,12 @@ class OutlineView::Content final : public CollectionViewDelegate {
         cell.setAccessories(std::move(accessories));
     }
 
+    // Of each section, shared with the layout.
+    std::shared_ptr<Headers> headers_;
     OutlineView &owner_;
     std::vector<OutlineNode> nodes_;
+    // Of each node of the first level.
+    std::vector<int> sections_;
     // Of every item, in the order in which they are seen when all are expanded.
     std::vector<Path> paths_;
     std::shared_ptr<DataSource> dataSource_;
@@ -196,9 +277,10 @@ std::shared_ptr<OutlineView> OutlineView::create(
 ) {
     CollectionLayoutListConfiguration configuration(appearance);
     configuration.backgroundColor = std::move(backgroundColor);
-    auto view = std::make_shared<OutlineView>(CollectionViewCompositionalLayout::list(configuration));
+    const auto headers = std::make_shared<Headers>();
+    auto view = std::make_shared<OutlineView>(std::make_shared<OutlineLayout>(configuration, headers));
     view->unrollsRows_ = true;
-    view->outline_ = std::make_shared<Content>(*view);
+    view->outline_ = std::make_shared<Content>(*view, headers);
     view->outline_->install(view);
     view->setDelegate(view->outline_);
     view->setNodes(std::move(nodes));
@@ -228,6 +310,12 @@ void OutlineView::setExpanded(const Path &path, bool expanded, bool animated) {
 
 void OutlineView::setSelectedNode(const std::optional<Path> &path) {
     outline_->setSelected(path);
+}
+
+void OutlineView::scrollToNode(const Path &path, CollectionViewScrollPosition position, bool animated) {
+    if (const auto indexPath = outline_->indexPath(outline_->item(path))) {
+        scrollToItemAtIndexPath(*indexPath, position, animated);
+    }
 }
 
 void OutlineView::setSelectionHandler(std::function<void(const Path &)> handler) {

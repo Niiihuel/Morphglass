@@ -26,6 +26,13 @@ std::string folded(std::string text) {
     return text;
 }
 
+// The title of the section of a name.
+std::string initial(const std::string &name) {
+    const char letter = name.empty() ? '#' : name.front();
+    const char upper = letter >= 'a' && letter <= 'z' ? static_cast<char>(letter - 'a' + 'A') : letter;
+    return std::string(1, upper >= 'A' && upper <= 'Z' ? upper : '#');
+}
+
 Font faceOf(const Font &family, const FontFace &face) {
     const auto font = family.withWeight(face.weight);
     return face.italic ? font.withItalic() : font;
@@ -57,6 +64,7 @@ class FontPickerViewController::List final : public ViewController, public Searc
         const auto &selected = picker_.selected_;
         fonts_.clear();
         std::vector<OutlineNode> nodes;
+        std::string previous;
         for (const auto &name : families_) {
             const auto font = folded(name).find(text_) == std::string::npos
                                   ? std::nullopt
@@ -87,6 +95,9 @@ class FontPickerViewController::List final : public ViewController, public Searc
                 choices.push_back(faces.empty() ? *font : faceOf(*font, faces.front()));
             }
             node.isChecked = isSelected && !node.isExpanded;
+            if (auto letter = initial(name); letter != previous) {
+                node.header = previous = std::move(letter);
+            }
             nodes.push_back(std::move(node));
         }
         outline_->setNodes(std::move(nodes));
@@ -105,16 +116,11 @@ class FontPickerViewController::List final : public ViewController, public Searc
         }
         scrollsToSelectedFont_ = false;
         outline_->layoutIfNeeded();
-        size_t row = 0;
-        for (size_t index = 0; index < fonts_.size(); ++index) {
-            const auto &node = outline_->node({index});
-            if (picker_.selected_ && node.title == picker_.selected_->familyName()) {
-                outline_->scrollToItemAtIndexPath(
-                    IndexPath(0, row), CollectionViewScrollPosition::CenteredVertically, false
-                );
+        for (size_t index = 0; picker_.selected_ && index < fonts_.size(); ++index) {
+            if (outline_->node({index}).title == picker_.selected_->familyName()) {
+                outline_->scrollToNode({index}, CollectionViewScrollPosition::CenteredVertically, false);
                 return;
             }
-            row += 1 + (node.isExpanded ? node.children.size() : 0);
         }
     }
 
@@ -133,7 +139,7 @@ class FontPickerViewController::List final : public ViewController, public Searc
         search->setObscuresBackgroundDuringPresentation(false);
         search->setSearchResultsUpdater(std::static_pointer_cast<List>(shared_from_this()));
         navigationItem()->setSearchController(search);
-        outline_ = OutlineView::create({}, CollectionLayoutListAppearance::Plain);
+        outline_ = OutlineView::create({}, CollectionLayoutListAppearance::InsetGrouped);
         outline_->setSelectionHandler([this](const OutlineView::Path &path) {
             outline_->setSelectedNode(std::nullopt);
             picker_.pick(fonts_[path[0]][path.size() > 1 ? path[1] : 0]);
@@ -142,7 +148,7 @@ class FontPickerViewController::List final : public ViewController, public Searc
             const auto name = outline_->node(path).title;
             expanded ? void(expanded_.insert(name)) : void(expanded_.erase(name));
         });
-        view()->setBackgroundColor(detail::surfaceColor());
+        view()->setBackgroundColor(detail::surfaceColor(true));
         view()->addSubview(outline_);
         showFamilies();
     }
@@ -190,7 +196,7 @@ void FontPickerViewController::pick(Font font) {
 
 void FontPickerViewController::viewDidLoad() {
     ViewController::viewDidLoad();
-    view()->setBackgroundColor(detail::surfaceColor());
+    view()->setBackgroundColor(detail::surfaceColor(true));
     list_ = std::make_shared<List>(*this);
     navigation_ = std::make_shared<NavigationController>();
     navigation_->setViewControllers({list_});

@@ -48,7 +48,12 @@ void choosesAFamily(const std::string &family) {
     f.root->present(picker, false);
     f.advance(0.5);
     const auto list = find<OutlineView>(picker->view());
-    require(list && list->numberOfItemsInSection(0) == Font::familyNames().size(), "It lists every family");
+    size_t rows = 0;
+    for (size_t section = 0; list && section < list->numberOfSections(); ++section) {
+        rows += list->numberOfItemsInSection(section);
+    }
+    require(rows == Font::familyNames().size(), "It lists every family");
+    require(!list->node({0}).header.empty(), "Under their first letters");
     require(list->node({0}).font->familyName() == Font::familyNames().front(), "Each in its own font");
     const auto bar = find<SearchBar>(picker->view());
     require(bar != nullptr, "It can be searched");

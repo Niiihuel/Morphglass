@@ -30,6 +30,8 @@ struct OutlineNode {
     bool isChecked = false;
     // At the row's end, such as a count.
     std::string badge = {};
+    // On the first level, begins a section with this title.
+    std::string header = {};
 };
 
 // A list of nodes whose children show below them once expanded, by tapping them.
@@ -64,6 +66,9 @@ class OutlineView : public CollectionView {
 
     // Called when the user expands or collapses a node.
     void setExpansionHandler(std::function<void(const Path &, bool expanded)> handler);
+
+    // Does nothing for a node that a collapsed parent hides.
+    void scrollToNode(const Path &path, CollectionViewScrollPosition position, bool animated);
 
     // The cell of a node, while it is displayed.
     std::shared_ptr<CollectionViewListCell> cellForNode(const Path &path) const;

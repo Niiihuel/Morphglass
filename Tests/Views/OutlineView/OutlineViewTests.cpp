@@ -58,6 +58,30 @@ void expandsNodes() {
     require(threw, "There is no such node");
 }
 
+void showsSections() {
+    ComponentScene f;
+    const auto outline = OutlineView::create({
+        {.title = "Loose"},
+        {.title = "Apple", .children = {{.title = "Green"}, {.title = "Red"}}, .header = "A"},
+        {.title = "Apricot"},
+        {.title = "Banana", .header = "B"},
+    });
+    outline->setFrame({0, 0, 400, 800});
+    f.root->view()->addSubview(outline);
+    f.advance(0.1);
+    require(
+        outline->numberOfSections() == 3 && outline->numberOfItemsInSection(1) == 2, "A header begins one"
+    );
+    const double banana = f.centerOf(outline->cellForNode({3})).y;
+    outline->setExpanded({1}, true, true);
+    f.advance(1);
+    require(outline->numberOfItemsInSection(1) == 4, "A node opens in its own section");
+    require(f.centerOf(outline->cellForNode({3})).y > banana + 80, "And moves those below");
+    outline->setNodes({{.title = "Alone"}});
+    f.advance(0.1);
+    require(outline->numberOfSections() == 1 && outline->cellForNode({0}), "Other nodes have none");
+}
+
 // Children stay whole and next to what is below them, and do not show above their parent.
 void unrollsRows() {
     ComponentScene f;
@@ -104,6 +128,7 @@ int main() {
     try {
         expandsNodes();
         unrollsRows();
+        showsSections();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;
