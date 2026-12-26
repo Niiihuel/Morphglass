@@ -102,6 +102,10 @@ final class Cell: NSTableCellView {
     let tall: Bool
     // Changes what is dragged into its own cell, and lets it land.
     var adapts = false
+    // What it answers while something is over it.
+    var operation = NSDragOperation.move
+    // Lets what is dropped land, as said before the drop.
+    var lands = false
     var log: (String) -> Void = { _ in }
     static var moved: (table: Table, row: Int)?
 
@@ -140,6 +144,7 @@ final class Cell: NSTableCellView {
         forRowIndexes indexes: IndexSet
     ) {
         Table.moved = (self, indexes.first ?? 0)
+        log("rows \(Array(indexes))")
         log("begins formation \(session.draggingFormation.rawValue) returns \(session.animatesToStartingPositionsOnCancelOrFail)")
         session.enumerateDraggingItems(options: [], for: view, classes: [NSPasteboardItem.self], searchOptions: [:]) { item, index, _ in
             self.log("item \(index) frame \(numbers(item.draggingFrame)) components " + (item.imageComponents ?? []).map {
@@ -150,8 +155,11 @@ final class Cell: NSTableCellView {
 
     func tableView(
         _ tableView: NSTableView, validateDrop info: any NSDraggingInfo, proposedRow row: Int,
-        proposedDropOperation operation: NSTableView.DropOperation
-    ) -> NSDragOperation { .move }
+        proposedDropOperation dropOperation: NSTableView.DropOperation
+    ) -> NSDragOperation {
+        if lands { info.animatesToDestination = true }
+        return operation
+    }
 
     func tableView(_ tableView: NSTableView, updateDraggingItemsForDrag info: any NSDraggingInfo) {
         guard adapts else { return }
@@ -279,6 +287,7 @@ final class Tile: NSCollectionViewItem {
                 folder = output.appendingPathComponent(name)
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 NSApp.appearance = NSAppearance(named: appearance)
+                await more()
                 await tables()
                 await grid()
                 await popover()
@@ -405,19 +414,62 @@ final class Tile: NSCollectionViewItem {
         }
     }
 
+    // What lands, several rows at once, and copies.
+    func more() async {
+        let left = Table(["Inbox", "Drafts", "Sent", "Archive", "Junk", "Trash"], style: .inset, feedback: .regular)
+        let right = Table(["One", "Two", "Three"], style: .inset, feedback: .regular, tall: true)
+        right.adapts = true
+        right.lands = true
+        for table in [left, right] { table.log = { [unowned self] in log($0) } }
+        await show([
+            (left.scroll, NSRect(x: 20, y: 40, width: 280, height: 340)),
+            (right.scroll, NSRect(x: 330, y: 40, width: 280, height: 340)),
+        ])
+        let row = { (table: Table, index: Int, part: CGFloat) -> CGPoint in
+            let rect = self.onScreen(table.view, table.view.rect(ofRow: index))
+            return CGPoint(x: rect.minX + 60, y: rect.minY + rect.height * part)
+        }
+        await record("land", 6, rows: right.view) {
+            await play([
+                .move(row(left, 0, 0.5), 0.1), .wait(0.2), .down, .wait(0.1), .move(row(right, 1, 0.05), 0.5), .wait(1),
+                .move(row(right, 2, 0.5), 0.2), .move(row(right, 2, 0.05), 0.2), .wait(0.3), .up, .wait(1.4),
+            ], into: folder)
+        }
+        left.lands = true
+        await record("land-reorder", 5, rows: left.view) {
+            await play([
+                .move(row(left, 0, 0.5), 0.1), .wait(0.2), .down, .wait(0.1), .move(row(left, 4, 0.05), 0.5), .wait(0.4), .up,
+                .wait(1.4),
+            ], into: folder)
+        }
+        left.view.allowsMultipleSelection = true
+        left.view.selectRowIndexes([0, 1, 3], byExtendingSelection: false)
+        left.operation = .copy
+        await record("several", 6, rows: left.view) {
+            await play([
+                .move(row(left, 1, 0.5), 0.1), .wait(0.2), .down, .wait(0.1), .move(row(left, 4, 1), 0.5), .wait(0.6),
+                .still("several"), .move(row(right, 1, 0.05), 0.5), .wait(0.8), .still("several-across"),
+                .move(CGPoint(x: 900, y: 400), 0.4), .wait(0.2), .up, .wait(1.2),
+            ], into: folder)
+        }
+    }
+
     func grid() async {
         let grid = Grid()
+        grid.scroll.hasVerticalScroller = false
         await show([(grid.scroll, NSRect(x: 20, y: 40, width: 340, height: 340))])
         let place = { (item: Int, part: CGFloat) -> CGPoint in
             let rect = self.onScreen(grid.view, grid.view.layoutAttributesForItem(at: IndexPath(item: item, section: 0))?.frame ?? .zero)
             return CGPoint(x: rect.minX + rect.width * part, y: rect.midY)
         }
-        await record("grid", 6) {
+        await record("grid", 8) {
             await play([
                 .move(place(0, 0.5), 0.1), .wait(0.2), .down, .wait(0.1), .move(place(4, 1.07), 0.6), .wait(0.6), .still("grid-between"),
-                .move(place(4, 0.5), 0.2), .wait(0.5), .still("grid-on"),
+                .move(place(4, 0.5), 0.2), .wait(0.5), .still("grid-on"), .move(place(4, 0.05), 0.2), .wait(0.5), .still("grid-before"),
+                .move(place(6, 1.07), 0.2), .wait(0.5), .still("grid-last"),
             ], into: folder)
             log("hierarchy\n" + describe(grid.scroll).joined(separator: "\n"))
+            log("pointer \(place(4, 0.5)) item 4 \(onScreen(grid.view, grid.view.layoutAttributesForItem(at: IndexPath(item: 4, section: 0))?.frame ?? .zero))")
             await play([.move(place(4, 0.5), 0.01), .up, .wait(1)], into: folder)
         }
     }
