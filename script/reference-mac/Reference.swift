@@ -396,6 +396,7 @@ struct SplitScene: View {
                 let scenes: [(String, () async -> Void)] = [
                     ("outlines", outlines), ("disclosures", disclosures), ("splits", splits), ("more", more), ("tables", tables),
                     ("grid", grid), ("popover", popover), ("fields", fields), ("scrolling", scrolling), ("sampler", sampler),
+                    ("clicks", clicks), ("rings", rings),
                 ]
                 for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) { await scene() }
             }
@@ -806,6 +807,97 @@ struct SplitScene: View {
             popover.close()
             await pause(0.4)
         }
+    }
+
+    // A click on what is behind a menu or a popover, and a source that scrolls out of sight.
+    func clicks() async {
+        final class Tall: NSView { override var isFlipped: Bool { true } }
+        final class Target: NSObject {
+            var clicked: () -> Void = {}
+            @objc func click() { clicked() }
+        }
+        for (name, behavior) in [("menu", NSPopover.Behavior?.none), ("transient", .transient), ("semitransient", .semitransient)] {
+            let content = Tall(frame: NSRect(x: 0, y: 0, width: 600, height: 3000))
+            for index in 0..<90 {
+                let label = NSTextField(labelWithString: "Row \(index + 1)")
+                label.frame = NSRect(x: 20, y: 32 * Double(index) + 6, width: 60, height: 20)
+                content.addSubview(label)
+            }
+            let source = NSPopUpButton(frame: NSRect(x: 300, y: 120, width: 160, height: 26), pullsDown: false)
+            source.addItems(withTitles: ["One", "Two", "Three"])
+            let target = Target()
+            target.clicked = { [weak self] in self?.log("the button behind was clicked") }
+            let behind = NSButton(title: "Behind", target: target, action: #selector(Target.click))
+            behind.frame = NSRect(x: 100, y: 240, width: 100, height: 26)
+            for view in [source, behind] { content.addSubview(view) }
+            let scroll = NSScrollView()
+            scroll.documentView = content
+            await show([(scroll, NSRect(x: 0, y: 0, width: 640, height: 420))])
+            let popover = NSPopover()
+            popover.behavior = behavior ?? .transient
+            let controller = NSViewController()
+            controller.view = NSView(frame: NSRect(x: 0, y: 0, width: 160, height: 100))
+            popover.contentViewController = controller
+            let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    let frame = popover.contentViewController?.view.window?.frame ?? .zero
+                    self?.log("offset \(scroll.contentView.bounds.minY) shown \(popover.isShown) at \(numbers(frame))")
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            let place = onScreen(source, source.bounds)
+            let other = onScreen(behind, behind.bounds)
+            await record("clicks-\(name)", 8) {
+                if behavior == nil {
+                    await play([.move(CGPoint(x: place.midX, y: place.midY), 0.1), .wait(0.2), .down, .wait(0.05), .up, .wait(0.8)], into: folder)
+                } else {
+                    popover.show(relativeTo: source.bounds, of: source, preferredEdge: .maxX)
+                    await pause(0.8)
+                }
+                log("press on the button behind")
+                await play([.move(CGPoint(x: other.midX, y: other.midY), 0.2), .wait(0.2), .down, .wait(0.4), .still("clicks-\(name)-pressed")], into: folder)
+                log("release")
+                await play([.move(CGPoint(x: other.midX, y: other.midY), 0.01), .up, .wait(0.6)], into: folder)
+                guard behavior != nil else { return }
+                popover.show(relativeTo: source.bounds, of: source, preferredEdge: .maxX)
+                await pause(0.8)
+                log("scroll far away")
+                await play([.move(CGPoint(x: other.midX, y: other.midY), 0.1), .scroll(400, 1.5), .wait(0.6), .still("clicks-\(name)-away")], into: folder)
+                log("scroll back")
+                await play([.scroll(-400, 1.5), .wait(0.6), .still("clicks-\(name)-back")], into: folder)
+            }
+            timer.invalidate()
+            popover.close()
+            await pause(0.4)
+        }
+    }
+
+    // The ring around the controls that take the keyboard, over what they are drawn on.
+    func rings() async {
+        UserDefaults.standard.set(2, forKey: "AppleKeyboardUIMode")
+        let segments = NSSegmentedControl(labels: ["One", "Two"], trackingMode: .selectOne, target: nil, action: nil)
+        segments.selectedSegment = 0
+        let popUp = NSPopUpButton(frame: .zero, pullsDown: false)
+        popUp.addItem(withTitle: "Pop up")
+        let glass = NSButton(title: "Glass", target: nil, action: nil)
+        glass.bezelStyle = .glass
+        let controls: [NSControl] = [
+            NSButton(title: "Button", target: nil, action: nil), glass, NSButton(checkboxWithTitle: "Check", target: nil, action: nil),
+            NSButton(radioButtonWithTitle: "Radio", target: nil, action: nil), popUp, segments, NSSlider(value: 0.5, minValue: 0, maxValue: 1, target: nil, action: nil),
+            NSSwitch(), NSStepper(), NSColorWell(),
+        ]
+        await show(controls.enumerated().map { index, control in
+            let size = control.fittingSize
+            return (control, NSRect(x: 30 + 300 * Double(index / 5), y: 350 - 70 * Double(index % 5), width: max(size.width, 60), height: size.height))
+        })
+        lines = describe(window.contentView!)
+        for (index, control) in controls.enumerated() {
+            lines.append("\(index) \(type(of: control)) takes the keyboard: \(window.makeFirstResponder(control)) \(control.canBecomeKeyView)")
+            await pause(0.6)
+            capture([folder.appendingPathComponent("rings-\(index).png").path]).waitUntilExit()
+        }
+        save("rings")
+        window.makeFirstResponder(nil)
     }
 
     // The loupe that takes a color of the screen, and the panel it is in.
