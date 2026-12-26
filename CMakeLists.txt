@@ -275,6 +275,7 @@ add_library(UiUi
     Source/Views/ContentUnavailable/ContentUnavailableView.cpp
     Source/Controllers/FontPickerViewController/FontPickerViewController.cpp
     Source/Controllers/TextFormattingViewController/TextFormattingViewController.cpp
+    Source/Interactions/ColorSampler/ColorSampler.cpp
     Source/Interactions/TextLoupeSession/TextLoupeSession.cpp
     Source/Views/BackgroundExtensionView/BackgroundExtensionView.cpp
     Source/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.cpp
@@ -639,6 +640,7 @@ uiui_add_component_test(Table Views/Table/TableTests.cpp)
     uiui_add_component_test(SplitViewController Controllers/SplitViewController/SplitViewControllerTests.cpp)
     uiui_add_component_test(GlassTransition Glass/GlassTransitionTests.cpp)
     uiui_add_component_test(TextLoupeSession Interactions/TextLoupeSessionTests.cpp)
+    uiui_add_component_test(ColorSampler Interactions/ColorSamplerTests.cpp)
     uiui_add_component_test(FontPickerViewController Controllers/FontPickerViewControllerTests.cpp)
     uiui_add_component_test(TextFormattingViewController Controllers/TextFormattingViewControllerTests.cpp)
     uiui_add_component_test(PickerView Views/PickerView/PickerViewTests.cpp)

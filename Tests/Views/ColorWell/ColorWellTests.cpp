@@ -3,9 +3,11 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Scene/BackdropLayer.h"
 #include "Source/Controllers/ColorPickerViewController/Internal/ColorViews.h"
 #include "Tests/Support/ComponentScene.h"
 #include "UiUi/Controllers/ColorPickerViewController/ColorPickerViewController.h"
+#include "UiUi/Controllers/Presentation/PresentationController.h"
 #include "UiUi/Views/ColorWell/ColorWell.h"
 #include "UiUi/Views/SegmentedControl/SegmentedControl.h"
 #include <iostream>
@@ -153,6 +155,36 @@ void opensFromAWell() {
     require(changes > 0 && hexOf(well->selectedColor()->components()) == "FEFFFE", "Which changes it");
 }
 
+void takesWhatTheWindowShows() {
+    ComponentScene scene({900, 800});
+    const auto picker = std::make_shared<ColorPickerViewController>();
+    const auto receiver = std::make_shared<Receiver>();
+    picker->setDelegate(receiver);
+    picker->setSelectedColor(Color(0, 0, 1, 0.5f));
+    scene.root->present(picker, false);
+    scene.advance(0.5);
+    const auto corner =
+        picker->view()->convertPointToView({picker->view()->bounds().size.width - 38, 43}, scene.window);
+    scene.tap(*corner);
+    scene.advance(0.5);
+    const auto sampler = scene.window->subviews().back();
+    require(sampler->layer()->name() == "ColorSampler", "The eyedropper shows the loupe");
+    const auto container = picker->presentationController()->containerView();
+    require(container->alpha() == 0, "Without the picker over the colors");
+    const auto pixels = std::dynamic_pointer_cast<ipr::BackdropLayer>(
+        sampler->subviews().front()->layer()->sublayers().front()
+    );
+    pixels->notifyColorMeasured({1, 0, 0, 1});
+    scene.tap({50, 50});
+    scene.advance(0.6);
+    require(
+        receiver->colors == std::vector{std::pair<std::string, bool>("FF0000", false)},
+        "It takes the color once"
+    );
+    require(near(picker->selectedColor().components().alpha, 0.5), "And the opacity stays");
+    require(container->alpha() == 1 && scene.root->presentedViewController() == picker, "The picker is back");
+}
+
 // On a phone the well's picker is a sheet that ends with its last row, and a whole one on its own.
 void fitsItsSheet() {
     ComponentScene scene({402, 874});
@@ -188,6 +220,7 @@ int main() {
         choosesTheOpacity();
         choosesComponents();
         opensFromAWell();
+        takesWhatTheWindowShows();
         fitsItsSheet();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

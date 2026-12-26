@@ -7,6 +7,8 @@
 #include "Source/Controllers/ColorPickerViewController/Internal/ColorViews.h"
 #include "UiUi/Application/Window.h"
 #include "UiUi/Controllers/Presentation/SheetPresentationController.h"
+#include "UiUi/Images/Image.h"
+#include "UiUi/Interactions/ColorSampler/ColorSampler.h"
 #include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/NavigationBar/NavigationBar.h"
@@ -98,7 +100,6 @@ void ColorPickerViewController::viewDidLoad() {
     scroll_->setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
     view()->addSubview(scroll_);
 
-    // shortcut: no eyedropper at its other side, add it when the engine reads colors back from a frame.
     auto item = std::make_shared<NavigationItem>();
     item->setTitle(title());
     item->setLeftBarButtonItem(BarButtonItem::systemItem(BarButtonSystemItem::Close, [weak] {
@@ -106,6 +107,13 @@ void ColorPickerViewController::viewDidLoad() {
             self->dismiss();
         }
     }));
+    auto eyedropper = std::make_shared<BarButtonItem>("", [weak] {
+        if (const auto self = weak.lock()) {
+            self->sampleColor();
+        }
+    });
+    eyedropper->setImage(Image::systemNamed("eyedropper"));
+    item->setRightBarButtonItem(std::move(eyedropper));
     bar_ = std::make_shared<NavigationBar>();
     bar_->setItems({std::move(item)});
     scroll_->addSubview(bar_);
@@ -130,9 +138,7 @@ void ColorPickerViewController::viewDidLoad() {
             [weak](const std::shared_ptr<Control> &sender) {
                 if (const auto self = weak.lock()) {
                     const auto &area = static_cast<const ColorArea &>(*sender);
-                    auto color = area.color();
-                    color.alpha = self->color_.components(self->traitCollection()).alpha;
-                    self->choose(Color(color), area.isContinuous());
+                    self->chooseWithOpacity(area.color(), area.isContinuous());
                 }
             },
             ControlEvent::ValueChanged
@@ -219,6 +225,29 @@ void ColorPickerViewController::choose(Color color, bool continuously) {
     if (const auto receiver = delegate_.lock()) {
         receiver->colorPickerViewControllerDidSelectColor(*this, color_, continuously);
     }
+}
+
+void ColorPickerViewController::chooseWithOpacity(ipr::Color color, bool continuously) {
+    color.alpha = color_.components(traitCollection()).alpha;
+    choose(Color(color), continuously);
+}
+
+void ColorPickerViewController::sampleColor() {
+    // The whole presentation goes away, to see what is beneath, and comes back.
+    const auto container = presentingViewController() ? presentationController()->containerView() : nullptr;
+    const auto show = [container](bool shows) {
+        if (container) {
+            View::animate(0.2, [&] { container->setAlpha(shows ? 1 : 0); });
+        }
+    };
+    show(false);
+    const auto self = std::static_pointer_cast<ColorPickerViewController>(shared_from_this());
+    ColorSampler::show(view()->window(), [show, weak = std::weak_ptr(self)](std::optional<Color> color) {
+        show(true);
+        if (const auto self = weak.lock(); self && color) {
+            self->chooseWithOpacity(color->components(self->traitCollection()), false);
+        }
+    });
 }
 
 void ColorPickerViewController::viewDidLayoutSubviews() {

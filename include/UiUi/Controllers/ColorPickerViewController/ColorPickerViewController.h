@@ -34,8 +34,9 @@ class ColorPickerViewControllerDelegate {
     virtual void colorPickerViewControllerDidFinish(ColorPickerViewController &) {}
 };
 
-// Chooses a color from a grid, a spectrum or the values of its components, with its opacity and the colors
-// kept below. Present it as a popover, which is a sheet where the width is compact, or as a sheet.
+// Chooses a color from a grid, a spectrum, the values of its components or what the window shows, with its
+// opacity and the colors kept below. Present it as a popover, which is a sheet where the width is compact, or
+// as a sheet.
 class ColorPickerViewController : public ViewController {
     public:
     ColorPickerViewController();
@@ -78,6 +79,11 @@ class ColorPickerViewController : public ViewController {
     void showColor();
 
     void choose(Color color, bool continuously);
+
+    // With the opacity there is.
+    void chooseWithOpacity(ipr::Color color, bool continuously);
+
+    void sampleColor();
 
     void showMode();
 
