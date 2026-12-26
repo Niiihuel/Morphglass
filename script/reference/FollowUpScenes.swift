@@ -478,6 +478,80 @@ extension Driver {
         }
     }
 
+    // The search tab of a phone: chosen with a touch, with the search that starts by itself, and minimized.
+    func searchTab() async {
+        func snapAndTap(_ name: String, _ point: CGPoint) async {
+            await record("searchtab-\(name)", 1.6) { await tap(point) }
+            await pause(0.4)
+            await snap("searchtab-\(name)")
+        }
+        for automatic in [false, true] {
+            let name = automatic ? "auto" : "plain"
+            let tabs = UITabBarController()
+            let controller = UISearchController(searchResultsController: nil)
+            let search = UISearchTab { _ in
+                let rows = Rows()
+                rows.title = "Search"
+                rows.navigationItem.searchController = controller
+                return UINavigationController(rootViewController: rows)
+            }
+            search.automaticallyActivatesSearch = automatic
+            tabs.tabs = ["Home", "Photos", "Library"].map { title in
+                UITab(title: title, image: UIImage(systemName: "star"), identifier: title) { _ in UINavigationController(rootViewController: Rows()) }
+            } + [search]
+            let label = UILabel()
+            label.text = "Now Playing"
+            label.textAlignment = .center
+            tabs.tabBarMinimizeBehavior = .onScrollDown
+            await show(tabs)
+            await snap("searchtab-\(name)-whole")
+            await snapAndTap("\(name)-chosen", CGPoint(x: 328, y: 822))
+            controller.isActive = true
+            await pause(1)
+            await snap("searchtab-\(name)-active")
+            await record("searchtab-\(name)-cancel", 1.6) { controller.isActive = false }
+            await snap("searchtab-\(name)-cancelled")
+            await snapAndTap("\(name)-back", CGPoint(x: 60, y: 822))
+            tabs.selectedTab = tabs.tabs[0]
+            await pause(0.6)
+            let finger = Finger(CGPoint(x: 200, y: 560))
+            await finger.move(to: CGPoint(x: 200, y: 200), 0.4)
+            finger.lift()
+            await pause(2)
+            await snapAndTap("\(name)-circle", CGPoint(x: 350, y: 822))
+            controller.isActive = false
+            await pause(0.6)
+            tabs.selectedTab = tabs.tabs[0]
+            tabs.bottomAccessory = UITabAccessory(contentView: label)
+            await pause(1)
+            await snapAndTap("\(name)-accessory", CGPoint(x: 328, y: 822))
+            controller.isActive = false
+            await pause(1)
+            await snap("searchtab-\(name)-accessory-cancelled")
+        }
+        struct Pages: View {
+            @State var text = ""
+            @State var chosen = 0
+            var body: some View {
+                TabView(selection: $chosen) {
+                    ForEach(0..<3, id: \.self) { index in
+                        Tab("Page \(index)", systemImage: "star", value: index) {
+                            NavigationStack { List(0..<40, id: \.self) { Text("Row \($0)") } }
+                        }
+                    }
+                    Tab(value: 9, role: .search) {
+                        NavigationStack { List(0..<40, id: \.self) { Text("Found \($0)") }.navigationTitle("Search") }
+                    }
+                }
+                .searchable(text: $text)
+            }
+        }
+        await show(UIHostingController(rootView: Pages()))
+        await snap("searchtab-swift-whole")
+        await snapAndTap("swift-chosen", CGPoint(x: 328, y: 822))
+        await snapAndTap("swift-field", CGPoint(x: 230, y: 822))
+    }
+
     // The sidebar where it has room beside the content, and where it does not.
     func tabsidebarwide() async {
         let (tabs, _) = sidebarTabs()
