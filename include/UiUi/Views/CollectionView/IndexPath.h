@@ -27,6 +27,12 @@ struct IndexPath {
     }
 
     auto operator<=>(const IndexPath &) const = default;
+
+    // Written out: Microsoft's library takes a type of 16 bytes with a default comparison to its vectorized
+    // searches, which do not support that size and do not compile with Clang.
+    bool operator==(const IndexPath &other) const {
+        return section == other.section && item == other.item;
+    }
 };
 
 } // namespace uiui

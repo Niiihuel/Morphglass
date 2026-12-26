@@ -67,10 +67,12 @@ jobs:
       - name: Install the Metal toolchain
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       - name: Build and test on macOS
+        # The log of a step is only kept if it ends.
+        timeout-minutes: 40
         run: |
           cmake -S . -B .build/macos -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
           cmake --build .build/macos --parallel
-          ctest --test-dir .build/macos --output-on-failure --timeout 120 -j 3
+          ctest --test-dir .build/macos --output-on-failure --timeout 60 -j 3
       - name: Build the macOS gallery
         if: ${{ !cancelled() }}
         run: >
