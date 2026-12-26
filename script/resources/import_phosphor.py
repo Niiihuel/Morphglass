@@ -24,9 +24,9 @@ ROOM = 0.118, 0.078
 ROOMS = {"circlebadge.fill": (0.0941, 0.0941)}
 DRAWN = {"light": 12, "regular": 16, "bold": 24}
 # The width of each weight's stroke, in units, and what each scale makes of it. Lines of their own are heavier.
-STROKES = {"light": 12, "regular": 16, "medium": 18.9, "semibold": 24, "bold": 27}
+STROKES = {"light": 12.5, "regular": 16.3, "medium": 19.3, "semibold": 21.6, "bold": 24.7}
 SCALE_STROKES = {"small": 1.12, "medium": 1, "large": 0.92}
-LINE_STROKE = 1.08
+LINE_STROKES = {"light": 1.08, "regular": 1.09, "medium": 1.13, "semibold": 1.16, "bold": 1.18}
 # How far a point can be in another weight of the same outline, in units.
 MOVES = 20
 CAP_CENTER = 0.352
@@ -69,7 +69,9 @@ def digits():
     return [(a, b, width) for line, width in ((one, 0.85), (two, 0.66), (three, 0.66)) for a, b in zip(line, line[1:])]
 
 
-XMARK = [((54, 54), (202, 202)), ((54, 202), (202, 54))]
+XMARK = [((56.5, 56.5), (199.5, 199.5)), ((56.5, 199.5), (199.5, 56.5))]
+MINUS = [((53, 128), (203, 128))]
+PLUS = [*MINUS, ((128, 53), (128, 203))]
 # A ring, by its center and radius, and a handle that is heavier than it.
 MAGNIFIER = [((110, 110), 72.4), ((161, 161), (214, 214), 1.5)]
 # Symbol: Phosphor icon, or lines of its own, whether it is the filled one or the one style to take, and its size relative to Phosphor's.
@@ -117,7 +119,7 @@ SYMBOLS = {
     "list.dash": ([((36, y), (52.5, y), 1.2) for y in ROWS], False, 1),
     "location.fill": ("navigation-arrow", True, 1),
     "magnifyingglass": (MAGNIFIER, False, 1),
-    "minus": ("minus", False, 0.9),
+    "minus": (MINUS, False, 1),
     "minus.circle.fill": ("minus-circle", True, 1),
     "nosign": ("prohibit", False, 1),
     "person.crop.circle": ("user-circle", False, 1),
@@ -127,7 +129,7 @@ SYMBOLS = {
     "pause.fill": ("pause", True, 1),
     "backward.fill": ("rewind", True, 1),
     "forward.fill": ("fast-forward", True, 1),
-    "plus": ("plus", False, 0.895),
+    "plus": (PLUS, False, 1),
     "plus.circle.fill": ("plus-circle", True, 1),
     "plus.square.on.square": ("stack-plus", False, 1),
     "plusminus": ("plus-minus", False, 1),
@@ -143,7 +145,7 @@ SYMBOLS = {
     "square.and.arrow.up": ("export", False, 1.11),
     "square.grid.2x2": ("squares-four", False, 1.07),
     "square.on.square": ("copy", False, 1),
-    "star": ("star", False, 1.02),
+    "star": ("star", False, 1),
     "sun.max.fill": ("sun", True, 1),
     "sun.min": ("sun-dim", False, 1),
     "switch.2": ("toggle-right", False, 1.02),
@@ -161,7 +163,7 @@ SYMBOLS = {
     "tray": ("tray", False, 1),
     "xmark": (XMARK, False, 1),
     "mic.fill": ("microphone", True, 0.92),
-    "star.fill": ("star", True, 1.02),
+    "star.fill": ("star", True, 1),
     "lightbulb.fill": ("lightbulb", True, 1),
     "person.2.fill": ("users", True, 1),
     "music.note.list": ("playlist", False, 1.09),
@@ -181,7 +183,7 @@ SYMBOLS = {
     "underline": ("text-underline", False, 0.92),
     "strikethrough": ("text-strikethrough", False, 0.86),
     "checkmark.circle.fill": ("check-circle", True, 1),
-    "gear": ("gear-fine", False, 1),
+    "gear": ("gear-fine", False, 1.04),
     "gearshape": ("gear", False, 1),
     "radio": ("radio", False, 1),
     "arrowshape.turn.up.left": ("arrow-bend-up-left", False, 1),
@@ -502,25 +504,26 @@ def main():
 
         place, move_x, move_y = PLACED.get(name, (1, 0, 0))
 
-        def lined(lines, width):
-            return [command for corners in lines for command in line(corners, width * LINE_STROKE)]
+        def lined(lines, weight, width):
+            width *= LINE_STROKES[weight]
+            return [command for corners in lines for command in line(corners, width)]
 
         def weighted(weight, scale):
             width = STROKES[weight] * SCALE_STROKES[scale] / size
-            second = [lined(SECONDARY[name], width)] if name in SECONDARY else []
+            second = [lined(SECONDARY[name], weight, width)] if name in SECONDARY else []
             return [
                 [
                     (command, tuple(value * place + (move_y if index % 2 else move_x) for index, value in enumerate(values)))
-                    for command, values in main_path(width / place)
+                    for command, values in main_path(weight, width / place)
                 ],
                 *second,
             ]
 
-        def main_path(width):
+        def main_path(weight, width):
             if filled:
                 return drawn["regular"]
             if not isinstance(icon, str):
-                return lined(icon, width)
+                return lined(icon, weight, width)
             width = min(max(width, DRAWN["light"]), DRAWN["bold"])
             lower, upper = ("light", "regular") if width < DRAWN["regular"] else ("regular", "bold")
             amount = (width - DRAWN[lower]) / (DRAWN[upper] - DRAWN[lower])

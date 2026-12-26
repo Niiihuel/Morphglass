@@ -681,8 +681,9 @@ std::shared_ptr<SwatchView> SwatchView::create() {
     // The same gray in the dark, as the squares behind the colors.
     add.backgroundColor = Color(0.85, 0.85, 0.85);
     add.foregroundColor = Color(0.29, 0.29, 0.29);
-    add.image =
-        Image::systemNamed("plus", ImageSymbolConfiguration::withPointSize(13, ImageSymbolWeight::Black));
+    add.image = Image::systemNamed(
+        "plus", ImageSymbolConfiguration::withPointSize(17, ImageSymbolWeight::Bold, ImageSymbolScale::Medium)
+    );
     add.contentInsets = {0, 0, 0, 0};
     add.cornerRadius = circleSide / 2;
     view->add_->setConfiguration(add);
