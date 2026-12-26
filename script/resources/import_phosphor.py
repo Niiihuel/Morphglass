@@ -56,17 +56,111 @@ def text_lines(shares, side):
 ROWS = (66.5, 128, 189.5)
 
 
+def arc(x, y, radius, first, last):
+    count = max(6, round(abs(last - first) / 15))
+    angles = [math.radians(first + (last - first) * step / count) for step in range(count + 1)]
+    return [(x + radius * math.cos(angle), y + radius * math.sin(angle)) for angle in angles]
+
+
+def stroke(points, width=1):
+    return [(a, b, width) for a, b in zip(points, points[1:])]
+
+
 def digits():
     """1, 2 and 3 as short lines, for what is too small for a font's."""
-    def arc(x, y, radius, first, last):
-        angles = [math.radians(first + (last - first) * step / 6) for step in range(7)]
-        return [(x + radius * math.cos(angle), y + radius * math.sin(angle)) for angle in angles]
-
     top, middle, bottom = ROWS
     one = [(35, top - 12), (45, top - 18), (45, top + 18)]
     two = arc(43, middle - 8.5, 10, -170, 40) + [(32, middle + 18), (55, middle + 18)]
     three = arc(43, bottom - 9, 9.5, -160, 90) + arc(43, bottom + 8.5, 10.5, -90, 160)
-    return [(a, b, width) for line, width in ((one, 0.85), (two, 0.66), (three, 0.66)) for a, b in zip(line, line[1:])]
+    return [*stroke(one, 0.85), *stroke(two, 0.66), *stroke(three, 0.66)]
+
+
+def pencil(tip, end, share):
+    """A solid one, whose thickness is a share of the stroke's, and grows less than it."""
+    length = math.dist(tip, end)
+    x, y = (end[0] - tip[0]) / length, (end[1] - tip[1]) / length
+
+    def draw(width):
+        half = (STROKES["regular"] + (width - STROKES["regular"]) * 0.45) * share / 2
+
+        def at(along, across):
+            return tip[0] + x * along - y * across, tip[1] + y * along + x * across
+
+        neck, body, cap = half * 2.6, length - half * 2.7, length - half * 2
+        parts = [
+            [(0, 0), (neck, -half), (body, -half), (body, half), (neck, half)],
+            [(cap, -half), (length - half * 0.5, -half), (length, -half * 0.5), (length, half * 0.5),
+             (length - half * 0.5, half), (cap, half)],
+        ]
+        return [
+            command
+            for corners in parts
+            for command in [
+                *(("L" if index else "M", at(*corner)) for index, corner in enumerate(corners)), ("Z", ()),
+            ]
+        ]
+
+    return draw
+
+
+def solid(corners):
+    """A filled shape whose corners are as round as a stroke."""
+    def draw(width):
+        path = [("L" if index else "M", corner) for index, corner in enumerate(corners)]
+        edges = zip(corners, [*corners[1:], corners[0]])
+        return [*path, ("Z", ()), *(command for edge in edges for command in line(edge, width))]
+
+    return draw
+
+
+def page(sign):
+    """Half of an open book, on one side of its spine."""
+    def edge(outer, middle, inner):
+        steps = [step / 6 for step in range(7)]
+        return [
+            (128 + sign * 118 * (1 - t), outer * (1 - t) ** 2 + 2 * middle * t * (1 - t) + inner * t * t) for t in steps
+        ]
+
+    top, bottom = edge(50, 34, 62), edge(200, 184, 212)
+    return [*stroke(top), *stroke(bottom), (top[0], bottom[0], 1)]
+
+
+BOOK = [*page(-1), *page(1), ((128, 62), (128, 212), 1)]
+TRASH = [
+    ((36, 62), (220, 62)),
+    *stroke([(97, 62), *arc(110, 46, 13, 180, 270), *arc(146, 46, 13, 270, 360), (159, 62)]),
+    *stroke([(53, 62), *arc(83, 206, 18, 175, 90), *arc(173, 206, 18, 90, 5), (203, 62)]),
+    ((97, 98), (101, 188), 0.75), ((128, 98), (128, 188), 0.75), ((159, 98), (155, 188), 0.75),
+]
+SQUARE_AND_PENCIL = [
+    *stroke([
+        (140, 50), *arc(62, 80, 30, 270, 180), *arc(62, 194, 30, 180, 90), *arc(176, 194, 30, 90, 0), (206, 120),
+    ]),
+    pencil((104, 152), (228, 28), 1.9),
+]
+SHARE = [
+    *stroke([(94, 92), *arc(74, 120, 28, 270, 180), *arc(74, 208, 28, 180, 90), *arc(182, 208, 28, 90, 0),
+             *arc(182, 120, 28, 0, -90), (162, 92)]),
+    ((128, 22), (128, 156)), ((87, 60), (128, 19), (169, 60)),
+]
+LOCK = [
+    *stroke([(82, 116), *arc(128, 72, 46, 180, 360), (174, 116)]),
+    *stroke([*arc(64, 136, 20, 270, 180), *arc(64, 220, 20, 180, 90), *arc(192, 220, 20, 90, 0),
+             *arc(192, 136, 20, 0, -90), (64, 116)]),
+]
+# A page in front of a filled clipboard, which leaves some room around it.
+PASTE = [
+    *stroke([*arc(44, 104, 14, 270, 180), *arc(44, 224, 14, 180, 90), *arc(132, 224, 14, 90, 0), (146, 134),
+             (102, 90), (44, 90)]),
+    *stroke([(102, 90), (102, 134), (146, 134)]),
+    solid([(100, 50), (218, 50), (218, 194), (180, 194), (180, 120), (116, 56), (100, 56)]),
+    ((140, 32), (180, 32), 2),
+]
+BOLD = [
+    ((76, 54), (76, 202), 1.4),
+    *stroke([(76, 54), *arc(134, 89, 35, 270, 450), (76, 124)], 1.4),
+    *stroke([(76, 124), *arc(144, 163, 39, 270, 450), (76, 202)], 1.4),
+]
 
 
 XMARK = [((56.5, 56.5), (199.5, 199.5)), ((56.5, 199.5), (199.5, 56.5))]
@@ -102,7 +196,7 @@ SYMBOLS = {
     "clock": ("clock", False, 1),
     "decrease.indent": ("text-outdent", False, 1),
     "doc.badge.plus": ("file-plus", False, 1),
-    "doc.on.clipboard": ("clipboard-text", False, 1.19),
+    "doc.on.clipboard": (PASTE, False, 1),
     "doc.on.clipboard.fill": ("clipboard-text", True, 0.95),
     "arrow.uturn.backward": ("arrow-u-up-left", False, 1),
     "arrow.uturn.forward": ("arrow-u-up-right", False, 1),
@@ -151,7 +245,7 @@ SYMBOLS = {
     "sparkles": ("sparkle", False, 1.05),
     "speaker.fill": ("speaker-none", True, 0.86),
     "speaker.wave.3.fill": ("speaker-high", True, 1.09),
-    "square.and.arrow.up": ("export", False, 1.11),
+    "square.and.arrow.up": (SHARE, False, 1),
     "square.grid.2x2": ("squares-four", False, 1.07),
     "square.on.square": ("copy", False, 1),
     "star": ("star", False, 1),
@@ -163,7 +257,7 @@ SYMBOLS = {
     "person.2": ("users", False, 1),
     "tag": ("tag", False, 1),
     "textformat": ("text-aa", False, 1),
-    "trash": ("trash", False, 1.07),
+    "trash": (TRASH, False, 1),
     "waveform": ("waveform", False, 1),
     "xmark.circle.fill": ("x-circle", True, 1),
     "character.cursor.ibeam": (TYPING, False, 1),
@@ -184,10 +278,10 @@ SYMBOLS = {
     "arrow.clockwise": ("arrow-clockwise", False, 1),
     "folder": ("folder", False, 1.09),
     "envelope": ("envelope-simple", False, 1),
-    "book": ("book-open", False, 1),
-    "square.and.pencil": ("note-pencil", False, 1.1),
+    "book": (BOOK, False, 1),
+    "square.and.pencil": (SQUARE_AND_PENCIL, False, 1),
     "chevron.up": (CHEVRONS["up"], False, 1),
-    "bold": ("text-b", "bold", 0.8),
+    "bold": (BOLD, False, 0.8),
     "italic": ("text-italic", False, 0.8),
     "underline": ("text-underline", False, 0.92),
     "strikethrough": ("text-strikethrough", False, 0.86),
@@ -208,7 +302,7 @@ SYMBOLS = {
     "tablecells": ("table", False, 1),
     "gauge": ("gauge", False, 1),
     "link": ("link", False, 1),
-    "pencil": ("pencil-simple", False, 0.83),
+    "pencil": ([pencil((44, 212), (208, 48), 2)], False, 1),
     "questionmark.circle": ("question", False, 1),
     "globe": ("globe", False, 1),
     "safari": ("compass", False, 1),
@@ -221,7 +315,7 @@ SYMBOLS = {
     "camera": ("camera", False, 1),
     "camera.fill": ("camera", True, 1),
     "map": ("map-trifold", False, 1),
-    "lock": ("lock-simple", False, 0.82),
+    "lock": (LOCK, False, 0.9),
     "person.2": ("users", False, 1),
     "hand.draw": ("hand-swipe-right", False, 1),
     "books.vertical": ("books", False, 1.17),
@@ -372,7 +466,9 @@ def bounds(path):
 
 def line(corners, width):
     """The outline of a line of two or three corners, with round ends, and round outside the middle one. A number
-    at its end makes it heavier, or is the radius of a ring after its center."""
+    at its end makes it heavier, or is the radius of a ring after its center. A function draws its own."""
+    if callable(corners):
+        return corners(width)
     if len(corners) == 2 and not isinstance(corners[1], tuple):
         return ring(*corners, width)
     if not isinstance(corners[-1], tuple):
