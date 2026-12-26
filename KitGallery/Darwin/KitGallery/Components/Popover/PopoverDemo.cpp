@@ -7,7 +7,9 @@
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "UiUi/Controllers/AlertController/AlertController.h"
 #include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
+#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Views/Button/Button.h"
+#include "UiUi/Views/NavigationItem/NavigationItem.h"
 #include "UiUi/Views/Label/Label.h"
 #include "UiUi/Views/Slider/Slider.h"
 
@@ -79,6 +81,13 @@ class PopoverDemoController final : public ViewController {
             view()->addSubview(button);
             buttons_.push_back(std::move(button));
         }
+        // Away from a Mac, its glass becomes what it opens.
+        barItem_ = BarButtonItem::systemItem(BarButtonSystemItem::Action, [weak = weak_from_this()] {
+            if (const auto self = weak.lock()) {
+                static_cast<PopoverDemoController &>(*self).open(nullptr);
+            }
+        });
+        navigationItem()->setRightBarButtonItem(barItem_);
     }
 
     void viewDidLayoutSubviews() override {
@@ -103,7 +112,7 @@ class PopoverDemoController final : public ViewController {
     private:
     void open(const std::shared_ptr<View> &source) {
         std::shared_ptr<ViewController> content;
-        if (source == buttons_[2]) {
+        if (!source || source == buttons_[2]) {
             auto sheet =
                 AlertController::create("Photo", "Choose an action", AlertController::Style::ActionSheet);
             sheet->addAction(AlertAction::create("Share", AlertAction::Style::Default));
@@ -118,6 +127,7 @@ class PopoverDemoController final : public ViewController {
         content->setModalPresentationStyle(PresentationStyle::Popover);
         const auto popover = content->popoverPresentationController();
         popover->setSourceView(source);
+        popover->setSourceItem(source ? nullptr : barItem_);
         popover->setAdaptsToSheet(false);
         if (source == buttons_[1] || source == buttons_[3]) {
             popover->setPermittedArrowDirections(PopoverArrowDirection::Left | PopoverArrowDirection::Right);
@@ -127,6 +137,7 @@ class PopoverDemoController final : public ViewController {
 
     std::shared_ptr<GalleryWallpaperView> wallpaper_;
     std::vector<std::shared_ptr<Button>> buttons_;
+    std::shared_ptr<BarButtonItem> barItem_;
 };
 } // namespace
 

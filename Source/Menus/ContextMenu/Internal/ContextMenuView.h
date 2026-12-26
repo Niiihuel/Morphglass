@@ -5,15 +5,14 @@
 
 #pragma once
 
-#include "Source/Animation/Morph/LiquidMorphAnimation/LiquidMorphAnimation.h"
 #include "Source/Application/Internal/GlobalState.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/ViewGlass/ViewGlass.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuLayoutArbiter/ContextMenuLayoutArbiter.h"
+#include "Source/Menus/ContextMenu/Internal/LiquidMorph/SourceMorph/SourceMorph.h"
 #include "Source/Menus/ContextMenu/Internal/ListView.h"
 #include "Source/Menus/ContextMenuInteraction/Internal/GravityWellEffect/GravityWellEffect.h"
 #include "UiUi/Animation/SpringState.h"
-#include "UiUi/VisualEffects/GlassEffect.h"
 #include <functional>
 #include <optional>
 #include <vector>
@@ -34,7 +33,6 @@ namespace uiui::detail::contextMenu {
 class ActionScrubbingHandoffGestureRecognizer;
 class ContextMenuFlocker;
 class ContextMenuPanController;
-class LiquidMorphAnimationContext;
 class MorphingPlatterView;
 class SelectionDelayGestureRecognizer;
 
@@ -43,44 +41,15 @@ enum class MenuAlignment { Leading, Center, Trailing };
 
 enum class DismissalReason { OutsideTap, Selection, Cancel, Programmatic };
 
-// The glass group a menu grows out of, in window coordinates.
-// The source's group and tapped item as laid out now, in the window.
-struct ContextMenuSourceLayout {
-    ipr::Rect groupRect;
-    ipr::Rect itemRect;
-};
-
-struct ContextMenuSource {
-    // The whole glass group's layout frame, which the menu hides while it is shown. A dismissal
-    // replaces it with the group's frame at that time (resolveLayout).
-    ipr::Rect groupRect;
-    // The group as presented when the menu was requested, with its flex scale: the menu is placed
-    // against it, and the morph's group blob starts from it (resolvedSourcePreview, captured once).
-    ipr::Rect presentedGroupRect;
-    // The tapped item's bounds: the pivot the morph passes through. Its height sets the circle
-    // the menu grows out of.
-    ipr::Rect itemRect;
-    // The group's corner radius; empty for a capsule.
-    std::optional<double> groupCornerRadius;
+// What a menu grows out of: a glass group, a preview or a point.
+struct ContextMenuSource : MorphSource {
     // The horizontal offset of a back button's menu from the group's leading edge; 0 for other items.
     double backButtonOffset = 0;
-    // The view that draws the group's content, and the group's origin in its coordinates. The
-    // morph shows it through a portal that hides it in place.
-    std::weak_ptr<View> groupContent;
-    ipr::Point groupContentOrigin;
     // The tapped item's view: the pivot the group morphs into and the menu grows out of.
     std::weak_ptr<View> itemContent;
-    std::weak_ptr<View> groupReparentingContainer;
     MenuAlignment alignment = MenuAlignment::Trailing;
     bool rightToLeft = false;
     std::weak_ptr<Responder> sender;
-    // The group's glass, which the menu's comes from and returns to. Regular and without a tint when empty.
-    std::shared_ptr<const GlassEffect> groupGlass;
-    // Hides the group's glass while the menu is shown.
-    std::function<void(bool)> setGlassHidden;
-    // Lays the source out and answers its current group and item frames; empty when the source has
-    // left its window. Dismissal morphs back to these resolved frames.
-    std::function<std::optional<ContextMenuSourceLayout>()> resolveLayout;
     bool allowsImmediateSelection = false;
     // Whether the first elements stay closest to the source.
     bool prioritizesFirstElements = false;
@@ -206,7 +175,7 @@ class ContextMenuView final : public View {
     std::shared_ptr<glass::GlassGroupView> morphGlassView() const;
 
     const std::shared_ptr<LiquidMorphAnimationContext> &morphContext() const {
-        return morphContext_;
+        return morph_.context();
     }
 
     void retargetDismissingMenuToPreview();
@@ -279,11 +248,6 @@ class ContextMenuView final : public View {
         double alpha = 1;
     };
 
-    enum class FluidSpringType { Presentation = 0, Dismissal = 1, Type2 = 2 };
-
-    static void
-    animateUsingFluidSpringWithType(FluidSpringType type, const std::function<void()> &animations);
-
     void buildHierarchy();
 
     // presentedLayout.menu for the menu view: UiUi's menu view covers the container, so its layout
@@ -292,24 +256,11 @@ class ContextMenuView final : public View {
 
     ContextMenuItemLayout dismissedMenuLayout() const;
 
-    void hideSourcePreview();
-
-    void endSourcePreviewHidingIfNeeded();
-
-    // Updates the morph's glass group in the shared animation container (SDF elements, union radius, and
-    // material).
-    void updateMorphGlass();
-
     // Installs the menu flex on a level's content; its glass follows the content's transform.
     void installFlex(Level &level);
 
     // Configures morph items for the source group, expanded menu, and tapped pivot.
     void startMorph(bool expanding);
-
-    // A menu whose source preview morphs into it stashes the source item, as laid out now, as the
-    // dismissal pivot and dismisses to the group resolved again from its model state, not to the group
-    // captured at presentation. Updates the source's group and item rects; true when either changed.
-    bool targetedPreviewForDismissalAnimation();
 
     // Moves a running dismissal to the source's layout after the selected action changed it (a
     // pop-up item's new title resizes its group).
@@ -334,7 +285,7 @@ class ContextMenuView final : public View {
 
     void updateSubmenus();
 
-    // Resolves the menu's glass and the source group's for their shapes.
+    // Resolves the menu's glass for its shape.
     void resolveGlass();
 
     static ipr::Rect displayedFrame(const Level &level);
@@ -385,17 +336,11 @@ class ContextMenuView final : public View {
     ContextMenuSource source_;
     std::shared_ptr<glass::GlassGroupView> glass_;
     std::vector<Level> lists_;
-    std::shared_ptr<LiquidMorphAnimationContext> morphContext_;
-    morph::LiquidMorphAnimation morph_;
+    SourceMorph morph_;
     // The resting menu content; shown through the morph while it runs.
     std::shared_ptr<View> contentHost_;
     std::shared_ptr<FlexInteractionDelegate> flexDelegate_;
     std::shared_ptr<View> contentClip_;
-    // hideSourcePreview's alpha override on the group's glass interaction view: a replay that hides its
-    // source in place so portals of that view ignore its own opacity.
-    std::shared_ptr<View> sourceConcealer_;
-    // Keeps the group's outermost layer, the replayed and hidden one, stable while the menu shows it.
-    std::shared_ptr<MultiLayerAssertion> groupMultiLayerAssertion_;
     std::shared_ptr<View> dimmingView_;
     std::shared_ptr<View> platterTransition_;
     std::shared_ptr<MorphingPlatterView> previewPlatter_;
@@ -421,12 +366,9 @@ class ContextMenuView final : public View {
     std::shared_ptr<SelectionDelayGestureRecognizer> selectionDelay_;
     std::shared_ptr<HoverGestureRecognizer> hover_;
     ipr::Rect menuFrame_;
-    // The menu's glass and the source group's, resolved for their shapes.
+    // The menu's glass, resolved for its shape.
     glass::ResolvedGlass menuGlass_;
-    glass::ResolvedGlass sourceGlass_;
     Subscription glassTintSubscription_;
-    // The morph glass's material progress from the menu's (0) to the group's (1).
-    SpringState glassMaterial_;
     double elapsed_ = 0;
     double timestamp_ = -1;
     double unhighlightAt_ = -1;
@@ -437,20 +379,14 @@ class ContextMenuView final : public View {
     std::weak_ptr<MenuElement> unselectableElement_;
     // Whether the selection recognizer had active touches on the last highlight request.
     bool hasTrackingTouch_ = false;
-    bool morphing_ = false;
     bool presented_ = false;
     bool dismissing_ = false;
     bool dismissed_ = false;
-    // Whether the menu hides its source group's glass (source_.setGlassHidden), from its presentation to
-    // the end of its dismissal.
-    bool hidesSourceGlass_ = false;
     // The horizontal and vertical attachment fractions of the menu view.
     double anchor_ = 1;
     double verticalAnchor_ = 0;
     // Whether the menu hangs down from its source (vertical anchor 0) rather than rising from it.
     bool hangsDown_ = true;
-    // A dismissal has begun at least once; later morphs start from the group's layout frame.
-    bool dismissalStarted_ = false;
     std::shared_ptr<detail::PassthroughScrollInteraction> passthrough_;
     bool lastHitTestPassedThrough_ = false;
     std::function<void()> didDismiss_;

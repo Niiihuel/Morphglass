@@ -4,6 +4,9 @@
 //
 
 #include "UiUi/Views/BarButtonItem/BarButtonItem.h"
+#include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
+#include "UiUi/Views/NavigationBar/NavigationBar.h"
+#include "UiUi/Views/Toolbar/Toolbar.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -219,6 +222,36 @@ void BarButtonItem::observe(const std::shared_ptr<View> &view) {
         })) {
         observers_.push_back(view);
     }
+}
+
+std::shared_ptr<View> BarButtonItem::view() const {
+    const auto self = std::const_pointer_cast<BarButtonItem>(shared_from_this());
+    for (const auto &entry : observers_) {
+        const auto observer = entry.lock();
+        std::shared_ptr<View> shown;
+        if (const auto bar = std::dynamic_pointer_cast<NavigationBar>(observer)) {
+            shown = bar->viewForItem(self);
+        } else if (const auto toolbar = std::dynamic_pointer_cast<Toolbar>(observer)) {
+            shown = toolbar->viewForItem(self);
+        }
+        if (shown && shown->window()) {
+            return shown;
+        }
+    }
+    return nullptr;
+}
+
+std::optional<detail::contextMenu::ContextMenuSource> BarButtonItem::glassSource() const {
+    const auto shown = view();
+    for (auto ancestor = shown; ancestor; ancestor = ancestor->superview()) {
+        if (const auto bar = std::dynamic_pointer_cast<NavigationBar>(ancestor)) {
+            return bar->sourceOfView(shown, false);
+        }
+        if (const auto toolbar = std::dynamic_pointer_cast<Toolbar>(ancestor)) {
+            return toolbar->sourceOfView(shown);
+        }
+    }
+    return std::nullopt;
 }
 
 void BarButtonItem::observeMenu(

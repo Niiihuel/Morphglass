@@ -8,13 +8,16 @@
 #include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Views/View/View.h"
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace uiui {
+class GlassEffect;
 class VisualEffectView;
 
 namespace detail::contextMenu {
 class ContextMenuView;
+struct ContextMenuSource;
 } // namespace detail::contextMenu
 
 namespace detail::navigationBar {
@@ -52,6 +55,7 @@ class Toolbar : public View {
 
     private:
     friend class NavigationController;
+    friend class BarButtonItem;
 
     // Its glass comes and goes in its place.
     void setShown(bool shown, bool animated);
@@ -64,9 +68,15 @@ class Toolbar : public View {
         double width = 0;
     };
 
+    std::shared_ptr<GlassEffect> glassFor(const BarButtonItem &item) const;
+
     void rebuild();
 
     std::shared_ptr<View> itemView(const std::shared_ptr<BarButtonItem> &item);
+
+    // The glass that holds an item's view.
+    std::optional<detail::contextMenu::ContextMenuSource>
+    sourceOfView(const std::shared_ptr<View> &view) const;
 
     bool presentMenu(
         const std::shared_ptr<BarButtonItem> &item,

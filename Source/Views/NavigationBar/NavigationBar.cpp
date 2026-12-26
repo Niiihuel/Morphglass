@@ -1077,45 +1077,13 @@ bool NavigationBar::presentBackMenu(const std::shared_ptr<View> &view) {
     return presentMenu(backMenuItem_, view, true);
 }
 
-bool NavigationBar::presentMenu(
-    const std::shared_ptr<BarButtonItem> &item, const std::shared_ptr<View> &view, bool backButton
-) {
+std::shared_ptr<View> NavigationBar::viewForItem(const std::shared_ptr<BarButtonItem> &item) const {
+    return content_ ? content_->viewForItem(item) : nullptr;
+}
+
+detail::contextMenu::ContextMenuSource
+NavigationBar::sourceOfView(const std::shared_ptr<View> &view, bool backButton) {
     const auto window = this->window();
-    const auto menu = item->menu();
-    if (!window || !menu || !item->isEnabled() || outgoingContent_ || !content_) {
-        return false;
-    }
-    const auto bindMenuUpdates = [&](const std::shared_ptr<detail::contextMenu::ContextMenuView> &target) {
-        if (backButton) {
-            return;
-        }
-        const auto weakTarget = std::weak_ptr(target);
-        item->observeMenu(target, [weakTarget](const std::shared_ptr<Menu> &updated) {
-            const auto active = weakTarget.lock();
-            if (!active || active->isDismissing()) {
-                return;
-            }
-            if (updated) {
-                active->replaceMenu(updated);
-            } else {
-                active->dismiss(detail::contextMenu::DismissalReason::Programmatic, true);
-            }
-        });
-    };
-    if (auto current = menuView_.lock()) {
-        if (!current->isDismissing()) {
-            return false;
-        }
-        // Touching the item again while its menu shrinks back grows it again from there.
-        if (current->sourceItem() == view && current->resumePresentation(menu)) {
-            bindMenuUpdates(current);
-            if (const auto button = std::dynamic_pointer_cast<detail::navigationBar::ItemButton>(view)) {
-                button->setHoldsMenuPresentation(true);
-            }
-            return true;
-        }
-        current->dismiss(detail::contextMenu::DismissalReason::Programmatic, false);
-    }
     const auto self = std::static_pointer_cast<NavigationBar>(shared_from_this());
     const auto toWindow = [&](const std::shared_ptr<View> &from, ipr::Rect rect) {
         const auto origin = from->convertPointToView(rect.origin, window);
@@ -1208,13 +1176,7 @@ bool NavigationBar::presentMenu(
             return layout;
         };
     }
-    // The back button's menu style allows immediate selection: its handoff hands the presenting touch to
-    // the selection without a hysteresis; other bar button menus need the touch to move 10 points first.
-    source.allowsImmediateSelection = backButton;
     source.rightToLeft = isRightToLeft();
-    source.sender = view;
-    source.prioritizesFirstElements =
-        detail::contextMenu::prioritizesFirstElements(item->preferredMenuElementOrder(), *this);
     const auto weak = std::weak_ptr(self);
     const auto group = key.value_or(~0u);
     if (const auto &tints = content_->platterTints(); tints.contains(group)) {
@@ -1227,6 +1189,55 @@ bool NavigationBar::presentMenu(
             bar->setMenuGlassHidden(group, hidden);
         }
     };
+    return source;
+}
+
+bool NavigationBar::presentMenu(
+    const std::shared_ptr<BarButtonItem> &item, const std::shared_ptr<View> &view, bool backButton
+) {
+    const auto window = this->window();
+    const auto menu = item->menu();
+    if (!window || !menu || !item->isEnabled() || outgoingContent_ || !content_) {
+        return false;
+    }
+    const auto bindMenuUpdates = [&](const std::shared_ptr<detail::contextMenu::ContextMenuView> &target) {
+        if (backButton) {
+            return;
+        }
+        const auto weakTarget = std::weak_ptr(target);
+        item->observeMenu(target, [weakTarget](const std::shared_ptr<Menu> &updated) {
+            const auto active = weakTarget.lock();
+            if (!active || active->isDismissing()) {
+                return;
+            }
+            if (updated) {
+                active->replaceMenu(updated);
+            } else {
+                active->dismiss(detail::contextMenu::DismissalReason::Programmatic, true);
+            }
+        });
+    };
+    if (auto current = menuView_.lock()) {
+        if (!current->isDismissing()) {
+            return false;
+        }
+        // Touching the item again while its menu shrinks back grows it again from there.
+        if (current->sourceItem() == view && current->resumePresentation(menu)) {
+            bindMenuUpdates(current);
+            if (const auto button = std::dynamic_pointer_cast<detail::navigationBar::ItemButton>(view)) {
+                button->setHoldsMenuPresentation(true);
+            }
+            return true;
+        }
+        current->dismiss(detail::contextMenu::DismissalReason::Programmatic, false);
+    }
+    auto source = sourceOfView(view, backButton);
+    // The back button's menu style allows immediate selection: its handoff hands the presenting touch to
+    // the selection without a hysteresis; other bar button menus need the touch to move 10 points first.
+    source.allowsImmediateSelection = backButton;
+    source.sender = view;
+    source.prioritizesFirstElements =
+        detail::contextMenu::prioritizesFirstElements(item->preferredMenuElementOrder(), *this);
     auto menuView = std::make_shared<detail::contextMenu::ContextMenuView>(menu, std::move(source));
     bindMenuUpdates(menuView);
     // The button stays highlighted until the menu begins to dismiss (willEndMenu).

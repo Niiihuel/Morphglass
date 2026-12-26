@@ -8,5 +8,5 @@
 #include "UiUi/Controllers/ViewController.h"
 #include <memory>
 
-// Buttons along the edges of a wallpaper, each with a popover that finds its side.
+// Buttons along the edges of a wallpaper and one in the bar, each with a popover that finds its side.
 std::shared_ptr<uiui::ViewController> makePopoverDemoController();

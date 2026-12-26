@@ -5,13 +5,17 @@
 
 #include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "Source/Controllers/Presentation/Internal/PopoverArrow.h"
+#include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
+#include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "UiUi/Animation/Spring.h"
+#include "UiUi/Application/Window.h"
 #include "UiUi/Animation/ViewAnimation/ViewAnimation.h"
 #include "UiUi/Controllers/AlertController/AlertController.h"
 #include "UiUi/Controllers/Transition/AnimatedTransitioning.h"
 #include "UiUi/Controllers/Transition/TransitionContext.h"
 #include "UiUi/Controllers/ViewController.h"
 #include "UiUi/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Views/VisualEffectView/VisualEffectView.h"
 #include "UiUi/VisualEffects/GlassContainerEffect.h"
 #include "UiUi/VisualEffects/GlassEffect.h"
@@ -66,6 +70,10 @@ const Transition &transitionOf(bool panel) {
 // That panel's.
 constexpr double panelCornerRadius = 28;
 constexpr double panelGap = 6;
+
+// Of what goes back into a bar's glass, as a menu's: how small it gets, and how long until the glass rests.
+constexpr double morphClosedScale = 0.2;
+constexpr double morphClosingDuration = 0.8;
 
 std::shared_ptr<AlertController> actionSheet(const std::shared_ptr<ViewController> &controller) {
     auto alert = std::dynamic_pointer_cast<AlertController>(controller);
@@ -124,6 +132,55 @@ class PopoverView final : public View {
         cornerRadius_ = radius;
     }
 
+    // It comes out of the source and goes back into it, or stands on its own without one.
+    void setMorphSource(std::optional<contextMenu::ContextMenuSource> source) {
+        morph_.reset();
+        glass_->setHidden(false);
+        if (source) {
+            morph_ = std::make_unique<Morph>(*std::move(source));
+            morph_->morph.installIn(shared_from_this());
+            // Beside its glass, which is not there while the morph's is.
+            auto traits = balloon_->contentView()->traitOverrides();
+            traits.userInterfaceLevel = UserInterfaceLevel::Elevated;
+            clip_->setTraitOverrides(traits);
+            addSubview(clip_);
+        }
+    }
+
+    contextMenu::ContextMenuSource *morphSource() const {
+        return morph_ ? &morph_->source : nullptr;
+    }
+
+    // Its frame is the one it has when it is open. It goes on opening by itself, so that it can go back at
+    // any time.
+    void open(bool animated) {
+        morph_->morph.hideSource();
+        if (animated) {
+            startMorph(true);
+        }
+    }
+
+    void close() {
+        morph_->morph.updateSourceLayout();
+        morph_->morph.endSourceHiding();
+        startMorph(false);
+    }
+
+    void didClose() {
+        morph_->morph.finish();
+    }
+
+    bool isClosing() const {
+        return morph_ && !morph_->opening;
+    }
+
+    // The source may have moved in its bar.
+    void updateMorphSource() {
+        if (morph_ && morph_->opening) {
+            morph_->morph.updateSourceLayout();
+        }
+    }
+
     // The arrow ends at a point of the superview, whatever the popover's size on its way to another. While it
     // grows out of its source it has a scale, and its content the size it will have.
     void point(
@@ -137,8 +194,26 @@ class PopoverView final : public View {
     }
 
     protected:
+    bool advanceAnimations(double timestamp) override {
+        if (!morph_ || !morph_->morph.isRunning()) {
+            return false;
+        }
+        const double delta = morph_->timestamp < 0 ? 0 : std::clamp(timestamp - morph_->timestamp, 0.0, 0.1);
+        morph_->timestamp = timestamp;
+        const bool moves = morph_->morph.advance(delta);
+        updateMorphGlass();
+        if (!moves && morph_->opening) {
+            morph_->morph.rest();
+            glass_->setHidden(false);
+        }
+        return moves;
+    }
+
     void layoutSubviews() override {
         const auto size = bounds().size;
+        if (morph_ && morph_->morph.isRunning() && size != morph_->size) {
+            startMorph(morph_->opening);
+        }
         ipr::Rect body{0, 0, size.width, size.height};
         glass_->setFrame(body);
         layoutArrow(body);
@@ -149,13 +224,65 @@ class PopoverView final : public View {
     }
 
     private:
+    struct Morph {
+        explicit Morph(contextMenu::ContextMenuSource origin) : source(std::move(origin)) {}
+
+        contextMenu::ContextMenuSource source;
+        contextMenu::SourceMorph morph{source};
+        ipr::Size size;
+        double timestamp = -1;
+        bool opening = true;
+    };
+
+    double radius() const {
+        return cornerRadius_.value_or(
+            traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac ? macCornerRadius : cornerRadius
+        );
+    }
+
+    void startMorph(bool opening) {
+        const auto window = this->window();
+        const auto size = bounds().size;
+        const auto origin = superview()->convertPointToView(
+            {center().x - size.width / 2, center().y - size.height / 2}, window
+        );
+        morph_->opening = opening;
+        morph_->size = size;
+        morph_->timestamp = -1;
+        glass_->setHidden(true);
+        morph_->morph.start(
+            {clip_,
+             shared_from_this(),
+             {origin->x, origin->y, size.width, size.height},
+             window->bounds().size,
+             radius(),
+             origin->y + size.height / 2 >=
+                 morph_->source.groupRect.origin.y + morph_->source.groupRect.size.height / 2},
+            opening
+        );
+        updateMorphGlass();
+        setNeedsAnimationUpdate();
+    }
+
+    void updateMorphGlass() {
+        const auto &traits = traitCollection();
+        morph_->morph.updateGlass(
+            glass::GlassMaterialProvider::resolve(
+                {glass::GlassVariant::Regular,
+                 morph_->size,
+                 traits.userInterfaceStyle,
+                 std::nullopt,
+                 traits.displayScale}
+            ),
+            traits
+        );
+    }
+
     // Takes its room from the body.
     void layoutArrow(ipr::Rect &body) {
         const auto whole = body.size;
         arrow_->setHidden(direction_ == PopoverArrowDirection::None);
-        const double radius = cornerRadius_.value_or(
-            traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac ? macCornerRadius : cornerRadius
-        );
+        const double radius = this->radius();
         if (arrow_->isHidden()) {
             setCorners({radius, radius, radius, radius});
             return;
@@ -230,6 +357,38 @@ class PopoverView final : public View {
     PopoverArrowDirection direction_ = PopoverArrowDirection::None;
     ipr::Point anchor_;
     double scale_ = 1;
+    std::unique_ptr<Morph> morph_;
+};
+
+class MorphAnimator final : public AnimatedTransitioning {
+    public:
+    MorphAnimator(std::shared_ptr<PopoverView> view, std::function<void()> recede)
+        : view_(std::move(view)), recede_(std::move(recede)) {}
+
+    double transitionDuration(const TransitionContext &) const override {
+        return recede_ ? morphClosingDuration : transitionOf(false).openingDuration;
+    }
+
+    void animateTransition(const std::shared_ptr<TransitionContext> &context) override {
+        if (recede_) {
+            view_->close();
+            contextMenu::SourceMorph::animateReturn(recede_);
+        } else {
+            view_->open(context->isAnimated());
+        }
+        context->animate(
+            transitionDuration(*context), [view = view_, closes = bool(recede_)](double progress) {
+                if (closes && progress >= 1) {
+                    view->didClose();
+                }
+            }
+        );
+    }
+
+    private:
+    std::shared_ptr<PopoverView> view_;
+    // Set when it closes.
+    std::function<void()> recede_;
 };
 
 class TransitionAnimator final : public AnimatedTransitioning {
@@ -281,6 +440,16 @@ PopoverPresentationController::~PopoverPresentationController() = default;
 
 void PopoverPresentationController::setSourceView(const std::shared_ptr<View> &view) {
     sourceView_ = view;
+    invalidateLayout();
+}
+
+std::shared_ptr<View> PopoverPresentationController::sourceView() const {
+    const auto item = sourceItem_.lock();
+    return item ? item->view() : sourceView_.lock();
+}
+
+void PopoverPresentationController::setSourceItem(const std::shared_ptr<BarButtonItem> &item) {
+    sourceItem_ = item;
     invalidateLayout();
 }
 
@@ -374,6 +543,9 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
     }
     if (panel_) {
         return panelPlacement(size, {top, left, bottom, right});
+    }
+    if (view_ && view_->morphSource()) {
+        return morphPlacement(size, {top, left, bottom, right});
     }
     const auto source = sourceFrame();
     const double sourceRight = source.origin.x + source.size.width;
@@ -491,6 +663,32 @@ PopoverPresentationController::panelPlacement(ipr::Size size, const EdgeInsets &
     };
 }
 
+PopoverPresentationController::Placement
+PopoverPresentationController::morphPlacement(ipr::Size size, const EdgeInsets &edges) const {
+    const auto &group = view_->morphSource()->groupRect;
+    const auto &item = view_->morphSource()->itemRect;
+    const auto container = containerView();
+    const ipr::Point middle{item.origin.x + item.size.width / 2, item.origin.y + item.size.height / 2};
+    const bool below = middle.y <= container->bounds().size.height / 2;
+    const double bottom = group.origin.y + group.size.height;
+    size.width = std::clamp(size.width, 0.0, std::max(0.0, edges.right - edges.left));
+    size.height = std::clamp(
+        size.height, 0.0, std::max(0.0, below ? edges.bottom - group.origin.y : bottom - edges.top)
+    );
+    const ipr::Rect frame{
+        std::round(std::clamp(middle.x - size.width / 2, edges.left, edges.right - size.width)),
+        below ? group.origin.y : bottom - size.height,
+        size.width,
+        size.height
+    };
+    return {
+        frame,
+        PopoverArrowDirection::None,
+        {std::clamp(middle.x, frame.origin.x, frame.origin.x + size.width),
+         std::clamp(middle.y, frame.origin.y, frame.origin.y + size.height)}
+    };
+}
+
 ipr::Rect PopoverPresentationController::frameOfPresentedViewInContainerView() const {
     return placement().frame;
 }
@@ -520,6 +718,9 @@ void PopoverPresentationController::presentationTransitionDidEnd(bool completed)
 }
 
 void PopoverPresentationController::dismissalTransitionDidEnd(bool completed) {
+    if (completed && view_) {
+        view_->setMorphSource(std::nullopt);
+    }
     apply(1);
     if (completed && backdrop_) {
         backdrop_->removeFromSuperview();
@@ -530,6 +731,12 @@ void PopoverPresentationController::containerViewWillLayoutSubviews() {
     const auto container = containerView();
     if (backdrop_) {
         backdrop_->setFrame(container->bounds());
+    }
+    if (view_ && view_->isClosing()) {
+        return;
+    }
+    if (view_) {
+        view_->updateMorphSource();
     }
     // It may be on its way to where it goes already.
     if (view_ && view_->superview() == container && placement() != placed_) {
@@ -563,6 +770,9 @@ void PopoverPresentationController::place(const Placement &placement, double pro
     // The edge at the source stays, and the opposite one goes out with the length.
     auto shown = frame;
     const auto &transition = transitionOf(panel_);
+    if (view_->morphSource()) {
+        progress = 1;
+    }
     const auto length = [&](double full) {
         return std::max(0.0, std::lerp(transition.closedLength, full, progress));
     };
@@ -609,6 +819,28 @@ void PopoverPresentationController::place(const Placement &placement, double pro
 
 std::shared_ptr<AnimatedTransitioning>
 PopoverPresentationController::preferredAnimationController(bool presenting) {
+    const auto item = sourceItem_.lock();
+    if (presenting && item && item->view() &&
+        item->view()->traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac) {
+        presentedView();
+        view_->setMorphSource(item->glassSource());
+    }
+    if (view_ && view_->morphSource()) {
+        std::function<void()> recede;
+        if (!presenting) {
+            recede = [view = view_, placement = placed_.value_or(placement())] {
+                const auto &[frame, direction, anchor] = placement;
+                const double x = frame.origin.x + frame.size.width / 2;
+                const double y = frame.origin.y + frame.size.height / 2;
+                view->setCenter(
+                    {std::lerp(anchor.x, x, morphClosedScale), std::lerp(anchor.y, y, morphClosedScale)}
+                );
+                view->setTransform(ipr::Transform3D::scale(morphClosedScale, morphClosedScale));
+                view->setAlpha(0);
+            };
+        }
+        return std::make_shared<detail::popover::MorphAnimator>(view_, std::move(recede));
+    }
     return std::make_shared<detail::popover::TransitionAnimator>(
         std::static_pointer_cast<PopoverPresentationController>(shared_from_this()), presenting
     );

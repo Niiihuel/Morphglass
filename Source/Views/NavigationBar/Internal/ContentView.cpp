@@ -483,6 +483,12 @@ void NavigationBarContentView::setTitleTransition(bool active, bool push, bool i
     setNeedsLayout();
 }
 
+std::shared_ptr<View>
+NavigationBarContentView::viewForItem(const std::shared_ptr<BarButtonItem> &item) const {
+    const auto found = itemViews_.find(item);
+    return found == itemViews_.end() || !found->second->window() ? nullptr : found->second;
+}
+
 std::shared_ptr<View> NavigationBarContentView::itemView(const std::shared_ptr<BarButtonItem> &item) {
     auto &result = itemViews_[item];
     if (auto custom = item->customView()) {

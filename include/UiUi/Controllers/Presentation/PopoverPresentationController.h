@@ -12,6 +12,7 @@
 #include <optional>
 
 namespace uiui {
+class BarButtonItem;
 class PopoverPresentationController;
 
 namespace detail::popover {
@@ -55,11 +56,17 @@ class PopoverPresentationController final : public PresentationController {
 
     ~PopoverPresentationController() override;
 
-    std::shared_ptr<View> sourceView() const {
-        return sourceView_.lock();
-    }
+    // Or the source item's view.
+    std::shared_ptr<View> sourceView() const;
 
     void setSourceView(const std::shared_ptr<View> &view);
+
+    // A bar's button: its glass becomes the popover, which has no arrow then. On a Mac it is as any view.
+    std::shared_ptr<BarButtonItem> sourceItem() const {
+        return sourceItem_.lock();
+    }
+
+    void setSourceItem(const std::shared_ptr<BarButtonItem> &item);
 
     // In the source view's coordinates; its bounds when unset.
     std::optional<ipr::Rect> sourceRect() const {
@@ -157,6 +164,9 @@ class PopoverPresentationController final : public PresentationController {
 
     Placement panelPlacement(ipr::Size size, const EdgeInsets &edges) const;
 
+    // Over the glass that becomes it.
+    Placement morphPlacement(ipr::Size size, const EdgeInsets &edges) const;
+
     void invalidateLayout();
 
     // From closed, at zero, to open.
@@ -167,6 +177,7 @@ class PopoverPresentationController final : public PresentationController {
     void dismissFromOutside();
 
     std::weak_ptr<View> sourceView_;
+    std::weak_ptr<BarButtonItem> sourceItem_;
     std::optional<ipr::Rect> sourceRect_;
     // Without an arrow, over part of its source.
     bool panel_ = false;

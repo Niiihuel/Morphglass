@@ -18,7 +18,8 @@ class PlatformGlassInteractionView;
 
 namespace uiui::detail::contextMenu {
 class ContextMenuView;
-}
+struct ContextMenuSource;
+} // namespace uiui::detail::contextMenu
 
 namespace uiui {
 class NavigationController;
@@ -33,6 +34,9 @@ class NavigationBar : public View {
     const std::vector<std::shared_ptr<NavigationItem>> &items() const {
         return items_;
     }
+
+    // The view that shows a button of the top item; null before the first layout.
+    std::shared_ptr<View> viewForItem(const std::shared_ptr<BarButtonItem> &item) const;
 
     std::shared_ptr<NavigationItem> topItem() const;
     std::shared_ptr<NavigationItem> backItem() const;
@@ -90,6 +94,7 @@ class NavigationBar : public View {
     friend class NavigationController;
     friend class NavigationBarContentView;
     friend class NavigationItem;
+    friend class BarButtonItem;
     friend class SplitViewController;
 
     // A button of the container's, which every item shows: before the back button, or after the last one.
@@ -164,6 +169,9 @@ class NavigationBar : public View {
 
     // Gives the container's glass one element per platter, as the platter is presented.
     void updatePlatterGlass();
+
+    // The glass group that holds an item's view, in the window that both are in.
+    detail::contextMenu::ContextMenuSource sourceOfView(const std::shared_ptr<View> &view, bool backButton);
 
     // Presents an item's menu out of the glass group that holds its view. The back button's menu
     // pivots on the whole back platter, is offset 8 points from the platter, and lets the presenting

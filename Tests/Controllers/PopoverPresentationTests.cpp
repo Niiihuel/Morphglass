@@ -8,6 +8,7 @@
 #include "UiUi/Controllers/AlertController/AlertController.h"
 #include "UiUi/Controllers/Presentation/PopoverPresentationController.h"
 #include "UiUi/Controllers/NavigationController/NavigationController.h"
+#include "UiUi/Views/BarButtonItem/BarButtonItem.h"
 #include "UiUi/Controllers/Presentation/SheetPresentationController.h"
 #include "UiUi/Views/OutlineView/OutlineView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
@@ -312,6 +313,59 @@ void anchorsAnActionSheet() {
     require(cancelled == 1 && !stage.root->presentedViewController(), "A tap outside cancels it once");
 }
 
+// The glass of a bar's button becomes the popover, over it and without an arrow, and is back at the end.
+void comesOutOfABarsGlass() {
+    Stage stage;
+    const auto page = std::make_shared<ViewController>();
+    const auto item = std::make_shared<BarButtonItem>("Share");
+    const auto below = BarButtonItem::systemItem(BarButtonSystemItem::Bookmarks);
+    page->navigationItem()->setRightBarButtonItem(item);
+    page->setToolbarItems({below});
+    const auto navigation = std::make_shared<NavigationController>();
+    navigation->setViewControllers({page}, false);
+    navigation->setToolbarHidden(false, false);
+    auto traits = stage.window->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Pad;
+    stage.scene->setTraitCollection(traits);
+    stage.window->setRootViewController(navigation);
+    stage.advance(1);
+    for (const auto &source : {item, below}) {
+        const auto view = source->view();
+        require(view && view->window(), "A bar shows it");
+        const auto top = view->convertPointToView({0, 0}, stage.window)->y;
+        const bool isBelow = source == below;
+        const auto content = std::make_shared<ViewController>();
+        content->setModalPresentationStyle(PresentationStyle::Popover);
+        content->setPreferredContentSize({220, 160});
+        const auto popover = content->popoverPresentationController();
+        popover->setSourceItem(source);
+        require(popover->sourceView() == view, "Its source is what shows it");
+        page->present(content);
+        stage.advance(1.5);
+        const auto frame = popover->frameOfPresentedViewInContainerView();
+        require(popover->arrowDirection() == PopoverArrowDirection::None, "It has no arrow");
+        require(frame.size == ipr::Size{220, 160}, "It is as large as it asks");
+        require(
+            isBelow ? frame.origin.y + 160 >= top + view->bounds().size.height && frame.origin.y < top
+                    : frame.origin.y <= top && frame.origin.y + 160 > top,
+            "It covers its source"
+        );
+        page->dismiss();
+        stage.advance(0.4);
+        require(content->view()->window() != nullptr, "It goes back in its time");
+        stage.advance(1);
+        require(!content->view()->window() && !page->presentedViewController(), "Nothing of it stays");
+        require(source->view() == view, "The bar kept its button");
+        // Without an animation it is there, and gone, at once.
+        page->present(content, false);
+        stage.advance();
+        require(content->view()->window() != nullptr, "It is there");
+        page->dismiss(false);
+        stage.advance();
+        require(!content->view()->window(), "It is gone");
+    }
+}
+
 // A popover of a popover has the window to itself, and both leave together.
 void opensFromAnother() {
     Stage stage;
@@ -358,6 +412,7 @@ int main() {
         isOnePieceOfGlass();
         flexesWhileItIsGlass();
         anchorsAnActionSheet();
+        comesOutOfABarsGlass();
         opensFromAnother();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

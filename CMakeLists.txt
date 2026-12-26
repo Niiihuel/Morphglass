@@ -219,6 +219,7 @@ add_library(UiUi
     Source/Menus/ContextMenu/Internal/LiquidMorph/LiquidMorphAnimationContext/LiquidMorphAnimationContext.cpp
     Source/Menus/ContextMenu/Internal/LiquidMorph/MorphAnimationContainerView/MorphAnimationContainerView.cpp
     Source/Menus/ContextMenu/Internal/LiquidMorph/ReparentingView/ReparentingView.cpp
+    Source/Menus/ContextMenu/Internal/LiquidMorph/SourceMorph/SourceMorph.cpp
     Source/Menus/ContextMenu/Internal/SelectionDelayGestureRecognizer.cpp
     Source/Menus/ContextMenu/Internal/ActionScrubbingHandoffGestureRecognizer/ActionScrubbingHandoffGestureRecognizer.cpp
     Source/Menus/ContextMenuConfiguration/ContextMenuConfiguration.cpp

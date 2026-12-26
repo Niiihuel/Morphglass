@@ -32,18 +32,6 @@
 
 namespace uiui::detail::contextMenu {
 namespace {
-// The nearest container of the view that nothing clips. The closing menu is drawn there, beside the view it
-// returns to, and it is larger than the card or scroll view that may hold that view.
-std::shared_ptr<View> unclippedContainer(const std::shared_ptr<View> &view) {
-    auto container = view->superview();
-    for (auto ancestor = container; ancestor; ancestor = ancestor->superview()) {
-        if (ancestor->clipsToBounds() && ancestor->superview()) {
-            container = ancestor->superview();
-        }
-    }
-    return container;
-}
-
 constexpr double scrollingSelectionAllowableMovement = 10;
 constexpr double autoNavigationDelay = 0.5;
 constexpr double unhighlightDelay = 0.1;
@@ -102,24 +90,6 @@ double presentedScale(const View &view) {
     return std::min(m.m11, m.m22);
 }
 
-struct FluidSpring {
-    double dampingRatio = 0;
-    double response = 0;
-};
-
-FluidSpring fluidSpring(int type) {
-    switch (type) {
-        case 0:
-            return {0.8, 0.32};
-        case 1:
-            return {0.85, 0.35};
-        case 2:
-            return {0.85, 0.4};
-        default:
-            return {0, 0};
-    }
-}
-
 // Only the fields that differ are written, in the order anchor point, bounds, centre, transform, alpha
 // (alpha within 2.2e-16). The setters record view animations inside an animation scope.
 void contextMenuItemLayoutApply(const auto &layout, View &view) {
@@ -139,30 +109,6 @@ void contextMenuItemLayoutApply(const auto &layout, View &view) {
     if (std::abs(view.alpha() - layout.alpha) > std::numeric_limits<double>::epsilon()) {
         view.setAlpha(layout.alpha);
     }
-}
-
-constexpr std::array glassOpacities{
-    &glass::ResolvedGlass::outerRefractionOpacity,
-    &glass::ResolvedGlass::blurOpacity0,
-    &glass::ResolvedGlass::blurOpacity1,
-    &glass::ResolvedGlass::blurOpacity2,
-    &glass::ResolvedGlass::blurOpacity3,
-    &glass::ResolvedGlass::blurFillDarkenOpacity,
-    &glass::ResolvedGlass::blurFillLightenOpacity,
-    &glass::ResolvedGlass::blurFillNormalOpacity,
-    &glass::ResolvedGlass::faceFillOpacity,
-    &glass::ResolvedGlass::faceOpacity,
-    &glass::ResolvedGlass::bleedOpacity,
-    &glass::ResolvedGlass::ringShadowOpacity,
-    &glass::ResolvedGlass::shadowOpacity
-};
-
-// Clamp glass material opacities at 0 while letting radii and amounts follow spring undershoot.
-glass::ResolvedGlass clampedOpacities(glass::ResolvedGlass glass) {
-    for (const auto member : glassOpacities) {
-        glass.*member = std::max(0.0, glass.*member);
-    }
-    return glass;
 }
 
 class MenuFlexDelegate final : public FlexInteractionDelegate {
@@ -193,29 +139,6 @@ class ClipView final : public View {
     }
 };
 
-// A replay of another view's rendering through a portal layer.
-class PortalView final : public View {
-    public:
-    PortalView() {
-        setUserInteractionEnabled(false);
-        portal_ = std::make_shared<ipr::PortalLayer>();
-        layer()->addSublayer(portal_);
-    }
-
-    // Replays `source` (a view's whole composition: its outermost layer) with `origin` of its
-    // coordinates at the receiver's origin.
-    void setSource(const std::shared_ptr<ipr::Layer> &source, ipr::Point origin, bool hidesSource) {
-        portal_->setSourceLayer(source);
-        portal_->setHidesSourceLayer(hidesSource);
-        if (source) {
-            const auto size = source->bounds().size;
-            portal_->setFrame({-origin.x, -origin.y, size.width, size.height});
-        }
-    }
-
-    private:
-    std::shared_ptr<ipr::PortalLayer> portal_;
-};
 } // namespace
 
 class ContextMenuView::PanDelegate final : public ContextMenuPanControllerDelegate {
@@ -306,11 +229,13 @@ sourceInGlass(const std::shared_ptr<VisualEffectView> &glass, const std::shared_
     source.rightToLeft =
         glass->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     source.groupGlass = std::dynamic_pointer_cast<const GlassEffect>(glass->effect());
-    source.setGlassHidden = [weakGlass = std::weak_ptr(glass), effect = glass->effect()](bool hidden) {
-        if (const auto glass = weakGlass.lock()) {
-            glass->setEffect(hidden ? nullptr : effect);
-        }
-    };
+    if (glass->effect()) {
+        source.setGlassHidden = [weakGlass = std::weak_ptr(glass), effect = glass->effect()](bool hidden) {
+            if (const auto glass = weakGlass.lock()) {
+                glass->setEffect(hidden ? nullptr : effect);
+            }
+        };
+    }
     return source;
 }
 
@@ -330,8 +255,7 @@ bool prioritizesFirstElements(MenuElementOrder order, const View &source) {
 }
 
 ContextMenuView::ContextMenuView(std::shared_ptr<Menu> menu, ContextMenuSource source)
-    : menu_(std::move(menu)), source_(std::move(source)),
-      morphContext_(std::make_shared<LiquidMorphAnimationContext>()), morph_(morphContext_),
+    : menu_(std::move(menu)), source_(std::move(source)), morph_(source_),
       isRichPresentation_(source_.isRichPresentation || source_.preview.has_value()) {
     layer()->setName("ContextMenuContainer");
 }
@@ -382,8 +306,6 @@ void ContextMenuView::buildHierarchy() {
     }
     glass_ = std::make_shared<glass::GlassGroupView>();
     menuView_->addSubview(glass_);
-    // Install the morph lensing layer inside the shared container's kick view above its glass group.
-    morphContext_->sharedAnimationContainerView()->kickView()->layer()->addSublayer(morph_.layer());
     contentHost_ = std::make_shared<View>();
     contentHost_->layer()->setName("ContextMenuContent");
     contentHost_->layer()->setCornerCurve(ipr::CornerCurve::Continuous);
@@ -391,9 +313,7 @@ void ContextMenuView::buildHierarchy() {
     contentClip_->setClipsToBounds(true);
     contentHost_->addSubview(contentClip_);
     menuView_->addSubview(contentHost_);
-    sourceConcealer_ = std::make_shared<PortalView>();
-    sourceConcealer_->layer()->setOpacity(0);
-    menuView_->addSubview(sourceConcealer_);
+    morph_.installIn(menuView_);
     Level root;
     root.list = std::make_shared<ListView>(menu_, false, source_.rightToLeft);
     root.host = contentHost_;
@@ -560,16 +480,13 @@ ContextMenuView::~ContextMenuView() {
             secondary.platter->tearDown();
         }
     }
-    if (hidesSourceGlass_ && source_.setGlassHidden) {
-        source_.setGlassHidden(false);
-    }
 }
 
 double ContextMenuView::presentationProgress() const {
     if (usesBasicMorph()) {
         return previewTransition_.value();
     }
-    return morphing_ ? morph_.progress() : (dismissed_ ? 0 : 1);
+    return morph_.isRunning() ? morph_.progress() : (dismissed_ ? 0 : 1);
 }
 
 double ContextMenuView::actionsViewWidth() const {
@@ -695,97 +612,20 @@ void ContextMenuView::resolveGlass() {
     const auto style = traitCollection().userInterfaceStyle;
     const double displayScale = traitCollection().displayScale;
     menuGlass_ = glass::ViewGlass::contextMenu().resolve(menuFrame_.size, style, displayScale);
-    if (usesBasicMorph()) {
-        sourceGlass_ = menuGlass_;
-        return;
-    }
-    // The group's glass, resolved for its shape.
-    const auto &group = source_.groupGlass;
-    sourceGlass_ = glass::GlassMaterialProvider::resolve(
-        {group && group->style() == GlassEffectStyle::Clear ? glass::GlassVariant::Clear
-                                                            : glass::GlassVariant::Regular,
-         source_.groupRect.size,
-         style,
-         group && group->tintColor() ? std::optional(group->tintColor()->components(traitCollection()))
-                                     : std::nullopt,
-         displayScale}
-    );
-    if (!source_.setGlassHidden) {
-        // A source without glass, such as a filled button: the menu's glass, with its light and what it
-        // bends, fades away as it returns.
-        sourceGlass_ = glass::ResolvedGlass::identity();
-        sourceGlass_.lightingAmount = 0;
-    }
 }
 
 void ContextMenuView::refreshGlassMaterials() {
     resolveGlass();
     glass_->setResolvedGlass(menuGlass_);
-    updateMorphGlass();
+    morph_.updateGlass(menuGlass_, traitCollection());
     for (size_t index = 1; index < lists_.size(); ++index) {
         updateSubmenuGlass(lists_[index]);
     }
 }
 
 void ContextMenuView::startMorph(bool expanding) {
-    // The source group morphs into the menu through the tapped item. Each item is replayed by a portal
-    // that hides it. The presentation's group blob starts from the group's model size about its presented
-    // centre, at its presented (flex) scale. Once the menu has begun to dismiss, the group is back at its
-    // layout frame.
-    morph::MorphItem collapsed;
-    const bool fromPresentedGroup = !dismissalStarted_ && source_.presentedGroupRect.size.width > 0;
-    const auto &presented = fromPresentedGroup ? source_.presentedGroupRect : source_.groupRect;
-    const auto presentedCenter = rectCenter(presented);
-    collapsed.frame = {
-        presentedCenter.x - source_.groupRect.size.width / 2,
-        presentedCenter.y - source_.groupRect.size.height / 2,
-        source_.groupRect.size.width,
-        source_.groupRect.size.height
-    };
-    collapsed.scale = fromPresentedGroup && source_.groupRect.size.width > 0
-                          ? presented.size.width / source_.groupRect.size.width
-                          : 1;
-    const double capsuleRadius = std::min(source_.groupRect.size.width, source_.groupRect.size.height) / 2;
-    collapsed.cornerRadius = std::min(source_.groupCornerRadius.value_or(capsuleRadius), capsuleRadius);
-    if (const auto group = source_.groupContent.lock()) {
-        collapsed.content = {
-            group->outermostLayer(),
-            {source_.groupContentOrigin.x,
-             source_.groupContentOrigin.y,
-             source_.groupRect.size.width,
-             source_.groupRect.size.height},
-            true
-        };
-        collapsed.coordinator = std::make_shared<MorphableCoordinator>(
-            group, unclippedContainer(group), source_.groupReparentingContainer
-        );
-    }
-    morph::MorphItem expanded;
-    expanded.frame = menuFrame_;
-    expanded.cornerRadius = metrics::cornerRadius;
-    expanded.anchorY = hangsDown_ ? 0 : 1;
-    expanded.content = {contentHost_->layer(), {0, 0, menuFrame_.size.width, menuFrame_.size.height}, true};
-    expanded.coordinator = std::make_shared<MorphableCoordinator>(contentHost_, menuView_);
-    morph::MorphPivot pivot;
-    pivot.frame = source_.itemRect;
-    pivot.coordinator = collapsed.coordinator;
-    morph_.setContainerSize(bounds().size);
-    morph_.setPointScale(traitCollection().displayScale);
-    const auto host = fluidSpring(expanding ? 0 : 1);
-    morph_.morph(
-        collapsed, expanded, pivot, expanding, morph::SpringParameters{host.dampingRatio, host.response}
-    );
-    morphing_ = true;
-    // Every reparenting view's user interaction follows !isDismiss.
-    morphContext_->setReparentingViewsUserInteractionEnabled(expanding);
-}
-
-void ContextMenuView::animateUsingFluidSpringWithType(
-    FluidSpringType type, const std::function<void()> &animations
-) {
-    const auto spring = fluidSpring(static_cast<int>(type));
-    animateUsingSpringWithDampingRatio(
-        spring.dampingRatio, spring.response, type == FluidSpringType::Presentation, animations
+    morph_.start(
+        {contentHost_, menuView_, menuFrame_, bounds().size, metrics::cornerRadius, hangsDown_}, expanding
     );
 }
 
@@ -838,28 +678,15 @@ ContextMenuView::ContextMenuItemLayout ContextMenuView::dismissedMenuLayout() co
     return layout;
 }
 
-void ContextMenuView::hideSourcePreview() {
-    if (const auto group = source_.groupContent.lock()) {
-        std::static_pointer_cast<PortalView>(sourceConcealer_)
-            ->setSource(group->outermostLayer(), source_.groupContentOrigin, true);
-    }
-}
-
-void ContextMenuView::endSourcePreviewHidingIfNeeded() {
-    // Released at the start of dismissal; the morph's own portal keeps the group hidden until the
-    // dismissal morph completes.
-    std::static_pointer_cast<PortalView>(sourceConcealer_)->setSource(nullptr, {}, false);
-}
-
 std::shared_ptr<glass::GlassGroupView> ContextMenuView::morphGlassView() const {
-    return morphContext_->sharedAnimationContainerView()->glassView();
+    return morph_.glassView();
 }
 
 void ContextMenuView::retargetDismissingMenuToPreview() {
-    if (!dismissing_ || !morphing_) {
+    if (!dismissing_ || !morph_.isRunning()) {
         return;
     }
-    const auto views = morphContext_->reparentingViews();
+    const auto views = morph_.context()->reparentingViews();
     animateUsingSpringBehavior({1.0, 0.2}, false, [&] {
         for (const auto &view : views) {
             view->setAlpha(0);
@@ -876,20 +703,9 @@ void ContextMenuView::present(bool animated) {
     elapsed_ = 0;
     timestamp_ = -1;
     presented_ = !animated;
-    // Hide the whole source glass group while its menu is shown.
-    if (source_.setGlassHidden && !hidesSourceGlass_) {
-        hidesSourceGlass_ = true;
-        source_.setGlassHidden(true);
-    }
-    // The group's whole composition is replayed and hidden through its outermost layer, which must
-    // stay the same layer while the menu holds it, even when the flex glow comes or goes.
-    if (const auto group = source_.groupContent.lock(); group && !groupMultiLayerAssertion_) {
-        groupMultiLayerAssertion_ = group->takeMultiLayerAssertion();
-    }
-    hideSourcePreview();
+    morph_.hideSource();
     // Apply the presented menu layout immediately without animation before starting the morph.
     View::performWithoutAnimation([&] { contextMenuItemLayoutApply(presentedMenuLayout(), *menuView_); });
-    glassMaterial_.snap(0);
     if (usesBasicMorph()) {
         previewTransition_.snap(animated ? 0 : 1);
         previewTransition_.setTarget(1);
@@ -947,7 +763,6 @@ void ContextMenuView::dismiss(DismissalReason, bool animated, std::function<void
         return;
     }
     dismissing_ = true;
-    dismissalStarted_ = true;
     if (willDismiss_) {
         const auto handler = willDismiss_;
         handler();
@@ -970,7 +785,7 @@ void ContextMenuView::dismiss(DismissalReason, bool animated, std::function<void
             level.flex.reset();
         }
     }
-    endSourcePreviewHidingIfNeeded();
+    morph_.endSourceHiding();
     if (panController_) {
         panController_->prepareForDismissal();
     }
@@ -993,13 +808,9 @@ void ContextMenuView::dismiss(DismissalReason, bool animated, std::function<void
         for (size_t index = 1; index < lists_.size(); ++index) {
             lists_[index].opacity.setTarget(0);
         }
-        targetedPreviewForDismissalAnimation();
+        morph_.updateSourceLayout();
         startMorph(false);
-        animateUsingFluidSpringWithType(FluidSpringType::Dismissal, [&] {
-            contextMenuItemLayoutApply(dismissedMenuLayout(), *menuView_);
-        });
-        const auto spring = fluidSpring(static_cast<int>(FluidSpringType::Dismissal));
-        glassMaterial_.retarget(1, spring.response, spring.dampingRatio);
+        SourceMorph::animateReturn([&] { contextMenuItemLayoutApply(dismissedMenuLayout(), *menuView_); });
     }
     if (alongside) {
         alongside();
@@ -1015,28 +826,15 @@ void ContextMenuView::dismiss(DismissalReason, bool animated, std::function<void
     setNeedsAnimationUpdate();
 }
 
-bool ContextMenuView::targetedPreviewForDismissalAnimation() {
-    // Re-resolve the source's current group and item frames for dismissal; keep the presented rects
-    // if the source is no longer available.
-    const auto layout = source_.resolveLayout ? source_.resolveLayout() : std::nullopt;
-    if (!layout) {
-        return false;
-    }
-    const bool changed = layout->groupRect != source_.groupRect || layout->itemRect != source_.itemRect;
-    source_.groupRect = layout->groupRect;
-    source_.itemRect = layout->itemRect;
-    return changed;
-}
-
 void ContextMenuView::retargetDismissalToSourceLayout() {
-    if (!dismissing_ || dismissed_ || !morphing_) {
+    if (!dismissing_ || dismissed_ || !morph_.isRunning()) {
         return;
     }
     // What the action changed may have moved the source, and the views that it is in, only in part.
     if (const auto window = this->window()) {
         window->layoutIfNeeded();
     }
-    if (targetedPreviewForDismissalAnimation()) {
+    if (morph_.updateSourceLayout()) {
         startMorph(false);
         setNeedsLayout();
     }
@@ -1078,7 +876,7 @@ void ContextMenuView::replaceMenu(std::shared_ptr<Menu> menu) {
 }
 
 bool ContextMenuView::resumePresentation(std::shared_ptr<Menu> menu) {
-    if (!dismissing_ || dismissed_ || (!morphing_ && !usesBasicMorph())) {
+    if (!dismissing_ || dismissed_ || (!morph_.isRunning() && !usesBasicMorph())) {
         return false;
     }
     if (menu) {
@@ -1109,13 +907,11 @@ bool ContextMenuView::resumePresentation(std::shared_ptr<Menu> menu) {
         }
         updatePreviewTransition();
     } else {
-        targetedPreviewForDismissalAnimation();
+        morph_.updateSourceLayout();
         source_.presentedGroupRect = source_.groupRect;
         computeMenuFrame();
-        hideSourcePreview();
+        morph_.hideSource();
         View::performWithoutAnimation([&] { contextMenuItemLayoutApply(presentedMenuLayout(), *menuView_); });
-        const auto spring = fluidSpring(static_cast<int>(FluidSpringType::Presentation));
-        glassMaterial_.retarget(0, spring.response, spring.dampingRatio);
         startMorph(true);
     }
     becomeFirstResponder();
@@ -1153,15 +949,6 @@ void ContextMenuView::finishDismissal() {
         previewPlatter_.reset();
     }
     morph_.finish();
-    morphing_ = false;
-    // Tear down the morph context once dismissal finishes.
-    morphContext_->teardown();
-    endSourcePreviewHidingIfNeeded();
-    groupMultiLayerAssertion_.reset();
-    if (source_.setGlassHidden && hidesSourceGlass_) {
-        hidesSourceGlass_ = false;
-        source_.setGlassHidden(false);
-    }
     const auto lifetime = shared_from_this();
     removeFromSuperview();
     if (auto handler = std::move(didDismiss_)) {
@@ -1186,13 +973,10 @@ void ContextMenuView::layoutSubviews() {
             lists_[index].frame[2].snap(menuFrame_.size.width);
         }
     }
-    if (morphing_ && previous != menuFrame_) {
+    if (morph_.isRunning() && previous != menuFrame_) {
         startMorph(!dismissing_);
     }
-    morph_.setContainerSize(bounds().size);
-    if (const auto &container = morphContext_->sharedAnimationContainerView(); container->superview()) {
-        container->setFrame(container->superview()->bounds());
-    }
+    morph_.setWindowSize(bounds().size);
     if (usesBasicMorph()) {
         if (previewPlatter_) {
             previewScaleChannel_.setTarget(dismissing_ ? 1.0 : previewScale_);
@@ -1299,32 +1083,17 @@ void ContextMenuView::updateGlass() {
         basicMorph ? -verticalAnchor_ * (menuFrame_.size.height - displayedHeight) : 0.0;
     root.list->setFrame({0, listOffsetY, menuFrame_.size.width, menuFrame_.size.height});
     glass_->setFrame(menuView_->bounds());
-    glass_->setHidden(morphing_);
-    if (root.flex && root.flex->isGlowEnabled() == morphing_) {
+    const bool morphing = morph_.isRunning();
+    glass_->setHidden(morphing);
+    if (root.flex && root.flex->isGlowEnabled() == morphing) {
         // The glow blends with what is behind the menu, so the morph's shape cannot hold it.
-        root.flex->setGlowEnabled(!morphing_);
+        root.flex->setGlowEnabled(!morphing);
     }
-    updateMorphGlass();
+    morph_.updateGlass(menuGlass_, traitCollection());
     // The glass matches the content under its level scale and flex.
     glass_->setGaussianRadius(0);
     glass_->setShapes({{presentedFrame(*contentHost_), displayedRadius * presentedScale(*contentHost_)}});
     glass_->setResolvedGlass(menuGlass_);
-}
-
-void ContextMenuView::updateMorphGlass() {
-    if (!morphing_) {
-        return;
-    }
-    // The morph's SDF elements join the container's glass group (smoothness 0, 20 pt gaussian until union).
-    const auto glass = morphGlassView();
-    const auto shapes = morph_.shapes();
-    glass->setGaussianRadius(morph_.unionGaussianRadius());
-    glass->setShapes({{shapes[0].rect, shapes[0].cornerRadius}, {shapes[1].rect, shapes[1].cornerRadius}});
-    glass->setResolvedGlass(
-        clampedOpacities(glass::ResolvedGlass::interpolated(menuGlass_, sourceGlass_, glassMaterial_.value()))
-    );
-    // Glass that does nothing still redraws what is behind it, softened and with an edge.
-    glass->setAlpha(source_.setGlassHidden ? 1 : std::clamp((1 - glassMaterial_.value()) * 4, 0.0, 1.0));
 }
 
 bool ContextMenuView::advanceAnimations(double timestamp) {
@@ -1333,7 +1102,7 @@ bool ContextMenuView::advanceAnimations(double timestamp) {
     elapsed_ += delta;
     bool pending = false;
     if (usesBasicMorph()) {
-        const auto parameters = fluidSpring(dismissing_ ? 1 : 0);
+        const auto &parameters = dismissing_ ? SourceMorph::dismissalSpring : SourceMorph::presentationSpring;
         const auto spring = Spring::fromResponse(parameters.response, parameters.dampingRatio);
         pending |= previewTransition_.advance(delta, spring, SpringTolerance::standard());
         if (previewPlatter_) {
@@ -1350,10 +1119,7 @@ bool ContextMenuView::advanceAnimations(double timestamp) {
         updatePreviewTransition();
         presented_ = !dismissing_ && !pending;
     }
-    if (morphing_) {
-        pending |= morph_.advance(delta);
-        pending |= glassMaterial_.advance(delta, SpringTolerance::standard());
-    }
+    pending |= morph_.advance(delta);
     for (size_t index = 0; index < lists_.size(); ++index) {
         auto &level = lists_[index];
         const bool covered = index + 1 < lists_.size() && !lists_[index + 1].closing;
@@ -1408,11 +1174,9 @@ bool ContextMenuView::advanceAnimations(double timestamp) {
             }
         }
     }
-    if (morphing_ && !dismissing_ && !morph_.advance(0)) {
+    if (morph_.isRunning() && !dismissing_ && !morph_.isMoving()) {
         // Remove the morph views once presentation settles, then flash the scroll indicator if scrollable.
-        morph_.finish();
-        morphContext_->removeFromHierarchyAtRest();
-        morphing_ = false;
+        morph_.rest();
         presented_ = true;
         lists_.front().list->flashScrollIndicators();
     }

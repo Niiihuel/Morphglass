@@ -45,6 +45,10 @@ enum class BarButtonSystemItem {
     Close,
 };
 
+namespace detail::contextMenu {
+struct ContextMenuSource;
+}
+
 class BarButtonItem : public std::enable_shared_from_this<BarButtonItem> {
     public:
     using Action = std::function<void()>;
@@ -157,6 +161,9 @@ class BarButtonItem : public std::enable_shared_from_this<BarButtonItem> {
 
     void setHidesSharedBackground(bool hidden);
 
+    // The view that shows it in a bar that is in a window, if any does.
+    std::shared_ptr<View> view() const;
+
     // Whether the item may share a glass platter with adjacent items. True by default.
     bool sharesBackground() const {
         return sharesBackground_;
@@ -174,6 +181,10 @@ class BarButtonItem : public std::enable_shared_from_this<BarButtonItem> {
     friend class NavigationBar;
     friend class NavigationBarContentView;
     friend class Toolbar;
+    friend class PopoverPresentationController;
+
+    // The glass that holds it in its bar, for what it presents to grow out of.
+    std::optional<detail::contextMenu::ContextMenuSource> glassSource() const;
 
     struct MenuObserver {
         std::weak_ptr<View> owner;

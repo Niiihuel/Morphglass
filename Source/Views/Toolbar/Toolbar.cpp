@@ -88,6 +88,15 @@ void Toolbar::setShown(bool shown, bool animated) {
     }
 }
 
+std::shared_ptr<GlassEffect> Toolbar::glassFor(const BarButtonItem &item) const {
+    auto effect = GlassEffect::effectWithStyle(GlassEffectStyle::Regular);
+    effect->setInteractive(true);
+    if (item.isProminent()) {
+        effect->setTintColor(tintColor());
+    }
+    return effect;
+}
+
 void Toolbar::rebuild() {
     groups_.clear();
     spaces_.clear();
@@ -100,14 +109,9 @@ void Toolbar::rebuild() {
         }
         const bool own = item->requiresOwnSection();
         if (!joins || own) {
-            auto effect = GlassEffect::effectWithStyle(GlassEffectStyle::Regular);
-            effect->setInteractive(true);
-            if (item->isProminent()) {
-                effect->setTintColor(tintColor());
-            }
             Group group;
             group.glass =
-                std::make_shared<VisualEffectView>(item->hidesSharedBackground() ? nullptr : effect);
+                std::make_shared<VisualEffectView>(item->hidesSharedBackground() ? nullptr : glassFor(*item));
             group.glass->setContinuousCornerRadius(glassHeight / 2);
             addSubview(group.glass);
             groups_.push_back(std::move(group));
@@ -244,7 +248,12 @@ void Toolbar::layoutSubviews() {
 
 void Toolbar::tintColorDidChange() {
     View::tintColorDidChange();
-    setItems(std::vector(items_));
+    for (const auto &group : groups_) {
+        // An item without a background has none, nor one that a menu came out of.
+        if (group.items.front()->isProminent() && group.glass->effect()) {
+            group.glass->setEffect(glassFor(*group.items.front()));
+        }
+    }
 }
 
 void Toolbar::traitCollectionDidChange(const TraitCollection &previous) {
@@ -254,16 +263,21 @@ void Toolbar::traitCollectionDidChange(const TraitCollection &previous) {
     }
 }
 
+std::optional<detail::contextMenu::ContextMenuSource>
+Toolbar::sourceOfView(const std::shared_ptr<View> &view) const {
+    const auto group = std::ranges::find_if(groups_, [&](const Group &group) {
+        return view->superview() == group.glass->contentView();
+    });
+    return group == groups_.end() ? std::nullopt : detail::contextMenu::sourceInGlass(group->glass, view);
+}
+
 bool Toolbar::presentMenu(
     const std::shared_ptr<BarButtonItem> &item, const std::shared_ptr<ItemButton> &button
 ) {
     using detail::contextMenu::ContextMenuView;
     const auto window = this->window();
     const auto menu = item->menu();
-    const auto group = std::ranges::find_if(groups_, [&](const Group &group) {
-        return std::ranges::find(group.items, item) != group.items.end();
-    });
-    if (!window || !menu || !item->isEnabled() || group == groups_.end()) {
+    if (!window || !menu || !item->isEnabled()) {
         return false;
     }
     if (const auto current = menuView_.lock()) {
@@ -272,7 +286,7 @@ bool Toolbar::presentMenu(
         }
         current->dismiss(detail::contextMenu::DismissalReason::Programmatic, false);
     }
-    auto source = detail::contextMenu::sourceInGlass(group->glass, button);
+    auto source = sourceOfView(button);
     if (!source) {
         return false;
     }

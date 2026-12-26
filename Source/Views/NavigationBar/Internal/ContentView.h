@@ -88,6 +88,9 @@ class NavigationBarContentView : public View {
 
     std::optional<unsigned> platterKeyForView(const View *view) const;
 
+    // The view that shows an item now, if any does.
+    std::shared_ptr<View> viewForItem(const std::shared_ptr<BarButtonItem> &item) const;
+
     const std::map<unsigned, std::set<View *>> &platterContents() const {
         return platterContents_;
     }
