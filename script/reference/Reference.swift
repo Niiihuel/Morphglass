@@ -309,6 +309,7 @@ final class Rows: UITableViewController {
             ("sheet", actionSheet), ("button", buttons), ("swiftui", swiftUI), ("table", table),
             ("controls", controls), ("alert", alerts), ("menu", menus), ("navigation", navigation), ("detents", detents),
             ("list", lists), ("text", texts), ("tabtouch", tabTouches), ("glass", glass), ("zoom", zoom), ("effects", effects),
+            ("sources", glassSources),
         ]
         for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) {
             await scene()
@@ -750,6 +751,44 @@ final class Rows: UITableViewController {
         page.present(alert, animated: false)
         await pause(1.2)
         await snap("alert-fields")
+    }
+
+    // Action sheets and popovers whose source is glass, which turns into them.
+    func glassSources() async {
+        let page = Page()
+        page.background = .systemGroupedBackground
+        page.title = "Sources"
+        let item = UIBarButtonItem(systemItem: .action)
+        page.navigationItem.rightBarButtonItem = item
+        await show(UINavigationController(rootViewController: page))
+        func sheet() -> UIAlertController {
+            let sheet = UIAlertController(title: "Delete Photo?", message: "It will be removed from every device.", preferredStyle: .actionSheet)
+            sheet.addAction(UIAlertAction(title: "Duplicate", style: .default))
+            sheet.addAction(UIAlertAction(title: "Delete", style: .destructive))
+            sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+            return sheet
+        }
+        func open(_ content: UIViewController, _ name: String, _ source: (UIPopoverPresentationController) -> Void) async {
+            content.popoverPresentationController.map(source)
+            await record(name + "-present", 1.2) { page.present(content, animated: true) }
+            await snap(name)
+            await record(name + "-dismiss", 1) { page.dismiss(animated: true) }
+        }
+        await open(sheet(), "sheet-item") { $0.sourceItem = item }
+        for (name, origin) in [("middle", CGPoint(x: 180, y: 420)), ("left", CGPoint(x: 16, y: 300)), ("bottom", CGPoint(x: 300, y: 780))] {
+            let button = UIButton(configuration: .glass(), primaryAction: UIAction(image: UIImage(systemName: "trash")) { _ in })
+            button.frame = CGRect(origin: origin, size: CGSize(width: 44, height: 44))
+            page.view.addSubview(button)
+            await open(sheet(), "sheet-glass-" + name) { $0.sourceView = button }
+            let content = UIViewController()
+            content.preferredContentSize = CGSize(width: 220, height: 160)
+            content.modalPresentationStyle = .popover
+            await open(content, "popover-glass-" + name) {
+                $0.sourceView = button
+                $0.delegate = self
+            }
+            button.removeFromSuperview()
+        }
     }
 
     func buttons() async {
