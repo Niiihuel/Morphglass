@@ -7,6 +7,7 @@
 
 #include "Morphglass/Controllers/TabBarController/Tab.h"
 #include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Interactions/DragSession/DragSession.h"
 #include "Morphglass/Views/TabBar/TabBar.h"
 
 namespace morphglass {
@@ -51,6 +52,30 @@ class TabBarControllerDelegate {
 
     virtual void didSelectTab(
         TabBarController &controller, const std::shared_ptr<Tab> &tab, const std::shared_ptr<Tab> &previous
+    ) {}
+
+    // As a drag moves over a tab of the sidebar: what would happen if the user let go. The tab is highlighted
+    // if it takes the items.
+    virtual DropOperation operationForAcceptingItems(
+        [[maybe_unused]] TabBarController &controller,
+        [[maybe_unused]] const std::shared_ptr<Tab> &tab,
+        [[maybe_unused]] const DragSession &session
+    ) {
+        return DropOperation::Cancel;
+    }
+
+    // On the desktop, what is seen of an item once it has been over the sidebar for a moment, small enough
+    // for the tabs to be read. It needs a size. Null leaves it as it is.
+    virtual std::shared_ptr<View>
+    viewForDraggedItem([[maybe_unused]] TabBarController &controller, [[maybe_unused]] const DragItem &item) {
+        return nullptr;
+    }
+
+    // The items were dropped on the tab.
+    virtual void acceptItems(
+        [[maybe_unused]] TabBarController &controller,
+        [[maybe_unused]] const std::shared_ptr<Tab> &tab,
+        [[maybe_unused]] const DragSession &session
     ) {}
 
     // The person shows or hides the sidebar.

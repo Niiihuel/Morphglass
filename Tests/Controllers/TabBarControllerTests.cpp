@@ -9,6 +9,7 @@
 #include "Morphglass/Application/Application.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Controllers/SearchController/SearchController.h"
+#include "Morphglass/Interactions/DragInteraction/DragInteraction.h"
 #include "Morphglass/Controllers/TabBarController/TabBarController.h"
 #include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
 #include "Morphglass/Views/Label/Label.h"
@@ -56,6 +57,20 @@ class Delegate final : public TabBarControllerDelegate {
     ) override {
         selections.emplace_back(tab->identifier(), previous->identifier());
     }
+
+    DropOperation operationForAcceptingItems(
+        TabBarController &, const std::shared_ptr<Tab> &tab, const DragSession &
+    ) override {
+        return tab->identifier() == taking ? DropOperation::Copy : DropOperation::Cancel;
+    }
+
+    void
+    acceptItems(TabBarController &, const std::shared_ptr<Tab> &tab, const DragSession &session) override {
+        taken.push_back(tab->identifier() + " " + session.items().at(0).item.text);
+    }
+
+    std::string taking;
+    std::vector<std::string> taken;
 };
 
 struct Stage : ComponentScene {
@@ -534,6 +549,70 @@ std::vector<std::shared_ptr<CollectionViewListCell>> rowsIn(const std::shared_pt
     return rows;
 }
 
+class Song final : public DragInteractionDelegate {
+    public:
+    std::vector<DragItem> itemsForBeginningDrag(DragInteraction &, lightmorph::Point) override {
+        return {DragItem{SharedItem{"a song"}}};
+    }
+};
+
+// The tabs say which of them take something, and only those get it.
+void takesWhatIsDroppedOnATab() {
+    ComponentScene scene({1000, 700});
+    const auto library = std::make_shared<TabGroup>(
+        "library",
+        nullptr,
+        "library",
+        std::vector<std::shared_ptr<Tab>>{tabNamed("albums"), tabNamed("songs")}
+    );
+    const auto tabs =
+        std::make_shared<TabBarController>(std::vector<std::shared_ptr<Tab>>{tabNamed("home"), library});
+    const auto delegate = std::make_shared<Delegate>();
+    delegate->taking = "songs";
+    tabs->setDelegate(delegate);
+    tabs->setMode(TabBarControllerMode::TabSidebar);
+    auto traits = scene.scene->traitCollection();
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Regular;
+    scene.scene->setTraitCollection(traits);
+    scene.window->setRootViewController(tabs);
+    scene.advance(0.5);
+    const auto chip = std::make_shared<View>();
+    chip->setFrame({600, 300, 100, 60});
+    const auto song = std::make_shared<Song>();
+    chip->addInteraction(std::make_shared<DragInteraction>(song));
+    tabs->selectedViewController()->view()->addSubview(chip);
+    scene.advance(0.1);
+    auto rows = rowsIn(tabs->view());
+    std::ranges::sort(rows, {}, [&](const auto &row) { return scene.centerOf(row).y; });
+    require(rows.size() == 4, "The sidebar has " + std::to_string(rows.size()) + " rows");
+
+    const auto dropOn = [&](size_t row, CellDropState expected) {
+        const auto from = scene.centerOf(chip);
+        const auto to = scene.centerOf(rows[row]);
+        scene.send(PointerPhase::Began, from);
+        scene.advance(0.6);
+        for (int step = 1; step <= 10; ++step) {
+            scene.send(
+                PointerPhase::Moved,
+                {from.x + (to.x - from.x) * step / 10, from.y + (to.y - from.y) * step / 10}
+            );
+            scene.advance(0.03);
+        }
+        scene.advance(0.3);
+        require(
+            rows[row]->configurationState().cellDropState == expected,
+            "The row " + std::to_string(row) + " does not show whether it takes it"
+        );
+        scene.send(PointerPhase::Ended, to);
+        scene.advance(1);
+    };
+    dropOn(2, CellDropState::NotTargeted);
+    require(delegate->taken.empty(), "A tab that takes nothing got something");
+    dropOn(3, CellDropState::Targeted);
+    require(delegate->taken == std::vector<std::string>{"songs a song"}, "The tab did not get it");
+    require(tabs->selectedTab()->identifier() == "home", "The drop selected the tab");
+}
+
 // Taller than wide, a tablet has it over the page, which darkens, and only until a tab is chosen.
 void opensTheSidebarOverThePageOfATablet() {
     ComponentScene scene({834, 1210});
@@ -829,6 +908,7 @@ int main() {
         keepsItsMarginOnAPhone();
         groupsTabs();
         showsASidebar();
+        takesWhatIsDroppedOnATab();
         opensTheSidebarOverThePageOfATablet();
         showsTitlesAtTheTopOfATablet();
         searchesInTheRowOfTheTabs();

@@ -16,6 +16,7 @@
 #include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "Morphglass/Controllers/SearchController/SearchController.h"
 #include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/CollectionView/CollectionViewDragAndDrop.h"
 #include "Morphglass/Views/NavigationBar/NavigationBar.h"
 #include "Morphglass/Views/NavigationItem/NavigationItem.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
@@ -77,9 +78,10 @@ constexpr size_t maximumTabs = 5;
 } // namespace
 
 // A panel with the tabs, those of a group below its title.
-class TabBarController::Sidebar final : public View {
+class TabBarController::Sidebar final : public View, public CollectionViewDropDelegate {
     public:
     void install(const std::shared_ptr<TabBarController> &owner) {
+        owner_ = owner;
         content_ = std::make_shared<View>();
         content_->setClipsToBounds(true);
         content_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
@@ -104,6 +106,7 @@ class TabBarController::Sidebar final : public View {
             }
             select(selected_);
         });
+        outline_->setDropDelegate(std::static_pointer_cast<Sidebar>(shared_from_this()));
         content_->addSubview(outline_);
         bar_ = std::make_shared<NavigationBar>();
         const auto item = std::make_shared<NavigationItem>();
@@ -188,6 +191,45 @@ class TabBarController::Sidebar final : public View {
         outline_->setSelectedNode(path);
     }
 
+    CollectionViewDropProposal dropSessionDidUpdate(
+        CollectionView &, const DragSession &session, const std::optional<IndexPath> &destination
+    ) override {
+        const auto controller = owner_.lock();
+        const auto delegate = controller ? controller->delegate() : nullptr;
+        const auto tab = dropTarget(destination);
+        return {
+            delegate && tab ? delegate->operationForAcceptingItems(*controller, tab, session)
+                            : DropOperation::Cancel,
+            CollectionViewDropIntent::InsertIntoDestinationIndexPath
+        };
+    }
+
+    std::shared_ptr<View> viewForDraggedItem(CollectionView &, const DragItem &item) override {
+        const auto controller = owner_.lock();
+        const auto delegate = controller ? controller->delegate() : nullptr;
+        return delegate ? delegate->viewForDraggedItem(*controller, item) : nullptr;
+    }
+
+    void performDrop(CollectionView &view, CollectionViewDropCoordinator &coordinator) override {
+        const auto &destination = coordinator.destinationIndexPath();
+        const auto controller = owner_.lock();
+        const auto delegate = controller ? controller->delegate() : nullptr;
+        const auto tab = dropTarget(destination);
+        if (!delegate || !tab) {
+            return;
+        }
+        if (const auto cell = view.cellForItemAtIndexPath(*destination)) {
+            const auto size = cell->bounds().size;
+            for (size_t item = 0; item < coordinator.items().size(); ++item) {
+                coordinator.dropItemIntoItemAtIndexPath(
+                    item, *destination, {size.width / 2 - 12, size.height / 2 - 12, 24, 24}
+                );
+            }
+        }
+        // It may change the tabs, and so the rows.
+        delegate->acceptItems(*controller, tab, coordinator.session());
+    }
+
     protected:
     void layoutSubviews() override {
         View::layoutSubviews();
@@ -244,6 +286,14 @@ class TabBarController::Sidebar final : public View {
         return path.size() > 1 ? entry.children.at(path[1]) : entry.tab;
     }
 
+    // The enabled tab in that row.
+    std::shared_ptr<Tab> dropTarget(const std::optional<IndexPath> &indexPath) const {
+        const auto path = indexPath ? outline_->nodeAtIndexPath(*indexPath) : std::nullopt;
+        const auto tab = path ? tabAt(*path) : nullptr;
+        return tab && tab->isEnabled() ? tab : nullptr;
+    }
+
+    std::weak_ptr<TabBarController> owner_;
     std::vector<Entry> tabs_;
     std::unordered_set<std::string> collapsed_;
     std::shared_ptr<Tab> selected_;

@@ -172,6 +172,11 @@ class OutlineView::Content final : public CollectionViewDelegate {
                    : std::nullopt;
     }
 
+    std::optional<Path> path(const IndexPath &indexPath) const {
+        const auto index = dataSource_->itemIdentifierForIndexPath(indexPath);
+        return index ? std::optional(paths_[*index]) : std::nullopt;
+    }
+
     void setSelected(const std::optional<Path> &path) {
         const auto visible = path ? indexPath(item(*path)) : std::nullopt;
         if (owner_.indexPathsForSelectedItems() !=
@@ -360,6 +365,10 @@ void OutlineView::setSelectionHandler(std::function<void(const Path &)> handler)
 
 void OutlineView::setExpansionHandler(std::function<void(const Path &, bool)> handler) {
     outline_->toggled = std::move(handler);
+}
+
+std::optional<OutlineView::Path> OutlineView::nodeAtIndexPath(const IndexPath &indexPath) const {
+    return outline_->path(indexPath);
 }
 
 std::shared_ptr<CollectionViewListCell> OutlineView::cellForNode(const Path &path) const {

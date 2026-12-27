@@ -72,6 +72,9 @@ class OutlineView : public CollectionView {
     // Does nothing for a node that a collapsed parent hides.
     void scrollToNode(const Path &path, CollectionViewScrollPosition position, bool animated);
 
+    // The node shown there. Nothing after the last one.
+    std::optional<Path> nodeAtIndexPath(const IndexPath &indexPath) const;
+
     // The cell of a node, while it is displayed.
     std::shared_ptr<CollectionViewListCell> cellForNode(const Path &path) const;
 
