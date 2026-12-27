@@ -819,7 +819,9 @@ void TabBar::layoutSubviews() {
         minimization == 0 ? expanded : detail::interpolateRect(expanded, minimizedFrame(), minimization);
     itemPlatterView_->setFrame(frame);
     const auto rect = itemPlatterView_->bounds();
-    itemPlatterView_->layer()->setCornerRadius(std::min(rect.size.width, rect.size.height) / 2);
+    itemPlatterView_->layer()->setCornerRadius(
+        std::max(0.0, std::min(rect.size.width, rect.size.height)) / 2
+    );
     itemPlatterView_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     glassGroupView_->setFrame(barBounds);
     glassGroupView_->setBounds(barBounds);
@@ -901,7 +903,9 @@ void TabBar::layoutPinnedPlatter() {
     const lightmorph::Rect item{itemCenter(index) - width / 2, expanded.origin.y + inset, width, height};
     pinnedPlatterView_->setFrame(detail::interpolateRect(item, minimizedFrame(true), minimization_.value()));
     const auto rect = pinnedPlatterView_->bounds();
-    pinnedPlatterView_->layer()->setCornerRadius(std::min(rect.size.width, rect.size.height) / 2);
+    pinnedPlatterView_->layer()->setCornerRadius(
+        std::max(0.0, std::min(rect.size.width, rect.size.height)) / 2
+    );
     pinnedContentView_->setFrame(rect);
     pinnedContentView_->layoutItems(
         {{(rect.size.width - width) / 2, (rect.size.height - height) / 2, width, height}},

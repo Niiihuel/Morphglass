@@ -549,6 +549,24 @@ std::vector<std::shared_ptr<CollectionViewListCell>> rowsIn(const std::shared_pt
     return rows;
 }
 
+// The host of macOS shows the controller before the window has a size.
+void laysOutWithoutRoom() {
+    for (const lightmorph::Size size : {lightmorph::Size{0, 0}, {1, 1}, {0, 760}}) {
+        ComponentScene scene(size);
+        const auto tabs = std::make_shared<TabBarController>(
+            std::vector<std::shared_ptr<Tab>>{tabNamed("home"), tabNamed("songs")}
+        );
+        tabs->setMode(TabBarControllerMode::TabSidebar);
+        tabs->setBottomAccessory(std::make_shared<TabAccessory>(std::make_shared<View>()));
+        auto traits = scene.scene->traitCollection();
+        traits.userInterfaceIdiom = UserInterfaceIdiom::Mac;
+        traits.horizontalSizeClass = UserInterfaceSizeClass::Regular;
+        scene.scene->setTraitCollection(traits);
+        scene.window->setRootViewController(tabs);
+        scene.advance();
+    }
+}
+
 class Song final : public DragInteractionDelegate {
     public:
     std::vector<DragItem> itemsForBeginningDrag(DragInteraction &, lightmorph::Point) override {
@@ -908,6 +926,7 @@ int main() {
         keepsItsMarginOnAPhone();
         groupsTabs();
         showsASidebar();
+        laysOutWithoutRoom();
         takesWhatIsDroppedOnATab();
         opensTheSidebarOverThePageOfATablet();
         showsTitlesAtTheTopOfATablet();
