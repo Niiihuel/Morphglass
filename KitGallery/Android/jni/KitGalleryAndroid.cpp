@@ -280,6 +280,10 @@ JNIEXPORT jlong JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeCr
         }
     });
 
+    if (hostView) {
+        session->host->connectAccessibility(env, hostView);
+    }
+
     session->host->setStatusBarStyleCallback([rawSession](morphglass::StatusBarStyle style) {
         JNIEnv *cbEnv = morphglass::android::currentJNIEnv();
         if (cbEnv && rawSession->hostViewGlobalRef && rawSession->statusBarStyleMethod) {
@@ -509,7 +513,7 @@ JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeKey
     jstring characters
 ) {
     Session *session = sessionFromHandle(handle);
-    if (!session || !session->host || key < 0 || key > static_cast<jint>(morphglass::Key::End)) {
+    if (!session || !session->host || key < 0 || key > static_cast<jint>(morphglass::Key::Menu)) {
         return;
     }
     session->host->keyEvent(

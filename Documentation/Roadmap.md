@@ -115,6 +115,8 @@ What only a gesture does has another way in. The actions of a row's swipe are it
 
 `detail::AccessibilityTree` (`Source/Accessibility`) flattens a scene into what a reader gets of it, in the order the focus uses, and is the same for every platform. On Linux `Platform/SDL/Internal/AccessibilityBridge` gives it to AccessKit after a layout, at most ten times a second and only while something listens. `cmake/AccessKit.cmake` fetches AccessKit's release, which has the library built for x86-64 only: elsewhere the host is built without it.
 
+The browser host puts an element for each node over the canvas, which is not seen and lets the pointer through, with its ARIA role and states. It is always there, as a page cannot know whether there is a reader. The page's focus goes along with the scene's. The Android host answers through `HostAccessibility`, a node provider, once the application calls `AndroidHost::connectAccessibility` with its host view, and only while a service listens. There the actions of a row are custom actions and lists scroll by pages.
+
 AccessKit is made with Rust, and two libraries made with it do not link together: both have its runtime. Theirs also replaces the system's `floor` and the like in the whole application. So the build hides everything of AccessKit's but its own functions.
 
 Without a reader it costs 0.1 ms as the window opens, two threads that sleep, 3.3 MB of memory and 2 MB of program, measured in a debug build of the gallery.
@@ -135,7 +137,7 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | 3 | Windows: the same host, DirectWrite, Direct2D and WIC | The gallery compiles in CI and runs on a Windows machine | Pending |
 | 4 | Text input: `TextField`, clipboard, input methods, focus | Typing, selecting, copying and composing work on Linux and the web, then on Windows, Android and Apple | Done on Linux and the web, tried in Android's emulator; what is left is below |
 | 5 | `TextView` and `SearchBar` | Built on stage 4's editing core | Done on Linux; typing also tried on Android's emulator |
-| 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Under way: done on Linux, where Orca reads and operates it; see below |
+| 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Under way: done on Linux, where Orca reads and operates it, and made for the web and Android; see below |
 | 7 | More components, below | One gallery page each | In progress |
 | 8 | Performance | Measured before and after on a page of 40 switches | Under way; see below |
 | 9 | Continuous integration | GitHub Actions builds every platform and runs the tests on Linux, Windows and macOS | Done in `.github/workflows/build.yml` for Linux, Windows, macOS, iOS, Android and the web. A Mac is not always to be had: then the job ends as cancelled and is run again |
@@ -171,9 +173,14 @@ Alerts accept text fields. Their text is at the leading side, and with the Mac's
 
 Orca 51 was then run without sound beside the gallery and a music application, in a Wayland session that nobody sees, and what it would say was read from its log: names, kinds, states as they change, values, lists, fields and announcements. A person who uses it has not tried it. Two things came from it: a button that is selected is told as pressed, since Orca says nothing of the former, and a slider's number goes without the digits of a float.
 
+TalkBack 14.2 was run the same way in Android's emulator, with real touches: exploring, the next and the previous element, activating, sliders, an alert, a list that scrolls as one goes on, and the notice that a row has actions. A slider's new value is told with the event of a `SeekBar`, the only one TalkBack reads it for.
+
 Left to do:
 
-- The bridges of Windows (AccessKit has the adapter), macOS, iOS, Android and the web.
+- The bridges of Windows (AccessKit has the adapter), macOS and iOS.
+- Trying the web with NVDA, VoiceOver and TalkBack: so far a program read and operated it through Chromium's accessibility tree.
+- In a browser the caret of a field is not told, only its text, and a list scrolls with the focus but not with the reader's own gestures.
+- Android's `ACTION_SET_TEXT`, which dictation uses.
 - Rows out of sight do not exist until the list scrolls, so a reader gets to them with the arrows and not from its own list of elements.
 - Dragging, which only a gesture does.
 - The lines of a text that wraps, which a reader takes for one.

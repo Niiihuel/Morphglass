@@ -46,6 +46,7 @@ gradle assembleRelease
   - `MorphglassHostView` (`SurfaceView` + `Choreographer.FrameCallback`) drives frame updates on the Android UI thread, pausing its `Choreographer` callback whenever no redraw, pending GPU luma readback, or scene animation is active, and resuming on input, redraw requests, inset changes, or surface events.
   - Edge-to-edge `WindowInsets` (`systemBars | displayCutout`) and `RoundedCorner` radii map to `WindowScene` safe area insets and display corners in points (`px / density`); status bar and navigation bar icon contrast tracks `WindowScene::preferredStatusBarStyle()`, and system navigation bar visibility follows `WindowScene::prefersHomeIndicatorAutoHidden()`.
   - Multi-touch (including batched historical touch samples for accurate scroll and gesture velocity), stylus, hover, and scroll-wheel events translate from `MotionEvent` into Morphglass digitizer frames.
+  - `HostAccessibility` answers TalkBack and other services for the scene, once the application calls `AndroidHost::connectAccessibility(env, hostView)`.
   - `FeedbackPerformerProvider` maps Morphglass impact, selection, notification, canvas, and click feedback generators to Android `HapticFeedbackConstants`.
   - System Back (`onBackPressed`) dismisses presented alerts/modals or pops the active `NavigationController` stack before exiting the Activity.
 - **Platform services**:

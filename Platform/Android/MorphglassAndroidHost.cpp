@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
+#include "Platform/Android/Internal/AccessibilityBridge.h"
 #include "Platform/Android/include/MorphglassAndroidHost.h"
 #include "Platform/Internal/FrameTargetClock.h"
 #include "Android/Diagnostics.h"
@@ -168,6 +169,7 @@ struct AndroidHost::State {
     std::function<void(bool)> homeIndicatorAutoHiddenCallback;
     std::function<void(int, double)> hapticCallback;
     std::function<void(bool, bool)> textInputCallback;
+    std::optional<detail::AccessibilityBridge> accessibility;
     std::weak_ptr<TextInput> textInput;
     bool textInputActive = false;
     bool textInputSecure = false;
@@ -267,6 +269,7 @@ struct AndroidHost::State {
             (!isPad && height < 500.0) ? UserInterfaceSizeClass::Compact : UserInterfaceSizeClass::Regular;
         traits.preferredContentSizeCategory = ContentSizeCategory::Large;
         traits.legibilityWeight = LegibilityWeight::Regular;
+        traits.accessibilityVoiceOverEnabled = accessibility && accessibility->hasReader();
         traits.layoutDirection = rightToLeft ? TraitEnvironmentLayoutDirection::RightToLeft
                                              : TraitEnvironmentLayoutDirection::LeftToRight;
 
@@ -478,6 +481,14 @@ void AndroidHost::setTextInputCallback(std::function<void(bool, bool)> callback)
     state_->textInputCallback = std::move(callback);
 }
 
+void AndroidHost::connectAccessibility(JNIEnv *env, jobject hostView) {
+    State *state = state_.get();
+    state->accessibility.emplace(env, hostView, [state] { state->wake(); });
+    state->windowScene->setAccessibilityAnnouncementHandler([state](const std::string &announcement) {
+        state->accessibility->announce(announcement);
+    });
+}
+
 void AndroidHost::updateEnvironment(
     double displayScale,
     bool systemDarkMode,
@@ -628,6 +639,10 @@ double AndroidHost::tick(double frameTimeSeconds) {
             }
         }
         const double t1 = logFrame ? monotonicTimeSeconds() : 0.0;
+        if (state.accessibility && state.accessibility->hasReader() !=
+                                       state.windowScene->traitCollection().accessibilityVoiceOverEnabled) {
+            state.applyTraits();
+        }
         state.windowScene->update(updateInfo);
         state.updateTextInput();
         const double t2 = logFrame ? monotonicTimeSeconds() : 0.0;
@@ -635,6 +650,9 @@ double AndroidHost::tick(double frameTimeSeconds) {
             if (window->windowScene() == state.windowScene) {
                 window->layoutIfNeeded();
             }
+        }
+        if (state.accessibility) {
+            state.accessibility->update(*state.windowScene, time);
         }
         const double t3 = logFrame ? monotonicTimeSeconds() : 0.0;
         if (state.output->hasWindow() && state.pixelWidth > 0 && state.pixelHeight > 0) {

@@ -23,6 +23,7 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.accessibility.AccessibilityNodeProvider;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -89,6 +90,9 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
     private final HostDelegate delegate;
     private long nativeHandle;
     private boolean frameCallbackPosted;
+
+    // Null until the native host connects.
+    private HostAccessibility accessibility;
 
     private boolean textInputActive;
     private boolean textInputSecure;
@@ -187,6 +191,17 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
                 break;
         }
         performHapticFeedback(feedbackConstant);
+    }
+
+    // Called by the native host, which it keeps connected until the handle goes.
+    HostAccessibility connectAccessibility(long handle) {
+        accessibility = new HostAccessibility(this, handle);
+        return accessibility;
+    }
+
+    @Override
+    public AccessibilityNodeProvider getAccessibilityNodeProvider() {
+        return accessibility != null ? accessibility : super.getAccessibilityNodeProvider();
     }
 
     public void setDrawsPointer(boolean draws) {
@@ -345,6 +360,8 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
                 return 11;
             case KeyEvent.KEYCODE_MOVE_END:
                 return 12;
+            case KeyEvent.KEYCODE_MENU:
+                return 13;
             default:
                 return 0;
         }
@@ -676,6 +693,9 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
     public boolean onHoverEvent(MotionEvent event) {
         if (nativeHandle == 0 || event == null) {
             return false;
+        }
+        if (accessibility != null && accessibility.hover(event)) {
+            return true;
         }
         final int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_HOVER_ENTER ||

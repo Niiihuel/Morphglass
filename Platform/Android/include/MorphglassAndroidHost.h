@@ -9,6 +9,7 @@
 #include "Morphglass/Application/WindowScene.h"
 #include "Morphglass/Controllers/ViewController.h"
 #include <android/native_window.h>
+#include <jni.h>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -56,6 +57,10 @@ class AndroidHost final {
     // Called when the system's keyboard should show, hide or start over: another responder takes text, or the
     // one that does left a composition by itself.
     void setTextInputCallback(std::function<void(bool active, bool secure)> callback);
+
+    // Lets TalkBack and other services read and operate the scene through `hostView`, a MorphglassHostView, for
+    // as long as this host lives.
+    void connectAccessibility(JNIEnv *env, jobject hostView);
 
     void updateEnvironment(
         double displayScale,
