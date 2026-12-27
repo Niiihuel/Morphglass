@@ -29,6 +29,7 @@ using morphglass::detail::installFrameMetricsHandler;
 using morphglass::detail::LayerOutput;
 using morphglass::detail::PresentationLog;
 using morphglass::detail::RenderThreadLayerOutput;
+using morphglass::detail::showsVideosApart;
 using morphglass::detail::signpostLog;
 using morphglass::detail::usesMinimumPresentationDuration;
 using morphglass::detail::usesRenderThread;
@@ -333,6 +334,12 @@ morphglass::Key keyForEvent(NSEvent *event) {
                 *_renderer, _statistics ? _statistics->completedFrames : nullptr, false
             );
             _renderer->setOutput(_output);
+            if (showsVideosApart()) {
+                // Nothing tells the layer's colors: the display takes them as its own.
+                _output->showVideosApart(*_renderer, [weakSelf] {
+                    return weakSelf.window.screen.colorSpace.CGColorSpace;
+                });
+            }
             _renderer->setLayer(_windowScene->layer());
             _renderer->setRedrawHandler([weakSelf] {
                 // The host display callback advances animations independently of invalidation.

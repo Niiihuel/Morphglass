@@ -25,6 +25,13 @@ if(MORPHGLASS_BUILD_TESTS)
     target_compile_options(MorphglassRenderThreadLayerOutputTests PRIVATE -fobjc-arc)
     add_test(NAME MorphglassRenderThreadLayerOutputTests COMMAND MorphglassRenderThreadLayerOutputTests)
 
+    add_executable(MorphglassVideoLayerTests Tests/Platform/AppKit/VideoLayerTests.mm)
+    target_link_libraries(MorphglassVideoLayerTests PRIVATE Morphglass::AppKit MorphglassLightmorphMetal "-framework AppKit")
+    target_include_directories(MorphglassVideoLayerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(MorphglassVideoLayerTests PRIVATE -fobjc-arc)
+    add_dependencies(MorphglassVideoLayerTests MorphglassShaders)
+    add_test(NAME MorphglassVideoLayerTests COMMAND MorphglassVideoLayerTests)
+
     add_executable(MorphglassMediaPlayerTests Tests/Platform/MediaPlayerTests.cpp)
     target_link_libraries(MorphglassMediaPlayerTests PRIVATE Morphglass::AppKit "-framework CoreFoundation")
     target_include_directories(MorphglassMediaPlayerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

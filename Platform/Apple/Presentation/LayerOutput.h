@@ -7,8 +7,10 @@
 
 #include "Platform/Apple/Presentation/DrawableProvider.h"
 #include "Platform/Apple/Presentation/PresentationLog.h"
+#include "Metal/LayerRenderer.h"
 #include "Metal/RenderContext.h"
 #include "Metal/RenderOutput.h"
+#include "Metal/VideoLayer.h"
 #include "Rendering/FrameMetrics.h"
 #include "Morphglass/Views/View/LayoutStatistics.h"
 #import <Foundation/Foundation.h>
@@ -267,6 +269,14 @@ inline bool usesMinimumPresentationDuration() {
     return getenv("MORPHGLASS_PRESENT_MIN_DURATION") != nullptr;
 }
 
+// Whether a video that nothing covers gets a layer of its own, with LIGHTMORPH_DIRECT_VIDEO=1.
+// shortcut: only when it is asked for. No Mac or telephone with a display has shown one yet, nor told what
+// it saves: make it the default once some have.
+inline bool showsVideosApart() {
+    const char *setting = getenv("LIGHTMORPH_DIRECT_VIDEO");
+    return setting && setting[0] == '1';
+}
+
 class LayerOutput final : public lightmorph::metal::RenderOutput {
     public:
     explicit LayerOutput(CAMetalLayer *layer) : layer_(layer) {}
@@ -279,7 +289,20 @@ class LayerOutput final : public lightmorph::metal::RenderOutput {
         presentationLog_ = std::move(log);
     }
 
+    // Has the videos that nothing covers shown in a layer over this one. `colorSpace` is the display's.
+    void
+    showVideosApart(lightmorph::metal::LayerRenderer &renderer, std::function<CGColorSpaceRef()> colorSpace) {
+        video_ = std::make_shared<lightmorph::metal::VideoLayer>(layer_, std::move(colorSpace));
+        renderer.setVideoPresenter(video_);
+    }
+
     bool prepare(CGSize size, std::function<void()> ready) {
+        if (const bool together = video_ && video_->isShown(); together != transacts_) {
+            // What the layer has given is for the other way of presenting.
+            discard();
+            transacts_ = together;
+            layer_.presentsWithTransaction = together;
+        }
         if (drawable_ && drawable_.texture.width == size.width && drawable_.texture.height == size.height) {
             return true;
         }
@@ -339,6 +362,13 @@ class LayerOutput final : public lightmorph::metal::RenderOutput {
         // A frame that was not committed never scheduled presentation: the drawable returns to
         // the layer's pool here instead of being shown.
         current_ = nil;
+        id<CAMetalDrawable> drawable = std::exchange(transacted_, nil);
+        id<MTLCommandBuffer> commandBuffer = std::exchange(transactedBuffer_, nil);
+        if (drawable && commandBuffer.status >= MTLCommandBufferStatusCommitted) {
+            // In the transaction that changes the video's layer, once the drawable can be in it.
+            [commandBuffer waitUntilScheduled];
+            [drawable present];
+        }
     }
 
     void schedulePresentation(
@@ -373,6 +403,12 @@ class LayerOutput final : public lightmorph::metal::RenderOutput {
             }];
 #endif
         }
+        ++presentedFrames_;
+        if (transacts_) {
+            transacted_ = drawable;
+            transactedBuffer_ = commandBuffer;
+            return;
+        }
 #if TARGET_OS_SIMULATOR
         // The simulator's Metal has no `presentDrawable:afterMinimumDuration:`.
         [commandBuffer presentDrawable:drawable];
@@ -388,7 +424,6 @@ class LayerOutput final : public lightmorph::metal::RenderOutput {
         }
 #endif
         // The command buffer keeps the drawable alive until it is presented.
-        ++presentedFrames_;
     }
 
     bool holdsDrawable() const {
@@ -414,6 +449,11 @@ class LayerOutput final : public lightmorph::metal::RenderOutput {
     __weak CAMetalLayer *layer_;
     id<CAMetalDrawable> drawable_;
     id<CAMetalDrawable> current_;
+    std::shared_ptr<lightmorph::metal::VideoLayer> video_;
+    // Whether the layer presents with the transactions of Core Animation, and the frame that is to.
+    bool transacts_ = false;
+    id<CAMetalDrawable> transacted_;
+    id<MTLCommandBuffer> transactedBuffer_;
     std::shared_ptr<morphglass::detail::DrawableProvider> provider_ =
         std::make_shared<morphglass::detail::DrawableProvider>();
     std::shared_ptr<FrameStatistics> statistics_;

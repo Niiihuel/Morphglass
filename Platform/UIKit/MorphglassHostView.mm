@@ -28,6 +28,7 @@ using morphglass::detail::installFrameMetricsHandler;
 using morphglass::detail::LayerOutput;
 using morphglass::detail::PresentationLog;
 using morphglass::detail::RenderThreadLayerOutput;
+using morphglass::detail::showsVideosApart;
 using morphglass::detail::signpostLog;
 using morphglass::detail::usesMinimumPresentationDuration;
 using morphglass::detail::usesRenderThread;
@@ -385,6 +386,10 @@ double transformScaleValueForScale(double scale) {
             }
             _renderer = std::make_unique<lightmorph::metal::LayerRenderer>(device);
             _renderer->setOutput(_output);
+            if (showsVideosApart()) {
+                static const CGColorSpaceRef colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+                _output->showVideosApart(*_renderer, [] { return colorSpace; });
+            }
             _renderer->setLayer(_windowScene->layer());
             installFrameMetricsHandler(
                 *_renderer, _statistics ? _statistics->completedFrames : nullptr, true
