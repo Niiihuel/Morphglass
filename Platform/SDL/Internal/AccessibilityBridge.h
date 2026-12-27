@@ -49,7 +49,8 @@ class AccessibilityBridge {
     std::unique_ptr<State> state_;
 };
 #else
-// shortcut: without a bridge a screen reader gets only the window's title, add AccessKit's for Windows.
+// shortcut: without a bridge a screen reader gets only the window's title. Linux has one on x86-64 alone, the
+// processor of the library that AccessKit releases.
 class AccessibilityBridge {
     public:
     AccessibilityBridge(SDL_Window *, std::function<void()>) {}

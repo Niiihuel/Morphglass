@@ -21,6 +21,14 @@ namespace morphglass::detail {
 namespace {
 using enum AccessibilityTraits;
 
+#if defined(_WIN32)
+constexpr bool isWindows = true;
+using Adapter = accesskit_windows_subclassing_adapter;
+#else
+constexpr bool isWindows = false;
+using Adapter = accesskit_unix_adapter;
+#endif
+
 // While something moves the tree changes at every frame, which is more than a reader can tell.
 constexpr double updateInterval = 0.1;
 
@@ -52,7 +60,7 @@ accesskit_tree_update *activated(void *data) {
     return nullptr;
 }
 
-void deactivated(void *data) {
+[[maybe_unused]] void deactivated(void *data) {
     auto &mailbox = *static_cast<Mailbox *>(data);
     const std::lock_guard lock(mailbox.mutex);
     mailbox.active = false;
@@ -74,6 +82,32 @@ void requested(accesskit_action_request *request, void *data) {
         mailbox.requests.push_back(copy);
         mailbox.wake();
     }
+}
+
+Adapter *makeAdapter([[maybe_unused]] SDL_Window *window, Mailbox *mailbox) {
+#if defined(_WIN32)
+    const auto handle = static_cast<HWND>(
+        SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr)
+    );
+    // It takes no window that shows: a reader may already have asked that one.
+    // shortcut: the window of an application is read only if it is hidden when the host takes it, answer
+    // WM_GETOBJECT here for the others.
+    return handle && !IsWindowVisible(handle)
+               ? accesskit_windows_subclassing_adapter_new(handle, &activated, mailbox, &requested, mailbox)
+               : nullptr;
+#else
+    return accesskit_unix_adapter_new(&activated, mailbox, &requested, mailbox, &deactivated, mailbox);
+#endif
+}
+
+void freeAdapter(Adapter *adapter) {
+#if defined(_WIN32)
+    if (adapter) {
+        accesskit_windows_subclassing_adapter_free(adapter);
+    }
+#else
+    accesskit_unix_adapter_free(adapter);
+#endif
 }
 
 accesskit_rect rectOf(const lightmorph::Rect &rect) {
@@ -292,7 +326,8 @@ void push(accesskit_tree_update &update, const AccessibilityNode &node) {
         } else if (!node.value.empty()) {
             accesskit_node_set_value(result, node.value.c_str());
             // Linux's readers ask only what has a number or a text for its value, and tell the percentage.
-            if (!node.label.empty() &&
+            // Those of Windows ask all, and would say it twice.
+            if (!isWindows && !node.label.empty() &&
                 !(node.range &&
                   node.value == percentage(node.range->value, node.range->minimum, node.range->maximum))) {
                 description = description.empty() ? node.value : node.value + ", " + description;
@@ -390,7 +425,7 @@ struct AccessibilityBridge::State {
     SDL_Window *window;
     // Never freed, as AccessKit's thread may still call it after the adapter is.
     Mailbox *mailbox = new Mailbox;
-    accesskit_unix_adapter *adapter = nullptr;
+    Adapter *adapter = nullptr;
     // The one the reader knows, which its requests are about.
     std::optional<AccessibilityTree> tree;
     std::vector<std::string> announcements;
@@ -440,8 +475,9 @@ struct AccessibilityBridge::State {
         }
     }
 
-    // Only X11 tells where a window is.
+    // Only X11 tells where a window is, and Windows' adapter knows.
     void updateWindowBounds() const {
+#if !defined(_WIN32)
         int x = 0;
         int y = 0;
         int width = 0;
@@ -458,6 +494,7 @@ struct AccessibilityBridge::State {
         const accesskit_rect inner{double(x), double(y), double(x + width), double(y + height)};
         const accesskit_rect outer{inner.x0 - left, inner.y0 - top, inner.x1 + right, inner.y1 + bottom};
         accesskit_unix_adapter_set_root_window_bounds(adapter, outer, inner);
+#endif
     }
 };
 
@@ -465,8 +502,7 @@ AccessibilityBridge::AccessibilityBridge(SDL_Window *window, std::function<void(
     : state_(std::make_unique<State>(window)) {
     auto *mailbox = state_->mailbox;
     mailbox->wake = std::move(wake);
-    state_->adapter =
-        accesskit_unix_adapter_new(&activated, mailbox, &requested, mailbox, &deactivated, mailbox);
+    state_->adapter = makeAdapter(window, mailbox);
 }
 
 AccessibilityBridge::~AccessibilityBridge() {
@@ -475,15 +511,18 @@ AccessibilityBridge::~AccessibilityBridge() {
         state_->mailbox->wake = {};
         state_->mailbox->requests.clear();
     }
-    accesskit_unix_adapter_free(state_->adapter);
+    freeAdapter(state_->adapter);
 }
 
 bool AccessibilityBridge::isActive() const {
     return state_->isActive();
 }
 
-void AccessibilityBridge::setWindowFocused(bool focused) {
+void AccessibilityBridge::setWindowFocused([[maybe_unused]] bool focused) {
+    // On Windows the adapter hears of it by itself.
+#if !defined(_WIN32)
     accesskit_unix_adapter_update_window_focus_state(state_->adapter, focused);
+#endif
 }
 
 bool AccessibilityBridge::hasRequests() const {
@@ -533,7 +572,14 @@ void AccessibilityBridge::update(WindowScene &scene, double scale, double time) 
         {width / scale, height / scale},
         scale
     };
+#if defined(_WIN32)
+    if (auto *events =
+            accesskit_windows_subclassing_adapter_update_if_active(state_->adapter, &makeUpdate, &snapshot)) {
+        accesskit_windows_queued_events_raise(events);
+    }
+#else
     accesskit_unix_adapter_update_if_active(state_->adapter, &makeUpdate, &snapshot);
+#endif
     // The next one leaves them out.
     state_->pending = !state_->announcements.empty();
     state_->announced += state_->announcements.size();

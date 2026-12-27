@@ -31,6 +31,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_
     target_sources(MorphglassSDL PRIVATE Platform/SDL/Internal/AccessibilityBridge.cpp "${accesskit_object}")
     target_compile_definitions(MorphglassSDL PRIVATE MORPHGLASS_ACCESSKIT)
     target_include_directories(MorphglassSDL SYSTEM PRIVATE "${ACCESSKIT_INCLUDE_DIR}")
+elseif(WIN32)
+    include(cmake/AccessKit.cmake)
+    target_sources(MorphglassSDL PRIVATE Platform/SDL/Internal/AccessibilityBridge.cpp)
+    target_compile_definitions(MorphglassSDL PRIVATE MORPHGLASS_ACCESSKIT)
+    target_link_libraries(MorphglassSDL PRIVATE accesskit-shared)
 endif()
 
 include(cmake/Gallery.cmake)
@@ -79,5 +84,10 @@ if(MORPHGLASS_BUILD_TESTS)
             ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;XDG_CACHE_HOME=${CMAKE_CURRENT_BINARY_DIR}/TestCache"
             SKIP_RETURN_CODE 77
         )
+    elseif(WIN32)
+        add_executable(MorphglassScreenReaderTests Tests/Platform/ScreenReaderTests.cpp)
+        target_link_libraries(MorphglassScreenReaderTests PRIVATE ole32 oleaut32)
+        add_test(NAME MorphglassScreenReaderTests COMMAND MorphglassScreenReaderTests $<TARGET_FILE:KitGallery>)
+        set_tests_properties(MorphglassScreenReaderTests PROPERTIES ENVIRONMENT "${host_test_environment}")
     endif()
 endif()

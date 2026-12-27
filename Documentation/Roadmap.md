@@ -52,7 +52,7 @@ DirectWrite, Direct2D, WIC and ICU come with the system, so Windows adds no text
 
 The system font is Inter where installed, else Segoe UI Variable, with the drawing meant for each size, else Segoe UI. The letters lie where their widths say and not on whole pixels, as Apple's do, so Windows' setting for sharper text has no effect.
 
-Images are read by `stb_image`, as on Linux. WebP is not: it would take the system's codec or `libwebp`.
+Images are read by `stb_image`, as on Linux. WebP is read by the decoder of `libwebp`, which the build fetches and links into the application: the system's own codec is a package of the Store that a computer may lack.
 
 ### Images on Linux: stb_image
 
@@ -136,11 +136,11 @@ SDL exposes no accessibility tree. AccessKit's C library has a UI Automation ada
 
 What only a gesture does has another way in. The actions of a row's swipe are its `accessibilityCustomActions`, which a reader finds as buttons within the row; they do nothing if another row has taken its place meanwhile. The menu key, or Shift-F10, opens the context menu of what has the focus, as a secondary click there. `WindowScene::postAccessibilityAnnouncement` has a reader say what the focus does not lead to. The trait `accessibilityVoiceOverEnabled` tells whether there is a reader, on any system but in a browser, which does not say: the player then keeps its controls.
 
-`detail::AccessibilityTree` (`Source/Accessibility`) flattens a scene into what a reader gets of it, in the order the focus uses, and is the same for every platform. On Linux `Platform/SDL/Internal/AccessibilityBridge` gives it to AccessKit after a layout, at most ten times a second and only while something listens. `cmake/AccessKit.cmake` fetches AccessKit's release, which has the library built for x86-64 only: elsewhere the host is built without it.
+`detail::AccessibilityTree` (`Source/Accessibility`) flattens a scene into what a reader gets of it, in the order the focus uses, and is the same for every platform. On Linux and Windows `Platform/SDL/Internal/AccessibilityBridge` gives it to AccessKit after a layout, at most ten times a second and only while something listens. `cmake/AccessKit.cmake` fetches AccessKit's release, which has the library for Linux built for x86-64 only: on its other processors the host is built without it. On Windows a window that the application made has to be hidden when the host takes it, or it is not read.
 
 The browser host puts an element for each node over the canvas, which is not seen and lets the pointer through, with its ARIA role and states. It is always there, as a page cannot know whether there is a reader. The page's focus goes along with the scene's. The Android host answers through `HostAccessibility`, a node provider, once the application calls `AndroidHost::connectAccessibility` with its host view, and only while a service listens. There the actions of a row are custom actions and lists scroll by pages.
 
-AccessKit is made with Rust, and two libraries made with it do not link together: both have its runtime. Theirs also replaces the system's `floor` and the like in the whole application. So the build hides everything of AccessKit's but its own functions.
+AccessKit is made with Rust, and two libraries made with it do not link together: both have its runtime. Theirs also replaces the system's `floor` and the like in the whole application. So the build for Linux hides everything of AccessKit's but its own functions, and the one for Windows takes it as a library beside the executable, `accesskit.dll`.
 
 Without a reader it costs 0.1 ms as the window opens, two threads that sleep, 3.3 MB of memory and 2 MB of program, measured in a debug build of the gallery.
 
@@ -160,7 +160,7 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | 3 | Windows: the same host, DirectWrite, Direct2D and WIC | The gallery compiles in CI and runs on a Windows machine | Done: it runs in Actions, on Windows Server and a software driver, and with Wine on Linux. Not yet on a computer with a graphics card |
 | 4 | Text input: `TextField`, clipboard, input methods, focus | Typing, selecting, copying and composing work on Linux and the web, then on Windows, Android and Apple | Done on Linux and the web, tried in Android's emulator; what is left is below |
 | 5 | `TextView` and `SearchBar` | Built on stage 4's editing core | Done on Linux; typing also tried on Android's emulator |
-| 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Under way: done on Linux, where Orca reads and operates it, and made for the web and Android; see below |
+| 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Under way: done on Linux, where Orca reads and operates it, and made for Windows, the web and Android; see below |
 | 7 | More components, below | One gallery page each | In progress |
 | 8 | Performance | Measured before and after on a page of 40 switches | Under way; see below |
 | 9 | Continuous integration | GitHub Actions builds every platform and runs the tests on Linux, Windows and macOS | Done in `.github/workflows/build.yml` for Linux, Windows, macOS, iOS, Android and the web. A Mac is not always to be had: then the job ends as cancelled and is run again |
@@ -175,7 +175,7 @@ The workflow's Windows job builds the gallery and runs every test, the window's 
 
 Left to do:
 
-- The keyboards of iOS and macOS: their hosts do not look at `WindowScene::textInput` yet, so a field there only takes shortcuts and arrows. Android's works, tried in an emulator but not on a device. Windows shares the SDL host, and typing, selecting and copying were tried there, not an input method.
+- The keyboards of iOS and macOS: their hosts do not look at `WindowScene::textInput` yet, so a field there only takes shortcuts and arrows. Android's works, tried in an emulator but not on a device. Windows shares the SDL host, and typing, selecting and copying were tried there. Composing was tried with Wine, whose system takes a composition from a program: it shows in the field, the candidates' place follows the caret, and a click keeps the text and ends it. Not yet with Microsoft's Chinese, Japanese or Korean keyboards.
 - Verify selection handles, magnifier and edit menu on physical touch devices. The shared selection logic has scene tests. SDL and the browser keep a primary mouse press over selectable text as a pointer so dragging selects within a scroll view.
 - Composing with a real input method. The tests send the events one produces, and Chromium's own composition was driven, but none was run on Linux.
 - The rounded field's radius, hairline and height are those in Apple's guidelines for the Mac. Its height of 34 points on a phone is as remembered, and no picture shows the field of an iOS 26 alert.
@@ -192,7 +192,7 @@ Alerts accept text fields. Their text is at the leading side, and with the Mac's
 
 ### Accessibility (stage 6)
 
-`Tests/Accessibility` checks the tree, and `Tests/Platform/ScreenReaderTests.py` reads and operates the gallery through AT-SPI, which is what Orca uses, in a D-Bus session of its own. All the pages were read that way once, looking for controls without a name.
+`Tests/Accessibility` checks the tree, and `Tests/Platform/ScreenReaderTests.py` reads and operates the gallery through AT-SPI, which is what Orca uses, in a D-Bus session of its own. `ScreenReaderTests.cpp` does the same on Windows through UI Automation, which is what Narrator uses; with Wine it only reads, as Wine cannot operate. All the pages were read that way once, looking for controls without a name.
 
 Orca 51 was then run without sound beside the gallery and a music application, in a Wayland session that nobody sees, and what it would say was read from its log: names, kinds, states as they change, values, lists, fields and announcements. A person who uses it has not tried it. Two things came from it: a button that is selected is told as pressed, since Orca says nothing of the former, and a slider's number goes without the digits of a float.
 
@@ -200,7 +200,8 @@ TalkBack 14.2 was run the same way in Android's emulator, with real touches: exp
 
 Left to do:
 
-- The bridges of Windows (AccessKit has the adapter), macOS and iOS.
+- The bridges of macOS and iOS.
+- Trying Windows with Narrator and NVDA themselves.
 - Trying the web with NVDA, VoiceOver and TalkBack: so far a program read and operated it through Chromium's accessibility tree.
 - In a browser the caret of a field is not told, only its text, and a list scrolls with the focus but not with the reader's own gestures.
 - Android's `ACTION_SET_TEXT`, which dictation uses.

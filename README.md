@@ -25,7 +25,7 @@ Designed around the familiar architecture of Apple's UIKit — views, view contr
 - **UIKit-shaped hierarchy & navigation**: `View`, `Window`, `WindowScene`, `ViewController`, `NavigationController`, `SplitViewController`, `SheetPresentationController`, `AlertController`, `RoutePickerController`, and `CollectionView` (flow, compositional, list, and diffable data sources).
 - **Native-feeling controls & materials**: `Button`, `Switch`, `Slider`, `Stepper`, `SegmentedControl`, `TabBar`, `PageControl`, `PickerView`, `TextField`, `TextView`, `SearchBar`, `StackView`, `Toolbar`, `TabBarController`, `PopoverPresentationController`, `DeviceCardController`, `TableView`, `Form`, `Table`, `CalendarView`, `DatePicker`, `SearchController`, `ColorPickerViewController`, `ScrollView`, `PlayerView`, `NowPlayingView`, `ContextMenuInteraction`, `PointerInteraction`, `FlexInteraction`, `LiquidLens`, and `VisualEffectView` (blur, vibrancy, and glass effects).
 - **Fluid motion & gesture arbitration**: UIKit-style multi-touch and pointer routing, gesture recognizer failure dependencies and exclusions, in-process spring animations, and rubber-band scroll physics.
-- **Accessibility**: views tell their labels, values, traits and actions as UIKit's do. Screen readers read and operate them on Linux (Orca), Android (TalkBack) and the web; Windows, macOS and iOS have no bridge yet.
+- **Accessibility**: views tell their labels, values, traits and actions as UIKit's do. Screen readers read and operate them on Linux (Orca), Windows (Narrator), Android (TalkBack) and the web; macOS and iOS have no bridge yet.
 - **Cross-platform hosts & gallery**: ships with `KitGallery` running the same C++ UI across AppKit (macOS), UIKit (iOS), Android, Linux and Windows (Vulkan), and WebAssembly (WebGPU / WebGL 2).
 
 ## Using it in an application
@@ -40,7 +40,7 @@ FetchContent_MakeAvailable(morphglass)
 
 add_executable(Hello main.cpp)
 target_link_libraries(Hello PRIVATE Morphglass::SDL)
-morphglass_add_system_resources(Hello) # The icons, beside the executable, and on Windows SDL's library.
+morphglass_add_system_resources(Hello) # The icons, beside the executable, and on Windows the libraries of SDL and AccessKit.
 ```
 
 The other platforms have a host each: `Morphglass::AppKit`, `Morphglass::UIKit`, `Morphglass::Android` and `Morphglass::Web`. KitGallery shows how to use every one. The web and Android builds carry only the icons that the code names; `MORPHGLASS_SYMBOL_SCAN_DIRS`, set before Morphglass is added, lists the application's folders to look in too.

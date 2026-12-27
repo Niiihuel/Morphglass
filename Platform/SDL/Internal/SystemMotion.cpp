@@ -7,7 +7,6 @@
 #include <memory>
 #include <optional>
 #if defined(_WIN32)
-#define NOMINMAX
 #include <windows.h>
 #elif MORPHGLASS_HAS_DBUS
 #include <dbus/dbus.h>
