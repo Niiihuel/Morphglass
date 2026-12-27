@@ -234,6 +234,9 @@ class PopoverView final : public View {
         surface.userInterfaceLevel = UserInterfaceLevel::Elevated;
         arrow_->contentView()->setTraitOverrides(surface);
         surface_->setTraitOverrides(elevated);
+        backgroundMask_->setFill(Color::black());
+        background_->setMask(backgroundMask_);
+        background_->setHidden(true);
         surface_->setHidden(true);
         // About the glass's.
         surface_->layer()->setShadowColor(lightmorph::Color{0, 0, 0, 1});
@@ -245,6 +248,7 @@ class PopoverView final : public View {
     void install() {
         addSubview(glass_);
         glass_->contentView()->addSubview(surface_);
+        glass_->contentView()->addSubview(background_);
         glass_->contentView()->addSubview(arrow_);
         glass_->contentView()->addSubview(balloon_);
         balloon_->contentView()->addSubview(clip_);
@@ -253,6 +257,12 @@ class PopoverView final : public View {
 
     void setCornerRadius(double radius) {
         cornerRadius_ = radius;
+    }
+
+    void setBackgroundEffect(const std::shared_ptr<const VisualEffect> &effect) {
+        background_->setEffect(effect);
+        hasBackground_ = effect != nullptr;
+        setNeedsLayout();
     }
 
     // It comes out of the source and goes back into it, or stands on its own without one.
@@ -411,14 +421,30 @@ class PopoverView final : public View {
         const double radius = this->radius();
         // Nothing of the glass is seen behind an opaque background, which has to follow its outline.
         const Color background = content_->backgroundColor();
-        const bool isOpaque =
-            !arrow_->isHidden() && background.components(surface_->traitCollection()).alpha >= 1;
-        if (surface_->isHidden() == isOpaque) {
-            surface_->setHidden(!isOpaque);
-            balloon_->setEffect(isOpaque ? nullptr : material_);
+        const bool hasArrow = !arrow_->isHidden();
+        const bool isOutlined =
+            hasBackground_ || (hasArrow && background.components(surface_->traitCollection()).alpha >= 1);
+        background_->setHidden(!hasBackground_);
+        if (surface_->isHidden() == isOutlined) {
+            surface_->setHidden(!isOutlined);
+            balloon_->setEffect(isOutlined ? nullptr : material_);
         }
-        if (arrow_->isHidden()) {
+        const auto outline = [&](const Shape &shape) {
+            const lightmorph::Rect frame{0, 0, whole.width, whole.height};
+            arrow_->setHidden(true);
+            surface_->setFill(background);
+            surface_->setFrame(frame);
+            surface_->setShape(shape);
+            surface_->layer()->setShadowPath(shape.path(frame).data());
+            background_->setFrame(frame);
+            backgroundMask_->setFrame(frame);
+            backgroundMask_->setShape(shape);
+        };
+        if (!hasArrow) {
             setCorners({radius, radius, radius, radius});
+            if (isOutlined) {
+                outline(Shape::unevenRoundedRectangle({radius, radius, radius, radius}));
+            }
             return;
         }
         const lightmorph::Point end{
@@ -436,7 +462,7 @@ class PopoverView final : public View {
             direction_ == PopoverArrowDirection::Up || direction_ == PopoverArrowDirection::Down;
         lightmorph::Point middle{along(end.x, whole.width), along(end.y, whole.height)};
         const double position = vertical ? middle.x : middle.y;
-        const double room = isOpaque ? popover::half + popover::joint : arrowRoom;
+        const double room = isOutlined ? popover::half + popover::joint : arrowRoom;
         const double before = std::clamp(position - room, 0.0, radius);
         const double after =
             std::clamp((vertical ? whole.width : whole.height) - position - room, 0.0, radius);
@@ -462,19 +488,12 @@ class PopoverView final : public View {
                 body.origin.y = popover::arrowLength;
                 break;
         }
-        if (isOpaque) {
+        if (isOutlined) {
             const auto edge = direction_ == PopoverArrowDirection::Up     ? ScreenEdge::Top
                               : direction_ == PopoverArrowDirection::Down ? ScreenEdge::Bottom
                               : direction_ == PopoverArrowDirection::Left ? ScreenEdge::Left
                                                                           : ScreenEdge::Right;
-            arrow_->setHidden(true);
-            surface_->setFill(background);
-            const lightmorph::Rect frame{0, 0, whole.width, whole.height};
-            surface_->setFrame(frame);
-            surface_->setShape(
-                popover::balloon(edge, {corners_[0], corners_[2], corners_[3], corners_[1]}, position)
-            );
-            surface_->layer()->setShadowPath(surface_->shape().path(frame).data());
+            outline(popover::balloon(edge, {corners_[0], corners_[2], corners_[3], corners_[1]}, position));
             return;
         }
         // The content's background goes on in the arrow.
@@ -509,6 +528,10 @@ class PopoverView final : public View {
     std::shared_ptr<const VisualEffect> material_ = GlassEffect::effectWithStyle(GlassEffectStyle::Regular);
     // The two in one outline, in place of the glass.
     std::shared_ptr<ShapeView> surface_ = ShapeView::create(Shape::rectangle());
+    // The material that was asked for, in that outline.
+    std::shared_ptr<VisualEffectView> background_ = std::make_shared<VisualEffectView>();
+    std::shared_ptr<ShapeView> backgroundMask_ = ShapeView::create(Shape::rectangle());
+    bool hasBackground_ = false;
     PopoverArrowDirection direction_ = PopoverArrowDirection::None;
     lightmorph::Point anchor_;
     std::array<double, 4> corners_{};
@@ -626,6 +649,13 @@ void PopoverPresentationController::setPopoverLayoutMargins(EdgeInsets margins) 
     invalidateLayout();
 }
 
+void PopoverPresentationController::setBackgroundEffect(std::shared_ptr<const VisualEffect> effect) {
+    backgroundEffect_ = std::move(effect);
+    if (view_) {
+        view_->setBackgroundEffect(backgroundEffect_);
+    }
+}
+
 void PopoverPresentationController::invalidateLayout() {
     side_.reset();
     if (const auto container = containerView()) {
@@ -648,6 +678,7 @@ std::shared_ptr<View> PopoverPresentationController::presentedView() const {
         if (panel_) {
             view_->setCornerRadius(panelCornerRadius);
         }
+        view_->setBackgroundEffect(backgroundEffect_);
     }
     return view_;
 }
@@ -1105,7 +1136,7 @@ void PopoverPresentationController::place(const Placement &placement, double pro
 std::shared_ptr<AnimatedTransitioning>
 PopoverPresentationController::preferredAnimationController(bool presenting) {
     const auto item = sourceItem_.lock();
-    if (presenting && item && item->view() &&
+    if (presenting && item && item->view() && !backgroundEffect_ &&
         item->view()->traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac) {
         presentedView();
         view_->setMorphSource(item->glassSource());

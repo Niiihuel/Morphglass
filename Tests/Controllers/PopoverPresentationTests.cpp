@@ -215,6 +215,45 @@ void pointsAtItsSource() {
         opaque.advance(0.1);
         require(shapesOf(opaque).size() == 2, "The glass does not come back");
     }
+
+    // A material that is asked for is in place of the glass, in the same outline.
+    for (const auto direction : {PopoverArrowDirection::Up, PopoverArrowDirection::None}) {
+        Stage material;
+        // The desktop is behind the second one.
+        const bool isTransparent = direction == PopoverArrowDirection::None;
+        material.scene->layer()->setBackgroundColor({0, 0, 0, isTransparent ? 0.0F : 1.0F});
+        const auto popover = material.content->popoverPresentationController();
+        popover->setBackgroundEffect(BlurEffect::effectWithStyle(BlurEffectStyle::SystemThickMaterial));
+        frame = material.open({400, 300, 60, 40}, direction);
+        require(shapesOf(material).empty(), "There is glass behind a popover's material");
+        const auto view = popover->presentedView();
+        const auto glass = std::dynamic_pointer_cast<VisualEffectView>(view->subviews().front());
+        const auto background =
+            std::dynamic_pointer_cast<VisualEffectView>(glass->contentView()->subviews()[1]);
+        const auto mask = std::dynamic_pointer_cast<ShapeView>(background->mask());
+        require(!background->isHidden() && mask, "The popover has no material");
+        const auto drawn = mask->presentedPath().boundingBox().value_or(lightmorph::Rect{});
+        require(
+            near(drawn.size.width, frame.size.width, 1.5) && near(drawn.size.height, frame.size.height, 1.5),
+            "The material does not fill the popover"
+        );
+        // The filters leave nothing where there is nothing: what they sample, the material's color and them.
+        const auto &layers = background->subviews().front()->layer()->sublayers();
+        require(
+            layers.size() == (isTransparent ? 3 : 1),
+            "Only over a transparent window does the material have a color of its own"
+        );
+        require(
+            !isTransparent || near(layers[1]->backgroundColor().alpha, 0.88, 0.001),
+            "The color is not as strong as the material"
+        );
+        popover->setBackgroundEffect(nullptr);
+        material.advance(0.1);
+        require(
+            background->isHidden() && shapesOf(material).size() == (isTransparent ? 1 : 2),
+            "The glass does not come back"
+        );
+    }
 }
 
 void animatesItsSize() {

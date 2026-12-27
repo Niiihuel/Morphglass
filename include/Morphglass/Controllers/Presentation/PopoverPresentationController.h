@@ -14,6 +14,7 @@
 namespace morphglass {
 class BarButtonItem;
 class PopoverPresentationController;
+class VisualEffect;
 
 namespace detail::popover {
 class BackdropView;
@@ -91,6 +92,13 @@ class PopoverPresentationController final : public PresentationController {
     }
 
     void setPopoverLayoutMargins(EdgeInsets margins);
+
+    // Its material, the arrow included, in place of the glass that null is.
+    const std::shared_ptr<const VisualEffect> &backgroundEffect() const {
+        return backgroundEffect_;
+    }
+
+    void setBackgroundEffect(std::shared_ptr<const VisualEffect> effect);
 
     // Whether it presents as a sheet where the width is compact, which it does by default.
     bool adaptsToSheet() const {
@@ -203,6 +211,7 @@ class PopoverPresentationController final : public PresentationController {
     bool panel_ = false;
     PopoverArrowDirection permitted_ = PopoverArrowDirection::Any;
     EdgeInsets margins_{10, 10, 10, 10};
+    std::shared_ptr<const VisualEffect> backgroundEffect_;
     bool adaptsToSheet_ = true;
     std::function<void(SheetPresentationController &)> sheetConfiguration_;
     std::weak_ptr<Delegate> delegate_;
