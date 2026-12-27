@@ -19,6 +19,10 @@ if(NOT EXISTS "${webp_folder}/${webp_name}/CMakeLists.txt")
 endif()
 # A function, so that what it sets stays here.
 function(morphglass_add_webp folder)
+    # It is C, and CMake takes the first compiler of C that it finds, which can be of another kind.
+    if(NOT CMAKE_C_COMPILER AND NOT DEFINED ENV{CC} AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        set(CMAKE_C_COMPILER "${CMAKE_CXX_COMPILER}")
+    endif()
     set(BUILD_SHARED_LIBS OFF)
     # Its tools look for other libraries of images.
     foreach(tool ANIM_UTILS CWEBP DWEBP GIF2WEBP IMG2WEBP VWEBP WEBPINFO LIBWEBPMUX WEBPMUX EXTRAS)
