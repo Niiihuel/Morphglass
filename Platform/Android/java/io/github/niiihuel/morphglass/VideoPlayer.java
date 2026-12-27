@@ -97,6 +97,7 @@ final class VideoPlayer {
     private volatile boolean playing;
     private boolean loading;
     private boolean ended;
+    private boolean silent;
 
     private static native void changed(long handle);
 
@@ -200,8 +201,7 @@ final class VideoPlayer {
     }
 
     void play() {
-        if (playing || !error.isEmpty()
-            || audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+        if (playing || !error.isEmpty() || !takeSound()) {
             return;
         }
         playing = true;
@@ -238,6 +238,14 @@ final class VideoPlayer {
     void setSound(double speed, double volume, boolean muted) {
         final float heard = muted ? 0 : (float) volume;
         player.setVolume(heard, heard);
+        if (silent != (heard == 0)) {
+            silent = heard == 0;
+            if (silent) {
+                audio.abandonAudioFocusRequest(focus);
+            } else if (playing && !takeSound()) {
+                pause();
+            }
+        }
         if (this.speed != (float) speed) {
             this.speed = (float) speed;
             // Something that is paused would play.
@@ -246,6 +254,17 @@ final class VideoPlayer {
             }
         }
         change();
+    }
+
+    void setRepeating(boolean repeating) {
+        if (error.isEmpty()) {
+            player.setLooping(repeating);
+        }
+    }
+
+    // What nobody hears leaves the sound to the others that play, as this application's own music.
+    private boolean takeSound() {
+        return silent || audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
     }
 
     boolean takePicture(ByteBuffer out) {

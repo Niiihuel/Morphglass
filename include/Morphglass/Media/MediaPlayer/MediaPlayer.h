@@ -48,6 +48,14 @@ class MediaPlayer {
 
     virtual void setSpeed(double speed) = 0;
 
+    // Whether it goes on from its beginning when it reaches its end, instead of stopping there.
+    bool isRepeating() const {
+        return repeating_;
+    }
+
+    // One of your own that has an end asks isRepeating() there.
+    virtual void setRepeating(bool repeating);
+
     // From 0 to 1.
     virtual double volume() const = 0;
 
@@ -119,6 +127,7 @@ class MediaPlayer {
     }
 
     private:
+    bool repeating_ = false;
     std::optional<double> displayTime_;
     std::vector<std::pair<std::weak_ptr<void>, std::function<void()>>> observers_;
 };

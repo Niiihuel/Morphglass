@@ -91,6 +91,26 @@ void playing(const std::string &path) {
     );
 }
 
+void repeating(const std::string &path) {
+    const auto player = open(path);
+    int changes = 0;
+    const auto owner = std::make_shared<int>();
+    player->addObserver(owner, [&] { ++changes; });
+    player->setRepeating(true);
+    require(player->isRepeating() && changes == 1, "It does not say that it repeats");
+    player->seek(3.6);
+    player->play();
+    require(
+        until(*player, [&] { return !player->isWaiting() && second(*player) == 0; }), "It does not repeat"
+    );
+    require(player->isPlaying() && player->currentTime() < 1, "It does not go on from its beginning");
+    require(until(*player, [&] { return second(*player) == 1; }), "It stays at its beginning");
+    player->setRepeating(false);
+    player->seek(3.6);
+    require(until(*player, [&] { return !player->isPlaying(); }), "It does not end any more");
+    require(second(*player) == 3, "It ends somewhere else");
+}
+
 void seeking(const std::string &path) {
     const auto player = open(path);
     const auto arrive = [&] {
@@ -164,6 +184,7 @@ int main(int count, char **arguments) {
     try {
         require(count == 2, "It needs the path of the clip");
         playing(arguments[1]);
+        repeating(arguments[1]);
         seeking(arguments[1]);
         languages(arguments[1]);
         failing(arguments[1]);

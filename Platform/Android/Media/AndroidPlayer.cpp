@@ -210,6 +210,11 @@ class AndroidPlayer final : public MediaPlayer {
         updateSound();
     }
 
+    void setRepeating(bool repeating) override {
+        call("setRepeating", "(Z)V", jboolean(repeating));
+        MediaPlayer::setRepeating(repeating);
+    }
+
     std::shared_ptr<const Image> frame() const override {
         return frame_;
     }

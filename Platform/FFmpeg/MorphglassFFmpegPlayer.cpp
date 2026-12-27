@@ -1084,6 +1084,7 @@ bool FFmpegPlayer::isWaiting() const {
 void FFmpegPlayer::update() {
     bool changed = false;
     bool goesToCard = false;
+    bool repeats = false;
     {
         const std::scoped_lock lock(decoder_->mutex);
         auto &decoder = *decoder_;
@@ -1147,7 +1148,10 @@ void FFmpegPlayer::update() {
                 show();
                 late_.reset();
             } else if (pictures.empty() && left <= 0) {
-                if (decoder.drained && now >= decoder.length) {
+                // Something that has no length would do nothing else.
+                if (decoder.drained && now >= decoder.length && isRepeating() && decoder.length > 0) {
+                    repeats = true;
+                } else if (decoder.drained && now >= decoder.length) {
                     playing_ = false;
                     time_ = decoder.length;
                     changed = true;
@@ -1170,6 +1174,12 @@ void FFmpegPlayer::update() {
     }
     if (goesToCard) {
         ask(currentTime());
+    }
+    if (repeats) {
+        // shortcut: its sound has a gap of some hundredths of a second there. Read the beginning before the
+        // end is heard when music that has none needs it.
+        ask(0);
+        didChange();
     }
     if (changed) {
         updateSound();

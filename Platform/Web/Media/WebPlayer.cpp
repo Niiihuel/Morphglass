@@ -146,6 +146,10 @@ EM_JS(void, morphglass_video_sound, (int id, double speed, double volume, int mu
     element.muted = muted != 0;
 });
 
+EM_JS(void, morphglass_video_repeat, (int id, int repeats), {
+    globalThis.morphglassVideos[id].element.loop = repeats != 0;
+});
+
 // Whether there is a picture that was not shown yet.
 EM_JS(int, morphglass_video_take, (int id), {
     var video = globalThis.morphglassVideos[id];
@@ -309,6 +313,11 @@ class WebPlayer final : public MediaPlayer {
     void setMuted(bool muted) override {
         muted_ = muted;
         updateSound();
+    }
+
+    void setRepeating(bool repeating) override {
+        morphglass_video_repeat(video_, repeating);
+        MediaPlayer::setRepeating(repeating);
     }
 
     std::shared_ptr<const Image> frame() const override {

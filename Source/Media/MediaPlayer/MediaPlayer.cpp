@@ -8,6 +8,12 @@
 namespace morphglass {
 MediaPlayer::~MediaPlayer() = default;
 
+void MediaPlayer::setRepeating(bool repeating) {
+    if (std::exchange(repeating_, repeating) != repeating) {
+        didChange();
+    }
+}
+
 void MediaPlayer::addObserver(const std::shared_ptr<void> &owner, std::function<void()> changed) {
     observers_.emplace_back(owner, std::move(changed));
 }

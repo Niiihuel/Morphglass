@@ -43,6 +43,8 @@ namespace morphglass {
 namespace {
 // How long a picture can take after its place was reached: there is no new one if it is the same.
 constexpr double patience = 0.5;
+// It stops at its end, or as near to it as its last picture.
+constexpr double nearEnd = 0.25;
 // The furthest from now that a frame can be seen.
 constexpr double longestAhead = 0.1;
 
@@ -272,8 +274,13 @@ class AVFoundationPlayer final : public MediaPlayer, public std::enable_shared_f
         }
         // It ends, or something else on the device plays.
         if (playing_ && ready_ && !target_ && player_.rate == 0) {
-            playing_ = false;
-            changed = true;
+            if (isRepeating() && duration() > 0 && currentTime() >= duration() - nearEnd) {
+                seek(0);
+                player_.rate = static_cast<float>(speed_);
+            } else {
+                playing_ = false;
+                changed = true;
+            }
         }
         if (ready_) {
             const double now = CACurrentMediaTime();
