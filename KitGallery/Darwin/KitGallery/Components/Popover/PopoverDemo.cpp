@@ -59,7 +59,7 @@ class PopoverDemoController final : public ViewController {
     protected:
     void viewDidLoad() override {
         ViewController::viewDidLoad();
-        wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
+        wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Waves);
         wallpaper_->setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
         wallpaper_->setClipsToBounds(true);
         view()->addSubview(wallpaper_);

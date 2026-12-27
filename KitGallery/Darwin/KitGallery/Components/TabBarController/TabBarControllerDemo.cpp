@@ -91,8 +91,8 @@ std::shared_ptr<ViewController> crowdedApp() {
         page("Home", "house.fill", GalleryWallpaper::Coast),
         page("Photos", "photo", GalleryWallpaper::Mountains),
         page("Favorites", "star.fill", GalleryWallpaper::Sunset),
-        page("Documents", "doc", GalleryWallpaper::Coast),
-        page("Shared", "globe", GalleryWallpaper::Mountains),
+        page("Documents", "doc", GalleryWallpaper::Dunes),
+        page("Shared", "globe", GalleryWallpaper::Flowers),
         page("People", "person.2", GalleryWallpaper::Sunset),
         page("Settings", "gear", GalleryWallpaper::Coast),
     });
@@ -114,8 +114,8 @@ std::shared_ptr<ViewController> sidebarApp() {
             "Library",
             std::vector<std::shared_ptr<Tab>>{
                 page("Favorites", "star.fill", GalleryWallpaper::Sunset),
-                page("Shared", "globe", GalleryWallpaper::Coast),
-                page("Documents", "doc", GalleryWallpaper::Mountains),
+                page("Shared", "globe", GalleryWallpaper::Flowers),
+                page("Documents", "doc", GalleryWallpaper::Dunes),
             }
         ),
     });

@@ -18,7 +18,7 @@ class Network final : public View {
         std::shared_ptr<const Image> image;
         if (url == "coast") {
             const auto source = std::make_shared<GalleryWallpaperView>();
-            source->setWallpaper(GalleryWallpaper::Coast);
+            source->setWallpaper(GalleryWallpaper::Flowers);
             image = source->image();
         }
         waiting_.push_back({1.2, std::move(image), std::move(completion)});

@@ -6,6 +6,7 @@
 #pragma once
 #include "Morphglass/Resources/ResourceBundle.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
+#include <array>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -15,6 +16,22 @@ enum class GalleryWallpaper {
     Coast,
     Sunset,
     Mountains,
+    Dunes,
+    Flowers,
+    Sea,
+    Sky,
+};
+
+// All of them, in an order that sets apart those that look alike.
+constexpr std::array galleryWallpapers{
+    GalleryWallpaper::Sea,
+    GalleryWallpaper::Dunes,
+    GalleryWallpaper::Sky,
+    GalleryWallpaper::Flowers,
+    GalleryWallpaper::Coast,
+    GalleryWallpaper::Sunset,
+    GalleryWallpaper::Waves,
+    GalleryWallpaper::Mountains
 };
 
 // KitGallery.resources, shipped alongside the gallery application.
@@ -53,4 +70,9 @@ class GalleryWallpaperView : public morphglass::ImageView {
     bool showsFallbackBackground_ = false;
     GalleryWallpaper wallpaper_ = GalleryWallpaper::Waves;
     std::optional<bool> loadedDark_;
+    // Whether the image is the large one, which a view that has needed it keeps.
+    bool large_ = false;
 };
+
+// One of galleryWallpapers, whose number may go on after the last one, with round corners.
+std::shared_ptr<GalleryWallpaperView> makeGalleryPhotograph(size_t index, double cornerRadius);

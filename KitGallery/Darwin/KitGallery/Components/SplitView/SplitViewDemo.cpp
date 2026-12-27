@@ -4,22 +4,28 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/SplitView/SplitViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/SplitView/SplitView.h"
 
 using namespace morphglass;
 
 namespace {
-// A color with its name in the middle.
+// A tint, or a photograph, with its name in the middle.
 class Pane final : public View {
     public:
-    static std::shared_ptr<Pane> create(std::string name, Color color) {
+    static std::shared_ptr<Pane> create(std::string name, bool photograph = false) {
         auto pane = std::make_shared<Pane>();
-        pane->setBackgroundColor(color.withAlphaComponent(0.18));
+        pane->setBackgroundColor(Color::secondarySystemGroupedBackground());
+        pane->setClipsToBounds(true);
+        if (photograph) {
+            pane->photograph_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Mountains);
+            pane->addSubview(pane->photograph_);
+        }
         pane->label_ = std::make_shared<Label>();
         pane->label_->setText(std::move(name));
         pane->label_->setFont(Font::systemFont(15, FontWeight::Medium));
-        pane->label_->setTextColor(Color::secondaryLabel());
+        pane->label_->setTextColor(photograph ? Color::white() : Color::secondaryLabel());
         pane->addSubview(pane->label_);
         return pane;
     }
@@ -28,12 +34,16 @@ class Pane final : public View {
     void layoutSubviews() override {
         View::layoutSubviews();
         const auto size = bounds().size;
+        if (photograph_) {
+            photograph_->setFrame(bounds());
+        }
         const auto label = label_->sizeThatFits({});
         label_->setBounds({0, 0, label.width, label.height});
         label_->setCenter({size.width / 2, size.height / 2});
     }
 
     private:
+    std::shared_ptr<GalleryWallpaperView> photograph_;
     std::shared_ptr<Label> label_;
 };
 } // namespace
@@ -41,14 +51,14 @@ class Pane final : public View {
 std::vector<GallerySection> splitViewDemoSections() {
     const auto editor = SplitView::create(
         Axis::Vertical,
-        {{.view = Pane::create("Editor", Color::systemBlue()), .minimumLength = 80},
-         {.view = Pane::create("Console", Color::systemGray()), .length = 90}}
+        {{.view = Pane::create("Photo", true), .minimumLength = 80},
+         {.view = Pane::create("Timeline"), .length = 90}}
     );
     const auto window = SplitView::create(
         Axis::Horizontal,
-        {{.view = Pane::create("Files", Color::systemIndigo()), .minimumLength = 80, .length = 140},
+        {{.view = Pane::create("Albums"), .minimumLength = 80, .length = 140},
          {.view = editor, .minimumLength = 120},
-         {.view = Pane::create("Details", Color::systemTeal()), .maximumLength = 240, .length = 130}}
+         {.view = Pane::create("Details"), .maximumLength = 240, .length = 130}}
     );
     return {
         {"Side by Side, and One Above the Other",

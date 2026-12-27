@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/ScrollTransitions/ScrollTransitionsDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Interactions/ScrollTransition/ScrollTransitionInteraction.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <cmath>
@@ -20,21 +21,8 @@ class Cards final : public ScrollView {
         vertical_ = vertical;
         length_ = length;
         setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
-        const Color colors[] = {
-            Color::systemRed(),
-            Color::systemOrange(),
-            Color::systemYellow(),
-            Color::systemGreen(),
-            Color::systemTeal(),
-            Color::systemBlue(),
-            Color::systemIndigo(),
-            Color::systemPurple(),
-            Color::systemPink()
-        };
-        for (const auto &color : colors) {
-            auto card = std::make_shared<View>();
-            card->setBackgroundColor(color);
-            card->layer()->setCornerRadii({18, 18, 18, 18});
+        for (size_t i = 0; i < 2 * galleryWallpapers.size(); ++i) {
+            const auto card = makeGalleryPhotograph(i, 18);
             card->addInteraction(transition());
             addSubview(card);
             cards_.push_back(card);
@@ -103,7 +91,7 @@ std::vector<GallerySection> scrollTransitionsDemoSections() {
          {GalleryRow::card(
              cards(
                  true,
-                 64,
+                 88,
                  [] {
                      return Transition::animated(
                          [](View &view, double phase) {

@@ -5,6 +5,7 @@
 
 #include "KitGallery/Darwin/KitGallery/Components/Navigation/NavigationDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Menus/DeferredMenuElement/DeferredMenuElement.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
@@ -30,18 +31,9 @@ class NavigationPage final : public ViewController {
         scroll_ = std::make_shared<ScrollView>();
         scroll_->setAlwaysBounceVertical(true);
         view()->addSubview(scroll_);
-        const std::array<lightmorph::Color, 6> colors{
-            {{.60, .80, .98, 1},
-             {.75, .67, .95, 1},
-             {.97, .77, .57, 1},
-             {.65, .86, .76, 1},
-             {.92, .66, .73, 1},
-             {.73, .79, .97, 1}}
-        };
-        for (const auto color : colors) {
-            auto card = std::make_shared<View>();
-            card->setBackgroundColor(Color(color));
-            card->layer()->setCornerRadius(20);
+        for (size_t index = 0; index < 5; ++index) {
+            // Each page begins with another one.
+            const auto card = makeGalleryPhotograph(index + depth_ - 1, 20);
             card->setUserInteractionEnabled(false);
             scroll_->addSubview(card);
             cards_.push_back(card);
@@ -49,7 +41,7 @@ class NavigationPage final : public ViewController {
         label_ = makeGalleryLabel({}, 15, false, 0);
         scroll_->addSubview(label_);
         push_ = std::make_shared<Button>(ButtonType::System);
-        push_->setTitle("Push next page");
+        push_->setTitle("Open Another Page");
         const auto weak = std::weak_ptr(std::static_pointer_cast<NavigationPage>(shared_from_this()));
         const auto pushNext = [weak] {
             if (auto page = weak.lock()) {
@@ -92,7 +84,7 @@ class NavigationPage final : public ViewController {
             navigationItem()->setLeftItemsSupplementBackButton(true);
         }
         root_ = std::make_shared<Button>(ButtonType::System);
-        root_->setTitle("Pop to first page");
+        root_->setTitle("Back to the First Page");
         root_->setEnabled(depth_ > 1);
         root_->setAction([weak](auto) {
             const auto page = weak.lock();
@@ -127,18 +119,16 @@ class NavigationPage final : public ViewController {
         auto share = action("Share", "square.and.arrow.up");
         share->setSubtitle("Send to a contact");
         const auto weak = std::weak_ptr(std::static_pointer_cast<NavigationPage>(shared_from_this()));
-        auto favorite = Action::create(
-            "Favorite", Image::systemNamed("heart"), {}, [weak](Action &performed) {
+        auto favorite =
+            Action::create("Favorite", Image::systemNamed("heart"), {}, [weak](Action &performed) {
                 performed.setState(
-                    performed.state() == MenuElementState::On ? MenuElementState::Off
-                                                              : MenuElementState::On
+                    performed.state() == MenuElementState::On ? MenuElementState::Off : MenuElementState::On
                 );
                 if (auto page = weak.lock()) {
                     page->lastAction_ = performed.title();
                     page->view()->setNeedsLayout();
                 }
-            }
-        );
+            });
         favorite->setState(MenuElementState::On);
         favorite->setSelectedImage(Image::systemNamed("heart.fill"));
         auto pin = action("Keep Open", "pin");
@@ -190,18 +180,19 @@ class NavigationPage final : public ViewController {
         const double width = std::max(0.0, size.width - safe.left - safe.right - 40);
         // The scroll view insets its content below the bar.
         const double top = 24;
-        label_->setFrame({left, top, width, 60});
+        label_->setFrame({left, top, width, 52});
         label_->setText(
-            "Navigation stack: " + std::to_string(depth_) +
-            (lastAction_.empty() ? "\nScroll the cards under the glass, or open the ••• menu."
-                                 : "\nLast menu action: " + lastAction_)
+            lastAction_.empty() ? "Scroll the photographs under the bar, whose glass takes their colors."
+                                : "You chose " + lastAction_ + "."
         );
-        push_->setFrame({left, top + 76, width, 44});
-        root_->setFrame({left, top + 132, width, 44});
+        // Side by side.
+        const double half = (width - 12) / 2;
+        push_->setFrame({left, top + 68, half, 44});
+        root_->setFrame({left + half + 12, top + 68, half, 44});
         for (size_t index = 0; index < cards_.size(); ++index) {
-            cards_[index]->setFrame({left, top + 200 + index * 108, width, 92});
+            cards_[index]->setFrame({left, top + 132 + double(index) * 176, width, 160});
         }
-        scroll_->setContentSize({size.width, top + 220 + cards_.size() * 108});
+        scroll_->setContentSize({size.width, top + 152 + double(cards_.size()) * 176});
     }
 
     private:
@@ -277,8 +268,8 @@ void NavigationDemo::configure() {
 void NavigationDemo::layoutSubviews() {
     const auto size = bounds().size;
     navigation_->view()->setFrame({0, 0, size.width, std::max(0.0, size.height - 60)});
-    if (auto owner = window();
-        owner && !owner->isHidden() && navigation_->appearanceState() == morphglass::AppearanceState::Disappeared) {
+    if (auto owner = window(); owner && !owner->isHidden() &&
+                               navigation_->appearanceState() == morphglass::AppearanceState::Disappeared) {
         navigation_->beginAppearanceTransition(true, false);
         navigation_->endAppearanceTransition();
     }

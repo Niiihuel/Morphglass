@@ -71,7 +71,7 @@ class Tools final : public Stage {
     public:
     static std::shared_ptr<Tools> create() {
         auto view = std::make_shared<Tools>();
-        view->install(GalleryWallpaper::Coast, 24);
+        view->install(GalleryWallpaper::Dunes, 24);
         for (const auto *name : {"pencil", "scissors", "paintbrush", "eyedropper"}) {
             auto tool = glass(toolSize / 2);
             const auto image = symbol(name);

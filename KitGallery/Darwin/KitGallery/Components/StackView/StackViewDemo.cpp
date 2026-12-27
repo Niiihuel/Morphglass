@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/StackView/StackViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include "Morphglass/Views/Slider/Slider.h"
@@ -23,19 +24,20 @@ class StackCard final : public View {
         stack = std::make_shared<StackView>();
         stack->setSpacing(8);
         stack->setBackgroundColor(Color::quaternarySystemFill());
-        const std::array colors{Color::systemRed(), Color::systemGreen(), Color::systemBlue()};
         const std::array<lightmorph::Size, 3> sizes{{{44, 40}, {88, 72}, {60, 28}}};
-        for (size_t index = 0; index < colors.size(); ++index) {
+        for (size_t index = 0; index < sizes.size(); ++index) {
             auto box = std::make_shared<Label>();
             box->setText(std::to_string(index + 1));
             box->setTextAlignment(TextAlignment::Center);
             box->setTextColor(Color::white());
             box->setFont(Font::systemFont(17, FontWeight::Semibold));
-            auto view = std::make_shared<View>();
+            box->layer()->setShadowOpacity(0.5f);
+            box->layer()->setShadowRadius(3);
+            box->layer()->setShadowOffset({0, 0});
+            // An image would give the stack its own size.
+            const auto view = std::make_shared<View>();
+            view->addSubview(makeGalleryPhotograph(index + 4, 14));
             view->setFrame({0, 0, sizes[index].width, sizes[index].height});
-            view->setBackgroundColor(colors[index]);
-            view->layer()->setCornerRadius(10);
-            view->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
             view->addSubview(box);
             boxes_[index] = box;
             stack->addArrangedSubview(view);
@@ -53,6 +55,7 @@ class StackCard final : public View {
         stack->layoutIfNeeded();
         for (const auto &box : boxes_) {
             const auto bounds = box->superview()->bounds();
+            box->superview()->subviews().front()->setFrame(bounds);
             box->setFrame({bounds.size.width / 2 - 12, bounds.size.height / 2 - 12, 24, 24});
         }
     }

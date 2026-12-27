@@ -22,7 +22,7 @@ The gallery covers **Picker View**, **Context Menu**, **Slider**, **Visual Effec
 
 Select **KitGalleryIOS** and an iPhone or iPad destination, then run. The interface is a Morphglass `SplitViewController` whose primary column is a `NavigationController` rooted at `GalleryListViewController`:
 
-- It opens on the overview (`GalleryOverviewController`), with a tile for every component drawn by `makeGalleryTile`, under nine sections named for what the components are for. The sections are in `galleryCatalogSections`, which the website reads too, so a new component is added to one of them and gets a tile.
+- It opens on the overview (`GalleryOverviewController`), with a photograph that a control on glass changes, and a tile for every component drawn by `makeGalleryTile`, under nine sections named for what the components are for. The sections are in `galleryCatalogSections`, which the website reads too, so a new component is added to one of them and gets a tile.
 - Expanded on iPad or in a wide window, the list is a sidebar with the sections folded, a search, and the row of the component on show selected.
 - Collapsed on iPhone, the overview covers the list, and the back button leads to it.
 

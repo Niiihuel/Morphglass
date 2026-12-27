@@ -17,7 +17,7 @@ using namespace morphglass;
 namespace {
 constexpr double margin = 20;
 constexpr std::array wallpapers{
-    GalleryWallpaper::Coast, GalleryWallpaper::Mountains, GalleryWallpaper::Sunset, GalleryWallpaper::Waves
+    GalleryWallpaper::Sea, GalleryWallpaper::Mountains, GalleryWallpaper::Sunset, GalleryWallpaper::Sky
 };
 
 class BackgroundExtensionPage final : public ViewController {
@@ -83,7 +83,7 @@ class BackgroundExtensionPage final : public ViewController {
 
     std::shared_ptr<ScrollView> scrollView_ = std::make_shared<ScrollView>();
     std::shared_ptr<GalleryWallpaperView> picture_ =
-        std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
+        std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Sea);
     std::shared_ptr<BackgroundExtensionView> extension_ = BackgroundExtensionView::create(picture_);
     std::shared_ptr<Label> title_ = std::make_shared<Label>();
     std::shared_ptr<Label> text_ = std::make_shared<Label>();

@@ -276,8 +276,8 @@ void GalleryListViewController::viewDidLoad() {
     search->setHidesNavigationBarDuringPresentation(false);
     navigationItem()->setSearchController(search);
     navigationItem()->setPreferredSearchBarPlacement(SearchBarPlacement::Stacked);
-    // Beside the buttons, where a centered title has no room.
-    navigationItem()->setLargeTitleDisplayMode(LargeTitleDisplayMode::Inline);
+    // Under the buttons, in line with the search field and the rows.
+    navigationItem()->setLargeTitleDisplayMode(LargeTitleDisplayMode::Always);
     showRows();
 }
 

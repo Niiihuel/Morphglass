@@ -33,8 +33,8 @@ class ScrollEdgesPage final : public ViewController {
             constexpr std::array wallpapers{
                 GalleryWallpaper::Mountains,
                 GalleryWallpaper::Sunset,
-                GalleryWallpaper::Coast,
-                GalleryWallpaper::Waves
+                GalleryWallpaper::Flowers,
+                GalleryWallpaper::Sky
             };
             auto picture = std::make_shared<GalleryWallpaperView>(wallpapers.at(index % wallpapers.size()));
             picture->setClipsToBounds(true);

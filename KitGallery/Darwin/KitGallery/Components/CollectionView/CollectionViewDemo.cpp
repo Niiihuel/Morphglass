@@ -53,6 +53,11 @@ class CardCell final : public CollectionViewCell {
         title_->setFrame({24, 15, measured.width + 4, 28});
     }
 
+    void configurePhotograph(GalleryWallpaper wallpaper) {
+        configureFeatured({}, wallpaper);
+        badge_->setHidden(true);
+    }
+
     protected:
     void layoutSubviews() override {
         CollectionViewCell::layoutSubviews();
@@ -149,7 +154,8 @@ std::shared_ptr<CollectionLayoutSection> gridSection(const CollectionLayoutEnvir
     auto section = CollectionLayoutSection::make(group);
     section->setContentInsets({8, 20, 20, 20});
     auto background = CollectionLayoutDecorationItem::background("background");
-    background->setContentInsets({0, 8, 8, 8});
+    // Under the header, which stays while it goes by.
+    background->setContentInsets({42, 8, 8, 8});
     section->setDecorationItems({background});
     return section;
 }
@@ -228,30 +234,20 @@ class CollectionViewDemo final : public View, public CollectionViewDelegate {
 
         CollectionView::CellRegistration<CardCell, int> cells(
             [](CardCell &cell, const IndexPath &indexPath, const int &item) {
-                const float hue = static_cast<float>(item % 12) / 12;
-                const Color color{0.35f + 0.5f * hue, 0.55f, 0.95f - 0.5f * hue, 1};
                 switch (indexPath.section) {
                     case 0: {
-                        constexpr GalleryWallpaper wallpapers[] = {
-                            GalleryWallpaper::Waves,
-                            GalleryWallpaper::Coast,
-                            GalleryWallpaper::Sunset,
-                            GalleryWallpaper::Mountains,
-                        };
-                        const auto wallpaper = wallpapers[static_cast<size_t>(item) % 4];
-                        cell.configureFeatured(
-                            "Featured " + std::to_string(item + 1) + " · " +
-                                std::string(galleryWallpaperTitle(wallpaper)),
-                            wallpaper
-                        );
+                        const auto wallpaper = galleryWallpapers[size_t(item) % galleryWallpapers.size()];
+                        cell.configureFeatured(std::string(galleryWallpaperTitle(wallpaper)), wallpaper);
                         break;
                     }
                     case 1:
-                        cell.configure(std::to_string(item - 99), color, 17);
+                        cell.configurePhotograph(
+                            galleryWallpapers[size_t(item - 100) % galleryWallpapers.size()]
+                        );
                         break;
                     default:
                         cell.configure(
-                            "Row " + std::to_string(item - 199), Color::tertiarySystemBackground(), 17
+                            "Album " + std::to_string(item - 199), Color::tertiarySystemBackground(), 17
                         );
                         break;
                 }
@@ -260,9 +256,7 @@ class CollectionViewDemo final : public View, public CollectionViewDelegate {
         CollectionView::SupplementaryRegistration<HeaderView> headers(
             CollectionElementKindSectionHeader,
             [](HeaderView &view, const std::string &, const IndexPath &indexPath) {
-                const char *titles[] = {
-                    "Featured (group paging, centered)", "Grid (pinned header, background)", "List"
-                };
+                const char *titles[] = {"Featured", "Library", "Albums"};
                 view.configure(titles[std::min<size_t>(indexPath.section, 2)]);
             }
         );

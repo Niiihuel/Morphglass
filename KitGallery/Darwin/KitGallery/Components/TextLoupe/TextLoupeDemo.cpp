@@ -53,7 +53,7 @@ std::vector<GallerySection> textLoupeDemoSections() {
     return {
         {"Any View",
          {GalleryRow::card(
-             Magnified::create(std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Mountains)), 320
+             Magnified::create(std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Dunes)), 320
          )},
          "Press and drag. Text fields show the same loupe while a finger moves the insertion point."},
     };

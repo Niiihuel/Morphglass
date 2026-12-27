@@ -306,10 +306,8 @@ class ScrollViewPage final : public ViewController, public ScrollViewDelegate {
         pages_->setDelegate(std::dynamic_pointer_cast<ScrollViewDelegate>(shared_from_this()));
         scroll_->addSubview(pages_);
 
-        constexpr std::array<GalleryWallpaper, 3> wallpapers = {
-            GalleryWallpaper::Waves,
-            GalleryWallpaper::Coast,
-            GalleryWallpaper::Sunset,
+        constexpr std::array wallpapers = {
+            GalleryWallpaper::Sea, GalleryWallpaper::Dunes, GalleryWallpaper::Sky, GalleryWallpaper::Flowers
         };
         for (size_t index = 0; index < wallpapers.size(); ++index) {
             auto page = std::make_shared<GalleryWallpaperView>(wallpapers[index]);
@@ -322,10 +320,7 @@ class ScrollViewPage final : public ViewController, public ScrollViewDelegate {
             auto title = std::make_shared<Label>();
             title->setFont(Font::systemFont(16, FontWeight::Semibold));
             title->setTextColor(Color::white());
-            title->setText(
-                "Page " + std::to_string(index + 1) + " · " +
-                std::string(galleryWallpaperTitle(wallpapers[index]))
-            );
+            title->setText(std::string(galleryWallpaperTitle(wallpapers[index])));
             badge->addSubview(title);
             page->addSubview(badge);
             pages_->addSubview(page);
@@ -357,8 +352,12 @@ class ScrollViewPage final : public ViewController, public ScrollViewDelegate {
             row->layer()->setCornerRadius(12);
             auto title = std::make_shared<Label>();
             title->setFont(Font::preferredFont(FontTextStyle::Body));
-            title->setText("Item " + std::to_string(index + 1));
+            const size_t photograph = index % galleryWallpapers.size();
+            title->setText(std::string(galleryWallpaperTitle(galleryWallpapers[photograph])));
             row->addSubview(title);
+            const auto image = makeGalleryPhotograph(photograph, 8);
+            image->setFrame({8, 8, 66, 44});
+            row->addSubview(image);
             scroll_->addSubview(row);
             rows_.push_back({row, title});
         }
@@ -388,7 +387,7 @@ class ScrollViewPage final : public ViewController, public ScrollViewDelegate {
         double y = 16 + pagerHeight + 20;
         for (const auto &[row, title] : rows_) {
             row->setFrame({margins.left, y, width, 60});
-            title->setFrame({16, 18, std::max(0.0, width - 32), 24});
+            title->setFrame({88, 18, std::max(0.0, width - 104), 24});
             y += 60 + 10;
         }
         scroll_->setContentSize({size.width, y + 10});
@@ -522,7 +521,7 @@ class LiquidLensHeroCard final : public morphglass::View {
     public:
     static std::shared_ptr<LiquidLensHeroCard> create() {
         auto card = std::make_shared<LiquidLensHeroCard>();
-        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
+        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Sea);
         card->addSubview(card->wallpaper_);
 
         card->glass_ =
@@ -578,18 +577,14 @@ std::vector<GallerySection> liquidLensSections() {
     };
 }
 
-std::shared_ptr<Control> makeFlexControl(Color color, double cornerRadius) {
+std::shared_ptr<Control> makeFlexControl(size_t photograph, double cornerRadius) {
     auto control = std::make_shared<Control>();
-    control->setBackgroundColor(color);
     control->layer()->setCornerRadius(cornerRadius);
     control->setClipsToBounds(true);
     control->addInteraction(std::make_shared<FlexInteraction>());
-    auto mark = std::make_shared<morphglass::View>();
-    mark->setFrame({16, 16, 28, 6});
-    mark->setBackgroundColor({1, 1, 1, 0.8});
-    mark->layer()->setCornerRadius(3);
-    mark->setUserInteractionEnabled(false);
-    control->addSubview(mark);
+    const auto image = makeGalleryPhotograph(photograph, 0);
+    image->setUserInteractionEnabled(false);
+    control->addSubview(image);
     return control;
 }
 
@@ -601,9 +596,9 @@ class ControlAndFlexView final : public morphglass::View {
         auto view = std::make_shared<ControlAndFlexView>();
         view->setBackgroundColor(Color::systemGroupedBackground());
         view->controls_ = {
-            makeFlexControl({0.3, 0.42, 0.8, 1}, 20),
-            makeFlexControl({0.24, 0.6, 0.57, 1}, 20),
-            makeFlexControl({0.5, 0.32, 0.68, 1}, 24),
+            makeFlexControl(0, 20),
+            makeFlexControl(1, 20),
+            makeFlexControl(2, 24),
         };
         for (const auto &control : view->controls_) {
             view->addSubview(control);
@@ -662,6 +657,7 @@ class ControlAndFlexView final : public morphglass::View {
         for (size_t index = 0; index < controls_.size(); ++index) {
             const double height = std::round(baseHeights[index] * heightScale);
             controls_[index]->setFrame({left, y, widths[index], height});
+            controls_[index]->subviews().front()->setFrame({0, 0, widths[index], height});
             y += height + (index + 1 < controls_.size() ? blockGap : captionGap);
         }
         caption_->setFrame({left, y, width, captionHeight});
@@ -673,7 +669,7 @@ class ControlAndFlexView final : public morphglass::View {
 };
 
 std::shared_ptr<morphglass::View> makeWallpaperImageSample(lightmorph::ContentGravity gravity) {
-    auto image = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Mountains);
+    auto image = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Sky);
     image->setContentGravity(gravity);
     image->setBackgroundColor(Color::tertiarySystemFill());
     image->layer()->setCornerRadius(12);
@@ -716,20 +712,16 @@ std::vector<GallerySection> imageViewSections() {
 }
 
 std::shared_ptr<morphglass::View> makeRoundedView(double radius) {
-    auto view = std::make_shared<morphglass::View>();
-    view->setBackgroundColor(Color::systemBlue());
-    view->layer()->setCornerRadius(radius);
-    return view;
+    return makeGalleryPhotograph(size_t(radius / 14), radius);
 }
 
 std::shared_ptr<morphglass::View> makeClippingView(bool clips) {
     auto view = std::make_shared<morphglass::View>();
-    view->setBackgroundColor(Color::systemIndigo());
+    view->setBackgroundColor(Color::tertiarySystemFill());
     view->layer()->setCornerRadius(16);
     view->setClipsToBounds(clips);
-    auto child = std::make_shared<morphglass::View>();
+    const auto child = makeGalleryPhotograph(3, 0);
     child->setFrame({60, 40, 80, 80});
-    child->setBackgroundColor(Color::systemOrange().withAlphaComponent(0.85f));
     view->addSubview(child);
     return view;
 }
@@ -777,7 +769,7 @@ makeConfiguredButton(ButtonConfiguration::Style style, std::string title, std::s
 class GlassButtonsCard final : public View {
     public:
     void install() {
-        wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
+        wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Dunes);
         wallpaper_->setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
         wallpaper_->setClipsToBounds(true);
         addSubview(wallpaper_);
@@ -962,7 +954,7 @@ class SliderHeroCard final : public morphglass::View {
     public:
     static std::shared_ptr<SliderHeroCard> create() {
         auto card = std::make_shared<SliderHeroCard>();
-        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Waves);
+        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Flowers);
         card->addSubview(card->wallpaper_);
 
         card->scrim_ = std::make_shared<morphglass::View>();
@@ -1118,7 +1110,7 @@ class ProgressHeroCard final : public morphglass::View {
     public:
     static std::shared_ptr<ProgressHeroCard> create() {
         auto card = std::make_shared<ProgressHeroCard>();
-        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Sunset);
+        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Sky);
         card->addSubview(card->wallpaper_);
 
         card->platter_ = std::make_shared<VisualEffectView>(
@@ -1231,7 +1223,7 @@ class ActivityHeroCard final : public morphglass::View {
     public:
     static std::shared_ptr<ActivityHeroCard> create() {
         auto card = std::make_shared<ActivityHeroCard>();
-        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Coast);
+        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Sea);
         card->addSubview(card->wallpaper_);
 
         card->platter_ = std::make_shared<VisualEffectView>(
@@ -1487,9 +1479,9 @@ class PageControlCarouselCard final : public morphglass::View, public ScrollView
         card->addSubview(card->scroll_);
 
         constexpr std::array<GalleryWallpaper, 4> wallpapers = {
-            GalleryWallpaper::Waves,
-            GalleryWallpaper::Coast,
-            GalleryWallpaper::Sunset,
+            GalleryWallpaper::Sea,
+            GalleryWallpaper::Flowers,
+            GalleryWallpaper::Sky,
             GalleryWallpaper::Mountains,
         };
         for (const auto wallpaper : wallpapers) {
@@ -1774,6 +1766,7 @@ std::vector<GallerySection> searchBarSections() {
 namespace {
 std::shared_ptr<ViewController> titled(std::string title, std::shared_ptr<ViewController> page) {
     page->setTitle(std::move(title));
+    page->navigationItem()->setLargeTitleDisplayMode(LargeTitleDisplayMode::Never);
     return page;
 }
 } // namespace

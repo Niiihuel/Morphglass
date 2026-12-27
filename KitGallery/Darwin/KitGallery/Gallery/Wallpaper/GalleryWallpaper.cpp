@@ -51,6 +51,38 @@ WallpaperNames namesForWallpaper(GalleryWallpaper wallpaper) {
                 morphglass::Color(0.43f, 0.37f, 0.42f, 1.0f),
                 morphglass::Color(0.22f, 0.10f, 0.15f, 1.0f),
             };
+        case GalleryWallpaper::Dunes:
+            return {
+                "Dunes",
+                "Wallpapers/DunesLight",
+                "Wallpapers/DunesDark",
+                morphglass::Color(0.62f, 0.56f, 0.55f, 1.0f),
+                morphglass::Color(0.27f, 0.36f, 0.47f, 1.0f),
+            };
+        case GalleryWallpaper::Flowers:
+            return {
+                "Flowers",
+                "Wallpapers/FlowersLight",
+                "Wallpapers/FlowersDark",
+                morphglass::Color(0.55f, 0.45f, 0.42f, 1.0f),
+                morphglass::Color(0.13f, 0.10f, 0.02f, 1.0f),
+            };
+        case GalleryWallpaper::Sea:
+            return {
+                "Sea",
+                "Wallpapers/SeaLight",
+                "Wallpapers/SeaDark",
+                morphglass::Color(0.38f, 0.62f, 0.60f, 1.0f),
+                morphglass::Color(0.20f, 0.36f, 0.38f, 1.0f),
+            };
+        case GalleryWallpaper::Sky:
+            return {
+                "Sky",
+                "Wallpapers/SkyLight",
+                "Wallpapers/SkyDark",
+                morphglass::Color(0.32f, 0.34f, 0.40f, 1.0f),
+                morphglass::Color(0.15f, 0.15f, 0.18f, 1.0f),
+            };
     }
     return namesForWallpaper(GalleryWallpaper::Waves);
 }
@@ -78,6 +110,13 @@ GalleryWallpaperView::GalleryWallpaperView(GalleryWallpaper wallpaper) : wallpap
     setClipsToBounds(true);
 }
 
+std::shared_ptr<GalleryWallpaperView> makeGalleryPhotograph(size_t index, double cornerRadius) {
+    auto view = std::make_shared<GalleryWallpaperView>(galleryWallpapers[index % galleryWallpapers.size()]);
+    view->layer()->setCornerRadius(cornerRadius);
+    view->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
+    return view;
+}
+
 void GalleryWallpaperView::setWallpaper(GalleryWallpaper wallpaper) {
     if (wallpaper_ == wallpaper) {
         ensureConfigured();
@@ -95,6 +134,15 @@ void GalleryWallpaperView::setWallpaper(GalleryWallpaper wallpaper) {
 
 void GalleryWallpaperView::layoutSubviews() {
     ensureConfigured();
+    // The renderer keeps the images of a frame together in one texture, where few of the large ones fit.
+    constexpr double largestForSmall = 900;
+    const auto size = bounds().size;
+    if (!large_ &&
+        std::max(size.width, size.height * 1.5) * traitCollection().displayScale > largestForSmall) {
+        large_ = true;
+        loadedDark_.reset();
+        updateAppearanceImage();
+    }
     ImageView::layoutSubviews();
 }
 
@@ -143,9 +191,11 @@ void GalleryWallpaperView::updateAppearanceImage() {
     std::shared_ptr<const morphglass::Image> selected;
     if (const auto bundle = galleryResourceBundle()) {
         const auto names = namesForWallpaper(wallpaper_);
-        selected = morphglass::Image::named(dark ? names.dark : names.light, *bundle);
+        morphglass::ImageSymbolConfiguration version;
+        version.displayScale = large_ ? 2 : 0.75;
+        selected = morphglass::Image::named(dark ? names.dark : names.light, *bundle, version);
         if (!selected) {
-            selected = morphglass::Image::named(dark ? names.light : names.dark, *bundle);
+            selected = morphglass::Image::named(dark ? names.light : names.dark, *bundle, version);
         }
     }
     if (image() != selected) {
