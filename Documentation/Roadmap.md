@@ -65,17 +65,45 @@ The web build already decodes with `stb_image`; Linux uses the same code, with t
 | Platform | Plays with | Languages and subtitles |
 | --- | --- | --- |
 | Linux, Windows | FFmpeg, in `Morphglass::FFmpeg` | Those of the file |
-| macOS, iOS | `AVPlayer`, whose pictures a video output hands over (`Platform/Apple/Media`) | Those of the file |
-| Android | The device's `MediaPlayer`, which draws into a texture that a thread of its own reads (`Platform/Android`) | Those of the file; many devices only change the language before it begins |
+| macOS, iOS | `AVPlayer`, whose video output hands over the pixel buffers (`Platform/Apple/Media`) | Those of the file |
+| Android | The device's `MediaPlayer`, which leaves its pictures in an `ImageReader` (`Platform/Android`) | Those of the file; many devices only change the language before it begins |
 | Web | A `<video>` that is not in the page (`Platform/Web/Media`) | None: most browsers do not say which ones a file has |
 
-The pictures go through the memory of the application, which is enough for 1080p. A video in 4K at 60 frames needs the engine to draw from the decoder's own texture. The session of the sound on iOS, the permission for the network on Android and the one of another site on the web are the application's.
+A picture stays where its decoder left it. The player gives the engine an image that also says where that is (`ImageSource::videoFrame`, in Lightmorph's `Scene/VideoFrame.h`), and the engine draws from there at the size it is seen at, averaging what each pixel covers. Nothing passes through the application's memory, and the image keeps the decoder's buffer until the graphics card is done with it:
+
+| Platform | What the engine reads | Without it |
+| --- | --- | --- |
+| Linux | The DMA buffers of VAAPI, on the card that draws; the planes that FFmpeg decoded in the processor, copied as they are | libswscale turns the picture into BGRA |
+| macOS, iOS | The `IOSurface` of the pixel buffer | The picture is copied |
+| Android 10 and later | The hardware buffer of the image, with the conversion that the driver suggests | OpenGL ES draws the picture and its pixels are read. So do earlier versions, and Google's emulator, whose Vulkan takes the planes of its decoder for interleaved ones |
+| Web | The element: `texImage2D` or `copyExternalImageToTexture`, from the browser's own texture | A 2D canvas is read |
+
+On Apple's systems and Android the picture is the one of the moment the frame is seen at, which `MediaPlayer::setDisplayTime` tells, and not of the one it is made at. `FFmpegPlayer` follows the sound with a clock that does not tremble, and on Wayland the host makes each frame when the compositor asks for it, with `wl_surface.frame`.
+
+A clip of 3840 × 2160 at 60 frames, before and after:
+
+| Where | Before | After |
+| --- | --- | --- |
+| Linux, Radeon 780M, H.264 | 27 pictures a second, 157 % of a core | All of them, 8 % |
+| Linux, RTX 5060, H.264 | 58 pictures a second, 156 % of a core | All of them, 14 % |
+| Linux, HEVC of 10 bits | Not measured | All of them, 12 % on the Radeon and 17 % on the RTX |
+| Chromium, WebGL 2 and WebGPU, on the Radeon | 8 to 9 pictures a second, the page always busy | 58 to 60, the page busy a fifth of the time |
+| macOS 26 and 27, in Actions | 65 to 78 ms of work for each picture | 3 to 4 ms. Those virtual Macs decode some 20 pictures a second, so nothing there says how smooth it is |
+
+A video of high range (PQ or HLG) is folded into the range of the interface with the curve of BT.2390, for a white of 203 candelas. AVFoundation does its own on Apple's systems, and both agree within ten levels of 255 on a clip of PQ. The session of the sound on iOS, the permission for the network on Android and the one of another site on the web are the application's.
 
 `FFmpegPlayer` (`Platform/FFmpeg`, target `Morphglass::FFmpeg`, off by default) is the desktop's. FFmpeg reads and decodes on a thread of its own, SDL sounds, and the clock follows the sound. Its `atempo` filter changes the speed without changing the tone. FFmpeg comes with every desktop Linux; GStreamer would bring its own main loop and plugins to choose. It is an option because of its license, which most distributions make the GPL.
 
-A picture stays in the colors of the file until it is drawn, and libswscale turns it into BGRA for the engine's texture. A clip of 1920 × 1080 at 60 frames takes 55 % of one core on the Radeon 780M and 88 % on the RTX 5060, all in the processor.
+Left to do:
 
-Left to do: decoding with the graphics card and turning the colors there, subtitles that are pictures, names for the codes of the languages, HDR, and players for Apple's platforms (AVFoundation), Android (MediaCodec) and the web.
+- Decoding with the graphics card on Windows (D3D11VA or Vulkan Video), where neither the host nor the player was ever built.
+- Frames made when the display asks for them on X11 and Windows: there, presenting waits for it.
+- A phone with Android and one of Apple's, to see 4K on them. The hardware buffers were only drawn in the emulator, after putting its planes in the order its driver expects.
+- The planes of Apple's decoder, which would save the system turning them into BGRA.
+- Showing high range on a display that has it.
+- The left and top edges that a decoder cuts, which are taken for zero. No file that was tried has them.
+- An application that keeps many images of `frame()` leaves the decoder without buffers; on the web, an old one shows what the element shows when it is first drawn.
+- Subtitles that are pictures, and names for the codes of the languages.
 
 ### Accessibility: AccessKit
 
@@ -245,9 +273,9 @@ Lightmorph warns about two things on Linux, neither of which is a fault. `Portal
 
 | Platform | Host | Compiled | Run |
 | --- | --- | --- | --- |
-| Web, WebGL 2 | Morphglass's | Yes, on 2026-12-27 | Yes, in Chromium. In Safari 27 the page of the video, whose pixels were read, as the Mac of Actions shows no page at all |
+| Web, WebGL 2 | Morphglass's | Yes, on 2026-12-27 | Yes, in Chromium, and the page of the video in WebKitGTK. In Safari 27 that page, whose pixels were read, as the Mac of Actions shows no page at all, before the engine took the pictures from the element |
 | Web, WebGPU | Morphglass's | Yes, the same | Not in Safari. Yes, in Chromium on Linux with an AMD card. With NVIDIA's the browser loses the device, also with a page that only clears its canvas |
-| Android | Morphglass's | Yes, x86_64, the same | In an emulator. Not on a device |
-| Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer and keyboard; the host's test and parts of the gallery also with AMD, and under the address and undefined behavior sanitizers. Also on a physical display under another Wayland compositor, before the text field. The tests also pass in a clean Arch Linux container with Mesa's software driver. Not on X11 or GNOME |
+| Android | Morphglass's | Yes, x86_64, the same | In an emulator. Not on a device, and so neither what the player does there with the buffers of a real decoder |
+| Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer and keyboard; the host's test and parts of the gallery also with AMD, and under the address and undefined behavior sanitizers. Also on a physical display under another Wayland compositor, before the text field. The tests also pass in a clean Arch Linux container with Mesa's software driver. On X11 only the player of videos, in a virtual screen. Not on GNOME |
 | Windows | SDL3 | The core, on 2026-12-27 in Actions; not the SDL host nor FFmpeg | Its tests, in Actions |
 | macOS, iOS | Morphglass's | Yes, on 2026-12-27 in Actions, with the iOS gallery; the Mac's was last built there for 0.0.3 | The tests, on macOS in Actions, with those of the player of videos. The iOS gallery was only opened in the simulator, before that player |

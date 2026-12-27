@@ -44,7 +44,7 @@ morphglass_add_system_resources(Hello) # The icons, beside the executable.
 
 The other platforms have a host each: `Morphglass::AppKit`, `Morphglass::UIKit`, `Morphglass::Android` and `Morphglass::Web`. KitGallery shows how to use every one. The web and Android builds carry only the icons that the code names; `MORPHGLASS_SYMBOL_SCAN_DIRS`, set before Morphglass is added, lists the application's folders to look in too.
 
-`MediaPlayer::open` plays a file or an address with what each platform has, for a `PlayerView` or a `NowPlayingView`: AVFoundation, Android's `MediaPlayer`, the browser's `<video>`, or FFmpeg on the desktop.
+`MediaPlayer::open` plays a file or an address with what each platform has, for a `PlayerView` or a `NowPlayingView`: AVFoundation, Android's `MediaPlayer`, the browser's `<video>`, or FFmpeg on the desktop. The engine draws each picture from where its decoder left it, so a video in 4K at 60 frames costs the processor little.
 
 ```cpp
 auto video = morphglass::PlayerView::create(morphglass::MediaPlayer::open("https://example.com/video.mp4"));
