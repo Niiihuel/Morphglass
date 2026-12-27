@@ -213,8 +213,8 @@ class NavigationController : public ViewController {
     std::weak_ptr<ViewController> largeTitleController_;
     double largeTitleHeight_ = 0;
     // The controllers of the stack that have not shown a large title since the split view context last
-    // changed (updateLargeTitle).
-    std::vector<std::weak_ptr<ViewController>> largeTitleContextChangedControllers_;
+    // changed, or that left with it unfolded (updateLargeTitle).
+    std::vector<std::weak_ptr<ViewController>> largeTitleUnfoldingControllers_;
     // The large title row's height at rest the bar lays its item out with (the item layout's cached
     // layout heights), and the bar width it was measured at.
     double largeTitleRestingHeight_ = 0;

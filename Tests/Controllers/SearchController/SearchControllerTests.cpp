@@ -6,6 +6,7 @@
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Controllers/SearchController/SearchController.h"
+#include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
@@ -202,9 +203,91 @@ void joinsTheBar() {
     const auto alone = place(item->view());
     require(alone.origin.x + alone.size.width > 800, "The items have the end of the row again");
 }
+
+// The page of a split view takes its search with it when the split view collapses, and back.
+void changesItsNavigation() {
+    ComponentScene f({1000, 874});
+    f.becomePad();
+    auto page = std::make_shared<ViewController>();
+    const auto search = SearchController::create();
+    page->navigationItem()->setSearchController(search);
+    auto split = std::make_shared<SplitViewController>();
+    split->setViewController(std::make_shared<ViewController>(), SplitViewController::Column::Primary);
+    split->setViewController(page, SplitViewController::Column::Secondary);
+    f.window->setRootViewController(split);
+    f.advance(1);
+    const auto isShown = [&] {
+        const auto bar = search->searchBar();
+        return bar->window() == f.window && search->parentViewController() == page &&
+               bar->isDescendantOfView(page->navigationController()->view());
+    };
+    require(isShown(), "The page does not show its search");
+    for (const bool compact : {true, false, true}) {
+        auto traits = f.scene->traitCollection();
+        traits.horizontalSizeClass =
+            compact ? UserInterfaceSizeClass::Compact : UserInterfaceSizeClass::Regular;
+        f.scene->setTraitCollection(traits);
+        f.window->setFrame({0, 0, compact ? 402.0 : 1000.0, 874});
+        f.advance(1);
+        require(split->isCollapsed() == compact && isShown(), "The search does not follow its page");
+    }
+}
+
+// A large title over a search field is unfolded from the start, and when what covered it goes away.
+void unfoldsTheTitle() {
+    ComponentScene f({1000, 874});
+    f.becomePad();
+    auto page = std::make_shared<ViewController>();
+    page->setTitle("Mail");
+    auto scroll = std::make_shared<ScrollView>();
+    page->setView(scroll);
+    scroll->setContentSize({300, 400});
+    page->navigationItem()->setLargeTitleDisplayMode(LargeTitleDisplayMode::Always);
+    page->navigationItem()->setSearchController(SearchController::create());
+    page->navigationItem()->setPreferredSearchBarPlacement(SearchBarPlacement::Stacked);
+    auto navigation = std::make_shared<NavigationController>();
+    navigation->navigationBar()->setPrefersLargeTitles(true);
+    navigation->setViewControllers({page});
+    auto split = std::make_shared<SplitViewController>();
+    split->setViewController(navigation, SplitViewController::Column::Primary);
+    split->setViewController(std::make_shared<ViewController>(), SplitViewController::Column::Secondary);
+    f.window->setRootViewController(split);
+    f.advance(1);
+    const auto inset = [&] { return scroll->adjustedContentInset().top_; };
+    const double unfolded = inset();
+    // The safe area, the row of the buttons, the title and the field.
+    require(unfolded > 32 + 44 + 40 + 54, "The title is folded at the beginning");
+
+    auto traits = f.scene->traitCollection();
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    f.scene->setTraitCollection(traits);
+    f.window->setFrame({0, 0, 402, 874});
+    f.advance(1);
+    require(split->isCollapsed() && navigation->viewControllers().size() == 2, "The page does not cover it");
+    navigation->popViewController();
+    f.advance(1);
+    require(
+        near(inset(), unfolded) && near(scroll->contentOffset().y, -unfolded), "The title returns folded"
+    );
+
+    // One that the finger folded stays as it was.
+    scroll->setContentSize({300, 3000});
+    scroll->setContentOffset({0, 200});
+    f.advance(1);
+    const double offset = scroll->contentOffset().y;
+    navigation->pushViewController(std::make_shared<ViewController>());
+    f.advance(1);
+    navigation->popViewController();
+    f.advance(1);
+    require(
+        near(scroll->contentOffset().y, offset) && inset() < unfolded - 40, "The title unfolds by itself"
+    );
+}
 } // namespace
 
 int main() {
+    unfoldsTheTitle();
+    changesItsNavigation();
     tokens();
     floats();
     joinsTheBar();

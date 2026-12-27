@@ -450,8 +450,9 @@ void NavigationController::releaseSearch(const std::shared_ptr<SearchController>
         0,
         {},
         [bar] { bar->setAlpha(0); },
-        [bar, next](bool) {
-            if (!next || bar != next->searchBar()) {
+        [bar, next, weak = std::weak_ptr(view())](bool) {
+            // Another navigation controller may have taken it meanwhile.
+            if (bar->superview() == weak.lock() && (!next || bar != next->searchBar())) {
                 bar->removeFromSuperview();
             }
         }
@@ -867,6 +868,11 @@ void NavigationController::changeStack(
                 if (!success) {
                     controller->willMoveToParent(nullptr);
                 }
+                // The navigation controller that takes it now, as in a split view that collapses, takes
+                // its search too.
+                if (self->search_ && self->search_->parentViewController() == controller) {
+                    self->releaseSearch(nullptr);
+                }
                 controller->removeFromParent();
             }
         }
@@ -1047,6 +1053,13 @@ void NavigationController::setLargeTitleController(const std::shared_ptr<ViewCon
         }
         largeTitleView_.reset();
     }
+    if (const auto outgoing = largeTitleController_.lock(); outgoing && largeTitleHeight_ > 0) {
+        std::erase_if(largeTitleUnfoldingControllers_, [&](const auto &entry) {
+            const auto kept = entry.lock();
+            return !kept || kept == outgoing;
+        });
+        largeTitleUnfoldingControllers_.push_back(outgoing);
+    }
     largeTitleController_ = controller;
     if (!controller) {
         largeTitleHeight_ = 0;
@@ -1079,7 +1092,8 @@ double NavigationController::calculateTopViewFramesFromLayoutHeights(const Scrol
     double proposed = preferred;
     if (content.width > 0 && content.height > 0) {
         proposed = possibleTopViewsHeightBasedOnContentOffsetForScrollView(*scrollView);
-        if (proposed == 0) {
+        // It has no place under the bar yet, whatever the search field covers.
+        if (proposed == -searchCoverage()) {
             proposed = preferred;
         }
     }
@@ -1125,14 +1139,15 @@ void NavigationController::updateLargeTitle() {
     if (largeTitleController_.lock() != controller) {
         setLargeTitleController(controller);
         // When a split view collapses and lets a controller show its large title while scrolled to the
-        // top, unfold the title on first appearance instead of leaving the inline bar's folded height.
+        // top, unfold the title on first appearance instead of leaving the inline bar's folded height. The
+        // same when it left unfolded, and its place changed while another controller covered it.
         const auto changed = std::find_if(
-            largeTitleContextChangedControllers_.begin(),
-            largeTitleContextChangedControllers_.end(),
+            largeTitleUnfoldingControllers_.begin(),
+            largeTitleUnfoldingControllers_.end(),
             [&](const auto &entry) { return controller && entry.lock() == controller; }
         );
-        if (changed != largeTitleContextChangedControllers_.end()) {
-            largeTitleContextChangedControllers_.erase(changed);
+        if (changed != largeTitleUnfoldingControllers_.end()) {
+            largeTitleUnfoldingControllers_.erase(changed);
             const auto scrollView = controller->contentOrObservableScrollView(ScreenEdge::Top);
             if (largeTitleHeight_ <= 0 && (!scrollView || scrollView->contentOffset().y <=
                                                               scrollView->minimumContentOffset().y + 0.5)) {
@@ -1229,10 +1244,10 @@ void NavigationController::traitCollectionDidChange(const TraitCollection &previ
     // context from its own traits, which it receives after this call, in the layout that follows.
     if (navigationBar_ &&
         previous.splitViewControllerContext != traitCollection().splitViewControllerContext) {
-        largeTitleContextChangedControllers_.clear();
+        largeTitleUnfoldingControllers_.clear();
         for (const auto &controller : stack_) {
             if (controller != largeTitleController_.lock()) {
-                largeTitleContextChangedControllers_.push_back(controller);
+                largeTitleUnfoldingControllers_.push_back(controller);
             }
         }
         view()->setNeedsLayout();
