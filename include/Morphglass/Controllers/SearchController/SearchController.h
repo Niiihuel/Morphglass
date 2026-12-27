@@ -7,6 +7,7 @@
 
 #include "Morphglass/Controllers/ViewController.h"
 #include <functional>
+#include <limits>
 #include <memory>
 
 namespace morphglass {
@@ -118,8 +119,8 @@ class SearchController : public ViewController {
     bool hidesNavigationBar_ = true;
     bool obscuresBackground_ = false;
     bool showsResults_ = false;
-    // How much of its room below the title the content that scrolled has.
-    double hiddenRoom_ = 0;
+    // How much of its room below the title the content that scrolled has: at first all, as Apple's.
+    double hiddenRoom_ = std::numeric_limits<double>::infinity();
     // Its field is in the navigation bar, where nothing but its end and Escape leave it.
     bool joinsBar_ = false;
 };

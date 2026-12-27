@@ -424,6 +424,9 @@ class ScrollView : public View {
     // folded.
     lightmorph::Point maximumRestingOffset() const;
 
+    // The other way: where a bar above it has unfolded.
+    lightmorph::Point minimumRestingOffset() const;
+
     // Effective offset bounds used for clamping and deceleration: the content offset range widened by
     // observers' revealable and collapsable paddings.
     lightmorph::Point minimumScrollOffset() const;

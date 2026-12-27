@@ -500,6 +500,10 @@ void NavigationController::layoutSearch() {
     searchElements_->setScrollView(
         floats && top->isViewLoaded() ? top->contentOrObservableScrollView(ScreenEdge::Bottom) : nullptr
     );
+    if (!top->navigationItem()->hidesSearchBarWhenScrolling()) {
+        // It also shows when it begins to hide, until the content scrolls.
+        search_->hiddenRoom_ = 0;
+    }
     const double height = bar->sizeThatFits(bounds.size).height;
     const bool joins = searchJoinsBar();
     search_->joinsBar_ = joins;
@@ -1353,7 +1357,7 @@ void NavigationController::largeTitleScrollViewDidScroll(ScrollView &scrollView)
     const double title = titleRange();
     const auto contentSize = scrollView.contentSize();
     if (!largeTitleInteractive_ && (contentSize.width <= 0 || contentSize.height <= 0)) {
-        applyLargeTitleHeight(title, velocity, 0);
+        applyLargeTitleHeight(title, velocity, search_ ? search_->hiddenRoom_ : 0);
         return;
     }
     // The content's inset counts the bar up to its unfolded height, so a stretch is measured again

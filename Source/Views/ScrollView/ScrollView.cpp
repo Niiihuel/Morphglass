@@ -621,6 +621,11 @@ lightmorph::Point ScrollView::maximumRestingOffset() const {
     };
 }
 
+lightmorph::Point ScrollView::minimumRestingOffset() const {
+    const auto minimum = minimumContentOffset();
+    return {minimum.x, minimum.y - revealableContentPadding().top};
+}
+
 void ScrollView::addScrollObserver(const std::shared_ptr<ScrollViewDelegate> &observer) {
     removeScrollObserver(observer);
     storage_->observers_.push_back(observer);
@@ -1895,7 +1900,7 @@ std::shared_ptr<View> ScrollView::hitTest(lightmorph::Point point) {
 
 void ScrollView::rebaseDragging() {
     auto &s = *storage_;
-    const auto minimum = minimumContentOffset();
+    const auto minimum = minimumRestingOffset();
     const auto maximum = maximumRestingOffset();
     const auto offset = contentOffset();
     const auto size = bounds().size;
@@ -2241,7 +2246,7 @@ ScrollView::rubberBandContentOffsetForOffset(lightmorph::Point offset, bool &out
     // extent, then rounded.
     const auto &s = *storage_;
     const auto current = contentOffset();
-    const auto minimum = minimumContentOffset();
+    const auto minimum = minimumRestingOffset();
     const auto maximum = maximumRestingOffset();
     const auto size = bounds().size;
     const double scale = pixelScale();

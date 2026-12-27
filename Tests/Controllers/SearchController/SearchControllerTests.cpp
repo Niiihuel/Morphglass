@@ -255,6 +255,7 @@ void unfoldsTheTitle() {
     page->navigationItem()->setLargeTitleDisplayMode(LargeTitleDisplayMode::Always);
     page->navigationItem()->setSearchController(SearchController::create());
     page->navigationItem()->setPreferredSearchBarPlacement(SearchBarPlacement::Stacked);
+    page->navigationItem()->setHidesSearchBarWhenScrolling(false);
     auto navigation = std::make_shared<NavigationController>();
     navigation->navigationBar()->setPrefersLargeTitles(true);
     navigation->setViewControllers({page});
@@ -313,9 +314,8 @@ void hidesWhileScrolling(bool large) {
     const auto bar = search->searchBar();
     const auto inset = [&] { return scroll->adjustedContentInset().top_; };
     const auto shown = [&] { return bar->bounds().size.height; };
-    const double whole = inset();
-    const double top = topOf(f, bar);
-    require(shown() == 44 && near(whole - top, 54), "It shows at the top of the content");
+    const double hidden = inset();
+    require(shown() == 0 && near(scroll->contentOffset().y, -hidden), "It begins hidden");
 
     // The finger moves the content 1:1, and the bar's bottom with it.
     const auto drag = [&](double distance, auto &&check) {
@@ -332,6 +332,23 @@ void hidesWhileScrolling(bool large) {
         f.send(PointerPhase::Ended, {200, 500 + distance});
         f.advance(1.5);
     };
+    // As far as Apple's goes with the same drags: the first ten points are the finger's.
+    drag(-150, [](double) {});
+    require(near(scroll->contentOffset().y, 140 - hidden, 1), "The content does not go with the finger");
+    double held = 0;
+    drag(190, [&](double) { held = shown(); });
+    require(near(held, 28.33, 2), "It does not come with the finger, but to " + std::to_string(held));
+    require(shown() == 44, "More than half does not bring it");
+    drag(-28, [&](double) { held = shown(); });
+    require(near(held, 26, 1) && shown() == 44, "Less than half hides it");
+    drag(-44, [&](double) { held = shown(); });
+    require(near(held, 10, 1) && shown() == 0, "More than half does not hide it");
+    drag(70, [](double) {});
+    const double whole = inset();
+    const double top = topOf(f, bar);
+    require(shown() == 44 && near(whole - top, 54), "It shows at the top of the content");
+    require(near(whole - hidden, 54), "It does not have its room");
+
     double previous = 44;
     drag(-140, [&](double moved) {
         const double left = std::clamp(44 - moved, 0.0, 44.0);
@@ -382,6 +399,10 @@ void hidesWhileScrolling(bool large) {
     page->navigationItem()->setHidesSearchBarWhenScrolling(false);
     f.advance(0.5);
     require(shown() == 44, "One that does not hide is there again");
+    page->navigationItem()->setHidesSearchBarWhenScrolling(true);
+    f.advance(0.5);
+    require(shown() == 44, "It hides before the content scrolls");
+    page->navigationItem()->setHidesSearchBarWhenScrolling(false);
     scroll->setContentOffset({0, 600});
     f.advance(0.5);
     require(shown() == 44, "It stays");
@@ -405,8 +426,10 @@ void foldsOverShortContent(bool large) {
     navigation->setViewControllers({page});
     f.window->setRootViewController(navigation);
     f.advance(0.5);
+    f.drag({200, 400}, {200, 500});
+    f.advance(1);
     const double whole = scroll->adjustedContentInset().top_;
-    require(whole > 100, "The bar begins unfolded");
+    require(whole > 100, "The bar does not unfold");
     for (const bool away : {true, false, true}) {
         f.drag({200, 400}, {200, away ? 300.0 : 500.0});
         f.advance(1);
@@ -446,6 +469,7 @@ int main() {
     f.advance(0.1);
     const double plain = scroll->adjustedContentInset().top_;
     page->navigationItem()->setSearchController(search);
+    page->navigationItem()->setHidesSearchBarWhenScrolling(false);
     f.advance(0.5);
     const auto bar = search->searchBar();
     require(bar->window() == f.window, "The navigation controller shows the search bar");
