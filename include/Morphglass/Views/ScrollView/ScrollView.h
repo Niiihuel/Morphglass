@@ -121,6 +121,8 @@ class ScrollView : public View {
 
     ~ScrollView() override;
 
+    // Where the content is, or where an animation of its view takes it: along with a bar that comes or goes,
+    // it is bounds() that has the place of each frame.
     lightmorph::Point contentOffset() const;
 
     void setContentOffset(lightmorph::Point offset, bool animated = false);
@@ -345,7 +347,7 @@ class ScrollView : public View {
     // velocity would.
     void setPagingOrigin(lightmorph::Point origin);
 
-    void applyContentOffset(lightmorph::Point offset);
+    void applyContentOffset(lightmorph::Point offset, bool animates = false);
 
     // Whether a pointer's press drags the content. Otherwise a pointer press scrolls only by scrubbing an
     // indicator, and a pointer drags nothing.

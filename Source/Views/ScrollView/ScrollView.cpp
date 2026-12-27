@@ -287,7 +287,7 @@ ScrollView::ScrollView() : storage_(std::make_unique<Storage>()) {
 ScrollView::~ScrollView() = default;
 
 lightmorph::Point ScrollView::contentOffset() const {
-    return bounds().origin;
+    return detail::ViewAnimationState::finalBounds(*this).origin;
 }
 
 lightmorph::Size ScrollView::contentSize() const {
@@ -406,7 +406,8 @@ void ScrollView::updateSystemContentInset() {
         auto offset = contentOffset();
         offset.x -= updated.left_ - previous.left_;
         offset.y -= updated.top_ - previous.top_;
-        applyContentOffset(offset);
+        // The content goes along with the bar that changes in an animation.
+        applyContentOffset(offset, true);
     }
     ++s.revision_;
     if (!shifts) {
@@ -553,7 +554,10 @@ lightmorph::Point ScrollView::maximumScrollOffset() const {
 }
 
 lightmorph::Point ScrollView::clampScrollOffsetToBounds(lightmorph::Point offset) const {
-    return clamp(offset, minimumScrollOffset(), maximumScrollOffset());
+    auto maximum = maximumScrollOffset();
+    // A release unfolds the bar above short content, which also rests where that bar is still folded.
+    maximum.y = std::max(maximum.y, detail::roundToPixel(minimumContentOffset().y, pixelScale()));
+    return clamp(offset, minimumScrollOffset(), maximum);
 }
 
 void ScrollView::setProgrammaticScrollEnabled(bool enabled) {
@@ -665,7 +669,7 @@ std::shared_ptr<ScrollViewDelegate> ScrollView::delegate() const {
     return storage_->delegate_.lock();
 }
 
-void ScrollView::applyContentOffset(lightmorph::Point offset) {
+void ScrollView::applyContentOffset(lightmorph::Point offset, bool animates) {
     const double scale = pixelScale();
     offset = {detail::roundToPixel(offset.x, scale), detail::roundToPixel(offset.y, scale)};
     if (!storage_->programmaticScrollEnabled_ || contentOffset() == offset) {
@@ -675,7 +679,11 @@ void ScrollView::applyContentOffset(lightmorph::Point offset) {
     // Only the origin is new: the size stays the one it goes to, and not the one an animation shows now.
     auto rect = detail::ViewAnimationState::finalBounds(*this);
     rect.origin = offset;
-    View::performWithoutAnimation([&] { setBounds(rect); });
+    if (animates) {
+        setBounds(rect);
+    } else {
+        View::performWithoutAnimation([&] { setBounds(rect); });
+    }
     storage_->skipsStartOffsetAdjustment_ = false;
     updateScrollIndicators();
     updateEdgeEffects();
@@ -3038,7 +3046,7 @@ void ScrollView::placeEdgeEffect(
         insertPrivateSubview(effect, 1);
     }
     // Its frame never animates; its layers clip to it.
-    const auto origin = pinned ? contentOffset() : lightmorph::Point{};
+    const auto origin = pinned ? bounds().origin : lightmorph::Point{};
     View::performWithoutAnimation([&] {
         effect->setFrame({origin.x, origin.y + y, bounds().size.width, std::max(0.0, height)});
     });
@@ -3061,7 +3069,7 @@ void ScrollView::updateBottomEdgeEffect() {
         configuration.atBottom = true;
         // The bars add themselves to the safe area of the view, and not to that of the window.
         if (const auto window = this->window()) {
-            const auto end = convertPointToView({0, contentOffset().y + size.height}, window);
+            const auto end = convertPointToView({0, bounds().origin.y + size.height}, window);
             const double below = end ? window->bounds().size.height - end->y : 0;
             configuration.statusBarInset = std::clamp(window->safeAreaInsets().bottom - below, 0.0, inset);
         }
