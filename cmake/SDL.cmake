@@ -54,12 +54,18 @@ morphglass_add_system_resources(KitGallery)
 
 if(MORPHGLASS_BUILD_TESTS)
     morphglass_add_gallery_tests(KitGalleryPages)
-    # Runs in SDL's offscreen video driver, which needs a Vulkan driver but no display.
+    # Runs in SDL's offscreen video driver, which needs a Vulkan driver but no display. On Windows it shows its
+    # window, as the drivers there have no surface without one.
+    if(WIN32)
+        set(host_test_environment SDL_VIDEO_DRIVER=windows LOCALAPPDATA=${CMAKE_CURRENT_BINARY_DIR}/TestCache)
+    else()
+        set(host_test_environment SDL_VIDEO_DRIVER=offscreen XDG_CACHE_HOME=${CMAKE_CURRENT_BINARY_DIR}/TestCache)
+    endif()
     add_executable(MorphglassSDLHostTests Tests/Platform/SDLHostTests.cpp)
     target_link_libraries(MorphglassSDLHostTests PRIVATE Morphglass::SDL SDL3::SDL3)
     add_test(NAME MorphglassSDLHostTests COMMAND MorphglassSDLHostTests)
     set_tests_properties(MorphglassSDLHostTests PROPERTIES
-        ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;XDG_CACHE_HOME=${CMAKE_CURRENT_BINARY_DIR}/TestCache"
+        ENVIRONMENT "${host_test_environment}"
         SKIP_RETURN_CODE 77
     )
     if(accesskit_object)

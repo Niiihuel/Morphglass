@@ -146,9 +146,15 @@ struct Scene {
     }
 };
 
+#if defined(_WIN32)
+constexpr auto cacheVariable = "LOCALAPPDATA";
+#else
+constexpr auto cacheVariable = "XDG_CACHE_HOME";
+#endif
+
 // The pipelines a host compiled, in a folder of this test, where the next launch finds them.
 std::vector<std::filesystem::path> storedPipelines() {
-    const char *cache = std::getenv("XDG_CACHE_HOME");
+    const char *cache = std::getenv(cacheVariable);
     std::vector<std::filesystem::path> files;
     std::error_code error;
     for (const auto &entry :
@@ -187,7 +193,7 @@ int main() {
         // CTest reads this as skipped: a machine without a Vulkan driver cannot run the host.
         return 77;
     }
-    if (std::getenv("XDG_CACHE_HOME")) {
+    if (std::getenv(cacheVariable)) {
         // The checksum and the header every cache has: Mesa's software driver keeps nothing else.
         const auto files = storedPipelines();
         expect(
