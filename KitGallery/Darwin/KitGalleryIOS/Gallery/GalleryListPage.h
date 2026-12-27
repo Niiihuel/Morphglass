@@ -35,11 +35,15 @@ struct GalleryRow {
 
     static GalleryRow action(std::string text, std::function<void()> handler);
 
+    // One whose handler has the row, for what comes out of it.
+    static GalleryRow
+    source(std::string text, std::function<void(const std::shared_ptr<morphglass::View> &)> handler);
+
     Style style = Style::Sample;
     std::string text;
     std::shared_ptr<morphglass::View> view;
     std::optional<double> height;
-    std::function<void()> handler;
+    std::function<void(const std::shared_ptr<morphglass::View> &)> handler;
 };
 
 struct GallerySection {

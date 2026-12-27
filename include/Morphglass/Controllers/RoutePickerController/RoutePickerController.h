@@ -15,6 +15,8 @@
 
 namespace morphglass {
 namespace detail::routePicker {
+class RoutePickerContent;
+class RoutePickerPanel;
 class RoutePickerView;
 class RoutePickerTransitioningDelegate;
 } // namespace detail::routePicker
@@ -33,6 +35,7 @@ struct AudioRoute {
 // The AirPlay menu of a music player: a glass card with the playing item and the available outputs, where
 // the selected output's row is also its volume slider. Present it like any controller. The content around
 // the card blurs progressively towards it, and a tap outside the card dismisses it.
+// On a computer it is a popover out of the source view, with the volume above the outputs.
 class RoutePickerController final : public ViewController {
     public:
     static std::shared_ptr<RoutePickerController>
@@ -58,7 +61,8 @@ class RoutePickerController final : public ViewController {
     void setPlaying(bool playing);
 
     // The button that opens the picker: the card centers on it horizontally, within the container's margins,
-    // where the width is compact. Where it is regular the card is in the middle of the container.
+    // where the width is compact. Where it is regular the card is in the middle of the container. Set it
+    // before presenting.
     void setSourceView(const std::shared_ptr<View> &view) {
         sourceView_ = view;
     }
@@ -81,6 +85,7 @@ class RoutePickerController final : public ViewController {
     void loadView() override;
 
     private:
+    friend class detail::routePicker::RoutePickerPanel;
     friend class detail::routePicker::RoutePickerView;
 
     RoutePickerController(std::vector<AudioRoute> routes, size_t selectedIndex);
@@ -98,7 +103,7 @@ class RoutePickerController final : public ViewController {
     std::weak_ptr<View> sourceView_;
     std::function<void(size_t)> selectionHandler_;
     std::function<void(size_t, double)> volumeHandler_;
-    std::shared_ptr<detail::routePicker::RoutePickerView> pickerView_;
+    std::shared_ptr<detail::routePicker::RoutePickerContent> content_;
     std::shared_ptr<detail::routePicker::RoutePickerTransitioningDelegate> transitioningDelegate_;
 };
 } // namespace morphglass

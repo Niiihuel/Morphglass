@@ -1561,12 +1561,15 @@ std::shared_ptr<ViewController> routePickerPage(std::string title) {
         if (sections.back().header != sample.section) {
             sections.push_back({sample.section, {}});
         }
-        sections.back().rows.push_back(GalleryRow::action(sample.name, [presenter, picker, &sample] {
-            presentDemoRoutePicker(presenter->lock(), sample, picker);
-        }));
+        sections.back().rows.push_back(
+            GalleryRow::source(sample.name, [presenter, picker, &sample](const auto &source) {
+                presentDemoRoutePicker(presenter->lock(), sample, picker, source);
+            })
+        );
     }
     sections.front().footer =
-        "On a phone the picker opens over the button that presents it, and in a wide window in the middle.";
+        "On a computer the picker opens out of its button. On a phone it opens over it, and on a tablet in "
+        "the middle.";
     sections.back().footer =
         "Drag the selected output to change its volume. In the changing list an output joins or "
         "leaves two seconds after the picker opens, also during a drag.";

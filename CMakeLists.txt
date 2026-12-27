@@ -170,6 +170,7 @@ add_library(Morphglass
     Source/Controllers/Presentation/PopoverPresentationController.cpp
     Source/Controllers/Presentation/Internal/SheetLayout.cpp
     Source/Controllers/AlertController/AlertController.cpp
+    Source/Controllers/RoutePickerController/Internal/RoutePickerPanel.cpp
     Source/Controllers/RoutePickerController/RoutePickerController.cpp
     Source/Controllers/PageViewController/PageViewController.cpp
     Source/Controllers/TabBarController/Tab.cpp

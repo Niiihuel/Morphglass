@@ -11,6 +11,7 @@
 #include "Morphglass/Controllers/RoutePickerController/RoutePickerController.h"
 #include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/Slider/Slider.h"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -366,12 +367,100 @@ void invalidSelection() {
     }
     require(threw, "A picker without the selected output must be rejected");
 }
+
+// On a computer it opens out of its button, and leaves the window alone.
+void computer() {
+    Fixture f;
+    f.advance(1);
+    f.picker->dismiss(false);
+    f.advance(0.1);
+    auto traits = f.scene->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Mac;
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Regular;
+    f.scene->setTraitCollection(traits);
+    f.scene->setBounds({0, 0, 1200, 800});
+    f.window->setFrame({0, 0, 1200, 800});
+    const auto button = std::make_shared<View>();
+    button->setFrame({900, 700, 44, 44});
+    f.root->view()->addSubview(button);
+    const auto picker = RoutePickerController::create(
+        {{"Computer", nullptr, std::nullopt, 0.25}, {"Earbuds", nullptr, 0.93, 0.5}, {"TV", nullptr}}
+    );
+    picker->setSourceView(button);
+    std::vector<size_t> selections;
+    size_t volumeIndex = 99;
+    double volume = -1;
+    picker->setSelectionHandler([&](size_t index) { selections.push_back(index); });
+    picker->setVolumeHandler([&](size_t index, double value) {
+        volumeIndex = index;
+        volume = value;
+    });
+    f.root->present(picker, true);
+    f.advance(1);
+    const auto place = [&](const std::shared_ptr<View> &view) {
+        const auto origin = view->convertPointToView({0, 0}, f.window).value();
+        return lightmorph::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
+    };
+    const auto panel = place(picker->view());
+    require(
+        panel.origin.x + 140 > 800 && panel.origin.y > 300 && panel.size.width < 320,
+        "It is not beside its button"
+    );
+    // Found by what they are: the volume, and the outputs.
+    std::shared_ptr<Slider> slider;
+    std::vector<std::shared_ptr<View>> rows;
+    const std::function<void(const std::shared_ptr<View> &)> visit = [&](const auto &view) {
+        if (const auto found = std::dynamic_pointer_cast<Slider>(view)) {
+            slider = found;
+        } else if (std::dynamic_pointer_cast<Control>(view)) {
+            rows.push_back(view);
+        }
+        for (const auto &subview : view->subviews()) {
+            visit(subview);
+        }
+    };
+    visit(picker->view());
+    require(slider && rows.size() == 3, "It does not have its outputs");
+    require(near(slider->value(), 0.25), "The volume is not that of the output in use");
+    const auto middle = [&](const std::shared_ptr<View> &view) {
+        const auto frame = place(view);
+        return lightmorph::Point{
+            frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2
+        };
+    };
+    f.drag(middle(rows[1]), 0);
+    require(selections == std::vector<size_t>{1} && picker->selectedIndex() == 1, "It does not choose");
+    require(near(slider->value(), 0.5), "The volume does not go with the output");
+    require(f.root->presentedViewController() == picker, "Choosing closes it");
+    f.drag(middle(slider), 40);
+    require(volumeIndex == 1 && volume > 0.6 && near(picker->routes()[1].volume, volume), "The volume");
+
+    // A list that changes under the finger keeps the volume of the output that stays in use.
+    f.send(PointerPhase::Began, middle(slider));
+    f.send(PointerPhase::Moved, {middle(slider).x - 20, middle(slider).y});
+    f.send(PointerPhase::Moved, {middle(slider).x - 60, middle(slider).y});
+    const double dragged = volume;
+    picker->setRoutes({{"TV", nullptr}, {"Earbuds", nullptr, 0.9, 0.1}}, 1);
+    require(near(picker->routes()[1].volume, dragged), "The new list takes the finger's volume");
+    volumeIndex = 99;
+    picker->setRoutes({{"TV", nullptr, std::nullopt, 0.3}}, 0);
+    f.send(PointerPhase::Moved, {middle(slider).x - 90, middle(slider).y});
+    f.send(PointerPhase::Ended, {middle(slider).x - 90, middle(slider).y});
+    f.advance(1);
+    require(volumeIndex == 99 && near(slider->value(), 0.3), "The drag passes to another output");
+
+    f.send(PointerPhase::Began, {200, 200});
+    f.send(PointerPhase::Ended, {200, 200});
+    f.advance(1);
+    require(!f.root->presentedViewController(), "A press outside does not close it");
+}
 } // namespace
 
 int main() {
     try {
         transitions();
         wideWindow();
+        computer();
         selectionAndVolume();
         changingRoutes();
         routesFromVolumeHandler();

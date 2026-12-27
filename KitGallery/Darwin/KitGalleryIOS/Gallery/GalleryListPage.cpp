@@ -174,6 +174,10 @@ GalleryRow GalleryRow::card(std::shared_ptr<View> view, double height) {
 }
 
 GalleryRow GalleryRow::action(std::string text, std::function<void()> handler) {
+    return source(std::move(text), [handler = std::move(handler)](const auto &) { handler(); });
+}
+
+GalleryRow GalleryRow::source(std::string text, std::function<void(const std::shared_ptr<View> &)> handler) {
     GalleryRow row;
     row.style = Style::Action;
     row.text = std::move(text);
@@ -273,6 +277,6 @@ bool GalleryListPage::shouldHighlightItemAtIndexPath(CollectionView &, const Ind
 void GalleryListPage::didSelectItemAtIndexPath(CollectionView &collectionView, const IndexPath &indexPath) {
     collectionView.deselectItemAtIndexPath(indexPath, true);
     if (const auto &handler = row(indexPath).handler) {
-        handler();
+        handler(collectionView.cellForItemAtIndexPath(indexPath));
     }
 }

@@ -273,7 +273,9 @@ class Board {
         const auto page = std::static_pointer_cast<GalleryListPage>(makeGalleryPage(component));
         // Wide enough for what it presents, which a tile that presents nothing has no need of.
         this->page(page, presents_ ? width : 480);
-        whenReady([page = page.get(), section, row] { page->sections().at(section).rows.at(row).handler(); });
+        whenReady([page = page.get(), section, row] {
+            page->sections().at(section).rows.at(row).handler(nullptr);
+        });
     }
 
     // What it presents over its window, once it is in one and has its size.

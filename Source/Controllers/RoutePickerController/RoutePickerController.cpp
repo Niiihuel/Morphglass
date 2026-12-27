@@ -5,6 +5,7 @@
 
 #include "Morphglass/Controllers/RoutePickerController/RoutePickerController.h"
 #include "Source/Accessibility/AccessibilityTree.h"
+#include "Source/Controllers/RoutePickerController/Internal/RoutePickerPanel.h"
 #include "Scene/BackdropLayer.h"
 #include "Scene/BlurFilter.h"
 #include "Scene/ColorMatrix.h"
@@ -21,6 +22,7 @@
 #include "Morphglass/Animation/SpringState.h"
 #include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
 #include "Morphglass/Colors/Color.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
 #include "Morphglass/Controllers/Presentation/PresentationController.h"
 #include "Morphglass/Controllers/Transition/AnimatedTransitioning.h"
 #include "Morphglass/Controllers/Transition/TransitionContext.h"
@@ -621,7 +623,7 @@ class RouteRow final : public Control {
 };
 
 // The glass card with the playing item and the outputs.
-class RoutePickerView final : public View, public ScrollViewDelegate {
+class RoutePickerView final : public View, public RoutePickerContent, public ScrollViewDelegate {
     public:
     explicit RoutePickerView(std::weak_ptr<RoutePickerController> controller)
         : controller_(std::move(controller)) {
@@ -679,7 +681,7 @@ class RoutePickerView final : public View, public ScrollViewDelegate {
         updateEdgeFade();
     }
 
-    void reloadNowPlaying() {
+    void reloadNowPlaying() override {
         if (const auto controller = controller_.lock()) {
             artwork_->setImage(controller->artwork_);
             title_->setText(controller->songTitle_);
@@ -688,7 +690,7 @@ class RoutePickerView final : public View, public ScrollViewDelegate {
         }
     }
 
-    void reloadRoutes() {
+    void reloadRoutes() override {
         const auto controller = controller_.lock();
         if (!controller) {
             return;
@@ -731,7 +733,7 @@ class RoutePickerView final : public View, public ScrollViewDelegate {
         setNeedsLayout();
     }
 
-    void showSelection(size_t selectedIndex) {
+    void showSelection(size_t selectedIndex) override {
         View::animate(0.25, [this, selectedIndex] {
             for (size_t index = 0; index < rows_.size(); ++index) {
                 rows_[index]->setSelected(index == selectedIndex);
@@ -1120,16 +1122,16 @@ class RoutePickerTransitionAnimator final : public AnimatedTransitioning {
 class RoutePickerTransitioningDelegate final : public TransitioningDelegate {
     public:
     std::shared_ptr<AnimatedTransitioning> animationControllerForPresentedController(
-        const std::shared_ptr<ViewController> &,
+        const std::shared_ptr<ViewController> &presented,
         const std::shared_ptr<ViewController> &,
         const std::shared_ptr<ViewController> &
     ) override {
-        return std::make_shared<RoutePickerTransitionAnimator>(true);
+        return isPanel(*presented) ? nullptr : std::make_shared<RoutePickerTransitionAnimator>(true);
     }
 
     std::shared_ptr<AnimatedTransitioning>
-    animationControllerForDismissedController(const std::shared_ptr<ViewController> &) override {
-        return std::make_shared<RoutePickerTransitionAnimator>(false);
+    animationControllerForDismissedController(const std::shared_ptr<ViewController> &dismissed) override {
+        return isPanel(*dismissed) ? nullptr : std::make_shared<RoutePickerTransitionAnimator>(false);
     }
 
     std::shared_ptr<PresentationController> presentationControllerForPresentedController(
@@ -1137,9 +1139,20 @@ class RoutePickerTransitioningDelegate final : public TransitioningDelegate {
         const std::shared_ptr<ViewController> &presenting,
         const std::shared_ptr<ViewController> &
     ) override {
+        if (isPanel(*presented)) {
+            // It has the animation of every popover.
+            auto popover = std::make_shared<PopoverPresentationController>(presented, presenting);
+            popover->setSourceView(std::static_pointer_cast<RoutePickerController>(presented)->sourceView());
+            return popover;
+        }
         return std::make_shared<RoutePickerPresentationController>(
             presented, presenting, PresentationStyle::Custom
         );
+    }
+
+    private:
+    static bool isPanel(ViewController &controller) {
+        return std::dynamic_pointer_cast<RoutePickerPanel>(controller.view()) != nullptr;
     }
 };
 } // namespace detail::routePicker
@@ -1166,8 +1179,8 @@ void RoutePickerController::setRoutes(std::vector<AudioRoute> routes, size_t sel
     }
     routes_ = std::move(routes);
     selectedIndex_ = selectedIndex;
-    if (pickerView_) {
-        pickerView_->reloadRoutes();
+    if (content_) {
+        content_->reloadRoutes();
     }
 }
 
@@ -1177,31 +1190,38 @@ void RoutePickerController::setNowPlaying(
     artwork_ = std::move(artwork);
     songTitle_ = std::move(title);
     artist_ = std::move(artist);
-    if (pickerView_) {
-        pickerView_->reloadNowPlaying();
+    if (content_) {
+        content_->reloadNowPlaying();
     }
 }
 
 void RoutePickerController::setPlaying(bool playing) {
     playing_ = playing;
-    if (pickerView_) {
-        pickerView_->reloadNowPlaying();
+    if (content_) {
+        content_->reloadNowPlaying();
     }
 }
 
 void RoutePickerController::loadView() {
-    pickerView_ = std::make_shared<detail::routePicker::RoutePickerView>(
-        std::static_pointer_cast<RoutePickerController>(shared_from_this())
-    );
-    pickerView_->install();
-    pickerView_->reloadNowPlaying();
-    pickerView_->reloadRoutes();
-    setView(pickerView_);
+    const auto use = [this]<typename Content>(std::shared_ptr<Content> content) {
+        content->install();
+        content->reloadNowPlaying();
+        content->reloadRoutes();
+        content_ = content;
+        setView(std::move(content));
+    };
+    const auto self = std::static_pointer_cast<RoutePickerController>(shared_from_this());
+    const auto source = sourceView();
+    if (source && source->traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac) {
+        use(std::make_shared<detail::routePicker::RoutePickerPanel>(self));
+    } else {
+        use(std::make_shared<detail::routePicker::RoutePickerView>(self));
+    }
 }
 
 void RoutePickerController::selectRoute(size_t index) {
     selectedIndex_ = index;
-    pickerView_->showSelection(index);
+    content_->showSelection(index);
     if (selectionHandler_) {
         selectionHandler_(index);
     }
