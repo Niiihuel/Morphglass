@@ -3,6 +3,8 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Scene/ImageContent.h"
+#include "Source/Controllers/TabBarController/Internal/TabItemContent.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Application/Application.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
@@ -698,6 +700,77 @@ void showsTitlesAtTheTopOfATablet() {
     scene.advance();
     require(bar->center().y > 1000 && bar->items()[0].badgeValue, "A compact width has no bar at the bottom");
 }
+
+// One that is taller than its place is drawn smaller, and not left out.
+void showsATallSymbol() {
+    const auto symbol = Image::systemNamed("sparkles");
+    if (!symbol) {
+        return;
+    }
+    const auto content = detail::tabItemContent(symbol, {}, false, 2);
+    std::vector<uint8_t> pixels;
+    require(content->copyPixels(94 * 3, 54 * 3, pixels), "The item has no pixels");
+    require(std::ranges::any_of(pixels, [](uint8_t value) { return value > 0; }), "The symbol is not drawn");
+}
+
+std::shared_ptr<TabBarController> controllerWithStacks() {
+    const auto tab = [](const char *title) {
+        return std::make_shared<Tab>(title, Image::systemNamed("star"), title, [title](Tab &) {
+            const auto page = std::make_shared<ViewController>();
+            page->setTitle(title);
+            const auto navigation = std::make_shared<NavigationController>();
+            navigation->navigationBar()->setPrefersLargeTitles(true);
+            navigation->setViewControllers({page});
+            return navigation;
+        });
+    };
+    return std::make_shared<TabBarController>(std::vector<std::shared_ptr<Tab>>{tab("One"), tab("Two")});
+}
+
+// A person does not wait for a push to end.
+void opensAnotherTabDuringAPush() {
+    ComponentScene f;
+    const auto controller = controllerWithStacks();
+    f.window->setRootViewController(controller);
+    f.advance();
+    const auto first = std::static_pointer_cast<NavigationController>(controller->selectedViewController());
+    first->pushViewController(std::make_shared<ViewController>());
+    f.advance(0.05);
+    controller->setSelectedTab(controller->tabs()[1]);
+    f.advance(1);
+    require(
+        controller->selectedViewController()->view()->window() == f.window, "The other tab does not show"
+    );
+    controller->setSelectedTab(controller->tabs()[0]);
+    f.advance(1);
+    require(first->viewControllers().size() == 2 && !first->isTransitioning(), "The push did not end");
+}
+
+// As a window does when it is stretched, in an animation of its own.
+void adaptsWhileItAnimates() {
+    ComponentScene f;
+    const auto controller = controllerWithStacks();
+    controller->setMode(TabBarControllerMode::TabSidebar);
+    controller->setSidebarHidden(true);
+    f.window->setRootViewController(controller);
+    const auto adapt = [&](bool regular) {
+        TraitCollection traits;
+        traits.userInterfaceIdiom = regular ? UserInterfaceIdiom::Pad : UserInterfaceIdiom::Phone;
+        traits.horizontalSizeClass =
+            regular ? UserInterfaceSizeClass::Regular : UserInterfaceSizeClass::Compact;
+        controller->setTraitOverrides(traits);
+        controller->view()->layoutIfNeeded();
+    };
+    adapt(false);
+    f.advance(1);
+    for (const bool regular : {true, false}) {
+        View::animate(0.3, [&] { adapt(regular); });
+        for (int frame = 0; frame < 30; ++frame) {
+            f.advance(1.0 / 60);
+        }
+    }
+    require(controller->tabBar()->alpha() == 1, "The bar does not come back");
+}
 } // namespace
 
 int main() {
@@ -716,6 +789,9 @@ int main() {
         minimizesAsThePageScrolls();
         leavesItsViewsWithoutIt();
         showsBadges();
+        showsATallSymbol();
+        opensAnotherTabDuringAPush();
+        adaptsWhileItAnimates();
         searchesFromItsOwnTab();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

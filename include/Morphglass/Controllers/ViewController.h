@@ -293,6 +293,16 @@ class ViewController : public Responder {
         return delegate_.lock();
     }
 
+    // Whether what it and its children present covers its view only, and not the whole window (false by
+    // default).
+    bool definesPresentationContext() const {
+        return definesPresentationContext_;
+    }
+
+    void setDefinesPresentationContext(bool defines) {
+        definesPresentationContext_ = defines;
+    }
+
     // Nothing happens while another transition runs or another controller is presented, as when a button is
     // tapped twice: the completion gets false.
     void present(
@@ -365,6 +375,9 @@ class ViewController : public Responder {
     friend class detail::ZoomTransitionAnimator;
 
     void updateHierarchyAppearance(bool visible);
+
+    // Without what its children do.
+    bool isTransitioningItself() const;
 
     // Its title and look for whether the controller edits.
     void updateEditButtonItem();
@@ -470,6 +483,7 @@ class ViewController : public Responder {
     std::weak_ptr<TransitionCoordinator> coordinator_;
     AppearanceState appearance_ = AppearanceState::Disappeared;
     PresentationStyle style_ = PresentationStyle::Automatic;
+    bool definesPresentationContext_ = false;
     std::shared_ptr<PresentationController> temporaryPresentation_;
     lightmorph::Size preferredContentSize_;
     bool editing_ = false;

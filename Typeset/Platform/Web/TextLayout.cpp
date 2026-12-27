@@ -767,6 +767,8 @@ TextLayout::rasterize(Size canvasSize, double scale, Point offset, PixelRect reg
     // side for stacked marks and antialiasing.
     const double regionTop = static_cast<double>(region.y) / scale;
     const double regionBottom = static_cast<double>(region.y + region.height) / scale;
+    // Reading the pixels back is what costs, and a label is often much wider than its text.
+    double left = width, top = height, right = 0, bottom = 0;
     for (size_t index = 0; index < storage_->metrics.size(); ++index) {
         const auto &line = storage_->metrics[index];
         const double baseline = offset.y + line.baseline.y;
@@ -774,6 +776,11 @@ TextLayout::rasterize(Size canvasSize, double scale, Point offset, PixelRect reg
         if (baseline + line.descent + pad < regionTop || baseline - line.ascent - pad > regionBottom) {
             continue;
         }
+        const double start = offset.x + line.baseline.x;
+        left = std::min(left, (start - pad) * scale - double(region.x));
+        right = std::max(right, (start + line.width + pad) * scale - double(region.x));
+        top = std::min(top, (baseline - line.ascent - pad) * scale - double(region.y));
+        bottom = std::max(bottom, (baseline + line.descent + pad) * scale - double(region.y));
         for (const auto &piece : storage_->pieces[index]) {
             const Run &run = storage_->runs[piece.run];
             const char16_t *characters =
@@ -791,8 +798,16 @@ TextLayout::rasterize(Size canvasSize, double scale, Point offset, PixelRect reg
             );
         }
     }
+    const auto x = static_cast<size_t>(std::clamp(std::floor(left), 0.0, width));
+    const auto y = static_cast<size_t>(std::clamp(std::floor(top), 0.0, height));
+    const PixelRect drawn{
+        x,
+        y,
+        static_cast<size_t>(std::clamp(std::ceil(right), double(x), width)) - x,
+        static_cast<size_t>(std::clamp(std::ceil(bottom), double(y), height)) - y,
+    };
     return std::make_shared<const Bitmap>(
-        region.width, region.height, scale, detail::canvas::finishDrawing(region.width, region.height)
+        region.width, region.height, scale, detail::canvas::finishDrawing(region.width, region.height, drawn)
     );
 }
 } // namespace typeset

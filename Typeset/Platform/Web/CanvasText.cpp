@@ -83,7 +83,12 @@ EM_JS(void, typeset_canvas_install, (), {
 
 EM_JS(int, typeset_canvas_register_font, (const char *shorthand), {
     var state = globalThis.typesetCanvas;
-    state.fonts.push(UTF8ToString(shorthand));
+    var font = UTF8ToString(shorthand);
+    // A page may name a font it loaded to stand for the system's (KitGallery/Web/shell.html).
+    if (globalThis.morphglassSystemFont) {
+        font = font.replace("system-ui", JSON.stringify(globalThis.morphglassSystemFont) + ", system-ui");
+    }
+    state.fonts.push(font);
     return state.fonts.length - 1;
 });
 
@@ -202,34 +207,11 @@ EM_JS(void, typeset_canvas_draw, (int font, const char16_t *text, int length, do
     context.fillText(state.string(text, length), x, y);
 });
 
-EM_JS(void, typeset_canvas_finish, (int width, int height, uint8_t *out), {
-    var state = globalThis.typesetCanvas;
-    var context = state.drawContext;
+EM_JS(void, typeset_canvas_finish, (int x, int y, int width, int height, uint8_t *out), {
+    var context = globalThis.typesetCanvas.drawContext;
     context.restore();
-    var data = context.getImageData(0, 0, width, height).data;
-    var count = width * height * 4;
-    // `out` is zero-initialized by the caller, so transparent pixels can be skipped and premultiplication
-    // uses exact integer division by 255 (`Math.round(c * alpha / 255)`).
-    for (var index = 0; index < count; index += 4) {
-        var alpha = data[index + 3];
-        if (alpha == 0) {
-            continue;
-        }
-        var target = out + index;
-        if (alpha == 255) {
-            HEAPU8[target] = data[index + 2];
-            HEAPU8[target + 1] = data[index + 1];
-            HEAPU8[target + 2] = data[index];
-            HEAPU8[target + 3] = 255;
-            continue;
-        }
-        var blue = data[index + 2] * alpha + 128;
-        var green = data[index + 1] * alpha + 128;
-        var red = data[index] * alpha + 128;
-        HEAPU8[target] = (blue + (blue >> 8)) >> 8;
-        HEAPU8[target + 1] = (green + (green >> 8)) >> 8;
-        HEAPU8[target + 2] = (red + (red >> 8)) >> 8;
-        HEAPU8[target + 3] = alpha;
+    if (width > 0 && height > 0) {
+        HEAPU8.set(context.getImageData(x, y, width, height).data, out);
     }
 });
 // clang-format on
@@ -537,9 +519,31 @@ void drawText(
     );
 }
 
-std::vector<uint8_t> finishDrawing(size_t width, size_t height) {
+std::vector<uint8_t> finishDrawing(size_t width, size_t height, PixelRect drawn) {
+    std::vector<uint8_t> copied(drawn.width * drawn.height * 4);
+    typeset_canvas_finish(
+        static_cast<int>(drawn.x),
+        static_cast<int>(drawn.y),
+        static_cast<int>(drawn.width),
+        static_cast<int>(drawn.height),
+        copied.data()
+    );
+    // From RGBA to premultiplied BGRA, with an exact division by 255.
+    const auto premultiplied = [](uint32_t value, uint32_t alpha) {
+        const uint32_t product = value * alpha + 128;
+        return static_cast<uint8_t>((product + (product >> 8)) >> 8);
+    };
     std::vector<uint8_t> pixels(width * height * 4);
-    typeset_canvas_finish(static_cast<int>(width), static_cast<int>(height), pixels.data());
+    for (size_t y = 0; y < drawn.height; ++y) {
+        const uint8_t *source = copied.data() + y * drawn.width * 4;
+        uint8_t *target = pixels.data() + ((drawn.y + y) * width + drawn.x) * 4;
+        for (size_t x = 0; x < drawn.width; ++x, source += 4, target += 4) {
+            target[0] = premultiplied(source[2], source[3]);
+            target[1] = premultiplied(source[1], source[3]);
+            target[2] = premultiplied(source[0], source[3]);
+            target[3] = source[3];
+        }
+    }
     return pixels;
 }
 } // namespace typeset::detail::canvas

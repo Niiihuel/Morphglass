@@ -7,6 +7,7 @@
 
 #include "Typeset/Color.h"
 #include "Typeset/Font.h"
+#include "Typeset/Geometry.h"
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -77,8 +78,9 @@ void drawText(
     bool rightToLeft
 );
 
-// The drawn region as premultiplied BGRA8 rows, top-down.
-std::vector<uint8_t> finishDrawing(size_t width, size_t height);
+// The drawn region as premultiplied BGRA8 rows, top-down. All of the text is within `drawn`, for where reading
+// the pixels back costs.
+std::vector<uint8_t> finishDrawing(size_t width, size_t height, PixelRect drawn);
 
 // Whether the code point is a strong right-to-left character (Hebrew, Arabic and their presentation
 // forms), for the paragraph direction a natural base direction resolves to.

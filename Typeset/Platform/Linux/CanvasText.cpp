@@ -483,7 +483,7 @@ void drawText(
     }
 }
 
-std::vector<uint8_t> finishDrawing(size_t, size_t) {
+std::vector<uint8_t> finishDrawing(size_t, size_t, PixelRect) {
     cairo_surface_flush(cairo_get_target(drawing.context.get()));
     drawing.context.reset();
     return std::move(drawing.pixels);

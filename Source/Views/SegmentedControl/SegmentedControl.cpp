@@ -384,11 +384,13 @@ void SegmentedControl::ensureSubviews() {
 }
 
 void SegmentedControl::joinGlass() {
-    storage_->overGlass_ = true;
-    storage_->naturalWidths_.clear();
+    if (std::exchange(storage_->overGlass_, true)) {
+        return;
+    }
     ensureSubviews();
     storage_->background_->setBackgroundColor(Color::clear());
     storage_->lens_->setRestingBackgroundColor(std::nullopt);
+    updateSegments();
 }
 
 std::vector<Segment> SegmentedControl::segments() const {

@@ -76,6 +76,7 @@ std::shared_ptr<View> PlatformGlassInteractionView::hitTest(lightmorph::Point po
 
 void PlatformGlassInteractionView::layoutSubviews() {
     const auto size = bounds().size;
-    layer()->setCornerRadius(std::min(size.height / 2, size.width));
+    // On its way to nothing in an animation it can have less than no size.
+    layer()->setCornerRadius(std::max(0.0, std::min(size.height / 2, size.width)));
 }
 } // namespace morphglass::detail::navigationBar

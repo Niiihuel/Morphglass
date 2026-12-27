@@ -10,6 +10,7 @@
 #include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/SearchBar/SearchBar.h"
+#include <algorithm>
 #include <functional>
 #include <vector>
 
@@ -230,6 +231,18 @@ int main() {
     require(bar->window() == f.window, "The navigation controller shows the search bar");
     require(scroll->adjustedContentInset().top_ == plain + 54, "The content makes room for it");
     require(near(topOf(f, bar), plain), "It lies below the large title");
+    const auto largeTitle = [&] {
+        const auto &views = scroll->subviews();
+        const auto found = std::ranges::find_if(views, [](const auto &view) {
+            return std::ranges::any_of(view->subviews(), [](const auto &child) {
+                const auto label = std::dynamic_pointer_cast<Label>(child);
+                return label && label->text() == "Mail";
+            });
+        });
+        require(found != views.end(), "The large title is in the content");
+        return *found;
+    }();
+    require(largeTitle->alpha() == 1, "The large title shows");
 
     const double resting = topOf(f, bar);
     f.tap(f.centerOf(bar));
@@ -237,6 +250,7 @@ int main() {
     f.advance(1);
     require(observer->events == "wp" && bar->showsCancelButton(), "The bar shows the way out");
     require(topOf(f, bar) < 20 && navigation->navigationBar()->alpha() == 0, "It takes the title's place");
+    require(largeTitle->alpha() == 0, "The large title leaves with its bar");
     require(results->view()->isHidden(), "There are no results without a text");
     bar->searchTextField()->insertText("a");
     f.advance(0.1);
@@ -247,6 +261,7 @@ int main() {
     f.advance(1);
     require(!search->isActive() && observer->events == "wpxd", "The way out ends the search");
     require(bar->text().empty() && !bar->searchTextField()->isEditing(), "Ending clears the text");
+    require(largeTitle->alpha() == 1, "The large title comes back");
     require(
         near(topOf(f, bar), resting) && navigation->navigationBar()->alpha() == 1, "The title comes back"
     );

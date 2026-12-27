@@ -477,7 +477,7 @@ void ViewController::addChild(const std::shared_ptr<ViewController> &child) {
     const auto self = std::static_pointer_cast<ViewController>(shared_from_this());
 
     if (!child || child.get() == this || child->parentViewController() || child->presentingViewController() ||
-        child->window() || child->isTransitioning() || isTransitioning() || changingContainment_) {
+        child->window() || child->isTransitioning() || isTransitioningItself() || changingContainment_) {
         throw std::invalid_argument("Child controller is already owned or transitioning");
     }
     for (auto ancestor = self; ancestor; ancestor = ancestor->parentViewController()) {
@@ -618,21 +618,16 @@ void ViewController::endAppearanceTransition() {
 }
 
 bool ViewController::isTransitioning() const {
-    if (transitionBusy_ || transitionRequest_) {
-        return true;
-    }
-    if (presented_ && presented_->isTransitioning()) {
-        return true;
-    }
-    for (const auto &child : children_) {
-        if (child->isTransitioning()) {
-            return true;
-        }
-    }
-    auto coordinator = coordinator_.lock();
+    return isTransitioningItself() ||
+           std::ranges::any_of(children_, [](const auto &child) { return child->isTransitioning(); });
+}
 
-    auto context = coordinator ? coordinator->context() : nullptr;
-    return context && !context->isCompleted();
+// A push in one tab does not keep another one from its first appearance.
+bool ViewController::isTransitioningItself() const {
+    const auto coordinator = coordinator_.lock();
+    const auto context = coordinator ? coordinator->context() : nullptr;
+    return transitionBusy_ || transitionRequest_ || (presented_ && presented_->isTransitioning()) ||
+           (context && !context->isCompleted());
 }
 
 std::shared_ptr<TransitionCoordinator> ViewController::transitionCoordinator() const {

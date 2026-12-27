@@ -194,12 +194,18 @@ lightmorph::Rect GlassShape::extent() const {
 }
 
 struct GlassGroupView::Storage {
-    struct TrackedElement {
+    struct Tracker {
         std::weak_ptr<View> view;
         // Matches the view's geometry synchronously so every geometry change propagates to the group.
-        std::shared_ptr<lightmorph::Layer> tracker;
+        std::shared_ptr<lightmorph::Layer> layer;
         // Moves the geometry match to the view's new outermost layer.
         std::shared_ptr<MultiLayerObserver> observer;
+    };
+
+    struct TrackedElement {
+        std::weak_ptr<View> view;
+        // Of the view, and of those that carry it within what the group is in: a button carries its glass.
+        std::vector<Tracker> trackers;
         std::optional<std::string> unionIdentifier;
     };
 
@@ -227,6 +233,29 @@ struct GlassGroupView::Storage {
         private:
         std::shared_ptr<lightmorph::Layer> tracker_;
     };
+
+    // In place of the views that it followed.
+    static void
+    follow(GlassGroupView &group, TrackedElement &element, const std::vector<std::shared_ptr<View>> &views) {
+        for (const auto &tracker : element.trackers) {
+            if (const auto view = tracker.view.lock()) {
+                view->removeMultiLayerObserver(tracker.observer);
+            }
+            tracker.layer->removeChangeObserver(&group);
+        }
+        element.trackers.clear();
+        for (const auto &view : views) {
+            auto layer = std::make_shared<lightmorph::Layer>();
+            layer->setName("GlassGroupTrackedElement");
+            OutermostLayerObserver::matchGeometry(*layer, *view);
+            layer->addChangeObserver(&group, [&group](lightmorph::LayerChange) {
+                group.updateTrackedElements();
+            });
+            auto observer = std::make_shared<OutermostLayerObserver>(layer);
+            view->addMultiLayerObserver(observer);
+            element.trackers.push_back({view, layer, observer});
+        }
+    }
 
     std::vector<TrackedElement> trackedElements_;
     Contour contour_;
@@ -267,11 +296,8 @@ GlassGroupView::GlassGroupView(const std::optional<std::string> &backdropGroupNa
 }
 
 GlassGroupView::~GlassGroupView() {
-    for (const auto &element : storage_->trackedElements_) {
-        if (const auto view = element.view.lock()) {
-            view->removeMultiLayerObserver(element.observer);
-        }
-        element.tracker->removeChangeObserver(this);
+    for (auto &element : storage_->trackedElements_) {
+        storage_->follow(*this, element, {});
     }
 }
 
@@ -287,19 +313,22 @@ void GlassGroupView::setShapes(std::vector<GlassShape> shapes) {
 }
 
 void GlassGroupView::addTrackedElement(const std::shared_ptr<View> &view) {
-    auto &s = *storage_;
-    for (const auto &element : s.trackedElements_) {
-        if (element.view.lock() == view) {
-            return;
-        }
+    std::vector<std::shared_ptr<View>> carriers{view};
+    for (auto parent = view->superview(); parent && !isDescendantOfView(parent);
+         parent = parent->superview()) {
+        carriers.push_back(parent);
     }
-    auto tracker = std::make_shared<lightmorph::Layer>();
-    tracker->setName("GlassGroupTrackedElement");
-    Storage::OutermostLayerObserver::matchGeometry(*tracker, *view);
-    tracker->addChangeObserver(this, [this](lightmorph::LayerChange) { updateTrackedElements(); });
-    auto observer = std::make_shared<Storage::OutermostLayerObserver>(tracker);
-    view->addMultiLayerObserver(observer);
-    s.trackedElements_.push_back({view, tracker, observer, std::nullopt});
+    auto &elements = storage_->trackedElements_;
+    auto element =
+        std::ranges::find_if(elements, [&](const auto &entry) { return entry.view.lock() == view; });
+    if (element == elements.end()) {
+        element = elements.insert(element, {view, {}, std::nullopt});
+    } else if (std::ranges::equal(element->trackers, carriers, {}, [](const auto &tracker) {
+                   return tracker.view.lock();
+               })) {
+        return;
+    }
+    storage_->follow(*this, *element, carriers);
     updateTrackedElements();
 }
 
@@ -312,10 +341,7 @@ void GlassGroupView::removeTrackedElement(const std::shared_ptr<View> &view) {
     for (auto it = elements.begin(); it != elements.end();) {
         const auto tracked = it->view.lock();
         if (!tracked || tracked == view) {
-            if (tracked) {
-                tracked->removeMultiLayerObserver(it->observer);
-            }
-            it->tracker->removeChangeObserver(this);
+            storage_->follow(*this, *it, {});
             it = elements.erase(it);
             removed = true;
         } else {

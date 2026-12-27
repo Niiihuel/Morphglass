@@ -6,6 +6,7 @@
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include "Morphglass/Views/Toolbar/Toolbar.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include <functional>
@@ -224,8 +225,28 @@ void sitsAtTheBottomOfATablet() {
 }
 } // namespace
 
+void lendsItsGlassToSegments() {
+    ComponentScene f;
+    const auto toolbar = std::make_shared<Toolbar>();
+    f.root->view()->addSubview(toolbar);
+    toolbar->setFrame({0, 100, 400, 48});
+    const auto segments = std::make_shared<SegmentedControl>();
+    segments->setSegments({{"Sea"}, {"Sky"}});
+    segments->setSelectedSegmentIndex(1);
+    const auto item = std::make_shared<BarButtonItem>();
+    item->setCustomView(segments);
+    const auto track = [&] { return segments->subviews().front()->backgroundColor(); };
+    require(track() != Color::clear(), "On its own it has a track");
+    toolbar->setItems({item});
+    f.advance(0.1);
+    require(track() == Color::clear(), "In a bar the glass is its track");
+    require(segments->selectedSegmentIndex() == 1, "It keeps its selection");
+    require(segments->bounds().size == segments->superview()->bounds().size, "It takes all of the glass");
+}
+
 int main() {
     try {
+        lendsItsGlassToSegments();
         groupsItems();
         performsActions();
         opensMenus();

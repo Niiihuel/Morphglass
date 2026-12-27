@@ -589,6 +589,11 @@ void ScrollView::setDonatedTitleView(const std::shared_ptr<View> &view) {
 void ScrollView::layoutDonatedTitleView() {
     if (const auto view = storage_->donatedTitleView_.lock()) {
         view->setFlipsHorizontalAxis(flipsHorizontalAxis());
+        // As wide as this view, whose width can come after the title.
+        const double height = view->bounds().size.height;
+        View::performWithoutAnimation([&] {
+            view->setFrame({0, view->center().y - height / 2, bounds().size.width, height});
+        });
     }
 }
 
@@ -2869,6 +2874,9 @@ void ScrollView::layoutSubviews() {
     s.geometryChanged_ = false;
     if (geometryChanged) {
         adjustContentOffsetIfNecessary();
+    }
+    if (resized) {
+        layoutDonatedTitleView();
     }
     if (s.refreshControl_) {
         s.refreshControl_->update();

@@ -122,7 +122,8 @@ thinFilmBlurGradient(double systemItemLength, double pocketLength, double floati
     const double bottom = floatingElementsLength > 0.0 ? thinFilmBlurAmountAtBottomWithFloating
                                                        : thinFilmBlurAmountAtBottomWithGlass;
     const double start = std::max(systemItemLength, pocketLength - thinFilmBlurRampMaxHeight);
-    return topEdgeGradient(start / pocketLength, 1.0, bottom);
+    // Without a length, as a bar on its way out, there is nothing to fade.
+    return topEdgeGradient(pocketLength > 0 ? start / pocketLength : 0, 1.0, bottom);
 }
 
 PocketMaskGradient thinFilmFillGradient() {

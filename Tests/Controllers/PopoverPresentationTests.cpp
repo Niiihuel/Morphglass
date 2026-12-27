@@ -600,6 +600,63 @@ void letsAMacUseWhatIsBeneath() {
     require(isOpen() && presses == 1 && scrollView->contentOffset().y == 0, "Unless it is modal");
 }
 
+void staysInItsContext() {
+    ComponentScene f({1000, 700});
+    const auto place = std::make_shared<View>();
+    f.root->view()->addSubview(place);
+    place->setFrame({100, 50, 400, 600});
+    const auto screen = std::make_shared<ViewController>();
+    const auto page = std::make_shared<ViewController>();
+    f.root->addChild(screen);
+    place->addSubview(screen->view());
+    screen->view()->setFrame({0, 0, 400, 600});
+    screen->didMoveToParent(f.root);
+    screen->addChild(page);
+    screen->view()->addSubview(page->view());
+    page->didMoveToParent(screen);
+    const auto presents = [&](bool defines) {
+        screen->setDefinesPresentationContext(defines);
+        const auto alert = AlertController::create("Delete?", "", AlertController::Style::Alert);
+        alert->addAction(AlertAction::create("Cancel", AlertAction::Style::Cancel));
+        page->present(alert);
+        f.advance(1);
+        const double middle = f.centerOf(alert->view()).x;
+        const auto presenter = alert->presentingViewController();
+        alert->dismiss();
+        f.advance(1);
+        return std::pair{middle, presenter};
+    };
+    require(presents(false) == std::pair{500.0, f.root}, "An alert covers the window");
+    require(presents(true) == std::pair{300.0, screen}, "Or only the screen of who presents it");
+}
+
+// A window may get another size while something closes over it.
+void keepsTheNewSizeOfItsPresenter() {
+    ComponentScene f({1000, 700});
+    const auto place = std::make_shared<View>();
+    const auto page = std::make_shared<ViewController>();
+    f.root->view()->addSubview(place);
+    f.root->addChild(page);
+    place->addSubview(page->view());
+    page->didMoveToParent(f.root);
+    page->setDefinesPresentationContext(true);
+    const auto resize = [&](double width) {
+        place->setFrame({0, 0, width, 700});
+        page->view()->setFrame({0, 0, width, 700});
+    };
+    resize(400);
+    const auto alert = AlertController::create("Delete?", "", AlertController::Style::Alert);
+    alert->addAction(AlertAction::create("Cancel", AlertAction::Style::Cancel));
+    page->present(alert);
+    f.advance(1);
+    alert->dismiss();
+    f.advance(0.1);
+    resize(900);
+    f.advance(1);
+    require(!page->presentedViewController(), "It closes");
+    require(page->view()->bounds().size.width == 900, "The page has its new size");
+}
+
 // As in iOS 27: a finger that scrolls what is beneath closes it, and a tap there does nothing else.
 void closesForAScroll() {
     Stage stage;
@@ -649,6 +706,8 @@ void closesForAScroll() {
 int main() {
     try {
         closesForAScroll();
+        staysInItsContext();
+        keepsTheNewSizeOfItsPresenter();
         letsAMacUseWhatIsBeneath();
         opensNextToItsSource();
         takesTheSideOfApples();

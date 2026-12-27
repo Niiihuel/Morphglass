@@ -100,7 +100,16 @@ itemImage(const std::shared_ptr<const Image> &image, double scale) {
     auto drawn = own ? image->withConfiguration(configuration.applying(*own)) : image;
     auto size = drawn->size();
     if (size.height > maximumImageHeight) {
-        size = {size.width * maximumImageHeight / size.height, maximumImageHeight};
+        const double fits = maximumImageHeight / size.height;
+        size = {size.width * fits, maximumImageHeight};
+        if (own) {
+            // A symbol is drawn at its size, and not smaller.
+            const auto &whole = *drawn->symbolConfiguration();
+            drawn = drawn->withConfiguration(
+                whole.applying(ImageSymbolConfiguration::withPointSize(whole.pointSize.value_or(18) * fits))
+            );
+            size = drawn->size();
+        }
     }
     return {std::move(drawn), size};
 }

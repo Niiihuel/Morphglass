@@ -7,6 +7,7 @@
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Source/Views/NavigationBar/Internal/ItemButton.h"
 #include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include <algorithm>
 #include <cmath>
@@ -25,6 +26,11 @@ struct Metrics {
 
     double itemHeight() const {
         return glassHeight - 2 * itemPadding;
+    }
+
+    // Segments have the bar's glass as their track, and take all of it.
+    double paddingOf(const View &view) const {
+        return dynamic_cast<const SegmentedControl *>(&view) ? 0 : itemPadding;
     }
 };
 
@@ -226,13 +232,17 @@ void Toolbar::layoutSubviews() {
             const bool circle = group.items.size() == 1 && item->image() && item->titleInBar().empty();
             const auto view = itemView(item, circle);
             if (view->superview() != group.glass->contentView()) {
+                if (const auto segments = std::dynamic_pointer_cast<SegmentedControl>(view);
+                    segments && !item->hidesSharedBackground()) {
+                    segments->joinGlass();
+                }
                 group.glass->contentView()->addSubview(view);
             }
             const double natural = std::ceil(view->sizeThatFits({available, metrics.glassHeight}).width);
             const double width = item->customView() ? natural
                                  : circle           ? metrics.itemHeight()
                                                     : std::max(metrics.itemHeight(), natural);
-            group.width += (row.empty() ? 0 : metrics.itemGap) + width + 2 * metrics.itemPadding;
+            group.width += (row.empty() ? 0 : metrics.itemGap) + width + 2 * metrics.paddingOf(*view);
             row.emplace_back(view, width);
         }
         used += group.width;
@@ -250,14 +260,15 @@ void Toolbar::layoutSubviews() {
         group.glass->contentView()->setFrame({0, 0, group.width, metrics.glassHeight});
         double inner = 0;
         for (const auto &[view, width] : views[index]) {
-            const double start = inner + metrics.itemPadding;
+            const double padding = metrics.paddingOf(*view);
+            const double start = inner + padding;
             view->setFrame(
                 {reversed ? group.width - start - width : start,
-                 metrics.itemPadding,
+                 padding,
                  width,
-                 metrics.itemHeight()}
+                 metrics.glassHeight - 2 * padding}
             );
-            inner += width + 2 * metrics.itemPadding + metrics.itemGap;
+            inner += width + 2 * padding + metrics.itemGap;
         }
         x += group.width + gaps[index + 1] + weights[index + 1] * unit;
     }

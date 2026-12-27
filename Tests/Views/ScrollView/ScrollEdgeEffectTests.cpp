@@ -4,6 +4,7 @@
 //
 
 #include "Scene/VariableBlurFilter.h"
+#include "Source/Views/ScrollView/Internal/ScrollPocketMaskImage.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Controllers/TabBarController/TabBarController.h"
@@ -13,6 +14,7 @@
 #include "Morphglass/Views/TableView/TableView.h"
 #include "Morphglass/Views/Toolbar/Toolbar.h"
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <stdexcept>
 #include <tuple>
@@ -349,6 +351,32 @@ void anAnimatedScrollEndsWhereItWasSent() {
         require(observer->ends == 1, "The end of the scroll is told once");
     }
 }
+
+// The page gives its scroll view a size after the navigation controller has placed the title in it.
+void aLargeTitleHasTheWidthOfItsPage() {
+    ComponentScene f;
+    const auto page = std::make_shared<ViewController>();
+    page->setTitle("Library");
+    const auto scrollView = std::make_shared<ScrollView>();
+    page->view()->addSubview(scrollView);
+    const auto navigation = std::make_shared<NavigationController>();
+    navigation->navigationBar()->setPrefersLargeTitles(true);
+    navigation->setViewControllers({page});
+    f.window->setRootViewController(navigation);
+    f.advance();
+    scrollView->setFrame(page->view()->bounds());
+    scrollView->setContentSize({page->view()->bounds().size.width, 3000});
+    f.advance();
+    const auto title = scrollView->subviews().front();
+    require(title->bounds().size.width == scrollView->bounds().size.width, "The large title has no width");
+}
+
+// A bar on its way in or out has no length for a moment.
+void anEdgeWithoutLengthHasAMask() {
+    const auto gradient = detail::thinFilmBlurGradient(0, 0, 0);
+    require(std::isfinite(gradient.start), "The film of a bar without length starts nowhere");
+    detail::createPocketBlurAndFillMaskImage(128, true, gradient, detail::thinFilmFillGradient());
+}
 } // namespace
 
 int main() {
@@ -360,6 +388,8 @@ int main() {
         theBarsCoverTheirEdge();
         theWidthKeepsTheMasks();
         whatIsPinnedIsPartOfTheEdge();
+        anEdgeWithoutLengthHasAMask();
+        aLargeTitleHasTheWidthOfItsPage();
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
         return 1;

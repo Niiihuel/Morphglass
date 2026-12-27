@@ -630,6 +630,10 @@ void NavigationController::viewWillLayoutSubviews() {
     // An active search takes the bar's place, and the bar leaves through the top.
     const bool replaced = searchReplacesBar();
     navigationBar_->setAlpha(replaced ? 0 : 1);
+    if (largeTitleView_) {
+        // It may be in the content, which stays.
+        largeTitleView_->setAlpha(replaced || largeTitleHeight_ <= 0 ? 0 : 1);
+    }
     navigationBar_->setFrame(
         {bounds.origin.x,
          bounds.origin.y + view()->safeAreaInsets().top - (replaced ? height : 0),

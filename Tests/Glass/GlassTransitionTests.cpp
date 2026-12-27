@@ -298,9 +298,33 @@ void onTopOfGlass() {
     require(inner->glassGroupViewForTesting() != nullptr, "And has none of its own");
 }
 
+// As a button has its glass: a view that isn't glass has it inside, and it is the view that moves.
+void followsWhatCarriesIt() {
+    Fixture f;
+    const auto button = std::make_shared<View>();
+    button->setFrame({200, 30, 40, 40});
+    const auto background = glass();
+    background->setFrame({0, 0, 40, 40});
+    button->addSubview(background);
+    f.container->contentView()->addSubview(button);
+    f.advance();
+    require(f.shapes().size() == 3, "The button's glass is not the container's");
+    button->setCenter({230, 60});
+    require(near(f.shapes().back().rect.origin.x, 210), "It stays where the button was");
+    require(near(f.shapes().back().rect.origin.y, 40), "It does not go down with it");
+    const auto row = std::make_shared<View>();
+    row->setFrame({0, 0, 300, 100});
+    f.container->contentView()->addSubview(row);
+    row->addSubview(button);
+    f.advance();
+    row->setCenter({150, 45});
+    require(near(f.shapes().back().rect.origin.y, 35), "It does not follow the row that the button went to");
+}
+
 int main() {
     try {
         onTopOfGlass();
+        followsWhatCarriesIt();
         outOfTheNearest();
         growsOutOfIt();
         leaveTogether();

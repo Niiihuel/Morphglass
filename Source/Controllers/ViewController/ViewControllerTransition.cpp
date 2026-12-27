@@ -46,17 +46,30 @@ struct ViewState {
     std::shared_ptr<View> view_;
     lightmorph::Rect bounds_;
     lightmorph::Point center_;
+    std::weak_ptr<View> superview_;
+    lightmorph::Size room_;
     lightmorph::Transform3D transform_;
     double alpha_;
     bool interaction_;
 
     explicit ViewState(std::shared_ptr<View> value)
         : view_(std::move(value)), bounds_(view_->bounds()), center_(view_->center()),
-          transform_(view_->transform()), alpha_(view_->alpha()),
-          interaction_(view_->isUserInteractionEnabled()) {}
+          superview_(view_->superview()), transform_(view_->transform()), alpha_(view_->alpha()),
+          interaction_(view_->isUserInteractionEnabled()) {
+        if (const auto superview = superview_.lock()) {
+            room_ = superview->bounds().size;
+        }
+    }
 
     void restore() const {
         view_->setTransform(transform_);
+        view_->setAlpha(alpha_);
+        view_->setUserInteractionEnabled(interaction_);
+        // What is around it was resized meanwhile, as a window is, and gave it a new place.
+        const auto superview = view_->superview();
+        if (superview && superview == superview_.lock() && superview->bounds().size != room_) {
+            return;
+        }
         // The bounds' origin is the view's own state (a scroll view's content offset, which its inset
         // changes move while it is off screen), not something a transition animates; only the size
         // returns.
@@ -64,8 +77,6 @@ struct ViewState {
         bounds.size = bounds_.size;
         view_->setBounds(bounds);
         view_->setCenter(center_);
-        view_->setAlpha(alpha_);
-        view_->setUserInteractionEnabled(interaction_);
     }
 };
 
@@ -290,7 +301,11 @@ void ViewController::present(
     const auto source = std::static_pointer_cast<ViewController>(shared_from_this());
 
     auto presenter = source;
-    while (auto parent = presenter->parentViewController()) {
+    while (!presenter->definesPresentationContext()) {
+        const auto parent = presenter->parentViewController();
+        if (!parent) {
+            break;
+        }
         presenter = parent;
     }
     presenter->presentFrom(controller, animated, std::move(completion), source);

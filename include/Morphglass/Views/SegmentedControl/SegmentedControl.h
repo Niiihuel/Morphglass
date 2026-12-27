@@ -138,6 +138,7 @@ class SegmentedControl : public Control {
 
     private:
     friend class SearchBar;
+    friend class Toolbar;
 
     // Its background is the glass that it is on, as in a bar.
     void joinGlass();
