@@ -423,7 +423,13 @@ int main() {
     expect(panel && panel->window() == options.window, "The host did not take the application's window");
     if (panel) {
         const auto size = panel->windowScene()->layer()->bounds().size;
-        expect(size == lightmorph::Size{300, 40}, "The host resized the application's window");
+        int width = 0;
+        int height = 0;
+        SDL_GetWindowSize(options.window, &width, &height);
+        expect(width == 300 && height == 40, "The host resized the application's window");
+        SDL_GetWindowSizeInPixels(options.window, &width, &height);
+        const double scale = SDL_GetWindowDisplayScale(options.window);
+        expect(size == lightmorph::Size{width / scale, height / scale}, "The scene does not fill the window");
         expect(
             panel->windowScene()->layer()->backgroundColor().alpha == 0,
             "A transparent window has a background"
