@@ -56,8 +56,8 @@ def text_lines(shares, side):
 ROWS = (66.5, 128, 189.5)
 
 
-def arc(x, y, radius, first, last):
-    count = max(6, round(abs(last - first) / 15))
+def arc(x, y, radius, first, last, turn=15):
+    count = max(6, round(abs(last - first) / turn))
     angles = [math.radians(first + (last - first) * step / count) for step in range(count + 1)]
     return [(x + radius * math.cos(angle), y + radius * math.sin(angle)) for angle in angles]
 
@@ -172,6 +172,59 @@ TRAY = [
 WINDOW = stroke([(33, 80), *arc(59, 82, 26, 180, 270), *arc(197, 82, 26, 270, 360), *arc(197, 174, 26, 0, 90),
                  *arc(59, 174, 26, 90, 180), (33, 80)])
 SIDEBAR = [*WINDOW, ((99, 56), (99, 200)), *(((57, y), (75, y), 0.68) for y in (90, 113, 136))]
+# What a player's buttons show. The arrow that skips forwards is the mirror image of the one that skips backwards.
+def skip(forward, seconds):
+    side = (lambda x: 256 - x) if forward else (lambda x: x)
+    head = [(side(x), y) for x, y in ((138, 22), (138, 70), (102, 46))]
+    return [
+        *stroke([(side(x), y) for x, y in arc(128, 138, 92, -84, 226, 5)], 1.02),
+        solid(head[::-1] if forward else head),
+        *stroke([(80, 118), (98, 104), (98, 176)], 1.02),
+        *stroke({
+            10: [*arc(150, 123, 18, 180, 360), *arc(150, 157, 18, 0, 180), (132, 123)],
+            15: [(166, 104), (138, 104), (135, 136), *arc(149, 153, 22, -115, 140)],
+        }[seconds], 1.02),
+    ]
+
+
+AIRPLAY = [
+    *stroke([(60, 176), *arc(50, 158, 18, 90, 180), *arc(50, 66, 18, 180, 270), *arc(206, 66, 18, 270, 360),
+             *arc(206, 158, 18, 0, 90), (196, 176)]),
+    solid([(128, 158), (170, 206), (86, 206)]),
+]
+ARROWS_OUT = [
+    ((42, 100), (42, 42), (100, 42)), ((46, 46), (108, 108)),
+    ((214, 156), (214, 214), (156, 214)), ((210, 210), (148, 148)),
+]
+ARROWS_IN = [
+    ((108, 50), (108, 108), (50, 108)), ((104, 104), (40, 40)),
+    ((148, 206), (148, 148), (206, 148)), ((152, 152), (216, 216)),
+]
+CAPTIONS = [
+    *stroke([(108, 196), *arc(204, 174, 22, 90, 0), *arc(204, 66, 22, 0, -90), *arc(52, 66, 22, -90, -180),
+             *arc(52, 174, 22, 180, 90), (66, 196), (74, 228), (108, 196)]),
+    ((66, 104), (106, 104), 0.9), ((138, 104), (190, 104), 0.9),
+    ((66, 146), (130, 146), 0.9), ((162, 146), (190, 146), 0.9),
+]
+GAUGE = [
+    ((128, 128), 92),
+    *(((128 + 58 * math.cos(a), 128 + 58 * math.sin(a)), (128.1 + 58 * math.cos(a), 128 + 58 * math.sin(a)), 0.95)
+      for a in (math.radians(angle) for angle in (135, 180, 225, 270, 0, 45))),
+    ((120, 138), (166, 86), 1.5), ((120, 138), (120.1, 138), 2.1),
+]
+
+
+def pip(inward):
+    corners = [(66, 122), (112, 122), (112, 76)] if inward else [(112, 76), (66, 76), (66, 122)]
+    line = ((58, 68), (110, 120)) if inward else ((68, 78), (112, 122))
+    return [
+        *stroke([(98, 194), *arc(44, 172, 22, 90, 180), *arc(44, 58, 22, 180, 270), *arc(196, 58, 22, 270, 360),
+                 (218, 100)]),
+        tuple(corners), line,
+        solid([(134, 132), (236, 132), (236, 208), (134, 208)]),
+    ]
+
+
 PHOTO = [*WINDOW, ((82, 97), (82.1, 97), 1.75),
          solid([(42, 178), (88, 146), (118, 166), (162, 124), (214, 166), (212, 188), (196, 194), (60, 194)])]
 TAB_BAR = [*WINDOW, ((90, 83), (166, 83), 0.75)]
@@ -264,6 +317,20 @@ SYMBOLS = {
     "play.fill": ("play", True, 1),
     "pause.fill": ("pause", True, 1),
     "backward.fill": ("rewind", True, 1),
+    "gobackward.10": (skip(False, 10), False, 1.12),
+    "goforward.10": (skip(True, 10), False, 1.12),
+    "gobackward.15": (skip(False, 15), False, 1.12),
+    "goforward.15": (skip(True, 15), False, 1.12),
+    "airplay.video": (AIRPLAY, False, 1.12),
+    "arrow.up.left.and.arrow.down.right": (ARROWS_OUT, False, 0.98),
+    "arrow.down.right.and.arrow.up.left": (ARROWS_IN, False, 0.98),
+    "captions.bubble": (CAPTIONS, False, 1.1),
+    "gauge.with.needle": (GAUGE, False, 1.1),
+    "pip.enter": (pip(True), False, 1.1),
+    "pip.exit": (pip(False), False, 1.1),
+    "chevron.forward.2": ([((44, 46), (126, 128), (44, 210)), ((130, 46), (212, 128), (130, 210))], False, 1),
+    "speaker.slash.fill": ("speaker-slash", True, 1),
+    "speaker.wave.1.fill": ("speaker-low", True, 1),
     "forward.fill": ("fast-forward", True, 1),
     "plus": (PLUS, False, 1),
     "plus.circle.fill": ("plus-circle", True, 1),
