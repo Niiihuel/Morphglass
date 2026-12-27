@@ -148,7 +148,8 @@ else()
 endif()
 
 # Adds Morphglass.resources to an application bundle's Resources directory, or puts it beside a plain
-# executable. An application that adds this project calls it too, from outside of this scope.
+# executable, which on Windows needs the libraries it uses there too, such as SDL's. An application that adds this
+# project calls it too, from outside of this scope.
 function(morphglass_add_system_resources target)
     get_target_property(archive MorphglassSystemResources MORPHGLASS_ARCHIVE)
     if(archive)
@@ -159,6 +160,11 @@ function(morphglass_add_system_resources target)
             add_custom_command(TARGET ${target} POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${archive}" "$<TARGET_FILE_DIR:${target}>" VERBATIM)
         endif()
+    endif()
+    if(WIN32)
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different -t "$<TARGET_FILE_DIR:${target}>" $<TARGET_RUNTIME_DLLS:${target}>
+            COMMAND_EXPAND_LISTS VERBATIM)
     endif()
 endfunction()
 

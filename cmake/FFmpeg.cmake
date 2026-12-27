@@ -17,7 +17,10 @@ if(TARGET KitGallery)
     target_link_libraries(KitGallery PRIVATE Morphglass::FFmpeg)
     target_compile_definitions(KitGallery PRIVATE MORPHGLASS_HAS_FFMPEG)
     # Found beside the executable.
-    configure_file(KitGallery/Resources/Video/raw/landscapes.mp4 landscapes.mp4 COPYONLY)
+    add_custom_command(TARGET KitGallery POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/KitGallery/Resources/Video/raw/landscapes.mp4" "$<TARGET_FILE_DIR:KitGallery>"
+        VERBATIM)
 endif()
 
 if(MORPHGLASS_BUILD_TESTS)
