@@ -320,7 +320,11 @@ void View::attachSubview(std::shared_ptr<View> view, bool isPrivate, size_t inde
     if (view->mayAnimate_) {
         setMayAnimate();
     }
-    ++view->attachmentRevision_;
+    if (previousWindow != newWindow) {
+        ++view->attachmentRevision_;
+    } else if (const auto window = std::dynamic_pointer_cast<Window>(newWindow)) {
+        window->recordFocusAncestry(window->firstResponder());
+    }
     if (isPrivate) {
         children.push_back(view);
     } else {

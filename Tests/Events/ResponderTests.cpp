@@ -261,6 +261,16 @@ void firstResponderAndActions() {
     control->addTarget(f.view, "activate", ControlEvent::TouchDown);
     control->sendActionsForControlEvents(ControlEvent::TouchDown);
     require(f.view->actions_ == 1, "Explicit target not called");
+    // As a page at the end of a push, which goes from its card back to the container.
+    const auto card = std::make_shared<View>();
+    f.window->addSubview(card);
+    card->addSubview(second);
+    require(second->isFirstResponder(), "Another place in the same window takes the focus away");
+    card->removeFromSuperview();
+    require(!f.window->firstResponder(), "The focus stays with what left the window");
+    f.window->addSubview(card);
+    require(!second->isFirstResponder(), "The focus comes back by itself");
+    require(second->becomeFirstResponder(), "It cannot have the focus again");
     second->removeFromSuperview();
     require(!f.window->firstResponder(), "Detached responder kept focus");
     f.window->addSubview(second);

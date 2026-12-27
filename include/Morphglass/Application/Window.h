@@ -115,6 +115,10 @@ class Window : public View {
     void endDepartedAnimations();
 
     bool setFirstResponder(const std::shared_ptr<Responder> &responder);
+
+    // The views above the first responder: once one of them leaves the window, it is no longer the first.
+    void recordFocusAncestry(const std::shared_ptr<Responder> &responder);
+
     std::weak_ptr<WindowScene> scene_;
     std::weak_ptr<Responder> firstResponder_;
     std::map<const void *, KeyCommand> keyCommands_;

@@ -303,6 +303,20 @@ std::shared_ptr<Responder> Window::firstResponder() const {
     return responder && responder->window().get() == this ? responder : nullptr;
 }
 
+void Window::recordFocusAncestry(const std::shared_ptr<Responder> &responder) {
+    if (!responder) {
+        return;
+    }
+    focusAncestry_.clear();
+    std::unordered_set<const Responder *> visited;
+    for (auto current = responder; current && current.get() != this && visited.insert(current.get()).second;
+         current = current->nextResponder()) {
+        if (auto view = std::dynamic_pointer_cast<View>(current)) {
+            focusAncestry_.push_back({view, view->attachmentRevision()});
+        }
+    }
+}
+
 bool Window::setFirstResponder(const std::shared_ptr<Responder> &responder) {
     auto previous = firstResponder();
     if (previous == responder) {
@@ -319,14 +333,7 @@ bool Window::setFirstResponder(const std::shared_ptr<Responder> &responder) {
         if (allowed && (!responder || responder->window().get() == this)) {
             firstResponder_ = responder;
             focusAncestry_.clear();
-            std::unordered_set<const Responder *> visited;
-            for (auto current = responder;
-                 current && current.get() != this && visited.insert(current.get()).second;
-                 current = current->nextResponder()) {
-                if (auto view = std::dynamic_pointer_cast<View>(current)) {
-                    focusAncestry_.push_back({view, view->attachmentRevision()});
-                }
-            }
+            recordFocusAncestry(responder);
         }
         changingFirstResponder_ = false;
         if (!allowed) {
