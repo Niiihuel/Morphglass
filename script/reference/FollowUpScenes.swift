@@ -534,6 +534,37 @@ extension Driver {
         }
     }
 
+    // The same over a list that does not fill the screen: touched, pulled and pushed back.
+    func searchShort() async {
+        for large in [false, true] {
+            let name = large ? "searchshort-large" : "searchshort-plain"
+            let rows = Rows()
+            rows.count = 3
+            rows.title = "Rows"
+            rows.navigationItem.searchController = UISearchController(searchResultsController: nil)
+            rows.navigationItem.preferredSearchBarPlacement = .stacked
+            let navigation = UINavigationController(rootViewController: rows)
+            navigation.navigationBar.prefersLargeTitles = large
+            await show(navigation)
+            await snap("\(name)-first")
+            await tap(rows.tableView.convert(CGPoint(x: 100, y: 60), to: nil))
+            await pause(0.8)
+            await snap("\(name)-touched")
+            for (part, distance) in [("pushed", CGFloat(-60)), ("pulled", 100), ("back", -40), ("far", -150)] {
+                let start = CGPoint(x: 200, y: distance < 0 ? 600 : 400)
+                var finger: Finger?
+                await record("\(name)-\(part)", 1) {
+                    finger = Finger(start)
+                    await finger?.move(to: CGPoint(x: start.x, y: start.y + distance), 2)
+                    await finger?.hold(0.3)
+                    await snap("\(name)-\(part)-held")
+                    finger?.lift()
+                }
+                await snap("\(name)-\(part)")
+            }
+        }
+    }
+
     // The accessory of a tablet's tab bar, without its sidebar, beside it and as it comes and goes, and with
     // scopes in the search of the bar's row.
     func accessorySidebar() async {

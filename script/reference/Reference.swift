@@ -274,13 +274,14 @@ final class Page: UIViewController {
 }
 
 final class Rows: UITableViewController {
+    var count = 60
     // That of every row.
     var menu: UIMenu?
     override func tableView(_ table: UITableView, contextMenuConfigurationForRowAt path: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
         menu.map { menu in UIContextMenuConfiguration(actionProvider: { _ in menu }) }
     }
 
-    override func tableView(_ table: UITableView, numberOfRowsInSection section: Int) -> Int { 60 }
+    override func tableView(_ table: UITableView, numberOfRowsInSection section: Int) -> Int { count }
     override func tableView(_ table: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
         let cell = UITableViewCell()
         cell.textLabel?.text = "Row \(path.row + 1)"
@@ -316,7 +317,7 @@ final class Rows: UITableViewController {
             ("controls", controls), ("alert", alerts), ("menu", menus), ("navigation", navigation), ("detents", detents), ("sheettouch", sheetTouches),
             ("list", lists), ("text", texts), ("tabtouch", tabTouches), ("glass", glass), ("glassparts", glassParts), ("zoom", zoom), ("effects", effects), ("alleffects", allEffects),
             ("sources", glassSources), ("barsources", barSources), ("configurations", configurations), ("pinned", pinned), ("styles", styles), ("dimming", dimming),
-            ("editing", editing), ("pulling", pulling), ("opened", opened), ("moretab", moretab), ("tabsidebar", tabsidebar), ("tabsidebarwide", tabsidebarwide), ("tabpaging", tabpaging), ("minimizing", minimizing), ("minimizingback", minimizingBack), ("searchtab", searchTab), ("searchhiding", searchHiding), ("accessorysidebar", accessorySidebar), ("tabsearch", tabsearch), ("splitsidebar", splitsidebar), ("sides", sides), ("searchstyles", searchStyles), ("pushing", pushing), ("buttonshapes", buttonShapes), ("breaks", breaks), ("weights", weights), ("musicsymbols", musicsymbols), ("compact", compactPlaces), ("remaining", remaining),
+            ("editing", editing), ("pulling", pulling), ("opened", opened), ("moretab", moretab), ("tabsidebar", tabsidebar), ("tabsidebarwide", tabsidebarwide), ("tabpaging", tabpaging), ("minimizing", minimizing), ("minimizingback", minimizingBack), ("searchtab", searchTab), ("searchhiding", searchHiding), ("searchshort", searchShort), ("accessorysidebar", accessorySidebar), ("tabsearch", tabsearch), ("splitsidebar", splitsidebar), ("sides", sides), ("searchstyles", searchStyles), ("pushing", pushing), ("buttonshapes", buttonShapes), ("breaks", breaks), ("weights", weights), ("musicsymbols", musicsymbols), ("compact", compactPlaces), ("remaining", remaining),
             ("material", material), ("menuheld", menuheld), ("editpages", editpages), ("selections", selections), ("pullshort", pullshort), ("tints", tinted), ("scrollaway", scrollaway),
             ("cardclasses", cardClasses), ("cardsettings", cardSettings), ("devicecard", deviceCard),
         ]
