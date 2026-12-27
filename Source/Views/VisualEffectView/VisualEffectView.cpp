@@ -133,6 +133,8 @@ class BackdropHostView final : public View {
     }
 
     private:
+    // shortcut: it looks at the scene's background when it enters a window or changes its effect; follow the
+    // background when an application makes its window transparent while it is shown.
     void updateOwnColor() {
         const auto window = this->window();
         const auto scene = window ? window->windowScene() : nullptr;

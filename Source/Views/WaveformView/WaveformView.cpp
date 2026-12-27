@@ -35,8 +35,7 @@ void WaveformView::setColor(std::optional<Color> color) {
 }
 
 void WaveformView::updateMaterial() {
-    const auto material =
-        color_ ? std::nullopt : Color::secondaryLabel().resolvedMaterial(traitCollection());
+    const auto material = color_ ? std::nullopt : Color::secondaryLabel().resolvedMaterial(traitCollection());
     setContentEffects(material ? std::vector{*material} : std::vector<VibrancyEffect>{});
 }
 
@@ -48,7 +47,8 @@ void WaveformView::didMoveToWindow() {
 
 bool WaveformView::advanceAnimations(double timestamp) {
     const bool pending = View::advanceAnimations(timestamp) || (playing_ && window());
-    // It can be there for as long as the music, and so small it looks the same with every frame of the screen.
+    // It can be there for as long as the music, and so small it looks the same with every frame of the
+    // screen.
     constexpr double interval = 1.0 / 30;
     if (playing_ && timestamp >= drawnAt_ && timestamp - drawnAt_ < interval * 0.9) {
         return pending;

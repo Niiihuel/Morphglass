@@ -25,16 +25,27 @@ struct Track {
     const char *title;
     const char *artist;
     const char *artwork;
+    Color (*color)();
     double duration;
 };
 
 constexpr std::array songs{
-    Track{"Low Tide", "The Harbor Lights", "CoastLight", 201},
-    Track{"Everything the Mountain Said Before the Snow", "Alder & Pine", "MountainsLight", 254},
-    Track{"Last Bus Home", "Ana Verano", "SunsetLight", 187},
+    Track{"Low Tide", "The Harbor Lights", "CoastLight", Color::systemTeal, 201},
+    Track{
+        "Everything the Mountain Said Before the Snow",
+        "Alder & Pine",
+        "MountainsLight",
+        Color::systemIndigo,
+        254
+    },
+    Track{"Last Bus Home", "Ana Verano", "SunsetLight", Color::systemOrange, 187},
 };
-constexpr Track podcast{"Episode 12: How Glass Is Made", "Slow Science", "WavesDark", 2843};
-constexpr Track radio{"Night Shift", "Radio Austral", "WavesLight", std::numeric_limits<double>::infinity()};
+constexpr Track podcast{
+    "Episode 12: How Glass Is Made", "Slow Science", "WavesDark", Color::systemBlue, 2843
+};
+constexpr Track radio{
+    "Night Shift", "Radio Austral", "WavesLight", Color::systemBlue, std::numeric_limits<double>::infinity()
+};
 
 std::shared_ptr<Label> makeLabel(double size, FontWeight weight, std::string text) {
     const auto label = std::make_shared<Label>();
@@ -85,6 +96,15 @@ class LockScreen final : public View {
             }
         });
         addSubview(player_);
+        // What an island opens is made of the island itself.
+        island_ = std::make_shared<View>();
+        island_->setBackgroundColor(Color::black());
+        island_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
+        island_->layer()->setCornerRadius(44);
+        island_->setHidden(true);
+        islandPlayer_ = NowPlayingView::create(nullptr, NowPlayingStyle::Island);
+        island_->addSubview(islandPlayer_);
+        addSubview(island_);
 
         again_ = std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Clear));
         again_->setContinuousCornerRadius(22);
@@ -124,7 +144,7 @@ class LockScreen final : public View {
             addSubview(corner);
         }
         kinds_ = std::make_shared<SegmentedControl>();
-        for (const auto *name : {"Song", "Podcast", "Radio"}) {
+        for (const auto *name : {"Song", "Podcast", "Radio", "Island"}) {
             kinds_->insertSegment({name}, kinds_->numberOfSegments());
         }
         kinds_->setSelectedSegmentIndex(0);
@@ -151,12 +171,15 @@ class LockScreen final : public View {
         line_->setFrame({middle - 180, safe.top + 14, 360, 22});
         const double cornersY = size.height - std::max(safe.bottom, 20.0) - 22 - cornerSide;
         const double left = middle - width / 2;
-        corners_[0]->setFrame({left + 32, cornersY, cornerSide, cornerSide});
-        corners_[1]->setFrame({left + width - 32 - cornerSide, cornersY, cornerSide, cornerSide});
-        kinds_->setFrame({middle - 93, cornersY + (cornerSide - 32) / 2, 186, 32});
+        corners_[0]->setFrame({left + 10, cornersY, cornerSide, cornerSide});
+        corners_[1]->setFrame({left + width - 10 - cornerSide, cornersY, cornerSide, cornerSide});
+        kinds_->setFrame({middle - 110, cornersY + (cornerSide - 32) / 2, 220, 32});
         const double height = player_->sizeThatFits({width, size.height}).height;
         player_->setFrame({left, cornersY - 20 - height, width, height});
         again_->setFrame({middle - 65, cornersY - 20 - 44, 130, 44});
+        const double islandHeight = islandPlayer_->sizeThatFits({width, size.height}).height;
+        island_->setFrame({left, safe.top + 11, width, islandHeight});
+        islandPlayer_->setFrame({0, 0, width, islandHeight});
     }
 
     private:
@@ -164,27 +187,37 @@ class LockScreen final : public View {
 
     void show(bool plays) {
         const size_t kind = kinds_->selectedSegmentIndex().value_or(0);
-        const auto &track = kind == 0 ? songs.at(song_) : kind == 1 ? podcast : radio;
+        const bool isIsland = kind == 3;
+        const auto &track = kind == 1 ? podcast : kind == 2 ? radio : songs.at(song_);
+        const auto &player = isIsland ? islandPlayer_ : player_;
+        (isIsland ? player_ : islandPlayer_)->setPlayer(nullptr);
+        island_->setHidden(!isIsland);
+        again_->setHidden(true);
+        again_->setAlpha(0);
+        for (const auto &view : std::initializer_list<std::shared_ptr<View>>{player_, date_, clock_}) {
+            view->setHidden(isIsland);
+        }
         const auto bundle = galleryResourceBundle();
         media_ = std::make_shared<DemoPlayer>(track.duration);
-        player_->setPlayer(media_);
-        player_->setNowPlaying(
+        player->setPlayer(media_);
+        player->setWaveformColor(isIsland ? std::optional(track.color()) : std::nullopt);
+        player->setNowPlaying(
             bundle ? Image::named(std::string("Wallpapers/") + track.artwork, *bundle) : nullptr,
             track.title,
             track.artist
         );
         // A station has nothing before nor after it.
         const std::weak_ptr<LockScreen> weak = std::static_pointer_cast<LockScreen>(shared_from_this());
-        player_->setTrackHandler(kind != 0 ? std::function<void(bool)>() : [weak](bool next) {
+        player->setTrackHandler(kind == 1 || kind == 2 ? std::function<void(bool)>() : [weak](bool next) {
             if (const auto view = weak.lock()) {
                 view->song_ = (view->song_ + (next ? 1 : songs.size() - 1)) % songs.size();
                 view->show(true);
             }
         });
-        player_->setSkipInterval(kind == 1 ? std::optional(15) : std::nullopt);
-        player_->setFavorite(false);
-        player_->setFavoriteHandler(kind == 0 ? [](bool) {} : std::function<void(bool)>());
-        player_->setShowsVolume(kind == 0);
+        player->setSkipInterval(kind == 1 ? std::optional(15) : std::nullopt);
+        player->setFavorite(false);
+        player->setFavoriteHandler(kind == 0 || isIsland ? [](bool) {} : std::function<void(bool)>());
+        player->setShowsVolume(kind == 0);
         if (plays) {
             media_->play();
         }
@@ -198,6 +231,8 @@ class LockScreen final : public View {
     std::shared_ptr<Label> clock_;
     std::shared_ptr<Label> line_;
     std::shared_ptr<NowPlayingView> player_;
+    std::shared_ptr<View> island_;
+    std::shared_ptr<NowPlayingView> islandPlayer_;
     std::shared_ptr<VisualEffectView> again_;
     std::array<std::shared_ptr<VisualEffectView>, 2> corners_;
     std::shared_ptr<SegmentedControl> kinds_;

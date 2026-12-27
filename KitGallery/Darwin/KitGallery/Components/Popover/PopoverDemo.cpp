@@ -12,6 +12,7 @@
 #include "Morphglass/Views/NavigationItem/NavigationItem.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/Slider/Slider.h"
+#include "Morphglass/VisualEffects/BlurEffect.h"
 
 using namespace morphglass;
 
@@ -131,6 +132,10 @@ class PopoverDemoController final : public ViewController {
         popover->setAdaptsToSheet(false);
         if (source == buttons_[1] || source == buttons_[3]) {
             popover->setPermittedArrowDirections(PopoverArrowDirection::Left | PopoverArrowDirection::Right);
+        }
+        if (source == buttons_[3]) {
+            // A material in place of the glass, the arrow included.
+            popover->setBackgroundEffect(BlurEffect::effectWithStyle(BlurEffectStyle::SystemMaterial));
         }
         present(content);
     }

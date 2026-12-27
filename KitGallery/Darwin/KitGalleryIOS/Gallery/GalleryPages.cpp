@@ -920,6 +920,11 @@ std::vector<GallerySection> sliderSections() {
     tinted->setMinimumValueImage(Image::systemNamed("speaker.fill"));
     tinted->setMaximumValueImage(Image::systemNamed("speaker.wave.3.fill"));
 
+    auto thumbless = std::make_shared<Slider>();
+    thumbless->setSliderStyle(SliderStyle::Thumbless);
+    thumbless->setThumblessTrack(7, 2);
+    thumbless->setValue(0.3f);
+
     auto disabled = std::make_shared<Slider>();
     disabled->setValue(0.4f);
     disabled->setEnabled(false);
@@ -932,6 +937,7 @@ std::vector<GallerySection> sliderSections() {
          {GalleryRow::sample(discrete, 34), GalleryRow::value("Committed Value", releaseReadout)},
          "With isContinuous set to false, ValueChanged fires when the thumb is released."},
         {"Custom Tint & Value Images", {GalleryRow::sample(tinted, 34)}},
+        {"Without a Thumb", {GalleryRow::sample(thumbless, 34)}, "The bar grows while it is held."},
         {"Disabled", {GalleryRow::sample(disabled, 34)}},
     };
 }
