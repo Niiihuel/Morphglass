@@ -479,6 +479,16 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_link_libraries(Morphglass PRIVATE PkgConfig::WEBP)
         target_compile_definitions(Morphglass PRIVATE MORPHGLASS_HAS_WEBP=1)
     endif()
+elseif(WIN32)
+    # Vector glyphs through Direct2D, and images through stb_image, as on Linux.
+    target_sources(Morphglass PRIVATE
+        Platform/Windows/Application/DefaultWritingDirection.cpp
+        Platform/Windows/Images/PathRasterizer.cpp
+        Platform/Windows/Resources/ResourceLocation.cpp
+        Platform/Web/Images/ImageDecoder.cpp
+    )
+    set_source_files_properties(Platform/Web/Images/ImageDecoder.cpp PROPERTIES
+        INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/stb")
 else()
     target_sources(Morphglass PRIVATE
         Source/Application/Internal/UnsupportedDefaultWritingDirection.cpp
@@ -486,7 +496,6 @@ else()
         Source/Images/Internal/UnsupportedPathRasterizer.cpp
         Source/Resources/Internal/UnsupportedResourceLocation.cpp
     )
-    set(MORPHGLASS_LACKS_TEXT ON)
 endif()
 
 # Preserve scalar floating-point evaluation order in Spring, ViewAnimation, ScrollPhysics, and
@@ -800,19 +809,4 @@ if(MORPHGLASS_BUILD_TESTS)
             target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
         endif()
     endforeach()
-    if(MORPHGLASS_LACKS_TEXT)
-        # They need text, images and symbols: stage 3 of Documentation/Roadmap.md.
-        foreach(name IN ITEMS
-            ResourceBundle Text Image SymbolImage TraitPropagation StackView Toolbar
-            TabBarController CalendarView TableView Gauge DisclosureGroup SearchController
-            ControlGroup Form Interaction KeyCommand ActivityViewController
-            NavigationTitleControl FindInteraction FocusSystem BarButtonItemGroup GridView
-            ZoomTransition TipView TextFormattingViewController Checkbox ScrollEdgeEffect RightToLeft ContentUnavailable
-            PopoverPresentation SplitViewController ButtonMenu ButtonConfiguration TintAdjustment TabBar SearchBar
-            TextField CollectionViewList GlassTintAmount ColorWell Stepper AlertController
-            PlayerView NowPlayingView DeviceCardController Accessibility
-        )
-            set_tests_properties(Morphglass${name}Tests PROPERTIES DISABLED TRUE)
-        endforeach()
-    endif()
 endif()

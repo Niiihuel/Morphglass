@@ -87,8 +87,9 @@ void layout() {
     const auto bar = all<Slider>(f.player).at(0);
     const auto timeline = f.frame(bar);
     require(near(timeline.origin.x, 52.3, 1.5), "The timeline does not start beside the time");
+    // The time that is left is narrower in the typeface of Windows.
     require(
-        near(timeline.origin.x + timeline.size.width, 310.7, 2), "The timeline does not end beside the time"
+        near(timeline.origin.x + timeline.size.width, 310.7, 6), "The timeline does not end beside the time"
     );
     require(near(bar->value(), 1.0 / 3), "The timeline is not at the time");
     require(!f.button("airplay.video") && !f.button("pip.enter"), "There are buttons that do nothing");

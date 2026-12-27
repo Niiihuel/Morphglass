@@ -48,6 +48,17 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         Platform/Linux/CanvasText.cpp
     )
     target_link_libraries(Typeset PRIVATE PkgConfig::PANGOCAIRO)
+elseif(WIN32)
+    # DirectWrite and Direct2D, which come with the system, behind the same interface.
+    target_sources(Typeset PRIVATE
+        Platform/Web/Font.cpp
+        Platform/Web/TextLayout.cpp
+        Platform/Windows/CanvasText.cpp
+        Platform/Windows/PixelCanvas.cpp
+    )
+    # Windows 10: some toolchains hide what came after 7.
+    target_compile_definitions(Typeset PUBLIC _WIN32_WINNT=0x0A00)
+    target_link_libraries(Typeset PRIVATE dwrite d2d1 windowscodecs ole32 icu)
 else()
     target_sources(Typeset PRIVATE
         Platform/Unsupported/Font.cpp

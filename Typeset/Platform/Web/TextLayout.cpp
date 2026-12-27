@@ -11,11 +11,12 @@
 #include "Typeset/Source/LineBreakStrategy.h"
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 #include <thread>
 
-// The browser and Linux builds' typesetter. The canvas measures and draws runs; this file breaks lines and
-// stacks them. Lines break greedily at the opportunities the canvas bridge reports (after spaces,
-// around ideographs, after hyphens), and an overlong word breaks between composed characters. Lines
+// The typesetter of the browser, Linux and Windows builds. The canvas measures and draws runs; this file
+// breaks lines and stacks them. Lines break greedily at the opportunities the canvas bridge reports (after
+// spaces, around ideographs, after hyphens), and an overlong word breaks between composed characters. Lines
 // are stacked and the last visible line truncated using the shared Typeset layout rules.
 //
 // Bidirectional text: the browser orders the characters of a run, and LineBoundaries.h finds where; a line of
