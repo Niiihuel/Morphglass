@@ -35,6 +35,9 @@ enum class GlassEffectTransition { Identity, MatchedGeometry, Materialize };
 
 // Hosts a BlurEffect, VibrancyEffect, GlassEffect, or GlassContainerEffect and places client
 // subviews inside its lazily created contentView.
+// A material is kept while nothing behind it changes, however much moves over it. Inside a view with an alpha
+// below 1 or with a mask it is drawn again in every frame: such an alpha belongs in what is behind the
+// material.
 class VisualEffectView : public View {
     public:
     // Views with the same backdrop group name and capture scale sample behind the first member.
