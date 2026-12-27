@@ -14,7 +14,9 @@
 // itself with the stb_image that ships in the Emscripten SDK (third_party/stb_image.h, cmake/Web.cmake
 // adds its directory). That decoder is old (v2.08) and is meant for the application's own resources:
 // Morphglass.resources and the built-in archive. The Linux build uses this file with ThirdParty/stb. Pixels
-// are taken as sRGB; embedded color profiles and gamma are ignored.
+// are taken as sRGB; embedded color profiles and gamma are ignored. On Linux libwebp reads WebP where the
+// system has it.
+// shortcut: the browser build has no WebP, whose decoder it would have to carry.
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_STATIC
 #define STBI_ONLY_PNG
@@ -29,6 +31,10 @@
 #include <stb_image.h>
 #if defined(__clang__)
 #pragma clang diagnostic pop
+#endif
+#if MORPHGLASS_HAS_WEBP
+#include <cstdlib>
+#include <webp/decode.h>
 #endif
 
 namespace morphglass::detail {
@@ -97,6 +103,30 @@ class DecodedImageSource final : public lightmorph::ImageSource {
     bool opaque_;
     StbiBuffer pixels_;
 };
+
+constexpr double mostPixels = 16 * 1024 * 1024;
+
+#if MORPHGLASS_HAS_WEBP
+// Null for what is not a WebP, and for one that moves.
+std::shared_ptr<const lightmorph::ImageSource> decodeWebP(std::span<const uint8_t> data) {
+    WebPDecoderConfig config;
+    if (!WebPInitDecoderConfig(&config) ||
+        WebPGetFeatures(data.data(), data.size(), &config.input) != VP8_STATUS_OK ||
+        config.input.has_animation || double(config.input.width) * config.input.height > mostPixels) {
+        return nullptr;
+    }
+    const auto width = static_cast<size_t>(config.input.width);
+    const auto height = static_cast<size_t>(config.input.height);
+    StbiBuffer pixels(static_cast<stbi_uc *>(std::malloc(width * height * 4)), std::free);
+    config.output.colorspace = MODE_bgrA;
+    config.output.is_external_memory = 1;
+    config.output.u.RGBA = {pixels.get(), static_cast<int>(width * 4), width * height * 4};
+    if (!pixels || WebPDecode(data.data(), data.size(), &config) != VP8_STATUS_OK) {
+        return nullptr;
+    }
+    return std::make_shared<DecodedImageSource>(width, height, !config.input.has_alpha, std::move(pixels));
+}
+#endif
 } // namespace
 
 std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8_t> data) {
@@ -108,8 +138,12 @@ std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8
     int channels = 0;
     const auto length = static_cast<int>(data.size());
     if (!stbi_info_from_memory(data.data(), length, &width, &height, &channels) || width <= 0 ||
-        height <= 0 || double(width) * double(height) > 16 * 1024 * 1024) {
+        height <= 0 || double(width) * double(height) > mostPixels) {
+#if MORPHGLASS_HAS_WEBP
+        return decodeWebP(data);
+#else
         return nullptr;
+#endif
     }
     stbi_uc *decoded = stbi_load_from_memory(data.data(), length, &width, &height, &channels, 4);
     if (!decoded) {

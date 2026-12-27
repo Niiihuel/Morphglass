@@ -152,10 +152,34 @@ void imageRegions() {
         "A tinted region was not tinted"
     );
 }
+#if MORPHGLASS_TESTS_EXPECT_WEBP
+// A WebP of 2 x 2: red, blue, half a green and nothing.
+void webP() {
+    std::vector<uint8_t> data{0x52, 0x49, 0x46, 0x46, 0x32, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
+                              0x56, 0x50, 0x38, 0x4c, 0x26, 0x00, 0x00, 0x00, 0x2f, 0x01, 0x40, 0x00,
+                              0x10, 0x1f, 0x30, 0xff, 0x02, 0x82, 0x22, 0xff, 0x47, 0x13, 0x10, 0x14,
+                              0xf9, 0x3f, 0x9a, 0x80, 0xa0, 0xe8, 0xba, 0xe5, 0x02, 0x78, 0x67, 0x82,
+                              0x82, 0xb4, 0x0d, 0x58, 0xd4, 0xdd, 0x88, 0xfe, 0xc7, 0x03};
+    const auto image = Image::fromData(data);
+    require(image && image->pixelSize() == lightmorph::Size{2, 2}, "The WebP did not decode");
+    std::vector<uint8_t> pixels;
+    require(!image->source()->isOpaque(), "The WebP lost its transparency");
+    require(image->source()->rasterize(2, 2, {2, 2}, pixels), "The WebP did not rasterize");
+    require(
+        pixels == std::vector<uint8_t>{0, 0, 255, 255, 255, 0, 0, 255, 0, 128, 0, 128, 0, 0, 0, 0},
+        "The WebP has other pixels"
+    );
+    data.resize(data.size() - 12);
+    require(!Image::fromData(data), "Half a WebP was accepted");
+}
+#endif
 } // namespace
 
 int main() {
     try {
+#if MORPHGLASS_TESTS_EXPECT_WEBP
+        webP();
+#endif
         // A 1 x 2 PNG: an opaque red row above an opaque blue row.
         const std::vector<uint8_t> twoRows{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00,
                                            0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
