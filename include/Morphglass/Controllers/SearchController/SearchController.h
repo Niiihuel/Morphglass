@@ -118,6 +118,8 @@ class SearchController : public ViewController {
     bool hidesNavigationBar_ = true;
     bool obscuresBackground_ = false;
     bool showsResults_ = false;
+    // How much of its room below the title the content that scrolled has.
+    double hiddenRoom_ = 0;
     // Its field is in the navigation bar, where nothing but its end and Escape leave it.
     bool joinsBar_ = false;
 };

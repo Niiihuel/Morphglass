@@ -6,6 +6,9 @@
 #include "KitGallery/Darwin/KitGallery/Components/SearchController/SearchControllerDemo.h"
 #include "Morphglass/Controllers/SearchController/SearchController.h"
 #include "Morphglass/Controllers/TableViewController/TableViewController.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
 #include "Morphglass/Views/ListContent/ListContentConfiguration.h"
 #include "Morphglass/Views/NavigationItem/NavigationItem.h"
 #include "Morphglass/Views/SearchBar/SearchBar.h"
@@ -100,9 +103,44 @@ class PeopleTable final : public TableViewController, public SearchResultsUpdati
         search_->setSearchResultsUpdater(std::static_pointer_cast<PeopleTable>(shared_from_this()));
         search_->searchBar()->setPlaceholder("Names and fields");
         navigationItem()->setSearchController(search_);
+        const auto places = std::make_shared<BarButtonItem>("Place", nullptr);
+        places->setImage(Image::systemNamed("ellipsis"));
+        places->setMenu(
+            Menu::create({
+                choice(
+                    "Below the Title",
+                    [](const NavigationItem &item) {
+                        return item.preferredSearchBarPlacement() == SearchBarPlacement::Stacked;
+                    },
+                    [](NavigationItem &item, bool on) {
+                        item.setPreferredSearchBarPlacement(
+                            on ? SearchBarPlacement::Stacked : SearchBarPlacement::Automatic
+                        );
+                    }
+                ),
+                choice(
+                    "Hides While Scrolling",
+                    [](const NavigationItem &item) { return item.hidesSearchBarWhenScrolling(); },
+                    [](NavigationItem &item, bool on) { item.setHidesSearchBarWhenScrolling(on); }
+                ),
+            })
+        );
+        navigationItem()->setRightBarButtonItem(places);
     }
 
     private:
+    // A setting of the page's item that the menu turns on and off.
+    std::shared_ptr<Action>
+    choice(std::string title, bool (*isOn)(const NavigationItem &), void (*set)(NavigationItem &, bool)) {
+        const auto item = navigationItem();
+        const auto action = Action::create(std::move(title), [item, isOn, set](Action &sender) {
+            set(*item, !isOn(*item));
+            sender.setState(isOn(*item) ? MenuElementState::On : MenuElementState::Off);
+        });
+        action->setState(isOn(*item) ? MenuElementState::On : MenuElementState::Off);
+        return action;
+    }
+
     bool showsFields(size_t section) const {
         return section == 0 && !fields_.empty();
     }

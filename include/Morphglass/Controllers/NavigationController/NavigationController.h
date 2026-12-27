@@ -184,8 +184,12 @@ class NavigationController : public ViewController {
 
     // Sets the large title row's height. When the row appears or folds away during an interactive
     // scroll, the titles animate; `speed` is how fast the content moves then, in points per second.
-    // `velocity`: the observed scroll view's vertical velocity in points per second.
-    void applyLargeTitleHeight(double height, double velocity = 0);
+    // `velocity`: the observed scroll view's vertical velocity in points per second. `hiddenSearch` is how
+    // much of the room of a search that hides the content has.
+    void applyLargeTitleHeight(double height, double velocity, double hiddenSearch);
+
+    // The large title's height at rest, or none without one.
+    double titleRange() const;
 
     void setLargeTitleInteractiveScroll(ScrollView &scrollView, bool interactive);
 
@@ -263,8 +267,14 @@ class NavigationController : public ViewController {
     // Of a floating search, from the bottom of the view.
     double floatingSearchMargin();
 
-    // The height that the search bar takes below the navigation bar.
+    // The height that the search bar takes below the navigation bar, and the one it has there while it is
+    // whole.
     double searchCoverage() const;
+
+    double searchRoom() const;
+
+    // Whether the content takes that room as it scrolls.
+    bool searchHides() const;
 
     // How much of the bottom the toolbar or the floating search covers.
     double bottomCoverage();

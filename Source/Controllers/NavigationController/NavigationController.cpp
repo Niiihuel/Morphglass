@@ -357,9 +357,22 @@ double NavigationController::searchTop() {
 }
 
 double NavigationController::searchCoverage() const {
+    const double room = searchRoom();
+    return searchHides() ? std::max(0.0, room - search_->hiddenRoom_) : room;
+}
+
+double NavigationController::searchRoom() const {
     return search_ && !navigationBarHidden_ && !searchFloats() && !searchJoinsBar()
                ? search_->searchBar()->sizeThatFits({}).height + searchBottomSpacing
                : 0;
+}
+
+bool NavigationController::searchHides() const {
+    const auto top = topViewController();
+    const auto scrollView = largeTitleScrollView_.lock();
+    return top && scrollView && searchRoom() > 0 && !search_->isActive() &&
+           top->navigationItem()->hidesSearchBarWhenScrolling() &&
+           insetsOfTopViewControllerScrollViewAutomaticallyAdjustedForLargeTitleView(*scrollView);
 }
 
 double NavigationController::bottomCoverage() {
@@ -407,6 +420,13 @@ void NavigationController::updateSearch() {
     const auto weak = std::weak_ptr(std::static_pointer_cast<NavigationController>(shared_from_this()));
     search_->layout_ = [weak] {
         if (const auto navigation = weak.lock()) {
+            const auto scrollView = navigation->largeTitleScrollView_.lock();
+            if (navigation->search_ && !navigation->search_->isActive() && scrollView) {
+                // The content may have scrolled meanwhile.
+                const double scrolled =
+                    scrollView->contentOffset().y + scrollView->adjustedContentInset().top_;
+                navigation->search_->hiddenRoom_ = scrolled > 0 ? navigation->searchRoom() : 0;
+            }
             navigation->view()->setNeedsLayout();
             navigation->view()->layoutIfNeeded();
             if (const auto tabs = navigation->tabBarController(); tabs && tabs->isViewLoaded()) {
@@ -509,7 +529,9 @@ void NavigationController::layoutSearch() {
         layoutSearchButton(&frame);
         reserve = width;
     } else {
-        bar->setFrame({left, bottom - height, room, height});
+        // Its top stays where it is while it hides.
+        const double shown = std::max(0.0, height - (searchHides() ? search_->hiddenRoom_ : 0));
+        bar->setFrame({left, bottom - shown, room, shown});
         layoutSearchButton(nullptr);
     }
     navigationBar_->setTrailingReserve(reserve);
@@ -1255,8 +1277,14 @@ void NavigationController::traitCollectionDidChange(const TraitCollection &previ
     }
 }
 
-void NavigationController::applyLargeTitleHeight(double height, double velocity) {
-    if (height == largeTitleHeight_) {
+double NavigationController::titleRange() const {
+    return largeTitleController_.expired() ? 0 : largeTitleRestingHeight_;
+}
+
+void NavigationController::applyLargeTitleHeight(double height, double velocity, double hiddenSearch) {
+    const bool movesSearch =
+        searchHides() && std::exchange(search_->hiddenRoom_, hiddenSearch) != hiddenSearch;
+    if (height == largeTitleHeight_ && !movesSearch) {
         return;
     }
     // Switch titles when the bar crosses its folded height; during interactive scrolling the large
@@ -1297,7 +1325,7 @@ void NavigationController::applyLargeTitleHeight(double height, double velocity)
         }
     };
     if (scrollView) {
-        scrollView->setProgrammaticScrollEnabled(!largeTitleInteractive_);
+        scrollView->setProgrammaticScrollEnabled(!largeTitleInteractive_ && !scrollView->isScrollAnimating());
     }
     try {
         navigationBar_->setLargeTitleHeight(
@@ -1318,23 +1346,31 @@ void NavigationController::largeTitleScrollViewDidScroll(ScrollView &scrollView)
     // follows content 1:1 and stretches on overscroll; otherwise intermediate heights snap open.
     // An empty scroll view stays unfolded outside interactive scrolling.
     if (updatingLargeTitle_ || largeTitleScrollView_.lock().get() != &scrollView ||
-        !largeTitleController_.lock()) {
+        (largeTitleController_.expired() && !searchHides())) {
         return;
     }
+    const double velocity = scrollView.scrollingVelocity().y;
+    const double title = titleRange();
     const auto contentSize = scrollView.contentSize();
     if (!largeTitleInteractive_ && (contentSize.width <= 0 || contentSize.height <= 0)) {
-        applyLargeTitleHeight(largeTitleRestingHeight_, scrollView.scrollingVelocity().y);
+        applyLargeTitleHeight(title, velocity, 0);
         return;
     }
     // The content's inset counts the bar up to its unfolded height, so a stretch is measured again
-    // from there.
-    const double counted = std::min(largeTitleHeight_, largeTitleRestingHeight_);
+    // from there. The search that hides is below the title, and leaves before it does.
+    const double room = searchHides() ? searchRoom() : 0;
+    const double counted = std::min(largeTitleHeight_, title) + (room > 0 ? searchCoverage() : 0);
     const double delta = -scrollView.contentOffset().y - scrollView.adjustedContentInset().top_;
-    const double height = counted + delta;
     const double scale = traitCollection().displayScale > 0 ? traitCollection().displayScale : 1;
-    const double next = largeTitleInteractive_ ? std::max(0.0, std::round(height * scale) / scale)
-                                               : (height <= 0 ? 0 : largeTitleRestingHeight_);
-    applyLargeTitleHeight(next, scrollView.scrollingVelocity().y);
+    const double height = std::max(0.0, std::round((counted + delta) * scale) / scale);
+    // It also follows a scroll to the top, where nothing else moves it.
+    const double search = largeTitleInteractive_ || scrollView.isScrollAnimating()
+                              ? std::clamp(height - title, 0.0, room)
+                              : (height > title ? room : 0);
+    const double next = largeTitleController_.expired() ? 0
+                        : largeTitleInteractive_        ? height - search
+                                                        : (counted + delta <= 0 ? 0 : title);
+    applyLargeTitleHeight(next, velocity, room - search);
 }
 
 void NavigationController::updateManualScrollEdgeAppearanceProgress(
@@ -1392,48 +1428,52 @@ bool NavigationController::insetsOfTopViewControllerScrollViewAutomaticallyAdjus
 
 EdgeInsets NavigationController::revealableContentPaddingForObservedScrollView(ScrollView &scrollView, bool) {
     // While folded, returns the scroll distance needed to unfold the large title bar.
-    if (!largeTitleController_.lock() || largeTitleScrollView_.lock().get() != &scrollView ||
+    if ((largeTitleController_.expired() && !searchHides()) ||
+        largeTitleScrollView_.lock().get() != &scrollView ||
         !insetsOfTopViewControllerScrollViewAutomaticallyAdjustedForLargeTitleView(scrollView)) {
         return {};
     }
-    const double range = largeTitleRestingHeight_;
-    const double barHeight = barRowHeight + largeTitleHeight_;
-    return {std::min(range, std::max(0.0, barRowHeight + range - barHeight)), 0, 0, 0};
+    const double title = titleRange();
+    const double search = searchHides() ? searchRoom() - searchCoverage() : 0;
+    return {std::clamp(title - largeTitleHeight_, 0.0, title) + search, 0, 0, 0};
 }
 
 EdgeInsets NavigationController::collapsableContentPaddingForObservedScrollView(ScrollView &scrollView) {
     // The bar's height above its minimum, which short content may scroll to fold the large title.
-    if (!largeTitleController_.lock() || largeTitleScrollView_.lock().get() != &scrollView ||
+    const bool hides = searchHides();
+    if ((largeTitleController_.expired() && !hides) || largeTitleScrollView_.lock().get() != &scrollView ||
         !insetsOfTopViewControllerScrollViewAutomaticallyAdjustedForLargeTitleView(scrollView)) {
         return {};
     }
-    return {std::max(0.0, largeTitleHeight_), 0, 0, 0};
+    return {std::max(0.0, largeTitleHeight_) + (hides ? searchCoverage() : 0), 0, 0, 0};
 }
 
 void NavigationController::largeTitleScrollViewWillEndDragging(
     ScrollView &scrollView, lightmorph::Point &target
 ) {
-    if (largeTitleScrollView_.lock().get() != &scrollView || !largeTitleController_.lock() ||
+    const bool hides = searchHides();
+    if (largeTitleScrollView_.lock().get() != &scrollView || (largeTitleController_.expired() && !hides) ||
         !insetsOfTopViewControllerScrollViewAutomaticallyAdjustedForLargeTitleView(scrollView)) {
         return;
     }
-    const double base = -view()->safeAreaInsets().top - searchCoverage();
     const auto inset = scrollView.adjustedContentInset();
     const bool scrolls = scrollView.contentSize().height + inset.top_ + inset.bottom_ +
                              scrollView.revealableContentPadding().top >
                          scrollView.bounds().size.height + 0.0001;
-    const double expanded = base - (barRowHeight + largeTitleRestingHeight_);
+    // Where the bar has only its row, where it also has its title, and where the search shows too.
+    const double folded = -view()->safeAreaInsets().top - (hides ? 0 : searchCoverage()) - barRowHeight;
+    const double titled = folded - titleRange();
+    const double expanded = titled - (hides ? searchRoom() : 0);
     if (!scrolls) {
-        if (target.y > expanded) {
-            target.y = expanded;
-        }
+        target.y = std::min(target.y, expanded);
         return;
     }
-    const double folded = base - barRowHeight;
     if (target.y >= folded || target.y <= expanded) {
         return;
     }
-    target.y = target.y <= (folded + expanded) * 0.5 ? expanded : folded;
+    const double above = target.y < titled ? expanded : titled;
+    const double below = target.y < titled ? titled : folded;
+    target.y = target.y <= (above + below) * 0.5 ? above : below;
 }
 
 void NavigationController::setPreferredContentSize(lightmorph::Size size) {

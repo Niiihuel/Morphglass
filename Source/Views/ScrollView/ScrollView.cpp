@@ -613,6 +613,14 @@ lightmorph::Point ScrollView::maximumContentOffset() const {
     };
 }
 
+lightmorph::Point ScrollView::maximumRestingOffset() const {
+    const auto maximum = maximumContentOffset();
+    return {
+        maximum.x,
+        std::max(minimumContentOffset().y, maxTopOffsetAdjustedForRevealableContentPadding(maximum.y))
+    };
+}
+
 void ScrollView::addScrollObserver(const std::shared_ptr<ScrollViewDelegate> &observer) {
     removeScrollObserver(observer);
     storage_->observers_.push_back(observer);
@@ -1140,7 +1148,9 @@ bool ScrollView::canScrollHorizontally() const {
 bool ScrollView::canScrollVertically() const {
     const auto &s = *storage_;
     const auto inset = adjustedContentInset();
-    return s.contentSize_.height + inset.top_ + inset.bottom_ > bounds().size.height + 0.0001 ||
+    // Content that fits once the bar above it folded can still be pulled to unfold it.
+    return s.contentSize_.height + inset.top_ + inset.bottom_ + revealableContentPadding().top >
+               bounds().size.height + 0.0001 ||
            (s.alwaysVertical_ && s.bounces_);
 }
 
@@ -1886,7 +1896,7 @@ std::shared_ptr<View> ScrollView::hitTest(lightmorph::Point point) {
 void ScrollView::rebaseDragging() {
     auto &s = *storage_;
     const auto minimum = minimumContentOffset();
-    const auto maximum = maximumContentOffset();
+    const auto maximum = maximumRestingOffset();
     const auto offset = contentOffset();
     const auto size = bounds().size;
     s.dragOrigin_ = {
@@ -2232,7 +2242,7 @@ ScrollView::rubberBandContentOffsetForOffset(lightmorph::Point offset, bool &out
     const auto &s = *storage_;
     const auto current = contentOffset();
     const auto minimum = minimumContentOffset();
-    const auto maximum = maximumContentOffset();
+    const auto maximum = maximumRestingOffset();
     const auto size = bounds().size;
     const double scale = pixelScale();
     outsideX = false;
@@ -2375,7 +2385,12 @@ void ScrollView::endPanNormal(double timestamp) {
     };
     const lightmorph::Point high{
         std::max(low.x, detail::roundToPixel(inset.right_ + s.contentSize_.width, scale) - viewport.width),
-        std::max(low.y, detail::roundToPixel(inset.bottom_ + s.contentSize_.height, scale) - viewport.height)
+        std::max(
+            low.y,
+            maxTopOffsetAdjustedForRevealableContentPadding(
+                detail::roundToPixel(inset.bottom_ + s.contentSize_.height, scale) - viewport.height
+            )
+        )
     };
     const bool outside = clamp(offset, low, high) != offset;
     const double now = mediaTime(timestamp);
@@ -2895,7 +2910,12 @@ void ScrollView::adjustContentOffsetIfNecessary() {
         rect.origin,
         minimum,
         {std::max(minimum.x, storage_->contentSize_.width + inset.right_ - rect.size.width),
-         std::max(minimum.y, storage_->contentSize_.height + inset.bottom_ - rect.size.height)}
+         std::max(
+             minimum.y,
+             maxTopOffsetAdjustedForRevealableContentPadding(
+                 storage_->contentSize_.height + inset.bottom_ - rect.size.height
+             )
+         )}
     );
     if (offset != rect.origin || rect == bounds()) {
         applyContentOffset(offset);

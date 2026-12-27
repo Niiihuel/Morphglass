@@ -30,6 +30,8 @@ constexpr double barOpacity = 0.96;
 constexpr double cancelGap = 0.25;
 // How large the way out of a floating bar comes and goes.
 constexpr double materializationScale = 1.2;
+// A field that hides fades from this height on.
+constexpr double hidingShapeHeight = 8;
 constexpr double bookmarkMargin = 6;
 constexpr double symbolSize = 17;
 // Of the way out while there is nothing to leave.
@@ -314,6 +316,13 @@ void SearchBar::layoutSubviews() {
     background_->setContinuousCornerRadius(height / 2);
     background_->setFrame(place(0, top, fieldWidth, height));
     field_->setFrame({0, 0, fieldWidth, height});
+    if (embedded_) {
+        // A bar that hides under the title it is below loses its text before its shape.
+        const double shape = std::min(height / hidingShapeHeight, 1.0);
+        background_->setAlpha(shape);
+        scopeGlass_->setAlpha(shape);
+        background_->contentView()->setAlpha(std::clamp(2 * height / fieldHeight - 1, 0.0, 1.0));
+    }
     const auto cancel = place(width - height, top, height, height);
     cancel_->setBounds({0, 0, height, height});
     cancel_->setCenter({cancel.origin.x + height / 2, cancel.origin.y + height / 2});

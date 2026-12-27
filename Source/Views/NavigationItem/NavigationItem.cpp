@@ -8,6 +8,7 @@
 #include "Morphglass/Views/NavigationBar/NavigationBar.h"
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 
 namespace morphglass {
 NavigationItem::NavigationItem(std::string title) : title_(std::move(title)) {}
@@ -52,6 +53,12 @@ void NavigationItem::setPreferredSearchBarPlacement(SearchBarPlacement placement
     }
     searchBarPlacement_ = placement;
     invalidate();
+}
+
+void NavigationItem::setHidesSearchBarWhenScrolling(bool hides) {
+    if (std::exchange(hidesSearchBarWhenScrolling_, hides) != hides) {
+        invalidate();
+    }
 }
 
 void NavigationItem::setBackButtonTitle(std::optional<std::string> title) {

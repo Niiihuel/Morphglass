@@ -420,6 +420,10 @@ class ScrollView : public View {
     // revealable content padding.
     double maxTopOffsetAdjustedForRevealableContentPadding(double maximum) const;
 
+    // How far the content goes without resistance: its end, or for short content where a bar above it is
+    // folded.
+    lightmorph::Point maximumRestingOffset() const;
+
     // Effective offset bounds used for clamping and deceleration: the content offset range widened by
     // observers' revealable and collapsable paddings.
     lightmorph::Point minimumScrollOffset() const;

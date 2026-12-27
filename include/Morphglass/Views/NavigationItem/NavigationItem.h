@@ -132,6 +132,14 @@ class NavigationItem {
 
     void setPreferredSearchBarPlacement(SearchBarPlacement placement);
 
+    // A search bar below the title gives its room to the content that scrolls away from its top, and takes it
+    // back there. Otherwise it stays.
+    bool hidesSearchBarWhenScrolling() const {
+        return hidesSearchBarWhenScrolling_;
+    }
+
+    void setHidesSearchBarWhenScrolling(bool hides);
+
     std::string resolvedBackButtonTitle() const;
 
     // Row title for this item in the back button's history menu (excluding generic titles): uses the
@@ -176,6 +184,7 @@ class NavigationItem {
     bool leftItemsSupplementBackButton_ = false;
     std::shared_ptr<SearchController> searchController_;
     SearchBarPlacement searchBarPlacement_ = SearchBarPlacement::Automatic;
+    bool hidesSearchBarWhenScrolling_ = true;
     double manualScrollEdgeAppearanceProgress_ = 0;
 };
 } // namespace morphglass

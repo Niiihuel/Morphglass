@@ -293,9 +293,136 @@ void unfoldsTheTitle() {
         near(scroll->contentOffset().y, offset) && inset() < unfolded - 40, "The title unfolds by itself"
     );
 }
+
+// Below a title the bar gives its room to the content as it scrolls, before a large title gives its own.
+void hidesWhileScrolling(bool large) {
+    ComponentScene f({400, 800});
+    auto page = std::make_shared<ViewController>();
+    page->setTitle("Mail");
+    auto scroll = std::make_shared<ScrollView>();
+    page->setView(scroll);
+    scroll->setContentSize({400, 3000});
+    const auto search = SearchController::create();
+    page->navigationItem()->setSearchController(search);
+    page->navigationItem()->setPreferredSearchBarPlacement(SearchBarPlacement::Stacked);
+    auto navigation = std::make_shared<NavigationController>();
+    navigation->navigationBar()->setPrefersLargeTitles(large);
+    navigation->setViewControllers({page});
+    f.window->setRootViewController(navigation);
+    f.advance(0.5);
+    const auto bar = search->searchBar();
+    const auto inset = [&] { return scroll->adjustedContentInset().top_; };
+    const auto shown = [&] { return bar->bounds().size.height; };
+    const double whole = inset();
+    const double top = topOf(f, bar);
+    require(shown() == 44 && near(whole - top, 54), "It shows at the top of the content");
+
+    // The finger moves the content 1:1, and the bar's bottom with it.
+    const auto drag = [&](double distance, auto &&check) {
+        const double start = scroll->contentOffset().y;
+        f.send(PointerPhase::Began, {200, 500});
+        for (int step = 1; step <= 40; ++step) {
+            f.send(PointerPhase::Moved, {200, 500 + distance * step / 40});
+            check(scroll->contentOffset().y - start);
+        }
+        // Held, so that nothing throws it.
+        for (int step = 0; step < 12; ++step) {
+            f.send(PointerPhase::Moved, {200, 500 + distance});
+        }
+        f.send(PointerPhase::Ended, {200, 500 + distance});
+        f.advance(1.5);
+    };
+    double previous = 44;
+    drag(-140, [&](double moved) {
+        const double left = std::clamp(44 - moved, 0.0, 44.0);
+        require(near(shown(), left, 0.51), "Its height is what the content leaves");
+        require(shown() <= previous && previous - shown() < 6, "It jumps");
+        require(shown() <= 0 || near(topOf(f, bar), top, 0.51), "Its top stays");
+        require(
+            moved > 52 || near(navigation->navigationBar()->bounds().size.height + 54, whole, 0.51),
+            "The title waits for it"
+        );
+        previous = shown();
+    });
+    require(shown() == 0 && near(inset(), 54, 0.51), "Its room is the content's");
+    require(!f.window->hitTest({200, top + 20})->isDescendantOfView(bar), "It takes touches while hidden");
+
+    scroll->setContentOffset({0, -whole}, true);
+    previous = 0;
+    for (int step = 0; step < 60; ++step) {
+        f.advance();
+        require(shown() >= previous, "It goes back on its way");
+        previous = shown();
+    }
+    require(shown() == 44 && near(inset(), whole), "Going to the top brings it back");
+    require(near(scroll->contentOffset().y, -whole), "The content is below it");
+
+    drag(-30, [](double) {});
+    require(shown() == 44 && near(scroll->contentOffset().y, -whole), "Less than half brings it back");
+    drag(-46, [](double) {});
+    require(shown() == 0 && near(scroll->contentOffset().y, 54 - whole), "More than half hides it");
+    require(near(inset(), whole - 54), "The title stays");
+
+    navigation->pushViewController(std::make_shared<ViewController>());
+    f.advance(1.5);
+    navigation->popViewController();
+    f.advance(1.5);
+    require(shown() == 0 && near(scroll->contentOffset().y, 54 - whole), "Coming back shows it");
+
+    search->setActive(true);
+    f.advance(1);
+    require(shown() == 44, "An active search is whole");
+    scroll->setContentOffset({0, 300});
+    f.advance(0.5);
+    require(shown() == 44, "Its results do not hide it");
+    search->setActive(false);
+    f.advance(1);
+    require(shown() == 0, "It leaves with the search when the content is away from its top");
+
+    page->navigationItem()->setHidesSearchBarWhenScrolling(false);
+    f.advance(0.5);
+    require(shown() == 44, "One that does not hide is there again");
+    scroll->setContentOffset({0, 600});
+    f.advance(0.5);
+    require(shown() == 44, "It stays");
+    f.advance(1.5);
+    require(!f.scene->hasPendingUpdates(), "It does not rest");
+}
+
+// Content that fits once the bar above it gave its room folds it, and can bring it back.
+void foldsOverShortContent(bool large) {
+    ComponentScene f({400, 800});
+    auto page = std::make_shared<ViewController>();
+    page->setTitle("Mail");
+    auto scroll = std::make_shared<ScrollView>();
+    page->setView(scroll);
+    scroll->setContentSize({400, 720});
+    const auto search = SearchController::create();
+    page->navigationItem()->setSearchController(large ? nullptr : search);
+    page->navigationItem()->setPreferredSearchBarPlacement(SearchBarPlacement::Stacked);
+    auto navigation = std::make_shared<NavigationController>();
+    navigation->navigationBar()->setPrefersLargeTitles(large);
+    navigation->setViewControllers({page});
+    f.window->setRootViewController(navigation);
+    f.advance(0.5);
+    const double whole = scroll->adjustedContentInset().top_;
+    require(whole > 100, "The bar begins unfolded");
+    for (const bool away : {true, false, true}) {
+        f.drag({200, 400}, {200, away ? 300.0 : 500.0});
+        f.advance(1);
+        const double rest = away ? 54 : whole;
+        require(near(scroll->contentOffset().y, -rest), "Short content does not rest below the bar");
+        require(near(scroll->adjustedContentInset().top_, rest), "Short content does not fold the bar");
+        require(large || search->searchBar()->bounds().size.height == (away ? 0 : 44), "Nor its search");
+    }
+}
 } // namespace
 
 int main() {
+    hidesWhileScrolling(false);
+    hidesWhileScrolling(true);
+    foldsOverShortContent(false);
+    foldsOverShortContent(true);
     unfoldsTheTitle();
     changesItsNavigation();
     tokens();
