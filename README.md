@@ -59,7 +59,7 @@ Until 1.0 any version may change the API.
 
 - **macOS & iOS**: Open [`KitGallery/Darwin/KitGallery.xcodeproj`](KitGallery/Darwin/KitGallery.xcodeproj), select **KitGallery** (macOS) or **KitGalleryIOS** (iPhone / iPad), and run (**⌘R**). Or build and launch on macOS with `./script/build_and_run.sh`. See [KitGallery/README.md](KitGallery/README.md).
 - **Web (WebGPU & WebGL 2)**: Build, serve, and watch the WebAssembly gallery with `./script/run_web.sh` (or `./script/build_and_run.sh --web`). See [KitGallery/Web/README.md](KitGallery/Web/README.md).
-- **Linux (Vulkan)**: The gallery runs in an SDL 3 window, with text and paths drawn by Pango and Cairo. On Arch Linux the packages are `cmake ninja clang python sdl3 pango vulkan-headers vulkan-icd-loader shaderc`, and `inter-font` or `adwaita-fonts` for the typeface closest to Apple's. With `libwebp`, which most systems have, it also reads WebP images. GNOME also needs `libdecor` for the window's title bar.
+- **Linux (Vulkan)**: The gallery runs in an SDL 3 window, with text and paths drawn by Pango and Cairo. On Arch Linux the packages are `cmake ninja clang python sdl3 pango vulkan-headers vulkan-icd-loader shaderc`, and `inter-font` or `adwaita-fonts` for the typeface closest to Apple's. With `libwebp` and `dbus`, which most systems have, it also reads WebP images and whether the desktop asks for less motion. GNOME also needs `libdecor` for the window's title bar.
   ```sh
   cmake -G Ninja -S . -B .build/linux -DCMAKE_BUILD_TYPE=Release -DMORPHGLASS_BUILD_SDL=ON
   cmake --build .build/linux
