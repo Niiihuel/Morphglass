@@ -103,6 +103,18 @@ void tokens() {
     require(refused, "A token that is not there is refused");
 }
 
+std::shared_ptr<View> segmentedControlIn(const std::shared_ptr<View> &view) {
+    if (std::dynamic_pointer_cast<SegmentedControl>(view)) {
+        return view;
+    }
+    for (const auto &subview : view->subviews()) {
+        if (const auto found = segmentedControlIn(subview)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
 // On a phone the search floats at the bottom, above the keyboard, unless it is to be below the title.
 void floats() {
     ComponentScene f({402, 874});
@@ -140,16 +152,41 @@ void floats() {
     f.advance(0.05);
     require(frame().origin.y == 516, "The keyboard pushes it up");
     f.advance(1);
+    // Its scopes are at the top, where the title was, and stay there while the keyboard comes and goes.
+    bar->setScopeButtonTitles({"All", "Mine", "Shared"});
+    const auto scopes = [&] {
+        const auto view = segmentedControlIn(bar);
+        const auto origin = view->convertPointToView({0, 0}, f.window).value();
+        return lightmorph::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
+    };
+    bar->searchTextField()->insertText("a");
+    f.advance(1);
+    require(scopes() == lightmorph::Rect{16, 62, 370, 36}, "The scopes take the title's place");
+    require(scroll->adjustedContentInset().top_ == 98, "The content is not below them");
+    require(frame().origin.y == 516, "The field moves for them");
+    f.tap({201, 80});
+    require(bar->selectedScopeButtonIndex() == 1, "They are not touched where they are");
+    f.key(Key::Delete);
+    f.advance(1);
+    require(bar->showsScopeBar(), "They leave with the text, before the search ends");
     f.scene->setSafeAreaInsets({62, 0, 34, 0});
     f.advance(1);
+    require(scopes().origin.y == 62, "The scopes go down with the keyboard");
     f.tap({350, 822});
     f.advance(1);
+    require(!bar->showsScopeBar() && scroll->adjustedContentInset().top_ == 116, "The title comes back");
     require(!search->isActive() && frame().size.width == 346, "The way out is beside the field");
 
     page->navigationItem()->setPreferredSearchBarPlacement(SearchBarPlacement::Stacked);
     f.advance(1);
     require(frame() == lightmorph::Rect{16, 116, 370, 44}, "It goes below the title");
     require(scroll->adjustedContentInset().bottom_ == 34, "The bottom is the content's again");
+    f.tap(f.centerOf(bar));
+    bar->searchTextField()->insertText("a");
+    f.advance(1);
+    require(frame().origin.y == 62 && frame().size.height == 44, "It is not in the title's place");
+    require(scopes() == lightmorph::Rect{16, 116, 370, 36}, "The scopes are not below it");
+    require(scroll->adjustedContentInset().top_ == 152, "Nor the content below them");
 }
 
 // Elsewhere it is at the end of the bar's row, where it grows while it is active and the title stays.
@@ -195,17 +232,24 @@ void joinsTheBar() {
     bar->setScopeButtonTitles({"All", "Mine"});
     f.advance(0.5);
     require(!bar->showsScopeBar(), "Its scopes wait for a text");
-    std::shared_ptr<View> scopes;
-    const std::function<void(const std::shared_ptr<View> &)> look = [&](const auto &view) {
-        scopes = std::dynamic_pointer_cast<SegmentedControl>(view) ? view : scopes;
-        std::ranges::for_each(view->subviews(), look);
-    };
-    look(bar);
+    const auto scopes = segmentedControlIn(bar);
     bar->searchTextField()->insertText("a");
     f.advance(0.05);
     const double shown = scroll->bounds().origin.y;
     require(bar->showsScopeBar(), "They come with it");
     require(scroll->contentOffset().y == -122 && shown < -86 && shown > -122, "The content goes along");
+    require(place(scopes).size.width == 390, "They have another width as they come");
+    // Down with the content, and straight although the field grows meanwhile.
+    search->setActive(false);
+    f.advance(1);
+    search->setScopeActivation(SearchScopeActivation::OnSearchActivation);
+    search->setActive(true);
+    for (int frame = 0; frame < 20; ++frame) {
+        f.advance(1.0 / 60);
+        const auto now = place(scopes);
+        require(near(now.origin.x, 222, 0.5) && now.origin.y >= 50 && now.origin.y <= 86, "They do not");
+    }
+    bar->searchTextField()->insertText("a");
     f.advance(1);
     require(scroll->bounds().origin.y == -122, "To its place");
     require(place(scopes) == lightmorph::Rect{222, 86, 390, 36}, "In a row of their own, in the middle");
@@ -214,14 +258,20 @@ void joinsTheBar() {
     f.tap({520, 104});
     require(bar->selectedScopeButtonIndex() == 1, "They are touched out of the bar");
     f.key(Key::Delete);
+    require(bar->showsScopeBar(), "They stay without it");
+    f.key(Key::Escape);
     require(!bar->showsScopeBar() && place(scopes).origin.y == 86, "They leave where they are");
     require(scroll->bounds().origin.y < -86, "The content comes back along");
+    f.advance(0.05);
+    search->setActive(true);
     bar->searchTextField()->insertText("a");
-    f.key(Key::Delete);
+    f.advance(0.05);
+    search->setActive(false);
     f.advance(1);
     require(scroll->adjustedContentInset().top_ == 86, "And their room with them");
     require(scroll->bounds().origin.y == -86, "To where it was, however often it turned around");
     require(f.window->hitTest({520, 104}).get() != scopes.get(), "Nothing of them is left to touch");
+    search->setActive(true);
     bar->searchTextField()->insertText("a");
     f.advance(1);
     search->setScopeActivation(SearchScopeActivation::Manual);
@@ -497,15 +547,12 @@ void waitsOverFewRows(bool large) {
     search->searchBar()->setScopeButtonTitles({"All", "Mine"});
     search->setActive(true);
     f.advance(1);
-    for (const auto *text : {"a", ""}) {
-        field->setText(text);
-        field->sendActionsForControlEvents(ControlEvent::EditingChanged);
-        for (int frame = 0; frame < 30; ++frame) {
-            f.advance(1.0 / 60);
-            require(field->bounds().size.height == 44, "The field gives its height to the scopes");
-        }
-        require(near(shown(), *text ? 93 : 44, 0.1), "The bar has no room for them");
+    field->insertText("a");
+    for (int frame = 0; frame < 30; ++frame) {
+        f.advance(1.0 / 60);
+        require(field->bounds().size.height == 44, "The field gives its height to the scopes");
     }
+    require(near(scroll->adjustedContentInset().top_, 5 + 54 + 36, 0.1), "The bar has no room for them");
     search->setScopeActivation(SearchScopeActivation::OnSearchActivation);
     for (const bool active : {false, true, false}) {
         search->setActive(active);

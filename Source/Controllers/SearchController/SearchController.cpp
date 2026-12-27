@@ -132,14 +132,15 @@ void SearchController::updateScopes(bool animated) {
     const bool begins = activation == SearchScopeActivation::OnSearchActivation ||
                         (activation == SearchScopeActivation::Automatic &&
                          bar_->traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac);
-    const bool shows = active_ && (begins || hasQuery());
+    // Those that came with the text stay without it.
+    const bool shows = active_ && (begins || hasQuery() || bar_->showsScopeBar());
     if (shows == bar_->showsScopeBar()) {
         return;
     }
     bar_->displayScopes(shows, animated);
     // A search that begins or ends moves everything at once.
     if (animated && layout_ && !changing_) {
-        View::animateSpring(0.34, 0, 0, 0, {}, layout_);
+        View::animate(0.383, 0, {}, layout_);
     }
 }
 

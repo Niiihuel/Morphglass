@@ -38,7 +38,7 @@ class SearchControllerDelegate {
 
 // When the scopes of a search show, if its bar has any.
 enum class SearchScopeActivation {
-    // On a Mac as the search begins, elsewhere with its text.
+    // On a Mac as the search begins, elsewhere with its first text. They stay until it ends.
     Automatic,
     // Only SearchBar::setShowsScopeBar shows them.
     Manual,

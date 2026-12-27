@@ -406,6 +406,15 @@ void searchesFromItsOwnTab() {
     stage.advance(1);
     require(search->isActive() && bar->isMinimized(), "The search takes the place of the bar");
     require(near(frame(field).origin.x, circle.origin.x), "Editing takes the row");
+    require(navigation->navigationBar()->alpha() == 0, "The title stays over the search");
+    const double beside = root->view()->safeAreaInsets().top;
+    search->searchBar()->setScopeButtonTitles({"All", "Mine"});
+    search->searchBar()->searchTextField()->insertText("a");
+    stage.advance(1);
+    // With a margin over them on a screen that keeps nothing for itself there.
+    require(near(root->view()->safeAreaInsets().top, beside + 5 + 36), "Its scopes have no room at the top");
+    search->searchBar()->setText({});
+    search->searchBar()->setScopeButtonTitles({});
     search->setActive(false);
     stage.advance(1);
     require(

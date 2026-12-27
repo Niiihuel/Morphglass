@@ -279,6 +279,15 @@ class NavigationController : public ViewController {
     // How much of the bottom the toolbar or the floating search covers.
     double bottomCoverage();
 
+    // Its search, or the one that the tab bar has for the top controller.
+    std::shared_ptr<SearchController> shownSearch() const;
+
+    // Whether that one is at the bottom, and only its scopes at the top.
+    bool searchIsAtBottom() const;
+
+    // Where the scopes of the search go, whether it shows them or not.
+    lightmorph::Rect scopeRow();
+
     // The room above the search while it takes the bar's place.
     double searchTop();
 

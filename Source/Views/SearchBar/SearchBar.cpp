@@ -24,11 +24,12 @@ constexpr double scopeTopMargin = 10;
 constexpr double scopeBottomMargin = 8;
 constexpr double scopeHeight = 32;
 constexpr double scopeGap = 17;
-constexpr double maximumScopeWidth = 178;
-// Of each in a row of their own.
-constexpr double joinedScopeWidth = 195;
-// The scopes come and go before what is around them has moved.
-constexpr double scopeFadeDuration = 0.12;
+// Of each, and of all of them where there is room.
+constexpr double scopeWidth = 178;
+constexpr double minimumScopesWidth = 390;
+// The scopes come with what makes room for them, and leave before it has moved.
+constexpr double scopeEntranceDuration = 0.383;
+constexpr double scopeExitDuration = 0.12;
 constexpr double barOpacity = 0.96;
 // Of the field's height.
 constexpr double cancelGap = 0.25;
@@ -88,13 +89,8 @@ void SearchBar::setFloating(bool floating) {
     }
 }
 
-void SearchBar::setJoined(bool joined) {
-    if (std::exchange(joined_, joined) != joined) {
-        setNeedsLayout();
-    }
-}
-
-void SearchBar::setScopeRow(const lightmorph::Rect &row) {
+void SearchBar::setScopeRow(const lightmorph::Rect &row, double rise) {
+    scopeRise_ = rise;
     if (row != scopeRow_) {
         scopeRow_ = row;
         setNeedsLayout();
@@ -102,7 +98,7 @@ void SearchBar::setScopeRow(const lightmorph::Rect &row) {
 }
 
 bool SearchBar::pointInside(lightmorph::Point point) const {
-    if (joined_ && hasScopes()) {
+    if (embedded_ && hasScopes()) {
         const auto inScopes = convertPointToView(point, scopeGlass_);
         if (inScopes && scopeGlass_->pointInside(*inScopes)) {
             return true;
@@ -264,11 +260,8 @@ void SearchBar::setShowsScopeBar(bool shows) {
     if (std::exchange(showsScopeBar_, shows) == shows) {
         return;
     }
-    // It is as tall as the scopes need, which is up to what it is in. Below a title it is laid out once it
-    // has that height: the field would take the scopes' room, or give them its own.
-    if (!embedded_ || joined_) {
-        setNeedsLayout();
-    }
+    setNeedsLayout();
+    // The room for them is up to what it is in.
     if (const auto container = superview()) {
         container->setNeedsLayout();
     }
@@ -286,10 +279,8 @@ void SearchBar::displayScopes(bool shows, bool animated) {
         View::performWithoutAnimation([&] { scopeGlass_->setAlpha(0); });
     }
     scopesLeave_ = !shows;
-    View::animateSpring(
-        scopeFadeDuration,
-        0,
-        0,
+    View::animate(
+        shows ? scopeEntranceDuration : scopeExitDuration,
         0,
         {},
         [&] { scopeGlass_->setAlpha(shows ? 1 : 0); },
@@ -297,6 +288,7 @@ void SearchBar::displayScopes(bool shows, bool animated) {
             if (const auto bar = weak.lock(); bar && std::exchange(bar->scopesLeave_, false)) {
                 bar->scopeGlass_->setAlpha(1);
                 bar->scopeGlass_->setHidden(true);
+                bar->setNeedsLayout();
             }
         }
     );
@@ -327,7 +319,7 @@ void SearchBar::setSelectedScopeButtonIndex(size_t index, bool animated) {
 }
 
 double SearchBar::scopeRoom() const {
-    return hasScopes() && !joined_ ? scopeGap + scopeHeight : 0;
+    return hasScopes() && !embedded_ ? scopeGap + scopeHeight : 0;
 }
 
 lightmorph::Size SearchBar::sizeThatFits(lightmorph::Size size) const {
@@ -335,7 +327,6 @@ lightmorph::Size SearchBar::sizeThatFits(lightmorph::Size size) const {
     const double margins = embedded_   ? 0
                            : scope > 0 ? scopeTopMargin + scopeBottomMargin
                                        : 2 * verticalMargin;
-    // shortcut: a floating bar has its scopes below the field too, measure Apple's when one is needed.
     const double field = floating_ ? floatingFieldHeight : fieldHeight;
     return {std::isfinite(size.width) ? size.width : 320, field + scope + margins};
 }
@@ -365,7 +356,7 @@ void SearchBar::layoutSubviews() {
     const double scope = scopeRoom();
     const double side = embedded_ ? 0 : sideMargin;
     const double top = embedded_ ? 0 : scope > 0 ? scopeTopMargin : verticalMargin;
-    const double height = embedded_ ? std::max(0.0, size.height - scope) : fieldHeight;
+    const double height = embedded_ ? size.height : fieldHeight;
     const double width = std::max(0.0, size.width - 2 * side);
     const auto place = [&](double x, double y, double itemWidth, double itemHeight) {
         return lightmorph::Rect{side + (rtl ? width - x - itemWidth : x), y, itemWidth, itemHeight};
@@ -385,27 +376,26 @@ void SearchBar::layoutSubviews() {
     cancel_->setBounds({0, 0, height, height});
     cancel_->setCenter({cancel.origin.x + height / 2, cancel.origin.y + height / 2});
     scopeGlass_->setHidden((!hasScopes() || height <= 0) && !scopesLeave_);
-    const auto row = joined_ ? scopeRow_ : place(0, top + height + scopeGap, width, scopeHeight);
-    const double scopeWidth = std::min(
-        row.size.width, (joined_ ? joinedScopeWidth : maximumScopeWidth) * static_cast<double>(titles_.size())
+    const auto row = embedded_ ? scopeRow_ : place(0, top + height + scopeGap, width, scopeHeight);
+    const double scopesWidth = std::min(
+        row.size.width, std::max(minimumScopesWidth, scopeWidth * static_cast<double>(titles_.size()))
     );
-    const auto placeScopes = [&] {
+    const auto placeScopes = [&](double rise) {
         scopeGlass_->setContinuousCornerRadius(row.size.height / 2);
         scopeGlass_->setFrame(
-            {row.origin.x + std::floor((row.size.width - scopeWidth) / 2),
-             row.origin.y,
-             scopeWidth,
+            {row.origin.x + std::floor((row.size.width - scopesWidth) / 2),
+             row.origin.y - rise,
+             scopesWidth,
              row.size.height}
         );
-        scope_->setFrame({0, 0, scopeWidth, row.size.height});
+        scope_->setFrame({0, 0, scopesWidth, row.size.height});
     };
-    // Those that come do not move from where the last ones were.
-    if (scopesShown_) {
-        placeScopes();
+    // While they are hidden they wait where they come from.
+    if (hasScopes() || scopesLeave_) {
+        placeScopes(0);
     } else {
-        View::performWithoutAnimation(placeScopes);
+        View::performWithoutAnimation([&] { placeScopes(scopeRise_); });
     }
-    scopesShown_ = hasScopes() || scopesLeave_;
     const bool barred = !embedded_ && style_ != SearchBarStyle::Minimal &&
                         traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac;
     const double line = 1 / std::max(1.0, traitCollection().displayScale);

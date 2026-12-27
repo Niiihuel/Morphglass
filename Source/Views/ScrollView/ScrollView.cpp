@@ -2976,7 +2976,8 @@ void ScrollView::removeEdgeElements(const ScrollEdgeElementContainerInteraction 
 double ScrollView::edgeElementsLength(ScreenEdge edge) {
     double length = 0;
     const auto viewport = bounds();
-    // The views that are seen over the content, or the container if it has none that is known.
+    // The views that are seen over the content, or the container if it has none that is known. What it has
+    // out of its bounds is elsewhere, as the scopes of a search at the bottom.
     const auto measure = [&](const auto &self, const std::shared_ptr<View> &view, bool container) -> bool {
         if (view->isHidden() || view->alpha() < 0.01) {
             return false;
@@ -2987,7 +2988,10 @@ double ScrollView::edgeElementsLength(ScreenEdge edge) {
                       dynamic_cast<const VisualEffectView *>(view.get()));
         if (!found) {
             for (const auto &subview : view->subviews()) {
-                found |= self(self, subview, false);
+                const auto frame = subview->frame();
+                const bool inside =
+                    frame.origin.y < view->bounds().size.height && frame.origin.y + frame.size.height > 0;
+                found |= (!container || inside) && self(self, subview, false);
             }
             if (found || !container) {
                 return found;

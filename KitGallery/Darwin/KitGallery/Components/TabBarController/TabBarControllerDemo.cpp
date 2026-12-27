@@ -137,6 +137,9 @@ class TabsDemo final : public TabBarController {
             return [value](Tab &) { return std::make_shared<WallpaperPage>(value); };
         };
         const auto weak = std::weak_ptr(std::static_pointer_cast<TabsDemo>(shared_from_this()));
+        // Its search is in the bar: the page has no navigation bar of its own for it.
+        const auto searchTab = std::make_shared<SearchTab>([](Tab &) { return search(); });
+        searchTab->setAutomaticallyActivatesSearch(true);
         setTabs(
             {std::make_shared<Tab>(
                  "Home",
@@ -153,7 +156,7 @@ class TabsDemo final : public TabBarController {
                  "favorites",
                  wallpaper(GalleryWallpaper::Mountains)
              ),
-             std::make_shared<SearchTab>([](Tab &) { return search(); })}
+             searchTab}
         );
         setAccessoryShown(true);
         setTabBarMinimizeBehavior(TabBarMinimizeBehavior::OnScrollDown);

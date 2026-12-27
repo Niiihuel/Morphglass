@@ -116,6 +116,7 @@ class SearchBar : public View {
     private:
     friend class SearchController;
     friend class NavigationController;
+    friend class TabBarController;
     void installActions();
 
     // For a bar in another one, which has the margins: the field fills it, and it can always be left.
@@ -124,11 +125,9 @@ class SearchBar : public View {
     // Whether it floats over the content, where its way out materializes.
     void setFloating(bool floating);
 
-    // Whether it is in the row of a navigation bar, which has a row of its own below for the scopes.
-    void setJoined(bool joined);
-
-    // That row, in this bar.
-    void setScopeRow(const lightmorph::Rect &row);
+    // The row that a bar in another one has for its scopes, in this bar and out of its bounds, and how far
+    // above it they come from.
+    void setScopeRow(const lightmorph::Rect &row, double rise);
 
     bool hasScopes() const {
         return showsScopeBar_ && !titles_.empty();
@@ -158,10 +157,9 @@ class SearchBar : public View {
     bool showsCancelButton_ = false;
     bool cancelDisplayed_ = false;
     bool showsScopeBar_ = false;
-    bool scopesShown_ = false;
     bool scopesLeave_ = false;
-    bool joined_ = false;
     lightmorph::Rect scopeRow_{};
+    double scopeRise_ = 0;
     bool embedded_ = false;
     bool floating_ = false;
 };

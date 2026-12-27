@@ -923,6 +923,9 @@ void TabBarController::updateSearch() {
     const auto weak = std::weak_ptr(std::static_pointer_cast<TabBarController>(shared_from_this()));
     search_->layout_ = [weak] {
         if (const auto self = weak.lock()) {
+            // Its title leaves, and the scopes take its place.
+            self->shown_->view()->setNeedsLayout();
+            self->shown_->view()->layoutIfNeeded();
             self->layoutBars();
         }
     };
@@ -1272,6 +1275,12 @@ void TabBarController::layoutBars() {
             {field.origin.x + field.size.width / 2, field.origin.y + field.size.height / 2}
         );
         search_->searchBar()->setAlpha(presence);
+        if (const auto navigation = std::dynamic_pointer_cast<NavigationController>(shown_)) {
+            auto scopes = navigation->scopeRow();
+            scopes.origin.x -= field.origin.x;
+            scopes.origin.y -= field.origin.y;
+            search_->searchBar()->setScopeRow(scopes, 0);
+        }
         // Along with the changes around it, if they are animated.
         search_->searchBar()->layoutIfNeeded();
     }
