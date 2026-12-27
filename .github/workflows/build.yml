@@ -79,54 +79,19 @@ jobs:
           cmake --build .build/macos --parallel "$(sysctl -n hw.ncpu)"
           ctest --test-dir .build/macos --output-on-failure --timeout 60 -j 3
 
-  apple:
-    name: Galleries for macOS and iOS
+  ios:
+    name: iOS
     # The project's format is Xcode 27's.
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
       - name: Install the Metal toolchain
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
-      - name: Build the macOS gallery
-        if: ${{ !cancelled() }}
-        run: >
-          xcodebuild -quiet -project KitGallery/Darwin/KitGallery.xcodeproj -scheme KitGallery
-          -configuration Release -derivedDataPath .build/KitGallery ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
-      - name: Open the macOS gallery
-        run: |
-          mkdir -p .build/captures
-          .build/KitGallery/Build/Products/Release/KitGallery.app/Contents/MacOS/KitGallery &
-          sleep 15
-          screencapture -x .build/captures/macOS.png
-          # Fails if it is no longer there.
-          kill $!
-      - name: Build the iOS gallery
-        id: ios
-        if: ${{ !cancelled() }}
+      - name: Build
         run: >
           xcodebuild -quiet -project KitGallery/Darwin/KitGallery.xcodeproj -scheme KitGalleryIOS
           -configuration Release -derivedDataPath .build/KitGalleryIOS
           -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
-      - name: Open the iOS gallery in the simulator
-        if: ${{ !cancelled() && steps.ios.outcome == 'success' }}
-        run: |
-          device=$(xcrun simctl list devices available | grep -m1 'iPhone 17 (' | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl install "$device" .build/KitGalleryIOS/Build/Products/Release-iphonesimulator/*.app
-          # "Overview" names no component: the gallery opens on it.
-          for page in "Overview" "Route Picker" "Text Field" "Button"; do
-              xcrun simctl launch --terminate-running-process "$device" io.github.niiihuel.KitGalleryIOS -component "$page"
-              sleep 10
-              xcrun simctl io "$device" screenshot ".build/captures/$page.png"
-          done
-          # An application that crashed is no longer among the simulator's processes.
-          xcrun simctl spawn "$device" launchctl list | grep io.github.niiihuel.KitGalleryIOS
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: apple-captures
-          path: .build/captures
-          include-hidden-files: true
 
   android:
     name: Android

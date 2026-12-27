@@ -89,11 +89,11 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Pending |
 | 7 | More components, below | One gallery page each | In progress |
 | 8 | Performance | Measured before and after on a page of 40 switches | Under way; see below |
-| 9 | Continuous integration | GitHub Actions builds every platform and runs the tests on Linux, Windows and macOS | Done in `.github/workflows/build.yml` for Linux, Windows, macOS, Android and the web. A Mac is not always to be had: then the job ends as cancelled and is run again |
+| 9 | Continuous integration | GitHub Actions builds every platform and runs the tests on Linux, Windows and macOS | Done in `.github/workflows/build.yml` for Linux, Windows, macOS, iOS, Android and the web. A Mac is not always to be had: then the job ends as cancelled and is run again |
 
 For stage 9: LeakSanitizer cannot follow the offsets Fontconfig keeps instead of pointers and reports its patterns as leaks, so the Linux job needs the suppression `leak:fontconfig`. The text engine's memory does not grow between 500 and 4,000 layouts. On a machine with an NVIDIA card its driver's own leaks show too.
 
-The workflow's Windows job builds only the core, whose text and images do nothing there until stage 3. Its Apple job opens the iOS gallery in the simulator and keeps captures of three pages.
+The workflow's Windows job builds only the core, whose text and images do nothing there until stage 3. Its iOS job builds the gallery without opening it, and nothing builds the Xcode project's gallery for macOS: the macOS job builds the same pages with CMake and uses each one in its tests.
 
 ### Text input (stage 4)
 
