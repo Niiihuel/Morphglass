@@ -26,11 +26,16 @@ struct Media final : MediaPlayer {
     std::vector<std::string> texts;
     std::optional<size_t> text;
     std::string words;
+    std::shared_ptr<const Image> picture;
     // What its pictures would be chosen for.
     double seenAt = 0;
 
     void update() override {
         seenAt = displayTime().value_or(0);
+    }
+
+    std::shared_ptr<const Image> frame() const override {
+        return picture;
     }
 
     double duration() const override {

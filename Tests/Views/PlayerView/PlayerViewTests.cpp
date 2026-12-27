@@ -8,7 +8,9 @@
 #include "Morphglass/Controllers/PlayerViewController/PlayerViewController.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 #include "Source/Views/PlayerView/Internal/PlayerControls.h"
+#include <algorithm>
 #include <functional>
 #include <iostream>
 #include <limits>
@@ -322,6 +324,57 @@ void desktop() {
 }
 
 // A picture is the one of the moment the frame is seen at, and not of the moment it is made at.
+// On whole points and pixels, for a display to show it by itself, and still as large as it fits.
+void picturePlace() {
+    struct Source final : lightmorph::ImageSource {
+        lightmorph::Size pixelSize() const override {
+            return {3840, 2160};
+        }
+
+        bool rasterize(size_t, size_t, lightmorph::Size, std::vector<uint8_t> &) const override {
+            return false;
+        }
+    };
+
+    Fixture f;
+    f.media->picture = Image::fromSource(std::make_shared<Source>());
+    f.media->play();
+    for (const double scale : {1.0, 1.25, 1.5, 5.0 / 3, 2.0, 2.625, 3.0}) {
+        auto traits = f.scene->traitCollection();
+        traits.displayScale = scale;
+        f.scene->setTraitCollection(traits);
+        for (const lightmorph::Size size :
+             {lightmorph::Size{402, 874}, {1280, 800}, {1001, 563}, {1920, 1080}}) {
+            f.player->setFrame({0, 0, size.width, size.height});
+            f.advance();
+            const auto views = all<ImageView>(f.player);
+            const auto video = std::ranges::find(views, f.media->picture, &ImageView::image);
+            require(video != views.end(), "The player does not show its picture");
+            const auto place = f.frame(*video);
+            const double fit = std::min(size.width / 3840, size.height / 2160);
+            require(
+                near(place.size.width, 3840 * fit, 5) && near(place.size.height, 2160 * fit, 5) &&
+                    place.origin.x >= 0 && place.origin.y >= 0 &&
+                    place.origin.x + place.size.width <= size.width &&
+                    place.origin.y + place.size.height <= size.height,
+                "The picture does not fit its view"
+            );
+            for (const auto &[side, end] :
+                 {std::pair{place.origin.x, size.width},
+                  {place.origin.y, size.height},
+                  {place.origin.x + place.size.width, size.width},
+                  {place.origin.y + place.size.height, size.height}}) {
+                const bool canBeWhole = scale != 5.0 / 3 && scale != 2.625;
+                require(
+                    side == end || (side == std::round(side) &&
+                                    (!canBeWhole || near(side * scale, std::round(side * scale), 1e-6))),
+                    "A side of the picture is between two pixels"
+                );
+            }
+        }
+    }
+}
+
 void displayTime() {
     Fixture f;
     f.media->play();
@@ -361,6 +414,7 @@ int main() {
         fullScreen();
         keys();
         desktop();
+        picturePlace();
         displayTime();
         lifetime();
     } catch (const std::exception &error) {

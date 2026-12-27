@@ -10,13 +10,11 @@ add_library(Morphglass::SDL ALIAS MorphglassSDL)
 target_include_directories(MorphglassSDL PUBLIC Platform/SDL/include PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(MorphglassSDL PUBLIC Morphglass::Morphglass LightmorphVulkan PRIVATE SDL3::SDL3)
 set_target_properties(MorphglassSDL PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
-# On Wayland the compositor says when each frame is due. Without its library, presenting waits for the display.
-find_library(MORPHGLASS_WAYLAND_CLIENT wayland-client)
-find_path(MORPHGLASS_WAYLAND_INCLUDE wayland-client.h)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MORPHGLASS_WAYLAND_CLIENT AND MORPHGLASS_WAYLAND_INCLUDE)
+# On Wayland the compositor says when each frame is due, and shows by itself the videos that nothing covers. Without
+# its library, presenting waits for the display and all is drawn.
+if(TARGET LightmorphWayland)
     target_compile_definitions(MorphglassSDL PRIVATE MORPHGLASS_WAYLAND=1)
-    target_include_directories(MorphglassSDL PRIVATE "${MORPHGLASS_WAYLAND_INCLUDE}")
-    target_link_libraries(MorphglassSDL PRIVATE "${MORPHGLASS_WAYLAND_CLIENT}")
+    target_link_libraries(MorphglassSDL PRIVATE LightmorphWayland)
 endif()
 # Its release has no library for Linux on other processors.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")

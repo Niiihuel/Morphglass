@@ -16,6 +16,7 @@
 #include "Vulkan/RenderOutput.h"
 #if defined(MORPHGLASS_WAYLAND)
 #include "Wayland/FramePacer.h"
+#include "Wayland/VideoSurface.h"
 #endif
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -205,6 +206,8 @@ struct SDLHost::State {
 #if defined(MORPHGLASS_WAYLAND)
     // On Wayland, the compositor says when to draw.
     std::unique_ptr<lightmorph::wayland::FramePacer> pacer;
+    // Shows the videos that nothing covers without drawing them, where the compositor can.
+    std::shared_ptr<lightmorph::wayland::VideoSurface> videoSurface;
 #endif
     std::unique_ptr<FrameLog> log;
     std::unique_ptr<lightmorph::vulkan::LayerRenderer> renderer;
@@ -275,6 +278,7 @@ struct SDLHost::State {
         }
         renderer.reset();
 #if defined(MORPHGLASS_WAYLAND)
+        videoSurface.reset();
         pacer.reset();
 #endif
         if (output) {
@@ -409,6 +413,7 @@ struct SDLHost::State {
         if (display && windowSurface) {
             pacer = std::make_unique<lightmorph::wayland::FramePacer>(display, windowSurface);
             output->setPacedByHost(true);
+            videoSurface = lightmorph::wayland::VideoSurface::create(display, windowSurface, *pacer);
         }
 #endif
         renderer = std::make_unique<lightmorph::vulkan::LayerRenderer>(device);
@@ -432,6 +437,9 @@ struct SDLHost::State {
 
         renderer->setLayer(windowScene->layer());
         renderer->setOutput(output);
+#if defined(MORPHGLASS_WAYLAND)
+        renderer->setVideoPresenter(videoSurface);
+#endif
         renderer->setRedrawHandler([this] { wake(); });
         log = std::make_unique<FrameLog>(*renderer);
         updateDisplay();
@@ -504,6 +512,14 @@ struct SDLHost::State {
         displayScale = scale;
         size = {width / scale, height / scale};
         output->resize(width, height);
+#if defined(MORPHGLASS_WAYLAND)
+        if (videoSurface) {
+            int across = 0;
+            int down = 0;
+            SDL_GetWindowSize(window, &across, &down);
+            videoSurface->setWindowSize(across, down, width, height);
+        }
+#endif
         renderer->setRenderScale(scale);
         renderer->setNeedsRedraw();
         const lightmorph::Rect bounds{0, 0, size.width, size.height};

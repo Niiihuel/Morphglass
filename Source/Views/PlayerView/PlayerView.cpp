@@ -392,6 +392,19 @@ void PlayerView::hovered(HoverGestureRecognizer &gesture) {
     }
 }
 
+// The place nearest to `side` that is whole in points and in pixels, or the end of the view:
+// between two pixels a side is blurred, and a display cannot show such a picture by itself.
+static double wholeSide(double side, double end, double pixelsPerPoint) {
+    int step = 1;
+    while (step < 6 && std::abs(step * pixelsPerPoint - std::round(step * pixelsPerPoint)) > 1e-3) {
+        ++step;
+    }
+    // With other scales, such as 1.1, it would be too far.
+    step = step < 6 ? step : 1;
+    const double whole = std::round(side / step) * step;
+    return whole > end || end - side < std::abs(whole - side) ? end : whole;
+}
+
 lightmorph::Rect PlayerView::pictureFrame() const {
     const auto area = bounds().size;
     const auto image = video_->image();
@@ -402,11 +415,19 @@ lightmorph::Rect PlayerView::pictureFrame() const {
     const double across = area.width / size.width;
     const double down = area.height / size.height;
     const double scale = fills_ ? std::max(across, down) : std::min(across, down);
+    const lightmorph::Size shown{size.width * scale, size.height * scale};
+    const lightmorph::Point origin{(area.width - shown.width) / 2, (area.height - shown.height) / 2};
+    if (fills_) {
+        return {origin.x, origin.y, shown.width, shown.height};
+    }
+    const double pixels = traitCollection().displayScale;
+    const double left = wholeSide(origin.x, area.width, pixels);
+    const double top = wholeSide(origin.y, area.height, pixels);
     return {
-        (area.width - size.width * scale) / 2,
-        (area.height - size.height * scale) / 2,
-        size.width * scale,
-        size.height * scale
+        left,
+        top,
+        wholeSide(origin.x + shown.width, area.width, pixels) - left,
+        wholeSide(origin.y + shown.height, area.height, pixels) - top
     };
 }
 
