@@ -938,9 +938,45 @@ void adaptsWhileItAnimates() {
     }
     require(controller->tabBar()->alpha() == 1, "The bar does not come back");
 }
+
+// Beside a sidebar the accessory is in the middle of the page, and goes with it as the sidebar leaves.
+void centersTheAccessoryBesideTheSidebar() {
+    for (const bool rtl : {false, true}) {
+        ComponentScene f({1200, 800});
+        auto traits = f.scene->traitCollection();
+        traits.horizontalSizeClass = UserInterfaceSizeClass::Regular;
+        f.scene->setTraitCollection(traits);
+        const auto tabs =
+            std::make_shared<TabBarController>(std::vector<std::shared_ptr<Tab>>{tabNamed("home")});
+        tabs->setMode(TabBarControllerMode::TabSidebar);
+        const auto content = std::make_shared<View>();
+        tabs->setBottomAccessory(std::make_shared<TabAccessory>(content));
+        if (rtl) {
+            tabs->view()->setSemanticContentAttribute(SemanticContentAttribute::ForceRightToLeft);
+        }
+        f.window->setRootViewController(tabs);
+        f.advance(0.5);
+        const auto middle = [&] {
+            const auto safe = tabs->selectedViewController()->view()->safeAreaInsets();
+            return (safe.left + 1200 - safe.right) / 2;
+        };
+        require(std::abs(middle() - 600) > 100 && (middle() < 600) == rtl, "There is no sidebar");
+        require(near(f.centerOf(content).x, middle()), "It is not in the middle of the page");
+        require(near(content->bounds().size.width, 360), "It is not as wide as it is alone");
+        tabs->setSidebarHidden(true, true);
+        double previous = f.centerOf(content).x;
+        for (int frame = 0; frame < 60; ++frame) {
+            f.advance();
+            require(std::abs(f.centerOf(content).x - previous) < 40, "It jumps as the sidebar leaves");
+            previous = f.centerOf(content).x;
+        }
+        require(near(previous, 600), "It is not in the middle without the sidebar");
+    }
+}
 } // namespace
 
 int main() {
+    centersTheAccessoryBesideTheSidebar();
     try {
         selectsTabs();
         keepsItsMarginOnAPhone();

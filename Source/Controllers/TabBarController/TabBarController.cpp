@@ -1343,10 +1343,12 @@ void TabBarController::layoutBars() {
         const double above =
             hidden ? size.height - margin - accessoryHeight : top - spacing - accessoryHeight;
         if (atTop) {
-            // As wide as what it has.
-            const double own = accessory_->contentView()->sizeThatFits({room, accessoryHeight}).width;
-            width = std::clamp(own > 0 ? own : topAccessoryWidth, std::min(accessoryHeight, room), room);
-            left = leftOf(width);
+            // As wide as what it has, in the middle of what the sidebar leaves.
+            const double beside = contentLeft - safe.left;
+            const double clear = std::max(0.0, room - beside);
+            const double own = accessory_->contentView()->sizeThatFits({clear, accessoryHeight}).width;
+            width = std::clamp(own > 0 ? own : topAccessoryWidth, std::min(accessoryHeight, clear), clear);
+            left = leftOf(width) + (rtl ? -beside : beside) / 2;
         }
         const auto whole = place(0, above, width, accessoryHeight);
         // Beside the minimized bar, or above the search in its row.
