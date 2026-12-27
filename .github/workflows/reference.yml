@@ -13,8 +13,6 @@ on:
       system:
         description: Only on this runner, xcode-27 or macos-26; both when empty
         default: ''
-  push:
-    paths: [script/reference/**, .github/workflows/reference.yml]
 
 permissions:
   contents: read

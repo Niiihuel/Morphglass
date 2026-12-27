@@ -7,8 +7,6 @@ on:
       scenes:
         description: Scenes to record, separated by commas (all of them by default)
         default: ''
-  push:
-    paths: [script/reference-mac/**, .github/workflows/reference-mac.yml]
 
 permissions:
   contents: read
