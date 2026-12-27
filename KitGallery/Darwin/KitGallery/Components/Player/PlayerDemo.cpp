@@ -12,6 +12,7 @@
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 using namespace morphglass;
 
@@ -123,11 +124,16 @@ class PlayerDemoView final : public View {
         const double room = size.height - safe.top - safe.bottom - 100;
         // From one edge to the other of a phone, as a video in an article.
         const double across = size.width - safe.left - safe.right;
+        // On whole points, or on whole pixels where a point is not made of them: the system can show such a
+        // video by itself.
+        const double scale = traitCollection().displayScale;
+        const double unit = scale == std::round(scale) ? 1 : 1 / scale;
+        const auto whole = [unit](double value) { return std::round(value / unit) * unit; };
         const double width =
-            std::max(0.0, std::min({across < 600 ? across : across - 40, 960.0, room * 16 / 9}));
-        const double height = width * 9 / 16;
-        const double x = safe.left + (across - width) / 2;
-        const double y = safe.top + std::max(20.0, (room - height) / 2);
+            whole(std::max(0.0, std::min({across < 600 ? across : across - 40, 960.0, room * 16 / 9})));
+        const double height = whole(width * 9 / 16);
+        const double x = whole(safe.left + (across - width) / 2);
+        const double y = whole(safe.top + std::max(20.0, (room - height) / 2));
         player_->setFrame({x, y, width, height});
         // The style is the desktop's.
         styles_->setHidden(traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac);

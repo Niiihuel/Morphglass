@@ -54,6 +54,16 @@ struct Fixture : ComponentScene {
     }
 };
 
+struct Picture final : lightmorph::ImageSource {
+    lightmorph::Size pixelSize() const override {
+        return {3840, 2160};
+    }
+
+    bool rasterize(size_t, size_t, lightmorph::Size, std::vector<uint8_t> &) const override {
+        return false;
+    }
+};
+
 void times() {
     require(timeText(43.9, 120) == "0:43", "A short time is wrong");
     require(timeText(60, 600) == "01:00", "The time of a long video has no zero before it");
@@ -261,9 +271,19 @@ void fullScreen() {
     screen->setShowsControls(true, false);
     f.advance();
     require(near(f.frame(f.button("pause.fill", screen)).size.width, 92), "Its buttons are not larger");
+    // Only the one that is seen takes the pictures.
+    const auto shows = [&](const std::shared_ptr<PlayerView> &player) {
+        const auto views = all<ImageView>(player);
+        return std::ranges::find(views, f.media->picture, &ImageView::image) != views.end();
+    };
+    f.media->picture = Image::fromSource(std::make_shared<Picture>());
+    f.advance();
+    require(shows(screen) && !shows(f.player), "The video behind the full screen has the window drawn again");
     // On its side there is room for more.
     require(f.button("speaker.wave.3.fill", screen) != nullptr, "It has no volume");
     f.tap(f.centerOf(f.button("xmark", screen)));
+    f.advance(0.1);
+    require(shows(f.player), "It goes back to an old picture");
     f.advance(1);
     require(!f.root->presentedViewController() && !f.player->isFullScreen(), "It does not go back");
     require(changes == std::vector<bool>{true, false}, "The app does not hear of the full screen");
@@ -326,18 +346,8 @@ void desktop() {
 // A picture is the one of the moment the frame is seen at, and not of the moment it is made at.
 // On whole points and pixels, for a display to show it by itself, and still as large as it fits.
 void picturePlace() {
-    struct Source final : lightmorph::ImageSource {
-        lightmorph::Size pixelSize() const override {
-            return {3840, 2160};
-        }
-
-        bool rasterize(size_t, size_t, lightmorph::Size, std::vector<uint8_t> &) const override {
-            return false;
-        }
-    };
-
     Fixture f;
-    f.media->picture = Image::fromSource(std::make_shared<Source>());
+    f.media->picture = Image::fromSource(std::make_shared<Picture>());
     f.media->play();
     for (const double scale : {1.0, 1.25, 1.5, 5.0 / 3, 2.0, 2.625, 3.0}) {
         auto traits = f.scene->traitCollection();
@@ -364,10 +374,10 @@ void picturePlace() {
                   {place.origin.y, size.height},
                   {place.origin.x + place.size.width, size.width},
                   {place.origin.y + place.size.height, size.height}}) {
-                const bool canBeWhole = scale != 5.0 / 3 && scale != 2.625;
+                const bool canBeWhole = scale != 2.625;
                 require(
-                    side == end || (side == std::round(side) &&
-                                    (!canBeWhole || near(side * scale, std::round(side * scale), 1e-6))),
+                    side == end || (near(side * scale, std::round(side * scale), 1e-6) &&
+                                    (!canBeWhole || side == std::round(side))),
                     "A side of the picture is between two pixels"
                 );
             }

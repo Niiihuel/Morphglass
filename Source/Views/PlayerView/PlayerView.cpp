@@ -399,9 +399,9 @@ static double wholeSide(double side, double end, double pixelsPerPoint) {
     while (step < 6 && std::abs(step * pixelsPerPoint - std::round(step * pixelsPerPoint)) > 1e-3) {
         ++step;
     }
-    // With other scales, such as 1.1, it would be too far.
-    step = step < 6 ? step : 1;
-    const double whole = std::round(side / step) * step;
+    // With other scales, such as 2.625, it would be too far, and pixels are what is seen.
+    const double whole =
+        step < 6 ? std::round(side / step) * step : std::round(side * pixelsPerPoint) / pixelsPerPoint;
     return whole > end || end - side < std::abs(whole - side) ? end : whole;
 }
 
@@ -432,6 +432,11 @@ lightmorph::Rect PlayerView::pictureFrame() const {
 }
 
 void PlayerView::updateFrame() {
+    // Behind its full screen nobody sees it, and each picture would have the window drawn again.
+    const auto screen = fillsScreen_ ? nullptr : fullScreen_.lock();
+    if (screen && screen->presentingViewController() && !screen->isTransitioning()) {
+        return;
+    }
     const auto frame = player_ ? player_->frame() : nullptr;
     if (frame == video_->image()) {
         return;
