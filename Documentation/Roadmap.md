@@ -140,7 +140,8 @@ Every component has an implementation, a public header, tests and a page of the 
 | Lists that measure a cell again when its content changes (`selfSizingInvalidation`) | No |
 | `Switch` as a checkbox: title, mixed state | No |
 | `ScrollView` zooming: pinch, `zoomToRect`, limits that give way, as measured on iOS 26.2 | No |
-| `ZoomTransition`: pages that grow from a view, pushed or full screen, and are dragged back to it | No |
+| `ZoomTransition`: pages that grow from a view, pushed or full screen, and are dragged back to it, with a part of the page aligned with that view if it is given | No |
+| `PlayerView`, `PlayerViewController`: the controls of a video, in the page and over the whole screen, with a phone's, a tablet's or the desktop's inline, floating and minimal ones. A `MediaPlayer` is what plays: the app gives the pictures, the time, the subtitles and the languages. It decodes nothing by itself yet | On iOS 27, iPadOS 27 and macOS 27: places, sizes, symbols, menus and the darker video. The time until the controls leave is from memory |
 | `GridView`, `ViewThatFits`, `AsyncImageView`, `MeshGradientView` | No |
 | `EditMenuInteraction`, `ToolTipInteraction`, `FindInteraction`, `TextLoupeSession` | All but the tool tip |
 | `DragInteraction`, `DropInteraction`: lifted previews, piles, badges, drops from other applications (SDL) | No |
@@ -164,7 +165,7 @@ The measurements are those that Meta published with Astryx, and `script/referenc
 
 Left to do: what belongs to each system: pickers of images and documents, printing, custom keyboards and web views. The reduce motion and reduce transparency settings come with stage 6.
 
-Known limits: `SearchController` is not placed in a toolbar and its bar does not hide on scroll; `ColorSampler` only sees its own window; `AsyncImageView` only reads files unless the app gives it a loader; `ActivityViewController` offers copying, opening and mail, and not the apps of the system; `FontPickerViewController` lists the known families that a browser has, writes the names of symbol fonts in their own symbols and leaves out the faces that only differ in their width; `SplitViewController` has no column at the other side (`InspectorController` does that), no compact column and no pointer of its own over the edges.
+Known limits: `SearchController` is not placed in a toolbar and its bar does not hide on scroll; `ColorSampler` only sees its own window; `AsyncImageView` only reads files unless the app gives it a loader; `ActivityViewController` offers copying, opening and mail, and not the apps of the system; `FontPickerViewController` lists the known families that a browser has, writes the names of symbol fonts in their own symbols and leaves out the faces that only differ in their width; `SplitViewController` has no column at the other side (`InspectorController` does that), no compact column and no pointer of its own over the edges; `PlayerView` skips back where the Mac's plays backwards, leaves picture in picture to the app, and fills its window, not the display.
 
 ### Performance (stage 8)
 

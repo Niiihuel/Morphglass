@@ -71,7 +71,7 @@ const std::vector<GalleryCatalogSection> &galleryCatalogSections() {
         {"Navigation & Search", "sidebar.left", {10, 18, 25, 34, 40, 65, 0, 26}},
         {"Presentation", "square.on.square", {12, 32, 22, 69, 58}},
         {"Layout & Organization", "rectangle.split.3x1", {11, 38, 61, 41, 45, 9, 59, 24, 47, 35, 6, 57}},
-        {"Content", "photo", {42, 54, 48, 5, 43, 50, 8}},
+        {"Content", "photo", {42, 71, 54, 48, 5, 43, 50, 8}},
         {"Status", "progress.indicator", {16, 31, 37, 15, 27}},
         {"Materials & Effects", "drop.halffull", {63, 64, 66, 3, 62, 14}},
         {"Motion", "sparkles", {53, 60, 55, 51, 52, 56}},

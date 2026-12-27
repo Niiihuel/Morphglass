@@ -88,7 +88,8 @@ const std::array<std::string_view, galleryCatalogSize> names = {
     "Text Loupe",
     "Font Picker",
     "Sheet",
-    "Text Formatting"
+    "Text Formatting",
+    "Video Player"
 };
 const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
@@ -164,7 +165,8 @@ const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "A loupe over any view while a finger moves",
     "Choose one of the platform's fonts",
     "Heights, glass and opaque sheets, and a view behind without dimming",
-    "The panel that formats the selected text"
+    "The panel that formats the selected text",
+    "Tap the video for its controls. Drag the bar, choose a speed, fill the screen."
 };
 } // namespace
 

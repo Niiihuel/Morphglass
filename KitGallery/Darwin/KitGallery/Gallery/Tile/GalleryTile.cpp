@@ -880,6 +880,14 @@ void draw(const Board &board, size_t component) {
             board.glassSymbols({"bold", "italic", "underline", "strikethrough"}, 62, 34);
             board.glassSymbols({"text.alignleft", "text.aligncenter", "text.alignright"}, 86, 96);
             break;
+        case 71: { // Video Player
+            board.photograph({48, 27, 224, 126}, 16, GalleryWallpaper::Coast);
+            board.glass({138, 66, 44, 44}, 22).symbol("play.fill", {22.5, 22}, 18);
+            const auto bar = board.glass({58, 121, 204, 24}, 12);
+            bar.block({14, 10, 176, 4}, 2, Color::label().withAlphaComponent(0.25f));
+            bar.block({14, 10, 72, 4}, 2, Color::label());
+            break;
+        }
         default:
             break;
     }
