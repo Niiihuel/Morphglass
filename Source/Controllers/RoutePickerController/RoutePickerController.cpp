@@ -12,6 +12,8 @@
 #include "Scene/ShapeLayer.h"
 #include "Scene/VariableBlurFilter.h"
 #include "Source/Menus/ContextMenu/Internal/SymbolFallback.h"
+#include "Source/Views/NowPlayingView/Internal/MarqueeLabel.h"
+#include "Source/Views/NowPlayingView/Internal/WaveformView.h"
 #include "Source/Views/ScrollView/Internal/ScrollEdgeEffectView.h"
 #include "Source/Views/ScrollView/Internal/ScrollPocketMaskImage.h"
 #include "Morphglass/Animation/Spring.h"
@@ -39,6 +41,9 @@
 
 namespace morphglass {
 namespace detail::routePicker {
+using nowPlaying::MarqueeLabel;
+using nowPlaying::WaveformView;
+
 namespace {
 constexpr lightmorph::Size cardSize{348, 320};
 constexpr double cardCornerRadius = 36;
@@ -52,13 +57,6 @@ constexpr double titleCenterY = 43;
 constexpr double artistCenterY = 61;
 constexpr double waveformTrailing = 30.4;
 constexpr double waveformSpacing = 9.6;
-
-// A title that does not fit rests, then scrolls until its next copy takes its place.
-constexpr double marqueeDelay = 3;
-constexpr double marqueeSpeed = 30;
-constexpr double marqueeGap = 40;
-// The title fades out over this length at both ends, outside its resting place at the leading one.
-constexpr double marqueeFade = 4;
 
 constexpr double rowInset = 16;
 constexpr double rowHeight = 48;
@@ -178,155 +176,6 @@ class BlurMaskImageSource final : public lightmorph::ImageSource {
     lightmorph::Size card_;
 };
 } // namespace
-
-// Bars that rise and fall while the item plays, and rest as dots otherwise. The symbol catalog's waveform is
-// a still image.
-class WaveformView final : public View {
-    public:
-    static constexpr lightmorph::Size size{20, 20};
-
-    WaveformView() {
-        setUserInteractionEnabled(false);
-    }
-
-    void install() {
-        for (auto &bar : bars_) {
-            bar = std::make_shared<View>();
-            bar->setBackgroundColor(Color::white());
-            bar->layer()->setCornerRadius(barWidth / 2);
-            addSubview(bar);
-        }
-    }
-
-    void setPlaying(bool playing) {
-        playing_ = playing;
-        setNeedsAnimationUpdate();
-    }
-
-    protected:
-    void didMoveToWindow() override {
-        View::didMoveToWindow();
-        // The material the glass gives the artist's name.
-        if (const auto material = Color::secondaryLabel().resolvedMaterial(traitCollection())) {
-            setContentEffects({*material});
-        }
-        setNeedsAnimationUpdate();
-    }
-
-    bool advanceAnimations(double timestamp) override {
-        const bool pending = View::advanceAnimations(timestamp);
-        static constexpr std::array<double, barCount> lows{0.05, 0.07, 0.3, 0.12, 0.09, 0.06};
-        static constexpr std::array<double, barCount> highs{0.6, 0.55, 0.85, 0.95, 0.76, 0.5};
-        static constexpr std::array<double, barCount> speeds{2.3, 2.7, 7.4, 8.3, 9.1, 9.7};
-        for (size_t index = 0; index < bars_.size(); ++index) {
-            const double angle = timestamp * speeds[index] + index * 1.7;
-            const double wave = 0.5 + 0.3 * std::sin(angle) + 0.2 * std::sin(angle * 1.7);
-            const double height =
-                playing_ ? std::max(barWidth, size.height * std::lerp(lows[index], highs[index], wave))
-                         : barWidth;
-            const double x = barWidth / 2 + index * (size.width - barWidth) / (barCount - 1);
-            View::performWithoutAnimation([&] {
-                bars_[index]->setFrame(centeredRect(x, size.height / 2, {barWidth, height}));
-            });
-        }
-        return pending || (playing_ && window());
-    }
-
-    private:
-    static constexpr size_t barCount = 6;
-    static constexpr double barWidth = 2;
-    std::array<std::shared_ptr<View>, barCount> bars_;
-    bool playing_ = false;
-};
-
-// A line of text that scrolls in a loop while it does not fit.
-class MarqueeLabel final : public View {
-    public:
-    explicit MarqueeLabel(const Font &font) {
-        setUserInteractionEnabled(false);
-        setClipsToBounds(true);
-        for (auto &label : labels_) {
-            label = std::make_shared<Label>();
-            label->setFont(font);
-            label->setTextColor(Color::label());
-        }
-        fade_->setStartPoint({0, 0.5});
-        fade_->setEndPoint({1, 0.5});
-        fade_->setColors({{0, 0, 0, 0}, {0, 0, 0, 1}, {0, 0, 0, 1}, {0, 0, 0, 0}});
-        layer()->setMask(fade_);
-    }
-
-    void install() {
-        for (const auto &label : labels_) {
-            addSubview(label);
-        }
-    }
-
-    const Font &font() const {
-        return labels_[0]->font();
-    }
-
-    void setText(const std::string &text) {
-        if (text == labels_[0]->text()) {
-            return;
-        }
-        for (const auto &label : labels_) {
-            label->setText(text);
-        }
-        start_.reset();
-        setNeedsLayout();
-    }
-
-    protected:
-    void didMoveToWindow() override {
-        View::didMoveToWindow();
-        start_.reset();
-        setNeedsAnimationUpdate();
-    }
-
-    void layoutSubviews() override {
-        const auto size = bounds().size;
-        fade_->setFrame({0, 0, size.width, size.height});
-        const double fade = std::min(0.5, marqueeFade / size.width);
-        fade_->setLocations(std::vector<double>{0, fade, 1 - fade, 1});
-        textWidth_ = std::ceil(labels_[0]->intrinsicContentSize().width);
-        // The next copy would show beside a title that leaves room for it.
-        labels_[1]->setHidden(!scrolls());
-        place(0);
-        setNeedsAnimationUpdate();
-    }
-
-    bool advanceAnimations(double timestamp) override {
-        const bool pending = View::advanceAnimations(timestamp);
-        if (!window() || !scrolls()) {
-            return pending;
-        }
-        const double elapsed = timestamp - start_.value_or(timestamp);
-        start_ = timestamp - elapsed;
-        const double cycle = marqueeDelay + (textWidth_ + marqueeGap) / marqueeSpeed;
-        place(std::max(0.0, std::fmod(elapsed, cycle) - marqueeDelay) * marqueeSpeed);
-        return true;
-    }
-
-    private:
-    bool scrolls() const {
-        return textWidth_ > bounds().size.width - 2 * marqueeFade;
-    }
-
-    void place(double offset) {
-        View::performWithoutAnimation([&] {
-            const double height = bounds().size.height;
-            const double x = marqueeFade - offset;
-            labels_[0]->setFrame({x, 0, textWidth_, height});
-            labels_[1]->setFrame({x + textWidth_ + marqueeGap, 0, textWidth_, height});
-        });
-    }
-
-    std::array<std::shared_ptr<Label>, 2> labels_;
-    std::shared_ptr<lightmorph::GradientLayer> fade_ = std::make_shared<lightmorph::GradientLayer>();
-    double textWidth_ = 0;
-    std::optional<double> start_;
-};
 
 // A speaker with a wave for each third of the volume, crossed out at zero.
 class VolumeView final : public View {
@@ -895,7 +744,7 @@ class RoutePickerView final : public View, public ScrollViewDelegate {
         );
         const double textX = headerInset + artworkSide + headerSpacing;
         const double textWidth = waveformX - waveformSpacing - textX;
-        layoutLine(*title_, textX - marqueeFade, titleCenterY, textWidth + marqueeFade);
+        layoutLine(*title_, textX - MarqueeLabel::fade, titleCenterY, textWidth + MarqueeLabel::fade);
         layoutLine(*artist_, textX, artistCenterY, textWidth);
         // The list starts a row's spacing above its first output's resting place, so that outputs fade out
         // clear of the artwork.
