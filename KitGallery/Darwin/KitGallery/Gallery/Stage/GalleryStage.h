@@ -36,3 +36,6 @@ std::shared_ptr<morphglass::Label> makeStageCaption(std::string text);
 
 // A page that shows one of its panes at a time, with a segmented control to choose it when there are more.
 std::shared_ptr<morphglass::ViewController> makeGalleryStage(std::vector<GalleryStagePane> panes);
+
+// What a page of makeGalleryStage shows first.
+const GalleryStagePane &firstStagePane(const std::shared_ptr<morphglass::ViewController> &page);

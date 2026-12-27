@@ -197,13 +197,13 @@ class DragAndDropDemo final : public ViewController,
         const double height = pileSide + 28 + wellHeight + 40;
         top_ = safe.top + (size.height - safe.top - safe.bottom - height) / 2;
         const double tiles = double(tileCount) * (chipSide + chipGap) + pileSide;
-        left_ = (size.width - tiles) / 2;
+        left_ = safe.left + (size.width - safe.left - safe.right - tiles) / 2;
         pile_->setFrame({left_ + tiles - pileSide, top_, pileSide, pileSide});
         for (size_t index = 0; index < pileChips_.size(); ++index) {
             const double offset = 8 * static_cast<double>(index);
             pileChips_[index]->setFrame({offset, 16 - offset, chipSide, chipSide});
         }
-        const double wellsLeft = (size.width - width) / 2;
+        const double wellsLeft = safe.left + (size.width - safe.left - safe.right - width) / 2;
         const double wellsTop = top_ + pileSide + 28;
         const double gap = 16;
         const double wellWidth = (width - gap) / 2;

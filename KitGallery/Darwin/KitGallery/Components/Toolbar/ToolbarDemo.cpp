@@ -60,7 +60,10 @@ class PhotographWithBar final : public View {
     void layoutSubviews() override {
         View::layoutSubviews();
         const auto size = bounds().size;
-        bar_->setFrame({0, size.height - safeAreaInsets().bottom - 44 - 12, size.width, 44});
+        const auto safe = safeAreaInsets();
+        bar_->setFrame(
+            {safe.left, size.height - safe.bottom - 44 - 12, size.width - safe.left - safe.right, 44}
+        );
     }
 
     private:

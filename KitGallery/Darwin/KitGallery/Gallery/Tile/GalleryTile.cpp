@@ -7,6 +7,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/DeviceCard/DeviceCardDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/Player/DemoPlayer.h"
 #include "KitGallery/Darwin/KitGallery/Components/TabBar/TabBarDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.h"
@@ -187,6 +188,20 @@ class Board {
         platter->addSubview(sample.view);
         const lightmorph::Size size{width + margin * 2, height + margin * 2};
         addScaled(platter, middle, std::min(272 / size.width, 144 / size.height), size);
+    }
+
+    // What the component's page shows first, where it shows one thing at a time.
+    void stage(size_t component) const {
+        const auto page = makeGalleryPage(component);
+        kept_.push_back(page);
+        const auto &pane = firstStagePane(page);
+        if (pane.photograph) {
+            photograph(whole, 0, *pane.photograph);
+        }
+        const double scale = pane.size ? 272 / pane.size->width : 0.68;
+        const auto size =
+            pane.size.value_or(lightmorph::Size{boardSize.width / scale, boardSize.height / scale});
+        addScaled(pane.content, middle, scale, size);
     }
 
     // A whole page, laid out for `width`, in a window that rises from the bottom of the tile.
@@ -430,9 +445,7 @@ void draw(const Board &board, size_t component) {
         case 3:  // Liquid Lens
         case 22: // Route Picker
         case 24: // Stack View
-        case 29: // Toolbar
         case 33: // Text View
-        case 39: // Control Group
         case 41: // Grid
         case 42: // Async Image
         case 54: // Canvas & Timeline
@@ -442,6 +455,10 @@ void draw(const Board &board, size_t component) {
         case 64: // Corners
         case 66: // Glass Transitions
             board.sample(component, 0, 0);
+            break;
+        case 29: // Toolbar
+        case 39: // Control Group
+            board.stage(component);
             break;
         case 50: // Shapes & Gradients
         case 51: // Symbol Effects

@@ -53,6 +53,10 @@ class GalleryStage final : public ViewController {
     public:
     explicit GalleryStage(std::vector<GalleryStagePane> panes) : panes_(std::move(panes)) {}
 
+    const std::vector<GalleryStagePane> &panes() const {
+        return panes_;
+    }
+
     protected:
     void viewDidLoad() override {
         ViewController::viewDidLoad();
@@ -83,14 +87,15 @@ class GalleryStage final : public ViewController {
     void viewDidLayoutSubviews() override {
         ViewController::viewDidLayoutSubviews();
         const auto size = view()->bounds().size;
-        if (size.width <= 2 * margin) {
+        if (size.width - view()->safeAreaInsets().left <= 2 * margin) {
             return;
         }
         const auto safe = view()->safeAreaInsets();
         double top = safe.top + margin;
         if (segments_) {
-            const double width = std::min(size.width - safe.left - safe.right - 2 * margin, 380.0);
-            glass_->setFrame({(size.width - width) / 2, top, width, segmentsHeight});
+            const double room = size.width - safe.left - safe.right;
+            const double width = std::min(room - 2 * margin, 380.0);
+            glass_->setFrame({safe.left + (room - width) / 2, top, width, segmentsHeight});
             segments_->setFrame({0, 0, width, segmentsHeight});
             top += segmentsHeight + margin;
         }
@@ -149,13 +154,14 @@ class GalleryStage final : public ViewController {
             return;
         }
         const double captionHeight = pane.caption ? 44 : 0;
-        const double width = std::min(pane.size->width, size.width - safe.left - safe.right - 2 * margin);
+        const double across = size.width - safe.left - safe.right;
+        const double width = std::min(pane.size->width, across - 2 * margin);
         const double room = size.height - safe.bottom - margin - top;
         const double y = top + std::max(0.0, (room - pane.size->height - captionHeight) / 2);
-        pane.content->setFrame({(size.width - width) / 2, y, width, pane.size->height});
+        pane.content->setFrame({safe.left + (across - width) / 2, y, width, pane.size->height});
         if (pane.caption) {
             pane.caption->setFrame(
-                {margin, y + pane.size->height + captionHeight - 24, size.width - 2 * margin, 24}
+                {safe.left + margin, y + pane.size->height + captionHeight - 24, across - 2 * margin, 24}
             );
         }
     }
@@ -195,4 +201,8 @@ std::shared_ptr<Label> makeStageCaption(std::string text) {
 
 std::shared_ptr<ViewController> makeGalleryStage(std::vector<GalleryStagePane> panes) {
     return std::make_shared<GalleryStage>(std::move(panes));
+}
+
+const GalleryStagePane &firstStagePane(const std::shared_ptr<ViewController> &page) {
+    return std::static_pointer_cast<GalleryStage>(page)->panes().front();
 }
