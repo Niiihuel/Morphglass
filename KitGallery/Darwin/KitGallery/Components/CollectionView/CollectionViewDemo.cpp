@@ -232,27 +232,29 @@ class CollectionViewDemo final : public View, public CollectionViewDelegate {
         collectionView_->setDelegate(self);
         addSubview(collectionView_);
 
-        CollectionView::CellRegistration<CardCell, int> cells(
-            [](CardCell &cell, const IndexPath &indexPath, const int &item) {
-                switch (indexPath.section) {
-                    case 0: {
-                        const auto wallpaper = galleryWallpapers[size_t(item) % galleryWallpapers.size()];
-                        cell.configureFeatured(std::string(galleryWallpaperTitle(wallpaper)), wallpaper);
-                        break;
-                    }
-                    case 1:
-                        cell.configurePhotograph(
-                            galleryWallpapers[size_t(item - 100) % galleryWallpapers.size()]
-                        );
-                        break;
-                    default:
-                        cell.configure(
-                            "Album " + std::to_string(item - 199), Color::tertiarySystemBackground(), 17
-                        );
-                        break;
+        CollectionView::CellRegistration<CardCell, int> cells([](CardCell &cell,
+                                                                 const IndexPath &indexPath,
+                                                                 const int &item) {
+            cell.setAccessibilityLabel(std::nullopt);
+            switch (indexPath.section) {
+                case 0: {
+                    const auto wallpaper = galleryWallpapers[size_t(item) % galleryWallpapers.size()];
+                    cell.configureFeatured(std::string(galleryWallpaperTitle(wallpaper)), wallpaper);
+                    break;
                 }
+                case 1: {
+                    const auto wallpaper = galleryWallpapers[size_t(item - 100) % galleryWallpapers.size()];
+                    cell.configurePhotograph(wallpaper);
+                    cell.setAccessibilityLabel(std::string(galleryWallpaperTitle(wallpaper)));
+                    break;
+                }
+                default:
+                    cell.configure(
+                        "Album " + std::to_string(item - 199), Color::tertiarySystemBackground(), 17
+                    );
+                    break;
             }
-        );
+        });
         CollectionView::SupplementaryRegistration<HeaderView> headers(
             CollectionElementKindSectionHeader,
             [](HeaderView &view, const std::string &, const IndexPath &indexPath) {
