@@ -294,7 +294,7 @@ void samplesWhatItIsGiven() {
 
             // It is erased, from the window and not from a group of its own, once it is captured.
             require(!source->layer()->allowsGroupBlending(), "The eraser does not reach the window");
-            const auto &eraser = source->subviews().back();
+            const auto eraser = source->subviews().back();
             require(
                 eraser->layer()->compositingMode() == lightmorph::CompositingMode::DestinationOut &&
                     eraser->frame() == source->bounds(),
