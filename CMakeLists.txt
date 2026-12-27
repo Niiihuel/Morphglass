@@ -346,6 +346,7 @@ add_library(Morphglass
     Source/Views/ColorWell/ColorWell.cpp
     Source/Controllers/ColorPickerViewController/Internal/ColorViews.cpp
     Source/Controllers/ColorPickerViewController/ColorPickerViewController.cpp
+    Source/Controllers/DeviceCardController/DeviceCardController.cpp
     Source/Controllers/TableViewController/TableViewController.cpp
     Source/Views/TableView/Internal/IndexView.cpp
     Source/Views/TableView/TableViewCell.cpp
@@ -616,6 +617,7 @@ if(MORPHGLASS_BUILD_TESTS)
     morphglass_add_component_test(OutlineView Views/OutlineView/OutlineViewTests.cpp)
     morphglass_add_component_test(SegmentedControl Views/SegmentedControl/SegmentedControlTests.cpp)
     morphglass_add_component_test(Slider Views/Slider/SliderTests.cpp)
+    morphglass_add_component_test(DeviceCardController Controllers/DeviceCardControllerTests.cpp)
     morphglass_add_component_test(NowPlayingView Views/NowPlayingView/NowPlayingViewTests.cpp)
     morphglass_add_component_test(PlayerView Views/PlayerView/PlayerViewTests.cpp)
 morphglass_add_component_test(Stepper Views/Stepper/StepperTests.cpp)

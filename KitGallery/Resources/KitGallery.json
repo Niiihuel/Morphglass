@@ -39,6 +39,26 @@
       "name": "Wallpapers/MountainsDark",
       "path": "Wallpapers/mountains_dark.jpg",
       "scale": 2
+    },
+    {
+      "name": "Devices/AirPods",
+      "path": "Devices/airpods.png",
+      "scale": 3
+    },
+    {
+      "name": "Devices/Earbuds",
+      "path": "Devices/earbuds.png",
+      "scale": 3
+    },
+    {
+      "name": "Devices/Case",
+      "path": "Devices/case.png",
+      "scale": 3
+    },
+    {
+      "name": "Devices/Headphones",
+      "path": "Devices/headphones.png",
+      "scale": 3
     }
   ],
   "symbols": []

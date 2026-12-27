@@ -111,6 +111,14 @@ The Linux build links these shared libraries of the system and distributes none 
 
 ---
 
+## KitGallery Devices
+
+- **Location:** `KitGallery/Resources/KitGallery/Devices`; compiled only into KitGallery
+- **`airpods.png`:** [AirPods 3](https://commons.wikimedia.org/wiki/File:AirPods_3.jpg) by Yovt, CC0 1.0 Universal (public domain dedication), as recorded on Wikimedia Commons; cut out of its background and lightened. AirPods is a trademark of Apple Inc., which has no part in this project.
+- **The others:** drawn by `script/resources/device_pictures.cpp`, under the license of Morphglass. They are no one's product.
+
+---
+
 ## Vector Symbols & Apple SF Symbols Notice
 
 Morphglass does not commit, bundle, or extract Apple SF Symbols artwork: its system symbols are Phosphor's outlines, and `MORPHGLASS_SYSTEM_SYMBOLS_DIR` replaces them.

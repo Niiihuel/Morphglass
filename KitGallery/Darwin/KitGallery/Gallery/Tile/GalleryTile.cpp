@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Gallery/Tile/GalleryTile.h"
+#include "KitGallery/Darwin/KitGallery/Components/DeviceCard/DeviceCardDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/TabBar/TabBarDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Images/Image.h"
@@ -898,6 +899,13 @@ void draw(const Board &board, size_t component) {
             card.symbol("backward.fill", {72, 90}, 14);
             card.symbol("pause.fill", {116, 90}, 20);
             card.symbol("forward.fill", {160, 90}, 14);
+            break;
+        }
+        case 73: { // Device Card
+            const auto card = board.card({70, 26, 180, 140}, 26);
+            card.line(56, 18, 68, 8);
+            card.add(devicePicture("AirPods"), {58, 36, 64, 60});
+            card.block({20, 108, 140, 18}, 9, Color::systemBlue());
             break;
         }
         default:
