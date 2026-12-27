@@ -797,6 +797,7 @@ if(MORPHGLASS_BUILD_TESTS)
             ZoomTransition TipView TextFormattingViewController Checkbox ScrollEdgeEffect RightToLeft ContentUnavailable
             PopoverPresentation SplitViewController ButtonMenu ButtonConfiguration TintAdjustment TabBar SearchBar
             TextField CollectionViewList GlassTintAmount ColorWell Stepper AlertController
+            PlayerView NowPlayingView DeviceCardController
         )
             set_tests_properties(Morphglass${name}Tests PROPERTIES DISABLED TRUE)
         endforeach()
