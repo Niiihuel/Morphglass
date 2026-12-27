@@ -18,7 +18,7 @@
 
 </div>
 
-**Morphglass** is a cross-platform C++20 UI framework in the style of Apple's UIKit, bringing its programming model, interaction feel, and visual craft to **iOS, macOS, Android, the Web, and Linux**, with Windows on the way.
+**Morphglass** is a cross-platform C++20 UI framework in the style of Apple's UIKit, bringing its programming model, interaction feel, and visual craft to **iOS, macOS, Android, the Web, Linux, and Windows**.
 
 Designed around the familiar architecture of Apple's UIKit — views, view controllers, responder chains, gesture arbitration, spring-driven animations, Dynamic Type, trait propagation, and glass/vibrancy materials — it pairs directly with [Lightmorph](https://github.com/Niiihuel/Lightmorph) for layer-tree GPU rendering (Metal, Vulkan, WebGPU, and WebGL 2) with no intermediate rendering abstraction:
 
@@ -26,7 +26,7 @@ Designed around the familiar architecture of Apple's UIKit — views, view contr
 - **Native-feeling controls & materials**: `Button`, `Switch`, `Slider`, `Stepper`, `SegmentedControl`, `TabBar`, `PageControl`, `PickerView`, `TextField`, `TextView`, `SearchBar`, `StackView`, `Toolbar`, `TabBarController`, `PopoverPresentationController`, `DeviceCardController`, `TableView`, `Form`, `Table`, `CalendarView`, `DatePicker`, `SearchController`, `ColorPickerViewController`, `ScrollView`, `PlayerView`, `NowPlayingView`, `ContextMenuInteraction`, `PointerInteraction`, `FlexInteraction`, `LiquidLens`, and `VisualEffectView` (blur, vibrancy, and glass effects).
 - **Fluid motion & gesture arbitration**: UIKit-style multi-touch and pointer routing, gesture recognizer failure dependencies and exclusions, in-process spring animations, and rubber-band scroll physics.
 - **Accessibility**: views tell their labels, values, traits and actions as UIKit's do. Screen readers read and operate them on Linux (Orca), Android (TalkBack) and the web; Windows, macOS and iOS have no bridge yet.
-- **Cross-platform hosts & gallery**: ships with `KitGallery` running the same C++ UI across AppKit (macOS), UIKit (iOS), Android and Linux (Vulkan), and WebAssembly (WebGPU / WebGL 2).
+- **Cross-platform hosts & gallery**: ships with `KitGallery` running the same C++ UI across AppKit (macOS), UIKit (iOS), Android, Linux and Windows (Vulkan), and WebAssembly (WebGPU / WebGL 2).
 
 ## Using it in an application
 
@@ -40,7 +40,7 @@ FetchContent_MakeAvailable(morphglass)
 
 add_executable(Hello main.cpp)
 target_link_libraries(Hello PRIVATE Morphglass::SDL)
-morphglass_add_system_resources(Hello) # The icons, beside the executable.
+morphglass_add_system_resources(Hello) # The icons, beside the executable, and on Windows SDL's library.
 ```
 
 The other platforms have a host each: `Morphglass::AppKit`, `Morphglass::UIKit`, `Morphglass::Android` and `Morphglass::Web`. KitGallery shows how to use every one. The web and Android builds carry only the icons that the code names; `MORPHGLASS_SYMBOL_SCAN_DIRS`, set before Morphglass is added, lists the application's folders to look in too.
@@ -66,6 +66,12 @@ Until 1.0 any version may change the API.
   .build/linux/KitGallery                  # or with a page: KitGallery "Route Picker"; a Debug build misses frames at 120 Hz
   ```
   To release, `script/build_release.sh record` makes a gallery that records which code runs. Use it for a while, quit it, and run `script/build_release.sh`: link-time optimization and that profile take about a tenth of the time and of the size away.
+- **Windows (Vulkan)**: The same window, with text and paths drawn by DirectWrite and Direct2D, on Windows 10 version 1903 or later. It is young: it has run on Windows Server with a software driver, and not yet on a computer with a graphics card. It takes Visual Studio with its Clang tools, Python, the [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) and SDL 3.4's [development files for Visual C++](https://github.com/libsdl-org/SDL/releases).
+  ```sh
+  cmake -S . -B .build/windows -T ClangCL -DMORPHGLASS_BUILD_SDL=ON -DSDL3_DIR=C:/SDL3-3.4.22/cmake
+  cmake --build .build/windows --config Release --parallel
+  .build/windows/Release/KitGallery
+  ```
 - **Android (Vulkan)**: Build and install the Vulkan-backed Android gallery from `KitGallery/Android/`. See [KitGallery/Android/README.md](KitGallery/Android/README.md).
 
 ## Building it

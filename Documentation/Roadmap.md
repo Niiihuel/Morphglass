@@ -48,7 +48,11 @@ The system font is Inter where installed, else Adwaita Sans, which derives from 
 
 ### Text on Windows: DirectWrite
 
-DirectWrite, Direct2D and WIC come with the system, so Windows adds no text or image dependency.
+DirectWrite, Direct2D, WIC and ICU come with the system, so Windows adds no text dependency. It needs Windows 10 version 1903 or later, which is the first with ICU's joint library. DirectWrite does the same nine functions as Pango on Linux (`Typeset/Platform/Windows/CanvasText.cpp`), so lines break alike there too: ICU says where a character ends and where a line may break, DirectWrite shapes and looks for the font of what the chosen one lacks, and Direct2D draws on a picture in memory, with the colors of emoji. The symbols and the gallery's pictures go through the same picture (`PixelCanvas`).
+
+The system font is Inter where installed, else Segoe UI Variable, with the drawing meant for each size, else Segoe UI. The letters lie where their widths say and not on whole pixels, as Apple's do, so Windows' setting for sharper text has no effect.
+
+Images are read by `stb_image`, as on Linux. WebP is not: it would take the system's codec or `libwebp`.
 
 ### Images on Linux: stb_image
 
@@ -95,6 +99,8 @@ Glass beside the video leaves it alone, as long as it reads none of its pixels: 
 
 On Android 13 and later a video can have a layer of its own too (`ASurfaceControl`, Lightmorph's `Android/VideoSurface.h`). It hides with a fence, so that it leaves together with the frame that covers it. It is off until its colors are compared on a telephone: `adb shell setprop debug.morphglass.direct_video 1` and a new start turn it on. In the emulator, whose graphics are software, it shows the right picture upright and on its side, and none flashes when the controls come or the device turns.
 
+On Apple's systems it is a layer over the one that the engine draws on, and it changes in the same transaction as the frame (Lightmorph's `Metal/VideoLayer.h`), when `LIGHTMORPH_DIRECT_VIDEO=1` is in the environment. On a Mac of Actions the picture is the same to the pixel as the one that the engine draws, and in 56 changes of hands on it and 98 in iOS's simulator no frame flashed nor changed its shade. Those have no display of their own, so it stays off until someone sees it on one, with a video of high range too.
+
 A clip of 3840 × 2160 at 60 frames, before and after:
 
 | Where | Before | After |
@@ -112,8 +118,8 @@ A video of high range (PQ or HLG) is folded into the range of the interface with
 Left to do:
 
 - Controls and subtitles over a video that the compositor shows, which would need the video under a window with a hole.
-- Videos that go to the display by themselves on Apple's systems, and on Android without asking for it.
-- Decoding with the graphics card on Windows (D3D11VA or Vulkan Video), where neither the host nor the player was ever built.
+- Videos that go to the display by themselves on Apple's systems and Android without asking for it.
+- Decoding with the graphics card on Windows (D3D11VA or Vulkan Video). The player works there with the processor.
 - Frames made when the display asks for them on X11 and Windows: there, presenting waits for it.
 - A phone with Android and one of Apple's, to see 4K on them. The hardware buffers were only drawn in the emulator, after putting its planes in the order its driver expects.
 - The planes of Apple's decoder, which would save the system turning them into BGRA.
@@ -151,7 +157,7 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | 0 | Route picker, product name, web gallery | The picker's page follows the gallery's design | Done |
 | 1 | Linux window: SDL3 host, Lightmorph's Vulkan on Linux, pointer, touch, wheel and keys | A scene of controls draws and responds under a Wayland compositor with Vulkan validation clean | Done |
 | 2 | Linux text, images, paths and resources | The whole gallery runs on Linux and the two tests that fail there for lack of text and resources pass | Done |
-| 3 | Windows: the same host, DirectWrite, Direct2D and WIC | The gallery compiles in CI and runs on a Windows machine | Pending |
+| 3 | Windows: the same host, DirectWrite, Direct2D and WIC | The gallery compiles in CI and runs on a Windows machine | Done: it runs in Actions, on Windows Server and a software driver, and with Wine on Linux. Not yet on a computer with a graphics card |
 | 4 | Text input: `TextField`, clipboard, input methods, focus | Typing, selecting, copying and composing work on Linux and the web, then on Windows, Android and Apple | Done on Linux and the web, tried in Android's emulator; what is left is below |
 | 5 | `TextView` and `SearchBar` | Built on stage 4's editing core | Done on Linux; typing also tried on Android's emulator |
 | 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Under way: done on Linux, where Orca reads and operates it, and made for the web and Android; see below |
@@ -161,7 +167,7 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 
 For stage 9: LeakSanitizer cannot follow the offsets Fontconfig keeps instead of pointers and reports its patterns as leaks, so the Linux job needs the suppression `leak:fontconfig`. The text engine's memory does not grow between 500 and 4,000 layouts. On a machine with an NVIDIA card its driver's own leaks show too.
 
-The workflow's Windows job builds only the core, whose text and images do nothing there until stage 3. Its iOS job builds the gallery without opening it, and nothing builds the Xcode project's gallery for macOS: the macOS job builds the same pages with CMake and uses each one in its tests.
+The workflow's Windows job builds the gallery and runs every test, the window's with Mesa's software driver. Its iOS job builds the gallery without opening it, and nothing builds the Xcode project's gallery for macOS: the macOS job builds the same pages with CMake and uses each one in its tests.
 
 ### Text input (stage 4)
 
@@ -169,7 +175,7 @@ The workflow's Windows job builds only the core, whose text and images do nothin
 
 Left to do:
 
-- The keyboards of iOS and macOS: their hosts do not look at `WindowScene::textInput` yet, so a field there only takes shortcuts and arrows. Android's works, tried in an emulator but not on a device. Windows shares the SDL host and is not tried.
+- The keyboards of iOS and macOS: their hosts do not look at `WindowScene::textInput` yet, so a field there only takes shortcuts and arrows. Android's works, tried in an emulator but not on a device. Windows shares the SDL host, and typing, selecting and copying were tried there, not an input method.
 - Verify selection handles, magnifier and edit menu on physical touch devices. The shared selection logic has scene tests. SDL and the browser keep a primary mouse press over selectable text as a pointer so dragging selects within a scroll view.
 - Composing with a real input method. The tests send the events one produces, and Chromium's own composition was driven, but none was run on Linux.
 - The rounded field's radius, hairline and height are those in Apple's guidelines for the Mac. Its height of 34 points on a phone is as remembered, and no picture shows the field of an iOS 26 alert.
@@ -325,5 +331,5 @@ Lightmorph warns about two things on Linux, neither of which is a fault. `Portal
 | Web, WebGPU | Morphglass's | Yes, the same | Not in Safari. Yes, in Chromium on Linux with an AMD card. With NVIDIA's the browser loses the device, also with a page that only clears its canvas |
 | Android | Morphglass's | Yes, x86_64, the same | In an emulator. Not on a device, and so neither what the player does there with the buffers of a real decoder |
 | Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer and keyboard; the host's test and parts of the gallery also with AMD, and under the address and undefined behavior sanitizers. Also on a physical display under another Wayland compositor, before the text field. The tests also pass in a clean Arch Linux container with Mesa's software driver. On X11 only the player of videos, in a virtual screen. Not on GNOME |
-| Windows | SDL3 | The core, on 2026-12-27 in Actions; not the SDL host nor FFmpeg | Its tests, in Actions |
+| Windows | SDL3 | Yes, on 2026-12-27 in Actions with ClangCL, and with LLVM's MinGW, FFmpeg included | Every test and the gallery, where a field was typed in, in Actions with Mesa's software driver; the same with Wine, and the player of videos. Not on a computer with a display, a graphics card or an input method |
 | macOS, iOS | Morphglass's | Yes, on 2026-12-27 in Actions, with the iOS gallery; the Mac's was last built there for 0.0.3 | The tests, on macOS in Actions, with those of the player of videos. The iOS gallery was only opened in the simulator, before that player |
