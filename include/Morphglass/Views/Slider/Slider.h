@@ -27,7 +27,8 @@ enum class SliderStyle : uint8_t {
     Thumbless = 1,
 };
 
-// Continuous value slider backed by its glass visual element.
+// Continuous value slider backed by its glass visual element. Its actions also hear of TouchDown as it is
+// held, and of TouchUpInside, TouchUpOutside or TouchCancel as it is let go, after its last ValueChanged.
 class Slider : public Control {
     public:
     Slider();

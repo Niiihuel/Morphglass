@@ -491,6 +491,7 @@ void SliderGlassVisualElement::handleExpansionGesture() {
     const GestureState state = expansionGesture_->state();
     if (state == GestureState::Began) {
         isInteractivelyChanging_ = true;
+        beginHold();
         if (feedbackGenerator_) {
             feedbackGenerator_->activate();
         }
@@ -552,6 +553,7 @@ void SliderGlassVisualElement::handleExpansionGesture() {
             hasPendingNonContinuousEvent_ = false;
             slider->sendActionsForControlEvents(ControlEvent::ValueChanged);
         }
+        endHold(*expansionGesture_);
     }
 }
 
@@ -575,6 +577,7 @@ void SliderGlassVisualElement::handlePan() {
                 lastTouchKind_ == PointerKind::Mouse ? data_->normalizedValue() : valueSpring_.value();
             previousPanTranslation_ = 0.0;
             panActive_ = true;
+            beginHold();
         }
         const double tx = pan_->translationInView(self).value_or(lightmorph::Point{}).x;
         const double deltaX = (tx - previousPanTranslation_) * speedMultiplier;
@@ -656,7 +659,27 @@ void SliderGlassVisualElement::handlePan() {
                 slider->sendActionsForControlEvents(ControlEvent::ValueChanged);
             }
         }
+        endHold(*pan_);
     }
+}
+
+void SliderGlassVisualElement::beginHold() {
+    if (const auto slider = slider_.lock(); slider && !std::exchange(held_, true)) {
+        slider->sendActionsForControlEvents(ControlEvent::TouchDown);
+    }
+}
+
+void SliderGlassVisualElement::endHold(const GestureRecognizer &gesture) {
+    const auto slider = slider_.lock();
+    if (!slider || isInteractivelyChanging_ || panActive_ || !std::exchange(held_, false)) {
+        return;
+    }
+    const auto location = gesture.locationInView(slider);
+    slider->sendActionsForControlEvents(
+        gesture.state() != GestureState::Ended                      ? ControlEvent::TouchCancel
+        : location && slider->pointMostlyInside(*location, nullptr) ? ControlEvent::TouchUpInside
+                                                                    : ControlEvent::TouchUpOutside
+    );
 }
 
 void SliderGlassVisualElement::updateBoundaryFeedback(double clampedNormalizedValue, bool interactive) {
@@ -841,6 +864,7 @@ void SliderGlassVisualElement::didMoveToWindow() {
     if (!window()) {
         isInteractivelyChanging_ = false;
         panActive_ = false;
+        held_ = false;
         hasPendingNonContinuousEvent_ = false;
         if (data_) {
             valueSpring_.snap(data_->normalizedValue());

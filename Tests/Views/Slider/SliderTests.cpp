@@ -172,10 +172,59 @@ void mouse() {
     bare.f.advance(1);
     require(near(bare.slider->value(), 0.8), "A mouse throws it");
 }
+
+// It says when it is held and when it is let go, once and after its last value.
+void letGo() {
+    for (const auto kind : {PointerKind::Touch, PointerKind::Mouse}) {
+        for (const bool moves : {false, true}) {
+            Screen s;
+            std::string events;
+            float last = 0;
+            const auto note = [&](ControlEvent event, char name) {
+                s.slider->addAction([&events, name](const auto &) { events += name; }, event);
+            };
+            note(ControlEvent::TouchDown, 'd');
+            note(ControlEvent::TouchUpInside, 'i');
+            note(ControlEvent::TouchUpOutside, 'o');
+            note(ControlEvent::TouchCancel, 'c');
+            s.slider->addAction([&](const auto &) { last = s.slider->value(); }, ControlEvent::ValueChanged);
+            s.slider->addAction(
+                [&](const auto &) {
+                    require(!moves || last == s.slider->value(), "Its last value was not told");
+                    require(!s.slider->isTracking(), "It is still held");
+                },
+                ControlEvent::TouchUpInside
+            );
+            const auto from = s.thumb();
+            const auto hold = [&](double x, double y, PointerPhase phase) { s.move({x, y}, kind, phase); };
+            hold(from.x, from.y, PointerPhase::Began);
+            s.f.advance(0.3);
+            require(events == "d", "Nobody was told that it is held");
+            for (int step = 1; moves && step <= 6; ++step) {
+                hold(from.x + 10 * step, from.y, PointerPhase::Moved);
+            }
+            require(events == "d", "It was let go while it moved");
+            hold(from.x + (moves ? 60 : 0), from.y, PointerPhase::Ended);
+            s.f.advance(1);
+            require(events == "di", "Letting it go was told as " + events);
+            const auto now = s.thumb();
+            hold(now.x, now.y, PointerPhase::Began);
+            s.f.advance(0.3);
+            hold(now.x, now.y + 300, PointerPhase::Moved);
+            hold(now.x, now.y + 300, PointerPhase::Ended);
+            require(events == "dido", "Far from it was told as " + events);
+            hold(now.x, now.y, PointerPhase::Began);
+            s.f.advance(0.3);
+            hold(now.x, now.y, PointerPhase::Cancelled);
+            require(events == "didodc", "Taking it away was told as " + events);
+        }
+    }
+}
 } // namespace
 
 int main() {
     try {
+        letGo();
         finger();
         thrown();
         mouse();

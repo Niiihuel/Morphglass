@@ -151,6 +151,11 @@ class SliderGlassVisualElement final : public View, public GestureRecognizerDele
 
     void handlePan();
 
+    // Tells the slider's actions that a finger holds it, and once both gestures are over how it was let go.
+    void beginHold();
+
+    void endHold(const GestureRecognizer &gesture);
+
     bool shouldBeginAtLocation(lightmorph::Point pointInElement, const Slider &slider) const;
 
     void updateBoundaryFeedback(double clampedNormalizedValue, bool interactive);
@@ -185,6 +190,7 @@ class SliderGlassVisualElement final : public View, public GestureRecognizerDele
     bool enabled_ = true;
     bool isInteractivelyChanging_ = false;
     bool panActive_ = false;
+    bool held_ = false;
     bool hasPendingNonContinuousEvent_ = false;
 };
 
