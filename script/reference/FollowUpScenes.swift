@@ -478,6 +478,43 @@ extension Driver {
         }
     }
 
+    // The search bar below a title, which leaves as the content scrolls: followed by a slow finger, let go
+    // before and after the middle, brought back, and with the search active.
+    func searchHiding() async {
+        for large in [false, true] {
+            let name = large ? "searchhiding-large" : "searchhiding-plain"
+            let rows = Rows()
+            rows.title = "Rows"
+            let search = UISearchController(searchResultsController: nil)
+            rows.navigationItem.searchController = search
+            rows.navigationItem.preferredSearchBarPlacement = .stacked
+            let navigation = UINavigationController(rootViewController: rows)
+            navigation.navigationBar.prefersLargeTitles = large
+            await show(navigation)
+            await snap("\(name)-first")
+            for (part, distance) in [("away", CGFloat(-150)), ("back", 190), ("little", -28), ("half", -44), ("return", 190)] {
+                let start = CGPoint(x: 200, y: distance < 0 ? 600 : 400)
+                var finger: Finger?
+                await record("\(name)-\(part)", 1) {
+                    finger = Finger(start)
+                    await finger?.move(to: CGPoint(x: start.x, y: start.y + distance), 2)
+                    await finger?.hold(0.3)
+                    await snap("\(name)-\(part)-held")
+                    finger?.lift()
+                }
+                await snap("\(name)-\(part)")
+            }
+            search.isActive = true
+            await pause(1)
+            rows.tableView.setContentOffset(CGPoint(x: 0, y: 300), animated: false)
+            await pause(0.4)
+            await snap("\(name)-active")
+            search.isActive = false
+            await pause(1)
+            await snap("\(name)-ended")
+        }
+    }
+
     // The search tab of a phone: chosen with a touch, with the search that starts by itself, and minimized.
     func searchTab() async {
         func snapAndTap(_ name: String, _ point: CGPoint) async {
