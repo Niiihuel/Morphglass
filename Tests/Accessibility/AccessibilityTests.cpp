@@ -13,11 +13,13 @@
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/Form/Form.h"
 #include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include "Morphglass/Views/Slider/Slider.h"
 #include "Morphglass/Views/Switch/Switch.h"
 #include "Morphglass/Views/TextField/TextField.h"
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 
 using namespace morphglass;
@@ -113,6 +115,51 @@ void testNamesValuesAndTraits() {
     field->setSecureTextEntry(true);
     const AccessibilityTree secure(*scene.scene);
     require(get(secure, "Name").value == "\u2022\u2022\u2022", "A password is never told");
+}
+
+void testRequests() {
+    ComponentScene scene;
+    auto scroll = place(scene, std::make_shared<ScrollView>(), 100);
+    scroll->setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
+    scroll->setContentSize({200, 100});
+    auto slider = place(scene, std::make_shared<Slider>(), 200);
+    slider->setAccessibilityLabel("Volume");
+    slider->setValue(0.5F);
+    auto field = place(scene, std::make_shared<TextField>(), 300);
+    field->setPlaceholder("Name");
+    field->setText("Ana");
+    scene.advance();
+
+    const auto isScroll = [&](const auto &node) { return node.view.lock() == scroll; };
+    require(
+        std::ranges::none_of(AccessibilityTree(*scene.scene).nodes, isScroll),
+        "Only the systems that ask for them get the scroll views"
+    );
+    const AccessibilityTree tree(*scene.scene, true);
+    const auto list = std::ranges::find_if(tree.nodes, isScroll);
+    require(list != tree.nodes.end(), "A system that scrolls by itself gets the scroll views");
+    const auto offsetAfter = [&](bool forward) {
+        list->scroll(forward);
+        for (int frame = 0; frame < 120; ++frame) {
+            scene.advance();
+        }
+        return scroll->contentOffset().y;
+    };
+    require(offsetAfter(true) == 40, "It scrolls by what is seen of it");
+    require(offsetAfter(true) == 60, "It stops at the end");
+    require(offsetAfter(false) == 20, "It scrolls back");
+
+    const auto &volume = get(tree, "Volume");
+    volume.adjust(1);
+    require(std::abs(slider->value() - 0.55F) < 1e-4F, "A step is a twentieth of a slider");
+    volume.setValue(7);
+    require(slider->value() == 1, "A value stays in its range");
+    slider->setEnabled(false);
+    volume.setValue(0);
+    require(slider->value() == 1, "A control that is not enabled does not change");
+    get(tree, "Name").select({1, 2});
+    require(field->selectedTextRange() == TextRange{1, 2}, "A reader selects text");
+    require(detail::quoted("a\"\\\n") == "\"a\\\"\\\\\\u000a\"", "Text is written as JSON has it");
 }
 
 void testWhatIsLeftOut() {
@@ -310,6 +357,7 @@ void testAlerts() {
 int main() {
     try {
         testNamesValuesAndTraits();
+        testRequests();
         testWhatIsLeftOut();
         testParts();
         testRows();
