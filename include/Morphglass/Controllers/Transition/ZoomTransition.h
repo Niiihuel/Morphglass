@@ -21,6 +21,9 @@ struct ZoomTransition {
     // The view it grows from, asked for each transition: it goes back to the thumbnail of what it shows then.
     // Without one the transition is the usual.
     std::function<std::shared_ptr<View>(ViewController &zoomed)> sourceView;
+    // Where what the source shows is in the controller's view, such as the picture in a page of black. The
+    // two are seen in the same place all the way. Without it the source goes with the top of the page.
+    std::function<std::optional<lightmorph::Rect>(ViewController &zoomed)> alignmentRect;
     // What covers the controller behind it, as opaque as the color is.
     Color dimmingColor = Color::black().withAlphaComponent(0.2);
     // Asked when a drag begins, at a point of the controller's view.

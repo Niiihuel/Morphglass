@@ -47,24 +47,24 @@ ZoomTransitionAnimator::Placement
 ZoomTransitionAnimator::interpolated(const Placement &from, const Placement &to, double fraction) {
     const auto mix = [&](double a, double b) { return a + (b - a) * fraction; };
     // The middle and the size, as the card grows about its middle.
-    const lightmorph::Size size{
-        std::max(1.0, mix(from.rect.size.width, to.rect.size.width)),
-        std::max(1.0, mix(from.rect.size.height, to.rect.size.height))
+    const auto between = [&](const lightmorph::Rect &a, const lightmorph::Rect &b) -> lightmorph::Rect {
+        const double width = std::max(1.0, mix(a.size.width, b.size.width));
+        const double height = std::max(1.0, mix(a.size.height, b.size.height));
+        const double x = mix(a.origin.x + a.size.width / 2, b.origin.x + b.size.width / 2);
+        const double y = mix(a.origin.y + a.size.height / 2, b.origin.y + b.size.height / 2);
+        return {x - width / 2, y - height / 2, width, height};
     };
-    const double x =
-        mix(from.rect.origin.x + from.rect.size.width / 2, to.rect.origin.x + to.rect.size.width / 2);
-    const double y =
-        mix(from.rect.origin.y + from.rect.size.height / 2, to.rect.origin.y + to.rect.size.height / 2);
     return {
-        {x - size.width / 2, y - size.height / 2, size.width, size.height},
+        between(from.rect, to.rect),
         std::max(0.0, mix(from.radius, to.radius)),
         std::clamp(mix(from.openness, to.openness), 0.0, 1.0),
-        std::lerp(from.page, to.page, std::clamp(fraction / sourceFade, 0.0, 1.0))
+        std::lerp(from.page, to.page, std::clamp(fraction / sourceFade, 0.0, 1.0)),
+        between(from.aligned, to.aligned)
     };
 }
 
 ZoomTransitionAnimator::Placement ZoomTransitionAnimator::closed() const {
-    return {sourceRect_, sourceRadius_, 0, 0};
+    return {sourceRect_, sourceRadius_, 0, 0, sourceRect_};
 }
 
 ZoomTransitionAnimator::Placement ZoomTransitionAnimator::opened() const {
@@ -72,7 +72,11 @@ ZoomTransitionAnimator::Placement ZoomTransitionAnimator::opened() const {
     const auto window = page_->window();
     const auto scene = window ? window->windowScene() : nullptr;
     const auto controller = context->viewControllerForKey(opens_ ? TransitionKey::To : TransitionKey::From);
-    return {context->finalFrameForViewController(controller), scene ? scene->displayCornerRadius() : 0, 1, 1};
+    const auto frame = context->finalFrameForViewController(controller);
+    auto aligned = alignment_.value_or(lightmorph::Rect{});
+    aligned.origin.x += frame.origin.x;
+    aligned.origin.y += frame.origin.y;
+    return {frame, scene ? scene->displayCornerRadius() : 0, 1, 1, aligned};
 }
 
 void ZoomTransitionAnimator::animateTransition(const std::shared_ptr<TransitionContext> &context) {
@@ -128,6 +132,19 @@ void ZoomTransitionAnimator::animateTransition(const std::shared_ptr<TransitionC
             card_->addSubview(thumbnail_);
         }
     }
+    if (thumbnail_ && transition_.alignmentRect) {
+        const auto controller =
+            context->viewControllerForKey(opens_ ? TransitionKey::To : TransitionKey::From);
+        const auto frame = context->finalFrameForViewController(controller);
+        page_->setBounds(
+            {page_->bounds().origin.x, page_->bounds().origin.y, frame.size.width, frame.size.height}
+        );
+        page_->layoutIfNeeded();
+        alignment_ = transition_.alignmentRect(*controller);
+        if (alignment_ && (alignment_->size.width <= 0 || alignment_->size.height <= 0)) {
+            alignment_.reset();
+        }
+    }
     from_ = opens_ ? closed() : opened();
     to_ = opens_ ? opened() : closed();
     context->animatorCompletion_ =
@@ -159,19 +176,37 @@ void ZoomTransitionAnimator::apply(const Placement &placement) {
     const double radius = std::min({placement.radius, size.width / 2, size.height / 2});
     card_->layer()->setCornerRadii({radius, radius, radius, radius});
     dimming_->setAlpha(placement.openness);
-    // The page and the thumbnail cover the card and hold on to its top.
-    const auto cover = [&](View &view, lightmorph::Size full) {
-        const double scale = std::max(size.width / full.width, size.height / full.height);
+    // The page and the thumbnail cover the card and hold on to its top, or cover what they have in common.
+    const auto cover = [&](View &view, lightmorph::Size full, std::optional<lightmorph::Rect> part) {
+        if (!part) {
+            const double scale = std::max(size.width / full.width, size.height / full.height);
+            view.setTransform(lightmorph::Transform3D::scale(scale, scale));
+            view.setCenter({size.width / 2, full.height * scale / 2});
+            return;
+        }
+        const auto &aligned = placement.aligned;
+        const double scale =
+            std::max(aligned.size.width / part->size.width, aligned.size.height / part->size.height);
+        const double x = aligned.origin.x - placement.rect.origin.x + aligned.size.width / 2;
+        const double y = aligned.origin.y - placement.rect.origin.y + aligned.size.height / 2;
         view.setTransform(lightmorph::Transform3D::scale(scale, scale));
-        view.setCenter({size.width / 2, full.height * scale / 2});
+        view.setCenter(
+            {x + (full.width / 2 - part->origin.x - part->size.width / 2) * scale,
+             y + (full.height / 2 - part->origin.y - part->size.height / 2) * scale}
+        );
     };
     const auto page = opened().rect.size;
     if (page.width > 0 && page.height > 0) {
         page_->setBounds({page_->bounds().origin.x, page_->bounds().origin.y, page.width, page.height});
-        cover(*page_, page);
+        cover(*page_, page, alignment_);
     }
     if (thumbnail_) {
-        cover(*thumbnail_, source_->bounds().size);
+        const auto whole = source_->bounds().size;
+        cover(
+            *thumbnail_,
+            whole,
+            alignment_ ? std::optional(lightmorph::Rect{0, 0, whole.width, whole.height}) : std::nullopt
+        );
         thumbnail_->setAlpha(1 - placement.page);
     }
 }
@@ -194,6 +229,12 @@ void ZoomTransitionAnimator::drag(lightmorph::Point translation) {
     placement.radius = std::max(whole.radius, dragRadius * std::min(length / longestShadow, 1.0));
     placement.openness = 1 - part * (1 - draggedOpenness);
     placement.page = 1;
+    placement.aligned = {
+        placement.rect.origin.x + (whole.aligned.origin.x - whole.rect.origin.x) * scale,
+        placement.rect.origin.y + (whole.aligned.origin.y - whole.rect.origin.y) * scale,
+        whole.aligned.size.width * scale,
+        whole.aligned.size.height * scale
+    };
     apply(placement);
 }
 

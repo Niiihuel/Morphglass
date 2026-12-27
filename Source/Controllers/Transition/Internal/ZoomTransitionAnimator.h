@@ -41,6 +41,8 @@ class ZoomTransitionAnimator final : public AnimatedTransitioning {
         double openness = 0;
         // How much of the page shows in place of the source.
         double page = 0;
+        // Where the part of the page that is aligned with the source is.
+        lightmorph::Rect aligned;
     };
 
     static Placement interpolated(const Placement &from, const Placement &to, double fraction);
@@ -67,6 +69,8 @@ class ZoomTransitionAnimator final : public AnimatedTransitioning {
     std::shared_ptr<View> card_;
     std::shared_ptr<PointerEffectPlatterView> thumbnail_;
     lightmorph::Rect sourceRect_;
+    // In the page.
+    std::optional<lightmorph::Rect> alignment_;
     double sourceRadius_ = 0;
     // What plays: between two places, while the progress of the context goes between two values.
     Placement from_;

@@ -131,6 +131,46 @@ void dragging() {
     require(f.navigation->topViewController() == f.list, "A drag to the side does not take it back");
 }
 
+// A picture in the middle of the page and its thumbnail are seen in the same place all the way.
+void aligning() {
+    Fixture f;
+    const lightmorph::Rect picture{0, 250, 400, 320};
+    f.page->setPreferredTransition(
+        ZoomTransition{
+            .sourceView = [&](ViewController &) { return f.thumbnail; },
+            .alignmentRect = [&](ViewController &) { return std::optional(picture); },
+        }
+    );
+    const auto seen = [&](const std::shared_ptr<View> &view, lightmorph::Rect rect) {
+        const auto start = view->convertPointToView(rect.origin, f.window).value();
+        const auto end = view->convertPointToView(
+                                 {rect.origin.x + rect.size.width, rect.origin.y + rect.size.height}, f.window
+        )
+                             .value();
+        return lightmorph::Rect{start.x, start.y, end.x - start.x, end.y - start.y};
+    };
+    const auto together = [&] {
+        const auto thumbnail = f.page->view()->superview()->subviews().back();
+        const auto a = seen(thumbnail, thumbnail->bounds());
+        const auto b = seen(f.page->view(), picture);
+        require(
+            near(a.origin.x, b.origin.x, 0.5) && near(a.origin.y, b.origin.y, 0.5) &&
+                near(a.size.width, b.size.width, 0.5),
+            "The picture and its thumbnail are apart"
+        );
+        return b;
+    };
+    f.navigation->pushViewController(f.page, true);
+    f.advance();
+    const auto start = together();
+    require(near(start.origin.y, 200, 12) && near(start.size.width, 100, 40), "It is not on its source");
+    f.advance(0.1);
+    const auto middle = together();
+    require(middle.size.width > 110 && middle.size.width < 400, "The picture does not grow");
+    f.advance(1.5);
+    require(near(seen(f.page->view(), picture).origin.y, 250), "The page is not in its place");
+}
+
 void presenting() {
     Fixture f;
     f.scene->setSafeAreaInsets({50, 0, 30, 0});
@@ -206,6 +246,7 @@ int main() {
     try {
         pushing();
         dragging();
+        aligning();
         presenting();
         ignoresASecondRequest();
     } catch (const std::exception &error) {
