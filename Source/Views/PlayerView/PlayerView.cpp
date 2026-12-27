@@ -112,6 +112,7 @@ void PlayerView::rebuildControls() {
                                                                     : PlayerControlsStyle::Inline;
         controls_ = desktop_ ? detail::player::makeDesktopControls(self, style)
                              : detail::player::makeTouchControls(self);
+        languages_ = {player_->subtitles(), player_->audioTracks()};
         controls_->install();
         addSubview(controls_);
         controls_->update();
@@ -123,7 +124,11 @@ void PlayerView::rebuildControls() {
 void PlayerView::playerDidChange() {
     updateFrame();
     updateSubtitle();
-    if (controls_) {
+    // Those of a file are known once it is open.
+    if (controls_ && !controls_->isBusy() &&
+        languages_ != std::pair(player_->subtitles(), player_->audioTracks())) {
+        rebuildControls();
+    } else if (controls_) {
         controls_->update();
     }
     // What stops keeps its controls, and what begins has them for a while.

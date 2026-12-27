@@ -130,10 +130,10 @@ void scrubbing() {
 void menus() {
     Fixture f;
     require(f.button("gauge.with.needle") != nullptr, "It has no speeds");
+    // A file tells its languages once it is open.
     f.media->texts = {"English", "Español"};
     f.media->words = "Hello";
-    f.player->setPlayer(nullptr);
-    f.player->setPlayer(f.media);
+    f.media->setSpeed(1);
     f.advance();
     const auto more = f.button("ellipsis");
     require(more && !f.button("gauge.with.needle"), "Two menus do not share a button in a page");

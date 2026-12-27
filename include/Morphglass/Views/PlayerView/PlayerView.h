@@ -171,6 +171,8 @@ class PlayerView final : public View {
     std::shared_ptr<View> dimming_;
     std::shared_ptr<Label> subtitle_;
     std::shared_ptr<detail::player::PlayerControls> controls_;
+    // The subtitles and the sounds that the controls have menus for.
+    std::pair<std::vector<std::string>, std::vector<std::string>> languages_;
     std::shared_ptr<RoutePickerController> routePicker_;
     std::function<void()> pictureInPicture_;
     std::function<void(bool)> fullScreenHandler_;
