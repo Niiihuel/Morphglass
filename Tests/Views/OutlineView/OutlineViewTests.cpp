@@ -246,6 +246,26 @@ void looksLikeATabletSidebar() {
         require(fill(0) == Color::tintColor(), "And is not chosen");
     }
 }
+
+// With a mouse the row that is pressed is often beside the chosen one.
+void separatesTheRowsOfADesktopSidebar() {
+    ComponentScene f({834, 1210});
+    const auto outline = OutlineView::create(
+        {{.title = "Home"}, {.title = "Photos"}}, CollectionLayoutListAppearance::Sidebar
+    );
+    f.root->view()->addSubview(outline);
+    outline->setFrame({0, 0, 320, 800});
+    const auto gap = [&](UserInterfaceIdiom idiom) {
+        auto traits = f.scene->traitCollection();
+        traits.userInterfaceIdiom = idiom;
+        f.scene->setTraitCollection(traits);
+        f.advance(0.5);
+        const auto insets = outline->cellForNode({0})->defaultBackgroundConfiguration().backgroundInsets;
+        return insets.top + insets.bottom;
+    };
+    require(gap(UserInterfaceIdiom::Mac) == 4, "Their shapes do not touch");
+    require(gap(UserInterfaceIdiom::Pad) == 0, "On a tablet they fill the row");
+}
 } // namespace
 
 int main() {
@@ -256,6 +276,7 @@ int main() {
         unrollsRowsThatDoNotFit();
         showsSections();
         looksLikeATabletSidebar();
+        separatesTheRowsOfADesktopSidebar();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

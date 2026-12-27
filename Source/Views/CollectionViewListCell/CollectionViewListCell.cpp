@@ -68,9 +68,18 @@ BackgroundConfiguration CollectionViewListCell::defaultBackgroundConfiguration()
         case Appearance::InsetGrouped:
             return headerOrFooter ? BackgroundConfiguration::listGroupedHeaderFooter()
                                   : BackgroundConfiguration::listGroupedCell();
-        case Appearance::Sidebar:
-            return headerOrFooter ? BackgroundConfiguration::listSidebarHeader()
-                                  : BackgroundConfiguration::listSidebarCell();
+        case Appearance::Sidebar: {
+            if (headerOrFooter) {
+                return BackgroundConfiguration::listSidebarHeader();
+            }
+            auto background = BackgroundConfiguration::listSidebarCell();
+            // On a tablet it fills the row. With a mouse, the one that is pressed is beside the one that is
+            // selected for longer, and they would look like one.
+            if (idiom == UserInterfaceIdiom::Mac) {
+                background.backgroundInsets.top = background.backgroundInsets.bottom = 2;
+            }
+            return background;
+        }
     }
     return BackgroundConfiguration::listPlainCell();
 }
