@@ -269,19 +269,20 @@ ImageContentLayout ImageContentLayout::layoutForSource(
     if (fitsToBounds(gravity) && !(layout.renderSize_.width != 0 && layout.renderSize_.height != 0)) {
         return layout;
     }
-    std::shared_ptr<const lightmorph::ImageSource> contents = source->source();
-    if (content.vectorGlyph) {
-        constexpr double sizeTolerance = std::numeric_limits<float>::epsilon();
-        if (std::abs(layout.renderSize_.width - content.size.width) < sizeTolerance &&
-            std::abs(layout.renderSize_.height - content.size.height) < sizeTolerance &&
-            scale == content.scale) {
-            contents = content.vectorGlyph->contentRendition();
-        } else {
-            // Size the rasterized vector glyph bitmap to the target size times display scale, rounded up.
-            const auto width = static_cast<size_t>(std::ceil(layout.renderSize_.width * scale - 1e-6));
-            const auto height = static_cast<size_t>(std::ceil(layout.renderSize_.height * scale - 1e-6));
-            contents = content.vectorGlyph->renditionWithPixelSize(width, height);
-        }
+    if (!content.vectorGlyph) {
+        layout.contents_ = source->sharedContent();
+        return layout;
+    }
+    std::shared_ptr<const lightmorph::ImageSource> contents;
+    constexpr double sizeTolerance = std::numeric_limits<float>::epsilon();
+    if (std::abs(layout.renderSize_.width - content.size.width) < sizeTolerance &&
+        std::abs(layout.renderSize_.height - content.size.height) < sizeTolerance && scale == content.scale) {
+        contents = content.vectorGlyph->contentRendition();
+    } else {
+        // Size the rasterized vector glyph bitmap to the target size times display scale, rounded up.
+        const auto width = static_cast<size_t>(std::ceil(layout.renderSize_.width * scale - 1e-6));
+        const auto height = static_cast<size_t>(std::ceil(layout.renderSize_.height * scale - 1e-6));
+        contents = content.vectorGlyph->renditionWithPixelSize(width, height);
     }
     if (!contents) {
         return layout;

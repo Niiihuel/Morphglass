@@ -16,6 +16,7 @@ namespace morphglass {
 class ResourceBundle;
 
 namespace detail {
+class ImageContentLayout;
 struct SymbolImageDescription;
 } // namespace detail
 
@@ -92,6 +93,10 @@ class Image : public std::enable_shared_from_this<Image> {
 
     private:
     friend struct detail::SymbolImageDescription;
+    friend class detail::ImageContentLayout;
+
+    // For the image views that show it, which do not change it: it is kept once on the graphics card.
+    std::shared_ptr<lightmorph::ImageContent> sharedContent() const;
     Image(std::shared_ptr<const lightmorph::ImageSource> source, double scale);
     std::shared_ptr<const Image> copyWithRenderingMode(ImageRenderingMode mode) const;
 
@@ -103,6 +108,7 @@ class Image : public std::enable_shared_from_this<Image> {
 
     std::shared_ptr<const lightmorph::ImageSource> source_;
     double scale_;
+    mutable std::weak_ptr<lightmorph::ImageContent> content_;
     ImageRenderingMode renderingMode_ = ImageRenderingMode::Automatic;
     std::shared_ptr<const detail::SymbolImageDescription> symbol_;
     std::optional<double> baselineOffset_;

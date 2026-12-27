@@ -44,8 +44,7 @@ std::vector<uint8_t> coordinatePNG(uint32_t width, uint32_t height) {
         const size_t length = std::min(blockSize, rows.size() - start);
         data.push_back(start + length == rows.size());
         data.insert(
-            data.end(),
-            {uint8_t(length), uint8_t(length >> 8), uint8_t(~length), uint8_t(~length >> 8)}
+            data.end(), {uint8_t(length), uint8_t(length >> 8), uint8_t(~length), uint8_t(~length >> 8)}
         );
         data.insert(data.end(), rows.begin() + ptrdiff_t(start), rows.begin() + ptrdiff_t(start + length));
     }
@@ -99,7 +98,8 @@ class CountingSource final : public lightmorph::ImageSource {
         return {40, 3000};
     }
 
-    bool rasterize(size_t width, size_t height, lightmorph::Size, std::vector<uint8_t> &pixels) const override {
+    bool
+    rasterize(size_t width, size_t height, lightmorph::Size, std::vector<uint8_t> &pixels) const override {
         ++wholeRequests;
         pixels.assign(width * height * 4, 200);
         return true;
@@ -243,6 +243,16 @@ int main() {
         require(
             !view->layer()->content() && view->sizeThatFits({}) == lightmorph::Size{},
             "Clearing an image left content"
+        );
+        const auto other = std::make_shared<ImageView>(image);
+        view->setImage(image);
+        for (const auto &each : {view, other}) {
+            each->setFrame({0, 0, 630, 31});
+            each->layoutIfNeeded();
+        }
+        require(
+            view->layer()->content() && view->layer()->content() == other->layer()->content(),
+            "The views that show an image do not share it"
         );
         auto second = image->makeContent();
         second->setScale(2);

@@ -138,7 +138,9 @@ class FrameLog {
             return;
         }
         std::fputs(
-            "time,update,analysis,resources,atlas,compose,encode,gpu,layers,changed,pixels,draws,passes\n",
+            "time,update,analysis,resources,atlas,compose,encode,gpu,layers,changed,pixels,draws,passes,"
+            "rasters,"
+            "rasterized,repacks\n",
             file_.get()
         );
         renderer.setRecordsGPUTimestamps(true);
@@ -161,7 +163,7 @@ class FrameLog {
     void write(const lightmorph::FrameMetrics &frame) {
         std::fprintf(
             file_.get(),
-            "%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%llu,%llu,%llu,%llu,%llu\n",
+            "%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu\n",
             now(),
             update_,
             frame.analysisMS,
@@ -174,7 +176,10 @@ class FrameLog {
             static_cast<unsigned long long>(frame.recomputedLayers),
             static_cast<unsigned long long>(frame.damageDrawnPixels),
             static_cast<unsigned long long>(frame.compositeDrawCalls),
-            static_cast<unsigned long long>(frame.renderEncoders)
+            static_cast<unsigned long long>(frame.renderEncoders),
+            static_cast<unsigned long long>(frame.atlasRasterAttempts),
+            static_cast<unsigned long long>(frame.atlasRasterPixels),
+            static_cast<unsigned long long>(frame.atlasRebuilds)
         );
     }
 

@@ -12,6 +12,7 @@
 #include "Source/Resources/Internal/ResourceBundleAccess.h"
 #include <cmath>
 #include <fstream>
+#include <mutex>
 
 namespace morphglass {
 Image::Image(std::shared_ptr<const lightmorph::ImageSource> source, double scale)
@@ -116,6 +117,16 @@ const std::shared_ptr<const lightmorph::ImageSource> &Image::source() const {
 std::shared_ptr<lightmorph::ImageContent> Image::makeContent() const {
     auto content = std::make_shared<lightmorph::ImageContent>(source_);
     content->setScale(scale_);
+    return content;
+}
+
+std::shared_ptr<lightmorph::ImageContent> Image::sharedContent() const {
+    static std::mutex mutex;
+    std::lock_guard lock(mutex);
+    auto content = content_.lock();
+    if (!content) {
+        content_ = content = makeContent();
+    }
     return content;
 }
 
