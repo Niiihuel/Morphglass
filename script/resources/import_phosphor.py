@@ -113,6 +113,16 @@ def solid(corners):
     return draw
 
 
+# A player's, as slim as the platform's: Phosphor's bars are wider, and its triangles overlap.
+PAUSE = [solid([(x, 40), (x + 43, 40), (x + 43, 216), (x, 216)]) for x in (63.5, 149.5)]
+
+
+def triangles(sign):
+    """Two that touch, toward one side."""
+    return [solid([(128 + sign * tip, 128), *((128 + sign * (tip - 96), 128 + side * sign * 57) for side in (1, -1))])
+            for tip in (104, -8)]
+
+
 def page(sign):
     """Half of an open book, on one side of its spine."""
     def edge(outer, middle, inner):
@@ -348,8 +358,8 @@ SYMBOLS = {
     "photo": (PHOTO, False, 1.15),
     "pin": ("push-pin", False, 1),
     "play.fill": ("play", True, 1),
-    "pause.fill": ("pause", True, 1),
-    "backward.fill": ("rewind", True, 1),
+    "pause.fill": (PAUSE, False, 1),
+    "backward.fill": (triangles(-1), False, 1),
     "gobackward.10": (skip(False, 10), False, 1.12),
     "goforward.10": (skip(True, 10), False, 1.12),
     "gobackward.15": (skip(False, 15), False, 1.12),
@@ -366,7 +376,7 @@ SYMBOLS = {
     "chevron.forward.2": ([((44, 46), (126, 128), (44, 210)), ((130, 46), (212, 128), (130, 210))], False, 1),
     "speaker.slash.fill": ("speaker-slash", True, 1),
     "speaker.wave.1.fill": ("speaker-low", True, 1),
-    "forward.fill": ("fast-forward", True, 1),
+    "forward.fill": (triangles(1), False, 1),
     "plus": (PLUS, False, 1),
     "plus.circle.fill": ("plus-circle", True, 1),
     "plus.square.on.square": ("stack-plus", False, 1),
