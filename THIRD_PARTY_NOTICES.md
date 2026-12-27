@@ -64,7 +64,7 @@ Lightmorph bundles Clipper2 (Boost Software License 1.0), RTree (Public Domain /
 
 ---
 
-## stb_image (Linux build)
+## stb_image (Linux and Windows builds)
 
 - **Location:** `ThirdParty/stb/stb_image.h` (v2.34, commit 21866938dc8288aec83f31bb02e655a0d3847cd7), used by `Platform/Web/Images/ImageDecoder.cpp`
 - **Upstream:** https://github.com/nothings/stb
@@ -73,11 +73,19 @@ Lightmorph bundles Clipper2 (Boost Software License 1.0), RTree (Public Domain /
 
 ---
 
-## AccessKit (Linux build)
+## AccessKit (Linux and Windows builds)
 
-- **Location:** Release 0.24.0 of its C bindings, fetched automatically into `External/AccessKit` during the build and linked statically into every application of the SDL host on x86-64
+- **Location:** Release 0.24.0 of its C bindings, fetched automatically into `External/AccessKit` during the build and linked statically into every application of the SDL host on Linux on x86-64; on Windows its `accesskit.dll` is copied beside each one
 - **Upstream:** https://github.com/AccessKit/accesskit-c
 - **License:** MIT License or Apache License 2.0; parts derived from Chromium are under its BSD 3-Clause License (`Documentation/Licenses/AccessKit.txt`)
+
+---
+
+## libwebp (Windows build)
+
+- **Location:** The decoder of release 1.6.0, fetched automatically into `External/WebP` during the build and linked statically into every application
+- **Upstream:** https://chromium.googlesource.com/webm/libwebp
+- **License:** BSD 3-Clause License, with a grant of patents (`Documentation/Licenses/WebP.txt`)
 
 ---
 

@@ -491,6 +491,9 @@ elseif(WIN32)
     )
     set_source_files_properties(Platform/Web/Images/ImageDecoder.cpp PROPERTIES
         INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/stb")
+    include(cmake/WebP.cmake)
+    target_link_libraries(Morphglass PRIVATE webpdecoder)
+    target_compile_definitions(Morphglass PRIVATE MORPHGLASS_HAS_WEBP=1)
 else()
     target_sources(Morphglass PRIVATE
         Source/Application/Internal/UnsupportedDefaultWritingDirection.cpp
@@ -533,7 +536,7 @@ if(MORPHGLASS_BUILD_TESTS)
     add_executable(MorphglassImageTests Tests/Images/ImageTests.cpp)
     target_link_libraries(MorphglassImageTests PRIVATE Morphglass::Morphglass)
     target_include_directories(MorphglassImageTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    target_compile_definitions(MorphglassImageTests PRIVATE MORPHGLASS_TESTS_EXPECT_WEBP=$<BOOL:${WEBP_FOUND}>)
+    target_compile_definitions(MorphglassImageTests PRIVATE MORPHGLASS_TESTS_EXPECT_WEBP=$<OR:$<BOOL:${WIN32}>,$<BOOL:${WEBP_FOUND}>>)
     add_test(NAME MorphglassImageTests COMMAND MorphglassImageTests)
     add_executable(MorphglassSymbolImageTests Tests/Images/SymbolImageTests.cpp)
     target_link_libraries(MorphglassSymbolImageTests PRIVATE Morphglass::Morphglass)

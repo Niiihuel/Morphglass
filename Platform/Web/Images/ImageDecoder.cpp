@@ -13,10 +13,10 @@
 // The browser decodes images only asynchronously, so the browser build decodes PNG and JPEG data
 // itself with the stb_image that ships in the Emscripten SDK (third_party/stb_image.h, cmake/Web.cmake
 // adds its directory). That decoder is old (v2.08) and is meant for the application's own resources:
-// Morphglass.resources and the built-in archive. The Linux build uses this file with ThirdParty/stb. Pixels
-// are taken as sRGB; embedded color profiles and gamma are ignored. On Linux libwebp reads WebP where the
-// system has it.
-// shortcut: the browser build has no WebP, whose decoder it would have to carry.
+// Morphglass.resources and the built-in archive. The builds for Linux and Windows use this file with
+// ThirdParty/stb. Pixels are taken as sRGB; embedded color profiles and gamma are ignored. libwebp reads
+// WebP: the system's on Linux, where it has one, and one that the application carries on Windows
+// (cmake/WebP.cmake). shortcut: the browser build has no WebP, whose decoder it would have to carry.
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_STATIC
 #define STBI_ONLY_PNG
