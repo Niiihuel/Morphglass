@@ -4,55 +4,85 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Button/ButtonDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
 #include "Morphglass/Views/Button/Button.h"
-#include "Morphglass/Resources/ResourceBundle.h"
 
-std::shared_ptr<morphglass::View> makeButtonDemo() {
-    using namespace morphglass;
-    auto root = std::make_shared<View>();
-    root->setBackgroundColor(Color::systemGroupedBackground());
-    auto custom = std::make_shared<Button>();
-    custom->setTitle("Custom");
-    custom->setTitle("Pressed", ControlState::Highlighted);
-    custom->setTitleColor(Color::label());
-    custom->setFrame({40, 40, 170, 48});
-    root->addSubview(custom);
-    auto system = std::make_shared<Button>(ButtonType::System);
-    system->setTitle("System action");
-    system->setFrame({240, 40, 180, 48});
-    root->addSubview(system);
-    for (int index = 0; index < 4; ++index) {
-        auto b = std::make_shared<Button>(ButtonType::System);
-        ButtonConfiguration c;
-        c.style = static_cast<ButtonConfiguration::Style>(index);
-        c.title = std::array{"Plain", "Gray", "Tinted", "Filled"}[index];
-        c.subtitle = "Configuration";
-        c.titlePadding = 3;
-        c.cornerRadius = 10;
-        b->setConfiguration(c);
-        b->setFrame({40.0 + (index % 2) * 250, 125.0 + (index / 2) * 95, 210, 66});
-        root->addSubview(b);
+using namespace morphglass;
+
+namespace {
+using Style = ButtonConfiguration::Style;
+
+constexpr lightmorph::Size large{160, 50};
+
+std::shared_ptr<Button> makeButton(Style style, std::string title, const char *symbol = nullptr) {
+    auto button = std::make_shared<Button>(ButtonType::System);
+    auto configuration = ButtonConfiguration::glass(style);
+    configuration.title = std::move(title);
+    configuration.contentInsets = {7, 6, 7, 6};
+    if (symbol) {
+        configuration.image = Image::systemNamed(symbol);
+        configuration.imagePlacement = ButtonImagePlacement::Trailing;
+        configuration.imagePadding = 8;
     }
-    auto toggle = std::make_shared<Button>(ButtonType::System);
-    ButtonConfiguration c;
-    c.style = ButtonConfiguration::Style::Tinted;
-    c.title = "Select";
-    toggle->setConfiguration(c);
-    toggle->setChangesSelectionAsPrimaryAction(true);
-    toggle->setConfigurationUpdateHandler([](auto b) {
-        auto c = *b->configuration();
-        c.title = b->isSelected() ? "Selected" : "Select";
-        c.style = b->isSelected() ? ButtonConfiguration::Style::Filled : ButtonConfiguration::Style::Tinted;
-        b->setConfiguration(c);
+    button->setConfiguration(std::move(configuration));
+    return button;
+}
+
+GalleryStagePane menus() {
+    auto sort = makeButton(Style::Glass, "Name");
+    sort->setShowsMenuAsPrimaryAction(true);
+    sort->setChangesSelectionAsPrimaryAction(true);
+    sort->setMenu(Menu::create({Action::create("Name"), Action::create("Date"), Action::create("Size")}));
+    auto more = makeButton(Style::Glass, "Actions", "chevron.down");
+    more->setShowsMenuAsPrimaryAction(true);
+    more->setMenu(
+        Menu::create(
+            {Action::create("Share", Image::systemNamed("square.and.arrow.up"), {}, {}),
+             Action::create("Duplicate", Image::systemNamed("plus.square.on.square"), {}, {}),
+             Action::create("Move", Image::systemNamed("folder"), {}, {})}
+        )
+    );
+    auto pane = GalleryStagePane::grid("Menus", {sort, more}, 2, large);
+    pane.photograph = GalleryWallpaper::Sky;
+    return pane;
+}
+
+GalleryStagePane states() {
+    auto follow = makeButton(Style::Tinted, "Follow");
+    follow->setChangesSelectionAsPrimaryAction(true);
+    follow->setConfigurationUpdateHandler([](auto button) {
+        auto configuration = *button->configuration();
+        configuration.title = button->isSelected() ? "Following" : "Follow";
+        configuration.style = button->isSelected() ? Style::Filled : Style::Tinted;
+        button->setConfiguration(std::move(configuration));
     });
-    toggle->setFrame({40, 325, 210, 48});
-    root->addSubview(toggle);
-    auto disabled = std::make_shared<Button>(ButtonType::System);
-    c.title = "Disabled";
-    c.style = ButtonConfiguration::Style::Filled;
-    disabled->setConfiguration(c);
+    auto disabled = makeButton(Style::Filled, "Disabled");
     disabled->setEnabled(false);
-    disabled->setFrame({290, 325, 210, 48});
-    root->addSubview(disabled);
-    return root;
+    return GalleryStagePane::grid("States", {follow, disabled}, 2, large);
+}
+} // namespace
+
+std::shared_ptr<ViewController> makeButtonDemo() {
+    auto glass = GalleryStagePane::grid(
+        "Glass",
+        {makeButton(Style::Glass, "Glass"),
+         makeButton(Style::ProminentGlass, "Prominent"),
+         makeButton(Style::ClearGlass, "Clear"),
+         makeButton(Style::ProminentClearGlass, "Clear Prominent")},
+        2,
+        large
+    );
+    glass.photograph = GalleryWallpaper::Sea;
+    auto styles = GalleryStagePane::grid(
+        "Styles",
+        {makeButton(Style::Filled, "Filled"),
+         makeButton(Style::Tinted, "Tinted"),
+         makeButton(Style::Gray, "Gray"),
+         makeButton(Style::Plain, "Plain")},
+        2,
+        large
+    );
+    return makeGalleryStage({std::move(glass), std::move(styles), menus(), states()});
 }

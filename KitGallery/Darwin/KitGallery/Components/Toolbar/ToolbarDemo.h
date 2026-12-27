@@ -5,7 +5,6 @@
 
 #pragma once
 
-#include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
+#include "Morphglass/Controllers/ViewController.h"
 
-// Toolbars over wallpapers, with menus, a prominent item and items that come and go.
-std::vector<GallerySection> toolbarDemoSections();
+std::shared_ptr<morphglass::ViewController> makeToolbarDemo();

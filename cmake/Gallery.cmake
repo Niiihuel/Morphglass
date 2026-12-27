@@ -19,6 +19,7 @@ set(MORPHGLASS_GALLERY_SOURCES
     KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryOverviewController.cpp
     KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.cpp
     KitGallery/Darwin/KitGallery/Gallery/GalleryScene.cpp
+    KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.cpp
     KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.cpp
     KitGallery/Darwin/KitGallery/Gallery/Tile/GalleryTile.cpp
     KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.cpp

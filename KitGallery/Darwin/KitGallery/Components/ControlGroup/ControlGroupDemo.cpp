@@ -4,60 +4,63 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/ControlGroup/ControlGroupDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/ControlGroup/ControlGroup.h"
-#include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/Link/Link.h"
 #include "Morphglass/Views/PasteControl/PasteControl.h"
 
 using namespace morphglass;
 
-std::vector<GallerySection> controlGroupDemoSections() {
-    auto result = std::make_shared<Label>();
-    result->setText("Nothing tapped yet");
-    result->setTextColor(Color::secondaryLabel());
-    result->setTextAlignment(TextAlignment::Center);
-    const auto say = [weak = std::weak_ptr(result)](std::string text) {
+namespace {
+auto sayingIn(const std::shared_ptr<Label> &caption) {
+    return [weak = std::weak_ptr(caption)](std::string text) {
         if (const auto label = weak.lock()) {
             label->setText(std::move(text));
         }
     };
-    const auto button = [say](const char *title, const char *symbol) {
+}
+} // namespace
+
+std::shared_ptr<ViewController> makeControlGroupDemo() {
+    const auto tapped = makeStageCaption("They share one shape");
+    const auto button = [say = sayingIn(tapped)](const char *name, const char *symbol) {
         auto view = std::make_shared<Button>(ButtonType::System);
         ButtonConfiguration configuration;
-        if (*symbol) {
+        if (symbol) {
             configuration.image = Image::systemNamed(symbol);
         } else {
-            configuration.title = title;
+            configuration.title = name;
         }
         view->setConfiguration(std::move(configuration));
-        view->setAction([say, title](const auto &) { say(title); });
+        view->setAction([say, name](const auto &) { say(name); });
         return view;
     };
-    return {
-        {"Groups",
-         {GalleryRow::sample(
-              ControlGroup::create(
-                  {button("Undo", "arrow.uturn.backward"),
-                   button("Redo", "arrow.uturn.forward"),
-                   button("Share", "square.and.arrow.up")}
-              ),
-              44
-          ),
-          GalleryRow::sample(
-              ControlGroup::create({button("Cut", ""), button("Copy", ""), button("Paste", "")}), 44
-          ),
-          GalleryRow::sample(result)},
-         "The buttons share one capsule in equal parts."},
-        {"Links",
-         {GalleryRow::sample(
-             Link::create("Apple's Human Interface Guidelines", "https://developer.apple.com/design/")
-         )},
-         "A link opens its address where the platform opens them."},
-        {"Paste",
-         {GalleryRow::value("Icon and Label", PasteControl::create(say)),
-          GalleryRow::value("Label", PasteControl::create(say, PasteControlDisplayMode::LabelOnly)),
-          GalleryRow::value("Icon", PasteControl::create(say, PasteControlDisplayMode::IconOnly))},
-         "The control hands over the text of the pasteboard."}
+    auto group = GalleryStagePane::grid(
+        "Group",
+        {ControlGroup::create(
+             {button("Undo", "arrow.uturn.backward"),
+              button("Redo", "arrow.uturn.forward"),
+              button("Share", "square.and.arrow.up")}
+         ),
+         ControlGroup::create({button("Cut", nullptr), button("Copy", nullptr), button("Paste", nullptr)})},
+        1,
+        {300, 50}
+    );
+    group.caption = tapped;
+
+    const auto pasted = makeStageCaption("Copy a text first");
+    GalleryStagePane paste{
+        .title = "Paste",
+        .content = PasteControl::create(sayingIn(pasted)),
+        .size = lightmorph::Size{110, 44},
+        .caption = pasted
     };
+    GalleryStagePane link{
+        .title = "Link",
+        .content = Link::create("Human Interface Guidelines", "https://developer.apple.com/design/"),
+        .size = lightmorph::Size{280, 44},
+        .caption = makeStageCaption("Opens in the browser")
+    };
+    return makeGalleryStage({std::move(group), std::move(paste), std::move(link)});
 }

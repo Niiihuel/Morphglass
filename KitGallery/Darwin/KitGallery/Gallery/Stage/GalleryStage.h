@@ -1,0 +1,38 @@
+//
+//  Created by niihuel on 2026/12/27.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#pragma once
+
+#include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
+#include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Views/Label/Label.h"
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+// One of the faces of a component's page: the component in the middle, and nothing around it.
+struct GalleryStagePane {
+    std::string title;
+    std::shared_ptr<morphglass::View> content;
+    // What the content takes, or less on a narrower stage. Without one it fills the stage.
+    std::optional<lightmorph::Size> size;
+    std::optional<GalleryWallpaper> photograph;
+    // From makeStageCaption, so that the content can say in it what happened.
+    std::shared_ptr<morphglass::Label> caption;
+
+    // Items of the same size in rows of `columns`.
+    static GalleryStagePane grid(
+        std::string title,
+        std::vector<std::shared_ptr<morphglass::View>> items,
+        size_t columns,
+        lightmorph::Size item
+    );
+};
+
+std::shared_ptr<morphglass::Label> makeStageCaption(std::string text);
+
+// A page that shows one of its panes at a time, with a segmented control to choose it when there are more.
+std::shared_ptr<morphglass::ViewController> makeGalleryStage(std::vector<GalleryStagePane> panes);

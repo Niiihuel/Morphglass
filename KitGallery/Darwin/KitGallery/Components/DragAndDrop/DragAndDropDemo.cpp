@@ -17,6 +17,7 @@ using namespace morphglass;
 namespace {
 constexpr double chipSide = 56;
 constexpr double chipGap = 12;
+constexpr size_t tileCount = 3;
 
 // A tile that can be dragged: a symbol on a color, or a picture.
 class Chip final : public View {
@@ -150,11 +151,10 @@ class DragAndDropDemo final : public ViewController,
         ViewController::viewDidLoad();
         view()->setBackgroundColor(Color::systemGroupedBackground());
         const auto large = ImageSymbolConfiguration::withPointSize(24);
-        const std::pair<const char *, Color> tiles[] = {
+        const std::pair<const char *, Color> tiles[tileCount] = {
             {"heart.fill", Color::systemRed()},
             {"star.fill", Color::systemOrange()},
-            {"bookmark", Color::systemBlue()},
-            {"flag", Color::systemGreen()}
+            {"bookmark.fill", Color::systemBlue()}
         };
         for (const auto &[symbol, color] : tiles) {
             chips_.push_back(Chip::create(Image::systemNamed(symbol, large), color));
@@ -170,48 +170,51 @@ class DragAndDropDemo final : public ViewController,
         makeDraggable(pile_);
         const auto self = std::static_pointer_cast<DragAndDropDemo>(shared_from_this());
         const std::pair<const char *, DropOperation> wells[] = {
-            {"Copy Here", DropOperation::Copy},
-            {"Move Here", DropOperation::Move},
-            {"Full", DropOperation::Forbidden}
+            {"Copy", DropOperation::Copy}, {"Move", DropOperation::Move}
         };
         for (const auto &[title, operation] : wells) {
             Well well{.view = std::make_shared<View>(), .title = makeLabel(title), .operation = operation};
             well.view->setBackgroundColor(Color::secondarySystemGroupedBackground());
             well.view->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
-            well.view->layer()->setCornerRadius(24);
+            well.view->layer()->setCornerRadius(28);
             well.view->addInteraction(std::make_shared<DropInteraction>(self));
             view()->addSubview(well.view);
             well.view->addSubview(well.title);
             wells_.push_back(std::move(well));
         }
-        caption_ = makeLabel("Hold a tile and drag it, or drop a picture or a text from another application");
-        caption_->setNumberOfLines(0);
+        caption_ = makeLabel("Drag a tile into a box");
         view()->addSubview(caption_);
     }
 
     void viewDidLayoutSubviews() override {
         const auto safe = view()->safeAreaInsets();
         const auto size = view()->bounds().size;
-        left_ = safe.left + 20;
-        top_ = safe.top + 28;
-        const double width = size.width - left_ - safe.right - 20;
-        pile_->setFrame({left_ + width - chipSide - 16, top_, chipSide + 16, chipSide + 16});
+        // All of it in the middle: the tiles, the wells under them and the caption.
+        const double width = std::min(size.width - safe.left - safe.right - 40, 480.0);
+        const double pileSide = chipSide + 16;
+        const double wellHeight =
+            std::clamp(size.height - safe.top - safe.bottom - pileSide - 120, 100.0, 180.0);
+        const double height = pileSide + 28 + wellHeight + 40;
+        top_ = safe.top + (size.height - safe.top - safe.bottom - height) / 2;
+        const double tiles = double(tileCount) * (chipSide + chipGap) + pileSide;
+        left_ = (size.width - tiles) / 2;
+        pile_->setFrame({left_ + tiles - pileSide, top_, pileSide, pileSide});
         for (size_t index = 0; index < pileChips_.size(); ++index) {
             const double offset = 8 * static_cast<double>(index);
             pileChips_[index]->setFrame({offset, 16 - offset, chipSide, chipSide});
         }
-        const double wellsTop = top_ + chipSide + 40;
+        const double wellsLeft = (size.width - width) / 2;
+        const double wellsTop = top_ + pileSide + 28;
         const double gap = 16;
-        const double wellWidth = (width - 2 * gap) / 3;
-        const double wellHeight = std::min(260.0, size.height - safe.bottom - wellsTop - 90);
+        const double wellWidth = (width - gap) / 2;
         for (size_t index = 0; index < wells_.size(); ++index) {
             const auto &well = wells_[index];
             well.view->setFrame(
-                {left_ + static_cast<double>(index) * (wellWidth + gap), wellsTop, wellWidth, wellHeight}
+                {wellsLeft + static_cast<double>(index) * (wellWidth + gap), wellsTop, wellWidth, wellHeight}
             );
             well.title->setFrame({8, wellHeight - 36, wellWidth - 16, 24});
         }
-        caption_->setFrame({left_, wellsTop + wellHeight + 16, width, 48});
+        caption_->setFrame({wellsLeft, wellsTop + wellHeight + 16, width, 24});
         placeChips();
     }
 

@@ -4,6 +4,6 @@
 //
 
 #pragma once
-#include "Morphglass/Views/View/View.h"
+#include "Morphglass/Controllers/ViewController.h"
 
-std::shared_ptr<morphglass::View> makeButtonDemo();
+std::shared_ptr<morphglass::ViewController> makeButtonDemo();

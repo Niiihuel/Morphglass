@@ -6,6 +6,7 @@
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.h"
 #include "KitGallery/Darwin/KitGallery/Components/Alert/AlertDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/CollectionView/CollectionViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Button/ButtonDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/ContextMenu/ContextMenuDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/Navigation/NavigationDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/PickerView/PickerViewDemo.h"
@@ -747,157 +748,6 @@ std::vector<GallerySection> viewSections() {
              100
          )},
          "The view on the left lets its child extend past its bounds; the one on the right clips it."},
-    };
-}
-
-std::shared_ptr<Button>
-makeConfiguredButton(ButtonConfiguration::Style style, std::string title, std::string subtitle = {}) {
-    auto button = std::make_shared<Button>(ButtonType::System);
-    ButtonConfiguration configuration;
-    configuration.style = style;
-    configuration.title = std::move(title);
-    configuration.cornerRadius = 10;
-    if (!subtitle.empty()) {
-        configuration.subtitle = std::move(subtitle);
-        configuration.titlePadding = 3;
-    }
-    button->setConfiguration(configuration);
-    return button;
-}
-
-// The glass styles over a photo, in two columns.
-class GlassButtonsCard final : public View {
-    public:
-    void install() {
-        wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Dunes);
-        wallpaper_->setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
-        wallpaper_->setClipsToBounds(true);
-        addSubview(wallpaper_);
-        using Style = ButtonConfiguration::Style;
-        for (const auto &[style, title] : std::array<std::pair<Style, const char *>, 4>{
-                 {{Style::Glass, "Glass"},
-                  {Style::ProminentGlass, "Prominent"},
-                  {Style::ClearGlass, "Clear"},
-                  {Style::ProminentClearGlass, "Clear Prominent"}}
-             }) {
-            auto button = std::make_shared<Button>(ButtonType::System);
-            auto configuration = ButtonConfiguration::glass(style);
-            configuration.title = title;
-            button->setConfiguration(configuration);
-            addSubview(button);
-            buttons_.push_back(std::move(button));
-        }
-        auto more = std::make_shared<Button>(ButtonType::System);
-        auto configuration = ButtonConfiguration::glass();
-        configuration.image = Image::systemNamed("ellipsis");
-        more->setConfiguration(configuration);
-        more->setShowsMenuAsPrimaryAction(true);
-        more->setMenu(
-            Menu::create(
-                {Action::create("Share", Image::systemNamed("square.and.arrow.up"), {}, {}),
-                 Action::create("Duplicate", Image::systemNamed("plus.square.on.square"), {}, {})}
-            )
-        );
-        addSubview(more);
-        buttons_.push_back(std::move(more));
-    }
-
-    protected:
-    void layoutSubviews() override {
-        View::layoutSubviews();
-        const auto size = bounds().size;
-        wallpaper_->setFrame(bounds());
-        constexpr double side = 44;
-        const double width = std::clamp((size.width - 48) / 2, 0.0, 160.0);
-        const double left = (size.width - width * 2 - 16) / 2;
-        for (size_t index = 0; index < 4; ++index) {
-            buttons_[index]->setFrame(
-                {left + (width + 16) * static_cast<double>(index % 2), index < 2 ? 24.0 : 84.0, width, side}
-            );
-        }
-        buttons_[4]->setFrame({(size.width - side) / 2, 144, side, side});
-    }
-
-    private:
-    std::shared_ptr<GalleryWallpaperView> wallpaper_;
-    std::vector<std::shared_ptr<Button>> buttons_;
-};
-
-std::vector<GallerySection> buttonSections() {
-    auto system = std::make_shared<Button>(ButtonType::System);
-    system->setTitle("System Action");
-    auto custom = std::make_shared<Button>();
-    custom->setTitle("Custom");
-    custom->setTitle("Pressed", ControlState::Highlighted);
-    custom->setTitleColor(Color::label());
-    std::vector<GalleryRow> configurations;
-    for (const auto &[style, title] : std::array<std::pair<ButtonConfiguration::Style, const char *>, 4>{
-             {{ButtonConfiguration::Style::Plain, "Plain"},
-              {ButtonConfiguration::Style::Gray, "Gray"},
-              {ButtonConfiguration::Style::Tinted, "Tinted"},
-              {ButtonConfiguration::Style::Filled, "Filled"}}
-         }) {
-        configurations.push_back(GalleryRow::sample(makeConfiguredButton(style, title, "Configuration"), 50));
-    }
-    auto toggle = makeConfiguredButton(ButtonConfiguration::Style::Tinted, "Select");
-    toggle->setChangesSelectionAsPrimaryAction(true);
-    toggle->setConfigurationUpdateHandler([](auto button) {
-        auto configuration = *button->configuration();
-        configuration.title = button->isSelected() ? "Selected" : "Select";
-        configuration.style =
-            button->isSelected() ? ButtonConfiguration::Style::Filled : ButtonConfiguration::Style::Tinted;
-        button->setConfiguration(configuration);
-    });
-    auto disabled = makeConfiguredButton(ButtonConfiguration::Style::Filled, "Disabled");
-    disabled->setEnabled(false);
-    auto sort = makeConfiguredButton(ButtonConfiguration::Style::Tinted, "Sort");
-    sort->setShowsMenuAsPrimaryAction(true);
-    sort->setChangesSelectionAsPrimaryAction(true);
-    sort->setMenu(
-        Menu::create({Action::create("Name"), Action::create("Date Modified"), Action::create("Size")})
-    );
-    auto more = makeConfiguredButton(ButtonConfiguration::Style::Gray, "Actions");
-    for (const auto &button : {sort, more}) {
-        auto config = *button->configuration();
-        config.image = Image::systemNamed(button == sort ? "chevron.up.chevron.down" : "chevron.down");
-        config.imagePlacement = ButtonImagePlacement::Trailing;
-        config.imagePadding = 8;
-        button->setConfiguration(config);
-    }
-    auto result = std::make_shared<Label>();
-    result->setText("Choose an action");
-    result->setTextColor(Color::secondaryLabel());
-    const auto chose = [weak = std::weak_ptr(result)](Action &action) {
-        if (const auto label = weak.lock()) {
-            label->setText(action.title());
-        }
-    };
-    more->setShowsMenuAsPrimaryAction(true);
-    more->setMenu(
-        Menu::create(
-            {Action::create("Share", chose),
-             Action::create("Duplicate", chose),
-             Action::create("Move", chose)}
-        )
-    );
-    auto glass = std::make_shared<GlassButtonsCard>();
-    glass->install();
-    return {
-        {"Glass", {GalleryRow::card(glass, 212)}, "The last one turns into its menu."},
-        {"System", {GalleryRow::sample(aligned(system))}},
-        {"Custom",
-         {GalleryRow::sample(aligned(custom))},
-         "The custom button changes its title while pressed."},
-        {"Configurations", std::move(configurations)},
-        {"Selection",
-         {GalleryRow::sample(toggle, 44)},
-         "The button toggles its selection as its primary action."},
-        {"Disabled", {GalleryRow::sample(disabled, 44)}},
-        {"Menus",
-         {GalleryRow::sample(aligned(sort, lightmorph::Size{212, 44})),
-          GalleryRow::sample(aligned(more, lightmorph::Size{160, 44})),
-          GalleryRow::sample(result)},
-         "The pop-up button shows the current sort order. The pull-down button performs an action."},
     };
 }
 
@@ -1789,7 +1639,7 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
         case Component::View:
             return listPage(std::move(title), viewSections());
         case Component::Button:
-            return listPage(std::move(title), buttonSections());
+            return titled(std::move(title), makeButtonDemo());
         case Component::Text:
             return listPage(std::move(title), textSections());
         case Component::ScrollView:
@@ -1820,7 +1670,7 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
         case Component::Pointer:
             return std::make_shared<PointerPage>(std::move(title));
         case Component::ContextMenu:
-            return std::make_shared<ViewPage>(std::move(title), makeContextMenuDemo);
+            return titled(std::move(title), makeContextMenuDemo());
         case Component::RoutePicker:
             return routePickerPage(std::move(title));
         case Component::TextField:
@@ -1836,7 +1686,7 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
         case Component::CalendarView:
             return listPage(std::move(title), calendarViewDemoSections());
         case Component::Toolbar:
-            return listPage(std::move(title), toolbarDemoSections());
+            return titled(std::move(title), makeToolbarDemo());
         case Component::DatePicker:
             return listPage(std::move(title), datePickerDemoSections());
         case Component::ContentUnavailable:
@@ -1856,7 +1706,7 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
         case Component::DisclosureGroup:
             return listPage(std::move(title), disclosureGroupDemoSections());
         case Component::ControlGroup:
-            return listPage(std::move(title), controlGroupDemoSections());
+            return titled(std::move(title), makeControlGroupDemo());
         case Component::SearchController:
             return titled(std::move(title), makeSearchControllerDemo());
         case Component::GridView:
