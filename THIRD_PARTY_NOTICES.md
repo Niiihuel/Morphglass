@@ -78,6 +78,7 @@ Lightmorph bundles Clipper2 (Boost Software License 1.0), RTree (Public Domain /
 The Linux build links these shared libraries of the system and distributes none of them. An application that ships copies must follow their licenses.
 
 - **SDL 3** (https://libsdl.org): zlib License
+- **FFmpeg** (https://ffmpeg.org), only with `MORPHGLASS_BUILD_FFMPEG`: LGPL 2.1 or later, or GPL when it is built with its GPL parts, as most distributions do
 - **Pango** (https://gitlab.gnome.org/GNOME/pango) and **GLib** (https://gitlab.gnome.org/GNOME/glib): LGPL 2.1 or later
 - **Cairo** (https://cairographics.org): LGPL 2.1 or MPL 1.1
 - **Vulkan loader** (https://github.com/KhronosGroup/Vulkan-Loader): Apache License 2.0

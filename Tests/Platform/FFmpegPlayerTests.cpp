@@ -1,0 +1,160 @@
+//
+//  Created by niihuel on 2026/12/26.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "MorphglassFFmpegPlayer.h"
+#include "Morphglass/Images/Image.h"
+#include <chrono>
+#include <cmath>
+#include <functional>
+#include <iostream>
+#include <stdexcept>
+#include <thread>
+
+// Plays Tests/Fixtures/Clip.mkv: four seconds of gray, lighter by the second, with two languages that sound
+// and two that are read.
+namespace {
+using namespace morphglass;
+
+void require(bool condition, const char *problem) {
+    if (!condition) {
+        throw std::runtime_error(problem);
+    }
+}
+
+// As a view would, for as long as it takes.
+bool until(FFmpegPlayer &player, const std::function<bool()> &condition, double seconds = 5) {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
+    while (std::chrono::steady_clock::now() < end) {
+        player.update();
+        if (condition()) {
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(4));
+    }
+    return false;
+}
+
+std::shared_ptr<FFmpegPlayer> open(const std::string &path) {
+    const auto player = FFmpegPlayer::open(path);
+    require(until(*player, [&] { return !player->isWaiting(); }), "It does not open");
+    return player;
+}
+
+// The second of the video that is seen.
+int second(const FFmpegPlayer &player) {
+    const auto image = player.frame();
+    require(image != nullptr, "There is no picture");
+    require(image->size().width == 64 && image->size().height == 36, "The picture has another size");
+    std::vector<uint8_t> pixels;
+    require(image->source()->rasterize(32, 18, {32, 18}, pixels), "The picture is not drawn");
+    const auto *middle = &pixels[(9 * 32 + 16) * 4];
+    require(middle[3] == 255 && std::abs(middle[0] - middle[2]) < 6, "The picture is not gray");
+    // From the 40, 90, 140 and 190 of its luma, which goes from 16 to 235.
+    return static_cast<int>(std::lround((middle[1] * 219.0 / 255 + 16 - 40) / 50));
+}
+
+void playing(const std::string &path) {
+    const auto player = open(path);
+    require(
+        player->error().empty() && std::abs(player->duration() - 4) < 0.2, "It does not know how long it is"
+    );
+    require(second(*player) == 0 && player->currentTime() == 0, "It does not begin at the beginning");
+    int changes = 0;
+    const auto owner = std::make_shared<int>();
+    player->addObserver(owner, [&] { ++changes; });
+    const auto start = std::chrono::steady_clock::now();
+    player->play();
+    require(player->isPlaying() && changes == 1, "It does not say that it plays");
+    require(until(*player, [&] { return second(*player) == 1; }), "The picture does not change");
+    const std::chrono::duration<double> passed = std::chrono::steady_clock::now() - start;
+    require(passed.count() > 0.8 && passed.count() < 1.5, "It does not play at its speed");
+    require(std::abs(player->currentTime() - 1) < 0.1, "The time is not that of the picture");
+
+    player->setSpeed(2);
+    require(until(*player, [&] { return !player->isWaiting(); }), "It does not go on faster");
+    const auto faster = std::chrono::steady_clock::now();
+    require(until(*player, [&] { return !player->isPlaying(); }), "It does not end");
+    const std::chrono::duration<double> rest = std::chrono::steady_clock::now() - faster;
+    require(rest.count() > 1 && rest.count() < 2.2, "It is not twice as fast");
+    require(
+        second(*player) == 3 && player->currentTime() == player->duration(), "It does not end at its end"
+    );
+}
+
+void seeking(const std::string &path) {
+    const auto player = open(path);
+    const auto arrive = [&] {
+        require(until(*player, [&] { return !player->isWaiting(); }), "It does not arrive");
+    };
+    player->seek(2.55);
+    require(std::abs(player->currentTime() - 2.55) < 0.001, "The time waits for the picture");
+    arrive();
+    require(
+        second(*player) == 2 && std::abs(player->currentTime() - 2.55) < 0.001, "It goes to another place"
+    );
+    player->seek(1.05);
+    arrive();
+    require(second(*player) == 1, "It does not go back");
+    // A finger asks for many.
+    for (int step = 0; step < 40; ++step) {
+        player->seek(step * 0.1);
+        player->update();
+    }
+    arrive();
+    require(second(*player) == 3, "It is not at the last place");
+    player->seek(100);
+    arrive();
+    require(second(*player) == 3 && player->currentTime() == player->duration(), "It goes beyond the end");
+    player->play();
+    require(until(*player, [&] { return !player->isPlaying(); }), "It plays with nothing left");
+}
+
+void languages(const std::string &path) {
+    const auto player = open(path);
+    require(player->subtitles() == std::vector<std::string>{"English", "Español"}, "It has other subtitles");
+    require(player->audioTracks() == std::vector<std::string>{"eng", "spa"}, "It speaks other languages");
+    player->selectSubtitles(0);
+    player->seek(1);
+    require(until(*player, [&] { return player->subtitleText() == "One"; }), "The subtitles are not read");
+    player->seek(2.5);
+    require(until(*player, [&] { return player->subtitleText() == "Two\nlines"; }), "They have their style");
+    player->selectSubtitles(1);
+    require(player->subtitleText() == "Dos", "They are in another language");
+    player->seek(3.5);
+    require(player->subtitleText().empty(), "They stay after their time");
+    player->selectAudioTrack(1);
+    require(player->selectedAudioTrack() == 1, "It does not change its language");
+    require(until(*player, [&] { return !player->isWaiting(); }), "It does not go on in another language");
+    require(player->selectedAudioTrack() == 1 && second(*player) == 3, "It is somewhere else");
+}
+
+void failing(const std::string &path) {
+    const auto player = open(path + ".none");
+    require(
+        !player->error().empty() && player->duration() == 0 && !player->frame(), "It plays what is not there"
+    );
+    player->play();
+    require(!player->isPlaying(), "It says that it plays");
+    // It can go while it opens.
+    for (int time = 0; time < 20; ++time) {
+        FFmpegPlayer::open(path)->play();
+    }
+}
+} // namespace
+
+int main(int count, char **arguments) {
+    try {
+        require(count == 2, "It needs the path of the clip");
+        playing(arguments[1]);
+        seeking(arguments[1]);
+        languages(arguments[1]);
+        failing(arguments[1]);
+    } catch (const std::exception &error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+    std::cout << "FFmpegPlayer tests passed\n";
+    return 0;
+}

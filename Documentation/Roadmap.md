@@ -58,6 +58,14 @@ The web build already decodes with `stb_image`; Linux uses the same code, with t
 
 `Image::systemNamed` takes Apple's symbol names, and Apple's license forbids its artwork outside its platforms. Phosphor (MIT) draws them everywhere: its strokes at the size of a text symbol match the weights of Apple's. `script/resources/import_phosphor.py` holds the correspondence. The gallery's wallpapers are CC0 photographs in the spirit of Apple's, which cannot be redistributed either; `THIRD_PARTY_NOTICES.md` lists them.
 
+### Video on Linux: FFmpeg
+
+`FFmpegPlayer` (`Platform/FFmpeg`, target `Morphglass::FFmpeg`, off by default) is a `MediaPlayer` for files and addresses. FFmpeg reads and decodes on a thread of its own, SDL sounds, and the clock follows the sound. Its `atempo` filter changes the speed without changing the tone. FFmpeg comes with every desktop Linux; GStreamer would bring its own main loop and plugins to choose. It is an option because of its license, which most distributions make the GPL.
+
+A picture stays in the colors of the file until it is drawn, and libswscale turns it into BGRA for the engine's texture. A clip of 1920 × 1080 at 60 frames takes 55 % of one core on the Radeon 780M and 88 % on the RTX 5060, all in the processor.
+
+Left to do: decoding with the graphics card and turning the colors there, subtitles that are pictures, names for the codes of the languages, HDR, and players for Apple's platforms (AVFoundation), Android (MediaCodec) and the web.
+
 ### Accessibility: AccessKit
 
 SDL exposes no accessibility tree. AccessKit's C library has a UI Automation adapter for Windows and an AT-SPI adapter for Linux, and its SDL example uses SDL3. Two constraints for our side: on Linux it calls the handlers **from another thread**, and on Windows its adapter must exist **before the window is first shown**, so windows are created hidden. Apple, Android and the web have native trees and need their own bridge from the same view properties.
@@ -141,7 +149,7 @@ Every component has an implementation, a public header, tests and a page of the 
 | `Switch` as a checkbox: title, mixed state | No |
 | `ScrollView` zooming: pinch, `zoomToRect`, limits that give way, as measured on iOS 26.2 | No |
 | `ZoomTransition`: pages that grow from a view, pushed or full screen, and are dragged back to it, with a part of the page aligned with that view if it is given | No |
-| `PlayerView`, `PlayerViewController`: the controls of a video, in the page and over the whole screen, with a phone's, a tablet's or the desktop's inline, floating and minimal ones. A `MediaPlayer` is what plays: the app gives the pictures, the time, the subtitles and the languages. It decodes nothing by itself yet | On iOS 27, iPadOS 27 and macOS 27: places, sizes, symbols, menus and the darker video. The time until the controls leave is from memory |
+| `PlayerView`, `PlayerViewController`: the controls of a video, in the page and over the whole screen, with a phone's, a tablet's or the desktop's inline, floating and minimal ones. A `MediaPlayer` is what plays: the app's own, or `FFmpegPlayer` for files | On iOS 27, iPadOS 27 and macOS 27: places, sizes, symbols, menus and the darker video. The time until the controls leave is from memory |
 | `GridView`, `ViewThatFits`, `AsyncImageView`, `MeshGradientView` | No |
 | `EditMenuInteraction`, `ToolTipInteraction`, `FindInteraction`, `TextLoupeSession` | All but the tool tip |
 | `DragInteraction`, `DropInteraction`: lifted previews, piles, badges, drops from other applications (SDL) | No |

@@ -92,6 +92,7 @@ ctest --test-dir .build/release --output-on-failure
 ### Build options
 
 - `BUILD_TESTING` controls Lightmorph tests; `MORPHGLASS_BUILD_TESTS` controls Morphglass tests.
+- `MORPHGLASS_BUILD_FFMPEG=ON` adds `Morphglass::FFmpeg`: `FFmpegPlayer` plays video and music files in a `PlayerView`, with FFmpeg 7.1 or later and SDL 3. `KitGallery "Video Player" <file>` tries it. FFmpeg is linked dynamically and keeps its own license, the LGPL or the GPL as it was built.
 - System symbols are [Phosphor](https://phosphoricons.com)'s outlines, compiled into `Morphglass.resources`. To use another set, pass `-DMORPHGLASS_SYSTEM_SYMBOLS_DIR=<path>`; with `-DMORPHGLASS_BUILD_SYSTEM_RESOURCES=OFF`, `Image::systemNamed` returns null and icons fall back to text (see [Documentation/SystemSymbols.md](Documentation/SystemSymbols.md) for format and licensing guidance).
 - To generate a `compile_commands.json` database for `clangd` on macOS:
   ```sh

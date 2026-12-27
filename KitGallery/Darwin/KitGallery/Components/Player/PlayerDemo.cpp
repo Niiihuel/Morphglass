@@ -141,13 +141,19 @@ class PhotographsPlayer final : public MediaPlayer {
     std::chrono::steady_clock::time_point since_ = std::chrono::steady_clock::now();
 };
 
+std::function<std::shared_ptr<MediaPlayer>()> &demoMedia() {
+    static std::function<std::shared_ptr<MediaPlayer>()> make;
+    return make;
+}
+
 class PlayerDemoView final : public View {
     public:
     void install() {
         setBackgroundColor(Color::systemBackground());
-        player_ = PlayerView::create(std::make_shared<PhotographsPlayer>());
+        const auto &media = demoMedia();
+        player_ = PlayerView::create(media ? media() : std::make_shared<PhotographsPlayer>());
         // The photographs are not as wide as a video. On the whole screen they are seen whole.
-        player_->setFillsBounds(true);
+        player_->setFillsBounds(!media);
         player_->setRoutePicker(makeDemoRoutePicker(routePickerDemoSamples().front(), [](const AudioRoute &) {
         }));
         const std::weak_ptr<Label> note = note_ = std::make_shared<Label>();
@@ -211,6 +217,10 @@ class PlayerDemoView final : public View {
     std::shared_ptr<Label> note_;
 };
 } // namespace
+
+void setPlayerDemoMedia(std::function<std::shared_ptr<MediaPlayer>()> make) {
+    demoMedia() = std::move(make);
+}
 
 std::shared_ptr<ViewController> makePlayerDemo() {
     const auto view = std::make_shared<PlayerDemoView>();

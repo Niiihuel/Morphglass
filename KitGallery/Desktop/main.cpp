@@ -4,12 +4,17 @@
 //
 
 // KitGallery on the desktop: the same split-view gallery as in the browser, in an SDL window rendered by
-// Lightmorph's Vulkan backend. The first argument, if any, names the initial component page.
+// Lightmorph's Vulkan backend. The first argument, if any, names the initial component page. Built with
+// FFmpeg, the second is the video that the player's page plays.
 
+#include "KitGallery/Darwin/KitGallery/Components/Player/PlayerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListViewController.h"
 #include "Platform/SDL/include/MorphglassSDLHost.h"
 #include "Source/Resources/Internal/ResourceLocation.h"
+#ifdef MORPHGLASS_HAS_FFMPEG
+#include "MorphglassFFmpegPlayer.h"
+#endif
 #include <cstdlib>
 #include <iostream>
 #include <optional>
@@ -38,6 +43,13 @@ int main(int argc, char **argv) {
     morphglass::detail::registerEmbeddedResource(
         "KitGallery.resources", morphglass::detail::kitGalleryResourceArchive()
     );
+#ifdef MORPHGLASS_HAS_FFMPEG
+    if (argc > 2) {
+        setPlayerDemoMedia([source = std::string(argv[2])] {
+            return morphglass::FFmpegPlayer::open(source);
+        });
+    }
+#endif
     morphglass::SDLHost::Options options;
     options.title = "Morphglass Gallery";
     // The bar buttons would touch the title bar.

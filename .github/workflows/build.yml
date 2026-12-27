@@ -30,12 +30,12 @@ jobs:
         run: >
           pacman -Syu --noconfirm --needed git cmake ninja clang gcc python pkgconf sdl3 pango shaderc
           vulkan-headers vulkan-icd-loader vulkan-swrast adwaita-fonts noto-fonts
-          noto-fonts-cjk noto-fonts-emoji
+          noto-fonts-cjk noto-fonts-emoji ffmpeg
       - uses: actions/checkout@v7
       - name: Build
         run: |
           cmake -G Ninja -S . -B .build/linux -DCMAKE_BUILD_TYPE=Release -DMORPHGLASS_BUILD_SDL=ON \
-              -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+              -DMORPHGLASS_BUILD_FFMPEG=ON -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
           cmake --build .build/linux
       - name: Test
         run: ctest --test-dir .build/linux --output-on-failure -j 4

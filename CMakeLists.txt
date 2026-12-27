@@ -18,6 +18,7 @@ option(MORPHGLASS_BUILD_SDL "Build the desktop host for Linux and Windows, over 
 if(MORPHGLASS_BUILD_SDL)
     set(LIGHTMORPH_VULKAN ON)
 endif()
+option(MORPHGLASS_BUILD_FFMPEG "Build the player of video files, over FFmpeg and SDL 3" OFF)
 
 if(NOT MORPHGLASS_LIGHTMORPH_SOURCE_DIR)
     set(MORPHGLASS_LIGHTMORPH_SOURCE_DIR "${MORPHGLASS_LIGHTMORPH_DEFAULT_DIR}")
@@ -766,6 +767,10 @@ if(MORPHGLASS_BUILD_SDL)
         message(FATAL_ERROR "The SDL host is for Linux and Windows; this platform has its own")
     endif()
     include(cmake/SDL.cmake)
+endif()
+
+if(MORPHGLASS_BUILD_FFMPEG)
+    include(cmake/FFmpeg.cmake)
 endif()
 
 # Tests drive contacts through the shared touch input support (Tests/Support/TouchInput.h), included
