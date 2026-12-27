@@ -200,6 +200,7 @@ class FrameLog {
 
 struct SDLHost::State {
     SDL_Window *window = nullptr;
+    bool ownsWindow = false;
     bool initialized = false;
     std::shared_ptr<lightmorph::vulkan::Device> device;
     VkSurfaceKHR surface = VK_NULL_HANDLE;
@@ -295,7 +296,7 @@ struct SDLHost::State {
         contentWindow.reset();
         windowScene.reset();
         device.reset();
-        if (window) {
+        if (ownsWindow) {
             SDL_DestroyWindow(window);
         }
         if (initialized) {
@@ -357,19 +358,24 @@ struct SDLHost::State {
             }
         );
         appearanceOverride = options.appearanceOverride;
-        window = SDL_CreateWindow(
-            options.title.c_str(),
-            static_cast<int>(options.size.width),
-            static_cast<int>(options.size.height),
-            SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN
-        );
+        window = options.window;
         if (!window) {
-            return fail("SDL cannot create a window");
+            window = SDL_CreateWindow(
+                options.title.c_str(),
+                static_cast<int>(options.size.width),
+                static_cast<int>(options.size.height),
+                SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN
+            );
+            if (!window) {
+                return fail("SDL cannot create a window");
+            }
+            ownsWindow = true;
         }
+        const bool transparent = (SDL_GetWindowFlags(window) & SDL_WINDOW_TRANSPARENT) != 0;
         // On Wayland a window's size is already in points; on Windows and X11 it is in pixels.
         const double windowUnitsPerPoint =
             SDL_GetWindowDisplayScale(window) / SDL_GetWindowPixelDensity(window);
-        if (std::isfinite(windowUnitsPerPoint) && std::abs(windowUnitsPerPoint - 1) > 1e-3) {
+        if (ownsWindow && std::isfinite(windowUnitsPerPoint) && std::abs(windowUnitsPerPoint - 1) > 1e-3) {
             SDL_SetWindowSize(
                 window,
                 static_cast<int>(std::lround(options.size.width * windowUnitsPerPoint)),
@@ -404,6 +410,7 @@ struct SDLHost::State {
             return fail("No Vulkan device can present to the window");
         }
         output = std::make_shared<lightmorph::vulkan::WindowOutput>(*device);
+        output->setOpaque(!transparent);
 #if defined(MORPHGLASS_WAYLAND)
         const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
         auto *display = static_cast<wl_display *>(
@@ -425,8 +432,9 @@ struct SDLHost::State {
         }
 
         windowScene = std::make_shared<WindowScene>();
-        // What no window covers shows black, matching the other platform hosts.
-        windowScene->layer()->setBackgroundColor({0, 0, 0, 1});
+        // What no window covers shows black, matching the other platform hosts, unless the window is
+        // transparent.
+        windowScene->layer()->setBackgroundColor({0, 0, 0, transparent ? 0.0f : 1.0f});
         windowScene->setMediaTimeSource(&now);
         windowScene->setSafeAreaInsets(options.safeAreaInsets);
         windowScene->setPointerLockRequestHandler([this](bool prefers) {

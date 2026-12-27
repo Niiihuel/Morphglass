@@ -35,6 +35,10 @@ class SDLHost final {
         std::optional<UserInterfaceStyle> appearanceOverride;
         // Space the content keeps free at the window's edges, such as under its title bar.
         EdgeInsets safeAreaInsets;
+        // A window of the application's to show the scene in, such as a panel of the desktop, instead of a
+        // new one. It needs SDL_WINDOW_VULKAN; with SDL_WINDOW_TRANSPARENT, what the content does not cover
+        // shows what is behind. The application destroys it, after the host.
+        SDL_Window *window = nullptr;
     };
 
     // Opens a window showing the controller `makeRootViewController` returns, which is called once the scene

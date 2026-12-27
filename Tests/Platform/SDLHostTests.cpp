@@ -369,6 +369,25 @@ int main() {
     expect(step == steps.size(), "The window closed before the last step");
     expect(scene.host->device()->validationIssueCount() == 0, "Vulkan validation reported an issue");
     scene.host.reset();
+
+    SDL_InitSubSystem(SDL_INIT_VIDEO);
+    options.window =
+        SDL_CreateWindow("Panel", 300, 40, SDL_WINDOW_VULKAN | SDL_WINDOW_TRANSPARENT | SDL_WINDOW_HIDDEN);
+    auto panel = SDLHost::create(options, {});
+    expect(panel && panel->window() == options.window, "The host did not take the application's window");
+    if (panel) {
+        const auto size = panel->windowScene()->layer()->bounds().size;
+        expect(size == lightmorph::Size{300, 40}, "The host resized the application's window");
+        expect(
+            panel->windowScene()->layer()->backgroundColor().alpha == 0,
+            "A transparent window has a background"
+        );
+        panel.reset();
+        expect(SDL_GetWindowID(options.window) != 0, "The host destroyed the application's window");
+    }
+    SDL_DestroyWindow(options.window);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+
     if (failures == 0) {
         std::cout << "The desktop host's tests passed\n";
     }
