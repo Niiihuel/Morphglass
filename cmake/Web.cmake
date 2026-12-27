@@ -22,7 +22,11 @@ else()
     message(FATAL_ERROR "The web build needs Lightmorph's WebGPU or WebGL 2 backend: configure with -DLIGHTMORPH_WEBGPU=ON or -DLIGHTMORPH_WEBGL=ON (script/web/build.py does)")
 endif()
 
-add_library(MorphglassWeb STATIC Platform/Web/MorphglassCanvasHost.cpp Platform/Web/Media/WebPlayer.cpp)
+add_library(MorphglassWeb STATIC
+    Platform/Web/Internal/AccessibilityBridge.cpp
+    Platform/Web/Media/WebPlayer.cpp
+    Platform/Web/MorphglassCanvasHost.cpp
+)
 add_library(Morphglass::Web ALIAS MorphglassWeb)
 target_include_directories(MorphglassWeb PUBLIC Platform/Web/include PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(MorphglassWeb PUBLIC Morphglass::Morphglass ${MORPHGLASS_WEB_BACKEND_TARGET})

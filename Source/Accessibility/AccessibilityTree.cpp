@@ -10,10 +10,12 @@
 #include "Morphglass/Controllers/AlertController/AlertController.h"
 #include "Morphglass/Views/CollectionView/CollectionViewCell.h"
 #include "Morphglass/Views/LabeledContent/LabeledContent.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/TextField/TextField.h"
 #include "Morphglass/Views/TextView/TextView.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <ranges>
 
 namespace morphglass::detail {
@@ -139,7 +141,8 @@ AccessibilityRole roleOf(const AccessibilityNode &node, const AccessibilityNode 
 
 class TreeBuilder {
     public:
-    TreeBuilder(AccessibilityTree &tree, WindowScene &scene) : tree_(tree) {
+    TreeBuilder(AccessibilityTree &tree, WindowScene &scene, bool includesScrollViews)
+        : tree_(tree), includesScrollViews_(includesScrollViews) {
         tree_.nodes.emplace_back();
         for (const auto &window : scene.windows()) {
             if (isExposed(*window)) {
@@ -210,8 +213,9 @@ class TreeBuilder {
         const auto parts = inElement ? std::vector<AccessibilityElement>() : view->accessibilityElements();
         const auto container = view->accessibilityContainerType();
         auto label = view->accessibilityLabel();
+        const bool scrolls = includesScrollViews_ && dynamic_cast<const ScrollView *>(view.get());
         if (!inElement &&
-            (!parts.empty() || !label.empty() || container != AccessibilityContainerType::None)) {
+            (!parts.empty() || !label.empty() || container != AccessibilityContainerType::None || scrolls)) {
             parent = addNode(view, parent);
             tree_.nodes[parent].label = std::move(label);
             tree_.nodes[parent].container = container;
@@ -311,13 +315,78 @@ class TreeBuilder {
     }
 
     AccessibilityTree &tree_;
+    bool includesScrollViews_;
     std::shared_ptr<Window> window_;
     std::shared_ptr<View> focused_;
 };
 } // namespace
 
-AccessibilityTree::AccessibilityTree(WindowScene &scene) {
-    TreeBuilder(*this, scene);
+AccessibilityTree::AccessibilityTree(WindowScene &scene, bool includesScrollViews) {
+    TreeBuilder(*this, scene, includesScrollViews);
+}
+
+void AccessibilityNode::click() const {
+    if (const auto target = view.lock()) {
+        // It may replace the tree this is in.
+        if (const auto action = activate) {
+            action();
+        } else {
+            target->accessibilityActivate();
+        }
+    }
+}
+
+void AccessibilityNode::takeFocus() const {
+    const auto target = view.lock();
+    const auto window = target ? target->window() : nullptr;
+    if (window && !window->focusSystem().focus(target)) {
+        target->becomeFirstResponder();
+    }
+}
+
+void AccessibilityNode::setValue(double value) const {
+    const auto target = view.lock();
+    const auto current = target ? target->accessibilityRange() : std::nullopt;
+    if (current && hasAny(target->accessibilityTraits(), AccessibilityTraits::Adjustable) &&
+        !hasAny(target->accessibilityTraits(), AccessibilityTraits::NotEnabled)) {
+        target->adjustAccessibilityValue(std::clamp(value, current->minimum, current->maximum));
+    }
+}
+
+void AccessibilityNode::adjust(double steps) const {
+    const auto target = view.lock();
+    if (const auto current = target ? target->accessibilityRange() : std::nullopt) {
+        setValue(current->value + steps * current->step);
+    }
+}
+
+void AccessibilityNode::select(TextRange range) const {
+    const auto target = view.lock();
+    if (auto *field = dynamic_cast<TextField *>(target.get())) {
+        field->setSelectedTextRange(range);
+    } else if (auto *textView = dynamic_cast<TextView *>(target.get())) {
+        textView->setSelectedTextRange(range);
+    }
+}
+
+void AccessibilityNode::scroll(bool forward) const {
+    const auto target = std::dynamic_pointer_cast<ScrollView>(view.lock());
+    if (!target) {
+        return;
+    }
+    const auto least = target->minimumContentOffset();
+    const auto most = target->maximumContentOffset();
+    const auto inset = target->adjustedContentInset();
+    const auto size = target->bounds().size;
+    auto offset = target->contentOffset();
+    if (most.y > least.y) {
+        const double page = size.height - inset.top_ - inset.bottom_;
+        offset.y = std::clamp(offset.y + (forward ? page : -page), least.y, most.y);
+    } else {
+        const double page = size.width - inset.left_ - inset.right_;
+        offset.x = std::clamp(offset.x + (forward ? page : -page), least.x, most.x);
+    }
+    target->setContentOffset(offset, true);
 }
 
 const AccessibilityNode *AccessibilityTree::node(uint64_t identifier) const {
@@ -328,6 +397,29 @@ const AccessibilityNode *AccessibilityTree::node(uint64_t identifier) const {
 std::string percentage(double value, double minimum, double maximum) {
     const double fraction = maximum > minimum ? (value - minimum) / (maximum - minimum) : 0;
     return std::to_string(std::lround(fraction * 100)) + "%";
+}
+
+std::string quoted(std::string_view text) {
+    std::string result = "\"";
+    for (const char character : text) {
+        if (character == '"' || character == '\\') {
+            result += '\\';
+            result += character;
+        } else if (static_cast<unsigned char>(character) < 0x20) {
+            char escape[8];
+            std::snprintf(escape, sizeof escape, "\\u%04x", character);
+            result += escape;
+        } else {
+            result += character;
+        }
+    }
+    return result + '"';
+}
+
+std::string numberText(double value) {
+    char text[32];
+    std::snprintf(text, sizeof text, "%.6g", std::isfinite(value) ? value : 0);
+    return text;
 }
 
 std::string accessibilityText(const View &view) {

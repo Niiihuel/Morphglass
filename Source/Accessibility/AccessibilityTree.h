@@ -74,6 +74,16 @@ struct AccessibilityNode {
     size_t parent = 0;
     std::vector<uint64_t> children;
 
+    // What a reader asks of it, which it may no longer be able to do.
+    void click() const;
+    void takeFocus() const;
+    void setValue(double value) const;
+    // By as many steps.
+    void adjust(double steps) const;
+    void select(TextRange range) const;
+    // A page of it.
+    void scroll(bool forward) const;
+
     // The identifier of a part of the node: there is room for 65,535, the last of which are its actions.
     static constexpr size_t maximumParts = 0xFF00;
     static constexpr size_t maximumActions = 0xFF;
@@ -88,7 +98,8 @@ struct AccessibilityNode {
 struct AccessibilityTree {
     static constexpr uint64_t root = 0;
 
-    explicit AccessibilityTree(WindowScene &scene);
+    // `includesScrollViews` is for the systems whose readers scroll by themselves.
+    explicit AccessibilityTree(WindowScene &scene, bool includesScrollViews = false);
 
     // Null without it.
     const AccessibilityNode *node(uint64_t identifier) const;
@@ -109,6 +120,12 @@ constexpr bool isOperable(AccessibilityTraits traits) {
 
 // A value of a range, as "50%".
 std::string percentage(double value, double minimum, double maximum);
+
+// `text` as JSON has it, with its quotes.
+std::string quoted(std::string_view text);
+
+// The shortest text of a number, for JSON too.
+std::string numberText(double value);
 
 // The texts within a view, but not those of its controls.
 std::string accessibilityText(const View &view);

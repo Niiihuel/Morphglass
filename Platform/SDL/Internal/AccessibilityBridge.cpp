@@ -7,8 +7,6 @@
 #include "Source/Accessibility/AccessibilityTree.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Application/WindowScene.h"
-#include "Morphglass/Views/TextField/TextField.h"
-#include "Morphglass/Views/TextView/TextView.h"
 #include <SDL3/SDL.h>
 #include <accesskit.h>
 #include <algorithm>
@@ -407,54 +405,34 @@ struct AccessibilityBridge::State {
 
     void perform(const Request &request) const {
         const auto *node = tree ? tree->node(request.node) : nullptr;
-        const auto view = node ? node->view.lock() : nullptr;
-        if (!view) {
+        if (!node) {
             return;
         }
         switch (request.action) {
             case ACCESSKIT_ACTION_CLICK:
-                if (node->activate) {
-                    node->activate();
-                } else {
-                    view->accessibilityActivate();
-                }
+                node->click();
                 break;
             case ACCESSKIT_ACTION_FOCUS:
-                if (const auto host = view->window(); host && !host->focusSystem().focus(view)) {
-                    view->becomeFirstResponder();
-                }
+                node->takeFocus();
+                break;
+            case ACCESSKIT_ACTION_INCREMENT:
+                node->adjust(1);
+                break;
+            case ACCESSKIT_ACTION_DECREMENT:
+                node->adjust(-1);
                 break;
             case ACCESSKIT_ACTION_SET_VALUE:
-            case ACCESSKIT_ACTION_INCREMENT:
-            case ACCESSKIT_ACTION_DECREMENT: {
-                const auto range = view->accessibilityRange();
-                if (!range || !hasAny(view->accessibilityTraits(), Adjustable) ||
-                    hasAny(view->accessibilityTraits(), NotEnabled)) {
-                    break;
-                }
-                if (request.action != ACCESSKIT_ACTION_SET_VALUE) {
-                    const double step =
-                        request.action == ACCESSKIT_ACTION_INCREMENT ? range->step : -range->step;
-                    view->adjustAccessibilityValue(range->value + step);
-                } else if (request.value) {
-                    view->adjustAccessibilityValue(
-                        std::clamp(*request.value, range->minimum, range->maximum)
-                    );
+                if (request.value) {
+                    node->setValue(*request.value);
                 }
                 break;
-            }
             case ACCESSKIT_ACTION_SET_TEXT_SELECTION:
                 if (request.selection) {
                     const size_t anchor = offsetOf(request.selection->anchor, *node);
                     const size_t focus = offsetOf(request.selection->focus, *node);
-                    const TextRange range{
-                        std::min(anchor, focus), std::max(anchor, focus) - std::min(anchor, focus)
-                    };
-                    if (auto *field = dynamic_cast<TextField *>(view.get())) {
-                        field->setSelectedTextRange(range);
-                    } else if (auto *textView = dynamic_cast<TextView *>(view.get())) {
-                        textView->setSelectedTextRange(range);
-                    }
+                    node->select(
+                        {std::min(anchor, focus), std::max(anchor, focus) - std::min(anchor, focus)}
+                    );
                 }
                 break;
             default:

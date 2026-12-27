@@ -5,6 +5,7 @@
 
 #include "Platform/Web/include/MorphglassCanvasHost.h"
 #include "Platform/Internal/FrameTargetClock.h"
+#include "Platform/Web/Internal/AccessibilityBridge.h"
 #include "Platform/Web/Internal/AnimationFrameLoop.h"
 #include "Platform/Web/Internal/WheelEventInterpreter.h"
 #include "Morphglass/Application/Application.h"
@@ -90,6 +91,9 @@ EMSCRIPTEN_KEEPALIVE void morphglass_canvas_blur(int host);
 EMSCRIPTEN_KEEPALIVE void morphglass_canvas_draws_pointer(int host, int draws);
 EMSCRIPTEN_KEEPALIVE void morphglass_canvas_pointer_lock(int host, int locked);
 EMSCRIPTEN_KEEPALIVE void morphglass_canvas_wake(int host);
+// What a reader does to an element of Internal/AccessibilityBridge.cpp: a click, or giving it the focus.
+EMSCRIPTEN_KEEPALIVE void
+morphglass_canvas_accessibility_action(int host, unsigned address, unsigned part, int focuses);
 EMSCRIPTEN_KEEPALIVE void morphglass_canvas_size_invalidated(int host);
 }
 
@@ -195,7 +199,7 @@ EM_JS(void, morphglass_canvas_install_input, (const char *selectorText, int host
     // An invisible input at the caret takes the text while a responder of the scene does: browsers type,
     // compose and open their keyboards only for an element of theirs. It holds a space before its caret, or
     // phones' keyboards would have nothing to erase and send no event for it.
-    var input = document.createElement("input");
+    var input = canvas.morphglassTextInput = document.createElement("input");
     var filler = " ";
     var composing = false;
     var takesText = false;
@@ -204,6 +208,8 @@ EM_JS(void, morphglass_canvas_install_input, (const char *selectorText, int host
     input.setAttribute("autocapitalize", "none");
     input.spellcheck = false;
     input.tabIndex = -1;
+    // A reader finds it only while it takes text.
+    input.setAttribute("aria-hidden", "true");
     // Safari zooms into inputs of less than 16 pixels.
     input.style.cssText = "position:fixed;left:0;top:0;width:1px;height:16px;margin:0;padding:0;border:0;" +
         "outline:0;opacity:0;font-size:16px;pointer-events:none;caret-color:transparent";
@@ -221,11 +227,15 @@ EM_JS(void, morphglass_canvas_install_input, (const char *selectorText, int host
     canvas.morphglassSetTextInput = function(active, changed, secure, x, y, height) {
         var hadFocus = document.activeElement === input;
         takesText = active;
+        if (active) {
+            input.removeAttribute("aria-hidden");
+        }
         if (!active) {
             composing = false;
             if (hadFocus) {
                 canvas.focus({preventScroll: true});
             }
+            input.setAttribute("aria-hidden", "true");
             return;
         }
         var type = secure ? "password" : "text";
@@ -410,7 +420,7 @@ EM_JS(void, morphglass_canvas_install_input, (const char *selectorText, int host
         event.preventDefault();
     }, {passive: false});
     var keys = {"Escape": 1, "Enter": 2, " ": 3, "Tab": 4, "ArrowLeft": 5, "ArrowRight": 6, "ArrowUp": 7,
-        "ArrowDown": 8, "Backspace": 9, "Delete": 10, "Home": 11, "End": 12};
+        "ArrowDown": 8, "Backspace": 9, "Delete": 10, "Home": 11, "End": 12, "ContextMenu": 13};
     var key = function(event, pressed) {
         var target = event.target;
         if (target === input) {
@@ -425,7 +435,8 @@ EM_JS(void, morphglass_canvas_install_input, (const char *selectorText, int host
             return;
         }
         var text = event.key.length <= 2 ? event.key : "";
-        var handled = _morphglass_canvas_key(host, keys[event.key] || 0, pressed ? 1 : 0, event.repeat ? 1 : 0,
+        var code = event.key == "F10" && event.shiftKey ? keys["ContextMenu"] : keys[event.key];
+        var handled = _morphglass_canvas_key(host, code || 0, pressed ? 1 : 0, event.repeat ? 1 : 0,
             modifiers(event), text.length > 0 ? text.charCodeAt(0) : 0, text.length > 1 ? text.charCodeAt(1) : 0);
         if (handled) {
             event.preventDefault();
@@ -705,6 +716,7 @@ struct CanvasHost::State {
     std::shared_ptr<Window> contentWindow;
     std::shared_ptr<Window> homeIndicatorWindow;
     std::shared_ptr<HomeGrabberView> homeGrabberView;
+    std::optional<detail::AccessibilityBridge> accessibility;
     // The scene's text input the page was last told of.
     std::weak_ptr<TextInput> textInput;
     lightmorph::Rect textInputCaret;
@@ -1183,6 +1195,7 @@ struct CanvasHost::State {
                 }
             }
             updateTextInput();
+            accessibility->update(*windowScene, time);
             const double t2 = frameLog ? emscripten_get_now() : 0;
             if (renderer->needsRedraw()) {
                 renderer->renderIfNeeded();
@@ -1510,9 +1523,14 @@ std::shared_ptr<CanvasHost> CanvasHost::start(
         }
         grabberOwner->wake();
     });
+    state.windowScene->setAccessibilityAnnouncementHandler([raw](const std::string &announcement) {
+        raw->accessibility->announce(announcement);
+        raw->wake();
+    });
     state.index = static_cast<int>(hosts().size());
     hosts().push_back(host);
     hostStates().push_back(&state);
+    state.accessibility.emplace(state.selector, state.index);
     morphglass_canvas_install_input(state.selector.c_str(), state.index);
 
     // Apply the page's initial appearance, safe area and canvas size before building and attaching
@@ -1732,7 +1750,7 @@ int morphglass_canvas_key(int host, int key, int pressed, int repeats, int modif
     if (!state) {
         return 0;
     }
-    const auto value = key >= 0 && key <= static_cast<int>(morphglass::Key::End)
+    const auto value = key >= 0 && key <= static_cast<int>(morphglass::Key::Menu)
                            ? static_cast<morphglass::Key>(key)
                            : morphglass::Key::Unknown;
     if (value == morphglass::Key::Escape && pressed) {
@@ -1749,6 +1767,18 @@ int morphglass_canvas_key(int host, int key, int pressed, int repeats, int modif
         );
     });
     return handled ? 1 : 0;
+}
+
+void morphglass_canvas_accessibility_action(int host, unsigned address, unsigned part, int focuses) {
+    if (auto *state = readyHostState(host)) {
+        state->dispatch([&] {
+            if (focuses) {
+                state->accessibility->focus(address, part);
+            } else {
+                state->accessibility->click(address, part);
+            }
+        });
+    }
 }
 
 char *morphglass_canvas_text_buffer(int size) {

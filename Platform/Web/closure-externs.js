@@ -36,6 +36,12 @@ HTMLCanvasElement.prototype.morphglassSetPrefersDrawnPointer;
 /** @type {function(boolean, boolean, boolean, number, number, number): void|undefined} */
 HTMLCanvasElement.prototype.morphglassSetTextInput;
 
+/** @type {!HTMLInputElement|undefined} */
+HTMLCanvasElement.prototype.morphglassTextInput;
+
+/** @type {{root: !HTMLDivElement, live: !HTMLDivElement, elements: !Map<string, !HTMLDivElement>, focus: string, moves: boolean}|undefined} */
+HTMLCanvasElement.prototype.morphglassAccessibility;
+
 /** @type {{canvas: !OffscreenCanvas, context: !OffscreenCanvasRenderingContext2D}|undefined} */
 var morphglassPathCanvas;
 
