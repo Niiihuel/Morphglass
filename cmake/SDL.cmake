@@ -18,6 +18,13 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MORPHGLASS_WAYLAND_CLIENT AND MORPHGLA
     target_include_directories(MorphglassSDL PRIVATE "${MORPHGLASS_WAYLAND_INCLUDE}")
     target_link_libraries(MorphglassSDL PRIVATE "${MORPHGLASS_WAYLAND_CLIENT}")
 endif()
+# Its release has no library for Linux on other processors.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+    include(cmake/AccessKit.cmake)
+    target_sources(MorphglassSDL PRIVATE Platform/SDL/Internal/AccessibilityBridge.cpp "${accesskit_object}")
+    target_compile_definitions(MorphglassSDL PRIVATE MORPHGLASS_ACCESSKIT)
+    target_include_directories(MorphglassSDL SYSTEM PRIVATE "${ACCESSKIT_INCLUDE_DIR}")
+endif()
 
 include(cmake/Gallery.cmake)
 add_library(KitGalleryPages OBJECT KitGallery/Linux/Drawing/GalleryCanvas.cpp ${MORPHGLASS_GALLERY_SOURCES})
@@ -40,4 +47,16 @@ if(MORPHGLASS_BUILD_TESTS)
         ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;XDG_CACHE_HOME=${CMAKE_CURRENT_BINARY_DIR}/TestCache"
         SKIP_RETURN_CODE 77
     )
+    if(accesskit_object)
+        # Reads and operates the gallery as a screen reader does, in a session of its own.
+        find_package(Python3 REQUIRED COMPONENTS Interpreter)
+        add_test(NAME MorphglassScreenReaderTests COMMAND
+            "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/Tests/Platform/ScreenReaderTests.py"
+            $<TARGET_FILE:KitGallery>
+        )
+        set_tests_properties(MorphglassScreenReaderTests PROPERTIES
+            ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;XDG_CACHE_HOME=${CMAKE_CURRENT_BINARY_DIR}/TestCache"
+            SKIP_RETURN_CODE 77
+        )
+    endif()
 endif()

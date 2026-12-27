@@ -73,6 +73,14 @@ Lightmorph bundles Clipper2 (Boost Software License 1.0), RTree (Public Domain /
 
 ---
 
+## AccessKit (Linux build)
+
+- **Location:** Release 0.24.0 of its C bindings, fetched automatically into `External/AccessKit` during the build and linked statically into every application of the SDL host on x86-64
+- **Upstream:** https://github.com/AccessKit/accesskit-c
+- **License:** MIT License or Apache License 2.0; parts derived from Chromium are under its BSD 3-Clause License (`Documentation/Licenses/AccessKit.txt`)
+
+---
+
 ## System libraries (Linux build)
 
 The Linux build links these shared libraries of the system and distributes none of them. An application that ships copies must follow their licenses.

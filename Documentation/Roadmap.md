@@ -109,6 +109,14 @@ Left to do:
 
 SDL exposes no accessibility tree. AccessKit's C library has a UI Automation adapter for Windows and an AT-SPI adapter for Linux, and its SDL example uses SDL3. Two constraints for our side: on Linux it calls the handlers **from another thread**, and on Windows its adapter must exist **before the window is first shown**, so windows are created hidden. Apple, Android and the web have native trees and need their own bridge from the same view properties.
 
+`View` has UIKit's properties: `isAccessibilityElement`, `accessibilityLabel`, `accessibilityValue`, `accessibilityHint`, `accessibilityTraits`, `accessibilityElementsHidden` and `accessibilityViewIsModal`. Every component answers them by itself, so an application only names what has no text: a button without a title takes its tool tip or what its symbol stands for, and a control without a name in a row takes the closest text of the row. The words the kit adds, such as "Close" or "Previous Month", are in English, and `setAccessibilityLabel` replaces them.
+
+`detail::AccessibilityTree` (`Source/Accessibility`) flattens a scene into what a reader gets of it, in the order the focus uses, and is the same for every platform. On Linux `Platform/SDL/Internal/AccessibilityBridge` gives it to AccessKit after a layout, at most ten times a second and only while something listens. `cmake/AccessKit.cmake` fetches AccessKit's release, which has the library built for x86-64 only: elsewhere the host is built without it.
+
+AccessKit is made with Rust, and two libraries made with it do not link together: both have its runtime. Theirs also replaces the system's `floor` and the like in the whole application. So the build hides everything of AccessKit's but its own functions.
+
+Without a reader it costs 0.1 ms as the window opens, two threads that sleep, 3.3 MB of memory and 2 MB of program, measured in a debug build of the gallery.
+
 ### Changes to Lightmorph
 
 Lightmorph, the rendering engine, is a separate repository that the build fetches at a pinned commit. Its Vulkan backend, which came from IPR, only accepted Android windows.
@@ -125,7 +133,7 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | 3 | Windows: the same host, DirectWrite, Direct2D and WIC | The gallery compiles in CI and runs on a Windows machine | Pending |
 | 4 | Text input: `TextField`, clipboard, input methods, focus | Typing, selecting, copying and composing work on Linux and the web, then on Windows, Android and Apple | Done on Linux and the web, tried in Android's emulator; what is left is below |
 | 5 | `TextView` and `SearchBar` | Built on stage 4's editing core | Done on Linux; typing also tried on Android's emulator |
-| 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Pending |
+| 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Under way: done on Linux through AT-SPI, not yet heard with Orca; see below |
 | 7 | More components, below | One gallery page each | In progress |
 | 8 | Performance | Measured before and after on a page of 40 switches | Under way; see below |
 | 9 | Continuous integration | GitHub Actions builds every platform and runs the tests on Linux, Windows and macOS | Done in `.github/workflows/build.yml` for Linux, Windows, macOS, iOS, Android and the web. A Mac is not always to be had: then the job ends as cancelled and is run again |
@@ -154,6 +162,18 @@ Left to do:
 `StackView` uses fitting sizes and five distributions. It responds to changes to arranged views and their visibility. `Toolbar` observes bar items and uses the existing glass effect and menu presentation. `TabBarController` keeps its children alive and forwards appearance to the selected one. Its row is as wide as the bar and the search button together, the accessory included, and grows for the search field. `TabBar` now supports badges and title-only items. Buttons support both primary and secondary menus and automatic selection.
 
 Alerts accept text fields. Their text is at the leading side, and with the Mac's idiom, which the Linux host has from 700 points wide, they are an alert of their own: 260 points wide, texts of 13, two short actions side by side and the rest stacked with the default one first, and a transition that grows a little past its size. Those were measured on macOS 27, and the phone's, of 320 points and texts of 17, on iOS 27. A Mac's field shows the focus ring while it is edited. On a phone the fields are the rows of one box. An action sheet looks as in iOS 26: with a source view on its `popoverPresentationController` it comes out of it as a popover without a cancel button, and without one it is in the middle like an alert, with its actions stacked. Tapping outside triggers its cancel action. Regular popovers take a preferred size, a source rectangle and allowed arrow directions; their arrow is part of their glass, and with no direction allowed they have none and are centered on the source. With a bar's button as `sourceItem`, away from a Mac, the button's glass becomes the popover, with the menus' morph, and has no arrow. The Linux gallery exercises these components. Other platforms still need a new build and interaction pass.
+
+### Accessibility (stage 6)
+
+`Tests/Accessibility` checks the tree, and `Tests/Platform/ScreenReaderTests.py` reads and operates the gallery through AT-SPI, which is what Orca uses, in a D-Bus session of its own. All the pages were read that way once, looking for controls without a name.
+
+Left to do:
+
+- Listening to it with Orca itself, which was not installed.
+- The bridges of Windows (AccessKit has the adapter), macOS, iOS, Android and the web.
+- Rows out of sight do not exist until the list scrolls, so a reader gets to them with the arrows and not from its own list of elements.
+- What only a gesture does: swipe actions, context menus, dragging and the color picker's grid and spectrum, whose sliders do the same.
+- Announcing what appears by itself, and moving the caret of a field from the reader.
 
 ### Components (stage 7)
 

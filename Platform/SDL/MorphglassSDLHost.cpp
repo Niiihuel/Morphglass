@@ -6,6 +6,7 @@
 #include "Platform/SDL/include/MorphglassSDLHost.h"
 #include "Diagnostics/Diagnostics.h"
 #include "Platform/Internal/FrameTargetClock.h"
+#include "Platform/SDL/Internal/AccessibilityBridge.h"
 #include "Platform/Web/Internal/WheelEventInterpreter.h"
 #include "Morphglass/Application/Application.h"
 #include "Morphglass/Application/Pasteboard.h"
@@ -254,10 +255,12 @@ struct SDLHost::State {
     bool textInputActive = false;
     bool textInputSecure = false;
     SDL_Rect textInputArea{};
+    std::optional<detail::AccessibilityBridge> accessibility;
     SDL_Cursor *textCursor = nullptr;
     bool showsTextCursor = false;
 
     ~State() {
+        accessibility.reset();
         SDL_RemoveEventWatch(&State::eventWatch, this);
         if (initialized) {
             Pasteboard::general().setSystem({}, {});
@@ -428,6 +431,7 @@ struct SDLHost::State {
         updateDisplay();
         updateGeometry(true);
         renderer->prepare(output->format());
+        accessibility.emplace(window, [this] { wake(); });
         SDL_AddEventWatch(&State::eventWatch, this);
         return true;
     }
@@ -592,9 +596,13 @@ struct SDLHost::State {
         }
         lastDrawTime = now();
         deliverMovements();
+        frameNeeded = false;
+        // After that: a request that comes from now on asks for another frame.
+        if (accessibility->hasRequests()) {
+            dispatch([this] { accessibility->performActions(); });
+        }
         drawing = true;
         settled = false;
-        frameNeeded = false;
         for (auto &entry : contacts) {
             entry.isNew = false;
         }
@@ -609,6 +617,7 @@ struct SDLHost::State {
                 }
             }
             updateTextInput();
+            accessibility->update(*windowScene, displayScale, time);
             log->updated(time);
             if (renderer->needsRedraw()) {
                 beginPacedFrame();
@@ -632,6 +641,9 @@ struct SDLHost::State {
             frameNeeded = true;
         } else {
             frameClock.markPaused();
+        }
+        if (const auto date = accessibility->nextUpdate()) {
+            timerDate = std::min(timerDate.value_or(*date), *date);
         }
         return presented;
     }
@@ -784,7 +796,11 @@ struct SDLHost::State {
             case SDL_EVENT_SYSTEM_THEME_CHANGED:
                 updateTraits();
                 break;
+            case SDL_EVENT_WINDOW_FOCUS_GAINED:
+                accessibility->setWindowFocused(true);
+                break;
             case SDL_EVENT_WINDOW_FOCUS_LOST:
+                accessibility->setWindowFocused(false);
                 cancelInput();
                 break;
             case SDL_EVENT_WINDOW_MOUSE_LEAVE:

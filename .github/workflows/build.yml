@@ -30,7 +30,7 @@ jobs:
         run: >
           pacman -Syu --noconfirm --needed git cmake ninja clang gcc python pkgconf sdl3 pango shaderc
           vulkan-headers vulkan-icd-loader vulkan-swrast adwaita-fonts noto-fonts
-          noto-fonts-cjk noto-fonts-emoji ffmpeg
+          noto-fonts-cjk noto-fonts-emoji ffmpeg at-spi2-core python-gobject
       - uses: actions/checkout@v7
       - name: Build
         run: |
