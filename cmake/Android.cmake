@@ -9,6 +9,7 @@ endif()
 
 add_library(MorphglassAndroid STATIC
     Platform/Android/MorphglassAndroidHost.cpp
+    Platform/Android/Media/AndroidPlayer.cpp
 )
 add_library(Morphglass::Android ALIAS MorphglassAndroid)
 target_include_directories(MorphglassAndroid

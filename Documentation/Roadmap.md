@@ -58,9 +58,20 @@ The web build already decodes with `stb_image`; Linux uses the same code, with t
 
 `Image::systemNamed` takes Apple's symbol names, and Apple's license forbids its artwork outside its platforms. Phosphor (MIT) draws them everywhere: its strokes at the size of a text symbol match the weights of Apple's. `script/resources/import_phosphor.py` holds the correspondence. The gallery's wallpapers are CC0 photographs in the spirit of Apple's, which cannot be redistributed either; `THIRD_PARTY_NOTICES.md` lists them.
 
-### Video on Linux: FFmpeg
+### Video
 
-`FFmpegPlayer` (`Platform/FFmpeg`, target `Morphglass::FFmpeg`, off by default) is a `MediaPlayer` for files and addresses. FFmpeg reads and decodes on a thread of its own, SDL sounds, and the clock follows the sound. Its `atempo` filter changes the speed without changing the tone. FFmpeg comes with every desktop Linux; GStreamer would bring its own main loop and plugins to choose. It is an option because of its license, which most distributions make the GPL.
+`MediaPlayer::open` plays files and addresses with what each platform has, and every one of them gives its pictures to the same `PlayerView`:
+
+| Platform | Plays with | Languages and subtitles |
+| --- | --- | --- |
+| Linux, Windows | FFmpeg, in `Morphglass::FFmpeg` | Those of the file |
+| macOS, iOS | `AVPlayer`, whose pictures a video output hands over (`Platform/Apple/Media`) | Those of the file |
+| Android | The device's `MediaPlayer`, which draws into a texture that a thread of its own reads (`Platform/Android`) | Those of the file; many devices only change the language before it begins |
+| Web | A `<video>` that is not in the page (`Platform/Web/Media`) | None: most browsers do not say which ones a file has |
+
+The pictures go through the memory of the application, which is enough for 1080p. A video in 4K at 60 frames needs the engine to draw from the decoder's own texture. The session of the sound on iOS, the permission for the network on Android and the one of another site on the web are the application's.
+
+`FFmpegPlayer` (`Platform/FFmpeg`, target `Morphglass::FFmpeg`, off by default) is the desktop's. FFmpeg reads and decodes on a thread of its own, SDL sounds, and the clock follows the sound. Its `atempo` filter changes the speed without changing the tone. FFmpeg comes with every desktop Linux; GStreamer would bring its own main loop and plugins to choose. It is an option because of its license, which most distributions make the GPL.
 
 A picture stays in the colors of the file until it is drawn, and libswscale turns it into BGRA for the engine's texture. A clip of 1920 × 1080 at 60 frames takes 55 % of one core on the Radeon 780M and 88 % on the RTX 5060, all in the processor.
 
@@ -149,9 +160,9 @@ Every component has an implementation, a public header, tests and a page of the 
 | `Switch` as a checkbox: title, mixed state | No |
 | `ScrollView` zooming: pinch, `zoomToRect`, limits that give way, as measured on iOS 26.2 | No |
 | `ZoomTransition`: pages that grow from a view, pushed or full screen, and are dragged back to it, with a part of the page aligned with that view if it is given | No |
-| `PlayerView`, `PlayerViewController`: the controls of a video, in the page and over the whole screen, with a phone's, a tablet's or the desktop's inline, floating and minimal ones. A `MediaPlayer` is what plays: the app's own, or `FFmpegPlayer` for files | On iOS 27, iPadOS 27 and macOS 27: places, sizes, symbols, menus, the darker video, the time until the controls leave and the bar while a finger holds it |
-| `NowPlayingView`: the song that plays on a locked phone, with a picture that grows to fill what is behind, the volume, and "Clear" behind a slide to the left. Podcasts skip seconds, and radio is "LIVE" | On public pictures of iOS 26 and 27: places, sizes and colors. How it slides, clears and grows is from memory: the simulator shows no player while it is locked |
-| `DeviceCardController`: the card that comes up when the case of some earbuds opens near, with a button to connect them or the levels of their batteries. Its pictures are the app's: any image or view, of any brand | Connecting, on Apple's own picture of iOS 27; the batteries, on a public one of iOS 15, as there is none of iOS 27. How it comes, goes and changes, and its place on a tablet, are from memory |
+| `PlayerView`, `PlayerViewController`: the controls of a video, in the page and over the whole screen, with a phone's, a tablet's or the desktop's inline, floating and minimal ones. A `MediaPlayer` is what plays: the app's own, or what `MediaPlayer::open` gives | On iOS 27, iPadOS 27 and macOS 27: places, sizes, symbols, menus, the darker video, the time until the controls leave and the bar while a finger holds it |
+| `NowPlayingView`: the song that plays on a locked phone, with a picture that grows to fill what is behind, the volume, and "Clear" behind a slide to the left. Podcasts skip seconds, and radio is "LIVE" | On public pictures of iOS 26 and 27: places, sizes and colors. It slides on the spring of iOS 26's list of notifications. How it clears and grows is from memory: the simulator shows no player while it is locked |
+| `DeviceCardController`: the card that comes up when the case of some earbuds opens near, with a button to connect them or the levels of their batteries. Its pictures are the app's: any image or view, of any brand | Connecting, on Apple's own picture of iOS 27; the batteries, on a public one of iOS 15, as there is none of iOS 27. How it comes and goes, and its place on a tablet, are those of the system's own card on iOS 26 (`script/reference/CardScenes.swift`); how it changes from one content to another is from memory |
 | `GridView`, `ViewThatFits`, `AsyncImageView`, `MeshGradientView` | No |
 | `EditMenuInteraction`, `ToolTipInteraction`, `FindInteraction`, `TextLoupeSession` | All but the tool tip |
 | `DragInteraction`, `DropInteraction`: lifted previews, piles, badges, drops from other applications (SDL) | No |

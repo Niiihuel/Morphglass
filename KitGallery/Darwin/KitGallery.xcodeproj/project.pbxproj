@@ -1978,6 +1978,12 @@
 					CoreText,
 					"-framework",
 					IOSurface,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					CoreMedia,
+					"-framework",
+					CoreVideo,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.niiihuel.KitGalleryIOS;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -2049,6 +2055,12 @@
 					CoreText,
 					"-framework",
 					IOSurface,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					CoreMedia,
+					"-framework",
+					CoreVideo,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.niiihuel.KitGalleryIOS;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -2242,6 +2254,12 @@
 					CoreText,
 					"-framework",
 					IOSurface,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					CoreMedia,
+					"-framework",
+					CoreVideo,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.niiihuel.KitGallery;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -2311,6 +2329,12 @@
 					CoreText,
 					"-framework",
 					IOSurface,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					CoreMedia,
+					"-framework",
+					CoreVideo,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.niiihuel.KitGallery;
 				PRODUCT_NAME = "$(TARGET_NAME)";

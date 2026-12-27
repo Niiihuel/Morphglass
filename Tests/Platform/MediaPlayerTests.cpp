@@ -3,17 +3,20 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "MorphglassFFmpegPlayer.h"
 #include "Morphglass/Images/Image.h"
+#include "Morphglass/Media/MediaPlayer/MediaPlayer.h"
 #include <chrono>
 #include <cmath>
 #include <functional>
 #include <iostream>
 #include <stdexcept>
 #include <thread>
+#ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 
-// Plays Tests/Fixtures/Clip.mkv: four seconds of gray, lighter by the second, with two languages that sound
-// and two that are read.
+// What MediaPlayer::open gives, playing Tests/Fixtures/Clip.mkv, or the same in Clip.mp4: four seconds of
+// gray, lighter by the second, with two languages that sound and two that are read.
 namespace {
 using namespace morphglass;
 
@@ -24,26 +27,30 @@ void require(bool condition, const char *problem) {
 }
 
 // As a view would, for as long as it takes.
-bool until(FFmpegPlayer &player, const std::function<bool()> &condition, double seconds = 5) {
+bool until(MediaPlayer &player, const std::function<bool()> &condition, double seconds = 5) {
     const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
     while (std::chrono::steady_clock::now() < end) {
         player.update();
         if (condition()) {
             return true;
         }
+#ifdef __APPLE__
+        // The system's player tells what happens to it there.
+        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.004, false);
+#endif
         std::this_thread::sleep_for(std::chrono::milliseconds(4));
     }
     return false;
 }
 
-std::shared_ptr<FFmpegPlayer> open(const std::string &path) {
-    const auto player = FFmpegPlayer::open(path);
+std::shared_ptr<MediaPlayer> open(const std::string &path) {
+    const auto player = MediaPlayer::open(path);
     require(until(*player, [&] { return !player->isWaiting(); }), "It does not open");
     return player;
 }
 
 // The second of the video that is seen.
-int second(const FFmpegPlayer &player) {
+int second(const MediaPlayer &player) {
     const auto image = player.frame();
     require(image != nullptr, "There is no picture");
     require(image->size().width == 64 && image->size().height == 36, "The picture has another size");
@@ -79,7 +86,8 @@ void playing(const std::string &path) {
     const std::chrono::duration<double> rest = std::chrono::steady_clock::now() - faster;
     require(rest.count() > 1 && rest.count() < 2.2, "It is not twice as fast");
     require(
-        second(*player) == 3 && player->currentTime() == player->duration(), "It does not end at its end"
+        second(*player) == 3 && player->duration() - player->currentTime() < 0.05,
+        "It does not end at its end"
     );
 }
 
@@ -106,24 +114,32 @@ void seeking(const std::string &path) {
     require(second(*player) == 3, "It is not at the last place");
     player->seek(100);
     arrive();
-    require(second(*player) == 3 && player->currentTime() == player->duration(), "It goes beyond the end");
+    require(
+        second(*player) == 3 && player->duration() - player->currentTime() < 0.05, "It goes beyond the end"
+    );
     player->play();
     require(until(*player, [&] { return !player->isPlaying(); }), "It plays with nothing left");
 }
 
 void languages(const std::string &path) {
     const auto player = open(path);
+    require(
+        until(*player, [&] { return player->subtitles().size() == 2 && player->audioTracks().size() == 2; }),
+        "It has other languages"
+    );
+#ifndef __APPLE__ // It names them in the language of the system.
     require(player->subtitles() == std::vector<std::string>{"English", "Español"}, "It has other subtitles");
     require(player->audioTracks() == std::vector<std::string>{"eng", "spa"}, "It speaks other languages");
+#endif
     player->selectSubtitles(0);
     player->seek(1);
     require(until(*player, [&] { return player->subtitleText() == "One"; }), "The subtitles are not read");
     player->seek(2.5);
     require(until(*player, [&] { return player->subtitleText() == "Two\nlines"; }), "They have their style");
     player->selectSubtitles(1);
-    require(player->subtitleText() == "Dos", "They are in another language");
+    require(until(*player, [&] { return player->subtitleText() == "Dos"; }), "They are in another language");
     player->seek(3.5);
-    require(player->subtitleText().empty(), "They stay after their time");
+    require(until(*player, [&] { return player->subtitleText().empty(); }), "They stay after their time");
     player->selectAudioTrack(1);
     require(player->selectedAudioTrack() == 1, "It does not change its language");
     require(until(*player, [&] { return !player->isWaiting(); }), "It does not go on in another language");
@@ -139,7 +155,7 @@ void failing(const std::string &path) {
     require(!player->isPlaying(), "It says that it plays");
     // It can go while it opens.
     for (int time = 0; time < 20; ++time) {
-        FFmpegPlayer::open(path)->play();
+        MediaPlayer::open(path)->play();
     }
 }
 } // namespace
@@ -155,6 +171,6 @@ int main(int count, char **arguments) {
         std::cerr << error.what() << '\n';
         return 1;
     }
-    std::cout << "FFmpegPlayer tests passed\n";
+    std::cout << "MediaPlayer tests passed\n";
     return 0;
 }

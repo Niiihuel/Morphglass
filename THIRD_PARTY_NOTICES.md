@@ -95,7 +95,7 @@ The Linux build links these shared libraries of the system and distributes none 
 
 ## KitGallery Wallpapers
 
-- **Location:** `KitGallery/Resources/KitGallery/Wallpapers`, resized and cropped; compiled only into KitGallery
+- **Location:** `KitGallery/Resources/KitGallery/Wallpapers`, resized and cropped; compiled only into KitGallery. `KitGallery/Resources/Video/raw/landscapes.mp4` is made of four of them by `script/resources/make_gallery_video.sh`
 - **License:** CC0 1.0 Universal (public domain dedication), as recorded on Wikimedia Commons and the Internet Archive; NASA's is in the public domain
 
 | File | Photograph | Author |

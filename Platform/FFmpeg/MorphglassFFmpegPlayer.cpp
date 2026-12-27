@@ -5,6 +5,7 @@
 
 #include "MorphglassFFmpegPlayer.h"
 #include "Morphglass/Images/Image.h"
+#include "Source/Images/Internal/TurnedPixels.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <atomic>
@@ -112,13 +113,15 @@ class FrameSource final : public lightmorph::ImageSource {
         if (!scale(rowPixels, sideways ? across : down, rowPixels * 4, straight.data())) {
             return false;
         }
-        for (size_t y = 0; y < down; ++y) {
-            for (size_t x = 0; x < across; ++x) {
-                const size_t column = turns_ == 1 ? y : turns_ == 2 ? across - 1 - x : down - 1 - y;
-                const size_t row = turns_ == 1 ? across - 1 - x : turns_ == 2 ? down - 1 - y : x;
-                std::memcpy(&pixels[(y * width + x) * 4], &straight[(row * rowPixels + column) * 4], 4);
-            }
-        }
+        detail::turnPixels(
+            straight.data(),
+            rowPixels * 4,
+            rowPixels,
+            sideways ? across : down,
+            turns_,
+            pixels.data(),
+            width * 4
+        );
         return true;
     }
 
@@ -691,6 +694,10 @@ FFmpegPlayer::~FFmpegPlayer() = default;
 
 std::shared_ptr<FFmpegPlayer> FFmpegPlayer::open(std::string source) {
     return std::shared_ptr<FFmpegPlayer>(new FFmpegPlayer(std::move(source)));
+}
+
+std::shared_ptr<MediaPlayer> MediaPlayer::open(std::string source) {
+    return FFmpegPlayer::open(std::move(source));
 }
 
 std::string FFmpegPlayer::error() const {

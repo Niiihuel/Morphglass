@@ -13,11 +13,12 @@ add_library(
     MorphglassUIKit
     Platform/UIKit/MorphglassHostView.mm
     Platform/UIKit/Internal/UIKitFeedbackPerformer.mm
+    Platform/Apple/Media/AVFoundationPlayer.mm
     Platform/Apple/Presentation/DrawableProvider.mm
 )
 add_library(Morphglass::UIKit ALIAS MorphglassUIKit)
 target_include_directories(MorphglassUIKit PUBLIC Platform/UIKit/include PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" Platform/AppKit)
 target_compile_options(MorphglassUIKit PRIVATE -fobjc-arc)
-target_link_libraries(MorphglassUIKit PUBLIC Morphglass::Morphglass PRIVATE MorphglassLightmorphMetal "-framework UIKit" "-framework IOSurface")
+target_link_libraries(MorphglassUIKit PUBLIC Morphglass::Morphglass PRIVATE MorphglassLightmorphMetal "-framework UIKit" "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo" "-framework IOSurface")
 
 include(cmake/Gallery.cmake)

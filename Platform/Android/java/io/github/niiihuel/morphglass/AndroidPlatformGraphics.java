@@ -504,6 +504,10 @@ public final class AndroidPlatformGraphics {
         return galleryBitmap;
     }
 
+    static VideoPlayer openVideo(String source, long handle) {
+        return VideoPlayer.context != null ? new VideoPlayer(source, handle) : null;
+    }
+
     public static Bitmap createPremultipliedBitmapFromBGRA(byte[] bgra, int width, int height) {
         if (bgra == null || width <= 0 || height <= 0 || bgra.length < width * height * 4) {
             return null;

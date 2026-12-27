@@ -168,6 +168,8 @@ BACKEND_ARTIFACTS = {
     "webgpu": "KitGalleryWebGPU",
     "webgl": "KitGalleryWebGL",
 }
+# What the player's page plays, beside KitGalleryWeb.html.
+GALLERY_VIDEO = Path("KitGallery/Resources/Video/raw/landscapes.mp4")
 
 
 def is_configured(build, build_type, lightmorph, toolchain, backend="webgpu", root=ROOT):
@@ -296,6 +298,7 @@ def stage_backends(stage_dir, webgpu_dir=None, webgl_dir=None, root=ROOT):
     shell = shell_path.read_text(encoding="utf-8")
     shell = shell.replace("@MORPHGLASS_WEB_HAS_WEBGPU@", "true" if has_webgpu else "false")
     shell = shell.replace("@MORPHGLASS_WEB_HAS_WEBGL@", "true" if has_webgl else "false")
+    shutil.copy2(Path(root) / GALLERY_VIDEO, stage_dir)
     html_path = stage_dir / "KitGalleryWeb.html"
     html_path.write_text(shell, encoding="utf-8")
     stamp_asset_versions(html_path)
@@ -322,6 +325,7 @@ def stage_distribution(build, dist_dir):
             artifacts.extend((js_src, wasm_src))
     if not artifacts:
         raise FileNotFoundError(f"missing built .js/.wasm artifacts in {build}")
+    artifacts.append(build / GALLERY_VIDEO.name)
     dist_dir.mkdir(parents=True, exist_ok=True)
     preserved = {"index.html"} | {path.name for path in artifacts}
     for existing in list(dist_dir.iterdir()):

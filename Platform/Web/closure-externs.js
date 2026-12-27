@@ -42,6 +42,9 @@ var morphglassPathCanvas;
 /** @type {{canvas: !OffscreenCanvas, context: !OffscreenCanvasRenderingContext2D}|undefined} */
 var galleryCanvas;
 
+/** @type {!Array<?{element: !HTMLVideoElement, context: ?OffscreenCanvasRenderingContext2D, fresh: boolean, whole: boolean, loading: boolean, address: string}>|undefined} */
+var morphglassVideos;
+
 /**
  * @type {{
  *   fonts: !Array<string>,

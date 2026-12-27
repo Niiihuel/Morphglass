@@ -5,6 +5,7 @@
 
 #include "Diagnostics/Diagnostics.h"
 #include "KitGallery/Darwin/KitGallery/Components/Alert/AlertDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Player/PlayerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListViewController.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.h"
@@ -159,6 +160,11 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     morphglass::detail::registerEmbeddedResource(
         "KitGallery.resources", morphglass::detail::kitGalleryResourceArchive()
     );
+    setPlayerDemoMedia([] {
+        return morphglass::MediaPlayer::open(
+            "android.resource://io.github.niiihuel.kitgallery/raw/landscapes"
+        );
+    });
     return JNI_VERSION_1_6;
 }
 

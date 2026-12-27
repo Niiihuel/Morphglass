@@ -8,6 +8,7 @@
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListViewController.h"
 #include "KitGallery/Darwin/KitGallery/Components/Alert/AlertDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Player/PlayerDemo.h"
 
 namespace {
 std::optional<size_t> launchComponent() {
@@ -57,6 +58,10 @@ const AlertDemoSample *launchAlertSample() {
 }
 
 - (void)loadView {
+    setPlayerDemoMedia([] {
+        NSString *video = [NSBundle.mainBundle pathForResource:@"landscapes" ofType:@"mp4"];
+        return morphglass::MediaPlayer::open(video.UTF8String ?: "");
+    });
     _galleryRoot = makeGallerySplitViewController(launchComponent());
     self.view = [[MorphglassHostView alloc] initWithFrame:UIScreen.mainScreen.bounds
                                        rootViewController:_galleryRoot];

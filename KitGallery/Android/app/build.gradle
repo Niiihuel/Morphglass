@@ -25,6 +25,8 @@ android {
     sourceSets {
         main {
             java.srcDirs += ['../../../Platform/Android/java']
+            // The video of the player's page.
+            res.srcDirs += ['../../Resources/Video']
         }
     }
     // Validation libraries are opt-in, local and debug-only; never ship them in release APKs.

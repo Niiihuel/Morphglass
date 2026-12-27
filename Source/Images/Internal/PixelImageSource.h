@@ -12,11 +12,15 @@ namespace morphglass::detail {
 // Premultiplied BGRA8 pixels kept in memory.
 class PixelImageSource final : public lightmorph::ImageSource {
     public:
-    PixelImageSource(lightmorph::Size size, std::vector<uint8_t> pixels)
-        : size_(size), pixels_(std::move(pixels)) {}
+    PixelImageSource(lightmorph::Size size, std::vector<uint8_t> pixels, bool opaque = false)
+        : size_(size), pixels_(std::move(pixels)), opaque_(opaque) {}
 
     lightmorph::Size pixelSize() const override {
         return size_;
+    }
+
+    bool isOpaque() const override {
+        return opaque_;
     }
 
     bool
@@ -25,6 +29,10 @@ class PixelImageSource final : public lightmorph::ImageSource {
         const auto sourceHeight = static_cast<size_t>(size_.height);
         if (width == 0 || height == 0 || width > 16384 || height > 16384 || width > 16777216 / height) {
             return false;
+        }
+        if (width == sourceWidth && height == sourceHeight) {
+            output = pixels_;
+            return true;
         }
         output.resize(width * height * 4);
         for (size_t y = 0; y < height; ++y) {
@@ -40,5 +48,6 @@ class PixelImageSource final : public lightmorph::ImageSource {
     private:
     lightmorph::Size size_;
     std::vector<uint8_t> pixels_;
+    bool opaque_;
 };
 } // namespace morphglass::detail

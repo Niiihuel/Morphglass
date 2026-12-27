@@ -402,6 +402,9 @@ class WebBuildScriptTests(unittest.TestCase):
             (webgl_dir / "KitGalleryWebGL.js").write_text('locateFile("KitGalleryWebGL.wasm")', encoding="utf-8")
             (webgl_dir / "KitGalleryWebGL.wasm").write_bytes(b"\x00asm\x01\x00\x00\x00gl")
 
+            video = root / web_build.GALLERY_VIDEO
+            video.parent.mkdir(parents=True)
+            video.write_bytes(b"video")
             stage_dir = root / ".build/Web"
             (stage_dir / "KitGalleryWeb.js").write_text("legacy", encoding="utf-8")
             (stage_dir / "KitGalleryWeb.wasm").write_bytes(b"\x00asm")
@@ -425,6 +428,7 @@ class WebBuildScriptTests(unittest.TestCase):
             self.assertTrue((dist_dir / "KitGalleryWebGPU.wasm").is_file())
             self.assertTrue((dist_dir / "KitGalleryWebGL.js").is_file())
             self.assertTrue((dist_dir / "KitGalleryWebGL.wasm").is_file())
+            self.assertEqual((dist_dir / video.name).read_bytes(), b"video")
 
     def test_stamp_asset_versions_adds_content_hashes_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -466,6 +470,7 @@ class WebBuildScriptTests(unittest.TestCase):
             (build_dir / "KitGalleryWeb.html").write_text("<html>ok</html>", encoding="utf-8")
             (build_dir / "KitGalleryWeb.js").write_text("var Module={};", encoding="utf-8")
             (build_dir / "KitGalleryWeb.wasm").write_bytes(b"\x00asm\x01\x00\x00\x00")
+            (build_dir / web_build.GALLERY_VIDEO.name).write_bytes(b"video")
 
             with contextlib.redirect_stdout(io.StringIO()):
                 web_build.stage_distribution(build_dir, dist_dir)
@@ -485,6 +490,13 @@ class WebBuildScriptTests(unittest.TestCase):
         self.assertIn("chevron.forward", literals)
         self.assertNotIn("unused.line.comment", literals)
         self.assertNotIn("unused.block.comment", literals)
+
+    def test_a_symbol_named_up_to_a_dot_is_referenced(self):
+        literals = {"goforward.", "speaker"}
+        self.assertTrue(build_resources.is_referenced("goforward.10", literals))
+        self.assertTrue(build_resources.is_referenced("speaker", literals))
+        self.assertFalse(build_resources.is_referenced("speaker.slash", literals))
+        self.assertFalse(build_resources.is_referenced("goforward", literals))
 
 
 if __name__ == "__main__":

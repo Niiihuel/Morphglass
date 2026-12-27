@@ -22,7 +22,7 @@ else()
     message(FATAL_ERROR "The web build needs Lightmorph's WebGPU or WebGL 2 backend: configure with -DLIGHTMORPH_WEBGPU=ON or -DLIGHTMORPH_WEBGL=ON (script/web/build.py does)")
 endif()
 
-add_library(MorphglassWeb STATIC Platform/Web/MorphglassCanvasHost.cpp)
+add_library(MorphglassWeb STATIC Platform/Web/MorphglassCanvasHost.cpp Platform/Web/Media/WebPlayer.cpp)
 add_library(Morphglass::Web ALIAS MorphglassWeb)
 target_include_directories(MorphglassWeb PUBLIC Platform/Web/include PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(MorphglassWeb PUBLIC Morphglass::Morphglass ${MORPHGLASS_WEB_BACKEND_TARGET})
@@ -71,6 +71,7 @@ if(NOT MORPHGLASS_WEB_IS_WEBGL)
     set_property(TARGET KitGalleryWeb APPEND PROPERTY LINK_DEPENDS "${MORPHGLASS_WEB_CLOSURE_EXTERNS}")
 endif()
 configure_file("${MORPHGLASS_WEB_SHELL}" "${MORPHGLASS_WEB_HTML}" @ONLY)
+configure_file(KitGallery/Resources/Video/raw/landscapes.mp4 landscapes.mp4 COPYONLY)
 # Stamp content hashes (?v=...) onto the generated .js and .wasm URLs so browsers and CDNs never
 # pair a cached script with a newer WebAssembly binary.
 add_custom_command(TARGET KitGalleryWeb POST_BUILD

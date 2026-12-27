@@ -18,6 +18,11 @@ namespace morphglass {
 // functions are called on the thread of the interface.
 class MediaPlayer {
     public:
+    // Opens a file or an address with what the platform plays videos with. It is in the platform's library:
+    // Morphglass::AppKit, UIKit, Android or Web, or Morphglass::FFmpeg on the desktop. Until it is open it
+    // has no duration, and it never has one if it cannot be.
+    static std::shared_ptr<MediaPlayer> open(std::string source);
+
     MediaPlayer() = default;
 
     virtual ~MediaPlayer();
@@ -60,6 +65,11 @@ class MediaPlayer {
     // Whether it stopped to load.
     virtual bool isWaiting() const {
         return false;
+    }
+
+    // Why it does not play; empty while it does.
+    virtual std::string error() const {
+        return {};
     }
 
     // Called before each frame of a view that shows it: the moment to say what happened on other threads.

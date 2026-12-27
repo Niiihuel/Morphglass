@@ -2,10 +2,10 @@ set(MORPHGLASS_METAL_SDK macosx)
 set(MORPHGLASS_METAL_TARGET_FLAGS -mmacosx-version-min=14.0)
 include(cmake/AppleMetal.cmake)
 
-add_library(MorphglassAppKit Platform/AppKit/MorphglassHostView.mm Platform/Apple/Presentation/DrawableProvider.mm)
+add_library(MorphglassAppKit Platform/AppKit/MorphglassHostView.mm Platform/Apple/Media/AVFoundationPlayer.mm Platform/Apple/Presentation/DrawableProvider.mm)
 add_library(Morphglass::AppKit ALIAS MorphglassAppKit)
 target_include_directories(MorphglassAppKit PUBLIC Platform/AppKit/include PRIVATE Platform/AppKit "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(MorphglassAppKit PUBLIC Morphglass::Morphglass PRIVATE MorphglassLightmorphMetal "-framework AppKit" "-framework IOSurface")
+target_link_libraries(MorphglassAppKit PUBLIC Morphglass::Morphglass PRIVATE MorphglassLightmorphMetal "-framework AppKit" "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo" "-framework IOSurface")
 target_compile_options(MorphglassAppKit PRIVATE -fobjc-arc)
 
 include(cmake/Gallery.cmake)
@@ -24,6 +24,12 @@ if(MORPHGLASS_BUILD_TESTS)
     target_include_directories(MorphglassRenderThreadLayerOutputTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_compile_options(MorphglassRenderThreadLayerOutputTests PRIVATE -fobjc-arc)
     add_test(NAME MorphglassRenderThreadLayerOutputTests COMMAND MorphglassRenderThreadLayerOutputTests)
+
+    add_executable(MorphglassMediaPlayerTests Tests/Platform/MediaPlayerTests.cpp)
+    target_link_libraries(MorphglassMediaPlayerTests PRIVATE Morphglass::AppKit "-framework CoreFoundation")
+    target_include_directories(MorphglassMediaPlayerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME MorphglassMediaPlayerTests
+        COMMAND MorphglassMediaPlayerTests "${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fixtures/Clip.mp4")
 endif()
 
 # Every application bundle here carries the system resources, as a shipping app would.

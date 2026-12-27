@@ -44,6 +44,12 @@ morphglass_add_system_resources(Hello) # The icons, beside the executable.
 
 The other platforms have a host each: `Morphglass::AppKit`, `Morphglass::UIKit`, `Morphglass::Android` and `Morphglass::Web`. KitGallery shows how to use every one. The web and Android builds carry only the icons that the code names; `MORPHGLASS_SYMBOL_SCAN_DIRS`, set before Morphglass is added, lists the application's folders to look in too.
 
+`MediaPlayer::open` plays a file or an address with what each platform has, for a `PlayerView` or a `NowPlayingView`: AVFoundation, Android's `MediaPlayer`, the browser's `<video>`, or FFmpeg on the desktop.
+
+```cpp
+auto video = morphglass::PlayerView::create(morphglass::MediaPlayer::open("https://example.com/video.mp4"));
+```
+
 Until 1.0 any version may change the API.
 
 ## Platform hosts and KitGallery
@@ -94,7 +100,7 @@ ctest --test-dir .build/release --output-on-failure
 ### Build options
 
 - `BUILD_TESTING` controls Lightmorph tests; `MORPHGLASS_BUILD_TESTS` controls Morphglass tests.
-- `MORPHGLASS_BUILD_FFMPEG=ON` adds `Morphglass::FFmpeg`: `FFmpegPlayer` plays video and music files in a `PlayerView`, with FFmpeg 7.1 or later and SDL 3. `KitGallery "Video Player" <file>` tries it. FFmpeg is linked dynamically and keeps its own license, the LGPL or the GPL as it was built.
+- `MORPHGLASS_BUILD_FFMPEG=ON` adds `Morphglass::FFmpeg`, the desktop's `MediaPlayer::open`, with FFmpeg 7.1 or later and SDL 3. `KitGallery "Video Player" <file>` tries it. FFmpeg is linked dynamically and keeps its own license, the LGPL or the GPL as it was built.
 - System symbols are [Phosphor](https://phosphoricons.com)'s outlines, compiled into `Morphglass.resources`. To use another set, pass `-DMORPHGLASS_SYSTEM_SYMBOLS_DIR=<path>`; with `-DMORPHGLASS_BUILD_SYSTEM_RESOURCES=OFF`, `Image::systemNamed` returns null and icons fall back to text (see [Documentation/SystemSymbols.md](Documentation/SystemSymbols.md) for format and licensing guidance).
 - To generate a `compile_commands.json` database for `clangd` on macOS:
   ```sh

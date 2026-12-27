@@ -21,7 +21,7 @@ adb shell am start -n io.github.niiihuel.kitgallery/.MainActivity
 To bundle Khronos Vulkan Validation Layers into a Debug APK for validation runs:
 
 ```sh
-gradle assembleDebug -PiprValidationLayers="/path/to/vulkan-validation/android-binaries"
+gradle assembleDebug -PlightmorphValidationLayers="/path/to/vulkan-validation/android-binaries"
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -W -n io.github.niiihuel.kitgallery/.MainActivity --ez validation true
 ```

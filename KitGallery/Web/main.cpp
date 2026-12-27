@@ -7,6 +7,7 @@
 // its sidebar, collapsing to the list's navigation stack in a narrow window) rendered by Lightmorph's WebGPU
 // backend into the page's canvas. `?component=<name>` selects the initial component page.
 
+#include "KitGallery/Darwin/KitGallery/Components/Player/PlayerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListViewController.h"
 #include "Platform/Web/include/MorphglassCanvasHost.h"
@@ -43,6 +44,8 @@ int main() {
     morphglass::detail::registerEmbeddedResource(
         "KitGallery.resources", morphglass::detail::kitGalleryResourceArchive()
     );
+    // Beside the page.
+    setPlayerDemoMedia([] { return morphglass::MediaPlayer::open("landscapes.mp4"); });
     static const auto host = morphglass::CanvasHost::start("#canvas", [] {
         return makeGallerySplitViewController(requestedComponent());
     });

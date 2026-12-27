@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 #import <AppKit/AppKit.h>
+#include "KitGallery/Darwin/KitGallery/Components/Player/PlayerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListViewController.h"
 #import "Platform/AppKit/include/MorphglassHostView.h"
@@ -45,6 +46,10 @@ std::optional<size_t> launchComponent() {
     window_.title = @"Morphglass Gallery";
     window_.contentMinSize = NSMakeSize(360, 480);
     window_.releasedWhenClosed = NO;
+    setPlayerDemoMedia([] {
+        NSString *video = [NSBundle.mainBundle pathForResource:@"landscapes" ofType:@"mp4"];
+        return morphglass::MediaPlayer::open(video.UTF8String ?: "");
+    });
     const auto gallery = makeGallerySplitViewController(launchComponent());
     // The bar buttons would touch the title bar.
     gallery->setAdditionalSafeAreaInsets({10, 0, 0, 0});

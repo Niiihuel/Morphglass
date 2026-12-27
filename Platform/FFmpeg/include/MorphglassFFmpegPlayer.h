@@ -21,8 +21,7 @@ class FFmpegPlayer final : public MediaPlayer {
 
     ~FFmpegPlayer() override;
 
-    // Why it does not play; empty while it does.
-    std::string error() const;
+    std::string error() const override;
 
     double duration() const override;
 
