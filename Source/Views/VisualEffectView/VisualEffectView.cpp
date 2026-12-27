@@ -24,6 +24,7 @@
 #include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <functional>
 #include <limits>
@@ -109,16 +110,65 @@ class BackdropHostView final : public View {
         return backdropLayer_;
     }
 
+    // What the material adds to what is behind it. Its filters make nothing of what is transparent, so this
+    // is all there is of it where a window lets the desktop through.
+    void setOwnColor(lightmorph::Color color) {
+        ownColor_ = color;
+        updateOwnColor();
+    }
+
     protected:
     void layoutSubviews() override {
         View::layoutSubviews();
         const auto size = bounds().size;
-        backdropLayer_->setBounds({0.0, 0.0, size.width, size.height});
-        backdropLayer_->setPosition({size.width * 0.5, size.height * 0.5});
+        for (const auto &sublayer : layer()->sublayers()) {
+            sublayer->setBounds({0.0, 0.0, size.width, size.height});
+            sublayer->setPosition({size.width * 0.5, size.height * 0.5});
+        }
+    }
+
+    void didMoveToWindow() override {
+        View::didMoveToWindow();
+        updateOwnColor();
     }
 
     private:
+    void updateOwnColor() {
+        const auto window = this->window();
+        const auto scene = window ? window->windowScene() : nullptr;
+        const bool isShown = ownColor_.alpha > 0 && scene && scene->layer()->backgroundColor().alpha <= 0;
+        if (!isShown) {
+            if (colorLayer_) {
+                capture_->removeFromSuperlayer();
+                colorLayer_->removeFromSuperlayer();
+                capture_.reset();
+                colorLayer_.reset();
+            }
+            return;
+        }
+        if (!colorLayer_) {
+            // The material samples what is behind both, so that where there is something it covers the color.
+            if (!backdropLayer_->groupName()) {
+                static std::atomic<uint64_t> count = 0;
+                backdropLayer_->setGroupName("VisualEffectOwnColor " + std::to_string(++count));
+            }
+            capture_ = std::make_shared<lightmorph::BackdropLayer>();
+            capture_->setGroupName(backdropLayer_->groupName());
+            capture_->setCaptureOnly(true);
+            colorLayer_ = std::make_shared<lightmorph::Layer>();
+            layer()->insertSublayer(capture_, 0);
+            layer()->insertSublayer(colorLayer_, 1);
+            setNeedsLayout();
+        }
+        capture_->setScale(backdropLayer_->scale());
+        colorLayer_->setBackgroundColor(ownColor_);
+    }
+
     std::shared_ptr<lightmorph::BackdropLayer> backdropLayer_;
+    lightmorph::Color ownColor_{0, 0, 0, 0};
+    // While the color shows.
+    std::shared_ptr<lightmorph::BackdropLayer> capture_;
+    std::shared_ptr<lightmorph::Layer> colorLayer_;
 };
 
 enum class BlurFilterOrder {
@@ -331,6 +381,18 @@ BlurRecipe resolveBlurRecipe(const BlurEffect &blur, const TraitCollection &trai
             break;
     }
     return recipe;
+}
+
+// Of a system material over a gray in the middle, which is as good a guess as any for what is not known.
+lightmorph::Color ownColorOf(const BlurRecipe &recipe) {
+    if (recipe.luminanceAmount <= 0) {
+        return {0, 0, 0, 0};
+    }
+    const auto &curve = recipe.luminanceValues;
+    const double mapped = (curve[0] + 3 * curve[1] + 3 * curve[2] + curve[3]) / 8;
+    const auto white =
+        static_cast<float>(std::clamp(mapped + recipe.brightness / recipe.luminanceAmount, 0.0, 1.0));
+    return {white, white, white, static_cast<float>(recipe.luminanceAmount)};
 }
 
 // Identity endpoint matching `reference` for animated null <-> BlurEffect transitions.
@@ -1134,6 +1196,7 @@ void VisualEffectView::setEffect(std::shared_ptr<const VisualEffect> effect) {
                 storage_->backdropView->backdropLayer()->setFilters(
                     buildBackdropFilters(initial, storage_->blurForceBrightness)
                 );
+                storage_->backdropView->setOwnColor(ownColorOf(initial));
 
                 if (initial.hasOverlay) {
                     if (!storage_->tintOverlayView) {
@@ -1627,6 +1690,7 @@ bool VisualEffectView::advanceAnimations(double timestamp) {
             storage_->backdropView->backdropLayer()->setFilters(
                 buildBackdropFilters(current, storage_->blurForceBrightness)
             );
+            storage_->backdropView->setOwnColor(ownColorOf(current));
         }
         if (current.hasOverlay && storage_->tintOverlayView) {
             storage_->tintOverlayView->layer()->setBackgroundColor(
@@ -1753,6 +1817,7 @@ void VisualEffectView::applyEffectImmediate() {
         storage_->backdropView->layoutIfNeeded();
         storage_->backdropView->backdropLayer()->setScale(recipe.backdropScale);
         storage_->backdropView->backdropLayer()->setFilters(buildBackdropFilters(recipe, false));
+        storage_->backdropView->setOwnColor(ownColorOf(recipe));
 
         if (recipe.hasOverlay) {
             if (!storage_->tintOverlayView) {
