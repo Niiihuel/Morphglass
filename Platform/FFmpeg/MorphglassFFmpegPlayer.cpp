@@ -7,6 +7,9 @@
 #include "Scene/VideoFrame.h"
 #include "Morphglass/Images/Image.h"
 #include "Source/Images/Internal/TurnedPixels.h"
+#if defined(MORPHGLASS_DECODES_WITH_VULKAN)
+#include "Vulkan/VideoDecoding.h"
+#endif
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <atomic>
@@ -31,6 +34,9 @@ extern "C" {
 #include <libavutil/display.h>
 #include <libavutil/hwcontext.h>
 #include <libavutil/hwcontext_drm.h>
+#if defined(MORPHGLASS_DECODES_WITH_VULKAN)
+#include <libavutil/hwcontext_vulkan.h>
+#endif
 #include <libavutil/mastering_display_metadata.h>
 #include <libavutil/pixdesc.h>
 #include <libswscale/swscale.h>
@@ -84,14 +90,162 @@ std::string message(int error) {
     return av_strerror(error, text, sizeof text) == 0 ? text : "Unknown error";
 }
 
+// What decodes a video. The graphics card does it in one of these ways: with the system's own interface and
+// with Vulkan its pictures stay there to be drawn, and with Direct3D they come back to memory.
+enum class Way : uint8_t { Processor, VAAPI, Vulkan, Direct3D };
+
+#if defined(MORPHGLASS_DECODES_WITH_VULKAN)
+using VulkanDevice = lightmorph::vulkan::VideoDecodingDevice;
+#else
+struct VulkanDevice;
+#endif
+
+struct Card {
+    Way way = Way::Processor;
+    std::string path;
+    std::shared_ptr<const VulkanDevice> vulkan;
+
+    bool operator==(const Card &) const = default;
+};
+
 // What the pictures of a video share.
 struct Pictures {
     // Turns them into those of the interface where the graphics card cannot.
     std::mutex mutex;
     std::unique_ptr<SwsContext, Freed<sws_free_context>> context{sws_alloc_context()};
-    // The graphics card did not take one from its own decoder.
-    std::atomic<bool> refused = false;
+    // The ways that cannot decode this video, or whose pictures the renderer did not take.
+    std::atomic<unsigned> refused = 0;
+
+    void refuse(Way way) {
+        refused |= 1u << static_cast<unsigned>(way);
+    }
+
+    bool takes(Way way) const {
+        return !(refused & (1u << static_cast<unsigned>(way)));
+    }
 };
+
+AVPixelFormat pixelsOf(Way way) {
+    switch (way) {
+        case Way::VAAPI:
+            return AV_PIX_FMT_VAAPI;
+        case Way::Vulkan:
+            return AV_PIX_FMT_VULKAN;
+        case Way::Direct3D:
+            return AV_PIX_FMT_D3D11;
+        case Way::Processor:
+            break;
+    }
+    return AV_PIX_FMT_NONE;
+}
+
+// The device of FFmpeg that decodes in a card; null when it cannot.
+AVBufferRef *makeDevice(const Card &card) {
+    AVBufferRef *result = nullptr;
+    if (card.way == Way::VAAPI) {
+        av_hwdevice_ctx_create(&result, AV_HWDEVICE_TYPE_VAAPI, card.path.c_str(), nullptr, 0);
+    } else if (card.way == Way::Direct3D) {
+        av_hwdevice_ctx_create(&result, AV_HWDEVICE_TYPE_D3D11VA, nullptr, nullptr, 0);
+    }
+#if defined(MORPHGLASS_DECODES_WITH_VULKAN)
+    if (card.way == Way::Vulkan && (result = av_hwdevice_ctx_alloc(AV_HWDEVICE_TYPE_VULKAN))) {
+        const auto &from = *card.vulkan;
+        auto &context = *reinterpret_cast<AVHWDeviceContext *>(result->data);
+        auto &device = *static_cast<AVVulkanDeviceContext *>(context.hwctx);
+        device.get_proc_addr = vkGetInstanceProcAddr;
+        device.inst = from.instance;
+        device.phys_dev = from.physicalDevice;
+        device.act_dev = from.device;
+        device.device_features = from.features;
+        device.enabled_dev_extensions = from.extensions.data();
+        device.nb_enabled_dev_extensions = static_cast<int>(from.extensions.size());
+        // It draws nothing: it only has to know that its pictures are read from there.
+        device.qf[0] = {static_cast<int>(from.drawingFamily), 1, VK_QUEUE_GRAPHICS_BIT, {}};
+        device.qf[1] = {
+            static_cast<int>(from.computing.family),
+            static_cast<int>(from.computing.count),
+            static_cast<VkQueueFlagBits>(VK_QUEUE_COMPUTE_BIT | VK_QUEUE_TRANSFER_BIT),
+            {}
+        };
+        device.qf[2] = {
+            static_cast<int>(from.decoding.family),
+            static_cast<int>(from.decoding.count),
+            VK_QUEUE_VIDEO_DECODE_BIT_KHR,
+            {}
+        };
+        device.nb_qf = 3;
+#if FF_API_VULKAN_FIXED_QUEUES
+        // FFmpeg 7 and 8 ask for the same in another way too.
+        device.queue_family_index = device.qf[0].idx;
+        device.nb_graphics_queues = 1;
+        device.queue_family_comp_index = device.queue_family_tx_index = device.qf[1].idx;
+        device.nb_comp_queues = device.nb_tx_queues = device.qf[1].num;
+        device.queue_family_decode_index = device.qf[2].idx;
+        device.nb_decode_queues = device.qf[2].num;
+        device.queue_family_encode_index = -1;
+#endif
+        context.user_opaque = new std::shared_ptr(card.vulkan);
+        context.free = [](AVHWDeviceContext *context) {
+            delete static_cast<std::shared_ptr<const VulkanDevice> *>(context->user_opaque);
+        };
+        if (av_hwdevice_ctx_init(result) < 0) {
+            av_buffer_unref(&result);
+        }
+    }
+#endif
+    return result;
+}
+
+// The decoder of a codec that can work in the graphics card, which is not always the first one.
+const AVCodec *decoderOf(AVCodecID codec, Way way) {
+    void *next = nullptr;
+    while (const auto *decoder = av_codec_iterate(&next)) {
+        if (decoder->id != codec || !av_codec_is_decoder(decoder)) {
+            continue;
+        }
+        const AVCodecHWConfig *config = nullptr;
+        for (int index = 0; (config = avcodec_get_hw_config(decoder, index)); ++index) {
+            if (config->pix_fmt == pixelsOf(way) &&
+                (config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)) {
+                return decoder;
+            }
+        }
+    }
+    return nullptr;
+}
+
+#if defined(MORPHGLASS_DECODES_WITH_VULKAN)
+// One that Vulkan decoded, where the renderer reads it.
+class VulkanPicture final : public lightmorph::vulkan::DecodedPicture {
+    public:
+    explicit VulkanPicture(const AVFrame &frame)
+        : frames_(reinterpret_cast<AVHWFramesContext *>(frame.hw_frames_ctx->data)),
+          picture_(reinterpret_cast<AVVkFrame *>(frame.data[0])) {}
+
+    // Whether all of its planes are in one image.
+    bool isWhole() const {
+        return !picture_->img[1];
+    }
+
+    VkDevice device() const override {
+        return static_cast<const AVVulkanDeviceContext *>(frames_->device_ctx->hwctx)->act_dev;
+    }
+
+    void access(const std::function<void(State &)> &use) const override {
+        const auto &context = *static_cast<const AVVulkanFramesContext *>(frames_->hwctx);
+        context.lock_frame(frames_, picture_);
+        State state{picture_->img[0], picture_->layout[0], picture_->sem[0], picture_->sem_value[0]};
+        use(state);
+        picture_->layout[0] = state.layout;
+        picture_->sem_value[0] = state.value;
+        context.unlock_frame(frames_, picture_);
+    }
+
+    private:
+    AVHWFramesContext *frames_;
+    AVVkFrame *picture_;
+};
+#endif
 
 std::optional<lightmorph::VideoColorStandard> colorsOf(const AVFrame &frame) {
     switch (frame.colorspace) {
@@ -175,7 +329,7 @@ std::optional<lightmorph::VideoFrame> planesOf(const AVFrame &frame, const AVFra
             plane.bytesPerRow = static_cast<size_t>(frame.linesize[index]);
         }
     }
-    if (stored) {
+    if (frame.format == AV_PIX_FMT_DRM_PRIME) {
         const auto &buffers = *reinterpret_cast<const AVDRMFrameDescriptor *>(frame.data[0]);
         int found = 0;
         for (int layer = 0; layer < buffers.nb_layers; ++layer) {
@@ -206,6 +360,14 @@ class FrameSource final : public lightmorph::ImageSource {
     FrameSource(Frame frame, Frame decoded, int turns, std::shared_ptr<Pictures> pictures)
         : frame_(std::move(frame)), decoded_(std::move(decoded)), turns_(turns),
           pictures_(std::move(pictures)), planes_(planesOf(*frame_, decoded_.get(), turns)) {
+#if defined(MORPHGLASS_DECODES_WITH_VULKAN)
+        if (planes_ && frame_->format == AV_PIX_FMT_VULKAN) {
+            planes_->native = &picture_.emplace(*frame_);
+            if (!picture_->isWhole()) {
+                planes_.reset();
+            }
+        }
+#endif
         const auto ratio = frame_->sample_aspect_ratio;
         const double stretch = ratio.num > 0 && ratio.den > 0 ? av_q2d(ratio) : 1;
         size_ = {std::max(1.0, std::round(frame_->width * stretch)), static_cast<double>(frame_->height)};
@@ -265,7 +427,7 @@ class FrameSource final : public lightmorph::ImageSource {
             return false;
         }
         if (decoded_) {
-            pictures_->refused = true;
+            pictures_->refuse(decoded_->format == AV_PIX_FMT_VAAPI ? Way::VAAPI : Way::Vulkan);
         }
         target->format = AV_PIX_FMT_BGRA;
         target->width = static_cast<int>(width);
@@ -284,6 +446,9 @@ class FrameSource final : public lightmorph::ImageSource {
     int turns_;
     std::shared_ptr<Pictures> pictures_;
     std::optional<lightmorph::VideoFrame> planes_;
+#if defined(MORPHGLASS_DECODES_WITH_VULKAN)
+    std::optional<VulkanPicture> picture_;
+#endif
     lightmorph::Size size_;
 };
 
@@ -392,6 +557,8 @@ struct FFmpegPlayer::Decoder {
     bool delivered = false;
     // Everything until the end is in `pictures` or was given to the speaker.
     bool drained = false;
+    // Nobody will see what ends before.
+    double skipped = 0;
     std::deque<Picture> pictures;
     bool isOpen = false;
     std::string failure;
@@ -406,8 +573,8 @@ struct FFmpegPlayer::Decoder {
     double soundSpeed = 1;
     Speaker speaker;
     std::shared_ptr<Pictures> shared = std::make_shared<Pictures>();
-    // Whether the graphics card decodes the video.
-    std::atomic<bool> onCard = false;
+    // How the video is decoded.
+    std::atomic<Way> way = Way::Processor;
     int turns = 0;
 
     double soundLeft() const {
@@ -438,23 +605,40 @@ struct FFmpegPlayer::Decoder {
     double soundNext = 0;
     double expected = 0;
 
-    // The device whose decoder `video` uses, and one that could not decode this video.
-    std::string device;
-    std::string unable;
+    // What `video` is decoded with, whether it turned out that it cannot, and whether it already did.
+    Card card;
+    bool unable = false;
+    bool proven = false;
 
-    // Empty for the processor.
-    std::string bestDevice() const {
-        auto best = shared->refused ? std::string() : lightmorph::videoDecodingDevice();
-        return best == unable ? std::string() : best;
+    // Of both threads: what can decode the video now.
+    Card bestCard() const {
+        if (auto path = lightmorph::videoDecodingDevice(); !path.empty() && shared->takes(Way::VAAPI)) {
+            return {Way::VAAPI, std::move(path), nullptr};
+        }
+#if defined(MORPHGLASS_DECODES_WITH_VULKAN)
+        if (auto device = lightmorph::vulkan::videoDecodingVulkanDevice();
+            device && shared->takes(Way::Vulkan)) {
+            return {Way::Vulkan, {}, std::move(device)};
+        }
+#endif
+#if defined(_WIN32)
+        if (shared->takes(Way::Direct3D)) {
+            return {Way::Direct3D, {}, nullptr};
+        }
+#endif
+        return {};
     }
 
     // Null when it cannot.
-    Codec openCodec(const AVStream &stream, const std::string &device) {
-        const auto *decoder = avcodec_find_decoder(stream.codecpar->codec_id);
+    Codec openCodec(const AVStream &stream, const Card &card) {
+        const auto *decoder = decoderOf(stream.codecpar->codec_id, card.way);
         Codec codec(decoder ? avcodec_alloc_context3(decoder) : nullptr);
-        AVBufferRef *hardware = nullptr;
-        if (!codec || avcodec_parameters_to_context(codec.get(), stream.codecpar) < 0 ||
-            av_hwdevice_ctx_create(&hardware, AV_HWDEVICE_TYPE_VAAPI, device.c_str(), nullptr, 0) < 0) {
+        AVBufferRef *hardware = codec ? makeDevice(card) : nullptr;
+        if (!hardware) {
+            return nullptr;
+        }
+        if (avcodec_parameters_to_context(codec.get(), stream.codecpar) < 0) {
+            av_buffer_unref(&hardware);
             return nullptr;
         }
         codec->pkt_timebase = stream.time_base;
@@ -462,14 +646,12 @@ struct FFmpegPlayer::Decoder {
         codec->extra_hw_frames = static_cast<int>(framesAhead) + framesInUse;
         codec->opaque = this;
         codec->get_format = [](AVCodecContext *context, const AVPixelFormat *formats) {
-            while (*formats != AV_PIX_FMT_NONE && *formats != AV_PIX_FMT_VAAPI) {
+            auto &self = *static_cast<Decoder *>(context->opaque);
+            while (*formats != AV_PIX_FMT_NONE && *formats != pixelsOf(self.card.way)) {
                 ++formats;
             }
-            if (*formats == AV_PIX_FMT_NONE) {
-                // It decodes nothing, and the processor takes its place.
-                auto &self = *static_cast<Decoder *>(context->opaque);
-                self.unable = self.device;
-            }
+            // It decodes nothing then, and another way takes its place.
+            self.unable = *formats == AV_PIX_FMT_NONE;
             return *formats;
         };
         return avcodec_open2(codec.get(), decoder, nullptr) >= 0 ? std::move(codec) : nullptr;
@@ -478,14 +660,21 @@ struct FFmpegPlayer::Decoder {
     // With the decoder of the graphics card, if it has one for this video.
     void openVideo() {
         const auto &stream = *format->streams[video.index];
-        device = bestDevice();
-        video.codec = device.empty() ? nullptr : openCodec(stream, device);
-        if (!video.codec) {
-            unable = device.empty() ? unable : device;
-            device.clear();
+        if (std::exchange(unable, false)) {
+            shared->refuse(card.way);
+        }
+        for (card = bestCard(); card.way != Way::Processor; card = bestCard()) {
+            video.codec = openCodec(stream, card);
+            if (video.codec) {
+                break;
+            }
+            shared->refuse(card.way);
+        }
+        if (card.way == Way::Processor) {
             video.codec = openCodec(stream);
         }
-        onCard = !device.empty();
+        way = card.way;
+        proven = false;
     }
 
     Codec openCodec(const AVStream &stream) const {
@@ -667,6 +856,7 @@ struct FFmpegPlayer::Decoder {
         const bool first = served == 0;
         served = next.number;
         delivered = drained = false;
+        skipped = 0;
         if (hasPictures) {
             pictures.clear();
         }
@@ -689,7 +879,7 @@ struct FFmpegPlayer::Decoder {
             sound.index = tracks[track];
             sound.codec = openCodec(*format->streams[sound.index]);
         }
-        if (video && device != bestDevice()) {
+        if (video && card != bestCard()) {
             openVideo();
         }
         for (auto *stream : {&video, &sound}) {
@@ -716,6 +906,9 @@ struct FFmpegPlayer::Decoder {
         }
         for (auto *stream : {&video, &sound}) {
             if (*stream && stream->index == packet->stream_index) {
+                if (stream == &video && (packet->flags & AV_PKT_FLAG_KEY) && isUnseen(*packet)) {
+                    video.packets.clear();
+                }
                 stream->packets.push_back(std::move(packet));
                 return;
             }
@@ -725,6 +918,15 @@ struct FFmpegPlayer::Decoder {
                 readSubtitle(index, *packet);
             }
         }
+    }
+
+    // Whether nobody takes the pictures, as in a window that is hidden, while the sound went on beyond this
+    // one: it can begin with it when it is seen again, and what comes before would only fill the memory.
+    bool isUnseen(const AVPacket &packet) {
+        const std::scoped_lock lock(mutex);
+        return sound && speaker && delivered && pictures.size() >= framesAhead &&
+               packet.pts != AV_NOPTS_VALUE &&
+               timeOf(packet.pts, *format->streams[video.index]) < soundEnd - soundLeft() * soundSpeed;
     }
 
     void readSubtitle(size_t index, const AVPacket &packet) {
@@ -761,18 +963,15 @@ struct FFmpegPlayer::Decoder {
             stream.packets.pop_front();
         }
         // A video goes to another decoder where a picture is whole: from then on nothing before it is needed.
-        if (&stream == &video && packet && (packet->flags & AV_PKT_FLAG_KEY) && device != bestDevice()) {
-            avcodec_send_packet(video.codec.get(), nullptr);
-            receive(video);
+        if (&stream == &video && packet && (packet->flags & AV_PKT_FLAG_KEY) && card != bestCard()) {
+            send(video, nullptr);
             openVideo();
         }
-        // Nothing says the end. What is damaged is skipped.
-        avcodec_send_packet(stream.codec.get(), packet.get());
-        receive(stream);
-        if (&stream == &video && packet && !device.empty() && device == unable) {
+        // Nothing says the end.
+        send(stream, packet.get());
+        while (&stream == &video && packet && unable) {
             openVideo();
-            avcodec_send_packet(video.codec.get(), packet.get());
-            receive(video);
+            send(video, packet.get());
         }
         if (packet) {
             return;
@@ -790,17 +989,33 @@ struct FFmpegPlayer::Decoder {
         }
     }
 
-    void receive(Stream &stream) {
+    // What is damaged is skipped.
+    void send(Stream &stream, const AVPacket *packet) {
+        note(stream, avcodec_send_packet(stream.codec.get(), packet));
         for (;;) {
             Frame frame(av_frame_alloc());
-            if (!frame || avcodec_receive_frame(stream.codec.get(), frame.get()) < 0) {
+            if (!frame) {
+                return;
+            }
+            if (const int result = avcodec_receive_frame(stream.codec.get(), frame.get()); result < 0) {
+                note(stream, result);
                 return;
             }
             if (&stream == &video) {
+                proven = true;
                 show(std::move(frame));
             } else {
                 hear(frame.get());
             }
+        }
+    }
+
+    // A graphics card can also fail once it began, without memory for the pictures or when it is reset. Some
+    // decoders say then that the video is damaged: before the first picture it can be either.
+    void note(const Stream &stream, int result) {
+        if (&stream == &video && card.way != Way::Processor && result < 0 && result != AVERROR(EAGAIN) &&
+            result != AVERROR_EOF && (result != AVERROR_INVALIDDATA || !proven)) {
+            unable = true;
         }
     }
 
@@ -820,13 +1035,19 @@ struct FFmpegPlayer::Decoder {
     // The picture as it is shown: one in the graphics card with its place, or in memory if it does not say
     // it.
     Picture located(Picture picture) {
-        if (!picture.frame || picture.frame->format != AV_PIX_FMT_VAAPI) {
+        if (!picture.frame || !picture.frame->hw_frames_ctx) {
             return picture;
         }
         picture.decoded = std::move(picture.frame);
-        picture.frame = placeOf(*picture.decoded);
+        if (picture.decoded->format == AV_PIX_FMT_VULKAN) {
+            picture.frame.reset(av_frame_clone(picture.decoded.get()));
+        } else if (picture.decoded->format == AV_PIX_FMT_VAAPI) {
+            picture.frame = placeOf(*picture.decoded);
+            if (!picture.frame) {
+                shared->refuse(Way::VAAPI);
+            }
+        }
         if (!picture.frame) {
-            shared->refused = true;
             picture.frame.reset(av_frame_alloc());
             if (!picture.frame ||
                 av_hwframe_transfer_data(picture.frame.get(), picture.decoded.get(), 0) < 0 ||
@@ -854,6 +1075,12 @@ struct FFmpegPlayer::Decoder {
             return;
         }
         last = {};
+        {
+            const std::scoped_lock lock(mutex);
+            if (delivered && expected <= skipped) {
+                return;
+            }
+        }
         auto picture = located({time, std::move(frame), nullptr});
         const std::scoped_lock lock(mutex);
         if (picture.frame) {
@@ -1083,14 +1310,17 @@ bool FFmpegPlayer::isWaiting() const {
 
 void FFmpegPlayer::update() {
     bool changed = false;
-    bool goesToCard = false;
+    bool goesThere = false;
     bool repeats = false;
+    const auto moment = std::chrono::steady_clock::now();
+    const std::chrono::duration<double> unseen = moment - std::max(since_, std::exchange(updated_, moment));
+    const bool wasHidden = unseen.count() > patience;
     {
         const std::scoped_lock lock(decoder_->mutex);
         auto &decoder = *decoder_;
         // It may have been opened before the window that shows it, when no graphics card was known yet.
         if (decoder.isOpen && !std::exchange(seenInWindow_, true)) {
-            goesToCard = decoder.hasPictures && !decoder.onCard && !lightmorph::videoDecodingDevice().empty();
+            goesThere = decoder.hasPictures && decoder.way != decoder.bestCard().way;
         }
         if (std::exchange(open_, decoder.isOpen) != decoder.isOpen) {
             changed = true;
@@ -1138,6 +1368,14 @@ void FFmpegPlayer::update() {
                 time_ += correction;
                 now += correction;
             }
+            if (wasHidden && left > 0) {
+                // The sound went on: the pictures reach it without being seen one after the other.
+                pictures.clear();
+                decoder.skipped = now;
+                decoder.touched = true;
+            } else if (wasHidden) {
+                goesThere = true;
+            }
             const double lasts = pictures.size() > 1 ? pictures[1].time - pictures[0].time : 0;
             const double slack = std::clamp(lasts / 4, 0.0, mostSlack * speed_);
             while (pictures.size() > 1 && pictures[1].time <= now - slack) {
@@ -1172,7 +1410,7 @@ void FFmpegPlayer::update() {
             decoder.wake.notify_all();
         }
     }
-    if (goesToCard) {
+    if (goesThere) {
         ask(currentTime());
     }
     if (repeats) {

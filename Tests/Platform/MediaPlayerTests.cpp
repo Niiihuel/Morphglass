@@ -53,7 +53,6 @@ std::shared_ptr<MediaPlayer> open(const std::string &path) {
 int second(const MediaPlayer &player) {
     const auto image = player.frame();
     require(image != nullptr, "There is no picture");
-    require(image->size().width == 64 && image->size().height == 36, "The picture has another size");
     std::vector<uint8_t> pixels;
     require(image->source()->rasterize(32, 18, {32, 18}, pixels), "The picture is not drawn");
     const auto *middle = &pixels[(9 * 32 + 16) * 4];
@@ -68,6 +67,8 @@ void playing(const std::string &path) {
         player->error().empty() && std::abs(player->duration() - 4) < 0.2, "It does not know how long it is"
     );
     require(second(*player) == 0 && player->currentTime() == 0, "It does not begin at the beginning");
+    const auto size = player->frame()->size();
+    require(size.width == 64 && size.height == 36, "The picture has another size");
     int changes = 0;
     const auto owner = std::make_shared<int>();
     player->addObserver(owner, [&] { ++changes; });
@@ -141,6 +142,37 @@ void seeking(const std::string &path) {
     require(until(*player, [&] { return !player->isPlaying(); }), "It plays with nothing left");
 }
 
+// A window that is hidden asks for no pictures, and the video goes on.
+void hiding(const std::string &path) {
+    const auto player = open(path);
+    player->play();
+    require(until(*player, [&] { return player->currentTime() > 0.5; }), "It does not play");
+    std::this_thread::sleep_for(std::chrono::milliseconds(1900));
+    bool rushes = false;
+    require(
+        until(
+            *player,
+            [&] {
+                rushes = rushes || second(*player) == 1;
+                return second(*player) == 2;
+            },
+            0.5
+        ),
+        "It is not where it would be"
+    );
+    require(!rushes, "What nobody saw goes by in a hurry");
+    require(std::abs(player->currentTime() - 2.45) < 0.4, "The time of a hidden video is another");
+    // A pause is not that.
+    player->pause();
+    const double time = player->currentTime();
+    std::this_thread::sleep_for(std::chrono::milliseconds(400));
+    player->play();
+    player->update();
+    require(
+        !player->isWaiting() && player->currentTime() - time < 0.1, "It looks for its place after a pause"
+    );
+}
+
 void languages(const std::string &path) {
     const auto player = open(path);
     require(
@@ -182,12 +214,17 @@ void failing(const std::string &path) {
 
 int main(int count, char **arguments) {
     try {
-        require(count == 2, "It needs the path of the clip");
+        require(count >= 2, "It needs the path of the clip, and can have that of one without sound");
         playing(arguments[1]);
         repeating(arguments[1]);
         seeking(arguments[1]);
         languages(arguments[1]);
         failing(arguments[1]);
+#ifndef __APPLE__ // The system's player keeps its own time.
+        for (int index = 1; index < count; ++index) {
+            hiding(arguments[index]);
+        }
+#endif
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
         return 1;

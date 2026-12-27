@@ -77,10 +77,13 @@ A picture stays where its decoder left it. The player gives the engine an image 
 
 | Platform | What the engine reads | Without it |
 | --- | --- | --- |
-| Linux | The DMA buffers of VAAPI, on the card that draws; the planes that FFmpeg decoded in the processor, copied as they are | libswscale turns the picture into BGRA |
+| Linux | The DMA buffers of VAAPI, on the card that draws; the image of Vulkan Video where there is no VAAPI; the planes that FFmpeg decoded in the processor, copied as they are | libswscale turns the picture into BGRA |
+| Windows | The image of Vulkan Video; the planes that Direct3D 11 or the processor decoded, copied as they are | The same |
 | macOS, iOS | The `IOSurface` of the pixel buffer | The picture is copied |
 | Android 10 and later | The hardware buffer of the image, with the conversion that the driver suggests | OpenGL ES draws the picture and its pixels are read. So do earlier versions, and Google's emulator, whose Vulkan takes the planes of its decoder for interleaved ones |
 | Web | The element: `texImage2D` or `copyExternalImageToTexture`, from the browser's own texture | A 2D canvas is read |
+
+With Vulkan Video FFmpeg decodes on the renderer's own device (Lightmorph's `Vulkan/VideoDecoding.h`), in queues that the renderer does not use, and the engine copies the planes of each picture once within the card. H.264, HEVC, AV1 and VP9 go through it as far as the card and its driver have them. What it cannot decode, or stops decoding halfway, goes to the next way: Direct3D 11 on Windows, and then the processor.
 
 On Apple's systems and Android the picture is the one of the moment the frame is seen at, which `MediaPlayer::setDisplayTime` tells, and not of the one it is made at. `FFmpegPlayer` follows the sound with a clock that does not tremble, and on Wayland the host makes each frame when the compositor asks for it, with `wl_surface.frame`.
 
@@ -108,6 +111,7 @@ A clip of 3840 × 2160 at 60 frames, before and after:
 | Linux, Radeon 780M, H.264 | 27 pictures a second, 157 % of a core | All of them, 8 % |
 | Linux, RTX 5060, H.264 | 58 pictures a second, 156 % of a core | All of them, 14 % |
 | Linux, HEVC of 10 bits | Not measured | All of them, 12 % on the Radeon and 17 % on the RTX |
+| Windows with Wine, H.264, only the player and the engine, without a window | All of them, 59 % on the RTX | All of them, 4 % on the RTX and 3 % on the Radeon |
 | Chromium, WebGL 2 and WebGPU, on the Radeon | 8 to 9 pictures a second, the page always busy | 58 to 60, the page busy a fifth of the time |
 | macOS 26 and 27, in Actions | 65 to 78 ms of work for each picture | 3 to 4 ms. Those virtual Macs decode some 20 pictures a second, so nothing there says how smooth it is |
 
@@ -119,7 +123,7 @@ Left to do:
 
 - Controls and subtitles over a video that the compositor shows, which would need the video under a window with a hole.
 - Videos that go to the display by themselves on Apple's systems and Android without asking for it.
-- Decoding with the graphics card on Windows (D3D11VA or Vulkan Video). The player works there with the processor.
+- Windows itself with a graphics card: Vulkan Video ran there only with Wine, and Direct3D 11 was never seen decoding, as Wine makes no device for it. Its pictures also come back to memory.
 - Frames made when the display asks for them on X11 and Windows: there, presenting waits for it.
 - A phone with Android and one of Apple's, to see 4K on them. The hardware buffers were only drawn in the emulator, after putting its planes in the order its driver expects.
 - The planes of Apple's decoder, which would save the system turning them into BGRA.
@@ -332,5 +336,5 @@ Lightmorph warns about two things on Linux, neither of which is a fault. `Portal
 | Web, WebGPU | Morphglass's | Yes, the same | Not in Safari. Yes, in Chromium on Linux with an AMD card. With NVIDIA's the browser loses the device, also with a page that only clears its canvas |
 | Android | Morphglass's | Yes, x86_64, the same | In an emulator. Not on a device, and so neither what the player does there with the buffers of a real decoder |
 | Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer and keyboard; the host's test and parts of the gallery also with AMD, and under the address and undefined behavior sanitizers. Also on a physical display under another Wayland compositor, before the text field. The tests also pass in a clean Arch Linux container with Mesa's software driver. On X11 only the player of videos, in a virtual screen. Not on GNOME |
-| Windows | SDL3 | Yes, on 2026-12-27 in Actions with ClangCL, and with LLVM's MinGW, FFmpeg included | Every test and the gallery, where a field was typed in, in Actions with Mesa's software driver; the same with Wine, and the player of videos. Not on a computer with a display, a graphics card or an input method |
+| Windows | SDL3 | Yes, on 2026-12-27 in Actions with ClangCL, and with LLVM's MinGW, FFmpeg included | Every test and the gallery, where a field was typed in, in Actions with Mesa's software driver; the same with Wine, and the player of videos, with the processor and with the graphics card. Not on a computer with a display, a graphics card or an input method |
 | macOS, iOS | Morphglass's | Yes, on 2026-12-27 in Actions, with the iOS gallery; the Mac's was last built there for 0.0.3 | The tests, on macOS in Actions, with those of the player of videos. The iOS gallery was only opened in the simulator, before that player |

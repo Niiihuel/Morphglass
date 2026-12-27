@@ -11,6 +11,11 @@ add_library(MorphglassFFmpeg STATIC Platform/FFmpeg/MorphglassFFmpegPlayer.cpp)
 add_library(Morphglass::FFmpeg ALIAS MorphglassFFmpeg)
 target_include_directories(MorphglassFFmpeg PUBLIC Platform/FFmpeg/include PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(MorphglassFFmpeg PUBLIC Morphglass::Morphglass PRIVATE PkgConfig::FFMPEG SDL3::SDL3)
+if(TARGET LightmorphVulkan)
+    # The graphics card decodes on the renderer's device, and its pictures never leave it.
+    target_link_libraries(MorphglassFFmpeg PRIVATE LightmorphVulkan)
+    target_compile_definitions(MorphglassFFmpeg PRIVATE MORPHGLASS_DECODES_WITH_VULKAN)
+endif()
 set_target_properties(MorphglassFFmpeg PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 
 if(TARGET KitGallery)
@@ -28,6 +33,15 @@ if(MORPHGLASS_BUILD_TESTS)
     target_link_libraries(MorphglassMediaPlayerTests PRIVATE Morphglass::FFmpeg)
     target_include_directories(MorphglassMediaPlayerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME MorphglassMediaPlayerTests
-        COMMAND MorphglassMediaPlayerTests "${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fixtures/Clip.mkv")
+        COMMAND MorphglassMediaPlayerTests "${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fixtures/Clip.mkv"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fixtures/Seconds.mp4")
     set_tests_properties(MorphglassMediaPlayerTests PROPERTIES ENVIRONMENT "SDL_AUDIO_DRIVER=dummy")
+    if(TARGET LightmorphVulkan)
+        add_executable(MorphglassVideoDecodingTests Tests/Platform/VideoDecodingTests.cpp)
+        target_link_libraries(MorphglassVideoDecodingTests PRIVATE Morphglass::FFmpeg LightmorphVulkan)
+        target_include_directories(MorphglassVideoDecodingTests PRIVATE "${MORPHGLASS_LIGHTMORPH_SOURCE_DIR}/Tests")
+        add_test(NAME MorphglassVideoDecodingTests
+            COMMAND MorphglassVideoDecodingTests "${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fixtures/Seconds.mp4")
+        set_tests_properties(MorphglassVideoDecodingTests PROPERTIES ENVIRONMENT "SDL_AUDIO_DRIVER=dummy")
+    endif()
 endif()
