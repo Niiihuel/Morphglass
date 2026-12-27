@@ -185,6 +185,8 @@ void PlayerView::setPictureInPictureHandler(std::function<void()> handler) {
 }
 
 void PlayerView::setShowsControls(bool shows, bool animated) {
+    // A reader cannot bring back what it does not see.
+    shows = shows || traitCollection().accessibilityVoiceOverEnabled;
     hidesAt_.reset();
     setNeedsAnimationUpdate();
     if (showsControls_ != shows) {
@@ -458,6 +460,9 @@ void PlayerView::layoutSubviews() {
 
 void PlayerView::traitCollectionDidChange(const TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
+    if (traitCollection().accessibilityVoiceOverEnabled && !previous.accessibilityVoiceOverEnabled) {
+        setShowsControls(true);
+    }
     if (controls_ && desktop_ != isDesktop()) {
         rebuildControls();
     }

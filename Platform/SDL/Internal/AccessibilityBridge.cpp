@@ -7,11 +7,12 @@
 #include "Source/Accessibility/AccessibilityTree.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Application/WindowScene.h"
-#include "Morphglass/Views/CollectionView/CollectionViewCell.h"
+#include "Morphglass/Views/TextField/TextField.h"
 #include "Morphglass/Views/TextView/TextView.h"
 #include <SDL3/SDL.h>
 #include <accesskit.h>
 #include <algorithm>
+#include <cmath>
 #include <mutex>
 #include <ranges>
 #include <string>
@@ -29,6 +30,7 @@ struct Request {
     accesskit_action action;
     uint64_t node;
     std::optional<double> value;
+    std::optional<accesskit_text_selection> selection;
 };
 
 // What AccessKit's thread shares with this one.
@@ -60,9 +62,13 @@ void deactivated(void *data) {
 
 void requested(accesskit_action_request *request, void *data) {
     auto &mailbox = *static_cast<Mailbox *>(data);
-    Request copy{request->action, request->target_node, std::nullopt};
-    if (request->data.has_value && request->data.value.tag == ACCESSKIT_ACTION_DATA_NUMERIC_VALUE) {
-        copy.value = request->data.value.numeric_value;
+    Request copy{request->action, request->target_node, std::nullopt, std::nullopt};
+    if (const auto &[hasValue, data] = request->data; hasValue) {
+        if (data.tag == ACCESSKIT_ACTION_DATA_NUMERIC_VALUE) {
+            copy.value = data.numeric_value;
+        } else if (data.tag == ACCESSKIT_ACTION_DATA_SET_TEXT_SELECTION) {
+            copy.selection = data.set_text_selection;
+        }
     }
     accesskit_action_request_free(request);
     const std::lock_guard lock(mailbox.mutex);
@@ -76,117 +82,147 @@ accesskit_rect rectOf(const lightmorph::Rect &rect) {
     return {rect.origin.x, rect.origin.y, rect.origin.x + rect.size.width, rect.origin.y + rect.size.height};
 }
 
-bool isMenuItem(const AccessibilityNode &node, const AccessibilityNode &parent) {
-    return node.activate && parent.container == AccessibilityContainerType::Menu;
+accesskit_role roleOf(const AccessibilityNode &node) {
+    switch (node.role) {
+        case AccessibilityRole::Window:
+            return ACCESSKIT_ROLE_WINDOW;
+        case AccessibilityRole::Group:
+            return ACCESSKIT_ROLE_GROUP;
+        case AccessibilityRole::Dialog:
+            return ACCESSKIT_ROLE_DIALOG;
+        case AccessibilityRole::List:
+            return ACCESSKIT_ROLE_LIST;
+        case AccessibilityRole::ListItem:
+            return ACCESSKIT_ROLE_LIST_ITEM;
+        case AccessibilityRole::TabBar:
+            return ACCESSKIT_ROLE_TAB_LIST;
+        case AccessibilityRole::Tab:
+            return ACCESSKIT_ROLE_TAB;
+        case AccessibilityRole::Menu:
+            return ACCESSKIT_ROLE_MENU;
+        case AccessibilityRole::MenuItem:
+            return hasAny(node.traits, Selected) ? ACCESSKIT_ROLE_MENU_ITEM_CHECK_BOX
+                                                 : ACCESSKIT_ROLE_MENU_ITEM;
+        case AccessibilityRole::PasswordField:
+            return ACCESSKIT_ROLE_PASSWORD_INPUT;
+        case AccessibilityRole::SearchField:
+            return ACCESSKIT_ROLE_SEARCH_INPUT;
+        case AccessibilityRole::TextField:
+            return ACCESSKIT_ROLE_TEXT_INPUT;
+        case AccessibilityRole::TextArea:
+            return ACCESSKIT_ROLE_MULTILINE_TEXT_INPUT;
+        case AccessibilityRole::Button:
+        case AccessibilityRole::ToggleButton:
+            return ACCESSKIT_ROLE_BUTTON;
+        case AccessibilityRole::Switch:
+            return ACCESSKIT_ROLE_SWITCH;
+        case AccessibilityRole::Slider:
+            return ACCESSKIT_ROLE_SLIDER;
+        case AccessibilityRole::Link:
+            return ACCESSKIT_ROLE_LINK;
+        case AccessibilityRole::Header:
+            return ACCESSKIT_ROLE_HEADING;
+        case AccessibilityRole::Image:
+            return ACCESSKIT_ROLE_IMAGE;
+        case AccessibilityRole::ProgressIndicator:
+            return ACCESSKIT_ROLE_PROGRESS_INDICATOR;
+        case AccessibilityRole::Text:
+            return ACCESSKIT_ROLE_LABEL;
+    }
+    return ACCESSKIT_ROLE_UNKNOWN;
 }
 
-accesskit_role roleOf(const AccessibilityNode &node, const AccessibilityNode &parent) {
-    if (!node.isElement) {
-        switch (node.container) {
-            case AccessibilityContainerType::List:
-                return ACCESSKIT_ROLE_LIST;
-            case AccessibilityContainerType::TabBar:
-                return ACCESSKIT_ROLE_TAB_LIST;
-            case AccessibilityContainerType::Menu:
-                return ACCESSKIT_ROLE_MENU;
-            case AccessibilityContainerType::None:
-                return node.isDialog ? ACCESSKIT_ROLE_DIALOG : ACCESSKIT_ROLE_GROUP;
+// Where a character of a field's text is among its runs.
+struct Character {
+    size_t run = 0;
+    size_t index = 0;
+    size_t byte = 0;
+    size_t length = 0;
+    // In UTF-16, as the selection.
+    size_t offset = 0;
+
+    size_t nextOffset() const {
+        return offset + (length == 4 ? 2 : 1);
+    }
+};
+
+// The starts of the words of a run are bytes.
+constexpr size_t maximumRunLength = 255;
+
+// Splits the text of a field in runs of characters: one for each paragraph, or more for the long ones. Calls
+// `body` with each character and returns the place after the last.
+// shortcut: a line that wraps is not told apart from the next, ask the layout for them if it matters.
+template <typename Body> Character splitInRuns(const std::string &text, Body &&body) {
+    Character character;
+    while (character.byte < text.size()) {
+        const auto byte = static_cast<unsigned char>(text[character.byte]);
+        const size_t length = byte < 0x80 ? 1 : byte < 0xE0 ? 2 : byte < 0xF0 ? 3 : 4;
+        character.length = std::min(length, text.size() - character.byte);
+        body(std::as_const(character));
+        character.offset = character.nextOffset();
+        character.byte += character.length;
+        ++character.index;
+        const bool isFull = character.index == maximumRunLength && character.byte < text.size();
+        if ((byte == '\n' || isFull) && character.run + 1 < AccessibilityNode::maximumParts) {
+            ++character.run;
+            character.index = 0;
         }
     }
-    if (node.activate && parent.container == AccessibilityContainerType::TabBar) {
-        return ACCESSKIT_ROLE_TAB;
-    }
-    if (isMenuItem(node, parent)) {
-        return hasAny(node.traits, Selected) ? ACCESSKIT_ROLE_MENU_ITEM_CHECK_BOX : ACCESSKIT_ROLE_MENU_ITEM;
-    }
-    const auto view = node.view.lock();
-    if (hasAny(node.traits, SecureTextEntry)) {
-        return ACCESSKIT_ROLE_PASSWORD_INPUT;
-    }
-    if (hasAny(node.traits, SearchField)) {
-        return ACCESSKIT_ROLE_SEARCH_INPUT;
-    }
-    if (hasAny(node.traits, TextEntry)) {
-        return dynamic_cast<const TextView *>(view.get()) ? ACCESSKIT_ROLE_MULTILINE_TEXT_INPUT
-                                                          : ACCESSKIT_ROLE_TEXT_INPUT;
-    }
-    if (hasAny(node.traits, ToggleButton)) {
-        return hasAny(node.traits, Button) ? ACCESSKIT_ROLE_BUTTON : ACCESSKIT_ROLE_SWITCH;
-    }
-    if (hasAny(node.traits, Adjustable)) {
-        return ACCESSKIT_ROLE_SLIDER;
-    }
-    if (hasAny(node.traits, Link)) {
-        return ACCESSKIT_ROLE_LINK;
-    }
-    if (dynamic_cast<const CollectionViewCell *>(view.get())) {
-        return ACCESSKIT_ROLE_LIST_ITEM;
-    }
-    if (hasAny(node.traits, Button)) {
-        return ACCESSKIT_ROLE_BUTTON;
-    }
-    if (hasAny(node.traits, Header)) {
-        return ACCESSKIT_ROLE_HEADING;
-    }
-    if (hasAny(node.traits, Image)) {
-        return ACCESSKIT_ROLE_IMAGE;
-    }
-    return node.range ? ACCESSKIT_ROLE_PROGRESS_INDICATOR : ACCESSKIT_ROLE_LABEL;
+    return character;
 }
 
-// The text of a field in runs of characters: one for each paragraph, or more for the long ones.
-// shortcut: a line that wraps is not told apart from the next, ask the layout for them if it matters.
+// In UTF-16, where the reader's position is in the field's text.
+size_t offsetOf(const accesskit_text_position &position, const AccessibilityNode &field) {
+    size_t result = 0;
+    const auto isIn = [&](const Character &character) {
+        return AccessibilityNode::part(field.identifier, character.run) == position.node;
+    };
+    const auto end = splitInRuns(field.value, [&](const Character &character) {
+        if (isIn(character) && character.index <= position.character_index) {
+            result = character.index < position.character_index ? character.nextOffset() : character.offset;
+        }
+    });
+    return isIn(end) && end.index <= position.character_index ? end.offset : result;
+}
+
 class TextRuns {
     public:
     TextRuns(accesskit_tree_update &update, const AccessibilityNode &field, accesskit_node &fieldNode)
         : update_(update), field_(field), fieldNode_(fieldNode) {
-        const auto selection = field.selection.value_or(TextRange{});
         const std::string &text = field.value;
-        size_t offset = 0;
         bool inWord = false;
-        for (size_t at = 0; at < text.size();) {
-            if (lengths_.size() == maximumLength && runs_ + 1 < AccessibilityNode::maximumParts) {
-                endRun(true);
+        const auto end = splitInRuns(text, [&](const Character &character) {
+            if (character.run != runs_) {
+                endRun(text[character.byte - 1] != '\n');
             }
-            const auto byte = static_cast<unsigned char>(text[at]);
-            const size_t length = std::min<size_t>(
-                byte < 0x80   ? 1
-                : byte < 0xE0 ? 2
-                : byte < 0xF0 ? 3
-                              : 4,
-                text.size() - at
-            );
-            mark(selection, offset);
+            mark(character);
+            const char byte = text[character.byte];
             const bool isSpace = byte == ' ' || byte == '\n' || byte == '\t';
-            if (!isSpace && !inWord && lengths_.size() < maximumLength) {
+            if (!isSpace && !inWord && lengths_.size() < maximumRunLength) {
                 wordStarts_.push_back(static_cast<uint8_t>(lengths_.size()));
             }
             inWord = !isSpace;
-            value_.append(text, at, length);
-            lengths_.push_back(static_cast<uint8_t>(length));
-            offset += length == 4 ? 2 : 1;
-            at += length;
-            if (byte == '\n' && runs_ + 1 < AccessibilityNode::maximumParts) {
-                endRun(false);
-            }
+            value_.append(text, character.byte, character.length);
+            lengths_.push_back(static_cast<uint8_t>(character.length));
+        });
+        if (end.run != runs_) {
+            endRun(false);
         }
-        mark(selection, offset);
+        mark(end);
         endRun(false);
         accesskit_node_set_text_selection(&fieldNode_, {anchor_, focus_});
     }
 
     private:
-    // The starts of the words are bytes.
-    static constexpr size_t maximumLength = 255;
-
-    void mark(const TextRange &selection, size_t offset) {
+    void mark(const Character &character) {
+        const auto selection = field_.selection.value_or(TextRange{});
         const accesskit_text_position position{
-            AccessibilityNode::part(field_.identifier, runs_), lengths_.size()
+            AccessibilityNode::part(field_.identifier, character.run), character.index
         };
-        if (offset <= selection.location) {
+        if (character.offset <= selection.location) {
             anchor_ = position;
         }
-        if (offset <= selection.location + selection.length) {
+        if (character.offset <= selection.end()) {
             focus_ = position;
         }
     }
@@ -228,8 +264,8 @@ class TextRuns {
     std::vector<uint8_t> wordStarts_;
 };
 
-void push(accesskit_tree_update &update, const AccessibilityNode &node, const AccessibilityNode &parent) {
-    const auto role = roleOf(node, parent);
+void push(accesskit_tree_update &update, const AccessibilityNode &node) {
+    const auto role = roleOf(node);
     auto *result = accesskit_node_new(role);
     if (node.frame) {
         accesskit_node_set_bounds(result, rectOf(*node.frame));
@@ -257,8 +293,10 @@ void push(accesskit_tree_update &update, const AccessibilityNode &node, const Ac
             );
         } else if (!node.value.empty()) {
             accesskit_node_set_value(result, node.value.c_str());
-            // Linux's readers ask only what has a number or a text for its value.
-            if (!node.label.empty()) {
+            // Linux's readers ask only what has a number or a text for its value, and tell the percentage.
+            if (!node.label.empty() &&
+                !(node.range &&
+                  node.value == percentage(node.range->value, node.range->minimum, node.range->maximum))) {
                 description = description.empty() ? node.value : node.value + ", " + description;
             }
         }
@@ -283,7 +321,8 @@ void push(accesskit_tree_update &update, const AccessibilityNode &node, const Ac
         accesskit_node_set_disabled(result);
     }
     if (node.range) {
-        accesskit_node_set_numeric_value(result, node.range->value);
+        // Without the digits that come from a float, which are read aloud.
+        accesskit_node_set_numeric_value(result, std::round(node.range->value * 1e5) / 1e5);
         accesskit_node_set_min_numeric_value(result, node.range->minimum);
         accesskit_node_set_max_numeric_value(result, node.range->maximum);
         accesskit_node_set_numeric_value_step(result, node.range->step);
@@ -295,6 +334,10 @@ void push(accesskit_tree_update &update, const AccessibilityNode &node, const Ac
     } else if (enabled && node.isElement && isOperable(node.traits)) {
         accesskit_node_add_action(result, ACCESSKIT_ACTION_CLICK);
     }
+    // A password has other characters than those told.
+    if (enabled && node.selection && !hasAny(node.traits, SecureTextEntry)) {
+        accesskit_node_add_action(result, ACCESSKIT_ACTION_SET_TEXT_SELECTION);
+    }
     if (enabled && node.canBecomeFocused) {
         accesskit_node_add_action(result, ACCESSKIT_ACTION_FOCUS);
     }
@@ -303,6 +346,9 @@ void push(accesskit_tree_update &update, const AccessibilityNode &node, const Ac
 
 struct Snapshot {
     const AccessibilityTree &tree;
+    const std::vector<std::string> &announcements;
+    // How many there have been before those.
+    size_t announced;
     const char *title;
     // In points.
     lightmorph::Size size;
@@ -310,7 +356,7 @@ struct Snapshot {
 };
 
 accesskit_tree_update *makeUpdate(void *data) {
-    const auto &[tree, title, size, scale] = *static_cast<const Snapshot *>(data);
+    const auto &[tree, announcements, announced, title, size, scale] = *static_cast<const Snapshot *>(data);
     auto *update = accesskit_tree_update_with_capacity_and_focus(tree.nodes.size(), tree.focus);
     auto *info = accesskit_tree_info_new(AccessibilityTree::root);
     accesskit_tree_info_set_toolkit_name(info, "Morphglass");
@@ -318,13 +364,25 @@ accesskit_tree_update *makeUpdate(void *data) {
     const auto &scene = tree.nodes.front();
     auto *window = accesskit_node_new(ACCESSKIT_ROLE_WINDOW);
     accesskit_node_set_label(window, title);
-    accesskit_node_set_children(window, scene.children.size(), scene.children.data());
+    auto children = scene.children;
+    // A reader says what appears in a live region.
+    for (size_t index = 0; index < announcements.size(); ++index) {
+        const auto identifier = AccessibilityNode::part(
+            AccessibilityTree::root, (announced + index) % AccessibilityNode::maximumParts
+        );
+        auto *node = accesskit_node_new(ACCESSKIT_ROLE_LABEL);
+        accesskit_node_set_value(node, announcements[index].c_str());
+        accesskit_node_set_live(node, ACCESSKIT_LIVE_POLITE);
+        accesskit_tree_update_push_node(update, identifier, node);
+        children.push_back(identifier);
+    }
+    accesskit_node_set_children(window, children.size(), children.data());
     // All the frames are in points.
     accesskit_node_set_transform(window, accesskit_affine_scale(scale));
     accesskit_node_set_bounds(window, {0, 0, size.width, size.height});
     accesskit_tree_update_push_node(update, AccessibilityTree::root, window);
     for (const auto &node : tree.nodes | std::views::drop(1)) {
-        push(*update, node, tree.nodes[node.parent]);
+        push(*update, node);
     }
     return update;
 }
@@ -337,6 +395,8 @@ struct AccessibilityBridge::State {
     accesskit_unix_adapter *adapter = nullptr;
     // The one the reader knows, which its requests are about.
     std::optional<AccessibilityTree> tree;
+    std::vector<std::string> announcements;
+    size_t announced = 0;
     double nextTime = 0;
     bool pending = false;
 
@@ -383,6 +443,20 @@ struct AccessibilityBridge::State {
                 }
                 break;
             }
+            case ACCESSKIT_ACTION_SET_TEXT_SELECTION:
+                if (request.selection) {
+                    const size_t anchor = offsetOf(request.selection->anchor, *node);
+                    const size_t focus = offsetOf(request.selection->focus, *node);
+                    const TextRange range{
+                        std::min(anchor, focus), std::max(anchor, focus) - std::min(anchor, focus)
+                    };
+                    if (auto *field = dynamic_cast<TextField *>(view.get())) {
+                        field->setSelectedTextRange(range);
+                    } else if (auto *textView = dynamic_cast<TextView *>(view.get())) {
+                        textView->setSelectedTextRange(range);
+                    }
+                }
+                break;
             default:
                 break;
         }
@@ -426,6 +500,10 @@ AccessibilityBridge::~AccessibilityBridge() {
     accesskit_unix_adapter_free(state_->adapter);
 }
 
+bool AccessibilityBridge::isActive() const {
+    return state_->isActive();
+}
+
 void AccessibilityBridge::setWindowFocused(bool focused) {
     accesskit_unix_adapter_update_window_focus_state(state_->adapter, focused);
 }
@@ -446,6 +524,13 @@ void AccessibilityBridge::performActions() {
     }
 }
 
+void AccessibilityBridge::announce(const std::string &announcement) {
+    if (state_->isActive()) {
+        state_->announcements.push_back(announcement);
+        state_->mailbox->wake();
+    }
+}
+
 void AccessibilityBridge::update(WindowScene &scene, double scale, double time) {
     if (!state_->isActive()) {
         state_->tree.reset();
@@ -463,9 +548,18 @@ void AccessibilityBridge::update(WindowScene &scene, double scale, double time) 
     int height = 0;
     SDL_GetWindowSizeInPixels(state_->window, &width, &height);
     Snapshot snapshot{
-        *state_->tree, SDL_GetWindowTitle(state_->window), {width / scale, height / scale}, scale
+        *state_->tree,
+        state_->announcements,
+        state_->announced,
+        SDL_GetWindowTitle(state_->window),
+        {width / scale, height / scale},
+        scale
     };
     accesskit_unix_adapter_update_if_active(state_->adapter, &makeUpdate, &snapshot);
+    // The next one leaves them out.
+    state_->pending = !state_->announcements.empty();
+    state_->announced += state_->announcements.size();
+    state_->announcements.clear();
 }
 
 std::optional<double> AccessibilityBridge::nextUpdate() const {

@@ -20,11 +20,39 @@ class WindowScene;
 } // namespace morphglass
 
 namespace morphglass::detail {
+// What each system calls in its own way.
+enum class AccessibilityRole {
+    Window,
+    Group,
+    Dialog,
+    List,
+    ListItem,
+    TabBar,
+    Tab,
+    Menu,
+    MenuItem,
+    PasswordField,
+    SearchField,
+    TextField,
+    TextArea,
+    Button,
+    // A button that stays pressed.
+    ToggleButton,
+    Switch,
+    Slider,
+    Link,
+    Header,
+    Image,
+    ProgressIndicator,
+    Text
+};
+
 struct AccessibilityNode {
     // The same one for as long as its view lives. Never one of those that `part` makes.
     uint64_t identifier = 0;
     // Null for the scene itself.
     std::weak_ptr<View> view;
+    AccessibilityRole role = AccessibilityRole::Window;
     // Whether it is an element, and not a group of them.
     bool isElement = false;
     // A presented controller.
@@ -46,8 +74,9 @@ struct AccessibilityNode {
     size_t parent = 0;
     std::vector<uint64_t> children;
 
-    // The identifier of a part of the node: there is room for 65,535.
-    static constexpr size_t maximumParts = 0xFFFF;
+    // The identifier of a part of the node: there is room for 65,535, the last of which are its actions.
+    static constexpr size_t maximumParts = 0xFF00;
+    static constexpr size_t maximumActions = 0xFF;
 
     static uint64_t part(uint64_t identifier, size_t index) {
         return identifier | (static_cast<uint64_t>(index + 1) << 48);

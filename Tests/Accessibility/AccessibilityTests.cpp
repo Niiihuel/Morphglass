@@ -6,7 +6,10 @@
 #include "Tests/Support/ComponentScene.h"
 #include "Source/Accessibility/AccessibilityTree.h"
 #include "Morphglass/Controllers/AlertController/AlertController.h"
+#include "Morphglass/Controllers/TableViewController/TableViewController.h"
 #include "Morphglass/Interactions/ToolTipInteraction/ToolTipInteraction.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/Form/Form.h"
 #include "Morphglass/Views/Label/Label.h"
@@ -184,6 +187,101 @@ void testRows() {
     require(sent == 1, "As a tap does");
 }
 
+struct Rows final : TableViewController {
+    std::vector<std::string> names{"Apple", "Banana"};
+    std::vector<std::string> *done = nullptr;
+
+    void viewDidLoad() override {
+        TableViewController::viewDidLoad();
+        tableView()->registerCell("cell", [] { return std::make_shared<TableViewCell>(); });
+    }
+
+    size_t numberOfRowsInSection(TableView &, size_t) override {
+        return names.size();
+    }
+
+    std::shared_ptr<TableViewCell>
+    cellForRowAtIndexPath(TableView &table, const IndexPath &indexPath) override {
+        const auto cell = table.dequeueReusableCell("cell", indexPath);
+        auto content = cell->defaultContentConfiguration();
+        content.text = names[indexPath.item];
+        cell->setContentConfiguration(std::make_shared<ListContentConfiguration>(content));
+        return cell;
+    }
+
+    std::optional<SwipeActionsConfiguration>
+    trailingSwipeActionsConfigurationForRowAtIndexPath(TableView &, const IndexPath &path) override {
+        SwipeActionsConfiguration swipe;
+        for (const std::string title : {"Delete", "Flag"}) {
+            swipe.actions.push_back(
+                std::make_shared<ContextualAction>(
+                    ContextualActionStyle::Normal,
+                    title,
+                    [done = done, title, path](auto &, auto &, auto end) {
+                        done->push_back(title + std::to_string(path.item));
+                        end(true);
+                    }
+                )
+            );
+        }
+        return swipe;
+    }
+};
+
+void testRowActions() {
+    ComponentScene scene;
+    std::vector<std::string> done;
+    const auto rows = std::make_shared<Rows>();
+    rows->done = &done;
+    const auto list = rows->tableView();
+    scene.root->view()->addSubview(list);
+    list->setFrame({0, 0, 400, 800});
+    scene.advance(0.5);
+    const AccessibilityTree tree(*scene.scene);
+    const auto actions = std::ranges::count(tree.nodes, std::string("Delete"), &AccessibilityNode::label);
+    require(actions == 2, "Each row has what its swipe would show");
+    const auto &flag = get(tree, "Flag");
+    const auto &row = tree.nodes[flag.parent];
+    require(
+        row.label == "Apple" && flag.identifier != row.identifier && row.children.size() == 2,
+        "Within the row, with a name of their own"
+    );
+    require(
+        flag.frame && row.frame && near(flag.frame->origin.x + flag.frame->size.width, row.frame->size.width),
+        "At its trailing edge"
+    );
+    flag.activate();
+    require(done == std::vector<std::string>{"Flag0"}, "They do what the swipe's buttons do");
+    rows->names.erase(rows->names.begin());
+    list->deleteRowsAtIndexPaths({{0, 0}});
+    scene.advance(1);
+    flag.activate();
+    require(done.size() == 1, "But not to the row that has come in its place");
+
+    const auto button = std::make_shared<Button>();
+    button->setTitle("Song");
+    button->setAccessibilityCustomActions({{{"Love", [&] { done.push_back("Love"); }}}});
+    scene.root->view()->addSubview(button);
+    button->setFrame({0, 600, 200, 40});
+    scene.advance();
+    get(AccessibilityTree(*scene.scene), "Love").activate();
+    require(done.back() == "Love", "An application adds its own to any element");
+}
+
+void testMenuKey() {
+    ComponentScene scene;
+    const auto button = place(scene, std::make_shared<Button>(), 300);
+    button->setTitle("Song");
+    button->setMenu(Menu::create({Action::create("Copy", [](auto &&...) {})}));
+    scene.scene->setMediaTimeSource([&] { return scene.time; });
+    scene.advance();
+    require(!scene.scene->dispatchKey({Key::Menu, true}), "Without the focus there is nothing to open");
+    require(scene.window->focusSystem().focus(button), "The button takes the focus");
+    scene.scene->dispatchKey({Key::Menu, true});
+    scene.advance(1);
+    require(find(AccessibilityTree(*scene.scene), "Copy"), "The menu key opens the menu of what has it");
+}
+
 void testAlerts() {
     ComponentScene scene;
     auto behind = place(scene, std::make_shared<Button>(), 100);
@@ -215,6 +313,8 @@ int main() {
         testWhatIsLeftOut();
         testParts();
         testRows();
+        testRowActions();
+        testMenuKey();
         testAlerts();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

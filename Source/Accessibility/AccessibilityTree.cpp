@@ -80,6 +80,63 @@ std::optional<TextRange> selectionOf(const View &view) {
     return std::nullopt;
 }
 
+AccessibilityRole roleOf(const AccessibilityNode &node, const AccessibilityNode &parent) {
+    using enum AccessibilityTraits;
+    if (!node.isElement) {
+        switch (node.container) {
+            case AccessibilityContainerType::List:
+                return AccessibilityRole::List;
+            case AccessibilityContainerType::TabBar:
+                return AccessibilityRole::TabBar;
+            case AccessibilityContainerType::Menu:
+                return AccessibilityRole::Menu;
+            case AccessibilityContainerType::None:
+                return node.isDialog ? AccessibilityRole::Dialog : AccessibilityRole::Group;
+        }
+    }
+    // What a tab bar or a menu has that is not a view.
+    if (node.activate && parent.container == AccessibilityContainerType::TabBar) {
+        return AccessibilityRole::Tab;
+    }
+    if (node.activate && parent.container == AccessibilityContainerType::Menu) {
+        return AccessibilityRole::MenuItem;
+    }
+    // The actions of a view are not what it is.
+    const auto view = node.activate ? nullptr : node.view.lock();
+    if (hasAny(node.traits, SecureTextEntry)) {
+        return AccessibilityRole::PasswordField;
+    }
+    if (hasAny(node.traits, SearchField)) {
+        return AccessibilityRole::SearchField;
+    }
+    if (hasAny(node.traits, TextEntry)) {
+        return dynamic_cast<const TextView *>(view.get()) ? AccessibilityRole::TextArea
+                                                          : AccessibilityRole::TextField;
+    }
+    if (hasAny(node.traits, ToggleButton)) {
+        return hasAny(node.traits, Button) ? AccessibilityRole::ToggleButton : AccessibilityRole::Switch;
+    }
+    if (hasAny(node.traits, Adjustable)) {
+        return AccessibilityRole::Slider;
+    }
+    if (hasAny(node.traits, Link)) {
+        return AccessibilityRole::Link;
+    }
+    if (dynamic_cast<const CollectionViewCell *>(view.get())) {
+        return AccessibilityRole::ListItem;
+    }
+    if (hasAny(node.traits, Button)) {
+        return AccessibilityRole::Button;
+    }
+    if (hasAny(node.traits, Header)) {
+        return AccessibilityRole::Header;
+    }
+    if (hasAny(node.traits, Image)) {
+        return AccessibilityRole::Image;
+    }
+    return node.range ? AccessibilityRole::ProgressIndicator : AccessibilityRole::Text;
+}
+
 class TreeBuilder {
     public:
     TreeBuilder(AccessibilityTree &tree, WindowScene &scene) : tree_(tree) {
@@ -88,6 +145,9 @@ class TreeBuilder {
             if (isExposed(*window)) {
                 addWindow(window, scene.keyWindow() == window);
             }
+        }
+        for (auto &node : tree_.nodes | std::views::drop(1)) {
+            node.role = roleOf(node, tree_.nodes[node.parent]);
         }
     }
 
@@ -141,6 +201,7 @@ class TreeBuilder {
                 node.range = view->accessibilityRange();
                 node.selection = selectionOf(*view);
                 node.canBecomeFocused = view->canBecomeFocused() || view->canBecomeFirstResponder();
+                addActions(*view, index);
                 parent = index;
             }
             addSubviews(*view, parent, true);
@@ -196,6 +257,30 @@ class TreeBuilder {
             if (part.focused) {
                 tree_.focus = node.identifier;
             }
+            append(std::move(node), parent);
+        }
+    }
+
+    // As buttons at the trailing edge, where a swipe shows them.
+    void addActions(const View &view, size_t parent) {
+        const auto actions = view.accessibilityCustomActions();
+        for (size_t index = 0; index < std::min(actions.size(), AccessibilityNode::maximumActions); ++index) {
+            const auto &element = tree_.nodes[parent];
+            AccessibilityNode node;
+            node.identifier =
+                AccessibilityNode::part(element.identifier, AccessibilityNode::maximumParts + index);
+            node.view = element.view;
+            node.isElement = true;
+            node.label = actions[index].name;
+            node.traits = AccessibilityTraits::Button;
+            node.frame = element.frame;
+            if (node.frame) {
+                auto &[origin, size] = *node.frame;
+                const double width = std::min(size.height, size.width / static_cast<double>(actions.size()));
+                origin.x += size.width - width * static_cast<double>(actions.size() - index);
+                size.width = width;
+            }
+            node.activate = actions[index].actionHandler;
             append(std::move(node), parent);
         }
     }

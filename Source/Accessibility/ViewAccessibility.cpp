@@ -6,6 +6,7 @@
 #include "Source/Accessibility/AccessibilityTree.h"
 #include "Morphglass/Interactions/ToolTipInteraction/ToolTipInteraction.h"
 #include "Morphglass/Views/View/View.h"
+#include <algorithm>
 
 namespace morphglass {
 namespace {
@@ -19,14 +20,19 @@ std::string toolTipOf(const View &view) {
 }
 } // namespace
 
-template <typename Value>
-void View::changeAccessibility(Value AccessibilityProperties::*property, Value value) {
+View::AccessibilityProperties &View::accessibilityProperties() {
     if (!accessibility_) {
         accessibility_ = std::make_unique<AccessibilityProperties>();
     }
+    return *accessibility_;
+}
+
+template <typename Value>
+void View::changeAccessibility(Value AccessibilityProperties::*property, Value value) {
+    auto &current = accessibilityProperties().*property;
     // Only a change asks for a frame, as a view may set it at every layout.
-    if (*accessibility_.*property != value) {
-        *accessibility_.*property = std::move(value);
+    if (current != value) {
+        current = std::move(value);
         setNeedsLayout();
     }
 }
@@ -88,6 +94,25 @@ AccessibilityTraits View::accessibilityTraits() const {
 
 void View::setAccessibilityTraits(std::optional<AccessibilityTraits> traits) {
     changeAccessibility(&AccessibilityProperties::traits, traits);
+}
+
+std::vector<AccessibilityCustomAction> View::accessibilityCustomActions() const {
+    return accessibility_ && accessibility_->customActions ? *accessibility_->customActions
+                                                           : defaultAccessibilityCustomActions();
+}
+
+void View::setAccessibilityCustomActions(std::optional<std::vector<AccessibilityCustomAction>> actions) {
+    const auto before = accessibilityCustomActions();
+    accessibilityProperties().customActions = std::move(actions);
+    if (!std::ranges::equal(
+            before,
+            accessibilityCustomActions(),
+            {},
+            &AccessibilityCustomAction::name,
+            &AccessibilityCustomAction::name
+        )) {
+        setNeedsLayout();
+    }
 }
 
 void View::setAccessibilityElementsHidden(bool hidden) {

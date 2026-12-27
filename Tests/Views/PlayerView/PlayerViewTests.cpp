@@ -108,6 +108,16 @@ void playing() {
     require(f.player->showsControls(), "The controls leave while it is paused");
 }
 
+void readers() {
+    Fixture f;
+    auto traits = f.scene->traitCollection();
+    traits.accessibilityVoiceOverEnabled = true;
+    f.scene->setTraitCollection(traits);
+    f.media->playing = true;
+    f.advance(5);
+    require(f.player->showsControls(), "The controls leave although a screen reader needs them");
+}
+
 void scrubbing() {
     Fixture f;
     f.media->play();
@@ -341,6 +351,7 @@ int main() {
         times();
         layout();
         playing();
+        readers();
         scrubbing();
         menus();
         holding();

@@ -26,11 +26,17 @@ class AccessibilityBridge {
 
     ~AccessibilityBridge();
 
+    // Whether something reads the window.
+    bool isActive() const;
+
     void setWindowFocused(bool focused);
 
     bool hasRequests() const;
 
     void performActions();
+
+    // Has the reader say it.
+    void announce(const std::string &announcement);
 
     // After each layout, at `time` in seconds. Pixels per point are `scale`.
     void update(WindowScene &scene, double scale, double time);
@@ -48,6 +54,10 @@ class AccessibilityBridge {
     public:
     AccessibilityBridge(SDL_Window *, std::function<void()>) {}
 
+    bool isActive() const {
+        return false;
+    }
+
     void setWindowFocused(bool) {}
 
     bool hasRequests() const {
@@ -55,6 +65,8 @@ class AccessibilityBridge {
     }
 
     void performActions() {}
+
+    void announce(const std::string &) {}
 
     void update(WindowScene &, double, double) {}
 

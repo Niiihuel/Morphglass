@@ -130,12 +130,25 @@ class WindowScene : public Responder {
         feedbackPerformerProvider_ = std::move(provider);
     }
 
+    // Has a screen reader say something that the focus does not lead to, such as that a download has ended.
+    void postAccessibilityAnnouncement(const std::string &announcement) const {
+        if (accessibilityAnnouncementHandler_) {
+            accessibilityAnnouncementHandler_(announcement);
+        }
+    }
+
+    // Set by hosts that can.
+    void setAccessibilityAnnouncementHandler(std::function<void(const std::string &)> handler) {
+        accessibilityAnnouncementHandler_ = std::move(handler);
+    }
+
     // Host touch input: one digitizer frame in scene coordinates. A contact that begins goes to the
     // window it hits and stays with it; each window that has or receives a touch gets the frame of its
     // own contacts, so a contact missing from the frame ends in the window that holds it.
     virtual void sendEvent(const TouchesFrame &frame);
 
-    // A Tab or an arrow that no responder handles moves the focus (FocusSystem).
+    // A Tab or an arrow that no responder handles moves the focus (FocusSystem), and the menu key opens the
+    // context menu of what has it.
     bool dispatchKey(KeyEvent event);
 
     // The key window's first responder when it takes text: the host keeps the system's text input on for it.
@@ -252,6 +265,8 @@ class WindowScene : public Responder {
     void orderWindows();
 
     std::shared_ptr<Window> windowAt(lightmorph::Point location);
+    bool openContextMenu(const std::shared_ptr<Window> &window);
+
     std::shared_ptr<lightmorph::Layer> layer_;
     TraitCollection traitCollection_;
     EdgeInsets safeAreaInsets_;
@@ -268,6 +283,7 @@ class WindowScene : public Responder {
     std::function<void(bool)> drawnPointerRequestHandler_;
     bool prefersDrawnPointer_ = false;
     FeedbackPerformerProvider feedbackPerformerProvider_;
+    std::function<void(const std::string &)> accessibilityAnnouncementHandler_;
     std::vector<std::shared_ptr<Window>> windows_;
     std::weak_ptr<Window> keyWindow_;
     HoverFrame lastHoverFrame_;

@@ -516,6 +516,11 @@ class View : public Responder {
 
     void setAccessibilityTraits(std::optional<AccessibilityTraits> traits);
 
+    // By default, those of a row are the actions of its swipes. Only an element's are told.
+    std::vector<AccessibilityCustomAction> accessibilityCustomActions() const;
+
+    void setAccessibilityCustomActions(std::optional<std::vector<AccessibilityCustomAction>> actions);
+
     // Leaves out the view and those within it.
     bool accessibilityElementsHidden() const {
         return accessibility_ && accessibility_->elementsHidden;
@@ -565,6 +570,10 @@ class View : public Responder {
 
     virtual AccessibilityTraits defaultAccessibilityTraits() const {
         return AccessibilityTraits::None;
+    }
+
+    virtual std::vector<AccessibilityCustomAction> defaultAccessibilityCustomActions() const {
+        return {};
     }
 
     public:
@@ -785,11 +794,14 @@ class View : public Responder {
         std::optional<std::string> value;
         std::optional<std::string> hint;
         std::optional<AccessibilityTraits> traits;
+        std::optional<std::vector<AccessibilityCustomAction>> customActions;
         bool elementsHidden = false;
         bool modal = false;
     };
 
     std::unique_ptr<AccessibilityProperties> accessibility_;
+
+    AccessibilityProperties &accessibilityProperties();
 
     // The host hears of it at the next frame.
     template <typename Value> void changeAccessibility(Value AccessibilityProperties::*property, Value value);

@@ -12,6 +12,7 @@
 #include "Morphglass/Interactions/DragInteraction/DragInteraction.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 namespace morphglass {
@@ -306,6 +307,40 @@ void WindowScene::sendEvent(const TouchesFrame &frame) {
     }
 }
 
+// As a secondary click on what has the focus would, on its caret if it takes text.
+bool WindowScene::openContextMenu(const std::shared_ptr<Window> &window) {
+    const auto view = window->focusSystem().focusedView();
+    if (!view) {
+        return false;
+    }
+    const auto middle = [](const lightmorph::Rect &rect) {
+        return lightmorph::Point{rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2};
+    };
+    const auto *input = dynamic_cast<const TextInput *>(view.get());
+    const auto point = input ? std::optional(middle(input->caretRect()))
+                             : view->convertPointToView(middle(view->bounds()), window);
+    const auto location = point ? window->convertPointToSuperview(*point) : std::nullopt;
+    if (!location) {
+        return false;
+    }
+    TouchContact contact;
+    contact.identifier = std::numeric_limits<uint64_t>::max();
+    contact.kind = PointerKind::Mouse;
+    contact.location = *location;
+    // The pointer itself has not moved.
+    const auto pointer = lastHoverFrame_.location;
+    for (const auto phase : {PointerPhase::Began, PointerPhase::Ended}) {
+        contact.phase = phase;
+        TouchesFrame frame;
+        frame.timestamp = currentMediaTime().value_or(0);
+        frame.contacts = {contact};
+        frame.buttonMask = phase == PointerPhase::Began ? EventButtonMask::Secondary : EventButtonMask::None;
+        sendEvent(frame);
+    }
+    lastHoverFrame_.location = pointer;
+    return true;
+}
+
 bool WindowScene::dispatchKey(KeyEvent event) {
     const auto lifetime = shared_from_this();
     auto window = keyWindow();
@@ -332,6 +367,8 @@ bool WindowScene::dispatchKey(KeyEvent event) {
             return focus.moveFocus(FocusHeading::Left);
         case Key::Right:
             return focus.moveFocus(FocusHeading::Right);
+        case Key::Menu:
+            return openContextMenu(window);
         default:
             return false;
     }

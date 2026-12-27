@@ -283,12 +283,14 @@ int main() {
         scene.keys->becomeFirstResponder();
         scene.key(SDL_SCANCODE_A, SDL_KMOD_LSHIFT);
         scene.key(SDL_SCANCODE_LEFT, SDL_KMOD_LCTRL);
+        scene.key(SDL_SCANCODE_F10, SDL_KMOD_LSHIFT);
     });
     steps.push_back([] {});
     steps.push_back([&] {
         const auto &events = scene.keys->events;
-        expect(events.size() == 2, "The first responder did not get both keys");
-        if (events.size() == 2) {
+        expect(events.size() == 3, "The first responder did not get the three keys");
+        if (events.size() == 3) {
+            expect(events[2].key == Key::Menu, "Shift-F10 is not the menu key");
             expect(events[0].characters == "A" && events[0].modifiers == Shift, "Shift+A did not type A");
             expect(
                 events[1].key == Key::Left && events[1].characters.empty() &&

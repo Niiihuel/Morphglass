@@ -91,6 +91,8 @@ struct TraitCollection {
     std::optional<SplitViewControllerContext> splitViewControllerContext;
     // Unset outside a tab bar's accessory.
     std::optional<TabAccessoryEnvironment> tabAccessoryEnvironment;
+    // Whether a screen reader, of any system, is on: what a tap or the pointer brings should then stay.
+    bool accessibilityVoiceOverEnabled = false;
 
     // The specified traits of `overrides` replace this collection's values.
     TraitCollection applying(const TraitCollection &overrides) const;

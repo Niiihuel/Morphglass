@@ -91,6 +91,9 @@ Key keyForKeycode(SDL_Keycode code) {
             return Key::Home;
         case SDLK_END:
             return Key::End;
+        case SDLK_MENU:
+        case SDLK_APPLICATION:
+            return Key::Menu;
         default:
             return Key::Unknown;
     }
@@ -260,6 +263,9 @@ struct SDLHost::State {
     bool showsTextCursor = false;
 
     ~State() {
+        if (windowScene) {
+            windowScene->setAccessibilityAnnouncementHandler({});
+        }
         accessibility.reset();
         SDL_RemoveEventWatch(&State::eventWatch, this);
         if (initialized) {
@@ -432,6 +438,9 @@ struct SDLHost::State {
         updateGeometry(true);
         renderer->prepare(output->format());
         accessibility.emplace(window, [this] { wake(); });
+        windowScene->setAccessibilityAnnouncementHandler([this](const std::string &announcement) {
+            accessibility->announce(announcement);
+        });
         SDL_AddEventWatch(&State::eventWatch, this);
         return true;
     }
@@ -472,6 +481,7 @@ struct SDLHost::State {
         traits.preferredContentSizeCategory = ContentSizeCategory::Large;
         traits.legibilityWeight = LegibilityWeight::Regular;
         traits.layoutDirection = TraitEnvironmentLayoutDirection::LeftToRight;
+        traits.accessibilityVoiceOverEnabled = accessibility && accessibility->isActive();
         dispatch([&] {
             Application::setBaseFallbackTraitCollection(traits);
             windowScene->setTraitCollection(traits);
@@ -597,6 +607,9 @@ struct SDLHost::State {
         lastDrawTime = now();
         deliverMovements();
         frameNeeded = false;
+        if (accessibility->isActive() != windowScene->traitCollection().accessibilityVoiceOverEnabled) {
+            updateTraits();
+        }
         // After that: a request that comes from now on asks for another frame.
         if (accessibility->hasRequests()) {
             dispatch([this] { accessibility->performActions(); });
@@ -847,8 +860,9 @@ struct SDLHost::State {
                     cancelInput();
                 }
                 dispatch([&] {
+                    const bool opensMenu = event.key.key == SDLK_F10 && (event.key.mod & SDL_KMOD_SHIFT) != 0;
                     windowScene->dispatchKey(
-                        {keyForKeycode(event.key.key),
+                        {opensMenu ? Key::Menu : keyForKeycode(event.key.key),
                          event.key.down,
                          event.key.repeat,
                          modifierBits(event.key.mod),

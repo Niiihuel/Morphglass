@@ -3,10 +3,12 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
+#include "Source/Views/CollectionViewList/Internal/SwipeActionController/SwipeActionController.h"
 #include "Morphglass/Views/CollectionView/CollectionViewCell.h"
 #include "Morphglass/Views/CollectionView/CollectionView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/BackgroundConfiguration/Internal/SystemBackgroundView.h"
+#include "Morphglass/Images/Image.h"
 #include "Morphglass/Views/CollectionViewList/ListLayoutAttributes.h"
 #include <algorithm>
 
@@ -265,8 +267,7 @@ bool CollectionViewCell::canBecomeFocused() const {
     return std::dynamic_pointer_cast<CollectionView>(superview()) != nullptr;
 }
 
-std::optional<std::pair<std::shared_ptr<CollectionView>, IndexPath>>
-CollectionViewCell::selectableItem() const {
+std::optional<std::pair<std::shared_ptr<CollectionView>, IndexPath>> CollectionViewCell::item() const {
     for (auto view = superview(); view; view = view->superview()) {
         if (auto collectionView = std::dynamic_pointer_cast<CollectionView>(view)) {
             const auto indexPath = collectionView->indexPathForCell(
@@ -274,22 +275,60 @@ CollectionViewCell::selectableItem() const {
                     std::const_pointer_cast<View>(shared_from_this())
                 )
             );
-            if (!indexPath || !collectionView->canFocusItem(*indexPath)) {
-                return std::nullopt;
-            }
-            return std::pair(std::move(collectionView), *indexPath);
+            return indexPath ? std::optional(std::pair(std::move(collectionView), *indexPath)) : std::nullopt;
         }
     }
     return std::nullopt;
 }
 
+std::optional<std::pair<std::shared_ptr<CollectionView>, IndexPath>>
+CollectionViewCell::selectableItem() const {
+    auto result = item();
+    return result && result->first->canFocusItem(result->second) ? result : std::nullopt;
+}
+
 bool CollectionViewCell::isAccessibilityElementByDefault() const {
-    return selectableItem().has_value();
+    return selectableItem() || !accessibilityCustomActions().empty();
 }
 
 AccessibilityTraits CollectionViewCell::defaultAccessibilityTraits() const {
     const auto traits = selectableItem() ? AccessibilityTraits::Button : AccessibilityTraits::None;
     return selected_ ? traits | AccessibilityTraits::Selected : traits;
+}
+
+std::vector<AccessibilityCustomAction> CollectionViewCell::defaultAccessibilityCustomActions() const {
+    std::vector<AccessibilityCustomAction> result;
+    // The buttons of an open swipe are there for everyone.
+    const auto owner = swiped_ ? std::nullopt : item();
+    const auto swipes = owner ? owner->first->swipeActionController() : nullptr;
+    if (!swipes) {
+        return result;
+    }
+    const auto weak = std::weak_ptr(
+        std::static_pointer_cast<CollectionViewCell>(std::const_pointer_cast<View>(shared_from_this()))
+    );
+    for (const bool leading : {true, false}) {
+        const auto configuration = swipes->configuration(owner->second, leading);
+        for (const auto &action :
+             configuration ? configuration->actions : std::vector<std::shared_ptr<ContextualAction>>()) {
+            if (!action || !action->handler()) {
+                continue;
+            }
+            const bool named = !action->title.empty() || !action->image;
+            result.push_back(
+                {named ? action->title : action->image->accessibilityLabel(),
+                 [weak, action, path = owner->second] {
+                     const auto cell = weak.lock();
+                     const auto now = cell ? cell->item() : std::nullopt;
+                     // Never on the row that has taken its place.
+                     if (now && now->second == path) {
+                         action->handler()(*action, *cell, [](bool) {});
+                     }
+                 }}
+            );
+        }
+    }
+    return result;
 }
 
 bool CollectionViewCell::accessibilityActivate() {

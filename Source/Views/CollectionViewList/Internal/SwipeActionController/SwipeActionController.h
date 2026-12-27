@@ -31,6 +31,11 @@ class SwipeActionController final : public Interaction {
 
     void reset();
 
+    // The actions of a row's swipe.
+    std::optional<SwipeActionsConfiguration> configuration(IndexPath path, bool leading) const {
+        return provider_(path, leading);
+    }
+
     // Slides the open row back.
     void dismiss();
 

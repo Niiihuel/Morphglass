@@ -137,6 +137,8 @@ class CollectionViewCell : public CollectionReusableView {
 
     AccessibilityTraits defaultAccessibilityTraits() const override;
 
+    std::vector<AccessibilityCustomAction> defaultAccessibilityCustomActions() const override;
+
     void layoutSubviews() override;
 
     void applyLayoutAttributes(const CollectionViewLayoutAttributes &attributes) override;
@@ -158,6 +160,8 @@ class CollectionViewCell : public CollectionReusableView {
     private:
     // The collection view and its item, if it can be chosen. Also from a section that scrolls by itself.
     std::optional<std::pair<std::shared_ptr<CollectionView>, IndexPath>> selectableItem() const;
+
+    std::optional<std::pair<std::shared_ptr<CollectionView>, IndexPath>> item() const;
 
     friend class CollectionView;
     friend class CollectionViewLayout;

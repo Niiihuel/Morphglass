@@ -52,6 +52,12 @@ struct AccessibilityRange {
     double step = 0;
 };
 
+// What an element does besides its activation, which a reader lists or shows as a button within it.
+struct AccessibilityCustomAction {
+    std::string name;
+    std::function<void()> actionHandler;
+};
+
 // A part of a view that is not a view, such as a segment.
 struct AccessibilityElement {
     std::string label;
