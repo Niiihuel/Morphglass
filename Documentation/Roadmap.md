@@ -80,9 +80,16 @@ A picture stays where its decoder left it. The player gives the engine an image 
 
 On Apple's systems and Android the picture is the one of the moment the frame is seen at, which `MediaPlayer::setDisplayTime` tells, and not of the one it is made at. `FFmpegPlayer` follows the sound with a clock that does not tremble, and on Wayland the host makes each frame when the compositor asks for it, with `wl_surface.frame`.
 
-On Wayland a video that nothing covers is not drawn at all. The host puts its decoder's buffer in a surface over the window (Lightmorph's `Wayland/VideoSurface.h`), and the compositor shows it, or gives it to the display as it is. When a control, a subtitle or glass comes over it, or it turns, fades or gets round corners, the engine draws it again, and both changes reach the screen in the same frame. `PlayerView` places the picture on whole pixels for that. It needs a compositor that takes the colors of a video (`wp_color_representation_manager_v1`) and a decoder with the picture in one buffer: Mesa's have it, and NVIDIA's do not. The engine draws everywhere else, and always with `LIGHTMORPH_DIRECT_VIDEO=0`.
+On Wayland a video that nothing covers is not drawn at all. The host puts its decoder's buffer in a surface over the window (Lightmorph's `Wayland/VideoSurface.h`), and the compositor shows it, or gives it to the display as it is. When a control, a subtitle or glass comes over it, or it turns, fades or gets round corners, the engine draws it again, and both changes reach the screen in the same frame. `PlayerView` places the picture on whole pixels for that. It needs a compositor that takes the colors of a video (`wp_color_representation_manager_v1`): GNOME since 49, KDE Plasma since 6.4 and those of wlroots 0.20 with its Vulkan renderer. It also needs a decoder that leaves the picture in one buffer, as Mesa's do and NVIDIA's do not: given one of its pictures, KWin 6.8 ends and sway shows it green. The engine draws everywhere else, and always with `LIGHTMORPH_DIRECT_VIDEO=0`.
 
-On a Radeon 780M, 4K at 60 frames without controls takes 7 % of a core either way, which is FFmpeg's, and the engine's use of the card goes from 16 % to none. Both ways look the same within one level of 255, where the compositor also reads where the colors are between pixels: sway 1.12 does not, and moves the colors of most videos by half a pixel.
+| Compositor, without a screen, 4K at 60 frames on a Radeon 780M | Pictures | Difference with the engine's, on average |
+| --- | --- | --- |
+| KWin 6.8.4 | All of them, 7 % of a core | 0.05 levels of 255 |
+| Mutter 51.2 | All of them, 6 % | 0.2 |
+| sway 1.12, Vulkan | All of them, 7 % | Up to 1 where colors are not between pixels |
+| Weston 15, OpenGL | It does not take the format: drawn | |
+
+None of the three reads where the colors are between pixels, so hard edges of color move by half a pixel when a control comes over the video. The engine's use of the card goes from 16 % to none. What a display saves by showing the video by itself was not measured: that needs a screen.
 
 A clip of 3840 × 2160 at 60 frames, before and after:
 
