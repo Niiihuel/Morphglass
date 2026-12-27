@@ -13,7 +13,6 @@
 
 namespace morphglass::detail {
 namespace {
-constexpr lightmorph::Size defaultThumbRestingSize{37.0, 24.0};
 constexpr double liftedThumbScale = 1.55;
 constexpr double minimumThumbHitSize = 48.0;
 constexpr double thumblessExpansionFactor = 2.4;
@@ -183,11 +182,16 @@ bool SliderGlassVisualElement::layoutsRightToLeft() const {
     return effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
 }
 
+lightmorph::Size sliderThumbSize(const TraitCollection &traits) {
+    return traits.userInterfaceIdiom == UserInterfaceIdiom::Mac ? lightmorph::Size{20, 16}
+                                                                : lightmorph::Size{37, 24};
+}
+
 lightmorph::Size SliderGlassVisualElement::restingThumbSize() const {
     if (thumbImageView_ && thumbImageView_->image()) {
         return thumbImageView_->image()->size();
     }
-    return defaultThumbRestingSize;
+    return sliderThumbSize(traitCollection());
 }
 
 lightmorph::Size SliderGlassVisualElement::liftedThumbSize() const {

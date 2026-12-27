@@ -14,7 +14,6 @@
 namespace morphglass {
 namespace {
 constexpr lightmorph::Size defaultSliderSize{100.0, 34.0};
-constexpr lightmorph::Size defaultRestingThumbSize{37.0, 24.0};
 constexpr double minimumControlHeight = 34.0;
 constexpr double defaultTrackHeight = 6.0;
 constexpr double thumblessTrackHeight = 7.0;
@@ -266,7 +265,8 @@ lightmorph::Rect Slider::trackRectForBounds(lightmorph::Rect bounds) const {
 
 lightmorph::Rect Slider::thumbRectForBounds(lightmorph::Rect, lightmorph::Rect trackRect, float value) const {
     const auto customThumb = data_->thumbImage(ControlState::Normal);
-    const lightmorph::Size thumbSize = customThumb ? customThumb->size() : defaultRestingThumbSize;
+    const lightmorph::Size thumbSize =
+        customThumb ? customThumb->size() : detail::sliderThumbSize(traitCollection());
 
     const float span = data_->maximumValue() - data_->minimumValue();
     float t = span > 0.0f ? (value - data_->minimumValue()) / span : 0.0f;
@@ -298,7 +298,7 @@ bool Slider::isInteractivelyTracking() const {
 }
 
 lightmorph::Size Slider::sizeThatFits(lightmorph::Size availableSize) const {
-    double minWidth = defaultRestingThumbSize.width;
+    double minWidth = detail::sliderThumbSize(traitCollection()).width;
     double height = minimumControlHeight;
 
     if (const auto &minImage = data_->minimumValueImage()) {

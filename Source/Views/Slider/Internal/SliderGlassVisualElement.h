@@ -23,6 +23,9 @@ enum class SliderStyle : uint8_t;
 
 namespace morphglass::detail {
 
+// macOS has a smaller one.
+lightmorph::Size sliderThumbSize(const TraitCollection &traits);
+
 class SliderGlassVisualElement final : public View, public GestureRecognizerDelegate {
     public:
     static std::shared_ptr<SliderGlassVisualElement> create();
