@@ -45,6 +45,8 @@ std::optional<unsigned> setting(DBusConnection *connection, const char *group, c
         )) {
         return std::nullopt;
     }
+    // One that does not run yet is asked for the next time, and not started for this.
+    dbus_message_set_auto_start(call.get(), false);
     DBusError error = DBUS_ERROR_INIT;
     const Message answer(
         dbus_connection_send_with_reply_and_block(connection, call.get(), patience, &error),
