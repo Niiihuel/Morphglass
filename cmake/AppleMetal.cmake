@@ -7,7 +7,7 @@ file(GLOB_RECURSE MORPHGLASS_METAL_SOURCES CONFIGURE_DEPENDS "${MORPHGLASS_LIGHT
 add_library(MorphglassLightmorphMetal STATIC ${MORPHGLASS_METAL_SOURCES}
     "${MORPHGLASS_LIGHTMORPH_SOURCE_DIR}/Source/Platform/Metal/NSBundle+LightmorphModule.m")
 target_include_directories(MorphglassLightmorphMetal PUBLIC "${MORPHGLASS_LIGHTMORPH_SOURCE_DIR}/Source/Platform")
-target_link_libraries(MorphglassLightmorphMetal PUBLIC LightmorphCore "-framework Metal" "-framework QuartzCore" "-framework Foundation")
+target_link_libraries(MorphglassLightmorphMetal PUBLIC LightmorphCore "-framework CoreVideo" "-framework IOSurface" "-framework Metal" "-framework QuartzCore" "-framework Foundation")
 target_compile_options(MorphglassLightmorphMetal PRIVATE -fobjc-arc)
 target_link_options(MorphglassLightmorphMetal INTERFACE -ObjC)
 
