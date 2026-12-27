@@ -45,9 +45,10 @@ std::optional<size_t> launchComponent() {
     window_.title = @"Morphglass Gallery";
     window_.contentMinSize = NSMakeSize(360, 480);
     window_.releasedWhenClosed = NO;
-    window_.contentView =
-        [[MorphglassHostView alloc] initWithFrame:frame
-                               rootViewController:makeGallerySplitViewController(launchComponent())];
+    const auto gallery = makeGallerySplitViewController(launchComponent());
+    // The bar buttons would touch the title bar.
+    gallery->setAdditionalSafeAreaInsets({10, 0, 0, 0});
+    window_.contentView = [[MorphglassHostView alloc] initWithFrame:frame rootViewController:gallery];
     [window_ center];
     [window_ makeKeyAndOrderFront:nil];
     [NSApp activateIgnoringOtherApps:YES];

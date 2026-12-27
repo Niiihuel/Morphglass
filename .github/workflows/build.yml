@@ -113,7 +113,8 @@ jobs:
           device=$(xcrun simctl list devices available | grep -m1 'iPhone 17 (' | grep -oE '[0-9A-F-]{36}')
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" .build/KitGalleryIOS/Build/Products/Release-iphonesimulator/*.app
-          for page in "Route Picker" "Text Field" "Button"; do
+          # "Overview" names no component: the gallery opens on it.
+          for page in "Overview" "Route Picker" "Text Field" "Button"; do
               xcrun simctl launch --terminate-running-process "$device" io.github.niiihuel.KitGalleryIOS -component "$page"
               sleep 10
               xcrun simctl io "$device" screenshot ".build/captures/$page.png"
