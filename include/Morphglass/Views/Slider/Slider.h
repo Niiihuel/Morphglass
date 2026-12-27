@@ -16,10 +16,6 @@ namespace morphglass {
 namespace detail {
 class SliderDataModel;
 class SliderGlassVisualElement;
-
-namespace player {
-class PlayerControls;
-}
 } // namespace detail
 
 enum class SliderStyle : uint8_t {
@@ -56,6 +52,9 @@ class Slider : public Control {
     SliderStyle sliderStyle() const;
 
     void setSliderStyle(SliderStyle style);
+
+    // How thick the bar of a slider without a thumb is, and how many times thicker while it is held.
+    void setThumblessTrack(double height, double expansion);
 
     const std::optional<Color> &minimumTrackTintColor() const;
 
@@ -142,7 +141,6 @@ class Slider : public Control {
 
     private:
     friend class detail::SliderGlassVisualElement;
-    friend class detail::player::PlayerControls;
 
     void ensureVisualElement();
 

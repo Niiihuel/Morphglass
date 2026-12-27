@@ -112,6 +112,12 @@ void Slider::setSliderStyle(SliderStyle style) {
     setNeedsLayout();
 }
 
+void Slider::setThumblessTrack(double height, double expansion) {
+    thumblessTrackHeight_ = height;
+    thumblessExpansion_ = expansion;
+    setNeedsLayout();
+}
+
 const std::optional<Color> &Slider::minimumTrackTintColor() const {
     return data_->minimumTrackTintColor();
 }

@@ -171,6 +171,9 @@ void mouse() {
     bare.move({290, 117}, PointerKind::Mouse, PointerPhase::Ended);
     bare.f.advance(1);
     require(near(bare.slider->value(), 0.8), "A mouse throws it");
+    bare.slider->setThumblessTrack(12, 1.5);
+    const auto bar = bare.slider->trackRectForBounds(bare.slider->bounds());
+    require(bar.size.height == 12 && near(bar.origin.y, 11), "The bar is not as thick as it is told to be");
 }
 
 // It says when it is held and when it is let go, once and after its last value.

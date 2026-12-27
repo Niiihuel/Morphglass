@@ -239,9 +239,8 @@ std::shared_ptr<Slider> PlayerControls::makeTimeline(SliderStyle style) {
     const auto slider = std::make_shared<Slider>();
     slider->setSliderStyle(style);
     // AVPlayerViewController's is thicker than a slider alone, and grows less.
-    slider->thumblessTrackHeight_ = 8;
+    slider->setThumblessTrack(8, 1.27);
     slider->setAccessibilityLabel("Position");
-    slider->thumblessExpansion_ = 1.27;
     slider->setMinimumTrackTintColor(Color::white().withAlphaComponent(0.9));
     slider->setMaximumTrackTintColor(Color::white().withAlphaComponent(0.33));
     const std::weak_ptr<Slider> weak = slider;
