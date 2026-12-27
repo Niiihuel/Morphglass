@@ -96,7 +96,7 @@ The Linux build links these shared libraries of the system and distributes none 
 ## KitGallery Wallpapers
 
 - **Location:** `KitGallery/Resources/KitGallery/Wallpapers`, resized and cropped; compiled only into KitGallery
-- **License:** CC0 1.0 Universal (public domain dedication), as recorded on Wikimedia Commons
+- **License:** CC0 1.0 Universal (public domain dedication), as recorded on Wikimedia Commons and the Internet Archive; NASA's is in the public domain
 
 | File | Photograph | Author |
 | --- | --- | --- |
@@ -108,6 +108,13 @@ The Linux build links these shared libraries of the system and distributes none 
 | `sunset_dark.jpg` | [Purple and pink cloudy sky](https://commons.wikimedia.org/wiki/File:Purple_and_pink_cloudy_sky_(Unsplash).jpg) | Jeremy Bishop |
 | `mountains_light.jpg` | [Open Water During Sunset](https://commons.wikimedia.org/wiki/File:Open_Water_During_Sunset_(Unsplash).jpg) | Ruston Youngblood |
 | `mountains_dark.jpg` | [Purple Milky Way Silverthorne](https://commons.wikimedia.org/w/index.php?curid=61917048) | Nathan Anderson |
+| `dunes_light.jpg` | [Standing on top of a sand dune](https://commons.wikimedia.org/wiki/File:Standing_on_top_of_a_sand_dune_(Unsplash).jpg) | Jonatan Pie |
+| `dunes_dark.jpg` | [Desert Skies](https://commons.wikimedia.org/wiki/File:Desert_Skies_(Unsplash).jpg) | Jared Evans |
+| `flowers_light.jpg` | [Dew-covered tulip](https://commons.wikimedia.org/wiki/File:Dew-covered_tulip_(Unsplash).jpg) | Boris Smokrovic |
+| `flowers_dark.jpg` | [Minimal yellow tulip](https://commons.wikimedia.org/wiki/File:Minimal_yellow_tulip_(Unsplash).jpg) | Alistair Dent |
+| `sea_light.jpg`, `sea_dark.jpg` | [iss065e144117](https://images.nasa.gov/details/iss065e144117) | NASA, Expedition 65 crew |
+| `sky_light.jpg` | [Slemani clouds](https://archive.org/details/justin-hoot-kurdistan-timelapse-2023-04-30-slemani-clouds) | Justin Hoot |
+| `sky_dark.jpg` | [Qaradax stars](https://archive.org/details/justin-hoot-kurdistan-timelapse-2022-08-23-qaradax-stars) | Justin Hoot |
 
 ---
 

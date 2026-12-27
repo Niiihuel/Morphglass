@@ -2,8 +2,18 @@
   "images": [
     {
       "name": "Wallpapers/WavesLight",
+      "path": "Wallpapers/waves_light_small.jpg",
+      "scale": 0.75
+    },
+    {
+      "name": "Wallpapers/WavesLight",
       "path": "Wallpapers/waves_light.jpg",
       "scale": 2
+    },
+    {
+      "name": "Wallpapers/WavesDark",
+      "path": "Wallpapers/waves_dark_small.jpg",
+      "scale": 0.75
     },
     {
       "name": "Wallpapers/WavesDark",
@@ -12,8 +22,18 @@
     },
     {
       "name": "Wallpapers/CoastLight",
+      "path": "Wallpapers/coast_light_small.jpg",
+      "scale": 0.75
+    },
+    {
+      "name": "Wallpapers/CoastLight",
       "path": "Wallpapers/coast_light.jpg",
       "scale": 2
+    },
+    {
+      "name": "Wallpapers/CoastDark",
+      "path": "Wallpapers/coast_dark_small.jpg",
+      "scale": 0.75
     },
     {
       "name": "Wallpapers/CoastDark",
@@ -22,8 +42,18 @@
     },
     {
       "name": "Wallpapers/SunsetLight",
+      "path": "Wallpapers/sunset_light_small.jpg",
+      "scale": 0.75
+    },
+    {
+      "name": "Wallpapers/SunsetLight",
       "path": "Wallpapers/sunset_light.jpg",
       "scale": 2
+    },
+    {
+      "name": "Wallpapers/SunsetDark",
+      "path": "Wallpapers/sunset_dark_small.jpg",
+      "scale": 0.75
     },
     {
       "name": "Wallpapers/SunsetDark",
@@ -32,12 +62,102 @@
     },
     {
       "name": "Wallpapers/MountainsLight",
+      "path": "Wallpapers/mountains_light_small.jpg",
+      "scale": 0.75
+    },
+    {
+      "name": "Wallpapers/MountainsLight",
       "path": "Wallpapers/mountains_light.jpg",
       "scale": 2
     },
     {
       "name": "Wallpapers/MountainsDark",
+      "path": "Wallpapers/mountains_dark_small.jpg",
+      "scale": 0.75
+    },
+    {
+      "name": "Wallpapers/MountainsDark",
       "path": "Wallpapers/mountains_dark.jpg",
+      "scale": 2
+    },
+    {
+      "name": "Wallpapers/DunesLight",
+      "path": "Wallpapers/dunes_light_small.jpg",
+      "scale": 0.75
+    },
+    {
+      "name": "Wallpapers/DunesLight",
+      "path": "Wallpapers/dunes_light.jpg",
+      "scale": 2
+    },
+    {
+      "name": "Wallpapers/DunesDark",
+      "path": "Wallpapers/dunes_dark_small.jpg",
+      "scale": 0.75
+    },
+    {
+      "name": "Wallpapers/DunesDark",
+      "path": "Wallpapers/dunes_dark.jpg",
+      "scale": 2
+    },
+    {
+      "name": "Wallpapers/FlowersLight",
+      "path": "Wallpapers/flowers_light_small.jpg",
+      "scale": 0.75
+    },
+    {
+      "name": "Wallpapers/FlowersLight",
+      "path": "Wallpapers/flowers_light.jpg",
+      "scale": 2
+    },
+    {
+      "name": "Wallpapers/FlowersDark",
+      "path": "Wallpapers/flowers_dark_small.jpg",
+      "scale": 0.75
+    },
+    {
+      "name": "Wallpapers/FlowersDark",
+      "path": "Wallpapers/flowers_dark.jpg",
+      "scale": 2
+    },
+    {
+      "name": "Wallpapers/SeaLight",
+      "path": "Wallpapers/sea_light_small.jpg",
+      "scale": 0.75
+    },
+    {
+      "name": "Wallpapers/SeaLight",
+      "path": "Wallpapers/sea_light.jpg",
+      "scale": 2
+    },
+    {
+      "name": "Wallpapers/SeaDark",
+      "path": "Wallpapers/sea_dark_small.jpg",
+      "scale": 0.75
+    },
+    {
+      "name": "Wallpapers/SeaDark",
+      "path": "Wallpapers/sea_dark.jpg",
+      "scale": 2
+    },
+    {
+      "name": "Wallpapers/SkyLight",
+      "path": "Wallpapers/sky_light_small.jpg",
+      "scale": 0.75
+    },
+    {
+      "name": "Wallpapers/SkyLight",
+      "path": "Wallpapers/sky_light.jpg",
+      "scale": 2
+    },
+    {
+      "name": "Wallpapers/SkyDark",
+      "path": "Wallpapers/sky_dark_small.jpg",
+      "scale": 0.75
+    },
+    {
+      "name": "Wallpapers/SkyDark",
+      "path": "Wallpapers/sky_dark.jpg",
       "scale": 2
     },
     {
