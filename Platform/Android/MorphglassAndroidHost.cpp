@@ -932,7 +932,8 @@ bool AndroidHost::handleBackPressed() {
         }
         if (const auto split = std::dynamic_pointer_cast<SplitViewController>(content)) {
             content = split->navigationController(
-                split->isCollapsed() ? SplitViewController::Column::Primary : SplitViewController::Column::Secondary
+                split->isCollapsed() ? SplitViewController::Column::Primary
+                                     : SplitViewController::Column::Secondary
             );
         }
         const auto navigation = std::dynamic_pointer_cast<NavigationController>(content);
