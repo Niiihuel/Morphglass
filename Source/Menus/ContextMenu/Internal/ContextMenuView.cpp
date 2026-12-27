@@ -71,6 +71,22 @@ lightmorph::Transform3D scaleTransform(double scale, lightmorph::Point translati
     return transform;
 }
 
+// The one with the identifier that the menu shows, also within the menus it displays inline.
+std::shared_ptr<Menu> submenuOf(const Menu &menu, const std::string &identifier) {
+    for (const auto &element : menu.children()) {
+        if (const auto child = std::dynamic_pointer_cast<Menu>(element)) {
+            if (child->identifier() == identifier) {
+                return child;
+            }
+            const auto inside = child->displaysInline() ? submenuOf(*child, identifier) : nullptr;
+            if (inside) {
+                return inside;
+            }
+        }
+    }
+    return nullptr;
+}
+
 // The frame a view presents under its center-anchored transform, matching the glass SDF element
 // scale and position.
 lightmorph::Rect presentedFrame(const View &view) {
@@ -907,7 +923,6 @@ void ContextMenuView::collapseSubmenusImmediately() {
 }
 
 void ContextMenuView::replaceMenu(std::shared_ptr<Menu> menu) {
-    // Replaces the root menu in place and clears any open submenus.
     if (!menu || dismissing_ || dismissed_) {
         return;
     }
@@ -915,9 +930,35 @@ void ContextMenuView::replaceMenu(std::shared_ptr<Menu> menu) {
     if (lists_.empty()) {
         return;
     }
-    collapseSubmenusImmediately();
-    lists_.front().list->setMenu(menu_);
+    // As in UIKit, the submenus that are open are replaced too. If one is gone, or going, they all close.
+    std::vector menus{menu_};
+    for (size_t index = 1; index < lists_.size() && menus.back(); ++index) {
+        const auto &level = lists_[index];
+        menus.push_back(level.closing ? nullptr : submenuOf(*menus.back(), level.list->menu()->identifier()));
+    }
+    if (!menus.back()) {
+        collapseSubmenusImmediately();
+        menus.resize(1);
+    }
+    for (size_t index = 0; index < menus.size(); ++index) {
+        lists_[index].list->setMenu(menus[index]);
+        if (index > 0) {
+            lists_[index - 1].list->setConcealedElement(menus[index]);
+        }
+    }
     setNeedsLayout();
+    layoutIfNeeded();
+    for (size_t index = 1; index < lists_.size(); ++index) {
+        auto &level = lists_[index];
+        auto &rest = level.restRect;
+        const double room = bounds().size.height - rest.origin.y - minimumContainerInset;
+        rest.origin.x = menuFrame_.origin.x;
+        rest.size.width = menuFrame_.size.width;
+        rest.size.height = std::min(level.list->preferredSize(rest.size.width).height, room);
+        level.frame[0].setTarget(rest.origin.x);
+        level.frame[2].setTarget(rest.size.width);
+        level.frame[3].setTarget(rest.size.height);
+    }
     setNeedsAnimationUpdate();
 }
 

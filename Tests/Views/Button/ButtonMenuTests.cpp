@@ -66,6 +66,49 @@ void followsItsButton() {
     require(near(rect.origin.x + rect.size.width / 2, 302, 30), "The menu goes where its button was");
 }
 
+// What changes a menu that is open, such as the song that plays, does not close the submenu one is in.
+void keepsItsSubmenuOpen() {
+    ComponentScene f;
+    const auto button = std::make_shared<Button>(ButtonType::System);
+    button->setTitle("More");
+    button->setFrame({80, 120, 140, 44});
+    f.root->view()->addSubview(button);
+    const auto menuWith = [](const char *identifier, std::vector<std::shared_ptr<MenuElement>> lists) {
+        const auto submenu = Menu::create("Add", nullptr, identifier, MenuOptions::None, std::move(lists));
+        return Menu::create(
+            {Menu::create({}, nullptr, {}, MenuOptions::DisplayInline, {submenu}), Action::create("Share")}
+        );
+    };
+    button->setMenu(menuWith("add", {Action::create("Kitchen")}));
+    button->setShowsMenuAsPrimaryAction(true);
+    f.advance(0.1);
+    f.tap(f.centerOf(button));
+    f.advance(1);
+    const auto menu =
+        std::dynamic_pointer_cast<detail::contextMenu::ContextMenuView>(f.window->subviews().back());
+    require(menu != nullptr, "The menu does not open");
+    const auto submenu = [&] {
+        return std::static_pointer_cast<Menu>(button->menu()->children().front())->children().front();
+    };
+    menu->selectElement(submenu());
+    f.advance(1);
+    require(menu->submenuDepth() == 1, "The submenu does not open");
+    const double before = menu->currentListView()->bounds().size.height;
+    button->setMenu(menuWith("add", {Action::create("Kitchen"), Action::create("Road Trip")}));
+    f.advance(1);
+    require(menu->submenuDepth() == 1, "The submenu closes with a new menu");
+    require(menu->currentListView()->menu() == submenu(), "The submenu is still the one before");
+    require(menu->currentListView()->bounds().size.height > before + 20, "It has no room for what is new");
+    menu->selectElement(submenu());
+    f.advance(1);
+    require(menu->submenuDepth() == 0 && !menu->isDismissing(), "Its title does not lead back");
+    menu->selectElement(submenu());
+    f.advance(1);
+    button->setMenu(Menu::create({Action::create("Share")}));
+    f.advance(1);
+    require(menu->submenuDepth() == 0, "A submenu that is gone stays");
+}
+
 std::shared_ptr<detail::contextMenu::ListView> listIn(const std::shared_ptr<View> &view) {
     if (const auto list = std::dynamic_pointer_cast<detail::contextMenu::ListView>(view)) {
         return list;
@@ -261,6 +304,7 @@ void scrollingBehindIt(UserInterfaceIdiom idiom) {
 int main() {
     fadesAroundPlainButton();
     followsItsButton();
+    keepsItsSubmenuOpen();
     showsTheIndicatorOfAPopup();
     ordersItsElements();
     for (const auto idiom : {UserInterfaceIdiom::Phone, UserInterfaceIdiom::Pad, UserInterfaceIdiom::Mac}) {
