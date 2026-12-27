@@ -470,6 +470,11 @@ EM_JS(void, morphglass_canvas_set_text_input,
     }
 });
 
+// Safari, every browser of iOS, and the others made with WebKit.
+EM_JS(int, morphglass_canvas_is_webkit, (), {
+    return typeof navigator == "object" && navigator.vendor == "Apple Computer, Inc." ? 1 : 0;
+});
+
 // The page's clipboard, which browsers offer only to secure pages and may ask the user about.
 EM_JS(int, morphglass_canvas_has_clipboard, (), {
     return typeof navigator == "object" && navigator.clipboard && navigator.clipboard.readText ? 1 : 0;
@@ -1528,7 +1533,12 @@ std::shared_ptr<CanvasHost> CanvasHost::start(
 #if defined(MORPHGLASS_WEB_WEBGL)
     state.deviceDidArrive(
         lightmorph::webgl::Device::create(
-            state.selector.c_str(), lightmorph::webgl::ContextOptions{.alpha = false, .highPerformance = true}
+            state.selector.c_str(),
+            lightmorph::webgl::ContextOptions{
+                .alpha = false,
+                .highPerformance = true,
+                .preservesDrawingBuffer = morphglass_canvas_is_webkit() != 0,
+            }
         )
     );
     if (state.failed) {
