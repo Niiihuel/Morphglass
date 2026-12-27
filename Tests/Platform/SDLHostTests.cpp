@@ -22,6 +22,7 @@
 #include <functional>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace morphglass;
@@ -38,6 +39,51 @@ void expect(bool value, const std::string &message) {
         std::cerr << "FAILED: " << message << '\n';
         ++failures;
     }
+}
+
+class LayoutView final : public View {
+    public:
+    std::function<void()> onLayout;
+
+    protected:
+    void layoutSubviews() override {
+        View::layoutSubviews();
+        if (onLayout) {
+            onLayout();
+        }
+    }
+};
+
+// What another thread leaves for the main one is drawn at once, also when nothing else happens.
+void drawsWorkOfAnotherThread(SDLHost &host) {
+    const auto view = std::make_shared<LayoutView>();
+    host.contentWindow()->addSubview(view);
+    double left = 0;
+    double drawn = 0;
+    const auto time = [] { return static_cast<double>(SDL_GetTicksNS()) * 1e-9; };
+    std::function<void()> change = [&] {
+        left = time();
+        view->onLayout = [&] { drawn = drawn == 0 ? time() : drawn; };
+        view->setNeedsLayout();
+    };
+    std::thread worker([&] {
+        // By then it has nothing left to draw.
+        SDL_Delay(500);
+        SDL_RunOnMainThread(
+            [](void *data) { (*static_cast<std::function<void()> *>(data))(); }, &change, true
+        );
+        SDL_Delay(500);
+        SDL_Event close{};
+        close.window.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+        close.window.windowID = SDL_GetWindowID(host.window());
+        SDL_PushEvent(&close);
+    });
+    host.run();
+    worker.join();
+    expect(
+        drawn != 0 && drawn - left < 0.2,
+        "It took " + std::to_string(drawn - left) + " s to draw another thread's work"
+    );
 }
 
 class KeyView final : public View {
@@ -382,6 +428,7 @@ int main() {
             panel->windowScene()->layer()->backgroundColor().alpha == 0,
             "A transparent window has a background"
         );
+        drawsWorkOfAnotherThread(*panel);
         panel.reset();
         expect(SDL_GetWindowID(options.window) != 0, "The host destroyed the application's window");
     }

@@ -227,6 +227,8 @@ struct SDLHost::State {
 
     detail::FrameTargetClock frameClock;
     std::atomic<bool> frameNeeded = true;
+    // Of the main thread.
+    bool waitsForEvent = false;
     // While no frame is needed before a timer fires, such as a caret's: when it does.
     std::optional<double> timerDate;
     bool visible = false;
@@ -309,13 +311,21 @@ struct SDLHost::State {
         return false;
     }
 
-    // Any source of change calls this, on any thread; the loop sleeps while nothing is pending.
+    // Any source of change calls this, on any thread; the loop sleeps while nothing is pending. SDL runs what
+    // other threads leave for the main one (SDL_RunOnMainThread) while it waits, and goes on waiting.
     void wake() {
-        if (!frameNeeded.exchange(true) && !SDL_IsMainThread()) {
+        if (!frameNeeded.exchange(true) && (!SDL_IsMainThread() || waitsForEvent)) {
             SDL_Event event{};
             event.type = SDL_EVENT_USER;
             SDL_PushEvent(&event);
         }
+    }
+
+    bool waitForEvent(SDL_Event &event, double seconds) {
+        waitsForEvent = true;
+        const bool received = SDL_WaitEventTimeout(&event, static_cast<Sint32>(std::ceil(seconds * 1000)));
+        waitsForEvent = false;
+        return received;
     }
 
     template <typename Body> void dispatch(Body &&body) {
@@ -735,7 +745,7 @@ struct SDLHost::State {
                 if (settles) {
                     wait = settlingTime;
                 }
-                received = SDL_WaitEventTimeout(&event, static_cast<Sint32>(std::ceil(wait * 1000)));
+                received = waitForEvent(event, wait);
                 if (settles && !received) {
                     settle();
                 }
@@ -745,7 +755,7 @@ struct SDLHost::State {
                 received = SDL_PollEvent(&event);
             } else {
                 // Nothing was presented, so the display does not pace the loop.
-                received = SDL_WaitEventTimeout(&event, static_cast<int>(std::ceil(untilNextFrame() * 1000)));
+                received = waitForEvent(event, untilNextFrame());
             }
             while (received && !closed) {
                 receive(event);
