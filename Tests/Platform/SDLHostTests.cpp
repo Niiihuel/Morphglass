@@ -24,6 +24,11 @@
 #include <string>
 #include <thread>
 #include <vector>
+#if defined(_WIN32)
+#include <windows.h>
+// After it.
+#include <imm.h>
+#endif
 
 using namespace morphglass;
 
@@ -194,6 +199,51 @@ struct Scene {
 
 #if defined(_WIN32)
 constexpr auto cacheVariable = "LOCALAPPDATA";
+
+// What the application tells the system's input method, which answers the window with the messages it sends
+// while a person types with it.
+class InputMethod {
+    public:
+    explicit InputMethod(SDL_Window *window)
+        : window_(
+              static_cast<HWND>(SDL_GetPointerProperty(
+                  SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr
+              ))
+          ),
+          context_(ImmGetContext(window_)) {}
+
+    ~InputMethod() {
+        ImmReleaseContext(window_, context_);
+    }
+
+    InputMethod(const InputMethod &) = delete;
+    InputMethod &operator=(const InputMethod &) = delete;
+
+    // False without an input method, as on a system in English.
+    bool compose(std::wstring text) const {
+        const auto bytes = static_cast<DWORD>(text.size() * sizeof(wchar_t));
+        return ImmSetCompositionStringW(context_, SCS_SETSTR, text.data(), bytes, nullptr, 0) != FALSE;
+    }
+
+    void commit() const {
+        ImmNotifyIME(context_, NI_COMPOSITIONSTR, CPS_COMPLETE, 0);
+    }
+
+    bool isComposing() const {
+        return ImmGetCompositionStringW(context_, GCS_COMPSTR, nullptr, 0) > 0;
+    }
+
+    // What its list of candidates keeps clear.
+    RECT candidatesAvoid() const {
+        CANDIDATEFORM form{};
+        ImmGetCandidateWindow(context_, 0, &form);
+        return form.rcArea;
+    }
+
+    private:
+    HWND window_;
+    HIMC context_;
+};
 #else
 constexpr auto cacheVariable = "XDG_CACHE_HOME";
 #endif
@@ -209,6 +259,82 @@ std::vector<std::filesystem::path> storedPipelines() {
     }
     return files;
 }
+
+#if defined(_WIN32)
+// Writes "nihon" as in Japanese: the letters become others, a person chooses what they say, and a click
+// leaves the next ones as they are.
+void addInputMethodSteps(std::vector<std::function<void()>> &steps, const Scene &scene) {
+    const auto step = [&](std::function<void(const InputMethod &)> body) {
+        steps.push_back([&scene, body = std::move(body)] {
+            static bool isMissing = false;
+            const InputMethod method(scene.host->window());
+            if (!isMissing && !method.isComposing() && scene.field->text().empty() &&
+                !method.compose(L"\u306B")) {
+                std::cout << "Skipped: the system has no input method\n";
+                isMissing = true;
+            }
+            if (!isMissing) {
+                body(method);
+            }
+        });
+        steps.push_back([] {});
+    };
+    step([](const InputMethod &) {});
+    step([&](const InputMethod &method) {
+        expect(
+            scene.field->text() == "\u306B" && scene.field->hasMarkedText(),
+            "The system's composition does not show: " + scene.field->text()
+        );
+        method.compose(L"\u306B\u307B\u3093");
+    });
+    step([&](const InputMethod &method) {
+        expect(
+            scene.field->text() == "\u306B\u307B\u3093",
+            "The composition did not grow: " + scene.field->text()
+        );
+        SDL_Rect area{};
+        SDL_GetTextInputArea(scene.host->window(), &area, nullptr);
+        const RECT avoided = method.candidatesAvoid();
+        expect(
+            avoided.left == area.x && area.x > 270 && avoided.top <= area.y &&
+                avoided.bottom >= area.y + area.h,
+            "The candidates are not beside the caret"
+        );
+        method.compose(L"\u65E5\u672C");
+        method.commit();
+    });
+    step([&](const InputMethod &method) {
+        expect(
+            scene.field->text() == "\u65E5\u672C" && !scene.field->hasMarkedText(),
+            "The composition was not written: " + scene.field->text()
+        );
+        method.compose(L"\u3054");
+    });
+    step([&](const InputMethod &) {
+        expect(scene.field->text() == "\u65E5\u672C\u3054", "A second composition does not follow the first");
+        scene.button(true, 243, 37);
+        scene.button(false, 243, 37);
+    });
+    steps.insert(steps.end(), settlingSteps, [] {});
+    step([&](const InputMethod &method) {
+        expect(
+            scene.field->text() == "\u65E5\u672C\u3054" && !scene.field->hasMarkedText(),
+            "A click did not keep the composition: " + scene.field->text()
+        );
+        expect(!method.isComposing(), "The input method goes on with a composition that a click ended");
+        method.compose(L"\u306B");
+    });
+    step([&](const InputMethod &) {
+        expect(
+            scene.field->text() == "\u306B\u65E5\u672C\u3054",
+            "The text after a click is not where the caret is: " + scene.field->text()
+        );
+    });
+}
+#else
+// The other systems take no composition from a program that is not an input method.
+void addInputMethodSteps(std::vector<std::function<void()>> &, const Scene &) {}
+#endif
 } // namespace
 
 int main() {
@@ -378,8 +504,10 @@ int main() {
     steps.push_back([] {});
     steps.push_back([&] {
         expect(scene.field->text() == "a\u00F1ba\u00F1b", "Cut and paste failed: " + scene.field->text());
-        scene.field->resignFirstResponder();
+        scene.field->setText("");
     });
+    addInputMethodSteps(steps, scene);
+    steps.push_back([&] { scene.field->resignFirstResponder(); });
     steps.push_back([] {});
     steps.push_back([&] {
         expect(!SDL_TextInputActive(scene.host->window()), "Text input stayed on");

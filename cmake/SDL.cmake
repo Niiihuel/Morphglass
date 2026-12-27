@@ -62,7 +62,7 @@ if(MORPHGLASS_BUILD_TESTS)
         set(host_test_environment SDL_VIDEO_DRIVER=offscreen XDG_CACHE_HOME=${CMAKE_CURRENT_BINARY_DIR}/TestCache)
     endif()
     add_executable(MorphglassSDLHostTests Tests/Platform/SDLHostTests.cpp)
-    target_link_libraries(MorphglassSDLHostTests PRIVATE Morphglass::SDL SDL3::SDL3)
+    target_link_libraries(MorphglassSDLHostTests PRIVATE Morphglass::SDL SDL3::SDL3 $<$<BOOL:${WIN32}>:imm32>)
     add_test(NAME MorphglassSDLHostTests COMMAND MorphglassSDLHostTests)
     set_tests_properties(MorphglassSDLHostTests PROPERTIES
         ENVIRONMENT "${host_test_environment}"

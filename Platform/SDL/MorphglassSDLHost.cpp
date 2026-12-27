@@ -265,6 +265,8 @@ struct SDLHost::State {
     std::weak_ptr<TextInput> textInput;
     bool textInputActive = false;
     bool textInputSecure = false;
+    // Whether the input method was composing in it when it last said something.
+    bool composing = false;
     SDL_Rect textInputArea{};
     std::optional<detail::AccessibilityBridge> accessibility;
     SDL_Cursor *textCursor = nullptr;
@@ -566,7 +568,10 @@ struct SDLHost::State {
             return;
         }
         const bool secure = input->isSecureTextEntry();
-        if (!textInputActive || textInput.lock() != input || textInputSecure != secure) {
+        // A click ended the composition, which the input method would go on with. Not every system can be
+        // told to forget it, and all do when text input starts again.
+        const bool leftComposition = composing && !input->hasMarkedText();
+        if (!textInputActive || textInput.lock() != input || textInputSecure != secure || leftComposition) {
             if (textInputActive) {
                 SDL_StopTextInput(window);
             }
@@ -585,6 +590,7 @@ struct SDLHost::State {
             textInputActive = true;
             textInputSecure = secure;
             textInputArea = {};
+            composing = false;
         }
         const lightmorph::Rect caret = input->caretRect();
         const double unitsPerPoint = displayScale / SDL_GetWindowPixelDensity(window);
@@ -949,6 +955,7 @@ struct SDLHost::State {
             case SDL_EVENT_TEXT_INPUT:
                 if (const auto input = windowScene->textInput()) {
                     dispatch([&] { input->insertText(event.text.text); });
+                    composing = false;
                 }
                 break;
             case SDL_EVENT_TEXT_EDITING:
@@ -959,6 +966,7 @@ struct SDLHost::State {
                                            ? start
                                            : utf16Offset(text, event.edit.start + event.edit.length);
                     dispatch([&] { input->setMarkedText(text, {start, end - start}); });
+                    composing = input->hasMarkedText();
                 }
                 break;
             default:
