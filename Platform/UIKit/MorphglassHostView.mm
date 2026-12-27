@@ -224,7 +224,8 @@ double transformScaleValueForScale(double scale) {
     double _lastTransformScaleValue;
     double _lastTransformRotation;
     std::optional<CGPoint> _pointerLocation;
-    // Morphglass design: while Morphglass draws the pointer, a pointer interaction of the host view hides the system's.
+    // Morphglass design: while Morphglass draws the pointer, a pointer interaction of the host view hides the
+    // system's.
     BOOL _drawsPointer;
     UIPointerInteraction *_hiddenPointerInteraction API_AVAILABLE(ios(13.4));
     BOOL _prefersPointerLocked;
@@ -266,7 +267,9 @@ double transformScaleValueForScale(double scale) {
         _windowScene->setMediaTimeSource([] { return CACurrentMediaTime(); });
         // Morphglass's feedback generators play through UIKit's: those in this scene for this view, those
         // in no scene as UIKit's generators made without a view.
-        _windowScene->setFeedbackPerformerProvider(morphglass::detail::makeUIKitFeedbackPerformerProvider(self));
+        _windowScene->setFeedbackPerformerProvider(
+            morphglass::detail::makeUIKitFeedbackPerformerProvider(self)
+        );
         if (!morphglass::Application::feedbackPerformerProvider()) {
             morphglass::Application::setFeedbackPerformerProvider(
                 morphglass::detail::makeUIKitFeedbackPerformerProvider(nil)
@@ -424,8 +427,14 @@ double transformScaleValueForScale(double scale) {
                    selector:@selector(_memoryWarning:)
                        name:UIApplicationDidReceiveMemoryWarningNotification
                      object:nil];
-        // The scene's pointer lock reaches Morphglass's hover events (WindowScene::setPointerLocked); Morphglass's
-        // requests (WindowScene::setPrefersPointerLocked) reach the view controller through
+        for (NSNotificationName name in @[
+                 UIAccessibilityReduceMotionStatusDidChangeNotification,
+                 UIAccessibilityVoiceOverStatusDidChangeNotification
+             ]) {
+            [center addObserver:self selector:@selector(_updateTraitCollection) name:name object:nil];
+        }
+        // The scene's pointer lock reaches Morphglass's hover events (WindowScene::setPointerLocked);
+        // Morphglass's requests (WindowScene::setPrefersPointerLocked) reach the view controller through
         // pointerLockPreferenceDidChange, whose prefersPointerLocked UIKit reads.
         if (@available(iOS 14.0, *)) {
             [center addObserver:self
@@ -557,6 +566,8 @@ double transformScaleValueForScale(double scale) {
         default:
             break;
     }
+    traits.accessibilityVoiceOverEnabled = UIAccessibilityIsVoiceOverRunning();
+    traits.accessibilityReduceMotion = UIAccessibilityIsReduceMotionEnabled();
     UITraitEnvironmentLayoutDirection direction = native.layoutDirection;
     if (direction == UITraitEnvironmentLayoutDirectionUnspecified) {
         direction = UIApplication.sharedApplication.userInterfaceLayoutDirection ==
@@ -800,7 +811,9 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
 
 - (void)_trimIdleResources {
     if (_renderThread) {
-        _renderThread->perform([](lightmorph::metal::LayerRenderer &renderer) { renderer.trimIdleResources(); });
+        _renderThread->perform([](lightmorph::metal::LayerRenderer &renderer) {
+            renderer.trimIdleResources();
+        });
     } else if (_renderer) {
         _renderer->trimIdleResources();
     }
@@ -869,7 +882,8 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
 
 // Every pause and resume goes through here so the presentation log's update-required intervals
 // follow the host's state, including while the main thread is blocked and no tick arrives.
-// Whether something changes with every frame. A fixed clock only moves with the frames, so its timers need them.
+// Whether something changes with every frame. A fixed clock only moves with the frames, so its timers need
+// them.
 - (BOOL)_updatesEveryFrame {
     return _fixedClock ? _windowScene->hasPendingUpdates() : _windowScene->hasPendingUpdatesBesidesTimers();
 }
@@ -886,16 +900,16 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
         dispatch_time(DISPATCH_TIME_NOW, static_cast<int64_t>(delay * NSEC_PER_SEC)),
         dispatch_get_main_queue(),
         ^{
-            MorphglassHostView *view = weakSelf;
-            // A later pause waits for a timer of its own.
-            if (!view || view->_timerWake != wake) {
-                return;
-            }
-            if (date) {
-                [view _setDisplayLinkPaused:NO];
-            } else if (view->_displayLink.paused) {
-                [view _trimIdleResources];
-            }
+          MorphglassHostView *view = weakSelf;
+          // A later pause waits for a timer of its own.
+          if (!view || view->_timerWake != wake) {
+              return;
+          }
+          if (date) {
+              [view _setDisplayLinkPaused:NO];
+          } else if (view->_displayLink.paused) {
+              [view _trimIdleResources];
+          }
         }
     );
 }
@@ -1177,7 +1191,9 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
 
 // Each touches method contributes the touches it delivers; the first call of a new digitizer event also
 // reads the event's touches for this view, so the event's Began and Moved touches form one frame.
-- (void)_sendTouches:(NSSet<UITouch *> *)touches phase:(morphglass::PointerPhase)phase event:(UIEvent *)event {
+- (void)_sendTouches:(NSSet<UITouch *> *)touches
+               phase:(morphglass::PointerPhase)phase
+               event:(UIEvent *)event {
     std::vector<morphglass::detail::TouchFrameBuilder::DeliveredTouch> delivered;
     for (UITouch *touch in touches) {
         const CGPoint point = [touch locationInView:self];
@@ -1274,15 +1290,15 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
     [self _wakeDisplayLink];
 }
 
-// A trackpad's or a mouse's scrolls reach Morphglass's scroll event through two pans of the host view that take
-// scroll events only (maximumNumberOfTouches 0): UIKit does not publish a scroll event's type, so one pan
-// allows discrete scrolls and the other continuous ones, and the pan that reports a scroll gives its type.
-// The pan's translation changes become the frame's deltas; UIKit has already applied its acceleration, the
-// discrete minimum and, for a continuous scroll, removed its hysteresis, so Morphglass's pan begins later than
-// UIKit's by its own hysteresis. A pan does not report MayBegin. The location is the pointer's last hover
-// location (the pan's moves with the deltas). Pinches and rotations reach Morphglass's transform event through a
-// pinch and a rotation recognizer that take transform events only (no allowed touch types); their scale
-// and rotation become the event's accumulated values.
+// A trackpad's or a mouse's scrolls reach Morphglass's scroll event through two pans of the host view that
+// take scroll events only (maximumNumberOfTouches 0): UIKit does not publish a scroll event's type, so one
+// pan allows discrete scrolls and the other continuous ones, and the pan that reports a scroll gives its
+// type. The pan's translation changes become the frame's deltas; UIKit has already applied its acceleration,
+// the discrete minimum and, for a continuous scroll, removed its hysteresis, so Morphglass's pan begins later
+// than UIKit's by its own hysteresis. A pan does not report MayBegin. The location is the pointer's last
+// hover location (the pan's moves with the deltas). Pinches and rotations reach Morphglass's transform event
+// through a pinch and a rotation recognizer that take transform events only (no allowed touch types); their
+// scale and rotation become the event's accumulated values.
 - (void)_addIndirectInputRecognizers {
     _discreteScrollRecognizer = [[UIPanGestureRecognizer alloc] initWithTarget:self
                                                                         action:@selector(_handleScroll:)];

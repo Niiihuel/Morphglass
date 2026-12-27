@@ -2106,9 +2106,10 @@ void ScrollView::updatePanGesture() {
     s.velocity_ = {-panVelocity.x * 0.001, -panVelocity.y * 0.001};
     // A discrete scroll animates each step to its offset over DiscreteScrollAnimationDuration (0.067 s) while
     // DiscreteScrollAnimationEnabled (on by default) holds, Reduce Motion is off and the view is in a
-    // window; otherwise the offset is set at once. Morphglass has no Reduce Motion setting.
+    // window; otherwise the offset is set at once.
     const bool discrete = scrollEvent && scrollEvent->scrollType() == ScrollType::Discrete;
-    const bool animatesDiscreteScroll = discrete && window() != nullptr;
+    const bool animatesDiscreteScroll =
+        discrete && window() != nullptr && !traitCollection().accessibilityReduceMotion;
     const auto translation = pan->translationInView(shared_from_this()).value_or(lightmorph::Point{});
     auto offset = contentOffset();
     bool outsideX = false;

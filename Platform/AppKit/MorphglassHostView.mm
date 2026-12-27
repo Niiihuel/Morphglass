@@ -116,6 +116,10 @@ morphglass::InputPhase phase(NSEventPhase value) {
 
 constexpr double pointsPerWheelLine = 10;
 
+// Whether VoiceOver runs, which NSWorkspace tells to its observers.
+NSString *const voiceOverKey = @"voiceOverEnabled";
+int voiceOverContext = 0;
+
 // An unphased scroll sequence (a mouse wheel, or an old device's precise deltas) ends once no scroll has
 // come for this long, a Morphglass choice: AppKit reports no end for it, and UIKit's scroll events need one.
 constexpr NSTimeInterval unphasedScrollPause = 0.12;
@@ -363,6 +367,12 @@ morphglass::Key keyForEvent(NSEvent *event) {
                                                selector:@selector(_cancelForNotification:)
                                                    name:NSApplicationDidResignActiveNotification
                                                  object:nil];
+        NSWorkspace *workspace = NSWorkspace.sharedWorkspace;
+        [workspace.notificationCenter addObserver:self
+                                         selector:@selector(_updateTraitCollection)
+                                             name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification
+                                           object:nil];
+        [workspace addObserver:self forKeyPath:voiceOverKey options:0 context:&voiceOverContext];
         // Under memory pressure the renderer drops its transient pool, raster cache and decoded
         // image textures between frames and redraws from the model.
         _memoryPressure = dispatch_source_create(
@@ -392,7 +402,9 @@ morphglass::Key keyForEvent(NSEvent *event) {
 
 - (void)_trimIdleResources {
     if (_renderThread) {
-        _renderThread->perform([](lightmorph::metal::LayerRenderer &renderer) { renderer.trimIdleResources(); });
+        _renderThread->perform([](lightmorph::metal::LayerRenderer &renderer) {
+            renderer.trimIdleResources();
+        });
     } else if (_renderer) {
         _renderer->trimIdleResources();
     }
@@ -554,6 +566,8 @@ morphglass::Key keyForEvent(NSEvent *event) {
     }
     [_displayLink invalidate];
     [NSNotificationCenter.defaultCenter removeObserver:self];
+    [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self];
+    [NSWorkspace.sharedWorkspace removeObserver:self forKeyPath:voiceOverKey context:&voiceOverContext];
     // Waits for the render thread to finish its frame, drain the frames in flight and destroy
     // its renderer.
     _renderThread.reset();
@@ -590,7 +604,8 @@ morphglass::Key keyForEvent(NSEvent *event) {
     }
 }
 
-// Whether something changes with every frame. A fixed clock only moves with the frames, so its timers need them.
+// Whether something changes with every frame. A fixed clock only moves with the frames, so its timers need
+// them.
 - (BOOL)_updatesEveryFrame {
     return _fixedClock ? _windowScene->hasPendingUpdates() : _windowScene->hasPendingUpdatesBesidesTimers();
 }
@@ -607,16 +622,16 @@ morphglass::Key keyForEvent(NSEvent *event) {
         dispatch_time(DISPATCH_TIME_NOW, static_cast<int64_t>(delay * NSEC_PER_SEC)),
         dispatch_get_main_queue(),
         ^{
-            MorphglassHostView *view = weakSelf;
-            // A later pause waits for a timer of its own.
-            if (!view || view->_timerWake != wake) {
-                return;
-            }
-            if (date) {
-                [view _wakeDisplayLink];
-            } else if (view->_displayLink.paused) {
-                [view _trimIdleResources];
-            }
+          MorphglassHostView *view = weakSelf;
+          // A later pause waits for a timer of its own.
+          if (!view || view->_timerWake != wake) {
+              return;
+          }
+          if (date) {
+              [view _wakeDisplayLink];
+          } else if (view->_displayLink.paused) {
+              [view _trimIdleResources];
+          }
         }
     );
 }
@@ -741,6 +756,20 @@ morphglass::Key keyForEvent(NSEvent *event) {
     [self _updateTraitCollection];
 }
 
+- (void)observeValueForKeyPath:(NSString *)keyPath
+                      ofObject:(id)object
+                        change:(NSDictionary<NSKeyValueChangeKey, id> *)change
+                       context:(void *)context {
+    if (context == &voiceOverContext) {
+        __weak MorphglassHostView *weakSelf = self;
+        dispatch_async(dispatch_get_main_queue(), ^{
+          [weakSelf _updateTraitCollection];
+        });
+    } else {
+        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+    }
+}
+
 // The scene's traits follow the view's effective appearance, which includes the increased
 // contrast setting, and its window's backing scale.
 - (void)_updateTraitCollection {
@@ -759,7 +788,8 @@ morphglass::Key keyForEvent(NSEvent *event) {
                               [name isEqualToString:NSAppearanceNameAccessibilityHighContrastDarkAqua];
     const double scale = self.window.backingScaleFactor ?: NSScreen.mainScreen.backingScaleFactor;
     morphglass::TraitCollection traits;
-    traits.userInterfaceStyle = dark ? morphglass::UserInterfaceStyle::Dark : morphglass::UserInterfaceStyle::Light;
+    traits.userInterfaceStyle =
+        dark ? morphglass::UserInterfaceStyle::Dark : morphglass::UserInterfaceStyle::Light;
     traits.userInterfaceLevel = morphglass::UserInterfaceLevel::Base;
     traits.accessibilityContrast =
         highContrast ? morphglass::AccessibilityContrast::High : morphglass::AccessibilityContrast::Normal;
@@ -770,12 +800,14 @@ morphglass::Key keyForEvent(NSEvent *event) {
     traits.userInterfaceIdiom = morphglass::UserInterfaceIdiom::Mac;
     traits.preferredContentSizeCategory = morphglass::ContentSizeCategory::Large;
     traits.legibilityWeight = morphglass::LegibilityWeight::Regular;
+    traits.accessibilityVoiceOverEnabled = NSWorkspace.sharedWorkspace.voiceOverEnabled;
+    traits.accessibilityReduceMotion = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
     traits.layoutDirection = self.userInterfaceLayoutDirection == NSUserInterfaceLayoutDirectionRightToLeft
                                  ? morphglass::TraitEnvironmentLayoutDirection::RightToLeft
                                  : morphglass::TraitEnvironmentLayoutDirection::LeftToRight;
     try {
-        // Morphglass's application-wide direction is NSApp's, as UIKit's is UIApplication's. This host's scene
-        // stands for UIKit's most active window scene, the base fallback environment: views created
+        // Morphglass's application-wide direction is NSApp's, as UIKit's is UIApplication's. This host's
+        // scene stands for UIKit's most active window scene, the base fallback environment: views created
         // outside a window start with its traits.
         morphglass::Application::setUserInterfaceLayoutDirection(
             NSApp.userInterfaceLayoutDirection == NSUserInterfaceLayoutDirectionRightToLeft
@@ -1011,9 +1043,9 @@ morphglass::Key keyForEvent(NSEvent *event) {
     }
 }
 
-// Morphglass design: while Morphglass draws the pointer (WindowScene::setDrawsPointer), the view's cursor rectangle
-// shows an invisible cursor, so the system cursor is hidden over the view and only the drawn pointer shows.
-// Cursor rectangles keep the cursor hidden however the mouse moves, which +[NSCursor
+// Morphglass design: while Morphglass draws the pointer (WindowScene::setDrawsPointer), the view's cursor
+// rectangle shows an invisible cursor, so the system cursor is hidden over the view and only the drawn
+// pointer shows. Cursor rectangles keep the cursor hidden however the mouse moves, which +[NSCursor
 // setHiddenUntilMouseMoves:] does not.
 + (NSCursor *)_invisibleCursor {
     static NSCursor *cursor = [] {
@@ -1076,8 +1108,9 @@ morphglass::Key keyForEvent(NSEvent *event) {
         if (!_buttons) {
             _mousePointer = ++_nextPointer;
             pointerPhase = morphglass::PointerPhase::Began;
-            // Morphglass design: while Morphglass does not draw the pointer, a primary-button press is a touch, so
-            // click-and-drag scrolls and drags as a finger does; other buttons stay pointer presses.
+            // Morphglass design: while Morphglass does not draw the pointer, a primary-button press is a
+            // touch, so click-and-drag scrolls and drags as a finger does; other buttons stay pointer
+            // presses.
             _mouseSimulatesTouch = !_drawsPointer && event.buttonNumber == 0;
         }
         _buttons |= button;

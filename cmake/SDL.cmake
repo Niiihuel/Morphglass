@@ -5,7 +5,7 @@
 # (Documentation/Roadmap.md). It needs SDL 3.4, Vulkan's headers and loader, and glslc.
 find_package(SDL3 3.4 REQUIRED CONFIG)
 
-add_library(MorphglassSDL STATIC Platform/SDL/MorphglassSDLHost.cpp)
+add_library(MorphglassSDL STATIC Platform/SDL/MorphglassSDLHost.cpp Platform/SDL/Internal/SystemMotion.cpp)
 add_library(Morphglass::SDL ALIAS MorphglassSDL)
 target_include_directories(MorphglassSDL PUBLIC Platform/SDL/include PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(MorphglassSDL PUBLIC Morphglass::Morphglass LightmorphVulkan PRIVATE SDL3::SDL3)
@@ -15,6 +15,15 @@ set_target_properties(MorphglassSDL PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEP
 if(TARGET LightmorphWayland)
     target_compile_definitions(MorphglassSDL PRIVATE MORPHGLASS_WAYLAND=1)
     target_link_libraries(MorphglassSDL PRIVATE LightmorphWayland)
+endif()
+# The desktops of Linux say over D-Bus whether the person wants less motion.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(DBUS IMPORTED_TARGET dbus-1)
+    if(DBUS_FOUND)
+        target_link_libraries(MorphglassSDL PRIVATE PkgConfig::DBUS)
+        target_compile_definitions(MorphglassSDL PRIVATE MORPHGLASS_HAS_DBUS=1)
+    endif()
 endif()
 # Its release has no library for Linux on other processors.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")

@@ -93,6 +93,9 @@ struct TraitCollection {
     std::optional<TabAccessoryEnvironment> tabAccessoryEnvironment;
     // Whether a screen reader, of any system, is on: what a tap or the pointer brings should then stay.
     bool accessibilityVoiceOverEnabled = false;
+    // Whether the person asked the system for less motion: what moves by itself, or goes a long way, should
+    // stay or fade.
+    bool accessibilityReduceMotion = false;
 
     // The specified traits of `overrides` replace this collection's values.
     TraitCollection applying(const TraitCollection &overrides) const;

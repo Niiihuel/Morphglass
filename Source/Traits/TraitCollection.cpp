@@ -33,6 +33,7 @@ TraitCollection TraitCollection::applying(const TraitCollection &overrides) cons
         result.userInterfaceLevel = overrides.userInterfaceLevel;
     }
     result.accessibilityVoiceOverEnabled |= overrides.accessibilityVoiceOverEnabled;
+    result.accessibilityReduceMotion |= overrides.accessibilityReduceMotion;
     if (overrides.accessibilityContrast != AccessibilityContrast::Unspecified) {
         result.accessibilityContrast = overrides.accessibilityContrast;
     }

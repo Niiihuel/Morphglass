@@ -237,9 +237,34 @@ void tablet() {
     f.advance();
     require(name->font().pointSize() == 17, "A field kept the text of a Mac");
 }
+
+// It grows and shrinks as it comes, unless the person asked for less motion.
+void lessMotion() {
+    for (const auto idiom : {UserInterfaceIdiom::Phone, UserInterfaceIdiom::Mac}) {
+        for (const bool reduced : {false, true}) {
+            ComponentScene f;
+            auto traits = f.scene->traitCollection();
+            traits.userInterfaceIdiom = idiom;
+            traits.accessibilityReduceMotion = reduced;
+            f.scene->setTraitCollection(traits);
+            const auto alert = AlertController::create("Photo", "Options", AlertController::Style::Alert);
+            alert->addAction(AlertAction::create("OK", AlertAction::Style::Default, nullptr));
+            f.root->present(alert, true);
+            bool scales = false;
+            bool fades = false;
+            for (int frame = 0; frame < 40; ++frame) {
+                f.advance();
+                scales = scales || std::abs(alert->view()->transform().m11 - 1) > 0.01;
+                fades = fades || (alert->view()->alpha() > 0 && alert->view()->alpha() < 1);
+            }
+            require(scales != reduced && fades, "It does not come as the person asked");
+        }
+    }
+}
 } // namespace
 
 int main() {
+    lessMotion();
     sheet();
     fields();
     mac();

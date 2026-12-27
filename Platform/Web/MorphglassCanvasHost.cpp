@@ -463,10 +463,12 @@ EM_JS(void, morphglass_canvas_install_input, (const char *selectorText, int host
         new ResizeObserver(invalidateLayout).observe(canvas);
     }
     if (window.matchMedia) {
-        var scheme = window.matchMedia("(prefers-color-scheme: dark)");
-        if (scheme.addEventListener) {
-            scheme.addEventListener("change", wake);
-        }
+        ["(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)"].forEach(function(setting) {
+            var query = window.matchMedia(setting);
+            if (query.addEventListener) {
+                query.addEventListener("change", wake);
+            }
+        });
     }
     document.addEventListener("visibilitychange", invalidateLayout);
 });
@@ -598,6 +600,10 @@ EM_JS(void, morphglass_canvas_environment, (double *out), {
     HEAPF64[index + 3] = number(insets.bottom);
     HEAPF64[index + 4] = number(insets.right);
     HEAPF64[index + 5] = number(globalThis.morphglassDisplayCornerRadius);
+    if (!globalThis.morphglassReducedMotionQuery && globalThis.matchMedia) {
+        globalThis.morphglassReducedMotionQuery = globalThis.matchMedia("(prefers-reduced-motion: reduce)");
+    }
+    HEAPF64[index + 6] = globalThis.morphglassReducedMotionQuery && globalThis.morphglassReducedMotionQuery.matches ? 1 : 0;
 });
 
 EM_JS(void, morphglass_canvas_status_bar_style, (int style), {
@@ -741,6 +747,7 @@ struct CanvasHost::State {
     double cssHeight = 0;
     double pixelRatio = 0;
     UserInterfaceStyle appearance = UserInterfaceStyle::Unspecified;
+    bool reducesMotion = false;
     EdgeInsets safeAreaInsets;
     double displayCornerRadius = -1;
     uint64_t ticks = 0;
@@ -908,6 +915,7 @@ struct CanvasHost::State {
         traits.userInterfaceIdiom = regularWidth ? UserInterfaceIdiom::Pad : UserInterfaceIdiom::Phone;
         traits.preferredContentSizeCategory = ContentSizeCategory::Large;
         traits.legibilityWeight = LegibilityWeight::Regular;
+        traits.accessibilityReduceMotion = reducesMotion;
         traits.layoutDirection = TraitEnvironmentLayoutDirection::LeftToRight;
         try {
             Application::setBaseFallbackTraitCollection(traits);
@@ -919,11 +927,12 @@ struct CanvasHost::State {
 
     // Reads the page's appearance, safe area and display corners, and applies what changed.
     void updateEnvironment() {
-        double values[6] = {};
+        double values[7] = {};
         morphglass_canvas_environment(values);
         const auto style = values[0] == 2 ? UserInterfaceStyle::Dark : UserInterfaceStyle::Light;
-        if (style != appearance) {
+        if (style != appearance || (values[6] != 0) != reducesMotion) {
             appearance = style;
+            reducesMotion = values[6] != 0;
             updateTraits();
         }
         const EdgeInsets insets{values[1], values[2], values[3], values[4]};

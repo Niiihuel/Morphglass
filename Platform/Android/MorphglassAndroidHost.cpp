@@ -4,6 +4,7 @@
 //
 
 #include "Platform/Android/Internal/AccessibilityBridge.h"
+#include "Platform/Android/Internal/AndroidGraphicsBridge.h"
 #include "Platform/Android/include/MorphglassAndroidHost.h"
 #include "Platform/Internal/FrameTargetClock.h"
 #include "Android/Diagnostics.h"
@@ -36,6 +37,20 @@ namespace morphglass {
 namespace {
 
 constexpr const char *kLogCategory = "MorphglassAndroid";
+
+// False once the person removes the animations in the settings of the device.
+bool systemAnimates() {
+    JNIEnv *env = android::currentJNIEnv();
+    const jclass animator = env ? env->FindClass("android/animation/ValueAnimator") : nullptr;
+    const jmethodID enabled =
+        animator ? env->GetStaticMethodID(animator, "areAnimatorsEnabled", "()Z") : nullptr;
+    const bool animates = !enabled || env->CallStaticBooleanMethod(animator, enabled);
+    if (env) {
+        env->DeleteLocalRef(animator);
+        android::clearJNIException(env);
+    }
+    return animates;
+}
 
 enum AndroidHapticKind : int {
     HapticImpactLight = 0,
@@ -181,6 +196,7 @@ struct AndroidHost::State {
 
     double displayScale = 2.625;
     bool systemDarkMode = false;
+    bool reducesMotion = false;
     bool rightToLeft = false;
     EdgeInsets safeAreaInsets{};
     double displayCornerRadius = 0.0;
@@ -273,6 +289,7 @@ struct AndroidHost::State {
         traits.preferredContentSizeCategory = ContentSizeCategory::Large;
         traits.legibilityWeight = LegibilityWeight::Regular;
         traits.accessibilityVoiceOverEnabled = accessibility && accessibility->hasReader();
+        traits.accessibilityReduceMotion = reducesMotion;
         traits.layoutDirection = rightToLeft ? TraitEnvironmentLayoutDirection::RightToLeft
                                              : TraitEnvironmentLayoutDirection::LeftToRight;
 
@@ -507,13 +524,17 @@ void AndroidHost::updateEnvironment(
     const double sanitizedCorner =
         (std::isfinite(displayCornerRadius) && displayCornerRadius >= 0.0) ? displayCornerRadius : 0.0;
 
-    const bool traitsChanged = std::abs(sanitizedScale - state.displayScale) > 1e-4 ||
+    // The view says its environment again when the application comes back from the settings.
+    const bool reducesMotion = !systemAnimates();
+    const bool traitsChanged = reducesMotion != state.reducesMotion ||
+                               std::abs(sanitizedScale - state.displayScale) > 1e-4 ||
                                systemDarkMode != state.systemDarkMode || rightToLeft != state.rightToLeft;
     const bool insetsChanged = safeAreaInsets != state.safeAreaInsets;
     const bool cornerChanged = std::abs(sanitizedCorner - state.displayCornerRadius) > 1e-4;
 
     state.displayScale = sanitizedScale;
     state.systemDarkMode = systemDarkMode;
+    state.reducesMotion = reducesMotion;
     state.rightToLeft = rightToLeft;
     state.safeAreaInsets = safeAreaInsets;
     state.displayCornerRadius = sanitizedCorner;

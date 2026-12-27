@@ -7,6 +7,7 @@
 #include "Diagnostics/Diagnostics.h"
 #include "Platform/Internal/FrameTargetClock.h"
 #include "Platform/SDL/Internal/AccessibilityBridge.h"
+#include "Platform/SDL/Internal/SystemMotion.h"
 #include "Platform/Web/Internal/WheelEventInterpreter.h"
 #include "Morphglass/Application/Application.h"
 #include "Morphglass/Application/Pasteboard.h"
@@ -215,6 +216,7 @@ struct SDLHost::State {
     std::shared_ptr<Window> contentWindow;
 
     std::optional<UserInterfaceStyle> appearanceOverride;
+    bool reducesMotion = detail::systemReducesMotion();
     int pixelWidth = 0;
     int pixelHeight = 0;
     double displayScale = 0;
@@ -490,6 +492,7 @@ struct SDLHost::State {
         traits.legibilityWeight = LegibilityWeight::Regular;
         traits.layoutDirection = TraitEnvironmentLayoutDirection::LeftToRight;
         traits.accessibilityVoiceOverEnabled = accessibility && accessibility->isActive();
+        traits.accessibilityReduceMotion = reducesMotion;
         dispatch([&] {
             Application::setBaseFallbackTraitCollection(traits);
             windowScene->setTraitCollection(traits);
@@ -833,6 +836,11 @@ struct SDLHost::State {
                 break;
             case SDL_EVENT_WINDOW_FOCUS_GAINED:
                 accessibility->setWindowFocused(true);
+                // It is changed in another window.
+                if (detail::systemReducesMotion() != reducesMotion) {
+                    reducesMotion = !reducesMotion;
+                    updateTraits();
+                }
                 break;
             case SDL_EVENT_WINDOW_FOCUS_LOST:
                 accessibility->setWindowFocused(false);

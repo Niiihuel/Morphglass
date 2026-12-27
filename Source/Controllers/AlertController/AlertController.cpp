@@ -864,8 +864,10 @@ class AlertTransitionAnimator final : public AnimatedTransitioning {
         const auto dimming = presentation ? presentation->dimmingView() : nullptr;
         const bool presenting = presenting_;
         const double duration = transitionDuration(*context);
+        // With less motion it only fades.
+        const bool grows = view && !view->traitCollection().accessibilityReduceMotion;
         if (duration == detail::alert::macTransitionDuration) {
-            context->animate(duration, [view, dimming, presenting](double progress) {
+            context->animate(duration, [view, dimming, presenting, grows](double progress) {
                 const double time = progress * detail::alert::macTransitionDuration;
                 View::performWithoutAnimation([&] {
                     if (view) {
@@ -873,7 +875,8 @@ class AlertTransitionAnimator final : public AnimatedTransitioning {
                         view->setAlpha(
                             presenting ? std::min(time / detail::alert::macGrown, 1.0) : 1 - progress
                         );
-                        const double scale = presenting
+                        const double scale = !grows ? 1
+                                             : presenting
                                                  ? detail::alert::macScale(time)
                                                  : std::lerp(1, detail::alert::macSmallScale, progress);
                         view->setTransform(lightmorph::Transform3D::scale(scale, scale));
@@ -885,14 +888,13 @@ class AlertTransitionAnimator final : public AnimatedTransitioning {
             });
             return;
         }
-        context->animate(duration, [view, dimming, presenting](double progress) {
+        context->animate(duration, [view, dimming, presenting, grows](double progress) {
             const double fraction = springFraction(progress);
             const double alpha = presenting ? fraction : 1 - fraction;
             View::performWithoutAnimation([&] {
                 if (view) {
                     view->setAlpha(alpha);
-                    // Reduce Motion keeps the scale at 1 (not observed by Morphglass yet).
-                    const double scale = presenting ? 1.2 + (1 - 1.2) * fraction : 1;
+                    const double scale = presenting && grows ? 1.2 + (1 - 1.2) * fraction : 1;
                     view->setTransform(lightmorph::Transform3D::scale(scale, scale));
                 }
                 if (dimming) {
