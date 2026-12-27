@@ -479,6 +479,8 @@ void changesOverAnotherOnTheDesktop() {
     require(near(center.x, 285, 0.5) && near(center.y, 550, 0.5), "It is not under the pointer");
     const auto platter = tiles->tile->superview()->superview();
     require(near(platter->alpha(), 0.9) && near(platter->bounds().size.width, 60), "It is not a copy");
+    const auto badge = layerNamed(f.window, "DragBadge");
+    require(badge && near(f.centerOf(badge).x, center.x + 26, 0.5), "The badge is not at its corner");
     f.point(PointerPhase::Moved, {300, 400});
     f.advance(0.6);
     require(!tiles->tile->window() && near(platter->bounds().size.width, 400), "It does not change back");

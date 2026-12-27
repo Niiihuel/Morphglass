@@ -49,6 +49,11 @@ double fit(lightmorph::Size from, lightmorph::Size to) {
     const double horizontal = to.width / from.width;
     return std::abs(horizontal - 1) < 0.01 ? 1 : std::min(horizontal, to.height / from.height);
 }
+
+// At the corner of the first item, as wide as it is.
+lightmorph::Point badgeCenter(double width) {
+    return {width - 4, 4};
+}
 } // namespace
 
 class DragPreviewView::RoundedView final : public View {
@@ -311,6 +316,9 @@ std::shared_ptr<View> DragPreviewView::change(Item &item, const std::shared_ptr<
          start_.y + (item.center.y - start_.y) * size.height / lifted.height}
     );
     item.platter->setAlpha(view ? (isBare ? 1 : desktopAlpha) : item.liftedAlpha);
+    if (badge_ && &item == &items_.front()) {
+        badge_->setCenter(badgeCenter(size.width));
+    }
     const lightmorph::Point middle{size.width / 2, size.height / 2};
     if (item.change) {
         item.change->setCenter(middle);
@@ -378,7 +386,7 @@ void DragPreviewView::setBadge(DropOperation operation, size_t count) {
             badge_->setBounds({0, 0, width, badgeSize});
             count_->setFrame({0, 0, width, badgeSize});
             symbol_->setFrame({0, 0, width, badgeSize});
-            badge_->setCenter({items_.front().platter->bounds().size.width - 4, 4});
+            badge_->setCenter(badgeCenter(items_.front().platter->bounds().size.width));
         });
     }
     View::animateSpring(0.3, 0, 0, 0, {}, [&] {
