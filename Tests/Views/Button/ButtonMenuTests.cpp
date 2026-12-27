@@ -11,6 +11,9 @@
 #include "Morphglass/Menus/Menu/Menu.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
+#include <cmath>
+#include <string>
+#include <vector>
 
 namespace {
 using namespace morphglass;
@@ -301,7 +304,129 @@ void scrollingBehindIt(UserInterfaceIdiom idiom) {
     require(scroll->contentOffset().y > 0, "The content does not scroll after the menu");
 }
 
+// A menu that does not fit scrolls. The Mac's goes by whole rows, takes all the height there is and has a
+// chevron where there are more; the others are cut at the edge.
+void longerThanTheWindow(UserInterfaceIdiom idiom) {
+    const bool mac = idiom == UserInterfaceIdiom::Mac;
+    ComponentScene f;
+    auto traits = f.scene->traitCollection();
+    traits.userInterfaceIdiom = idiom;
+    f.scene->setTraitCollection(traits);
+    std::vector<std::shared_ptr<MenuElement>> elements;
+    for (int index = 1; index <= 40; ++index) {
+        elements.push_back(Action::create("Item " + std::to_string(index)));
+    }
+    const auto button = std::make_shared<Button>(ButtonType::System);
+    button->setTitle("Menu");
+    button->setFrame({20, 40, 100, 44});
+    button->setMenu(Menu::create(elements));
+    button->setShowsMenuAsPrimaryAction(true);
+    f.root->view()->addSubview(button);
+    f.advance(0.1);
+    f.tap(f.centerOf(button));
+    f.advance(1);
+    const auto list = listIn(f.window->subviews().back());
+    require(list && list->scrollsContent(), "A long menu does not scroll");
+    const auto size = list->bounds().size;
+    require(mac == (size.height > 520.5), "A long menu has another height");
+    std::vector<std::shared_ptr<View>> chevrons;
+    for (const auto &view : list->subviews()) {
+        if (!std::dynamic_pointer_cast<ScrollView>(view)) {
+            chevrons.push_back(view);
+        }
+    }
+    const auto first = list->elements().front();
+    const auto last = list->elements().back();
+    const auto rowAt = [&](double y) { return list->elementAtPoint({size.width / 2, y}); };
+    const auto wheel = [&](double distance) {
+        const auto point = f.centerOf(list);
+        for (const auto phase : {InputPhase::Began, InputPhase::Changed, InputPhase::Ended}) {
+            const double step = phase == InputPhase::Ended ? 0 : distance / 2;
+            f.scene->dispatchScroll(trackpadScroll(point, {0, step}, f.time, phase));
+            f.advance(0.03);
+        }
+        f.advance(1);
+    };
+    if (!mac) {
+        require(chevrons.empty() && rowAt(size.height - 2), "Only the Mac's menus have chevrons");
+        wheel(-30);
+        require(list->rectForElement(*first)->origin.y < 0, "It does not scroll by the point");
+        return;
+    }
+    require(chevrons.size() == 1 && !rowAt(size.height - 12), "It does not tell that there is more below");
+    require(rowAt(12) == first, "It does not begin with its first row");
+    require(rowAt(size.height - 28) && !rowAt(size.height - 24), "Its height is not that of whole rows");
+    const double height = list->rectForElement(*first)->size.height;
+    const auto isWhole = [&] {
+        // The rows lie where they did, one or some further.
+        const double band = list->rectForElement(*rowAt(size.height / 2))->origin.y;
+        for (const auto &element : list->elements()) {
+            const auto rect = *list->rectForElement(*element);
+            const double middle = rect.origin.y + height / 2;
+            const bool shows = middle > 0 && middle < size.height && rowAt(middle) == element;
+            if (shows && (rect.origin.y < -0.01 || rect.origin.y + height > size.height + 0.01)) {
+                return false;
+            }
+        }
+        return band > 0;
+    };
+    // Less than half a row moves nothing, and more goes on to the next.
+    const double start = list->rectForElement(*first)->origin.y;
+    wheel(-6);
+    require(near(list->rectForElement(*first)->origin.y, start), "It stops between two rows");
+    wheel(-2 * height);
+    require(!rowAt(12) && isWhole(), "There is no place for what tells that there is more above");
+    for (const auto &view : list->subviews()) {
+        if (!std::dynamic_pointer_cast<ScrollView>(view) && view != chevrons.front()) {
+            chevrons.push_back(view);
+        }
+    }
+    require(
+        chevrons.size() == 2 && !chevrons[0]->isHidden() && !chevrons[1]->isHidden(), "A chevron is missing"
+    );
+    // A pointer that waits over a chevron goes on, until the end.
+    const auto origin = f.centerOf(list);
+    const lightmorph::Point below{origin.x, origin.y + size.height / 2 - 12};
+    const double before = list->rectForElement(*first)->origin.y;
+    f.scene->dispatchHover({below, false, 0, f.time});
+    f.advance(0.5);
+    const double after = list->rectForElement(*first)->origin.y;
+    require(after < before - 3 * height && isWhole(), "It does not go on under the pointer");
+    f.scene->dispatchHover({origin, false, 0, f.time});
+    f.advance(0.1);
+    const double rests = list->rectForElement(*first)->origin.y;
+    const auto highlighted = list->highlightedElement();
+    require(highlighted == rowAt(size.height / 2), "The row under the pointer is not the one highlighted");
+    f.advance(0.5);
+    require(near(list->rectForElement(*first)->origin.y, rests), "It goes on without the pointer");
+    wheel(3 * height);
+    require(
+        list->highlightedElement() != highlighted && list->highlightedElement() == rowAt(size.height / 2),
+        "What comes under a pointer is not highlighted"
+    );
+    f.scene->dispatchHover({below, false, 0, f.time});
+    f.advance(4);
+    require(
+        rowAt(size.height - 12) == last && chevrons[0]->isHidden() && !chevrons[1]->isHidden(),
+        "It does not reach the end"
+    );
+    // The keys show whole rows too, and the pointer does not take the highlight back.
+    for (int press = 0; press < 25; ++press) {
+        f.key(Key::Up);
+    }
+    f.advance(0.2);
+    const auto chosen = list->highlightedElement();
+    require(chosen == list->elements()[14], "The keys go elsewhere");
+    const auto rect = *list->rectForElement(*chosen);
+    require(
+        rowAt(rect.origin.y + height / 2) == chosen && isWhole(), "The keys leave their row out of sight"
+    );
+}
+
 int main() {
+    for (const auto idiom : {UserInterfaceIdiom::Phone, UserInterfaceIdiom::Pad, UserInterfaceIdiom::Mac}) {
+        longerThanTheWindow(idiom);
+    }
     fadesAroundPlainButton();
     followsItsButton();
     keepsItsSubmenuOpen();

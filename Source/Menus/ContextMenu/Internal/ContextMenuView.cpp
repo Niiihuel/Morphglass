@@ -579,7 +579,7 @@ void ContextMenuView::computeMenuFrame() {
     };
     const auto list = lists_.front().list;
     auto menuSize = list->preferredSize(std::min(actionsViewWidth(), content.size.width));
-    menuSize.height = std::min(menuSize.height, content.size.height);
+    menuSize.height = list->heightThatFits({menuSize.width, content.size.height});
     if (usesBasicMorph()) {
         if (dimmingView_) {
             dimmingView_->setFrame(bounds());
@@ -954,7 +954,7 @@ void ContextMenuView::replaceMenu(std::shared_ptr<Menu> menu) {
         const double room = bounds().size.height - rest.origin.y - minimumContainerInset;
         rest.origin.x = menuFrame_.origin.x;
         rest.size.width = menuFrame_.size.width;
-        rest.size.height = std::min(level.list->preferredSize(rest.size.width).height, room);
+        rest.size.height = level.list->heightThatFits({rest.size.width, room});
         level.frame[0].setTarget(rest.origin.x);
         level.frame[2].setTarget(rest.size.width);
         level.frame[3].setTarget(rest.size.height);
@@ -1329,7 +1329,7 @@ void ContextMenuView::updateSubmenus() {
             {level.restRect.origin.x - frame.origin.x,
              -metricsFor(traitCollection()).sectionInset * (1 - expansion),
              menuFrame_.size.width,
-             std::min(size.height, bounds().size.height)}
+             std::min(size.height, level.restRect.size.height)}
         );
         level.list->setTitleExpansion(level.title.value(), level.closing);
     }
@@ -1377,9 +1377,10 @@ void ContextMenuView::pushSubmenu(const std::shared_ptr<Menu> &menu) {
     // shrunken parent row ends up; its top section inset sits above the row.
     const double anchorY = menuFrame_.origin.y;
     const double rowTop = anchorY + (start.origin.y - anchorY) * parentScale / parentLevelScale;
-    const auto size = level.list->preferredSize(menuFrame_.size.width);
     const double top = std::max(minimumContainerInset, rowTop - metricsFor(traitCollection()).sectionInset);
-    const double height = std::min(size.height, bounds().size.height - top - minimumContainerInset);
+    const double height = level.list->heightThatFits(
+        {menuFrame_.size.width, bounds().size.height - top - minimumContainerInset}
+    );
     const std::array<double, 4> starts{start.origin.x, start.origin.y, start.size.width, start.size.height};
     const std::array<double, 4> targets{menuFrame_.origin.x, top, menuFrame_.size.width, height};
     for (size_t index = 0; index < 4; ++index) {
@@ -1548,8 +1549,10 @@ void ContextMenuView::handleSelectionGesture() {
     }
     if (state == GestureState::Began || state == GestureState::Changed) {
         highlight(location ? elementAt(*location) : nullptr, true);
+        scrollFromChevron(location);
         return;
     }
+    scrollFromChevron(std::nullopt);
     const auto list = currentListView();
     const auto highlighted = list ? list->highlightedElement() : nullptr;
     if (state == GestureState::Ended && highlighted) {
@@ -1587,9 +1590,22 @@ void ContextMenuView::handleHoverGesture() {
     const auto state = hover_->state();
     if (state == GestureState::Began || state == GestureState::Changed) {
         const auto location = hover_->locationInView(shared_from_this());
+        if (restingPointer_ && location && restingPointer_->x == location->x &&
+            restingPointer_->y == location->y) {
+            return;
+        }
+        restingPointer_.reset();
         highlight(location ? elementAt(*location) : nullptr, false);
+        scrollFromChevron(location);
     } else {
         highlight(nullptr, false);
+        scrollFromChevron(std::nullopt);
+    }
+}
+
+void ContextMenuView::scrollFromChevron(std::optional<lightmorph::Point> location) {
+    if (const auto list = currentListView()) {
+        list->scrollFromChevron(location ? convertPointToView(*location, list) : std::nullopt);
     }
 }
 
@@ -1612,6 +1628,8 @@ void ContextMenuView::moveHighlight(int direction) {
         index =
             direction > 0 ? std::min(position + 1, elements.size() - 1) : (position > 0 ? position - 1 : 0);
     }
+    restingPointer_ = hover_->locationInView(shared_from_this());
+    scrollFromChevron(std::nullopt);
     highlight(elements[index], false);
     list->scrollToElement(*elements[index]);
 }

@@ -267,6 +267,8 @@ Every component has an implementation, a public header, tests and a page of the 
 
 **What is behind a menu or a popover.** On the Mac an open menu holds the scroll, and a press outside only closes it; a popover follows the visible part of its source and a press outside closes it and still reaches what is there. On iPhone and iPad dragging outside a menu, a popover or an edit menu closes it, and the same drag scrolls; only the context menu with a preview holds what is behind. Measured on macOS 27 and iOS 27.
 
+**A menu or a popover that does not fit.** On the Mac a menu takes all the height there is and goes by whole rows, without a scroll indicator: a chevron at an edge tells that there are more beyond it, and the menu goes on by itself while the pointer waits there. On iPhone and iPad the rows are cut at the edge and only the scroll indicator tells, as in every popover; there the rows blur only under a bar with a title, by `ScrollEdgeEffect`. Measured on macOS 27 and iOS 27. A Mac's menu that opens below its button first grows upwards over it; ours has all its height from the start.
+
 **Colors of the Mac.** `Color::label()`, its lighter levels, `placeholderText`, `separator`, `link` and the default tint have the values of `NSColor` with the Mac's idiom, and those of `UIColor` elsewhere. Text is black or white at 85 % on a Mac, so it looks softer than on a phone.
 
 The measurements are those that Meta published with Astryx, and `script/reference` records the rest in the simulator of one of GitHub's Macs. iOS 27 was recorded that way, in light and dark, and is what the phone's metrics follow. `script/reference-mac` records AppKit and SwiftUI on one of them with a real pointer, and does finish.

@@ -9,12 +9,13 @@
 
 namespace morphglass::detail::contextMenu {
 std::string_view symbolFallbackText(std::string_view name) {
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 5> texts{{
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 6> texts{{
         {"checkmark", "✓"},
         {"minus", "−"},
         {"chevron.forward", "›"},
         {"chevron.backward", "‹"},
         {"chevron.down", "⌄"},
+        {"chevron.up", "⌃"},
     }};
     for (const auto &[symbol, text] : texts) {
         if (symbol == name) {

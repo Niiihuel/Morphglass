@@ -10,10 +10,12 @@
 #include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Text/Font/Font.h"
+#include <array>
 #include <functional>
 #include <optional>
 #include <set>
 #include <utility>
+#include <vector>
 
 namespace morphglass::detail::contextMenu {
 namespace metrics {
@@ -42,6 +44,12 @@ inline constexpr double smallRowHeight = 52;
 inline constexpr double mediumItemCornerRadius = 24;
 inline constexpr double paletteItemHighlightInset = 8;
 inline constexpr double paletteItemCornerRadius = 8;
+// The chevrons of the Mac's lists that do not fit, of which macOS 27's are 9 points wide in a band of 12, for
+// a title of 13: the symbol's size and the band's height, in titles, and how long the pointer waits over one
+// for each row.
+inline constexpr double chevronPointSize = 0.62;
+inline constexpr double chevronHeight = 12.0 / 13;
+inline constexpr double chevronStep = 0.08;
 // A one-line title shrinks to 90% before it truncates.
 inline constexpr double titleMinimumScaleFactor = 0.9;
 } // namespace metrics
@@ -87,7 +95,10 @@ struct RowLeading {
 };
 
 // One level of a displayed menu: header, sections and rows, without the glass behind it.
-class ListView final : public View {
+//
+// On the Mac a list that does not fit goes by whole rows, and a chevron takes the place of those beyond each
+// end.
+class ListView final : public View, public ScrollViewDelegate {
     public:
     // A submenu shows its title as an expanded header with a downward chevron.
     ListView(std::shared_ptr<Menu> menu, bool submenu, bool rightToLeft);
@@ -142,6 +153,9 @@ class ListView final : public View {
     // Removes the highlight at once, without its fade.
     void clearHighlightImmediately();
 
+    // The height it takes of the one there is: on the Mac, what whole rows and a chevron fill.
+    double heightThatFits(lightmorph::Size available) const;
+
     // Whether the rows are taller than the list and scroll.
     bool scrollsContent() const {
         return scrollView_ != nullptr;
@@ -162,6 +176,12 @@ class ListView final : public View {
 
     // Scrolls the least distance that shows an element's row.
     void scrollToElement(const MenuElement &element);
+
+    // Goes on by itself, row by row, while a pointer is at this point: over one of the chevrons. Without a
+    // point it stops.
+    void scrollFromChevron(std::optional<lightmorph::Point> point);
+
+    void scrollViewDidScroll(ScrollView &scrollView) override;
 
     // The submenu header row, which navigates back when selected.
     bool isHeaderPoint(lightmorph::Point point) const;
@@ -196,6 +216,8 @@ class ListView final : public View {
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
     void didMoveToWindow() override;
+
+    bool advanceAnimations(double timestamp) override;
 
     private:
     // Row geometry for the list's traits: the title font's scaled metrics, rounded to pixels.
@@ -239,6 +261,24 @@ class ListView final : public View {
 
     void applyTitleExpansion();
 
+    bool goesByRows() const;
+
+    // What a chevron takes from the list's edge.
+    double chevronHeight() const;
+
+    // Where a list that goes by rows can stop, from the top to the end.
+    std::vector<double> stops() const;
+
+    // How far the rows on display are from the top.
+    double shownOffset() const;
+
+    // From where to where the rows are seen at an offset, in their own coordinates.
+    std::pair<double, double> shownRows(double offset) const;
+
+    void updateShownRows();
+
+    std::shared_ptr<View> makeScrollChevron(bool up) const;
+
     double mirroredX(double x, double width, double containerWidth) const {
         return rightToLeft_ ? containerWidth - x - width : x;
     }
@@ -251,6 +291,11 @@ class ListView final : public View {
     std::shared_ptr<ScrollView> scrollView_;
     std::shared_ptr<View> contentView_;
     std::shared_ptr<View> selectionView_;
+    // Up and down.
+    std::array<std::shared_ptr<View>, 2> chevrons_;
+    // Towards which end it goes on by itself, and since when it rests.
+    int scrollDirection_ = 0;
+    double steppedAt_ = -1;
     std::weak_ptr<MenuElement> highlighted_;
     std::function<void()> deferredHandler_;
     mutable double contentHeight_ = 0;

@@ -329,6 +329,9 @@ class ContextMenuView final : public View {
 
     void handleHoverGesture();
 
+    // A list goes on by itself while the pointer is over one of its chevrons.
+    void scrollFromChevron(std::optional<lightmorph::Point> location);
+
     void dismissFromBackground();
 
     void finishDismissal();
@@ -374,6 +377,8 @@ class ContextMenuView final : public View {
     std::shared_ptr<ContinuousSelectionGestureRecognizer> selection_;
     std::shared_ptr<SelectionDelayGestureRecognizer> selectionDelay_;
     std::shared_ptr<HoverGestureRecognizer> hover_;
+    // Where the pointer rests since the keys moved the highlight, which it takes back only by moving.
+    std::optional<lightmorph::Point> restingPointer_;
     lightmorph::Rect menuFrame_;
     // The menu's glass, resolved for its shape.
     glass::ResolvedGlass menuGlass_;

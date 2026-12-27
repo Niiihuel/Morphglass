@@ -44,7 +44,16 @@ GalleryStagePane menus() {
              Action::create("Move", Image::systemNamed("folder"), {}, {})}
         )
     );
-    auto pane = GalleryStagePane::grid("Menus", {sort, more}, 2, large);
+    // One that does not fit.
+    std::vector<std::shared_ptr<MenuElement>> years;
+    for (int year = 2027; year > 1970; --year) {
+        years.push_back(Action::create(std::to_string(year)));
+    }
+    auto year = makeButton(Style::Glass, "2027");
+    year->setShowsMenuAsPrimaryAction(true);
+    year->setChangesSelectionAsPrimaryAction(true);
+    year->setMenu(Menu::create(years));
+    auto pane = GalleryStagePane::grid("Menus", {sort, more, year}, 2, large);
     pane.photograph = GalleryWallpaper::Sky;
     return pane;
 }

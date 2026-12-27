@@ -958,7 +958,9 @@ double ListView::widthForShortcuts() const {
 lightmorph::Size ListView::preferredSize(double width) const {
     width = std::max(0.0, width);
     measureRows(width);
-    return {width, std::min(contentHeight_, metrics::maximumMenuHeight)};
+    // The Mac's take all the room there is.
+    const bool mac = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+    return {width, mac ? contentHeight_ : std::min(contentHeight_, metrics::maximumMenuHeight)};
 }
 
 std::shared_ptr<View>
@@ -1278,6 +1280,8 @@ void ListView::layoutSubviews() {
     if (scrolls && !scrollView_) {
         scrollView_ = std::make_shared<ScrollView>();
         scrollView_->setShowsHorizontalScrollIndicator(false);
+        scrollView_->setShowsVerticalScrollIndicator(!goesByRows());
+        scrollView_->setDelegate(std::static_pointer_cast<ListView>(shared_from_this()));
         addSubview(scrollView_);
         scrollView_->addSubview(contentView_);
     } else if (!scrolls && scrollView_) {
@@ -1293,9 +1297,14 @@ void ListView::layoutSubviews() {
         const double inset = std::max(0.0, radius - 2);
         scrollView_->setScrollIndicatorInsets({inset, 0, inset, 0});
     }
-    contentView_->setFrame({0, 0, size.width, contentHeight_});
     if (builtWidth_ != size.width) {
         builtWidth_ = size.width;
+        for (auto &chevron : chevrons_) {
+            if (chevron) {
+                chevron->removeFromSuperview();
+                chevron.reset();
+            }
+        }
         for (const auto &row : rows_) {
             if (row->view) {
                 row->view->removeFromSuperview();
@@ -1331,6 +1340,7 @@ void ListView::layoutSubviews() {
             }
         }
     }
+    updateShownRows();
     applyTitleExpansion();
     setConcealedElement(concealed_);
     setHighlightedElement(highlighted_.lock());
@@ -1405,6 +1415,177 @@ void ListView::setConcealedElement(const std::shared_ptr<MenuElement> &element) 
 void ListView::setContentAlpha(double alpha) {
     ensureViews();
     contentView_->setAlpha(alpha);
+    for (const auto &chevron : chevrons_) {
+        if (chevron) {
+            chevron->setAlpha(alpha);
+        }
+    }
+}
+
+double ListView::heightThatFits(lightmorph::Size available) const {
+    const double height = std::min(preferredSize(available.width).height, available.height);
+    if (traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac || contentHeight_ <= height) {
+        return height;
+    }
+    double end = 0;
+    for (const auto &row : rows_) {
+        if (const double bottom = row->y + row->height; bottom + chevronHeight() <= height) {
+            end = std::max(end, bottom);
+        }
+    }
+    return end > 0 ? end + chevronHeight() : height;
+}
+
+bool ListView::goesByRows() const {
+    return scrollView_ && traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+}
+
+double ListView::chevronHeight() const {
+    const double height = layout().title.pointSize() * metrics::chevronHeight;
+    return metrics().sectionInset + std::ceil(height);
+}
+
+std::vector<double> ListView::stops() const {
+    const double end = std::max(0.0, contentHeight_ - bounds().size.height);
+    std::vector<double> result{0};
+    for (const auto &row : rows_) {
+        if (const double stop = row->y - chevronHeight(); stop > 0 && stop < end) {
+            result.push_back(stop);
+        }
+    }
+    result.push_back(end);
+    std::ranges::sort(result);
+    return result;
+}
+
+double ListView::shownOffset() const {
+    const double offset = scrollView_ ? scrollView_->contentOffset().y : 0;
+    if (!goesByRows()) {
+        return offset;
+    }
+    return std::ranges::min(stops(), {}, [&](double stop) { return std::abs(stop - offset); });
+}
+
+std::pair<double, double> ListView::shownRows(double offset) const {
+    const double height = bounds().size.height;
+    const bool begins = offset <= 0;
+    const bool ends = offset >= contentHeight_ - height;
+    const double top = offset + (begins ? 0 : chevronHeight());
+    const double bottom = offset + height - (ends ? 0 : chevronHeight());
+    // None is cut in two.
+    double first = bottom;
+    double last = top;
+    for (const auto &row : rows_) {
+        if (row->y > top - 0.01 && row->y + row->height < bottom + 0.01) {
+            first = std::min(first, row->y);
+            last = std::max(last, row->y + row->height);
+        }
+    }
+    return first < last ? std::pair(begins ? top : first, ends ? bottom : last) : std::pair(top, bottom);
+}
+
+void ListView::updateShownRows() {
+    const auto size = bounds().size;
+    const bool byRows = goesByRows();
+    const double offset = byRows ? shownOffset() : 0;
+    const auto [top, bottom] = byRows ? shownRows(offset) : std::pair(0.0, contentHeight_);
+    const double scrolled = byRows ? scrollView_->contentOffset().y - offset : 0;
+    contentView_->setClipsToBounds(byRows);
+    contentView_->setFrame({0, scrolled + top, size.width, bottom - top});
+    contentView_->setBounds({0, top, size.width, bottom - top});
+    for (size_t index = 0; index < chevrons_.size(); ++index) {
+        auto &chevron = chevrons_[index];
+        const bool up = index == 0;
+        const bool shows = byRows && (up ? offset > 0 : offset < contentHeight_ - size.height);
+        if (shows && !chevron) {
+            chevron = makeScrollChevron(up);
+            addSubview(chevron);
+        }
+        if (chevron) {
+            const double center = (metrics().sectionInset + chevronHeight()) / 2;
+            const auto extent = chevron->bounds().size;
+            chevron->setHidden(!shows);
+            chevron->setFrame(
+                {(size.width - extent.width) / 2,
+                 (up ? center : size.height - center) - extent.height / 2,
+                 extent.width,
+                 extent.height}
+            );
+        }
+    }
+}
+
+std::shared_ptr<View> ListView::makeScrollChevron(bool up) const {
+    const auto &l = layout();
+    const double size = l.title.pointSize() * metrics::chevronPointSize;
+    auto configuration = ImageSymbolConfiguration::withPointSize(size, ImageSymbolWeight::Medium);
+    configuration.displayScale = l.renderScale;
+    auto view = std::make_shared<View>();
+    view->setUserInteractionEnabled(false);
+    view->setTraitOverrides(rowContentTraits());
+    const char *name = up ? "chevron.up" : "chevron.down";
+    auto image = Image::systemNamed(name, configuration);
+    lightmorph::Size extent = image ? image->size() : lightmorph::Size{};
+    if (!image) {
+        const auto font = Font::systemFont(size, FontWeight::Medium);
+        const auto text = makeText(
+            std::string(symbolFallbackText(name)), font, measurementColor, unbounded, 1, l.renderScale
+        );
+        image = text.image;
+        extent = text.size;
+    }
+    const lightmorph::Rect frame{0, 0, extent.width, extent.height};
+    view->setFrame(frame);
+    if (image) {
+        view->addSubview(makeMaterialGlyphView(image, frame, Color::secondaryLabel()));
+    }
+    return view;
+}
+
+void ListView::scrollViewDidScroll(ScrollView &) {
+    if (goesByRows()) {
+        updateShownRows();
+    }
+}
+
+void ListView::scrollFromChevron(std::optional<lightmorph::Point> point) {
+    int direction = 0;
+    const auto size = bounds().size;
+    if (point && goesByRows() && point->x >= 0 && point->x < size.width) {
+        const double offset = shownOffset();
+        if (offset > 0 && point->y < chevronHeight()) {
+            direction = -1;
+        } else if (offset < contentHeight_ - size.height && point->y >= size.height - chevronHeight()) {
+            direction = 1;
+        }
+    }
+    if (std::exchange(scrollDirection_, direction) != direction) {
+        steppedAt_ = -1;
+        setNeedsAnimationUpdate();
+    }
+}
+
+bool ListView::advanceAnimations(double timestamp) {
+    const bool pending = View::advanceAnimations(timestamp);
+    if (scrollDirection_ == 0 || !goesByRows()) {
+        return pending;
+    }
+    if (steppedAt_ < 0) {
+        steppedAt_ = timestamp;
+    }
+    if (timestamp - steppedAt_ >= metrics::chevronStep) {
+        steppedAt_ = timestamp;
+        const auto all = stops();
+        const double offset = shownOffset();
+        const auto next = scrollDirection_ > 0 ? std::ranges::upper_bound(all, offset)
+                                               : std::ranges::lower_bound(all, offset);
+        if (scrollDirection_ > 0 ? next == all.end() : next == all.begin()) {
+            scrollDirection_ = 0;
+            return pending;
+        }
+        scrollView_->setContentOffset({0, scrollDirection_ > 0 ? *next : *std::prev(next)});
+    }
+    return true;
 }
 
 std::shared_ptr<MenuElement> ListView::elementAtPoint(lightmorph::Point point) const {
@@ -1413,8 +1594,14 @@ std::shared_ptr<MenuElement> ListView::elementAtPoint(lightmorph::Point point) c
         return nullptr;
     }
     measureRows(size.width);
-    const double offset = scrollView_ ? scrollView_->contentOffset().y : 0;
+    const double offset = shownOffset();
     const double y = point.y + offset;
+    if (goesByRows()) {
+        const auto [top, bottom] = shownRows(offset);
+        if (y < top || y >= bottom) {
+            return nullptr;
+        }
+    }
     for (const auto &row : rows_) {
         if (y < row->y || y >= row->y + row->height) {
             continue;
@@ -1461,6 +1648,21 @@ void ListView::scrollToElement(const MenuElement &element) {
     }
     const double height = bounds().size.height;
     auto offset = scrollView_->contentOffset();
+    if (goesByRows()) {
+        const double shown = shownOffset();
+        const double y = rect->origin.y + shown;
+        auto all = stops();
+        std::erase_if(all, [&](double stop) {
+            const auto [top, bottom] = shownRows(stop);
+            return y < top - 0.01 || y + rect->size.height > bottom + 0.01;
+        });
+        if (!all.empty()) {
+            offset.y = std::ranges::min(all, {}, [&](double stop) { return std::abs(stop - shown); });
+        }
+        scrollView_->setContentOffset(offset);
+        setHighlightedElement(highlighted_.lock());
+        return;
+    }
     if (rect->origin.y < 0) {
         offset.y += rect->origin.y;
     } else if (rect->origin.y + rect->size.height > height) {
@@ -1478,7 +1680,7 @@ bool ListView::isHeaderPoint(lightmorph::Point point) const {
 std::optional<lightmorph::Rect> ListView::rectForElement(const MenuElement &element) const {
     const auto size = bounds().size;
     measureRows(size.width);
-    const double offset = scrollView_ ? scrollView_->contentOffset().y : 0;
+    const double offset = shownOffset();
     for (const auto &row : rows_) {
         if ((row->kind == Row::Kind::Large || row->kind == Row::Kind::Loading) &&
             row->element.get() == &element) {
@@ -1515,7 +1717,7 @@ void ListView::setHighlightedElement(const std::shared_ptr<MenuElement> &element
         }
         return;
     }
-    const double offset = scrollView_ ? scrollView_->contentOffset().y : 0;
+    const double offset = shownOffset();
     lightmorph::Rect frame = *rect;
     frame.origin.y += offset;
     double radius = metrics().largeItemCornerRadius;
