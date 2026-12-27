@@ -22,6 +22,9 @@ namespace {
 // Measured on iOS 27 with AirPods to connect, and on iOS 15 with their batteries, in points.
 constexpr double margin = 6;
 constexpr double maximumWidth = 390;
+// In the middle of a tablet.
+constexpr double centeredWidth = 400;
+constexpr double centeredCornerRadius = 13;
 // Of a screen without round corners.
 constexpr double cornerRadius = 56;
 constexpr double titleTop = 36;
@@ -49,8 +52,7 @@ constexpr double buttonHeight = 51;
 constexpr double bottomInset = 34;
 
 constexpr double dimming = 0.6;
-constexpr double openingDuration = 0.6;
-constexpr double closingDuration = 0.35;
+constexpr double movingDuration = 0.5;
 
 lightmorph::Rect centered(double x, double y, lightmorph::Size size) {
     return {x - size.width / 2, y - size.height / 2, size.width, size.height};
@@ -488,7 +490,8 @@ class CardPresentationController final : public PresentationController {
         const auto safe = container->safeAreaInsets();
         const double left = std::max(margin, safe.left);
         const double right = std::max(margin, safe.right);
-        const double width = std::clamp(bounds.width - left - right, 0.0, maximumWidth);
+        const double width =
+            std::clamp(bounds.width - left - right, 0.0, isCentered() ? centeredWidth : maximumWidth);
         const double height = view->sizeThatFits({width, bounds.height}).height;
         const double x = (left + bounds.width - right - width) / 2;
         return {
@@ -533,7 +536,7 @@ class CardPresentationController final : public PresentationController {
         };
         containerView()->insertSubview(dimming_, 0);
         updateTintBeneath(true, true);
-        moveTo(distance());
+        moveTo(travel());
     }
 
     void presentationTransitionDidEnd(bool completed) override {
@@ -579,7 +582,12 @@ class CardPresentationController final : public PresentationController {
         }
         offset_ = offset;
         view->setTransform(lightmorph::Transform3D::translation(0, offset));
-        dimming_->setAlpha(1 - std::clamp(offset / std::max(1.0, distance()), 0.0, 1.0));
+        dimming_->setAlpha(1 - std::clamp(offset / std::max(1.0, travel()), 0.0, 1.0));
+    }
+
+    // It comes from further than the edge, and goes as far: as high as the screen.
+    double travel() const {
+        return containerView()->bounds().size.height;
     }
 
     // From its place to below the edge.
@@ -621,7 +629,9 @@ class CardPresentationController final : public PresentationController {
         }
         const double screen = container->containerConcentricRadiusForCorner(CornerMask::MinXMaxY);
         view->layer()->setCornerRadius(
-            screen > 0 && !isCentered() ? std::max(20.0, screen - margin) : cornerRadius
+            isCentered() ? centeredCornerRadius
+            : screen > 0 ? std::max(20.0, screen - margin)
+                         : cornerRadius
         );
     }
 
@@ -664,7 +674,7 @@ class CardTransitionAnimator final : public AnimatedTransitioning {
     explicit CardTransitionAnimator(bool presenting) : presenting_(presenting) {}
 
     double transitionDuration(const TransitionContext &) const override {
-        return presenting_ ? openingDuration : closingDuration;
+        return movingDuration;
     }
 
     void animateTransition(const std::shared_ptr<TransitionContext> &context) override {
@@ -680,19 +690,11 @@ class CardTransitionAnimator final : public AnimatedTransitioning {
                 if (!presentation) {
                     return;
                 }
-                double offset = 0;
-                if (presenting) {
-                    static const Spring spring = Spring::fromResponse(0.45, 0.88);
-                    offset = progress >= 1 ? 0
-                                           : (1 - spring.value(1.0, progress * openingDuration)) *
-                                                 presentation->distance();
-                } else {
-                    offset = std::lerp(
-                        from,
-                        presentation->distance(),
-                        ViewAnimation::progress(AnimationCurve::EaseInOut, progress)
-                    );
-                }
+                // The system's own: a mass of 3 and a stiffness of 1000, without a bounce.
+                static const Spring spring = Spring::fromResponse(0.344, 1);
+                const double moved = progress >= 1 ? 1 : spring.value(1.0, progress * movingDuration);
+                const double offset = presenting ? (1 - moved) * presentation->travel()
+                                                 : std::lerp(from, presentation->travel(), moved);
                 View::performWithoutAnimation([&] { presentation->moveTo(offset); });
             }
         );

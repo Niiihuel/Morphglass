@@ -175,10 +175,26 @@ void closing() {
         Fixture f(content, {1000, 700});
         const auto card = f.frame(f.card->view());
         require(
-            near(card.size.width, 390) && near(card.origin.x, 305), "It is not in the middle of a tablet"
+            near(card.size.width, 400) && near(card.origin.x, 300), "It is not in the middle of a tablet"
         );
         require(near(card.origin.y + card.size.height / 2, 350), "It is not halfway");
     }
+}
+
+// As the system's own card on iOS 26: from as far below as the screen is high, and back.
+void moving() {
+    Fixture f({.name = "Earbuds", .parts = {{.batteryLevel = 0.5}}});
+    const double place = f.frame(f.card->view()).origin.y;
+    const auto moved = [&] { return (f.frame(f.card->view()).origin.y - place) / 874; };
+    f.card->dismiss(true);
+    f.advance(0.11);
+    require(near(moved(), 0.6, 0.12), "It does not leave as the system's");
+    f.advance(1);
+    f.root->present(f.card, true);
+    f.advance(0.11);
+    require(near(moved(), 0.4, 0.12), "It does not come as the system's");
+    f.advance(0.4);
+    require(near(moved(), 0, 0.005), "It comes late");
 }
 } // namespace
 
@@ -188,6 +204,7 @@ int main() {
         parts();
         sideways();
         closing();
+        moving();
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
         return 1;

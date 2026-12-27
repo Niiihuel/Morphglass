@@ -673,18 +673,20 @@ void NowPlayingView::panned(PanGestureRecognizer &recognizer) {
 void NowPlayingView::slide(double offset) {
     closeTap_->setEnabled(offset > 0);
     const std::weak_ptr<NowPlayingView> weak = std::static_pointer_cast<NowPlayingView>(shared_from_this());
-    Animation::smooth(0.4).perform(
-        [&] {
-            offset_ = offset;
-            setNeedsLayout();
-            layoutIfNeeded();
-        },
-        [weak](bool) {
-            if (const auto view = weak.lock(); view && view->offset_ == 0) {
-                view->clearGlass_->setHidden(true);
+    // The spring of the list it is in, on a locked phone.
+    Animation::smooth(0.531, 0.155)
+        .perform(
+            [&] {
+                offset_ = offset;
+                setNeedsLayout();
+                layoutIfNeeded();
+            },
+            [weak](bool) {
+                if (const auto view = weak.lock(); view && view->offset_ == 0) {
+                    view->clearGlass_->setHidden(true);
+                }
             }
-        }
-    );
+        );
 }
 
 void NowPlayingView::clear() {
