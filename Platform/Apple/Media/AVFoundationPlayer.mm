@@ -7,6 +7,7 @@
 #include "Morphglass/Media/MediaPlayer/MediaPlayer.h"
 #include "Source/Images/Internal/PixelImageSource.h"
 #include "Source/Images/Internal/TurnedPixels.h"
+#include "Scene/VideoFrame.h"
 #import <AVFoundation/AVFoundation.h>
 #import <QuartzCore/QuartzCore.h>
 #include <algorithm>
@@ -42,6 +43,70 @@ namespace morphglass {
 namespace {
 // How long a picture can take after its place was reached: there is no new one if it is the same.
 constexpr double patience = 0.5;
+// The furthest from now that a frame can be seen.
+constexpr double longestAhead = 0.1;
+
+// A picture in the memory its decoder wrote, which the engine reads there.
+class PixelBufferSource final : public lightmorph::ImageSource {
+    public:
+    // Takes `buffer`, which was retained.
+    PixelBufferSource(CVPixelBufferRef buffer, int turns) {
+        frame_.native = buffer;
+        frame_.width = static_cast<uint32_t>(CVPixelBufferGetWidth(buffer));
+        frame_.height = static_cast<uint32_t>(CVPixelBufferGetHeight(buffer));
+        frame_.turns = static_cast<uint8_t>(turns);
+    }
+
+    ~PixelBufferSource() override {
+        CVPixelBufferRelease(buffer());
+    }
+
+    PixelBufferSource(const PixelBufferSource &) = delete;
+    PixelBufferSource &operator=(const PixelBufferSource &) = delete;
+
+    lightmorph::Size pixelSize() const override {
+        const lightmorph::Size size{static_cast<double>(frame_.width), static_cast<double>(frame_.height)};
+        return frame_.turns % 2 ? lightmorph::Size{size.height, size.width} : size;
+    }
+
+    bool isOpaque() const override {
+        return true;
+    }
+
+    const lightmorph::VideoFrame *videoFrame() const override {
+        return &frame_;
+    }
+
+    bool rasterize(
+        size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
+    ) const override {
+        if (CVPixelBufferLockBaseAddress(buffer(), kCVPixelBufferLock_ReadOnly) != kCVReturnSuccess) {
+            return false;
+        }
+        const auto size = pixelSize();
+        const auto bytesPerRow = static_cast<size_t>(size.width) * 4;
+        std::vector<uint8_t> turned(bytesPerRow * static_cast<size_t>(size.height));
+        detail::turnPixels(
+            static_cast<const uint8_t *>(CVPixelBufferGetBaseAddress(buffer())),
+            CVPixelBufferGetBytesPerRow(buffer()),
+            frame_.width,
+            frame_.height,
+            frame_.turns,
+            turned.data(),
+            bytesPerRow
+        );
+        CVPixelBufferUnlockBaseAddress(buffer(), kCVPixelBufferLock_ReadOnly);
+        return detail::PixelImageSource(size, std::move(turned), true)
+            .rasterize(width, height, contentSize, pixels);
+    }
+
+    private:
+    CVPixelBufferRef buffer() const {
+        return static_cast<CVPixelBufferRef>(frame_.native);
+    }
+
+    lightmorph::VideoFrame frame_;
+};
 
 // Its state is AVPlayer's, on the main thread. The session of the sound, on iOS, is the application's.
 class AVFoundationPlayer final : public MediaPlayer, public std::enable_shared_from_this<AVFoundationPlayer> {
@@ -63,8 +128,17 @@ class AVFoundationPlayer final : public MediaPlayer, public std::enable_shared_f
         }
         AVURLAsset *asset = [AVURLAsset URLAssetWithURL:address options:nil];
         item_ = [AVPlayerItem playerItemWithAsset:asset];
-        pictures_ = [[AVPlayerItemVideoOutput alloc] initWithPixelBufferAttributes:@{
-            (__bridge NSString *)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_32BGRA)
+        pictures_ = [[AVPlayerItemVideoOutput alloc] initWithOutputSettings:@{
+            (__bridge NSString *)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_32BGRA),
+            // The engine reads them where they are.
+            (__bridge NSString *)kCVPixelBufferIOSurfacePropertiesKey : @{},
+            (__bridge NSString *)kCVPixelBufferMetalCompatibilityKey : @YES,
+            // The interface's colors: a video of high range comes folded into them.
+            AVVideoColorPropertiesKey : @{
+                AVVideoColorPrimariesKey : AVVideoColorPrimaries_ITU_R_709_2,
+                AVVideoTransferFunctionKey : AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey : AVVideoYCbCrMatrix_ITU_R_709_2
+            }
         }];
         [item_ addOutput:pictures_];
         const auto weak = weak_from_this();
@@ -203,7 +277,9 @@ class AVFoundationPlayer final : public MediaPlayer, public std::enable_shared_f
         }
         if (ready_) {
             const double now = CACurrentMediaTime();
-            showPicture(playing_ ? [pictures_ itemTimeForHostTime:now] : player_.currentTime);
+            // A display link tells when its frame is seen.
+            const double seen = displayTime() ? std::clamp(*displayTime(), now, now + longestAhead) : now;
+            showPicture(playing_ ? [pictures_ itemTimeForHostTime:seen] : player_.currentTime);
             if (pictureUntil_ && now > *pictureUntil_) {
                 pictureUntil_.reset();
             }
@@ -343,32 +419,7 @@ class AVFoundationPlayer final : public MediaPlayer, public std::enable_shared_f
         if (!buffer) {
             return;
         }
-        CVPixelBufferLockBaseAddress(buffer, kCVPixelBufferLock_ReadOnly);
-        if (const auto *pixels = static_cast<const uint8_t *>(CVPixelBufferGetBaseAddress(buffer))) {
-            const size_t width = CVPixelBufferGetWidth(buffer);
-            const size_t height = CVPixelBufferGetHeight(buffer);
-            const double across = turns_ % 2 ? height : width;
-            const double down = turns_ % 2 ? width : height;
-            std::vector<uint8_t> turned(width * height * 4);
-            detail::turnPixels(
-                pixels,
-                CVPixelBufferGetBytesPerRow(buffer),
-                width,
-                height,
-                turns_,
-                turned.data(),
-                size_t(across) * 4
-            );
-            // shortcut: the picture is copied to the engine, and not read where the decoder left it. A video
-            // in 4K at 60 frames needs the engine to draw from the buffer itself.
-            frame_ = Image::fromSource(
-                std::make_shared<detail::PixelImageSource>(
-                    lightmorph::Size{across, down}, std::move(turned), true
-                )
-            );
-        }
-        CVPixelBufferUnlockBaseAddress(buffer, kCVPixelBufferLock_ReadOnly);
-        CVPixelBufferRelease(buffer);
+        frame_ = Image::fromSource(std::make_shared<PixelBufferSource>(buffer, turns_));
         pictureUntil_.reset();
     }
 
