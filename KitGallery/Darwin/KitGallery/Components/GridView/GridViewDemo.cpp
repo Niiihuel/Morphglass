@@ -102,6 +102,13 @@ std::vector<GallerySection> gridViewDemoSections() {
     said->setTextAlignment(TextAlignment::Center);
     auto update = LabeledContent::create("iOS 26.2", "Installed");
     update->setSubtitle("Released in December");
+    auto account = LabeledContent::create("Ana Torres", "Signed In");
+    account->setSubtitle("Two devices");
+    account->setIconView(
+        std::make_shared<ImageView>(Image::systemNamed(
+            "person.crop.circle.fill", ImageSymbolConfiguration::withPointSize(40, ImageSymbolWeight::Regular)
+        ))
+    );
     auto slider = std::make_shared<Slider>();
     slider->setValue(0.6f);
     return {
@@ -116,6 +123,7 @@ std::vector<GallerySection> gridViewDemoSections() {
         {"Labeled Content",
          {GalleryRow::sample(LabeledContent::create("Name", "Aconcagua")),
           GalleryRow::sample(update),
+          GalleryRow::sample(account),
           GalleryRow::sample(LabeledContent::create("Brightness", std::shared_ptr<View>(slider))),
           GalleryRow::sample(
               LabeledContent::create(

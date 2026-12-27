@@ -229,6 +229,11 @@ class View : public Responder {
 
     virtual void setBounds(lightmorph::Rect bounds);
 
+    // Its place in its superview: with a transform, the smallest rectangle around what it makes of the
+    // bounds.
+    lightmorph::Rect frame() const;
+
+    // Only with the identity transform.
     virtual void setFrame(lightmorph::Rect frame);
 
     lightmorph::Point center() const {

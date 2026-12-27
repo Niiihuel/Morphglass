@@ -109,4 +109,19 @@ int main() {
     const auto line1 = labeled->sizeThatFits({300, 0}).height;
     const auto lines = labeled->sizeThatFits({60, 0}).height;
     require(lines > line1 * 1.5, "Without room for both it goes below");
+
+    const auto picture = block(44, 44);
+    labeled->setSubtitle("Of the whole house");
+    labeled->setIconView(picture);
+    labeled->setFrame({0, 300, 300, 60});
+    f.advance();
+    require(labeled->sizeThatFits({300, 0}).height == 44, "Its icon is not as large as it says");
+    require(
+        near(leading(picture), 0) && near(picture->center().y, 30) && leading(title) > 44 &&
+            near(leading(value) + value->bounds().size.width, 300),
+        "The icon goes before the title, which leaves the value where it was"
+    );
+    labeled->setIconView(nullptr);
+    f.advance();
+    require(!picture->superview() && near(leading(title), 0), "It does not leave its room");
 }

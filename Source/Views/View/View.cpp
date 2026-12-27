@@ -390,6 +390,31 @@ void View::setBounds(lightmorph::Rect bounds) {
     detail::ViewAnimationState::presentRunningAnimation(*this, detail::AnimatedProperty::Bounds);
 }
 
+lightmorph::Rect View::frame() const {
+    const auto anchor = outermostLayer()->anchorPoint();
+    const auto size = bounds().size;
+    const auto place = center();
+    const auto transform = this->transform();
+    if (transform == lightmorph::Transform3D{}) {
+        return {place.x - size.width * anchor.x, place.y - size.height * anchor.y, size.width, size.height};
+    }
+    constexpr double unlimited = std::numeric_limits<double>::infinity();
+    lightmorph::Point least{unlimited, unlimited};
+    lightmorph::Point most{-unlimited, -unlimited};
+    for (const double x : {-size.width * anchor.x, size.width * (1 - anchor.x)}) {
+        for (const double y : {-size.height * anchor.y, size.height * (1 - anchor.y)}) {
+            const double depth = x * transform.m14 + y * transform.m24 + transform.m44;
+            const lightmorph::Point corner{
+                (x * transform.m11 + y * transform.m21 + transform.m41) / depth,
+                (x * transform.m12 + y * transform.m22 + transform.m42) / depth
+            };
+            least = {std::min(least.x, corner.x), std::min(least.y, corner.y)};
+            most = {std::max(most.x, corner.x), std::max(most.y, corner.y)};
+        }
+    }
+    return {place.x + least.x, place.y + least.y, most.x - least.x, most.y - least.y};
+}
+
 void View::setFrame(lightmorph::Rect frame) {
     const auto lifetime = shared_from_this();
 

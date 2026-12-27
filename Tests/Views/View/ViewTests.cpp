@@ -9,6 +9,7 @@
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include <cmath>
 #include <iostream>
+#include <numbers>
 #include <stdexcept>
 
 namespace {
@@ -239,9 +240,26 @@ void layoutStatisticsTests() {
     );
 }
 
+void frameTests() {
+    const auto view = std::make_shared<morphglass::View>();
+    const lightmorph::Rect place{10, 20, 100, 40};
+    view->setFrame(place);
+    require(view->frame() == place, "What is set is what is told");
+    view->setTransform(lightmorph::Transform3D::scale(0.5, 2));
+    require(view->frame() == lightmorph::Rect{35, 0, 50, 80}, "It grows and shrinks from its center");
+    view->setTransform(lightmorph::Transform3D::rotation(std::numbers::pi / 2, 0, 0, 1));
+    const auto turned = view->frame();
+    require(
+        std::abs(turned.origin.x - 40) < 1e-9 && std::abs(turned.origin.y + 10) < 1e-9 &&
+            std::abs(turned.size.width - 40) < 1e-9 && std::abs(turned.size.height - 100) < 1e-9,
+        "A turned view does not say what it takes"
+    );
+}
+
 int main() {
     try {
         runTests();
+        frameTests();
         layoutMarginTests();
         layoutStatisticsTests();
         std::cout << "Morphglass view tests passed\n";

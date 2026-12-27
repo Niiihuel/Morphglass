@@ -15,6 +15,8 @@ namespace morphglass {
 namespace {
 constexpr double unlimited = 1e9;
 constexpr double spacing = 8;
+// As between the image and the text of a cell.
+constexpr double iconSpacing = 16;
 constexpr double lineSpacing = 2;
 constexpr double switchOverhang = 2;
 } // namespace
@@ -59,7 +61,39 @@ void LabeledContent::setSubtitle(std::string subtitle) {
     setNeedsLayout();
 }
 
+void LabeledContent::setIconView(std::shared_ptr<View> icon) {
+    if (icon == icon_) {
+        return;
+    }
+    if (icon_) {
+        icon_->removeFromSuperview();
+    }
+    icon_ = std::move(icon);
+    if (icon_) {
+        addSubview(icon_);
+    }
+    invalidateIntrinsicContentSize();
+    setNeedsLayout();
+}
+
 LabeledContent::Layout LabeledContent::layoutForSize(lightmorph::Size size) const {
+    if (!icon_) {
+        return layoutBesideIcon(size);
+    }
+    const auto icon = icon_->sizeThatFits({});
+    const double indent = icon.width + iconSpacing;
+    auto layout = layoutBesideIcon({size.width > 0 ? std::max(1.0, size.width - indent) : 0, size.height});
+    const double height = std::max(icon.height, layout.size.height);
+    for (auto *frame : {&layout.title, &layout.subtitle, &layout.content}) {
+        frame->origin.x += indent;
+        frame->origin.y += (height - layout.size.height) / 2;
+    }
+    layout.icon = {0, (height - icon.height) / 2, icon.width, icon.height};
+    layout.size = {layout.size.width + indent, height};
+    return layout;
+}
+
+LabeledContent::Layout LabeledContent::layoutBesideIcon(lightmorph::Size size) const {
     const double width = size.width > 0 ? size.width : unlimited;
     const auto measure = [](const View &view, double width) {
         const auto fitted = view.sizeThatFits({width, unlimited});
@@ -119,6 +153,9 @@ void LabeledContent::layoutSubviews() {
         frame.origin.y += top;
         view->setFrame(frame);
     };
+    if (icon_) {
+        place(icon_, layout.icon);
+    }
     place(title_, layout.title);
     place(subtitle_, layout.subtitle);
     place(content_, layout.content);

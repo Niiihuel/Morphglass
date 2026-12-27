@@ -31,6 +31,13 @@ class LabeledContent : public View {
 
     void setSubtitle(std::string subtitle);
 
+    // Before the title, as large as it says: a symbol, or somebody's picture.
+    const std::shared_ptr<View> &iconView() const {
+        return icon_;
+    }
+
+    void setIconView(std::shared_ptr<View> icon);
+
     const std::shared_ptr<View> &contentView() const {
         return content_;
     }
@@ -44,6 +51,7 @@ class LabeledContent : public View {
 
     private:
     struct Layout {
+        lightmorph::Rect icon;
         lightmorph::Rect title;
         lightmorph::Rect subtitle;
         lightmorph::Rect content;
@@ -52,8 +60,11 @@ class LabeledContent : public View {
 
     Layout layoutForSize(lightmorph::Size size) const;
 
+    Layout layoutBesideIcon(lightmorph::Size size) const;
+
     void install(std::string title, std::shared_ptr<View> content);
 
+    std::shared_ptr<View> icon_;
     std::shared_ptr<Label> title_;
     std::shared_ptr<Label> subtitle_;
     std::shared_ptr<View> content_;
