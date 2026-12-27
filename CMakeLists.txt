@@ -391,6 +391,7 @@ add_library(Morphglass
     Source/VisualEffects/VibrancyEffect.cpp
     Source/VisualEffects/GlassEffect.cpp
     Source/VisualEffects/GlassContainerEffect.cpp
+    Source/Views/VisualEffectView/BackdropSourceView.cpp
     Source/Views/VisualEffectView/SidebarMaterial.cpp
     Source/Views/VisualEffectView/VisualEffectView.cpp
     Source/Views/WaveformView/WaveformView.cpp

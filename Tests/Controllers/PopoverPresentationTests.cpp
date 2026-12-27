@@ -16,7 +16,10 @@
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/ShapeView/ShapeView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
+#include "Morphglass/Views/VisualEffectView/BackdropSourceView.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Scene/BackdropLayer.h"
+#include <algorithm>
 #include <array>
 #include <iostream>
 
@@ -253,6 +256,63 @@ void pointsAtItsSource() {
             background->isHidden() && shapesOf(material).size() == (isTransparent ? 1 : 2),
             "The glass does not come back"
         );
+    }
+}
+
+// Every backdrop of the group beneath `layer`, in drawing order.
+void collectBackdrops(
+    const std::shared_ptr<lightmorph::Layer> &layer,
+    const std::string &group,
+    std::vector<std::shared_ptr<lightmorph::BackdropLayer>> &found
+) {
+    if (const auto backdrop = std::dynamic_pointer_cast<lightmorph::BackdropLayer>(layer);
+        backdrop && backdrop->groupName() == group) {
+        found.push_back(backdrop);
+    }
+    for (const auto &sublayer : layer->sublayers()) {
+        collectBackdrops(sublayer, group, found);
+    }
+}
+
+// Glass over a transparent window has what the window says is behind it.
+void samplesWhatItIsGiven() {
+    for (const bool isGlass : {true, false}) {
+        for (const auto style : {UserInterfaceStyle::Light, UserInterfaceStyle::Dark}) {
+            Stage stage;
+            auto traits = stage.scene->traitCollection();
+            traits.userInterfaceStyle = style;
+            stage.scene->setTraitCollection(traits);
+            const auto source = BackdropSourceView::create("Desktop");
+            source->setFrame({0, 0, 1000, 700});
+            stage.root->view()->insertSubview(source, 0);
+            const auto popover = stage.content->popoverPresentationController();
+            popover->setBackdropGroupName("Desktop");
+            if (!isGlass) {
+                popover->setBackgroundEffect(BlurEffect::effectWithStyle(BlurEffectStyle::SystemMaterial));
+            }
+            stage.open({400, 100, 60, 40});
+
+            // It is erased, from the window and not from a group of its own, once it is captured.
+            require(!source->layer()->allowsGroupBlending(), "The eraser does not reach the window");
+            const auto &eraser = source->subviews().back();
+            require(
+                eraser->layer()->compositingMode() == lightmorph::CompositingMode::DestinationOut &&
+                    eraser->frame() == source->bounds(),
+                "What is behind the window is drawn"
+            );
+            std::vector<std::shared_ptr<lightmorph::BackdropLayer>> captures;
+            collectBackdrops(source->layer(), "Desktop", captures);
+            std::vector<std::shared_ptr<lightmorph::BackdropLayer>> samples;
+            collectBackdrops(popover->presentedView()->layer(), "Desktop", samples);
+            require(!samples.empty(), "The popover does not sample what it is given");
+            for (const auto &sample : samples) {
+                const bool isCaptured = std::ranges::any_of(captures, [&](const auto &capture) {
+                    return capture->captureOnly() && capture->scale() == sample->scale() &&
+                           capture->bounds() == source->bounds();
+                });
+                require(isCaptured, "Nothing is captured at the scale of the popover");
+            }
+        }
     }
 }
 
@@ -782,6 +842,7 @@ int main() {
         adaptsToASheet();
         animatesTheSizeOfASheet();
         isOnePieceOfGlass();
+        samplesWhatItIsGiven();
         flexesWhileItIsGlass();
         anchorsAnActionSheet();
         comesOutOfABarsGlass();

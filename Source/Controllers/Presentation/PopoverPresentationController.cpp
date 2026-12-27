@@ -216,9 +216,13 @@ class SourceObserver final : public ScrollViewDelegate {
 
 class PopoverView final : public View {
     public:
-    explicit PopoverView(std::shared_ptr<View> content) : content_(std::move(content)) {
+    PopoverView(std::shared_ptr<View> content, const std::optional<std::string> &backdropGroupName)
+        : content_(std::move(content)),
+          background_(std::make_shared<VisualEffectView>(nullptr, backdropGroupName)) {
         layer()->setName("PopoverView");
-        glass_ = std::make_shared<VisualEffectView>(GlassContainerEffect::effectWithSpacing(arrowJoint));
+        glass_ = std::make_shared<VisualEffectView>(
+            GlassContainerEffect::effectWithSpacing(arrowJoint), backdropGroupName
+        );
         balloon_ = std::make_shared<VisualEffectView>(material_);
         arrow_ = std::make_shared<VisualEffectView>(material_);
         for (const auto &square : {std::static_pointer_cast<View>(arrow_), arrow_->contentView()}) {
@@ -529,7 +533,7 @@ class PopoverView final : public View {
     // The two in one outline, in place of the glass.
     std::shared_ptr<ShapeView> surface_ = ShapeView::create(Shape::rectangle());
     // The material that was asked for, in that outline.
-    std::shared_ptr<VisualEffectView> background_ = std::make_shared<VisualEffectView>();
+    std::shared_ptr<VisualEffectView> background_;
     std::shared_ptr<ShapeView> backgroundMask_ = ShapeView::create(Shape::rectangle());
     bool hasBackground_ = false;
     PopoverArrowDirection direction_ = PopoverArrowDirection::None;
@@ -673,7 +677,7 @@ std::shared_ptr<View> PopoverPresentationController::presentedView() const {
         if (!controller) {
             return nullptr;
         }
-        view_ = std::make_shared<detail::popover::PopoverView>(controller->view());
+        view_ = std::make_shared<detail::popover::PopoverView>(controller->view(), backdropGroupName_);
         view_->install();
         if (panel_) {
             view_->setCornerRadius(panelCornerRadius);
