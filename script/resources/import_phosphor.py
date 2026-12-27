@@ -256,6 +256,31 @@ MUSIC_LIST = [
     ((28, 70), (126, 70), 0.8), ((28, 114), (126, 114), 0.8), ((28, 158), (108, 158), 0.8),
     ((172, 48), (172, 196)), solid([(172, 48), (230, 34), (230, 68), (172, 82)]), ((145, 199), (154, 195), 2.7),
 ]
+MUSIC_NOTE = [
+    ((106, 52), (106, 196)), solid([(106, 52), (160, 36), (160, 78), (106, 94)]), ((72, 202), (84, 197), 3.2),
+]
+# A screen on its base, which is wider than Phosphor's.
+LAPTOP = [
+    *stroke([(23, 203.5), *arc(45, 74.5, 22, 180, 270), *arc(211, 74.5, 22, 270, 360), (233, 203.5)]),
+    ((-11, 203.5), (267, 203.5)),
+]
+# Two marks of quotation in a balloon.
+QUOTE_BUBBLE = [
+    *stroke([(104, 196), *arc(198, 170, 26, 90, 0), *arc(198, 70, 26, 0, -90), *arc(58, 70, 26, -90, -180),
+             *arc(58, 170, 26, 180, 90), (64, 196), (68, 230), (104, 196)]),
+    *(line for x in (92, 160) for line in (((x, 109), (x + 0.1, 109), 1.8), *stroke(arc(x - 14, 113, 21, -10, 72), 0.75))),
+]
+
+
+def queue(first):
+    """The lines of a text, with a triangle before the one that comes first, or last."""
+    rows = [line[0][1] for line in text_lines((1, 1, 1, 1), "left")]
+    marked = rows[0] if first else rows[-1]
+    return [
+        *(((74 if y == marked else 1.5, y), (254.5, y)) for y in rows),
+        solid([(5, marked - 17), (36, marked), (5, marked + 17)]),
+    ]
+
 
 XMARK = [((56.5, 56.5), (199.5, 199.5)), ((56.5, 199.5), (199.5, 56.5))]
 MINUS = [((53, 128), (203, 128))]
@@ -381,6 +406,19 @@ SYMBOLS = {
     "lightbulb.fill": ("lightbulb", True, 1),
     "person.2.fill": ("users", True, 1),
     "music.note.list": (MUSIC_LIST, False, 1.02),
+    "music.note": (MUSIC_NOTE, False, 1),
+    "music.mic": ("microphone-stage", False, 0.97),
+    "infinity": ("infinity", False, 1.1),
+    "laptopcomputer": (LAPTOP, False, 1),
+    "person.crop.circle.badge.plus": ("user-circle-plus", False, 1.07),
+    "plus.circle": ("plus-circle", False, 1),
+    "quote.bubble": (QUOTE_BUBBLE, False, 1.05),
+    "repeat": ("repeat", False, 1),
+    "repeat.1": ("repeat-once", False, 1),
+    "shuffle": ("shuffle", False, 1.07),
+    "text.badge.plus": ("list-plus", False, 1),
+    "text.line.first.and.arrowtriangle.forward": (queue(True), False, 1),
+    "text.line.last.and.arrowtriangle.forward": (queue(False), False, 1),
     "house": (HOUSE, False, 1.1),
     "person": (PERSON, False, 0.95),
     "person.fill": ("user", True, 0.91),
@@ -486,7 +524,7 @@ SECONDARY = {
 }
 # The size and the offset of the icons that leave room for those lines, and of the stars, whose middle is that
 # of the circle through their points.
-PLACED = {"highlighter": (0.9, -0.8, -1.1), "star": (1, 0, -5.3), "star.fill": (1, 0, -5.3)}
+PLACED = {"highlighter": (0.9, -0.8, -1.1), "star": (1, 0, -5.3), "star.fill": (1, 0, -5.3), "text.badge.plus": (1, 0, -21)}
 
 
 def arc_to_cubics(x0, y0, rx, ry, rotation, large, sweep, x, y):
