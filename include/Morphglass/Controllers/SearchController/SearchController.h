@@ -36,6 +36,16 @@ class SearchControllerDelegate {
     virtual void didDismissSearchController(SearchController &) {}
 };
 
+// When the scopes of a search show, if its bar has any.
+enum class SearchScopeActivation {
+    // On a Mac as the search begins, elsewhere with its text.
+    Automatic,
+    // Only SearchBar::setShowsScopeBar shows them.
+    Manual,
+    OnTextEntry,
+    OnSearchActivation
+};
+
 // A search of a screen's content. Its bar goes below the title of the navigation item it is set to; while the
 // search is active the title leaves its place to the bar, and the results cover the content.
 class SearchController : public ViewController {
@@ -91,6 +101,12 @@ class SearchController : public ViewController {
 
     void setShowsSearchResultsController(bool shows);
 
+    SearchScopeActivation scopeActivation() const {
+        return scopeActivation_;
+    }
+
+    void setScopeActivation(SearchScopeActivation activation);
+
     protected:
     void loadView() override;
 
@@ -103,9 +119,13 @@ class SearchController : public ViewController {
 
     void install(std::shared_ptr<ViewController> results);
 
-    void contentDidChange();
+    void contentDidChange(bool animated);
 
     void updateContent();
+
+    bool hasQuery() const;
+
+    void updateScopes(bool animated);
 
     std::shared_ptr<SearchBar> bar_;
     std::shared_ptr<ViewController> results_;
@@ -119,6 +139,7 @@ class SearchController : public ViewController {
     bool hidesNavigationBar_ = true;
     bool obscuresBackground_ = false;
     bool showsResults_ = false;
+    SearchScopeActivation scopeActivation_ = SearchScopeActivation::Automatic;
     // How much of its room below the title the content that scrolled has: at first all, as Apple's.
     double hiddenRoom_ = std::numeric_limits<double>::infinity();
     // Its field is in the navigation bar, where nothing but its end and Escape leave it.

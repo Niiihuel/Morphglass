@@ -34,6 +34,8 @@ constexpr double searchBottomSpacing = 10;
 constexpr double searchTopSpacing = 5;
 // In the navigation bar's row, at rest and active.
 constexpr double joinedSearchWidth = 240;
+// Of the row that its scopes have below the bar's.
+constexpr double joinedScopeHeight = 36;
 constexpr double activeJoinedSearchWidth = 280;
 constexpr double searchSymbolSize = 17;
 // The most that the bottom of a screen keeps for itself; more than that is the keyboard's.
@@ -362,15 +364,19 @@ double NavigationController::searchCoverage() const {
 }
 
 double NavigationController::searchRoom() const {
-    return search_ && !navigationBarHidden_ && !searchFloats() && !searchJoinsBar()
-               ? search_->searchBar()->sizeThatFits({}).height + searchBottomSpacing
-               : 0;
+    if (!search_ || navigationBarHidden_ || searchFloats()) {
+        return 0;
+    }
+    if (searchJoinsBar()) {
+        return search_->searchBar()->hasScopes() ? joinedScopeHeight : 0;
+    }
+    return search_->searchBar()->sizeThatFits({}).height + searchBottomSpacing;
 }
 
 bool NavigationController::searchHides() const {
     const auto top = topViewController();
     const auto scrollView = largeTitleScrollView_.lock();
-    return top && scrollView && searchRoom() > 0 && !search_->isActive() &&
+    return top && scrollView && searchRoom() > 0 && !searchJoinsBar() && !search_->isActive() &&
            top->navigationItem()->hidesSearchBarWhenScrolling() &&
            insetsOfTopViewControllerScrollViewAutomaticallyAdjustedForLargeTitleView(*scrollView);
 }
@@ -504,9 +510,10 @@ void NavigationController::layoutSearch() {
         // It also shows when it begins to hide, until the content scrolls.
         search_->hiddenRoom_ = 0;
     }
-    const double height = bar->sizeThatFits(bounds.size).height;
     const bool joins = searchJoinsBar();
     search_->joinsBar_ = joins;
+    bar->setJoined(joins);
+    const double height = bar->sizeThatFits(bounds.size).height;
     // The bar follows a large title that stretches past its height.
     const double stretch =
         searchReplacesBar() ? 0 : std::max(0.0, largeTitleHeight_ - largeTitleRestingHeight_);
@@ -518,7 +525,6 @@ void NavigationController::layoutSearch() {
     const double left = safe.left + margin;
     const double room = std::max(0.0, bounds.size.width - left - safe.right - margin);
     if (joins) {
-        // shortcut: its scopes are not shown in the row, until there is a place for them below it.
         const bool collapsed = searchCollapses();
         const double width =
             collapsed ? height
@@ -527,6 +533,9 @@ void NavigationController::layoutSearch() {
             view()->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
         const lightmorph::Rect frame{rtl ? left : left + room - width, safe.top, width, height};
         bar->setFrame(frame);
+        bar->setScopeRow(
+            {left - frame.origin.x, navigationBar_->sizeThatFits(bounds.size).height, room, joinedScopeHeight}
+        );
         if (collapsed || searchButton_) {
             bar->setAlpha(collapsed ? 0 : 1);
         }

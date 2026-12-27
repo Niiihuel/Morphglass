@@ -50,8 +50,7 @@ void SearchController::install(std::shared_ptr<ViewController> results) {
     bar_->field_->addAction(
         [weak](const auto &) {
             const auto search = weak.lock();
-            if (search && search->joinsBar_ && search->bar_->text().empty() &&
-                search->bar_->field_->tokens().empty()) {
+            if (search && search->joinsBar_ && !search->hasQuery()) {
                 search->setActive(false);
             }
         },
@@ -59,7 +58,7 @@ void SearchController::install(std::shared_ptr<ViewController> results) {
     );
     const auto update = [weak](const auto &) {
         if (const auto search = weak.lock(); search && search->active_ && !search->changing_) {
-            search->contentDidChange();
+            search->contentDidChange(true);
         }
     };
     bar_->field_->addAction(update, ControlEvent::EditingChanged);
@@ -116,12 +115,39 @@ void SearchController::setShowsSearchResultsController(bool shows) {
     updateContent();
 }
 
+bool SearchController::hasQuery() const {
+    return !bar_->text().empty() || !bar_->field_->tokens().empty();
+}
+
+void SearchController::setScopeActivation(SearchScopeActivation activation) {
+    scopeActivation_ = activation;
+    updateScopes(false);
+}
+
+void SearchController::updateScopes(bool animated) {
+    const auto activation = scopeActivation_;
+    if (activation == SearchScopeActivation::Manual || bar_->scopeButtonTitles().empty()) {
+        return;
+    }
+    const bool begins = activation == SearchScopeActivation::OnSearchActivation ||
+                        (activation == SearchScopeActivation::Automatic &&
+                         bar_->traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac);
+    const bool shows = active_ && (begins || hasQuery());
+    if (shows == bar_->showsScopeBar()) {
+        return;
+    }
+    bar_->displayScopes(shows, animated);
+    // A search that begins or ends moves everything at once.
+    if (animated && layout_ && !changing_) {
+        View::animateSpring(0.34, 0, 0, 0, {}, layout_);
+    }
+}
+
 void SearchController::updateContent() {
     if (!isViewLoaded()) {
         return;
     }
-    const bool shows =
-        active_ && results_ && (showsResults_ || !bar_->text().empty() || !bar_->field_->tokens().empty());
+    const bool shows = active_ && results_ && (showsResults_ || hasQuery());
     if (results_) {
         results_->view()->setHidden(!shows);
     }
@@ -131,11 +157,13 @@ void SearchController::updateContent() {
     dimming_->setAlpha(dims ? 1 : 0);
 }
 
-void SearchController::contentDidChange() {
+void SearchController::contentDidChange(bool animated) {
     updateContent();
     if (const auto updater = updater_.lock()) {
         updater->updateSearchResults(*this);
     }
+    // After the app, which can lay its content out: that one is not animated.
+    updateScopes(animated);
 }
 
 void SearchController::setActive(bool active, bool animated) {
@@ -161,7 +189,7 @@ void SearchController::setActive(bool active, bool animated) {
         bar_->field_->setTokens({});
         bar_->setText({});
     }
-    contentDidChange();
+    contentDidChange(animated);
     if (const auto window = bar_->window()) {
         const auto leave = [weak = std::weak_ptr(lifetime)] {
             if (const auto search = weak.lock()) {

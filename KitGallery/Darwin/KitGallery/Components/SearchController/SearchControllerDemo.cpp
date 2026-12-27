@@ -102,6 +102,7 @@ class PeopleTable final : public TableViewController, public SearchResultsUpdati
         search_ = SearchController::create();
         search_->setSearchResultsUpdater(std::static_pointer_cast<PeopleTable>(shared_from_this()));
         search_->searchBar()->setPlaceholder("Names and fields");
+        search_->searchBar()->setScopeButtonTitles({"Names", "Fields"});
         navigationItem()->setSearchController(search_);
         const auto places = std::make_shared<BarButtonItem>("Place", nullptr);
         places->setImage(Image::systemNamed("ellipsis"));
@@ -156,9 +157,10 @@ class PeopleTable final : public TableViewController, public SearchResultsUpdati
                 fields_ = {"Algorithms", "Hardware", "Languages", "Mathematics", "Systems"};
             }
         }
+        const bool byField = search_ && search_->searchBar()->selectedScopeButtonIndex() == 1;
         shown_.clear();
         std::ranges::copy_if(people, std::back_inserter(shown_), [&](const Person &person) {
-            return lowercased(person.name).find(text) != std::string::npos &&
+            return lowercased(byField ? person.field : person.name).find(text) != std::string::npos &&
                    std::ranges::all_of(tokens, [&](const auto &token) { return token.text == person.field; });
         });
     }

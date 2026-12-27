@@ -11,6 +11,7 @@
 #include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/SearchBar/SearchBar.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include <algorithm>
 #include <functional>
 #include <vector>
@@ -191,17 +192,42 @@ void joinsTheBar() {
     require(place(bar).size.width == 240, "It is itself again");
     f.tap(f.centerOf(bar));
     f.advance(1);
-    bar->searchTextField()->insertText("a");
     bar->setScopeButtonTitles({"All", "Mine"});
-    bar->setShowsScopeBar(true);
     f.advance(0.5);
-    require(
-        place(bar).size.height > 70 && place(bar->searchTextField()).size.height == 44,
-        "The scopes that come with the text have no room of their own"
-    );
+    require(!bar->showsScopeBar(), "Its scopes wait for a text");
+    std::shared_ptr<View> scopes;
+    const std::function<void(const std::shared_ptr<View> &)> look = [&](const auto &view) {
+        scopes = std::dynamic_pointer_cast<SegmentedControl>(view) ? view : scopes;
+        std::ranges::for_each(view->subviews(), look);
+    };
+    look(bar);
+    bar->searchTextField()->insertText("a");
+    f.advance(0.05);
+    const double shown = scroll->bounds().origin.y;
+    require(bar->showsScopeBar(), "They come with it");
+    require(scroll->contentOffset().y == -122 && shown < -86 && shown > -122, "The content goes along");
+    f.advance(1);
+    require(scroll->bounds().origin.y == -122, "To its place");
+    require(place(scopes) == lightmorph::Rect{222, 86, 390, 36}, "In a row of their own, in the middle");
+    require(place(bar) == lightmorph::Rect{544, 32, 280, 44}, "The field stays where it is");
+    require(scroll->adjustedContentInset().top_ == 122, "What is below makes room for them");
+    f.tap({520, 104});
+    require(bar->selectedScopeButtonIndex() == 1, "They are touched out of the bar");
+    f.key(Key::Delete);
+    require(!bar->showsScopeBar() && place(scopes).origin.y == 86, "They leave where they are");
+    require(scroll->bounds().origin.y < -86, "The content comes back along");
+    bar->searchTextField()->insertText("a");
+    f.key(Key::Delete);
+    f.advance(1);
+    require(scroll->adjustedContentInset().top_ == 86, "And their room with them");
+    require(scroll->bounds().origin.y == -86, "To where it was, however often it turned around");
+    require(f.window->hitTest({520, 104}).get() != scopes.get(), "Nothing of them is left to touch");
+    bar->searchTextField()->insertText("a");
+    f.advance(1);
+    search->setScopeActivation(SearchScopeActivation::Manual);
     bar->setShowsScopeBar(false);
     f.advance(0.5);
-    require(place(bar).size.height == 44, "It keeps the room of the scopes");
+    require(scroll->adjustedContentInset().top_ == 86, "An app can say when");
     bar->searchTextField()->resignFirstResponder();
     require(search->isActive(), "A search with a text goes on");
     bar->searchTextField()->becomeFirstResponder();
@@ -439,6 +465,33 @@ void foldsOverShortContent(bool large) {
         require(large || search->searchBar()->bounds().size.height == (away ? 0 : 44), "Nor its search");
     }
 }
+
+// A few rows leave the search hidden until a drag, either way, and a touch does not move them.
+void waitsOverFewRows(bool large) {
+    ComponentScene f({400, 800});
+    auto page = std::make_shared<ViewController>();
+    page->setTitle("Mail");
+    auto scroll = std::make_shared<ScrollView>();
+    page->setView(scroll);
+    scroll->setContentSize({400, 156});
+    scroll->setAlwaysBounceVertical(true);
+    const auto search = SearchController::create();
+    page->navigationItem()->setSearchController(search);
+    page->navigationItem()->setPreferredSearchBarPlacement(SearchBarPlacement::Stacked);
+    auto navigation = std::make_shared<NavigationController>();
+    navigation->navigationBar()->setPrefersLargeTitles(large);
+    navigation->setViewControllers({page});
+    f.window->setRootViewController(navigation);
+    f.advance(0.5);
+    const double hidden = scroll->contentOffset().y;
+    const auto shown = [&] { return search->searchBar()->bounds().size.height; };
+    f.tap({200, 200});
+    f.advance(0.2);
+    require(shown() == 0 && scroll->contentOffset().y == hidden, "A touch does not open it");
+    f.drag({200, 600}, {200, 540});
+    f.advance(1);
+    require(shown() == 44 && near(scroll->contentOffset().y, hidden - 54), "A drag does");
+}
 } // namespace
 
 int main() {
@@ -446,6 +499,8 @@ int main() {
     hidesWhileScrolling(true);
     foldsOverShortContent(false);
     foldsOverShortContent(true);
+    waitsOverFewRows(false);
+    waitsOverFewRows(true);
     unfoldsTheTitle();
     changesItsNavigation();
     tokens();

@@ -107,6 +107,7 @@ class SearchBar : public View {
     void setSelectedScopeButtonIndex(size_t index, bool animated = false);
 
     lightmorph::Size sizeThatFits(lightmorph::Size size) const override;
+    bool pointInside(lightmorph::Point point) const override;
 
     protected:
     void layoutSubviews() override;
@@ -122,6 +123,19 @@ class SearchBar : public View {
 
     // Whether it floats over the content, where its way out materializes.
     void setFloating(bool floating);
+
+    // Whether it is in the row of a navigation bar, which has a row of its own below for the scopes.
+    void setJoined(bool joined);
+
+    // That row, in this bar.
+    void setScopeRow(const lightmorph::Rect &row);
+
+    bool hasScopes() const {
+        return showsScopeBar_ && !titles_.empty();
+    }
+
+    // Shows or takes away the scopes; the room for them is up to what this bar is in.
+    void displayScopes(bool shows, bool animated);
 
     double scopeRoom() const;
 
@@ -144,6 +158,10 @@ class SearchBar : public View {
     bool showsCancelButton_ = false;
     bool cancelDisplayed_ = false;
     bool showsScopeBar_ = false;
+    bool scopesShown_ = false;
+    bool scopesLeave_ = false;
+    bool joined_ = false;
+    lightmorph::Rect scopeRow_{};
     bool embedded_ = false;
     bool floating_ = false;
 };
