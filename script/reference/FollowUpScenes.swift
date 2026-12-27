@@ -242,6 +242,25 @@ extension Driver {
         await snap("weights")
     }
 
+    // The sizes of the symbols that a music player shows, beside ones whose sizes are known.
+    func musicsymbols() async {
+        let page = await page()
+        let names = [
+            "circle", "person.crop.circle", "music.note.list", "infinity", "laptopcomputer", "music.mic", "music.note",
+            "person.crop.circle.badge.plus", "plus.circle", "quote.bubble", "repeat", "repeat.1", "shuffle",
+            "text.badge.plus", "text.line.first.and.arrowtriangle.forward", "text.line.last.and.arrowtriangle.forward",
+        ]
+        for (row, name) in names.enumerated() {
+            for (column, weight) in [UIImage.SymbolWeight.light, .regular, .semibold, .bold].enumerated() {
+                let configuration = UIImage.SymbolConfiguration(pointSize: 34, weight: weight, scale: .medium)
+                let image = UIImageView(image: UIImage(systemName: name, withConfiguration: configuration))
+                image.tintColor = .black
+                page.place(image, 60 + CGFloat(row) * 48, x: 10 + CGFloat(column) * 90)
+            }
+        }
+        await snap("musicsymbols")
+    }
+
     // Where the lines of a label end at every width, with its strategy and without one.
     func breaks() async {
         let page = await page()
