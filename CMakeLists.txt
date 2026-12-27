@@ -2,7 +2,7 @@
 # Copyright (c) 2026 ktiays. All rights reserved.
 
 cmake_minimum_required(VERSION 3.20)
-project(Morphglass VERSION 0.0.4 LANGUAGES CXX)
+project(Morphglass VERSION 0.0.5 LANGUAGES CXX)
 
 set(MORPHGLASS_LIGHTMORPH_DEFAULT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/External/Lightmorph")
 set(MORPHGLASS_LIGHTMORPH_SOURCE_DIR "${MORPHGLASS_LIGHTMORPH_DEFAULT_DIR}" CACHE PATH

@@ -35,7 +35,7 @@ Designed around the familiar architecture of Apple's UIKit — views, view contr
 ```cmake
 include(FetchContent)
 set(MORPHGLASS_BUILD_SDL ON) # The host for Linux and Windows, Morphglass::SDL.
-FetchContent_Declare(morphglass GIT_REPOSITORY https://github.com/Niiihuel/Morphglass.git GIT_TAG v0.0.4 EXCLUDE_FROM_ALL)
+FetchContent_Declare(morphglass GIT_REPOSITORY https://github.com/Niiihuel/Morphglass.git GIT_TAG v0.0.5 EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(morphglass)
 
 add_executable(Hello main.cpp)
