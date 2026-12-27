@@ -112,12 +112,51 @@ void backgroundsSpanTheList() {
     });
     require(near(stage.leading(background), 0), "The background leaves the list");
 }
+
+// The size of a view that only has the one it was given, when the accessories change in an animation.
+void accessoriesKeepTheirSize() {
+    ComponentScene f;
+    const auto cell = std::make_shared<CollectionViewListCell>();
+    cell->setFrame({0, 0, 300, 44});
+    f.root->view()->addSubview(cell);
+    const auto badge = [](double width) {
+        auto view = std::make_shared<View>();
+        view->setBounds({0, 0, width, 20});
+        return view;
+    };
+    const auto set = [&](const std::shared_ptr<View> &view) {
+        cell->setAccessories({CellAccessory::customView(view, CellAccessoryPlacement::Trailing)});
+    };
+    const auto first = badge(20);
+    set(first);
+    f.advance(0.1);
+    const auto second = badge(60);
+    View::animate(0.3, [&] {
+        set(second);
+        cell->layoutIfNeeded();
+    });
+    f.advance(0.1);
+    cell->setNeedsLayout();
+    f.advance(1);
+    require(near(second->bounds().size.width, 60), "An accessory takes a size on the way of an animation");
+    View::animate(0.3, [&] {
+        set(second);
+        second->setBounds({0, 0, 90, 20});
+        cell->setNeedsLayout();
+        cell->layoutIfNeeded();
+    });
+    f.advance(0.1);
+    cell->setNeedsLayout();
+    f.advance(1);
+    require(near(second->bounds().size.width, 90), "An accessory that grows stops on the way");
+}
 } // namespace
 
 int main() {
     try {
         separatorsFollowTheText();
         backgroundsSpanTheList();
+        accessoriesKeepTheirSize();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

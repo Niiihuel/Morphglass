@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/CollectionViewListCell/Internal/AccessoryView.h"
+#include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include <algorithm>
 #include <numbers>
@@ -222,11 +223,13 @@ lightmorph::Size AccessoryView::sizeThatFits(lightmorph::Size size) const {
 void AccessoryView::layoutSubviews() {
     View::layoutSubviews();
     const auto size = bounds().size;
+    // A view of the app's has no other size than its own: none on the way of an animation is given to it.
+    const auto settled = detail::ViewAnimationState::finalBounds(*this).size;
     for (const std::shared_ptr<View> &view :
          {std::shared_ptr<View>(image_), std::shared_ptr<View>(label_), accessory_.view}) {
         if (view) {
             // It may be turned.
-            view->setBounds({0, 0, size.width, size.height});
+            view->setBounds({0, 0, settled.width, settled.height});
             view->setCenter({size.width / 2, size.height / 2});
         }
     }

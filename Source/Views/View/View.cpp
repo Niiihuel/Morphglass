@@ -1260,7 +1260,7 @@ void View::verifyLayoutEnvironment(
 }
 
 lightmorph::Size View::sizeThatFits(lightmorph::Size) const {
-    return bounds().size;
+    return detail::ViewAnimationState::finalBounds(*this).size;
 }
 
 void View::invalidateIntrinsicContentSize() {
