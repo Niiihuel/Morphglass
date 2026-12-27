@@ -192,6 +192,16 @@ void joinsTheBar() {
     f.tap(f.centerOf(bar));
     f.advance(1);
     bar->searchTextField()->insertText("a");
+    bar->setScopeButtonTitles({"All", "Mine"});
+    bar->setShowsScopeBar(true);
+    f.advance(0.5);
+    require(
+        place(bar).size.height > 70 && place(bar->searchTextField()).size.height == 44,
+        "The scopes that come with the text have no room of their own"
+    );
+    bar->setShowsScopeBar(false);
+    f.advance(0.5);
+    require(place(bar).size.height == 44, "It keeps the room of the scopes");
     bar->searchTextField()->resignFirstResponder();
     require(search->isActive(), "A search with a text goes on");
     bar->searchTextField()->becomeFirstResponder();

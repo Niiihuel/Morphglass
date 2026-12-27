@@ -11,6 +11,7 @@
 #include "Morphglass/VisualEffects/GlassEffect.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace morphglass {
 namespace {
@@ -231,8 +232,14 @@ void SearchBar::setSearchBarStyle(SearchBarStyle style) {
 }
 
 void SearchBar::setShowsScopeBar(bool shows) {
-    showsScopeBar_ = shows;
+    if (std::exchange(showsScopeBar_, shows) == shows) {
+        return;
+    }
     setNeedsLayout();
+    // It is as tall as the scopes need, which is up to what it is in.
+    if (const auto container = superview()) {
+        container->setNeedsLayout();
+    }
 }
 
 void SearchBar::setScopeButtonTitles(std::vector<std::string> titles) {
