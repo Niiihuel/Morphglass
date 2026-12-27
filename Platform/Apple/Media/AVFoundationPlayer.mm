@@ -222,9 +222,13 @@ class AVFoundationPlayer final : public MediaPlayer, public std::enable_shared_f
     }
 
     void selectSubtitles(std::optional<size_t> index) override {
-        if (subtitles_ && (!index || *index < subtitles_.options.count)) {
-            [item_ selectMediaOption:index ? subtitles_.options[*index] : nil
-                inMediaSelectionGroup:subtitles_];
+        if (subtitles_ && (!index || *index < choices(subtitles_).count)) {
+            // From the forced ones to the others of the same language, which are the same track, no text
+            // comes: it has to have none in between.
+            [item_ selectMediaOption:nil inMediaSelectionGroup:subtitles_];
+            if (index) {
+                [item_ selectMediaOption:choices(subtitles_)[*index] inMediaSelectionGroup:subtitles_];
+            }
             subtitle_.clear();
             didChange();
         }
@@ -243,8 +247,8 @@ class AVFoundationPlayer final : public MediaPlayer, public std::enable_shared_f
     }
 
     void selectAudioTrack(size_t index) override {
-        if (index < languages_.options.count) {
-            [item_ selectMediaOption:languages_.options[index] inMediaSelectionGroup:languages_];
+        if (index < choices(languages_).count) {
+            [item_ selectMediaOption:choices(languages_)[index] inMediaSelectionGroup:languages_];
             didChange();
         }
     }
@@ -266,9 +270,16 @@ class AVFoundationPlayer final : public MediaPlayer, public std::enable_shared_f
                                         }];
     }
 
+    // The subtitles that only translate signs are not to choose: they come with their language.
+    static NSArray<AVMediaSelectionOption *> *choices(AVMediaSelectionGroup *group) {
+        return [AVMediaSelectionGroup
+            mediaSelectionOptionsFromArray:group.options ?: @[]
+               withoutMediaCharacteristics:@[ AVMediaCharacteristicContainsOnlyForcedSubtitles ]];
+    }
+
     static std::vector<std::string> names(AVMediaSelectionGroup *group) {
         std::vector<std::string> result;
-        for (AVMediaSelectionOption *option in group.options) {
+        for (AVMediaSelectionOption *option in choices(group)) {
             result.emplace_back(option.displayName.UTF8String);
         }
         return result;
@@ -277,7 +288,7 @@ class AVFoundationPlayer final : public MediaPlayer, public std::enable_shared_f
     std::optional<size_t> selected(AVMediaSelectionGroup *group) const {
         AVMediaSelectionOption *option =
             group ? [item_.currentMediaSelection selectedMediaOptionInMediaSelectionGroup:group] : nil;
-        const auto index = option ? [group.options indexOfObject:option] : NSNotFound;
+        const auto index = option ? [choices(group) indexOfObject:option] : NSNotFound;
         return index == NSNotFound ? std::nullopt : std::optional<size_t>(index);
     }
 
