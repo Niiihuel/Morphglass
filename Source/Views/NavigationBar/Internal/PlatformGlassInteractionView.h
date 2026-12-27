@@ -17,6 +17,7 @@ class PlatformGlassInteractionView final : public View {
 
     ~PlatformGlassInteractionView() override;
 
+    // `didUpdate` is called for every frame in which the flex or an animation moves the view.
     void configureFlex(std::weak_ptr<View> owner, std::function<void()> didUpdate);
 
     // Relaxes the flex of a contact that another gesture took over.
@@ -26,6 +27,8 @@ class PlatformGlassInteractionView final : public View {
 
     protected:
     void layoutSubviews() override;
+
+    bool advanceAnimations(double timestamp) override;
 
     private:
     struct Storage;

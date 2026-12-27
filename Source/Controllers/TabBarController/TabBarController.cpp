@@ -690,7 +690,11 @@ void TabBarController::setSidebarHidden(bool hidden, bool animated) {
     View::animateSpring(sidebarDimmingResponse, 0, 0, 0, {}, [this] {
         sidebarDimming_->setAlpha(dimsForSidebar() ? 1 : 0);
     });
-    animateBars([this] { layoutBars(); });
+    animateBars([this] {
+        layoutBars();
+        // The page moves along with the glass.
+        view()->layoutIfNeeded();
+    });
 }
 
 bool TabBarController::dimsForSidebar() const {

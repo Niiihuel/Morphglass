@@ -5,6 +5,8 @@
 
 #include "Scene/ImageContent.h"
 #include "Source/Controllers/TabBarController/Internal/TabItemContent.h"
+#include "Source/Views/NavigationBar/Internal/PlatformGlassInteractionView.h"
+#include "Source/Views/NavigationBar/Internal/PlatterContainerView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Application/Application.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
@@ -546,6 +548,80 @@ void showsASidebar() {
     require(songs->safeAreaInsets().top < 1, "The room of the bar at the top stayed");
 }
 
+template <class Kind> std::shared_ptr<Kind> firstIn(const std::shared_ptr<View> &view) {
+    if (const auto found = std::dynamic_pointer_cast<Kind>(view)) {
+        return found;
+    }
+    for (const auto &subview : view->subviews()) {
+        if (const auto found = firstIn<Kind>(subview)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+class InsetPage final : public ViewController {
+    public:
+    std::shared_ptr<View> content = std::make_shared<View>();
+
+    protected:
+    void viewDidLoad() override {
+        ViewController::viewDidLoad();
+        view()->addSubview(content);
+    }
+
+    void viewDidLayoutSubviews() override {
+        ViewController::viewDidLayoutSubviews();
+        content->setFrame({view()->safeAreaInsets().left, 100, 50, 50});
+    }
+};
+
+void movesThePageAlongWithTheSidebar() {
+    using namespace detail::navigationBar;
+    ComponentScene scene({1000, 700});
+    auto traits = scene.scene->traitCollection();
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Regular;
+    scene.scene->setTraitCollection(traits);
+    Application::setBaseFallbackTraitCollection(traits);
+    const auto page = std::make_shared<InsetPage>();
+    const auto navigation = std::make_shared<NavigationController>();
+    navigation->setViewControllers({std::make_shared<ViewController>(), page}, false);
+    const auto tabs = std::make_shared<TabBarController>(std::vector<std::shared_ptr<Tab>>{
+        std::make_shared<Tab>("home", nullptr, "home", [&](Tab &) { return navigation; })
+    });
+    tabs->setMode(TabBarControllerMode::TabSidebar);
+    tabs->setModalPresentationStyle(PresentationStyle::FullScreen);
+    scene.root->present(tabs, false);
+    scene.advance(1);
+
+    const auto button = firstIn<PlatformGlassInteractionView>(tabs->view());
+    const auto glass = firstIn<PlatterContainerView>(tabs->view());
+    require(button && glass && glass->platterShapes().size() == 1, "The page has no button to go back");
+    const auto place = [&](const std::shared_ptr<View> &view) {
+        return view->convertDrawnPointToView({0, 0}, tabs->view())->x;
+    };
+    for (const bool hidden : {true, false}) {
+        const double start = place(page->content);
+        const double buttonStart = place(button);
+        tabs->setSidebarHidden(hidden, true);
+        require(near(place(page->content), start, 1), "The page does not wait for the animation");
+        bool between = false;
+        for (int frame = 0; frame < 120; ++frame) {
+            scene.advance();
+            const double left = glass->platterShapes().at(0).rect.origin.x;
+            require(
+                near(glass->convertDrawnPointToView({left, 0}, tabs->view())->x, place(button), 0.01),
+                "The glass of a button does not follow it"
+            );
+            between |= std::abs(place(page->content) - start) > 50 &&
+                       std::abs(place(button) - buttonStart) > 50 &&
+                       std::abs(place(page->content) - page->view()->safeAreaInsets().left) > 50;
+        }
+        require(between, "The page does not move along with the sidebar");
+        require(near(place(page->content), page->view()->safeAreaInsets().left), "The page ends elsewhere");
+    }
+}
+
 std::vector<std::shared_ptr<CollectionViewListCell>> rowsIn(const std::shared_ptr<View> &view) {
     std::vector<std::shared_ptr<CollectionViewListCell>> rows;
     for (const auto &subview : view->subviews()) {
@@ -991,6 +1067,7 @@ int main() {
         keepsItsMarginOnAPhone();
         groupsTabs();
         showsASidebar();
+        movesThePageAlongWithTheSidebar();
         laysOutWithoutRoom();
         takesWhatIsDroppedOnATab();
         opensTheSidebarOverThePageOfATablet();

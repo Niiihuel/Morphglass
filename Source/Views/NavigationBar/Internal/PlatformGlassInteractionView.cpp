@@ -79,4 +79,11 @@ void PlatformGlassInteractionView::layoutSubviews() {
     // On its way to nothing in an animation it can have less than no size.
     layer()->setCornerRadius(std::max(0.0, std::min(size.height / 2, size.width)));
 }
+
+bool PlatformGlassInteractionView::advanceAnimations(double) {
+    if (storage_->flexDelegate_ && storage_->flexDelegate_->didUpdate_) {
+        storage_->flexDelegate_->didUpdate_();
+    }
+    return hasPendingAnimations();
+}
 } // namespace morphglass::detail::navigationBar
