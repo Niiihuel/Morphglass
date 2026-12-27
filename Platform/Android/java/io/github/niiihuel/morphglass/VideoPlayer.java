@@ -257,7 +257,7 @@ final class VideoPlayer {
     }
 
     // The picture that is seen at a time of System.nanoTime(), or the last one below zero, if it is another one.
-    // `shape` gets the size that is seen, the stored one, the quarter turns and the transfer.
+    // `shape` gets the size that is seen, the stored one, the quarter turns, the transfer and the data space.
     Image takeImage(long time, int[] shape) {
         return buffers != null ? buffers.take(playing ? time : -1, shape) : null;
     }
@@ -407,7 +407,9 @@ final class VideoPlayer {
         private static final int HLG = 2;
 
         final ImageReader reader = ImageReader.newInstance(
-            1, 1, ImageFormat.PRIVATE, HELD, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE
+            1, 1, ImageFormat.PRIVATE, HELD, Build.VERSION.SDK_INT >= 33
+                ? HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE | HardwareBuffer.USAGE_COMPOSER_OVERLAY
+                : HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE
         );
         private Image next;
         // Only the file tells them, and until then no picture is known to be upright.
@@ -490,8 +492,12 @@ final class VideoPlayer {
             shape[3] = image.getHeight();
             shape[4] = turns;
             shape[5] = transfer;
+            // shortcut: before Android 13 a picture does not tell its colors, so it is always drawn. Its
+            // MediaFormat tells some, if those devices are worth it.
+            shape[6] = 0;
             if (Build.VERSION.SDK_INT >= 33) {
-                final int curve = DataSpace.getTransfer(image.getDataSpace());
+                shape[6] = image.getDataSpace();
+                final int curve = DataSpace.getTransfer(shape[6]);
                 shape[5] = curve == DataSpace.TRANSFER_ST2084 ? PQ : curve == DataSpace.TRANSFER_HLG ? HLG : 0;
                 try {
                     image.getFence().awaitForever();

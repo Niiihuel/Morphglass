@@ -80,7 +80,7 @@ A picture stays where its decoder left it. The player gives the engine an image 
 
 On Apple's systems and Android the picture is the one of the moment the frame is seen at, which `MediaPlayer::setDisplayTime` tells, and not of the one it is made at. `FFmpegPlayer` follows the sound with a clock that does not tremble, and on Wayland the host makes each frame when the compositor asks for it, with `wl_surface.frame`.
 
-On Wayland a video that nothing covers is not drawn at all. The host puts its decoder's buffer in a surface over the window (Lightmorph's `Wayland/VideoSurface.h`), and the compositor shows it, or gives it to the display as it is. When a control, a subtitle or glass comes over it, or it turns, fades or gets round corners, the engine draws it again, and both changes reach the screen in the same frame. `PlayerView` places the picture on whole pixels for that. It needs a compositor that takes the colors of a video (`wp_color_representation_manager_v1`): GNOME since 49, KDE Plasma since 6.4 and those of wlroots 0.20 with its Vulkan renderer. It also needs a decoder that leaves the picture in one buffer, as Mesa's do and NVIDIA's do not: given one of its pictures, KWin 6.8 ends and sway shows it green. The engine draws everywhere else, and always with `LIGHTMORPH_DIRECT_VIDEO=0`.
+On Wayland a video that nothing covers is not drawn at all. The host puts its decoder's buffer in a surface over the window (Lightmorph's `Wayland/VideoSurface.h`), and the compositor shows it, or gives it to the display as it is. When a control, a subtitle or glass comes over it, or it turns, fades or gets round corners, the engine draws it again, and both changes reach the screen in the same frame. `PlayerView` places the picture on whole pixels for that. It needs a compositor that takes the colors of a video (`wp_color_representation_manager_v1`): GNOME since 49, KDE Plasma since 6.4 and those of wlroots 0.20 with its Vulkan renderer. It also needs a decoder that leaves the picture in one buffer, as Mesa's do and NVIDIA's do not: given one of its pictures, KWin 6.8 ends and sway shows it green. Sway also repeats the pixels of what it enlarges, unless its user chose another `scale_filter`, so there a video larger than its picture is drawn. The engine draws everywhere else, and always with `LIGHTMORPH_DIRECT_VIDEO=0`.
 
 | Compositor, without a screen, 4K at 60 frames on a Radeon 780M | Pictures | Difference with the engine's, on average |
 | --- | --- | --- |
@@ -90,6 +90,10 @@ On Wayland a video that nothing covers is not drawn at all. The host puts its de
 | Weston 15, OpenGL | It does not take the format: drawn | |
 
 None of the three reads where the colors are between pixels, so hard edges of color move by half a pixel when a control comes over the video. The engine's use of the card goes from 16 % to none. What a display saves by showing the video by itself was not measured: that needs a screen.
+
+Glass beside the video leaves it alone, as long as it reads none of its pixels: the gallery's page, with its sidebar and toolbar of glass, gives the compositor every picture and draws no frame of its own while the controls are away, and so does its full screen.
+
+On Android 13 and later a video can have a layer of its own too (`ASurfaceControl`, Lightmorph's `Android/VideoSurface.h`). It hides with a fence, so that it leaves together with the frame that covers it. It is off until its colors are compared on a telephone: `adb shell setprop debug.morphglass.direct_video 1` and a new start turn it on. In the emulator, whose graphics are software, it shows the right picture upright and on its side, and none flashes when the controls come or the device turns.
 
 A clip of 3840 × 2160 at 60 frames, before and after:
 
@@ -108,7 +112,7 @@ A video of high range (PQ or HLG) is folded into the range of the interface with
 Left to do:
 
 - Controls and subtitles over a video that the compositor shows, which would need the video under a window with a hole.
-- Videos that go to the display by themselves on the other systems: `AVPlayerLayer` on Apple's and `SurfaceControl` on Android.
+- Videos that go to the display by themselves on Apple's systems, and on Android without asking for it.
 - Decoding with the graphics card on Windows (D3D11VA or Vulkan Video), where neither the host nor the player was ever built.
 - Frames made when the display asks for them on X11 and Windows: there, presenting waits for it.
 - A phone with Android and one of Apple's, to see 4K on them. The hardware buffers were only drawn in the emulator, after putting its planes in the order its driver expects.

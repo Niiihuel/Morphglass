@@ -36,9 +36,9 @@ std::shared_ptr<_jobject> keep(JNIEnv *env, jobject object) {
 // nothing shows it.
 class HardwareBufferSource final : public lightmorph::ImageSource {
     public:
-    // `shape` is what VideoPlayer.takeImage tells: the size that is seen, the stored one, the quarter turns
-    // and the transfer.
-    HardwareBufferSource(JNIEnv *env, jobject image, const std::array<jint, 6> &shape, jobject player)
+    // `shape` is what VideoPlayer.takeImage tells: the size that is seen, the stored one, the quarter turns,
+    // the transfer and the data space.
+    HardwareBufferSource(JNIEnv *env, jobject image, const std::array<jint, 7> &shape, jobject player)
         : image_(keep(env, image)), player_(keep(env, player)) {
         const auto type = env->GetObjectClass(image);
         const auto buffer = env->CallObjectMethod(
@@ -53,6 +53,7 @@ class HardwareBufferSource final : public lightmorph::ImageSource {
         frame_.planeCount = 1;
         frame_.turns = static_cast<uint8_t>(shape[4]);
         frame_.transfer = static_cast<lightmorph::VideoTransfer>(shape[5]);
+        frame_.dataSpace = shape[6];
         if (buffer) {
             auto *memory = AHardwareBuffer_fromHardwareBuffer(env, buffer);
             AHardwareBuffer_acquire(memory);
@@ -279,7 +280,7 @@ class AndroidPlayer final : public MediaPlayer {
 
     private:
     void takeImage(JNIEnv *env) {
-        std::array<jint, 6> shape{};
+        std::array<jint, 7> shape{};
         const auto told = env->NewIntArray(static_cast<jsize>(shape.size()));
         const jlong seen = displayTime() ? std::llround(*displayTime() * 1e9) : -1;
         const auto image =

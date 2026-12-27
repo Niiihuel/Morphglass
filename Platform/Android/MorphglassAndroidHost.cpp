@@ -7,6 +7,7 @@
 #include "Platform/Android/include/MorphglassAndroidHost.h"
 #include "Platform/Internal/FrameTargetClock.h"
 #include "Android/Diagnostics.h"
+#include "Android/VideoSurface.h"
 #include "Diagnostics/Diagnostics.h"
 #include "Morphglass/Application/Application.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
@@ -139,10 +140,10 @@ void installAndroidDiagnosticsOnce() {
     std::call_once(once, [] { lightmorph::android::installDiagnosticSink(); });
 }
 
-bool androidFrameLogEnabled() {
+// Whether `adb shell setprop` gave it a 1.
+bool isPropertySet(const char *name) {
     char value[PROP_VALUE_MAX] = {};
-    const int length = __system_property_get("debug.morphglass.frame_log", value);
-    return length > 0 && value[0] == '1';
+    return __system_property_get(name, value) > 0 && value[0] == '1';
 }
 
 } // namespace
@@ -163,6 +164,8 @@ struct AndroidHost::State {
     std::shared_ptr<lightmorph::vulkan::Device> device;
     std::shared_ptr<lightmorph::vulkan::WindowOutput> output;
     std::unique_ptr<lightmorph::vulkan::LayerRenderer> renderer;
+    // While there is a window, and where a video can have a layer over it.
+    std::shared_ptr<lightmorph::android::VideoSurface> videoSurface;
 
     std::function<void()> wakeCallback;
     std::function<void(StatusBarStyle)> statusBarStyleCallback;
@@ -291,6 +294,9 @@ struct AndroidHost::State {
             std::abs(newPointWidth - pointWidth) > 1e-4 || std::abs(newPointHeight - pointHeight) > 1e-4;
         pointWidth = newPointWidth;
         pointHeight = newPointHeight;
+        if (videoSurface) {
+            videoSurface->setWindowSize(pixelWidth, pixelHeight);
+        }
         if (renderer) {
             renderer->setRenderScale(displayScale);
             renderer->setNeedsRedraw();
@@ -558,6 +564,17 @@ bool AndroidHost::attachSurface(ANativeWindow *window, int pixelWidth, int pixel
             state.renderer->prepare(surfaceFormat);
             state.preparedFormat = surfaceFormat;
         }
+        // shortcut: only when it is asked for. The system has to show the colors that the engine draws, and
+        // no telephone has been looked at yet: make it the default once some have.
+        if (isPropertySet("debug.morphglass.direct_video")) {
+            state.videoSurface = lightmorph::android::VideoSurface::create(window, [device = state.device] {
+                return device->completionFence();
+            });
+            if (state.videoSurface) {
+                state.videoSurface->setWindowSize(state.pixelWidth, state.pixelHeight);
+            }
+            state.renderer->setVideoPresenter(state.videoSurface);
+        }
         state.renderer->setNeedsRedraw();
     }
     state.frameClock.markPaused();
@@ -591,6 +608,10 @@ void AndroidHost::detachSurface() {
     if (state.device) {
         state.device->waitUntilIdle();
     }
+    if (state.videoSurface) {
+        state.renderer->setVideoPresenter(nullptr);
+        state.videoSurface.reset();
+    }
     if (state.output && state.output->hasWindow()) {
         state.output->detachWindow();
         LIGHTMORPH_TRACE(kLogCategory, "Surface detached");
@@ -616,7 +637,7 @@ double AndroidHost::tick(double frameTimeSeconds) {
     const UpdateInfo updateInfo{time, state.frameClock.targetTimestamp(time)};
 
     if ((state.frameLogCheckCounter++ & 31u) == 0u) {
-        const bool enabled = androidFrameLogEnabled();
+        const bool enabled = isPropertySet("debug.morphglass.frame_log");
         if (enabled != state.frameLogEnabled) {
             state.frameLogEnabled = enabled;
             state.renderer->setRecordsFrameMetrics(enabled);
