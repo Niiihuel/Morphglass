@@ -7,8 +7,14 @@ name: Build
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'Documentation/**']
   pull_request:
+    paths-ignore: ['**.md', 'Documentation/**']
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: The ones to build
+        default: linux windows macos ios android web
 
 permissions:
   contents: read
@@ -20,6 +26,7 @@ concurrency:
 jobs:
   linux:
     name: Linux
+    if: github.event_name != 'workflow_dispatch' || contains(inputs.platforms, 'linux')
     runs-on: ubuntu-latest
     # Ubuntu's SDL is older than the 3.4 the desktop host needs. Mesa's software driver lets the
     # host's test draw without a GPU. The text tests need a font for every character they set: the
@@ -28,10 +35,11 @@ jobs:
     steps:
       - name: Install the dependencies
         run: >
-          pacman -Syu --noconfirm --needed git cmake ninja clang gcc python pkgconf sdl3 pango shaderc
+          pacman -Syu --noconfirm --needed git cmake ninja ccache clang gcc python pkgconf sdl3 pango shaderc
           vulkan-headers vulkan-icd-loader vulkan-swrast adwaita-fonts noto-fonts
           noto-fonts-cjk noto-fonts-emoji ffmpeg at-spi2-core python-gobject
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/ccache
       - name: Build
         run: |
           cmake -G Ninja -S . -B .build/linux -DCMAKE_BUILD_TYPE=Release -DMORPHGLASS_BUILD_SDL=ON \
@@ -45,9 +53,11 @@ jobs:
           cmake -G Ninja -S Example/Hello -B .build/hello -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
           cmake --build .build/hello
           test -f .build/hello/Morphglass.resources
+      - uses: ./.github/actions/ccache/save
 
   windows:
     name: Windows
+    if: github.event_name != 'workflow_dispatch' || contains(inputs.platforms, 'windows')
     runs-on: windows-latest
     defaults:
       run:
@@ -55,6 +65,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/ccache
       # Mesa's software driver lets the host's test draw without a GPU. It is in the registry because the loader
       # reads no variables in a program with an administrator's rights, which are the runner's.
       - name: Install the dependencies
@@ -88,41 +99,59 @@ jobs:
           echo "$RUNNER_TEMP\vulkan\Bin" >> "$GITHUB_PATH"
           echo "$RUNNER_TEMP\ffmpeg\bin" >> "$GITHUB_PATH"
           echo "SDL3_DIR=$RUNNER_TEMP\SDL3-3.4.22\cmake" >> "$GITHUB_ENV"
+      # Ninja compiles as many files at a time as there are processors, and lets the cache answer.
+      - name: Find the compiler
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          echo INCLUDE=%INCLUDE%>> "%GITHUB_ENV%"
+          echo LIB=%LIB%>> "%GITHUB_ENV%"
+          echo %WindowsSdkVerBinPath%x64>> "%GITHUB_PATH%"
+          echo %VCToolsInstallDir%bin\Hostx64\x64>> "%GITHUB_PATH%"
+          echo %VCINSTALLDIR%Tools\Llvm\x64\bin>> "%GITHUB_PATH%"
+          echo CXX=clang-cl>> "%GITHUB_ENV%"
       - name: Build
         run: |
-          cmake -S . -B .build/windows -T ClangCL -DMORPHGLASS_BUILD_SDL=ON -DMORPHGLASS_BUILD_FFMPEG=ON
-          # The files of a library at the same time too, which takes a third of the time.
-          cmake --build .build/windows --config Release --parallel -- -p:UseMultiToolTask=true
-      - name: Test
-        run: ctest --test-dir .build/windows -C Release --output-on-failure -j 4
+          cmake -G Ninja -S . -B .build/windows -DCMAKE_BUILD_TYPE=Release -DMORPHGLASS_BUILD_SDL=ON \
+              -DMORPHGLASS_BUILD_FFMPEG=ON
+          cmake --build .build/windows
       - name: Build an application that uses it
         run: |
-          cmake -S Example/Hello -B .build/hello -T ClangCL
-          cmake --build .build/hello --config Release --parallel
-          test -f .build/hello/Release/Morphglass.resources -a -f .build/hello/Release/SDL3.dll
+          cmake -G Ninja -S Example/Hello -B .build/hello -DCMAKE_BUILD_TYPE=Release
+          cmake --build .build/hello
+          test -f .build/hello/Morphglass.resources -a -f .build/hello/SDL3.dll
+      - uses: ./.github/actions/ccache/save
+      - name: Test
+        run: ctest --test-dir .build/windows --output-on-failure -j 4
 
   macos:
     name: macOS
+    if: github.event_name != 'workflow_dispatch' || contains(inputs.platforms, 'macos')
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/ccache
       - name: Install the Metal toolchain
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
-      - name: Build and test
+      - name: Build
         # The log of a step is only kept if it ends.
         timeout-minutes: 40
         run: |
           cmake -S . -B .build/macos -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
           # Without a number, make starts every compiler at once and the machine runs out of memory.
           cmake --build .build/macos --parallel "$(sysctl -n hw.ncpu)"
-          ctest --test-dir .build/macos --output-on-failure --timeout 60 -j 3
+      - uses: ./.github/actions/ccache/save
+      - name: Test
+        run: ctest --test-dir .build/macos --output-on-failure --timeout 60 -j 3
 
   ios:
     name: iOS
+    if: github.event_name != 'workflow_dispatch' || contains(inputs.platforms, 'ios')
     # The project's format is Xcode 27's.
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/ccache
       - name: Install the Metal toolchain
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       - name: Build
@@ -130,12 +159,15 @@ jobs:
           xcodebuild -quiet -project KitGallery/Darwin/KitGallery.xcodeproj -scheme KitGalleryIOS
           -configuration Release -derivedDataPath .build/KitGalleryIOS
           -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+      - uses: ./.github/actions/ccache/save
 
   android:
     name: Android
+    if: github.event_name != 'workflow_dispatch' || contains(inputs.platforms, 'android')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/ccache
       # The Android plugin this project names is older than Gradle 9 and Java 25, the runner's.
       - uses: gradle/actions/setup-gradle@v6
         with:
@@ -143,6 +175,7 @@ jobs:
       - name: Build
         working-directory: KitGallery/Android
         run: JAVA_HOME="$JAVA_HOME_21_X64" gradle --no-daemon assembleDebug
+      - uses: ./.github/actions/ccache/save
       - uses: actions/upload-artifact@v7
         with:
           name: android-gallery
@@ -151,8 +184,11 @@ jobs:
 
   web:
     name: Web
+    if: github.event_name != 'workflow_dispatch' || contains(inputs.platforms, 'web')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/ccache
       - name: Build
         run: python3 script/web/build.py --backend both
+      - uses: ./.github/actions/ccache/save

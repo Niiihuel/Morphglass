@@ -1,0 +1,34 @@
+# Created by niihuel on 2026/12/27.
+# Copyright (c) 2026 niihuel. All rights reserved.
+
+name: Compiler cache
+description: Brings what the last run of this job compiled, so that only what changed is compiled again
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        if ! command -v ccache; then
+            case "$RUNNER_OS" in
+                macOS) brew install --quiet ccache ;;
+                Windows) choco install ccache -y --no-progress > /dev/null ;;
+                *) sudo apt-get update -qq && sudo apt-get install -y -qq ccache ;;
+            esac
+        fi
+        {
+            echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache"
+            echo "CCACHE_MAXSIZE=500M"
+            # The date of a compiler that was just installed says nothing.
+            echo "CCACHE_COMPILERCHECK=%compiler% --version"
+            # CMake takes them the first time it configures.
+            echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+            echo "CMAKE_OBJCXX_COMPILER_LAUNCHER=ccache"
+        } >> "$GITHUB_ENV"
+    - uses: actions/cache/restore@v6
+      with:
+        path: .ccache
+        key: ${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: ${{ github.job }}-
+    - shell: bash
+      run: ccache --zero-stats

@@ -1,0 +1,15 @@
+# Created by niihuel on 2026/12/27.
+# Copyright (c) 2026 niihuel. All rights reserved.
+
+name: Save the compiler cache
+description: Keeps what this job compiled for the next run
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: ccache --show-stats
+    - uses: actions/cache/save@v6
+      with:
+        path: .ccache
+        key: ${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
