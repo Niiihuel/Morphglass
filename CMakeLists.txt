@@ -388,6 +388,7 @@ add_library(Morphglass
     Source/Views/VisualEffectView/SidebarMaterial.cpp
     Source/Views/VisualEffectView/VisualEffectView.cpp
     Source/Media/MediaPlayer/MediaPlayer.cpp
+    Source/Views/NowPlayingView/NowPlayingView.cpp
     Source/Views/PlayerView/PlayerView.cpp
     Source/Views/PlayerView/Internal/PlayerControls.cpp
     Source/Views/PlayerView/Internal/TouchControls.cpp
@@ -615,6 +616,7 @@ if(MORPHGLASS_BUILD_TESTS)
     morphglass_add_component_test(OutlineView Views/OutlineView/OutlineViewTests.cpp)
     morphglass_add_component_test(SegmentedControl Views/SegmentedControl/SegmentedControlTests.cpp)
     morphglass_add_component_test(Slider Views/Slider/SliderTests.cpp)
+    morphglass_add_component_test(NowPlayingView Views/NowPlayingView/NowPlayingViewTests.cpp)
     morphglass_add_component_test(PlayerView Views/PlayerView/PlayerViewTests.cpp)
 morphglass_add_component_test(Stepper Views/Stepper/StepperTests.cpp)
 morphglass_add_component_test(Table Views/Table/TableTests.cpp)

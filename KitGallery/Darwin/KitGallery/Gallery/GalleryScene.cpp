@@ -89,7 +89,8 @@ const std::array<std::string_view, galleryCatalogSize> names = {
     "Font Picker",
     "Sheet",
     "Text Formatting",
-    "Video Player"
+    "Video Player",
+    "Now Playing"
 };
 const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
@@ -166,7 +167,8 @@ const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Choose one of the platform's fonts",
     "Heights, glass and opaque sheets, and a view behind without dimming",
     "The panel that formats the selected text",
-    "Tap the video for its controls. Drag the bar, choose a speed, fill the screen."
+    "Tap the video for its controls. Drag the bar, choose a speed, fill the screen.",
+    "Touch the picture to fill the screen. Slide the card to the left to clear it."
 };
 } // namespace
 

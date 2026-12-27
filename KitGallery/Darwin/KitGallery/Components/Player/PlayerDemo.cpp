@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Player/PlayerDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Player/DemoPlayer.h"
 #include "KitGallery/Darwin/KitGallery/Components/RoutePicker/RoutePickerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Views/Label/Label.h"
@@ -11,7 +12,6 @@
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include <algorithm>
 #include <array>
-#include <chrono>
 
 using namespace morphglass;
 
@@ -24,73 +24,14 @@ constexpr std::array<const char *, wallpapers.size()> files{
 };
 
 // An app's own player: anything that has a picture for each time can be one.
-class PhotographsPlayer final : public MediaPlayer {
+class PhotographsPlayer final : public DemoPlayer {
     public:
-    PhotographsPlayer() {
+    PhotographsPlayer() : DemoPlayer(length * wallpapers.size(), 42) {
         if (const auto bundle = galleryResourceBundle()) {
             for (const auto *file : files) {
                 pictures_.push_back(Image::named(std::string("Wallpapers/") + file, *bundle));
             }
         }
-    }
-
-    double duration() const override {
-        return length * wallpapers.size();
-    }
-
-    double currentTime() const override {
-        const std::chrono::duration<double> passed = std::chrono::steady_clock::now() - since_;
-        return std::min(duration(), time_ + (playing_ ? passed.count() * speed_ : 0));
-    }
-
-    void seek(double time) override {
-        time_ = std::clamp(time, 0.0, duration());
-        since_ = std::chrono::steady_clock::now();
-        didChange();
-    }
-
-    bool isPlaying() const override {
-        return playing_ && currentTime() < duration();
-    }
-
-    void play() override {
-        hold();
-        playing_ = true;
-        didChange();
-    }
-
-    void pause() override {
-        hold();
-        playing_ = false;
-        didChange();
-    }
-
-    double speed() const override {
-        return speed_;
-    }
-
-    void setSpeed(double speed) override {
-        hold();
-        speed_ = speed;
-        didChange();
-    }
-
-    double volume() const override {
-        return volume_;
-    }
-
-    void setVolume(double volume) override {
-        volume_ = volume;
-        didChange();
-    }
-
-    bool isMuted() const override {
-        return muted_;
-    }
-
-    void setMuted(bool muted) override {
-        muted_ = muted;
-        didChange();
     }
 
     std::shared_ptr<const Image> frame() const override {
@@ -125,20 +66,8 @@ class PhotographsPlayer final : public MediaPlayer {
         return std::min(wallpapers.size() - 1, static_cast<size_t>(currentTime() / length));
     }
 
-    // The time goes on from here with what changes.
-    void hold() {
-        time_ = currentTime();
-        since_ = std::chrono::steady_clock::now();
-    }
-
     std::vector<std::shared_ptr<const Image>> pictures_;
-    double time_ = 42;
-    double speed_ = 1;
-    double volume_ = 0.8;
-    bool playing_ = false;
-    bool muted_ = false;
     std::optional<size_t> subtitles_;
-    std::chrono::steady_clock::time_point since_ = std::chrono::steady_clock::now();
 };
 
 std::function<std::shared_ptr<MediaPlayer>()> &demoMedia() {

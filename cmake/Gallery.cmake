@@ -27,6 +27,7 @@ set(MORPHGLASS_GALLERY_SOURCES
     KitGallery/Darwin/KitGallery/Components/Sheet/SheetDemo.cpp
     KitGallery/Darwin/KitGallery/Components/FontPicker/FontPickerDemo.cpp
     KitGallery/Darwin/KitGallery/Components/TextLoupe/TextLoupeDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/NowPlaying/NowPlayingDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Player/PlayerDemo.cpp
     KitGallery/Darwin/KitGallery/Components/GlassTransitions/GlassTransitionsDemo.cpp
     KitGallery/Darwin/KitGallery/Components/SplitViewController/SplitViewControllerDemo.cpp

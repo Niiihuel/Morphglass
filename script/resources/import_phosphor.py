@@ -192,6 +192,14 @@ AIRPLAY = [
              *arc(206, 158, 18, 0, 90), (196, 176)]),
     solid([(128, 158), (170, 206), (86, 206)]),
 ]
+AIRPLAY_AUDIO = [
+    *stroke(arc(128, 120, 94, 137, 403), 0.66), *stroke(arc(128, 120, 65, 142, 398), 0.66),
+    *stroke(arc(128, 120, 36, 158, 382), 0.66), solid([(128, 146), (168, 200), (88, 200)]),
+]
+FLASHLIGHT = [
+    solid([(84, 32), (172, 32), (172, 44), (84, 44)]),
+    solid([(84, 78), (172, 78), (150, 112), (150, 222), (106, 222), (106, 112)]),
+]
 ARROWS_OUT = [
     ((42, 100), (42, 42), (100, 42)), ((46, 46), (108, 108)),
     ((214, 156), (214, 214), (156, 214)), ((210, 210), (148, 148)),
@@ -322,6 +330,8 @@ SYMBOLS = {
     "gobackward.15": (skip(False, 15), False, 1.12),
     "goforward.15": (skip(True, 15), False, 1.12),
     "airplay.video": (AIRPLAY, False, 1.12),
+    "airplay.audio": (AIRPLAY_AUDIO, False, 1.12),
+    "flashlight.off.fill": (FLASHLIGHT, False, 1),
     "arrow.up.left.and.arrow.down.right": (ARROWS_OUT, False, 0.98),
     "arrow.down.right.and.arrow.up.left": (ARROWS_IN, False, 0.98),
     "captions.bubble": (CAPTIONS, False, 1.1),

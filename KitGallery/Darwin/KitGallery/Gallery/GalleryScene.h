@@ -127,6 +127,7 @@ enum class GalleryComponent : size_t {
     Sheet,
     TextFormatting,
     Player,
+    NowPlaying,
     Count
 };
 

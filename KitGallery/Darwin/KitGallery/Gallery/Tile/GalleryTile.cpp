@@ -888,6 +888,18 @@ void draw(const Board &board, size_t component) {
             bar.block({14, 10, 72, 4}, 2, Color::label());
             break;
         }
+        case 72: { // Now Playing
+            const auto card = board.glass({44, 34, 232, 112}, 22);
+            card.photograph({14, 14, 40, 40}, 8, GalleryWallpaper::Sunset);
+            card.line(64, 27, 92, 8);
+            card.line(64, 42, 58);
+            card.block({14, 66, 204, 4}, 2, Color::label().withAlphaComponent(0.25f));
+            card.block({14, 66, 84, 4}, 2, Color::label());
+            card.symbol("backward.fill", {72, 90}, 14);
+            card.symbol("pause.fill", {116, 90}, 20);
+            card.symbol("forward.fill", {160, 90}, 14);
+            break;
+        }
         default:
             break;
     }
