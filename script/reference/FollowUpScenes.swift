@@ -515,6 +515,35 @@ extension Driver {
         }
     }
 
+    // The accessory of a tablet's tab bar, without its sidebar, beside it and as it comes and goes, and with
+    // scopes in the search of the bar's row.
+    func accessorySidebar() async {
+        let (tabs, search) = sidebarTabs()
+        tabs.mode = .tabSidebar
+        let label = UILabel()
+        label.text = "Now Playing"
+        label.textAlignment = .center
+        tabs.bottomAccessory = UITabAccessory(contentView: label)
+        await show(tabs)
+        tabs.sidebar.isHidden = true
+        await pause(1)
+        await snap("accessorysidebar-bar")
+        await record("accessorysidebar-open", 1.4) { UIView.animate(springDuration: 0.4, bounce: 0) { tabs.sidebar.isHidden = false; tabs.view.layoutIfNeeded() } }
+        await snap("accessorysidebar-sidebar")
+        await record("accessorysidebar-close", 1.4) { UIView.animate(springDuration: 0.4, bounce: 0) { tabs.sidebar.isHidden = true; tabs.view.layoutIfNeeded() } }
+        tabs.selectedTab = search
+        await pause(1)
+        let controller = ((search.viewController as? UINavigationController)?.topViewController)?.navigationItem.searchController
+        controller?.searchBar.scopeButtonTitles = ["Apple Music", "Library"]
+        await snap("accessorysidebar-scopes")
+        await record("accessorysidebar-scopes-open", 1.4) { controller?.isActive = true }
+        await snap("accessorysidebar-scopes-active")
+        controller?.searchBar.text = "a"
+        await pause(1)
+        await snap("accessorysidebar-scopes-text")
+        await record("accessorysidebar-scopes-close", 1.4) { controller?.isActive = false }
+    }
+
     // The search tab of a phone: chosen with a touch, with the search that starts by itself, and minimized.
     func searchTab() async {
         func snapAndTap(_ name: String, _ point: CGPoint) async {
