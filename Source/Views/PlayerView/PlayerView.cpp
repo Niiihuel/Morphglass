@@ -480,6 +480,7 @@ bool PlayerView::advanceAnimations(double timestamp) {
     if (!player_ || !window()) {
         return pending;
     }
+    player_->setDisplayTime(timestamp);
     player_->update();
     updateFrame();
     updateSubtitle();

@@ -26,6 +26,12 @@ struct Media final : MediaPlayer {
     std::vector<std::string> texts;
     std::optional<size_t> text;
     std::string words;
+    // What its pictures would be chosen for.
+    double seenAt = 0;
+
+    void update() override {
+        seenAt = displayTime().value_or(0);
+    }
 
     double duration() const override {
         return length;

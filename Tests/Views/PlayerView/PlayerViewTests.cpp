@@ -311,6 +311,14 @@ void desktop() {
     require(all<SymbolButton>(f.player).empty(), "It has controls without asking for them");
 }
 
+// A picture is the one of the moment the frame is seen at, and not of the moment it is made at.
+void displayTime() {
+    Fixture f;
+    f.media->play();
+    f.scene->update({f.time + 0.01, f.time + 0.03});
+    require(near(f.media->seenAt, f.time + 0.03, 1e-9), "The player does not know when its picture is seen");
+}
+
 void lifetime() {
     std::weak_ptr<PlayerView> view;
     const auto media = std::make_shared<Media>();
@@ -342,6 +350,7 @@ int main() {
         fullScreen();
         keys();
         desktop();
+        displayTime();
         lifetime();
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

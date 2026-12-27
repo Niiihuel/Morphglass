@@ -75,6 +75,13 @@ class MediaPlayer {
     // Called before each frame of a view that shows it: the moment to say what happened on other threads.
     virtual void update() {}
 
+    // When what the next update() leaves will be seen, on the clock of the host's frames: a picture chosen
+    // for the time update() is called at trembles with it. A view that shows the player says it before each
+    // one.
+    void setDisplayTime(double time) {
+        displayTime_ = time;
+    }
+
     // The names of the subtitles it has, and the text of the chosen ones for now.
     virtual std::vector<std::string> subtitles() const {
         return {};
@@ -107,7 +114,12 @@ class MediaPlayer {
     protected:
     void didChange();
 
+    std::optional<double> displayTime() const {
+        return displayTime_;
+    }
+
     private:
+    std::optional<double> displayTime_;
     std::vector<std::pair<std::weak_ptr<void>, std::function<void()>>> observers_;
 };
 } // namespace morphglass
