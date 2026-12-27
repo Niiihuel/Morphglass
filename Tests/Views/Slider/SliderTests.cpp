@@ -4,6 +4,8 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
+#include "Tests/Support/ScrollInput.h"
+#include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include "Morphglass/Controllers/TableViewController/TableViewController.h"
 #include "Morphglass/Views/LiquidLens/LiquidLensView.h"
 #include "Morphglass/Views/Slider/Slider.h"
@@ -176,6 +178,37 @@ void mouse() {
     require(bar.size.height == 12 && near(bar.origin.y, 11), "The bar is not as thick as it is told to be");
 }
 
+// The wheel along it moves it, and the wheel across it moves what is behind.
+void wheel() {
+    struct Counter {
+        int scrolled = 0;
+
+        void scroll() {
+            ++scrolled;
+        }
+    };
+
+    Screen s;
+    s.slider->setSliderStyle(SliderStyle::Thumbless);
+    const auto counter = std::make_shared<Counter>();
+    const auto behind = std::make_shared<PanGestureRecognizer>();
+    behind->setAllowedScrollTypesMask(ScrollTypeMask::All);
+    behind->addTarget(counter, &Counter::scroll);
+    s.f.root->view()->addGestureRecognizer(behind);
+    s.f.advance();
+    const auto scroll = [&](lightmorph::Point distance) {
+        s.f.scene->dispatchScroll(wheelScroll({200, 117}, distance, s.f.time, InputPhase::Began));
+        s.f.advance();
+        s.f.scene->dispatchScroll(wheelScroll({200, 117}, {}, s.f.time, InputPhase::Ended));
+        s.f.advance(0.5);
+    };
+    scroll({0, -30});
+    require(counter->scrolled > 0 && near(s.slider->value(), 0.5), "It keeps a wheel that does not move it");
+    counter->scrolled = 0;
+    scroll({30, 0});
+    require(counter->scrolled == 0 && s.slider->value() > 0.55, "The wheel does not move it");
+}
+
 // It says when it is held and when it is let go, once and after its last value.
 void letGo() {
     for (const auto kind : {PointerKind::Touch, PointerKind::Mouse}) {
@@ -231,6 +264,7 @@ int main() {
         finger();
         thrown();
         mouse();
+        wheel();
         resized();
         std::cout << "Slider tests passed\n";
     } catch (const std::exception &error) {

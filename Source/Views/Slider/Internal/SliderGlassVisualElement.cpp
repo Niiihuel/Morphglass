@@ -13,6 +13,16 @@
 
 namespace morphglass::detail {
 namespace {
+// A wheel that goes up or down is for what scrolls behind.
+class SliderPanGestureRecognizer final : public PanGestureRecognizer {
+    protected:
+    bool shouldTryToBegin(lightmorph::Point movement) override {
+        const bool isAcross =
+            shouldTryToBeginEventType() == EventType::Scroll && std::abs(movement.y) > std::abs(movement.x);
+        return !isAcross && PanGestureRecognizer::shouldTryToBegin(movement);
+    }
+};
+
 constexpr double liftedThumbScale = 1.55;
 constexpr double minimumThumbHitSize = 48.0;
 constexpr double stretchLimitPoints = 12.0;
@@ -155,7 +165,7 @@ void SliderGlassVisualElement::attach(
     expansionGesture_->addTarget(self, &SliderGlassVisualElement::handleExpansionGesture);
     slider->addGestureRecognizer(expansionGesture_);
 
-    pan_ = std::make_shared<PanGestureRecognizer>();
+    pan_ = std::make_shared<SliderPanGestureRecognizer>();
     pan_->setCancelsTouchesInView(false);
     pan_->setKeepTouchesOnContinuation(true);
     pan_->setAllowedScrollTypesMask(ScrollTypeMask::All);
