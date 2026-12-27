@@ -361,7 +361,11 @@ struct FFmpegPlayer::Decoder {
 
     explicit Decoder(std::string address) : source(std::move(address)) {
         SDL_InitSubSystem(SDL_INIT_AUDIO);
-        thread = std::thread([this] { run(); });
+        thread = std::thread([this] {
+            run();
+            // SDL cannot tell when a thread that it did not start ends.
+            SDL_CleanupTLS();
+        });
     }
 
     ~Decoder() {

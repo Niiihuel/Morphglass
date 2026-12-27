@@ -692,6 +692,12 @@ struct SDLHost::State {
     // Nothing has moved for a while: what the last animation needed goes back to the system.
     void settle() {
         settled = true;
+#if defined(MORPHGLASS_WAYLAND)
+        if (pacer) {
+            // Takes in the pictures that the compositor gave back since the last frame.
+            pacer->isReady();
+        }
+#endif
         renderer->trimIdleResources();
     }
 
