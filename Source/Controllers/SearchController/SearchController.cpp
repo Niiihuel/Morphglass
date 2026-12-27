@@ -203,11 +203,12 @@ void SearchController::setActive(bool active, bool animated) {
         );
     }
     const auto change = [this] {
-        bar_->setShowsCancelButton(active_ && !joinsBar_, true);
         updateContent();
+        // The bar has its new height before it makes room in it for the way out.
         if (layout_) {
             layout_();
         }
+        bar_->setShowsCancelButton(active_ && !joinsBar_, true);
     };
     const auto finish = [weak = std::weak_ptr(lifetime), active](bool) {
         const auto search = weak.lock();

@@ -264,8 +264,11 @@ void SearchBar::setShowsScopeBar(bool shows) {
     if (std::exchange(showsScopeBar_, shows) == shows) {
         return;
     }
-    setNeedsLayout();
-    // It is as tall as the scopes need, which is up to what it is in.
+    // It is as tall as the scopes need, which is up to what it is in. Below a title it is laid out once it
+    // has that height: the field would take the scopes' room, or give them its own.
+    if (!embedded_ || joined_) {
+        setNeedsLayout();
+    }
     if (const auto container = superview()) {
         container->setNeedsLayout();
     }

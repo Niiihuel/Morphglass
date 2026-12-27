@@ -491,6 +491,29 @@ void waitsOverFewRows(bool large) {
     f.drag({200, 600}, {200, 540});
     f.advance(1);
     require(shown() == 44 && near(scroll->contentOffset().y, hidden - 54), "A drag does");
+
+    // Below the title the scopes make the bar taller, and the field stays as it is all the way.
+    const auto field = search->searchBar()->searchTextField();
+    search->searchBar()->setScopeButtonTitles({"All", "Mine"});
+    search->setActive(true);
+    f.advance(1);
+    for (const auto *text : {"a", ""}) {
+        field->setText(text);
+        field->sendActionsForControlEvents(ControlEvent::EditingChanged);
+        for (int frame = 0; frame < 30; ++frame) {
+            f.advance(1.0 / 60);
+            require(field->bounds().size.height == 44, "The field gives its height to the scopes");
+        }
+        require(near(shown(), *text ? 93 : 44, 0.1), "The bar has no room for them");
+    }
+    search->setScopeActivation(SearchScopeActivation::OnSearchActivation);
+    for (const bool active : {false, true, false}) {
+        search->setActive(active);
+        for (int frame = 0; frame < 30; ++frame) {
+            f.advance(1.0 / 60);
+            require(field->bounds().size.height == 44, "Nor as the search begins or ends");
+        }
+    }
 }
 } // namespace
 
