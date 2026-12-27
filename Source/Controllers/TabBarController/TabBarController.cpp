@@ -545,7 +545,9 @@ void TabBarController::updateItems() {
         item.identifier = tab->identifier();
         item.title = tab->title();
         const auto search = std::dynamic_pointer_cast<SearchTab>(tab);
-        const auto alone = search ? tab->image() : nullptr;
+        // A tablet has its symbol there. A computer, where a field may be in the same row, has its name.
+        const bool computer = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+        const auto alone = search && !computer ? tab->image() : nullptr;
         const auto draw = [&](bool selected) {
             return top ? detail::topTabItemContent(alone, tab->title(), selected, scale)
                        : detail::tabItemContent(image, tab->title(), selected, scale);

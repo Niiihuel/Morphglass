@@ -799,6 +799,26 @@ void showsTitlesAtTheTopOfATablet() {
 }
 
 // One that is taller than its place is drawn smaller, and not left out.
+void namesTheSearchOfAComputer() {
+    const auto width = [](UserInterfaceIdiom idiom) {
+        ComponentScene scene({1000, 700});
+        scene.becomePad();
+        auto traits = scene.scene->traitCollection();
+        traits.userInterfaceIdiom = idiom;
+        scene.scene->setTraitCollection(traits);
+        const auto tabs = std::make_shared<TabBarController>(std::vector<std::shared_ptr<Tab>>{
+            tabNamed("home"), std::make_shared<SearchTab>([](Tab &) { return std::make_shared<Page>(); })
+        });
+        scene.window->setRootViewController(tabs);
+        scene.advance();
+        return tabs->tabBar()->itemViews().back()->bounds().size.width;
+    };
+    require(
+        width(UserInterfaceIdiom::Mac) > width(UserInterfaceIdiom::Pad) + 10,
+        "Its symbol passes for a search field"
+    );
+}
+
 void showsATallSymbol() {
     const auto symbol = Image::systemNamed("sparkles");
     if (!symbol) {
