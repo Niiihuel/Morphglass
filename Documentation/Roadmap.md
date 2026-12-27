@@ -245,9 +245,9 @@ Lightmorph warns about two things on Linux, neither of which is a fault. `Portal
 
 | Platform | Host | Compiled | Run |
 | --- | --- | --- | --- |
-| Web, WebGL 2 | Morphglass's | Yes, on 2026-12-25 with everything but the tab controller's sidebar | Yes, in Chromium |
-| Web, WebGPU | Morphglass's | Yes, the same | Yes, in Chromium on Linux with an AMD card. With NVIDIA's the browser loses the device, also with a page that only clears its canvas |
+| Web, WebGL 2 | Morphglass's | Yes, on 2026-12-27 | Yes, in Chromium. In Safari 27 the page of the video, whose pixels were read, as the Mac of Actions shows no page at all |
+| Web, WebGPU | Morphglass's | Yes, the same | Not in Safari. Yes, in Chromium on Linux with an AMD card. With NVIDIA's the browser loses the device, also with a page that only clears its canvas |
 | Android | Morphglass's | Yes, x86_64, the same | In an emulator. Not on a device |
 | Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer and keyboard; the host's test and parts of the gallery also with AMD, and under the address and undefined behavior sanitizers. Also on a physical display under another Wayland compositor, before the text field. The tests also pass in a clean Arch Linux container with Mesa's software driver. Not on X11 or GNOME |
-| Windows | SDL3 | The core, on 2026-12-26 in Actions; not the SDL host | Its tests, in Actions |
-| macOS, iOS | Morphglass's | Yes, on 2026-12-26 in Actions, both galleries too | The tests, on macOS in Actions, and the iOS gallery only opened in the simulator |
+| Windows | SDL3 | The core, on 2026-12-27 in Actions; not the SDL host nor FFmpeg | Its tests, in Actions |
+| macOS, iOS | Morphglass's | Yes, on 2026-12-27 in Actions, with the iOS gallery; the Mac's was last built there for 0.0.3 | The tests, on macOS in Actions, with those of the player of videos. The iOS gallery was only opened in the simulator, before that player |
