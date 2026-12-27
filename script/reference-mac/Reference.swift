@@ -792,9 +792,13 @@ struct SplitScene: View {
         let place = onScreen(button, button.bounds)
         let screen = NSScreen.screens[0].frame
         let inside = CGPoint(x: place.minX + 40, y: place.maxY + 100)
-        await record("overflow-menu", 12) {
+        // Where the menu ended when it was first recorded.
+        let menuBottom = 702.0
+        await record("overflow-menu", 15) {
             await play([
                 .move(CGPoint(x: place.midX, y: place.midY), 0.1), .wait(0.2), .down, .wait(0.05), .up, .wait(0.8), .still("overflow-menu-top"),
+                .move(CGPoint(x: inside.x, y: menuBottom - 12), 0.2), .wait(1.5), .still("overflow-menu-hover"),
+                .move(CGPoint(x: inside.x, y: menuBottom - 3), 0.1), .wait(0.5),
                 .move(inside, 0.2), .wait(0.2), .scroll(200, 0.5), .wait(0.6), .still("overflow-menu-middle"),
                 .move(CGPoint(x: inside.x, y: screen.height - 8), 0.3), .wait(1), .still("overflow-menu-arrow"),
                 .move(inside, 0.2), .scroll(4000, 0.5), .wait(0.6), .still("overflow-menu-end"),
