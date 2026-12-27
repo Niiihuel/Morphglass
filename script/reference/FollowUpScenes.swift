@@ -565,6 +565,31 @@ extension Driver {
         }
     }
 
+    // The scopes of a search wherever the device puts it, with few and with many.
+    func searchScopes() async {
+        for (place, placement) in [("automatic", UINavigationItem.SearchBarPlacement.automatic), ("stacked", .stacked)] {
+            for titles in [["All", "Songs", "Albums"], ["All", "Songs", "Albums", "Artists", "Playlists"]] {
+                let name = "searchscopes-\(place)-\(titles.count)"
+                let rows = Rows()
+                rows.title = "Rows"
+                let search = UISearchController(searchResultsController: nil)
+                search.searchBar.scopeButtonTitles = titles
+                rows.navigationItem.searchController = search
+                rows.navigationItem.preferredSearchBarPlacement = placement
+                rows.navigationItem.hidesSearchBarWhenScrolling = false
+                await show(UINavigationController(rootViewController: rows))
+                search.isActive = true
+                await pause(1)
+                await snap("\(name)-active")
+                await record("\(name)-typed", 1.2) { search.searchBar.searchTextField.insertText("a") }
+                await snap("\(name)-text")
+                await record("\(name)-cleared", 1.2) { search.searchBar.searchTextField.deleteBackward() }
+                search.isActive = false
+                await pause(0.6)
+            }
+        }
+    }
+
     // The accessory of a tablet's tab bar, without its sidebar, beside it and as it comes and goes, and with
     // scopes in the search of the bar's row.
     func accessorySidebar() async {
