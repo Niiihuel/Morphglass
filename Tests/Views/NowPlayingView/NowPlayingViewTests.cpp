@@ -7,8 +7,12 @@
 #include "Tests/Support/TestMediaPlayer.h"
 #include "Morphglass/Controllers/RoutePickerController/RoutePickerController.h"
 #include "Morphglass/Views/BackgroundExtensionView/BackgroundExtensionView.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/NowPlayingView/NowPlayingView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Views/WaveformView/WaveformView.h"
 #include "Source/Views/PlayerView/Internal/PlayerControls.h"
+#include <algorithm>
 #include <iostream>
 #include <limits>
 
@@ -21,9 +25,11 @@ struct Fixture : ComponentScene {
     std::shared_ptr<Media> media = std::make_shared<Media>();
     std::shared_ptr<View> behind = std::make_shared<View>();
     std::shared_ptr<NowPlayingView> card;
+    double width;
 
-    Fixture() : ComponentScene({402, 874}) {
-        card = NowPlayingView::create(media);
+    explicit Fixture(NowPlayingStyle style = NowPlayingStyle::LockScreen, double width = 374)
+        : ComponentScene({402, 874}), width(width) {
+        card = NowPlayingView::create(media, style);
         card->setNowPlaying(nullptr, "Title", "Artist");
         root->view()->addSubview(behind);
         root->view()->addSubview(card);
@@ -33,8 +39,8 @@ struct Fixture : ComponentScene {
     }
 
     void place() {
-        const double height = card->sizeThatFits({374, 874}).height;
-        card->setFrame({14, 780 - height, 374, height});
+        const double height = card->sizeThatFits({width, 874}).height;
+        card->setFrame({14, 780 - height, width, height});
     }
 
     std::shared_ptr<SymbolButton> button(std::string_view symbol) const {
@@ -199,6 +205,49 @@ void clearing() {
     f.advance();
     require(near(f.frame(card).origin.x, 0) && near(f.card->alpha(), 1), "It does not come back as it was");
 }
+
+// Where a video of iOS 27 has them, over the material of the island and with the color of the picture.
+void island() {
+    require(
+        all<VisualEffectView>(Fixture().card).back()->effect() != nullptr, "A locked phone's has no glass"
+    );
+    Fixture f(NowPlayingStyle::Island, 326);
+    require(all<VisualEffectView>(f.card).back()->effect() == nullptr, "It has glass of its own");
+    require(near(f.card->bounds().size.height, 183), "The card has another height");
+    const auto play = f.middle(f.button("play.fill"));
+    require(near(play.x, 163) && near(play.y, 142), "The play button is not in the middle");
+    require(near(f.middle(f.button("forward.fill")).x - play.x, 61.6), "The arrows are out of place");
+    const auto isPicture = [&](const auto &view) {
+        return f.frame(view) == lightmorph::Rect{20, 20, 60, 60};
+    };
+    require(std::ranges::any_of(all<ImageView>(f.card), isPicture), "The picture is out of place");
+    const auto timeline = f.frame(all<Slider>(f.card).at(0));
+    require(near(f.middle(all<Slider>(f.card).at(0)).y, 103), "The timeline is out of place");
+    // The time that is left has a sign, and takes more room.
+    require(
+        timeline.origin.x + 3 < 326 - timeline.origin.x - timeline.size.width,
+        "The timeline is far from the time"
+    );
+
+    const auto waveform = all<WaveformView>(f.card).at(0);
+    f.card->setWaveformColor(Color::red());
+    f.advance();
+    const auto bar = waveform->subviews().at(3);
+    require(
+        bar->backgroundColor() == Color::red() && waveform->contentEffects().empty(),
+        "The waveform has another color"
+    );
+    require(near(bar->bounds().size.height, 2) && !waveform->isPlaying(), "It moves and nothing plays");
+    f.media->play();
+    double highest = 0;
+    for (int step = 0; step < 60; ++step) {
+        f.advance();
+        highest = std::max(highest, bar->bounds().size.height);
+    }
+    require(waveform->isPlaying() && highest > 10 && highest <= 20, "It does not move with the song");
+    f.card->setWaveformColor(std::nullopt);
+    require(bar->backgroundColor() == Color::white(), "It keeps the color");
+}
 } // namespace
 
 int main() {
@@ -209,6 +258,7 @@ int main() {
         favorite();
         artwork();
         clearing();
+        island();
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
         return 1;

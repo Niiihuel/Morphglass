@@ -14,35 +14,26 @@
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/Slider/Slider.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Views/WaveformView/WaveformView.h"
 #include "Morphglass/VisualEffects/GlassEffect.h"
 #include "Scene/BackdropLayer.h"
 #include "Scene/GradientLayer.h"
 #include "Scene/VariableBlurFilter.h"
 #include "Source/Views/NowPlayingView/Internal/MarqueeLabel.h"
-#include "Source/Views/NowPlayingView/Internal/WaveformView.h"
 #include "Source/Views/PlayerView/Internal/PlayerControls.h"
 #include <algorithm>
 #include <cmath>
 
 namespace morphglass {
 using detail::nowPlaying::MarqueeLabel;
-using detail::nowPlaying::WaveformView;
 using detail::player::SymbolButton;
 using detail::player::timeText;
 
 namespace {
 // Measured on pictures of the lock screen of iOS 27, and of iOS 26 for the large picture.
 constexpr double cornerRadius = 32;
-constexpr double artworkInset = 14;
-constexpr double artworkSide = 56;
-constexpr double artworkCornerRadius = 8;
-constexpr double textX = 82;
-constexpr double waveformTrailing = 25;
 constexpr double textSpacing = 8;
-constexpr double timeInset = 21;
 constexpr double timeSpacing = 8.5;
-constexpr double trackSpacing = 76.4;
-constexpr double edgeButtonCenter = 36;
 constexpr double buttonSide = 56;
 constexpr double sliderHeight = 34;
 constexpr double quietX = 16.5;
@@ -64,8 +55,35 @@ struct Lines {
     double heightWithVolume;
 };
 
-constexpr Lines small{32, 52.9, 89.7, 130.7, 165, 197.2};
+struct Metrics {
+    double artworkInset;
+    double artworkSide;
+    double artworkCornerRadius;
+    double textX;
+    double textSize;
+    double waveformTrailing;
+    double timeInset;
+    double timelineHeight;
+    double trackSpacing;
+    double trackSymbol;
+    double playSymbol;
+    double edgeButtonCenter;
+    Lines small;
+    Lines large;
+};
+
 constexpr Lines large{22.8, 43.5, 63.8, 104.8, 139, 171.3};
+constexpr Metrics lockScreen{
+    14, 56, 8, 82, 17, 25, 21, 7, 76.4, 27, 38, 36, {32, 52.9, 89.7, 130.7, 165, 197.2}, large
+};
+// On a video of iOS 27 with the phone on its side, where the island opens at the width of its content.
+constexpr Metrics island{
+    20, 60, 10, 96.5, 15, 24, 22, 6, 61.6, 28, 31, 40, {40.5, 61, 103, 142, 183, 215.2}, large
+};
+
+const Metrics &metricsFor(NowPlayingStyle style) {
+    return style == NowPlayingStyle::Island ? island : lockScreen;
+}
 
 Color white(double alpha) {
     return Color::white().withAlphaComponent(alpha);
@@ -80,9 +98,10 @@ std::shared_ptr<ImageView> makeSymbol(std::string_view name, double pointSize) {
     return view;
 }
 
-std::shared_ptr<Slider> makeSlider(double filled) {
+std::shared_ptr<Slider> makeSlider(double filled, double height) {
     const auto slider = std::make_shared<Slider>();
     slider->setSliderStyle(SliderStyle::Thumbless);
+    slider->setThumblessTrack(height, 2.4);
     slider->setMinimumTrackTintColor(white(filled));
     slider->setMaximumTrackTintColor(white(0.14));
     return slider;
@@ -148,8 +167,10 @@ NowPlayingView::~NowPlayingView() {
     }
 }
 
-std::shared_ptr<NowPlayingView> NowPlayingView::create(std::shared_ptr<MediaPlayer> player) {
+std::shared_ptr<NowPlayingView>
+NowPlayingView::create(std::shared_ptr<MediaPlayer> player, NowPlayingStyle style) {
     const auto view = std::make_shared<NowPlayingView>();
+    view->style_ = style;
     view->install();
     view->setPlayer(std::move(player));
     return view;
@@ -158,6 +179,7 @@ std::shared_ptr<NowPlayingView> NowPlayingView::create(std::shared_ptr<MediaPlay
 void NowPlayingView::install() {
     // Its text is white whatever is behind.
     setOverrideUserInterfaceStyle(UserInterfaceStyle::Dark);
+    const Metrics &metrics = metricsFor(style_);
     const auto self = std::static_pointer_cast<NowPlayingView>(shared_from_this());
     const std::weak_ptr<NowPlayingView> weak = self;
     const auto act = [weak](auto action) {
@@ -179,24 +201,26 @@ void NowPlayingView::install() {
     addSubview(clearGlass_);
 
     card_ = makeGlass();
+    if (style_ == NowPlayingStyle::Island) {
+        card_->setEffect(nullptr);
+    }
     addSubview(card_);
     artwork_ = std::make_shared<ImageView>();
     artwork_->layer()->setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
     artwork_->setClipsToBounds(true);
     artwork_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
-    artwork_->layer()->setCornerRadius(artworkCornerRadius);
+    artwork_->layer()->setCornerRadius(metrics.artworkCornerRadius);
     const auto artworkTap = std::make_shared<TapGestureRecognizer>();
     artworkTap->addTarget(self, &NowPlayingView::toggleArtwork);
     artwork_->addGestureRecognizer(artworkTap);
     artwork_->setUserInteractionEnabled(false);
 
-    title_ = std::make_shared<MarqueeLabel>(Font::systemFont(17, FontWeight::Semibold));
+    title_ = std::make_shared<MarqueeLabel>(Font::systemFont(metrics.textSize, FontWeight::Semibold));
     title_->install();
-    artist_ = std::make_shared<MarqueeLabel>(Font::systemFont(17));
+    artist_ = std::make_shared<MarqueeLabel>(Font::systemFont(metrics.textSize));
     artist_->install();
     artist_->setAlpha(0.5);
-    waveform_ = std::make_shared<WaveformView>();
-    waveform_->install();
+    waveform_ = WaveformView::create();
 
     elapsed_ = std::make_shared<Label>();
     remaining_ = std::make_shared<Label>();
@@ -205,7 +229,7 @@ void NowPlayingView::install() {
         label->setFont(Font::systemFont(11, FontWeight::Medium));
         label->setTextColor(white(0.5));
     }
-    timeline_ = makeSlider(0.9);
+    timeline_ = makeSlider(0.9, metrics.timelineHeight);
     timeline_->setAccessibilityLabel("Position");
     timeline_->setAction(act([](NowPlayingView &view) {
         const auto &media = view.player_;
@@ -238,13 +262,13 @@ void NowPlayingView::install() {
             }
         };
     };
-    backward_ = makeButton("backward.fill", 27, move(false));
-    playButton_ = makeButton("play.fill", 38, [](NowPlayingView &view) {
+    backward_ = makeButton("backward.fill", metrics.trackSymbol, move(false));
+    playButton_ = makeButton("play.fill", metrics.playSymbol, [](NowPlayingView &view) {
         if (const auto media = view.player_) {
             media->isPlaying() ? media->pause() : media->play();
         }
     });
-    forward_ = makeButton("forward.fill", 27, move(true));
+    forward_ = makeButton("forward.fill", metrics.trackSymbol, move(true));
     routeButton_ = makeButton("airplay.audio", 19, [](NowPlayingView &view) { view.presentRoutes(); });
     for (const auto &button : {favoriteButton_, routeButton_}) {
         button->setTintColor(white(0.5));
@@ -252,7 +276,7 @@ void NowPlayingView::install() {
 
     quiet_ = makeSymbol("speaker.fill", 11);
     loud_ = makeSymbol("speaker.wave.3.fill", 11);
-    volume_ = makeSlider(0.6);
+    volume_ = makeSlider(0.6, metrics.timelineHeight);
     volume_->setAccessibilityLabel("Volume");
     volume_->setAction(act([](NowPlayingView &view) {
         if (view.player_) {
@@ -328,6 +352,10 @@ void NowPlayingView::setNowPlaying(
     title_->setText(title);
     artist_->setText(artist);
     setNeedsLayout();
+}
+
+void NowPlayingView::setWaveformColor(std::optional<Color> color) {
+    waveform_->setColor(std::move(color));
 }
 
 void NowPlayingView::setTrackHandler(std::function<void(bool)> handler) {
@@ -407,18 +435,20 @@ void NowPlayingView::placeArtwork(bool expanded) {
     if (!container || !backdrop_) {
         return;
     }
+    const Metrics &metrics = metricsFor(style_);
     const auto all = container->bounds().size;
-    const auto origin =
-        convertPointToView({artworkInset - offset_, artworkInset}, container).value_or(lightmorph::Point{});
-    const auto frame = expanded ? lightmorph::Rect{0, 0, all.width, all.height}
-                                : lightmorph::Rect{origin.x, origin.y, artworkSide, artworkSide};
+    const auto origin = convertPointToView({metrics.artworkInset - offset_, metrics.artworkInset}, container)
+                            .value_or(lightmorph::Point{});
+    const auto frame = expanded
+                           ? lightmorph::Rect{0, 0, all.width, all.height}
+                           : lightmorph::Rect{origin.x, origin.y, metrics.artworkSide, metrics.artworkSide};
     // The middle of what is left above the card.
     const double above =
         expanded ? std::max(0.0, convertPointToView({0, 0}, container).value_or(lightmorph::Point{}).y)
-                 : artworkSide;
-    const double side = expanded ? std::min(all.width, above) : artworkSide;
+                 : metrics.artworkSide;
+    const double side = expanded ? std::min(all.width, above) : metrics.artworkSide;
     backdrop_->setFrame(frame);
-    backdrop_->layer()->setCornerRadius(expanded ? 0 : artworkCornerRadius);
+    backdrop_->layer()->setCornerRadius(expanded ? 0 : metrics.artworkCornerRadius);
     const lightmorph::Rect picture{(frame.size.width - side) / 2, (above - side) / 2, side, side};
     backdrop_->contentView()->setFrame(picture);
     const double right = picture.origin.x + side;
@@ -516,7 +546,8 @@ void NowPlayingView::setClearHandler(std::function<void()> handler) {
 }
 
 lightmorph::Size NowPlayingView::sizeThatFits(lightmorph::Size size) const {
-    const auto &lines = expanded_ ? large : small;
+    const Metrics &metrics = metricsFor(style_);
+    const auto &lines = expanded_ ? metrics.large : metrics.small;
     return {size.width, showsVolume_ ? lines.heightWithVolume : lines.height};
 }
 
@@ -528,18 +559,21 @@ std::shared_ptr<View> NowPlayingView::hitTest(lightmorph::Point point) {
 
 void NowPlayingView::layoutSubviews() {
     const auto size = bounds().size;
-    const auto &lines = expanded_ ? large : small;
+    const Metrics &metrics = metricsFor(style_);
+    const auto &lines = expanded_ ? metrics.large : metrics.small;
     card_->setFrame({-offset_, 0, size.width, size.height});
     const double clear = std::max(0.0, offset_ - clearSpacing);
     clearGlass_->setFrame({size.width - clear, 0, clear, size.height});
     clearGlass_->setAlpha(std::clamp(clear / clearWidth, 0.0, 1.0));
     clearButton_->setFrame({(clear - clearWidth) / 2, 0, clearWidth, size.height});
 
-    artwork_->setFrame({artworkInset, artworkInset, artworkSide, artworkSide});
-    const double waveformX = size.width - waveformTrailing - WaveformView::size.width;
+    artwork_->setFrame(
+        {metrics.artworkInset, metrics.artworkInset, metrics.artworkSide, metrics.artworkSide}
+    );
+    const double waveformX = size.width - metrics.waveformTrailing - WaveformView::size.width;
     placeAt(*waveform_, waveformX + WaveformView::size.width / 2, lines.title + 3, WaveformView::size);
     // Beside the picture, or in the middle and as far from both ends.
-    const double left = expanded_ ? size.width - waveformX + textSpacing : textX;
+    const double left = expanded_ ? size.width - waveformX + textSpacing : metrics.textX;
     const double room = std::max(0.0, waveformX - textSpacing - left);
     const auto placeText = [&](MarqueeLabel &label, double y) {
         const double width = std::min(label.fittingWidth(), room + 2 * MarqueeLabel::fade);
@@ -551,20 +585,23 @@ void NowPlayingView::layoutSubviews() {
     placeText(*artist_, lines.artist);
 
     const double line = elapsed_->font().lineHeight();
-    elapsed_->setFrame({timeInset, lines.time - line / 2, timeWidth_, line});
-    remaining_->setFrame({size.width - timeInset - timeWidth_, lines.time - line / 2, timeWidth_, line});
-    const double timelineX = timeInset + timeWidth_ + timeSpacing;
+    elapsed_->setFrame({metrics.timeInset, lines.time - line / 2, elapsedWidth_, line});
+    remaining_->setFrame(
+        {size.width - metrics.timeInset - timeWidth_, lines.time - line / 2, timeWidth_, line}
+    );
+    const double timelineX = metrics.timeInset + elapsedWidth_ + timeSpacing;
+    const double timelineEnd = size.width - metrics.timeInset - timeWidth_ - timeSpacing;
     timeline_->setFrame(
-        {timelineX, lines.time - sliderHeight / 2, std::max(0.0, size.width - 2 * timelineX), sliderHeight}
+        {timelineX, lines.time - sliderHeight / 2, std::max(0.0, timelineEnd - timelineX), sliderHeight}
     );
 
     const double middle = size.width / 2;
     const lightmorph::Size button{buttonSide, buttonSide};
-    placeAt(*favoriteButton_, edgeButtonCenter, lines.buttons, button);
-    placeAt(*backward_, middle - trackSpacing, lines.buttons, button);
+    placeAt(*favoriteButton_, metrics.edgeButtonCenter, lines.buttons, button);
+    placeAt(*backward_, middle - metrics.trackSpacing, lines.buttons, button);
     placeAt(*playButton_, middle, lines.buttons, button);
-    placeAt(*forward_, middle + trackSpacing, lines.buttons, button);
-    placeAt(*routeButton_, size.width - edgeButtonCenter, lines.buttons, button);
+    placeAt(*forward_, middle + metrics.trackSpacing, lines.buttons, button);
+    placeAt(*routeButton_, size.width - metrics.edgeButtonCenter, lines.buttons, button);
 
     const double volumeY = lines.buttons + volumeRow;
     const auto quiet = quiet_->sizeThatFits(size);
@@ -632,6 +669,10 @@ void NowPlayingView::update() {
     if (const auto longest = live ? "LIVE" : timeText(duration, duration, true); longest != longestTime_) {
         longestTime_ = longest;
         timeWidth_ = detail::player::widestTime(*remaining_, longest);
+        // A locked phone has the timeline in the middle, and the island beside each time.
+        elapsedWidth_ = style_ == NowPlayingStyle::Island && !live
+                            ? detail::player::widestTime(*elapsed_, timeText(duration, duration))
+                            : timeWidth_;
         setNeedsLayout();
     }
 }

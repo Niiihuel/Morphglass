@@ -393,6 +393,7 @@ add_library(Morphglass
     Source/VisualEffects/GlassContainerEffect.cpp
     Source/Views/VisualEffectView/SidebarMaterial.cpp
     Source/Views/VisualEffectView/VisualEffectView.cpp
+    Source/Views/WaveformView/WaveformView.cpp
     Source/Media/MediaPlayer/MediaPlayer.cpp
     Source/Views/NowPlayingView/NowPlayingView.cpp
     Source/Views/PlayerView/PlayerView.cpp

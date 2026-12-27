@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "Morphglass/Colors/Color.h"
 #include "Morphglass/Images/Image.h"
 #include "Morphglass/Media/MediaPlayer/MediaPlayer.h"
 #include "Morphglass/Views/View/View.h"
@@ -24,21 +25,30 @@ class RoutePickerController;
 class Slider;
 class TapGestureRecognizer;
 class VisualEffectView;
+class WaveformView;
 
 namespace detail::nowPlaying {
 class MarqueeLabel;
-class WaveformView;
 } // namespace detail::nowPlaying
 
 namespace detail::player {
 class SymbolButton;
 } // namespace detail::player
 
+enum class NowPlayingStyle : uint8_t {
+    LockScreen,
+    // Open in the island: closer together, and without glass of its own, since the island is what it is made
+    // of.
+    Island
+};
+
 // The song that plays, as a phone shows it while it is locked: a card of clear glass with its picture, the
 // time and the buttons. It is as tall as `sizeThatFits` says, over anything.
 class NowPlayingView final : public View {
     public:
-    static std::shared_ptr<NowPlayingView> create(std::shared_ptr<MediaPlayer> player = nullptr);
+    static std::shared_ptr<NowPlayingView> create(
+        std::shared_ptr<MediaPlayer> player = nullptr, NowPlayingStyle style = NowPlayingStyle::LockScreen
+    );
 
     ~NowPlayingView() override;
 
@@ -49,6 +59,9 @@ class NowPlayingView final : public View {
     void setPlayer(std::shared_ptr<MediaPlayer> player);
 
     void setNowPlaying(std::shared_ptr<const Image> artwork, std::string title, std::string artist);
+
+    // A color of the picture, as the island has it. Without one it is as the glass has it.
+    void setWaveformColor(std::optional<Color> color);
 
     // Called by the double arrows, which are dim without it.
     void setTrackHandler(std::function<void(bool next)> handler);
@@ -126,6 +139,7 @@ class NowPlayingView final : public View {
 
     void clear();
 
+    NowPlayingStyle style_ = NowPlayingStyle::LockScreen;
     std::shared_ptr<MediaPlayer> player_;
     std::optional<int> skipInterval_;
     bool favorite_ = false;
@@ -134,6 +148,7 @@ class NowPlayingView final : public View {
     // How far the card is to the left, and was when the finger began.
     double offset_ = 0;
     double panStart_ = 0;
+    double elapsedWidth_ = 0;
     double timeWidth_ = 0;
     std::string longestTime_;
 
@@ -152,7 +167,7 @@ class NowPlayingView final : public View {
     std::shared_ptr<ImageView> artwork_;
     std::shared_ptr<detail::nowPlaying::MarqueeLabel> title_;
     std::shared_ptr<detail::nowPlaying::MarqueeLabel> artist_;
-    std::shared_ptr<detail::nowPlaying::WaveformView> waveform_;
+    std::shared_ptr<WaveformView> waveform_;
     std::shared_ptr<Label> elapsed_;
     std::shared_ptr<Label> remaining_;
     std::shared_ptr<Slider> timeline_;

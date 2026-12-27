@@ -15,7 +15,6 @@
 #include "Scene/VariableBlurFilter.h"
 #include "Source/Menus/ContextMenu/Internal/SymbolFallback.h"
 #include "Source/Views/NowPlayingView/Internal/MarqueeLabel.h"
-#include "Source/Views/NowPlayingView/Internal/WaveformView.h"
 #include "Source/Views/ScrollView/Internal/ScrollEdgeEffectView.h"
 #include "Source/Views/ScrollView/Internal/ScrollPocketMaskImage.h"
 #include "Morphglass/Animation/Spring.h"
@@ -35,6 +34,7 @@
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Views/WaveformView/WaveformView.h"
 #include "Morphglass/VisualEffects/VibrancyEffect.h"
 #include <algorithm>
 #include <array>
@@ -45,7 +45,6 @@
 namespace morphglass {
 namespace detail::routePicker {
 using nowPlaying::MarqueeLabel;
-using nowPlaying::WaveformView;
 
 namespace {
 constexpr lightmorph::Size cardSize{348, 320};
@@ -651,7 +650,7 @@ class RoutePickerView final : public View, public RoutePickerContent, public Scr
         artist_ = std::make_shared<Label>();
         artist_->setFont(Font::preferredFont(FontTextStyle::Subheadline));
         artist_->setTextColor(Color::secondaryLabel());
-        waveform_ = std::make_shared<WaveformView>();
+        waveform_ = WaveformView::create();
         list_ = std::make_shared<ScrollView>();
         list_->setShowsHorizontalScrollIndicator(false);
         // The card lies in the safe area, but passes over the bottom inset while it opens.
@@ -671,7 +670,6 @@ class RoutePickerView final : public View, public RoutePickerContent, public Scr
         content_->addSubview(artist_);
         content_->addSubview(waveform_);
         title_->install();
-        waveform_->install();
         content_->addSubview(list_);
         content_->addSubview(edgeEffect_);
         list_->setDelegate(std::shared_ptr<ScrollViewDelegate>(shared_from_this(), this));
