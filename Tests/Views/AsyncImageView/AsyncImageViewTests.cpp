@@ -51,6 +51,11 @@ int main() {
     waiting["two"](nullptr);
     f.advance(1);
     require(view->phase() == AsyncImagePhase::Failure && near(retry->alpha(), 1), "And it may fail");
+    AsyncImageView::setLoader([&](const std::string &, const AsyncImageView::Completion &completion) {
+        completion(picture);
+    });
+    view->setURL("three");
+    require(near(view->imageView()->layer()->opacity(), 1), "One that was at hand does not fade in");
     AsyncImageView::setLoader({});
     view->setURL("file:///nowhere.png");
     require(view->phase() == AsyncImagePhase::Failure, "Without a loader it reads files");

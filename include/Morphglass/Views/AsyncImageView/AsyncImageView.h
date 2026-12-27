@@ -82,5 +82,7 @@ class AsyncImageView : public View {
     AsyncImagePhase phase_ = AsyncImagePhase::Empty;
     // Tells an answer that came late from the one it waits for.
     unsigned request_ = 0;
+    // While the loader is asked, which answers at once if it has the image.
+    bool starting_ = false;
 };
 } // namespace morphglass

@@ -68,14 +68,17 @@ void AsyncImageView::reload() {
         }
     };
     const auto &loader = sharedLoader();
+    starting_ = true;
     loader ? loader(url_, completion) : loadFile(url_, completion);
+    starting_ = false;
 }
 
 void AsyncImageView::finish(std::shared_ptr<const Image> image) {
     phase_ = image ? AsyncImagePhase::Success : AsyncImagePhase::Failure;
     image_->setImage(std::move(image));
     invalidateIntrinsicContentSize();
-    update(window() != nullptr);
+    // One that was at hand shows at once: a list that reloads would flicker otherwise.
+    update(window() != nullptr && !starting_);
 }
 
 void AsyncImageView::update(bool animated) {
