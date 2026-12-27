@@ -10,6 +10,7 @@
 #include "Morphglass/Application/Application.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
+#include "Morphglass/Controllers/TabBarController/TabBarController.h"
 #include "Morphglass/Events/EventDispatcher.h"
 #include "Morphglass/Events/InputEvents.h"
 #include "Morphglass/Feedback/FeedbackGenerator/FeedbackPerformer.h"
@@ -924,16 +925,17 @@ bool AndroidHost::handleBackPressed() {
             return true;
         }
 
-        std::shared_ptr<NavigationController> navigation;
-        if (const auto split = std::dynamic_pointer_cast<SplitViewController>(state.rootViewController)) {
-            if (split->isCollapsed()) {
-                navigation = split->navigationController(SplitViewController::Column::Primary);
-            } else {
-                navigation = split->navigationController(SplitViewController::Column::Secondary);
-            }
-        } else {
-            navigation = std::dynamic_pointer_cast<NavigationController>(state.rootViewController);
+        // The tabs of an application hold the controller that is seen, as a split view's column does.
+        std::shared_ptr<ViewController> content = state.rootViewController;
+        while (const auto tabs = std::dynamic_pointer_cast<TabBarController>(content)) {
+            content = tabs->selectedViewController();
         }
+        if (const auto split = std::dynamic_pointer_cast<SplitViewController>(content)) {
+            content = split->navigationController(
+                split->isCollapsed() ? SplitViewController::Column::Primary : SplitViewController::Column::Secondary
+            );
+        }
+        const auto navigation = std::dynamic_pointer_cast<NavigationController>(content);
 
         if (navigation && navigation->viewControllers().size() > 1) {
             if (!navigation->isTransitioning()) {

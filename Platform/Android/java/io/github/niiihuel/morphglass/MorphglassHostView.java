@@ -107,6 +107,8 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
         this.delegate = delegate;
         setFocusable(true);
         setFocusableInTouchMode(true);
+        // Android would darken the whole view after a key; the components show their own focus.
+        setDefaultFocusHighlightEnabled(false);
         getHolder().addCallback(this);
         setOnApplyWindowInsetsListener((v, insets) -> {
             applyInsets(insets);
