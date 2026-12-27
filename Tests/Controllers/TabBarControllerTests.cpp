@@ -746,6 +746,56 @@ void opensAnotherTabDuringAPush() {
     require(first->viewControllers().size() == 2 && !first->isTransitioning(), "The push did not end");
 }
 
+// Nor for something to open or close over the tabs.
+void opensAnotherTabDuringAPresentation() {
+    for (const auto style : {PresentationStyle::PageSheet, PresentationStyle::FullScreen}) {
+        for (const bool dismissing : {false, true}) {
+            ComponentScene f;
+            std::vector<std::shared_ptr<Page>> pages;
+            const auto tab = [&](const char *title) {
+                return std::make_shared<Tab>(title, Image::systemNamed("star"), title, [&pages](Tab &) {
+                    return pages.emplace_back(std::make_shared<Page>());
+                });
+            };
+            const auto controller = std::make_shared<TabBarController>(
+                std::vector<std::shared_ptr<Tab>>{tab("One"), tab("Two"), tab("Three")}
+            );
+            f.window->setRootViewController(controller);
+            f.advance();
+            const auto over = std::make_shared<ViewController>();
+            over->setModalPresentationStyle(style);
+            controller->present(over, true);
+            if (dismissing) {
+                f.advance(2);
+                controller->dismiss(true);
+            }
+            f.advance(0.05);
+            require(controller->isTransitioning(), "Nothing opens nor closes");
+            controller->setSelectedTab(controller->tabs()[1]);
+            f.advance(2);
+            if (!dismissing) {
+                controller->dismiss(true);
+                f.advance(2);
+            }
+            require(
+                pages.size() == 2 && pages[1]->view()->window() == f.window, "The other tab does not show"
+            );
+            require(
+                pages[1]->appearanceState() == AppearanceState::Appeared &&
+                    pages[0]->appearanceState() == AppearanceState::Disappeared,
+                "The tabs do not know which one is seen"
+            );
+            controller->setSelectedTab(controller->tabs()[0]);
+            f.advance(1);
+            require(
+                pages[0]->appearanceState() == AppearanceState::Appeared &&
+                    pages[1]->appearanceState() == AppearanceState::Disappeared,
+                "The first tab does not come back"
+            );
+        }
+    }
+}
+
 // As a window does when it is stretched, in an animation of its own.
 void adaptsWhileItAnimates() {
     ComponentScene f;
@@ -791,6 +841,7 @@ int main() {
         showsBadges();
         showsATallSymbol();
         opensAnotherTabDuringAPush();
+        opensAnotherTabDuringAPresentation();
         adaptsWhileItAnimates();
         searchesFromItsOwnTab();
     } catch (const std::exception &error) {

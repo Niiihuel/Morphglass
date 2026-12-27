@@ -154,6 +154,8 @@ class TabBarController : public ViewController, public TabBarDelegate {
 
     void viewDidLoad() override;
 
+    void viewDidAppear(bool animated) override;
+
     void viewWillLayoutSubviews() override;
 
     void traitCollectionDidChange(const TraitCollection &previous) override;

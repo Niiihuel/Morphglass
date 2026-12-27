@@ -729,6 +729,21 @@ void TabBarController::setSelectedTab(const std::shared_ptr<Tab> &tab) {
     }
 }
 
+// A tab that was selected on the way here takes the place of the one that was going to appear.
+void TabBarController::viewDidAppear(bool animated) {
+    ViewController::viewDidAppear(animated);
+    const auto settle = [](const std::shared_ptr<ViewController> &page, bool appears) {
+        if (page &&
+            page->appearanceState() == (appears ? AppearanceState::Disappeared : AppearanceState::Appeared)) {
+            page->beginAppearanceTransition(appears, false);
+            page->endAppearanceTransition();
+        }
+    };
+    for (const auto &page : children()) {
+        settle(page, page == shown_);
+    }
+}
+
 void TabBarController::select(const std::shared_ptr<Tab> &tab) {
     if (tab != selected_ && std::dynamic_pointer_cast<SearchTab>(tab)) {
         tabBeforeSearch_ = selected_;

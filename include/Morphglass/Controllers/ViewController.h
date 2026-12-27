@@ -376,9 +376,6 @@ class ViewController : public Responder {
 
     void updateHierarchyAppearance(bool visible);
 
-    // Without what its children do.
-    bool isTransitioningItself() const;
-
     // Its title and look for whether the controller edits.
     void updateEditButtonItem();
 
