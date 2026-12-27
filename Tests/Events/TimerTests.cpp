@@ -259,6 +259,29 @@ void gesturesKeepUpdatesOnlyWhileAdvancingWithTime() {
     require(!scene->hasPendingUpdates(), "The ended long press kept the scene's updates coming");
 }
 
+// In a scene that rested, a timer counts from the time it is and not from when something last happened.
+void countsFromNowInAnIdleScene() {
+    const auto scene = std::make_shared<morphglass::WindowScene>();
+    scene->setBounds({0, 0, 200, 200});
+    const auto window = std::make_shared<morphglass::Window>();
+    scene->addWindow(window);
+    window->setFrame({0, 0, 200, 200});
+    window->makeKeyAndVisible();
+    scene->update(1);
+    const auto schedule = [&] {
+        const auto timer = morphglass::Timer::create(0.5, false, [](morphglass::Timer &) {});
+        window->eventDispatcher()->addTimer(timer);
+        return timer->fireDate();
+    };
+    require(schedule() == 1.5, "Without a clock a timer does not count from the last update");
+    double now = 9;
+    scene->setMediaTimeSource([&] { return now; });
+    require(schedule() == 9.5, "A timer counts from before it was scheduled");
+    // An update may be for a frame that is still to come.
+    now = 0.5;
+    require(schedule() == 1.5, "The clock went back");
+}
+
 } // namespace
 
 int main() {
@@ -269,6 +292,7 @@ int main() {
         ownerDestroyedWithPendingTimer();
         schedulingWakesTheHost();
         gesturesKeepUpdatesOnlyWhileAdvancingWithTime();
+        countsFromNowInAnIdleScene();
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
         return 1;

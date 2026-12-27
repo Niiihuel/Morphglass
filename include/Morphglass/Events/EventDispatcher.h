@@ -104,9 +104,10 @@ class EventDispatcher : public std::enable_shared_from_this<EventDispatcher> {
         return gestures_->hasGesturesAdvancingWithTime();
     }
 
-    // Schedules `timer` to fire timeInterval seconds after the dispatcher's current time (see Timer) and
-    // requests the host's next display update through the root layer's redraw request. Throws
-    // std::invalid_argument for a null or invalidated timer and std::logic_error for a scheduled one.
+    // Schedules `timer` to fire timeInterval seconds after the dispatcher's current time (see Timer), or
+    // after the host's when that is later, and requests the host's next display update through the root
+    // layer's redraw request. Throws std::invalid_argument for a null or invalidated timer and
+    // std::logic_error for a scheduled one.
     void addTimer(const std::shared_ptr<Timer> &timer);
 
     // Whether a timer is scheduled; the scene keeps its host's display updates coming meanwhile.

@@ -6,6 +6,7 @@
 #include "Morphglass/Events/EventDispatcher.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerArbiter/PointerArbiter.h"
 #include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
 #include "Morphglass/Controllers/Presentation/PresentationController.h"
 #include "Morphglass/Controllers/ViewController.h"
 #include "Morphglass/Events/KeyCommand/KeyCommand.h"
@@ -359,10 +360,15 @@ void EventDispatcher::addTimer(const std::shared_ptr<Timer> &timer) {
     }
     timer->scheduled_ = true;
     timer->dispatcher_ = weak_from_this();
-    timer->fireDate_ = clock_ + timer->interval_;
+    const auto root = rootView();
+    const auto window = root ? root->window() : nullptr;
+    const auto scene = window ? window->windowScene() : nullptr;
+    // Nothing may have moved the clock for a while, as when another thread's work schedules the timer.
+    const double now = std::max(clock_, scene ? scene->currentMediaTime().value_or(clock_) : clock_);
+    timer->fireDate_ = now + timer->interval_;
     timer->sequence_ = nextTimerSequence_++;
     timers_.push_back(timer);
-    if (const auto root = rootView()) {
+    if (root) {
         root->layer()->requestUpdate();
     }
 }
