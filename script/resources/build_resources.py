@@ -252,6 +252,12 @@ def string_literals_in_source(text):
     return literals
 
 
+def is_referenced(name, literals):
+    """Whether the code names it, or its beginning up to a dot: "goforward." is completed with the seconds."""
+    parts = name.split(".")
+    return name in literals or any(".".join(parts[:count]) + "." in literals for count in range(1, len(parts)))
+
+
 def collect_referenced_literals(paths):
     if not paths:
         return None
@@ -296,7 +302,7 @@ def load(
             fail(f"empty image {path}")
         entries.append((key, data))
     for name in manifest.get("symbols", []):
-        if referenced_symbols is not None and name not in referenced_symbols:
+        if referenced_symbols is not None and not is_referenced(name, referenced_symbols):
             continue
         path = symbol_path(symbols_root, name)
         if not path.is_file():
