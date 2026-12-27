@@ -15,6 +15,8 @@
     "arrow.up.left.and.arrow.down.right",
     "backward.fill",
     "bell.fill",
+    "bluetooth",
+    "bolt.fill",
     "book.fill",
     "bookmark",
     "bookmark.fill",
@@ -39,6 +41,7 @@
     "circlebadge.fill",
     "clock",
     "clock.fill",
+    "computermouse.fill",
     "decrease.indent",
     "doc.badge.plus",
     "doc.fill",
@@ -59,6 +62,7 @@
     "folder.badge.plus",
     "folder.fill",
     "forward.fill",
+    "gamecontroller.fill",
     "gauge",
     "gauge.with.needle",
     "gearshape.fill",
@@ -70,6 +74,7 @@
     "hand.draw",
     "hand.tap",
     "hand.tap.fill",
+    "headphones",
     "heart",
     "heart.fill",
     "house.fill",
@@ -209,6 +214,7 @@
     "highlighter",
     "printer",
     "arrow.uturn.backward",
-    "arrow.uturn.forward"
+    "arrow.uturn.forward",
+    "wifi.slash"
   ]
 }

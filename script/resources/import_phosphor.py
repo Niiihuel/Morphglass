@@ -399,6 +399,13 @@ SYMBOLS = {
     "sun.min": ("sun-dim", False, 1),
     "switch.2": ("toggle-right", False, 1.02),
     "wifi": ("wifi-high", False, 1),
+    "wifi.slash": ("wifi-slash", False, 1),
+    "bolt.fill": ("lightning", True, 1),
+    "headphones": ("headphones", False, 1),
+    "computermouse.fill": ("mouse-simple", True, 1),
+    "gamecontroller.fill": ("game-controller", True, 1),
+    # The platform has no symbol of this name.
+    "bluetooth": ("bluetooth", False, 1),
     "lightbulb": ("lightbulb", False, 1),
     "person.2": ("users", False, 1),
     "tag": ("tag", False, 1),
