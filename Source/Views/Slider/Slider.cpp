@@ -16,7 +16,6 @@ namespace {
 constexpr lightmorph::Size defaultSliderSize{100.0, 34.0};
 constexpr double minimumControlHeight = 34.0;
 constexpr double defaultTrackHeight = 6.0;
-constexpr double thumblessTrackHeight = 7.0;
 constexpr double valueImageSpacing = 11.0;
 } // namespace
 
@@ -241,7 +240,7 @@ lightmorph::Rect Slider::trackRectForBounds(lightmorph::Rect bounds) const {
     const bool isRTL = layoutsRightToLeft();
     double x = bounds.origin.x;
     double w = bounds.size.width;
-    const double h = (sliderStyle() == SliderStyle::Thumbless) ? thumblessTrackHeight : defaultTrackHeight;
+    const double h = (sliderStyle() == SliderStyle::Thumbless) ? thumblessTrackHeight_ : defaultTrackHeight;
     const double y = bounds.origin.y + (bounds.size.height - h) * 0.5;
 
     const lightmorph::Rect minRect = minimumValueImageRectForBounds(bounds);

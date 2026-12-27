@@ -16,6 +16,10 @@ namespace morphglass {
 namespace detail {
 class SliderDataModel;
 class SliderGlassVisualElement;
+
+namespace player {
+class PlayerControls;
+}
 } // namespace detail
 
 enum class SliderStyle : uint8_t {
@@ -127,6 +131,7 @@ class Slider : public Control {
 
     private:
     friend class detail::SliderGlassVisualElement;
+    friend class detail::player::PlayerControls;
 
     void ensureVisualElement();
 
@@ -135,6 +140,9 @@ class Slider : public Control {
     std::shared_ptr<detail::SliderDataModel> data_;
     std::shared_ptr<detail::SliderGlassVisualElement> visualElement_;
     SliderStyle sliderStyle_ = SliderStyle::Default;
+    double thumblessTrackHeight_ = 7;
+    // How much taller it is while it is held.
+    double thumblessExpansion_ = 2.4;
 };
 
 } // namespace morphglass

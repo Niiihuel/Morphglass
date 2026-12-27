@@ -26,6 +26,9 @@ namespace morphglass::detail::player {
 // 0:43, 01:00 of ten minutes or more, 1:02:03. What is left of it begins with a minus sign.
 std::string timeText(double seconds, double duration, bool remaining = false);
 
+// The width for any time as long as this one, so that nothing moves while it plays.
+double widestTime(const Label &label, const std::string &text);
+
 // A symbol in a button that can turn into another one, or turn around.
 class SymbolButton final : public Button {
     public:
@@ -90,6 +93,9 @@ class PlayerControls : public View {
     // Counts the time until they leave again.
     void stay();
 
+    // After `dims` changed.
+    void updateDimming();
+
     bool isLive() const;
 
     // Glass whose content is buttons.
@@ -116,7 +122,6 @@ class PlayerControls : public View {
 
     std::shared_ptr<Label> makeTimeLabel(double fontSize);
 
-    // The width for any time as long as this one, so that nothing moves while it plays.
     double widthOfTime(const Label &label, const std::string &text);
 
     // Of the time. The player follows it while it is held.

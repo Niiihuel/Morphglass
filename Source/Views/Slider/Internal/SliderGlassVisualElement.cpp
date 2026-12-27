@@ -15,7 +15,6 @@ namespace morphglass::detail {
 namespace {
 constexpr double liftedThumbScale = 1.55;
 constexpr double minimumThumbHitSize = 48.0;
-constexpr double thumblessExpansionFactor = 2.4;
 constexpr double stretchLimitPoints = 12.0;
 constexpr double rubberbandCoefficient = 0.55;
 constexpr double acceleratedThumbFillRange = 0.02;
@@ -247,7 +246,7 @@ void SliderGlassVisualElement::didUpdateSliderStyle() {
         updateSubviewOrder();
     }
     const double targetScale = (isInteractivelyChanging_ && slider->sliderStyle() == SliderStyle::Thumbless)
-                                   ? thumblessExpansionFactor
+                                   ? slider->thumblessExpansion_
                                    : 1.0;
     pressScaleSpring_.snap(targetScale);
     applyPresentationState();
@@ -497,7 +496,7 @@ void SliderGlassVisualElement::handleExpansionGesture() {
         }
         if (slider->sliderStyle() == SliderStyle::Thumbless) {
             pressScaleSpring_.retarget(
-                thumblessExpansionFactor, pressScaleSpringResponse, pressScaleSpringDamping
+                slider->thumblessExpansion_, pressScaleSpringResponse, pressScaleSpringDamping
             );
             setNeedsAnimationUpdate();
         } else if (lensView_) {
@@ -760,7 +759,8 @@ void SliderGlassVisualElement::applyPresentationState() {
         const double barMaxX =
             isThumbless ? rawBarMaxX : remapAcceleratedBarEdge(rawBarMaxX, stretchedWidth, restingSize.width);
         barView_->setFrame({barMinX, 0.0, std::max(0.0, barMaxX - barMinX), squishedHeight});
-        barView_->layer()->setCornerRadius(cornerRadius);
+        // Without a thumb over it, what is filled ends straight.
+        barView_->layer()->setCornerRadius(isThumbless ? 0 : cornerRadius);
 
         const lightmorph::Rect liveClipFrame{
             nominalCenter.x - stretchedWidth * 0.5 + tx,

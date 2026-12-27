@@ -45,6 +45,19 @@ std::string timeText(double seconds, double duration, bool remaining) {
     return text;
 }
 
+double widestTime(const Label &label, const std::string &text) {
+    Label sample;
+    sample.setFont(label.font());
+    double width = 0;
+    for (char digit = '0'; digit <= '9'; ++digit) {
+        auto digits = text;
+        std::ranges::replace_if(digits, [](char c) { return c >= '0' && c <= '9'; }, digit);
+        sample.setText(digits);
+        width = std::max(width, std::ceil(sample.sizeThatFits({1000, 100}).width));
+    }
+    return width;
+}
+
 std::shared_ptr<SymbolButton>
 SymbolButton::create(std::string_view symbol, double pointSize, ImageSymbolWeight weight) {
     const auto button = std::make_shared<SymbolButton>();
@@ -106,6 +119,12 @@ bool PlayerControls::fillsScreen() const {
 void PlayerControls::stay() {
     if (const auto view = owner()) {
         view->keepControls();
+    }
+}
+
+void PlayerControls::updateDimming() {
+    if (const auto view = owner()) {
+        view->applyControlsVisibility(true);
     }
 }
 
@@ -202,14 +221,7 @@ std::shared_ptr<Label> PlayerControls::makeTimeLabel(double fontSize) {
 double PlayerControls::widthOfTime(const Label &label, const std::string &text) {
     const auto [known, added] = widths_.try_emplace(text);
     if (added) {
-        Label sample;
-        sample.setFont(label.font());
-        for (char digit = '0'; digit <= '9'; ++digit) {
-            auto digits = text;
-            std::ranges::replace_if(digits, [](char c) { return c >= '0' && c <= '9'; }, digit);
-            sample.setText(digits);
-            known->second = std::max(known->second, std::ceil(sample.sizeThatFits({1000, 100}).width));
-        }
+        known->second = widestTime(label, text);
     }
     return known->second;
 }
@@ -217,6 +229,9 @@ double PlayerControls::widthOfTime(const Label &label, const std::string &text) 
 std::shared_ptr<Slider> PlayerControls::makeTimeline(SliderStyle style) {
     const auto slider = std::make_shared<Slider>();
     slider->setSliderStyle(style);
+    // AVPlayerViewController's is thicker than a slider alone, and grows less.
+    slider->thumblessTrackHeight_ = 8;
+    slider->thumblessExpansion_ = 1.27;
     slider->setMinimumTrackTintColor(Color::white().withAlphaComponent(0.9));
     slider->setMaximumTrackTintColor(Color::white().withAlphaComponent(0.33));
     const std::weak_ptr<Slider> weak = slider;

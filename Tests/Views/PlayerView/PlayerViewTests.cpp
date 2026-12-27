@@ -4,6 +4,7 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
+#include "Tests/Support/TestMediaPlayer.h"
 #include "Morphglass/Controllers/PlayerViewController/PlayerViewController.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
@@ -18,108 +19,6 @@ using namespace morphglass;
 using namespace morphglass::testing;
 using detail::player::SymbolButton;
 using detail::player::timeText;
-
-struct Media final : MediaPlayer {
-    double length = 120;
-    double time = 40;
-    bool playing = false;
-    bool waits = false;
-    double fast = 1;
-    double loudness = 0.8;
-    bool muted = false;
-    std::vector<std::string> texts;
-    std::optional<size_t> text;
-    std::string words;
-
-    double duration() const override {
-        return length;
-    }
-
-    double currentTime() const override {
-        return time;
-    }
-
-    void seek(double to) override {
-        time = to;
-        didChange();
-    }
-
-    bool isPlaying() const override {
-        return playing;
-    }
-
-    bool isWaiting() const override {
-        return waits;
-    }
-
-    void play() override {
-        playing = true;
-        didChange();
-    }
-
-    void pause() override {
-        playing = false;
-        didChange();
-    }
-
-    double speed() const override {
-        return fast;
-    }
-
-    void setSpeed(double speed) override {
-        fast = speed;
-        didChange();
-    }
-
-    double volume() const override {
-        return loudness;
-    }
-
-    void setVolume(double volume) override {
-        loudness = volume;
-        didChange();
-    }
-
-    bool isMuted() const override {
-        return muted;
-    }
-
-    void setMuted(bool mute) override {
-        muted = mute;
-        didChange();
-    }
-
-    std::vector<std::string> subtitles() const override {
-        return texts;
-    }
-
-    std::optional<size_t> selectedSubtitles() const override {
-        return text;
-    }
-
-    void selectSubtitles(std::optional<size_t> index) override {
-        text = index;
-        didChange();
-    }
-
-    std::string subtitleText() const override {
-        return text ? words : "";
-    }
-};
-
-template <typename T> std::vector<std::shared_ptr<T>> all(const std::shared_ptr<View> &view) {
-    std::vector<std::shared_ptr<T>> found;
-    const std::function<void(const std::shared_ptr<View> &)> visit = [&](const auto &view) {
-        if (const auto match = std::dynamic_pointer_cast<T>(view)) {
-            found.push_back(match);
-        }
-        for (const auto &subview : view->allSubviews()) {
-            visit(subview);
-        }
-    };
-    visit(view);
-    return found;
-}
 
 struct Fixture : ComponentScene {
     std::shared_ptr<Media> media = std::make_shared<Media>();
@@ -271,6 +170,31 @@ void menus() {
     );
 }
 
+// As AVPlayerViewController: a finger on the time leaves only its bar.
+void holding() {
+    Fixture f;
+    const auto slider = all<Slider>(f.player).at(0);
+    const auto button = f.button("play.fill")->superview()->superview();
+    const auto bar = slider->superview()->superview();
+    const auto start = f.centerOf(slider);
+    f.send(PointerPhase::Began, start);
+    for (int step = 1; step <= 6; ++step) {
+        f.advance();
+        f.send(PointerPhase::Moved, {start.x + step * 5, start.y});
+    }
+    f.advance(0.5);
+    require(slider->isTracking(), "The finger does not hold the time");
+    require(button->isHidden() && !bar->isHidden(), "There is more than the bar while it is held");
+    f.advance(5);
+    require(button->isHidden() && f.player->showsControls(), "They come back or leave while it is held");
+    f.send(PointerPhase::Ended, {start.x + 30, start.y});
+    f.advance(0.5);
+    require(!button->isHidden(), "The controls do not come back");
+    require(
+        f.button("speaker.wave.3.fill")->superview()->superview()->isHidden(), "The volume comes with them"
+    );
+}
+
 void waiting() {
     Fixture f;
     f.media->waits = true;
@@ -411,6 +335,7 @@ int main() {
         playing();
         scrubbing();
         menus();
+        holding();
         waiting();
         ending();
         live();

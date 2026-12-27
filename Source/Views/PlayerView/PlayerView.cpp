@@ -17,7 +17,7 @@ namespace morphglass {
 namespace {
 // Measured from AVKit in iOS 27 and macOS 27.
 constexpr float dimmed = 0.4f;
-constexpr double fadeDuration = 0.25;
+constexpr double fadeDuration = 0.15;
 constexpr double restBeforeHiding = 3;
 constexpr double volumeStep = 1.0 / 16;
 // Of the subtitles, by the height of the picture.
@@ -492,6 +492,6 @@ bool PlayerView::advanceAnimations(double timestamp) {
             setShowsControls(false);
         }
     }
-    return pending || playing || player_->isWaiting();
+    return pending || playing || player_->isWaiting() || (controls_ && controls_->isBusy());
 }
 } // namespace morphglass

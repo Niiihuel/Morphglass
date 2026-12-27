@@ -4,9 +4,11 @@
 //
 
 #include "Source/Views/PlayerView/Internal/PlayerControls.h"
+#include "Morphglass/Animation/Animation.h"
 #include "Morphglass/Menus/Menu/Menu.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace morphglass::detail::player {
 namespace {
@@ -84,7 +86,7 @@ class TouchControls final : public PlayerControls {
         });
         mute_ = addCircle(muteButton_);
 
-        bar_ = makeGlass(false);
+        bar_ = makeGlass();
         container_->contentView()->addSubview(bar_);
         elapsed_ = makeTimeLabel(metrics.timeFont);
         remaining_ = makeTimeLabel(metrics.timeFont);
@@ -96,6 +98,15 @@ class TouchControls final : public PlayerControls {
               std::shared_ptr<View>(timeline_)}) {
             bar_->contentView()->addSubview(part);
         }
+    }
+
+    void update() override {
+        PlayerControls::update();
+        setHoldsTimeline(timeline_->isTracking());
+    }
+
+    bool dims() const override {
+        return !holdsTimeline_;
     }
 
     protected:
@@ -110,7 +121,9 @@ class TouchControls final : public PlayerControls {
         container_->setFrame({0, 0, size.width, size.height});
         layoutTop(left, top);
         place(mute_, {right - metrics.buttonHeight, top, metrics.buttonHeight, metrics.buttonHeight});
-        mute_->setHidden(!fillsScreen() && size.width < wideWidth);
+        if (away_.empty()) {
+            mute_->setHidden(!fillsScreen() && size.width < wideWidth);
+        }
         layoutTransport(right - left);
         rebuildMenus(!fillsScreen() || size.width < wideWidth);
         layoutBar({left, bottom - metrics.buttonHeight, std::max(0.0, right - left), metrics.buttonHeight});
@@ -124,6 +137,27 @@ class TouchControls final : public PlayerControls {
 
     const Metrics &metrics() const {
         return fillsScreen() ? onScreen : inPage;
+    }
+
+    // While a finger is on the time there is only its bar over the video as it is.
+    void setHoldsTimeline(bool holds) {
+        if (holdsTimeline_ == holds) {
+            return;
+        }
+        holdsTimeline_ = holds;
+        const auto animation = Animation::easeInOut(holds ? 0.25 : 0.15);
+        if (holds) {
+            for (const auto &view : container_->contentView()->subviews()) {
+                if (view != bar_ && !view->isHidden()) {
+                    away_.push_back(std::static_pointer_cast<VisualEffectView>(view));
+                }
+            }
+        }
+        for (const auto &glass : holds ? away_ : std::exchange(away_, {})) {
+            glass->setGlassHidden(holds, GlassEffectTransition::Materialize, animation);
+        }
+        updateDimming();
+        stay();
     }
 
     static void place(const std::shared_ptr<VisualEffectView> &glass, lightmorph::Rect frame) {
@@ -237,7 +271,8 @@ class TouchControls final : public PlayerControls {
     void layoutBar(lightmorph::Rect frame) {
         const auto &metrics = this->metrics();
         const double height = frame.size.height;
-        bar_->setFrame(frame);
+        bar_->setBounds({0, 0, frame.size.width, frame.size.height});
+        bar_->setCenter({frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2});
         bar_->setContinuousCornerRadius(height / 2);
         double end = frame.size.width - metrics.timeInset;
         if (menuGlass_) {
@@ -283,6 +318,9 @@ class TouchControls final : public PlayerControls {
     std::shared_ptr<VisualEffectView> bar_;
     std::vector<Item> menus_;
     std::optional<bool> joined_;
+    bool holdsTimeline_ = false;
+    // What is hidden meanwhile.
+    std::vector<std::shared_ptr<VisualEffectView>> away_;
 };
 } // namespace
 
