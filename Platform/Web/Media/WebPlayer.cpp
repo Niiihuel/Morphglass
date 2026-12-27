@@ -5,7 +5,8 @@
 
 #include "Morphglass/Images/Image.h"
 #include "Morphglass/Media/MediaPlayer/MediaPlayer.h"
-#include "Source/Images/Internal/PixelImageSource.h"
+#include "Scene/ImageContent.h"
+#include "Scene/VideoFrame.h"
 #include <emscripten/emscripten.h>
 #include <algorithm>
 #include <array>
@@ -28,6 +29,8 @@ EM_JS(int, morphglass_video_open, (const char *text), {
     var element = document.createElement("video");
     var video = {element: element, context: null, fresh: false, whole: false, loading: false, address: ""};
     var id = videos.push(video) - 1;
+    // Where the engine takes its pictures from.
+    (globalThis["lightmorphVideos"] || (globalThis["lightmorphVideos"] = []))[id] = element;
     var changed = function() {
         if (videos[id]) {
             _morphglass_video_changed(id);
@@ -103,7 +106,7 @@ EM_JS(int, morphglass_video_open, (const char *text), {
 EM_JS(void, morphglass_video_close, (int id), {
     var video = globalThis.morphglassVideos[id];
     var element = video.element;
-    globalThis.morphglassVideos[id] = null;
+    globalThis.morphglassVideos[id] = globalThis["lightmorphVideos"][id] = null;
     if (video.address) {
         URL.revokeObjectURL(video.address);
     }
@@ -143,16 +146,22 @@ EM_JS(void, morphglass_video_sound, (int id, double speed, double volume, int mu
     element.muted = muted != 0;
 });
 
-// Whether there is a picture that was not read yet.
-EM_JS(int, morphglass_video_fresh, (int id), {
+// Whether there is a picture that was not shown yet.
+EM_JS(int, morphglass_video_take, (int id), {
     var video = globalThis.morphglassVideos[id];
-    return video.fresh && video.element.readyState >= 2 && video.element.videoWidth > 0;
+    var isReady = video.fresh && video.element.readyState >= 2 && video.element.videoWidth > 0;
+    if (isReady) {
+        video.fresh = false;
+    }
+    return isReady;
 });
 
-// Its picture, in RGBA.
+// Its picture, in RGBA, through the memory of the page.
 EM_JS(int, morphglass_video_read, (int id, int width, int height, uint8_t *pixels), {
     var video = globalThis.morphglassVideos[id];
-    video.fresh = false;
+    if (!video) {
+        return 0;
+    }
     if (!video.context) {
         video.context = new OffscreenCanvas(width, height).getContext("2d", {willReadFrequently: true, alpha: false});
     }
@@ -173,6 +182,48 @@ EM_JS(int, morphglass_video_read, (int id, int width, int height, uint8_t *pixel
 
 namespace morphglass {
 namespace {
+// What the element shows, which the engine copies to a texture without reading it.
+// shortcut: a picture kept from before is seen as what the element shows when it is first drawn. A strip of
+// pictures of one video needs them apart, as frames of WebCodecs.
+class ElementSource final : public lightmorph::ImageSource {
+    public:
+    ElementSource(int video, uint32_t width, uint32_t height) {
+        frame_.element = video;
+        frame_.width = width;
+        frame_.height = height;
+    }
+
+    lightmorph::Size pixelSize() const override {
+        return {static_cast<double>(frame_.width), static_cast<double>(frame_.height)};
+    }
+
+    bool isOpaque() const override {
+        return true;
+    }
+
+    const lightmorph::VideoFrame *videoFrame() const override {
+        return &frame_;
+    }
+
+    bool
+    rasterize(size_t width, size_t height, lightmorph::Size, std::vector<uint8_t> &pixels) const override {
+        pixels.resize(width * height * 4);
+        if (pixels.empty() ||
+            !morphglass_video_read(
+                frame_.element, static_cast<int>(width), static_cast<int>(height), pixels.data()
+            )) {
+            return false;
+        }
+        for (size_t index = 0; index < pixels.size(); index += 4) {
+            std::swap(pixels[index], pixels[index + 2]);
+        }
+        return true;
+    }
+
+    private:
+    lightmorph::VideoFrame frame_;
+};
+
 // shortcut: it has neither subtitles nor languages. Most browsers do not say which ones a file has: an
 // application that needs them passes its own to the player, once there is a way to.
 class WebPlayer final : public MediaPlayer {
@@ -274,26 +325,14 @@ class WebPlayer final : public MediaPlayer {
     }
 
     void update() override {
-        if (!morphglass_video_fresh(video_)) {
-            return;
+        if (morphglass_video_take(video_)) {
+            const auto now = state();
+            frame_ = Image::fromSource(
+                std::make_shared<ElementSource>(
+                    video_, static_cast<uint32_t>(now.width), static_cast<uint32_t>(now.height)
+                )
+            );
         }
-        const auto now = state();
-        const auto width = static_cast<int>(now.width);
-        const auto height = static_cast<int>(now.height);
-        // shortcut: the picture comes through the memory of the page. A large video needs the engine to take
-        // it from the element, which both of its backends for the web can.
-        std::vector<uint8_t> pixels(static_cast<size_t>(width) * height * 4);
-        if (!morphglass_video_read(video_, width, height, pixels.data())) {
-            return;
-        }
-        for (size_t index = 0; index < pixels.size(); index += 4) {
-            std::swap(pixels[index], pixels[index + 2]);
-        }
-        frame_ = Image::fromSource(
-            std::make_shared<detail::PixelImageSource>(
-                lightmorph::Size{now.width, now.height}, std::move(pixels), true
-            )
-        );
     }
 
     private:
