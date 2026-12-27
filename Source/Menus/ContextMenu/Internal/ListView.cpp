@@ -1435,20 +1435,22 @@ std::shared_ptr<MenuElement> ListView::elementAtPoint(lightmorph::Point point) c
     return nullptr;
 }
 
-std::vector<std::shared_ptr<MenuElement>> ListView::highlightableElements() const {
+std::vector<std::shared_ptr<MenuElement>> ListView::elements() const {
     std::vector<std::shared_ptr<MenuElement>> result;
     for (const auto &row : rows_) {
-        if (row->kind == Row::Kind::Large && row->element->canBeHighlighted()) {
+        if (row->kind == Row::Kind::Large) {
             result.push_back(row->element);
         }
         if (row->kind == Row::Kind::Group) {
-            for (const auto &item : row->items) {
-                if (item->canBeHighlighted()) {
-                    result.push_back(item);
-                }
-            }
+            result.insert(result.end(), row->items.begin(), row->items.end());
         }
     }
+    return result;
+}
+
+std::vector<std::shared_ptr<MenuElement>> ListView::highlightableElements() const {
+    auto result = elements();
+    std::erase_if(result, [](const auto &element) { return !element->canBeHighlighted(); });
     return result;
 }
 

@@ -47,6 +47,7 @@ class ItemButton final : public Button {
     // What the button has of its item besides its look.
     void setItem(const BarButtonItem &item) {
         shortcutMenu_ = item.menu();
+        itemTitle_ = item.title();
         setKeyboardShortcut(item.keyboardShortcut());
         if (!largeContent_) {
             largeContent_ = std::make_shared<LargeContentViewerInteraction>(LargeContent{});
@@ -126,6 +127,11 @@ class ItemButton final : public Button {
     void setEnableMonochromaticTreatmentOnImageAndTitle(bool enable);
 
     protected:
+    // The item's title names it also while only its image shows.
+    std::string defaultAccessibilityLabel() const override {
+        return itemTitle_.empty() ? Button::defaultAccessibilityLabel() : itemTitle_;
+    }
+
     void tintColorDidChange() override;
 
     void traitCollectionDidChange(const TraitCollection &previous) override;
@@ -174,6 +180,7 @@ class ItemButton final : public Button {
     EdgeInsets slotOutsets_;
     MenuTrigger menuTrigger_ = MenuTrigger::None;
     std::weak_ptr<Menu> shortcutMenu_;
+    std::string itemTitle_;
     std::shared_ptr<LargeContentViewerInteraction> largeContent_;
     std::shared_ptr<const Image> itemImage_;
     std::function<bool(ItemButton &)> presenter_;

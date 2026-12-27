@@ -56,6 +56,11 @@ class RefreshControl : public Control, public ScrollViewDelegate {
     void scrollViewWillBeginDragging(ScrollView &scrollView) override;
 
     protected:
+    // Its parts are.
+    bool isAccessibilityElementByDefault() const override {
+        return false;
+    }
+
     void layoutSubviews() override;
 
     void didMoveToWindow() override;

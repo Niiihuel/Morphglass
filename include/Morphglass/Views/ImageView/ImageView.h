@@ -60,6 +60,10 @@ class ImageView : public View {
     void setFrame(lightmorph::Rect frame) override;
 
     protected:
+    AccessibilityTraits defaultAccessibilityTraits() const override {
+        return AccessibilityTraits::Image;
+    }
+
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
     void tintColorDidChange() override;

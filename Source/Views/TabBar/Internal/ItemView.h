@@ -42,6 +42,11 @@ class ItemView : public Control {
     void setMinimization(double progress, lightmorph::Point middle, double scale, bool remains);
 
     protected:
+    // The bar gives them, and chooses them.
+    bool isAccessibilityElementByDefault() const override {
+        return false;
+    }
+
     void layoutSubviews() override;
 
     void stateDidChange() override;

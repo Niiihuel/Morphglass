@@ -28,6 +28,11 @@ class Link : public Button {
         destination_ = std::move(destination);
     }
 
+    protected:
+    AccessibilityTraits accessibilityRole() const override {
+        return AccessibilityTraits::Link;
+    }
+
     private:
     std::string destination_;
 };

@@ -79,6 +79,12 @@ class SegmentedControl : public Control {
 
     lightmorph::Size sizeThatFits(lightmorph::Size availableSize) const override;
 
+    AccessibilityContainerType accessibilityContainerType() const override {
+        return AccessibilityContainerType::TabBar;
+    }
+
+    std::vector<AccessibilityElement> accessibilityElements() const override;
+
     // While it is focused the arrows change the value.
     bool handleKeyEvent(const KeyEvent &event) override;
 
@@ -118,6 +124,11 @@ class SegmentedControl : public Control {
     ) override;
 
     protected:
+    // Its parts are.
+    bool isAccessibilityElementByDefault() const override {
+        return false;
+    }
+
     void layoutSubviews() override;
 
     void traitCollectionDidChange(const TraitCollection &previous) override;

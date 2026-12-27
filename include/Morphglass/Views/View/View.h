@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "Morphglass/Accessibility/Accessibility.h"
 #include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
 #include "Morphglass/Colors/Color.h"
 #include "Morphglass/Events/PointerEvent.h"
@@ -485,6 +486,88 @@ class View : public Responder {
     // corners.
     virtual std::optional<FocusEffect> focusEffect() const;
 
+    // MARK: Accessibility
+
+    // Whether assistive technologies, such as a screen reader, get the view as one thing. Of its subviews
+    // they then get only the controls that have a name. Labels, controls and the rows of a list are by
+    // default. None in any of these setters goes back to the default.
+    bool isAccessibilityElement() const;
+
+    void setIsAccessibilityElement(std::optional<bool> isElement);
+
+    // The name. By default the element's own text, the text within it, or its tool tip. Of a view that is not
+    // an element, the name of the group of those within it.
+    std::string accessibilityLabel() const;
+
+    void setAccessibilityLabel(std::optional<std::string> label);
+
+    // What changes while the name does not, such as the text of a field.
+    std::string accessibilityValue() const;
+
+    void setAccessibilityValue(std::optional<std::string> value);
+
+    // What happens on using it, where the name does not say so. By default its tool tip.
+    std::string accessibilityHint() const;
+
+    void setAccessibilityHint(std::optional<std::string> hint);
+
+    // Those of the state, Selected and NotEnabled, are added to the ones set.
+    AccessibilityTraits accessibilityTraits() const;
+
+    void setAccessibilityTraits(std::optional<AccessibilityTraits> traits);
+
+    // Leaves out the view and those within it.
+    bool accessibilityElementsHidden() const {
+        return accessibility_ && accessibility_->elementsHidden;
+    }
+
+    void setAccessibilityElementsHidden(bool hidden);
+
+    // Leaves out the views beside it.
+    bool accessibilityViewIsModal() const {
+        return accessibility_ && accessibility_->modal;
+    }
+
+    void setAccessibilityViewIsModal(bool modal);
+
+    virtual AccessibilityContainerType accessibilityContainerType() const {
+        return AccessibilityContainerType::None;
+    }
+
+    // The parts of the view that are not views.
+    virtual std::vector<AccessibilityElement> accessibilityElements() const {
+        return {};
+    }
+
+    // None for what is not a number in a range.
+    virtual std::optional<AccessibilityRange> accessibilityRange() const {
+        return std::nullopt;
+    }
+
+    // As if the user had moved it to that value of its range.
+    virtual void adjustAccessibilityValue([[maybe_unused]] double value) {}
+
+    // Does what a tap would. Returns false if that is nothing.
+    virtual bool accessibilityActivate() {
+        return false;
+    }
+
+    protected:
+    virtual bool isAccessibilityElementByDefault() const {
+        return false;
+    }
+
+    virtual std::string defaultAccessibilityLabel() const;
+
+    virtual std::string defaultAccessibilityValue() const {
+        return {};
+    }
+
+    virtual AccessibilityTraits defaultAccessibilityTraits() const {
+        return AccessibilityTraits::None;
+    }
+
+    public:
     void addGestureRecognizer(std::shared_ptr<GestureRecognizer> recognizer);
 
     void removeGestureRecognizer(const std::shared_ptr<GestureRecognizer> &recognizer);
@@ -694,6 +777,22 @@ class View : public Responder {
     // Those of the view and its subviews, as unfinished: nothing will give them frames.
     void endAnimations();
     bool leaving_ = false;
+
+    // What was set, which few views have.
+    struct AccessibilityProperties {
+        std::optional<bool> isElement;
+        std::optional<std::string> label;
+        std::optional<std::string> value;
+        std::optional<std::string> hint;
+        std::optional<AccessibilityTraits> traits;
+        bool elementsHidden = false;
+        bool modal = false;
+    };
+
+    std::unique_ptr<AccessibilityProperties> accessibility_;
+
+    // The host hears of it at the next frame.
+    template <typename Value> void changeAccessibility(Value AccessibilityProperties::*property, Value value);
 
     friend class ViewController;
     friend class Interaction;

@@ -154,6 +154,9 @@ class ListView final : public View {
         }
     }
 
+    // Those on display, in order.
+    std::vector<std::shared_ptr<MenuElement>> elements() const;
+
     // The highlightable elements in display order, for keyboard navigation.
     std::vector<std::shared_ptr<MenuElement>> highlightableElements() const;
 

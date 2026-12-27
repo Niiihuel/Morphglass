@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/Gauge/Gauge.h"
+#include "Source/Accessibility/AccessibilityTree.h"
 #include "Path/Path.h"
 #include "Scene/GradientLayer.h"
 #include "Scene/ShapeLayer.h"
@@ -506,5 +507,13 @@ bool Gauge::advanceAnimations(double timestamp) {
         return more;
     }
     return true;
+}
+
+std::optional<AccessibilityRange> Gauge::accessibilityRange() const {
+    return AccessibilityRange{value_, minimum_, maximum_, 0};
+}
+
+std::string Gauge::defaultAccessibilityValue() const {
+    return currentValueText().empty() ? detail::percentage(value_, minimum_, maximum_) : currentValueText();
 }
 } // namespace morphglass

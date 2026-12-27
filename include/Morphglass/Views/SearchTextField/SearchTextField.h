@@ -57,6 +57,10 @@ class SearchTextField : public TextField {
     lightmorph::Size sizeThatFits(lightmorph::Size size) const override;
 
     protected:
+    AccessibilityTraits accessibilityRole() const override {
+        return AccessibilityTraits::SearchField;
+    }
+
     void firstResponderStatusDidChange(bool isFirstResponder) override;
 
     void layoutSubviews() override;

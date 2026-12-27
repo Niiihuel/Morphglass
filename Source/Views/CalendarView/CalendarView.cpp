@@ -80,10 +80,12 @@ void CalendarView::ensureSubviews() {
     previous_ = std::make_shared<Button>(ButtonType::System);
     previous_->setImage(chevron("chevron.backward", 20));
     previous_->addAction(on([](CalendarView &calendar) { calendar.step(-1); }), ControlEvent::TouchUpInside);
+    previous_->setAccessibilityLabel("Previous Month");
     addSubview(previous_);
     next_ = std::make_shared<Button>(ButtonType::System);
     next_->setImage(chevron("chevron.forward", 20));
     next_->addAction(on([](CalendarView &calendar) { calendar.step(1); }), ControlEvent::TouchUpInside);
+    next_->setAccessibilityLabel("Next Month");
     addSubview(next_);
     for (int column = 0; column < detail::calendar::columns; ++column) {
         auto label = std::make_shared<Label>();
@@ -212,6 +214,9 @@ void CalendarView::configureDay(DayView &view, CalendarDay day) {
         inRange && (!selects || !delegate || state.selected || delegate->canSelectDay(*this, day));
     state.selectable = state.available && selects;
     const bool decorated = wantsDecorations_ && delegate;
+    view.setAccessibilityLabel(
+        (state.today ? locale_.today + ", " : std::string()) + locale_.mediumDate(day)
+    );
     view.show(state, decorated, decorated ? delegate->decorationForDay(*this, day) : std::nullopt);
 }
 

@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/Control/Internal/ArrowStep.h"
+#include "Source/Accessibility/AccessibilityTree.h"
 #include "Morphglass/Views/Slider/Slider.h"
 #include "Source/Views/Slider/Internal/SliderDataModel.h"
 #include "Source/Views/Slider/Internal/SliderGlassVisualElement.h"
@@ -394,13 +395,26 @@ bool Slider::handleKeyEvent(const KeyEvent &event) {
     if (step == 0) {
         return Control::handleKeyEvent(event);
     }
-    const float previous = value();
-    const float range = maximumValue() - minimumValue();
-    setValue(std::clamp(previous + static_cast<float>(step) * range / 20, minimumValue(), maximumValue()));
-    if (value() != previous) {
+    adjustAccessibilityValue(value() + step * accessibilityRange()->step);
+    return true;
+}
+
+std::optional<AccessibilityRange> Slider::accessibilityRange() const {
+    return AccessibilityRange{
+        value(), minimumValue(), maximumValue(), (maximumValue() - minimumValue()) / 20
+    };
+}
+
+void Slider::adjustAccessibilityValue(double value) {
+    const float previous = this->value();
+    setValue(std::clamp(static_cast<float>(value), minimumValue(), maximumValue()));
+    if (this->value() != previous) {
         sendActionsForControlEvents(ControlEvent::ValueChanged);
     }
-    return true;
+}
+
+std::string Slider::defaultAccessibilityValue() const {
+    return detail::percentage(value(), minimumValue(), maximumValue());
 }
 
 std::optional<FocusEffect> Slider::focusEffect() const {

@@ -397,4 +397,12 @@ CollectionViewListCell::preferredLayoutAttributesFittingAttributes(
     preferred->setListAttributes(std::move(list));
     return preferred;
 }
+
+AccessibilityTraits CollectionViewListCell::defaultAccessibilityTraits() const {
+    const auto traits = CollectionViewCell::defaultAccessibilityTraits();
+    const bool checked = std::ranges::any_of(accessories(), [](const CellAccessory &accessory) {
+        return accessory.kind() == CellAccessory::Kind::Checkmark;
+    });
+    return checked ? traits | AccessibilityTraits::Selected : traits;
+}
 } // namespace morphglass

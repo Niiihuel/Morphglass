@@ -206,6 +206,7 @@ void NowPlayingView::install() {
         label->setTextColor(white(0.5));
     }
     timeline_ = makeSlider(0.9);
+    timeline_->setAccessibilityLabel("Position");
     timeline_->setAction(act([](NowPlayingView &view) {
         const auto &media = view.player_;
         if (media && std::isfinite(media->duration())) {
@@ -252,6 +253,7 @@ void NowPlayingView::install() {
     quiet_ = makeSymbol("speaker.fill", 11);
     loud_ = makeSymbol("speaker.wave.3.fill", 11);
     volume_ = makeSlider(0.6);
+    volume_->setAccessibilityLabel("Volume");
     volume_->setAction(act([](NowPlayingView &view) {
         if (view.player_) {
             view.player_->setMuted(false);

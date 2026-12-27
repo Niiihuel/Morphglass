@@ -584,6 +584,10 @@ class CollectionView : public ScrollView {
 
     void setAlwaysBounceVertical(bool enabled) override;
 
+    AccessibilityContainerType accessibilityContainerType() const override {
+        return AccessibilityContainerType::List;
+    }
+
     protected:
     void layoutSubviews() override;
 

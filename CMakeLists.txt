@@ -94,6 +94,7 @@ add_library(Morphglass
     Source/Configuration/BehaviorSettings/BehaviorSettings.cpp
     Source/Images/Image.cpp
     Source/Images/ImageConfiguration.cpp
+    Source/Images/Internal/SymbolAccessibilityLabel.cpp
     Source/Images/Internal/SymbolImage.cpp
     Source/Images/Internal/TintedImageSource.cpp
     Source/Images/Internal/HorizontallyFlippedImageSource.cpp
@@ -114,6 +115,8 @@ add_library(Morphglass
     Source/Views/CollectionViewListCell/CellAccessory.cpp
     Source/Views/CollectionViewListCell/CollectionViewListCell.cpp
     Source/Views/CollectionViewListCell/Internal/AccessoryView.cpp
+    Source/Accessibility/AccessibilityTree.cpp
+    Source/Accessibility/ViewAccessibility.cpp
     Source/Application/Application.cpp
     Source/Application/Pasteboard.cpp
     Source/Application/Internal/GlobalState.cpp
@@ -316,6 +319,7 @@ add_library(Morphglass
     Source/Interactions/DragSession/DragSession.cpp
     Source/Views/CollectionView/CollectionViewFocus.cpp
     Source/Events/FocusSystem/FocusSystem.cpp
+    Source/Events/FocusSystem/Internal/ReadingOrder.cpp
     Source/Text/TextEditing/TextSearch.cpp
     Source/Interactions/FindInteraction/FindInteraction.cpp
     Source/Views/NavigationTitleControl/NavigationTitleControl.cpp
@@ -628,6 +632,7 @@ morphglass_add_component_test(Table Views/Table/TableTests.cpp)
     morphglass_add_component_test(NavigationTitleControl Views/NavigationTitleControl/NavigationTitleControlTests.cpp)
     morphglass_add_component_test(FindInteraction Interactions/FindInteractionTests.cpp)
     morphglass_add_component_test(FocusSystem Events/FocusSystem/FocusSystemTests.cpp)
+    morphglass_add_component_test(Accessibility Accessibility/AccessibilityTests.cpp)
     morphglass_add_component_test(DragAndDrop Interactions/DragAndDropTests.cpp)
     morphglass_add_component_test(BarButtonItemGroup Views/BarButtonItemGroup/BarButtonItemGroupTests.cpp)
     morphglass_add_component_test(LargeContentViewer Interactions/LargeContentViewerInteractionTests.cpp)

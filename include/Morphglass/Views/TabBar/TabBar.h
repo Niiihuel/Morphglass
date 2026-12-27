@@ -198,6 +198,12 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
 
     bool handleKeyEvent(const KeyEvent &event) override;
 
+    AccessibilityContainerType accessibilityContainerType() const override {
+        return AccessibilityContainerType::TabBar;
+    }
+
+    std::vector<AccessibilityElement> accessibilityElements() const override;
+
     std::optional<FocusEffect> focusEffect() const override;
 
     bool pointInside(lightmorph::Point point) const override;

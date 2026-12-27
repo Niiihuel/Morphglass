@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/ProgressView/ProgressView.h"
+#include "Source/Accessibility/AccessibilityTree.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/ImageView/Internal/ImageContentLayout.h"
 #include "Morphglass/Application/Window.h"
@@ -456,6 +457,14 @@ void ProgressView::resizeHeightToFit() {
             layer()->setBounds(nextBounds);
         }
     }
+}
+
+std::optional<AccessibilityRange> ProgressView::accessibilityRange() const {
+    return AccessibilityRange{progress(), 0, 1, 0};
+}
+
+std::string ProgressView::defaultAccessibilityValue() const {
+    return detail::percentage(progress(), 0, 1);
 }
 
 } // namespace morphglass

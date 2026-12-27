@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/PlayerView/Internal/PlayerControls.h"
+#include "Source/Images/Internal/SymbolAccessibilityLabel.h"
 #include "Morphglass/Controllers/RoutePickerController/RoutePickerController.h"
 #include "Morphglass/Controllers/ViewController.h"
 #include "Morphglass/Menus/Action/Action.h"
@@ -73,6 +74,11 @@ SymbolButton::create(std::string_view symbol, double pointSize, ImageSymbolWeigh
 
 std::shared_ptr<const Image> SymbolButton::image() const {
     return Image::systemNamed(symbol_, ImageSymbolConfiguration::withPointSize(pointSize_, weight_));
+}
+
+std::string SymbolButton::defaultAccessibilityLabel() const {
+    const auto label = Button::defaultAccessibilityLabel();
+    return label.empty() ? symbolAccessibilityLabel(symbol_) : label;
 }
 
 void SymbolButton::setSymbol(std::string_view symbol) {
@@ -176,6 +182,9 @@ std::shared_ptr<SymbolButton>
 PlayerControls::makeSkipButton(bool forward, int seconds, double pointSize, ImageSymbolWeight weight) {
     const auto symbol = std::string(forward ? "goforward." : "gobackward.") + std::to_string(seconds);
     const auto button = makeButton(symbol, pointSize, {}, weight);
+    button->setAccessibilityLabel(
+        std::string(forward ? "Skip Forward " : "Skip Back ") + std::to_string(seconds) + " Seconds"
+    );
     const std::weak_ptr<ImageView> image = button->symbolView();
     button->setAction([owner = owner_, image, forward, seconds](auto) {
         if (const auto view = owner.lock()) {
@@ -231,6 +240,7 @@ std::shared_ptr<Slider> PlayerControls::makeTimeline(SliderStyle style) {
     slider->setSliderStyle(style);
     // AVPlayerViewController's is thicker than a slider alone, and grows less.
     slider->thumblessTrackHeight_ = 8;
+    slider->setAccessibilityLabel("Position");
     slider->thumblessExpansion_ = 1.27;
     slider->setMinimumTrackTintColor(Color::white().withAlphaComponent(0.9));
     slider->setMaximumTrackTintColor(Color::white().withAlphaComponent(0.33));
@@ -251,6 +261,7 @@ std::shared_ptr<Slider> PlayerControls::makeVolumeSlider(SliderStyle style) {
     const auto slider = std::make_shared<Slider>();
     slider->setSliderStyle(style);
     slider->setMinimumTrackTintColor(Color::white());
+    slider->setAccessibilityLabel("Volume");
     const std::weak_ptr<Slider> weak = slider;
     slider->setAction([owner = owner_, weak](auto) {
         const auto view = owner.lock();

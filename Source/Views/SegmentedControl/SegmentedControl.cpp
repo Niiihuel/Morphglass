@@ -371,6 +371,7 @@ void SegmentedControl::ensureSubviews() {
     s.wrapper_->setUserInteractionEnabled(false);
     addSubview(s.wrapper_);
     s.content_ = std::make_shared<detail::segmentedControl::ContentView>();
+    s.content_->setAccessibilityElementsHidden(true);
     s.wrapper_->addSubview(s.content_);
     s.lens_ = std::make_shared<LiquidLensView>(LiquidLensStyle::Large);
     s.lens_->setRestingBackgroundColor(detail::controlForegroundColor());
@@ -1415,6 +1416,42 @@ bool SegmentedControl::handleKeyEvent(const KeyEvent &event) {
 
 std::optional<FocusEffect> SegmentedControl::focusEffect() const {
     return detail::capsuleFocusEffect(*this, storage_->lens_);
+}
+
+std::vector<AccessibilityElement> SegmentedControl::accessibilityElements() const {
+    const auto frames = segmentFrames();
+    const auto &segments = storage_->segments_;
+    const auto selected = selectedSegmentIndex();
+    const auto control =
+        std::static_pointer_cast<SegmentedControl>(std::const_pointer_cast<View>(shared_from_this()));
+    std::vector<AccessibilityElement> result;
+    for (size_t index = 0; index < std::min(frames.size(), segments.size()); ++index) {
+        const auto &segment = segments[index];
+        AccessibilityElement element;
+        element.label =
+            segment.title.empty() && segment.image ? segment.image->accessibilityLabel() : segment.title;
+        element.traits = AccessibilityTraits::Button;
+        if (index == selected) {
+            element.traits = element.traits | AccessibilityTraits::Selected;
+        }
+        if (!segment.enabled || !isEnabled()) {
+            element.traits = element.traits | AccessibilityTraits::NotEnabled;
+        }
+        element.frame = frames[index];
+        element.focused = index == selected && isFocused();
+        element.activate = [weak = std::weak_ptr(control), index] {
+            const auto control = weak.lock();
+            if (!control || !control->isEnabled() || index >= control->numberOfSegments() ||
+                !control->storage_->segments_[index].enabled || control->selectedSegmentIndex() == index) {
+                return;
+            }
+            control->setSelectedSegmentIndex(index, true);
+            control->sendValueChanged();
+            control->clearSelectedSegment();
+        };
+        result.push_back(std::move(element));
+    }
+    return result;
 }
 
 } // namespace morphglass

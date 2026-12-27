@@ -2068,12 +2068,24 @@ bool PageControl::handleKeyEvent(const KeyEvent &event) {
     if (step == 0) {
         return Control::handleKeyEvent(event);
     }
+    adjustAccessibilityValue(currentPage() + step);
+    return true;
+}
+
+std::optional<AccessibilityRange> PageControl::accessibilityRange() const {
+    return AccessibilityRange{double(currentPage()), 0, std::max(0.0, numberOfPages() - 1.0), 1};
+}
+
+void PageControl::adjustAccessibilityValue(double value) {
     const int previous = currentPage();
-    setCurrentPage(previous + step);
+    setCurrentPage(static_cast<int>(std::lround(value)));
     if (currentPage() != previous) {
         emitValueChanged();
     }
-    return true;
+}
+
+std::string PageControl::defaultAccessibilityValue() const {
+    return "page " + std::to_string(currentPage() + 1) + " of " + std::to_string(numberOfPages());
 }
 
 std::optional<FocusEffect> PageControl::focusEffect() const {

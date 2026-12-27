@@ -261,6 +261,12 @@ class Button : public Control {
     }
 
     protected:
+    std::string defaultAccessibilityLabel() const override;
+
+    std::string defaultAccessibilityValue() const override;
+
+    AccessibilityTraits accessibilityRole() const override;
+
     bool advanceAnimations(double timestamp) override;
 
     void layoutSubviews() override;

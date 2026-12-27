@@ -57,6 +57,11 @@ class ColorWell : public Control {
     }
 
     protected:
+    // Its name is that of what it colors.
+    std::string defaultAccessibilityValue() const override {
+        return "Color";
+    }
+
     void layoutSubviews() override;
 
     void stateDidChange() override;

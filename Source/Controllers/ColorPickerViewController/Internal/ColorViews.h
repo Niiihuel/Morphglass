@@ -104,6 +104,11 @@ class ColorArea : public SlidingControl {
     }
 
     protected:
+    // The sliders choose the same colors, one number after the other.
+    bool isAccessibilityElementByDefault() const override {
+        return false;
+    }
+
     // The color under a point, within the bounds.
     virtual lightmorph::Color colorAt(lightmorph::Point point) const = 0;
 
@@ -130,13 +135,30 @@ class ColorSlider final : public SlidingControl {
 
     void setColors(std::vector<lightmorph::Color> colors);
 
+    std::optional<AccessibilityRange> accessibilityRange() const override {
+        return AccessibilityRange{value_ * scale_, 0, scale_, 1};
+    }
+
+    void adjustAccessibilityValue(double value) override {
+        changeValue(value);
+    }
+
     protected:
+    AccessibilityTraits accessibilityRole() const override {
+        return AccessibilityTraits::Adjustable;
+    }
+
+    std::string defaultAccessibilityValue() const override;
+
     void layoutSubviews() override;
 
     void choose(lightmorph::Point point) override;
 
     private:
     void commitField();
+
+    // As the user does, in the field's scale.
+    void changeValue(double value);
 
     double scale_ = 1;
     std::string suffix_;
@@ -164,6 +186,11 @@ class SlidersView final : public Control {
     }
 
     protected:
+    // Its parts are.
+    bool isAccessibilityElementByDefault() const override {
+        return false;
+    }
+
     void layoutSubviews() override;
 
     private:
@@ -192,6 +219,11 @@ class SwatchView final : public Control {
     }
 
     protected:
+    // Its parts are.
+    bool isAccessibilityElementByDefault() const override {
+        return false;
+    }
+
     void layoutSubviews() override;
 
     private:

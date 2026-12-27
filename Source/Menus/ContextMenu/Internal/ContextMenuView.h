@@ -101,6 +101,13 @@ class ContextMenuView final : public View {
     // Updates the displayed root menu in place.
     void replaceMenu(std::shared_ptr<Menu> menu);
 
+    AccessibilityContainerType accessibilityContainerType() const override {
+        return AccessibilityContainerType::Menu;
+    }
+
+    // The elements of the list on top.
+    std::vector<AccessibilityElement> accessibilityElements() const override;
+
     // Performs alongside the start of the dismissal; didDismiss runs when it completes.
     void dismiss(DismissalReason reason, bool animated, std::function<void()> alongside = {});
 

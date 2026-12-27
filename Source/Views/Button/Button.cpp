@@ -1583,4 +1583,31 @@ std::optional<FocusEffect> Button::focusEffect() const {
     return FocusEffect{{0, 0, size.width, size.height}, configuration() ? configuredCornerRadius() : 6};
 }
 
+std::string Button::defaultAccessibilityLabel() const {
+    if (const auto title = displayedTitle(); title && !title->empty()) {
+        return *title;
+    }
+    auto label = Control::defaultAccessibilityLabel();
+    if (label.empty()) {
+        const auto &configuration = storage_->configuration;
+        const auto image = configuration && configuration->image ? configuration->image : currentImage();
+        label = image ? image->accessibilityLabel() : std::string();
+    }
+    return label;
+}
+
+std::string Button::defaultAccessibilityValue() const {
+    if (hasAny(accessibilityRole(), AccessibilityTraits::ToggleButton)) {
+        return isSelected() ? "1" : "0";
+    }
+    const auto &configuration = storage_->configuration;
+    return configuration ? configuration->subtitle.value_or(std::string()) : std::string();
+}
+
+AccessibilityTraits Button::accessibilityRole() const {
+    const bool toggles = changesSelectionAsPrimaryAction() && !menu_;
+    return toggles ? AccessibilityTraits::Button | AccessibilityTraits::ToggleButton
+                   : AccessibilityTraits::Button;
+}
+
 } // namespace morphglass

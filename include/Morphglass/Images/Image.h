@@ -50,6 +50,9 @@ class Image : public std::enable_shared_from_this<Image> {
     // Each display owns its mutable content wrapper; decoded pixels remain shared.
     std::shared_ptr<lightmorph::ImageContent> makeContent() const;
 
+    // What a symbol stands for, such as "Close", to name what shows it alone. Empty for other images.
+    std::string accessibilityLabel() const;
+
     bool isSymbolImage() const;
     // The symbol's explicit configuration. Images with the same resolved glyph can share pixels
     // while preserving different overrides for subsequent display. Null for other images.

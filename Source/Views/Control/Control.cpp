@@ -249,6 +249,23 @@ void Control::performPress() {
     }
 }
 
+bool Control::accessibilityActivate() {
+    if (!enabled_) {
+        return false;
+    }
+    const auto lifetime = shared_from_this();
+    performPress();
+    return true;
+}
+
+AccessibilityTraits Control::defaultAccessibilityTraits() const {
+    auto traits = accessibilityRole();
+    if (selected_) {
+        traits = traits | AccessibilityTraits::Selected;
+    }
+    return enabled_ ? traits : traits | AccessibilityTraits::NotEnabled;
+}
+
 bool Control::handleKeyEvent(const KeyEvent &event) {
     constexpr uint32_t modifiers = Shift | ControlModifier | Option | Command;
     if (enabled_ && event.pressed && (event.modifiers & modifiers) == 0 &&

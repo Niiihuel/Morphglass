@@ -46,6 +46,8 @@ class SymbolButton final : public Button {
     }
 
     protected:
+    std::string defaultAccessibilityLabel() const override;
+
     void layoutSubviews() override;
 
     void stateDidChange() override;

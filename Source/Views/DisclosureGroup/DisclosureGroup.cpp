@@ -65,6 +65,7 @@ void DisclosureGroup::install(std::shared_ptr<View> label, std::shared_ptr<View>
     addSubview(clip_);
     header_ = std::make_shared<Header>();
     header_->addSubview(label_);
+    header_->setAccessibilityValue("Collapsed");
     label_->setUserInteractionEnabled(false);
     chevron_ = std::make_shared<ImageView>();
     header_->addSubview(chevron_);
@@ -111,6 +112,7 @@ void DisclosureGroup::setExpanded(bool expanded, bool animated) {
         View::performWithoutAnimation([this] { layoutIfNeeded(); });
     }
     expanded_ = expanded;
+    header_->setAccessibilityValue(expanded ? "Expanded" : "Collapsed");
     const auto lay = [this] {
         invalidateIntrinsicContentSize();
         setNeedsLayout();

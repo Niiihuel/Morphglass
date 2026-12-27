@@ -134,6 +134,10 @@ class TextField : public Control, public TextInput {
 
     bool canBecomeFirstResponder() const override;
 
+    bool accessibilityActivate() override {
+        return becomeFirstResponder();
+    }
+
     bool handleKeyEvent(const KeyEvent &event) override;
 
     // Of what is typed in it. Setting its text forgets it.
@@ -162,6 +166,18 @@ class TextField : public Control, public TextInput {
     ) override;
 
     protected:
+    std::string defaultAccessibilityLabel() const override {
+        return placeholder();
+    }
+
+    std::string defaultAccessibilityValue() const override {
+        return displayedText();
+    }
+
+    AccessibilityTraits accessibilityRole() const override {
+        return secure_ ? AccessibilityTraits::SecureTextEntry : AccessibilityTraits::TextEntry;
+    }
+
     // The room from the ends of the field to its side views, its clear button and its text.
     void setContentInsets(double leading, double trailing);
 

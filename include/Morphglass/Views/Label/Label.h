@@ -157,6 +157,18 @@ class Label : public View {
     void setNeedsDisplay();
 
     protected:
+    bool isAccessibilityElementByDefault() const override {
+        return !text_.empty();
+    }
+
+    std::string defaultAccessibilityLabel() const override {
+        return text_;
+    }
+
+    AccessibilityTraits defaultAccessibilityTraits() const override {
+        return AccessibilityTraits::StaticText;
+    }
+
     void layoutSubviews() override;
 
     void traitCollectionDidChange(const TraitCollection &previous) override;

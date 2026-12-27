@@ -15,6 +15,7 @@ void LargeTitleView::setTitle(const std::string &title) {
         // Large title styling: bold LargeTitle text style.
         label_->setFont(Font::preferredFont(FontTextStyle::LargeTitle).withWeight(FontWeight::Bold));
         label_->setAdjustsFontForContentSizeCategory(true);
+        label_->setAccessibilityTraits(AccessibilityTraits::Header);
         addSubview(label_);
     }
     label_->setText(title);

@@ -56,6 +56,18 @@ class ActivityIndicatorView : public View {
     void setFrame(lightmorph::Rect frame) override;
 
     protected:
+    bool isAccessibilityElementByDefault() const override {
+        return isAnimating();
+    }
+
+    std::string defaultAccessibilityLabel() const override {
+        return "In progress";
+    }
+
+    AccessibilityTraits defaultAccessibilityTraits() const override {
+        return AccessibilityTraits::StaticText;
+    }
+
     void layoutSubviews() override;
 
     void traitCollectionDidChange(const TraitCollection &previous) override;

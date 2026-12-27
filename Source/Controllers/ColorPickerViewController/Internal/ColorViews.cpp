@@ -507,10 +507,18 @@ void ColorSlider::commitField() {
     int value = 0;
     const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
     if (result.ec == std::errc()) {
-        value_ = std::clamp(value / scale_, 0.0, 1.0);
-        sendActionsForEvents(ControlEvent::ValueChanged, nullptr);
+        changeValue(value);
     }
     setValue(value_);
+}
+
+void ColorSlider::changeValue(double value) {
+    value_ = std::clamp(value / scale_, 0.0, 1.0);
+    sendActionsForEvents(ControlEvent::ValueChanged, nullptr);
+}
+
+std::string ColorSlider::defaultAccessibilityValue() const {
+    return std::to_string(std::lround(value_ * scale_)) + suffix_;
 }
 
 void ColorSlider::layoutSubviews() {
@@ -551,6 +559,7 @@ std::shared_ptr<SlidersView> SlidersView::create() {
     for (const auto *name : {"RED", "GREEN", "BLUE"}) {
         view->titles_.push_back(title(name));
         auto slider = ColorSlider::create(255, "", false);
+        slider->setAccessibilityLabel(std::string(name));
         slider->addAction(
             [weak = std::weak_ptr(view), changed, index](const std::shared_ptr<Control> &sender) {
                 if (const auto self = weak.lock()) {
@@ -574,6 +583,7 @@ std::shared_ptr<SlidersView> SlidersView::create() {
     view->hexTitle_->setTextColor(Color::tintColor());
     view->hexTitle_->setTextAlignment(TextAlignment::Right);
     view->hex_ = makeField();
+    view->hex_->setAccessibilityLabel("sRGB Hex Color");
     view->hex_->addAction(
         [weak = std::weak_ptr(view), changed](const std::shared_ptr<Control> &) {
             if (const auto self = weak.lock()) {
@@ -728,6 +738,7 @@ void SwatchView::rebuild() {
     for (const auto &color : colors) {
         auto circle = std::make_shared<Swatch>();
         circle->install(color);
+        circle->setAccessibilityLabel("Color " + hexOf(color));
         circle->addAction(
             [weak = std::weak_ptr(std::static_pointer_cast<SwatchView>(shared_from_this())),
              color](const std::shared_ptr<Control> &) {

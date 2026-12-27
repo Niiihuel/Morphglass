@@ -259,6 +259,45 @@ ContextMenuView::ContextMenuView(std::shared_ptr<Menu> menu, ContextMenuSource s
     : menu_(std::move(menu)), source_(std::move(source)), morph_(source_),
       isRichPresentation_(source_.isRichPresentation || source_.preview.has_value()) {
     layer()->setName("ContextMenuContainer");
+    setAccessibilityViewIsModal(true);
+}
+
+std::vector<AccessibilityElement> ContextMenuView::accessibilityElements() const {
+    const auto list = currentListView();
+    if (!list) {
+        return {};
+    }
+    const auto self =
+        std::static_pointer_cast<ContextMenuView>(std::const_pointer_cast<View>(shared_from_this()));
+    std::vector<AccessibilityElement> result;
+    for (const auto &element : list->elements()) {
+        AccessibilityElement item;
+        item.label = element->title();
+        if (item.label.empty() && element->image()) {
+            item.label = element->image()->accessibilityLabel();
+        }
+        item.value = element->subtitle();
+        item.traits = AccessibilityTraits::Button;
+        const auto action = std::dynamic_pointer_cast<Action>(element);
+        if (action && action->state() != MenuElementState::Off) {
+            item.traits = item.traits | AccessibilityTraits::Selected;
+        }
+        if (!element->canBeHighlighted()) {
+            item.traits = item.traits | AccessibilityTraits::NotEnabled;
+        }
+        if (const auto rect = list->rectForElement(*element)) {
+            const auto origin = list->convertPointToView(rect->origin, self).value_or(lightmorph::Point{});
+            item.frame = {origin.x, origin.y, rect->size.width, rect->size.height};
+        }
+        item.focused = element == list->highlightedElement();
+        item.activate = [weak = std::weak_ptr(self), chosen = std::weak_ptr(element)] {
+            if (const auto self = weak.lock()) {
+                self->selectElement(chosen.lock());
+            }
+        };
+        result.push_back(std::move(item));
+    }
+    return result;
 }
 
 void ContextMenuView::buildHierarchy() {
@@ -270,6 +309,8 @@ void ContextMenuView::buildHierarchy() {
     // recognizers too.
     menuView_ = std::make_shared<View>();
     menuView_->layer()->setName("ContextMenuView");
+    // Its elements are given one by one.
+    menuView_->setAccessibilityElementsHidden(true);
     if (isRichPresentation_) {
         dimmingView_ = std::make_shared<VisualEffectView>();
         dimmingView_->setBackgroundColor(Color::dynamic([](const TraitCollection &traits) {
@@ -278,6 +319,7 @@ void ContextMenuView::buildHierarchy() {
         addSubview(dimmingView_);
         platterTransition_ = std::make_shared<View>();
         platterTransition_->layer()->setName("ContextMenuPlatterTransitionView");
+        platterTransition_->setAccessibilityElementsHidden(true);
         addSubview(platterTransition_);
 
         if (source_.handedOffPlatter) {
@@ -766,6 +808,7 @@ void ContextMenuView::dismiss(DismissalReason, bool animated, std::function<void
         return;
     }
     dismissing_ = true;
+    setAccessibilityElementsHidden(true);
     if (willDismiss_) {
         const auto handler = willDismiss_;
         handler();
@@ -886,6 +929,7 @@ bool ContextMenuView::resumePresentation(std::shared_ptr<Menu> menu) {
         menu_ = std::move(menu);
     }
     dismissing_ = false;
+    setAccessibilityElementsHidden(false);
     setUserInteractionEnabled(true);
     collapseSubmenusImmediately();
     lists_.front().list->setMenu(menu_);

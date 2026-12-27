@@ -40,6 +40,11 @@ class DayView final : public Control {
     CalendarDay day{};
 
     protected:
+    AccessibilityTraits accessibilityRole() const override {
+        return state_.selected ? AccessibilityTraits::Button | AccessibilityTraits::Selected
+                               : AccessibilityTraits::Button;
+    }
+
     void layoutSubviews() override;
 
     void stateDidChange() override;

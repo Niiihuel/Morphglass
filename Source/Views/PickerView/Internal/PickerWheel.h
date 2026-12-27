@@ -47,6 +47,26 @@ class PickerWheel final : public ScrollView, private ScrollViewDelegate {
 
     std::shared_ptr<View> customView(int row) const;
 
+    std::optional<AccessibilityRange> accessibilityRange() const override;
+
+    void adjustAccessibilityValue(double value) override;
+
+    protected:
+    bool isAccessibilityElementByDefault() const override {
+        return true;
+    }
+
+    // Of its rows only the selected one says something, and it is the value.
+    std::string defaultAccessibilityLabel() const override {
+        return {};
+    }
+
+    std::string defaultAccessibilityValue() const override;
+
+    AccessibilityTraits defaultAccessibilityTraits() const override {
+        return AccessibilityTraits::Adjustable;
+    }
+
     private:
     struct Row {
         std::shared_ptr<View> holder_;
@@ -94,6 +114,8 @@ class PickerWheel final : public ScrollView, private ScrollViewDelegate {
     int nearestRow(double offset) const;
 
     void finishSelection();
+
+    void sendSelection();
 
     void scrollViewDidScroll(ScrollView &) override;
 

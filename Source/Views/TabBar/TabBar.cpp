@@ -216,6 +216,7 @@ void TabBar::updateBadge(size_t index) {
         // Keep the color above the lens. Its vibrant templates consume only alpha.
         badge = std::make_shared<Label>();
         badge->layer()->setName("TabBarBadge");
+        badge->setAccessibilityElementsHidden(true);
         badge->setUserInteractionEnabled(false);
         badge->setFont(Font::systemFont(12, FontWeight::Medium));
         badge->setTextAlignment(TextAlignment::Center);
@@ -772,6 +773,7 @@ void TabBar::layoutPageButtons() {
         const bool made = !button;
         if (made) {
             button = std::make_shared<Button>(ButtonType::System);
+            button->setAccessibilityLabel(next ? "Next Tabs" : "Previous Tabs");
             button->setAction([weak, next](const auto &) {
                 const auto bar = weak.lock();
                 if (bar && (next ? bar->page_ + 1 < bar->pages_.size() : bar->page_ > 0)) {
@@ -1322,6 +1324,36 @@ void TabBar::chooseItem(size_t index) {
 std::optional<FocusEffect> TabBar::focusEffect() const {
     const auto rect = itemPlatterView_ ? platterFrame() : bounds();
     return FocusEffect{rect, rect.size.height / 2};
+}
+
+std::vector<AccessibilityElement> TabBar::accessibilityElements() const {
+    const auto bar = std::static_pointer_cast<TabBar>(std::const_pointer_cast<View>(shared_from_this()));
+    std::vector<AccessibilityElement> result;
+    for (size_t index = 0; index < std::min(items_.size(), buttons_.size()); ++index) {
+        const auto &item = items_[index];
+        const auto &button = buttons_[index];
+        AccessibilityElement element;
+        element.label = item.title;
+        element.value = item.badgeValue.value_or(std::string());
+        element.traits = AccessibilityTraits::Button;
+        if (index == selectedIndex_) {
+            element.traits = element.traits | AccessibilityTraits::Selected;
+        }
+        if (!item.enabled) {
+            element.traits = element.traits | AccessibilityTraits::NotEnabled;
+        }
+        const auto origin = button->convertPointToView({}, bar).value_or(lightmorph::Point{});
+        element.frame = {origin.x, origin.y, button->bounds().size.width, button->bounds().size.height};
+        element.focused = index == selectedIndex_ && isFocused();
+        element.activate = [weak = std::weak_ptr(bar), index] {
+            const auto bar = weak.lock();
+            if (bar && index < bar->items_.size() && bar->items_[index].enabled) {
+                bar->chooseItem(index);
+            }
+        };
+        result.push_back(std::move(element));
+    }
+    return result;
 }
 
 } // namespace morphglass

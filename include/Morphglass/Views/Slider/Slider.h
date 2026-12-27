@@ -99,6 +99,10 @@ class Slider : public Control {
 
     lightmorph::Size sizeThatFits(lightmorph::Size availableSize) const override;
 
+    std::optional<AccessibilityRange> accessibilityRange() const override;
+
+    void adjustAccessibilityValue(double value) override;
+
     // While it is focused the arrows change the value, by a twentieth of the range.
     bool handleKeyEvent(const KeyEvent &event) override;
 
@@ -119,6 +123,12 @@ class Slider : public Control {
     }
 
     protected:
+    std::string defaultAccessibilityValue() const override;
+
+    AccessibilityTraits accessibilityRole() const override {
+        return AccessibilityTraits::Adjustable;
+    }
+
     void layoutSubviews() override;
 
     void didMoveToWindow() override;

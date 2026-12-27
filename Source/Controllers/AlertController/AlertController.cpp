@@ -149,6 +149,16 @@ class AlertActionView final : public View {
         return action_;
     }
 
+    std::function<void()> chosen;
+
+    bool accessibilityActivate() override {
+        if (!action_->isEnabled() || !chosen) {
+            return false;
+        }
+        chosen();
+        return true;
+    }
+
     // The width the title needs with the content margins.
     double fittingWidth() const {
         return std::ceil(label_->sizeThatFits({1e9, 1e9}).width) + 2 * actionContentMargin;
@@ -197,6 +207,15 @@ class AlertActionView final : public View {
     }
 
     protected:
+    bool isAccessibilityElementByDefault() const override {
+        return true;
+    }
+
+    AccessibilityTraits defaultAccessibilityTraits() const override {
+        return action_->isEnabled() ? AccessibilityTraits::Button
+                                    : AccessibilityTraits::Button | AccessibilityTraits::NotEnabled;
+    }
+
     void layoutSubviews() override {
         const auto bounds = this->bounds();
         fill_->setFrame(bounds);
@@ -315,6 +334,11 @@ class AlertView final : public View {
         flex_->setGlowEnabled(!anchored);
         for (const auto &action : orderedActions(*controller, false)) {
             auto view = std::make_shared<AlertActionView>(action, action == controller->preferredAction());
+            view->chosen = [weak = controller_, action] {
+                if (const auto controller = weak.lock()) {
+                    controller->dismissAnimated(true, action);
+                }
+            };
             actionGroup_->addSubview(view);
             view->install();
             actionViews_.push_back(view);

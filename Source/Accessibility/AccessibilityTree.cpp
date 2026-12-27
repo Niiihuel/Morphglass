@@ -1,0 +1,253 @@
+//
+//  Created by niihuel on 2026/12/27.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Source/Accessibility/AccessibilityTree.h"
+#include "Source/Events/FocusSystem/Internal/ReadingOrder.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
+#include "Morphglass/Views/CollectionView/CollectionViewCell.h"
+#include "Morphglass/Views/LabeledContent/LabeledContent.h"
+#include "Morphglass/Views/TextField/TextField.h"
+#include "Morphglass/Views/TextView/TextView.h"
+#include <algorithm>
+#include <cmath>
+#include <ranges>
+
+namespace morphglass::detail {
+namespace {
+bool isExposed(const View &view) {
+    return !view.isHidden() && view.alpha() >= 0.01 && !view.isLeaving() &&
+           !view.accessibilityElementsHidden();
+}
+
+std::vector<std::shared_ptr<View>> exposedSubviews(const View &parent) {
+    const auto subviews = parent.subviews();
+    for (const auto &view : subviews | std::views::reverse) {
+        if (view->accessibilityViewIsModal() && isExposed(*view)) {
+            return {view};
+        }
+    }
+    return inReadingOrder(parent, &isExposed);
+}
+
+void appendText(const View &parent, std::string &text) {
+    for (const auto &view : exposedSubviews(parent)) {
+        if (!view->isAccessibilityElement()) {
+            appendText(*view, text);
+        } else if (!isOperable(view->accessibilityTraits())) {
+            for (const auto &part : {view->accessibilityLabel(), view->accessibilityValue()}) {
+                text += (text.empty() || part.empty() ? "" : ", ") + part;
+            }
+        }
+    }
+}
+
+// A control without a name in a row, such as a switch, takes the closest text of the row.
+std::string rowText(const View &view) {
+    std::string text;
+    for (auto around = view.superview(); around; around = around->superview()) {
+        if (text.empty()) {
+            text = accessibilityText(*around);
+        }
+        if (dynamic_cast<const CollectionViewCell *>(around.get()) ||
+            dynamic_cast<const LabeledContent *>(around.get())) {
+            return text;
+        }
+    }
+    return {};
+}
+
+// An alert keeps a title of its own.
+std::string dialogName(const View &view) {
+    auto name = view.accessibilityLabel();
+    if (const auto controller = view.viewControllerForAncestor(); name.empty() && controller) {
+        const auto *alert = dynamic_cast<const AlertController *>(controller.get());
+        name = alert ? alert->title() : controller->title();
+    }
+    return name;
+}
+
+std::optional<TextRange> selectionOf(const View &view) {
+    if (const auto *field = dynamic_cast<const TextField *>(&view)) {
+        return field->selectedTextRange();
+    }
+    if (const auto *textView = dynamic_cast<const TextView *>(&view)) {
+        return textView->selectedTextRange();
+    }
+    return std::nullopt;
+}
+
+class TreeBuilder {
+    public:
+    TreeBuilder(AccessibilityTree &tree, WindowScene &scene) : tree_(tree) {
+        tree_.nodes.emplace_back();
+        for (const auto &window : scene.windows()) {
+            if (isExposed(*window)) {
+                addWindow(window, scene.keyWindow() == window);
+            }
+        }
+    }
+
+    private:
+    void addWindow(const std::shared_ptr<Window> &window, bool isKey) {
+        window_ = window;
+        focused_ = isKey ? window->focusSystem().focusedView() : nullptr;
+        const auto scope = window->focusSystem().scope();
+        // The nearest to the front: a menu, or what is presented.
+        const auto subviews = window->subviews();
+        for (const auto &view : subviews | std::views::reverse) {
+            if (view->accessibilityViewIsModal() && isExposed(*view)) {
+                add(view, 0, false);
+                return;
+            }
+            if (scope != window && scope->isDescendantOfView(view)) {
+                break;
+            }
+        }
+        if (scope == window) {
+            addSubviews(*window, 0, false);
+            return;
+        }
+        if (isExposed(*scope)) {
+            const size_t dialog = addNode(scope, 0);
+            tree_.nodes[dialog].isDialog = true;
+            tree_.nodes[dialog].label = dialogName(*scope);
+            tree_.focus = isKey ? tree_.nodes[dialog].identifier : tree_.focus;
+            addSubviews(*scope, dialog, false);
+        }
+    }
+
+    // `inElement` leaves only the controls that have a name.
+    void add(const std::shared_ptr<View> &view, size_t parent, bool inElement) {
+        if (view->isAccessibilityElement()) {
+            const auto traits = view->accessibilityTraits();
+            auto label = view->accessibilityLabel();
+            auto value = view->accessibilityValue();
+            const bool operable = isOperable(traits);
+            if (operable && label.empty()) {
+                label = rowText(*view);
+            }
+            if (inElement ? operable && !label.empty() : operable || !label.empty() || !value.empty()) {
+                const size_t index = addNode(view, parent);
+                auto &node = tree_.nodes[index];
+                node.isElement = true;
+                node.label = std::move(label);
+                node.value = std::move(value);
+                node.hint = view->accessibilityHint();
+                node.traits = traits;
+                node.range = view->accessibilityRange();
+                node.selection = selectionOf(*view);
+                node.canBecomeFocused = view->canBecomeFocused() || view->canBecomeFirstResponder();
+                parent = index;
+            }
+            addSubviews(*view, parent, true);
+            return;
+        }
+        const auto parts = inElement ? std::vector<AccessibilityElement>() : view->accessibilityElements();
+        const auto container = view->accessibilityContainerType();
+        auto label = view->accessibilityLabel();
+        if (!inElement &&
+            (!parts.empty() || !label.empty() || container != AccessibilityContainerType::None)) {
+            parent = addNode(view, parent);
+            tree_.nodes[parent].label = std::move(label);
+            tree_.nodes[parent].container = container;
+            if (container == AccessibilityContainerType::Menu) {
+                tree_.focus = tree_.nodes[parent].identifier;
+            }
+            addParts(*view, parts, parent);
+        }
+        addSubviews(*view, parent, inElement);
+    }
+
+    void addSubviews(const View &view, size_t parent, bool inElement) {
+        for (const auto &subview : exposedSubviews(view)) {
+            add(subview, parent, inElement);
+        }
+    }
+
+    size_t addNode(const std::shared_ptr<View> &view, size_t parent) {
+        // Some systems keep a tag in the first byte of an address.
+        constexpr uint64_t address = (uint64_t{1} << 48) - 1;
+        AccessibilityNode node;
+        node.identifier = reinterpret_cast<uintptr_t>(view.get()) & address;
+        node.view = view;
+        node.frame = frameInScene(*view, view->bounds());
+        if (view == focused_) {
+            tree_.focus = node.identifier;
+        }
+        return append(std::move(node), parent);
+    }
+
+    void addParts(const View &view, const std::vector<AccessibilityElement> &parts, size_t parent) {
+        for (size_t index = 0; index < std::min(parts.size(), AccessibilityNode::maximumParts); ++index) {
+            const auto &part = parts[index];
+            AccessibilityNode node;
+            node.identifier = AccessibilityNode::part(tree_.nodes[parent].identifier, index);
+            node.view = tree_.nodes[parent].view;
+            node.isElement = true;
+            node.label = part.label;
+            node.value = part.value;
+            node.traits = part.traits;
+            node.frame = frameInScene(view, part.frame);
+            node.activate = part.activate;
+            if (part.focused) {
+                tree_.focus = node.identifier;
+            }
+            append(std::move(node), parent);
+        }
+    }
+
+    size_t append(AccessibilityNode node, size_t parent) {
+        node.parent = parent;
+        tree_.nodes[parent].children.push_back(node.identifier);
+        tree_.nodes.push_back(std::move(node));
+        return tree_.nodes.size() - 1;
+    }
+
+    std::optional<lightmorph::Rect> frameInScene(const View &view, lightmorph::Rect rect) const {
+        const auto a = view.convertPointToView(rect.origin, window_);
+        const auto b = view.convertPointToView(
+            {rect.origin.x + rect.size.width, rect.origin.y + rect.size.height}, window_
+        );
+        if (!a || !b) {
+            return std::nullopt;
+        }
+        const auto bounds = window_->bounds();
+        const auto center = window_->center();
+        return lightmorph::Rect{
+            std::min(a->x, b->x) + center.x - bounds.size.width / 2 - bounds.origin.x,
+            std::min(a->y, b->y) + center.y - bounds.size.height / 2 - bounds.origin.y,
+            std::abs(a->x - b->x),
+            std::abs(a->y - b->y)
+        };
+    }
+
+    AccessibilityTree &tree_;
+    std::shared_ptr<Window> window_;
+    std::shared_ptr<View> focused_;
+};
+} // namespace
+
+AccessibilityTree::AccessibilityTree(WindowScene &scene) {
+    TreeBuilder(*this, scene);
+}
+
+const AccessibilityNode *AccessibilityTree::node(uint64_t identifier) const {
+    const auto found = std::ranges::find(nodes, identifier, &AccessibilityNode::identifier);
+    return found == nodes.end() ? nullptr : &*found;
+}
+
+std::string percentage(double value, double minimum, double maximum) {
+    const double fraction = maximum > minimum ? (value - minimum) / (maximum - minimum) : 0;
+    return std::to_string(std::lround(fraction * 100)) + "%";
+}
+
+std::string accessibilityText(const View &view) {
+    std::string text;
+    appendText(view, text);
+    return text;
+}
+} // namespace morphglass::detail

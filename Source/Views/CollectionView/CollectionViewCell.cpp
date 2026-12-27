@@ -265,6 +265,42 @@ bool CollectionViewCell::canBecomeFocused() const {
     return std::dynamic_pointer_cast<CollectionView>(superview()) != nullptr;
 }
 
+std::optional<std::pair<std::shared_ptr<CollectionView>, IndexPath>>
+CollectionViewCell::selectableItem() const {
+    for (auto view = superview(); view; view = view->superview()) {
+        if (auto collectionView = std::dynamic_pointer_cast<CollectionView>(view)) {
+            const auto indexPath = collectionView->indexPathForCell(
+                std::static_pointer_cast<CollectionViewCell>(
+                    std::const_pointer_cast<View>(shared_from_this())
+                )
+            );
+            if (!indexPath || !collectionView->canFocusItem(*indexPath)) {
+                return std::nullopt;
+            }
+            return std::pair(std::move(collectionView), *indexPath);
+        }
+    }
+    return std::nullopt;
+}
+
+bool CollectionViewCell::isAccessibilityElementByDefault() const {
+    return selectableItem().has_value();
+}
+
+AccessibilityTraits CollectionViewCell::defaultAccessibilityTraits() const {
+    const auto traits = selectableItem() ? AccessibilityTraits::Button : AccessibilityTraits::None;
+    return selected_ ? traits | AccessibilityTraits::Selected : traits;
+}
+
+bool CollectionViewCell::accessibilityActivate() {
+    const auto lifetime = shared_from_this();
+    const auto item = selectableItem();
+    if (item) {
+        item->first->userSelectItem(item->second);
+    }
+    return item.has_value();
+}
+
 void CollectionViewCell::focusDidChange(bool focused) {
     CollectionReusableView::focusDidChange(focused);
     setNeedsUpdateConfiguration();

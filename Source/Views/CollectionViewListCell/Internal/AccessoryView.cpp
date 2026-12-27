@@ -113,6 +113,14 @@ void AccessoryView::performAction() {
     }
 }
 
+std::string AccessoryView::defaultAccessibilityLabel() const {
+    if (accessory_.kind() == Kind::OutlineDisclosure) {
+        return expanded_ ? "Collapse" : "Expand";
+    }
+    const auto image = image_ ? image_->image() : nullptr;
+    return image ? image->accessibilityLabel() : View::defaultAccessibilityLabel();
+}
+
 void AccessoryView::setSelected(bool selected) {
     if (std::exchange(selected_, selected) != selected && accessory_.kind() == Kind::Multiselect) {
         updateImage();

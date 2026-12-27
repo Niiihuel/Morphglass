@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Controllers/RoutePickerController/RoutePickerController.h"
+#include "Source/Accessibility/AccessibilityTree.h"
 #include "Scene/BackdropLayer.h"
 #include "Scene/BlurFilter.h"
 #include "Scene/ColorMatrix.h"
@@ -380,6 +381,16 @@ class RouteRow final : public Control {
         return volume_;
     }
 
+    std::optional<AccessibilityRange> accessibilityRange() const override {
+        return isSelected() ? std::optional(AccessibilityRange{volume_, 0, 1, 0.05}) : std::nullopt;
+    }
+
+    void adjustAccessibilityValue(double value) override {
+        if (isSelected()) {
+            changeVolume(std::clamp(value, 0.0, 1.0));
+        }
+    }
+
     bool isDragging() const {
         return dragging_;
     }
@@ -392,6 +403,14 @@ class RouteRow final : public Control {
     }
 
     protected:
+    AccessibilityTraits accessibilityRole() const override {
+        return isSelected() ? AccessibilityTraits::Adjustable : AccessibilityTraits::Button;
+    }
+
+    std::string defaultAccessibilityValue() const override {
+        return isSelected() ? detail::percentage(volume_, 0, 1) : std::string();
+    }
+
     void layoutSubviews() override {
         const auto size = bounds().size;
         track_->setFrame({0, 0, size.width, size.height});
@@ -451,16 +470,9 @@ class RouteRow final : public Control {
             if (dragging_) {
                 // shortcut: the volume grows rightwards in right-to-left layouts too, mirror it with the
                 // icon and text when the picker supports them.
-                const double volume =
-                    std::clamp(dragVolume_ + (location->x - dragOrigin_.x) / bounds().size.width, 0.0, 1.0);
-                if (volume != volume_) {
-                    volume_ = volume;
-                    layoutFill();
-                    volumeView_->setVolume(volume);
-                    if (volumeChanged) {
-                        volumeChanged(index, volume);
-                    }
-                }
+                changeVolume(
+                    std::clamp(dragVolume_ + (location->x - dragOrigin_.x) / bounds().size.width, 0.0, 1.0)
+                );
             }
         }
         return Control::continueTracking(touch, event);
@@ -494,6 +506,17 @@ class RouteRow final : public Control {
     }
 
     private:
+    void changeVolume(double volume) {
+        if (volume != volume_) {
+            volume_ = volume;
+            layoutFill();
+            volumeView_->setVolume(volume);
+            if (volumeChanged) {
+                volumeChanged(index, volume);
+            }
+        }
+    }
+
     void installBattery() {
         battery_ = std::make_shared<View>();
         battery_->setUserInteractionEnabled(false);

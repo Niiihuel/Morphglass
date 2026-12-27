@@ -200,4 +200,12 @@ void Switch::sendActionsForEvents(ControlEvent events, const Event *event) {
     }
 }
 
+std::string Switch::defaultAccessibilityLabel() const {
+    return title_.empty() ? Control::defaultAccessibilityLabel() : title_;
+}
+
+std::string Switch::defaultAccessibilityValue() const {
+    return mixed_ ? "mixed" : isOn() ? "1" : "0";
+}
+
 } // namespace morphglass

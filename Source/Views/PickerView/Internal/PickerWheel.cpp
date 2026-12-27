@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/PickerView/Internal/PickerWheel.h"
+#include "Source/Accessibility/AccessibilityTree.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -431,11 +432,40 @@ void PickerWheel::finishSelection() {
         return;
     }
     selection_ = row;
+    sendSelection();
+}
+
+void PickerWheel::sendSelection() {
     if (const auto picker = picker_.lock()) {
         if (const auto provider = picker->delegate()) {
-            provider->didSelectRow(*picker, row, component_);
+            provider->didSelectRow(*picker, selection_, component_);
         }
     }
+}
+
+std::optional<AccessibilityRange> PickerWheel::accessibilityRange() const {
+    return AccessibilityRange{double(selection_), 0, std::max(0.0, count_ - 1.0), 1};
+}
+
+void PickerWheel::adjustAccessibilityValue(double value) {
+    const auto row = std::lround(std::clamp(value, 0.0, std::max(0.0, count_ - 1.0)));
+    if (count_ && row != selection_) {
+        select(static_cast<int>(row), true);
+        sendSelection();
+    }
+}
+
+std::string PickerWheel::defaultAccessibilityValue() const {
+    const auto picker = picker_.lock();
+    const auto provider = picker ? picker->delegate() : nullptr;
+    if (!provider || !count_) {
+        return {};
+    }
+    if (const auto view = customView(selection_)) {
+        return detail::accessibilityText(*view);
+    }
+    const auto attributed = provider->attributedTitleForRow(*picker, selection_, component_);
+    return attributed ? attributed->string() : provider->titleForRow(*picker, selection_, component_);
 }
 
 void PickerWheel::scrollViewDidEndDragging(ScrollView &, bool decelerates) {

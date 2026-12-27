@@ -110,6 +110,8 @@ class Control : public View {
         return enabled_;
     }
 
+    bool accessibilityActivate() override;
+
     bool isTracking() const {
         return tracking_;
     }
@@ -201,6 +203,19 @@ class Control : public View {
     ) {}
 
     protected:
+    // One made of other controls says that it is not.
+    bool isAccessibilityElementByDefault() const override {
+        return true;
+    }
+
+    // A button, unless the subclass says what else it is.
+    virtual AccessibilityTraits accessibilityRole() const {
+        return AccessibilityTraits::Button;
+    }
+
+    // The role and the state.
+    AccessibilityTraits defaultAccessibilityTraits() const override;
+
     virtual bool beginTracking(const std::shared_ptr<Touch> &touch, const Event &event);
 
     virtual bool continueTracking(const std::shared_ptr<Touch> &touch, const Event &event);

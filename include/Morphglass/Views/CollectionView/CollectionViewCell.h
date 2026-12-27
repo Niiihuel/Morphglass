@@ -129,7 +129,14 @@ class CollectionViewCell : public CollectionReusableView {
 
     void prepareForReuse() override;
 
+    bool accessibilityActivate() override;
+
     protected:
+    // One that can be chosen. Of the others, what is within them.
+    bool isAccessibilityElementByDefault() const override;
+
+    AccessibilityTraits defaultAccessibilityTraits() const override;
+
     void layoutSubviews() override;
 
     void applyLayoutAttributes(const CollectionViewLayoutAttributes &attributes) override;
@@ -149,6 +156,9 @@ class CollectionViewCell : public CollectionReusableView {
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
     private:
+    // The collection view and its item, if it can be chosen. Also from a section that scrolls by itself.
+    std::optional<std::pair<std::shared_ptr<CollectionView>, IndexPath>> selectableItem() const;
+
     friend class CollectionView;
     friend class CollectionViewLayout;
     friend class detail::list::SwipeActionController;

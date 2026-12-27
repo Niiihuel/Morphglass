@@ -910,6 +910,7 @@ void NavigationBarContentView::layoutSubviews() {
         }
     }
     const auto applyBackTitle = [&](const std::string &value) {
+        backButton_->setAccessibilityLabel(value.empty() ? "Back" : value);
         if (backButton_->currentTitle() != value) {
             backButton_->setTitle(value);
         }
@@ -1376,6 +1377,7 @@ void NavigationBarContentView::ensureTitleLabel() {
     titleLabel_->setAdjustsFontForContentSizeCategory(true);
     titleLabel_->setTextAlignment(TextAlignment::Center);
     titleLabel_->setLineBreakMode(LineBreakMode::TruncatingTail);
+    titleLabel_->setAccessibilityTraits(AccessibilityTraits::Header);
     titleWrapperView_->addSubview(titleLabel_);
     // The inline large title control: control and content alpha 1, its title shrinking to fit the width
     // down to 0.6.
@@ -1391,6 +1393,7 @@ void NavigationBarContentView::ensureTitleLabel() {
     inlineLargeTitleLabel_->setTextAlignment(TextAlignment::Center);
     inlineLargeTitleLabel_->setLineBreakMode(LineBreakMode::TruncatingTail);
     inlineLargeTitleLabel_->setHidden(true);
+    inlineLargeTitleLabel_->setAccessibilityTraits(AccessibilityTraits::Header);
     titleContentView_->addSubview(inlineLargeTitleLabel_);
 }
 

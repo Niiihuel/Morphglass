@@ -48,6 +48,8 @@ class Gauge : public View {
         return value_;
     }
 
+    std::optional<AccessibilityRange> accessibilityRange() const override;
+
     // Kept within the range.
     void setValue(double value, bool animated = false);
 
@@ -97,6 +99,16 @@ class Gauge : public View {
     lightmorph::Size sizeThatFits(lightmorph::Size size) const override;
 
     protected:
+    bool isAccessibilityElementByDefault() const override {
+        return true;
+    }
+
+    std::string defaultAccessibilityLabel() const override {
+        return title();
+    }
+
+    std::string defaultAccessibilityValue() const override;
+
     void layoutSubviews() override;
 
     bool advanceAnimations(double timestamp) override;

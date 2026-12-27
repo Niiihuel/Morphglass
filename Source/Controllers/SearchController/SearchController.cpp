@@ -80,6 +80,8 @@ void SearchController::loadView() {
     dimming_->setBackgroundColor(Color(0, 0, 0, 0.2f));
     dimming_->setAlpha(0);
     dimming_->setHidden(true);
+    // The bar has a button that does the same.
+    dimming_->setAccessibilityElementsHidden(true);
     dimming_->addAction(
         [weak = std::weak_ptr(std::static_pointer_cast<SearchController>(shared_from_this()))](const auto &) {
             if (const auto search = weak.lock()) {

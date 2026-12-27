@@ -164,6 +164,7 @@ void ColorPickerViewController::viewDidLoad() {
     opacityTitle_ = opacityTitle;
     scroll_->addSubview(opacityTitle_);
     opacity_ = ColorSlider::create(100, "%", true);
+    opacity_->setAccessibilityLabel("Opacity");
     opacity_->addAction(
         [weak](const std::shared_ptr<Control> &sender) {
             if (const auto self = weak.lock()) {

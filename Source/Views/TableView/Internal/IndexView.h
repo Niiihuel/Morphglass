@@ -37,6 +37,11 @@ class IndexView final : public Control {
     bool gestureRecognizerShouldBegin(const GestureRecognizer &gestureRecognizer) override;
 
     protected:
+    // Its sections are in the table, one after the other.
+    bool isAccessibilityElementByDefault() const override {
+        return false;
+    }
+
     void layoutSubviews() override;
 
     bool beginTracking(const std::shared_ptr<Touch> &touch, const Event &event) override;

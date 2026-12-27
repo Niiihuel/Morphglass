@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Images/Image.h"
+#include "Source/Images/Internal/SymbolAccessibilityLabel.h"
 #include "Morphglass/Resources/ResourceBundle.h"
 #include "Source/Images/Internal/HorizontallyFlippedImageSource.h"
 #include "Source/Images/Internal/ImageDecoder.h"
@@ -128,6 +129,10 @@ std::shared_ptr<lightmorph::ImageContent> Image::sharedContent() const {
         content_ = content = makeContent();
     }
     return content;
+}
+
+std::string Image::accessibilityLabel() const {
+    return symbol_ ? detail::symbolAccessibilityLabel(symbol_->name) : std::string();
 }
 
 bool Image::isSymbolImage() const {

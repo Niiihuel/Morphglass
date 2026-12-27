@@ -91,6 +91,10 @@ class Stepper : public Control {
 
     lightmorph::Size sizeThatFits(lightmorph::Size availableSize) const override;
 
+    std::optional<AccessibilityRange> accessibilityRange() const override;
+
+    void adjustAccessibilityValue(double value) override;
+
     // While it is focused the arrows change the value.
     bool handleKeyEvent(const KeyEvent &event) override;
 
@@ -111,6 +115,10 @@ class Stepper : public Control {
     }
 
     protected:
+    AccessibilityTraits accessibilityRole() const override {
+        return AccessibilityTraits::Adjustable;
+    }
+
     void layoutSubviews() override;
 
     void stateDidChange() override;

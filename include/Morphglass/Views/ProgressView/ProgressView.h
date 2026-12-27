@@ -54,6 +54,8 @@ class ProgressView : public View {
 
     EdgeInsets alignmentRectInsets() const;
 
+    std::optional<AccessibilityRange> accessibilityRange() const override;
+
     lightmorph::Size sizeThatFits(lightmorph::Size availableSize) const override;
 
     // Clamps height to sizeThatFits.
@@ -65,6 +67,12 @@ class ProgressView : public View {
     void setSemanticContentAttribute(SemanticContentAttribute attribute) override;
 
     protected:
+    bool isAccessibilityElementByDefault() const override {
+        return true;
+    }
+
+    std::string defaultAccessibilityValue() const override;
+
     void layoutSubviews() override;
 
     void traitCollectionDidChange(const TraitCollection &previous) override;

@@ -44,6 +44,9 @@ class FocusSystem {
     // Returns false if there is no other view that way.
     bool moveFocus(FocusHeading heading);
 
+    // What the keyboard can reach: the window, or the presented controller's view that covers it.
+    std::shared_ptr<View> scope() const;
+
     private:
     friend class Window;
 

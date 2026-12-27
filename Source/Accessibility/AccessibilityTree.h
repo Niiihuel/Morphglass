@@ -1,0 +1,86 @@
+//
+//  Created by niihuel on 2026/12/27.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#pragma once
+
+#include "Morphglass/Accessibility/Accessibility.h"
+#include "Morphglass/Text/TextInput/TextInput.h"
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace morphglass {
+class View;
+class WindowScene;
+} // namespace morphglass
+
+namespace morphglass::detail {
+struct AccessibilityNode {
+    // The same one for as long as its view lives. Never one of those that `part` makes.
+    uint64_t identifier = 0;
+    // Null for the scene itself.
+    std::weak_ptr<View> view;
+    // Whether it is an element, and not a group of them.
+    bool isElement = false;
+    // A presented controller.
+    bool isDialog = false;
+    AccessibilityContainerType container = AccessibilityContainerType::None;
+    std::string label;
+    std::string value;
+    std::string hint;
+    AccessibilityTraits traits = AccessibilityTraits::None;
+    std::optional<AccessibilityRange> range;
+    // Of a view that takes text, in its value.
+    std::optional<TextRange> selection;
+    // In the scene. None for a view that is turned in space.
+    std::optional<lightmorph::Rect> frame;
+    bool canBecomeFocused = false;
+    // Of a part of a view.
+    std::function<void()> activate;
+    // Its place among the tree's nodes. The scene is its own.
+    size_t parent = 0;
+    std::vector<uint64_t> children;
+
+    // The identifier of a part of the node: there is room for 65,535.
+    static constexpr size_t maximumParts = 0xFFFF;
+
+    static uint64_t part(uint64_t identifier, size_t index) {
+        return identifier | (static_cast<uint64_t>(index + 1) << 48);
+    }
+};
+
+// What an assistive technology gets of a scene, which each host tells its system in its own way. It is taken
+// on the UI thread and refers to views only weakly.
+struct AccessibilityTree {
+    static constexpr uint64_t root = 0;
+
+    explicit AccessibilityTree(WindowScene &scene);
+
+    // Null without it.
+    const AccessibilityNode *node(uint64_t identifier) const;
+
+    // The scene comes first, and each node before those within it.
+    std::vector<AccessibilityNode> nodes;
+    // The element the keyboard acts on, or the closest thing to it.
+    uint64_t focus = root;
+};
+
+// Whether the user can do something with an element of these traits.
+constexpr bool isOperable(AccessibilityTraits traits) {
+    using enum AccessibilityTraits;
+    return hasAny(
+        traits, Button | Link | SearchField | Adjustable | ToggleButton | TextEntry | SecureTextEntry
+    );
+}
+
+// A value of a range, as "50%".
+std::string percentage(double value, double minimum, double maximum);
+
+// The texts within a view, but not those of its controls.
+std::string accessibilityText(const View &view);
+} // namespace morphglass::detail

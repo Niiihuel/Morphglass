@@ -1,0 +1,223 @@
+//
+//  Created by niihuel on 2026/12/27.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Tests/Support/ComponentScene.h"
+#include "Source/Accessibility/AccessibilityTree.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
+#include "Morphglass/Interactions/ToolTipInteraction/ToolTipInteraction.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/Form/Form.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Morphglass/Views/Slider/Slider.h"
+#include "Morphglass/Views/Switch/Switch.h"
+#include "Morphglass/Views/TextField/TextField.h"
+#include <algorithm>
+#include <iostream>
+
+using namespace morphglass;
+using namespace morphglass::testing;
+using detail::AccessibilityNode;
+using detail::AccessibilityTree;
+
+namespace {
+// By its name.
+const AccessibilityNode *find(const AccessibilityTree &tree, const std::string &label) {
+    const auto found = std::ranges::find(tree.nodes, label, &AccessibilityNode::label);
+    return found == tree.nodes.end() ? nullptr : &*found;
+}
+
+const AccessibilityNode &get(const AccessibilityTree &tree, const std::string &label) {
+    const auto *node = find(tree, label);
+    require(node != nullptr, "The tree has \"" + label + "\"");
+    return *node;
+}
+
+bool is(const AccessibilityNode &node, AccessibilityTraits traits) {
+    return (node.traits & traits) == traits;
+}
+
+template <typename T> std::shared_ptr<T> place(ComponentScene &scene, std::shared_ptr<T> view, double y) {
+    scene.root->view()->addSubview(view);
+    view->setFrame({20, y, 200, 40});
+    return view;
+}
+
+void testNamesValuesAndTraits() {
+    ComponentScene scene;
+    auto label = std::make_shared<Label>();
+    label->setText("Title");
+    place(scene, label, 100);
+    auto button = place(scene, std::make_shared<Button>(), 150);
+    button->setTitle("Play");
+    int presses = 0;
+    button->setAction([&](const auto &) { ++presses; });
+    auto icon = place(scene, std::make_shared<Button>(), 200);
+    icon->setImage(Image::systemNamed("xmark"));
+    auto tipped = place(scene, std::make_shared<Button>(), 250);
+    tipped->addInteraction(std::make_shared<ToolTipInteraction>("Queue"));
+    auto toggle = place(scene, std::make_shared<Switch>(), 300);
+    toggle->setAccessibilityLabel("Wi-Fi");
+    toggle->setOn(true);
+    auto slider = place(scene, std::make_shared<Slider>(), 350);
+    slider->setAccessibilityLabel("Volume");
+    slider->setValue(0.5F);
+    auto field = place(scene, std::make_shared<TextField>(), 400);
+    field->setPlaceholder("Name");
+    field->setText("Ana");
+    scene.advance();
+
+    const AccessibilityTree tree(*scene.scene);
+    require(is(get(tree, "Title"), AccessibilityTraits::StaticText), "A label is text");
+    const auto &play = get(tree, "Play");
+    require(is(play, AccessibilityTraits::Button) && play.isElement, "A button takes its title's name");
+    require(
+        play.frame && near(play.frame->origin.x, 20) && near(play.frame->origin.y, 150) &&
+            near(play.frame->size.width, 200),
+        "Its frame is in the scene"
+    );
+    require(play.children.empty(), "The title is not said again");
+    require(find(tree, "Close") != nullptr, "A symbol alone names its button");
+    require(get(tree, "Queue").hint.empty(), "A tool tip names what has no other name, once");
+    require(get(tree, "Wi-Fi").value == "1", "A switch says whether it is on");
+    const auto &volume = get(tree, "Volume");
+    require(
+        volume.value == "50%" && volume.range && near(volume.range->value, 0.5), "A slider has its range"
+    );
+    const auto &name = get(tree, "Name");
+    require(name.value == "Ana" && name.selection, "A field has its text and where the caret is");
+    require(
+        play.identifier == tree.node(play.identifier)->identifier && find(tree, "Play") < find(tree, "Name"),
+        "They are in reading order"
+    );
+
+    require(button->accessibilityActivate() && presses == 1, "Activating a button presses it");
+    button->setEnabled(false);
+    require(!button->accessibilityActivate() && presses == 1, "One that is not enabled does nothing");
+    require(
+        hasAny(button->accessibilityTraits(), AccessibilityTraits::NotEnabled),
+        "Its traits say that it is not"
+    );
+    int changes = 0;
+    slider->addAction([&](const auto &) { ++changes; }, ControlEvent::ValueChanged);
+    slider->adjustAccessibilityValue(2);
+    require(
+        near(slider->value(), 1) && changes == 1, "A value is set within its range, and the app hears of it"
+    );
+
+    field->setSecureTextEntry(true);
+    const AccessibilityTree secure(*scene.scene);
+    require(get(secure, "Name").value == "\u2022\u2022\u2022", "A password is never told");
+}
+
+void testWhatIsLeftOut() {
+    ComponentScene scene;
+    auto group = place(scene, std::make_shared<View>(), 100);
+    auto first = std::make_shared<Button>();
+    first->setTitle("First");
+    group->addSubview(first);
+    auto second = place(scene, std::make_shared<Button>(), 200);
+    second->setTitle("Second");
+    scene.advance();
+    const auto has = [&](const std::string &label) {
+        return find(AccessibilityTree(*scene.scene), label) != nullptr;
+    };
+    require(has("First") && has("Second"), "Both are there");
+    second->setHidden(true);
+    require(!has("Second"), "Not what is hidden");
+    second->setHidden(false);
+    group->setAccessibilityElementsHidden(true);
+    require(!has("First") && has("Second"), "Nor what is left out on purpose");
+    group->setAccessibilityElementsHidden(false);
+    group->setAccessibilityViewIsModal(true);
+    require(has("First") && !has("Second"), "Nor what is beside a modal view");
+    group->setAccessibilityLabel("Transport");
+    const AccessibilityTree tree(*scene.scene);
+    const auto &transport = get(tree, "Transport");
+    require(
+        !transport.isElement && transport.children == std::vector{get(tree, "First").identifier},
+        "A group with a name holds its own"
+    );
+}
+
+void testParts() {
+    ComponentScene scene;
+    auto segments = place(scene, std::make_shared<SegmentedControl>(), 100);
+    segments->insertSegment({"Day"}, 0);
+    segments->insertSegment({"Week"}, 1);
+    segments->setSelectedSegmentIndex(0);
+    int changes = 0;
+    segments->addAction([&](const auto &) { ++changes; }, ControlEvent::ValueChanged);
+    scene.advance();
+    const AccessibilityTree tree(*scene.scene);
+    require(is(get(tree, "Day"), AccessibilityTraits::Selected), "The selected segment says so");
+    const auto &week = get(tree, "Week");
+    require(!is(week, AccessibilityTraits::Selected) && week.frame->origin.x > 100, "Each has its place");
+    week.activate();
+    require(segments->selectedSegmentIndex() == 1u && changes == 1, "Activating one chooses it");
+    week.activate();
+    require(changes == 1, "But not twice");
+}
+
+void testRows() {
+    ComponentScene scene;
+    int sent = 0;
+    const auto form = Form::create(
+        {{"Sounds", {FormRow::toggle("Clicks", true, {}), FormRow::button("Send", [&] { ++sent; })}}}
+    );
+    scene.root->view()->addSubview(form);
+    form->setFrame({0, 0, 400, 800});
+    scene.advance(0.5);
+    const AccessibilityTree tree(*scene.scene);
+    const auto toggle = std::ranges::find_if(tree.nodes, [](const AccessibilityNode &node) {
+        return is(node, AccessibilityTraits::ToggleButton);
+    });
+    require(toggle != tree.nodes.end() && toggle->label == "Clicks", "A switch takes the name of its row");
+    const auto list =
+        std::ranges::find(tree.nodes, AccessibilityContainerType::List, &AccessibilityNode::container);
+    require(list != tree.nodes.end(), "The rows are in a list");
+    const auto row = get(tree, "Send").view.lock();
+    require(row && row->accessibilityActivate(), "A row can be chosen");
+    scene.advance(0.5);
+    require(sent == 1, "As a tap does");
+}
+
+void testAlerts() {
+    ComponentScene scene;
+    auto behind = place(scene, std::make_shared<Button>(), 100);
+    behind->setTitle("Behind");
+    bool deleted = false;
+    const auto alert = AlertController::create("Delete?", "It cannot be undone.");
+    alert->addAction(AlertAction::create("Delete", AlertAction::Style::Destructive, [&](auto &&...) {
+        deleted = true;
+    }));
+    scene.root->present(alert, true);
+    scene.advance(1);
+    const AccessibilityTree tree(*scene.scene);
+    require(!find(tree, "Behind"), "An alert covers what is behind it");
+    const auto dialog = std::ranges::find(tree.nodes, true, &AccessibilityNode::isDialog);
+    require(
+        dialog != tree.nodes.end() && dialog->label == "Delete?" && tree.focus == dialog->identifier,
+        "It is a dialog with its title's name"
+    );
+    require(find(tree, "It cannot be undone."), "It has its message");
+    get(tree, "Delete").view.lock()->accessibilityActivate();
+    scene.advance(1);
+    require(deleted && find(AccessibilityTree(*scene.scene), "Behind"), "Its actions end it");
+}
+} // namespace
+
+int main() {
+    try {
+        testNamesValuesAndTraits();
+        testWhatIsLeftOut();
+        testParts();
+        testRows();
+        testAlerts();
+    } catch (const std::exception &error) {
+        std::cerr << "FAILED: " << error.what() << '\n';
+        return 1;
+    }
+}

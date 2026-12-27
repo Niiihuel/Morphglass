@@ -104,6 +104,10 @@ class PageControl : public Control {
 
     lightmorph::Size sizeThatFits(lightmorph::Size availableSize) const override;
 
+    std::optional<AccessibilityRange> accessibilityRange() const override;
+
+    void adjustAccessibilityValue(double value) override;
+
     // While it is focused the arrows change the value.
     bool handleKeyEvent(const KeyEvent &event) override;
 
@@ -140,6 +144,12 @@ class PageControl : public Control {
     double indicatorScaleForPageForTesting(int page) const;
 
     protected:
+    std::string defaultAccessibilityValue() const override;
+
+    AccessibilityTraits accessibilityRole() const override {
+        return AccessibilityTraits::Adjustable;
+    }
+
     void layoutSubviews() override;
 
     void traitCollectionDidChange(const TraitCollection &previous) override;

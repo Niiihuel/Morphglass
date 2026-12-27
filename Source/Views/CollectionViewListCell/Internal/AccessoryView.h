@@ -35,7 +35,22 @@ class AccessoryView final : public View {
 
     lightmorph::Size sizeThatFits(lightmorph::Size size) const override;
 
+    bool accessibilityActivate() override {
+        performAction();
+        return bool(accessory_.action);
+    }
+
     protected:
+    bool isAccessibilityElementByDefault() const override {
+        return bool(accessory_.action);
+    }
+
+    std::string defaultAccessibilityLabel() const override;
+
+    AccessibilityTraits defaultAccessibilityTraits() const override {
+        return AccessibilityTraits::Button;
+    }
+
     void layoutSubviews() override;
 
     void traitCollectionDidChange(const TraitCollection &previous) override;

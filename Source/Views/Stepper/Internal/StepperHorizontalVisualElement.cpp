@@ -144,10 +144,12 @@ void StepperHorizontalVisualElement::commonStepperInit() {
 
     minusButton_ = std::make_shared<StepperButton>();
     minusButton_->layer()->setName("StepperDecrementButton");
+    minusButton_->setAccessibilityElementsHidden(true);
     addSubview(minusButton_);
 
     plusButton_ = std::make_shared<StepperButton>();
     plusButton_->layer()->setName("StepperIncrementButton");
+    plusButton_->setAccessibilityElementsHidden(true);
     addSubview(plusButton_);
 
     setIncrementImage(nullptr, ControlState::Normal);

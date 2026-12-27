@@ -70,6 +70,14 @@ class Switch : public Control {
     void setSemanticContentAttribute(SemanticContentAttribute attribute) override;
 
     protected:
+    std::string defaultAccessibilityLabel() const override;
+
+    std::string defaultAccessibilityValue() const override;
+
+    AccessibilityTraits accessibilityRole() const override {
+        return AccessibilityTraits::ToggleButton;
+    }
+
     void layoutSubviews() override;
 
     void stateDidChange() override;

@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Events/FocusSystem/FocusSystem.h"
+#include "Source/Events/FocusSystem/Internal/ReadingOrder.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Controllers/ViewController.h"
 #include "Morphglass/Text/TextInput/TextInput.h"
@@ -45,60 +46,6 @@ bool isTextInput(const std::shared_ptr<View> &view) {
     return std::dynamic_pointer_cast<TextInput>(view) != nullptr;
 }
 
-// In rows from the top, and within a row from the leading edge. Two views share a row if half of the lower
-// one is beside the other.
-std::vector<std::shared_ptr<View>> inReadingOrder(const View &parent) {
-    struct Placed {
-        std::shared_ptr<View> view;
-        double top;
-        double bottom;
-        double leading;
-        size_t row = 0;
-    };
-
-    const bool rtl =
-        parent.effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-    std::vector<Placed> placed;
-    for (const auto &view : parent.subviews()) {
-        if (isReachable(*view)) {
-            // Without what bars and sidebars cover of a page that goes under them.
-            const auto size = view->bounds().size;
-            const auto safe = view->safeAreaInsets();
-            const auto center = view->center();
-            const double left = center.x - size.width / 2 + safe.left;
-            const double right = center.x + size.width / 2 - safe.right;
-            placed.push_back(
-                {view,
-                 center.y - size.height / 2 + safe.top,
-                 center.y + size.height / 2 - safe.bottom,
-                 rtl ? -right : left}
-            );
-        }
-    }
-    // A bar before the page that begins with it.
-    std::ranges::stable_sort(placed, [](const Placed &a, const Placed &b) {
-        return a.top != b.top ? a.top < b.top : a.bottom < b.bottom;
-    });
-    size_t first = 0;
-    for (size_t index = 1; index < placed.size(); ++index) {
-        const auto &start = placed[first];
-        auto &current = placed[index];
-        const double beside = std::min(start.bottom, current.bottom) - current.top;
-        const double lower = std::min(start.bottom - start.top, current.bottom - current.top);
-        const bool below = beside <= 0 || beside < lower / 2;
-        current.row = start.row + (below ? 1 : 0);
-        if (below) {
-            first = index;
-        }
-    }
-    std::ranges::stable_sort(placed, [](const Placed &a, const Placed &b) {
-        return a.row != b.row ? a.row < b.row : a.leading < b.leading;
-    });
-    std::vector<std::shared_ptr<View>> result;
-    std::ranges::transform(placed, std::back_inserter(result), &Placed::view);
-    return result;
-}
-
 void collect(const std::shared_ptr<View> &view, std::vector<std::shared_ptr<View>> &result) {
     const auto list = std::dynamic_pointer_cast<CollectionView>(view);
     if (!list && (view->canBecomeFocused() || (isTextInput(view) && view->canBecomeFirstResponder()))) {
@@ -111,9 +58,9 @@ void collect(const std::shared_ptr<View> &view, std::vector<std::shared_ptr<View
             result.push_back(cell);
         }
     }
-    for (const auto &subview : inReadingOrder(*view)) {
+    for (const auto &subview : detail::inReadingOrder(*view, &isReachable)) {
         if (const auto cell = std::dynamic_pointer_cast<CollectionViewCell>(subview); cell && list) {
-            for (const auto &content : inReadingOrder(*cell)) {
+            for (const auto &content : detail::inReadingOrder(*cell, &isReachable)) {
                 collect(content, result);
             }
         } else {
@@ -308,16 +255,19 @@ void FocusSystem::setFocused(const std::shared_ptr<View> &view) {
     }
 }
 
-std::vector<std::shared_ptr<View>> FocusSystem::candidates() const {
-    // A presented controller covers what is beneath it.
+std::shared_ptr<View> FocusSystem::scope() const {
     auto scope = std::static_pointer_cast<View>(window_.shared_from_this());
     auto top = window_.rootViewController();
     while (top && top->presentedViewController()) {
         top = top->presentedViewController();
         scope = top->view();
     }
+    return scope;
+}
+
+std::vector<std::shared_ptr<View>> FocusSystem::candidates() const {
     std::vector<std::shared_ptr<View>> result;
-    collect(scope, result);
+    collect(scope(), result);
     return result;
 }
 

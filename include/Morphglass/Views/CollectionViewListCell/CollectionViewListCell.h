@@ -69,6 +69,9 @@ class CollectionViewListCell : public CollectionViewCell {
     ) override;
 
     protected:
+    // One with a checkmark is selected too.
+    AccessibilityTraits defaultAccessibilityTraits() const override;
+
     void layoutSubviews() override;
 
     void applyLayoutAttributes(const CollectionViewLayoutAttributes &attributes) override;

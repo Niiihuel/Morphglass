@@ -259,6 +259,8 @@ class FindInteraction::Navigator final : public View {
         next_ = plainButton(
             {}, "chevron.down", perform([](FindInteraction &owner) { owner.findNext(); }), chevron
         );
+        previous_->setAccessibilityLabel("Previous");
+        next_->setAccessibilityLabel("Next");
         stepCapsule_ = makeCapsule();
         stepCapsule_.content->addSubview(previous_);
         stepCapsule_.content->addSubview(next_);

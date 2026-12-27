@@ -317,12 +317,20 @@ bool Stepper::handleKeyEvent(const KeyEvent &event) {
     if (step == 0) {
         return Control::handleKeyEvent(event);
     }
-    const double previous = value();
-    setValue(previous + step * stepValue());
-    if (value() != previous) {
+    adjustAccessibilityValue(value() + step * stepValue());
+    return true;
+}
+
+std::optional<AccessibilityRange> Stepper::accessibilityRange() const {
+    return AccessibilityRange{value(), minimumValue(), maximumValue(), stepValue()};
+}
+
+void Stepper::adjustAccessibilityValue(double value) {
+    const double previous = this->value();
+    setValue(value);
+    if (this->value() != previous) {
         emitValueChanged();
     }
-    return true;
 }
 
 std::optional<FocusEffect> Stepper::focusEffect() const {
