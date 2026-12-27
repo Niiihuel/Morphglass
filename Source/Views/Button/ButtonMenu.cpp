@@ -167,6 +167,11 @@ bool Button::showMenu() {
     return true;
 }
 
+bool Button::isMenuPresented() const {
+    const auto menu = menuPresentation_ ? menuPresentation_->active.lock() : nullptr;
+    return menu && !menu->isDismissing();
+}
+
 void Button::dismissMenu() {
     if (const auto menu = menuPresentation_ ? menuPresentation_->active.lock() : nullptr) {
         menu->dismiss(DismissalReason::Programmatic, false);

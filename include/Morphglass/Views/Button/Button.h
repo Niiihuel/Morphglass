@@ -184,6 +184,9 @@ class Button : public Control {
 
     void dismissMenu();
 
+    // Whether its menu is open.
+    bool isMenuPresented() const;
+
     void didMoveFromWindow(
         const std::shared_ptr<View> &fromWindow, const std::shared_ptr<View> &toWindow
     ) override;

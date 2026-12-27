@@ -386,6 +386,12 @@ add_library(Morphglass
     Source/VisualEffects/GlassContainerEffect.cpp
     Source/Views/VisualEffectView/SidebarMaterial.cpp
     Source/Views/VisualEffectView/VisualEffectView.cpp
+    Source/Media/MediaPlayer/MediaPlayer.cpp
+    Source/Views/PlayerView/PlayerView.cpp
+    Source/Views/PlayerView/Internal/PlayerControls.cpp
+    Source/Views/PlayerView/Internal/TouchControls.cpp
+    Source/Views/PlayerView/Internal/DesktopControls.cpp
+    Source/Controllers/PlayerViewController/PlayerViewController.cpp
     Source/Views/Slider/Slider.cpp
     Source/Views/StackView/StackView.cpp
     Source/Views/Slider/Internal/SliderGlassVisualElement.cpp
@@ -608,6 +614,7 @@ if(MORPHGLASS_BUILD_TESTS)
     morphglass_add_component_test(OutlineView Views/OutlineView/OutlineViewTests.cpp)
     morphglass_add_component_test(SegmentedControl Views/SegmentedControl/SegmentedControlTests.cpp)
     morphglass_add_component_test(Slider Views/Slider/SliderTests.cpp)
+    morphglass_add_component_test(PlayerView Views/PlayerView/PlayerViewTests.cpp)
 morphglass_add_component_test(Stepper Views/Stepper/StepperTests.cpp)
 morphglass_add_component_test(Table Views/Table/TableTests.cpp)
     morphglass_add_component_test(UndoManager Events/UndoManager/UndoManagerTests.cpp)
