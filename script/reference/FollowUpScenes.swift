@@ -776,3 +776,52 @@ extension Driver {
         }
     }
 }
+
+// MARK: - More than what fits
+
+extension Driver {
+    // A menu and popovers whose rows do not fit: how each tells that there is more.
+    func overflow() async {
+        let page = await page(.systemGroupedBackground)
+        let button = UIButton(configuration: .gray())
+        button.setTitle("Show", for: .normal)
+        button.showsMenuAsPrimaryAction = true
+        button.menu = UIMenu(children: (1...40).map { UIAction(title: "Item \($0)") { _ in } })
+        page.place(button, 100, x: 120, width: 100, height: 36)
+        await record("overflow-menu", 7) {
+            await tap(button)
+            await pause(1)
+            await snap("overflow-menu-top")
+            for name in ["middle", "end"] {
+                for _ in 0..<(name == "end" ? 6 : 1) {
+                    let finger = Finger(CGPoint(x: 170, y: 480))
+                    await finger.move(to: CGPoint(x: 170, y: 220), 0.2)
+                    finger.lift()
+                    await pause(0.3)
+                }
+                await pause(1.2)
+                await snap("overflow-menu-" + name)
+            }
+            await tap(CGPoint(x: 20, y: page.view.bounds.height - 20))
+        }
+        for (name, content) in [("plain", Rows(style: .plain)), ("inset", Rows(style: .insetGrouped)), ("bar", Rows(style: .plain))] {
+            let shown = name == "bar" ? UINavigationController(rootViewController: content) : content
+            content.title = "Title"
+            content.preferredContentSize = CGSize(width: 260, height: 320)
+            shown.modalPresentationStyle = .popover
+            shown.popoverPresentationController?.sourceView = button
+            shown.popoverPresentationController?.delegate = self
+            page.present(shown, animated: true)
+            await pause(1.5)
+            await snap("overflow-\(name)-top")
+            content.tableView.setContentOffset(CGPoint(x: 0, y: 207), animated: true)
+            await pause(1.5)
+            await snap("overflow-\(name)-middle")
+            content.tableView.scrollToRow(at: IndexPath(row: content.count - 1, section: 0), at: .bottom, animated: true)
+            await pause(1.5)
+            await snap("overflow-\(name)-end")
+            page.dismiss(animated: true)
+            await pause(0.8)
+        }
+    }
+}

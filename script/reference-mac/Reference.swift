@@ -420,7 +420,7 @@ struct SplitScene: View {
                     ("outlines", outlines), ("disclosures", disclosures), ("splits", splits), ("more", more), ("tables", tables),
                     ("grid", grid), ("popover", popover), ("fields", fields), ("scrolling", scrolling), ("sampler", sampler),
                     ("clicks", clicks), ("rings", rings), ("alerts", alerts), ("glass", glass),
-                    ("player", player),
+                    ("player", player), ("overflow", overflow),
                 ]
                 for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) { await scene() }
             }
@@ -782,6 +782,57 @@ struct SplitScene: View {
         }
         popover.close()
         await pause(0.6)
+    }
+
+    // A menu taller than the screen and popovers whose list does not fit: how each tells that there is more.
+    func overflow() async {
+        let button = NSPopUpButton(frame: .zero, pullsDown: true)
+        button.addItems(withTitles: ["Show"] + (1...90).map { "Item \($0)" })
+        await show([(button, NSRect(x: 270, y: 340, width: 120, height: 30))])
+        let place = onScreen(button, button.bounds)
+        let screen = NSScreen.screens[0].frame
+        let inside = CGPoint(x: place.minX + 40, y: place.maxY + 100)
+        await record("overflow-menu", 12) {
+            await play([
+                .move(CGPoint(x: place.midX, y: place.midY), 0.1), .wait(0.2), .down, .wait(0.05), .up, .wait(0.8), .still("overflow-menu-top"),
+                .move(inside, 0.2), .wait(0.2), .scroll(200, 0.5), .wait(0.6), .still("overflow-menu-middle"),
+                .move(CGPoint(x: inside.x, y: screen.height - 8), 0.3), .wait(1), .still("overflow-menu-arrow"),
+                .move(inside, 0.2), .scroll(4000, 0.5), .wait(0.6), .still("overflow-menu-end"),
+                .move(CGPoint(x: place.minX - 100, y: place.maxY + 100), 0.1), .down, .wait(0.05), .up, .wait(0.4),
+            ], into: folder)
+        }
+        let table = Table((1...40).map { "Row \($0)" }, style: .inset, feedback: .regular)
+        let plain = NSViewController()
+        plain.view = table.scroll
+        let rows = ForEach(1...40, id: \.self) { Text("Row \($0)") }
+        let contents: [(String, NSViewController)] = [
+            ("table", plain),
+            ("list", NSHostingController(rootView: List { rows }.frame(width: 260, height: 300))),
+            ("sidebar", NSHostingController(rootView: List { rows }.listStyle(.sidebar).frame(width: 260, height: 300))),
+            ("scroll", NSHostingController(rootView: ScrollView { LazyVStack(alignment: .leading, spacing: 12) { rows }.padding() }.frame(width: 260, height: 300))),
+            ("bars", NSHostingController(rootView: List { rows }
+                .safeAreaBar(edge: .top) { Text("Header").font(.headline).padding(10) }
+                .safeAreaBar(edge: .bottom) { Text("Footer").padding(10) }
+                .frame(width: 260, height: 300))),
+        ]
+        for (name, controller) in contents {
+            let popover = NSPopover()
+            popover.behavior = .applicationDefined
+            popover.contentViewController = controller
+            popover.contentSize = NSSize(width: 260, height: 300)
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            await pause(0.8)
+            lines = describe(controller.view)
+            save("overflow-\(name)")
+            let over = onScreen(controller.view, controller.view.bounds)
+            await play([
+                .still("overflow-\(name)-top"), .move(CGPoint(x: over.midX, y: over.midY), 0.1), .scroll(207, 0.4), .wait(0.2),
+                .still("overflow-\(name)-scrolling"), .wait(1.5), .still("overflow-\(name)-middle"),
+                .scroll(4000, 0.4), .wait(2), .still("overflow-\(name)-end"),
+            ], into: folder)
+            popover.close()
+            await pause(0.4)
+        }
     }
 
     // The borders of a field, and the ring of the one being written in.
