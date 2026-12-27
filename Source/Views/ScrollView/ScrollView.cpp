@@ -1170,7 +1170,8 @@ bool ScrollView::canScrollVertically() const {
 bool ScrollView::catchesScrollingAtTouchDown() const {
     const auto offset = contentOffset();
     return storage_->enabled_ &&
-           (storage_->decelerationPaused_ || clampScrollOffsetToBounds(offset) != offset);
+           (storage_->decelerationPaused_ ||
+            detail::isPastLimit(offset, clampScrollOffsetToBounds(offset), pixelScale()));
 }
 
 void ScrollView::flashScrollIndicators() {
@@ -1928,7 +1929,9 @@ void ScrollView::beginTrackingWithEvent(double timestamp, ScrollDeviceCategory c
         return;
     }
     const auto offset = contentOffset();
-    const bool outside = clamp(offset, minimumContentOffset(), maximumContentOffset()) != offset;
+    const bool outside = detail::isPastLimit(
+        offset, clamp(offset, minimumContentOffset(), maximumContentOffset()), pixelScale()
+    );
     const bool moving = s.decelerating_ && s.velocity_ != lightmorph::Point{};
     if (s.decelerating_ && !s.animating_ && !outside) {
         ++s.revision_;
@@ -1971,7 +1974,7 @@ void ScrollView::pointerTrackingEnded() {
         stopScrollingNotify(true, false);
     }
     if (wasTracking && !s.panUpdated_ && !s.decelerating_ && !s.animating_ && s.enabled_ &&
-        clampScrollOffsetToBounds(contentOffset()) != contentOffset()) {
+        detail::isPastLimit(contentOffset(), clampScrollOffsetToBounds(contentOffset()), pixelScale())) {
         s.velocity_ = {};
         s.target_ = clampScrollOffsetToBounds(contentOffset());
         s.decelerating_ = true;
@@ -2406,7 +2409,7 @@ void ScrollView::endPanNormal(double timestamp) {
             )
         )
     };
-    const bool outside = clamp(offset, low, high) != offset;
+    const bool outside = detail::isPastLimit(offset, clamp(offset, low, high), scale);
     const double now = mediaTime(timestamp);
     // Anchor deceleration starting offset and timestamp at the current position.
     s.lastUpdateOffset_ = offset;

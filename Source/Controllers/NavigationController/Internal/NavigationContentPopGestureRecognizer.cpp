@@ -6,6 +6,7 @@
 #include "Source/Controllers/NavigationController/Internal/NavigationContentPopGestureRecognizer.h"
 #include "Source/Gestures/ScreenEdgePanGestureRecognizer/Internal/GestureFeature.h"
 #include "Source/Interactions/PassthroughScrollInteraction/PassthroughScrollGestureRecognizer.h"
+#include "Source/Views/ScrollView/Internal/ScrollPhysics.h"
 #include "Source/Views/ScrollView/Internal/ScrollViewPanGestureRecognizer.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <algorithm>
@@ -90,13 +91,15 @@ bool NavigationContentPopGestureRecognizer::needsDynamicDependentRequirementForG
         const auto offset = scroll->contentOffset();
         const auto minimum = scroll->minimumContentOffset();
         const auto maximum = scroll->maximumContentOffset();
-        const bool bouncing =
-            offset.x < minimum.x || offset.x > maximum.x || offset.y < minimum.y || offset.y > maximum.y;
-        if (scroll->isDecelerating() || bouncing) {
+        const lightmorph::Point nearest{
+            std::clamp(offset.x, minimum.x, maximum.x), std::clamp(offset.y, minimum.y, maximum.y)
+        };
+        const double scale = scroll->pixelScale();
+        if (scroll->isDecelerating() || detail::isPastLimit(offset, nearest, scale)) {
             return false;
         }
-        return !scroll->canScrollHorizontally() || (edges() == ScreenEdge::Left && offset.x <= minimum.x) ||
-               (edges() == ScreenEdge::Right && offset.x >= maximum.x);
+        const double edge = edges() == ScreenEdge::Left ? minimum.x : maximum.x;
+        return !scroll->canScrollHorizontally() || !detail::isPastLimit({offset.x, 0}, {edge, 0}, scale);
     }
     return false;
 }

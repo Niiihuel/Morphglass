@@ -33,6 +33,11 @@ double roundToPixel(double value, double scale) {
     return whole + std::round((value - whole) * scale) / scale;
 }
 
+bool isPastLimit(lightmorph::Point offset, lightmorph::Point nearest, double scale) {
+    const double pixel = scale > 0 ? 1 / scale : 0;
+    return std::max(std::abs(offset.x - nearest.x), std::abs(offset.y - nearest.y)) > 0.999 * pixel;
+}
+
 double rubberBandOffsetWithoutDecorationForOffset(
     double offset, double maxOffset, double minOffset, double range, bool &outside
 ) {

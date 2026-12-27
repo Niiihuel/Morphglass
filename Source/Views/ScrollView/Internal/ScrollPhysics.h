@@ -22,6 +22,10 @@ enum class PagingDirection { None, Decreasing, Increasing };
 // Rounds a coordinate to the display pixel grid; a scale of zero leaves the value unrounded.
 double roundToPixel(double value, double scale);
 
+// Whether an offset is a pixel or more past `nearest`, the closest one within the limits. An offset is always
+// on a pixel and a limit may fall between two, so what rests at it can be less than one past it.
+bool isPastLimit(lightmorph::Point offset, lightmorph::Point nearest, double scale);
+
 double rubberBandOffsetWithoutDecorationForOffset(
     double offset, double maxOffset, double minOffset, double range, bool &outside
 );
