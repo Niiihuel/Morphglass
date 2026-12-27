@@ -13,6 +13,9 @@
 #include "Vulkan/Device.h"
 #include "Vulkan/LayerRenderer.h"
 #include "Vulkan/RenderOutput.h"
+#if defined(MORPHGLASS_WAYLAND)
+#include "Wayland/FramePacer.h"
+#endif
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 #include <algorithm>
@@ -195,6 +198,10 @@ struct SDLHost::State {
     std::shared_ptr<lightmorph::vulkan::Device> device;
     VkSurfaceKHR surface = VK_NULL_HANDLE;
     std::shared_ptr<lightmorph::vulkan::WindowOutput> output;
+#if defined(MORPHGLASS_WAYLAND)
+    // On Wayland, the compositor says when to draw.
+    std::unique_ptr<lightmorph::wayland::FramePacer> pacer;
+#endif
     std::unique_ptr<FrameLog> log;
     std::unique_ptr<lightmorph::vulkan::LayerRenderer> renderer;
     std::shared_ptr<WindowScene> windowScene;
@@ -230,6 +237,7 @@ struct SDLHost::State {
     // Where each pointer moved last, until the scene hears of it.
     std::vector<SDL_Event> movements;
     double lastDrawTime = 0;
+    double lastPresentTime = 0;
     uint64_t nextIdentifier = 0;
     EventButtonMask buttons = EventButtonMask::None;
     lightmorph::Point mouseLocation;
@@ -257,6 +265,9 @@ struct SDLHost::State {
             SDL_DestroyCursor(textCursor);
         }
         renderer.reset();
+#if defined(MORPHGLASS_WAYLAND)
+        pacer.reset();
+#endif
         if (output) {
             output->detachWindow();
             output.reset();
@@ -378,6 +389,19 @@ struct SDLHost::State {
             return fail("No Vulkan device can present to the window");
         }
         output = std::make_shared<lightmorph::vulkan::WindowOutput>(*device);
+#if defined(MORPHGLASS_WAYLAND)
+        const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
+        auto *display = static_cast<wl_display *>(
+            SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr)
+        );
+        auto *windowSurface = static_cast<wl_surface *>(
+            SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr)
+        );
+        if (display && windowSurface) {
+            pacer = std::make_unique<lightmorph::wayland::FramePacer>(display, windowSurface);
+            output->setPacedByHost(true);
+        }
+#endif
         renderer = std::make_unique<lightmorph::vulkan::LayerRenderer>(device);
         SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
         if (!output->attachSurface(surface, pixelWidth, pixelHeight)) {
@@ -525,6 +549,42 @@ struct SDLHost::State {
         }
     }
 
+    void beginPacedFrame() {
+#if defined(MORPHGLASS_WAYLAND)
+        if (pacer) {
+            pacer->beginFrame();
+        }
+#endif
+    }
+
+    void cancelPacedFrame() {
+#if defined(MORPHGLASS_WAYLAND)
+        if (pacer) {
+            pacer->reset();
+        }
+#endif
+    }
+
+    // Waits for the display to want the frame after the last one that was presented. Returns whether it does.
+    bool waitForDisplay() {
+#if defined(MORPHGLASS_WAYLAND)
+        if (pacer) {
+            return pacer->wait(
+                std::chrono::milliseconds(std::max(1, static_cast<int>(frameInterval * 1000)))
+            );
+        }
+#endif
+        // Presenting has waited for it.
+        return true;
+    }
+
+    // The seconds until the display shows another frame, when the last update had nothing to present: they
+    // are counted from the last one that was, and an update in between would find nothing new again.
+    double untilNextFrame() const {
+        const double passed = std::max(now() - lastPresentTime, 0.0);
+        return frameInterval - std::fmod(passed, frameInterval);
+    }
+
     // Advances the scene and draws it. Returns whether a frame was presented, which waits for the display.
     bool draw() {
         if (drawing) {
@@ -551,7 +611,11 @@ struct SDLHost::State {
             updateTextInput();
             log->updated(time);
             if (renderer->needsRedraw()) {
+                beginPacedFrame();
                 presented = renderer->renderIfNeeded();
+                if (!presented) {
+                    cancelPacedFrame();
+                }
             } else if (renderer->hasPendingWork()) {
                 renderer->pollCompletedWork();
             }
@@ -559,6 +623,9 @@ struct SDLHost::State {
             LIGHTMORPH_REPORT_ERROR(logCategory, "Frame failed: ", error.what());
         }
         drawing = false;
+        if (presented) {
+            lastPresentTime = lastDrawTime;
+        }
         timerDate = windowScene->pendingTimerDate();
         if (renderer->needsRedraw() || renderer->hasPendingWork() || wheelInterpreter.isActive() ||
             (!timerDate && windowScene->hasPendingUpdates())) {
@@ -598,6 +665,8 @@ struct SDLHost::State {
         while (!closed) {
             SDL_Event event;
             bool received = false;
+            // Whether the display still has the last frame to show.
+            bool waits = false;
             if (!frameNeeded || !visible) {
                 const bool waitsForTimer = visible && timerDate;
                 double wait = waitsForTimer ? std::clamp(*timerDate - now(), 0.0, 3600.0) : 3600.0;
@@ -614,10 +683,11 @@ struct SDLHost::State {
                 }
                 frameNeeded = frameNeeded || (waitsForTimer && now() >= *timerDate);
             } else if (presented) {
+                waits = !waitForDisplay();
                 received = SDL_PollEvent(&event);
             } else {
                 // Nothing was presented, so the display does not pace the loop.
-                received = SDL_WaitEventTimeout(&event, std::max(1, static_cast<int>(frameInterval * 1000)));
+                received = SDL_WaitEventTimeout(&event, static_cast<int>(std::ceil(untilNextFrame() * 1000)));
             }
             while (received && !closed) {
                 receive(event);
@@ -626,7 +696,9 @@ struct SDLHost::State {
             if (!movements.empty() && now() - lastDrawTime >= movementInterval()) {
                 frameNeeded = true;
             }
-            presented = !closed && visible && frameNeeded && draw();
+            if (!waits) {
+                presented = !closed && visible && frameNeeded && draw();
+            }
         }
     }
 

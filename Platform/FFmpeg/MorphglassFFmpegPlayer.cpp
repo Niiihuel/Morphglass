@@ -4,6 +4,7 @@
 //
 
 #include "MorphglassFFmpegPlayer.h"
+#include "Scene/VideoFrame.h"
 #include "Morphglass/Images/Image.h"
 #include "Source/Images/Internal/TurnedPixels.h"
 #include <SDL3/SDL.h>
@@ -28,6 +29,10 @@ extern "C" {
 #include <libavformat/avformat.h>
 #include <libavutil/channel_layout.h>
 #include <libavutil/display.h>
+#include <libavutil/hwcontext.h>
+#include <libavutil/hwcontext_drm.h>
+#include <libavutil/mastering_display_metadata.h>
+#include <libavutil/pixdesc.h>
 #include <libswscale/swscale.h>
 }
 
@@ -37,13 +42,24 @@ namespace {
 constexpr int soundRate = 48000;
 constexpr int soundFrame = 2 * sizeof(float);
 constexpr size_t framesAhead = 4;
+// The pictures of a decoder in the graphics card that are not waiting: the one that is seen, those that are
+// still being drawn and the last one before a place in the video.
+constexpr int framesInUse = 6;
 constexpr double soundAhead = 0.3;
 constexpr size_t bytesAhead = 16 << 20;
 // For a file that has what is needed far from the rest.
 constexpr size_t mostBytesAhead = 64 << 20;
-// The clock follows the sound: little by little, or at once when it is this far.
+// The clock goes to the sound at once when it is this far.
 constexpr double farFromSound = 0.08;
-constexpr double soundPull = 0.05;
+// Nearer, what the speaker has left is told in steps: the average of many is how far it is. The clock follows
+// it so slowly that no picture stays more or less than the others, and not at all when nobody would notice.
+constexpr double soundAverage = 0.05;
+constexpr double nearSound = 0.012;
+constexpr double soundPull = 0.02;
+// Pictures and the display beat at almost the same time: one that is due this much later is shown already,
+// and none is skipped until the next one has been due for as long. Otherwise a tremble of the clock would
+// show some twice and others never.
+constexpr double mostSlack = 0.004;
 // How late a frame can be before the player stops to wait for it.
 constexpr double patience = 0.3;
 constexpr double lastSubtitle = 5;
@@ -68,23 +84,138 @@ std::string message(int error) {
     return av_strerror(error, text, sizeof text) == 0 ? text : "Unknown error";
 }
 
-// Turns the pictures of a video into those of the interface.
-struct Scaler {
+// What the pictures of a video share.
+struct Pictures {
+    // Turns them into those of the interface where the graphics card cannot.
     std::mutex mutex;
     std::unique_ptr<SwsContext, Freed<sws_free_context>> context{sws_alloc_context()};
+    // The graphics card did not take one from its own decoder.
+    std::atomic<bool> refused = false;
 };
 
-// One picture of the video, in the colors it was stored with until it is drawn.
+std::optional<lightmorph::VideoColorStandard> colorsOf(const AVFrame &frame) {
+    switch (frame.colorspace) {
+        case AVCOL_SPC_BT709:
+            return lightmorph::VideoColorStandard::BT709;
+        case AVCOL_SPC_BT470BG:
+        case AVCOL_SPC_SMPTE170M:
+        case AVCOL_SPC_SMPTE240M:
+        case AVCOL_SPC_FCC:
+            return lightmorph::VideoColorStandard::BT601;
+        case AVCOL_SPC_BT2020_NCL:
+        case AVCOL_SPC_BT2020_CL:
+            return lightmorph::VideoColorStandard::BT2020;
+        case AVCOL_SPC_UNSPECIFIED:
+        case AVCOL_SPC_RESERVED:
+            // What is not said is what videos of that size are made with.
+            return frame.width >= 1280 || frame.height > 576 ? lightmorph::VideoColorStandard::BT709
+                                                             : lightmorph::VideoColorStandard::BT601;
+        default:
+            return std::nullopt;
+    }
+}
+
+// The planes of a picture as they are, in memory or in the graphics card; nothing when they are not of those
+// that it can turn into colors.
+std::optional<lightmorph::VideoFrame> planesOf(const AVFrame &frame, const AVFrame *decoded, int turns) {
+    const auto stored = decoded && decoded->hw_frames_ctx
+                            ? reinterpret_cast<const AVHWFramesContext *>(decoded->hw_frames_ctx->data)
+                            : nullptr;
+    const auto pixels = stored ? stored->sw_format : static_cast<AVPixelFormat>(frame.format);
+    const auto *format = av_pix_fmt_desc_get(pixels);
+    const auto standard = colorsOf(frame);
+    constexpr uint64_t others = AV_PIX_FMT_FLAG_BE | AV_PIX_FMT_FLAG_PAL | AV_PIX_FMT_FLAG_BITSTREAM |
+                                AV_PIX_FMT_FLAG_HWACCEL | AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_ALPHA |
+                                AV_PIX_FMT_FLAG_FLOAT | AV_PIX_FMT_FLAG_BAYER | AV_PIX_FMT_FLAG_XYZ;
+    if (!standard || !format || format->nb_components != 3 || (format->flags & others)) {
+        return std::nullopt;
+    }
+    const auto &luma = format->comp[0];
+    const int bytes = (luma.depth + luma.shift + 7) / 8;
+    const int count = av_pix_fmt_count_planes(pixels);
+    if (bytes > 2 || luma.step != bytes || count < 2 || count > 3 || format->comp[1].plane != 1 ||
+        format->comp[1].offset != 0 || format->comp[1].step != (count == 2 ? 2 * bytes : bytes) ||
+        format->comp[2].plane != count - 1) {
+        return std::nullopt;
+    }
+    lightmorph::VideoFrame result;
+    result.width = static_cast<uint32_t>(frame.width);
+    result.height = static_cast<uint32_t>(frame.height);
+    result.turns = static_cast<uint8_t>(turns);
+    result.planeCount = static_cast<size_t>(count);
+    result.colorRows = lightmorph::videoColorRows(
+        *standard, frame.color_range == AVCOL_RANGE_JPEG, luma.depth, luma.shift > 0
+    );
+    if (frame.color_trc == AVCOL_TRC_SMPTE2084 || frame.color_trc == AVCOL_TRC_ARIB_STD_B67) {
+        const bool isPQ = frame.color_trc == AVCOL_TRC_SMPTE2084;
+        result.transfer = isPQ ? lightmorph::VideoTransfer::PQ : lightmorph::VideoTransfer::HLG;
+        const auto *data = av_frame_get_side_data(&frame, AV_FRAME_DATA_MASTERING_DISPLAY_METADATA);
+        const auto *master =
+            data ? reinterpret_cast<const AVMasteringDisplayMetadata *>(data->data) : nullptr;
+        if (isPQ && master && master->has_luminance && master->max_luminance.den > 0) {
+            result.peak = static_cast<float>(av_q2d(master->max_luminance));
+        }
+    }
+    result.colorAtLeft = frame.chroma_location != AVCHROMA_LOC_CENTER &&
+                         frame.chroma_location != AVCHROMA_LOC_TOP &&
+                         frame.chroma_location != AVCHROMA_LOC_BOTTOM;
+    const int width = stored ? stored->width : frame.width;
+    const int height = stored ? stored->height : frame.height;
+    for (int index = 0; index < count; ++index) {
+        auto &plane = result.planes[static_cast<size_t>(index)];
+        plane.width = static_cast<uint32_t>(index ? AV_CEIL_RSHIFT(width, format->log2_chroma_w) : width);
+        plane.height = static_cast<uint32_t>(index ? AV_CEIL_RSHIFT(height, format->log2_chroma_h) : height);
+        plane.components = index && count == 2 ? 2 : 1;
+        plane.bytesPerComponent = static_cast<uint8_t>(bytes);
+        if (!stored) {
+            if (frame.linesize[index] <= 0) {
+                return std::nullopt;
+            }
+            plane.pixels = frame.data[index];
+            plane.bytesPerRow = static_cast<size_t>(frame.linesize[index]);
+        }
+    }
+    if (stored) {
+        const auto &buffers = *reinterpret_cast<const AVDRMFrameDescriptor *>(frame.data[0]);
+        int found = 0;
+        for (int layer = 0; layer < buffers.nb_layers; ++layer) {
+            for (int index = 0; index < buffers.layers[layer].nb_planes; ++index, ++found) {
+                if (found >= count) {
+                    return std::nullopt;
+                }
+                const auto &from = buffers.layers[layer].planes[index];
+                const auto &object = buffers.objects[from.object_index];
+                auto &plane = result.planes[static_cast<size_t>(found)];
+                plane.buffer = object.fd;
+                plane.modifier = object.format_modifier;
+                plane.offset = static_cast<uint64_t>(from.offset);
+                plane.bytesPerRow = static_cast<size_t>(from.pitch);
+            }
+        }
+        if (found != count) {
+            return std::nullopt;
+        }
+    }
+    return result;
+}
+
+// One picture of the video, as it was stored until it is drawn.
 class FrameSource final : public lightmorph::ImageSource {
     public:
-    FrameSource(Frame frame, int turns, std::shared_ptr<Scaler> scaler)
-        : frame_(std::move(frame)), turns_(turns), scaler_(std::move(scaler)) {
+    // `decoded` is the one in the graphics card that `frame` tells where to find.
+    FrameSource(Frame frame, Frame decoded, int turns, std::shared_ptr<Pictures> pictures)
+        : frame_(std::move(frame)), decoded_(std::move(decoded)), turns_(turns),
+          pictures_(std::move(pictures)), planes_(planesOf(*frame_, decoded_.get(), turns)) {
         const auto ratio = frame_->sample_aspect_ratio;
         const double stretch = ratio.num > 0 && ratio.den > 0 ? av_q2d(ratio) : 1;
         size_ = {std::max(1.0, std::round(frame_->width * stretch)), static_cast<double>(frame_->height)};
         if (turns_ % 2) {
             std::swap(size_.width, size_.height);
         }
+    }
+
+    const lightmorph::VideoFrame *videoFrame() const override {
+        return planes_ ? &*planes_ : nullptr;
     }
 
     lightmorph::Size pixelSize() const override {
@@ -128,8 +259,13 @@ class FrameSource final : public lightmorph::ImageSource {
     private:
     bool scale(size_t width, size_t height, size_t bytesPerRow, uint8_t *pixels) const {
         const Frame target(av_frame_alloc());
-        if (!target) {
+        const Frame copy(decoded_ ? av_frame_alloc() : nullptr);
+        if (!target || (decoded_ && (!copy || av_hwframe_transfer_data(copy.get(), decoded_.get(), 0) < 0 ||
+                                     av_frame_copy_props(copy.get(), decoded_.get()) < 0))) {
             return false;
+        }
+        if (decoded_) {
+            pictures_->refused = true;
         }
         target->format = AV_PIX_FMT_BGRA;
         target->width = static_cast<int>(width);
@@ -137,14 +273,17 @@ class FrameSource final : public lightmorph::ImageSource {
         target->color_range = AVCOL_RANGE_JPEG;
         target->data[0] = pixels;
         target->linesize[0] = static_cast<int>(bytesPerRow);
-        const std::scoped_lock lock(scaler_->mutex);
-        return scaler_->context && sws_scale_frame(scaler_->context.get(), target.get(), frame_.get()) >= 0;
+        const std::scoped_lock lock(pictures_->mutex);
+        return pictures_->context &&
+               sws_scale_frame(pictures_->context.get(), target.get(), copy ? copy.get() : frame_.get()) >= 0;
     }
 
     Frame frame_;
+    Frame decoded_;
     // Quarters of a turn, clockwise.
     int turns_;
-    std::shared_ptr<Scaler> scaler_;
+    std::shared_ptr<Pictures> pictures_;
+    std::optional<lightmorph::VideoFrame> planes_;
     lightmorph::Size size_;
 };
 
@@ -186,6 +325,8 @@ struct FFmpegPlayer::Decoder {
     struct Picture {
         double time;
         Frame frame;
+        // The one in the graphics card that `frame` tells where to find.
+        Frame decoded;
     };
 
     struct Request {
@@ -260,7 +401,9 @@ struct FFmpegPlayer::Decoder {
     double soundEnd = 0;
     double soundSpeed = 1;
     Speaker speaker;
-    std::shared_ptr<Scaler> scaler = std::make_shared<Scaler>();
+    std::shared_ptr<Pictures> shared = std::make_shared<Pictures>();
+    // Whether the graphics card decodes the video.
+    std::atomic<bool> onCard = false;
     int turns = 0;
 
     double soundLeft() const {
@@ -290,6 +433,56 @@ struct FFmpegPlayer::Decoder {
     int64_t soundCount = 0;
     double soundNext = 0;
     double expected = 0;
+
+    // The device whose decoder `video` uses, and one that could not decode this video.
+    std::string device;
+    std::string unable;
+
+    // Empty for the processor.
+    std::string bestDevice() const {
+        auto best = shared->refused ? std::string() : lightmorph::videoDecodingDevice();
+        return best == unable ? std::string() : best;
+    }
+
+    // Null when it cannot.
+    Codec openCodec(const AVStream &stream, const std::string &device) {
+        const auto *decoder = avcodec_find_decoder(stream.codecpar->codec_id);
+        Codec codec(decoder ? avcodec_alloc_context3(decoder) : nullptr);
+        AVBufferRef *hardware = nullptr;
+        if (!codec || avcodec_parameters_to_context(codec.get(), stream.codecpar) < 0 ||
+            av_hwdevice_ctx_create(&hardware, AV_HWDEVICE_TYPE_VAAPI, device.c_str(), nullptr, 0) < 0) {
+            return nullptr;
+        }
+        codec->pkt_timebase = stream.time_base;
+        codec->hw_device_ctx = hardware;
+        codec->extra_hw_frames = static_cast<int>(framesAhead) + framesInUse;
+        codec->opaque = this;
+        codec->get_format = [](AVCodecContext *context, const AVPixelFormat *formats) {
+            while (*formats != AV_PIX_FMT_NONE && *formats != AV_PIX_FMT_VAAPI) {
+                ++formats;
+            }
+            if (*formats == AV_PIX_FMT_NONE) {
+                // It decodes nothing, and the processor takes its place.
+                auto &self = *static_cast<Decoder *>(context->opaque);
+                self.unable = self.device;
+            }
+            return *formats;
+        };
+        return avcodec_open2(codec.get(), decoder, nullptr) >= 0 ? std::move(codec) : nullptr;
+    }
+
+    // With the decoder of the graphics card, if it has one for this video.
+    void openVideo() {
+        const auto &stream = *format->streams[video.index];
+        device = bestDevice();
+        video.codec = device.empty() ? nullptr : openCodec(stream, device);
+        if (!video.codec) {
+            unable = device.empty() ? unable : device;
+            device.clear();
+            video.codec = openCodec(stream);
+        }
+        onCard = !device.empty();
+    }
 
     Codec openCodec(const AVStream &stream) const {
         const auto *decoder = avcodec_find_decoder(stream.codecpar->codec_id);
@@ -330,7 +523,12 @@ struct FFmpegPlayer::Decoder {
         video.index = av_find_best_stream(context, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
         if (video.index >= 0) {
             const auto &stream = *context->streams[video.index];
-            video.codec = openCodec(stream);
+            const bool isCover = stream.disposition & AV_DISPOSITION_ATTACHED_PIC;
+            if (isCover) {
+                video.codec = openCodec(stream);
+            } else {
+                openVideo();
+            }
             const auto &parameters = *stream.codecpar;
             if (const auto *matrix = av_packet_side_data_get(
                     parameters.coded_side_data, parameters.nb_coded_side_data, AV_PKT_DATA_DISPLAYMATRIX
@@ -341,7 +539,7 @@ struct FFmpegPlayer::Decoder {
                 rotation = std::isfinite(angle) ? (static_cast<int>(std::lround(angle / 90)) % 4 + 4) % 4 : 0;
             }
             // The cover of a song: one picture for all of it.
-            if (video && (stream.disposition & AV_DISPOSITION_ATTACHED_PIC)) {
+            if (video && isCover) {
                 cover.reset(av_frame_alloc());
                 if (avcodec_send_packet(video.codec.get(), &stream.attached_pic) < 0 ||
                     avcodec_send_packet(video.codec.get(), nullptr) < 0 ||
@@ -400,7 +598,7 @@ struct FFmpegPlayer::Decoder {
         track = chosen;
         words.resize(subtitleNames.size());
         if (cover) {
-            pictures.push_back({0, std::move(cover)});
+            pictures.push_back({0, std::move(cover), nullptr});
         }
         return {};
     }
@@ -487,6 +685,9 @@ struct FFmpegPlayer::Decoder {
             sound.index = tracks[track];
             sound.codec = openCodec(*format->streams[sound.index]);
         }
+        if (video && device != bestDevice()) {
+            openVideo();
+        }
         for (auto *stream : {&video, &sound}) {
             stream->packets.clear();
             stream->flushed = false;
@@ -555,18 +756,19 @@ struct FFmpegPlayer::Decoder {
             packet = std::move(stream.packets.front());
             stream.packets.pop_front();
         }
+        // A video goes to another decoder where a picture is whole: from then on nothing before it is needed.
+        if (&stream == &video && packet && (packet->flags & AV_PKT_FLAG_KEY) && device != bestDevice()) {
+            avcodec_send_packet(video.codec.get(), nullptr);
+            receive(video);
+            openVideo();
+        }
         // Nothing says the end. What is damaged is skipped.
         avcodec_send_packet(stream.codec.get(), packet.get());
-        for (;;) {
-            Frame frame(av_frame_alloc());
-            if (!frame || avcodec_receive_frame(stream.codec.get(), frame.get()) < 0) {
-                break;
-            }
-            if (&stream == &video) {
-                show(std::move(frame));
-            } else {
-                hear(frame.get());
-            }
+        receive(stream);
+        if (&stream == &video && packet && !device.empty() && device == unable) {
+            openVideo();
+            avcodec_send_packet(video.codec.get(), packet.get());
+            receive(video);
         }
         if (packet) {
             return;
@@ -574,14 +776,62 @@ struct FFmpegPlayer::Decoder {
         stream.flushed = true;
         if (&stream == &sound) {
             hear(nullptr);
-        } else if (last.frame) {
+        } else if (auto picture = located(std::exchange(last, {})); picture.frame) {
             // Beyond the last picture, it is the one that stays.
             const std::scoped_lock lock(mutex);
             if (!delivered) {
-                pictures.push_back(std::move(last));
+                pictures.push_back(std::move(picture));
                 delivered = true;
             }
         }
+    }
+
+    void receive(Stream &stream) {
+        for (;;) {
+            Frame frame(av_frame_alloc());
+            if (!frame || avcodec_receive_frame(stream.codec.get(), frame.get()) < 0) {
+                return;
+            }
+            if (&stream == &video) {
+                show(std::move(frame));
+            } else {
+                hear(frame.get());
+            }
+        }
+    }
+
+    // Where the graphics card has a picture that its decoder finished; null when it does not say.
+    static Frame placeOf(const AVFrame &decoded) {
+        Frame place(av_frame_alloc());
+        if (place) {
+            place->format = AV_PIX_FMT_DRM_PRIME;
+            if (av_hwframe_map(place.get(), &decoded, AV_HWFRAME_MAP_READ) < 0 ||
+                av_frame_copy_props(place.get(), &decoded) < 0) {
+                place.reset();
+            }
+        }
+        return place;
+    }
+
+    // The picture as it is shown: one in the graphics card with its place, or in memory if it does not say
+    // it.
+    Picture located(Picture picture) {
+        if (!picture.frame || picture.frame->format != AV_PIX_FMT_VAAPI) {
+            return picture;
+        }
+        picture.decoded = std::move(picture.frame);
+        picture.frame = placeOf(*picture.decoded);
+        if (!picture.frame) {
+            shared->refused = true;
+            picture.frame.reset(av_frame_alloc());
+            if (!picture.frame ||
+                av_hwframe_transfer_data(picture.frame.get(), picture.decoded.get(), 0) < 0 ||
+                av_frame_copy_props(picture.frame.get(), picture.decoded.get()) < 0) {
+                picture.frame.reset();
+            }
+            picture.decoded.reset();
+        }
+        return picture;
     }
 
     void show(Frame frame) {
@@ -596,13 +846,16 @@ struct FFmpegPlayer::Decoder {
         expected = time + lasts;
         // It is decoded from the picture before that is whole.
         if (expected <= target + 0.0005) {
-            last = {time, std::move(frame)};
+            last = {time, std::move(frame), nullptr};
             return;
         }
         last = {};
+        auto picture = located({time, std::move(frame), nullptr});
         const std::scoped_lock lock(mutex);
-        pictures.push_back({time, std::move(frame)});
-        delivered = true;
+        if (picture.frame) {
+            pictures.push_back(std::move(picture));
+            delivered = true;
+        }
     }
 
     // Changes how fast it is without changing its tone, and leaves it as the speaker takes it.
@@ -826,9 +1079,14 @@ bool FFmpegPlayer::isWaiting() const {
 
 void FFmpegPlayer::update() {
     bool changed = false;
+    bool goesToCard = false;
     {
         const std::scoped_lock lock(decoder_->mutex);
         auto &decoder = *decoder_;
+        // It may have been opened before the window that shows it, when no graphics card was known yet.
+        if (decoder.isOpen && !std::exchange(seenInWindow_, true)) {
+            goesToCard = decoder.hasPictures && !decoder.onCard && !lightmorph::videoDecodingDevice().empty();
+        }
         if (std::exchange(open_, decoder.isOpen) != decoder.isOpen) {
             changed = true;
             playing_ = playing_ && decoder.failure.empty();
@@ -837,7 +1095,10 @@ void FFmpegPlayer::update() {
         const auto show = [&] {
             frame_ = Image::fromSource(
                 std::make_shared<FrameSource>(
-                    std::move(pictures.front().frame), decoder.turns, decoder.scaler
+                    std::move(pictures.front().frame),
+                    std::move(pictures.front().decoded),
+                    decoder.turns,
+                    decoder.shared
                 )
             );
             pictures.pop_front();
@@ -861,15 +1122,24 @@ void FFmpegPlayer::update() {
             const double left = decoder.soundLeft();
             if (left > 0) {
                 const double apart = decoder.soundEnd - left * decoder.soundSpeed - now;
-                const double correction = std::abs(apart) > farFromSound ? apart : apart * soundPull;
+                double correction = apart;
+                if (std::abs(apart) <= farFromSound) {
+                    apart_ += (apart - apart_) * soundAverage;
+                    correction = std::abs(apart_) > nearSound ? apart_ * soundPull : 0;
+                    apart_ -= correction;
+                } else {
+                    apart_ = 0;
+                }
                 time_ += correction;
                 now += correction;
             }
-            while (pictures.size() > 1 && pictures[1].time <= now) {
+            const double lasts = pictures.size() > 1 ? pictures[1].time - pictures[0].time : 0;
+            const double slack = std::clamp(lasts / 4, 0.0, mostSlack * speed_);
+            while (pictures.size() > 1 && pictures[1].time <= now - slack) {
                 pictures.pop_front();
                 decoder.touched = true;
             }
-            if (!pictures.empty() && pictures.front().time <= now) {
+            if (!pictures.empty() && pictures.front().time <= now + slack) {
                 show();
                 late_.reset();
             } else if (pictures.empty() && left <= 0) {
@@ -893,6 +1163,9 @@ void FFmpegPlayer::update() {
         if (decoder.touched) {
             decoder.wake.notify_all();
         }
+    }
+    if (goesToCard) {
+        ask(currentTime());
     }
     if (changed) {
         updateSound();

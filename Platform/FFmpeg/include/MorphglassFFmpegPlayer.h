@@ -83,12 +83,15 @@ class FFmpegPlayer final : public MediaPlayer {
     // The time it had at a moment, from which it goes on while it plays.
     double time_ = 0;
     std::chrono::steady_clock::time_point since_ = std::chrono::steady_clock::now();
+    // How far the sound is from it, on average.
+    double apart_ = 0;
     // The last place it was asked to go to, and the last one a picture was shown of.
     uint64_t asked_ = 0;
     uint64_t seen_ = 0;
     bool waiting_ = false;
     std::optional<double> late_;
     bool open_ = false;
+    bool seenInWindow_ = false;
     bool playing_ = false;
     double speed_ = 1;
     double volume_ = 1;
