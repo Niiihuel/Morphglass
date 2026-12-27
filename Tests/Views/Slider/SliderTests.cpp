@@ -39,6 +39,7 @@ struct Screen {
         event.phase = phase;
         event.identifier = 1;
         event.kind = kind;
+        event.buttons = kind == PointerKind::Mouse ? 1 : 0;
         event.timestamp = f.time;
         event.location = point;
         sendTouch(f.scene, event);
@@ -153,10 +154,23 @@ void resized() {
 void mouse() {
     Screen s;
     const auto from = s.thumb();
+    require(s.f.scene->prefersPointerAt(from), "The mouse is a finger over a slider");
     s.move(from, PointerKind::Mouse, PointerPhase::Began);
     s.move({from.x + 3, from.y}, PointerKind::Mouse, PointerPhase::Moved);
     require(near(s.slider->value(), 0.51), "A mouse must move the thumb at once");
     s.move({from.x + 3, from.y}, PointerKind::Mouse, PointerPhase::Cancelled);
+
+    // Without a thumb it goes to where it is pressed, and on from there.
+    Screen bare;
+    bare.slider->setSliderStyle(SliderStyle::Thumbless);
+    bare.f.advance();
+    bare.move({275, 117}, PointerKind::Mouse, PointerPhase::Began);
+    require(near(bare.slider->value(), 0.75), "It does not go to where a mouse presses");
+    bare.move({290, 117}, PointerKind::Mouse, PointerPhase::Moved);
+    require(near(bare.slider->value(), 0.8), "It is dragged from where it was before");
+    bare.move({290, 117}, PointerKind::Mouse, PointerPhase::Ended);
+    bare.f.advance(1);
+    require(near(bare.slider->value(), 0.8), "A mouse throws it");
 }
 } // namespace
 

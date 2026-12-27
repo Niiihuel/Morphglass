@@ -159,7 +159,7 @@ class WindowScene : public Responder {
     bool hasTextInputAt(lightmorph::Point location);
 
     // For hosts whose mouse acts as a finger: whether at a scene location it is a pointer instead, which
-    // selects text and drags what has a DragInteraction without waiting.
+    // selects text, drags what has a DragInteraction without waiting and takes a slider to where it presses.
     bool prefersPointerAt(lightmorph::Point location);
 
     // Host scroll input in scene coordinates: the window under the location when a sequence begins receives

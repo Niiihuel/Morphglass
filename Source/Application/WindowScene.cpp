@@ -10,6 +10,7 @@
 #include "Morphglass/Application/Application.h"
 #include "Morphglass/Events/EventDispatcher.h"
 #include "Morphglass/Interactions/DragInteraction/DragInteraction.h"
+#include "Morphglass/Views/Slider/Slider.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -394,6 +395,9 @@ bool WindowScene::prefersPointerAt(lightmorph::Point location) {
     const auto window = windowAt(location);
     const auto point = window ? window->convertPointFromSuperview(location) : std::nullopt;
     for (auto view = point ? window->hitTest(*point) : nullptr; view; view = view->superview()) {
+        if (std::dynamic_pointer_cast<Slider>(view)) {
+            return true;
+        }
         for (const auto &interaction : view->interactions()) {
             const auto drag = std::dynamic_pointer_cast<DragInteraction>(interaction);
             if (drag && drag->isEnabled()) {

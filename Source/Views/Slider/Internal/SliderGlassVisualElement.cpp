@@ -570,7 +570,9 @@ void SliderGlassVisualElement::handlePan() {
 
     if (state == GestureState::Began || state == GestureState::Changed) {
         if (state == GestureState::Began) {
-            panTarget_ = valueSpring_.value();
+            // A mouse took it to where it pressed, and may drag it from there before it is seen to arrive.
+            panTarget_ =
+                lastTouchKind_ == PointerKind::Mouse ? data_->normalizedValue() : valueSpring_.value();
             previousPanTranslation_ = 0.0;
             panActive_ = true;
         }
@@ -608,7 +610,10 @@ void SliderGlassVisualElement::handlePan() {
     }
 
     if (state == GestureState::Ended || state == GestureState::Cancelled || state == GestureState::Failed) {
-        const double vx = pan_->velocityInView(self).value_or(lightmorph::Point{}).x;
+        // A finger throws it. A mouse leaves it where it lets go.
+        const double vx = lastTouchKind_ == PointerKind::Mouse
+                              ? 0
+                              : pan_->velocityInView(self).value_or(lightmorph::Point{}).x;
         const double vNorm = trackLength > 0.0 ? ((isRTL ? -vx : vx) * speedMultiplier / trackLength) : 0.0;
         const double projected = valueSpring_.value() + releaseProjectionSeconds * vNorm;
         const double releaseCandidate =
