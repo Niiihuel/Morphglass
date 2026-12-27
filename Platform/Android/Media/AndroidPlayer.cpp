@@ -7,8 +7,11 @@
 #include "Morphglass/Media/MediaPlayer/MediaPlayer.h"
 #include "Platform/Android/Internal/AndroidGraphicsBridge.h"
 #include "Source/Images/Internal/PixelImageSource.h"
+#include "Scene/VideoFrame.h"
 #include <algorithm>
+#include <android/hardware_buffer_jni.h>
 #include <array>
+#include <cmath>
 #include <utility>
 
 namespace morphglass {
@@ -23,6 +26,86 @@ std::string textOf(JNIEnv *env, jobject object) {
     env->ReleaseStringUTFChars(text, characters);
     return result;
 }
+
+// Keeps an object of Java, which any thread can let go of.
+std::shared_ptr<_jobject> keep(JNIEnv *env, jobject object) {
+    return {env->NewGlobalRef(object), [](jobject kept) { android::currentJNIEnv()->DeleteGlobalRef(kept); }};
+}
+
+// A picture in the memory its decoder wrote, which the engine reads there. The decoder has it back once
+// nothing shows it.
+class HardwareBufferSource final : public lightmorph::ImageSource {
+    public:
+    // `shape` is what VideoPlayer.takeImage tells: the size that is seen, the stored one, the quarter turns
+    // and the transfer.
+    HardwareBufferSource(JNIEnv *env, jobject image, const std::array<jint, 6> &shape, jobject player)
+        : image_(keep(env, image)), player_(keep(env, player)) {
+        const auto type = env->GetObjectClass(image);
+        const auto buffer = env->CallObjectMethod(
+            image, env->GetMethodID(type, "getHardwareBuffer", "()Landroid/hardware/HardwareBuffer;")
+        );
+        android::clearJNIException(env);
+        env->DeleteLocalRef(type);
+        frame_.width = static_cast<uint32_t>(shape[0]);
+        frame_.height = static_cast<uint32_t>(shape[1]);
+        frame_.planes[0].width = static_cast<uint32_t>(shape[2]);
+        frame_.planes[0].height = static_cast<uint32_t>(shape[3]);
+        frame_.planeCount = 1;
+        frame_.turns = static_cast<uint8_t>(shape[4]);
+        frame_.transfer = static_cast<lightmorph::VideoTransfer>(shape[5]);
+        if (buffer) {
+            auto *memory = AHardwareBuffer_fromHardwareBuffer(env, buffer);
+            AHardwareBuffer_acquire(memory);
+            frame_.native = memory;
+            const auto bufferType = env->GetObjectClass(buffer);
+            env->CallVoidMethod(buffer, env->GetMethodID(bufferType, "close", "()V"));
+            env->DeleteLocalRef(bufferType);
+            env->DeleteLocalRef(buffer);
+        }
+    }
+
+    ~HardwareBufferSource() override {
+        if (frame_.native) {
+            AHardwareBuffer_release(static_cast<AHardwareBuffer *>(frame_.native));
+        }
+        call(image_.get(), "close");
+    }
+
+    HardwareBufferSource(const HardwareBufferSource &) = delete;
+    HardwareBufferSource &operator=(const HardwareBufferSource &) = delete;
+
+    lightmorph::Size pixelSize() const override {
+        const lightmorph::Size size{static_cast<double>(frame_.width), static_cast<double>(frame_.height)};
+        return frame_.turns % 2 ? lightmorph::Size{size.height, size.width} : size;
+    }
+
+    bool isOpaque() const override {
+        return true;
+    }
+
+    const lightmorph::VideoFrame *videoFrame() const override {
+        return frame_.native ? &frame_ : nullptr;
+    }
+
+    // The processor cannot read this memory: whoever needs it to gets the next pictures through its own.
+    bool rasterize(size_t, size_t, lightmorph::Size, std::vector<uint8_t> &) const override {
+        call(player_.get(), "copyPictures");
+        return false;
+    }
+
+    private:
+    static void call(jobject object, const char *name) {
+        auto *env = android::currentJNIEnv();
+        const auto type = env->GetObjectClass(object);
+        env->CallVoidMethod(object, env->GetMethodID(type, name, "()V"));
+        android::clearJNIException(env);
+        env->DeleteLocalRef(type);
+    }
+
+    std::shared_ptr<_jobject> image_;
+    std::shared_ptr<_jobject> player_;
+    lightmorph::VideoFrame frame_;
+};
 
 // The one of VideoPlayer.java, which uses the device's. Its functions are called on the main thread.
 class AndroidPlayer final : public MediaPlayer {
@@ -136,7 +219,11 @@ class AndroidPlayer final : public MediaPlayer {
 
     void update() override {
         auto *env = android::currentJNIEnv();
-        if (!player_ || !env->CallBooleanMethod(player_, method("hasPicture", "()Z"))) {
+        if (!player_) {
+            return;
+        }
+        if (!env->CallBooleanMethod(player_, method("hasPicture", "()Z"))) {
+            takeImage(env);
             return;
         }
         const auto now = state();
@@ -191,6 +278,21 @@ class AndroidPlayer final : public MediaPlayer {
     }
 
     private:
+    void takeImage(JNIEnv *env) {
+        std::array<jint, 6> shape{};
+        const auto told = env->NewIntArray(static_cast<jsize>(shape.size()));
+        const jlong seen = displayTime() ? std::llround(*displayTime() * 1e9) : -1;
+        const auto image =
+            env->CallObjectMethod(player_, method("takeImage", "(J[I)Landroid/media/Image;"), seen, told);
+        android::clearJNIException(env);
+        if (image) {
+            env->GetIntArrayRegion(told, 0, static_cast<jsize>(shape.size()), shape.data());
+            frame_ = Image::fromSource(std::make_shared<HardwareBufferSource>(env, image, shape, player_));
+            env->DeleteLocalRef(image);
+        }
+        env->DeleteLocalRef(told);
+    }
+
     // Its duration, time, width and height, and whether it plays and waits.
     using State = std::array<double, 6>;
 

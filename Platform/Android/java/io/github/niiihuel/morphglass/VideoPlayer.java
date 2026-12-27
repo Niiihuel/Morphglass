@@ -5,13 +5,22 @@
 
 package io.github.niiihuel.morphglass;
 
+import android.annotation.TargetApi;
 import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.ImageFormat;
+import android.graphics.Rect;
 import android.graphics.SurfaceTexture;
+import android.hardware.DataSpace;
+import android.hardware.HardwareBuffer;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
+import android.media.Image;
+import android.media.ImageReader;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
 import android.media.MediaPlayer;
 import android.media.PlaybackParams;
 import android.net.Uri;
@@ -22,6 +31,7 @@ import android.opengl.EGLDisplay;
 import android.opengl.EGLSurface;
 import android.opengl.GLES11Ext;
 import android.opengl.GLES20;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -35,8 +45,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-// What MediaPlayer::open plays with on Android (Platform/Android/Media/AndroidPlayer.cpp): the device's player
-// draws into a texture, and a thread of its own reads each picture. The rest happens on the main thread.
+// What MediaPlayer::open plays with on Android (Platform/Android/Media/AndroidPlayer.cpp): the device's player,
+// whose pictures the engine reads where the decoder leaves them. Before Android 10, and where the engine cannot,
+// they are drawn into a texture and a thread of its own reads each one. The rest happens on the main thread.
 final class VideoPlayer {
     // The application's. A host view sets it.
     static Context context;
@@ -51,7 +62,7 @@ final class VideoPlayer {
     private final ComponentCallbacks2 departure = new ComponentCallbacks2() {
         @Override
         public void onTrimMemory(int level) {
-            if (level >= TRIM_MEMORY_UI_HIDDEN && pictures.width > 0) {
+            if (level >= TRIM_MEMORY_UI_HIDDEN && width > 0) {
                 pause();
             }
         }
@@ -62,7 +73,12 @@ final class VideoPlayer {
         @Override
         public void onLowMemory() {}
     };
-    private final Pictures pictures;
+    private final String source;
+    // One of the two.
+    private Buffers buffers;
+    private Pictures pictures;
+    private int width;
+    private int height;
     private final List<Integer> languages = new ArrayList<>();
     private final List<Integer> subtitles = new ArrayList<>();
     private MediaPlayer.TrackInfo[] tracks = {};
@@ -86,12 +102,7 @@ final class VideoPlayer {
 
     VideoPlayer(String source, long handle) {
         this.handle = handle;
-        pictures = new Pictures(() -> {
-            // While it plays, each frame of the interface asks.
-            if (!playing) {
-                main.post(this::change);
-            }
-        });
+        this.source = source;
         final AudioAttributes attributes = new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
@@ -108,9 +119,22 @@ final class VideoPlayer {
             }, main)
             .build();
         context.registerComponentCallbacks(departure);
-        player.setSurface(pictures.surface);
+        // The Vulkan of Google's emulator takes the planes of its decoder for interleaved ones.
+        final boolean emulated = Build.HARDWARE.equals("ranchu") || Build.HARDWARE.equals("goldfish");
+        if (Build.VERSION.SDK_INT >= 29 && !emulated) {
+            buffers = new Buffers(this::arrived, main);
+            player.setSurface(buffers.reader.getSurface());
+        } else {
+            draw();
+        }
         player.setOnPreparedListener(ignored -> prepare());
-        player.setOnVideoSizeChangedListener((ignored, width, height) -> pictures.setSize(width, height));
+        player.setOnVideoSizeChangedListener((ignored, width, height) -> {
+            this.width = width;
+            this.height = height;
+            if (pictures != null) {
+                pictures.setSize(width, height);
+            }
+        });
         player.setOnSeekCompleteListener(ignored -> arrive());
         player.setOnCompletionListener(ignored -> {
             playing = false;
@@ -151,7 +175,12 @@ final class VideoPlayer {
         context.unregisterComponentCallbacks(departure);
         audio.abandonAudioFocusRequest(focus);
         player.release();
-        pictures.close();
+        if (buffers != null) {
+            buffers.close();
+        }
+        if (pictures != null) {
+            pictures.close();
+        }
     }
 
     // Its duration, its time, its size, and whether it plays or waits.
@@ -160,8 +189,8 @@ final class VideoPlayer {
         out[1] = (target != NOWHERE ? target
             : ended ? duration
             : prepared && error.isEmpty() ? Math.min(player.getCurrentPosition(), duration) : 0) / 1000.0;
-        out[2] = pictures.width;
-        out[3] = pictures.height;
+        out[2] = width;
+        out[3] = height;
         out[4] = playing ? 1 : 0;
         out[5] = error.isEmpty() && (!prepared || target != NOWHERE || (playing && loading)) ? 1 : 0;
     }
@@ -224,7 +253,44 @@ final class VideoPlayer {
     }
 
     boolean hasPicture() {
-        return pictures.fresh;
+        return pictures != null && pictures.fresh;
+    }
+
+    // The picture that is seen at a time of System.nanoTime(), or the last one below zero, if it is another one.
+    // `shape` gets the size that is seen, the stored one, the quarter turns and the transfer.
+    Image takeImage(long time, int[] shape) {
+        return buffers != null ? buffers.take(playing ? time : -1, shape) : null;
+    }
+
+    // From any thread: the engine cannot read the pictures where they are.
+    void copyPictures() {
+        main.post(() -> {
+            if (handle == 0 || buffers == null) {
+                return;
+            }
+            draw();
+            buffers.close();
+            buffers = null;
+            if (prepared && !playing && error.isEmpty() && target == NOWHERE) {
+                target = player.getCurrentPosition();
+                go();
+            }
+        });
+    }
+
+    private void draw() {
+        pictures = new Pictures(() -> main.post(this::arrived));
+        if (width > 0) {
+            pictures.setSize(width, height);
+        }
+        player.setSurface(pictures.surface);
+    }
+
+    private void arrived() {
+        // While it plays, each frame of the interface asks.
+        if (!playing) {
+            change();
+        }
     }
 
     String[] names(boolean texts) {
@@ -271,6 +337,13 @@ final class VideoPlayer {
 
     private void prepare() {
         prepared = true;
+        if (Build.VERSION.SDK_INT >= 29 && buffers != null) {
+            final Buffers readers = buffers;
+            new Thread(() -> {
+                readers.read(context, source);
+                main.post(this::change);
+            }, "Morphglass video").start();
+        }
         duration = Math.max(0, player.getDuration());
         tracks = player.getTrackInfo();
         for (int index = 0; index < tracks.length; ++index) {
@@ -321,6 +394,111 @@ final class VideoPlayer {
     private void change() {
         if (handle != 0) {
             changed(handle);
+        }
+    }
+
+    // The pictures as the decoder leaves them.
+    @TargetApi(29)
+    private static final class Buffers {
+        // The one that is seen, the next one, and those that the graphics card still reads.
+        private static final int HELD = 5;
+        // VideoTransfer in the engine.
+        private static final int PQ = 1;
+        private static final int HLG = 2;
+
+        final ImageReader reader = ImageReader.newInstance(
+            1, 1, ImageFormat.PRIVATE, HELD, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE
+        );
+        private Image next;
+        // Only the file tells them, and until then no picture is known to be upright.
+        private volatile boolean read;
+        private int turns;
+        private int transfer;
+
+        Buffers(Runnable arrived, Handler main) {
+            reader.setOnImageAvailableListener(ignored -> arrived.run(), main);
+        }
+
+        void read(Context context, String source) {
+            final MediaExtractor extractor = new MediaExtractor();
+            try {
+                if (source.contains("://")) {
+                    extractor.setDataSource(context, Uri.parse(source), null);
+                } else {
+                    extractor.setDataSource(source);
+                }
+                for (int index = 0; index < extractor.getTrackCount(); ++index) {
+                    final MediaFormat format = extractor.getTrackFormat(index);
+                    if (format.getString(MediaFormat.KEY_MIME, "").startsWith("video/")) {
+                        turns = format.getInteger(MediaFormat.KEY_ROTATION, 0) / 90;
+                        final int curve = format.getInteger(MediaFormat.KEY_COLOR_TRANSFER, 0);
+                        transfer = curve == MediaFormat.COLOR_TRANSFER_ST2084 ? PQ
+                            : curve == MediaFormat.COLOR_TRANSFER_HLG ? HLG : 0;
+                        break;
+                    }
+                }
+            } catch (IOException | RuntimeException problem) {
+                android.util.Log.w("Morphglass", "The turn of a video is not known", problem);
+            } finally {
+                extractor.release();
+                read = true;
+            }
+        }
+
+        Image take(long time, int[] shape) {
+            Image taken = null;
+            while (read) {
+                if (next == null) {
+                    try {
+                        next = reader.acquireNextImage();
+                    } catch (IllegalStateException held) {
+                        // The graphics card still reads all the others.
+                    }
+                }
+                if (next == null || isAhead(time)) {
+                    break;
+                }
+                if (taken != null) {
+                    taken.close();
+                }
+                taken = next;
+                next = null;
+            }
+            if (taken != null) {
+                describe(taken, shape);
+            }
+            return taken;
+        }
+
+        void close() {
+            // With the images that are out of it.
+            reader.close();
+        }
+
+        // The player leaves each picture with the time it has to be seen at, as it would for the screen, which
+        // does not believe one that is further than a second.
+        private boolean isAhead(long time) {
+            final long ahead = next.getTimestamp() - time;
+            return time >= 0 && ahead > 0 && ahead < 1_000_000_000L;
+        }
+
+        private void describe(Image image, int[] shape) {
+            final Rect seen = image.getCropRect();
+            shape[0] = seen.width();
+            shape[1] = seen.height();
+            shape[2] = image.getWidth();
+            shape[3] = image.getHeight();
+            shape[4] = turns;
+            shape[5] = transfer;
+            if (Build.VERSION.SDK_INT >= 33) {
+                final int curve = DataSpace.getTransfer(image.getDataSpace());
+                shape[5] = curve == DataSpace.TRANSFER_ST2084 ? PQ : curve == DataSpace.TRANSFER_HLG ? HLG : 0;
+                try {
+                    image.getFence().awaitForever();
+                } catch (IOException problem) {
+                    android.util.Log.w("Morphglass", "A picture may not be finished", problem);
+                }
+            }
         }
     }
 
