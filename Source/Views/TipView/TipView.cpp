@@ -29,48 +29,8 @@ constexpr double cornerRadius = 26;
 constexpr double imageSize = 28;
 constexpr double rowHeight = 44;
 
-// A rounded box with an arrow at the middle of an edge.
 Shape balloon(ScreenEdge edge) {
-    return Shape::custom(
-        "balloon " + std::to_string(static_cast<int>(edge)),
-        [edge](lightmorph::Rect rect, const std::vector<double> &) {
-            constexpr double length = detail::popover::arrowLength;
-            const bool vertical = edge == ScreenEdge::Top || edge == ScreenEdge::Bottom;
-            const bool before = edge == ScreenEdge::Top || edge == ScreenEdge::Left;
-            auto &size = vertical ? rect.size.height : rect.size.width;
-            auto &origin = vertical ? rect.origin.y : rect.origin.x;
-            size = std::max(0.0, size - length);
-            origin += before ? length : 0;
-            const auto box = Shape::roundedRectangle(cornerRadius).path(rect);
-            auto arrow = detail::popover::arrowPath();
-            const double x = rect.origin.x + rect.size.width / 2;
-            const double y = rect.origin.y + rect.size.height / 2;
-            switch (edge) {
-                case ScreenEdge::Top:
-                    arrow.applyTransform(1, 0, 0, 1, x, rect.origin.y);
-                    break;
-                case ScreenEdge::Left:
-                    arrow.applyTransform(0, 1, 1, 0, rect.origin.x, y);
-                    break;
-                case ScreenEdge::Right:
-                    arrow.applyTransform(0, 1, -1, 0, rect.origin.x + rect.size.width, y);
-                    break;
-                default:
-                    arrow.applyTransform(1, 0, 0, -1, x, rect.origin.y + rect.size.height);
-                    break;
-            }
-            lightmorph::PathError error;
-            return box
-                .booleanWithPath(
-                    &arrow,
-                    lightmorph::path::BooleanOperation::Union,
-                    lightmorph::path::FillRule::NonZero,
-                    lightmorph::Path::defaultTolerance,
-                    &error
-                )
-                .value_or(box);
-        }
-    );
+    return detail::popover::balloon(edge, {cornerRadius, cornerRadius, cornerRadius, cornerRadius});
 }
 } // namespace
 

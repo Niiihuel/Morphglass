@@ -14,6 +14,7 @@
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/OutlineView/OutlineView.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include <array>
@@ -189,6 +190,31 @@ void pointsAtItsSource() {
     frame = none.open({400, 300, 60, 40}, PopoverArrowDirection::None);
     require(frame == lightmorph::Rect{310, 240, 240, 160}, "Without an arrow it is over the source");
     require(shapesOf(none).size() == 1, "It has an arrow that nobody permitted");
+
+    // An opaque background has the outline of both, and no glass behind it to look out at its edge.
+    for (const auto direction :
+         {PopoverArrowDirection::Up,
+          PopoverArrowDirection::Down,
+          PopoverArrowDirection::Left,
+          PopoverArrowDirection::Right}) {
+        Stage opaque;
+        opaque.content->view()->setBackgroundColor(Color::secondarySystemBackground());
+        frame = opaque.open({400, 300, 60, 40}, direction);
+        require(shapesOf(opaque).empty(), "There is glass behind an opaque popover");
+        const auto view = opaque.content->popoverPresentationController()->presentedView();
+        const auto glass = std::dynamic_pointer_cast<VisualEffectView>(view->subviews().front());
+        const auto outline = std::dynamic_pointer_cast<ShapeView>(glass->contentView()->subviews().front());
+        require(!outline->isHidden(), "Nothing takes the place of the glass");
+        const auto drawn = outline->presentedPath().boundingBox().value_or(lightmorph::Rect{});
+        require(
+            near(drawn.size.width, frame.size.width, 1.5) && near(drawn.size.height, frame.size.height, 1.5),
+            "The arrow is not in the outline"
+        );
+        opaque.content->view()->setBackgroundColor(Color::clear());
+        view->setNeedsLayout();
+        opaque.advance(0.1);
+        require(shapesOf(opaque).size() == 2, "The glass does not come back");
+    }
 }
 
 void animatesItsSize() {

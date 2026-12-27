@@ -18,6 +18,7 @@
 #include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
 #include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include "Morphglass/VisualEffects/GlassContainerEffect.h"
 #include "Morphglass/VisualEffects/GlassEffect.h"
@@ -217,10 +218,9 @@ class PopoverView final : public View {
     public:
     explicit PopoverView(std::shared_ptr<View> content) : content_(std::move(content)) {
         layer()->setName("PopoverView");
-        const auto material = GlassEffect::effectWithStyle(GlassEffectStyle::Regular);
         glass_ = std::make_shared<VisualEffectView>(GlassContainerEffect::effectWithSpacing(arrowJoint));
-        balloon_ = std::make_shared<VisualEffectView>(material);
-        arrow_ = std::make_shared<VisualEffectView>(material);
+        balloon_ = std::make_shared<VisualEffectView>(material_);
+        arrow_ = std::make_shared<VisualEffectView>(material_);
         for (const auto &square : {std::static_pointer_cast<View>(arrow_), arrow_->contentView()}) {
             square->layer()->setCornerRadius(arrowRadius);
         }
@@ -233,10 +233,18 @@ class PopoverView final : public View {
         auto surface = arrow_->contentView()->traitOverrides();
         surface.userInterfaceLevel = UserInterfaceLevel::Elevated;
         arrow_->contentView()->setTraitOverrides(surface);
+        surface_->setTraitOverrides(elevated);
+        surface_->setHidden(true);
+        // About the glass's.
+        surface_->layer()->setShadowColor(lightmorph::Color{0, 0, 0, 1});
+        surface_->layer()->setShadowOpacity(0.15F);
+        surface_->layer()->setShadowRadius(12);
+        surface_->layer()->setShadowOffset({0, 8});
     }
 
     void install() {
         addSubview(glass_);
+        glass_->contentView()->addSubview(surface_);
         glass_->contentView()->addSubview(arrow_);
         glass_->contentView()->addSubview(balloon_);
         balloon_->contentView()->addSubview(clip_);
@@ -401,6 +409,14 @@ class PopoverView final : public View {
         const auto whole = body.size;
         arrow_->setHidden(direction_ == PopoverArrowDirection::None);
         const double radius = this->radius();
+        // Nothing of the glass is seen behind an opaque background, which has to follow its outline.
+        const Color background = content_->backgroundColor();
+        const bool isOpaque =
+            !arrow_->isHidden() && background.components(surface_->traitCollection()).alpha >= 1;
+        if (surface_->isHidden() == isOpaque) {
+            surface_->setHidden(!isOpaque);
+            balloon_->setEffect(isOpaque ? nullptr : material_);
+        }
         if (arrow_->isHidden()) {
             setCorners({radius, radius, radius, radius});
             return;
@@ -420,9 +436,10 @@ class PopoverView final : public View {
             direction_ == PopoverArrowDirection::Up || direction_ == PopoverArrowDirection::Down;
         lightmorph::Point middle{along(end.x, whole.width), along(end.y, whole.height)};
         const double position = vertical ? middle.x : middle.y;
-        const double before = std::clamp(position - arrowRoom, 0.0, radius);
+        const double room = isOpaque ? popover::half + popover::joint : arrowRoom;
+        const double before = std::clamp(position - room, 0.0, radius);
         const double after =
-            std::clamp((vertical ? whole.width : whole.height) - position - arrowRoom, 0.0, radius);
+            std::clamp((vertical ? whole.width : whole.height) - position - room, 0.0, radius);
         auto &length = vertical ? body.size.height : body.size.width;
         length = std::max(0.0, length - popover::arrowLength);
         switch (direction_) {
@@ -445,6 +462,21 @@ class PopoverView final : public View {
                 body.origin.y = popover::arrowLength;
                 break;
         }
+        if (isOpaque) {
+            const auto edge = direction_ == PopoverArrowDirection::Up     ? ScreenEdge::Top
+                              : direction_ == PopoverArrowDirection::Down ? ScreenEdge::Bottom
+                              : direction_ == PopoverArrowDirection::Left ? ScreenEdge::Left
+                                                                          : ScreenEdge::Right;
+            arrow_->setHidden(true);
+            surface_->setFill(background);
+            const lightmorph::Rect frame{0, 0, whole.width, whole.height};
+            surface_->setFrame(frame);
+            surface_->setShape(
+                popover::balloon(edge, {corners_[0], corners_[2], corners_[3], corners_[1]}, position)
+            );
+            surface_->layer()->setShadowPath(surface_->shape().path(frame).data());
+            return;
+        }
         // The content's background goes on in the arrow.
         arrow_->contentView()->setBackgroundColor(content_->backgroundColor());
         arrow_->setBounds({0, 0, arrowSide, arrowSide});
@@ -457,7 +489,9 @@ class PopoverView final : public View {
         );
     }
 
+    // At the top left, the top right, the bottom left and the bottom right.
     void setCorners(const std::array<double, 4> &radii) {
+        corners_ = radii;
         const auto corners = CornerConfiguration::corners(radii[0], radii[1], radii[2], radii[3]);
         for (const auto &view : {std::static_pointer_cast<View>(balloon_), clip_}) {
             view->setCornerConfiguration(corners);
@@ -472,8 +506,12 @@ class PopoverView final : public View {
     std::shared_ptr<VisualEffectView> glass_;
     std::shared_ptr<VisualEffectView> balloon_;
     std::shared_ptr<VisualEffectView> arrow_;
+    std::shared_ptr<const VisualEffect> material_ = GlassEffect::effectWithStyle(GlassEffectStyle::Regular);
+    // The two in one outline, in place of the glass.
+    std::shared_ptr<ShapeView> surface_ = ShapeView::create(Shape::rectangle());
     PopoverArrowDirection direction_ = PopoverArrowDirection::None;
     lightmorph::Point anchor_;
+    std::array<double, 4> corners_{};
     double scale_ = 1;
     std::unique_ptr<Morph> morph_;
 };
