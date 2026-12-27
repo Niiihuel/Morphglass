@@ -7,6 +7,7 @@
 // like, so that this kit's match them on the desktop. script/reference-mac/run.sh runs it.
 
 import AppKit
+import AVKit
 import SwiftUI
 
 func pause(_ seconds: Double) async {
@@ -419,6 +420,7 @@ struct SplitScene: View {
                     ("outlines", outlines), ("disclosures", disclosures), ("splits", splits), ("more", more), ("tables", tables),
                     ("grid", grid), ("popover", popover), ("fields", fields), ("scrolling", scrolling), ("sampler", sampler),
                     ("clicks", clicks), ("rings", rings), ("alerts", alerts), ("glass", glass),
+                    ("player", player),
                 ]
                 for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) { await scene() }
             }
@@ -712,6 +714,45 @@ struct SplitScene: View {
             log("hierarchy\n" + describe(grid.scroll).joined(separator: "\n"))
             log("pointer \(place(4, 0.5)) item 4 \(onScreen(grid.view, grid.view.layoutAttributesForItem(at: IndexPath(item: 4, section: 0))?.frame ?? .zero))")
             await play([.move(place(4, 0.5), 0.01), .up, .wait(1)], into: folder)
+        }
+    }
+
+    // Apple's player over a stream of its own, which has subtitles and other languages: each style at rest, with the
+    // pointer on it, and what every button of the floating one opens.
+    func player() async {
+        let stream = URL(string: "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8")!
+        for (name, style) in [("inline", AVPlayerViewControlsStyle.inline), ("floating", .floating), ("minimal", .minimal)] {
+            let view = AVPlayerView()
+            view.controlsStyle = style
+            view.showsFullScreenToggleButton = true
+            view.allowsPictureInPicturePlayback = true
+            let player = AVPlayer(url: stream)
+            view.player = player
+            await player.seek(to: CMTime(seconds: 60, preferredTimescale: 600))
+            await show([(view, NSRect(x: 0, y: 0, width: 640, height: 360))])
+            await pause(6)
+            let area = onScreen(view, view.bounds)
+            let middle = CGPoint(x: area.midX, y: area.midY + 40)
+            await play([.move(CGPoint(x: 5, y: 400), 0.1), .wait(3), .still("player-\(name)-rest")], into: folder)
+            await play([.move(middle, 0.3), .move(CGPoint(x: middle.x + 8, y: middle.y), 0.2), .wait(0.5), .still("player-\(name)")], into: folder)
+            lines = describe(window.contentView!)
+            save("player-\(name)")
+            func buttons(_ view: NSView) -> [NSView] {
+                (view is NSButton && !view.isHiddenOrHasHiddenAncestor ? [view] : []) + view.subviews.flatMap(buttons)
+            }
+            if style != .minimal {
+                for (index, button) in buttons(view).enumerated() where index < 12 {
+                    let spot = onScreen(button, button.bounds)
+                    guard spot.width > 0, area.intersects(spot) else { continue }
+                    let at = CGPoint(x: spot.midX, y: spot.midY)
+                    // Escape closes what opened, and leaves the full screen.
+                    await play([.move(at, 0.2), .wait(0.3), .down, .wait(0.05), .up, .wait(1.2), .still("player-\(name)-button\(index)")], into: folder)
+                    for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap) }
+                    await pause(1.2)
+                }
+            }
+            player.pause()
+            view.player = nil
         }
     }
 
