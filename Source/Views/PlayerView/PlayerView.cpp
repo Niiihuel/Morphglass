@@ -475,6 +475,7 @@ bool PlayerView::advanceAnimations(double timestamp) {
     if (!player_ || !window()) {
         return pending;
     }
+    player_->update();
     updateFrame();
     updateSubtitle();
     const bool playing = player_->isPlaying();
@@ -491,6 +492,6 @@ bool PlayerView::advanceAnimations(double timestamp) {
             setShowsControls(false);
         }
     }
-    return pending || playing;
+    return pending || playing || player_->isWaiting();
 }
 } // namespace morphglass

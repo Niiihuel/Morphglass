@@ -15,6 +15,8 @@
 
 namespace morphglass::detail::player {
 namespace {
+constexpr auto waitBeforeTurning = std::chrono::milliseconds(500);
+
 const Color &timeColor() {
     static const Color color = Color::white().withAlphaComponent(0.42);
     return color;
@@ -377,6 +379,30 @@ bool PlayerControls::hasOpenMenu() const {
     });
 }
 
+void PlayerControls::updateWaiting(const MediaPlayer &media) {
+    const auto now = std::chrono::steady_clock::now();
+    waitsSince_ = media.isWaiting() ? std::optional(waitsSince_.value_or(now)) : std::nullopt;
+    const bool turns = waitsSince_ && now - *waitsSince_ > waitBeforeTurning;
+    if (!playButton_ || turns == (spinner_ != nullptr)) {
+        return;
+    }
+    playButton_->symbolView()->setHidden(turns);
+    if (!turns) {
+        spinner_->removeFromSuperview();
+        spinner_.reset();
+        return;
+    }
+    const auto size = playButton_->bounds().size;
+    spinner_ = std::make_shared<ActivityIndicatorView>(
+        size.height > 60 ? ActivityIndicatorViewStyle::Large : ActivityIndicatorViewStyle::Medium
+    );
+    spinner_->setColor(Color::white());
+    spinner_->setUserInteractionEnabled(false);
+    spinner_->setFrame({0, 0, size.width, size.height});
+    spinner_->startAnimating();
+    playButton_->addSubview(spinner_);
+}
+
 void PlayerControls::update() {
     const auto media = player();
     if (!media) {
@@ -391,6 +417,7 @@ void PlayerControls::update() {
             }
         }
     }
+    updateWaiting(*media);
     if (playButton_) {
         playButton_->setSymbol(media->isPlaying() ? "pause.fill" : "play.fill");
     }

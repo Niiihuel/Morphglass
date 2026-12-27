@@ -11,6 +11,7 @@
 #include <functional>
 #include <iostream>
 #include <limits>
+#include <thread>
 
 namespace {
 using namespace morphglass;
@@ -22,6 +23,7 @@ struct Media final : MediaPlayer {
     double length = 120;
     double time = 40;
     bool playing = false;
+    bool waits = false;
     double fast = 1;
     double loudness = 0.8;
     bool muted = false;
@@ -44,6 +46,10 @@ struct Media final : MediaPlayer {
 
     bool isPlaying() const override {
         return playing;
+    }
+
+    bool isWaiting() const override {
+        return waits;
     }
 
     void play() override {
@@ -265,6 +271,20 @@ void menus() {
     );
 }
 
+void waiting() {
+    Fixture f;
+    f.media->waits = true;
+    f.media->seek(40);
+    f.advance();
+    require(all<ActivityIndicatorView>(f.player).empty(), "It turns at once");
+    std::this_thread::sleep_for(std::chrono::milliseconds(520));
+    f.advance();
+    require(all<ActivityIndicatorView>(f.player).size() == 1, "Nothing says that it loads");
+    f.media->waits = false;
+    f.advance();
+    require(all<ActivityIndicatorView>(f.player).empty(), "It turns after it loaded");
+}
+
 void ending() {
     Fixture f;
     f.media->play();
@@ -391,6 +411,7 @@ int main() {
         playing();
         scrubbing();
         menus();
+        waiting();
         ending();
         live();
         fullScreen();

@@ -5,12 +5,14 @@
 
 #pragma once
 
+#include "Morphglass/Views/ActivityIndicatorView/ActivityIndicatorView.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/PlayerView/PlayerView.h"
 #include "Morphglass/Views/Slider/Slider.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include <chrono>
 #include <functional>
 #include <map>
 #include <memory>
@@ -122,6 +124,9 @@ class PlayerControls : public View {
 
     std::shared_ptr<Slider> makeVolumeSlider(SliderStyle style);
 
+    // The play button turns while the player loads, if it takes a while.
+    void updateWaiting(const MediaPlayer &media);
+
     // Fastest first. Nested it is an item of another one.
     std::shared_ptr<Menu> speedMenu(bool nested, std::string title = {});
 
@@ -142,6 +147,8 @@ class PlayerControls : public View {
 
     private:
     std::weak_ptr<PlayerView> owner_;
+    std::shared_ptr<ActivityIndicatorView> spinner_;
+    std::optional<std::chrono::steady_clock::time_point> waitsSince_;
     // The language they are turned on in.
     size_t lastSubtitles_ = 0;
     std::map<std::string, double> widths_;

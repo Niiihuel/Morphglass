@@ -62,6 +62,9 @@ class MediaPlayer {
         return false;
     }
 
+    // Called before each frame of a view that shows it: the moment to say what happened on other threads.
+    virtual void update() {}
+
     // The names of the subtitles it has, and the text of the chosen ones for now.
     virtual std::vector<std::string> subtitles() const {
         return {};
