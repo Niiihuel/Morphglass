@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/TextView/TextView.h"
+#include "Morphglass/Application/Window.h"
 #include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Source/Text/TextEditing/TextEditMenu.h"
@@ -261,7 +262,10 @@ void TextView::didMoveFromWindow(const std::shared_ptr<View> &from, const std::s
 }
 
 bool TextView::handleKeyEvent(const KeyEvent &event) {
-    if (!event.pressed || !selectable_) {
+    // A remote goes over it, and up and down leave it from its first and last lines while it writes.
+    const auto window = this->window();
+    const bool television = window && detail::isTelevision(window->traitCollection());
+    if (!event.pressed || !selectable_ || (television && !isFirstResponder())) {
         return ScrollView::handleKeyEvent(event);
     }
     if (selection_) {
@@ -298,7 +302,11 @@ bool TextView::handleKeyEvent(const KeyEvent &event) {
         case Key::Up:
         case Key::Down: {
             const bool up = event.key == Key::Up;
-            if (wholeLine || !lines || (up ? line == 0 : line + 1 >= lines->lines().size())) {
+            const bool atTheEdge = !lines || (up ? line == 0 : line + 1 >= lines->lines().size());
+            if (television && atTheEdge) {
+                return ScrollView::handleKeyEvent(event);
+            }
+            if (wholeLine || atTheEdge) {
                 return move(up ? 0 : editor_->text().size());
             }
             const size_t next = up ? line - 1 : line + 1;

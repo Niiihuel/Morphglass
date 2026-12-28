@@ -25,6 +25,7 @@
 #include "Morphglass/Views/TableView/TableView.h"
 #include "Morphglass/Views/StackView/StackView.h"
 #include "Morphglass/Views/TextField/TextField.h"
+#include "Morphglass/Views/TextView/TextView.h"
 #include <cmath>
 #include <iostream>
 
@@ -612,6 +613,53 @@ void readingFromTheSofa() {
     );
 }
 
+void leavingAText() {
+    Television tv;
+    const auto page = std::make_shared<ViewController>();
+    const auto above = std::make_shared<Button>();
+    const auto below = std::make_shared<Button>();
+    above->setFrame({200, 100, 400, 66});
+    below->setFrame({200, 700, 400, 66});
+    tv.window->setRootViewController(page);
+    page->view()->addSubview(above);
+    page->view()->addSubview(below);
+    const auto field = std::make_shared<TextField>();
+    const auto text = std::make_shared<TextView>();
+    text->setText("One\nTwo");
+    // The shapes of a phone inside of a television do not change who moves the focus.
+    TraitCollection phone;
+    phone.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    for (const bool asPhone : {false, true}) {
+        for (const std::shared_ptr<View> &view :
+             {std::shared_ptr<View>(field), std::shared_ptr<View>(text)}) {
+            view->setTraitOverrides(asPhone ? phone : TraitCollection());
+            view->setFrame({200, 300, 400, 200});
+            page->view()->addSubview(view);
+            for (const bool writes : {false, true}) {
+                tv.advance(0.5);
+                tv.window->focusSystem().focus(view);
+                if (writes) {
+                    view->becomeFirstResponder();
+                }
+                tv.advance(0.5);
+                for (int line = 0; line < 3 && tv.focused() == view; ++line) {
+                    tv.key(Key::Down);
+                }
+                require(tv.focused() == below, "The focus does not go down from a text");
+                tv.window->focusSystem().focus(view);
+                if (writes) {
+                    view->becomeFirstResponder();
+                }
+                for (int line = 0; line < 3 && tv.focused() == view; ++line) {
+                    tv.key(Key::Up);
+                }
+                require(tv.focused() == above, "The focus does not go up from a text");
+            }
+            view->removeFromSuperview();
+        }
+    }
+}
+
 void searchingWithTheRemote() {
     Television tv;
     const auto page = std::make_shared<ButtonsPage>();
@@ -702,6 +750,7 @@ int main() {
         turningOnARow();
         choosingInsideOfARow();
         readingFromTheSofa();
+        leavingAText();
         searchingWithTheRemote();
         goingBackThroughPages();
     } catch (const std::exception &error) {
