@@ -26,11 +26,15 @@ let amounts: [Double] = [34, 52, 41, 78, 66, 93, 87, 71, 58, 62, 45, 80]
 let kinds = ["Cakes", "Cookies", "Pies"]
 
 func sales(_ series: Int, _ months: Int, from first: Int = 1) -> [Sale] {
-    (0..<series).flatMap { kind in
-        (0..<months).map { index in
-            Sale(id: kind * 100 + index, kind: kinds[kind % 3] + (kind > 2 ? " \(kind)" : ""), month: first + index, amount: amounts[(index * (kind + 1) + kind * 4) % 12])
+    var result: [Sale] = []
+    for kind in 0..<series {
+        let name: String = kind > 2 ? "\(kinds[kind % 3]) \(kind)" : kinds[kind]
+        for index in 0..<months {
+            let place: Int = index * (kind + 1) + kind * 4
+            result.append(Sale(id: kind * 100 + index, kind: name, month: first + index, amount: amounts[place % 12]))
         }
     }
+    return result
 }
 
 private struct Column<Content: View>: View {
