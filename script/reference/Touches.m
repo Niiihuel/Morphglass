@@ -185,3 +185,22 @@ static HIDEvent hidEvent(UITouch *touch) {
     CFRelease(event);
 }
 @end
+
+@implementation SyntheticSetting
+
++ (void)enable:(NSString *)name {
+    NSDictionary<NSString *, NSString *> *setters = @{
+        @"motion" : @"_AXSSetReduceMotionEnabled",
+        @"fades" : @"_AXSSetReduceMotionReduceSlideTransitionsEnabled",
+        @"transparency" : @"_AXSSetEnhanceBackgroundContrastEnabled",
+        @"contrast" : @"_AXSSetDarkenSystemColors",
+    };
+    dlopen("/usr/lib/libAccessibility.dylib", RTLD_LAZY);
+    void (*set)(Boolean) = dlsym(RTLD_DEFAULT, setters[name].UTF8String ?: "");
+    if (set) {
+        set(true);
+    } else {
+        NSLog(@"no setting: %@", name);
+    }
+}
+@end

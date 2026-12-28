@@ -906,6 +906,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
+        let settings = UserDefaults.standard.string(forKey: "settings") ?? ""
+        settings.split(separator: ",").forEach { SyntheticSetting.enable(String($0)) }
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIViewController()
         window.makeKeyAndVisible()
@@ -915,6 +917,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let wanted = UserDefaults.standard.string(forKey: "scenes") ?? ""
         Task { @MainActor in
             await pause(1)
+            if !settings.isEmpty {
+                print("motion \(UIAccessibility.isReduceMotionEnabled), fades \(UIAccessibility.prefersCrossFadeTransitions),",
+                      "transparency \(UIAccessibility.isReduceTransparencyEnabled), contrast \(UIAccessibility.isDarkerSystemColorsEnabled)")
+            }
             await driver.run(Set(wanted.split(separator: ",").map(String.init)))
             await ask("finish")
         }

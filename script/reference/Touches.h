@@ -16,6 +16,12 @@ NS_SWIFT_UI_ACTOR
 - (void)lift;
 @end
 
+// What a person asks the system for in its settings, which the simulator has no command for.
+@interface SyntheticSetting : NSObject
+// "motion", "fades" (instead of what slides), "transparency" or "contrast".
++ (void)enable:(NSString *)name;
+@end
+
 // A key of a hardware keyboard, by its usage in the HID tables (0x04 is A).
 NS_SWIFT_UI_ACTOR
 @interface SyntheticKey : NSObject

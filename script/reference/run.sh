@@ -1,8 +1,8 @@
 #!/bin/bash
-# run.sh <output> [scenes] [device]: a device that ends in " landscape" is an iPad on its side. Builds the Swift files beside it, runs it in the simulator in light and dark and collects its
+# run.sh <output> [scenes] [device] [settings]: a device that ends in " landscape" is an iPad on its side. Builds the Swift files beside it, runs it in the simulator in light and dark and collects its
 # hierarchies, screenshots and videos. Needs a Mac; .github/workflows/reference.yml runs it on GitHub's.
 set -euo pipefail
-output=$1 scenes=${2:-} model=${3:-iPhone 17}
+output=$1 scenes=${2:-} model=${3:-iPhone 17} settings=${4:-}
 # iPadOS turns a scene that asks for it only when the application has no other way to be.
 tablet='<string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeRight</string>' whole=false
 case $model in *' landscape') model=${model% landscape} tablet='<string>UIInterfaceOrientationLandscapeRight</string>' whole=true ;; esac
@@ -62,7 +62,7 @@ for style in light dark; do
     for scene in ${scenes//,/ }; do
         rm -f "$files"/ask "$files"/done-*
         xcrun simctl launch --terminate-running-process --stderr="$output/$style/$scene.log" --stdout="$output/$style/$scene.log" \
-            "$device" "$bundle" -scenes "$scene" -AppleLocale en_US -AppleLanguages '(en)' >/dev/null || continue
+            "$device" "$bundle" -scenes "$scene" ${settings:+-settings "$settings"} -AppleLocale en_US -AppleLanguages '(en)' >/dev/null || continue
         last='' recorder='' idle=0
         while [ "$last" != finish ]; do
             request=$(cat "$files/ask" 2>/dev/null || true)

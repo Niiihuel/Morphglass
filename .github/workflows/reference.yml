@@ -10,6 +10,9 @@ on:
       device:
         description: The simulator's device
         default: iPhone 17
+      settings:
+        description: What the person asked the system for, separated by commas; motion, fades, transparency, contrast
+        default: ''
       system:
         description: Only on this runner, xcode-27 or macos-26; both when empty
         default: ''
@@ -18,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.device }}-${{ inputs.scenes }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.device }}-${{ inputs.scenes }}-${{ inputs.settings }}
   cancel-in-progress: true
 
 jobs:
@@ -35,12 +38,13 @@ jobs:
       - if: inputs.scenes == 'fonts'
         run: mkdir -p .build/reference && swift script/fonts/Widths.swift > .build/reference/widths.tsv
       - if: inputs.scenes != 'fonts'
-        run: script/reference/run.sh .build/reference "$SCENES" "$DEVICE"
+        run: script/reference/run.sh .build/reference "$SCENES" "$DEVICE" "$SETTINGS"
         # Before the job's own limit, so that what there is gets uploaded.
         timeout-minutes: 65
         env:
           SCENES: ${{ inputs.scenes }}
           DEVICE: ${{ inputs.device || 'iPhone 17' }}
+          SETTINGS: ${{ inputs.settings }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
