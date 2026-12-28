@@ -18,6 +18,9 @@
 
 </div>
 
+> [!WARNING]
+> **Morphglass and its engine, Lightmorph, are not stable until version 1.0.0.** Both are under active development: any version before it may change or remove parts of the API, and change how things look and behave, without a period of deprecation. Stay on one version (`GIT_TAG`), and read [what changes in the next one](https://github.com/Niiihuel/Morphglass/releases) before moving to it.
+
 **Morphglass** is a cross-platform C++20 UI framework in the style of Apple's UIKit, bringing its programming model, interaction feel, and visual craft to **iOS, macOS, Android, the Web, Linux, and Windows**.
 
 Designed around the familiar architecture of Apple's UIKit — views, view controllers, responder chains, gesture arbitration, spring-driven animations, Dynamic Type, trait propagation, and glass/vibrancy materials — it pairs directly with [Lightmorph](https://github.com/Niiihuel/Lightmorph) for layer-tree GPU rendering (Metal, Vulkan, WebGPU, and WebGL 2) with no intermediate rendering abstraction:
@@ -51,8 +54,6 @@ The other platforms have a host each: `Morphglass::AppKit`, `Morphglass::UIKit`,
 ```cpp
 auto video = morphglass::PlayerView::create(morphglass::MediaPlayer::open("https://example.com/video.mp4"));
 ```
-
-Until 1.0 any version may change the API.
 
 ## Platform hosts and KitGallery
 
