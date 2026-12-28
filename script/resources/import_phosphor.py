@@ -66,6 +66,36 @@ def stroke(points, width=1):
     return [(a, b, width) for a, b in zip(points, points[1:])]
 
 
+def pill(left, right, y, half, clockwise=True):
+    """Filled, between the centers of its ends; the other way around it is a hole."""
+    above, below = (y - half, y + half) if clockwise else (y + half, y - half)
+    end = lambda x, first, last: [("C", curve) for curve in arc_to_cubics(x, first, half, half, 0, False, clockwise, x, last)]
+    return [("M", (left, above)), ("L", (right, above)), *end(right, above, below), ("L", (left, below)),
+            *end(left, below, above), ("Z", ())]
+
+
+def switches(width):
+    """Two, one over the other: the first is off, and the second is on. Their knobs are long, and a heavier stroke
+    grows to both sides."""
+    grown = width - STROKES["regular"]
+    side = 96 + grown * 0.45
+    left, right = 128 - side, 128 + side
+    off, on, spacing = 45 + grown * 0.7, 41 + grown * 0.7, 15
+    top = 128 - off - on - spacing / 2
+    first, second = top + off, top + 2 * off + spacing + on
+    inner = off - width
+
+    def between(start, end, y, half, clockwise=True):
+        return pill(start + half, end - half, y, half, clockwise)
+
+    return [
+        *between(left, right, first, off), *between(left + width, right - width, first, inner, False),
+        *between(left + width + 6, left + 102, first, inner - 6),
+        *between(left, right, second, on),
+        *between(right - 98, right - width * 0.85, second, on - width * 0.88, False),
+    ]
+
+
 def digits():
     """1, 2 and 3 as short lines, for what is too small for a font's."""
     top, middle, bottom = ROWS
@@ -397,7 +427,7 @@ SYMBOLS = {
     "star": ("star", False, 1),
     "sun.max.fill": ("sun", True, 1),
     "sun.min": ("sun-dim", False, 1),
-    "switch.2": ("toggle-right", False, 1.02),
+    "switch.2": ([switches], False, 1),
     "wifi": ("wifi-high", False, 1),
     "wifi.slash": ("wifi-slash", False, 1),
     "bolt.fill": ("lightning", True, 1),
