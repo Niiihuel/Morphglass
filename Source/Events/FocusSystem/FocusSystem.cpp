@@ -68,8 +68,9 @@ void collect(const std::shared_ptr<View> &view, std::vector<std::shared_ptr<View
         }
     }
 }
+} // namespace
 
-void scrollToVisible(const std::shared_ptr<View> &view) {
+void detail::scrollToVisible(const std::shared_ptr<View> &view) {
     for (auto parent = view->superview(); parent; parent = parent->superview()) {
         const auto scrollView = std::dynamic_pointer_cast<ScrollView>(parent);
         const auto origin =
@@ -82,7 +83,6 @@ void scrollToVisible(const std::shared_ptr<View> &view) {
         }
     }
 }
-} // namespace
 
 // That of the desktop is brighter than the color of the app in the dark, and darker in the light.
 Color macRingColor(const Color &tint, const TraitCollection &traits) {
@@ -200,7 +200,7 @@ bool FocusSystem::focus(const std::shared_ptr<View> &view) {
         if (!view->becomeFirstResponder()) {
             return false;
         }
-        scrollToVisible(view);
+        detail::scrollToVisible(view);
         return true;
     }
     if (!view->canBecomeFocused()) {
@@ -211,7 +211,7 @@ bool FocusSystem::focus(const std::shared_ptr<View> &view) {
         return false;
     }
     setFocused(view);
-    scrollToVisible(view);
+    detail::scrollToVisible(view);
     return true;
 }
 

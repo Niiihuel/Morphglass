@@ -13,7 +13,9 @@ add_library(
     MorphglassUIKit
     Platform/UIKit/MorphglassHostView.mm
     Platform/UIKit/Internal/TextInputView.mm
+    Platform/UIKit/Internal/AccessibilityElement.mm
     Platform/UIKit/Internal/UIKitFeedbackPerformer.mm
+    Platform/Apple/Accessibility/AccessibilityBridge.mm
     Platform/Apple/Media/AVFoundationPlayer.mm
     Platform/Apple/Presentation/DrawableProvider.mm
 )

@@ -3,16 +3,21 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-// An application for the simulator that types through the system's text input, with the keyboard up.
+// An application for the simulator that types through the system's text input, with the keyboard up, and asks
+// for its elements and operates them as VoiceOver does, which the simulator does not have.
 // script/ios/test.sh builds it and runs it.
 
 #import <UIKit/UIKit.h>
 #import "Platform/UIKit/include/MorphglassHostView.h"
 #import "script/reference/Touches.h"
 #include "Morphglass/Application/Pasteboard.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
 #include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/SearchTextField/SearchTextField.h"
+#include "Morphglass/Views/Slider/Slider.h"
+#include "Morphglass/Views/Switch/Switch.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -34,6 +39,20 @@ void check(bool condition, const std::string &message) {
 
 void wait(double seconds) {
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
+}
+
+// As a reader finds it: nothing within an element counts.
+NSObject *find(NSObject *parent, NSString *name) {
+    for (NSObject *child in parent.accessibilityElements) {
+        if (!child.isAccessibilityElement) {
+            if (NSObject *result = find(child, name)) {
+                return result;
+            }
+        } else if ([child.accessibilityLabel isEqualToString:name]) {
+            return child;
+        }
+    }
+    return nil;
 }
 
 struct Trial {
@@ -218,6 +237,86 @@ struct Trial {
         wait(0.5);
         check(host.isFirstResponder, "The keys go on with the host");
     }
+
+    void isRead() {
+        const auto place = [&](const auto &view, double y) {
+            view->setFrame({16, y, 200, 40});
+            page->addSubview(view);
+        };
+        auto button = std::make_shared<morphglass::Button>();
+        button->setTitle("Play");
+        int presses = 0;
+        int deletions = 0;
+        button->setAction([&](const auto &) { ++presses; });
+        button->setAccessibilityCustomActions(
+            std::vector<morphglass::AccessibilityCustomAction>{{"Delete", [&] { ++deletions; }}}
+        );
+        place(button, 180);
+        auto toggle = std::make_shared<morphglass::Switch>();
+        toggle->setAccessibilityLabel("Wi-Fi");
+        place(toggle, 240);
+        auto slider = std::make_shared<morphglass::Slider>();
+        slider->setAccessibilityLabel("Volume");
+        slider->setValue(0.5F);
+        place(slider, 300);
+        field->setPlaceholder("Name");
+        field->setText("Ana");
+        wait(0.5);
+
+        NSObject *play = find(host, @"Play");
+        check(play && play.accessibilityTraits & UIAccessibilityTraitButton, "A reader finds a button");
+        check([play accessibilityActivate] && presses == 1, "It presses it");
+        UIAccessibilityCustomAction *deletion = play.accessibilityCustomActions.firstObject;
+        check(
+            [deletion.name isEqualToString:@"Delete"] && deletion.actionHandler(deletion) && deletions == 1,
+            "It does the button's other action"
+        );
+        const CGPoint center = {
+            CGRectGetMidX(play.accessibilityFrame), CGRectGetMidY(play.accessibilityFrame)
+        };
+        check(std::abs(center.x - 116) < 1 && std::abs(center.y - 200) < 1, "It knows where the button is");
+
+        NSObject *wifi = find(host, @"Wi-Fi");
+        check([wifi accessibilityActivate] && toggle->isOn(), "It turns a switch on");
+        check([wifi.accessibilityValue isEqualToString:@"1"], "The new value is there right away");
+        NSObject *volume = find(host, @"Volume");
+        check([volume.accessibilityValue isEqualToString:@"50%"], "A slider tells its percentage");
+        [volume accessibilityIncrement];
+        check(slider->value() > 0.5F, "It moves a slider");
+
+        NSObject *name = find(host, @"Name");
+        check([name.accessibilityValue isEqualToString:@"Ana"], "A field tells its text");
+        const auto textOf = [](NSObject *element) -> id<UITextInput> {
+            if (@available(iOS 18.1, *)) {
+                return element.accessibilityTextInputResponder;
+            }
+            return nil;
+        };
+        check(!textOf(name), "A field that is not edited has no caret");
+        [name accessibilityActivate];
+        wait(1);
+        check(field->isFirstResponder() && input.isFirstResponder, "It edits a field");
+        check(find(host, @"Name") == name, "An element stays the same while its view does");
+        if (@available(iOS 18.1, *)) {
+            check(textOf(name) == input, "The keyboard's text answers for the field's");
+        }
+        field->setSecureTextEntry(true);
+        wait(0.5);
+        check(!textOf(name), "A password is not told");
+        field->setSecureTextEntry(false);
+        field->resignFirstResponder();
+        wait(1);
+
+        auto alert = morphglass::AlertController::create("Delete it?", "It cannot be undone.");
+        alert->addAction(morphglass::AlertAction::create("Cancel", morphglass::AlertAction::Style::Cancel));
+        controller->present(alert);
+        wait(1.5);
+        check(find(host, @"Cancel") && !find(host, @"Play"), "Only the alert is read while it is in front");
+        check([host accessibilityPerformEscape], "The gesture to leave closes it");
+        wait(1.5);
+        check(!find(host, @"Cancel") && find(host, @"Play"), "What was behind is read again");
+        check(![host accessibilityPerformEscape], "With nothing in front there is nothing to leave");
+    }
 };
 } // namespace
 
@@ -244,6 +343,7 @@ struct Trial {
                                           trial.types();
                                           trial.pastes();
                                           trial.takesHardwareKeys();
+                                          trial.isRead();
                                           std::cout << (failures ? "failed" : "passed") << std::endl;
                                           exit(failures ? 1 : 0);
                                         }];

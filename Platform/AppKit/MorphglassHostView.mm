@@ -14,6 +14,7 @@
 #include "Morphglass/Application/Pasteboard.h"
 #include "Metal/RenderContext.h"
 #include "Rendering/FrameMetrics.h"
+#include "Platform/Apple/Accessibility/AccessibilityBridge.h"
 #include "Platform/Apple/Presentation/FrameMetricsLog.h"
 #include "Platform/Apple/Presentation/LayerOutput.h"
 #include "Platform/Apple/Presentation/RenderThreadLayerOutput.h"
@@ -246,6 +247,7 @@ morphglass::Key keyForEvent(NSEvent *event) {
     BOOL _scrollTracking;
     BOOL _drawsPointer;
     MorphglassTextInputClient *_textInput;
+    std::shared_ptr<morphglass::detail::AccessibilityBridge> _accessibility;
 }
 
 - (instancetype)initWithFrame:(NSRect)frame rootView:(std::shared_ptr<morphglass::View>)root {
@@ -266,6 +268,14 @@ morphglass::Key keyForEvent(NSEvent *event) {
         _windowScene = std::make_shared<morphglass::WindowScene>();
         _textInput = [[MorphglassTextInputClient alloc] initWithView:self scene:_windowScene];
         connectToSystem();
+        _accessibility = std::make_shared<morphglass::detail::AccessibilityBridge>(self, _windowScene);
+        _windowScene->setAccessibilityAnnouncementHandler(
+            [accessibility = std::weak_ptr(_accessibility)](const std::string &announcement) {
+                if (const auto bridge = accessibility.lock()) {
+                    bridge->announce(announcement);
+                }
+            }
+        );
         // The host's layer is opaque: what no window covers shows black, and backdrops capture that
         // black (see the UIKit host).
         _windowScene->layer()->setBackgroundColor({0, 0, 0, 1});
@@ -810,6 +820,24 @@ morphglass::Key keyForEvent(NSEvent *event) {
     }
 }
 
+// MARK: Accessibility
+
+- (NSArray *)accessibilityChildren {
+    return _accessibility ? _accessibility->elements() : [super accessibilityChildren];
+}
+
+- (id)accessibilityFocusedUIElement {
+    return (_accessibility ? _accessibility->focusedElement() : nil) ?: [super accessibilityFocusedUIElement];
+}
+
+- (id)accessibilityHitTest:(NSPoint)point {
+    if (!_accessibility || !self.window) {
+        return [super accessibilityHitTest:point];
+    }
+    const NSPoint place = [self convertPoint:[self.window convertPointFromScreen:point] fromView:nil];
+    return _accessibility->elementAt({place.x, place.y}) ?: [super accessibilityHitTest:point];
+}
+
 // The scene's traits follow the view's effective appearance, which includes the increased
 // contrast setting, and its window's backing scale.
 - (void)_updateTraitCollection {
@@ -991,6 +1019,7 @@ morphglass::Key keyForEvent(NSEvent *event) {
         return;
     }
     os_signpost_interval_end(signpostLog(), OS_SIGNPOST_ID_EXCLUSIVE, "Layout");
+    _accessibility->update();
     if (_renderThread) {
         // The render thread draws; this thread only posts what changed. `renderMs` is the time
         // spent building the commit.

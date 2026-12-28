@@ -8,6 +8,7 @@
 #import <dlfcn.h>
 #import <objc/message.h>
 #import <os/log.h>
+#include "Platform/Apple/Accessibility/AccessibilityBridge.h"
 #include "Platform/Apple/Presentation/FrameMetricsLog.h"
 #include "Platform/Apple/Presentation/LayerOutput.h"
 #include "Platform/Apple/Presentation/RenderThreadLayerOutput.h"
@@ -309,6 +310,7 @@ double transformScaleValueForScale(double scale) {
     CGRect _keyboardFrame;
     // The keys that Morphglass took, whose end is its own too.
     NSMutableSet<UIPress *> *_presses;
+    std::shared_ptr<morphglass::detail::AccessibilityBridge> _accessibility;
 }
 
 + (Class)layerClass {
@@ -339,6 +341,14 @@ double transformScaleValueForScale(double scale) {
         self.opaque = YES;
         [MorphglassHostView _updateApplicationLayoutDirection];
         _windowScene = std::make_shared<morphglass::WindowScene>();
+        _accessibility = std::make_shared<morphglass::detail::AccessibilityBridge>(self, _windowScene);
+        _windowScene->setAccessibilityAnnouncementHandler(
+            [accessibility = std::weak_ptr(_accessibility)](const std::string &announcement) {
+                if (const auto bridge = accessibility.lock()) {
+                    bridge->announce(announcement);
+                }
+            }
+        );
         // The host is opaque: what no window covers shows black, as the display does behind a UIKit
         // window without a background. Backdrops capture that black, as a CABackdropLayer does
         // (the navigation transition's capture behind a translucent page reads black live).
@@ -682,6 +692,22 @@ double transformScaleValueForScale(double scale) {
         return;
     }
     [self _wakeDisplayLink];
+}
+
+// MARK: Accessibility
+
+- (NSArray *)accessibilityElements {
+    return _accessibility ? _accessibility->elements() : [super accessibilityElements];
+}
+
+// The reader's gesture to leave what is in front closes what Escape does.
+- (BOOL)accessibilityPerformEscape {
+    [self _wakeDisplayLink];
+    morphglass::KeyEvent event{.key = morphglass::Key::Escape, .pressed = true};
+    const bool closed = _windowScene->dispatchKey(event);
+    event.pressed = false;
+    _windowScene->dispatchKey(event);
+    return closed || [super accessibilityPerformEscape];
 }
 
 - (void)safeAreaInsetsDidChange {
@@ -1218,6 +1244,7 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
         return;
     }
     os_signpost_interval_end(signpostLog(), OS_SIGNPOST_ID_EXCLUSIVE, "Layout");
+    _accessibility->update();
     if (_renderThread) {
         // The render thread draws; this thread only posts what changed. `renderMs` is the time
         // spent building the commit.

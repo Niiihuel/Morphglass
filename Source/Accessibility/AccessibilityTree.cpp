@@ -389,6 +389,12 @@ void AccessibilityNode::scroll(bool forward) const {
     target->setContentOffset(offset, true);
 }
 
+void AccessibilityNode::reveal() const {
+    if (const auto target = view.lock(); target && isElement) {
+        scrollToVisible(target);
+    }
+}
+
 const AccessibilityNode *AccessibilityTree::node(uint64_t identifier) const {
     const auto found = std::ranges::find(nodes, identifier, &AccessibilityNode::identifier);
     return found == nodes.end() ? nullptr : &*found;

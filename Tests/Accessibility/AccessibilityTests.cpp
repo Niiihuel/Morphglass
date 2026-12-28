@@ -122,6 +122,11 @@ void testRequests() {
     auto scroll = place(scene, std::make_shared<ScrollView>(), 100);
     scroll->setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
     scroll->setContentSize({200, 100});
+    auto last = std::make_shared<View>();
+    last->setIsAccessibilityElement(true);
+    last->setAccessibilityLabel("Last");
+    scroll->addSubview(last);
+    last->setFrame({0, 80, 200, 20});
     auto slider = place(scene, std::make_shared<Slider>(), 200);
     slider->setAccessibilityLabel("Volume");
     slider->setValue(0.5F);
@@ -148,6 +153,11 @@ void testRequests() {
     require(offsetAfter(true) == 40, "It scrolls by what is seen of it");
     require(offsetAfter(true) == 60, "It stops at the end");
     require(offsetAfter(false) == 20, "It scrolls back");
+    get(tree, "Last").reveal();
+    for (int frame = 0; frame < 120; ++frame) {
+        scene.advance();
+    }
+    require(scroll->contentOffset().y == 60, "What a reader goes to is shown");
 
     const auto &volume = get(tree, "Volume");
     volume.adjust(1);

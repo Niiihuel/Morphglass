@@ -83,6 +83,8 @@ struct AccessibilityNode {
     void select(TextRange range) const;
     // A page of it.
     void scroll(bool forward) const;
+    // Within what scrolls around it.
+    void reveal() const;
 
     // The identifier of a part of the node: there is room for 65,535, the last of which are its actions.
     static constexpr size_t maximumParts = 0xFF00;
