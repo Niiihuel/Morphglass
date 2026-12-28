@@ -143,11 +143,12 @@ ResolvedGlass resolveClear(lightmorph::Size size, double tintAmount) {
 }
 
 // Glass that hides what is behind it keeps its light and its shadow, and takes from all that is there only a
-// hue, or also its brightness when it is clear. Measured on iOS 27's over plain colors and over stripes.
+// hue, or also its brightness when it is clear. Measured on iOS 27's over plain colors and over stripes, and
+// on macOS 27's over bands of color, which tell the blur.
 ResolvedGlass hiding(ResolvedGlass glass, double m, bool regular, bool dark) {
     glass.innerRefractionAmount = glass.innerRefractionHeight = 0;
     glass.outerRefractionAmount = glass.outerRefractionHeight = glass.outerRefractionOpacity = 0;
-    glass.blurRadius = 4.1 * std::sqrt(m);
+    glass.blurRadius = regular ? 15 : std::max(33.0, 4.1 * std::sqrt(m));
     glass.blurOpacity0 = glass.blurOpacity1 = glass.blurOpacity2 = glass.blurOpacity3 = 1;
     glass.blurFillRadius = 0;
     glass.blurFillDarkenOpacity = glass.blurFillLightenOpacity = glass.blurFillNormalOpacity = 0;

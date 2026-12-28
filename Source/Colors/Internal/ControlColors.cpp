@@ -71,6 +71,27 @@ Color selectedContentColor() {
     return color;
 }
 
+Color prominentForegroundColor() {
+    static const Color color = Color::dynamic([](const TraitCollection &traits) {
+        return traits.userInterfaceStyle == UserInterfaceStyle::Dark &&
+                       traits.accessibilityContrast == AccessibilityContrast::High
+                   ? Color::black()
+                   : Color::white();
+    });
+    return color;
+}
+
+Color badgeColor() {
+    static const Color color = Color::dynamic([](TraitCollection traits) {
+        if (traits.accessibilityContrast == AccessibilityContrast::High) {
+            traits.userInterfaceStyle = UserInterfaceStyle::Light;
+        }
+        const auto red = Color::systemRed().components(traits);
+        return Color(red.red, red.green, red.blue, red.alpha);
+    });
+    return color;
+}
+
 Color disabledColor() {
     static const Color color = disabledColorForColor(Color::tintColor());
     return color;

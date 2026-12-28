@@ -5,6 +5,7 @@
 
 #include "Scene/GlassBackgroundFilter.h"
 #include "Scene/LuminanceCurveMapFilter.h"
+#include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Controllers/AlertController/AlertController.h"
@@ -156,6 +157,36 @@ void everyGlassFollows(
     }
 }
 
+// What stays legible over a color that is light with more contrast in the dark appearance.
+void colorsOverTints() {
+    const auto resolved = [](const Color &color, UserInterfaceStyle style, AccessibilityContrast contrast) {
+        TraitCollection traits;
+        traits.userInterfaceStyle = style;
+        traits.accessibilityContrast = contrast;
+        const auto components = color.components(traits);
+        return std::array{
+            std::lround(components.red * 255),
+            std::lround(components.green * 255),
+            std::lround(components.blue * 255)
+        };
+    };
+    constexpr auto light = UserInterfaceStyle::Light, dark = UserInterfaceStyle::Dark;
+    constexpr auto normal = AccessibilityContrast::Normal, high = AccessibilityContrast::High;
+    const std::array white{255L, 255L, 255L}, black{0L, 0L, 0L}, deepRed{233L, 21L, 45L};
+    const auto mark = detail::prominentForegroundColor();
+    require(
+        resolved(mark, dark, normal) == white && resolved(mark, light, high) == white &&
+            resolved(mark, dark, high) == black,
+        "A prominent button's mark has another color"
+    );
+    const auto badge = detail::badgeColor();
+    require(
+        resolved(badge, light, high) == deepRed && resolved(badge, dark, high) == deepRed &&
+            resolved(badge, dark, normal) == resolved(Color::systemRed(), dark, normal),
+        "A badge has another color"
+    );
+}
+
 // Of the materials only those of bars hide more, and the older blurs become a color.
 void blurs() {
     const auto layers = [](const std::shared_ptr<View> &view, const auto &visit) {
@@ -239,6 +270,7 @@ int main() {
         lensesStayClear(Wish::LessTransparency);
         lensesStayClear(Wish::MoreContrast);
         blurs();
+        colorsOverTints();
         everyGlassFollows("A glass effect", 1, [](ComponentScene &f) {
             const auto view =
                 std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));

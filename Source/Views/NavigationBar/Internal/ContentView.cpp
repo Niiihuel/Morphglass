@@ -8,6 +8,7 @@
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Morphglass/Views/BarButtonItem/BarButtonItemGroup.h"
 #include <limits>
+#include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Views/NavigationBar/Internal/HostedView.h"
 #include "Source/Views/NavigationBar/Internal/LargeTitlePresentation.h"
 #include "Morphglass/Views/Label/Label.h"
@@ -562,7 +563,8 @@ std::shared_ptr<View> NavigationBarContentView::itemView(const std::shared_ptr<B
         button->setEnabled(item->isEnabled());
         button->setEnableMonochromaticTreatmentOnImageAndTitle(item->isEnabled() && !item->isProminent());
         if (auto bar = bar_.lock()) {
-            const auto tint = item->isProminent() ? Color::white() : bar->barButtonTintColor();
+            const auto tint =
+                item->isProminent() ? detail::prominentForegroundColor() : bar->barButtonTintColor();
             if (button->tintColor() != tint) {
                 button->setTintColor(tint);
             }

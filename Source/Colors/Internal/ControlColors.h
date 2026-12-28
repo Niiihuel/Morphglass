@@ -21,6 +21,13 @@ Color surfaceColor(bool grouped = false);
 // What the Mac marks the place of a drop with: its selectedContentBackgroundColor, measured on macOS 27.
 Color selectedContentColor();
 
+// What is drawn over the tint of a bar's prominent button, which is light in the dark appearance with more
+// contrast.
+Color prominentForegroundColor();
+
+// The background of a badge, whose white text is always legible: with more contrast, the light appearance's.
+Color badgeColor();
+
 // The disabled color derived from the default systemBlue tint across appearances.
 Color disabledColor();
 } // namespace morphglass::detail

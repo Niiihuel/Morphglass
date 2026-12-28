@@ -8,6 +8,7 @@
 #include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Animation/Internal/RectInterpolation.h"
 #include "Source/Application/Internal/GlobalState.h"
+#include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Source/Views/TabBar/Internal/ContentView.h"
@@ -228,7 +229,7 @@ void TabBar::updateBadge(size_t index) {
         itemPlatterView_->addSubview(badge);
     }
     badge->setText(*item.badgeValue);
-    badge->setBackgroundColor(item.badgeColor.value_or(Color::systemRed()));
+    badge->setBackgroundColor(item.badgeColor.value_or(detail::badgeColor()));
     badge->setAlpha(item.enabled ? 1 : 0.35);
     setNeedsLayout();
 }

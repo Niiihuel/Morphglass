@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/Toolbar/Toolbar.h"
+#include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Source/Views/NavigationBar/Internal/ItemButton.h"
 #include "Morphglass/Application/Window.h"
@@ -195,7 +196,7 @@ std::shared_ptr<View> Toolbar::itemView(const std::shared_ptr<BarButtonItem> &it
     button->setContentEdgeInsets({0, padding, 0, padding});
     button->setEnabled(item->isEnabled());
     button->setEnableMonochromaticTreatmentOnImageAndTitle(item->isEnabled() && !item->isProminent());
-    button->setTintColor(item->isProminent() ? Color::white() : Color::label());
+    button->setTintColor(item->isProminent() ? detail::prominentForegroundColor() : Color::label());
     return button;
 }
 
