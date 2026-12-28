@@ -14,6 +14,7 @@ import android.text.InputType;
 import android.text.TextUtils;
 import android.util.SparseArray;
 import android.view.Choreographer;
+import android.view.Display;
 import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
 import android.view.KeyCharacterMap;
@@ -98,6 +99,10 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
     private final HostDelegate delegate;
     private long nativeHandle;
     private boolean frameCallbackPosted;
+    // The rate asked of the display, 0 for the system's choice, how many frames in a row moved something, and the last.
+    private float requestedFrameRate;
+    private int movingFrames;
+    private long lastMovingFrameNanos;
 
     // Null until the native host connects.
     private HostAccessibility accessibility;
@@ -835,6 +840,7 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
         frameCallbackPosted = false;
+        requestedFrameRate = 0;
         Choreographer.getInstance().removeFrameCallback(this);
         if (nativeHandle != 0) {
             delegate.onDetachSurface(nativeHandle);
@@ -849,10 +855,53 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
         }
         final double next = delegate.onTick(nativeHandle, frameTimeNanos * 1e-9);
         if (next == 0) {
+            // A caret that blinks takes a frame or two, and no higher rate.
+            if (++movingFrames > 2) {
+                lastMovingFrameNanos = frameTimeNanos;
+                if (requestedFrameRate == 0) {
+                    requestFrameRate(highestFrameRate());
+                }
+            }
             scheduleFrame();
-        } else if (next > 0 && !frameCallbackPosted) {
+        } else {
+            movingFrames = 0;
+            // A display that varies its rate goes back to a low one under a page that is still.
+            if (frameTimeNanos - lastMovingFrameNanos > 1_000_000_000L) {
+                requestFrameRate(0);
+            }
+        }
+        if (next > 0 && !frameCallbackPosted) {
             Choreographer.getInstance().postFrameCallbackDelayed(this, (long) Math.ceil(next * 1000));
         }
+    }
+
+    // Without a request the system may keep the display at 60 Hz for what moves with no finger on it.
+    private void requestFrameRate(float rate) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || rate == requestedFrameRate) {
+            return;
+        }
+        final Surface surface = getHolder().getSurface();
+        if (surface.isValid()) {
+            surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+            requestedFrameRate = rate;
+        }
+    }
+
+    // The highest of the modes that keep the resolution.
+    private float highestFrameRate() {
+        final Display display = getDisplay();
+        if (display == null) {
+            return 0;
+        }
+        final Display.Mode current = display.getMode();
+        float highest = current.getRefreshRate();
+        for (Display.Mode mode : display.getSupportedModes()) {
+            if (mode.getPhysicalWidth() == current.getPhysicalWidth() &&
+                    mode.getPhysicalHeight() == current.getPhysicalHeight()) {
+                highest = Math.max(highest, mode.getRefreshRate());
+            }
+        }
+        return highest;
     }
 
     private static int extractModifiers(int metaState) {

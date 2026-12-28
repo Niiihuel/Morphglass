@@ -318,7 +318,6 @@ double transformScaleValueForScale(double scale) {
     CADisplayLink *_displayLink;
     // The contacts UIKit has delivered to this view, turned into digitizer frames.
     morphglass::detail::TouchFrameBuilder _touchFrames;
-    BOOL _prefersMaximumRefreshRate;
     double _fixedFrameInterval;
     std::shared_ptr<double> _fixedClock;
     // Counts the waits for a timer, so that only the last one wakes the display link.
@@ -486,9 +485,6 @@ double transformScaleValueForScale(double scale) {
         // (LIGHTMORPH_FRAME_DIGEST=1) read the drawable and need it.
         layer.framebufferOnly = getenv("MORPHGLASS_SAMPLEABLE_DRAWABLE") == nullptr;
         self.layer.opaque = YES;
-        // As on the AppKit host: animations that run on their own prefer 60 Hz, touches get the
-        // screen's maximum, and MORPHGLASS_MAX_REFRESH=1 always requests the maximum.
-        _prefersMaximumRefreshRate = getenv("MORPHGLASS_MAX_REFRESH") != nullptr;
         if (getenv("MORPHGLASS_FRAME_STATS")) {
             _statistics = std::make_shared<FrameStatistics>();
             _statistics->device = device;
@@ -1057,23 +1053,17 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
     if (_windowScene) {
         _windowScene->setMaximumFramesPerSecond(static_cast<int>(maximum));
     }
-    // Touch tracking keeps the screen's maximum so drags stay latency-free; animations that run on
-    // their own prefer 60 Hz unless the host asked for the maximum.
-    const float preferred = (_prefersMaximumRefreshRate || _touchFrames.contactCount() != 0)
-                                ? maximum
-                                : std::min<float>(60, maximum);
+    // What moves gets the screen's maximum, by a finger or on its own; the display link is paused when nothing does,
+    // and the system lowers the rate itself to save power.
     if (_presentationLog) {
         using Preference = PresentationLog::RefreshPreference;
         _presentationLog->setRefreshPreference(
-            _touchFrames.contactCount() != 0
-                ? Preference::pointer
-                : (_prefersMaximumRefreshRate ? Preference::maximum : Preference::spring60),
-            preferred
+            _touchFrames.contactCount() != 0 ? Preference::pointer : Preference::maximum, maximum
         );
     }
     if (usesMinimumPresentationDuration()) {
-        // One refresh of the preferred rate between presented drawables (a measurement switch).
-        const double minimumDuration = 1.0 / preferred;
+        // One refresh between presented drawables (a measurement switch).
+        const double minimumDuration = 1.0 / maximum;
         if (_output) {
             _output->setMinimumPresentationDuration(minimumDuration);
         }
@@ -1081,8 +1071,7 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
             _threadOutput->setMinimumPresentationDuration(minimumDuration);
         }
     }
-    const CAFrameRateRange range =
-        CAFrameRateRangeMake(std::min<float>(preferred, maximum), maximum, preferred);
+    const CAFrameRateRange range = CAFrameRateRangeMake(maximum, maximum, maximum);
     const CAFrameRateRange current = _displayLink.preferredFrameRateRange;
     if (current.minimum != range.minimum || current.maximum != range.maximum ||
         current.preferred != range.preferred) {

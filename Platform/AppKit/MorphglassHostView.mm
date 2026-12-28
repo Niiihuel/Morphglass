@@ -281,7 +281,6 @@ morphglass::Key keyForEvent(NSEvent *event) {
     // Whether the mouse press in progress is delivered as a touch (Morphglass design).
     BOOL _mouseSimulatesTouch;
     BOOL _cancelsInputOnDeactivation;
-    BOOL _prefersMaximumRefreshRate;
     double _fixedFrameInterval;
     std::shared_ptr<double> _fixedClock;
     // Counts the waits for a timer, so that only the last one wakes the display link.
@@ -367,9 +366,6 @@ morphglass::Key keyForEvent(NSEvent *event) {
         self.wantsLayer = YES;
         auto layer = [self.layer isKindOfClass:CAMetalLayer.class] ? (CAMetalLayer *)self.layer : nil;
         layer.device = device;
-        // Springs run at 60 Hz by default; the panel maximum costs proportionally more CPU and
-        // GPU for the same trajectory end states. MORPHGLASS_MAX_REFRESH=1 restores the maximum.
-        _prefersMaximumRefreshRate = getenv("MORPHGLASS_MAX_REFRESH") != nullptr;
         if (getenv("MORPHGLASS_FRAME_STATS")) {
             _statistics = std::make_shared<FrameStatistics>();
             _statistics->device = device;
@@ -757,22 +753,17 @@ morphglass::Key keyForEvent(NSEvent *event) {
     if (_windowScene) {
         _windowScene->setMaximumFramesPerSecond(static_cast<int>(maximum));
     }
-    // Pointer tracking (a pressed button, or fingers scrolling on the trackpad) keeps the panel maximum so
-    // drags stay latency-free and the content follows every trackpad event; animations that run on their
-    // own prefer 60 Hz unless the host asked for the maximum.
-    const bool tracking = _buttons || _scrollTracking;
-    const float preferred = (_prefersMaximumRefreshRate || tracking) ? maximum : std::min<float>(60, maximum);
+    // What moves gets the panel's maximum, by the pointer or on its own; the display link is paused when nothing does,
+    // and the system lowers the rate itself to save power.
     if (_presentationLog) {
         using Preference = PresentationLog::RefreshPreference;
         _presentationLog->setRefreshPreference(
-            tracking ? Preference::pointer
-                     : (_prefersMaximumRefreshRate ? Preference::maximum : Preference::spring60),
-            preferred
+            _buttons || _scrollTracking ? Preference::pointer : Preference::maximum, maximum
         );
     }
     if (usesMinimumPresentationDuration()) {
-        // One refresh of the preferred rate between presented drawables (a measurement switch).
-        const double minimumDuration = 1.0 / preferred;
+        // One refresh between presented drawables (a measurement switch).
+        const double minimumDuration = 1.0 / maximum;
         if (_output) {
             _output->setMinimumPresentationDuration(minimumDuration);
         }
@@ -780,8 +771,7 @@ morphglass::Key keyForEvent(NSEvent *event) {
             _threadOutput->setMinimumPresentationDuration(minimumDuration);
         }
     }
-    const CAFrameRateRange range =
-        CAFrameRateRangeMake(std::min<float>(preferred, maximum), maximum, preferred);
+    const CAFrameRateRange range = CAFrameRateRangeMake(maximum, maximum, maximum);
     if (_displayLink.preferredFrameRateRange.minimum != range.minimum ||
         _displayLink.preferredFrameRateRange.maximum != range.maximum ||
         _displayLink.preferredFrameRateRange.preferred != range.preferred) {

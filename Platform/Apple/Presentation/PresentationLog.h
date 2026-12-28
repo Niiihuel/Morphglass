@@ -23,7 +23,7 @@ namespace morphglass::detail {
 /// - `MORPHGLASS_INTERVAL phase=open|close time=<s>`: the host's display link resumed or paused, so the
 ///   interval between an open and its close is the time in which a frame could be due.
 /// - `MORPHGLASS_UPDATE update=<id> kind=tick|input time=<s> timestamp=<s> target=<s> refresh=<s>
-///   required=<0|1> input=<s|-> preference=spring60|maximum|pointer rate=<Hz>`: one display-link
+///   required=<0|1> input=<s|-> preference=maximum|pointer rate=<Hz>`: one display-link
 ///   tick or one input event handled outside a tick. `required` is whether a redraw or an update
 ///   was pending before it ran; `input` is the earliest event time consumed by this update.
 /// - `MORPHGLASS_SUBMIT update=<id> submission=<id> time=<s>`: a frame scheduled for presentation after
@@ -57,7 +57,7 @@ class PresentationLog final {
     public:
     enum class UpdateKind { tick, input };
 
-    enum class RefreshPreference { spring60, maximum, pointer };
+    enum class RefreshPreference { maximum, pointer };
 
     static bool isEnabled() {
         return getenv("MORPHGLASS_PRESENT_LOG") != nullptr;
@@ -268,14 +268,12 @@ class PresentationLog final {
     private:
     static const char *description(RefreshPreference preference) {
         switch (preference) {
-            case RefreshPreference::spring60:
-                return "spring60";
             case RefreshPreference::maximum:
                 return "maximum";
             case RefreshPreference::pointer:
                 return "pointer";
         }
-        return "spring60";
+        return "maximum";
     }
 
     struct Commit {
@@ -289,7 +287,7 @@ class PresentationLog final {
     // A frame drawn again without a newer commit (a redraw request) keeps its update.
     uint64_t lastSubmittedUpdate_ = 0;
     double pendingInput_ = -1;
-    RefreshPreference preference_ = RefreshPreference::spring60;
+    RefreshPreference preference_ = RefreshPreference::maximum;
     double rate_ = 0;
     bool open_ = false;
 };
