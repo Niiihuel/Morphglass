@@ -515,7 +515,7 @@ struct SplitScene: View {
                     ("outlines", outlines), ("disclosures", disclosures), ("splits", splits), ("more", more), ("tables", tables),
                     ("grid", grid), ("popover", popover), ("fields", fields), ("scrolling", scrolling), ("sampler", sampler),
                     ("clicks", clicks), ("rings", rings), ("alerts", alerts), ("glass", glass),
-                    ("player", player), ("overflow", overflow),
+                    ("player", player), ("overflow", overflow), ("menus", menus),
                     ("charts", charts), ("chartpointer", chartPointer), ("switches", switches), ("controlcenter", controlCenter),
                 ]
                 for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) { await scene() }
@@ -1104,6 +1104,52 @@ struct SplitScene: View {
             capture([folder.appendingPathComponent("fields-\(index).png").path]).waitUntilExit()
         }
         window.makeFirstResponder(nil)
+    }
+
+    // Everything that a row of a menu may have.
+    func menus() async {
+        func item(_ title: String, _ key: String = "", image: String? = nil) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: key)
+            item.isEnabled = true
+            item.image = image.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+            return item
+        }
+        let submenu = NSMenuItem(title: "Share", action: nil, keyEquivalent: "")
+        submenu.submenu = NSMenu()
+        submenu.submenu?.items = [item("Messages"), item("Mail"), item("Copy Link")]
+        let checked = item("Small")
+        checked.state = .on
+        let disabled = item("Disabled")
+        disabled.isEnabled = false
+        let subtitled = item("With a subtitle")
+        subtitled.subtitle = "The subtitle"
+        let contents: [(String, [NSMenuItem])] = [
+            ("plain", [item("Cut"), item("Copy"), .separator(), item("Remove from Control Center")]),
+            ("images", [item("Cut", image: "scissors"), item("Copy", image: "doc.on.doc"), .separator(), item("Trash", image: "trash")]),
+            ("mixed", [
+                item("Cut", "x"), item("Copy", "c", image: "doc.on.doc"), disabled, .separator(), .sectionHeader(title: "Size"), checked, item("Medium"),
+                item("Large"), .separator(), subtitled, submenu,
+            ]),
+        ]
+        for (name, items) in contents {
+            let button = NSPopUpButton(frame: .zero, pullsDown: true)
+            button.menu?.autoenablesItems = false
+            button.menu?.items = [item("Show")] + items
+            await show([(button, NSRect(x: 60, y: 340, width: 90, height: 30))])
+            let place = onScreen(button, button.bounds)
+            let first = CGPoint(x: place.minX + 40, y: place.maxY + 20)
+            await record("menus-\(name)", 6) {
+                await play([
+                    .move(CGPoint(x: place.midX, y: place.midY), 0.1), .wait(0.2), .down, .wait(0.05), .up, .wait(0.8), .still("menus-\(name)-open"),
+                    .move(first, 0.2), .wait(0.4), .still("menus-\(name)-over"),
+                ], into: folder)
+                if name == "mixed" {
+                    // The last row, whose menu opens beside it.
+                    await play([.move(CGPoint(x: first.x, y: first.y + 236), 0.3), .wait(1), .still("menus-\(name)-submenu")], into: folder)
+                }
+                await play([.move(CGPoint(x: place.minX + 400, y: place.minY), 0.1), .down, .wait(0.05), .up, .wait(0.4)], into: folder)
+            }
+        }
     }
 
     // The wheel over a content that has a menu or a popover open.
