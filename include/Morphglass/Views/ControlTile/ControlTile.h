@@ -15,6 +15,7 @@
 
 namespace morphglass {
 class FlexInteraction;
+class GradientView;
 class HoverGestureRecognizer;
 class ImageView;
 class Label;
@@ -140,6 +141,10 @@ class ControlTile final : public Control {
 
     void update();
 
+    void updateFade();
+
+    bool showsArrow() const;
+
     ControlTileSize size_ = ControlTileSize::Small;
     std::string symbol_;
     std::string title_;
@@ -156,6 +161,9 @@ class ControlTile final : public Control {
     std::shared_ptr<View> surface_;
     std::shared_ptr<FlexInteraction> flex_;
     std::shared_ptr<detail::controlTile::Disc> disc_;
+    // The words, and what fades them beside the arrow.
+    std::shared_ptr<View> texts_;
+    std::shared_ptr<GradientView> fade_;
     std::shared_ptr<Label> titleLabel_;
     std::shared_ptr<Label> subtitleLabel_;
     std::shared_ptr<ImageView> arrow_;

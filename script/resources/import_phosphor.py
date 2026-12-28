@@ -427,6 +427,7 @@ SYMBOLS = {
     "star": ("star", False, 1),
     "sun.max.fill": ("sun", True, 1),
     "sun.min": ("sun-dim", False, 1),
+    "sun.min.fill": ("sun-dim", True, 1),
     "switch.2": ([switches], False, 1),
     "wifi": ("wifi-high", False, 1),
     "wifi.slash": ("wifi-slash", False, 1),

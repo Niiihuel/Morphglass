@@ -9,6 +9,7 @@
 #include "Morphglass/Animation/Animation.h"
 #include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
 #include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
+#include "Morphglass/Views/GradientView/GradientView.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
@@ -27,7 +28,8 @@ constexpr double linePitch = 16.25;
 // Of the middle of the text beneath the disc's.
 constexpr double lineOffset = 0.6;
 constexpr double arrowTrailing = 16;
-constexpr double arrowSpacing = 6;
+// The end of the text, that the arrow fades.
+constexpr double fadeLength = 32;
 constexpr double largeCornerRadius = 32;
 constexpr double titleSize = 12;
 constexpr double subtitleSize = 11;
@@ -136,6 +138,11 @@ void ControlTile::install() {
     subtitleLabel_ = std::make_shared<Label>();
     subtitleLabel_->setFont(Font::systemFont(subtitleSize));
     subtitleLabel_->setTextColor(Color::label().withAlphaComponent(subtitleAlpha));
+    texts_ = std::make_shared<View>();
+    texts_->layer()->setName("ControlTileText");
+    texts_->addSubview(titleLabel_);
+    texts_->addSubview(subtitleLabel_);
+    fade_ = GradientView::create(Gradient::linear(Gradient::evenly({Color::black(), Color::black()})));
     arrow_ = std::make_shared<ImageView>(Image::systemNamed(
         "chevron.forward", ImageSymbolConfiguration::withPointSize(subtitleSize, ImageSymbolWeight::Medium)
     ));
@@ -165,7 +172,7 @@ void ControlTile::installGlass(std::optional<std::string> backdropGroupName) {
     );
     addSubview(glass_);
     for (const std::shared_ptr<View> &part :
-         std::initializer_list<std::shared_ptr<View>>{surface_, disc_, titleLabel_, subtitleLabel_, arrow_}) {
+         std::initializer_list<std::shared_ptr<View>>{surface_, disc_, texts_, arrow_}) {
         glass_->contentView()->addSubview(part);
     }
     setNeedsLayout();
@@ -244,8 +251,23 @@ void ControlTile::hovered(HoverGestureRecognizer &recognizer) {
     const bool hovered = !leaves && traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
     if (hovered_ != hovered) {
         hovered_ = hovered;
-        View::animate(hoverDuration, [&] { update(); });
+        const auto tile = std::static_pointer_cast<ControlTile>(shared_from_this());
+        // A mask costs a pass of its own: only while the arrow is there.
+        texts_->setMask(fade_);
+        View::animate(
+            hoverDuration,
+            [&] { update(); },
+            [tile = std::weak_ptr(tile)](bool) {
+                if (const auto self = tile.lock(); self && !self->hovered_) {
+                    self->texts_->setMask(nullptr);
+                }
+            }
+        );
     }
+}
+
+bool ControlTile::showsArrow() const {
+    return hovered_ && isEnabled() && hasDetails();
 }
 
 bool ControlTile::hasDetails() const {
@@ -270,7 +292,8 @@ void ControlTile::update() {
         showsGlass_ ? Color::label().withAlphaComponent(lit ? hoveredAlpha : 0)
                     : Color::black().withAlphaComponent(lit ? hoveredShadeAlpha : shadeAlpha)
     );
-    arrow_->setAlpha(lit && hasDetails() ? 1 : 0);
+    arrow_->setAlpha(showsArrow() ? 1 : 0);
+    updateFade();
     disc_->setUserInteractionEnabled(hasDetails());
     disc_->setIsAccessibilityElement(hasDetails());
     disc_->setEnabled(isEnabled());
@@ -283,6 +306,24 @@ void ControlTile::update() {
     flex_->setFlexEnabled(isEnabled());
     flex_->setGlowEnabled(isEnabled());
     setNeedsLayout();
+}
+
+void ControlTile::updateFade() {
+    const double width = fade_->bounds().size.width;
+    if (width <= 0) {
+        return;
+    }
+    const bool fades = showsArrow();
+    const bool reversed =
+        effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    fade_->setGradient(
+        Gradient::linear(
+            {{Color::black(), std::max(0.0, 1 - fadeLength / width)},
+             {Color::black().withAlphaComponent(fades ? 0 : 1), 1}},
+            {reversed ? 1.0 : 0.0, 0.5},
+            {reversed ? 0.0 : 1.0, 0.5}
+        )
+    );
 }
 
 lightmorph::Size ControlTile::sizeThatFits(lightmorph::Size) const {
@@ -320,11 +361,13 @@ void ControlTile::layoutSubviews() {
     const double arrowX = size.width - arrowTrailing - arrow.width;
     place(*arrow_, {arrowX, (size.height - arrow.height) / 2, arrow.width, arrow.height});
     const double left = large ? inset : inset + discSide + textSpacing;
-    // The arrow comes and goes without moving the text.
-    const double width = std::max(0.0, (hasDetails() ? arrowX - arrowSpacing : size.width - inset) - left);
+    const double width = std::max(0.0, size.width - inset - left);
+    place(*texts_, {left, 0, width, size.height});
+    fade_->setFrame({0, 0, width, size.height});
+    updateFade();
     // By the middle of each line, which are as far apart whatever the font.
     const auto placeLine = [&](Label &label, double middle, double height) {
-        place(label, {left, middle - height / 2, width, height});
+        label.setFrame({0, middle - height / 2, width, height});
     };
     const double line = titleLabel_->font().lineHeight();
     const double end = large ? size.height - inset - linePitch / 2 + lineOffset : size.height / 2;

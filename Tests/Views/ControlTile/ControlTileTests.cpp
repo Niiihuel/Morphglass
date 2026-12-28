@@ -5,6 +5,7 @@
 
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Views/ControlTile/ControlTile.h"
+#include "Scene/GradientLayer.h"
 #include <iostream>
 
 namespace {
@@ -139,12 +140,25 @@ void answersThePointer() {
     f.advance();
     const auto arrow = Fixture::named(f.tile, "ControlTileArrow");
     require(arrow->alpha() == 0 && arrow->bounds().size.width > 0, "The arrow is always there, or never");
+    // The words take all of the tile, and only fade beside the arrow.
+    const auto texts = Fixture::named(f.tile, "ControlTileText");
+    require(
+        near(texts->bounds().size.width, f.tile->bounds().size.width - 14 - 36 - 6 - 14), "The title is cut"
+    );
+    require(!texts->mask(), "The words are faded without the arrow");
     f.scene->dispatchHover({{60, 130}});
     f.advance(0.3);
     require(arrow->alpha() == 1, "Nothing says that it opens");
+    const auto fade = texts->mask() ? std::dynamic_pointer_cast<lightmorph::GradientLayer>(
+                                          texts->mask()->layer()->sublayers().front()
+                                      )
+                                    : nullptr;
+    require(fade && fade->colors().front().alpha == 1, "All the words are faded");
+    require(fade->colors().back().alpha == 0, "The arrow is over the words");
     f.scene->dispatchHover({{300, 400}});
     f.advance(0.3);
     require(arrow->alpha() == 0, "The arrow stays");
+    require(!texts->mask(), "The fade stays");
 }
 
 void mirrors() {
