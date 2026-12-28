@@ -334,6 +334,25 @@ void minimizesAsThePageScrolls() {
     stage.tabs->setSelectedTab(stage.tabs->tab("radio"));
     stage.advance(1);
     require(!bar->isMinimized(), "Another page starts with the whole bar");
+
+    stage.tabs->setSelectedTab(stage.tabs->tab("home"));
+    stage.tabs->setTabBarMinimizeBehavior(TabBarMinimizeBehavior::WhileScrollingDown);
+    stage.advance(1);
+    drag(200);
+    require(bar->isMinimized(), "It minimizes as the other");
+    drag(-30);
+    require(bar->isMinimized(), "A little back does not open it");
+    drag(-100);
+    require(
+        !bar->isMinimized() && page->contentOffset().y > 100, "Scrolling back opens it where the page is"
+    );
+    drag(100);
+    require(bar->isMinimized(), "And on again takes it");
+    // To the end, and beyond it.
+    for (int i = 0; i < 12; ++i) {
+        drag(350);
+    }
+    require(bar->isMinimized(), "What springs back from beyond the end opens it");
 }
 
 // Whoever keeps the views may use them when nobody has the controller.

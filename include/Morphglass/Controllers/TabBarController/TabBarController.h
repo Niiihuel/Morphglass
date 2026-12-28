@@ -31,7 +31,10 @@ enum class TabBarMinimizeBehavior {
     Never,
     OnScrollDown,
     // For content that starts at its end.
-    OnScrollUp
+    OnScrollUp,
+    // As OnScrollDown, but it opens again as soon as the person scrolls back, without going all the way to
+    // the start of the page. Not one of Apple's.
+    WhileScrollingDown
 };
 
 enum class TabBarControllerMode {
@@ -299,7 +302,8 @@ class TabBarController : public ViewController, public TabBarDelegate {
     std::shared_ptr<ScrollViewDelegate> scrollObserver_;
     std::weak_ptr<ScrollView> observedScrollView_;
     std::vector<std::shared_ptr<ScrollEdgeElementContainerInteraction>> edgeElements_;
-    // The nearest that a scroll has been to the end where the whole bar waits.
+    // The nearest that a scroll has been to the end where the whole bar waits, or the farthest from it while
+    // scrolling back would open the bar.
     std::optional<double> scrollTurn_;
     bool scrolledAway_ = false;
     bool searching_ = false;

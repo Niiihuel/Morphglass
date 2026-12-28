@@ -964,8 +964,8 @@ void TabBarController::updateScrollObserver() {
     if (const auto navigation = std::dynamic_pointer_cast<NavigationController>(page)) {
         page = navigation->topViewController();
     }
-    const bool follows = minimizeBehavior_ == TabBarMinimizeBehavior::OnScrollDown ||
-                         minimizeBehavior_ == TabBarMinimizeBehavior::OnScrollUp;
+    const bool follows = minimizeBehavior_ != TabBarMinimizeBehavior::Automatic &&
+                         minimizeBehavior_ != TabBarMinimizeBehavior::Never;
     const auto next = follows && page ? page->contentOrObservableScrollView(ScreenEdge::Bottom) : nullptr;
     const auto previous = observedScrollView_.lock();
     if (next == previous) {
@@ -994,7 +994,8 @@ void TabBarController::pageDidScroll(ScrollView &scrollView) {
     const double start = -inset.top_;
     const double end =
         std::max(start, scrollView.contentSize().height + inset.bottom_ - scrollView.bounds().size.height);
-    const double offset = scrollView.contentOffset().y;
+    // What springs back from beyond an end is not scrolling back.
+    const double offset = std::clamp(scrollView.contentOffset().y, start, end);
     // From the end that the content starts from, where the whole bar waits.
     const double distance =
         minimizeBehavior_ == TabBarMinimizeBehavior::OnScrollUp ? end - offset : offset - start;
@@ -1005,8 +1006,13 @@ void TabBarController::pageDidScroll(ScrollView &scrollView) {
         // Only the person's scrolls count.
         scrollTurn_.reset();
     } else {
-        scrollTurn_ = std::min(scrollTurn_.value_or(distance), distance);
-        scrolledAway_ = scrolledAway_ || distance - *scrollTurn_ > minimizingDistance;
+        const bool opens = scrolledAway_ && minimizeBehavior_ == TabBarMinimizeBehavior::WhileScrollingDown;
+        const double turn = scrollTurn_.value_or(distance);
+        scrollTurn_ = opens ? std::max(turn, distance) : std::min(turn, distance);
+        if ((opens || !scrolledAway_) && std::abs(distance - *scrollTurn_) > minimizingDistance) {
+            scrolledAway_ = !scrolledAway_;
+            scrollTurn_ = distance;
+        }
     }
     updateMinimized();
 }
