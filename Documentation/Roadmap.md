@@ -144,6 +144,8 @@ What only a gesture does has another way in. The actions of a row's swipe are it
 
 The browser host puts an element for each node over the canvas, which is not seen and lets the pointer through, with its ARIA role and states. It is always there, as a page cannot know whether there is a reader. The page's focus goes along with the scene's. The Android host answers through `HostAccessibility`, a node provider, once the application calls `AndroidHost::connectAccessibility` with its host view, and only while a service listens. There the actions of a row are custom actions and lists scroll by pages.
 
+On Apple's systems `Platform/Apple/Accessibility` keeps an element for each node, an `NSAccessibilityElement` or a `UIAccessibilityElement`, from the first time something asks the host view for them. On iOS nothing goes within an element, so the buttons of a row come after it. There a field that is being edited hands over its text by `accessibilityTextInputResponder`, of iOS 18.1, and the reader's gesture to leave closes what Escape does.
+
 AccessKit is made with Rust, and two libraries made with it do not link together: both have its runtime. Theirs also replaces the system's `floor` and the like in the whole application. So the build for Linux hides everything of AccessKit's but its own functions, and the one for Windows takes it as a library beside the executable, `accesskit.dll`.
 
 Without a reader it costs 0.1 ms as the window opens, two threads that sleep, 3.3 MB of memory and 2 MB of program, measured in a debug build of the gallery.
@@ -164,7 +166,7 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | 3 | Windows: the same host, DirectWrite, Direct2D and WIC | The gallery compiles in CI and runs on a Windows machine | Done: it runs in Actions, on Windows Server and a software driver, and with Wine on Linux. Not yet on a computer with a graphics card |
 | 4 | Text input: `TextField`, clipboard, input methods, focus | Typing, selecting, copying and composing work on Linux and the web, then on Windows, Android and Apple | Done. Run on Linux, the web, Android's emulator, a Mac and the iPhone's simulator; what is left is below |
 | 5 | `TextView` and `SearchBar` | Built on stage 4's editing core | Done on Linux; typing also tried on Android's emulator |
-| 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Under way: done on Linux, where Orca reads and operates it, and made for Windows, the web and Android; see below |
+| 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Under way: done on Linux, where Orca reads and operates it, and made for Windows, macOS, iOS, the web and Android; see below |
 | 7 | More components, below | One gallery page each | In progress |
 | 8 | Performance | Measured before and after on a page of 40 switches | Under way; see below |
 | 9 | Continuous integration | GitHub Actions builds every platform and runs the tests on Linux, Windows and macOS | Done in `.github/workflows/build.yml` for Linux, Windows, macOS, iOS, Android and the web. A Mac is not always to be had: then the job ends as cancelled and is run again |
@@ -216,13 +218,16 @@ Orca 51 was then run without sound beside the gallery and a music application, i
 
 TalkBack 14.2 was run the same way in Android's emulator, with real touches: exploring, the next and the previous element, activating, sliders, an alert, a list that scrolls as one goes on, and the notice that a row has actions. A slider's new value is told with the event of a `SeekBar`, the only one TalkBack reads it for.
 
+On a Mac of Actions a program outside the gallery read and operated it through the system's accessibility client, as VoiceOver does, and `Tests/Platform/AppKit/AccessibilityBridgeTests.mm` goes through the elements in each run. In the iPhone's simulator `script/ios/test.sh` reads and operates a page from within the application, as no program outside it could be used.
+
+A reader can write the whole text of a field, which is how dictation does it: on Android, Windows and the Mac by a request of its own, and on iOS through the keyboard's text.
+
 Left to do:
 
-- The bridges of macOS and iOS.
+- Trying VoiceOver itself: neither the simulator nor the Macs of Actions let a program hear it. On iOS a field that is not being edited is read without its kind, as UIKit has no public trait for it.
 - Trying Windows with Narrator and NVDA themselves.
 - Trying the web with NVDA, VoiceOver and TalkBack: so far a program read and operated it through Chromium's accessibility tree.
 - In a browser the caret of a field is not told, only its text, and a list scrolls with the focus but not with the reader's own gestures.
-- Android's `ACTION_SET_TEXT`, which dictation uses.
 - Rows out of sight do not exist until the list scrolls, so a reader gets to them with the arrows and not from its own list of elements.
 - Dragging, which only a gesture does.
 - The lines of a text that wraps, which a reader takes for one.
