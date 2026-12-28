@@ -236,7 +236,7 @@ A reader can write the whole text of a field, which is how dictation does it: on
 | Linux | The desktop's portal | There is no such setting | The desktop's portal |
 | Android | Remove animations | There is no such setting | From Android 14 |
 
-With less motion, pages, sheets, menus and the glass stop travelling and growing, as in iOS 26 and 27; with "Prefer Cross-Fade Transitions", which only iOS tells apart, pages fade instead of sliding, and the swipe back still follows the finger. With less transparency the glass and the blurs hide what is behind them, and with more contrast the glass keeps its lens and shows less color. Both were measured on iOS 27, and the former on macOS 27 too; the middle of a glass is within 4 of 255 of Apple's. The gallery's options menu turns each of them on. Windows' settings were written from its documentation and have not been tried.
+With less motion, pages, sheets, menus and the glass stop travelling and growing, as in iOS 26 and 27; with "Prefer Cross-Fade Transitions", which only iOS tells apart, pages fade instead of sliding, and the swipe back still follows the finger. With less transparency the glass and the blurs hide what is behind them, and with more contrast the glass keeps its lens and shows less color. Both were measured on iOS 27 and macOS 27; the middle of a glass is within 5 of 255 of Apple's, but for one gray, at 7. The gallery's options menu turns each of them on. Windows' settings were written from its documentation and have not been tried.
 
 Left to do:
 
