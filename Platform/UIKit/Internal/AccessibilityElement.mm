@@ -30,7 +30,7 @@ using morphglass::detail::textOrNil;
 
 - (NSString *)accessibilityValue {
     if (hasAny(_node.traits, Traits::ToggleButton)) {
-        if (@available(iOS 17.0, *)) {
+        if (@available(iOS 17.0, tvOS 17.0, *)) {
             // The trait has it read as on or off.
             return textOrNil(_node.value);
         }
@@ -62,7 +62,7 @@ using morphglass::detail::textOrNil;
     add(Traits::SearchField, UIAccessibilityTraitSearchField);
     add(Traits::Adjustable, UIAccessibilityTraitAdjustable);
     add(Traits::NotEnabled, UIAccessibilityTraitNotEnabled);
-    if (@available(iOS 17.0, *)) {
+    if (@available(iOS 17.0, tvOS 17.0, *)) {
         add(Traits::ToggleButton, UIAccessibilityTraitToggleButton);
     } else {
         add(Traits::ToggleButton, UIAccessibilityTraitButton);

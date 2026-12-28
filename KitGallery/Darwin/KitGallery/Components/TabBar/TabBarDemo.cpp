@@ -204,7 +204,7 @@ void TabBarDemoScene::layoutSubviews() {
     captionCard_->setFrame({safe.left + 24, top + 20, cardWidth, 158});
     caption_->setFrame({20, 18, std::max(1.0, cardWidth - 40), 126});
     updateCaption();
-#if !defined(__APPLE__) || TARGET_OS_IOS
+#if !defined(__APPLE__) || TARGET_OS_IPHONE
     // In the compact layout, the bar spans the bottom edge, its height including
     // the bottom safe area; elsewhere its platter is centered in the safe area, above its bottom.
     const auto fitted = tabBar_->sizeThatFits(size);

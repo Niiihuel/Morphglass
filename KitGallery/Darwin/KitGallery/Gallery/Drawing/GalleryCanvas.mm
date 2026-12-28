@@ -4,7 +4,7 @@
 //
 
 #import <TargetConditionals.h>
-#if TARGET_OS_IOS
+#if TARGET_OS_IPHONE
 #import <UIKit/UIKit.h>
 typedef UIColor PlatformColor;
 typedef UIBezierPath PlatformPath;
@@ -131,7 +131,7 @@ makeGalleryImageContent(lightmorph::Size size, const std::function<void(GalleryC
     CGContextTranslateCTM(context, 0, size.height * scale);
     CGContextScaleCTM(context, scale, -scale);
     CoreGraphicsCanvas canvas(context);
-#if TARGET_OS_IOS
+#if TARGET_OS_IPHONE
     UIGraphicsPushContext(context);
     draw(canvas);
     UIGraphicsPopContext();

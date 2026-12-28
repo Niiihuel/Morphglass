@@ -49,22 +49,14 @@ const AlertDemoSample *launchAlertSample() {
     bool _presentedAlertSample;
 }
 
+// A television has no status bar, no home indicator and no pointer.
+#if !TARGET_OS_TV
 - (UIStatusBarStyle)preferredStatusBarStyle {
     return [(MorphglassHostView *)self.view preferredStatusBarStyle];
 }
 
 - (BOOL)prefersHomeIndicatorAutoHidden {
     return [(MorphglassHostView *)self.view prefersHomeIndicatorAutoHidden];
-}
-
-- (void)loadView {
-    setPlayerDemoMedia([] {
-        NSString *video = [NSBundle.mainBundle pathForResource:@"landscapes" ofType:@"mp4"];
-        return morphglass::MediaPlayer::open(video.UTF8String ?: "");
-    });
-    _galleryRoot = makeGallerySplitViewController(launchComponent());
-    self.view = [[MorphglassHostView alloc] initWithFrame:UIScreen.mainScreen.bounds
-                                       rootViewController:_galleryRoot];
 }
 
 - (void)viewDidLoad {
@@ -80,6 +72,17 @@ const AlertDemoSample *launchAlertSample() {
 
 - (BOOL)prefersPointerLocked {
     return ((MorphglassHostView *)self.view).prefersPointerLocked;
+}
+#endif
+
+- (void)loadView {
+    setPlayerDemoMedia([] {
+        NSString *video = [NSBundle.mainBundle pathForResource:@"landscapes" ofType:@"mp4"];
+        return morphglass::MediaPlayer::open(video.UTF8String ?: "");
+    });
+    _galleryRoot = makeGallerySplitViewController(launchComponent());
+    self.view = [[MorphglassHostView alloc] initWithFrame:UIScreen.mainScreen.bounds
+                                       rootViewController:_galleryRoot];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
