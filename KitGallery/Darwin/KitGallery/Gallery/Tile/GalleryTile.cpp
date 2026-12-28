@@ -462,6 +462,7 @@ void draw(const Board &board, size_t component) {
             break;
         case 29: // Toolbar
         case 39: // Control Group
+        case 77: // Control Tile
             board.stage(component);
             break;
         case 50: // Shapes & Gradients

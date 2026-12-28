@@ -62,6 +62,7 @@ set(MORPHGLASS_GALLERY_SOURCES
     KitGallery/Darwin/KitGallery/Components/GridView/GridViewDemo.cpp
     KitGallery/Darwin/KitGallery/Components/SearchController/SearchControllerDemo.cpp
     KitGallery/Darwin/KitGallery/Components/ControlGroup/ControlGroupDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/ControlTile/ControlTileDemo.cpp
     KitGallery/Darwin/KitGallery/Components/DisclosureGroup/DisclosureGroupDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Gauge/GaugeDemo.cpp
     KitGallery/Darwin/KitGallery/Components/ColorWell/ColorWellDemo.cpp

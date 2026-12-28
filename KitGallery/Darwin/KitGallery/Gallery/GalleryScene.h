@@ -132,6 +132,7 @@ enum class GalleryComponent : size_t {
     Welcome,
     FilePicker,
     Charts,
+    ControlTile,
     Count
 };
 

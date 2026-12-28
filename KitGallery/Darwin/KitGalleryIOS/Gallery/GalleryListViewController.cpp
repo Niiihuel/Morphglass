@@ -64,7 +64,7 @@ class GallerySplitViewController final : public SplitViewController {
 const std::vector<GalleryCatalogSection> &galleryCatalogSections() {
     // By what a component is for. The website reads them here too.
     static const std::vector<GalleryCatalogSection> sections = {
-        {"Menus & Actions", "hand.tap", {7, 21, 39, 49, 46, 29}},
+        {"Menus & Actions", "hand.tap", {7, 21, 39, 77, 49, 46, 29}},
         {"Selection & Input",
          "slider.horizontal.3",
          {28, 36, 4, 30, 68, 44, 20, 19, 1, 13, 17, 2, 23, 70, 67, 33}},
