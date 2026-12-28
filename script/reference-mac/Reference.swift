@@ -42,7 +42,8 @@ enum Step {
 func play(_ steps: [Step], into folder: URL) async {
     await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
         Thread.detachNewThread {
-            var at = CGPoint.zero
+            // Where the last steps left it.
+            var at = CGEvent(source: nil)?.location ?? .zero
             var pressed = false
             func post(_ type: CGEventType) {
                 let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: at, mouseButton: .left)
