@@ -8,6 +8,7 @@
 
 import AppKit
 import AVKit
+import MediaPlayer
 import SwiftUI
 
 func pause(_ seconds: Double) async {
@@ -83,6 +84,99 @@ func play(_ steps: [Step], into folder: URL) async {
             }
             done.resume()
         }
+    }
+}
+
+// MARK: - What another application shows
+
+func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+    var result: CFTypeRef?
+    return AXUIElementCopyAttributeValue(element, name as CFString, &result) == .success ? result : nil
+}
+
+func words(_ element: AXUIElement, _ name: String) -> String {
+    guard let found = attribute(element, name) else { return "" }
+    return (found as? String) ?? (found as? NSNumber)?.stringValue ?? ""
+}
+
+func place(of element: AXUIElement) -> CGRect {
+    var origin = CGPoint.zero
+    var size = CGSize.zero
+    if let found = attribute(element, kAXPositionAttribute as String) { AXValueGetValue(found as! AXValue, .cgPoint, &origin) }
+    if let found = attribute(element, kAXSizeAttribute as String) { AXValueGetValue(found as! AXValue, .cgSize, &size) }
+    return CGRect(origin: origin, size: size)
+}
+
+struct Shown {
+    var depth: Int
+    var role: String
+    var name: String
+    var frame: CGRect
+    var line: String
+}
+
+func shown(in element: AXUIElement, _ depth: Int = 0) -> [Shown] {
+    guard depth < 16 else { return [] }
+    let role = words(element, kAXRoleAttribute as String)
+    let name = [kAXTitleAttribute, kAXDescriptionAttribute, "AXIdentifier"].map { words(element, $0 as String) }.joined(separator: " | ")
+    let frame = place(of: element)
+    let line = String(repeating: "  ", count: depth) + "\(role) \(numbers(frame)) \(name) value \(words(element, kAXValueAttribute as String))"
+    var result = [Shown(depth: depth, role: role, name: name, frame: frame, line: line)]
+    let children = attribute(element, kAXChildrenAttribute as String) as? [AXUIElement] ?? []
+    for child in children { result += shown(in: child, depth + 1) }
+    return result
+}
+
+// Two pixels in a point, if the display has them. What it has comes back in words.
+func sharpen() -> String {
+    let display = CGMainDisplayID()
+    let options = [kCGDisplayShowDuplicateLowResolutionModes as String: true] as CFDictionary
+    let modes = CGDisplayCopyAllDisplayModes(display, options) as? [CGDisplayMode] ?? []
+    let sharp = modes.filter { $0.pixelWidth == 2 * $0.width && $0.width >= 900 }.min { $0.width < $1.width }
+    if let sharp { CGDisplaySetDisplayMode(display, sharp, nil) }
+    return modes.map { "\($0.width)x\($0.height) of \($0.pixelWidth)x\($0.pixelHeight)" }.joined(separator: ", ")
+}
+
+// A song without a sound, that the system shows as what plays.
+final class Song {
+    var player: AVAudioPlayer?
+
+    func play() {
+        let count = 8000 * 60
+        var data = Data("RIFF".utf8)
+        func add(_ value: UInt32) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        func add(short value: UInt16) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        add(UInt32(36 + count))
+        data.append(Data("WAVEfmt ".utf8))
+        add(16)
+        add(short: 1)
+        add(short: 1)
+        add(8000)
+        add(8000)
+        add(short: 1)
+        add(short: 8)
+        data.append(Data("data".utf8))
+        add(UInt32(count))
+        data.append(Data(repeating: 128, count: count))
+        player = try? AVAudioPlayer(data: data)
+        player?.numberOfLoops = -1
+        player?.play()
+        let picture = NSImage(size: NSSize(width: 300, height: 300), flipped: false) { rect in
+            NSGradient(starting: .systemOrange, ending: .systemPurple)?.draw(in: rect, angle: 45)
+            return true
+        }
+        let commands = MPRemoteCommandCenter.shared()
+        for command in [commands.playCommand, commands.pauseCommand, commands.togglePlayPauseCommand, commands.nextTrackCommand, commands.previousTrackCommand] {
+            command.isEnabled = true
+            command.addTarget { _ in .success }
+        }
+        let center = MPNowPlayingInfoCenter.default()
+        center.nowPlayingInfo = [
+            MPMediaItemPropertyTitle: "Midnight Train", MPMediaItemPropertyArtist: "The Examples", MPMediaItemPropertyAlbumTitle: "References",
+            MPMediaItemPropertyPlaybackDuration: 240.0, MPNowPlayingInfoPropertyElapsedPlaybackTime: 60.0, MPNowPlayingInfoPropertyPlaybackRate: 1.0,
+            MPMediaItemPropertyArtwork: MPMediaItemArtwork(boundsSize: NSSize(width: 300, height: 300)) { _ in picture },
+        ]
+        center.playbackState = .playing
     }
 }
 
@@ -422,7 +516,7 @@ struct SplitScene: View {
                     ("grid", grid), ("popover", popover), ("fields", fields), ("scrolling", scrolling), ("sampler", sampler),
                     ("clicks", clicks), ("rings", rings), ("alerts", alerts), ("glass", glass),
                     ("player", player), ("overflow", overflow),
-                    ("charts", charts), ("chartpointer", chartPointer),
+                    ("charts", charts), ("chartpointer", chartPointer), ("switches", switches), ("controlcenter", controlCenter),
                 ]
                 for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) { await scene() }
             }
@@ -619,6 +713,102 @@ struct SplitScene: View {
             await play([.down, .wait(0.05), .up, .wait(0.4), .move(place(380, 690), 0.3), .wait(0.3)], into: folder)
         }
         try? JSONSerialization.data(withJSONObject: model.log).write(to: folder.appendingPathComponent("chart-pointer-log.json"))
+    }
+
+    // The symbol of Control Center in every weight, to know its sizes.
+    func switches() async {
+        lines = [sharpen()]
+        await pause(1)
+        var views: [(NSView, NSRect)] = []
+        let weights: [(String, NSFont.Weight)] = [("light", .light), ("regular", .regular), ("medium", .medium), ("semibold", .semibold), ("bold", .bold)]
+        for (index, (name, weight)) in weights.enumerated() {
+            let configuration = NSImage.SymbolConfiguration(pointSize: 100, weight: weight, scale: .medium)
+            guard let image = NSImage(systemSymbolName: "switch.2", accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else { continue }
+            lines.append("\(name) size \(image.size) alignment \(numbers(image.alignmentRect))")
+            let view = NSImageView(image: image)
+            view.imageScaling = .scaleNone
+            views.append((view, NSRect(x: 10 + CGFloat(index % 3) * 205, y: 210 - CGFloat(index / 3) * 200, width: 200, height: 190)))
+        }
+        await show(views)
+        lines += views.map { "\(numbers(onScreen($0.0, $0.0.bounds)))" }
+        capture([folder.appendingPathComponent("switches.png").path]).waitUntilExit()
+        save("switches")
+    }
+
+    // Control Center itself: what it has and where, over a plain color and over stripes, and each control under the pointer and pressed.
+    func controlCenter() async {
+        lines = ["trusted \(AXIsProcessTrusted())", sharpen()]
+        await pause(1)
+        let song = Song()
+        song.play()
+        guard let center = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.controlcenter").first else { return save("controlcenter") }
+        let application = AXUIElementCreateApplication(center.processIdentifier)
+        let screen = NSScreen.screens[0].frame
+        let backing = NSWindow(contentRect: screen, styleMask: .borderless, backing: .buffered, defer: false)
+        backing.isReleasedWhenClosed = false
+        let plain = AnyView(Color(white: 0.5))
+        let stripes = AnyView(VStack(spacing: 0) {
+            ForEach(0..<40, id: \.self) { index in [Color.red, .yellow, .green, .blue, .white, .black][index % 6] }
+        })
+        backing.contentView = NSHostingView(rootView: plain)
+        backing.makeKeyAndOrderFront(nil)
+        await pause(1)
+
+        let bar = attribute(application, "AXExtrasMenuBar").map { shown(in: $0 as! AXUIElement) } ?? []
+        lines += ["bar"] + bar.map(\.line)
+        let icon = bar.first { $0.name.lowercased().contains("controlcenter") || $0.name.contains("Control Center") }?.frame
+            ?? CGRect(x: screen.width - 200, y: 4, width: 24, height: 22)
+        let middle = { (rect: CGRect) in CGPoint(x: rect.midX, y: rect.midY) }
+        let away = CGPoint(x: 200, y: screen.height - 200)
+        let panel = { () -> [Shown] in
+            (attribute(application, kAXWindowsAttribute as String) as? [AXUIElement] ?? []).flatMap { shown(in: $0) }
+        }
+        let open = [Step.move(middle(icon), 0.2), .wait(0.2), .down, .wait(0.05), .up, .wait(1)]
+        let close = [Step.move(away, 0.2), .down, .wait(0.05), .up, .wait(0.8)]
+
+        let kept = lines
+        await record("controlcenter-motion", 7) { await play(open + [.wait(0.6)] + close, into: folder) }
+        lines = kept
+        await play(open + [.move(away, 0.2), .wait(0.4), .still("controlcenter-plain")], into: folder)
+        let all = panel()
+        lines += ["panel"] + all.map(\.line)
+        await play(close, into: folder)
+        backing.contentView = NSHostingView(rootView: stripes)
+        await play([.wait(0.4)] + open + [.move(away, 0.2), .wait(0.4), .still("controlcenter-stripes")] + close, into: folder)
+        backing.contentView = NSHostingView(rootView: plain)
+
+        var places: [CGRect] = []
+        for control in all where ["AXCheckBox", "AXButton", "AXSlider", "AXMenuButton", "AXPopUpButton", "AXDisclosureTriangle"].contains(control.role) {
+            if control.frame.width > 16, !places.contains(control.frame), places.count < 12 { places.append(control.frame) }
+        }
+        for (index, rect) in places.enumerated() {
+            lines.append("pressed \(index) \(numbers(rect))")
+            await play(open + [
+                .move(middle(rect), 0.2), .wait(0.4), .still("controlcenter-\(index)-hover"), .down, .wait(0.3), .still("controlcenter-\(index)-press"),
+                .up, .wait(1), .still("controlcenter-\(index)-after"),
+            ], into: folder)
+            lines += panel().map(\.line)
+            await play(close + close, into: folder)
+        }
+
+        // An application's own popover under its icon in the bar.
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "star", accessibilityDescription: nil)
+        await pause(0.6)
+        if let button = item.button {
+            let popover = NSPopover()
+            popover.contentViewController = NSViewController()
+            popover.contentViewController?.view = NSView(frame: NSRect(x: 0, y: 0, width: 240, height: 120))
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            await pause(1)
+            lines.append("status \(numbers(onScreen(button, button.bounds))) popover \(numbers(popover.contentViewController?.view.window?.frame ?? .zero))")
+            capture([folder.appendingPathComponent("controlcenter-status.png").path]).waitUntilExit()
+            popover.close()
+        }
+        NSStatusBar.system.removeStatusItem(item)
+        song.player?.stop()
+        backing.orderOut(nil)
+        save("controlcenter")
     }
 
     func disclosures() async {
