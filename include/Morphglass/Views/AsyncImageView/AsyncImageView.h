@@ -22,7 +22,8 @@ enum class AsyncImagePhase {
 };
 
 // Loads an image and shows a placeholder in the meantime. The library reads files; an application that shows
-// images from the network sets how they are fetched.
+// images from the network sets how they are fetched. Every subview is as large as it, also one that the
+// application adds: what goes over a corner of the picture belongs beside this view, not in it.
 class AsyncImageView : public View {
     public:
     // Null when it failed.
