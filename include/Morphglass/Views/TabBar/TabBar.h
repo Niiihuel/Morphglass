@@ -206,6 +206,8 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
 
     std::optional<FocusEffect> focusEffect() const override;
 
+    void focusDidChange(bool focused) override;
+
     bool pointInside(lightmorph::Point point) const override;
 
     // A right-to-left bar places its first item at the right.
@@ -356,6 +358,10 @@ class TabBar : public View, public LargeContentViewerInteractionDelegate {
 
     // Those of the page and the pinned ones begin after this in the platter, from its leading edge.
     double itemsInset() const;
+
+    double itemInset() const;
+
+    double titleRowHeight() const;
 
     // From 1, whole in the page, to 0, more than half out of it.
     double itemPresence(size_t index) const;

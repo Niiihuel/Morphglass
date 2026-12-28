@@ -506,7 +506,7 @@ std::vector<GallerySection> segmentedControlSections() {
     auto momentary = makeSegmentedControl({{"Undo"}, {"Redo"}, {"Clear"}}, std::nullopt);
     momentary->setMomentary(true);
     const auto row = [](std::shared_ptr<morphglass::View> control) {
-        return GalleryRow::sample(std::move(control), 32);
+        return GalleryRow::sample(std::move(control));
     };
     return {
         {"Titles", {row(makeSegmentedControl({{"First"}, {"Second"}, {"Third"}}, 0))}},

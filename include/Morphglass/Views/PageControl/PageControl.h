@@ -111,6 +111,9 @@ class PageControl : public Control {
     // While it is focused the arrows change the value.
     bool handleKeyEvent(const KeyEvent &event) override;
 
+    // On a television it only shows the page.
+    bool canBecomeFocused() const override;
+
     std::optional<FocusEffect> focusEffect() const override;
 
     // Gesture recognizers replace legacy tracking.

@@ -90,6 +90,8 @@ class SegmentedControl : public Control {
 
     std::optional<FocusEffect> focusEffect() const override;
 
+    void focusDidChange(bool focused) override;
+
     ControlEvent controlEventsForActionTriggered() const override {
         return ControlEvent::ValueChanged;
     }
@@ -159,6 +161,8 @@ class SegmentedControl : public Control {
     void ensureSubviews();
 
     void updateSegments();
+
+    void updateLensColor();
 
     void updateAppearance();
 

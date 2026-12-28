@@ -53,8 +53,9 @@ std::shared_ptr<FocusLift> FocusLift::begin(const std::shared_ptr<View> &view) {
     if (!effect) {
         return nullptr;
     }
+    const auto host = effect->part ? effect->part : view;
     std::shared_ptr<FocusLift> lift;
-    for (const auto &interaction : view->interactions()) {
+    for (const auto &interaction : host->interactions()) {
         if (auto found = std::dynamic_pointer_cast<FocusLift>(interaction)) {
             lift = std::move(found);
         }
@@ -62,12 +63,16 @@ std::shared_ptr<FocusLift> FocusLift::begin(const std::shared_ptr<View> &view) {
     if (!lift) {
         lift = std::make_shared<FocusLift>();
         lift->plate_ = std::make_shared<Plate>(lift);
-        view->addInteraction(lift);
-        view->insertPrivateSubview(lift->plate_, 0);
+        host->addInteraction(lift);
+        host->insertPrivateSubview(lift->plate_, 0);
     }
+    lift->owner_ = view;
     lift->effect_ = *effect;
+    // The view has it.
+    lift->effect_.part = nullptr;
     lift->ending_ = false;
-    lift->setTakesLightAppearance(effect->style != FocusStyle::Picture);
+    // What a part comes closer with is not in it.
+    lift->setTakesLightAppearance(!effect->part && effect->style != FocusStyle::Picture);
     lift->animateTo(lift->lifted(), gainDuration);
     return lift;
 }
@@ -168,8 +173,10 @@ void FocusLift::apply() {
     if (!host || !plate_) {
         return;
     }
-    if (const auto effect = host->focusEffect()) {
+    const auto owner = owner_.lock();
+    if (const auto effect = owner ? owner->focusEffect() : std::nullopt) {
         effect_ = *effect;
+        effect_.part = nullptr;
     }
     const auto &rect = effect_.rect;
     if (rect.size.width <= 0 || rect.size.height <= 0) {

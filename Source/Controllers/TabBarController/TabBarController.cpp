@@ -6,6 +6,7 @@
 #include "Morphglass/Controllers/TabBarController/TabBarController.h"
 #include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Animation/Internal/RectInterpolation.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Images/Internal/SymbolImage.h"
 #include "Morphglass/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
@@ -65,6 +66,9 @@ constexpr double topRowHeight = 54;
 // How far up the bar goes as it hides.
 constexpr double topBarTravel = 50;
 constexpr double topBarSearchTravel = 64;
+// The bar of a television begins before the safe area, and what is under it this far from the safe area.
+constexpr double televisionBarRise = 14;
+constexpr double televisionRowHeight = 97;
 // What a tablet's leaves at each side, and the widest it gets.
 constexpr double topBarMargin = 154;
 constexpr double topBarMaximumWidth = 600;
@@ -549,16 +553,17 @@ void TabBarController::updateItems() {
         const auto search = std::dynamic_pointer_cast<SearchTab>(tab);
         // A tablet has its symbol there. A computer, where a field may be in the same row, has its name.
         const bool computer = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+        const bool tv = detail::isTelevision(traitCollection());
         const auto alone = search && !computer ? tab->image() : nullptr;
         const auto draw = [&](bool selected) {
-            return top ? detail::topTabItemContent(alone, tab->title(), selected, scale)
+            return top ? detail::topTabItemContent(alone, tab->title(), selected, scale, tv)
                        : detail::tabItemContent(image, tab->title(), selected, scale);
         };
         item.content = draw(false);
         item.selectedContent = draw(true);
         item.enabled = tab->isEnabled();
         item.badgeValue = shownBadge(*tab);
-        item.width = top ? detail::topTabItemWidth(alone, tab->title(), scale) : 0;
+        item.width = top ? detail::topTabItemWidth(alone, tab->title(), scale, tv) : 0;
         item.pinned = search && tab == shown.back();
         item.apart = item.pinned && !top && search->automaticallyActivatesSearch();
         if (image) {
@@ -618,8 +623,9 @@ bool TabBarController::adaptsToSidebar() const {
 
 bool TabBarController::showsBarAtTop() const {
     const auto &traits = traitCollection();
-    return adaptsToSidebar() || (traits.userInterfaceIdiom == UserInterfaceIdiom::Pad &&
-                                 traits.horizontalSizeClass == UserInterfaceSizeClass::Regular);
+    return adaptsToSidebar() || detail::isTelevision(traits) ||
+           (traits.userInterfaceIdiom == UserInterfaceIdiom::Pad &&
+            traits.horizontalSizeClass == UserInterfaceSizeClass::Regular);
 }
 
 void TabBarController::setMode(TabBarControllerMode mode) {
@@ -968,7 +974,10 @@ void TabBarController::updateScrollObserver() {
     }
     const bool follows = minimizeBehavior_ != TabBarMinimizeBehavior::Automatic &&
                          minimizeBehavior_ != TabBarMinimizeBehavior::Never;
-    const auto next = follows && page ? page->contentOrObservableScrollView(ScreenEdge::Bottom) : nullptr;
+    const bool tv = detail::isTelevision(traitCollection());
+    const auto next = (follows || tv) && page
+                          ? page->contentOrObservableScrollView(tv ? ScreenEdge::Top : ScreenEdge::Bottom)
+                          : nullptr;
     const auto previous = observedScrollView_.lock();
     if (next == previous) {
         return;
@@ -979,6 +988,7 @@ void TabBarController::updateScrollObserver() {
     observedScrollView_ = next;
     // Every page starts with the whole bar.
     scrolledAway_ = false;
+    barScroll_ = 0;
     scrollTurn_.reset();
     if (next) {
         if (!scrollObserver_) {
@@ -996,6 +1006,16 @@ void TabBarController::pageDidScroll(ScrollView &scrollView) {
     const double start = -inset.top_;
     const double end =
         std::max(start, scrollView.contentSize().height + inset.bottom_ - scrollView.bounds().size.height);
+    if (detail::isTelevision(traitCollection())) {
+        // The bar goes out of the screen with the content.
+        const double scroll = std::clamp(
+            scrollView.contentOffset().y - start, 0.0, view()->safeAreaInsets().top + televisionRowHeight
+        );
+        if (std::exchange(barScroll_, scroll) != scroll) {
+            layoutBars();
+        }
+        return;
+    }
     // What springs back from beyond an end is not scrolling back.
     const double offset = std::clamp(scrollView.contentOffset().y, start, end);
     // From the end that the content starts from, where the whole bar waits.
@@ -1017,6 +1037,14 @@ void TabBarController::pageDidScroll(ScrollView &scrollView) {
         }
     }
     updateMinimized();
+}
+
+void TabBarController::scrollToTabBar() {
+    if (const auto scrollView = observedScrollView_.lock()) {
+        scrollView->setContentOffset(
+            {scrollView->contentOffset().x, -scrollView->adjustedContentInset().top_}, true
+        );
+    }
 }
 
 void TabBarController::updateMinimized() {
@@ -1303,7 +1331,10 @@ void TabBarController::layoutBars() {
         const bool pad = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Pad;
         const bool sidebarShown = sidebar_ && !isSidebarHidden();
         const bool overlaps = sidebarOverlaps();
-        const double row = safe.top + (pad ? 0 : (topRowHeight - topBarHeight) / 2);
+        const bool tv = detail::isTelevision(traitCollection());
+        const double row = tv ? safe.top - televisionBarRise - barScroll_
+                              : safe.top + (pad ? 0 : (topRowHeight - topBarHeight) / 2);
+        const double height = tv ? detail::television::barHeight : topBarHeight;
         const auto fromLeading = [&](lightmorph::Rect frame) {
             if (rtl) {
                 frame.origin.x = size.width - frame.origin.x - frame.size.width;
@@ -1313,14 +1344,16 @@ void TabBarController::layoutBars() {
         // On a tablet it leaves room beside it for the page's own items.
         const double barWidth =
             pad ? std::min({fitted.width, topBarMaximumWidth, std::max(0.0, size.width - 2 * topBarMargin)})
-                : std::min(fitted.width, safeWidth - 2 * barMargin);
+                : std::min(fitted.width, safeWidth - (tv ? 0 : 2 * barMargin));
         const double barLeft = safe.left + (safeWidth - barWidth) / 2;
         const auto navigation = std::dynamic_pointer_cast<NavigationController>(shown_);
         // An active search in its row takes its place.
         const bool away = barHidden_ || (navigation && navigation->searchTakesTopBar());
         const bool showsBar = !sidebarShown && !away;
-        const double travel = barHidden_ ? topBarTravel : away ? topBarSearchTravel : 0;
-        bar_->setFrame(fromLeading({barLeft, row - travel, barWidth, topBarHeight}));
+        const double travel = barHidden_ ? (tv ? safe.top + televisionRowHeight : topBarTravel)
+                              : away     ? topBarSearchTravel
+                                         : 0;
+        bar_->setFrame(fromLeading({barLeft, row - travel, barWidth, height}));
         bar_->setAlpha(away ? 0 : 1);
         bar_->setUserInteractionEnabled(showsBar);
         // Its glass becomes the sidebar's.
@@ -1348,7 +1381,9 @@ void TabBarController::layoutBars() {
             // The title does not take the bar's place only to be covered again.
             navigation->setInlineTitleCovered(!barHidden_ && (!sidebarShown || overlaps), barWidth);
         }
-        contentTop = !sidebarShown && !barHidden_ && !sharesRow ? safe.top + topRowHeight : safe.top;
+        contentTop = sidebarShown || barHidden_ || sharesRow
+                         ? safe.top
+                         : safe.top + (tv ? televisionRowHeight : topRowHeight);
     } else {
         bar_->setUserInteractionEnabled(!hidden);
         bar_->setHidden(false);

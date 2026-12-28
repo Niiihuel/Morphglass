@@ -6,6 +6,7 @@
 #pragma once
 
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Source/Views/SegmentedControl/Internal/ContentView.h"
 #include <optional>
 
 namespace morphglass {
@@ -36,7 +37,7 @@ struct TimedValue {
 // per-segment selection indicator used by momentary controls and hovered selected segments.
 class SegmentView final : public View {
     public:
-    SegmentView(Segment segment, bool overGlass);
+    SegmentView(Segment segment, TitleStyle titleStyle);
 
     ~SegmentView() override;
 
@@ -71,6 +72,8 @@ class SegmentView final : public View {
     void setSelected(bool selected);
 
     void setHighlighted(bool highlighted);
+
+    void setOnPlate(bool onPlate);
 
     void setSelectionIndicatorDragged(bool dragged);
 
@@ -131,7 +134,8 @@ class SegmentView final : public View {
     void updateSelectionIndicatorGeometry();
 
     Segment segment_;
-    bool overGlass_ = false;
+    TitleStyle titleStyle_ = TitleStyle::Plain;
+    bool onPlate_ = false;
     std::shared_ptr<View> info_;
     std::shared_ptr<SegmentLabel> title_;
     std::shared_ptr<LiquidLensView> selectionIndicatorView_;

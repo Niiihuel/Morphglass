@@ -408,10 +408,15 @@ std::optional<lightmorph::Point> focusedPoint(Window &window) {
         return std::nullopt;
     }
     const auto *input = view->isFirstResponder() ? dynamic_cast<const TextInput *>(view.get()) : nullptr;
-    const auto rect = input ? input->caretRect() : view->bounds();
-    const auto point = view->convertPointToView(
-        {rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2}, window.window()
-    );
+    // Of a row of choices, the one that the arrows have gone to.
+    const auto effect = input ? std::nullopt : view->focusEffect();
+    const auto part = effect ? effect->part : nullptr;
+    const auto rect = input ? input->caretRect() : part ? effect->rect : view->bounds();
+    const auto point =
+        (part ? part : view)
+            ->convertPointToView(
+                {rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2}, window.window()
+            );
     return point ? window.convertPointToSuperview(*point) : std::nullopt;
 }
 } // namespace
@@ -551,7 +556,11 @@ bool WindowScene::leavePage() {
     if (tabs && traitCollection_.userInterfaceIdiom == UserInterfaceIdiom::TV) {
         const auto bar = tabs->tabBar();
         const auto focused = window->focusSystem().focusedView();
-        return !(focused && focused->isDescendantOfView(bar)) && window->focusSystem().focus(bar);
+        if ((focused && focused->isDescendantOfView(bar)) || !window->focusSystem().focus(bar)) {
+            return false;
+        }
+        tabs->scrollToTabBar();
+        return true;
     }
     return false;
 }

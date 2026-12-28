@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/ProgressView/ProgressView.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Accessibility/AccessibilityTree.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/ImageView/Internal/ImageContentLayout.h"
@@ -27,6 +28,7 @@ bool isValidStyle(ProgressViewStyle style) {
     return static_cast<unsigned>(style) < 2u;
 }
 
+constexpr double televisionHeight = 10.0;
 } // namespace
 
 ProgressView::ProgressView(ProgressViewStyle style)
@@ -210,7 +212,7 @@ EdgeInsets ProgressView::alignmentRectInsets() const {
 }
 
 lightmorph::Size ProgressView::sizeThatFits(lightmorph::Size availableSize) const {
-    double height = 4.0;
+    double height = detail::isTelevision(traitCollection()) ? televisionHeight : 4.0;
     if (progressViewStyle_ == ProgressViewStyle::Bar) {
         const double scale = traitCollection().displayScale > 0.0 ? traitCollection().displayScale : 1.0;
         height = std::ceil(2.5 * scale) / scale;
@@ -260,8 +262,9 @@ void ProgressView::layoutSubviews() {
 
 void ProgressView::traitCollectionDidChange(const TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
-    if (previous.displayScale != traitCollection().displayScale &&
-        progressViewStyle_ == ProgressViewStyle::Bar) {
+    if (previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom ||
+        (previous.displayScale != traitCollection().displayScale &&
+         progressViewStyle_ == ProgressViewStyle::Bar)) {
         resizeHeightToFit();
     }
     if (previous.hasDifferentColorAppearance(traitCollection()) ||

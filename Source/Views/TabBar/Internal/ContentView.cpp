@@ -67,6 +67,12 @@ void ContentView::traitCollectionDidChange(const TraitCollection &previous) {
     updateAppearance();
 }
 
+void ContentView::setOnPlate(bool onPlate) {
+    if (std::exchange(onPlate_, onPlate) != onPlate) {
+        updateAppearance();
+    }
+}
+
 void ContentView::updateAppearance() {
     auto &s = *storage_;
     const auto style = traitCollection().userInterfaceStyle;
@@ -75,7 +81,8 @@ void ContentView::updateAppearance() {
                                      0,       0, 0.3125f, 0, bias, 0, 0,       0, 1, 0});
     s.selectedFilter_->setColorMatrix(
         glass::GlassMaterialProvider::ResolvedStyleProvider::resolveAdaptiveColor(
-            tintColor().components(traitCollection()), style
+            onPlate_ ? lightmorph::Color{0, 0, 0, 1} : tintColor().components(traitCollection()),
+            onPlate_ ? UserInterfaceStyle::Light : style
         )
     );
 }

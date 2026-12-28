@@ -18,6 +18,11 @@ class FocusLift final : public Interaction {
     // Goes on from the lift that the view has, if it is still going back from one.
     static std::shared_ptr<FocusLift> begin(const std::shared_ptr<View> &view);
 
+    // What has the focus: the view of the interaction, or the one that it is a part of.
+    std::shared_ptr<View> owner() const {
+        return owner_.lock();
+    }
+
     void setPressed(bool pressed);
 
     // Goes back and leaves the view.
@@ -49,6 +54,7 @@ class FocusLift final : public Interaction {
 
     void setTakesLightAppearance(bool takes);
 
+    std::weak_ptr<View> owner_;
     std::shared_ptr<Plate> plate_;
     FocusEffect effect_;
     Amounts from_;

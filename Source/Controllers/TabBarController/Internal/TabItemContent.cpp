@@ -4,6 +4,7 @@
 //
 
 #include "Source/Controllers/TabBarController/Internal/TabItemContent.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Images/Internal/PixelImageSource.h"
 #include "Morphglass/Text/StringLayout/StringLayout.h"
 #include <algorithm>
@@ -18,6 +19,9 @@ constexpr double topTitleHeight = 20;
 constexpr double topTitleMargin = 16;
 constexpr double topImageMargin = 14;
 constexpr double maximumImageHeight = 30;
+constexpr double televisionTitleHeight = 32;
+constexpr double televisionImageSpacing = 9;
+constexpr double televisionTitleMargin = television::barItemMargin + television::barItemSpacing / 2;
 
 struct Canvas {
     size_t width;
@@ -46,8 +50,9 @@ struct Canvas {
         return content;
     }
 
-    // One line as wide as the canvas.
-    void draw(const std::string &title, const Font &font, lightmorph::Size size, double top) {
+    // One line as wide as the canvas, in its middle but for the shift.
+    void
+    draw(const std::string &title, const Font &font, lightmorph::Size size, double top, double shift = 0) {
         ParagraphStyle paragraph;
         paragraph.alignment = TextAlignment::Center;
         paragraph.lineBreakMode = LineBreakMode::TruncatingTail;
@@ -59,7 +64,7 @@ struct Canvas {
             StringLayout::create(AttributedString(title, style), {}, {{size.width, size.height}});
         if (const auto text = layout ? layout->image(size, scale) : nullptr) {
             // Its own size, in whole pixels, which may be one more than the canvas has.
-            draw(*text, text->size(), size.width / 2, top);
+            draw(*text, text->size(), size.width / 2 + shift, top);
         }
     }
 
@@ -117,12 +122,17 @@ itemImage(const std::shared_ptr<const Image> &image, double scale) {
 
 // In place of a title, with its size and weight.
 std::shared_ptr<const Image>
-topTabImage(const std::shared_ptr<const Image> &image, bool selected, double scale) {
-    const auto weight = selected ? ImageSymbolWeight::Semibold : ImageSymbolWeight::Medium;
+topTabImage(const std::shared_ptr<const Image> &image, bool selected, double scale, bool television) {
+    const auto weight = selected || television ? ImageSymbolWeight::Semibold : ImageSymbolWeight::Medium;
     return image->withConfiguration(
-        ImageSymbolConfiguration::withPointSize(17, weight, ImageSymbolScale::Medium)
+        ImageSymbolConfiguration::withPointSize(television ? 21 : 17, weight, ImageSymbolScale::Medium)
             .applying(ImageSymbolConfiguration::withDisplayScale(scale))
     );
+}
+
+Font topTabFont(bool selected, bool television) {
+    return television ? Font::systemFont(25, FontWeight::Bold)
+                      : Font::systemFont(17, selected ? FontWeight::Semibold : FontWeight::Medium);
 }
 } // namespace
 
@@ -147,31 +157,53 @@ std::shared_ptr<lightmorph::ImageContent> tabItemContent(
     return canvas.content();
 }
 
-double
-topTabItemWidth(const std::shared_ptr<const Image> &image, const std::string &title, double displayScale) {
-    if (image) {
-        return topTabImage(image, false, displayScale)->size().width + 2 * topImageMargin;
+double topTabItemWidth(
+    const std::shared_ptr<const Image> &image, const std::string &title, double displayScale, bool television
+) {
+    const double imageWidth = image ? topTabImage(image, false, displayScale, television)->size().width : 0;
+    if (image && !television) {
+        return imageWidth + 2 * topImageMargin;
     }
     TextAttributes style;
-    style.font = Font::systemFont(17, FontWeight::Medium);
+    style.font = topTabFont(false, television);
     const auto layout = StringLayout::create(AttributedString(title, style), {}, {});
     const double scale = std::max(1.0, displayScale);
-    return (layout ? std::ceil(layout->size().width * scale) / scale : 0) + 2 * topTitleMargin;
+    return (layout ? std::ceil(layout->size().width * scale) / scale : 0) +
+           (image ? imageWidth + televisionImageSpacing : 0) +
+           2 * (television ? televisionTitleMargin : topTitleMargin);
 }
 
 std::shared_ptr<lightmorph::ImageContent> topTabItemContent(
-    const std::shared_ptr<const Image> &image, const std::string &title, bool selected, double displayScale
+    const std::shared_ptr<const Image> &image,
+    const std::string &title,
+    bool selected,
+    double displayScale,
+    bool television
 ) {
-    const lightmorph::Size cell{topTabItemWidth(image, title, displayScale), topCellHeight};
+    const lightmorph::Size cell{
+        topTabItemWidth(image, title, displayScale, television),
+        television ? television::barHeight - 2 * television::barItemInset : topCellHeight
+    };
     auto canvas = Canvas::create(cell, displayScale);
+    double titleLeft = 0;
     if (image) {
-        const auto drawn = topTabImage(image, selected, canvas.scale);
+        const auto drawn = topTabImage(image, selected, canvas.scale, television);
         const auto size = drawn->size();
-        canvas.draw(*drawn, size, cell.width / 2, (cell.height - size.height) / 2 - drawn->alignmentRise());
-        return canvas.content();
+        const double middle = television ? televisionTitleMargin + size.width / 2 : cell.width / 2;
+        canvas.draw(*drawn, size, middle, (cell.height - size.height) / 2 - drawn->alignmentRise());
+        if (!television) {
+            return canvas.content();
+        }
+        titleLeft = size.width + televisionImageSpacing;
     }
-    const auto font = Font::systemFont(17, selected ? FontWeight::Semibold : FontWeight::Medium);
-    canvas.draw(title, font, {cell.width, topTitleHeight}, (cell.height - topTitleHeight) / 2);
+    const double height = television ? televisionTitleHeight : topTitleHeight;
+    canvas.draw(
+        title,
+        topTabFont(selected, television),
+        {cell.width, height},
+        (cell.height - height) / 2,
+        titleLeft / 2
+    );
     return canvas.content();
 }
 } // namespace morphglass::detail

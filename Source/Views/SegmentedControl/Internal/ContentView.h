@@ -12,10 +12,12 @@ namespace morphglass::detail::segmentedControl {
 class SegmentView;
 
 // The system font at 13 points, medium when selected, or a larger one over the glass of a bar.
-Font titleFont(bool selected, bool overGlass);
+enum class TitleStyle { Plain, OverGlass, Television };
+
+Font titleFont(bool selected, TitleStyle titleStyle);
 
 // The title in the wider of its two fonts.
-lightmorph::Size titleSize(const std::string &title, bool overGlass);
+lightmorph::Size titleSize(const std::string &title, TitleStyle titleStyle);
 
 class ContentView : public View {
     public:
@@ -23,9 +25,12 @@ class ContentView : public View {
 
     ~ContentView() override;
 
-    void setSegments(const std::vector<Segment> &segments, bool overGlass);
+    void setSegments(const std::vector<Segment> &segments, TitleStyle titleStyle);
 
     void layoutSegments(const std::vector<lightmorph::Rect> &frames);
+
+    // Over the white plate of a television's focus the selected title is black.
+    void setOnPlate(bool onPlate);
 
     // The segment views in logical order.
     const std::vector<std::shared_ptr<SegmentView>> &segmentViews() const;

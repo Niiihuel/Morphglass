@@ -60,8 +60,8 @@ constexpr double hiddenSelectionScale = 0.88;
 constexpr double highlightDuration = 0.47;
 } // namespace
 
-SegmentView::SegmentView(Segment segment, bool overGlass)
-    : segment_(std::move(segment)), overGlass_(overGlass) {
+SegmentView::SegmentView(Segment segment, TitleStyle titleStyle)
+    : segment_(std::move(segment)), titleStyle_(titleStyle) {
     setUserInteractionEnabled(false);
     setClipsToBounds(true);
     layer()->setName("SegmentView");
@@ -96,6 +96,9 @@ void SegmentView::finishInitialSegmentSetup() {
 SegmentView::~SegmentView() = default;
 
 Color SegmentView::foregroundColor() const {
+    if (onPlate_ && selected_) {
+        return Color::black();
+    }
     const bool enabled = segment_.enabled || !controlEnabled_;
     return enabled ? Color::label() : detail::disabledColor();
 }
@@ -107,6 +110,12 @@ void SegmentView::setSelected(bool selected) {
     selected_ = selected;
     setNeedsBackgroundAndContentViewUpdate();
     updateMasking();
+}
+
+void SegmentView::setOnPlate(bool onPlate) {
+    if (std::exchange(onPlate_, onPlate) != onPlate) {
+        updateTextColors();
+    }
 }
 
 void SegmentView::setHighlighted(bool highlighted) {
@@ -198,7 +207,7 @@ void SegmentView::updateTextColors() {
         const bool medium = selectionIndicatorDragged_ ? highlighted_ : selected_;
         if (medium != mediumFont_ || contentSize_ == lightmorph::Size{}) {
             mediumFont_ = medium;
-            title_->setFont(titleFont(medium, overGlass_));
+            title_->setFont(titleFont(medium, titleStyle_));
             contentSize_ = title_->intrinsicContentSize();
         }
         title_->setTextColor(foregroundColor());

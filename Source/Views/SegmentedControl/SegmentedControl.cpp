@@ -5,6 +5,7 @@
 
 #include "Source/Views/Control/Internal/ArrowStep.h"
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Views/SegmentedControl/Internal/ContentView.h"
 #include "Source/Views/SegmentedControl/Internal/SegmentView.h"
@@ -35,14 +36,17 @@ void validateSegment(const Segment &segment) {
     }
 }
 
-double naturalWidth(const Segment &segment, bool overGlass) {
+constexpr double televisionHeight = 84;
+constexpr double televisionPadding = 23;
+
+double naturalWidth(const Segment &segment, detail::segmentedControl::TitleStyle style) {
     // Natural width is content plus 9 pt padding on each side, and at least twice the corner radius.
-    const double content =
-        segment.image ? segment.image->size().width
-        : segment.title.empty()
-            ? 0
-            : std::ceil(detail::segmentedControl::titleSize(segment.title, overGlass).width);
-    return std::max(32.0, content + 18);
+    const double content = segment.image ? segment.image->size().width
+                           : segment.title.empty()
+                               ? 0
+                               : std::ceil(detail::segmentedControl::titleSize(segment.title, style).width);
+    const bool television = style == detail::segmentedControl::TitleStyle::Television;
+    return std::max(32.0, content + (television ? 2 * televisionPadding : 18));
 }
 
 constexpr double centerDampingRatio = 0.85;
@@ -62,6 +66,7 @@ constexpr SpringTolerance indicatorTolerance{0.001, 0.001};
 namespace {
 constexpr double defaultIndicatorInset = 2;
 constexpr double glassIndicatorInset = 4;
+constexpr double televisionIndicatorInset = 9;
 } // namespace
 
 struct SegmentedControl::Storage {
@@ -70,6 +75,13 @@ struct SegmentedControl::Storage {
     std::vector<lightmorph::Rect> frames_;
     // Whether the background is the glass of a bar.
     bool overGlass_ = false;
+    bool television_ = false;
+
+    detail::segmentedControl::TitleStyle titleStyle() const {
+        using enum detail::segmentedControl::TitleStyle;
+        return television_ ? Television : overGlass_ ? OverGlass : Plain;
+    }
+
     // Measured once, since a title takes two labels; until the segments change.
     std::vector<std::optional<double>> naturalWidths_;
 
@@ -77,13 +89,15 @@ struct SegmentedControl::Storage {
         naturalWidths_.resize(segments_.size());
         auto &width = naturalWidths_[index];
         if (!width) {
-            width = morphglass::naturalWidth(segments_[index], overGlass_);
+            width = morphglass::naturalWidth(segments_[index], titleStyle());
         }
         return *width;
     }
 
     double indicatorInset() const {
-        return overGlass_ ? glassIndicatorInset : defaultIndicatorInset;
+        return television_  ? televisionIndicatorInset
+               : overGlass_ ? glassIndicatorInset
+                            : defaultIndicatorInset;
     }
 
     std::shared_ptr<View> background_;
@@ -374,14 +388,35 @@ void SegmentedControl::ensureSubviews() {
     s.content_->setAccessibilityElementsHidden(true);
     s.wrapper_->addSubview(s.content_);
     s.lens_ = std::make_shared<LiquidLensView>(LiquidLensStyle::Large);
-    s.lens_->setRestingBackgroundColor(detail::controlForegroundColor());
+    updateLensColor();
     s.lens_->setWarpsContentBelow(true);
     s.lens_->setHidden(true);
     s.wrapper_->addSubview(s.lens_);
-    s.content_->setSegments({}, s.overGlass_);
+    s.content_->setSegments({}, s.titleStyle());
     s.lens_->setLiftedContent(s.content_->contentSource());
     s.lens_->setContentCutoutContainer(s.content_->layer());
     updateSegments();
+}
+
+void SegmentedControl::updateLensColor() {
+    const auto &s = *storage_;
+    if (!s.lens_) {
+        return;
+    }
+    if (s.overGlass_ && !s.television_) {
+        s.lens_->setRestingBackgroundColor(std::nullopt);
+    } else {
+        s.lens_->setRestingBackgroundColor(
+            s.television_ ? detail::television::fillColor() : detail::controlForegroundColor()
+        );
+    }
+}
+
+void SegmentedControl::focusDidChange(bool focused) {
+    Control::focusDidChange(focused);
+    if (storage_->content_) {
+        storage_->content_->setOnPlate(focused && storage_->television_);
+    }
 }
 
 void SegmentedControl::joinGlass() {
@@ -390,7 +425,7 @@ void SegmentedControl::joinGlass() {
     }
     ensureSubviews();
     storage_->background_->setBackgroundColor(Color::clear());
-    storage_->lens_->setRestingBackgroundColor(std::nullopt);
+    updateLensColor();
     updateSegments();
 }
 
@@ -484,7 +519,8 @@ void SegmentedControl::updateSegments() {
     s.animatingHoverOut_ = false;
     s.lensAnimating_ = false;
     s.naturalWidths_.clear();
-    s.content_->setSegments(s.segments_, s.overGlass_);
+    s.content_->setSegments(s.segments_, s.titleStyle());
+    s.content_->setOnPlate(s.television_ && isFocused());
     const auto &views = s.content_->segmentViews();
     for (size_t index = 0; index < views.size(); ++index) {
         views[index]->setMomentary(s.momentary_);
@@ -561,6 +597,14 @@ void SegmentedControl::setSemanticContentAttribute(SemanticContentAttribute attr
 
 void SegmentedControl::traitCollectionDidChange(const TraitCollection &previous) {
     Control::traitCollectionDidChange(previous);
+    const bool television = detail::isTelevision(traitCollection());
+    if (std::exchange(storage_->television_, television) != television) {
+        // The shadow of what comes closer goes out of it.
+        setClipsToBounds(!television);
+        updateLensColor();
+        updateSegments();
+        invalidateIntrinsicContentSize();
+    }
     if (View::userInterfaceLayoutDirection(semanticContentAttribute(), previous.layoutDirection) !=
         effectiveUserInterfaceLayoutDirection()) {
         updateSegments();
@@ -611,7 +655,7 @@ lightmorph::Size SegmentedControl::sizeThatFits(lightmorph::Size) const {
         const double fixed = s.segments_[index].width;
         width += fixed > 0 ? fixed : s.byContent_ ? s.naturalWidth(index) : widest;
     }
-    return {width, 32};
+    return {width, detail::isTelevision(traitCollection()) ? televisionHeight : 32};
 }
 
 void SegmentedControl::layoutSubviews() {

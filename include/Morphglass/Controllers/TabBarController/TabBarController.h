@@ -193,6 +193,7 @@ class TabBarController : public ViewController, public TabBarDelegate {
     private:
     friend class Tab;
     friend class NavigationController;
+    friend class WindowScene;
     class ScrollObserver;
 
     class Sidebar;
@@ -254,6 +255,9 @@ class TabBarController : public ViewController, public TabBarDelegate {
 
     void updateMinimized();
 
+    // On a television, where the bar goes away with the content.
+    void scrollToTabBar();
+
     void updateAccessoryEnvironment();
 
     // The content of the page fades under the bar and what goes with it.
@@ -306,6 +310,7 @@ class TabBarController : public ViewController, public TabBarDelegate {
     // scrolling back would open the bar.
     std::optional<double> scrollTurn_;
     bool scrolledAway_ = false;
+    double barScroll_ = 0;
     bool searching_ = false;
     // The accessory joins the row of a bar that a scroll minimized, and not that of a search.
     bool accessoryInline_ = false;

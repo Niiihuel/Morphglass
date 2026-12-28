@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Views/Control/Internal/ArrowStep.h"
 #include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/PageControl/PageControl.h"
@@ -35,6 +36,8 @@ constexpr int defaultMaxVisibleIndicators = 10;
 constexpr int minimumFittingIndicatorFloor = 5;
 constexpr double phoneAndPadIndicatorSpacing = 8.0;
 constexpr double macIndicatorSpacing = 12.0;
+constexpr double televisionIndicatorSpacing = 10.0;
+constexpr double televisionDotLength = 11.0;
 constexpr double platterAlongInset = 14.0;
 constexpr double platterCrossInset = 8.0;
 constexpr double fallbackPhoneDotLength = 7.5;
@@ -91,8 +94,10 @@ double solveIndicatorTransformCurve(double u) {
 // Phone/Pad use Footnote + Small capped to ExtraExtraLarge; Mac uses point size 8.0.
 ImageSymbolConfiguration symbolConfigurationForTraits(const TraitCollection &traits) {
     const double scale = effectiveDisplayScale(traits);
-    if (traits.userInterfaceIdiom == UserInterfaceIdiom::Mac) {
-        auto config = ImageSymbolConfiguration::withPointSize(8.0);
+    if (traits.userInterfaceIdiom == UserInterfaceIdiom::Mac || detail::isTelevision(traits)) {
+        auto config = ImageSymbolConfiguration::withPointSize(
+            detail::isTelevision(traits) ? televisionDotLength : fallbackMacDotLength
+        );
         config.displayScale = scale;
         return config;
     }
@@ -127,8 +132,10 @@ lightmorph::Size measuredSizeForConfiguredImage(
     const std::shared_ptr<const Image> &configuredImage, const TraitCollection &traits
 ) {
     if (!configuredImage) {
-        const double fallback = traits.userInterfaceIdiom == UserInterfaceIdiom::Mac ? fallbackMacDotLength
-                                                                                     : fallbackPhoneDotLength;
+        const double fallback = detail::isTelevision(traits) ? televisionDotLength
+                                : traits.userInterfaceIdiom == UserInterfaceIdiom::Mac
+                                    ? fallbackMacDotLength
+                                    : fallbackPhoneDotLength;
         return {fallback, fallback};
     }
     lightmorph::Size size = configuredImage->size();
@@ -400,8 +407,9 @@ struct PageControl::Storage {
     }
 
     double indicatorSpacing(const TraitCollection &traits) const {
-        return traits.userInterfaceIdiom == UserInterfaceIdiom::Mac ? macIndicatorSpacing
-                                                                    : phoneAndPadIndicatorSpacing;
+        return detail::isTelevision(traits)                           ? televisionIndicatorSpacing
+               : traits.userInterfaceIdiom == UserInterfaceIdiom::Mac ? macIndicatorSpacing
+                                                                      : phoneAndPadIndicatorSpacing;
     }
 
     int maxVisibleIndicators() const {
@@ -683,7 +691,7 @@ struct PageControl::Storage {
                 shouldExpand = true;
                 break;
             case PageControlBackgroundStyle::Automatic:
-                shouldExpand = isScrubbing_;
+                shouldExpand = isScrubbing_ || detail::isTelevision(control.traitCollection());
                 break;
         }
         setPlatterExpanded(control, shouldExpand, animated);
@@ -1479,6 +1487,9 @@ void PageControl::setSemanticContentAttribute(SemanticContentAttribute attribute
 
 void PageControl::traitCollectionDidChange(const TraitCollection &previous) {
     Control::traitCollectionDidChange(previous);
+    if (previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom) {
+        storage_->updateCurrentPlatterMode(*this, false);
+    }
     if (previous != traitCollection()) {
         setNeedsLayout();
     }
@@ -2090,6 +2101,10 @@ std::string PageControl::defaultAccessibilityValue() const {
     return Localization::text(
         "page %1 of %2", {std::to_string(currentPage() + 1), std::to_string(numberOfPages())}
     );
+}
+
+bool PageControl::canBecomeFocused() const {
+    return !detail::isTelevision(traitCollection()) && Control::canBecomeFocused();
 }
 
 std::optional<FocusEffect> PageControl::focusEffect() const {

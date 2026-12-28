@@ -45,10 +45,11 @@ inline FocusEffect capsuleFocusEffect(const View &view) {
     return {{0, 0, size.width, size.height}, size.height / 2};
 }
 
-// On the Mac only what the arrows move has the ring.
+// On the Mac only what the arrows move has the ring, and on a television it alone comes closer.
 inline FocusEffect capsuleFocusEffect(const View &view, const std::shared_ptr<LiquidLensView> &lens) {
     const auto part = lens && !lens->isHidden() ? lens->lensPlaceView() : nullptr;
-    if (!part || view.traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac) {
+    const auto idiom = view.traitCollection().userInterfaceIdiom;
+    if (!part || (idiom != UserInterfaceIdiom::Mac && idiom != UserInterfaceIdiom::TV)) {
         return capsuleFocusEffect(view);
     }
     auto effect = capsuleFocusEffect(*part);

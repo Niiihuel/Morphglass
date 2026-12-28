@@ -458,6 +458,32 @@ void stayingInTheColumn() {
     require(tv.focused() == right->buttons.back(), "Down went to the other column");
 }
 
+void choosingTabs() {
+    Television tv;
+    const auto first = std::make_shared<ButtonsPage>();
+    const auto second = std::make_shared<ButtonsPage>();
+    const auto tabs = std::make_shared<TabBarController>();
+    tabs->setTabs(
+        {std::make_shared<Tab>("One", nullptr, "one", [first](Tab &) { return first; }),
+         std::make_shared<Tab>("Two", nullptr, "two", [second](Tab &) { return second; })}
+    );
+    tv.window->setRootViewController(tabs);
+    tv.advance(0.5);
+    const auto bar = tabs->tabBar();
+    const double top = tabs->view()->safeAreaInsets().top;
+    require(bar->bounds().size.height == 68, "The bar of a television is not 68 points high");
+    require(bar->frame().origin.y == top - 14, "The bar of a television is not at the top");
+    tv.window->focusSystem().focus(bar);
+    tv.key(Key::Right);
+    tv.advance(1);
+    require(tabs->selectedTab()->identifier() == "two", "The tabs are not chosen as the focus moves");
+    tv.key(Key::Right);
+    require(
+        tabs->selectedTab()->identifier() == "two" && tv.focused() == bar,
+        "The last tab does not keep the focus"
+    );
+}
+
 void goingBackThroughPages() {
     Television tv;
     const auto first = std::make_shared<ButtonsPage>();
@@ -507,6 +533,7 @@ int main() {
         leavingARowOfChoices();
         comingCloserWithTheFocus();
         stayingInTheColumn();
+        choosingTabs();
         goingBackThroughPages();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

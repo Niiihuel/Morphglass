@@ -9,6 +9,7 @@
 #include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Animation/Internal/RectInterpolation.h"
 #include "Source/Application/Internal/GlobalState.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
@@ -32,11 +33,11 @@ constexpr double badgeTop = 2;
 constexpr double badgeOverlap = 5;
 // On an item with its own width the badge goes past its corner.
 constexpr double badgeTrailingOutset = 3;
-constexpr double itemInset = 4;
 constexpr double platterHeight = 62;
 // Between the platter and an item apart, whose circle is as high.
 constexpr double apartSpacing = 8;
-constexpr double titleRowHeight = 44;
+constexpr double itemsEdge = 4;
+constexpr double titlesHeight = 44;
 constexpr double pageButtonWidth = 26.5;
 // The chevron is as much nearer to the items.
 constexpr double pageButtonInset = 8;
@@ -307,7 +308,7 @@ lightmorph::Rect TabBar::rowFrame() const {
     const auto barBounds = bounds();
     if (isPaged()) {
         const auto shown = turn();
-        const double width = 2 * itemInset + leadingWidth() + shown.width + pinnedWidth() +
+        const double width = 2 * itemInset() + leadingWidth() + shown.width + pinnedWidth() +
                              pageButtonWidth * (shown.previous + shown.next);
         return {
             barBounds.origin.x + (barBounds.size.width - width) / 2,
@@ -335,8 +336,8 @@ lightmorph::Point TabBar::layoutLocation(lightmorph::Point platterLocation) cons
 lightmorph::Size TabBar::sizeThatFits(lightmorph::Size available) const {
     if (hasItemWidths()) {
         return {
-            std::min(std::max(0.0, available.width), leadingWidth() + itemWidths() + 2 * itemInset),
-            titleRowHeight
+            std::min(std::max(0.0, available.width), leadingWidth() + itemWidths() + 2 * itemInset()),
+            titleRowHeight()
         };
     }
     if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone) {
@@ -453,13 +454,13 @@ double TabBar::itemWidth(size_t index) const {
         return platterHeight;
     }
     if (isPaged()) {
-        const double others = 2 * (itemInset + pageButtonWidth) + leadingWidth() + pinnedWidth();
+        const double others = 2 * (itemInset() + pageButtonWidth) + leadingWidth() + pinnedWidth();
         return items_[index].pinned ? items_[index].width
                                     : std::min(items_[index].width, bounds().size.width - others);
     }
     const double width = expandedPlatterFrame().size.width;
     if (hasItemWidths()) {
-        const double room = std::max(0.0, width - 2 * itemInset - leadingWidth());
+        const double room = std::max(0.0, width - 2 * itemInset() - leadingWidth());
         return items_[index].width * std::min(1.0, room / itemWidths());
     }
     if (fillsRow()) {
@@ -568,8 +569,18 @@ double TabBar::itemStart(size_t index) const {
     return start;
 }
 
+double TabBar::itemInset() const {
+    return detail::isTelevision(traitCollection())
+               ? detail::television::barItemInset - detail::television::barItemSpacing / 2
+               : itemsEdge;
+}
+
+double TabBar::titleRowHeight() const {
+    return detail::isTelevision(traitCollection()) ? detail::television::barHeight : titlesHeight;
+}
+
 double TabBar::itemsInset() const {
-    return itemInset + leadingWidth() + (isPaged() ? pageButtonWidth * turn().previous : 0);
+    return itemInset() + leadingWidth() + (isPaged() ? pageButtonWidth * turn().previous : 0);
 }
 
 double TabBar::itemPresence(size_t index) const {
@@ -587,11 +598,11 @@ void TabBar::updatePages() {
     pages_.clear();
     const auto scrolling =
         static_cast<size_t>(std::ranges::find_if(items_, &TabBarItem::pinned) - items_.begin());
-    const double room = bounds().size.width - 2 * itemInset - leadingWidth() - pinnedWidth();
+    const double room = bounds().size.width - 2 * itemInset() - leadingWidth() - pinnedWidth();
     // The first page and the last have one button, and those between them two.
     const double end = room - pageButtonWidth;
     const double middle = end - pageButtonWidth;
-    if (hasItemWidths() && itemWidths() - pinnedWidth() > room + 0.001 && middle > titleRowHeight) {
+    if (hasItemWidths() && itemWidths() - pinnedWidth() > room + 0.001 && middle > titleRowHeight()) {
         const auto width = [&](size_t index) { return std::min(items_[index].width, middle); };
         double total = 0;
         for (size_t index = 0; index < scrolling; ++index) {
@@ -876,9 +887,9 @@ void TabBar::layoutSubviews() {
     if (leadingView_) {
         leadingView_->setFrame(
             {rtl ? rect.size.width - itemsInset() : itemsInset() - leadingWidth(),
-             itemInset,
+             itemInset(),
              leadingWidth(),
-             std::max(0.0, rect.size.height - 2 * itemInset)}
+             std::max(0.0, rect.size.height - 2 * itemInset())}
         );
     }
     if (!configured_ || layoutBounds_ != barBounds) {
@@ -1121,7 +1132,7 @@ void TabBar::handleSelection(ContinuousSelectionGestureRecognizer &recognizer) {
     const double width = itemWidthAt(point->x);
     const auto platter = platterFrame();
     const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
-    const double leading = itemsInset() - itemInset;
+    const double leading = itemsInset() - itemInset();
     const double trailing = isPaged() ? pageButtonWidth * turn().next : 0;
     const double minimum = platter.origin.x + (rtl ? trailing : leading) + width / 2;
     const double maximum =
@@ -1169,9 +1180,15 @@ void TabBar::updateMaterial() {
         return;
     }
     const auto platter = platterFrame();
-    const double height = std::max(0.0, platter.size.height - 8);
+    const bool tv = detail::isTelevision(traitCollection());
+    const double height =
+        std::max(0.0, platter.size.height - 2 * (tv ? detail::television::barItemInset : itemsEdge));
     const double minimization = std::clamp(minimization_.value(), 0.0, 1.0);
-    double width = itemWidthAt(position_.value());
+    double width =
+        std::max(0.0, itemWidthAt(position_.value()) - (tv ? detail::television::barItemSpacing : 0));
+    selectionLensView_->setRestingBackgroundColor(
+        tv ? std::optional(detail::television::fillColor()) : std::nullopt
+    );
     double center = rowPosition(position_.value());
     if (lensIndex() == remainingIndex_) {
         width = std::lerp(width * rowScale(), minimizedHeight, minimization);
@@ -1193,7 +1210,7 @@ void TabBar::updateMaterial() {
         // It fades with its item, and where it passes an end of the page.
         double presence = tracking_ || !lensIndex() ? 1 : itemPresence(*lensIndex());
         if (presence < 1 && selectionLensView_->isLifted() && width > 0) {
-            const double inset = itemsInset() - itemInset;
+            const double inset = itemsInset() - itemInset();
             const double outside = std::max(
                 platter.origin.x + inset + width / 2 - position_.value(),
                 position_.value() + width / 2 - platter.origin.x - platter.size.width + inset
@@ -1335,8 +1352,18 @@ void TabBar::chooseItem(size_t index) {
 }
 
 std::optional<FocusEffect> TabBar::focusEffect() const {
+    if (detail::isTelevision(traitCollection()) && configured_ && selectedIndex_) {
+        return detail::capsuleFocusEffect(*this, selectionLensView_);
+    }
     const auto rect = itemPlatterView_ ? platterFrame() : bounds();
     return FocusEffect{rect, rect.size.height / 2};
+}
+
+void TabBar::focusDidChange(bool focused) {
+    View::focusDidChange(focused);
+    if (contentView_) {
+        contentView_->setOnPlate(focused && detail::isTelevision(traitCollection()));
+    }
 }
 
 std::vector<AccessibilityElement> TabBar::accessibilityElements() const {

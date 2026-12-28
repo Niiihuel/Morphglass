@@ -6,6 +6,8 @@
 #include "Morphglass/Views/TextField/TextField.h"
 #include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/ShapeView/ShapeView.h"
+#include "Source/Views/Control/Internal/ArrowStep.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Source/Text/TextEditing/TextEditMenu.h"
@@ -35,13 +37,21 @@ constexpr double roundedRectVerticalInset = 6;
 constexpr double roundedRectRadius = 5;
 constexpr double macVerticalInset = 4;
 constexpr double lineInset = 2;
+constexpr double televisionInset = 30;
+
+Font defaultFont(const TraitCollection &traits) {
+    return detail::isTelevision(traits) ? Font::systemFont(38, FontWeight::Medium) : Font();
+}
 
 // A quarter of the height, as in the pictures of Apple's guidelines.
 double macRadius(double height) {
     return height / 4;
 }
 
-double insetOf(TextFieldBorderStyle style) {
+double insetOf(TextFieldBorderStyle style, const TraitCollection &traits) {
+    if (detail::isTelevision(traits) && style != TextFieldBorderStyle::None) {
+        return televisionInset;
+    }
     switch (style) {
         case TextFieldBorderStyle::None:
             return 0;
@@ -95,6 +105,11 @@ Shape bezel() {
 // In the dark it is as what is behind it, which can be glass; on the desktop a little darker.
 Color boxColor() {
     return Color::dynamic([](const TraitCollection &traits) {
+        if (detail::isTelevision(traits)) {
+            // Over the white plate of the focus it has none.
+            return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? Color::withWhite(0, 0.32f)
+                                                                         : Color::withWhite(1, 0.5f);
+        }
         return traits.userInterfaceStyle != UserInterfaceStyle::Dark  ? Color::white()
                : traits.userInterfaceIdiom == UserInterfaceIdiom::Mac ? Color::withWhite(0.088f, 0.88f)
                                                                       : Color::clear();
@@ -234,10 +249,23 @@ void TextField::setTextAlignment(TextAlignment alignment) {
 }
 
 std::optional<FocusEffect> TextField::focusEffect() const {
+    const auto size = bounds().size;
+    if (detail::isTelevision(traitCollection())) {
+        auto effect = detail::capsuleFocusEffect(*this);
+        effect.style = FocusStyle::Row;
+        if (borderStyle_ == TextFieldBorderStyle::None) {
+            // As big as if it had one, around the text.
+            const double height = std::max(size.height, detail::television::rowHeight);
+            effect.rect = {
+                -televisionInset, (size.height - height) / 2, size.width + 2 * televisionInset, height
+            };
+            effect.cornerRadius = height / 2;
+        }
+        return effect;
+    }
     if (borderStyle_ == TextFieldBorderStyle::None) {
         return std::nullopt;
     }
-    const auto size = bounds().size;
     return FocusEffect{
         {0, 0, size.width, size.height},
         borderStyle_ == TextFieldBorderStyle::Line ? 0 : macRadius(size.height)
@@ -254,9 +282,16 @@ void TextField::updateBorder() {
     const auto traits = traitCollection();
     const bool mac = traits.userInterfaceIdiom == UserInterfaceIdiom::Mac;
     // On the desktop a bezel is the rounded border.
-    if (borderStyle_ == TextFieldBorderStyle::Bezel && !mac) {
+    if (borderStyle_ == TextFieldBorderStyle::Bezel && !mac && !detail::isTelevision(traits)) {
         boxView_->setShape(bezel());
         boxView_->setFill(Color(0.5f, 0.5f, 0.5f, 1));
+        boxView_->setStroke(std::nullopt);
+        return;
+    }
+    if (detail::isTelevision(traits)) {
+        // The only one that a television has.
+        boxView_->setShape(Shape::capsule());
+        boxView_->setFill(boxColor());
         boxView_->setStroke(std::nullopt);
         return;
     }
@@ -347,7 +382,7 @@ void TextField::setSelectedTextRange(TextRange range) {
 lightmorph::Rect TextField::textRect() const {
     // It is laid out during animations of its size, so it goes by where they end.
     const auto size = detail::ViewAnimationState::finalBounds(*this).size;
-    const double inset = insetOf(borderStyle_);
+    const double inset = insetOf(borderStyle_, traitCollection());
     const double left = widthOf(leftView_, leftViewMode_);
     const double right = widthOf(rightView_, rightViewMode_);
     const double leading = leadingInset_ + (left > 0 ? left : inset);
@@ -357,7 +392,9 @@ lightmorph::Rect TextField::textRect() const {
     const bool mirrored =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     const double top =
-        borderStyle_ == TextFieldBorderStyle::Bezel && !mac ? std::min(bezelTopInset, size.height) : 0;
+        borderStyle_ == TextFieldBorderStyle::Bezel && !mac && !detail::isTelevision(traitCollection())
+            ? std::min(bezelTopInset, size.height)
+            : 0;
     return {
         mirrored ? trailing : leading, top, std::max(0.0, size.width - leading - trailing), size.height - top
     };
@@ -370,7 +407,16 @@ lightmorph::Size TextField::sizeThatFits(lightmorph::Size) const {
     const double left = widthOf(leftView_, leftViewMode_);
     const double right = widthOf(rightView_, rightViewMode_);
     if (borderStyle_ == TextFieldBorderStyle::None) {
-        return {measured.width + caretWidth + left + right + leadingInset_ + trailingInset_, line};
+        return {
+            measured.width + caretWidth + left + right + leadingInset_ + trailingInset_,
+            detail::isTelevision(traitCollection()) ? std::max(detail::television::rowHeight, line) : line
+        };
+    }
+    if (detail::isTelevision(traitCollection())) {
+        return {
+            measured.width + caretWidth + std::max(left, televisionInset) + std::max(right, televisionInset),
+            std::max(detail::television::rowHeight, line)
+        };
     }
     const double trailing = clearButtonMode_ != TextFieldViewMode::Never ? clearButtonSide : roundedRectInset;
     return {
@@ -744,8 +790,9 @@ void TextField::layoutSubviews() {
     boxView_->setHidden(!drawsBorder());
     boxView_->setFrame({0, 0, size.width, size.height});
     const bool mac = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
-    if (borderStyle_ == TextFieldBorderStyle::RoundedRect ||
-        (borderStyle_ == TextFieldBorderStyle::Bezel && mac)) {
+    const bool tv = detail::isTelevision(traitCollection());
+    if (!tv && (borderStyle_ == TextFieldBorderStyle::RoundedRect ||
+                (borderStyle_ == TextFieldBorderStyle::Bezel && mac))) {
         boxView_->setShape(Shape::roundedRectangle(mac ? macRadius(size.height) : roundedRectRadius));
     }
 
@@ -856,6 +903,14 @@ void TextField::layoutSubviews() {
 
 void TextField::traitCollectionDidChange(const TraitCollection &previous) {
     Control::traitCollectionDidChange(previous);
+    const auto fitting = defaultFont(traitCollection());
+    auto other = traitCollection();
+    other.userInterfaceIdiom =
+        detail::isTelevision(other) ? UserInterfaceIdiom::Phone : UserInterfaceIdiom::TV;
+    if (font() != fitting && font() == defaultFont(other)) {
+        setFont(fitting);
+        invalidateIntrinsicContentSize();
+    }
     updateBorder();
     layout_.reset();
     setNeedsLayout();

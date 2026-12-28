@@ -3,6 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Views/NavigationBar/Internal/ContentView.h"
 #include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
@@ -38,7 +39,7 @@ using BarSection = std::vector<std::shared_ptr<BarButtonItem>>;
 // item. Two collected items are also separated when their override glass differs; Morphglass items have no
 // override glass, so collected items stay together. A space is the other boundary.
 std::vector<BarSection>
-addImplicitTopBarSectionsFromItems(const std::vector<std::shared_ptr<BarButtonItem>> &items) {
+addImplicitTopBarSectionsFromItems(const std::vector<std::shared_ptr<BarButtonItem>> &items, bool apart) {
     std::vector<BarSection> sections;
     BarSection current;
     const auto flush = [&] {
@@ -50,7 +51,7 @@ addImplicitTopBarSectionsFromItems(const std::vector<std::shared_ptr<BarButtonIt
     for (const auto &item : items) {
         if (item->isSpace()) {
             flush();
-        } else if (item->requiresOwnSection()) {
+        } else if (apart || item->requiresOwnSection()) {
             flush();
             sections.push_back({item});
         } else {
@@ -556,9 +557,11 @@ std::shared_ptr<View> NavigationBarContentView::itemView(const std::shared_ptr<B
             button->setTitle(title);
         }
         button->setItemImage(item->image());
-        const double padding = item->hidesSharedBackground()                 ? 7
-                               : item->titleInBar().empty() && item->image() ? 2
-                                                                             : 12;
+        const bool imageAlone = item->titleInBar().empty() && item->image();
+        const double padding = detail::isTelevision(traitCollection()) ? (imageAlone ? 20 : 35)
+                               : item->hidesSharedBackground()         ? 7
+                               : imageAlone                            ? 2
+                                                                       : 12;
         button->setContentEdgeInsets({0, padding, 0, padding});
         button->setEnabled(item->isEnabled());
         button->setEnableMonochromaticTreatmentOnImageAndTitle(item->isEnabled() && !item->isProminent());
@@ -613,13 +616,15 @@ void NavigationBarContentView::layoutSubviews() {
     titleClippingView_->setFrame({clipX, 0, std::max(0.0, clipWidth), height});
     titleContentView_->setFrame({contentX - clipX, 0, size.width, height});
 
-    const double platterHeight = std::min(44.0, height);
-    const double rowY = 0;
+    // Each button of a television has its own platter, which is all of it.
+    const bool tv = detail::isTelevision(traitCollection());
+    const double platterHeight = std::min(tv ? detail::television::navigationButtonHeight : 44.0, height);
+    const double rowY = tv ? detail::television::navigationButtonTop : 0;
     const double itemGap = 8;
-    const double itemPadding = 4;
-    const double sectionGap = 12;
-    const double minimumItemWidth = 36;
-    const double elementSpacing = 12;
+    const double itemPadding = tv ? 0 : 4;
+    const double sectionGap = tv ? 24 : 12;
+    const double minimumItemWidth = tv ? 88 : 36;
+    const double elementSpacing = tv ? 24 : 12;
     const double minimumTitleWidth = 75;
     const double buttonHeight = std::max(0.0, platterHeight - 2 * itemPadding);
     // The layout rect insets the bounds by the content view's layout margins plus any overlapped safe
@@ -743,8 +748,8 @@ void NavigationBarContentView::layoutSubviews() {
         }
     }
     // One glass platter per section.
-    auto leadingSections = addImplicitTopBarSectionsFromItems(item->leftBarButtonItems());
-    auto trailingSections = addImplicitTopBarSectionsFromItems(item->rightBarButtonItems());
+    auto leadingSections = addImplicitTopBarSectionsFromItems(item->leftBarButtonItems(), tv);
+    auto trailingSections = addImplicitTopBarSectionsFromItems(item->rightBarButtonItems(), tv);
     // A section draws no platter when its single item hides the shared background; its items then have no
     // padding.
     const auto hasBackground = [](const BarSection &section) {
@@ -823,7 +828,8 @@ void NavigationBarContentView::layoutSubviews() {
             layoutMinX = std::min(layoutMaxX, layoutBar(section, true, layoutMinX, 50) + elementSpacing);
         }
     }
-    const bool showsBack = items_.size() > 1 && !item->hidesBackButton() &&
+    // The remote of a television goes back.
+    const bool showsBack = !tv && items_.size() > 1 && !item->hidesBackButton() &&
                            (item->leftBarButtonItems().empty() || item->leftItemsSupplementBackButton());
     // From the title out, the trailing side first, until the rest leaves room for the title.
     std::vector<std::shared_ptr<BarButtonItemGroup>> collapsible(sides[1]->begin(), sides[1]->end());
@@ -862,8 +868,8 @@ void NavigationBarContentView::layoutSubviews() {
             }
             return items;
         };
-        leadingSections = addImplicitTopBarSectionsFromItems(shown(itemsOf(leadingSections)));
-        trailingSections = addImplicitTopBarSectionsFromItems(shown(itemsOf(trailingSections)));
+        leadingSections = addImplicitTopBarSectionsFromItems(shown(itemsOf(leadingSections)), tv);
+        trailingSections = addImplicitTopBarSectionsFromItems(shown(itemsOf(trailingSections)), tv);
     }
     std::string backTitle;
     double backFittingWidth = 0;
@@ -1170,7 +1176,7 @@ void NavigationBarContentView::layoutSubviews() {
         subtitleWidth =
             std::min(available, std::ceil(shownSubtitle->sizeThatFits({unbounded, subtitleHeight}).width));
     }
-    const double centerY = rowY + platterHeight / 2;
+    const double centerY = rowY + platterHeight / 2 - (tv ? detail::television::navigationTitleRise : 0);
     const auto fitsCentered = [&](double width) {
         const double centered = layoutMidX - width / 2;
         return centered >= titleGapMinX && titleGapMaxX >= centered + width;
@@ -1354,6 +1360,15 @@ void NavigationBarContentView::updateTitleFont(bool hasSubtitle) {
             label.setFont(std::move(font));
         }
     };
+    if (detail::isTelevision(traits)) {
+        apply(
+            *titleLabel_,
+            Font::preferredFont(hasSubtitle ? FontTextStyle::Headline : FontTextStyle::Title2, traits)
+                .withWeight(FontWeight::Bold)
+        );
+        titleLabel_->setTextColor(Color::label().withAlphaComponent(0.25f));
+        return;
+    }
     // When a subtitle is present, use tight-leading semibold Subheadline; otherwise Headline.
     apply(
         *titleLabel_,
@@ -1410,7 +1425,7 @@ void NavigationBarContentView::updateRenderInlineLargeTitle(bool animated) {
         detail::navigationBar::largeTitlePresentation(
             items_,
             items_.size() - 1,
-            bar->prefersLargeTitles() &&
+            bar->prefersLargeTitles() && !detail::isTelevision(traitCollection()) &&
                 traitCollection().verticalSizeClass != UserInterfaceSizeClass::Compact,
             detail::navigationBar::hasSplitViewControllerContextPrimaryColumn(bar->traitCollection())
         ) == detail::navigationBar::LargeTitlePresentation::InlineLarge;
@@ -1457,6 +1472,8 @@ void NavigationBarContentView::traitCollectionDidChange(const TraitCollection &p
 }
 
 double NavigationBarContentView::barButtonTitleFontSize() const {
-    return Font::preferredFont(FontTextStyle::Body, traitCollection()).pointSize();
+    const bool tv = detail::isTelevision(traitCollection());
+    return Font::preferredFont(tv ? FontTextStyle::Headline : FontTextStyle::Body, traitCollection())
+        .pointSize();
 }
 } // namespace morphglass

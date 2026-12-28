@@ -10,6 +10,7 @@
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/SearchBar/SearchBar.h"
 #include "Morphglass/Views/Toolbar/Toolbar.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Controllers/Transition/Internal/DefaultTransitionAnimator.h"
 #include "Source/Controllers/NavigationController/Internal/LargeTitleView.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
@@ -81,7 +82,9 @@ double toolbarBottomMargin(const View &view) {
 namespace {
 // The bar's height without a large title: its 54-point content row, the minimum of the intrinsic height
 // range.
-constexpr double barRowHeight = 54;
+double barRowHeight(const ViewController &controller) {
+    return detail::isTelevision(controller.traitCollection()) ? detail::television::navigationBarHeight : 54;
+}
 } // namespace
 
 std::shared_ptr<ViewController> NavigationController::topViewController() const {
@@ -1149,7 +1152,8 @@ void NavigationController::updateTopEdgeBar() {
     // Where the bar is at rest: a search that takes its place may not have moved it away yet.
     bar.statusBarInset = (searching ? view()->safeAreaInsets().top : barTop->y) - viewportTop->y;
     bar.barHeight = (searching ? searchTop() : height) + search;
-    bar.barBottom = bar.statusBarInset + (searching ? searchTop() : std::min(height, 54.0)) + search;
+    bar.barBottom =
+        bar.statusBarInset + (searching ? searchTop() : std::min(height, barRowHeight(*this))) + search;
     // A large title bar with a button reports its row in every state; a titleless bar with only a
     // button does not.
     bar.reportsRow = showsInlineTitle || (hasButtons && hasTitle);
@@ -1172,6 +1176,7 @@ bool NavigationController::showsLargeTitle(const std::shared_ptr<ViewController>
         return false;
     }
     const bool largeTitlesApply = navigationBar_->prefersLargeTitles() &&
+                                  !detail::isTelevision(traitCollection()) &&
                                   traitCollection().verticalSizeClass != UserInterfaceSizeClass::Compact;
     std::vector<std::shared_ptr<NavigationItem>> items;
     std::optional<size_t> index;
@@ -1228,7 +1233,7 @@ void NavigationController::setLargeTitleController(const std::shared_ptr<ViewCon
     largeTitleLayoutWidth_ = navigationBar_->bounds().size.width;
     const auto scrollView =
         controller->isViewLoaded() ? controller->contentOrObservableScrollView(ScreenEdge::Top) : nullptr;
-    largeTitleHeight_ = calculateTopViewFramesFromLayoutHeights(scrollView.get()) - barRowHeight;
+    largeTitleHeight_ = calculateTopViewFramesFromLayoutHeights(scrollView.get()) - barRowHeight(*this);
     largeTitleView_->setAlpha(largeTitleHeight_ > 0 ? 1 : 0);
 }
 
@@ -1241,8 +1246,8 @@ NavigationController::possibleTopViewsHeightBasedOnContentOffsetForScrollView(co
 }
 
 double NavigationController::calculateTopViewFramesFromLayoutHeights(const ScrollView *scrollView) {
-    const double minimum = barRowHeight;
-    const double preferred = barRowHeight + largeTitleRestingHeight_;
+    const double minimum = barRowHeight(*this);
+    const double preferred = barRowHeight(*this) + largeTitleRestingHeight_;
     const auto content = scrollView ? scrollView->contentSize() : lightmorph::Size{};
     double proposed = preferred;
     if (content.width > 0 && content.height > 0) {
@@ -1380,7 +1385,7 @@ void NavigationController::updateLargeTitle() {
     View::performWithoutAnimation([&] {
         largeTitleView_->setFrame(
             scrollView ? lightmorph::Rect{0, -resting - searchCoverage(), width, resting}
-                       : lightmorph::Rect{0, barRowHeight, width, resting}
+                       : lightmorph::Rect{0, barRowHeight(*this), width, resting}
         );
     });
     navigationBar_->setLargeTitleHeight(
@@ -1599,7 +1604,8 @@ void NavigationController::largeTitleScrollViewWillEndDragging(
                              scrollView.revealableContentPadding().top >
                          scrollView.bounds().size.height + 0.0001;
     // Where the bar has only its row, where it also has its title, and where the search shows too.
-    const double folded = -view()->safeAreaInsets().top - (hides ? 0 : searchCoverage()) - barRowHeight;
+    const double folded =
+        -view()->safeAreaInsets().top - (hides ? 0 : searchCoverage()) - barRowHeight(*this);
     const double titled = folded - titleRange();
     const double expanded = titled - (hides ? searchRoom() : 0);
     if (!scrolls) {

@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/NavigationBar/NavigationBar.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Morphglass/Controllers/ViewController.h"
 #include "Source/Glass/AppearanceScale.h"
@@ -29,7 +30,10 @@
 namespace morphglass {
 namespace {
 // The height of the bar's row of items.
-constexpr double rowHeight = 54;
+double rowHeight(const View &view) {
+    return detail::isTelevision(view.traitCollection()) ? detail::television::navigationBarHeight : 54;
+}
+
 // How far the items of a phone on its side are out of the safe area, which is as wide as the camera there.
 constexpr double compactItemReach = 24;
 
@@ -203,6 +207,12 @@ EdgeInsets NavigationBar::itemMargins() const {
     const auto controller = viewControllerForAncestor();
     const double margin = controller ? controller->systemMinimumLayoutMargins().leading : 0;
     const auto idiom = traitCollection().userInterfaceIdiom;
+    if (idiom == UserInterfaceIdiom::TV) {
+        // The safe area is all that they need, where the bar reaches the side of the screen.
+        const auto safe = safeAreaInsets();
+        const double column = detail::television::navigationColumnMargin;
+        return {0, safe.left > 0 ? 0 : column, 0, safe.right > 0 ? 0 : column};
+    }
     if (idiom == UserInterfaceIdiom::Phone &&
         traitCollection().verticalSizeClass == UserInterfaceSizeClass::Compact) {
         // Each side by itself: a phone may have its camera at one of them, and nothing at the other.
@@ -451,7 +461,7 @@ void NavigationBar::layoutSubviews() {
 
     // Items stay in the top row; a large title row below it is laid out by the navigation controller.
     const auto size = bounds().size;
-    const lightmorph::Rect row{0, 0, size.width, std::min(size.height, rowHeight)};
+    const lightmorph::Rect row{0, 0, size.width, std::min(size.height, rowHeight(*this))};
     for (const auto &content : buttonAnimation_->contents) {
         content->setFrame(row);
         content->setUserInteractionEnabled(content == content_ && !outgoingContent_);
@@ -481,7 +491,9 @@ void NavigationBar::layoutPlatters() {
     const std::map<unsigned, lightmorph::Rect> empty;
     const auto &layout = state.selected ? state.selected->platterFrames() : empty;
     // The glass container spans the navigation bar row.
-    const lightmorph::Size containerSize{bounds().size.width, std::min(bounds().size.height, rowHeight)};
+    const lightmorph::Size containerSize{
+        bounds().size.width, std::min(bounds().size.height, rowHeight(*this))
+    };
     // While a transition is interactive, the bar shows the source's platters, each moved toward the union
     // of the destination platters that partner with it by half the transition's progress. The platter's
     // items follow its centre.
@@ -1322,7 +1334,7 @@ void NavigationBar::setCompact(bool compact) {
 }
 
 lightmorph::Size NavigationBar::sizeThatFits(lightmorph::Size availableSize) const {
-    return {availableSize.width, rowHeight + largeTitleHeight_};
+    return {availableSize.width, rowHeight(*this) + largeTitleHeight_};
 }
 
 void NavigationBar::setPrefersLargeTitles(bool prefers) {

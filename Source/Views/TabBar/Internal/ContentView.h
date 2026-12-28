@@ -33,6 +33,9 @@ class ContentView : public View {
 
     void updateSelection(double lift);
 
+    // Over the white plate of a television's focus the selected one is black.
+    void setOnPlate(bool onPlate);
+
     std::shared_ptr<lightmorph::Layer> contentCutoutContainer() const;
 
     std::shared_ptr<lightmorph::Layer> selectedContent() const;
@@ -50,6 +53,8 @@ class ContentView : public View {
     void resetCapture();
 
     void updateAppearance();
+
+    bool onPlate_ = false;
 
     struct Storage;
     std::unique_ptr<Storage> storage_;

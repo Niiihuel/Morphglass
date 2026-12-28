@@ -283,7 +283,7 @@ void FocusSystem::setFocused(const std::shared_ptr<View> &view) {
         }
     }
     if (isTelevision() || lift_) {
-        if (lift_ && lift_->view() != view) {
+        if (lift_ && lift_->owner() != view) {
             std::exchange(lift_, nullptr)->end(true);
         }
         if (view && focused_.lock() == view && isTelevision()) {

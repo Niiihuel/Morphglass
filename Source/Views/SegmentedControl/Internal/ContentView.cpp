@@ -10,17 +10,24 @@
 #include <algorithm>
 
 namespace morphglass::detail::segmentedControl {
-Font titleFont(bool selected, bool overGlass) {
-    return overGlass ? Font::systemFont(15, FontWeight::Medium)
-                     : Font::systemFont(13, selected ? FontWeight::Medium : FontWeight::Regular);
+Font titleFont(bool selected, TitleStyle titleStyle) {
+    switch (titleStyle) {
+        case TitleStyle::OverGlass:
+            return Font::systemFont(15, FontWeight::Medium);
+        case TitleStyle::Television:
+            return Font::systemFont(29, FontWeight::Semibold);
+        case TitleStyle::Plain:
+            break;
+    }
+    return Font::systemFont(13, selected ? FontWeight::Medium : FontWeight::Regular);
 }
 
-lightmorph::Size titleSize(const std::string &title, bool overGlass) {
+lightmorph::Size titleSize(const std::string &title, TitleStyle titleStyle) {
     const auto label = std::make_shared<Label>();
     label->setText(title);
-    label->setFont(titleFont(false, overGlass));
+    label->setFont(titleFont(false, titleStyle));
     const auto regular = label->intrinsicContentSize();
-    label->setFont(titleFont(true, overGlass));
+    label->setFont(titleFont(true, titleStyle));
     const auto medium = label->intrinsicContentSize();
     return {std::max(regular.width, medium.width), std::max(regular.height, medium.height)};
 }
@@ -73,7 +80,7 @@ void ContentView::didMoveToWindow() {
     resetCapture();
 }
 
-void ContentView::setSegments(const std::vector<Segment> &segments, bool overGlass) {
+void ContentView::setSegments(const std::vector<Segment> &segments, TitleStyle titleStyle) {
     ensureRow();
     auto &s = *storage_;
     for (const auto &segment : s.segments_) {
@@ -81,7 +88,7 @@ void ContentView::setSegments(const std::vector<Segment> &segments, bool overGla
     }
     s.segments_.clear();
     for (const auto &segment : segments) {
-        auto view = std::make_shared<SegmentView>(segment, overGlass);
+        auto view = std::make_shared<SegmentView>(segment, titleStyle);
         s.row_->addSubview(view);
         view->setObjectValue();
         view->finishInitialSegmentSetup();
@@ -91,6 +98,12 @@ void ContentView::setSegments(const std::vector<Segment> &segments, bool overGla
 
 const std::vector<std::shared_ptr<SegmentView>> &ContentView::segmentViews() const {
     return storage_->segments_;
+}
+
+void ContentView::setOnPlate(bool onPlate) {
+    for (const auto &segment : storage_->segments_) {
+        segment->setOnPlate(onPlate);
+    }
 }
 
 void ContentView::layoutSegments(const std::vector<lightmorph::Rect> &frames) {
