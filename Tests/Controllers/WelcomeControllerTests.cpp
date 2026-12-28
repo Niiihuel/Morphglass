@@ -128,6 +128,34 @@ void changesUnderAFinger() {
     f.advance(1);
     require(f.finished == 1 && f.isGone(), "The swipe does not go on after it");
 }
+
+// The clock and the battery are over what covers the screen, which may be darker than the system.
+void overTheStatusBar() {
+    Fixture f(UserInterfaceIdiom::Phone, one);
+    auto traits = f.scene->traitCollection();
+    traits.userInterfaceStyle = UserInterfaceStyle::Light;
+    f.scene->setTraitCollection(traits);
+    int updates = 0;
+    f.scene->setStatusBarAppearanceHandler([&] { ++updates; });
+    require(f.scene->preferredStatusBarStyle() == StatusBarStyle::Default, "It is not the system's");
+    f.welcome->setOverrideUserInterfaceStyle(UserInterfaceStyle::Dark);
+    require(f.scene->preferredStatusBarStyle() == StatusBarStyle::LightContent, "It is dark on a dark page");
+    f.root->dismiss(false);
+    f.advance();
+    require(updates > 0, "Nobody is told when the page leaves");
+    require(f.scene->preferredStatusBarStyle() == StatusBarStyle::Default, "It stays light without the page");
+    const auto sheet = std::make_shared<ViewController>();
+    sheet->setModalPresentationStyle(PresentationStyle::FormSheet);
+    sheet->setOverrideUserInterfaceStyle(UserInterfaceStyle::Dark);
+    updates = 0;
+    f.root->present(sheet, false);
+    f.advance();
+    require(updates > 0, "Nobody is told when a page comes");
+    require(
+        f.scene->preferredStatusBarStyle() == StatusBarStyle::Default,
+        "A sheet changes what it does not cover"
+    );
+}
 } // namespace
 
 int main() {
@@ -136,6 +164,7 @@ int main() {
         withTheKeyboard();
         onAPhone();
         changesUnderAFinger();
+        overTheStatusBar();
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
         return 1;

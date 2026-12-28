@@ -13,6 +13,7 @@ std::shared_ptr<PlayerViewController> PlayerViewController::create(std::shared_p
     controller->playerView_->fullScreen_ = controller;
     controller->playerView_->rebuildControls();
     controller->setModalPresentationStyle(PresentationStyle::OverFullScreen);
+    controller->setModalPresentationCapturesStatusBarAppearance(true);
     return controller;
 }
 

@@ -115,16 +115,30 @@ StatusBarStyle WindowScene::preferredStatusBarStyle() const {
     if (!controller) {
         return StatusBarStyle::Default;
     }
+    // A sheet or a popover leaves the bar to the page under it.
+    auto page = controller;
+    bool covers = true;
     for (;;) {
         if (auto presented = controller->presentedViewController()) {
             controller = presented;
+            covers = controller->modalPresentationStyle() == PresentationStyle::FullScreen ||
+                     controller->modalPresentationCapturesStatusBarAppearance();
         } else if (auto child = controller->childForStatusBarStyle()) {
             controller = child;
         } else {
             break;
         }
+        if (covers) {
+            page = controller;
+        }
     }
-    return controller->preferredStatusBarStyle();
+    const auto style = page->preferredStatusBarStyle();
+    const auto own = page->traitCollection().userInterfaceStyle;
+    if (style != StatusBarStyle::Default || own == traitCollection().userInterfaceStyle) {
+        return style;
+    }
+    // The default is that of the page, which may not be the system's.
+    return own == UserInterfaceStyle::Dark ? StatusBarStyle::LightContent : StatusBarStyle::DarkContent;
 }
 
 void WindowScene::setNeedsStatusBarAppearanceUpdate() {

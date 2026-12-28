@@ -451,6 +451,7 @@ void ViewController::presentFrom(
     controller->temporaryPresentation_.reset();
     controller->beingPresented_ = true;
     setNeedsUpdateOfHomeIndicatorAutoHidden();
+    setNeedsStatusBarAppearanceUpdate();
     auto context = prepareTransition(
         presenter,
         controller,
@@ -497,6 +498,7 @@ void ViewController::presentFrom(
             if (presenter) {
                 presenter->presented_.reset();
                 presenter->setNeedsUpdateOfHomeIndicatorAutoHidden();
+                presenter->setNeedsStatusBarAppearanceUpdate();
             }
             if (presented) {
                 presented->presenting_.reset();
@@ -651,6 +653,7 @@ void ViewController::dismiss(bool animated, Completion completion) {
             if (auto presenter = weakSelf.lock()) {
                 presenter->presented_.reset();
                 presenter->setNeedsUpdateOfHomeIndicatorAutoHidden();
+                presenter->setNeedsStatusBarAppearanceUpdate();
             }
         } else {
             if (revealPresenter) {

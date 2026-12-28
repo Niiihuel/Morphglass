@@ -136,6 +136,16 @@ class ViewController : public Responder {
     // Asks the host to re-evaluate the preferred status bar style.
     void setNeedsStatusBarAppearanceUpdate();
 
+    // Whether the status bar follows this controller when it is presented in another way than FullScreen,
+    // which always takes it.
+    bool modalPresentationCapturesStatusBarAppearance() const {
+        return capturesStatusBar_;
+    }
+
+    void setModalPresentationCapturesStatusBarAppearance(bool captures) {
+        capturesStatusBar_ = captures;
+    }
+
     virtual bool prefersHomeIndicatorAutoHidden() const;
 
     virtual std::shared_ptr<ViewController> childForHomeIndicatorAutoHidden() const;
@@ -480,6 +490,7 @@ class ViewController : public Responder {
     std::weak_ptr<TransitionCoordinator> coordinator_;
     AppearanceState appearance_ = AppearanceState::Disappeared;
     PresentationStyle style_ = PresentationStyle::Automatic;
+    bool capturesStatusBar_ = false;
     bool definesPresentationContext_ = false;
     std::shared_ptr<PresentationController> temporaryPresentation_;
     lightmorph::Size preferredContentSize_;

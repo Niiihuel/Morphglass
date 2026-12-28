@@ -347,6 +347,7 @@ WelcomeController::create(std::vector<WelcomeGreeting> greetings, std::function<
     controller->welcomeView_ = std::make_shared<WelcomeView>();
     controller->welcomeView_->install(std::move(greetings));
     controller->setModalPresentationStyle(PresentationStyle::OverFullScreen);
+    controller->setModalPresentationCapturesStatusBarAppearance(true);
     const std::weak_ptr<WelcomeController> weak = controller;
     controller->welcomeView_->finished = [weak] {
         const auto self = weak.lock();
