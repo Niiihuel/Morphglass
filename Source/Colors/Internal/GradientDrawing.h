@@ -16,6 +16,9 @@ struct ColorStop {
     lightmorph::Color color;
 };
 
+// From one color to the other by how they look.
+lightmorph::Color mixed(const lightmorph::Color &from, const lightmorph::Color &to, double fraction);
+
 // Gives a layer the colors, which it mixes as SwiftUI does, by how they look: more of them go in between.
 void setColorStops(lightmorph::GradientLayer &layer, const std::vector<ColorStop> &stops);
 

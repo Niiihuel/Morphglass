@@ -60,6 +60,20 @@ lightmorph::Color displayed(const Perceived &color, double alpha) {
 }
 } // namespace
 
+lightmorph::Color mixed(const lightmorph::Color &from, const lightmorph::Color &to, double fraction) {
+    const auto first = perceived(from);
+    const auto second = perceived(to);
+    const double alpha = std::lerp(from.alpha, to.alpha, fraction);
+    // A color weighs as much as it covers, or a clear one would tint the others.
+    const double share = alpha > 0 ? fraction * to.alpha / alpha : fraction;
+    return displayed(
+        {std::lerp(first.lightness, second.lightness, share),
+         std::lerp(first.a, second.a, share),
+         std::lerp(first.b, second.b, share)},
+        alpha
+    );
+}
+
 void setColorStops(lightmorph::GradientLayer &layer, const std::vector<ColorStop> &stops) {
     std::vector<lightmorph::Color> colors;
     std::vector<double> locations;
@@ -77,19 +91,9 @@ void setColorStops(lightmorph::GradientLayer &layer, const std::vector<ColorStop
             (from.red == to.red && from.green == to.green && from.blue == to.blue)) {
             continue;
         }
-        const auto first = perceived(from);
-        const auto second = perceived(to);
         for (int step = 1; step < mixedCount; ++step) {
             const double fraction = static_cast<double>(step) / mixedCount;
-            const double alpha = std::lerp(from.alpha, to.alpha, fraction);
-            // A color weighs as much as it covers, or a clear one would tint the others.
-            const double share = alpha > 0 ? fraction * to.alpha / alpha : fraction;
-            colors.push_back(displayed(
-                {std::lerp(first.lightness, second.lightness, share),
-                 std::lerp(first.a, second.a, share),
-                 std::lerp(first.b, second.b, share)},
-                alpha
-            ));
+            colors.push_back(mixed(from, to, fraction));
             locations.push_back(std::lerp(stop.location, next.location, fraction));
         }
     }
