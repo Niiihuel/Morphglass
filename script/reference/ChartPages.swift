@@ -457,7 +457,10 @@ final class ChartNumbers {
         domain["domainX"] = proxy.xDomain(dataType: Double.self)
         if domain["domainX"]?.isEmpty ?? true { domain["domainX"] = proxy.xDomain(dataType: Date.self).map(\.timeIntervalSince1970) }
         domain["domainY"] = proxy.yDomain(dataType: Double.self)
-        if let frame { plot = [frame.minX, frame.minY, frame.width, frame.height].map { ($0 * 1000).rounded() / 1000 } }
+        if let frame {
+            let sides: [Double] = [frame.minX, frame.minY, frame.width, frame.height].map { Double($0) }
+            plot = sides.map { (side: Double) -> Double in (side * 1000).rounded() / 1000 }
+        }
     }
 }
 
