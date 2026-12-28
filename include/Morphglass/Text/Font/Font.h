@@ -170,6 +170,8 @@ class Font {
     std::optional<FontTextStyle> textStyle_;
     std::optional<Scaling> scaling_;
     bool preferred_ = false;
+    // With a weight of its own instead of the style's.
+    bool weighted_ = false;
     bool tightLeading_ = false;
 };
 

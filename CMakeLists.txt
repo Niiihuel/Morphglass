@@ -275,6 +275,7 @@ add_library(Morphglass
     Source/Views/TabBar/Internal/ItemView.cpp
     Source/Views/ScrollView/ScrollView.cpp
     Source/Views/SearchBar/SearchBar.cpp
+    Source/Views/SearchBar/Internal/SearchKeyboard.cpp
     Source/Views/ScrollView/ScrollEdgeEffect.cpp
     Source/Views/ScrollView/Internal/ScrollPhysics.cpp
     Source/Views/ScrollView/Internal/ScrollViewPanGestureRecognizer.cpp

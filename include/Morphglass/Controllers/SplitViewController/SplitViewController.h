@@ -250,6 +250,8 @@ class SplitViewController : public ViewController {
     // The traits each column receives.
     void updateColumnTraits();
 
+    bool showsSidebarBackground() const;
+
     // Adds the column's view or removes it, telling its controller it appears or disappears while the split
     // view is on screen.
     void setColumnVisible(Column column, bool visible);

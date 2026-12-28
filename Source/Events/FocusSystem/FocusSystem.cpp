@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Events/FocusSystem/FocusSystem.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Events/FocusSystem/Internal/FocusLift.h"
 #include "Source/Events/FocusSystem/Internal/ReadingOrder.h"
 #include "Morphglass/Application/Window.h"
@@ -26,6 +27,8 @@ constexpr double macRingWidth = 4;
 constexpr double macRingAlpha = 0.5;
 constexpr double macControlRingOutset = 1;
 constexpr double scrollMargin = 12;
+// Measured in tvOS 26: what has the focus stays this far from the safe area of what scrolls.
+constexpr lightmorph::Size televisionScrollMargins{80, 120};
 // How much two views may share of an axis and still be one after the other.
 constexpr double overlap = 4;
 
@@ -99,8 +102,24 @@ void detail::scrollToVisible(const std::shared_ptr<View> &view) {
             scrollView ? view->convertPointToView(view->bounds().origin, scrollView) : std::nullopt;
         if (origin) {
             const auto size = view->bounds().size;
+            const auto visible = scrollView->bounds().size;
+            const auto inset = scrollView->adjustedContentInset();
+            const bool television = detail::isTelevision(view->traitCollection());
+            // As much as there is for it on both of its sides.
+            const double x = television ? std::clamp(
+                                              (visible.width - inset.left_ - inset.right_ - size.width) / 2,
+                                              0.0,
+                                              televisionScrollMargins.width
+                                          )
+                                        : 0;
+            const double y = television ? std::clamp(
+                                              (visible.height - inset.top_ - inset.bottom_ - size.height) / 2,
+                                              0.0,
+                                              televisionScrollMargins.height
+                                          )
+                                        : scrollMargin;
             scrollView->scrollRectToVisible(
-                {origin->x, origin->y - scrollMargin, size.width, size.height + 2 * scrollMargin}, true
+                {origin->x - x, origin->y - y, size.width + 2 * x, size.height + 2 * y}, true
             );
         }
     }

@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
@@ -323,10 +324,16 @@ void SplitViewController::setColumnWidth(ColumnWidth width, Column column) {
     }
 }
 
+bool SplitViewController::showsSidebarBackground() const {
+    // A television's columns are beside each other on what is behind them.
+    return !collapsed_ && backgroundStyle_ != BackgroundStyle::None &&
+           !detail::isTelevision(traitCollection());
+}
+
 void SplitViewController::setPrimaryBackgroundStyle(BackgroundStyle style) {
     backgroundStyle_ = style;
     if (background_) {
-        background_->setHidden(collapsed_ || style == BackgroundStyle::None);
+        background_->setHidden(!showsSidebarBackground());
         slot(Column::Primary).edge->setSidebar(style == BackgroundStyle::Sidebar);
         updateColumnTraits();
     }
@@ -734,6 +741,9 @@ void SplitViewController::traitCollectionDidChange(const TraitCollection &previo
         updateLayoutEnvironment();
         view_->setNeedsLayout();
     }
+    if (background_) {
+        background_->setHidden(!showsSidebarBackground());
+    }
 }
 
 // The first layout takes out the columns that do not fit, which would have appeared by then.
@@ -844,7 +854,7 @@ void SplitViewController::updateLayoutEnvironment() {
     for (const auto column : sidebars()) {
         slot(column).edge->setHidden(collapsed_);
     }
-    background_->setHidden(collapsed_ || backgroundStyle_ == BackgroundStyle::None);
+    background_->setHidden(!showsSidebarBackground());
     dimming_->setHidden(collapsed_);
     updateButtons(false);
     setNeedsUpdateOfHomeIndicatorAutoHidden();

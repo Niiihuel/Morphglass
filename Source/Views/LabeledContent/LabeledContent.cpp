@@ -33,6 +33,8 @@ std::shared_ptr<LabeledContent> LabeledContent::create(std::string title, std::s
 std::shared_ptr<LabeledContent> LabeledContent::create(std::string title, std::string value) {
     auto label = std::make_shared<Label>();
     label->setText(std::move(value));
+    label->setFont(Font::preferredFont(FontTextStyle::Body));
+    label->setAdjustsFontForContentSizeCategory(true);
     label->setTextColor(Color::secondaryLabel());
     label->setNumberOfLines(0);
     return create(std::move(title), std::shared_ptr<View>(label));
@@ -41,10 +43,13 @@ std::shared_ptr<LabeledContent> LabeledContent::create(std::string title, std::s
 void LabeledContent::install(std::string title, std::shared_ptr<View> content) {
     title_ = std::make_shared<Label>();
     title_->setText(std::move(title));
+    title_->setFont(Font::preferredFont(FontTextStyle::Body));
+    title_->setAdjustsFontForContentSizeCategory(true);
     title_->setNumberOfLines(0);
     addSubview(title_);
     subtitle_ = std::make_shared<Label>();
-    subtitle_->setFont(Font::systemFont(15));
+    subtitle_->setFont(Font::preferredFont(FontTextStyle::Subheadline));
+    subtitle_->setAdjustsFontForContentSizeCategory(true);
     subtitle_->setTextColor(Color::secondaryLabel());
     subtitle_->setNumberOfLines(0);
     subtitle_->setHidden(true);

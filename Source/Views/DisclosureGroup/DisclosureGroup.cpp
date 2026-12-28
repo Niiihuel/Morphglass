@@ -6,6 +6,7 @@
 #include "Morphglass/Views/DisclosureGroup/DisclosureGroup.h"
 #include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Events/FocusSystem/Internal/FocusLift.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
 #include "Morphglass/Views/Control/Control.h"
@@ -28,6 +29,12 @@ constexpr double margin = 4;
 constexpr double chevronBearing = 1;
 
 class Header final : public Control {
+    public:
+    std::optional<FocusEffect> focusEffect() const override {
+        const auto row = detail::rowFocusEffect(*this);
+        return row ? row : Control::focusEffect();
+    }
+
     protected:
     void stateDidChange() override {
         Control::stateDidChange();
@@ -39,6 +46,8 @@ class Header final : public Control {
 std::shared_ptr<DisclosureGroup> DisclosureGroup::create(std::string title, std::shared_ptr<View> content) {
     auto label = std::make_shared<Label>();
     label->setText(std::move(title));
+    label->setFont(Font::preferredFont(FontTextStyle::Body));
+    label->setAdjustsFontForContentSizeCategory(true);
     label->setNumberOfLines(0);
     auto group = create(label, std::move(content));
     group->title_ = std::move(label);

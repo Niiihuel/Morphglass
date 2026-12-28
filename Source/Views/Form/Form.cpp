@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/Form/Form.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Controllers/ViewController.h"
 #include "Morphglass/Views/ContentConfiguration/HostingConfiguration.h"
@@ -252,7 +253,7 @@ class Form::Content final : public TableViewDataSource, public TableViewDelegate
         const auto shown = shownRow(sections[indexPath.section].rows, indexPath.item);
         cell->setIndentationWidth(indentation);
         cell->setIndentationLevel(shown.level);
-        configure(*cell, *shown.row);
+        configure(*cell, *shown.row, tableView.traitCollection());
         if (shown.row->kind == FormRow::Kind::Disclosure) {
             follow(tableView, *shown.row);
         }
@@ -296,7 +297,7 @@ class Form::Content final : public TableViewDataSource, public TableViewDelegate
             const auto &row = rowAt(indexPath);
             if (row.choices == choices) {
                 if (const auto cell = tableView.cellForRowAtIndexPath(indexPath)) {
-                    configure(*cell, row);
+                    configure(*cell, row, tableView.traitCollection());
                 }
             }
         }
@@ -347,7 +348,7 @@ class Form::Content final : public TableViewDataSource, public TableViewDelegate
         }
     }
 
-    static void configure(TableViewCell &cell, const FormRow &row) {
+    static void configure(TableViewCell &cell, const FormRow &row, const TraitCollection &traits) {
         cell.setAccessoryType(TableViewCellAccessoryType::None);
         if (hasOnlyContent(row)) {
             cell.setSelectionStyle(TableViewCellSelectionStyle::None);
@@ -386,6 +387,10 @@ class Form::Content final : public TableViewDataSource, public TableViewDelegate
                 }
                 break;
             }
+        }
+        if (detail::isTelevision(traits)) {
+            content.textProperties.font = Font::preferredFont(FontTextStyle::Body, traits);
+            content.secondaryTextProperties.font = content.textProperties.font;
         }
         cell.setContentConfiguration(std::make_shared<ListContentConfiguration>(std::move(content)));
     }

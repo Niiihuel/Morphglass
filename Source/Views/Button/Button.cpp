@@ -11,6 +11,9 @@
 #include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "Morphglass/Interactions/PointerInteraction/PointerInteraction.h"
 #include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Views/LabeledContent/LabeledContent.h"
+#include "Morphglass/Views/Picker/Picker.h"
+#include "Source/Events/FocusSystem/Internal/FocusLift.h"
 #include "Source/Views/Button/Internal/Text.h"
 #include "Source/Views/Button/Internal/ContentTransition.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
@@ -1646,6 +1649,16 @@ void Button::focusDidChange(bool focused) {
 }
 
 std::optional<FocusEffect> Button::focusEffect() const {
+    // What has a name beside it is all that there is to press in its row.
+    auto owner = superview();
+    if (std::dynamic_pointer_cast<Picker>(owner)) {
+        owner = owner->superview();
+    }
+    if (std::dynamic_pointer_cast<LabeledContent>(owner)) {
+        if (const auto row = detail::rowFocusEffect(*this)) {
+            return row;
+        }
+    }
     const auto size = bounds().size;
     return FocusEffect{{0, 0, size.width, size.height}, configuration() ? configuredCornerRadius() : 6};
 }

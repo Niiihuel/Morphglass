@@ -31,6 +31,7 @@ struct FocusEffect {
     lightmorph::Rect rect;
     double cornerRadius = 0;
     // The part of the view that the ring moves along with, which the rectangle is in. The view without one.
+    // It can also be the row that the view is in.
     std::shared_ptr<View> part;
     FocusStyle style = FocusStyle::Control;
 };

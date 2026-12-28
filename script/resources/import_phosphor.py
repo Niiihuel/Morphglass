@@ -356,6 +356,7 @@ SYMBOLS = {
     "clock": ("clock", False, 1),
     "decrease.indent": ("text-outdent", False, 1),
     "doc.badge.plus": ("file-plus", False, 1),
+    "delete.left": ("backspace", False, 1),
     "doc.on.clipboard": (PASTE, False, 1),
     "doc.on.clipboard.fill": ("clipboard-text", True, 0.95),
     "arrow.uturn.backward": ("arrow-u-up-left", False, 1),

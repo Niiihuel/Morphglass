@@ -504,7 +504,8 @@ void Label::traitCollectionDidChange(const TraitCollection &previous) {
         resolveMaterialColor();
     }
     if (adjustsFontForContentSizeCategory_ &&
-        traits.preferredContentSizeCategory != previous.preferredContentSizeCategory) {
+        (traits.preferredContentSizeCategory != previous.preferredContentSizeCategory ||
+         traits.userInterfaceIdiom != previous.userInterfaceIdiom)) {
         font_ = font_.fontAdjustedForContentSizeCategory(traits);
         if (attributedText_) {
             AttributedString adjusted;

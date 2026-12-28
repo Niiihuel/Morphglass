@@ -56,6 +56,8 @@ class SearchTextField : public TextField {
 
     lightmorph::Size sizeThatFits(lightmorph::Size size) const override;
 
+    std::optional<FocusEffect> focusEffect() const override;
+
     // As a button it takes no text gestures: its bar opens it.
     bool pointInside(lightmorph::Point point) const override {
         return !collapsed_ && TextField::pointInside(point);
@@ -67,6 +69,8 @@ class SearchTextField : public TextField {
     }
 
     void firstResponderStatusDidChange(bool isFirstResponder) override;
+
+    void traitCollectionDidChange(const TraitCollection &previous) override;
 
     void layoutSubviews() override;
 
@@ -100,5 +104,7 @@ class SearchTextField : public TextField {
     std::optional<size_t> selected_;
     std::optional<Color> tokenColor_;
     std::optional<double> collapsed_;
+    bool inBar_ = false;
+    bool television_ = false;
 };
 } // namespace morphglass

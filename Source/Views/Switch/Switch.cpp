@@ -3,7 +3,11 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
+#include "Source/Application/Internal/TelevisionMeasures.h"
+#include "Source/Events/FocusSystem/Internal/FocusLift.h"
 #include "Source/Views/Control/Internal/ArrowStep.h"
+#include "Morphglass/Text/Localization/Localization.h"
+#include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/Switch/Switch.h"
 #include "Source/Views/Switch/Internal/CheckboxVisualElement.h"
 #include "Source/Views/Switch/Internal/SwitchModernVisualElement.h"
@@ -98,9 +102,23 @@ void Switch::ensureVisualElement() {
     visualElement_->setSemanticContentAttribute(semanticContentAttribute());
 }
 
+bool Switch::isWord() const {
+    return !checkbox_ && detail::isTelevision(traitCollection());
+}
+
 lightmorph::Size Switch::sizeThatFits(lightmorph::Size availableSize) const {
     if (checkbox_) {
         return checkbox_->sizeThatFits(availableSize);
+    }
+    if (isWord()) {
+        Label label;
+        label.setFont(Font::preferredFont(FontTextStyle::Body, traitCollection()));
+        double width = 0;
+        for (const char *text : {"On", "Off"}) {
+            label.setText(Localization::text(text));
+            width = std::max(width, std::ceil(label.sizeThatFits({}).width));
+        }
+        return {width, label.sizeThatFits({}).height};
     }
     return {63, 28};
 }
@@ -123,6 +141,9 @@ void Switch::setOn(bool on, bool animated, bool notifyingVisualElement) {
     on_ = on;
     if (notifyingVisualElement && visualElement_) {
         visualElement_->setOn(on, animated);
+    }
+    if (word_) {
+        setNeedsLayout();
     }
 }
 
@@ -155,6 +176,26 @@ void Switch::layoutSubviews() {
     }
     ensureVisualElement();
     const auto rect = bounds();
+    const bool isWord = this->isWord();
+    if (isWord && !word_) {
+        word_ = std::make_shared<Label>();
+        word_->setUserInteractionEnabled(false);
+        word_->setTextColor(Color::secondaryLabel());
+        addSubview(word_);
+    }
+    visualElement_->setHidden(isWord);
+    if (word_) {
+        word_->setHidden(!isWord);
+        word_->setFont(Font::preferredFont(FontTextStyle::Body, traitCollection()));
+        word_->setText(Localization::text(on_ ? "On" : "Off"));
+        word_->setTextAlignment(
+            effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft
+                ? TextAlignment::Left
+                : TextAlignment::Right
+        );
+        word_->setAlpha(isEnabled() ? 1 : 0.5);
+        word_->setFrame(rect);
+    }
     visualElement_->setFrame(
         {rect.origin.x + (rect.size.width - 63) / 2, rect.origin.y + (rect.size.height - 28) / 2, 63, 28}
     );
@@ -171,12 +212,26 @@ void Switch::stateDidChange() {
         checkbox_->setAlpha(isEnabled() ? 1 : 0.5);
         checkbox_->setPressed(isHighlighted());
     }
+    if (word_) {
+        setNeedsLayout();
+    }
+}
+
+void Switch::traitCollectionDidChange(const TraitCollection &previous) {
+    Control::traitCollectionDidChange(previous);
+    if (isWord() || word_) {
+        invalidateIntrinsicContentSize();
+        setNeedsLayout();
+    }
 }
 
 std::optional<FocusEffect> Switch::focusEffect() const {
     if (checkbox_) {
         const auto box = checkbox_->boxFrame();
         return FocusEffect{box, box.size.width * 0.26};
+    }
+    if (const auto row = detail::rowFocusEffect(*this)) {
+        return row;
     }
     return detail::capsuleFocusEffect(*this);
 }
@@ -189,8 +244,8 @@ void Switch::performPress() {
 void Switch::sendActionsForEvents(ControlEvent events, const Event *event) {
     const auto lifetime = shared_from_this();
     // The knob tells of its own taps; the box is a plain control.
-    const bool pressed =
-        checkbox_ && (static_cast<unsigned>(events) & static_cast<unsigned>(ControlEvent::TouchUpInside));
+    const bool pressed = (checkbox_ || isWord()) &&
+                         (static_cast<unsigned>(events) & static_cast<unsigned>(ControlEvent::TouchUpInside));
     if (pressed) {
         setOn(mixed_ || !on_, true);
     }

@@ -4,7 +4,9 @@
 //
 
 #include "Source/Events/FocusSystem/Internal/FocusLift.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
+#include "Morphglass/Views/CollectionView/CollectionViewCell.h"
 #include "Morphglass/Views/View/View.h"
 #include <algorithm>
 #include <cmath>
@@ -23,6 +25,22 @@ double curve(double fraction) {
     return options.progress(fraction);
 }
 } // namespace
+
+std::optional<FocusEffect> rowFocusEffect(const View &view) {
+    if (!isTelevision(view.traitCollection())) {
+        return std::nullopt;
+    }
+    for (auto parent = view.superview(); parent; parent = parent->superview()) {
+        if (const auto cell = std::dynamic_pointer_cast<CollectionViewCell>(parent)) {
+            auto effect = cell->focusEffect();
+            if (effect) {
+                effect->part = cell;
+            }
+            return effect;
+        }
+    }
+    return std::nullopt;
+}
 
 // Behind all that the view draws, its background included.
 class FocusLift::Plate final : public View {
@@ -71,8 +89,9 @@ std::shared_ptr<FocusLift> FocusLift::begin(const std::shared_ptr<View> &view) {
     // The view has it.
     lift->effect_.part = nullptr;
     lift->ending_ = false;
-    // What a part comes closer with is not in it.
-    lift->setTakesLightAppearance(!effect->part && effect->style != FocusStyle::Picture);
+    // What a part comes closer with is not in it, unless the part is what the view is in.
+    const bool holdsContent = !effect->part || view->isDescendantOfView(effect->part);
+    lift->setTakesLightAppearance(holdsContent && effect->style != FocusStyle::Picture);
     lift->animateTo(lift->lifted(), gainDuration);
     return lift;
 }

@@ -39,6 +39,8 @@ constexpr double joinedSearchWidth = 240;
 constexpr double activeJoinedSearchWidth = 280;
 // Of the row that the scopes of a search have below it, or below the bar if it is not there.
 constexpr double scopeRowHeight = 36;
+// How far a television's search goes with the content until it is gone.
+constexpr double televisionSearchFade = 60;
 constexpr double searchSymbolSize = 17;
 // The most that the bottom of a screen keeps for itself; more than that is the keyboard's.
 constexpr double homeIndicatorHeight = 34;
@@ -342,7 +344,7 @@ bool NavigationController::searchOpensFromBar() const {
 bool NavigationController::searchJoinsBar() const {
     const auto top = topViewController();
     const auto traits = traitCollection();
-    if (!search_ || !top) {
+    if (!search_ || !top || detail::isTelevision(traits)) {
         return false;
     }
     if (traits.userInterfaceIdiom == UserInterfaceIdiom::Phone) {
@@ -443,17 +445,20 @@ double NavigationController::searchRoom() const {
         return 0;
     }
     const auto &bar = search->searchBar();
-    const double scopes = bar->hasScopes() ? scopeRowHeight : 0;
+    // A television's bar has them itself.
+    const double scopes = bar->hasScopes() && !detail::isTelevision(traitCollection()) ? scopeRowHeight : 0;
     return searchIsAtBottom() || searchJoinsBar()
                ? scopes
-               : bar->sizeThatFits({}).height + searchBottomSpacing + scopes;
+               : bar->sizeThatFits(contentView_->bounds().size).height + searchBottomSpacing + scopes;
 }
 
 bool NavigationController::searchHides() const {
     const auto top = topViewController();
     const auto scrollView = largeTitleScrollView_.lock();
-    return top && scrollView && search_ && !navigationBarHidden_ && !searchFloats() && !searchJoinsBar() &&
-           !search_->isActive() && top->navigationItem()->hidesSearchBarWhenScrolling() &&
+    // On a television it goes with the content instead.
+    return top && scrollView && search_ && !detail::isTelevision(traitCollection()) &&
+           !navigationBarHidden_ && !searchFloats() && !searchJoinsBar() && !search_->isActive() &&
+           top->navigationItem()->hidesSearchBarWhenScrolling() &&
            insetsOfTopViewControllerScrollViewAutomaticallyAdjustedForLargeTitleView(*scrollView);
 }
 
@@ -482,7 +487,10 @@ lightmorph::Rect NavigationController::scopeRow() {
     // It follows a large title that stretches past its height.
     const double stretch =
         searchReplacesBar() ? 0 : std::max(0.0, largeTitleHeight_ - largeTitleRestingHeight_);
-    const double scopes = search && search->searchBar()->hasScopes() ? scopeRowHeight : 0;
+    const double scopes =
+        search && search->searchBar()->hasScopes() && !detail::isTelevision(traitCollection())
+            ? scopeRowHeight
+            : 0;
     return {
         safe.left + margins.left,
         safe.top + topBarsHeight(bounds.size) + stretch - scopes,
@@ -646,6 +654,14 @@ void NavigationController::layoutSearch() {
         // Its top stays where it is while it hides.
         const double shown = std::max(0.0, height - (searchHides() ? search_->hiddenRoom_ : 0));
         frame = {left, bottom - shown, room, shown};
+        if (detail::isTelevision(traitCollection())) {
+            const auto scrollView = largeTitleScrollView_.lock();
+            const double scrolled =
+                scrollView ? scrollView->contentOffset().y + scrollView->adjustedContentInset().top_ : 0;
+            frame.origin.y -= std::max(0.0, scrolled);
+            // It is gone before it is over the title.
+            bar->setAlpha(std::clamp(1 - scrolled / televisionSearchFade, 0.0, 1.0));
+        }
         if (floats && searchCollapses()) {
             // The field is the button: it opens to both sides of it.
             frame = {left + (room - height) / 2, bottom - height, height, height};
@@ -1330,7 +1346,14 @@ void NavigationController::updateLargeTitle() {
     }
     // Observe the content scroll view whenever the navigation bar is visible to coordinate large
     // title transitions and scroll-edge appearance progress.
-    const auto observed = navigationBarHidden_ ? nullptr : scrollView;
+    auto observed = navigationBarHidden_ ? nullptr : scrollView;
+    if (observed && search_ && detail::isTelevision(traitCollection())) {
+        // What a television's search goes with.
+        const auto results = search_->searchResultsController();
+        if (results && results->isViewLoaded() && search_->isActive() && !results->view()->isHidden()) {
+            observed = results->contentOrObservableScrollView(ScreenEdge::Top);
+        }
+    }
     if (auto tracked = largeTitleScrollView_.lock(); observed != tracked) {
         if (!largeTitleObserver_) {
             largeTitleObserver_ = std::make_shared<LargeTitleScrollObserver>(
@@ -1488,6 +1511,10 @@ void NavigationController::largeTitleScrollViewDidScroll(ScrollView &scrollView)
     // Track scroll offset to adjust the large title bar height: during interactive scrolling the bar
     // follows content 1:1 and stretches on overscroll; otherwise intermediate heights snap open.
     // An empty scroll view stays unfolded outside interactive scrolling.
+    if (search_ && largeTitleScrollView_.lock().get() == &scrollView &&
+        detail::isTelevision(traitCollection())) {
+        layoutSearch();
+    }
     if (updatingLargeTitle_ || largeTitleScrollView_.lock().get() != &scrollView ||
         (largeTitleController_.expired() && !searchHides())) {
         return;

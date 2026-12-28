@@ -410,7 +410,9 @@ std::optional<lightmorph::Point> focusedPoint(Window &window) {
     const auto *input = view->isFirstResponder() ? dynamic_cast<const TextInput *>(view.get()) : nullptr;
     // Of a row of choices, the one that the arrows have gone to.
     const auto effect = input ? std::nullopt : view->focusEffect();
-    const auto part = effect ? effect->part : nullptr;
+    // What it shows its focus around is not what a press is for.
+    const auto part =
+        effect && effect->part && effect->part->isDescendantOfView(view) ? effect->part : nullptr;
     const auto rect = input ? input->caretRect() : part ? effect->rect : view->bounds();
     const auto point =
         (part ? part : view)

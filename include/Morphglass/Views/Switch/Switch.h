@@ -8,6 +8,8 @@
 #include "Morphglass/Views/LiquidLens/LiquidLensView.h"
 
 namespace morphglass {
+class Label;
+
 namespace detail {
 class SwitchModernVisualElement;
 class CheckboxVisualElement;
@@ -82,12 +84,17 @@ class Switch : public Control {
 
     void stateDidChange() override;
 
+    void traitCollectionDidChange(const TraitCollection &previous) override;
+
     void sendActionsForEvents(ControlEvent events, const Event *event) override;
 
     private:
     friend class detail::SwitchModernVisualElement;
 
     void ensureVisualElement();
+
+    // On a television it is the word for its state, in a row that has the focus as a whole.
+    bool isWord() const;
 
     void setOn(bool on, bool animated, bool notifyingVisualElement);
 
@@ -99,6 +106,7 @@ class Switch : public Control {
 
     std::shared_ptr<detail::SwitchModernVisualElement> visualElement_;
     std::shared_ptr<detail::CheckboxVisualElement> checkbox_;
+    std::shared_ptr<Label> word_;
     SwitchStyle preferredStyle_ = SwitchStyle::Automatic;
     std::string title_;
     bool mixed_ = false;

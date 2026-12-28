@@ -119,6 +119,9 @@ class SearchBar : public View {
     friend class TabBarController;
     void installActions();
 
+    // On a television: the field without glass, its letters and the scopes, one under the other.
+    void layoutForTelevision(lightmorph::Size size);
+
     // For a bar in another one, which has the margins: the field fills it, and it can always be left.
     void embed();
 
@@ -153,6 +156,7 @@ class SearchBar : public View {
     std::shared_ptr<SearchTextField> field_;
     std::shared_ptr<GestureRecognizer> opening_;
     std::shared_ptr<View> barBackground_;
+    std::shared_ptr<View> keyboard_;
     std::array<std::shared_ptr<View>, 2> lines_;
     std::shared_ptr<VisualEffectView> background_;
     std::shared_ptr<Button> cancel_;

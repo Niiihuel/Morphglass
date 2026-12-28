@@ -8,6 +8,7 @@
 #include "Morphglass/Views/ShapeView/ShapeView.h"
 #include "Source/Views/Control/Internal/ArrowStep.h"
 #include "Source/Application/Internal/TelevisionMeasures.h"
+#include "Source/Events/FocusSystem/Internal/FocusLift.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Source/Text/TextEditing/TextEditMenu.h"
@@ -251,6 +252,10 @@ void TextField::setTextAlignment(TextAlignment alignment) {
 std::optional<FocusEffect> TextField::focusEffect() const {
     const auto size = bounds().size;
     if (detail::isTelevision(traitCollection())) {
+        if (const auto row =
+                borderStyle_ == TextFieldBorderStyle::None ? detail::rowFocusEffect(*this) : std::nullopt) {
+            return row;
+        }
         auto effect = detail::capsuleFocusEffect(*this);
         effect.style = FocusStyle::Row;
         if (borderStyle_ == TextFieldBorderStyle::None) {
@@ -573,7 +578,11 @@ void TextField::stateDidChange() {
 }
 
 bool TextField::handleKeyEvent(const KeyEvent &event) {
-    if (!event.pressed) {
+    // A remote goes over it, and up and down leave it while it writes as well.
+    const bool leaves =
+        detail::isTelevision(traitCollection()) &&
+        (!isFirstResponder() || ((event.key == Key::Up || event.key == Key::Down) && !hasMarkedText()));
+    if (!event.pressed || leaves) {
         return View::handleKeyEvent(event);
     }
     if (selection_) {

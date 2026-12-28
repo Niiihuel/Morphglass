@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/SearchTextField/SearchTextField.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/Label/Label.h"
@@ -21,6 +22,11 @@ constexpr double leadingInset = 12;
 constexpr double trailingInset = 10;
 constexpr double fontSize = 17;
 constexpr double iconGap = 7;
+// Those of a television, in its search bar.
+constexpr double televisionFontSize = 57;
+constexpr double televisionIconSize = 50;
+constexpr double televisionLeadingInset = 22;
+constexpr double televisionIconGap = 36;
 // The large scale of a symbol, that of a button's, against the medium one.
 constexpr double largeSymbolScale = 1.28;
 constexpr double floatingIconGap = 8;
@@ -110,6 +116,12 @@ class SearchTextField::LeadingView final : public View {
     void setWeight(ImageSymbolWeight weight) {
         weight_ = weight;
         updateImage();
+    }
+
+    void setPointSize(double size) {
+        pointSize_ = size;
+        updateImage();
+        setNeedsLayout();
     }
 
     void setGap(double gap) {
@@ -213,7 +225,7 @@ class SearchTextField::LeadingView final : public View {
                 collapsed_ ? ImageSymbolConfiguration::withPointSize(
                                  fontSize, ImageSymbolWeight::Medium, ImageSymbolScale::Large
                              )
-                           : ImageSymbolConfiguration::withPointSize(fontSize, weight_)
+                           : ImageSymbolConfiguration::withPointSize(pointSize_, weight_)
             )
         );
     }
@@ -230,6 +242,7 @@ class SearchTextField::LeadingView final : public View {
     ImageSymbolWeight weight_ = ImageSymbolWeight::Regular;
     std::optional<double> collapsed_;
     double gap_ = iconGap;
+    double pointSize_ = fontSize;
 };
 
 SearchTextField::SearchTextField() : leading_(std::make_shared<LeadingView>()) {
@@ -242,7 +255,35 @@ SearchTextField::SearchTextField() : leading_(std::make_shared<LeadingView>()) {
     setBorderStyle(TextFieldBorderStyle::RoundedRect);
 }
 
+void SearchTextField::traitCollectionDidChange(const TraitCollection &previous) {
+    TextField::traitCollectionDidChange(previous);
+    const bool television = inBar_ && detail::isTelevision(traitCollection());
+    if (std::exchange(television_, television) == television) {
+        return;
+    }
+    setFont(
+        television ? Font::systemFont(televisionFontSize, FontWeight::Bold)
+                   : Font::systemFont(fontSize, FontWeight::Medium)
+    );
+    setPlaceholderColor(television ? Color::tertiaryLabel() : Color::secondaryLabel());
+    leading_->setPointSize(television ? televisionIconSize : fontSize);
+    leading_->setGap(television ? televisionIconGap : iconGap);
+    setContentInsets(television ? televisionLeadingInset : leadingInset, trailingInset);
+}
+
+std::optional<FocusEffect> SearchTextField::focusEffect() const {
+    auto effect = TextField::focusEffect();
+    if (effect && television_) {
+        // It has the room around its text itself.
+        const auto size = bounds().size;
+        effect->rect = {0, 0, size.width, size.height};
+        effect->cornerRadius = size.height / 2;
+    }
+    return effect;
+}
+
 void SearchTextField::joinBar() {
+    inBar_ = true;
     setBorderStyle(TextFieldBorderStyle::None);
     setFont(Font::systemFont(fontSize, FontWeight::Medium));
     setPlaceholderColor(Color::secondaryLabel());
@@ -264,7 +305,8 @@ void SearchTextField::setCollapsed(std::optional<double> side) {
 
 bool SearchTextField::hasGlass() const {
     return borderStyle() == TextFieldBorderStyle::RoundedRect &&
-           traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac;
+           traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac &&
+           !detail::isTelevision(traitCollection());
 }
 
 bool SearchTextField::drawsBorder() const {

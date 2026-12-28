@@ -5,6 +5,8 @@
 
 #include "Morphglass/Views/SearchBar/SearchBar.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
+#include "Source/Views/SearchBar/Internal/SearchKeyboard.h"
 #include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
@@ -41,6 +43,13 @@ constexpr double materializationScale = 1.2;
 constexpr double textlessHeight = 0.8;
 constexpr double bookmarkMargin = 6;
 constexpr double symbolSize = 17;
+// Of a television, whose rows are one under the other.
+constexpr double televisionFieldHeight = 70;
+constexpr double televisionKeyboardTop = 104;
+constexpr double televisionRowSpacing = 40;
+constexpr double televisionScopeHeight = 84;
+// The letters of a narrower one could not be read, and its field opens the system's keyboard.
+constexpr double televisionKeyboardMinimumWidth = 900;
 // Of the way out while there is nothing to leave.
 constexpr float disabledOpacity = 0.25f;
 } // namespace
@@ -228,7 +237,7 @@ void SearchBar::setShowsCancelButton(bool shows, bool animated) {
 }
 
 bool SearchBar::displaysCancelButton() const {
-    return showsCancelButton_ &&
+    return showsCancelButton_ && !detail::isTelevision(traitCollection()) &&
            (embedded_ || traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Pad);
 }
 
@@ -346,6 +355,13 @@ double SearchBar::scopeRoom() const {
 }
 
 lightmorph::Size SearchBar::sizeThatFits(lightmorph::Size size) const {
+    if (detail::isTelevision(traitCollection())) {
+        const double width = std::isfinite(size.width) ? size.width : 320;
+        const double height = width < televisionKeyboardMinimumWidth
+                                  ? televisionFieldHeight
+                                  : televisionKeyboardTop + detail::SearchKeyboard::height;
+        return {width, height + (hasScopes() ? televisionRowSpacing + televisionScopeHeight : 0)};
+    }
     const double scope = scopeRoom();
     const double margins = embedded_   ? 0
                            : scope > 0 ? scopeTopMargin + scopeBottomMargin
@@ -355,6 +371,41 @@ lightmorph::Size SearchBar::sizeThatFits(lightmorph::Size size) const {
                              ? floatingFieldHeight
                              : fieldHeight;
     return {std::isfinite(size.width) ? size.width : 320, field + scope + margins};
+}
+
+void SearchBar::layoutForTelevision(lightmorph::Size size) {
+    if (!keyboard_) {
+        keyboard_ = detail::SearchKeyboard::create([this](const std::string &text) {
+            auto changed = field_->text();
+            if (text.empty()) {
+                // To the beginning of the last character.
+                while (!changed.empty() && (static_cast<unsigned char>(changed.back()) & 0xC0) == 0x80) {
+                    changed.pop_back();
+                }
+                if (!changed.empty()) {
+                    changed.pop_back();
+                }
+            } else {
+                changed += text;
+            }
+            field_->setText(changed);
+            field_->sendActionsForControlEvents(ControlEvent::EditingChanged);
+        });
+        addSubview(keyboard_);
+        background_->setEffect(nullptr);
+    }
+    for (const auto &view : {barBackground_, lines_[0], lines_[1]}) {
+        view->setHidden(true);
+    }
+    background_->setFrame({0, 0, size.width, televisionFieldHeight});
+    field_->setFrame({0, 0, size.width, televisionFieldHeight});
+    keyboard_->setHidden(size.width < televisionKeyboardMinimumWidth);
+    keyboard_->setFrame({0, televisionKeyboardTop, size.width, detail::SearchKeyboard::height});
+    scopeGlass_->setHidden(!hasScopes());
+    const double width = std::min(size.width, scope_->sizeThatFits({}).width);
+    scopeGlass_->setContinuousCornerRadius(televisionScopeHeight / 2);
+    scopeGlass_->setFrame({0, size.height - televisionScopeHeight, width, televisionScopeHeight});
+    scope_->setFrame({0, 0, width, televisionScopeHeight});
 }
 
 void SearchBar::layoutSubviews() {
@@ -379,6 +430,10 @@ void SearchBar::layoutSubviews() {
     const bool rtl = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     // The bar lays itself out during its own animations, so it goes by where they end.
     const auto size = detail::ViewAnimationState::finalBounds(*this).size;
+    if (detail::isTelevision(traitCollection())) {
+        layoutForTelevision(size);
+        return;
+    }
     const double scope = scopeRoom();
     const double side = embedded_ ? 0 : sideMargin;
     const double top = embedded_ ? 0 : scope > 0 ? scopeTopMargin : verticalMargin;

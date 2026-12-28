@@ -7,13 +7,17 @@
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Controllers/AlertController/AlertController.h"
+#include "Morphglass/Controllers/SearchController/SearchController.h"
 #include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
 #include "Morphglass/Controllers/TabBarController/TabBarController.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
 #include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
 #include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/Form/Form.h"
+#include "Morphglass/Views/LabeledContent/LabeledContent.h"
 #include "Morphglass/Views/NavigationItem/NavigationItem.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include "Morphglass/Views/Slider/Slider.h"
 #include "Morphglass/Views/Stepper/Stepper.h"
@@ -546,6 +550,67 @@ void choosingInAMenu() {
     require(chosen == "Rename", "A submenu does not begin with its first element");
 }
 
+void turningOnARow() {
+    Television tv;
+    bool on = false;
+    const auto page = std::make_shared<ViewController>();
+    const auto form = morphglass::Form::create(
+        {{"Profile",
+          {FormRow::toggle("Public", false, [&](bool value) { on = value; }),
+           FormRow::toggle("Private", false, nullptr)}}}
+    );
+    page->setView(form);
+    tv.window->setRootViewController(page);
+    tv.advance(0.5);
+    const auto toggle = std::dynamic_pointer_cast<Switch>(tv.focused());
+    require(toggle != nullptr, "A row with a switch does not get the focus");
+    const auto effect = toggle->focusEffect();
+    require(
+        effect && effect->part && effect->part != toggle && effect->rect.size.width > 1000,
+        "The focus of a switch is not that of its row"
+    );
+    tv.key(Key::Return);
+    tv.advance(0.5);
+    require(on && toggle->isOn(), "The remote does not turn on the switch of a row");
+    tv.key(Key::Down);
+    require(tv.focused() != toggle, "The focus does not go to the next row");
+}
+
+void searchingWithTheRemote() {
+    Television tv;
+    const auto page = std::make_shared<ButtonsPage>();
+    const auto search = SearchController::create();
+    page->navigationItem()->setSearchController(search);
+    const auto navigation = std::make_shared<NavigationController>();
+    navigation->setViewControllers({page}, false);
+    tv.window->setRootViewController(navigation);
+    tv.advance(0.5);
+    const auto bar = search->searchBar();
+    require(bar->bounds().size.height > 150, "The search has no room for its letters");
+    // The field is above them, and the first is the one that changes them.
+    tv.window->focusSystem().focus(bar->searchTextField());
+    tv.key(Key::Down);
+    for (int step = 0; step < 4; ++step) {
+        tv.key(Key::Right);
+    }
+    tv.key(Key::Return);
+    tv.advance(0.5);
+    require(bar->text().size() == 1 && search->isActive(), "A letter does not write in the field");
+    const auto letter = bar->text().front();
+    require(letter >= 'a' && letter <= 'z', "The row does not begin with the letters");
+    require(!bar->searchTextField()->isFirstResponder(), "A letter opens the keyboard of the system");
+    tv.key(Key::Left);
+    tv.key(Key::Return);
+    require(bar->text().size() == 2 && bar->text()[1] == letter - 1, "The letters are not in their order");
+    for (int step = 0; step < 30; ++step) {
+        tv.key(Key::Right);
+    }
+    tv.key(Key::Return);
+    tv.key(Key::Return);
+    tv.advance(0.5);
+    require(bar->text().empty() && !search->isActive(), "The last key does not take the letters away");
+}
+
 void goingBackThroughPages() {
     Television tv;
     const auto first = std::make_shared<ButtonsPage>();
@@ -598,6 +663,8 @@ int main() {
         choosingTabs();
         choosingInAnAlert();
         choosingInAMenu();
+        turningOnARow();
+        searchingWithTheRemote();
         goingBackThroughPages();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

@@ -81,8 +81,8 @@ Font Font::preferredFont(FontTextStyle style, const TraitCollection &traits) {
 Font Font::fontAdjustedForContentSizeCategory(const TraitCollection &traits) const {
     if (preferred_ && textStyle_) {
         auto font = preferredFont(*textStyle_, traits);
-        if (font.weight() != weight()) {
-            font.font_ = font.font_.withWeight(weight());
+        if (weighted_) {
+            font = font.withWeight(weight());
         }
         font = font_.isItalic() ? font.withItalic() : font;
         return tightLeading_ ? font.withTightLeading() : font;
@@ -102,6 +102,7 @@ Font Font::withSize(double pointSize) const {
 Font Font::withWeight(FontWeight weight) const {
     Font font = *this;
     font.font_ = font_.withWeight(weight);
+    font.weighted_ = true;
     return font;
 }
 

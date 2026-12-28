@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Controllers/SearchController/SearchController.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Controllers/AlertController/AlertController.h"
@@ -76,7 +77,14 @@ void SearchController::install(std::shared_ptr<ViewController> results) {
         ControlEvent::EditingDidEnd
     );
     const auto update = [weak](const auto &) {
-        if (const auto search = weak.lock(); search && search->active_ && !search->changing_) {
+        const auto search = weak.lock();
+        if (!search || search->changing_) {
+            return;
+        }
+        if (detail::isTelevision(search->bar_->traitCollection()) && search->active_ != search->hasQuery()) {
+            // Its letters write in the field without editing it.
+            search->setActive(!search->active_);
+        } else if (search->active_) {
             search->contentDidChange(true);
         }
     };
@@ -171,7 +179,8 @@ void SearchController::updateContent() {
     if (results_) {
         results_->view()->setHidden(!shows);
     }
-    const bool dims = active_ && obscuresBackground_ && !shows;
+    const bool dims =
+        active_ && obscuresBackground_ && !shows && !detail::isTelevision(bar_->traitCollection());
     dimming_->setHidden(false);
     dimming_->setUserInteractionEnabled(dims);
     dimming_->setAlpha(dims ? 1 : 0);
@@ -203,7 +212,9 @@ void SearchController::setActive(bool active, bool animated) {
     );
     active_ = active;
     if (active) {
-        bar_->field_->becomeFirstResponder();
+        if (!detail::isTelevision(bar_->traitCollection())) {
+            bar_->field_->becomeFirstResponder();
+        }
     } else {
         bar_->field_->resignFirstResponder();
         bar_->field_->setTokens({});
