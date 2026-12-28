@@ -112,7 +112,7 @@ AccessibilityBridge::AccessibilityBridge(JNIEnv *env, jobject hostView, std::fun
         {"select",
          "(JIII)V",
          reinterpret_cast<void *>(+[](Env, jclass, jlong handle, jint node, jint start, jint end) {
-             const auto [first, last] = std::minmax(std::max(start, 0), std::max(end, 0));
+             const auto [first, last] = std::minmax({std::max(start, 0), std::max(end, 0)});
              const TextRange range{static_cast<size_t>(first), static_cast<size_t>(last - first)};
              perform(handle, node, [&](const auto &target) { target.select(range); });
          })},
