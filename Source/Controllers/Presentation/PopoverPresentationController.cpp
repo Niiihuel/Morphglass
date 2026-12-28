@@ -31,7 +31,7 @@
 namespace morphglass {
 namespace {
 // Measured from UIKit in iOS 27, and AppKit's.
-constexpr double cornerRadius = 34;
+constexpr double phoneCornerRadius = 34;
 constexpr double macCornerRadius = 26;
 // Of the square whose corner is the arrow, and how far the popover's glass joins it.
 constexpr double arrowSide = 31;
@@ -98,6 +98,12 @@ bool isOnMac(const std::shared_ptr<View> &view) {
 // That panel's.
 constexpr double panelCornerRadius = 28;
 constexpr double panelGap = 6;
+
+// Of one in line with its source, as those of the menu bar of macOS 26, where it is there at once and fades
+// away.
+constexpr double alignedPanelGap = 6;
+constexpr double alignedPanelCornerRadius = 14;
+constexpr double alignedPanelFading = 0.21;
 
 // Of what goes back into a bar's glass, as a menu's: how small it gets, and how long until the glass rests.
 constexpr double morphClosedScale = 0.2;
@@ -259,8 +265,10 @@ class PopoverView final : public View {
         clip_->addSubview(content_);
     }
 
-    void setCornerRadius(double radius) {
+    // The system's without one.
+    void setCornerRadius(std::optional<double> radius) {
         cornerRadius_ = radius;
+        setNeedsLayout();
     }
 
     void setBackgroundEffect(const std::shared_ptr<const VisualEffect> &effect) {
@@ -377,7 +385,8 @@ class PopoverView final : public View {
 
     double radius() const {
         return cornerRadius_.value_or(
-            traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac ? macCornerRadius : cornerRadius
+            traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac ? macCornerRadius
+                                                                            : phoneCornerRadius
         );
     }
 
@@ -584,6 +593,9 @@ class TransitionAnimator final : public AnimatedTransitioning {
           presenting_(presenting) {}
 
     double transitionDuration(const TransitionContext &context) const override {
+        if (const auto presentation = presentation_.lock(); presentation && presentation->fades()) {
+            return presenting_ ? 0 : alignedPanelFading;
+        }
         return presenting_                        ? transition_.openingDuration
                : isOnMac(context.containerView()) ? macClosingDuration
                                                   : transition_.closingDuration;
@@ -601,7 +613,9 @@ class TransitionAnimator final : public AnimatedTransitioning {
                 if (!presentation) {
                     return;
                 }
-                const double fraction = progress >= 1 ? 1 : spring.value(1.0, progress * duration);
+                const double fraction = progress >= 1           ? 1
+                                        : presentation->fades() ? progress
+                                                                : spring.value(1.0, progress * duration);
                 presentation->apply(presenting ? fraction : 1 - fraction);
             }
         );
@@ -670,8 +684,31 @@ void PopoverPresentationController::invalidateLayout() {
     }
 }
 
+void PopoverPresentationController::setPanelAlignment(std::optional<PopoverPanelAlignment> alignment) {
+    panelAlignment_ = alignment;
+    invalidateLayout();
+}
+
+void PopoverPresentationController::setCornerRadius(std::optional<double> radius) {
+    cornerRadius_ = radius;
+    if (view_) {
+        view_->setCornerRadius(shownCornerRadius());
+    }
+}
+
+std::optional<double> PopoverPresentationController::shownCornerRadius() const {
+    if (cornerRadius_ || !isPanel()) {
+        return cornerRadius_;
+    }
+    return panelAlignment_ && isOnMac(sourceView()) ? alignedPanelCornerRadius : panelCornerRadius;
+}
+
+bool PopoverPresentationController::fades() const {
+    return panelAlignment_ && isOnMac(containerView());
+}
+
 PopoverArrowDirection PopoverPresentationController::arrowDirection() const {
-    return containerView() ? placement().direction : PopoverArrowDirection::None;
+    return containerView() && !isPanel() ? placement().direction : PopoverArrowDirection::None;
 }
 
 std::shared_ptr<View> PopoverPresentationController::presentedView() const {
@@ -682,9 +719,7 @@ std::shared_ptr<View> PopoverPresentationController::presentedView() const {
         }
         view_ = std::make_shared<detail::popover::PopoverView>(controller->view(), backdropGroupName_);
         view_->install();
-        if (panel_) {
-            view_->setCornerRadius(panelCornerRadius);
-        }
+        view_->setCornerRadius(shownCornerRadius());
         view_->setBackgroundEffect(backgroundEffect_);
     }
     return view_;
@@ -756,7 +791,7 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
                                  : defaultSize.height
         };
     }
-    if (panel_) {
+    if (isPanel()) {
         return panelPlacement(size, {top, left, bottom, right});
     }
     if (view_ && view_->morphSource()) {
@@ -793,7 +828,7 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
         return std::tuple{
             -shown,
             side_ && *side_ != side.direction,
-            std::min(middle - start, start + length - middle) < cornerRadius,
+            std::min(middle - start, start + length - middle) < phoneCornerRadius,
             std::round(std::abs(start + length / 2 - middle)),
             side.vertical ? source.size.height + size.height : source.size.width + size.width,
         };
@@ -866,8 +901,8 @@ PopoverPresentationController::Placement PopoverPresentationController::placemen
     return {{origin.x, origin.y, size.width, size.height}, chosen->direction, anchor};
 }
 
-// The edges are where it may be. It ends a little before the middle of the source, on the side with more
-// room.
+// The edges are where it may be. A date picker's ends a little before the middle of the source, on the side
+// with more room, and the others are below their source if they fit there.
 PopoverPresentationController::Placement
 PopoverPresentationController::panelPlacement(lightmorph::Size size, const EdgeInsets &edges) const {
     const auto source = this->source().frame;
@@ -880,17 +915,25 @@ PopoverPresentationController::panelPlacement(lightmorph::Size size, const EdgeI
     const auto within = [](double value, double least, double most) {
         return std::clamp(value, least, std::max(least, most));
     };
-    const bool below = edges.bottom - middle.y >= middle.y - edges.top;
+    const double apart = panelAlignment_ ? source.size.height / 2 + alignedPanelGap : panelGap;
+    const double roomBelow = edges.bottom - middle.y - apart;
+    const double roomAbove = middle.y - apart - edges.top;
+    const bool below = roomBelow >= roomAbove || (panelAlignment_ && roomBelow >= size.height);
+    if (panelAlignment_) {
+        size.width = std::clamp(size.width, 0.0, std::max(0.0, edges.right - edges.left));
+        size.height = std::clamp(size.height, 0.0, std::max(0.0, below ? roomBelow : roomAbove));
+    }
     const bool reversed =
         container->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    const bool startsAtSource = (panelAlignment_ == PopoverPanelAlignment::Leading) != reversed;
+    const double start =
+        !panelAlignment_ ? (reversed ? pixel(middle.x + panelGap) : pixel(middle.x - panelGap) - size.width)
+        : startsAtSource ? source.origin.x
+                         : source.origin.x + source.size.width - size.width;
     const lightmorph::Rect frame{
+        within(start, edges.left, edges.right - size.width),
         within(
-            reversed ? pixel(middle.x + panelGap) : pixel(middle.x - panelGap) - size.width,
-            edges.left,
-            edges.right - size.width
-        ),
-        within(
-            below ? pixel(middle.y + panelGap) : pixel(middle.y - panelGap) - size.height,
+            below ? pixel(middle.y + apart) : pixel(middle.y - apart) - size.height,
             edges.top,
             edges.bottom - size.height
         ),
@@ -982,7 +1025,7 @@ bool PopoverPresentationController::isPassthrough() const {
 }
 
 bool PopoverPresentationController::dimsTint() const {
-    return !panel_ && !isOnMac(containerView());
+    return !isPanel() && !isOnMac(containerView());
 }
 
 bool PopoverPresentationController::isBeneath(lightmorph::Point point) const {
@@ -1086,6 +1129,13 @@ void PopoverPresentationController::apply(double progress) {
 void PopoverPresentationController::place(const Placement &placement, double progress) {
     placed_ = placement;
     const auto &[frame, direction, anchor] = placement;
+    if (fades()) {
+        view_->point(PopoverArrowDirection::None, anchor, 1, std::nullopt);
+        view_->setBounds({0, 0, frame.size.width, frame.size.height});
+        view_->setCenter({frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2});
+        view_->setAlpha(static_cast<float>(std::clamp(progress, 0.0, 1.0)));
+        return;
+    }
     const double right = frame.origin.x + frame.size.width;
     const double bottom = frame.origin.y + frame.size.height;
     // The edge at the source stays, and the opposite one goes out with the length.
@@ -1120,7 +1170,7 @@ void PopoverPresentationController::place(const Placement &placement, double pro
     std::optional<lightmorph::Size> content;
     if (progress != 1) {
         content = frame.size;
-        if (panel_) {
+        if (isPanel()) {
             // It has no arrow.
         } else if (direction == PopoverArrowDirection::Up || direction == PopoverArrowDirection::Down) {
             content->height -= arrowLength;
@@ -1128,7 +1178,7 @@ void PopoverPresentationController::place(const Placement &placement, double pro
             content->width -= arrowLength;
         }
     }
-    view_->point(panel_ ? PopoverArrowDirection::None : direction, anchor, scale, content);
+    view_->point(isPanel() ? PopoverArrowDirection::None : direction, anchor, scale, content);
     view_->setBounds({0, 0, shown.size.width, shown.size.height});
     view_->setCenter(
         {std::lerp(anchor.x, shown.origin.x + shown.size.width / 2, scale),

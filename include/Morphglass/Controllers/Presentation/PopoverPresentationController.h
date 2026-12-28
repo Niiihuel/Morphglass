@@ -35,6 +35,9 @@ constexpr PopoverArrowDirection operator|(PopoverArrowDirection a, PopoverArrowD
     return static_cast<PopoverArrowDirection>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
 
+// The edge that a popover without an arrow has in line with its source's.
+enum class PopoverPanelAlignment { Leading, Trailing };
+
 // Presents a controller on glass, with an arrow that points at what it is about. Set the source before
 // presenting; the size is the controller's preferredContentSize, or what its view fits, and the arrow is
 // beyond it. A change of that size is animated.
@@ -86,6 +89,22 @@ class PopoverPresentationController final : public PresentationController {
 
     // The one in use while presented.
     PopoverArrowDirection arrowDirection() const;
+
+    // Makes it a panel, as those that open from the menu bar of a Mac: without an arrow, right below its
+    // source with an edge in line with it, or above if there is no room below. The layout margins move it in.
+    // The permitted arrow directions have no effect then. Set it before the presentation.
+    std::optional<PopoverPanelAlignment> panelAlignment() const {
+        return panelAlignment_;
+    }
+
+    void setPanelAlignment(std::optional<PopoverPanelAlignment> alignment);
+
+    // Of the popover, in place of the system's.
+    std::optional<double> cornerRadius() const {
+        return cornerRadius_;
+    }
+
+    void setCornerRadius(std::optional<double> radius);
 
     // Between the popover and the edges of the safe area.
     EdgeInsets popoverLayoutMargins() const {
@@ -173,6 +192,16 @@ class PopoverPresentationController final : public PresentationController {
     friend class detail::popover::SourceObserver;
     friend void detail::popover::openAsPanel(PopoverPresentationController &);
 
+    // Without an arrow, though it opens from its source.
+    bool isPanel() const {
+        return panel_ || panelAlignment_;
+    }
+
+    // On a Mac a panel does not grow out of its source.
+    bool fades() const;
+
+    std::optional<double> shownCornerRadius() const;
+
     struct Placement {
         // With the arrow.
         lightmorph::Rect frame;
@@ -220,6 +249,8 @@ class PopoverPresentationController final : public PresentationController {
     std::optional<lightmorph::Rect> sourceRect_;
     // Without an arrow, over part of its source.
     bool panel_ = false;
+    std::optional<PopoverPanelAlignment> panelAlignment_;
+    std::optional<double> cornerRadius_;
     PopoverArrowDirection permitted_ = PopoverArrowDirection::Any;
     EdgeInsets margins_{10, 10, 10, 10};
     std::shared_ptr<const VisualEffect> backgroundEffect_;

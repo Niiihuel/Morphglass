@@ -360,6 +360,60 @@ void animatesItsSize() {
     require(during > before + 1 && during < before + 99, "It jumps to the page's size");
 }
 
+void linesUpWithItsSource() {
+    const auto open = [](Stage &stage, lightmorph::Rect from, PopoverPanelAlignment alignment) {
+        stage.content->popoverPresentationController()->setPanelAlignment(alignment);
+        return stage.open(from);
+    };
+    Stage left;
+    auto frame = open(left, {400, 0, 60, 30}, PopoverPanelAlignment::Leading);
+    require(left.direction() == PopoverArrowDirection::None, "A panel has no arrow");
+    require(near(frame.origin.x, 400) && frame.origin.y >= 30, "It starts where its source does, below it");
+    require(frame.size == lightmorph::Size{240, 160}, "And is as large as its content");
+    const auto view = left.content->popoverPresentationController()->presentedView();
+    left.content->setPreferredContentSize({240, 300});
+    left.advance(0.05);
+    const auto top = [&] { return view->center().y - view->bounds().size.height / 2; };
+    require(
+        view->bounds().size.height > 160 && view->bounds().size.height < 300 &&
+            near(left.content->view()->bounds().size.height, view->bounds().size.height, 0.5),
+        "It grows with its content"
+    );
+    require(near(top(), frame.origin.y, 0.5), "From its source");
+
+    // On a Mac it is there at once, and only fades away.
+    Stage mac;
+    auto traits = mac.window->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Mac;
+    mac.scene->setTraitCollection(traits);
+    mac.source->setFrame({400, 0, 60, 30});
+    const auto popover = mac.content->popoverPresentationController();
+    popover->setSourceView(mac.source);
+    popover->setAdaptsToSheet(false);
+    popover->setPanelAlignment(PopoverPanelAlignment::Leading);
+    mac.root->present(mac.content);
+    mac.advance(0);
+    const auto shown = popover->presentedView();
+    require(near(shown->alpha(), 1) && shown->bounds().size == lightmorph::Size{240, 160}, "It grows");
+    mac.content->dismiss(true);
+    mac.advance(0);
+    mac.advance(0.1);
+    require(shown->alpha() > 0.1 && shown->alpha() < 0.9, "It does not fade");
+    require(shown->bounds().size == lightmorph::Size{240, 160} && near(shown->center().x, 520), "It moves");
+    mac.advance(0.2);
+    require(!mac.root->presentedViewController() && !shown->superview(), "It stays");
+
+    Stage right;
+    frame = open(right, {700, 0, 60, 30}, PopoverPanelAlignment::Trailing);
+    require(near(frame.origin.x + frame.size.width, 760), "Or it ends where its source does");
+    Stage corner;
+    frame = open(corner, {940, 0, 60, 30}, PopoverPanelAlignment::Leading);
+    require(near(frame.origin.x + frame.size.width, 990), "The margins move it in");
+    Stage low;
+    frame = open(low, {400, 660, 60, 40}, PopoverPanelAlignment::Leading);
+    require(near(frame.origin.x, 400) && frame.origin.y + 160 <= 660, "Above, without room below");
+}
+
 class Gate final : public PopoverPresentationController::Delegate {
     public:
     bool allows = false;
@@ -838,6 +892,7 @@ int main() {
         takesTheSideOfApples();
         pointsAtItsSource();
         animatesItsSize();
+        linesUpWithItsSource();
         closesFromOutside();
         adaptsToASheet();
         animatesTheSizeOfASheet();
