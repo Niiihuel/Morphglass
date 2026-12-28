@@ -39,7 +39,7 @@ void inTheLanguageOfTheApplication() {
     const auto pages = std::make_shared<PageControl>();
     pages->setNumberOfPages(4);
     require(pages->accessibilityValue() == "página 1 de 4", "A reader says it in English");
-    const auto &dates = std::make_shared<DatePicker>()->locale();
+    const auto dates = std::make_shared<DatePicker>()->locale();
     require(dates.monthAndYear(2026y / 12) == "diciembre de 2026", "The month is not in Spanish");
     require(dates.mediumDate(2026y / 12 / 28) == "28 dic 2026", "The day does not go first");
 

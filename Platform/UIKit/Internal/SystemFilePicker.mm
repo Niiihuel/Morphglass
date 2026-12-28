@@ -112,7 +112,7 @@ UIViewController *presenter() {
     }];
     dispatch_group_notify(group, dispatch_get_main_queue(), ^{
       NSArray<NSNumber *> *order = [files.allKeys sortedArrayUsingSelector:@selector(compare:)];
-      [self finish:[files objectsForKeys:order notFoundMarker:NSNull.null]];
+      [self finish:[files objectsForKeys:order notFoundMarker:static_cast<id>(NSNull.null)]];
     });
 }
 
