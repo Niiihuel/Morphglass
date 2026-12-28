@@ -1,6 +1,7 @@
 #!/bin/bash
-# run.sh <output> [scenes]: builds the Swift file beside it and runs it, to record AppKit's own controls in light and dark. Needs a
-# Mac whose terminal may control the mouse and record the screen; .github/workflows/reference-mac.yml runs it on GitHub's.
+# run.sh <output> [scenes] [settings]: builds the Swift file beside it and runs it, to record AppKit's own controls in light and dark. Needs a
+# Mac whose terminal may control the mouse and record the screen; .github/workflows/reference-mac.yml runs it on GitHub's. The settings are what a person asks
+# the system for, separated by commas: motion, transparency and contrast.
 set -euo pipefail
 output=$1
 here=$(cd "$(dirname "$0")" && pwd)
@@ -20,8 +21,9 @@ cat > "$app/Info.plist" <<PLIST
 PLIST
 sw_vers
 # GitHub's machines reduce motion and transparency, which hides the glass and most animations.
-for setting in reduceMotion reduceTransparency; do
-    defaults write com.apple.universalaccess "$setting" -bool false || echo "cannot turn $setting off"
+for setting in motion:reduceMotion transparency:reduceTransparency contrast:increaseContrast; do
+    case ",${3:-}," in *",${setting%:*},"*) wanted=true ;; *) wanted=false ;; esac
+    defaults write com.apple.universalaccess "${setting#*:}" -bool $wanted || echo "cannot turn $setting $wanted"
 done
 killall cfprefsd universalaccessd 2>/dev/null || true
 sleep 3

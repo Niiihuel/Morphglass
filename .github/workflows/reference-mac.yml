@@ -7,12 +7,15 @@ on:
       scenes:
         description: Scenes to record, separated by commas (all of them by default)
         default: ''
+      settings:
+        description: What a person asks the system for, separated by commas (motion, transparency, contrast)
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.scenes }}-${{ inputs.settings }}
   cancel-in-progress: true
 
 jobs:
@@ -21,9 +24,10 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - run: script/reference-mac/run.sh .build/reference-mac "$SCENES"
+      - run: script/reference-mac/run.sh .build/reference-mac "$SCENES" "$SETTINGS"
         env:
           SCENES: ${{ inputs.scenes }}
+          SETTINGS: ${{ inputs.settings }}
         timeout-minutes: 20
       - uses: actions/upload-artifact@v7
         if: always()

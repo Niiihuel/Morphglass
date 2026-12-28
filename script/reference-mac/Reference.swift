@@ -1010,6 +1010,7 @@ struct SplitScene: View {
             ("selectedText", .selectedTextBackgroundColor), ("focus", .keyboardFocusIndicatorColor), ("fill", .systemFill),
             ("secondaryFill", .secondarySystemFill), ("tertiaryFill", .tertiarySystemFill), ("quaternaryFill", .quaternarySystemFill),
             ("quinaryFill", .quinarySystemFill), ("red", .systemRed), ("green", .systemGreen), ("orange", .systemOrange), ("gray", .systemGray),
+            ("blue", .systemBlue), ("accent", .controlAccentColor), ("yellow", .systemYellow), ("teal", .systemTeal), ("pink", .systemPink),
         ]
         NSApp.effectiveAppearance.performAsCurrentDrawingAppearance {
             for (name, color) in named {
