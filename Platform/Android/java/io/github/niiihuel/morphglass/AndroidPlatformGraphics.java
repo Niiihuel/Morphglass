@@ -5,6 +5,12 @@
 
 package io.github.niiihuel.morphglass;
 
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -19,6 +25,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.icu.text.BreakIterator;
 import android.icu.util.ULocale;
+import android.net.Uri;
 import android.os.Build;
 import android.text.TextPaint;
 import android.text.TextUtils;
@@ -502,6 +509,46 @@ public final class AndroidPlatformGraphics {
             galleryCanvas.restore();
         }
         return galleryBitmap;
+    }
+
+    private static ClipboardManager clipboard() {
+        final Context context = VideoPlayer.context;
+        return context != null ? context.getSystemService(ClipboardManager.class) : null;
+    }
+
+    static boolean copyText(String text) {
+        final ClipboardManager clipboard = clipboard();
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText(null, text));
+        }
+        return clipboard != null;
+    }
+
+    static boolean hasCopiedText() {
+        final ClipboardManager clipboard = clipboard();
+        final ClipDescription description = clipboard != null ? clipboard.getPrimaryClipDescription() : null;
+        return description != null && description.hasMimeType("text/*");
+    }
+
+    static String copiedText() {
+        final ClipboardManager clipboard = clipboard();
+        final ClipData clip = clipboard != null ? clipboard.getPrimaryClip() : null;
+        return clip != null && clip.getItemCount() > 0
+            ? clip.getItemAt(0).coerceToText(VideoPlayer.context).toString() : "";
+    }
+
+    static boolean openAddress(String address) {
+        if (VideoPlayer.context == null) {
+            return false;
+        }
+        try {
+            VideoPlayer.context.startActivity(
+                new Intent(Intent.ACTION_VIEW, Uri.parse(address)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            );
+            return true;
+        } catch (ActivityNotFoundException error) {
+            return false;
+        }
     }
 
     static VideoPlayer openVideo(String source, long handle) {

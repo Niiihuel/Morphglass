@@ -54,12 +54,12 @@ class AndroidHost final {
     void setHomeIndicatorAutoHiddenCallback(std::function<void(bool)> callback);
     void setHapticCallback(std::function<void(int kind, double intensity)> callback);
 
-    // Called when the system's keyboard should show, hide or start over: another responder takes text, or the
-    // one that does left a composition by itself.
-    void setTextInputCallback(std::function<void(bool active, bool secure)> callback);
+    // Shows and hides the system's keyboard over `hostView`, a MorphglassHostView, and gives it the text
+    // around the caret, for as long as this host lives.
+    void connectTextInput(JNIEnv *env, jobject hostView);
 
-    // Lets TalkBack and other services read and operate the scene through `hostView`, a MorphglassHostView, for
-    // as long as this host lives.
+    // Lets TalkBack and other services read and operate the scene through `hostView`, a MorphglassHostView,
+    // for as long as this host lives.
     void connectAccessibility(JNIEnv *env, jobject hostView);
 
     void updateEnvironment(

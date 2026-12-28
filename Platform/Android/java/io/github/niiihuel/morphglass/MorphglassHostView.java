@@ -10,6 +10,7 @@ import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.os.Build;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.view.Choreographer;
 import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
@@ -94,8 +95,11 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
     // Null until the native host connects.
     private HostAccessibility accessibility;
 
+    // The native text input, until it is gone.
+    private long textInput;
     private boolean textInputActive;
     private boolean textInputSecure;
+    private int textInputBatches;
     // The accent a dead key typed, waiting for its letter.
     private int pendingAccent;
 
@@ -208,10 +212,41 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
         setPointerIcon(draws ? PointerIcon.getSystemIcon(getContext(), PointerIcon.TYPE_NULL) : null);
     }
 
+    // Where the selection starts and ends, the same of the composition (-1 without one), and TextInputTraits.
+    // Null when nothing takes text.
+    private static native int[] textState(long handle);
+    private static native String textIn(long handle, int start, int end);
+    private static native void deleteText(long handle, int start, int end);
+    private static native void selectText(long handle, int start, int end);
+    private static native void markText(long handle, int start, int end);
+    private static native boolean performAction(long handle, String action);
+
+    // The native bridge calls the ones below.
+    void connectTextInput(long handle) {
+        textInput = handle;
+    }
+
+    private int[] textState() {
+        return textInput != 0 ? textState(textInput) : null;
+    }
+
+    void reportSelection() {
+        final int[] state = textInputBatches == 0 ? textState() : null;
+        if (state != null) {
+            getContext().getSystemService(InputMethodManager.class)
+                .updateSelection(this, state[0], state[1], state[2], state[3]);
+        }
+    }
+
+    void showKeyboard() {
+        getContext().getSystemService(InputMethodManager.class).showSoftInput(this, 0);
+    }
+
     // A responder began to take text (active), or stopped, or needs the keyboard to start over.
-    public void setTextInputFromNative(boolean active, boolean secure) {
+    void restartTextInput(boolean active, boolean secure) {
         textInputActive = active;
         textInputSecure = secure;
+        textInputBatches = 0;
         pendingAccent = 0;
         final InputMethodManager manager = getContext().getSystemService(InputMethodManager.class);
         if (manager == null) {
@@ -235,18 +270,70 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
 
     @Override
     public InputConnection onCreateInputConnection(EditorInfo info) {
-        if (!textInputActive) {
+        final int[] state = textInputActive ? textState() : null;
+        if (state == null) {
             return null;
         }
-        info.inputType = InputType.TYPE_CLASS_TEXT |
-            (textInputSecure ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_VARIATION_NORMAL);
-        info.imeOptions = EditorInfo.IME_ACTION_NONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI |
+        info.inputType = inputTypeFor(state[4], state[6], state[7] != 0);
+        info.imeOptions = actionFor(state[5]) | EditorInfo.IME_FLAG_NO_EXTRACT_UI |
             EditorInfo.IME_FLAG_NO_FULLSCREEN;
-        // shortcut: the keyboard is not told the text around the caret, so it neither capitalizes sentences nor
-        // corrects a word already typed; give TextInput the text around its caret when that matters.
-        info.initialSelStart = 0;
-        info.initialSelEnd = 0;
-        return new Connection();
+        info.initialSelStart = state[0];
+        info.initialSelEnd = state[1];
+        final Connection connection = new Connection();
+        info.initialCapsMode = connection.getCursorCapsMode(info.inputType);
+        return connection;
+    }
+
+    // For the numbers of KeyboardType and AutocapitalizationType.
+    private int inputTypeFor(int keyboard, int capitalization, boolean corrects) {
+        switch (keyboard) {
+            case 4: // NumberPad
+                return InputType.TYPE_CLASS_NUMBER |
+                    (textInputSecure ? InputType.TYPE_NUMBER_VARIATION_PASSWORD : 0);
+            case 5: // PhonePad
+                return InputType.TYPE_CLASS_PHONE;
+            case 7: // DecimalPad
+                return InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL;
+            default:
+                break;
+        }
+        int type = InputType.TYPE_CLASS_TEXT;
+        if (textInputSecure) {
+            return type | InputType.TYPE_TEXT_VARIATION_PASSWORD;
+        }
+        if (keyboard == 3) { // URL
+            return type | InputType.TYPE_TEXT_VARIATION_URI;
+        }
+        if (keyboard == 6) { // EmailAddress
+            return type | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS;
+        }
+        final int[] capitals = {
+            0,
+            InputType.TYPE_TEXT_FLAG_CAP_WORDS,
+            InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
+            InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+        };
+        return type | capitals[capitalization] |
+            (corrects ? InputType.TYPE_TEXT_FLAG_AUTO_CORRECT : InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+    }
+
+    // For the numbers of ReturnKeyType.
+    private static int actionFor(int returnKey) {
+        switch (returnKey) {
+            case 0: // Default
+                return EditorInfo.IME_ACTION_NONE;
+            case 3: // Next
+            case 8: // Continue
+                return EditorInfo.IME_ACTION_NEXT;
+            case 5: // Search
+                return EditorInfo.IME_ACTION_SEARCH;
+            case 6: // Send
+                return EditorInfo.IME_ACTION_SEND;
+            case 7: // Done
+                return EditorInfo.IME_ACTION_DONE;
+            default:
+                return EditorInfo.IME_ACTION_GO;
+        }
     }
 
     // What the keyboard sends. The text lives in Morphglass, not in this connection.
@@ -292,28 +379,106 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
 
         @Override
         public boolean setComposingRegion(int start, int end) {
-            return false;
-        }
-
-        // shortcut: erases as many characters as a person counts, which is more than asked for where one takes
-        // several UTF-16 units; it needs the text around the caret too.
-        @Override
-        public boolean deleteSurroundingText(int before, int after) {
-            if (nativeHandle == 0) {
+            if (textInput == 0) {
                 return false;
             }
-            for (int index = 0; index < before; ++index) {
-                sendKey(KEY_DELETE);
+            markText(textInput, start, end);
+            return true;
+        }
+
+        @Override
+        public boolean setSelection(int start, int end) {
+            if (textInput == 0) {
+                return false;
             }
-            for (int index = 0; index < after; ++index) {
-                sendKey(KEY_FORWARD_DELETE);
+            selectText(textInput, start, end);
+            return true;
+        }
+
+        @Override
+        public CharSequence getTextBeforeCursor(int length, int flags) {
+            final int[] state = textState();
+            return state != null ? textIn(textInput, Math.max(0, state[0] - length), state[0]) : null;
+        }
+
+        @Override
+        public CharSequence getTextAfterCursor(int length, int flags) {
+            final int[] state = textState();
+            // All of it may be asked for.
+            return state != null
+                ? textIn(textInput, state[1], (int) Math.min((long) state[1] + length, Integer.MAX_VALUE))
+                : null;
+        }
+
+        @Override
+        public CharSequence getSelectedText(int flags) {
+            final int[] state = textState();
+            return state != null && state[0] < state[1] ? textIn(textInput, state[0], state[1]) : null;
+        }
+
+        @Override
+        public int getCursorCapsMode(int modes) {
+            // The end of a word or of a sentence that decides it is right before the caret.
+            final CharSequence before = getTextBeforeCursor(64, 0);
+            return before != null ? TextUtils.getCapsMode(before, before.length(), modes) : 0;
+        }
+
+        // Around the selection and the composition, which stay.
+        @Override
+        public boolean deleteSurroundingText(int before, int after) {
+            final int[] state = textState();
+            if (state == null) {
+                return false;
+            }
+            final int start = state[2] < 0 ? state[0] : Math.min(state[0], state[2]);
+            final int end = Math.max(state[1], state[3]);
+            if (after > 0) {
+                deleteText(textInput, end, end + after);
+            }
+            if (before > 0) {
+                deleteText(textInput, Math.max(0, start - before), start);
             }
             return true;
         }
 
         @Override
         public boolean deleteSurroundingTextInCodePoints(int before, int after) {
-            return deleteSurroundingText(before, after);
+            final CharSequence head = getTextBeforeCursor(before * 2, 0);
+            final CharSequence tail = getTextAfterCursor(after * 2, 0);
+            if (head == null || tail == null) {
+                return false;
+            }
+            final int points = Character.codePointCount(head, 0, head.length());
+            final int start = Character.offsetByCodePoints(head, 0, Math.max(0, points - before));
+            final int end = Character.offsetByCodePoints(
+                tail, 0, Math.min(after, Character.codePointCount(tail, 0, tail.length()))
+            );
+            return deleteSurroundingText(head.length() - start, end);
+        }
+
+        @Override
+        public boolean beginBatchEdit() {
+            ++textInputBatches;
+            return true;
+        }
+
+        @Override
+        public boolean endBatchEdit() {
+            textInputBatches = Math.max(0, textInputBatches - 1);
+            reportSelection();
+            return textInputBatches > 0;
+        }
+
+        // From the keyboard's own editing panel.
+        @Override
+        public boolean performContextMenuAction(int identifier) {
+            final String action = identifier == android.R.id.selectAll ? "selectAll"
+                : identifier == android.R.id.cut ? "cut"
+                : identifier == android.R.id.copy ? "copy"
+                : identifier == android.R.id.paste ? "paste"
+                : identifier == android.R.id.undo ? "undo"
+                : identifier == android.R.id.redo ? "redo" : null;
+            return action != null && textInput != 0 && performAction(textInput, action);
         }
 
         @Override
@@ -660,10 +825,6 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
                 modifiers,
                 event.getEventTime() * 1e-3
             );
-            if (textInputActive) {
-                // The user may have put the keyboard away while the field kept its focus.
-                getContext().getSystemService(InputMethodManager.class).showSoftInput(this, 0);
-            }
             return true;
         }
 

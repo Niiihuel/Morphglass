@@ -1,0 +1,154 @@
+//
+//  Created by niihuel on 2026/12/27.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+#include "Platform/Android/Internal/TextInputBridge.h"
+#include "Platform/Android/Internal/AndroidGraphicsBridge.h"
+#include "Platform/Internal/TextInputActions.h"
+#include <algorithm>
+#include <iterator>
+#include <utility>
+
+namespace morphglass::detail {
+namespace {
+TextRange rangeFrom(jint start, jint end) {
+    const auto [first, last] = std::minmax({std::max(start, 0), std::max(end, 0)});
+    return {static_cast<size_t>(first), static_cast<size_t>(last - first)};
+}
+
+// Makes text that is there the composition, as a keyboard does to correct a word. The caret stays.
+void mark(TextInput &input, TextRange range) {
+    const auto text = input.textInRange(range);
+    // What a secret gives is not its text.
+    if (text.empty() || input.isSecureTextEntry()) {
+        return;
+    }
+    const size_t caret = std::clamp(input.selectedTextRange().end(), range.location, range.end());
+    input.setSelectedTextRange(range);
+    input.setMarkedText(text, {caret - range.location, 0});
+}
+} // namespace
+
+TextInputBridge::TextInputBridge(JNIEnv *env, jobject hostView, const WindowScene &scene, Edit edit)
+    : view_(env->NewGlobalRef(hostView)), scene_(scene), edit_(std::move(edit)) {
+    const auto type = env->GetObjectClass(hostView);
+    using Env = JNIEnv *;
+    const JNINativeMethod methods[] = {
+        // The ranges, and then the traits.
+        {"textState", "(J)[I", reinterpret_cast<void *>(+[](Env env, jclass, jlong handle) -> jintArray {
+             const auto input = reinterpret_cast<TextInputBridge *>(handle)->scene_.textInput();
+             if (!input) {
+                 return nullptr;
+             }
+             const auto ranges = rangesOf(*input);
+             const auto traits = input->textInputTraits();
+             const jint state[] = {
+                 ranges[0],
+                 ranges[1],
+                 ranges[2],
+                 ranges[3],
+                 static_cast<jint>(traits.keyboardType),
+                 static_cast<jint>(traits.returnKeyType),
+                 static_cast<jint>(traits.autocapitalization),
+                 traits.autocorrects,
+             };
+             const auto result = env->NewIntArray(static_cast<jsize>(std::size(state)));
+             env->SetIntArrayRegion(result, 0, static_cast<jsize>(std::size(state)), state);
+             return result;
+         })},
+        {"textIn",
+         "(JII)Ljava/lang/String;",
+         reinterpret_cast<void *>(+[](Env env, jclass, jlong handle, jint start, jint end) {
+             const auto input = reinterpret_cast<TextInputBridge *>(handle)->scene_.textInput();
+             return android::javaString(
+                 env, input ? input->textInRange(rangeFrom(start, end)) : std::string()
+             );
+         })},
+        {"deleteText",
+         "(JII)V",
+         reinterpret_cast<void *>(+[](Env, jclass, jlong handle, jint start, jint end) {
+             reinterpret_cast<TextInputBridge *>(handle)->edit_([&](TextInput &input) {
+                 replaceText(input, rangeFrom(start, end), "");
+             });
+         })},
+        {"selectText",
+         "(JII)V",
+         reinterpret_cast<void *>(+[](Env, jclass, jlong handle, jint start, jint end) {
+             reinterpret_cast<TextInputBridge *>(handle)->edit_([&](TextInput &input) {
+                 input.setSelectedTextRange(rangeFrom(start, end));
+             });
+         })},
+        {"markText", "(JII)V", reinterpret_cast<void *>(+[](Env, jclass, jlong handle, jint start, jint end) {
+             reinterpret_cast<TextInputBridge *>(handle)->edit_([&](TextInput &input) {
+                 mark(input, rangeFrom(start, end));
+             });
+         })},
+        {"performAction",
+         "(JLjava/lang/String;)Z",
+         reinterpret_cast<void *>(+[](Env env, jclass, jlong handle, jstring action) -> jboolean {
+             auto &bridge = *reinterpret_cast<TextInputBridge *>(handle);
+             bool performed = false;
+             bridge.edit_([&](TextInput &) {
+                 performed = performEditingAction(bridge.scene_, android::stringFrom(env, action));
+             });
+             return performed;
+         })},
+    };
+    env->RegisterNatives(type, methods, static_cast<jint>(std::size(methods)));
+    env->DeleteLocalRef(type);
+    android::clearJNIException(env);
+    call("connectTextInput", "(J)V", reinterpret_cast<jlong>(this));
+}
+
+TextInputBridge::~TextInputBridge() {
+    call("connectTextInput", "(J)V", jlong{0});
+    if (auto *env = android::currentJNIEnv()) {
+        env->DeleteGlobalRef(view_);
+    }
+}
+
+template <typename... Arguments>
+void TextInputBridge::call(const char *name, const char *signature, Arguments... arguments) const {
+    auto *env = android::currentJNIEnv();
+    if (!env) {
+        return;
+    }
+    const auto type = env->GetObjectClass(view_);
+    if (const auto method = env->GetMethodID(type, name, signature)) {
+        env->CallVoidMethod(view_, method, arguments...);
+    }
+    env->DeleteLocalRef(type);
+    android::clearJNIException(env);
+}
+
+void TextInputBridge::restart(bool active, bool secure) const {
+    call("restartTextInput", "(ZZ)V", static_cast<jboolean>(active), static_cast<jboolean>(secure));
+}
+
+void TextInputBridge::show() const {
+    call("showKeyboard", "()V");
+}
+
+void TextInputBridge::update() {
+    const auto input = scene_.textInput();
+    if (!input) {
+        return;
+    }
+    const auto ranges = rangesOf(*input);
+    if (std::exchange(reported_, ranges) != ranges) {
+        call("reportSelection", "()V");
+    }
+}
+
+TextInputBridge::Ranges TextInputBridge::rangesOf(const TextInput &input) {
+    const auto selection = input.selectedTextRange();
+    const auto marked = input.markedTextRange();
+    return {
+        static_cast<jint>(selection.location),
+        static_cast<jint>(selection.end()),
+        marked ? static_cast<jint>(marked->location) : -1,
+        marked ? static_cast<jint>(marked->end()) : -1,
+    };
+}
+} // namespace morphglass::detail

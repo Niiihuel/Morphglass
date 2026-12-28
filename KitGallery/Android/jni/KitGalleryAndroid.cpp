@@ -12,7 +12,6 @@
 #include "Platform/Android/Internal/AndroidGraphicsBridge.h"
 #include "Platform/Android/include/MorphglassAndroidHost.h"
 #include "Source/Resources/Internal/ResourceLocation.h"
-#include "Source/Text/TextEditing/TextEditor.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/LayerRenderer.h"
 #include <android/native_window_jni.h>
@@ -40,7 +39,6 @@ struct Session {
     jmethodID statusBarStyleMethod = nullptr;
     jmethodID homeIndicatorMethod = nullptr;
     jmethodID drawsPointerMethod = nullptr;
-    jmethodID textInputMethod = nullptr;
     std::string pendingAlertName;
     std::optional<size_t> pendingComponentIndex;
     bool alertPresented = false;
@@ -67,16 +65,6 @@ std::string toStdString(JNIEnv *env, jstring str) {
     std::string result(utf);
     env->ReleaseStringUTFChars(str, utf);
     return result;
-}
-
-// What the user typed. JNI's own UTF-8 spells emoji in a way of its own.
-std::string typedText(JNIEnv *env, jstring str) {
-    if (!env || !str) {
-        return {};
-    }
-    std::u16string units(static_cast<size_t>(env->GetStringLength(str)), 0);
-    env->GetStringRegion(str, 0, static_cast<jsize>(units.size()), reinterpret_cast<jchar *>(units.data()));
-    return morphglass::detail::utf8FromUTF16(units);
 }
 
 bool equalsIgnoreCase(std::string_view a, std::string_view b) {
@@ -216,7 +204,6 @@ JNIEXPORT jlong JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeCr
             session->hapticMethod = env->GetMethodID(viewClass, "performMorphglassHaptic", "(ID)V");
             session->statusBarStyleMethod = env->GetMethodID(viewClass, "onStatusBarStyleFromNative", "(I)V");
             session->drawsPointerMethod = env->GetMethodID(viewClass, "setDrawsPointer", "(Z)V");
-            session->textInputMethod = env->GetMethodID(viewClass, "setTextInputFromNative", "(ZZ)V");
             session->homeIndicatorMethod =
                 env->GetMethodID(viewClass, "onHomeIndicatorAutoHiddenFromNative", "(Z)V");
             env->DeleteLocalRef(viewClass);
@@ -267,21 +254,9 @@ JNIEXPORT jlong JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeCr
         }
     });
 
-    session->host->setTextInputCallback([rawSession](bool active, bool secure) {
-        JNIEnv *cbEnv = morphglass::android::currentJNIEnv();
-        if (cbEnv && rawSession->hostViewGlobalRef && rawSession->textInputMethod) {
-            cbEnv->CallVoidMethod(
-                rawSession->hostViewGlobalRef,
-                rawSession->textInputMethod,
-                active ? JNI_TRUE : JNI_FALSE,
-                secure ? JNI_TRUE : JNI_FALSE
-            );
-            morphglass::android::clearJNIException(cbEnv);
-        }
-    });
-
     if (hostView) {
         session->host->connectAccessibility(env, hostView);
+        session->host->connectTextInput(env, hostView);
     }
 
     session->host->setStatusBarStyleCallback([rawSession](morphglass::StatusBarStyle style) {
@@ -521,7 +496,7 @@ JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeKey
          pressed == JNI_TRUE,
          repeats == JNI_TRUE,
          static_cast<uint32_t>(modifierBits),
-         typedText(env, characters)}
+         morphglass::android::stringFrom(env, characters)}
     );
 }
 
@@ -530,7 +505,7 @@ JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeIns
 ) {
     Session *session = sessionFromHandle(handle);
     if (session && session->host) {
-        session->host->insertText(typedText(env, text));
+        session->host->insertText(morphglass::android::stringFrom(env, text));
     }
 }
 
@@ -539,7 +514,9 @@ JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeSet
 ) {
     Session *session = sessionFromHandle(handle);
     if (session && session->host && caret >= 0) {
-        session->host->setMarkedText(typedText(env, text), {static_cast<size_t>(caret), 0});
+        session->host->setMarkedText(
+            morphglass::android::stringFrom(env, text), {static_cast<size_t>(caret), 0}
+        );
     }
 }
 

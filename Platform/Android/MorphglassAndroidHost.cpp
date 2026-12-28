@@ -5,6 +5,7 @@
 
 #include "Platform/Android/Internal/AccessibilityBridge.h"
 #include "Platform/Android/Internal/AndroidGraphicsBridge.h"
+#include "Platform/Android/Internal/TextInputBridge.h"
 #include "Platform/Android/include/MorphglassAndroidHost.h"
 #include "Platform/Internal/FrameTargetClock.h"
 #include "Android/Diagnostics.h"
@@ -186,9 +187,10 @@ struct AndroidHost::State {
     std::function<void(StatusBarStyle)> statusBarStyleCallback;
     std::function<void(bool)> homeIndicatorAutoHiddenCallback;
     std::function<void(int, double)> hapticCallback;
-    std::function<void(bool, bool)> textInputCallback;
     std::optional<detail::AccessibilityBridge> accessibility;
+    std::optional<detail::TextInputBridge> textInputBridge;
     std::weak_ptr<TextInput> textInput;
+    TextInputTraits textInputTraits;
     bool textInputActive = false;
     bool textInputSecure = false;
     // The keyboard has unfinished text in the responder.
@@ -228,16 +230,21 @@ struct AndroidHost::State {
         const auto input = windowScene->textInput();
         const bool secure = input && input->isSecureTextEntry();
         const bool leftComposition = composing && input && !input->hasMarkedText();
+        const auto traits = input ? input->textInputTraits() : TextInputTraits{};
         if (textInputActive == (input != nullptr) && textInput.lock() == input && secure == textInputSecure &&
-            !leftComposition) {
+            traits == textInputTraits && !leftComposition) {
+            if (textInputBridge) {
+                textInputBridge->update();
+            }
             return;
         }
         textInput = input;
         textInputActive = input != nullptr;
         textInputSecure = secure;
+        textInputTraits = traits;
         composing = false;
-        if (textInputCallback) {
-            textInputCallback(textInputActive, secure);
+        if (textInputBridge) {
+            textInputBridge->restart(textInputActive, secure);
         }
     }
 
@@ -378,6 +385,7 @@ std::shared_ptr<AndroidHost> AndroidHost::create(
     std::function<std::shared_ptr<ViewController>()> makeRootViewController
 ) {
     installAndroidDiagnosticsOnce();
+    android::connectToSystem();
 
     auto host = std::shared_ptr<AndroidHost>(new AndroidHost());
     State &state = *host->state_;
@@ -500,8 +508,11 @@ void AndroidHost::setHapticCallback(std::function<void(int, double)> callback) {
     state_->hapticCallback = std::move(callback);
 }
 
-void AndroidHost::setTextInputCallback(std::function<void(bool, bool)> callback) {
-    state_->textInputCallback = std::move(callback);
+void AndroidHost::connectTextInput(JNIEnv *env, jobject hostView) {
+    State *state = state_.get();
+    state->textInputBridge.emplace(env, hostView, *state->windowScene, [state](const auto &action) {
+        state->type(action);
+    });
 }
 
 void AndroidHost::connectAccessibility(JNIEnv *env, jobject hostView) {
@@ -877,6 +888,10 @@ void AndroidHost::pointerEvent(
 
     try {
         state.windowScene->sendEvent(frame);
+        if (phase == PointerPhase::Ended && state.textInputActive && state.textInputBridge &&
+            state.windowScene->hasTextInputAt(locationPoints)) {
+            state.textInputBridge->show();
+        }
     } catch (const std::exception &error) {
         LIGHTMORPH_REPORT_ERROR(kLogCategory, "Touch dispatch failed: ", error.what());
     }

@@ -6,6 +6,7 @@
 #pragma once
 
 #include <jni.h>
+#include <string>
 
 namespace morphglass::android {
 
@@ -21,5 +22,13 @@ JNIEnv *currentJNIEnv();
 jclass graphicsBridgeClass();
 
 void clearJNIException(JNIEnv *env);
+
+// Between UTF-8 and Java's text. JNI's own UTF-8 spells emoji in a way of its own.
+jstring javaString(JNIEnv *env, const std::string &text);
+
+std::string stringFrom(JNIEnv *env, jstring text);
+
+// Connects Pasteboard and Application::openURL to the device's.
+void connectToSystem();
 
 } // namespace morphglass::android

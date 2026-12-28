@@ -10,6 +10,7 @@ endif()
 add_library(MorphglassAndroid STATIC
     Platform/Android/MorphglassAndroidHost.cpp
     Platform/Android/Internal/AccessibilityBridge.cpp
+    Platform/Android/Internal/TextInputBridge.cpp
     Platform/Android/Media/AndroidPlayer.cpp
 )
 add_library(Morphglass::Android ALIAS MorphglassAndroid)

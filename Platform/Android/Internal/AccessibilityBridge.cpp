@@ -12,14 +12,10 @@
 #include <ranges>
 
 namespace morphglass::detail {
+using android::javaString;
+
 namespace {
 constexpr double updateInterval = 0.1;
-
-// JNI's own UTF-8 spells emoji in a way of its own.
-jstring javaString(JNIEnv *env, const std::string &text) {
-    const auto units = utf16FromUTF8(text);
-    return env->NewString(reinterpret_cast<const jchar *>(units.data()), static_cast<jsize>(units.size()));
-}
 
 // What Android calls it by the class of its own that does the same.
 const char *classOf(AccessibilityRole role) {
