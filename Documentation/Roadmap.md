@@ -162,7 +162,7 @@ Each stage ends with something visible in the gallery, its tests, and local comm
 | 1 | Linux window: SDL3 host, Lightmorph's Vulkan on Linux, pointer, touch, wheel and keys | A scene of controls draws and responds under a Wayland compositor with Vulkan validation clean | Done |
 | 2 | Linux text, images, paths and resources | The whole gallery runs on Linux and the two tests that fail there for lack of text and resources pass | Done |
 | 3 | Windows: the same host, DirectWrite, Direct2D and WIC | The gallery compiles in CI and runs on a Windows machine | Done: it runs in Actions, on Windows Server and a software driver, and with Wine on Linux. Not yet on a computer with a graphics card |
-| 4 | Text input: `TextField`, clipboard, input methods, focus | Typing, selecting, copying and composing work on Linux and the web, then on Windows, Android and Apple | Done on Linux and the web, tried in Android's emulator; what is left is below |
+| 4 | Text input: `TextField`, clipboard, input methods, focus | Typing, selecting, copying and composing work on Linux and the web, then on Windows, Android and Apple | Done. Run on Linux, the web, Android's emulator, a Mac and the iPhone's simulator; what is left is below |
 | 5 | `TextView` and `SearchBar` | Built on stage 4's editing core | Done on Linux; typing also tried on Android's emulator |
 | 6 | Accessibility | Orca reads and operates the gallery on Linux, Narrator on Windows | Under way: done on Linux, where Orca reads and operates it, and made for Windows, the web and Android; see below |
 | 7 | More components, below | One gallery page each | In progress |
@@ -177,14 +177,28 @@ The workflow's Windows job builds the gallery and runs every test, the window's 
 
 `TextField` edits through `Source/Text/TextEditing/TextEditor`, which knows nothing of views, so that `TextView` can use it too. The first responder says it takes text by being a `TextInput`; each host then turns on its system's text input, places it at the caret and sends what is typed or composed. Keys that type nothing keep arriving as key events. The browser host does it with an invisible `<input>` at the caret, because browsers type, compose and open their keyboards only for an element.
 
+A system that only types needs no more. One that capitalizes, corrects, predicts or moves the caret by itself reads the text through `TextInput` too: what is in a range, the selection, the composition, and which offset is under a point. `TextInputTraits` says which keys and which Return key the text wants, and whether it is capitalized and corrected.
+
+| System | How it types | Behavior |
+| --- | --- | --- |
+| iOS | A view over the host's, `MorphglassTextInputView`, is the `UITextInput` | The page makes room for the keyboard with its own spring: mass 1, stiffness 555 and damping 47.1, read from the simulator. With a hardware keyboard the system moves the caret, repeats a held key and offers its accents, as the calls it makes to a view of its own show (`script/reference`, scene `keyboard`); the kit only takes the shortcuts, Escape and Tab |
+| macOS | `MorphglassTextInputClient`, an `NSTextInputClient` | Keys go to the input method first. The Edit menu's actions work on the field, and a secret field turns on the secure input of the keyboard |
+| Android | `TextInputBridge`, behind the `InputConnection` of `MorphglassHostView` | The keyboard takes a word that is already written to correct it, and starts sentences with a capital. It comes back with a touch on the field, not with any |
+| Web | An invisible `<input>` | `inputmode` and `enterkeyhint` follow the traits |
+| Linux, Windows | SDL | It has no calls for the text around the caret |
+
+The system's pasteboard is `Pasteboard::general()` on every platform, and links open in its browser. The edit menu offers to paste only when there is a text, which is asked without reading it: iOS asks the person before an app reads what another one copied.
+
+The keyboard is part of the safe area, and a `ScrollView` brings the text that is being typed above it, also when its content fits the screen but not what the keyboard leaves of it. UIKit leaves that to each application.
+
 Left to do:
 
-- The keyboards of iOS and macOS: their hosts do not look at `WindowScene::textInput` yet, so a field there only takes shortcuts and arrows. Android's works, tried in an emulator but not on a device. Windows shares the SDL host, and typing, selecting and copying were tried there. Composing was tried with Wine, whose system takes a composition from a program: it shows in the field, the candidates' place follows the caret, and a click keeps the text and ends it. Not yet with Microsoft's Chinese, Japanese or Korean keyboards.
+- What was not tried of the keyboards: a real iPhone, iPad or Android phone; Chinese, Japanese and Korean on any system but by calls that do the same; Microsoft's own on Windows, which shares the SDL host. There, composing was tried with Wine, whose system takes a composition from a program: it shows in the field, the candidates' place follows the caret, and a click keeps the text and ends it.
+- Passwords saved in the system's keychain (`textContentType`), and the gray words that iOS writes ahead of the caret. A drag over a list closes the keyboard (`ScrollView::setKeyboardDismissMode`), but does not take it along: a system only lets its own scroll views do that.
 - Verify selection handles, magnifier and edit menu on physical touch devices. The shared selection logic has scene tests. SDL and the browser keep a primary mouse press over selectable text as a pointer so dragging selects within a scroll view.
 - Composing with a real input method. The tests send the events one produces, and Chromium's own composition was driven, but none was run on Linux.
 - The rounded field's radius, hairline and height are those in Apple's guidelines for the Mac. Its height of 34 points on a phone is as remembered, and no picture shows the field of an iOS 26 alert.
 - The marks `shortcut:` in `TextEditor.cpp` and `TextField.cpp`: words in scripts without spaces, and bullets for emoji.
-- `Application::openURL` and the system's clipboard, which only the Linux and web hosts provide.
 
 ### Text editing and controls (stages 5 and 7)
 
@@ -338,7 +352,7 @@ Lightmorph warns about two things on Linux, neither of which is a fault. `Portal
 | --- | --- | --- | --- |
 | Web, WebGL 2 | Morphglass's | Yes, on 2026-12-27 | Yes, in Chromium, and the page of the video in WebKitGTK. In Safari 27 that page, whose pixels were read, as the Mac of Actions shows no page at all, before the engine took the pictures from the element |
 | Web, WebGPU | Morphglass's | Yes, the same | Not in Safari. Yes, in Chromium on Linux with an AMD card. With NVIDIA's the browser loses the device, also with a page that only clears its canvas |
-| Android | Morphglass's | Yes, x86_64, the same | In an emulator. Not on a device, and so neither what the player does there with the buffers of a real decoder |
+| Android | Morphglass's | Yes, x86_64, the same | In an emulator, where a field was typed in with Google's keyboard. Not on a device, and so neither what the player does there with the buffers of a real decoder |
 | Linux | SDL3 | Yes, Clang | The whole gallery and every test, on Wayland (sway, headless) with NVIDIA, driven by a virtual pointer and keyboard; the host's test and parts of the gallery also with AMD, and under the address and undefined behavior sanitizers. Also on a physical display under another Wayland compositor, before the text field. The tests also pass in a clean Arch Linux container with Mesa's software driver. On X11 only the player of videos, in a virtual screen. Not on GNOME |
 | Windows | SDL3 | Yes, on 2026-12-27 in Actions with ClangCL, and with LLVM's MinGW, FFmpeg included | Every test and the gallery, where a field was typed in, in Actions with Mesa's software driver; the same with Wine, and the player of videos, with the processor and with the graphics card. Not on a computer with a display, a graphics card or an input method |
-| macOS, iOS | Morphglass's | Yes, on 2026-12-27 in Actions, with the iOS gallery; the Mac's was last built there for 0.0.3 | The tests, on macOS in Actions, with those of the player of videos. The iOS gallery was only opened in the simulator, before that player |
+| macOS, iOS | Morphglass's | Yes, on 2026-12-27 in Actions, with the iOS gallery; the Mac's was last built there for 0.0.3 | The tests, on macOS in Actions, with those of the player of videos and of the keyboard in a window. In the iPhone's simulator, an application that types, composes, corrects, copies and pastes, with its keyboard and with a hardware one (`script/ios/test.sh`, by hand). The iOS gallery was only opened there before the player |
