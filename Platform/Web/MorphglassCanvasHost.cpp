@@ -463,8 +463,15 @@ EM_JS(void, morphglass_canvas_install_input, (const char *selectorText, int host
         new ResizeObserver(invalidateLayout).observe(canvas);
     }
     if (window.matchMedia) {
-        ["(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)"].forEach(function(setting) {
-            var query = window.matchMedia(setting);
+        // What the person asked the system for, in the order that morphglass_canvas_environment tells it.
+        globalThis.morphglassPreferences = [
+            "(prefers-reduced-motion: reduce)",
+            "(prefers-reduced-transparency: reduce)",
+            "(prefers-contrast: more)"
+        ].map(function(setting) {
+            return window.matchMedia(setting);
+        });
+        globalThis.morphglassPreferences.concat(window.matchMedia("(prefers-color-scheme: dark)")).forEach(function(query) {
             if (query.addEventListener) {
                 query.addEventListener("change", wake);
             }
@@ -603,10 +610,9 @@ EM_JS(void, morphglass_canvas_environment, (double *out), {
     HEAPF64[index + 3] = number(insets.bottom);
     HEAPF64[index + 4] = number(insets.right);
     HEAPF64[index + 5] = number(globalThis.morphglassDisplayCornerRadius);
-    if (!globalThis.morphglassReducedMotionQuery && globalThis.matchMedia) {
-        globalThis.morphglassReducedMotionQuery = globalThis.matchMedia("(prefers-reduced-motion: reduce)");
+    for (var i = 0; i < 3; ++i) {
+        HEAPF64[index + 6 + i] = globalThis.morphglassPreferences && globalThis.morphglassPreferences[i].matches ? 1 : 0;
     }
-    HEAPF64[index + 6] = globalThis.morphglassReducedMotionQuery && globalThis.morphglassReducedMotionQuery.matches ? 1 : 0;
 });
 
 EM_JS(void, morphglass_canvas_status_bar_style, (int style), {
@@ -790,6 +796,8 @@ struct CanvasHost::State {
     double pixelRatio = 0;
     UserInterfaceStyle appearance = UserInterfaceStyle::Unspecified;
     bool reducesMotion = false;
+    bool reducesTransparency = false;
+    bool increasesContrast = false;
     EdgeInsets safeAreaInsets;
     double displayCornerRadius = -1;
     uint64_t ticks = 0;
@@ -948,7 +956,8 @@ struct CanvasHost::State {
         TraitCollection traits;
         traits.userInterfaceStyle = appearance;
         traits.userInterfaceLevel = UserInterfaceLevel::Base;
-        traits.accessibilityContrast = AccessibilityContrast::Normal;
+        traits.accessibilityContrast =
+            increasesContrast ? AccessibilityContrast::High : AccessibilityContrast::Normal;
         traits.displayScale = pixelRatio > 0 ? pixelRatio : 1;
         const bool regularWidth = cssWidth >= 700;
         traits.horizontalSizeClass =
@@ -958,6 +967,7 @@ struct CanvasHost::State {
         traits.preferredContentSizeCategory = ContentSizeCategory::Large;
         traits.legibilityWeight = LegibilityWeight::Regular;
         traits.accessibilityReduceMotion = reducesMotion;
+        traits.accessibilityReduceTransparency = reducesTransparency;
         traits.layoutDirection = TraitEnvironmentLayoutDirection::LeftToRight;
         try {
             Application::setBaseFallbackTraitCollection(traits);
@@ -969,12 +979,18 @@ struct CanvasHost::State {
 
     // Reads the page's appearance, safe area and display corners, and applies what changed.
     void updateEnvironment() {
-        double values[7] = {};
+        double values[9] = {};
         morphglass_canvas_environment(values);
         const auto style = values[0] == 2 ? UserInterfaceStyle::Dark : UserInterfaceStyle::Light;
-        if (style != appearance || (values[6] != 0) != reducesMotion) {
+        const bool motion = values[6] != 0;
+        const bool transparency = values[7] != 0;
+        const bool contrast = values[8] != 0;
+        if (style != appearance || motion != reducesMotion || transparency != reducesTransparency ||
+            contrast != increasesContrast) {
             appearance = style;
-            reducesMotion = values[6] != 0;
+            reducesMotion = motion;
+            reducesTransparency = transparency;
+            increasesContrast = contrast;
             updateTraits();
         }
         const EdgeInsets insets{values[1], values[2], values[3], values[4]};

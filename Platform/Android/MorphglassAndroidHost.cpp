@@ -199,6 +199,7 @@ struct AndroidHost::State {
     double displayScale = 2.625;
     bool systemDarkMode = false;
     bool reducesMotion = false;
+    bool increasesContrast = false;
     bool rightToLeft = false;
     EdgeInsets safeAreaInsets{};
     double displayCornerRadius = 0.0;
@@ -280,7 +281,8 @@ struct AndroidHost::State {
         TraitCollection traits;
         traits.userInterfaceStyle = effectiveAppearance();
         traits.userInterfaceLevel = UserInterfaceLevel::Base;
-        traits.accessibilityContrast = AccessibilityContrast::Normal;
+        traits.accessibilityContrast =
+            increasesContrast ? AccessibilityContrast::High : AccessibilityContrast::Normal;
         traits.displayScale = displayScale > 0.0 ? displayScale : 1.0;
 
         const double width = pointWidth > 0.0 ? pointWidth : 393.0;
@@ -537,7 +539,9 @@ void AndroidHost::updateEnvironment(
 
     // The view says its environment again when the application comes back from the settings.
     const bool reducesMotion = !systemAnimates();
+    const bool increasesContrast = state.accessibility && state.accessibility->increasesContrast();
     const bool traitsChanged = reducesMotion != state.reducesMotion ||
+                               increasesContrast != state.increasesContrast ||
                                std::abs(sanitizedScale - state.displayScale) > 1e-4 ||
                                systemDarkMode != state.systemDarkMode || rightToLeft != state.rightToLeft;
     const bool insetsChanged = safeAreaInsets != state.safeAreaInsets;
@@ -546,6 +550,7 @@ void AndroidHost::updateEnvironment(
     state.displayScale = sanitizedScale;
     state.systemDarkMode = systemDarkMode;
     state.reducesMotion = reducesMotion;
+    state.increasesContrast = increasesContrast;
     state.rightToLeft = rightToLeft;
     state.safeAreaInsets = safeAreaInsets;
     state.displayCornerRadius = sanitizedCorner;

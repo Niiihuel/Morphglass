@@ -29,6 +29,9 @@ class AccessibilityBridge {
         return hasReader_;
     }
 
+    // Whether the device is set to a higher contrast.
+    bool increasesContrast() const;
+
     void announce(const std::string &announcement) const;
 
     // After each layout, at `time` in seconds.

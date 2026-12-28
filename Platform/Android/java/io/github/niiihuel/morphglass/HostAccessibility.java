@@ -5,6 +5,7 @@
 
 package io.github.niiihuel.morphglass;
 
+import android.app.UiModeManager;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
@@ -103,6 +104,12 @@ final class HostAccessibility extends AccessibilityNodeProvider {
         handle = 0;
         manager.removeAccessibilityStateChangeListener(stateListener);
         manager.removeTouchExplorationStateChangeListener(readerListener);
+    }
+
+    // Whether the person asked the device for more contrast than it comes with.
+    boolean increasesContrast() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            && view.getContext().getSystemService(UiModeManager.class).getContrast() > 0;
     }
 
     void updateLater(long milliseconds) {

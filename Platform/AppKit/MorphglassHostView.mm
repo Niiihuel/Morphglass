@@ -870,6 +870,8 @@ morphglass::Key keyForEvent(NSEvent *event) {
     traits.legibilityWeight = morphglass::LegibilityWeight::Regular;
     traits.accessibilityVoiceOverEnabled = NSWorkspace.sharedWorkspace.voiceOverEnabled;
     traits.accessibilityReduceMotion = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
+    traits.accessibilityReduceTransparency =
+        NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceTransparency;
     traits.layoutDirection = self.userInterfaceLayoutDirection == NSUserInterfaceLayoutDirectionRightToLeft
                                  ? morphglass::TraitEnvironmentLayoutDirection::RightToLeft
                                  : morphglass::TraitEnvironmentLayoutDirection::LeftToRight;

@@ -34,6 +34,8 @@ TraitCollection TraitCollection::applying(const TraitCollection &overrides) cons
     }
     result.accessibilityVoiceOverEnabled |= overrides.accessibilityVoiceOverEnabled;
     result.accessibilityReduceMotion |= overrides.accessibilityReduceMotion;
+    result.accessibilityPrefersCrossFadeTransitions |= overrides.accessibilityPrefersCrossFadeTransitions;
+    result.accessibilityReduceTransparency |= overrides.accessibilityReduceTransparency;
     if (overrides.accessibilityContrast != AccessibilityContrast::Unspecified) {
         result.accessibilityContrast = overrides.accessibilityContrast;
     }

@@ -152,6 +152,19 @@ void AccessibilityBridge::call(const char *name, const char *signature, Argument
     android::clearJNIException(env);
 }
 
+bool AccessibilityBridge::increasesContrast() const {
+    auto *env = peer_ ? android::currentJNIEnv() : nullptr;
+    if (!env) {
+        return false;
+    }
+    const auto type = env->GetObjectClass(peer_);
+    const auto method = env->GetMethodID(type, "increasesContrast", "()Z");
+    const bool increases = method && env->CallBooleanMethod(peer_, method);
+    env->DeleteLocalRef(type);
+    android::clearJNIException(env);
+    return increases;
+}
+
 void AccessibilityBridge::announce(const std::string &announcement) const {
     if (!isEnabled_) {
         return;

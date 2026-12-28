@@ -96,6 +96,12 @@ struct TraitCollection {
     // Whether the person asked the system for less motion: what moves by itself, or goes a long way, should
     // stay or fade.
     bool accessibilityReduceMotion = false;
+    // Whether the person asked, besides less motion, for pages that fade into each other instead of sliding.
+    bool accessibilityPrefersCrossFadeTransitions = false;
+    // Whether the person asked the system for less transparency: glass and materials then hide what is behind
+    // them. Neither Linux nor Android has a setting for it, where an application can offer its own through
+    // its window's trait overrides.
+    bool accessibilityReduceTransparency = false;
 
     // The specified traits of `overrides` replace this collection's values.
     TraitCollection applying(const TraitCollection &overrides) const;

@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-#include "Platform/SDL/Internal/SystemMotion.h"
+#include "Platform/SDL/Internal/SystemPreferences.h"
 #include <memory>
 #include <optional>
 #if defined(_WIN32)
@@ -14,9 +14,28 @@
 
 namespace morphglass::detail {
 #if defined(_WIN32)
-bool systemReducesMotion() {
+SystemPreferences systemPreferences() {
+    SystemPreferences result;
     BOOL animates = TRUE;
-    return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animates, 0) && !animates;
+    result.reducesMotion = SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animates, 0) && !animates;
+    HIGHCONTRASTW contrast{};
+    contrast.cbSize = sizeof(contrast);
+    result.increasesContrast = SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) &&
+                               (contrast.dwFlags & HCF_HIGHCONTRASTON);
+    // What UISettings.AdvancedEffectsEnabled says, without the Windows Runtime.
+    DWORD transparent = 1;
+    DWORD size = sizeof(transparent);
+    RegGetValueW(
+        HKEY_CURRENT_USER,
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        L"EnableTransparency",
+        RRF_RT_REG_DWORD,
+        nullptr,
+        &transparent,
+        &size
+    );
+    result.reducesTransparency = !transparent;
+    return result;
 }
 #elif MORPHGLASS_HAS_DBUS
 namespace {
@@ -73,23 +92,25 @@ std::optional<unsigned> setting(DBusConnection *connection, const char *group, c
 }
 } // namespace
 
-bool systemReducesMotion() {
+SystemPreferences systemPreferences() {
     DBusConnection *connection = dbus_bus_get(DBUS_BUS_SESSION, nullptr);
     if (!connection) {
-        return false;
+        return {};
     }
     dbus_connection_set_exit_on_disconnect(connection, false);
     const auto reduced = setting(connection, "org.freedesktop.appearance", "reduced-motion");
     // Those that do not know that one have GNOME's, which others give too.
-    const bool reduces =
+    SystemPreferences result;
+    result.reducesMotion =
         reduced ? *reduced == 1
                 : setting(connection, "org.gnome.desktop.interface", "enable-animations").value_or(1) == 0;
+    result.increasesContrast = setting(connection, "org.freedesktop.appearance", "contrast").value_or(0) == 1;
     dbus_connection_unref(connection);
-    return reduces;
+    return result;
 }
 #else
-bool systemReducesMotion() {
-    return false;
+SystemPreferences systemPreferences() {
+    return {};
 }
 #endif
 } // namespace morphglass::detail

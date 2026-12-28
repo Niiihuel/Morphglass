@@ -532,6 +532,8 @@ double transformScaleValueForScale(double scale) {
                      object:nil];
         for (NSNotificationName name in @[
                  UIAccessibilityReduceMotionStatusDidChangeNotification,
+                 UIAccessibilityPrefersCrossFadeTransitionsStatusDidChangeNotification,
+                 UIAccessibilityReduceTransparencyStatusDidChangeNotification,
                  UIAccessibilityVoiceOverStatusDidChangeNotification
              ]) {
             [center addObserver:self selector:@selector(_updateTraitCollection) name:name object:nil];
@@ -671,6 +673,8 @@ double transformScaleValueForScale(double scale) {
     }
     traits.accessibilityVoiceOverEnabled = UIAccessibilityIsVoiceOverRunning();
     traits.accessibilityReduceMotion = UIAccessibilityIsReduceMotionEnabled();
+    traits.accessibilityPrefersCrossFadeTransitions = UIAccessibilityPrefersCrossFadeTransitions();
+    traits.accessibilityReduceTransparency = UIAccessibilityIsReduceTransparencyEnabled();
     UITraitEnvironmentLayoutDirection direction = native.layoutDirection;
     if (direction == UITraitEnvironmentLayoutDirectionUnspecified) {
         direction = UIApplication.sharedApplication.userInterfaceLayoutDirection ==
