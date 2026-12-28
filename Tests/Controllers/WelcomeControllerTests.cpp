@@ -108,6 +108,26 @@ void onAPhone() {
     f.advance(1);
     require(f.finished == 1 && f.isGone(), "The swipe does not go on");
 }
+
+void changesUnderAFinger() {
+    Fixture f(UserInterfaceIdiom::Phone, two);
+    f.advance(5.2);
+    f.send(PointerPhase::Began, {200, 700});
+    for (int step = 1; step <= 10; ++step) {
+        f.send(PointerPhase::Moved, {200, 700.0 - 10 * step});
+        f.advance(0.05);
+    }
+    const double lifted = f.centerOf(f.hint()).y;
+    // It lays itself out with the next greeting, which it could not while it was lifted.
+    f.advance(3);
+    require(f.hint()->text() == "Desliza para abrir", "The next greeting waits for the finger");
+    require(near(f.centerOf(f.hint()).y, lifted, 1), "It falls from the finger");
+    f.send(PointerPhase::Moved, {200, 300});
+    f.advance(0.05);
+    f.send(PointerPhase::Ended, {200, 300});
+    f.advance(1);
+    require(f.finished == 1 && f.isGone(), "The swipe does not go on after it");
+}
 } // namespace
 
 int main() {
@@ -115,6 +135,7 @@ int main() {
         onAMac();
         withTheKeyboard();
         onAPhone();
+        changesUnderAFinger();
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
         return 1;

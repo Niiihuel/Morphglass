@@ -170,9 +170,13 @@ class WelcomeView final : public View {
             hasButton ? size.width * letterOfWidth : std::min(size.width, size.height) * letterOfPhoneWidth;
         word_->setLetterHeight(std::max(12.0, letter));
         const double height = word_->sizeThatFits(size).height;
-        const double center = size.height * (hasButton ? wordCenter : phoneWordCenter);
-        word_->setFrame(
-            {size.width * (1 - wordRoom) / 2, center - height / 2, size.width * wordRoom, height}
+        // A finger may have them lifted, and what is has no frame to set.
+        const auto place = [&](View &view, double center, double width, double height) {
+            view.setBounds({0, 0, width, height});
+            view.setCenter({size.width / 2, center});
+        };
+        place(
+            *word_, size.height * (hasButton ? wordCenter : phoneWordCenter), size.width * wordRoom, height
         );
         if (hasButton) {
             const auto fit = button_->sizeThatFits(size);
@@ -185,7 +189,7 @@ class WelcomeView final : public View {
         } else {
             const auto fit = hint_->sizeThatFits(size);
             const double foot = size.height - std::max(safeAreaInsets().bottom, hintInset);
-            hint_->setFrame({0, foot - hintInset - fit.height, size.width, fit.height});
+            place(*hint_, foot - hintInset - fit.height / 2, size.width, fit.height);
         }
     }
 
