@@ -1984,6 +1984,10 @@
 					CoreMedia,
 					"-framework",
 					CoreVideo,
+					"-framework",
+					PhotosUI,
+					"-framework",
+					UniformTypeIdentifiers,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.niiihuel.KitGalleryIOS;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -2061,6 +2065,10 @@
 					CoreMedia,
 					"-framework",
 					CoreVideo,
+					"-framework",
+					PhotosUI,
+					"-framework",
+					UniformTypeIdentifiers,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.niiihuel.KitGalleryIOS;
 				PRODUCT_NAME = "$(TARGET_NAME)";
