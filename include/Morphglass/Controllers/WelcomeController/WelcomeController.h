@@ -22,17 +22,20 @@ class WelcomeView;
 // A word of welcome in one language.
 struct WelcomeGreeting {
     std::string text;
-    // What invites to go on: "Get Started" on the button of a Mac, "Swipe up to open" at the foot of a phone.
+    // What invites to go on: "Get Started" on a button, "Swipe up to open" at the foot of what is swiped.
     std::string actionTitle;
     // For a script that HandwritingView::canWrite does not have: see HandwritingView::setStrokes.
     std::optional<lightmorph::Path> strokes = {};
+    // Where it is swiped, instead of actionTitle, for an application that is on both.
+    std::string swipeTitle = {};
 };
 
 // The first screen of a new device, for the first time an app opens: the background comes into focus, a line
 // of glass writes the greeting over it, and then there is a way to go on. Several greetings take turns.
 //
-// A Mac has a button, which Return presses, and a phone or a tablet is swiped up. Make it the root of the
-// window, or present it without animation: it fades away by itself.
+// A Mac has a button, which Return presses, and a phone or a tablet is swiped up. So does a window as narrow
+// as a phone have one, as soon as a pointer is over it. Make it the root of the window, or present it without
+// animation: it fades away by itself.
 class WelcomeController final : public ViewController {
     public:
     // `finished` is called once it has faded away, and dismissed if it was presented.

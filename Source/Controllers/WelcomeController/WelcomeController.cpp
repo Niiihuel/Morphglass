@@ -7,6 +7,7 @@
 #include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
 #include "Morphglass/Events/EventDispatcher.h"
 #include "Morphglass/Events/Timer/Timer.h"
+#include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
 #include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/Label/Label.h"
@@ -74,6 +75,9 @@ class WelcomeView final : public View {
         pan_ = std::make_shared<PanGestureRecognizer>();
         pan_->addTarget(self, &WelcomeView::handlePan);
         addGestureRecognizer(pan_);
+        const auto hover = std::make_shared<HoverGestureRecognizer>();
+        hover->addTarget(self, &WelcomeView::handleHover);
+        addGestureRecognizer(hover);
     }
 
     ~WelcomeView() override {
@@ -196,7 +200,19 @@ class WelcomeView final : public View {
     private:
     bool hasButton() const {
         const auto idiom = traitCollection().userInterfaceIdiom;
-        return idiom != UserInterfaceIdiom::Phone && idiom != UserInterfaceIdiom::Pad;
+        return idiom == UserInterfaceIdiom::Phone ? hasPointer_ : idiom != UserInterfaceIdiom::Pad;
+    }
+
+    // A narrow window of a computer has the idiom of a phone, but nobody swipes it.
+    void handleHover(HoverGestureRecognizer &) {
+        if (!std::exchange(hasPointer_, true)) {
+            setNeedsLayout();
+        }
+    }
+
+    const std::string &hintTitle() const {
+        const auto &greeting = greetings_[index_];
+        return greeting.swipeTitle.empty() ? greeting.actionTitle : greeting.swipeTitle;
     }
 
     void after(double delay, void (WelcomeView::*step)()) {
@@ -240,7 +256,7 @@ class WelcomeView final : public View {
         configuration.title = greeting.actionTitle;
         configuration.foregroundColor = Color::label();
         button_->setConfiguration(configuration);
-        hint_->setText(greeting.actionTitle);
+        hint_->setText(hintTitle());
         setNeedsLayout();
     }
 
@@ -320,6 +336,7 @@ class WelcomeView final : public View {
 
     std::vector<WelcomeGreeting> greetings_;
     size_t index_ = 0;
+    bool hasPointer_ = false;
     std::shared_ptr<View> background_;
     std::shared_ptr<HandwritingView> word_;
     std::shared_ptr<Button> button_;

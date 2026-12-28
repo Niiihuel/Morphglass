@@ -248,7 +248,7 @@ void ControlTile::setShowsGlass(bool shows) {
 void ControlTile::hovered(HoverGestureRecognizer &recognizer) {
     const bool leaves =
         recognizer.state() == GestureState::Ended || recognizer.state() == GestureState::Cancelled;
-    const bool hovered = !leaves && traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
+    const bool hovered = !leaves && traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Pad;
     if (hovered_ != hovered) {
         hovered_ = hovered;
         const auto tile = std::static_pointer_cast<ControlTile>(shared_from_this());

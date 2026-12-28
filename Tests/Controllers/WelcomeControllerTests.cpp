@@ -109,6 +109,22 @@ void onAPhone() {
     require(f.finished == 1 && f.isGone(), "The swipe does not go on");
 }
 
+// A narrow window of a computer is as a phone, but there is a mouse.
+void underAPointer() {
+    Fixture f(
+        UserInterfaceIdiom::Phone, {{.text = "hi", .actionTitle = "Get Started", .swipeTitle = "Swipe"}}
+    );
+    f.advance(5.2);
+    require(f.button()->isHidden() && f.hint()->text() == "Swipe", "A finger does not swipe it");
+    f.scene->dispatchHover({{200, 300}});
+    f.advance(0.1);
+    require(!f.button()->isHidden() && f.hint()->isHidden(), "A pointer has no button to press");
+    require(f.button()->configuration()->title == "Get Started", "The button tells to swipe");
+    f.tap(f.centerOf(f.button()));
+    f.advance(1);
+    require(f.finished == 1 && f.isGone(), "The button does not go on");
+}
+
 void changesUnderAFinger() {
     Fixture f(UserInterfaceIdiom::Phone, two);
     f.advance(5.2);
@@ -163,6 +179,7 @@ int main() {
         onAMac();
         withTheKeyboard();
         onAPhone();
+        underAPointer();
         changesUnderAFinger();
         overTheStatusBar();
     } catch (const std::exception &error) {
