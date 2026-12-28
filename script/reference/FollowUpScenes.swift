@@ -591,14 +591,16 @@ extension Driver {
     }
 
     // The search that is a button of the bar: on its own, beside other buttons, with a large title and in a page
-    // that goes back; opened with a finger, with a text, and closed.
+    // that goes back; over a toolbar, kept in the bar, also as a field that has room, and in a tab; opened with a
+    // finger, with a text, and closed.
     func searchButton() async {
-        for name in ["alone", "beside", "large", "pushed", "tools"] {
+        for name in ["alone", "beside", "large", "pushed", "tools", "top", "field", "tabs"] {
             let rows = Rows()
             rows.title = "Rows"
             let search = UISearchController(searchResultsController: nil)
             rows.navigationItem.searchController = search
-            rows.navigationItem.preferredSearchBarPlacement = .integratedButton
+            rows.navigationItem.preferredSearchBarPlacement = name == "field" ? .integrated : .integratedButton
+            rows.navigationItem.searchBarPlacementAllowsToolbarIntegration = name != "top" && name != "field"
             let navigation = UINavigationController(rootViewController: name == "pushed" ? Rows() : rows)
             navigation.navigationBar.prefersLargeTitles = name == "large"
             if name != "alone" && name != "large" {
@@ -610,13 +612,21 @@ extension Driver {
                 rows.toolbarItems = [UIBarButtonItem(systemItem: .action), .flexibleSpace(), UIBarButtonItem(systemItem: .add)]
                 navigation.isToolbarHidden = false
             }
-            await show(navigation)
+            if name == "tabs" {
+                let tabs = UITabBarController()
+                navigation.tabBarItem = UITabBarItem(title: "Rows", image: UIImage(systemName: "star"), tag: 0)
+                tabs.viewControllers = [navigation, UITabBarController()]
+                await show(tabs)
+            } else {
+                await show(navigation)
+            }
             if name == "pushed" {
                 await record("searchbutton-pushed-push", 1.2) { navigation.pushViewController(rows, animated: true) }
             }
             await pause(0.5)
             await snap("searchbutton-\(name)")
-            let glass = windows().flatMap { all(UIImageView.self, in: $0) }
+            // Not that of the keyboard's key, which is in a window of its own.
+            let glass = all(UIImageView.self, in: window)
                 .last { $0.bounds.width > 0 && $0.image.map { "\($0)".contains("magnifyingglass") } == true }
             await record("searchbutton-\(name)-open", 1.6) {
                 if let glass { await tap(glass) }
