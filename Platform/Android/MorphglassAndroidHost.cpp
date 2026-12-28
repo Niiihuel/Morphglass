@@ -290,8 +290,8 @@ struct AndroidHost::State {
             increasesContrast ? AccessibilityContrast::High : AccessibilityContrast::Normal;
         traits.displayScale = displayScale > 0.0 ? displayScale : 1.0;
 
-        const double width = pointWidth > 0.0 ? pointWidth : 393.0;
-        const double height = pointHeight > 0.0 ? pointHeight : 852.0;
+        const double width = pointWidth > 0.0 ? pointWidth : television ? 1920.0 : 393.0;
+        const double height = pointHeight > 0.0 ? pointHeight : television ? 1080.0 : 852.0;
         const double shortestSide = std::min(width, height);
         const bool isPad = shortestSide >= 600.0;
 
@@ -399,6 +399,7 @@ std::shared_ptr<AndroidHost> AndroidHost::create(
     auto host = std::shared_ptr<AndroidHost>(new AndroidHost());
     State &state = *host->state_;
     state.options = options;
+    state.television = options.isTelevision;
 
     lightmorph::vulkan::Device::Options deviceOptions;
     deviceOptions.enablesValidation = options.enablesValidation;
@@ -531,12 +532,17 @@ void AndroidHost::connectTextInput(JNIEnv *env, jobject hostView) {
     );
 }
 
-void AndroidHost::connectAccessibility(JNIEnv *env, jobject hostView) {
-    State *state = state_.get();
+bool AndroidHost::isTelevision(JNIEnv *env, jobject hostView) {
     const jclass viewClass = env->GetObjectClass(hostView);
-    state->television =
+    const bool television =
         env->CallBooleanMethod(hostView, env->GetMethodID(viewClass, "isTelevision", "()Z")) == JNI_TRUE;
     env->DeleteLocalRef(viewClass);
+    return television;
+}
+
+void AndroidHost::connectAccessibility(JNIEnv *env, jobject hostView) {
+    State *state = state_.get();
+    state->television = state->options.isTelevision || isTelevision(env, hostView);
     state->accessibility.emplace(env, hostView, [state] { state->wake(); });
     state->windowScene->setAccessibilityAnnouncementHandler([state](const std::string &announcement) {
         state->accessibility->announce(announcement);

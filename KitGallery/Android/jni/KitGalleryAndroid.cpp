@@ -183,6 +183,7 @@ JNIEXPORT jlong JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeCr
     morphglass::AndroidHost::Options options;
     options.enablesValidation = enablesValidation == JNI_TRUE;
     options.pipelineCacheDirectory = toStdString(env, cacheDirectory);
+    options.isTelevision = hostView && morphglass::AndroidHost::isTelevision(env, hostView);
     if (equalsIgnoreCase(requestedAppearance, "dark")) {
         options.appearanceOverride = morphglass::UserInterfaceStyle::Dark;
     } else if (equalsIgnoreCase(requestedAppearance, "light")) {
