@@ -840,6 +840,25 @@ void searchesInTheRowOfTheTabs() {
     require(near(field->alpha(), 1) && near(field->bounds().size.width, 240), "It stays a button");
 }
 
+void drawsTitlesAtAnyDensity() {
+    for (const double scale : {1.0, 1.25, 1.5, 2.0, 2.625, 3.0, 3.5}) {
+        for (const char *title : {"Home", "New", "Radio", "Library", "Recently Added"}) {
+            for (const auto &content :
+                 {detail::topTabItemContent(nullptr, title, false, scale),
+                  detail::tabItemContent(nullptr, title, true, scale)}) {
+                const auto size = content->source()->pixelSize();
+                std::vector<uint8_t> pixels;
+                require(
+                    content->copyPixels(
+                        static_cast<size_t>(size.width), static_cast<size_t>(size.height), pixels
+                    ) && std::ranges::any_of(pixels, [](uint8_t value) { return value > 128; }),
+                    std::string("The title of a tab is not drawn: ") + title + " at " + std::to_string(scale)
+                );
+            }
+        }
+    }
+}
+
 void showsTitlesAtTheTopOfATablet() {
     ComponentScene scene({834, 1210});
     scene.becomePad();
@@ -1091,6 +1110,7 @@ int main() {
         takesWhatIsDroppedOnATab();
         opensTheSidebarOverThePageOfATablet();
         showsTitlesAtTheTopOfATablet();
+        drawsTitlesAtAnyDensity();
         searchesInTheRowOfTheTabs();
         listsTheTabsWithoutRoom();
         insetsPagesAboveTheBar();

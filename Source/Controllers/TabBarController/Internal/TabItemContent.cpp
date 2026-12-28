@@ -58,7 +58,8 @@ struct Canvas {
         const auto layout =
             StringLayout::create(AttributedString(title, style), {}, {{size.width, size.height}});
         if (const auto text = layout ? layout->image(size, scale) : nullptr) {
-            draw(*text, size, size.width / 2, top);
+            // Its own size, in whole pixels, which may be one more than the canvas has.
+            draw(*text, text->size(), size.width / 2, top);
         }
     }
 
