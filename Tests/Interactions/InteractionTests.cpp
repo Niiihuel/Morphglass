@@ -16,6 +16,7 @@
 #include "Morphglass/Views/CollectionView/CollectionViewCell.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include <algorithm>
 #include <iostream>
 
 namespace {
@@ -241,10 +242,46 @@ void clicksAsItOpensWhatIsHeld() {
     cell->removeInteraction(interaction);
     require(cell->interactions().empty(), "Nothing of it stays");
 }
+
+// Which child of the window has it, from the back.
+size_t placeInWindow(const ComponentScene &f, std::shared_ptr<View> view) {
+    while (view && view->superview() != f.window) {
+        view = view->superview();
+    }
+    const auto views = f.window->subviews();
+    return size_t(std::ranges::find(views, view) - views.begin());
+}
+
+void closesBehindWhatItPresents() {
+    ComponentScene f;
+    const auto row = std::make_shared<View>();
+    row->setFrame({20, 100, 360, 56});
+    f.root->view()->addSubview(row);
+    const auto delegate = std::make_shared<Holding>();
+    const auto interaction = std::make_shared<ContextMenuInteraction>(delegate);
+    row->addInteraction(interaction);
+    f.advance();
+    f.send(PointerPhase::Began, {200, 128});
+    f.advance(1);
+    f.send(PointerPhase::Ended, {200, 128});
+    const auto menu =
+        std::dynamic_pointer_cast<detail::contextMenu::ContextMenuView>(interaction->presentedMenuView());
+    require(menu != nullptr, "What is held opens its menu");
+    const auto sheet = std::make_shared<ViewController>();
+    menu->dismiss(detail::contextMenu::DismissalReason::Selection, true, [&] { f.root->present(sheet); });
+    f.advance();
+    require(menu->superview() == f.window, "It is still closing");
+    require(
+        placeInWindow(f, sheet->view()) > placeInWindow(f, menu), "Behind the sheet that comes out of it"
+    );
+    f.advance(1);
+    require(!menu->superview() && sheet->view()->window() == f.window, "And only the sheet stays");
+}
 } // namespace
 
 int main() {
     try {
+        closesBehindWhatItPresents();
         clicksAsItOpensWhatIsHeld();
         editsBesideAPoint();
         leavesForWhatIsAroundIt();

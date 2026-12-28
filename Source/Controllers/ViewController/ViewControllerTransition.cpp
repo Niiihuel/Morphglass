@@ -9,6 +9,7 @@
 #include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
 #include "Morphglass/Controllers/Transition/TransitioningDelegate.h"
 #include "Morphglass/Controllers/Transition/TransitionCoordinator.h"
+#include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Source/Controllers/Transition/Internal/TransitionView.h"
 #include "Source/Controllers/Transition/Internal/DefaultTransitionAnimator.h"
 #include "Source/Controllers/Transition/Internal/ZoomTransitionAnimator.h"
@@ -437,7 +438,15 @@ void ViewController::presentFrom(
 
     content->setFrame(presentation->frameOfPresentedViewInContainerView());
 
-    parent->insertSubview(container, presentation->originalIndex_ + 1);
+    // Over a menu that is still closing: what is chosen in it comes out of it.
+    size_t index = presentation->originalIndex_ + 1;
+    for (const auto &siblings = parent->subviews(); index < siblings.size(); ++index) {
+        const auto menu = std::dynamic_pointer_cast<detail::contextMenu::ContextMenuView>(siblings[index]);
+        if (!menu || !menu->isDismissing()) {
+            break;
+        }
+    }
+    parent->insertSubview(container, index);
 
     if (hidePresenter) {
         container->addSubview(presentingView);
