@@ -78,6 +78,7 @@ for style in light dark; do
             name=${request#* }
             case $request in
                 shot\ *) within 30 xcrun simctl io "$device" screenshot "$output/$style/$name.png" >/dev/null 2>&1 || echo "no screenshot: $name" >&2 ;;
+                copy) echo 'From elsewhere' | within 30 xcrun simctl pbcopy "$device" ;;
                 start\ *)
                     # Videos in light only: the motion is the same in dark.
                     if [ $style = light ]; then

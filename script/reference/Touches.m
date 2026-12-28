@@ -30,6 +30,7 @@ typedef struct __IOHIDEvent *HIDEvent;
 
 @interface UIApplication (Recorder)
 - (UIEvent *)_touchesEvent;
+- (void)_enqueueHIDEvent:(HIDEvent)event;
 @end
 
 @interface NSObject (Recorder)
@@ -140,5 +141,36 @@ static HIDEvent hidEvent(UITouch *touch) {
     }
     [event _addTouch:_touch forDelayedDelivery:NO];
     [UIApplication.sharedApplication sendEvent:event];
+}
+@end
+
+@interface UIWindow (Recorder)
+- (uint32_t)_contextId;
+@end
+
+@implementation SyntheticKey
+
++ (void)send:(NSInteger)usage down:(BOOL)down {
+    typedef HIDEvent (*CreateKey)(
+        CFAllocatorRef, uint64_t time, uint32_t page, uint32_t usage, Boolean down, uint32_t options
+    );
+    typedef void (*Address)(HIDEvent, uint32_t context, uint8_t, uint8_t, CFStringRef, CFTimeInterval, float);
+    static CreateKey createKey;
+    static Address address;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+      createKey = (CreateKey)dlsym(RTLD_DEFAULT, "IOHIDEventCreateKeyboardEvent");
+      dlopen("/System/Library/PrivateFrameworks/BackBoardServices.framework/BackBoardServices", RTLD_LAZY);
+      address = (Address)dlsym(RTLD_DEFAULT, "BKSHIDEventSetDigitizerInfo");
+    });
+    UIWindowScene *scene = (UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject;
+    if (!createKey || !address || ![UIApplication.sharedApplication respondsToSelector:@selector(_enqueueHIDEvent:)]) {
+        NSLog(@"no keys: %p %p", createKey, address);
+        return;
+    }
+    HIDEvent event = createKey(NULL, mach_absolute_time(), 7, (uint32_t)usage, down, 0);
+    address(event, scene.keyWindow._contextId, 0, 0, NULL, 0, 0);
+    [UIApplication.sharedApplication _enqueueHIDEvent:event];
+    CFRelease(event);
 }
 @end

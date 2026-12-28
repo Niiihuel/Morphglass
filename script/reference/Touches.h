@@ -15,3 +15,9 @@ NS_SWIFT_UI_ACTOR
 - (void)stay;
 - (void)lift;
 @end
+
+// A key of a hardware keyboard, by its usage in the HID tables (0x04 is A).
+NS_SWIFT_UI_ACTOR
+@interface SyntheticKey : NSObject
++ (void)send:(NSInteger)usage down:(BOOL)down NS_SWIFT_NAME(send(_:down:));
+@end
