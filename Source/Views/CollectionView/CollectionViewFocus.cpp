@@ -11,6 +11,15 @@
 #include <limits>
 
 namespace morphglass {
+lightmorph::Rect CollectionView::shownFrame(const CollectionViewLayoutAttributes &attributes) const {
+    auto frame = attributes.frame();
+    if (const auto offset = layout_->orthogonalScrollOffsetForSection(attributes.indexPath().section)) {
+        frame.origin.x -= offset->x;
+        frame.origin.y -= offset->y;
+    }
+    return frame;
+}
+
 bool CollectionView::canFocusItem(const IndexPath &indexPath) {
     const auto observer = delegate();
     return allowsEffectiveSelectionOrPrimaryAction(indexPath) &&
@@ -41,7 +50,7 @@ bool CollectionView::focusItemAtIndexPath(const IndexPath &indexPath) {
     if (!attributes || !owner || !canFocusItem(indexPath)) {
         return false;
     }
-    scrollRectToVisible(attributes->frame(), false);
+    scrollRectToVisible(shownFrame(*attributes), false);
     layoutIfNeeded();
     const auto cell = cellForItemAtIndexPath(indexPath);
     if (!cell || !owner->focusSystem().focus(cell)) {
@@ -76,7 +85,7 @@ bool CollectionView::handleKeyEvent(const KeyEvent &event) {
         return ScrollView::handleKeyEvent(event);
     }
     const double sign = event.key == Key::Right || event.key == Key::Down ? 1 : -1;
-    const auto from = attributes->frame();
+    const auto from = shownFrame(*attributes);
     const auto viewport = bounds();
     const auto content = contentSize();
     // First what a scroll of one screen would show, then all there is.
@@ -99,7 +108,7 @@ bool CollectionView::handleKeyEvent(const KeyEvent &event) {
                 candidate->isHidden() || candidate->indexPath() == *current) {
                 continue;
             }
-            const auto frame = candidate->frame();
+            const auto frame = shownFrame(*candidate);
             const double dx = frame.origin.x + frame.size.width / 2 - from.origin.x - from.size.width / 2;
             const double dy = frame.origin.y + frame.size.height / 2 - from.origin.y - from.size.height / 2;
             const double along = sign * (horizontal ? dx : dy);

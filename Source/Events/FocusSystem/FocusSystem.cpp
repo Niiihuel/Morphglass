@@ -68,7 +68,13 @@ bool isTextInput(const std::shared_ptr<View> &view) {
     return std::dynamic_pointer_cast<TextInput>(view) != nullptr;
 }
 
-void collect(const std::shared_ptr<View> &view, std::vector<std::shared_ptr<View>> &result, bool television) {
+// `owner` is the list that the view is in.
+void collect(
+    const std::shared_ptr<View> &view,
+    std::vector<std::shared_ptr<View>> &result,
+    bool television,
+    const std::shared_ptr<CollectionView> &owner = nullptr
+) {
     const auto list = std::dynamic_pointer_cast<CollectionView>(view);
     if (!list && (view->canBecomeFocused() || (isTextInput(view) && view->canBecomeFirstResponder()))) {
         result.push_back(view);
@@ -81,15 +87,16 @@ void collect(const std::shared_ptr<View> &view, std::vector<std::shared_ptr<View
             result.push_back(cell);
         }
     }
+    const auto &rows = list ? list : owner;
     for (const auto &subview : detail::inReadingOrder(*view, &isReachable)) {
-        const auto cell = list ? std::dynamic_pointer_cast<CollectionViewCell>(subview) : nullptr;
-        const auto indexPath = cell && television ? list->indexPathForCell(cell) : std::nullopt;
-        if (cell && !(indexPath && list->canFocusItem(*indexPath))) {
+        const auto cell = rows ? std::dynamic_pointer_cast<CollectionViewCell>(subview) : nullptr;
+        const auto indexPath = cell && television ? rows->indexPathForCell(cell) : std::nullopt;
+        if (cell && !(indexPath && rows->canFocusItem(*indexPath))) {
             for (const auto &content : detail::inReadingOrder(*cell, &isReachable)) {
                 collect(content, result, television);
             }
         } else {
-            collect(subview, result, television);
+            collect(subview, result, television, rows);
         }
     }
 }

@@ -14,6 +14,8 @@
 #include "Morphglass/Menus/Menu/Menu.h"
 #include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
 #include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/CollectionView/CollectionView.h"
+#include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
 #include "Morphglass/Views/Form/Form.h"
 #include "Morphglass/Views/LabeledContent/LabeledContent.h"
 #include "Morphglass/Views/NavigationItem/NavigationItem.h"
@@ -491,6 +493,64 @@ void choosingTabs() {
     );
 }
 
+void bringingTheTabsBack() {
+    Television tv;
+    const auto scrolling = [] {
+        const auto page = std::make_shared<ViewController>();
+        const auto scroll = std::make_shared<ScrollView>();
+        scroll->setContentSize({1920, 4000});
+        page->setView(scroll);
+        return page;
+    };
+    const auto first = scrolling();
+    const auto second = scrolling();
+    const auto navigation = std::make_shared<NavigationController>();
+    navigation->setViewControllers({first});
+    const auto tabs = std::make_shared<TabBarController>();
+    tabs->setTabs(
+        {std::make_shared<Tab>("One", nullptr, "one", [navigation](Tab &) { return navigation; }),
+         std::make_shared<Tab>("Two", nullptr, "two", [](Tab &) { return std::make_shared<ButtonsPage>(); })}
+    );
+    tv.window->setRootViewController(tabs);
+    tv.advance(0.5);
+    const auto bar = tabs->tabBar();
+    const double shown = bar->frame().origin.y;
+    std::static_pointer_cast<ScrollView>(first->view())->setContentOffset({0, 900}, false);
+    tv.advance(0.5);
+    require(bar->frame().origin.y < -60, "The tabs do not leave with the page");
+    navigation->pushViewController(second, true);
+    tv.advance(1.5);
+    require(bar->frame().origin.y == shown, "The tabs stay away on a page that has not scrolled");
+    navigation->popViewController(true);
+    tv.advance(1.5);
+    require(bar->frame().origin.y < -60, "The tabs are over a page that comes back scrolled");
+
+    tabs->setBottomAccessory(std::make_shared<TabAccessory>(std::make_shared<View>()));
+    tv.advance(1);
+    require(
+        tabs->bottomAccessory()->contentView()->bounds().size.height == 68,
+        "The accessory of the tabs has a phone's height on a television"
+    );
+}
+
+// A page keeps one that nobody sees nor reaches, such as a player that opens later.
+void ignoringAPageThatIsAway() {
+    Television tv;
+    const auto page = std::make_shared<ButtonsPage>();
+    tv.window->setRootViewController(page);
+    const auto away = std::make_shared<ViewController>();
+    page->addChild(away);
+    away->view()->setAlpha(0);
+    away->view()->setUserInteractionEnabled(false);
+    page->view()->addSubview(away->view());
+    away->didMoveToParent(page);
+    tv.advance(0.5);
+    require(
+        tv.focused() && tv.focused()->isDescendantOfView(page->view()),
+        "A page that is away leaves the television without a focus"
+    );
+}
+
 void choosingInAnAlert() {
     Television tv;
     const auto page = std::make_shared<ButtonsPage>();
@@ -660,6 +720,75 @@ void leavingAText() {
     }
 }
 
+class Shelves final : public CollectionViewDataSource {
+    public:
+    size_t numberOfSections(CollectionView &) override {
+        return 2;
+    }
+
+    size_t numberOfItemsInSection(CollectionView &, size_t) override {
+        return 12;
+    }
+
+    std::shared_ptr<CollectionViewCell>
+    cellForItemAtIndexPath(CollectionView &view, const IndexPath &indexPath) override {
+        return view.dequeueReusableCell("poster", indexPath);
+    }
+};
+
+std::shared_ptr<CollectionView> makeShelves(const std::shared_ptr<Shelves> &source, lightmorph::Rect frame) {
+    using Dimension = CollectionLayoutDimension;
+    const auto item =
+        CollectionLayoutItem::make({Dimension::fractionalWidth(1), Dimension::fractionalHeight(1)});
+    const auto section = CollectionLayoutSection::make(
+        CollectionLayoutGroup::horizontal({Dimension::absolute(300), Dimension::absolute(200)}, {item})
+    );
+    section->setInterGroupSpacing(40);
+    section->setOrthogonalScrollingBehavior(CollectionLayoutSectionOrthogonalScrollingBehavior::Continuous);
+    const auto view =
+        std::make_shared<CollectionView>(std::make_shared<CollectionViewCompositionalLayout>(section));
+    view->setFrame(frame);
+    view->registerCellClass<CollectionViewCell>("poster");
+    view->setDataSource(source);
+    return view;
+}
+
+void goingAlongShelves() {
+    const auto source = std::make_shared<Shelves>();
+    Television tv;
+    const auto page = std::make_shared<ViewController>();
+    tv.window->setRootViewController(page);
+    const auto shelves = makeShelves(source, {0, 0, 1920, 1080});
+    page->view()->addSubview(shelves);
+    tv.advance(0.5);
+    const auto at = [&] {
+        const auto cell = std::dynamic_pointer_cast<CollectionViewCell>(tv.focused());
+        return cell ? shelves->indexPathForCell(cell) : std::nullopt;
+    };
+    require(at() == IndexPath::forItem(0, 0), "A shelf does not get the focus");
+    for (size_t item = 1; item < 12; ++item) {
+        tv.key(Key::Right);
+        tv.advance(0.6);
+        require(at() == IndexPath::forItem(item, 0), "The focus does not go along a shelf");
+        const auto x = tv.focused()->convertPointToView({}, page->view())->x;
+        require(x >= 0 && x + 300 <= 1920, "The focus leaves the screen in a shelf");
+    }
+    tv.key(Key::Right);
+    tv.advance(0.6);
+    require(at() == IndexPath::forItem(11, 0), "The end of a shelf does not keep the focus");
+    tv.key(Key::Down);
+    tv.advance(0.6);
+    require(at() && at()->section == 1, "The focus does not go down to the next shelf");
+    tv.key(Key::Up);
+    tv.advance(0.6);
+    require(at() && at()->section == 0, "The focus does not go back up to a shelf");
+    for (int item = 0; item < 11; ++item) {
+        tv.key(Key::Left);
+        tv.advance(0.6);
+    }
+    require(at() == IndexPath::forItem(0, 0), "The focus does not go back to where a shelf begins");
+}
+
 void searchingWithTheRemote() {
     Television tv;
     const auto page = std::make_shared<ButtonsPage>();
@@ -745,6 +874,9 @@ int main() {
         comingCloserWithTheFocus();
         stayingInTheColumn();
         choosingTabs();
+        bringingTheTabsBack();
+        ignoringAPageThatIsAway();
+        goingAlongShelves();
         choosingInAnAlert();
         choosingInAMenu();
         turningOnARow();

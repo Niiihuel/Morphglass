@@ -974,7 +974,9 @@ std::shared_ptr<ViewController> detail::frontController(const std::shared_ptr<Wi
         if (!next) {
             const auto children = controller->children();
             const auto shown = std::ranges::find_if(std::views::reverse(children), [](const auto &child) {
-                return child->isViewLoaded() && child->view()->window() && !child->view()->isHidden();
+                // One that is neither seen nor touched waits for its turn.
+                return child->isViewLoaded() && child->view()->window() && !child->view()->isHidden() &&
+                       (child->view()->alpha() >= 0.01 || child->view()->isUserInteractionEnabled());
             });
             if (shown == std::views::reverse(children).end()) {
                 break;
