@@ -76,6 +76,10 @@ lightmorph::Path roundedPolygon(const std::vector<lightmorph::Point> &corners, d
 
 // The shapes of Swift Charts, measured in iOS 27 for an area of one: that of a circle, and the rest look as
 // large as it.
+static double circleRadius(double area, double inset) {
+    return std::max(0.0, std::sqrt(std::max(0.0, area) / std::numbers::pi) - inset);
+}
+
 lightmorph::Path symbolPath(ChartSymbol::Shape shape, lightmorph::Point center, double area, double inset) {
     const double scale = std::sqrt(std::max(0.0, area));
     const double corner = 0.1445 * scale;
@@ -112,7 +116,7 @@ lightmorph::Path symbolPath(ChartSymbol::Shape shape, lightmorph::Point center, 
     };
     switch (shape) {
         case ChartSymbol::Shape::Circle: {
-            const double radius = std::max(0.0, scale / std::sqrt(std::numbers::pi) - inset);
+            const double radius = circleRadius(area, inset);
             return lightmorph::Path::ellipse({center.x - radius, center.y - radius, 2 * radius, 2 * radius});
         }
         case ChartSymbol::Shape::Square:
@@ -264,6 +268,19 @@ void ChartPlot::show(std::vector<ChartItem> items, const std::function<double(co
             }
         }
     };
+    if (ViewAnimationState::currentAnimationDuration() <= 0) {
+        // They are there at once: nothing goes from where it was.
+        std::vector<double> to;
+        for (const auto &item : items) {
+            append(to, item, true);
+        }
+        items_ = std::move(items);
+        setAnimatableData(std::move(to));
+        if (canvas_) {
+            canvas_->setNeedsDisplay();
+        }
+        return;
+    }
     // Where each one is drawn now.
     std::unordered_map<std::string_view, std::pair<const ChartItem *, std::span<const double>>> shown;
     const auto before = animatableData();
@@ -307,25 +324,23 @@ void ChartPlot::show(std::vector<ChartItem> items, const std::function<double(co
         }
         shown.erase(found);
     }
-    if (ViewAnimationState::currentAnimationDuration() > 0) {
-        for (const auto &item : old) {
-            const auto found = shown.find(item.key);
-            if (found == shown.end() || found->second.first != &item) {
-                continue;
-            }
-            const auto data = found->second.second;
-            // One that was already leaving goes on.
-            from.insert(from.end(), data.begin(), data.end());
-            to.insert(to.end(), data.begin(), data.end());
-            const auto place = std::span(to).subspan(to.size() - count(item));
-            place[item.numbers.size()] = 0;
-            // One that was already leaving is on its way.
-            if (item.opacity > 0) {
-                move(item, place.first(item.numbers.size()), 1);
-            }
-            items.push_back(item);
-            items.back().opacity = 0;
+    for (const auto &item : old) {
+        const auto found = shown.find(item.key);
+        if (found == shown.end() || found->second.first != &item) {
+            continue;
         }
+        const auto data = found->second.second;
+        // One that was already leaving goes on.
+        from.insert(from.end(), data.begin(), data.end());
+        to.insert(to.end(), data.begin(), data.end());
+        const auto place = std::span(to).subspan(to.size() - count(item));
+        place[item.numbers.size()] = 0;
+        // One that was already leaving is on its way.
+        if (item.opacity > 0) {
+            move(item, place.first(item.numbers.size()), 1);
+        }
+        items.push_back(item);
+        items.back().opacity = 0;
     }
     items_ = std::move(items);
     if (from != before) {
@@ -353,23 +368,36 @@ void ChartPlot::layoutSubviews() {
 void ChartPlot::draw(GraphicsContext &context) const {
     const std::span data(animatableData());
     context.translateBy(margin, margin);
-    // Shapes of one opaque color, one after the other, are drawn as one: a chart can have thousands.
+    // The shapes of one opaque color, one after the other: a chart can have thousands. Boxes and circles are
+    // plain layers, and the rest is drawn as one path.
     lightmorph::Path together;
+    std::vector<RoundBox> boxes;
     std::optional<std::array<double, 4>> color;
     const auto flush = [&] {
+        if (!color) {
+            return;
+        }
+        const auto &[red, green, blue, alpha] = *color;
+        const Color paint(
+            static_cast<float>(red),
+            static_cast<float>(green),
+            static_cast<float>(blue),
+            static_cast<float>(alpha)
+        );
+        const auto isJoined = joined(boxes);
+        for (size_t index = 0; index < boxes.size(); ++index) {
+            const auto &[rect, radii, curve] = boxes[index];
+            if (isJoined[index]) {
+                together.appendPath(Shape::unevenRoundedRectangle(radii, curve).path(rect));
+            } else {
+                context.fill(rect, radii, paint, curve);
+            }
+        }
         if (!together.empty()) {
-            const auto &[red, green, blue, alpha] = *color;
-            context.fill(
-                together,
-                Color(
-                    static_cast<float>(red),
-                    static_cast<float>(green),
-                    static_cast<float>(blue),
-                    static_cast<float>(alpha)
-                )
-            );
+            context.fill(together, paint);
         }
         together = {};
+        boxes.clear();
         color.reset();
     };
     size_t offset = 0;
@@ -393,7 +421,11 @@ void ChartPlot::draw(GraphicsContext &context) const {
                 flush();
                 color = next;
             }
-            together.appendPath(shape(item, numbers));
+            if (const auto box = roundBox(item, numbers)) {
+                boxes.push_back(*box);
+            } else {
+                together.appendPath(shape(item, numbers));
+            }
             continue;
         }
         flush();
@@ -403,26 +435,71 @@ void ChartPlot::draw(GraphicsContext &context) const {
     flush();
 }
 
+std::optional<ChartPlot::RoundBox>
+ChartPlot::roundBox(const ChartItem &item, std::span<const double> numbers) {
+    if (item.kind == ChartItem::Kind::Box) {
+        const lightmorph::Rect box{
+            numbers[0], numbers[1], std::max(0.0, numbers[2]), std::max(0.0, numbers[3])
+        };
+        const auto &[topLeft, bottomLeft, bottomRight, topRight] = item.rounds;
+        const double radius = std::clamp(numbers[4], 0.0, std::min(box.size.width, box.size.height) / 2);
+        const auto corner = [&](bool isRound) { return isRound ? radius : 0; };
+        return RoundBox{box, {corner(topLeft), corner(bottomLeft), corner(bottomRight), corner(topRight)}};
+    }
+    if (item.kind == ChartItem::Kind::Symbol && item.symbol.shape == ChartSymbol::Shape::Circle) {
+        const double radius = circleRadius(numbers[2], item.stroke ? item.stroke->lineWidth / 2 : 0);
+        return RoundBox{
+            {numbers[0] - radius, numbers[1] - radius, 2 * radius, 2 * radius},
+            {radius, radius, radius, radius},
+            lightmorph::CornerCurve::Circular
+        };
+    }
+    return {};
+}
+
+std::vector<bool> ChartPlot::joined(const std::vector<RoundBox> &boxes) {
+    // Less than what a pixel shows.
+    constexpr double near = 1.0 / 64;
+    std::vector<bool> result(boxes.size());
+    const auto along = [&](double lightmorph::Point::*place,
+                           double lightmorph::Size::*length,
+                           double lightmorph::Point::*otherPlace,
+                           double lightmorph::Size::*otherLength) {
+        std::vector<std::pair<double, size_t>> starts;
+        starts.reserve(boxes.size());
+        for (size_t index = 0; index < boxes.size(); ++index) {
+            // Circles only touch in a point.
+            if (boxes[index].curve != lightmorph::CornerCurve::Circular) {
+                starts.emplace_back(boxes[index].rect.origin.*place, index);
+            }
+        }
+        std::ranges::sort(starts);
+        for (const auto &[start, index] : starts) {
+            const auto &rect = boxes[index].rect;
+            const double end = start + rect.size.*length;
+            auto next = std::ranges::lower_bound(starts, std::pair(end - near, size_t(0)));
+            for (; next != starts.end() && next->first <= end + near; ++next) {
+                const auto &other = boxes[next->second].rect;
+                if (next->second != index &&
+                    rect.origin.*otherPlace < other.origin.*otherPlace + other.size.*otherLength &&
+                    other.origin.*otherPlace < rect.origin.*otherPlace + rect.size.*otherLength) {
+                    result[index] = result[next->second] = true;
+                }
+            }
+        }
+    };
+    using lightmorph::Point;
+    using lightmorph::Size;
+    along(&Point::x, &Size::width, &Point::y, &Size::height);
+    along(&Point::y, &Size::height, &Point::x, &Size::width);
+    return result;
+}
+
 lightmorph::Path ChartPlot::shape(const ChartItem &item, std::span<const double> numbers) {
     switch (item.kind) {
         case ChartItem::Kind::Box: {
-            const lightmorph::Rect box{
-                numbers[0], numbers[1], std::max(0.0, numbers[2]), std::max(0.0, numbers[3])
-            };
-            const auto &[topLeft, bottomLeft, bottomRight, topRight] = item.rounds;
-            // The sides that end in one round corner have all of their length for it.
-            const double most = std::min(
-                box.size.width / ((topLeft && topRight) || (bottomLeft && bottomRight) ? 2 : 1),
-                box.size.height / ((topLeft && bottomLeft) || (topRight && bottomRight) ? 2 : 1)
-            );
-            const double radius = std::clamp(numbers[4], 0.0, most);
-            const auto corner = [&](bool isRound) { return isRound ? radius : 0; };
-            return radius > 0
-                       ? Shape::unevenRoundedRectangle(
-                             {corner(topLeft), corner(bottomLeft), corner(bottomRight), corner(topRight)}
-                         )
-                             .path(box)
-                       : lightmorph::Path::rectangle(box);
+            const auto box = *roundBox(item, numbers);
+            return Shape::unevenRoundedRectangle(box.radii, box.curve).path(box.rect);
         }
         case ChartItem::Kind::Symbol:
             return symbolPath(

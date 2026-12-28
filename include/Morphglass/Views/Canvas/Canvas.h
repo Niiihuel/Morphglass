@@ -79,6 +79,15 @@ class GraphicsContext {
         std::optional<lightmorph::Rect> gradientBox = {}
     );
 
+    // A box with round corners. It costs far less than its path: the one for drawings with hundreds of boxes
+    // or circles, or that change in every frame. The radii have to fit in the box.
+    void fill(
+        lightmorph::Rect box,
+        lightmorph::CornerRadii radii,
+        const Color &color,
+        lightmorph::CornerCurve curve = lightmorph::CornerCurve::Continuous
+    );
+
     void stroke(
         const lightmorph::Path &path,
         const Paint &paint,
@@ -125,7 +134,8 @@ class GraphicsContext {
     // Where the next drawing goes, inside of its clips.
     detail::CanvasGroup &destination() const;
 
-    void apply(lightmorph::Layer &layer) const;
+    // The state for a layer whose center is there without the transform.
+    void apply(lightmorph::Layer &layer, lightmorph::Point center) const;
 
     void draw(
         const lightmorph::Path &path,

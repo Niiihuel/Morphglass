@@ -12,6 +12,8 @@ void CanvasGroup::remove(Entry &entry) {
         path->remove();
     } else if (const auto *content = std::get_if<Content>(&entry); content && content->layer) {
         content->layer->removeFromSuperlayer();
+    } else if (const auto *box = std::get_if<Box>(&entry); box && box->layer) {
+        box->layer->removeFromSuperlayer();
     } else if (const auto *nested = std::get_if<Nested>(&entry); nested && nested->group) {
         nested->group->layer()->removeFromSuperlayer();
     }
@@ -51,6 +53,15 @@ CanvasGroup::Content &CanvasGroup::content() {
         layer_->insertSublayer(content.layer, index());
     }
     return content;
+}
+
+lightmorph::Layer &CanvasGroup::box() {
+    auto &box = next<Box>();
+    if (!box.layer) {
+        box.layer = std::make_shared<lightmorph::Layer>();
+        layer_->insertSublayer(box.layer, index());
+    }
+    return *box.layer;
 }
 
 CanvasGroup &CanvasGroup::nested(lightmorph::Size size) {

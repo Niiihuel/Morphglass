@@ -6,6 +6,7 @@
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
 #include "Morphglass/Charts/Chart.h"
+#include "Scene/ShapeLayer.h"
 #include "Source/Charts/Internal/ChartPlot.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
@@ -96,6 +97,34 @@ void changes() {
     shown.chart->setMarks(bars({80, 100}));
     shown.scene.advance();
     require(drawn(*shown.plot(), "0#2").empty(), "Nor is it kept");
+}
+
+void drawsInPlainLayers() {
+    // Those of the marks have the color of the marks.
+    const auto layers = [](const Shown &shown) {
+        std::pair<int, int> count;
+        for (const auto &layer : shown.plot()->subviews().front()->layer()->sublayers()) {
+            const auto path = std::dynamic_pointer_cast<lightmorph::ShapeLayer>(layer);
+            count.first += !path && layer->backgroundColor().alpha > 0;
+            count.second += path && path->fills();
+        }
+        return count;
+    };
+    Shown shown(bars({40, 100, 70}));
+    require(layers(shown) == std::pair(3, 0), "A bar is not a plain layer");
+    auto wide = bars({40, 100, 70});
+    for (auto &mark : wide) {
+        mark.width = MarkDimension::ratio(1);
+    }
+    shown.chart->setMarks(wide);
+    shown.scene.advance();
+    require(layers(shown) == std::pair(0, 1), "What is behind shows between bars that touch");
+    for (auto &mark : wide) {
+        mark.kind = ChartMarkKind::Point;
+    }
+    shown.chart->setMarks(wide);
+    shown.scene.advance();
+    require(layers(shown) == std::pair(3, 0), "A round point is not a plain layer");
 }
 
 void selects() {
@@ -325,6 +354,7 @@ int main() {
     marksAxes();
     showsLegends();
     changes();
+    drawsInPlainLayers();
     selects();
     scrolls();
     functions();

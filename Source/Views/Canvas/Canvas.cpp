@@ -84,8 +84,7 @@ detail::CanvasGroup &GraphicsContext::destination() const {
     return *group;
 }
 
-void GraphicsContext::apply(lightmorph::Layer &layer) const {
-    // The layer was laid out without the transform.
+void GraphicsContext::apply(lightmorph::Layer &layer, lightmorph::Point center) const {
     const auto &t = state_.transform;
     const auto bounds = layer.bounds();
     const double x = bounds.size.width / 2;
@@ -93,9 +92,8 @@ void GraphicsContext::apply(lightmorph::Layer &layer) const {
     auto linear = t;
     linear.m41 = 0;
     linear.m42 = 0;
-    const auto position = layer.position();
     layer.setTransform(linear);
-    layer.setPosition(applied(t, position.x, position.y));
+    layer.setPosition(applied(t, center.x, center.y));
     layer.setAllowsEdgeAntialiasing(linear != lightmorph::Transform3D() && x > 0 && y > 0);
     layer.setOpacity(state_.opacity);
     if (state_.blur > 0) {
@@ -173,7 +171,23 @@ void GraphicsContext::draw(
     drawing.draw(
         *group.layer(), group.index(), path, gradientBox.value_or(*box), {gradient, data}, style, rule
     );
-    apply(*drawing.layer());
+    apply(*drawing.layer(), drawing.layer()->position());
+}
+
+void GraphicsContext::fill(
+    lightmorph::Rect box, lightmorph::CornerRadii radii, const Color &color, lightmorph::CornerCurve curve
+) {
+    if (box.size.width <= 0 || box.size.height <= 0) {
+        return;
+    }
+    auto &layer = destination().box();
+    layer.setBounds({0, 0, box.size.width, box.size.height});
+    layer.setCornerRadii(radii);
+    layer.setCornerCurve(curve);
+    layer.setBackgroundColor(color.components(*traits_));
+    apply(layer, {box.origin.x + box.size.width / 2, box.origin.y + box.size.height / 2});
+    // It moves and grows by less than a pixel, as a path does.
+    layer.setAllowsEdgeAntialiasing(true);
 }
 
 void GraphicsContext::draw(const std::shared_ptr<const Image> &image, lightmorph::Rect rect) {
@@ -189,8 +203,7 @@ void GraphicsContext::draw(const std::shared_ptr<const Image> &image, lightmorph
         content.text.reset();
     }
     content.layer->setBounds({0, 0, rect.size.width, rect.size.height});
-    content.layer->setPosition({rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2});
-    apply(*content.layer);
+    apply(*content.layer, {rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2});
 }
 
 void GraphicsContext::draw(const std::shared_ptr<const Image> &image, lightmorph::Point center) {
@@ -251,10 +264,9 @@ void GraphicsContext::drawText(
         content.layer->setBounds({0, 0, canvas.width, canvas.height});
     }
     const auto size = content.layer->bounds().size;
-    content.layer->setPosition(
-        {origin.x + (0.5 - anchor.x) * size.width, origin.y + (0.5 - anchor.y) * size.height}
+    apply(
+        *content.layer, {origin.x + (0.5 - anchor.x) * size.width, origin.y + (0.5 - anchor.y) * size.height}
     );
-    apply(*content.layer);
 }
 
 void GraphicsContext::drawLayer(const std::function<void(GraphicsContext &)> &content) {
@@ -265,9 +277,8 @@ void GraphicsContext::drawLayer(const std::function<void(GraphicsContext &)> &co
     content(context);
     auto whole = *this;
     whole.state_.transform = {};
-    group.layer()->setPosition({size_.width / 2, size_.height / 2});
     group.layer()->setIsolatesCompositing(true);
-    whole.apply(*group.layer());
+    whole.apply(*group.layer(), {size_.width / 2, size_.height / 2});
 }
 
 Canvas::Canvas(Renderer renderer) : renderer_(std::move(renderer)) {}

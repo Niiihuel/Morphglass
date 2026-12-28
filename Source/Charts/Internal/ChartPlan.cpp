@@ -1039,24 +1039,11 @@ void ChartPlan::drawMarks() {
             }
         }
         if (!mark.isAccessibilityHidden) {
-            const auto &place = piece.isVertical ? mark.x : mark.y;
-            const auto &value = mark.angle ? mark.angle : piece.isVertical ? mark.y : mark.x;
-            const auto &name = place ? place : mark.foregroundStyleBy;
-            auto label = name ? text(name.value) : value.label;
-            if (place && mark.foregroundStyleBy.value.category()) {
-                label += ", " + text(mark.foregroundStyleBy.value);
-            }
             const double least = 10;
-            elements.push_back(
-                {.label = mark.accessibilityLabel.value_or(label),
-                 .value = mark.accessibilityValue.value_or(value ? text(value.value) : std::string()),
-                 .traits = AccessibilityTraits::None,
-                 .frame =
-                     {middle.x - std::max(box.size.width, least) / 2,
-                      middle.y - std::max(box.size.height, least) / 2,
-                      std::max(box.size.width, least),
-                      std::max(box.size.height, least)},
-                 .activate = {}}
+            const double width = std::max(box.size.width, least);
+            const double height = std::max(box.size.height, least);
+            spots_.push_back(
+                {&mark, piece.isVertical, {middle.x - width / 2, middle.y - height / 2, width, height}}
             );
         }
     }
@@ -1064,6 +1051,29 @@ void ChartPlan::drawMarks() {
     for (auto &[order, item] : items) {
         moving.push_back(std::move(item));
     }
+}
+
+std::vector<AccessibilityElement> ChartPlan::elements() const {
+    std::vector<AccessibilityElement> elements;
+    elements.reserve(spots_.size());
+    for (const auto &[shown, isVertical, frame] : spots_) {
+        const auto &mark = *shown;
+        const auto &place = isVertical ? mark.x : mark.y;
+        const auto &value = mark.angle ? mark.angle : isVertical ? mark.y : mark.x;
+        const auto &name = place ? place : mark.foregroundStyleBy;
+        auto label = name ? text(name.value) : value.label;
+        if (place && mark.foregroundStyleBy.value.category()) {
+            label += ", " + text(mark.foregroundStyleBy.value);
+        }
+        elements.push_back(
+            {.label = mark.accessibilityLabel.value_or(label),
+             .value = mark.accessibilityValue.value_or(value ? text(value.value) : std::string()),
+             .traits = AccessibilityTraits::None,
+             .frame = frame,
+             .activate = {}}
+        );
+    }
+    return elements;
 }
 
 void ChartPlan::drawFunction(

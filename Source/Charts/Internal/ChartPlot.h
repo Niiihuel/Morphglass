@@ -94,6 +94,19 @@ class ChartPlot final : public View {
 
     static void draw(GraphicsContext &context, const ChartItem &item, std::span<const double> data);
 
+    // A box with its corners as they fit in it, or the box around a circle.
+    struct RoundBox {
+        lightmorph::Rect rect;
+        lightmorph::CornerRadii radii;
+        lightmorph::CornerCurve curve = lightmorph::CornerCurve::Continuous;
+    };
+
+    // Nothing for the shapes that need a path.
+    static std::optional<RoundBox> roundBox(const ChartItem &item, std::span<const double> numbers);
+
+    // Which boxes share a side with another one. Drawn on their own, what is behind would show there.
+    static std::vector<bool> joined(const std::vector<RoundBox> &boxes);
+
     // What an item draws, unless it is a text.
     static lightmorph::Path shape(const ChartItem &item, std::span<const double> numbers);
 

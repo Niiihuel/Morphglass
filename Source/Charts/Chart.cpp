@@ -206,12 +206,16 @@ void Chart::makePlan() {
         const auto to = place(item.isVertical ? plan.y : plan.x, plan.plot);
         return from && to ? *to - *from : 0;
     };
-    auto items = plan.still;
+    auto items = std::move(plan.still);
     const bool scrolls = plan.plot.size != plan.viewport.size;
     if (scrolls) {
         placeScroll();
     } else {
-        items.insert(items.end(), plan.moving.begin(), plan.moving.end());
+        items.insert(
+            items.end(),
+            std::make_move_iterator(plan.moving.begin()),
+            std::make_move_iterator(plan.moving.end())
+        );
         if (state_->scroll) {
             state_->scroll->removeFromSuperview();
             state_->scroll.reset();
@@ -573,6 +577,6 @@ std::vector<Plottable> Chart::yDomain() const {
 }
 
 std::vector<AccessibilityElement> Chart::accessibilityElements() const {
-    return plan().elements;
+    return plan().elements();
 }
 } // namespace morphglass

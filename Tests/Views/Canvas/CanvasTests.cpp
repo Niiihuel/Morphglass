@@ -84,6 +84,30 @@ void drawing() {
     require(f.canvas->layer()->sublayers().empty(), "What is not drawn again stays");
 }
 
+void boxes() {
+    Fixture f;
+    const auto &layers = f.draw([](GraphicsContext &context, lightmorph::Size) {
+        context.translateBy(5, 5);
+        context.fill({10, 20, 30, 40}, {4, 0, 0, 4}, Color::red());
+        context.fill({10, 20, 0, 40}, {}, Color::red());
+        context.fill(square, Color::red());
+    });
+    require(layers.size() == 2, "An empty box has a layer");
+    require(
+        layers[0]->bounds().size == lightmorph::Size{30, 40} && near(layers[0]->position().x, 30) &&
+            near(layers[0]->position().y, 45),
+        "The box is in another place"
+    );
+    require(
+        layers[0]->cornerRadii() == lightmorph::CornerRadii{4, 0, 0, 4} &&
+            layers[0]->allowsEdgeAntialiasing(),
+        "Its corners or its edges are others"
+    );
+    const auto first = layers[0];
+    f.draw([](GraphicsContext &context, lightmorph::Size) { context.fill({0, 0, 5, 5}, {}, Color::blue()); });
+    require(layers.size() == 1 && layers[0] == first, "Its layer is not used again");
+}
+
 void clips() {
     Fixture f;
     const auto &layers = f.draw([](GraphicsContext &context, lightmorph::Size) {
@@ -148,6 +172,7 @@ void text() {
 int main() {
     try {
         drawing();
+        boxes();
         clips();
         text();
     } catch (const std::exception &error) {

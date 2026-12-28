@@ -46,9 +46,19 @@ class ChartPlan {
     std::optional<lightmorph::Rect> legendFrame;
     // The parts of a pie by their values.
     std::vector<Slice> slices;
-    std::vector<AccessibilityElement> elements;
+
+    // One for each mark that is not hidden from them. Their words are only made when they are asked for,
+    // while the marks are there.
+    std::vector<AccessibilityElement> elements() const;
 
     private:
+    // Where the element of a mark is.
+    struct Spot {
+        const ChartMark *mark = nullptr;
+        bool isVertical = true;
+        lightmorph::Rect frame;
+    };
+
     // A value of an axis with what it draws there.
     struct Mark {
         Plottable value;
@@ -176,6 +186,7 @@ class ChartPlan {
     std::vector<Plottable> symbols_;
     std::vector<Plottable> lines_;
     std::vector<Title> titles_;
+    std::vector<Spot> spots_;
     std::vector<ChartItem> legendItems_;
     // The symbols that tell values apart are those of a line.
     bool symbolsAreOfLines_ = false;

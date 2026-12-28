@@ -28,6 +28,11 @@ class CanvasGroup {
         double scale = 0;
     };
 
+    // A plain layer.
+    struct Box {
+        std::shared_ptr<lightmorph::Layer> layer;
+    };
+
     struct Nested {
         std::unique_ptr<CanvasGroup> group;
         std::shared_ptr<lightmorph::ShapeLayer> mask;
@@ -57,6 +62,8 @@ class CanvasGroup {
 
     Content &content();
 
+    lightmorph::Layer &box();
+
     CanvasGroup &nested(lightmorph::Size size);
 
     // The group of a clip goes on while nothing else is drawn after it.
@@ -65,7 +72,7 @@ class CanvasGroup {
     );
 
     private:
-    using Entry = std::variant<PathDrawing, Content, Nested>;
+    using Entry = std::variant<PathDrawing, Content, Box, Nested>;
 
     template <typename T> T &next();
 
