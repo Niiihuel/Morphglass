@@ -4,9 +4,13 @@
 //
 
 #include "Tests/Support/ComponentScene.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
 #include "Morphglass/Controllers/SearchController/SearchController.h"
 #include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
@@ -284,6 +288,32 @@ void joinsTheBar() {
     bar->setText("");
     bar->searchTextField()->resignFirstResponder();
     require(!search->isActive(), "One without it ends with its editing");
+    f.advance(1);
+    item->setMenu(Menu::create({Action::create("Copy", nullptr, {}, [](Action &) {})}));
+    search->setActive(true);
+    f.advance(1);
+    const double left = place(item->view()).origin.x;
+    f.tap(f.centerOf(item->view()));
+    f.advance(1);
+    require(!bar->searchTextField()->isFirstResponder(), "A menu has the keyboard");
+    require(
+        search->isActive() && near(place(item->view()).origin.x, left),
+        "The search and the items stay below it"
+    );
+    require(f.key(Key::Escape) && search->isActive(), "Escape is the menu's");
+    require(bar->searchTextField()->isFirstResponder(), "Which gives the keyboard back");
+    f.advance(1);
+    const auto alert = AlertController::create("Delete?", {}, AlertController::Style::ActionSheet);
+    alert->addAction(AlertAction::create("Delete", AlertAction::Style::Destructive));
+    alert->popoverPresentationController()->setSourceItem(item);
+    page->present(alert);
+    f.advance(1);
+    require(alert->isFirstResponder() && search->isActive(), "Neither does an alert end it");
+    page->dismiss(true);
+    f.advance(1);
+    require(bar->searchTextField()->isFirstResponder(), "And it gives the keyboard back too");
+    f.key(Key::Escape);
+    require(!search->isActive(), "Then Escape is the search's");
     page->navigationItem()->setSearchController(nullptr);
     f.advance(1);
     const auto alone = place(item->view());

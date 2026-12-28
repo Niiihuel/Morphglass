@@ -61,6 +61,10 @@ class MorphingPlatterView final : public View {
         return collapsedSize_;
     }
 
+    const lightmorph::Rect &portalFrame() const {
+        return portalFrame_;
+    }
+
     lightmorph::Size expandedSize() const {
         return expandedSize_;
     }
@@ -96,6 +100,11 @@ class MorphingPlatterView final : public View {
     // Presentation mode controls (driven by ContextMenuView / ContextMenuFlocker after handoff).
     void setPresentationAppearance(double shadowOpacity, double radiusProgress, double expansionProgress);
 
+    // What of a view lifts, in the coordinates of another in its window: a cell with all of its background,
+    // which can reach out of it, as in UIKit.
+    static std::optional<lightmorph::Rect>
+    liftedFrameInView(const std::shared_ptr<View> &source, const std::shared_ptr<View> &targetView);
+
     // Computes the current source frame in `window` coordinates (if the source view is still attached).
     std::optional<lightmorph::Rect> currentSourceFrameInView(const std::shared_ptr<View> &targetView) const;
 
@@ -113,6 +122,8 @@ class MorphingPlatterView final : public View {
     void buildAndAttach(
         const std::shared_ptr<View> &sourceView, const std::shared_ptr<Window> &window, bool handedOff
     );
+
+    void updatePortalFrame(const View &source);
 
     bool updateHighlightGeometry();
 
@@ -132,6 +143,8 @@ class MorphingPlatterView final : public View {
     std::shared_ptr<View> expandedPreviewView_;
 
     lightmorph::Size collapsedSize_;
+    // Of the whole source in the platter.
+    lightmorph::Rect portalFrame_;
     lightmorph::Size expandedSize_;
     lightmorph::CornerRadii sourceRadii_;
     lightmorph::CornerRadii targetCollapsedRadii_;

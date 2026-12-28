@@ -838,6 +838,9 @@ void ContextMenuView::dismiss(DismissalReason, bool animated, std::function<void
         level.list->clearHighlightImmediately();
     }
     resignFirstResponder();
+    if (const auto returnFocus = std::exchange(returnsFocus_, {})) {
+        returnFocus();
+    }
     setUserInteractionEnabled(false);
     // The dismissal morph takes the content through a portal of its layer; the flex, its
     // transform and its glow end with the menu.

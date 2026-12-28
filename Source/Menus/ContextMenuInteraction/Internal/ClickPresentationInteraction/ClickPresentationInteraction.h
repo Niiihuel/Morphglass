@@ -7,6 +7,7 @@
 
 #include "Source/Menus/ContextMenuInteraction/Internal/ClickInteractionDriver/ClickInteractionDriver.h"
 #include "Source/Menus/ContextMenuInteraction/Internal/GravityWellEffect/GravityWellEffect.h"
+#include "Morphglass/Feedback/ClickFeedbackGenerator/ClickFeedbackGenerator.h"
 #include <vector>
 
 namespace morphglass::detail::contextMenu {
@@ -105,6 +106,7 @@ class ClickPresentationInteraction final : public ClickInteractionDriverDelegate
     std::weak_ptr<ClickInteractionDriver> activeDriver_;
     std::weak_ptr<View> view_;
     std::shared_ptr<GravityWellEffect> activeEffect_;
+    std::shared_ptr<ClickFeedbackGenerator> feedback_;
     State state_ = State::Possible;
 };
 

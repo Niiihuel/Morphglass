@@ -138,6 +138,11 @@ class ContextMenuView final : public View {
         willDismiss_ = std::move(handler);
     }
 
+    // Runs once, as the menu leaves the keyboard to who had it.
+    void setReturnsFocus(std::function<void()> handler) {
+        returnsFocus_ = std::move(handler);
+    }
+
     // The menu view's continuous selection recognizer and the container's action scrubbing handoff
     // recognizer, for inspection.
     std::shared_ptr<ContinuousSelectionGestureRecognizer> selectionGestureRecognizer() const {
@@ -405,5 +410,6 @@ class ContextMenuView final : public View {
     bool lastHitTestPassedThrough_ = false;
     std::function<void()> didDismiss_;
     std::function<void()> willDismiss_;
+    std::function<void()> returnsFocus_;
 };
 } // namespace morphglass::detail::contextMenu

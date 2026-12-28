@@ -162,7 +162,6 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
                 }
                 break;
             case 1: // Medium
-            case 9: // PressDown
                 feedbackConstant = HapticFeedbackConstants.KEYBOARD_TAP;
                 break;
             case 10: // PressUp
@@ -174,6 +173,7 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
                 break;
             case 2: // Heavy
             case 4: // Rigid
+            case 9: // PressDown, which is of what is held
                 feedbackConstant = HapticFeedbackConstants.LONG_PRESS;
                 break;
             case 6: // Success

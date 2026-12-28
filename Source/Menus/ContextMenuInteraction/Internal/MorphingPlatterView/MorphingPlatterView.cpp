@@ -7,7 +7,9 @@
 #include "Scene/PortalLayer.h"
 #include "Morphglass/Animation/Spring.h"
 #include "Morphglass/Application/Window.h"
+#include "Morphglass/Views/CollectionView/CollectionViewCell.h"
 #include "Morphglass/Views/View/MultiLayer.h"
+#include "Source/Views/CollectionView/Internal/Geometry.h"
 #include <algorithm>
 #include <cmath>
 
@@ -40,6 +42,13 @@ lerpRadii(const lightmorph::CornerRadii &a, const lightmorph::CornerRadii &b, do
 
 bool hasPositiveRadius(const lightmorph::CornerRadii &radii) {
     return radii.topLeft > 0 || radii.bottomLeft > 0 || radii.bottomRight > 0 || radii.topRight > 0;
+}
+
+lightmorph::Rect liftedRect(const View &view) {
+    const auto cell = dynamic_cast<const CollectionViewCell *>(&view);
+    const auto background = cell ? cell->selectedBackgroundView() : nullptr;
+    return background ? collectionView::geometry::unionRect(view.bounds(), background->frame())
+                      : view.bounds();
 }
 
 } // namespace
@@ -104,8 +113,7 @@ void MorphingPlatterView::buildAndAttach(
     collapsedClippingView_->addSubview(collapsedTransformView_);
 
     sourceView_ = sourceView;
-    const auto sourceBounds = sourceView->bounds();
-    collapsedSize_ = sourceBounds.size;
+    updatePortalFrame(*sourceView);
     expandedSize_ = collapsedSize_;
 
     sourceRadii_ = sourceView->layer()->cornerRadii();
@@ -270,26 +278,41 @@ void MorphingPlatterView::setPresentationAppearance(
     layoutMorphingContents();
 }
 
-std::optional<lightmorph::Rect>
-MorphingPlatterView::currentSourceFrameInView(const std::shared_ptr<View> &targetView) const {
-    const auto source = sourceView_.lock();
+std::optional<lightmorph::Rect> MorphingPlatterView::liftedFrameInView(
+    const std::shared_ptr<View> &source, const std::shared_ptr<View> &targetView
+) {
     if (!source || !targetView || source->window() != targetView->window()) {
         return std::nullopt;
     }
-    const auto sourceBounds = source->bounds();
+    const auto lifted = liftedRect(*source);
     const auto center = source->convertPointToView(
-        {sourceBounds.origin.x + sourceBounds.size.width / 2,
-         sourceBounds.origin.y + sourceBounds.size.height / 2},
-        targetView
+        {lifted.origin.x + lifted.size.width / 2, lifted.origin.y + lifted.size.height / 2}, targetView
     );
     if (!center) {
         return std::nullopt;
     }
     return lightmorph::Rect{
-        center->x - sourceBounds.size.width / 2,
-        center->y - sourceBounds.size.height / 2,
-        sourceBounds.size.width,
-        sourceBounds.size.height
+        center->x - lifted.size.width / 2,
+        center->y - lifted.size.height / 2,
+        lifted.size.width,
+        lifted.size.height
+    };
+}
+
+std::optional<lightmorph::Rect>
+MorphingPlatterView::currentSourceFrameInView(const std::shared_ptr<View> &targetView) const {
+    return liftedFrameInView(sourceView_.lock(), targetView);
+}
+
+void MorphingPlatterView::updatePortalFrame(const View &source) {
+    const auto lifted = liftedRect(source);
+    const auto bounds = source.bounds();
+    collapsedSize_ = lifted.size;
+    portalFrame_ = {
+        bounds.origin.x - lifted.origin.x,
+        bounds.origin.y - lifted.origin.y,
+        bounds.size.width,
+        bounds.size.height
     };
 }
 
@@ -333,7 +356,7 @@ bool MorphingPlatterView::updateHighlightGeometry() {
         return false;
     }
     lastSourceFrame_ = *frame;
-    collapsedSize_ = frame->size;
+    updatePortalFrame(*sourceView_.lock());
     if (!expandedPreviewView_) {
         expandedSize_ = collapsedSize_;
     }
@@ -372,7 +395,7 @@ void MorphingPlatterView::layoutMorphingContents() {
     collapsedClippingView_->setFrame({0, 0, size.width, size.height});
     collapsedTransformView_->setBounds({0, 0, collapsedSize_.width, collapsedSize_.height});
     collapsedTransformView_->setCenter({size.width / 2, size.height / 2});
-    portalLayer_->setFrame({0, 0, collapsedSize_.width, collapsedSize_.height});
+    portalLayer_->setFrame(portalFrame_);
 
     if (expandedPreviewView_ && collapsedSize_.width > 0 && collapsedSize_.height > 0 &&
         expandedSize_.width > 0 && expandedSize_.height > 0) {

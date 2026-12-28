@@ -54,7 +54,8 @@ double seededUnit(size_t index, size_t salt) {
 
 class GhostPortalView final : public View {
     public:
-    static std::shared_ptr<GhostPortalView> create(const std::shared_ptr<View> &source) {
+    static std::shared_ptr<GhostPortalView>
+    create(const std::shared_ptr<View> &source, const lightmorph::Rect &portalFrame) {
         if (!source) {
             return nullptr;
         }
@@ -67,8 +68,7 @@ class GhostPortalView final : public View {
         view->portal_ = std::make_shared<lightmorph::PortalLayer>();
         view->portal_->setSourceLayer(source->outermostLayer());
         view->portal_->setHidesSourceLayer(false);
-        const auto size = source->bounds().size;
-        view->portal_->setFrame({0, 0, size.width, size.height});
+        view->portal_->setFrame(portalFrame);
         view->layer()->addSublayer(view->portal_);
         view->setAlpha(0);
         return view;
@@ -144,7 +144,7 @@ void ContextMenuFlocker::install(
         item.hiddenInStack = (count >= 6 && i >= 3 && i + 2 < count);
 
         if (const auto source = item.platter->sourceView()) {
-            item.ghostPortal = GhostPortalView::create(source);
+            item.ghostPortal = GhostPortalView::create(source, item.platter->portalFrame());
             if (item.ghostPortal) {
                 item.ghostPortal->setFrame(item.sourceFrame);
                 platterTransitionView->insertSubview(item.ghostPortal, insertCursor++);

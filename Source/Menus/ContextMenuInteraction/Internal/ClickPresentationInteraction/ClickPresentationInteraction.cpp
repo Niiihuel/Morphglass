@@ -41,6 +41,12 @@ void ClickPresentationInteraction::setView(const std::shared_ptr<View> &view) {
         activeDriver_.reset();
         state_ = State::Possible;
     }
+    if (const auto previous = view_.lock(); feedback_ && previous != view) {
+        if (previous) {
+            previous->removeInteraction(feedback_);
+        }
+        feedback_.reset();
+    }
     view_ = view;
     for (const auto &driver : drivers_) {
         driver->setView(view);
@@ -86,6 +92,10 @@ void ClickPresentationInteraction::beginHighlightEffectIfNeeded(ClickInteraction
     if (!window || !delegate) {
         return;
     }
+    if (!feedback_) {
+        feedback_ = ClickFeedbackGenerator::create(owner);
+    }
+    feedback_->prepare();
     const auto primary = delegate->previewSourceForClickPresentationInteraction(*this);
     if (!primary || primary->window() != window) {
         return;
@@ -166,6 +176,9 @@ void ClickPresentationInteraction::clickDriverDidPerformEvent(
         const auto lifetime = shared_from_this();
         if (delegate->presentForClickPresentationInteraction(*this, std::move(handoff))) {
             state_ = State::Presented;
+            if (feedback_ && driver.driverStyle() == 0) {
+                feedback_->pressedDown();
+            }
         } else {
             state_ = State::Possible;
         }

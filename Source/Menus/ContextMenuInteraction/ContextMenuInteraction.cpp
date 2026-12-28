@@ -246,23 +246,15 @@ bool ContextMenuInteraction::presentMenuForConfiguration(
             preview = previewSourceAtLocation(*location);
         }
         if (preview && preview->window() == window) {
-            const auto bounds = preview->bounds();
-            const auto center = preview->convertPointToView(
-                {bounds.origin.x + bounds.size.width / 2, bounds.origin.y + bounds.size.height / 2}, window
-            );
-            if (!center) {
+            const auto frame = detail::contextMenu::MorphingPlatterView::liftedFrameInView(preview, window);
+            if (!frame) {
                 if (handoff) {
                     handoff->tearDownAll();
                 }
                 return false;
             }
             source.preview = preview;
-            source.groupRect = {
-                center->x - bounds.size.width / 2,
-                center->y - bounds.size.height / 2,
-                bounds.size.width,
-                bounds.size.height
-            };
+            source.groupRect = *frame;
             if (handoff) {
                 source.handedOffPlatter = std::move(handoff->primaryPlatter);
                 source.handedOffPlatterState = handoff->primaryState;

@@ -4,7 +4,9 @@
 //
 
 #include "Morphglass/Controllers/SearchController/SearchController.h"
+#include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Morphglass/Application/Window.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/SearchBar/SearchBar.h"
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
@@ -50,7 +52,24 @@ void SearchController::install(std::shared_ptr<ViewController> results) {
     bar_->field_->addAction(
         [weak](const auto &) {
             const auto search = weak.lock();
-            if (search && search->joinsBar_ && !search->hasQuery()) {
+            if (!search || !search->joinsBar_ || search->hasQuery()) {
+                return;
+            }
+            // A menu or an alert only borrows the keyboard. If the search ended, the items that it comes out
+            // of would move.
+            const auto window = search->bar_->window();
+            const auto responder = window ? window->firstResponder() : nullptr;
+            const auto comeBack = [weak] {
+                if (const auto search = weak.lock(); search && search->active_) {
+                    search->bar_->field_->becomeFirstResponder();
+                }
+            };
+            if (const auto menu =
+                    std::dynamic_pointer_cast<detail::contextMenu::ContextMenuView>(responder)) {
+                menu->setReturnsFocus(comeBack);
+            } else if (const auto alert = std::dynamic_pointer_cast<AlertController>(responder)) {
+                alert->returnsFocus_ = comeBack;
+            } else {
                 search->setActive(false);
             }
         },

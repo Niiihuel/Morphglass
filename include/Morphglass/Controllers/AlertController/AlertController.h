@@ -60,8 +60,8 @@ class AlertAction {
 };
 
 // A dialog in the middle, or an action sheet: a popover without its cancel action when its
-// `popoverPresentationController` has a source view, and otherwise a dialog too. An action's handler runs once,
-// after dismissal.
+// `popoverPresentationController` has a source view, and otherwise a dialog too. An action's handler runs
+// once, after dismissal.
 class AlertController final : public ViewController {
     friend class AlertAction;
 
@@ -120,10 +120,13 @@ class AlertController final : public ViewController {
 
     void viewDidAppear(bool animated) override;
 
+    void viewWillDisappear(bool animated) override;
+
     private:
     friend class detail::alert::AlertView;
     friend class detail::alert::AlertPresentationController;
     friend class PopoverPresentationController;
+    friend class SearchController;
 
     AlertController(std::string title, std::string message, Style style);
 
@@ -146,6 +149,8 @@ class AlertController final : public ViewController {
     std::vector<std::shared_ptr<TextField>> textFields_;
     std::shared_ptr<AlertAction> preferredAction_;
     std::shared_ptr<detail::alert::AlertView> alertView_;
+    // Leaves the keyboard to who had it.
+    std::function<void()> returnsFocus_;
     std::shared_ptr<detail::alert::AlertTransitioningDelegate> transitioningDelegate_;
     bool dismissing_ = false;
 };

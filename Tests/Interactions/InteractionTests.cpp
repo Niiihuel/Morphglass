@@ -5,11 +5,15 @@
 
 #include "Tests/Support/ComponentScene.h"
 #include "Tests/Support/ScrollInput.h"
+#include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
+#include "Source/Menus/ContextMenuInteraction/Internal/MorphingPlatterView/MorphingPlatterView.h"
 #include "Morphglass/Interactions/EditMenuInteraction/EditMenuInteraction.h"
 #include "Morphglass/Interactions/ToolTipInteraction/ToolTipInteraction.h"
 #include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/ContextMenuInteraction/ContextMenuInteraction.h"
 #include "Morphglass/Menus/Menu/Menu.h"
 #include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/CollectionView/CollectionViewCell.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include <iostream>
@@ -170,10 +174,78 @@ void tellsWhatAViewDoes() {
     f.advance(0.5);
     require(!interaction->isToolTipVisible() && !named(f.window, "ToolTip"), "Until it leaves");
 }
+
+struct Holding final : ContextMenuInteractionDelegate {
+    std::shared_ptr<ContextMenuConfiguration>
+    configurationForMenuAtLocation(ContextMenuInteraction &, lightmorph::Point) override {
+        return ContextMenuConfiguration::create({}, [](const auto &) {
+            return Menu::create({Action::create("Play", nullptr, {}, [](Action &) {})});
+        });
+    }
+};
+
+// Counts what a finger feels.
+struct Clicks final : FeedbackPerformer {
+    explicit Clicks(int &count) : count(count) {}
+
+    void prepare() override {}
+
+    void activate() override {}
+
+    void deactivate() override {}
+
+    void perform(const Feedback &feedback) override {
+        count += std::holds_alternative<Feedback::PressedDown>(feedback.occurrence);
+    }
+
+    int &count;
+};
+
+// Its background reaches into the margins.
+struct WideCell final : CollectionViewCell {
+    void layoutSubviews() override {
+        CollectionViewCell::layoutSubviews();
+        selectedBackgroundView()->setFrame({-8, 0, bounds().size.width + 16, bounds().size.height});
+    }
+};
+
+void clicksAsItOpensWhatIsHeld() {
+    ComponentScene f;
+    int clicks = 0;
+    f.scene->setFeedbackPerformerProvider([&](const auto &) { return std::make_unique<Clicks>(clicks); });
+    const auto cell = std::make_shared<WideCell>();
+    cell->setFrame({20, 100, 360, 56});
+    cell->setSelectedBackgroundView(std::make_shared<View>());
+    f.root->view()->addSubview(cell);
+    const auto delegate = std::make_shared<Holding>();
+    const auto interaction = std::make_shared<ContextMenuInteraction>(delegate);
+    cell->addInteraction(interaction);
+    f.advance();
+    f.tap({200, 128});
+    f.advance(1);
+    require(clicks == 0 && !interaction->presentedMenuView(), "A tap opens nothing");
+    f.send(PointerPhase::Began, {200, 128});
+    f.advance(1);
+    const auto menu =
+        std::dynamic_pointer_cast<detail::contextMenu::ContextMenuView>(interaction->presentedMenuView());
+    require(menu != nullptr, "What is held opens its menu");
+    require(clicks == 1, "With one click");
+    require(menu->previewPlatterView()->collapsedSize().width == 376, "It lifts with all of its background");
+    require(
+        near(menu->previewPlatterView()->portalFrame().origin.x, 8), "And its content stays in its place"
+    );
+    f.send(PointerPhase::Ended, {200, 128});
+    f.key(Key::Escape);
+    f.advance(1);
+    require(clicks == 1, "It closes without one");
+    cell->removeInteraction(interaction);
+    require(cell->interactions().empty(), "Nothing of it stays");
+}
 } // namespace
 
 int main() {
     try {
+        clicksAsItOpensWhatIsHeld();
         editsBesideAPoint();
         leavesForWhatIsAroundIt();
         tellsWhatAViewDoes();

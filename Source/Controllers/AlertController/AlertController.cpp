@@ -1023,6 +1023,13 @@ void AlertController::viewDidAppear(bool animated) {
     becomeFirstResponder();
 }
 
+void AlertController::viewWillDisappear(bool animated) {
+    ViewController::viewWillDisappear(animated);
+    if (const auto returnFocus = std::exchange(returnsFocus_, {})) {
+        returnFocus();
+    }
+}
+
 void AlertController::submit() {
     auto action = preferredAction_;
     if (!action && actions_.size() == 1 && actions_.front()->style() == AlertAction::Style::Default) {
