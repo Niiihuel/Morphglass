@@ -64,7 +64,7 @@ bool isPad(const View &view) {
 bool isPhoneOnItsSide(const View &view) {
     return view.traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone &&
            view.traitCollection().verticalSizeClass == UserInterfaceSizeClass::Compact &&
-           view.safeAreaInsets().left > 0;
+           std::max(view.safeAreaInsets().left, view.safeAreaInsets().right) > 0;
 }
 
 double toolbarBottomMargin(const View &view) {
@@ -360,7 +360,8 @@ bool NavigationController::searchCollapses() {
         // Only a phone on its side has room for the field.
         return searchJoinsBar() && traitCollection().verticalSizeClass != UserInterfaceSizeClass::Compact;
     }
-    const double room = (view()->bounds().size.width - coveredWidth_) / 2 - navigationBar_->itemMargin();
+    const double room =
+        (view()->bounds().size.width - coveredWidth_) / 2 - navigationBar_->itemMargins().right;
     return inlineTitleCovered_ && searchJoinsBar() && !search_->isActive() &&
            room < joinedSearchWidth + searchMargin;
 }
@@ -471,17 +472,18 @@ lightmorph::Rect NavigationController::scopeRow() {
     const auto bounds = view()->bounds();
     const auto safe = view()->safeAreaInsets();
     const auto search = shownSearch();
-    const double margin = searchJoinsBar() || (searchReplacesBar() && isPhoneOnItsSide(*view()))
-                              ? navigationBar_->itemMargin()
-                              : systemMinimumLayoutMargins().leading;
+    const double usual = systemMinimumLayoutMargins().leading;
+    const auto margins = searchJoinsBar() || (searchReplacesBar() && isPhoneOnItsSide(*view()))
+                             ? navigationBar_->itemMargins()
+                             : EdgeInsets{0, usual, 0, usual};
     // It follows a large title that stretches past its height.
     const double stretch =
         searchReplacesBar() ? 0 : std::max(0.0, largeTitleHeight_ - largeTitleRestingHeight_);
     const double scopes = search && search->searchBar()->hasScopes() ? scopeRowHeight : 0;
     return {
-        safe.left + margin,
+        safe.left + margins.left,
         safe.top + topBarsHeight(bounds.size) + stretch - scopes,
-        std::max(0.0, bounds.size.width - safe.left - safe.right - 2 * margin),
+        std::max(0.0, bounds.size.width - safe.left - safe.right - margins.left - margins.right),
         scopeRowHeight
     };
 }
@@ -757,7 +759,7 @@ void NavigationController::viewWillLayoutSubviews() {
     const bool inSheet = std::dynamic_pointer_cast<SheetPresentationController>(presentation) ||
                          std::dynamic_pointer_cast<PopoverPresentationController>(presentation);
     // The buttons of a sheet are as far from its top as from its sides.
-    setMinimumTopInset(inSheet && !navigationBarHidden_ ? navigationBar_->itemMargin() : 0);
+    setMinimumTopInset(inSheet && !navigationBarHidden_ ? navigationBar_->itemMargins().left : 0);
     // Interactive and animated transitions follow the container view's effective layout direction.
     // Layout direction changes trigger a relayout; an in-flight transition keeps its initial direction.
     const bool reverse =

@@ -624,14 +624,15 @@ void NavigationBarContentView::layoutSubviews() {
     const double buttonHeight = std::max(0.0, platterHeight - 2 * itemPadding);
     // The layout rect insets the bounds by the content view's layout margins plus any overlapped safe
     // area, centering secondary split-view titles to the right of the sidebar.
-    const double contentMargin = bar->itemMargin();
+    auto margins = bar->itemMargins();
     auto safe = safeAreaInsets();
     // The layout runs from the leading edge, and its frames are mirrored at the end.
     if (rtl) {
         std::swap(safe.left, safe.right);
+        std::swap(margins.left, margins.right);
     }
-    double layoutMinX = std::min(safe.left + contentMargin, size.width / 2);
-    double layoutMaxX = std::max(layoutMinX, size.width - safe.right - contentMargin);
+    double layoutMinX = std::min(safe.left + margins.left, size.width / 2);
+    double layoutMaxX = std::max(layoutMinX, size.width - safe.right - margins.right);
     const double layoutMidX = (layoutMinX + layoutMaxX) / 2;
     if (bar->trailingReserve_ > 0) {
         layoutMaxX = std::max(layoutMinX, layoutMaxX - bar->trailingReserve_ - elementSpacing);

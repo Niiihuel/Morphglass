@@ -268,6 +268,48 @@ void beginsAsAButton() {
 }
 
 // Its bars, whose glass is as high as the navigation bar's, reach out of the safe area.
+// A phone with its camera at one side only, on its side: nothing leaves the screen at the other.
+void keepsItsItemsOnTheScreen() {
+    for (const bool right : {false, true}) {
+        ComponentScene f({874, 402});
+        auto traits = f.scene->traitCollection();
+        traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+        traits.verticalSizeClass = UserInterfaceSizeClass::Compact;
+        f.scene->setTraitCollection(traits);
+        f.scene->setSafeAreaInsets({20, right ? 0.0 : 48.0, 20, right ? 48.0 : 0.0});
+        const auto page = std::make_shared<ViewController>();
+        const auto item = page->navigationItem();
+        const auto search = SearchController::create();
+        item->setSearchController(search);
+        item->setPreferredSearchBarPlacement(SearchBarPlacement::IntegratedButton);
+        item->setSearchBarPlacementAllowsToolbarIntegration(false);
+        const auto first = std::make_shared<BarButtonItem>("Edit");
+        const auto last = std::make_shared<BarButtonItem>("Continue");
+        item->setLeftBarButtonItem(first);
+        item->setRightBarButtonItem(last);
+        const auto navigation = std::make_shared<NavigationController>();
+        navigation->setViewControllers({page});
+        f.window->setRootViewController(navigation);
+        f.advance(0.5);
+        const auto edges = [&](const std::shared_ptr<View> &view) {
+            const double x = view->convertPointToView({0, 0}, f.window).value().x;
+            return std::pair{x, x + view->bounds().size.width};
+        };
+        const double start = right ? 20 : 24;
+        const double end = 874 - (right ? 24 : 20);
+        require(
+            edges(first->view()).first >= start && edges(first->view()).first < start + 12,
+            "The first item is not at its side"
+        );
+        require(edges(last->view()).second < end - 44, "The last item is under the search's button");
+        f.tap({end - 22, 42});
+        f.advance(1);
+        require(search->isActive(), "The search's button is not at its side");
+        const auto [left, over] = edges(search->searchBar());
+        require(near(left, start) && near(over, end), "The field does not take the row");
+    }
+}
+
 void lieOnTheSide() {
     ComponentScene f({874, 402});
     auto traits = f.scene->traitCollection();
@@ -741,6 +783,7 @@ int main() {
     floats();
     beginsAsAButton();
     lieOnTheSide();
+    keepsItsItemsOnTheScreen();
     joinsTheBar();
     ComponentScene f;
     auto page = std::make_shared<ViewController>();

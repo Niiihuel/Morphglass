@@ -197,18 +197,21 @@ void NavigationBar::ensureContent() {
     }
 }
 
-double NavigationBar::itemMargin() const {
+EdgeInsets NavigationBar::itemMargins() const {
     // The nearest ancestor view controller's system minimum layout margins, or 0 without one. An iPad's
     // items reach out of them, and those of a phone on its side out of the safe area too.
     const auto controller = viewControllerForAncestor();
     const double margin = controller ? controller->systemMinimumLayoutMargins().leading : 0;
     const auto idiom = traitCollection().userInterfaceIdiom;
-    if (idiom == UserInterfaceIdiom::Phone && safeAreaInsets().left > compactItemReach &&
+    if (idiom == UserInterfaceIdiom::Phone &&
         traitCollection().verticalSizeClass == UserInterfaceSizeClass::Compact) {
-        return -compactItemReach;
+        // Each side by itself: a phone may have its camera at one of them, and nothing at the other.
+        const auto from = [&](double safe) { return std::max(margin, safe - compactItemReach) - safe; };
+        const auto safe = safeAreaInsets();
+        return {0, from(safe.left), 0, from(safe.right)};
     }
-    const bool pad = idiom == UserInterfaceIdiom::Pad;
-    return pad ? std::max(0.0, margin - 10) : margin;
+    const double side = idiom == UserInterfaceIdiom::Pad ? std::max(0.0, margin - 10) : margin;
+    return {0, side, 0, side};
 }
 
 void NavigationBar::setTrailingReserve(double width) {

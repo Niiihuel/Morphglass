@@ -100,8 +100,8 @@ class NavigationBar : public View {
     // A button of the container's, which every item shows: before the back button, or after the last one.
     void setContainerItem(const std::shared_ptr<BarButtonItem> &item, bool trailing, bool animated);
 
-    // How far from the sides the row's items are.
-    double itemMargin() const;
+    // How far from the safe area's sides the row's items are.
+    EdgeInsets itemMargins() const;
 
     // What the end of the row keeps for the container's search.
     void setTrailingReserve(double width);
