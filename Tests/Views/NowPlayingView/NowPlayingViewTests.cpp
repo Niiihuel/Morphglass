@@ -248,10 +248,36 @@ void island() {
     f.card->setWaveformColor(std::nullopt);
     require(bar->backgroundColor() == Color::white(), "It keeps the color");
 }
+
+// In a tile there is only room for the song and its buttons.
+void fitsInATile() {
+    Fixture f(NowPlayingStyle::Tile, 140);
+    require(near(f.card->sizeThatFits({140, 874}).height, 140), "The tile is not square");
+    f.card->setFavoriteHandler([](bool) {});
+    f.advance();
+    for (const auto &slider : all<Slider>(f.card)) {
+        require(slider->isHidden(), "It has a slider");
+    }
+    require(f.button("star")->isHidden(), "It has more buttons");
+    const auto back = f.middle(f.button("backward.fill"));
+    const auto play = f.middle(f.button("play.fill"));
+    const auto next = f.middle(f.button("forward.fill"));
+    require(near(play.x, 70) && near(play.x - back.x, next.x - play.x), "The buttons are not in the middle");
+    // The song that comes next sets its own handler while the last one's runs.
+    int moved = 0;
+    f.card->setTrackHandler([&](bool) {
+        f.card->setTrackHandler([&](bool) { moved += 10; });
+        ++moved;
+    });
+    f.button("forward.fill")->performPress();
+    f.button("forward.fill")->performPress();
+    require(moved == 11, "The handler cannot be changed from itself");
+}
 } // namespace
 
 int main() {
     try {
+        fitsInATile();
         layout();
         playing();
         live();

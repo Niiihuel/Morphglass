@@ -110,6 +110,9 @@ void SymbolButton::stateDidChange() {
     Button::stateDidChange();
     if (image_) {
         image_->setAlpha(isEnabled() ? 1 : 0.4);
+        if (pressedColor_) {
+            image_->setTintColor(isHighlighted() ? pressedColor_ : std::nullopt);
+        }
     }
 }
 

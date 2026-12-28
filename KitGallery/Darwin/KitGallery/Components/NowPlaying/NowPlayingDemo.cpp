@@ -56,6 +56,27 @@ std::shared_ptr<Label> makeLabel(double size, FontWeight weight, std::string tex
     return label;
 }
 
+void showTrack(NowPlayingView &view, const Track &track) {
+    const auto bundle = galleryResourceBundle();
+    view.setPlayer(std::make_shared<DemoPlayer>(track.duration));
+    view.setNowPlaying(
+        bundle ? Image::named(std::string("Wallpapers/") + track.artwork, *bundle) : nullptr,
+        track.title,
+        track.artist
+    );
+}
+
+void showSong(NowPlayingView &view, size_t index, bool plays) {
+    showTrack(view, songs.at(index));
+    // The view has the handler, and not the other way around.
+    view.setTrackHandler([&view, index](bool next) {
+        showSong(view, (index + (next ? 1 : songs.size() - 1)) % songs.size(), true);
+    });
+    if (plays) {
+        view.player()->play();
+    }
+}
+
 class LockScreen final : public View {
     public:
     void install() {
@@ -197,15 +218,9 @@ class LockScreen final : public View {
         for (const auto &view : std::initializer_list<std::shared_ptr<View>>{player_, date_, clock_}) {
             view->setHidden(isIsland);
         }
-        const auto bundle = galleryResourceBundle();
-        media_ = std::make_shared<DemoPlayer>(track.duration);
-        player->setPlayer(media_);
+        showTrack(*player, track);
+        media_ = player->player();
         player->setWaveformColor(isIsland ? std::optional(track.color()) : std::nullopt);
-        player->setNowPlaying(
-            bundle ? Image::named(std::string("Wallpapers/") + track.artwork, *bundle) : nullptr,
-            track.title,
-            track.artist
-        );
         // A station has nothing before nor after it.
         const std::weak_ptr<LockScreen> weak = std::static_pointer_cast<LockScreen>(shared_from_this());
         player->setTrackHandler(kind == 1 || kind == 2 ? std::function<void(bool)>() : [weak](bool next) {
@@ -224,7 +239,7 @@ class LockScreen final : public View {
     }
 
     size_t song_ = 0;
-    std::shared_ptr<DemoPlayer> media_;
+    std::shared_ptr<MediaPlayer> media_;
     std::shared_ptr<GalleryWallpaperView> wallpaper_;
     std::shared_ptr<View> artwork_;
     std::shared_ptr<Label> date_;
@@ -245,4 +260,10 @@ std::shared_ptr<ViewController> makeNowPlayingDemo() {
     auto controller = std::make_shared<ViewController>();
     controller->setView(view);
     return controller;
+}
+
+std::shared_ptr<NowPlayingView> makeNowPlayingTileDemo() {
+    const auto view = NowPlayingView::create(nullptr, NowPlayingStyle::Tile);
+    showSong(*view, 0, false);
+    return view;
 }

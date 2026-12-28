@@ -62,6 +62,8 @@ struct Metrics {
     double artworkCornerRadius;
     double textX;
     double textSize;
+    double artistSize;
+    float artistAlpha;
     double waveformTrailing;
     double timeInset;
     double timelineHeight;
@@ -75,15 +77,22 @@ struct Metrics {
 
 constexpr Lines large{22.8, 43.5, 63.8, 104.8, 139, 171.3};
 constexpr Metrics lockScreen{
-    14, 56, 8, 82, 17, 25, 21, 7, 76.4, 27, 38, 36, {32, 52.9, 89.7, 130.7, 165, 197.2}, large
+    14, 56, 8, 82, 17, 17, 0.5F, 25, 21, 7, 76.4, 27, 38, 36, {32, 52.9, 89.7, 130.7, 165, 197.2}, large
 };
 // On a video of iOS 27 with the phone on its side, where the island opens at the width of its content.
 constexpr Metrics island{
-    20, 60, 10, 96.5, 15, 24, 22, 6, 61.6, 28, 31, 40, {40.5, 61, 103, 142, 183, 215.2}, large
+    20, 60, 10, 96.5, 15, 15, 0.5F, 24, 22, 6, 61.6, 28, 31, 40, {40.5, 61, 103, 142, 183, 215.2}, large
 };
 
+// On the Control Center of macOS 26.
+constexpr Lines tileLines{71.5, 88, 0, 111, 140, 140};
+constexpr Metrics tile{14, 40, 8, 14, 12, 11, 0.33F, 14, 0, 6, 40, 20.5, 20, 0, tileLines, tileLines};
+constexpr double tileButtonAlpha = 0.33;
+
 const Metrics &metricsFor(NowPlayingStyle style) {
-    return style == NowPlayingStyle::Island ? island : lockScreen;
+    return style == NowPlayingStyle::LockScreen ? lockScreen
+           : style == NowPlayingStyle::Island   ? island
+                                                : tile;
 }
 
 Color white(double alpha) {
@@ -202,7 +211,7 @@ void NowPlayingView::install() {
     addSubview(clearGlass_);
 
     card_ = makeGlass();
-    if (style_ == NowPlayingStyle::Island) {
+    if (style_ != NowPlayingStyle::LockScreen) {
         card_->setEffect(nullptr);
     }
     addSubview(card_);
@@ -218,9 +227,9 @@ void NowPlayingView::install() {
 
     title_ = std::make_shared<MarqueeLabel>(Font::systemFont(metrics.textSize, FontWeight::Semibold));
     title_->install();
-    artist_ = std::make_shared<MarqueeLabel>(Font::systemFont(metrics.textSize));
+    artist_ = std::make_shared<MarqueeLabel>(Font::systemFont(metrics.artistSize));
     artist_->install();
-    artist_->setAlpha(0.5);
+    artist_->setAlpha(metrics.artistAlpha);
     waveform_ = WaveformView::create();
 
     elapsed_ = std::make_shared<Label>();
@@ -259,7 +268,9 @@ void NowPlayingView::install() {
                 );
             } else if (view.trackHandler_) {
                 button->symbolView()->addSymbolEffect(SymbolEffect::bounce(), {.repeatCount = 1});
-                view.trackHandler_(forward);
+                // It may set another one for the next song.
+                const auto handler = view.trackHandler_;
+                handler(forward);
             }
         };
     };
@@ -304,6 +315,17 @@ void NowPlayingView::install() {
              volume_
          }) {
         card_->contentView()->addSubview(part);
+    }
+    if (style_ == NowPlayingStyle::Tile) {
+        for (const std::shared_ptr<View> &part : std::initializer_list<std::shared_ptr<View>>{
+                 waveform_, elapsed_, remaining_, timeline_, quiet_, loud_, volume_
+             }) {
+            part->setHidden(true);
+        }
+        for (const auto &button : {backward_, playButton_, forward_}) {
+            button->setTintColor(white(tileButtonAlpha));
+            button->setPressedColor(Color::white());
+        }
     }
 
     pan_ = std::make_shared<PanGestureRecognizer>();
@@ -394,8 +416,9 @@ void NowPlayingView::updateButtons() {
     for (const auto &button : {backward_, forward_}) {
         button->setEnabled(skipInterval_ || trackHandler_);
     }
-    favoriteButton_->setHidden(!favoriteHandler_);
-    routeButton_->setHidden(!routePicker_);
+    const bool hasRoom = style_ != NowPlayingStyle::Tile;
+    favoriteButton_->setHidden(!favoriteHandler_ || !hasRoom);
+    routeButton_->setHidden(!routePicker_ || !hasRoom);
 }
 
 void NowPlayingView::setShowsVolume(bool shows, bool animated) {
@@ -571,7 +594,8 @@ void NowPlayingView::layoutSubviews() {
     artwork_->setFrame(
         {metrics.artworkInset, metrics.artworkInset, metrics.artworkSide, metrics.artworkSide}
     );
-    const double waveformX = size.width - metrics.waveformTrailing - WaveformView::size.width;
+    const double waveformX = size.width - metrics.waveformTrailing -
+                             (style_ == NowPlayingStyle::Tile ? -textSpacing : WaveformView::size.width);
     placeAt(*waveform_, waveformX + WaveformView::size.width / 2, lines.title + 3, WaveformView::size);
     // Beside the picture, or in the middle and as far from both ends.
     const double left = expanded_ ? size.width - waveformX + textSpacing : metrics.textX;

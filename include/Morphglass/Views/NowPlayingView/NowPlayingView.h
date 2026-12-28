@@ -39,7 +39,10 @@ enum class NowPlayingStyle : uint8_t {
     LockScreen,
     // Open in the island: closer together, and without glass of its own, since the island is what it is made
     // of.
-    Island
+    Island,
+    // In a tile of a control center, whose glass is not its own either: the picture, the texts and the
+    // buttons of the song.
+    Tile
 };
 
 // The song that plays, as a phone shows it while it is locked: a card of clear glass with its picture, the

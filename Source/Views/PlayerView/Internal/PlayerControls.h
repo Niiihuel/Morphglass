@@ -37,6 +37,11 @@ class SymbolButton final : public Button {
 
     void setSymbol(std::string_view symbol);
 
+    // The symbol's while it is pressed, in place of the button's tint.
+    void setPressedColor(std::optional<Color> color) {
+        pressedColor_ = std::move(color);
+    }
+
     const std::string &symbol() const {
         return symbol_;
     }
@@ -56,6 +61,7 @@ class SymbolButton final : public Button {
     std::shared_ptr<const Image> image() const;
 
     std::string symbol_;
+    std::optional<Color> pressedColor_;
     double pointSize_ = 0;
     ImageSymbolWeight weight_ = ImageSymbolWeight::Medium;
     std::shared_ptr<ImageView> image_;
