@@ -160,6 +160,12 @@ jobs:
           -configuration Release -derivedDataPath .build/KitGalleryIOS
           -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
       - uses: ./.github/actions/ccache/save
+      # The simulator takes minutes to start, so it only types when the workflow is run by hand.
+      - name: Test
+        if: github.event_name == 'workflow_dispatch'
+        run: >
+          script/ios/test.sh .build/KitGalleryIOS/Build/Products/Release-iphonesimulator/{MorphglassLibraries,KitGalleryIOS.app}
+        timeout-minutes: 20
 
   android:
     name: Android

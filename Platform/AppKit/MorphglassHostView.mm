@@ -11,12 +11,15 @@
 #include "Metal/LayerRenderer.h"
 #include "Metal/RenderThread.h"
 #include "Morphglass/Application/Application.h"
+#include "Morphglass/Application/Pasteboard.h"
 #include "Metal/RenderContext.h"
 #include "Rendering/FrameMetrics.h"
 #include "Platform/Apple/Presentation/FrameMetricsLog.h"
 #include "Platform/Apple/Presentation/LayerOutput.h"
 #include "Platform/Apple/Presentation/RenderThreadLayerOutput.h"
 #include "Platform/Apple/Presentation/Signposts.h"
+#include "Platform/Apple/Text/TextInputBridge.h"
+#include "Platform/AppKit/Internal/TextInputClient.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -70,6 +73,32 @@ void installGlassTintBridge() {
                                                     refreshGlassTintAmount();
                                                   }];
       refreshGlassTintAmount();
+    });
+}
+
+// The Mac's pasteboard, and what opens its addresses.
+void connectToSystem() {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+      morphglass::Application::setURLOpener([](const std::string &url) {
+          NSURL *address = [NSURL URLWithString:@(url.c_str()) ?: @""];
+          return address && [NSWorkspace.sharedWorkspace openURL:address];
+      });
+      morphglass::Pasteboard::general().setSystem(
+          [](const std::string &text) {
+              [NSPasteboard.generalPasteboard clearContents];
+              [NSPasteboard.generalPasteboard setString:@(text.c_str()) ?: @""
+                                                forType:NSPasteboardTypeString];
+          },
+          [](const morphglass::Pasteboard::Completion &completion) {
+              NSString *text = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
+              completion(text.UTF8String ?: "");
+          },
+          [] {
+              return
+                  [NSPasteboard.generalPasteboard availableTypeFromArray:@[ NSPasteboardTypeString ]] != nil;
+          }
+      );
     });
 }
 
@@ -162,7 +191,7 @@ morphglass::Key keyForEvent(NSEvent *event) {
 - (void)displayLinkDidFire:(CADisplayLink *)link;
 @end
 
-@interface MorphglassHostView ()
+@interface MorphglassHostView () <NSUserInterfaceValidations>
 - (void)displayLinkDidFire:(CADisplayLink *)link;
 - (void)_frameDidComplete;
 - (void)_drawableDidBecomeReady;
@@ -216,6 +245,7 @@ morphglass::Key keyForEvent(NSEvent *event) {
     // pointer as a pressed button does.
     BOOL _scrollTracking;
     BOOL _drawsPointer;
+    MorphglassTextInputClient *_textInput;
 }
 
 - (instancetype)initWithFrame:(NSRect)frame rootView:(std::shared_ptr<morphglass::View>)root {
@@ -234,6 +264,8 @@ morphglass::Key keyForEvent(NSEvent *event) {
     if (self) {
         _cancelsInputOnDeactivation = YES;
         _windowScene = std::make_shared<morphglass::WindowScene>();
+        _textInput = [[MorphglassTextInputClient alloc] initWithView:self scene:_windowScene];
+        connectToSystem();
         // The host's layer is opaque: what no window covers shows black, and backdrops capture that
         // black (see the UIKit host).
         _windowScene->layer()->setBackgroundColor({0, 0, 0, 1});
@@ -518,9 +550,10 @@ morphglass::Key keyForEvent(NSEvent *event) {
         _presentationLog->closeInterval();
     }
     if (self.window) {
-        [NSNotificationCenter.defaultCenter removeObserver:self
-                                                      name:NSWindowDidResignKeyNotification
-                                                    object:self.window];
+        for (NSNotificationName name in
+             @[ NSWindowDidResignKeyNotification, NSWindowDidBecomeKeyNotification ]) {
+            [NSNotificationCenter.defaultCenter removeObserver:self name:name object:self.window];
+        }
     }
     [super viewWillMoveToWindow:window];
 }
@@ -533,6 +566,10 @@ morphglass::Key keyForEvent(NSEvent *event) {
                                                selector:@selector(_cancelForNotification:)
                                                    name:NSWindowDidResignKeyNotification
                                                  object:self.window];
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(_wakeDisplayLink)
+                                                   name:NSWindowDidBecomeKeyNotification
+                                                 object:self.window];
         MorphglassDisplayLinkTarget *target = [MorphglassDisplayLinkTarget new];
         target.view = self;
         _displayLink = [self displayLinkWithTarget:target selector:@selector(displayLinkDidFire:)];
@@ -543,6 +580,7 @@ morphglass::Key keyForEvent(NSEvent *event) {
         }
         [self _updateSize];
     }
+    [_textInput update];
     [self _updateRenderThreadSuspension];
 }
 
@@ -715,6 +753,7 @@ morphglass::Key keyForEvent(NSEvent *event) {
 }
 
 - (void)_cancelForNotification:(NSNotification *)notification {
+    [_textInput update];
     if (_cancelsInputOnDeactivation) {
         [self cancelInput];
     }
@@ -738,6 +777,7 @@ morphglass::Key keyForEvent(NSEvent *event) {
 
 - (BOOL)resignFirstResponder {
     [self cancelInput];
+    [self _wakeDisplayLink];
     return [super resignFirstResponder];
 }
 
@@ -895,6 +935,7 @@ morphglass::Key keyForEvent(NSEvent *event) {
         } else {
             _windowScene->update(morphglass::UpdateInfo{link.timestamp, link.targetTimestamp});
         }
+        [_textInput update];
         os_signpost_interval_end(signpostLog(), OS_SIGNPOST_ID_EXCLUSIVE, "Update");
         if (_statistics) {
             _statistics->updateSeconds += CACurrentMediaTime() - tickStart;
@@ -1296,8 +1337,15 @@ morphglass::Key keyForEvent(NSEvent *event) {
     );
 }
 
+- (NSTextInputContext *)inputContext {
+    return _textInput.context;
+}
+
 - (void)keyDown:(NSEvent *)event {
     [self _wakeDisplayLink];
+    if ([_textInput takesKey:event]) {
+        return;
+    }
     if (keyForEvent(event) == morphglass::Key::Escape) {
         [self cancelInput];
     }
@@ -1323,6 +1371,47 @@ morphglass::Key keyForEvent(NSEvent *event) {
         )) {
         [super keyUp:event];
     }
+}
+
+// MARK: The menu bar's Edit menu
+
+- (void)cut:(id)sender {
+    [self _edit:"cut"];
+}
+
+- (void)copy:(id)sender {
+    [self _edit:"copy"];
+}
+
+- (void)paste:(id)sender {
+    [self _edit:"paste"];
+}
+
+- (void)selectAll:(id)sender {
+    [self _edit:"selectAll"];
+}
+
+- (void)undo:(id)sender {
+    [self _edit:"undo"];
+}
+
+- (void)redo:(id)sender {
+    [self _edit:"redo"];
+}
+
+- (void)_edit:(const char *)action {
+    [self _wakeDisplayLink];
+    morphglass::detail::performEditingAction(*_windowScene, action);
+}
+
+- (BOOL)validateUserInterfaceItem:(id<NSValidatedUserInterfaceItem>)item {
+    // The names of these actions are the selectors without their colon.
+    NSString *action = NSStringFromSelector(item.action);
+    if (![@[ @"cut:", @"copy:", @"paste:", @"selectAll:", @"undo:", @"redo:" ] containsObject:action]) {
+        return YES;
+    }
+    const std::string name = [action substringToIndex:action.length - 1].UTF8String;
+    return morphglass::detail::responderFor(*_windowScene, name) != nullptr;
 }
 
 // A trackpad pinch becomes the scale component of the window's transform event (UITransformEvent), whose

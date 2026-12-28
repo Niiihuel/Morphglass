@@ -12,12 +12,15 @@
 #include "Platform/Apple/Presentation/LayerOutput.h"
 #include "Platform/Apple/Presentation/RenderThreadLayerOutput.h"
 #include "Platform/Apple/Presentation/Signposts.h"
+#include "Platform/Apple/Text/TextInputBridge.h"
+#include "Platform/UIKit/Internal/TextInputView.h"
 #include "Platform/UIKit/Internal/TouchFrameBuilder.h"
 #include "Platform/UIKit/Internal/UIKitFeedbackPerformer.h"
 #include "Metal/LayerRenderer.h"
 #include "Metal/RenderThread.h"
 #include "Source/Application/Internal/GlobalState.h"
 #include "Morphglass/Application/Application.h"
+#include "Morphglass/Application/Pasteboard.h"
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -159,6 +162,78 @@ morphglass::InputPhase inputPhase(UIGestureRecognizerState state) {
     }
 }
 
+// The phone's pasteboard, and what opens its addresses.
+void connectToSystem() {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+      morphglass::Application::setURLOpener([](const std::string &url) {
+          NSURL *address = [NSURL URLWithString:@(url.c_str()) ?: @""];
+          if (!address) {
+              return false;
+          }
+          [UIApplication.sharedApplication openURL:address options:@{} completionHandler:nil];
+          return true;
+      });
+      morphglass::Pasteboard::general().setSystem(
+          [](const std::string &text) { UIPasteboard.generalPasteboard.string = @(text.c_str()); },
+          [](morphglass::Pasteboard::Completion completion) {
+              // The system may ask the user whether the app may paste, and the answer takes its time.
+              for (NSItemProvider *item in UIPasteboard.generalPasteboard.itemProviders) {
+                  if (![item canLoadObjectOfClass:NSString.class]) {
+                      continue;
+                  }
+                  [item loadObjectOfClass:NSString.class
+                        completionHandler:^(id<NSItemProviderReading> text, NSError *) {
+                          dispatch_async(dispatch_get_main_queue(), ^{
+                            completion(static_cast<NSString *>(text).UTF8String ?: "");
+                          });
+                        }];
+                  return;
+              }
+              completion({});
+          },
+          [] { return static_cast<bool>(UIPasteboard.generalPasteboard.hasStrings); }
+      );
+    });
+}
+
+morphglass::Key keyFor(UIKeyboardHIDUsage usage) {
+    switch (usage) {
+        case UIKeyboardHIDUsageKeyboardEscape:
+            return morphglass::Key::Escape;
+        case UIKeyboardHIDUsageKeyboardReturnOrEnter:
+        case UIKeyboardHIDUsageKeypadEnter:
+            return morphglass::Key::Return;
+        case UIKeyboardHIDUsageKeyboardSpacebar:
+            return morphglass::Key::Space;
+        case UIKeyboardHIDUsageKeyboardTab:
+            return morphglass::Key::Tab;
+        case UIKeyboardHIDUsageKeyboardLeftArrow:
+            return morphglass::Key::Left;
+        case UIKeyboardHIDUsageKeyboardRightArrow:
+            return morphglass::Key::Right;
+        case UIKeyboardHIDUsageKeyboardUpArrow:
+            return morphglass::Key::Up;
+        case UIKeyboardHIDUsageKeyboardDownArrow:
+            return morphglass::Key::Down;
+        case UIKeyboardHIDUsageKeyboardDeleteOrBackspace:
+            return morphglass::Key::Delete;
+        case UIKeyboardHIDUsageKeyboardDeleteForward:
+            return morphglass::Key::ForwardDelete;
+        case UIKeyboardHIDUsageKeyboardHome:
+            return morphglass::Key::Home;
+        case UIKeyboardHIDUsageKeyboardEnd:
+            return morphglass::Key::End;
+        case UIKeyboardHIDUsageKeyboardApplication:
+            return morphglass::Key::Menu;
+        default:
+            return morphglass::Key::Unknown;
+    }
+}
+
+// That of the keyboard's own spring, measured in iOS 26 and 27: critically damped, of stiffness 555.
+constexpr double keyboardResponse = 0.2667;
+
 double transformScaleValueForScale(double scale) {
     if (!(scale > 0)) {
         return 0;
@@ -229,6 +304,11 @@ double transformScaleValueForScale(double scale) {
     BOOL _drawsPointer;
     UIPointerInteraction *_hiddenPointerInteraction API_AVAILABLE(ios(13.4));
     BOOL _prefersPointerLocked;
+    MorphglassTextInputView *_textInput;
+    // Where the keyboard is or goes to, in the screen's coordinates.
+    CGRect _keyboardFrame;
+    // The keys that Morphglass took, whose end is its own too.
+    NSMutableSet<UIPress *> *_presses;
 }
 
 + (Class)layerClass {
@@ -287,6 +367,19 @@ double transformScaleValueForScale(double scale) {
             _windowScene->setMediaTimeSource([clock = _fixedClock] { return *clock; });
         }
         installGlassTintBridge();
+        connectToSystem();
+        __weak MorphglassHostView *typist = self;
+        _textInput = [[MorphglassTextInputView alloc] initWithScene:_windowScene
+                                                            changed:^{
+                                                              [typist _wakeDisplayLink];
+                                                            }];
+        _textInput.frame = self.bounds;
+        [self addSubview:_textInput];
+        _presses = [NSMutableSet new];
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(_keyboardWillChangeFrame:)
+                                                   name:UIKeyboardWillChangeFrameNotification
+                                                 object:nil];
         _contentWindow = std::make_shared<morphglass::Window>();
         if (controller) {
             _contentWindow->setRootViewController(controller);
@@ -596,14 +689,49 @@ double transformScaleValueForScale(double scale) {
     [self _updateSafeAreaInsets];
 }
 
+// The page makes room for the keyboard as it comes, with the same spring.
+- (void)_keyboardWillChangeFrame:(NSNotification *)notification {
+    _keyboardFrame = [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+    if ([notification.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue] <= 0 || !self.window) {
+        [self _updateSafeAreaInsets];
+        return;
+    }
+    try {
+        morphglass::View::animateSpring(keyboardResponse, 0, 0, 0, {}, [self] {
+            [self _updateSafeAreaInsets];
+            for (const auto &window : _windowScene->windows()) {
+                window->layoutIfNeeded();
+            }
+        });
+    } catch (const std::exception &error) {
+        os_log_error(OS_LOG_DEFAULT, "Morphglass keyboard update failed: %{public}s", error.what());
+    }
+}
+
+// How much of the view's bottom the keyboard covers. One that floats, or is another's, covers none.
+- (double)_keyboardCoverage {
+    UIScreen *screen = self.window.windowScene.screen;
+    if (!screen || CGRectIsEmpty(_keyboardFrame)) {
+        return 0;
+    }
+    const CGRect keyboard = [self convertRect:_keyboardFrame fromCoordinateSpace:screen.coordinateSpace];
+    const double bottom = CGRectGetMaxY(self.bounds);
+    if (!CGRectIntersectsRect(keyboard, self.bounds) || CGRectGetMaxY(keyboard) < bottom - 1) {
+        return 0;
+    }
+    return bottom - CGRectGetMinY(keyboard);
+}
+
 // The scene's safe area is this view's: the status bar, sensor housing and home indicator it
-// lies under.
+// lies under, and the keyboard over it.
 - (void)_updateSafeAreaInsets {
     if (!_windowScene) {
         return;
     }
     const UIEdgeInsets insets = self.safeAreaInsets;
-    _windowScene->setSafeAreaInsets({insets.top, insets.left, insets.bottom, insets.right});
+    _windowScene->setSafeAreaInsets(
+        {insets.top, insets.left, std::max(insets.bottom, [self _keyboardCoverage]), insets.right}
+    );
     [self _wakeDisplayLink];
 }
 
@@ -1021,6 +1149,7 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
         } else {
             _windowScene->update(morphglass::UpdateInfo{link.timestamp, link.targetTimestamp});
         }
+        [_textInput update];
         os_signpost_interval_end(signpostLog(), OS_SIGNPOST_ID_EXCLUSIVE, "Update");
         if (_statistics) {
             _statistics->updateSeconds += CACurrentMediaTime() - tickStart;
@@ -1399,6 +1528,68 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
 
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     [self _sendTouches:touches phase:morphglass::PointerPhase::Cancelled event:event];
+}
+
+// MARK: A hardware keyboard
+
+// Without a text that is being typed, which opens the screen's keyboard, its keys come to the first
+// responder. The app makes the view it, as any other.
+- (BOOL)canBecomeFirstResponder {
+    return YES;
+}
+
+- (BOOL)_dispatchPress:(UIPress *)press pressed:(BOOL)pressed {
+    if (!press.key) {
+        return NO;
+    }
+    const auto key = keyFor(press.key.keyCode);
+    const auto flags = press.key.modifierFlags;
+    // What types is the system's while a text is being typed.
+    if (_windowScene->textInput() && !(flags & (UIKeyModifierCommand | UIKeyModifierControl)) &&
+        key != morphglass::Key::Escape && key != morphglass::Key::Tab) {
+        return NO;
+    }
+    [self _wakeDisplayLink];
+    return _windowScene->dispatchKey(
+        {key,
+         static_cast<bool>(pressed),
+         false,
+         static_cast<uint32_t>(keyModifierFlags(flags)),
+         // UIKit has names for the keys without a character.
+         key == morphglass::Key::Unknown ? press.key.characters.UTF8String ?: "" : ""}
+    );
+}
+
+- (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    NSMutableSet<UIPress *> *others = [presses mutableCopy];
+    for (UIPress *press in presses) {
+        if ([self _dispatchPress:press pressed:YES]) {
+            [_presses addObject:press];
+            [others removeObject:press];
+        }
+    }
+    if (others.count) {
+        [super pressesBegan:others withEvent:event];
+    }
+}
+
+- (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    NSMutableSet<UIPress *> *others = [presses mutableCopy];
+    for (UIPress *press in presses) {
+        [self _dispatchPress:press pressed:NO];
+        if ([_presses containsObject:press]) {
+            [_presses removeObject:press];
+            [others removeObject:press];
+        }
+    }
+    if (others.count) {
+        [super pressesEnded:others withEvent:event];
+    }
+}
+
+- (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    [_presses minusSet:presses];
+    [super pressesCancelled:presses withEvent:event];
 }
 
 - (BOOL)drawsPointer {
