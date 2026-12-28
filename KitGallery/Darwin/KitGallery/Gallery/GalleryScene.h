@@ -131,6 +131,7 @@ enum class GalleryComponent : size_t {
     DeviceCard,
     Welcome,
     FilePicker,
+    Charts,
     Count
 };
 

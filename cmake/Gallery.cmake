@@ -46,6 +46,7 @@ set(MORPHGLASS_GALLERY_SOURCES
     KitGallery/Darwin/KitGallery/Components/ZoomTransition/ZoomTransitionDemo.cpp
     KitGallery/Darwin/KitGallery/Components/ScrollTransitions/ScrollTransitionsDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Canvas/CanvasDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/Charts/ChartsDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Animators/AnimatorsDemo.cpp
     KitGallery/Darwin/KitGallery/Components/ContentTransitions/ContentTransitionsDemo.cpp
     KitGallery/Darwin/KitGallery/Components/SymbolEffects/SymbolEffectsDemo.cpp

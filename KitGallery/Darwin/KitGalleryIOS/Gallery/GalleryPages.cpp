@@ -59,6 +59,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/SplitViewController/SplitViewControllerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/GlassTransitions/GlassTransitionsDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/TextLoupe/TextLoupeDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Charts/ChartsDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/FilePicker/FilePickerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/FontPicker/FontPickerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/Sheet/SheetDemo.h"
@@ -1894,6 +1895,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return listPage(std::move(title), deviceCardDemoSections());
         case Component::Welcome:
             return listPage(std::move(title), welcomeDemoSections());
+        case Component::Charts:
+            return listPage(std::move(title), chartsDemoSections());
         case Component::FilePicker:
             return listPage(std::move(title), filePickerDemoSections());
         case Component::Count:

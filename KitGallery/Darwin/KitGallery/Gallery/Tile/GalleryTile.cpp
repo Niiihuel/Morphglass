@@ -455,6 +455,7 @@ void draw(const Board &board, size_t component) {
         case 55: // Scroll Transitions
         case 57: // Zooming
         case 58: // Tips
+        case 76: // Charts
         case 64: // Corners
         case 66: // Glass Transitions
             board.sample(component, 0, 0);

@@ -93,7 +93,8 @@ const std::array<std::string_view, galleryCatalogSize> names = {
     "Now Playing",
     "Device Card",
     "Welcome",
-    "File Picker"
+    "File Picker",
+    "Charts"
 };
 const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
@@ -174,7 +175,8 @@ const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Touch the picture to fill the screen. Slide the card to the left to clear it.",
     "Choose a device, as if its case were open near you. Drag the card down to close it.",
     "A line of glass writes a word by hand. Show the first screen of an app, and go on from it.",
-    "Photos and files of the person, in the system's own picker."
+    "Photos and files of the person, in the system's own picker.",
+    "Bars, lines, areas, points and pies that move from one value to the next."
 };
 } // namespace
 
