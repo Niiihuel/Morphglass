@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/BackgroundExtension/BackgroundExtensionDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Views/BackgroundExtensionView/BackgroundExtensionView.h"
 #include "Morphglass/Views/Label/Label.h"
@@ -70,8 +71,9 @@ class BackgroundExtensionPage final : public ViewController {
         const double width = std::max(1.0, size.width - left - safe.right - margin);
         title_->setFrame({left, height + 20, width, 34});
         text_->setFrame({left, height + 60, width, 68});
-        choice_->setFrame({left, height + 144, std::min(420.0, width), 36});
-        scrollView_->setContentSize({size.width, height + 200 + safe.bottom});
+        const auto choice = galleryControlSize(*choice_, {420, 36});
+        choice_->setFrame({left, height + 144, std::min(choice.width, width), choice.height});
+        scrollView_->setContentSize({size.width, height + 164 + choice.height + safe.bottom});
     }
 
     private:

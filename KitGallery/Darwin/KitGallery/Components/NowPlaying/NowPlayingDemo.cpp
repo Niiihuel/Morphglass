@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/NowPlaying/NowPlayingDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Components/Player/DemoPlayer.h"
 #include "KitGallery/Darwin/KitGallery/Components/RoutePicker/RoutePickerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
@@ -192,9 +193,13 @@ class LockScreen final : public View {
         line_->setFrame({middle - 180, safe.top + 14, 360, 22});
         const double cornersY = size.height - std::max(safe.bottom, 20.0) - 22 - cornerSide;
         const double left = middle - width / 2;
-        corners_[0]->setFrame({left + 10, cornersY, cornerSide, cornerSide});
-        corners_[1]->setFrame({left + width - 10 - cornerSide, cornersY, cornerSide, cornerSide});
-        kinds_->setFrame({middle - 110, cornersY + (cornerSide - 32) / 2, 220, 32});
+        const auto kinds = galleryControlSize(*kinds_, {220, 32});
+        const double reach = std::max(width / 2 - 10, kinds.width / 2 + 12 + cornerSide);
+        corners_[0]->setFrame({middle - reach, cornersY, cornerSide, cornerSide});
+        corners_[1]->setFrame({middle + reach - cornerSide, cornersY, cornerSide, cornerSide});
+        kinds_->setFrame(
+            {middle - kinds.width / 2, cornersY + (cornerSide - kinds.height) / 2, kinds.width, kinds.height}
+        );
         const double height = player_->sizeThatFits({width, size.height}).height;
         player_->setFrame({left, cornersY - 20 - height, width, height});
         again_->setFrame({middle - 65, cornersY - 20 - 44, 130, 44});

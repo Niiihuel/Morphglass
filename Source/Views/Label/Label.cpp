@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/Label/Label.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Views/Label/Internal/TextTransition.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include <algorithm>
@@ -123,8 +124,10 @@ void Label::setFont(Font font) {
     if (font == font_) {
         return;
     }
-    font_ = adjustsFontForContentSizeCategory_ ? font.fontAdjustedForContentSizeCategory(traitCollection())
-                                               : std::move(font);
+    // The styles of a television are its own, asked for or not.
+    font_ = adjustsFontForContentSizeCategory_ || detail::isTelevision(traitCollection())
+                ? font.fontAdjustedForContentSizeCategory(traitCollection())
+                : std::move(font);
     setNeedsDisplay();
     invalidateIntrinsicContentSize();
 }
@@ -503,9 +506,10 @@ void Label::traitCollectionDidChange(const TraitCollection &previous) {
     if (previous.hasDifferentColorAppearance(traits)) {
         resolveMaterialColor();
     }
-    if (adjustsFontForContentSizeCategory_ &&
-        (traits.preferredContentSizeCategory != previous.preferredContentSizeCategory ||
-         traits.userInterfaceIdiom != previous.userInterfaceIdiom)) {
+    const bool changesTelevision = detail::isTelevision(traits) != detail::isTelevision(previous);
+    if (changesTelevision || (adjustsFontForContentSizeCategory_ &&
+                              (traits.preferredContentSizeCategory != previous.preferredContentSizeCategory ||
+                               traits.userInterfaceIdiom != previous.userInterfaceIdiom))) {
         font_ = font_.fontAdjustedForContentSizeCategory(traits);
         if (attributedText_) {
             AttributedString adjusted;

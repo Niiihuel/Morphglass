@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Popover/PopoverDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Controllers/AlertController/AlertController.h"
 #include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
@@ -95,7 +96,10 @@ class PopoverDemoController final : public ViewController {
         const auto size = view()->bounds().size;
         const auto safe = view()->safeAreaInsets();
         wallpaper_->setFrame({0, 0, size.width, size.height});
-        constexpr lightmorph::Size button{104, 36};
+        lightmorph::Size button{104, 36};
+        for (const auto &each : buttons_) {
+            button = galleryControlSize(*each, button);
+        }
         const double left = safe.left + 16;
         const double right = size.width - safe.right - 16 - button.width;
         const double top = safe.top + 16;

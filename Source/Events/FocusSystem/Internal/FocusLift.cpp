@@ -24,6 +24,21 @@ double curve(double fraction) {
     static const auto options = AnimationOptions().withTimingCurve({0.25, 0.1, 0.25, 1});
     return options.progress(fraction);
 }
+
+// Whether something else in `parent` than `view` takes the focus.
+bool hasAnotherFocus(const View &parent, const View &view) {
+    for (const auto &subview : parent.subviews()) {
+        if (subview.get() == &view || subview->isHidden() || !subview->isUserInteractionEnabled()) {
+            continue;
+        }
+        if ((subview->canBecomeFocused() && !view.isDescendantOfView(subview)) ||
+            hasAnotherFocus(*subview, view)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 std::optional<FocusEffect> rowFocusEffect(const View &view) {
@@ -32,6 +47,9 @@ std::optional<FocusEffect> rowFocusEffect(const View &view) {
     }
     for (auto parent = view.superview(); parent; parent = parent->superview()) {
         if (const auto cell = std::dynamic_pointer_cast<CollectionViewCell>(parent)) {
+            if (hasAnotherFocus(*cell, view)) {
+                return std::nullopt;
+            }
             auto effect = cell->focusEffect();
             if (effect) {
                 effect->part = cell;

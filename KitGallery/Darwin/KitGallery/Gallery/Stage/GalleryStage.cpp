@@ -77,7 +77,6 @@ class GalleryStage final : public ViewController {
             // They may have a photograph under them.
             glass_ =
                 std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
-            glass_->setContinuousCornerRadius(segmentsHeight / 2);
             glass_->contentView()->addSubview(segments_);
             view()->addSubview(glass_);
         }
@@ -94,10 +93,12 @@ class GalleryStage final : public ViewController {
         double top = safe.top + margin;
         if (segments_) {
             const double room = size.width - safe.left - safe.right;
-            const double width = std::min(room - 2 * margin, 380.0);
-            glass_->setFrame({safe.left + (room - width) / 2, top, width, segmentsHeight});
-            segments_->setFrame({0, 0, width, segmentsHeight});
-            top += segmentsHeight + margin;
+            const auto [natural, height] = galleryControlSize(*segments_, {380, segmentsHeight});
+            const double width = std::min(room - 2 * margin, natural);
+            glass_->setFrame({safe.left + (room - width) / 2, top, width, height});
+            glass_->setContinuousCornerRadius(height / 2);
+            segments_->setFrame({0, 0, width, height});
+            top += height + margin;
         }
         for (size_t index = 0; index < panes_.size(); ++index) {
             if (stages_[index]) {
@@ -153,15 +154,21 @@ class GalleryStage final : public ViewController {
             pane.content->setFrame(view()->bounds());
             return;
         }
+        // The controls of a grid hold a television's text.
+        const bool isLarger = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::TV &&
+                              std::dynamic_pointer_cast<StageGrid>(pane.content);
+        const lightmorph::Size paneSize = {
+            pane.size->width * (isLarger ? 1.8 : 1), pane.size->height * (isLarger ? 1.4 : 1)
+        };
         const double captionHeight = pane.caption ? 44 : 0;
         const double across = size.width - safe.left - safe.right;
-        const double width = std::min(pane.size->width, across - 2 * margin);
+        const double width = std::min(paneSize.width, across - 2 * margin);
         const double room = size.height - safe.bottom - margin - top;
-        const double y = top + std::max(0.0, (room - pane.size->height - captionHeight) / 2);
-        pane.content->setFrame({safe.left + (across - width) / 2, y, width, pane.size->height});
+        const double y = top + std::max(0.0, (room - paneSize.height - captionHeight) / 2);
+        pane.content->setFrame({safe.left + (across - width) / 2, y, width, paneSize.height});
         if (pane.caption) {
             pane.caption->setFrame(
-                {safe.left + margin, y + pane.size->height + captionHeight - 24, across - 2 * margin, 24}
+                {safe.left + margin, y + paneSize.height + captionHeight - 24, across - 2 * margin, 24}
             );
         }
     }
@@ -173,6 +180,14 @@ class GalleryStage final : public ViewController {
     bool shown_ = false;
 };
 } // namespace
+
+lightmorph::Size galleryControlSize(const View &control, lightmorph::Size size) {
+    if (control.traitCollection().userInterfaceIdiom != UserInterfaceIdiom::TV) {
+        return size;
+    }
+    const auto natural = control.sizeThatFits({});
+    return {std::max(size.width, natural.width), std::max(size.height, natural.height)};
+}
 
 GalleryStagePane GalleryStagePane::grid(
     std::string title, std::vector<std::shared_ptr<View>> items, size_t columns, lightmorph::Size item

@@ -4,6 +4,8 @@
 //
 
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/CollectionViewCompositionalLayout/CollectionViewCompositionalLayout.h"
 #include "Morphglass/Views/NavigationItem/NavigationItem.h"
 #include <algorithm>
@@ -83,21 +85,11 @@ class SampleContentView final : public View, public ContentView {
             return {width, 0};
         }
         if (configuration_->fullBleed()) {
-            const double height = configuration_->height().value_or(
-                configuration_->sample()
-                    ->sizeThatFits({width, std::numeric_limits<double>::infinity()})
-                    .height
-            );
-            return {width, std::ceil(height)};
+            return {width, std::ceil(sampleHeight(width))};
         }
         const auto margins = layoutMargins();
         const double sampleWidth = std::max(0.0, width - margins.left - margins.right);
-        const double height = configuration_->height().value_or(
-            configuration_->sample()
-                ->sizeThatFits({sampleWidth, std::numeric_limits<double>::infinity()})
-                .height
-        );
-        return {width, std::ceil(height) + sampleVerticalPadding * 2};
+        return {width, std::ceil(sampleHeight(sampleWidth)) + sampleVerticalPadding * 2};
     }
 
     protected:
@@ -127,6 +119,18 @@ class SampleContentView final : public View, public ContentView {
     }
 
     private:
+    double sampleHeight(double width) const {
+        const auto &sample = configuration_->sample();
+        const auto given = configuration_->height();
+        // The text of a television needs more room than what was given. A picture does not.
+        if (given && (traitCollection().userInterfaceIdiom != UserInterfaceIdiom::TV ||
+                      std::dynamic_pointer_cast<ImageView>(sample))) {
+            return *given;
+        }
+        const auto natural = sample->sizeThatFits({width, std::numeric_limits<double>::infinity()});
+        return std::max(given.value_or(0), natural.height);
+    }
+
     std::shared_ptr<const SampleConfiguration> configuration_;
 };
 

@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/PickerView/PickerViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/PickerView/PickerView.h"
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
@@ -139,13 +140,18 @@ class PickerSample final : public View, public PickerViewDataSource, public Pick
         const auto safe = safeAreaInsets();
         const double width = std::clamp(size.width - safe.left - safe.right, 0.0, 320.0);
         const double available = std::max(0.0, size.height - safe.top - safe.bottom);
-        const double height = std::min(picker_->sizeThatFits(size).height, std::max(0.0, available - 124));
+        const auto columns = galleryControlSize(*columns_, {width, 32});
+        const auto styles = galleryControlSize(*styles_, {width, 32});
+        const double readout = galleryControlSize(*readout_, {width, 36}).height;
+        const double head = 24 + columns.height + styles.height + readout;
+        const double height = std::min(picker_->sizeThatFits(size).height, std::max(0.0, available - head));
         const double x = safe.left + (size.width - safe.left - safe.right - width) / 2;
-        const double y = safe.top + std::max(0.0, (available - height - 124) / 2);
-        columns_->setFrame({x, y, width, 32});
-        styles_->setFrame({x, y + 40, width, 32});
-        readout_->setFrame({x, y + 80, width, 36});
-        picker_->setFrame({x, y + 124, width, height});
+        const double y = safe.top + std::max(0.0, (available - height - head) / 2);
+        const double middle = x + width / 2;
+        columns_->setFrame({middle - columns.width / 2, y, columns.width, columns.height});
+        styles_->setFrame({middle - styles.width / 2, y + columns.height + 8, styles.width, styles.height});
+        readout_->setFrame({x, y + head - 8 - readout, width, readout});
+        picker_->setFrame({x, y + head, width, height});
     }
 
     private:

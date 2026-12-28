@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/ScrollEdges/ScrollEdgesDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Interactions/ScrollEdgeElementContainerInteraction/ScrollEdgeElementContainerInteraction.h"
 #include "Morphglass/Views/Label/Label.h"
@@ -81,11 +82,12 @@ class ScrollEdgesPage final : public ViewController {
             y += pictureHeight + textHeight + 2 * gap;
         }
         const double bottom = std::max(safe.bottom, margin);
+        const auto [styleWidth, styleHeight] = galleryControlSize(*style_, {360, controlHeight});
         scrollView_->setContentSize({size.width, y});
-        scrollView_->setContentInset({0, 0, bottom - safe.bottom + controlHeight + margin, 0});
-        const double controlWidth = std::min(360.0, width);
-        controls_->setFrame({0, size.height - bottom - controlHeight, size.width, controlHeight});
-        style_->setFrame({left + (width - controlWidth) / 2, 0, controlWidth, controlHeight});
+        scrollView_->setContentInset({0, 0, bottom - safe.bottom + styleHeight + margin, 0});
+        const double controlWidth = std::min(styleWidth, width);
+        controls_->setFrame({0, size.height - bottom - styleHeight, size.width, styleHeight});
+        style_->setFrame({left + (width - controlWidth) / 2, 0, controlWidth, styleHeight});
     }
 
     private:

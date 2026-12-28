@@ -42,6 +42,7 @@
 #include "Morphglass/Views/Switch/Switch.h"
 #include "Morphglass/Views/TabBar/TabBar.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/Application/Window.h"
 #include <chrono>
 #include <functional>
 #include <utility>
@@ -682,6 +683,16 @@ class GalleryTileView final : public View {
     }
 
     protected:
+    // A tile is its component in small, laid out in the points of a phone, also on a television.
+    void didMoveToWindow() override {
+        View::didMoveToWindow();
+        TraitCollection traits;
+        if (window() && window()->traitCollection().userInterfaceIdiom == UserInterfaceIdiom::TV) {
+            traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+        }
+        board_->setTraitOverrides(traits);
+    }
+
     void layoutSubviews() override {
         const auto size = bounds().size;
         ground_->setFrame(bounds());

@@ -35,10 +35,25 @@ size_t variantIndex(const TraitCollection &traits) {
            (traits.userInterfaceLevel == UserInterfaceLevel::Elevated ? 1 : 0);
 }
 
+// tvOS has no grouped backgrounds: a television's page is as white, or as black, as any other.
+SystemColor televisionColor(SystemColor color) {
+    switch (color) {
+        case SystemColor::SystemGroupedBackground:
+            return SystemColor::SystemBackground;
+        case SystemColor::SecondarySystemGroupedBackground:
+            return SystemColor::SecondarySystemBackground;
+        case SystemColor::TertiarySystemGroupedBackground:
+            return SystemColor::TertiarySystemBackground;
+        default:
+            return color;
+    }
+}
+
 class SystemDynamicColor final : public DynamicColor {
     public:
     explicit SystemDynamicColor(SystemColor color)
-        : variants_(systemColorVariants(color)), mac_(macSystemColor(color)) {}
+        : variants_(systemColorVariants(color)), television_(systemColorVariants(televisionColor(color))),
+          mac_(macSystemColor(color)) {}
 
     lightmorph::Color resolve(const TraitCollection &traits) const override {
         if (mac_ && traits.userInterfaceIdiom == UserInterfaceIdiom::Mac) {
@@ -48,11 +63,13 @@ class SystemDynamicColor final : public DynamicColor {
             }
             return dark ? mac_->dark : mac_->light;
         }
-        return variants_[variantIndex(traits)];
+        const bool isTelevision = traits.userInterfaceIdiom == UserInterfaceIdiom::TV;
+        return (isTelevision ? television_ : variants_)[variantIndex(traits)];
     }
 
     private:
     const SystemColorVariants &variants_;
+    const SystemColorVariants &television_;
     std::optional<MacColor> mac_;
 };
 

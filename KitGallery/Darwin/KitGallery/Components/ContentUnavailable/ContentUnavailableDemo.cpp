@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/ContentUnavailable/ContentUnavailableDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Views/ContentUnavailable/ContentUnavailableConfiguration.h"
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 
@@ -42,9 +43,13 @@ class ContentUnavailableDemoController final : public ViewController {
         const auto size = view()->bounds().size;
         const auto safe = view()->safeAreaInsets();
         content_->view()->setFrame({0, 0, size.width, size.height});
-        const double width = std::min(360.0, size.width - safe.left - safe.right - 32);
+        const auto choice = galleryControlSize(*choice_, {360, 32});
+        const double width = std::min(choice.width, size.width - safe.left - safe.right - 32);
         choice_->setFrame(
-            {safe.left + (size.width - safe.left - safe.right - width) / 2, safe.top + 16, width, 32}
+            {safe.left + (size.width - safe.left - safe.right - width) / 2,
+             safe.top + 16,
+             width,
+             choice.height}
         );
     }
 

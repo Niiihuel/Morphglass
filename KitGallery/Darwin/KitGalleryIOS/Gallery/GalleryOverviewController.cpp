@@ -147,7 +147,9 @@ class GalleryOverviewController::Hero final : public CollectionReusableView {
         const double margin = marginFor(bounds().size.width - safe.left - safe.right);
         // Beside a sidebar the photograph goes on under its glass.
         const double left = safe.left > 0 ? -margin : margin;
-        const double right = safe.right > 0 ? -margin : margin;
+        // A television shows nothing at its edges.
+        const bool isTelevision = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::TV;
+        const double right = isTelevision ? safe.right + margin : safe.right > 0 ? -margin : margin;
         const lightmorph::Size size{bounds().size.width - left - right, bounds().size.height - gap};
         picture_->setFrame({left, 4, size.width, size.height});
         for (const auto &photograph : photographs_) {

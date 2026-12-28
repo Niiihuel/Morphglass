@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/TextView/TextView.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Source/Text/TextEditing/TextEditMenu.h"
 #include "Source/Text/TextEditing/TextSelection.h"
@@ -77,7 +78,9 @@ void TextView::setText(std::string_view text) {
 }
 
 void TextView::setFont(Font font) {
-    font_ = std::move(font);
+    font_ = detail::isTelevision(traitCollection())
+                ? font.fontAdjustedForContentSizeCategory(traitCollection())
+                : std::move(font);
     invalidateTextLayout();
 }
 
@@ -772,6 +775,9 @@ void TextView::layoutSubviews() {
 
 void TextView::traitCollectionDidChange(const TraitCollection &previous) {
     ScrollView::traitCollectionDidChange(previous);
+    if (detail::isTelevision(traitCollection()) != detail::isTelevision(previous)) {
+        font_ = font_.fontAdjustedForContentSizeCategory(traitCollection());
+    }
     invalidateTextLayout();
 }
 

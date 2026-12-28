@@ -12,7 +12,8 @@
 #include <optional>
 
 namespace morphglass::detail {
-// On a television, that of the row of a list that a control is in, which has the focus as a whole.
+// On a television, that of the row of a list that a control is in, which has the focus as a whole
+// unless there is another control in it.
 std::optional<FocusEffect> rowFocusEffect(const View &view);
 
 // How a television shows the focus: the view comes closer, by its focusEffect(), and its content takes the

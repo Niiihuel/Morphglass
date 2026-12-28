@@ -4,7 +4,6 @@
 //
 
 #include "Source/Colors/Internal/ControlColors.h"
-#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include <cmath>
 
@@ -56,10 +55,7 @@ Color disabledColorForColor(const Color &color) {
 Color surfaceColor(bool grouped) {
     const auto make = [](const Color &color) {
         return Color::dynamic([color](const TraitCollection &traits) {
-            // A television has one background for all.
-            return glass::isOnGlass(traits) ? Color::clear()
-                   : isTelevision(traits)   ? Color::systemBackground()
-                                            : color;
+            return glass::isOnGlass(traits) ? Color::clear() : color;
         });
     };
     static const Color plainColor = make(Color::systemBackground());

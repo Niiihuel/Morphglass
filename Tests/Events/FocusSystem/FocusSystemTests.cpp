@@ -23,6 +23,7 @@
 #include "Morphglass/Views/Stepper/Stepper.h"
 #include "Morphglass/Views/Switch/Switch.h"
 #include "Morphglass/Views/TableView/TableView.h"
+#include "Morphglass/Views/StackView/StackView.h"
 #include "Morphglass/Views/TextField/TextField.h"
 #include <cmath>
 #include <iostream>
@@ -576,6 +577,41 @@ void turningOnARow() {
     require(tv.focused() != toggle, "The focus does not go to the next row");
 }
 
+void choosingInsideOfARow() {
+    Television tv;
+    const auto page = std::make_shared<ViewController>();
+    const auto both = StackView::create({std::make_shared<Switch>(), std::make_shared<Switch>()});
+    page->setView(morphglass::Form::create({{"Two", {FormRow::content(both)}}}));
+    tv.window->setRootViewController(page);
+    tv.advance(0.5);
+    const auto toggle = std::dynamic_pointer_cast<Switch>(tv.focused());
+    require(toggle != nullptr, "A row with two switches does not get the focus");
+    const auto effect = toggle->focusEffect();
+    require(
+        effect && (!effect->part || effect->part == toggle),
+        "A row shows the focus of one of its controls as its own"
+    );
+}
+
+void readingFromTheSofa() {
+    Television tv;
+    const auto page = std::make_shared<ViewController>();
+    const auto label = std::make_shared<Label>();
+    label->setFont(Font::preferredFont(FontTextStyle::Body));
+    tv.window->setRootViewController(page);
+    page->view()->addSubview(label);
+    tv.advance();
+    require(label->font().pointSize() == 29, "A label keeps a phone's size on a television");
+    TraitCollection light;
+    light.userInterfaceStyle = UserInterfaceStyle::Light;
+    light.userInterfaceIdiom = UserInterfaceIdiom::TV;
+    require(
+        Color::systemGroupedBackground().resolvedColor(light) ==
+            Color::systemBackground().resolvedColor(light),
+        "A television has a grouped background"
+    );
+}
+
 void searchingWithTheRemote() {
     Television tv;
     const auto page = std::make_shared<ButtonsPage>();
@@ -664,6 +700,8 @@ int main() {
         choosingInAnAlert();
         choosingInAMenu();
         turningOnARow();
+        choosingInsideOfARow();
+        readingFromTheSofa();
         searchingWithTheRemote();
         goingBackThroughPages();
     } catch (const std::exception &error) {

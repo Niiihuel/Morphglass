@@ -32,6 +32,9 @@ struct GalleryStagePane {
     );
 };
 
+// What a control of a page takes: `size`, or what its text needs on a television.
+lightmorph::Size galleryControlSize(const morphglass::View &control, lightmorph::Size size);
+
 std::shared_ptr<morphglass::Label> makeStageCaption(std::string text);
 
 // A page that shows one of its panes at a time, with a segmented control to choose it when there are more.

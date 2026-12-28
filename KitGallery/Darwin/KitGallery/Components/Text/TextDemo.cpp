@@ -173,17 +173,34 @@ class LibrarySearch final : public View, public SearchBarDelegate {
         bar.searchTextField()->resignFirstResponder();
     }
 
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
+        return {size.width, barHeight(size.width) + rowHeight() * rows_.size()};
+    }
+
     protected:
     void layoutSubviews() override {
         View::layoutSubviews();
         const auto width = bounds().size.width;
-        bar_->setFrame({-8, 0, width + 16, 111});
+        const double top = barHeight(width);
+        bar_->setFrame({-8, 0, width + 16, top});
         for (size_t i = 0; i < rows_.size(); ++i) {
-            rows_[i]->setFrame({4, 111 + 37.0 * i, std::max(0., width - 8), 36});
+            rows_[i]->setFrame({4, top + rowHeight() * i, std::max(0., width - 8), rowHeight() - 1});
         }
     }
 
     private:
+    bool isTelevision() const {
+        return traitCollection().userInterfaceIdiom == UserInterfaceIdiom::TV;
+    }
+
+    double barHeight(double width) const {
+        return isTelevision() ? bar_->sizeThatFits({width + 16, 0}).height : 111;
+    }
+
+    double rowHeight() const {
+        return isTelevision() ? 48 : 37;
+    }
+
     void update() {
         const std::array<std::string, 5> entries{
             "Buenos Aires", "Lisbon", "Mendoza", "Family photos", "Summer in Lisbon"
