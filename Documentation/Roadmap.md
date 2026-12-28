@@ -195,12 +195,15 @@ The system's pasteboard is `Pasteboard::general()` on every platform, and links 
 
 The keyboard is part of the safe area, and a `ScrollView` brings the text that is being typed above it, also when its content fits the screen but not what the keyboard leaves of it. UIKit leaves that to each application.
 
+A field says what it is with `textContentType`, as UIKit's: a user's name, a password, the code of a message, or a part of an address. iOS and the browser get it as their own `textContentType` and `autocomplete`. On Android the host tells the system about all the fields of the page (`onProvideAutofillVirtualStructure`), so an account fills its two fields at once. That was tried in the emulator with a password service made for it, and in Chromium with a page that filled the field; not on an iPhone, where an application only gets its own passwords after it is associated with its site.
+
 An application puts a bar over the keyboard with `inputAccessoryView`, and keys of its own in its place with `inputView`, of a field or of any responder above it, such as a page for all its fields. They come and go with the keyboard's motion, and the page makes room for them too. Behind the keys there is the glass of iOS 27's keyboard, within 2 of 255 of Apple's in light and dark, and a `Toolbar` over it is where Apple's is. The hosts of iOS, Android and the browser then leave the system's keyboard closed. A Mac, which has no keyboard on its screen, shows neither.
 
 Left to do:
 
 - What was not tried of the keyboards: a real iPhone, iPad or Android phone; Chinese, Japanese and Korean on any system but by calls that do the same; Microsoft's own on Windows, which shares the SDL host. There, composing was tried with Wine, whose system takes a composition from a program: it shows in the field, the candidates' place follows the caret, and a click keeps the text and ends it.
-- Passwords saved in the system's keychain (`textContentType`), and the gray words that iOS writes ahead of the caret. A drag over a list closes the keyboard (`ScrollView::setKeyboardDismissMode`), but does not take it along: a system only lets its own scroll views do that.
+- The gray words that iOS writes ahead of the caret. Saved passwords on a Mac, and offering to save on Android what was typed.
+- A drag over a list closes the keyboard (`ScrollView::setKeyboardDismissMode`), but does not take it along: a system only lets its own scroll views do that.
 - Verify selection handles, magnifier and edit menu on physical touch devices. The shared selection logic has scene tests. SDL and the browser keep a primary mouse press over selectable text as a pointer so dragging selects within a scroll view.
 - Composing with a real input method. The tests send the events one produces, and Chromium's own composition was driven, but none was run on Linux.
 - The rounded field's radius, hairline and height are those in Apple's guidelines for the Mac. Its height of 34 points on a phone is as remembered, and no picture shows the field of an iOS 26 alert.
