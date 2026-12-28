@@ -130,6 +130,12 @@ class ViewController : public Responder {
     // The status bar style the controller prefers when it determines status bar appearance.
     virtual StatusBarStyle preferredStatusBarStyle() const;
 
+    // On a television, what gets the focus when the page comes to the front: the view, or the first one in it
+    // that can have it. By default the one that had it before, or the first one of the page.
+    virtual std::shared_ptr<View> preferredFocusedView() {
+        return nullptr;
+    }
+
     // A child controller that determines the status bar style instead of this controller.
     virtual std::shared_ptr<ViewController> childForStatusBarStyle() const;
 

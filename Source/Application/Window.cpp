@@ -373,6 +373,7 @@ void Window::sendEvent(const TouchesFrame &frame) {
     if (std::ranges::any_of(frame.contacts, [](const auto &contact) {
             return contact.phase == PointerPhase::Began;
         })) {
+        // Nothing on a television.
         focusSystem_.focus(nullptr);
     }
     eventDispatcher()->dispatchTouches(frame);

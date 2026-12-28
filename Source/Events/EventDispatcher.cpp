@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Events/EventDispatcher.h"
+#include "Source/Events/FocusSystem/Internal/ReadingOrder.h"
 #include "Source/Interactions/PointerInteraction/Internal/PointerArbiter/PointerArbiter.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Application/WindowScene.h"
@@ -966,9 +967,7 @@ void EventDispatcher::updateDrawnPointer() {
     }
 }
 
-namespace {
-// The controller in front, whose keys work while nothing is the first responder.
-std::shared_ptr<ViewController> frontController(const std::shared_ptr<Window> &window) {
+std::shared_ptr<ViewController> detail::frontController(const std::shared_ptr<Window> &window) {
     auto controller = window ? window->rootViewController() : nullptr;
     while (controller) {
         auto next = controller->presentedViewController();
@@ -987,6 +986,7 @@ std::shared_ptr<ViewController> frontController(const std::shared_ptr<Window> &w
     return controller;
 }
 
+namespace {
 bool accepts(const std::optional<KeyCommand> &command, const KeyEvent &event, bool typing) {
     return command && command->isEnabled && !(typing && command->isPlain()) && command->matches(event);
 }
@@ -1054,7 +1054,7 @@ bool EventDispatcher::dispatchKey(KeyEvent event) {
         }
     }
     if (!target) {
-        target = frontController(window);
+        target = detail::frontController(window);
     }
     if (!target) {
         target = root;

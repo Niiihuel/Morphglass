@@ -42,29 +42,41 @@ bool isReachable(const View &view) {
     return !view.isHidden() && view.alpha() >= 0.01 && view.isUserInteractionEnabled();
 }
 
+bool isReachableWithAncestors(std::shared_ptr<View> view) {
+    for (; view; view = view->superview()) {
+        if (!isReachable(*view)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool isTextInput(const std::shared_ptr<View> &view) {
     return std::dynamic_pointer_cast<TextInput>(view) != nullptr;
 }
 
-void collect(const std::shared_ptr<View> &view, std::vector<std::shared_ptr<View>> &result) {
+void collect(const std::shared_ptr<View> &view, std::vector<std::shared_ptr<View>> &result, bool television) {
     const auto list = std::dynamic_pointer_cast<CollectionView>(view);
     if (!list && (view->canBecomeFocused() || (isTextInput(view) && view->canBecomeFirstResponder()))) {
         result.push_back(view);
         return;
     }
-    if (list) {
-        // The rows are one stop, which the arrows go through.
+    if (list && !television) {
+        // The rows are one stop, which the arrows go through. On a television they go to the one on that
+        // side.
         if (const auto cell = list->preferredFocusedCell()) {
             result.push_back(cell);
         }
     }
     for (const auto &subview : detail::inReadingOrder(*view, &isReachable)) {
-        if (const auto cell = std::dynamic_pointer_cast<CollectionViewCell>(subview); cell && list) {
+        const auto cell = list ? std::dynamic_pointer_cast<CollectionViewCell>(subview) : nullptr;
+        const auto indexPath = cell && television ? list->indexPathForCell(cell) : std::nullopt;
+        if (cell && !(indexPath && list->canFocusItem(*indexPath))) {
             for (const auto &content : detail::inReadingOrder(*cell, &isReachable)) {
-                collect(content, result);
+                collect(content, result, television);
             }
         } else {
-            collect(subview, result);
+            collect(subview, result, television);
         }
     }
 }
@@ -177,15 +189,10 @@ std::shared_ptr<View> FocusSystem::focusedView() const {
         return field;
     }
     const auto view = focused_.lock();
-    if (!view || view->window().get() != &window_ || !view->canBecomeFocused()) {
+    if (!view || view->window().get() != &window_ || !canHoldFocus(*view)) {
         return nullptr;
     }
-    for (std::shared_ptr<View> current = view; current; current = current->superview()) {
-        if (!isReachable(*current)) {
-            return nullptr;
-        }
-    }
-    return view;
+    return isReachableWithAncestors(view) ? view : nullptr;
 }
 
 bool FocusSystem::focus(const std::shared_ptr<View> &view) {
@@ -193,20 +200,23 @@ bool FocusSystem::focus(const std::shared_ptr<View> &view) {
         return true;
     }
     if (!view) {
-        setFocused(nullptr);
+        if (!isTelevision()) {
+            setFocused(nullptr);
+        }
         return true;
     }
     if (view->window().get() != &window_) {
         return false;
     }
-    if (isTextInput(view)) {
+    // A remote goes over a field, and presses it to write.
+    if (isTextInput(view) && !isTelevision()) {
         if (!view->becomeFirstResponder()) {
             return false;
         }
         detail::scrollToVisible(view);
         return true;
     }
-    if (!view->canBecomeFocused()) {
+    if (!canHoldFocus(*view)) {
         return false;
     }
     const auto field = std::dynamic_pointer_cast<View>(window_.firstResponder());
@@ -245,6 +255,12 @@ void FocusSystem::setFocused(const std::shared_ptr<View> &view) {
     if (view != previous) {
         last_ = previous;
         focused_ = view;
+        if (view && isTelevision()) {
+            std::erase_if(history_, [&](const auto &entry) {
+                return entry.expired() || entry.lock() == view;
+            });
+            history_.push_back(view);
+        }
         if (previous) {
             previous->focusDidChange(false);
         }
@@ -270,14 +286,89 @@ std::shared_ptr<View> FocusSystem::scope() const {
 
 std::vector<std::shared_ptr<View>> FocusSystem::candidates() const {
     std::vector<std::shared_ptr<View>> result;
-    collect(scope(), result);
+    collect(scope(), result, isTelevision());
     return result;
 }
 
+bool FocusSystem::isTelevision() const {
+    return window_.traitCollection().userInterfaceIdiom == UserInterfaceIdiom::TV;
+}
+
+bool FocusSystem::canHoldFocus(const View &view) const {
+    return view.canBecomeFocused() ||
+           (isTelevision() && dynamic_cast<const TextInput *>(&view) && view.canBecomeFirstResponder());
+}
+
+bool FocusSystem::responderTakesKeys() const {
+    const auto responder = std::dynamic_pointer_cast<View>(window_.firstResponder());
+    return responder && !isTextInput(responder) && responder->superview().get() == &window_;
+}
+
+void FocusSystem::updateFocusIfNeeded() {
+    if (!isTelevision() || !window_.isKeyWindow() || responderTakesKeys()) {
+        return;
+    }
+    const auto front = detail::frontController(window_.window());
+    const auto before = front_.lock();
+    const auto inside = scope();
+    const auto isIn = [](const std::shared_ptr<View> &view, const std::shared_ptr<View> &container) {
+        return view == container || view->isDescendantOfView(container);
+    };
+    const auto current = focusedView();
+    // The bars keep it while the page under them changes.
+    const bool left = front != before && before && before->isViewLoaded() && current &&
+                      isIn(current, before->view()) && !(front && isIn(current, front->view()));
+    if (current && !left && isIn(current, inside)) {
+        front_ = front;
+        lastFrame_ = frameInWindow(*current, window_);
+        return;
+    }
+    const auto views = candidates();
+    const auto page = front && front->isViewLoaded() ? front->view() : inside;
+    // A page on its way in takes nothing yet.
+    if (views.empty() || !isReachableWithAncestors(page)) {
+        return;
+    }
+    std::shared_ptr<View> chosen = front && front != before ? front->preferredFocusedView() : nullptr;
+    if (chosen && std::ranges::find(views, chosen) == views.end()) {
+        std::vector<std::shared_ptr<View>> within;
+        collect(chosen, within, true);
+        chosen = within.empty() ? nullptr : within.front();
+    }
+    std::erase_if(history_, [](const auto &entry) { return entry.expired(); });
+    const auto isFree = [&](const std::shared_ptr<View> &view) {
+        return isIn(view, page) && std::ranges::find(views, view) != views.end();
+    };
+    if (!chosen && front != before) {
+        for (auto entry = history_.rbegin(); entry != history_.rend() && !chosen; ++entry) {
+            const auto view = entry->lock();
+            chosen = view && isFree(view) ? view : nullptr;
+        }
+    }
+    if (!chosen && front == before && lastFrame_) {
+        // What had it is gone: the closest one to it.
+        const auto distance = [&](const std::shared_ptr<View> &view) {
+            const auto frame = frameInWindow(*view, window_);
+            return frame ? std::hypot(
+                               frame->origin.x + frame->size.width / 2 - lastFrame_->origin.x -
+                                   lastFrame_->size.width / 2,
+                               frame->origin.y + frame->size.height / 2 - lastFrame_->origin.y -
+                                   lastFrame_->size.height / 2
+                           )
+                         : std::numeric_limits<double>::infinity();
+        };
+        chosen = *std::ranges::min_element(views, {}, distance);
+    }
+    if (!chosen) {
+        const auto first = std::ranges::find_if(views, isFree);
+        chosen = first == views.end() ? views.front() : *first;
+    }
+    front_ = front;
+    focus(chosen);
+}
+
 bool FocusSystem::moveFocus(FocusHeading heading) {
-    // A menu, or another view in front that takes the keys, has its own way through them.
-    if (const auto responder = std::dynamic_pointer_cast<View>(window_.firstResponder());
-        responder && !isTextInput(responder) && responder->superview().get() == &window_) {
+    if (responderTakesKeys()) {
         return false;
     }
     const auto views = candidates();

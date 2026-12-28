@@ -558,6 +558,9 @@ class CollectionView : public ScrollView {
     // Only among those displayed that can be selected; null without any.
     std::shared_ptr<CollectionViewCell> preferredFocusedCell();
 
+    // Whether the keyboard or a remote can go to the item: if it can be selected.
+    bool canFocusItem(const IndexPath &indexPath);
+
     // Scrolls to the item and focuses its cell.
     bool focusItemAtIndexPath(const IndexPath &indexPath);
 
@@ -894,8 +897,6 @@ class CollectionView : public ScrollView {
     void unhighlightAllItems();
 
     void userSelectItem(const IndexPath &indexPath);
-
-    bool canFocusItem(const IndexPath &indexPath);
 
     void cancelTouches();
 

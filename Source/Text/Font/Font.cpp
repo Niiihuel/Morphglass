@@ -48,6 +48,9 @@ FontWeight legibleWeight(FontWeight weight, LegibilityWeight legibility) {
     switch (weight) {
         case FontWeight::Regular:
             return FontWeight::Semibold;
+        // A television's.
+        case FontWeight::Medium:
+            return FontWeight::Bold;
         case FontWeight::Semibold:
             return FontWeight::Heavy;
         case FontWeight::Bold:
@@ -65,7 +68,8 @@ double roundToPixel(double value, double scale) {
 // The system font at the style's size and weight, with leading adjusted to match the style's
 // line spacing (lineHeight + leading); the leading may be negative.
 Font Font::preferredFont(FontTextStyle style, const TraitCollection &traits) {
-    const auto entry = detail::font::textStyleFont(style, traits.preferredContentSizeCategory);
+    const auto entry =
+        detail::font::textStyleFont(style, traits.preferredContentSizeCategory, traits.userInterfaceIdiom);
     auto system =
         typeset::Font::system(entry.pointSize, legibleWeight(entry.weight, traits.legibilityWeight));
     Font font(system.withLeading(entry.lineSpacing - system.lineHeight()));

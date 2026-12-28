@@ -16,6 +16,10 @@ struct TextStyleFont {
 };
 
 // The font of a text style at a content size category; Unspecified is Large. The weight is the
-// regular legibility weight's.
-TextStyleFont textStyleFont(FontTextStyle style, ContentSizeCategory category);
+// regular legibility weight's. A television has sizes of its own, the same at every category.
+TextStyleFont textStyleFont(
+    FontTextStyle style,
+    ContentSizeCategory category,
+    UserInterfaceIdiom idiom = UserInterfaceIdiom::Unspecified
+);
 } // namespace morphglass::detail::font

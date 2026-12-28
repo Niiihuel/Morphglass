@@ -166,7 +166,14 @@ class WindowScene : public Responder {
 
     // A Tab or an arrow that no responder handles moves the focus (FocusSystem), and the menu key opens the
     // context menu of what has it.
+    //
+    // On a television the return key, which is the remote's middle button, is a touch in the middle of what
+    // has the focus for as long as it is down, and the escape key goes back.
     bool dispatchKey(KeyEvent event);
+
+    // Host input of the button that goes back, such as a phone's or a remote's: closes what is in front, or
+    // goes to the previous page, or on a television to the tabs. Returns false if there is nothing to leave.
+    bool goBack();
 
     // The key window's first responder when it takes text: the host keeps the system's text input on for it.
     std::shared_ptr<TextInput> textInput() const;
@@ -289,6 +296,12 @@ class WindowScene : public Responder {
     std::shared_ptr<Window> windowAt(lightmorph::Point location);
     bool openContextMenu(const std::shared_ptr<Window> &window);
 
+    // A pointer that the keyboard or a remote stands for.
+    void
+    sendPointer(lightmorph::Point location, PointerKind kind, EventButtonMask buttons, PointerPhase phase);
+
+    bool leavePage();
+
     std::shared_ptr<lightmorph::Layer> layer_;
     TraitCollection traitCollection_;
     EdgeInsets safeAreaInsets_;
@@ -313,6 +326,8 @@ class WindowScene : public Responder {
     std::vector<std::shared_ptr<Window>> windows_;
     std::weak_ptr<Window> keyWindow_;
     HoverFrame lastHoverFrame_;
+    // Where the button of a remote that is down presses.
+    std::optional<lightmorph::Point> remotePress_;
     std::weak_ptr<Window> hoveredWindow_;
     bool contentScrolled_ = false;
     std::weak_ptr<Window> scrollWindow_;

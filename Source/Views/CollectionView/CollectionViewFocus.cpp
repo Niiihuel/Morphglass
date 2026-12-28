@@ -117,7 +117,7 @@ bool CollectionView::handleKeyEvent(const KeyEvent &event) {
             return focusItemAtIndexPath(*best);
         }
     }
-    // At the end of the list the key does nothing, instead of leaving it.
-    return true;
+    // At the end of the list the key does nothing, instead of leaving it, which a remote has no other way to.
+    return traitCollection().userInterfaceIdiom != UserInterfaceIdiom::TV;
 }
 } // namespace morphglass

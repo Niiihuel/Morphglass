@@ -7,6 +7,9 @@
 #include "Source/Application/Internal/InputWindow.h"
 #include "Source/Interactions/DropInteraction/Internal/DropTracker.h"
 #include <set>
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
+#include "Morphglass/Controllers/TabBarController/TabBarController.h"
 #include "Morphglass/Controllers/ViewController.h"
 #include "Morphglass/Application/Application.h"
 #include "Morphglass/Events/EventDispatcher.h"
@@ -397,37 +400,48 @@ void WindowScene::sendEvent(const TouchesFrame &frame) {
     }
 }
 
-// As a secondary click on what has the focus would, on its caret if it takes text.
-bool WindowScene::openContextMenu(const std::shared_ptr<Window> &window) {
-    const auto view = window->focusSystem().focusedView();
+namespace {
+// Where a press of what has the focus goes: its middle, or its caret while it takes text.
+std::optional<lightmorph::Point> focusedPoint(Window &window) {
+    const auto view = window.focusSystem().focusedView();
     if (!view) {
-        return false;
+        return std::nullopt;
     }
-    const auto middle = [](const lightmorph::Rect &rect) {
-        return lightmorph::Point{rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2};
-    };
-    const auto *input = dynamic_cast<const TextInput *>(view.get());
-    const auto point = input ? std::optional(middle(input->caretRect()))
-                             : view->convertPointToView(middle(view->bounds()), window);
-    const auto location = point ? window->convertPointToSuperview(*point) : std::nullopt;
+    const auto *input = view->isFirstResponder() ? dynamic_cast<const TextInput *>(view.get()) : nullptr;
+    const auto rect = input ? input->caretRect() : view->bounds();
+    const auto point = view->convertPointToView(
+        {rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2}, window.window()
+    );
+    return point ? window.convertPointToSuperview(*point) : std::nullopt;
+}
+} // namespace
+
+void WindowScene::sendPointer(
+    lightmorph::Point location, PointerKind kind, EventButtonMask buttons, PointerPhase phase
+) {
+    TouchContact contact;
+    contact.identifier = std::numeric_limits<uint64_t>::max();
+    contact.kind = kind;
+    contact.location = location;
+    contact.phase = phase;
+    // The pointer itself has not moved.
+    const auto pointer = lastHoverFrame_.location;
+    TouchesFrame frame;
+    frame.timestamp = currentMediaTime().value_or(0);
+    frame.contacts = {contact};
+    frame.buttonMask = phase == PointerPhase::Began ? buttons : EventButtonMask::None;
+    sendEvent(frame);
+    lastHoverFrame_.location = pointer;
+}
+
+// As a secondary click on what has the focus would.
+bool WindowScene::openContextMenu(const std::shared_ptr<Window> &window) {
+    const auto location = focusedPoint(*window);
     if (!location) {
         return false;
     }
-    TouchContact contact;
-    contact.identifier = std::numeric_limits<uint64_t>::max();
-    contact.kind = PointerKind::Mouse;
-    contact.location = *location;
-    // The pointer itself has not moved.
-    const auto pointer = lastHoverFrame_.location;
-    for (const auto phase : {PointerPhase::Began, PointerPhase::Ended}) {
-        contact.phase = phase;
-        TouchesFrame frame;
-        frame.timestamp = currentMediaTime().value_or(0);
-        frame.contacts = {contact};
-        frame.buttonMask = phase == PointerPhase::Began ? EventButtonMask::Secondary : EventButtonMask::None;
-        sendEvent(frame);
-    }
-    lastHoverFrame_.location = pointer;
+    sendPointer(*location, PointerKind::Mouse, EventButtonMask::Secondary, PointerPhase::Began);
+    sendPointer(*location, PointerKind::Mouse, EventButtonMask::Secondary, PointerPhase::Ended);
     return true;
 }
 
@@ -437,13 +451,36 @@ bool WindowScene::dispatchKey(KeyEvent event) {
     if (!window || window->isHidden()) {
         return false;
     }
+    auto &focus = window->focusSystem();
+    const bool television = traitCollection_.userInterfaceIdiom == UserInterfaceIdiom::TV;
+    if (remotePress_ && (event.pressed ? !event.repeats : event.key == Key::Return)) {
+        const auto phase = event.pressed ? PointerPhase::Cancelled : PointerPhase::Ended;
+        sendPointer(
+            *std::exchange(remotePress_, std::nullopt), PointerKind::Touch, EventButtonMask::None, phase
+        );
+        if (!event.pressed) {
+            return true;
+        }
+    }
+    if (television && event.key == Key::Return && !focus.responderTakesKeys() &&
+        !std::dynamic_pointer_cast<TextInput>(window->firstResponder())) {
+        if (event.pressed && !event.repeats) {
+            focus.updateFocusIfNeeded();
+            remotePress_ = focusedPoint(*window);
+            if (remotePress_) {
+                sendPointer(*remotePress_, PointerKind::Touch, EventButtonMask::None, PointerPhase::Began);
+                return true;
+            }
+        } else if (remotePress_) {
+            return true;
+        }
+    }
     if (window->eventDispatcher()->dispatchKey(event)) {
         return true;
     }
     if (!event.pressed || (event.modifiers & (ControlModifier | Option | Command)) != 0) {
         return false;
     }
-    auto &focus = window->focusSystem();
     switch (event.key) {
         case Key::Tab:
             return focus.moveFocus(
@@ -459,9 +496,62 @@ bool WindowScene::dispatchKey(KeyEvent event) {
             return focus.moveFocus(FocusHeading::Right);
         case Key::Menu:
             return openContextMenu(window);
+        case Key::Escape:
+            return television && !event.repeats && leavePage();
         default:
             return false;
     }
+}
+
+bool WindowScene::goBack() {
+    const auto lifetime = shared_from_this();
+    const bool handled = dispatchKey({.key = Key::Escape});
+    dispatchKey({.key = Key::Escape, .pressed = false});
+    return handled || leavePage();
+}
+
+bool WindowScene::leavePage() {
+    const auto window = keyWindow();
+    const auto root = window ? window->rootViewController() : nullptr;
+    if (!root) {
+        return false;
+    }
+    auto front = root;
+    while (front->presentedViewController()) {
+        front = front->presentedViewController();
+    }
+    // What is presented may have pages of its own.
+    std::shared_ptr<TabBarController> tabs;
+    auto content = front;
+    while (const auto next = std::dynamic_pointer_cast<TabBarController>(content)) {
+        tabs = next;
+        content = tabs->selectedViewController();
+    }
+    if (const auto split = std::dynamic_pointer_cast<SplitViewController>(content)) {
+        content = split->navigationController(
+            split->isCollapsed() ? SplitViewController::Column::Primary
+                                 : SplitViewController::Column::Secondary
+        );
+    }
+    const auto navigation = std::dynamic_pointer_cast<NavigationController>(content);
+    if (navigation && navigation->viewControllers().size() > 1) {
+        if (!navigation->isTransitioning()) {
+            (void)navigation->popViewController(true);
+        }
+        return true;
+    }
+    if (front != root) {
+        if (!front->isModalInPresentation() && !front->isBeingDismissed() && !front->isBeingPresented()) {
+            front->dismiss(true);
+        }
+        return true;
+    }
+    if (tabs && traitCollection_.userInterfaceIdiom == UserInterfaceIdiom::TV) {
+        const auto bar = tabs->tabBar();
+        const auto focused = window->focusSystem().focusedView();
+        return !(focused && focused->isDescendantOfView(bar)) && window->focusSystem().focus(bar);
+    }
+    return false;
 }
 
 std::shared_ptr<TextInput> WindowScene::textInput() const {
@@ -728,6 +818,7 @@ void WindowScene::update(const UpdateInfo &info) {
     for (const auto &window : snapshot) {
         if (window->windowScene().get() == this) {
             window->eventDispatcher()->update(timestamp);
+            window->focusSystem().updateFocusIfNeeded();
         }
     }
     if (std::exchange(contentScrolled_, false) && !hoveredWindow_.expired() && captures_.empty()) {

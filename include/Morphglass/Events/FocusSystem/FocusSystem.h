@@ -7,10 +7,12 @@
 
 #include "Scene/Layer.h"
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace morphglass {
 class View;
+class ViewController;
 class Window;
 
 enum class FocusHeading { Next, Previous, Up, Down, Left, Right };
@@ -26,6 +28,10 @@ struct FocusEffect {
 // Which view of a window the keyboard acts on. Tab and Shift+Tab go through the views that can be focused, in
 // reading order, and the arrows to the one on that side. A field that takes text is focused while it is the
 // first responder. A press of a pointer or a finger takes the ring away, and the next Tab goes on from there.
+//
+// On a television something always has the focus, which the arrows of the remote move and nothing takes away.
+// A page that comes to the front gets it, on the view that the page prefers
+// (ViewController::preferredFocusedView), on the one that had it, or on the first one.
 class FocusSystem {
     public:
     explicit FocusSystem(Window &window) : window_(window) {}
@@ -44,6 +50,14 @@ class FocusSystem {
     // Returns false if there is no other view that way.
     bool moveFocus(FocusHeading heading);
 
+    // On a television, gives the focus to something in front if nothing there has it. The scene does it in
+    // each frame.
+    void updateFocusIfNeeded();
+
+    // Whether what the window shows in front, such as a menu, takes the keys and has its own way through
+    // them.
+    bool responderTakesKeys() const;
+
     // What the keyboard can reach: the window, or the presented controller's view that covers it.
     std::shared_ptr<View> scope() const;
 
@@ -60,10 +74,18 @@ class FocusSystem {
     // The views that can be focused, in reading order.
     std::vector<std::shared_ptr<View>> candidates() const;
 
+    bool isTelevision() const;
+
+    bool canHoldFocus(const View &view) const;
+
     Window &window_;
     std::weak_ptr<View> focused_;
     // Where Tab goes on from without a focused view.
     std::weak_ptr<View> last_;
+    // Those that had the focus of a television, the last one at the end, and where the last one was.
+    std::vector<std::weak_ptr<View>> history_;
+    std::optional<lightmorph::Rect> lastFrame_;
+    std::weak_ptr<ViewController> front_;
     std::shared_ptr<Ring> ring_;
     std::shared_ptr<Ring> fieldRing_;
 };

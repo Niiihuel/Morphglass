@@ -6,6 +6,7 @@
 #include "Scene/ShapeLayer.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/TabBarController/TabBarController.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
 #include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
@@ -279,6 +280,130 @@ void openingAMenu() {
     require(chosen == 1, "The keyboard does not choose from the menu");
     require(form.focused() == form.first, "The focus did not stay at the button");
 }
+
+struct Television : ComponentScene {
+    Television() : ComponentScene({1920, 1080}) {
+        auto traits = scene->traitCollection();
+        traits.userInterfaceIdiom = UserInterfaceIdiom::TV;
+        traits.horizontalSizeClass = UserInterfaceSizeClass::Regular;
+        traits.displayScale = 1;
+        scene->setTraitCollection(traits);
+        scene->setSafeAreaInsets({60, 80, 60, 80});
+        advance();
+    }
+
+    std::shared_ptr<View> focused() {
+        return window->focusSystem().focusedView();
+    }
+
+    // The middle button of the remote.
+    bool select(bool pressed) {
+        const bool handled = scene->dispatchKey({.key = Key::Return, .pressed = pressed});
+        advance();
+        return handled;
+    }
+};
+
+struct ButtonsPage : ViewController {
+    std::vector<std::shared_ptr<Button>> buttons;
+    std::shared_ptr<View> preferred;
+
+    // Two rows of three.
+    ButtonsPage() {
+        for (int index = 0; index < 6; ++index) {
+            const auto button = std::make_shared<Button>(ButtonType::System);
+            button->setTitle("Button");
+            button->setFrame({200.0 + index % 3 * 300, 400.0 + index / 3 * 150, 240, 66});
+            buttons.push_back(button);
+        }
+    }
+
+    void viewDidLoad() override {
+        for (const auto &button : buttons) {
+            view()->addSubview(button);
+        }
+    }
+
+    std::shared_ptr<View> preferredFocusedView() override {
+        return preferred;
+    }
+};
+
+void alwaysHoldingTheFocus() {
+    Television tv;
+    const auto page = std::make_shared<ButtonsPage>();
+    tv.window->setRootViewController(page);
+    tv.advance();
+    require(tv.focused() == page->buttons[0], "Nothing has the focus to begin with");
+    tv.tap({1500, 900});
+    require(tv.focused() == page->buttons[0], "A touch takes the focus away");
+    require(tv.key(Key::Right) && tv.focused() == page->buttons[1], "It does not go to the right");
+    require(tv.key(Key::Down) && tv.focused() == page->buttons[4], "It does not go down");
+    require(!tv.key(Key::Down) && tv.focused() == page->buttons[4], "It goes where there is nothing");
+    page->buttons[4]->setHidden(true);
+    tv.advance();
+    require(
+        tv.focused() == page->buttons[1] || tv.focused() == page->buttons[3] ||
+            tv.focused() == page->buttons[5],
+        "It does not go to what is closest once its view is gone"
+    );
+}
+
+void pressingWithTheRemote() {
+    Television tv;
+    const auto page = std::make_shared<ButtonsPage>();
+    tv.window->setRootViewController(page);
+    tv.advance();
+    const auto button = page->buttons[0];
+    int presses = 0;
+    button->setAction([&](const auto &) { ++presses; });
+    tv.select(true);
+    require(button->isHighlighted() && presses == 0, "The button is not down while the remote's is");
+    tv.scene->dispatchKey({.key = Key::Return, .repeats = true});
+    tv.select(false);
+    tv.advance(0.2);
+    require(!button->isHighlighted() && presses == 1, "The remote does not press the button once");
+    tv.select(true);
+    tv.key(Key::Right);
+    tv.select(false);
+    tv.advance(0.2);
+    require(presses == 1 && !button->isHighlighted(), "Going away does not cancel the press");
+}
+
+void goingBackThroughPages() {
+    Television tv;
+    const auto first = std::make_shared<ButtonsPage>();
+    const auto second = std::make_shared<ButtonsPage>();
+    second->preferred = second->buttons[2];
+    const auto navigation = std::make_shared<NavigationController>();
+    navigation->setViewControllers({first}, false);
+    const auto other = std::make_shared<ButtonsPage>();
+    const auto tabs = std::make_shared<TabBarController>();
+    tabs->setTabs(
+        {std::make_shared<Tab>("One", nullptr, "one", [navigation](Tab &) { return navigation; }),
+         std::make_shared<Tab>("Two", nullptr, "two", [other](Tab &) { return other; })}
+    );
+    tv.window->setRootViewController(tabs);
+    tv.advance(0.5);
+    tv.window->focusSystem().focus(first->buttons[4]);
+    navigation->pushViewController(second, true);
+    tv.advance(1);
+    require(tv.focused() == second->buttons[2], "A new page does not get the focus where it prefers");
+    require(tv.scene->goBack(), "There is no way back");
+    tv.advance(1);
+    require(navigation->topViewController() == first, "Back does not go to the previous page");
+    require(tv.focused() == first->buttons[4], "The page forgets what had the focus");
+    require(tv.scene->goBack() && tv.focused() == tabs->tabBar(), "Back does not go to the tabs");
+    require(!tv.scene->goBack(), "Back at the tabs does not leave the application");
+    const auto alert = std::make_shared<ButtonsPage>();
+    first->present(alert, false);
+    tv.advance(0.5);
+    require(tv.focused() == alert->buttons[0], "What is presented does not get the focus");
+    require(tv.scene->goBack(), "Back does not close what is presented");
+    tv.advance(1);
+    require(!first->presentedViewController() && tv.focused(), "The focus does not come back");
+}
+
 } // namespace
 
 int main() {
@@ -289,6 +414,9 @@ int main() {
         changingValues();
         goingThroughRows();
         openingAMenu();
+        alwaysHoldingTheFocus();
+        pressingWithTheRemote();
+        goingBackThroughPages();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

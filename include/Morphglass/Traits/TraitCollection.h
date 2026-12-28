@@ -22,7 +22,8 @@ enum class AccessibilityContrast { Unspecified, Normal, High };
 enum class UserInterfaceSizeClass { Unspecified, Compact, Regular };
 
 // Device idiom that the interface is designed for.
-enum class UserInterfaceIdiom { Unspecified, Phone, Pad, Mac };
+// A television's scene is 1920 by 1080 points on every screen, and is used with a remote, through the focus.
+enum class UserInterfaceIdiom { Unspecified, Phone, Pad, Mac, TV };
 
 // Preferred text size category, ordered from smallest to largest. Unspecified resolves as Large,
 // the default size.

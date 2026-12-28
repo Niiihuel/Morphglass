@@ -20,7 +20,8 @@ struct StyleRow {
     std::array<Metrics, categoryCount> metrics;
 };
 
-// Point size and line spacing per Dynamic Type category (ExtraSmall through AccessibilityExtraExtraExtraLarge).
+// Point size and line spacing per Dynamic Type category (ExtraSmall through
+// AccessibilityExtraExtraExtraLarge).
 const StyleRow &row(FontTextStyle style) {
     static const StyleRow extraLargeTitle{
         FontWeight::Bold,
@@ -247,9 +248,40 @@ const StyleRow &row(FontTextStyle style) {
     }
     return body;
 }
+
+TextStyleFont televisionFont(FontTextStyle style) {
+    switch (style) {
+        case FontTextStyle::ExtraLargeTitle:
+        case FontTextStyle::ExtraLargeTitle2:
+        case FontTextStyle::LargeTitle:
+        case FontTextStyle::Title1:
+            return {76, 96, FontWeight::Medium};
+        case FontTextStyle::Title2:
+            return {57, 66, FontWeight::Medium};
+        case FontTextStyle::Title3:
+            return {48, 56, FontWeight::Medium};
+        case FontTextStyle::Headline:
+            return {38, 46, FontWeight::Medium};
+        case FontTextStyle::Subheadline:
+            return {38, 46, FontWeight::Regular};
+        case FontTextStyle::Callout:
+            return {31, 38, FontWeight::Medium};
+        case FontTextStyle::Body:
+        case FontTextStyle::Footnote:
+            return {29, 36, FontWeight::Medium};
+        case FontTextStyle::Caption1:
+            return {25, 32, FontWeight::Medium};
+        case FontTextStyle::Caption2:
+            return {23, 30, FontWeight::Medium};
+    }
+    return {29, 36, FontWeight::Medium};
+}
 } // namespace
 
-TextStyleFont textStyleFont(FontTextStyle style, ContentSizeCategory category) {
+TextStyleFont textStyleFont(FontTextStyle style, ContentSizeCategory category, UserInterfaceIdiom idiom) {
+    if (idiom == UserInterfaceIdiom::TV) {
+        return televisionFont(style);
+    }
     const auto &entry = row(style);
     const size_t index = category == ContentSizeCategory::Unspecified
                              ? static_cast<size_t>(ContentSizeCategory::Large) - 1
