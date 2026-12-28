@@ -116,6 +116,25 @@ void selects() {
         told == std::vector<std::string>{"A", "B", ""}, "The pointer tells each category once, and its end"
     );
 
+    // A button of the mouse that is down chooses nothing, and a finger that stays does.
+    const auto hold = [](Shown &shown, PointerKind kind) {
+        auto &scene = shown.scene;
+        const auto send = [&](PointerPhase phase, lightmorph::Point place) {
+            morphglass::testing::sendTouch(scene.scene, {7, phase, place, scene.time, kind});
+        };
+        send(PointerPhase::Began, {60, 100});
+        scene.advance(0.8);
+        send(PointerPhase::Moved, {300, 100});
+        scene.advance(0.1);
+        send(PointerPhase::Ended, {300, 100});
+        scene.advance(0.1);
+    };
+    told.clear();
+    hold(shown, PointerKind::Mouse);
+    require(told.empty(), "A pressed mouse chooses");
+    hold(shown, PointerKind::Touch);
+    require(told == std::vector<std::string>{"A", "B", ""}, "A finger that stays does not choose");
+
     Shown pie(
         {{.kind = ChartMarkKind::Sector, .angle = {"Amount", 10}},
          {.kind = ChartMarkKind::Sector, .angle = {"Amount", 30}}}

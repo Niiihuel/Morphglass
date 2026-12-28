@@ -422,6 +422,8 @@ void Chart::addGestures() {
         const auto press = std::make_shared<LongPressGestureRecognizer>(selectionDelay);
         press->setNumberOfTouchesRequired(fingers);
         press->setAllowableMovement(std::numeric_limits<float>::max());
+        // The pointer chooses while no button is down, as measured on macOS 26.
+        press->setShouldReceive([](const PointerEvent &event) { return event.kind != PointerKind::Mouse; });
         press->setShouldBegin([state = state_.get(), fingers] {
             return fingers == 1 ? state->xSelection || state->ySelection || state->angleSelection
                                 : state->rangeSelection != nullptr;
