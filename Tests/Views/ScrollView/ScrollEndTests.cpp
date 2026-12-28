@@ -8,6 +8,7 @@
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/Switch/Switch.h"
+#include "Morphglass/Views/TextField/TextField.h"
 #include <iostream>
 
 namespace {
@@ -50,6 +51,31 @@ void answersATouchAtItsEnd(double scale, double height, double content) {
     require(control->isOn(), "A touch at the end does nothing" + at);
 }
 
+void closesTheKeyboard() {
+    ComponentScene scene;
+    const auto scrollView = std::make_shared<ScrollView>();
+    scrollView->setFrame({0, 100, 400, 500});
+    scrollView->setContentSize({400, 2000});
+    const auto field = std::make_shared<TextField>();
+    field->setFrame({20, 20, 300, 40});
+    scene.root->view()->addSubview(scrollView);
+    scene.root->view()->addSubview(field);
+    scene.advance();
+    field->becomeFirstResponder();
+    scene.drag({200, 500}, {200, 300});
+    scene.advance(1);
+    require(field->isFirstResponder(), "A list closes the keyboard without being asked to");
+    scrollView->setKeyboardDismissMode(ScrollViewKeyboardDismissMode::OnDrag);
+    for (const auto phase : {InputPhase::Began, InputPhase::Changed, InputPhase::Ended}) {
+        scene.scene->dispatchScroll(trackpadScroll({200, 400}, {0, 20}, scene.time, phase));
+        scene.advance();
+    }
+    scene.advance(1);
+    require(field->isFirstResponder(), "A trackpad takes the focus from the text");
+    scene.drag({200, 500}, {200, 300});
+    require(!field->isFirstResponder(), "A drag leaves the keyboard open");
+}
+
 // A page that scrolls sideways leaves the swipe that goes back to the navigation while it is at its start.
 void goesBackFromItsStart() {
     ComponentScene scene;
@@ -82,6 +108,7 @@ void goesBackFromItsStart() {
 int main() {
     try {
         goesBackFromItsStart();
+        closesTheKeyboard();
         for (const double scale : {1.0, 1.5, 2.0, 2.625, 3.0}) {
             for (const double height : {300.0, 300.1, 300.25, 300.4, 301.0, 300.0 + 1.0 / 3}) {
                 for (const double content : {1000.0, 1000.2, 1000.5, 1000.9}) {

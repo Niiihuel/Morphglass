@@ -243,6 +243,12 @@ GalleryListPage::GalleryListPage(std::string title, std::vector<GallerySection> 
     setInstallsStandardGestureForInteractiveMovement(false);
 }
 
+void GalleryListPage::viewDidLoad() {
+    CollectionViewController::viewDidLoad();
+    // An iPhone's keyboard has no key of its own to go away.
+    collectionView()->setKeyboardDismissMode(ScrollViewKeyboardDismissMode::OnDrag);
+}
+
 const GalleryRow &GalleryListPage::row(const IndexPath &indexPath) const {
     return sections_[indexPath.section].rows[indexPath.item];
 }

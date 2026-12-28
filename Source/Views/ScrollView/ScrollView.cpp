@@ -120,6 +120,7 @@ struct ScrollView::Storage {
     std::shared_ptr<detail::ScrollViewPanGestureRecognizer> pan_;
     std::shared_ptr<detail::ScrollViewDelayedTouchesBeganGestureRecognizer> delay_;
     bool delaysContentTouches_ = true;
+    ScrollViewKeyboardDismissMode keyboardDismissMode_ = ScrollViewKeyboardDismissMode::None;
     std::weak_ptr<ScrollViewDelegate> delegate_;
     std::vector<std::weak_ptr<ScrollViewDelegate>> observers_;
     lightmorph::Size contentSize_;
@@ -1886,6 +1887,14 @@ void ScrollView::ensurePanGestureRecognizer() {
     addGestureRecognizer(delay);
 }
 
+ScrollViewKeyboardDismissMode ScrollView::keyboardDismissMode() const {
+    return storage_->keyboardDismissMode_;
+}
+
+void ScrollView::setKeyboardDismissMode(ScrollViewKeyboardDismissMode mode) {
+    storage_->keyboardDismissMode_ = mode;
+}
+
 bool ScrollView::delaysContentTouches() const {
     return storage_->delaysContentTouches_;
 }
@@ -2105,6 +2114,13 @@ void ScrollView::updatePanGesture() {
         }
         revealScrollIndicators();
         const auto revision = s.revision_;
+        // Not a wheel or a trackpad: whoever has one types with keys that are always there.
+        if (s.keyboardDismissMode_ == ScrollViewKeyboardDismissMode::OnDrag && !scrollEvent && window()) {
+            const auto responder = window()->firstResponder();
+            if (std::dynamic_pointer_cast<TextInput>(responder)) {
+                responder->resignFirstResponder();
+            }
+        }
         notifyObservers([&](ScrollViewDelegate &observer) { observer.scrollViewWillBeginDragging(*this); });
         if (revision != s.revision_ || !s.enabled_ || !s.panUpdated_) {
             return;

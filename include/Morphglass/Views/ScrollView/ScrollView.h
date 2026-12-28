@@ -45,6 +45,10 @@ enum class ScrollViewIndicatorStyle { Default, Black, White };
 // Always adjusts every edge; Never adjusts none.
 enum class ScrollViewContentInsetAdjustmentBehavior { Automatic, ScrollableAxes, Never, Always };
 
+// Whether a finger that begins to drag closes the keyboard on the screen, wherever its text is.
+// shortcut: UIKit's third mode drags the keyboard itself, which a system only lets its own scroll views do.
+enum class ScrollViewKeyboardDismissMode { None, OnDrag };
+
 struct ScrollViewInsets {
     double top_ = 0;
     double left_ = 0;
@@ -218,6 +222,10 @@ class ScrollView : public View {
     bool delaysContentTouches() const;
 
     void setDelaysContentTouches(bool delays);
+
+    ScrollViewKeyboardDismissMode keyboardDismissMode() const;
+
+    void setKeyboardDismissMode(ScrollViewKeyboardDismissMode mode);
 
     // The limits of the zoom, 1 and 1 at first: with room between them, a pinch scales the view the delegate
     // gives.

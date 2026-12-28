@@ -62,6 +62,8 @@ class GalleryListPage final : public morphglass::CollectionViewController {
         return sections_;
     }
 
+    void viewDidLoad() override;
+
     size_t numberOfSections(morphglass::CollectionView &collectionView) override;
 
     size_t numberOfItemsInSection(morphglass::CollectionView &collectionView, size_t section) override;
