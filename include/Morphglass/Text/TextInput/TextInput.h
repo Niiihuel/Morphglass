@@ -42,13 +42,44 @@ enum class ReturnKeyType { Default, Go, Join, Next, Route, Search, Send, Done, C
 
 enum class AutocapitalizationType { None, Words, Sentences, AllCharacters };
 
-// How a text wants to be typed. iOS and Android follow all of it, and browsers the keys. A computer has no
-// use for it.
+// What a text is, from which the system offers what it knows: a saved password, the code of a message, or a
+// person's address.
+enum class TextContentType {
+    Unspecified,
+    Name,
+    NamePrefix,
+    GivenName,
+    MiddleName,
+    FamilyName,
+    NameSuffix,
+    Nickname,
+    JobTitle,
+    OrganizationName,
+    FullStreetAddress,
+    StreetAddressLine1,
+    StreetAddressLine2,
+    AddressCity,
+    AddressState,
+    CountryName,
+    PostalCode,
+    TelephoneNumber,
+    EmailAddress,
+    URL,
+    CreditCardNumber,
+    Username,
+    Password,
+    NewPassword,
+    OneTimeCode
+};
+
+// How a text wants to be typed. iOS and Android follow all of it, and browsers the keys and the content. A
+// computer has no use for it.
 struct TextInputTraits {
     KeyboardType keyboardType = KeyboardType::Default;
     ReturnKeyType returnKeyType = ReturnKeyType::Default;
     AutocapitalizationType autocapitalization = AutocapitalizationType::Sentences;
     bool autocorrects = true;
+    TextContentType textContentType = TextContentType::Unspecified;
 
     bool operator==(const TextInputTraits &) const = default;
 };

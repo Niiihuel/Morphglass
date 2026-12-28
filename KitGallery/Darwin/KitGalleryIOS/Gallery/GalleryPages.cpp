@@ -1255,14 +1255,25 @@ std::vector<GallerySection> textFieldSections() {
         return field;
     };
 
+    const auto setTraits = [](const std::shared_ptr<morphglass::TextField> &field,
+                              KeyboardType keys,
+                              ReturnKeyType returnKey,
+                              TextContentType content) {
+        field->setTextInputTraits({keys, returnKey, AutocapitalizationType::None, false, content});
+    };
     auto name = makeField("Name");
     name->setClearButtonMode(TextFieldViewMode::WhileEditing);
+    setTraits(name, KeyboardType::Default, ReturnKeyType::Next, TextContentType::Username);
     auto password = makeField("Password");
     password->setSecureTextEntry(true);
+    setTraits(password, KeyboardType::Default, ReturnKeyType::Done, TextContentType::Password);
 
-    const auto keyboard = [&](const std::string &placeholder, KeyboardType keys, ReturnKeyType returnKey) {
+    const auto keyboard = [&](const std::string &placeholder,
+                              KeyboardType keys,
+                              ReturnKeyType returnKey,
+                              TextContentType content = TextContentType::Unspecified) {
         auto field = makeField(placeholder);
-        field->setTextInputTraits({keys, returnKey, AutocapitalizationType::None, false});
+        setTraits(field, keys, returnKey, content);
         return RowField::row(field);
     };
 
@@ -1324,11 +1335,13 @@ std::vector<GallerySection> textFieldSections() {
     auto languages = makeField("Languages", "Zoë, 東京, مرحبا, 👩‍👩‍👧 and 🇦🇷");
 
     return {
-        {"Account", {RowField::row(name), RowField::row(password)}, "Tab moves between the fields."},
+        {"Account",
+         {RowField::row(name), RowField::row(password)},
+         "Tab moves between the fields. A phone offers the accounts it saved."},
         {"Keyboards",
-         {keyboard("Email", KeyboardType::EmailAddress, ReturnKeyType::Next),
-          keyboard("Website", KeyboardType::URL, ReturnKeyType::Go),
-          keyboard("Phone", KeyboardType::PhonePad, ReturnKeyType::Default),
+         {keyboard("Email", KeyboardType::EmailAddress, ReturnKeyType::Next, TextContentType::EmailAddress),
+          keyboard("Website", KeyboardType::URL, ReturnKeyType::Go, TextContentType::URL),
+          keyboard("Phone", KeyboardType::PhonePad, ReturnKeyType::Default, TextContentType::TelephoneNumber),
           keyboard("Amount", KeyboardType::DecimalPad, ReturnKeyType::Default),
           keyboard("Message", KeyboardType::Default, ReturnKeyType::Send)},
          "Each one asks for its own keys, on devices with a keyboard on the screen."},

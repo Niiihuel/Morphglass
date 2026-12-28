@@ -8,9 +8,11 @@ package io.github.niiihuel.morphglass;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Insets;
+import android.graphics.Rect;
 import android.os.Build;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.util.SparseArray;
 import android.view.Choreographer;
 import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
@@ -23,9 +25,12 @@ import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
+import android.view.ViewStructure;
 import android.view.WindowInsets;
 import android.view.WindowInsetsAnimation;
 import android.view.accessibility.AccessibilityNodeProvider;
+import android.view.autofill.AutofillManager;
+import android.view.autofill.AutofillValue;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -99,6 +104,9 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
 
     // The native text input, until it is gone.
     private long textInput;
+    // The one the system may fill now, by its number, and what it says.
+    private int autofillField = -1;
+    private String autofillText;
     private boolean textInputActive;
     private boolean textInputSecure;
     private int textInputBatches;
@@ -117,6 +125,7 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
         FilePicker.setContext(context);
         this.delegate = delegate;
         setFocusable(true);
+        setImportantForAutofill(IMPORTANT_FOR_AUTOFILL_YES);
         setFocusableInTouchMode(true);
         // Android would darken the whole view after a key; the components show their own focus.
         setDefaultFocusHighlightEnabled(false);
@@ -242,6 +251,12 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
     private static native void markText(long handle, int start, int end);
     private static native boolean performAction(long handle, String action);
 
+    // The fields that say what they are: the number of each, its frame in points, and whether it is secret.
+    private static native float[] fillableFields(long handle);
+    private static native int focusedField(long handle);
+    private static native String fieldHint(long handle, int field);
+    private static native void fillField(long handle, int field, String text);
+
     // The page makes room for the keyboard, whose height comes in points.
     private static native void keyboardMoved(long handle, double height);
 
@@ -259,6 +274,98 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
         if (state != null) {
             getContext().getSystemService(InputMethodManager.class)
                 .updateSelection(this, state[0], state[1], state[2], state[3]);
+        }
+        // What the system offers follows what is typed.
+        final AutofillManager autofill = autofillField >= 0 ? autofill() : null;
+        if (autofill != null) {
+            final String text = textIn(textInput, 0, Integer.MAX_VALUE);
+            if (!text.equals(autofillText)) {
+                autofillText = text;
+                autofill.notifyValueChanged(this, autofillField, AutofillValue.forText(text));
+            }
+        }
+    }
+
+    // MARK: What the system saved for the fields
+    //
+    // shortcut: it fills them, and does not offer to save what was typed, which needs to know when a form is
+    // done; add it when an application asks for it.
+
+    private AutofillManager autofill() {
+        final AutofillManager manager = getContext().getSystemService(AutofillManager.class);
+        return textInput != 0 && manager != null && manager.isEnabled() ? manager : null;
+    }
+
+    private void followAutofillField() {
+        final AutofillManager manager = autofill();
+        if (manager == null) {
+            return;
+        }
+        final int field = textInputActive ? focusedField(textInput) : -1;
+        if (field == autofillField) {
+            return;
+        }
+        if (autofillField >= 0) {
+            manager.notifyViewExited(this, autofillField);
+        }
+        autofillField = field;
+        autofillText = null;
+        final float[] fields = field >= 0 ? fillableFields(textInput) : new float[0];
+        for (int i = 0; i < fields.length; i += 6) {
+            if ((int) fields[i] == field) {
+                final int[] origin = new int[2];
+                getLocationOnScreen(origin);
+                final Rect frame = frameOf(fields, i);
+                frame.offset(origin[0], origin[1]);
+                manager.notifyViewEntered(this, field, frame);
+            }
+        }
+    }
+
+    private Rect frameOf(float[] fields, int at) {
+        final float d = getResources().getDisplayMetrics().density;
+        return new Rect(
+            Math.round(fields[at + 1] * d),
+            Math.round(fields[at + 2] * d),
+            Math.round((fields[at + 1] + fields[at + 3]) * d),
+            Math.round((fields[at + 2] + fields[at + 4]) * d)
+        );
+    }
+
+    @Override
+    public void onProvideAutofillVirtualStructure(ViewStructure structure, int flags) {
+        structure.setClassName(getClass().getName());
+        final float[] fields = textInput != 0 ? fillableFields(textInput) : new float[0];
+        final int first = structure.addChildCount(fields.length / 6);
+        for (int i = 0; i < fields.length; i += 6) {
+            final int number = (int) fields[i];
+            final boolean secret = fields[i + 5] != 0;
+            final Rect frame = frameOf(fields, i);
+            final ViewStructure child = structure.newChild(first + i / 6);
+            child.setAutofillId(structure.getAutofillId(), number);
+            child.setAutofillType(AUTOFILL_TYPE_TEXT);
+            child.setAutofillHints(new String[] {fieldHint(textInput, number)});
+            child.setClassName("android.widget.EditText");
+            child.setDimens(frame.left, frame.top, 0, 0, frame.width(), frame.height());
+            child.setVisibility(VISIBLE);
+            child.setFocusable(true);
+            child.setFocused(number == autofillField);
+            child.setDataIsSensitive(secret);
+            child.setInputType(
+                InputType.TYPE_CLASS_TEXT | (secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD : 0)
+            );
+        }
+    }
+
+    @Override
+    public void autofill(SparseArray<AutofillValue> values) {
+        final AutofillManager manager = autofill();
+        for (int i = 0; manager != null && i < values.size(); ++i) {
+            final AutofillValue value = values.valueAt(i);
+            if (value.isText()) {
+                fillField(textInput, values.keyAt(i), value.getTextValue().toString());
+                manager.notifyValueChanged(this, values.keyAt(i), value);
+            }
         }
     }
 
@@ -281,6 +388,7 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
             requestFocus();
         }
         manager.restartInput(this);
+        followAutofillField();
         if (showsKeyboard) {
             manager.showSoftInput(this, 0);
         } else {

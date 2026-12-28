@@ -5,6 +5,7 @@
 
 #include "Platform/Web/include/MorphglassCanvasHost.h"
 #include "Platform/Internal/FrameTargetClock.h"
+#include "Platform/Internal/TextInputActions.h"
 #include "Platform/Web/Internal/AccessibilityBridge.h"
 #include "Platform/Web/Internal/AnimationFrameLoop.h"
 #include "Platform/Web/Internal/WheelEventInterpreter.h"
@@ -84,6 +85,8 @@ EMSCRIPTEN_KEEPALIVE char *morphglass_canvas_text_buffer(int size);
 // The buffer's text, typed, pasted or finished composing, or being composed with a selection in UTF-16.
 EMSCRIPTEN_KEEPALIVE void morphglass_canvas_insert_text(int host);
 EMSCRIPTEN_KEEPALIVE void morphglass_canvas_marked_text(int host, int selectionStart, int selectionEnd);
+// The buffer's text takes the place of all the field's.
+EMSCRIPTEN_KEEPALIVE void morphglass_canvas_fill_text(int host);
 // Valid until the next call.
 EMSCRIPTEN_KEEPALIVE const char *morphglass_canvas_selected_text(int host);
 // The buffer's text answers a request for the clipboard's.
@@ -288,6 +291,12 @@ EM_JS(void, morphglass_canvas_install_input, (const char *selectorText, int host
         composing = true;
     });
     input.addEventListener("input", function() {
+        // Nobody types here without the browser asking before, so this is what it had saved for the field.
+        if (!composing && input.autocomplete != "off" && input.value != filler) {
+            writeText(input.value);
+            _morphglass_canvas_fill_text(host);
+            resetInput();
+        }
         if (composing) {
             writeText(input.value.slice(filler.length));
             _morphglass_canvas_marked_text(host, Math.max(0, input.selectionStart - filler.length),
@@ -506,11 +515,12 @@ EM_JS(void, morphglass_canvas_install_input, (const char *selectorText, int host
 // text is secret, which keys a keyboard on the screen shows, and where its caret is.
 EM_JS(void, morphglass_canvas_set_text_input,
     (const char *selectorText, int active, int changed, int secure, const char *keys, const char *returnKey,
-     double x, double y, double height), {
+     const char *content, double x, double y, double height), {
     var canvas = document.querySelector(UTF8ToString(selectorText));
     if (canvas && canvas.morphglassSetTextInput) {
         canvas.morphglassTextInput.inputMode = UTF8ToString(keys);
         canvas.morphglassTextInput.enterKeyHint = UTF8ToString(returnKey);
+        canvas.morphglassTextInput.autocomplete = UTF8ToString(content);
         canvas.morphglassSetTextInput(active != 0, changed != 0, secure != 0, x, y, height);
     }
 });
@@ -776,6 +786,64 @@ const char *enterKeyHint(ReturnKeyType type) {
         default:
             return "go";
     }
+}
+
+// The names of HTML for what a field is.
+const char *autocomplete(TextContentType type) {
+    using enum TextContentType;
+    switch (type) {
+        case Unspecified:
+            return "off";
+        case Name:
+            return "name";
+        case NamePrefix:
+            return "honorific-prefix";
+        case GivenName:
+            return "given-name";
+        case MiddleName:
+            return "additional-name";
+        case FamilyName:
+            return "family-name";
+        case NameSuffix:
+            return "honorific-suffix";
+        case Nickname:
+            return "nickname";
+        case JobTitle:
+            return "organization-title";
+        case OrganizationName:
+            return "organization";
+        case FullStreetAddress:
+            return "street-address";
+        case StreetAddressLine1:
+            return "address-line1";
+        case StreetAddressLine2:
+            return "address-line2";
+        case AddressCity:
+            return "address-level2";
+        case AddressState:
+            return "address-level1";
+        case CountryName:
+            return "country-name";
+        case PostalCode:
+            return "postal-code";
+        case TelephoneNumber:
+            return "tel";
+        case EmailAddress:
+            return "email";
+        case URL:
+            return "url";
+        case CreditCardNumber:
+            return "cc-number";
+        case Username:
+            return "username";
+        case Password:
+            return "current-password";
+        case NewPassword:
+            return "new-password";
+        case OneTimeCode:
+            return "one-time-code";
+    }
+    return "off";
 }
 
 // What waits for the browser to answer, by its place.
@@ -1263,6 +1331,7 @@ struct CanvasHost::State {
             secure ? 1 : 0,
             wantsKeyboard ? inputMode(traits.keyboardType) : "none",
             enterKeyHint(traits.returnKeyType),
+            autocomplete(traits.textContentType),
             caret.origin.x,
             caret.origin.y,
             caret.size.height
@@ -2001,6 +2070,18 @@ void morphglass_canvas_insert_text(int host) {
     if (auto *state = readyHostState(host)) {
         if (const auto input = state->windowScene->textInput()) {
             state->dispatch([&] { input->insertText(morphglass::pageText().c_str()); });
+        }
+    }
+}
+
+void morphglass_canvas_fill_text(int host) {
+    if (auto *state = readyHostState(host)) {
+        if (const auto input = state->windowScene->textInput()) {
+            state->dispatch([&] {
+                morphglass::detail::replaceText(
+                    *input, {0, input->textLength()}, morphglass::pageText().c_str()
+                );
+            });
         }
     }
 }

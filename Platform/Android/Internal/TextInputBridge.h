@@ -10,6 +10,8 @@
 #include <jni.h>
 #include <array>
 #include <functional>
+#include <map>
+#include <memory>
 
 namespace morphglass::detail {
 // Gives the keyboard, through MorphglassHostView, the text that has the focus.
@@ -44,6 +46,11 @@ class TextInputBridge {
 
     static Ranges rangesOf(const TextInput &input);
 
+    // The fields in sight that say what they are, each with a number of its own while it lives.
+    std::map<jint, std::weak_ptr<View>> &fillableFields();
+
+    std::shared_ptr<View> fillableField(jint number) const;
+
     template <typename... Arguments>
     void call(const char *name, const char *signature, Arguments... arguments) const;
 
@@ -52,5 +59,7 @@ class TextInputBridge {
     Edit edit_;
     KeyboardMoved keyboardMoved_;
     Ranges reported_{};
+    std::map<jint, std::weak_ptr<View>> fillable_;
+    jint nextFillable_ = 0;
 };
 } // namespace morphglass::detail

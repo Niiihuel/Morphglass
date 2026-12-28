@@ -499,6 +499,63 @@ CGRect rectFrom(lightmorph::Rect rect) {
     return _secure;
 }
 
+- (UITextContentType)textContentType {
+    using enum morphglass::TextContentType;
+    switch (_traits.textContentType) {
+        case Unspecified:
+            return nil;
+        case Name:
+            return UITextContentTypeName;
+        case NamePrefix:
+            return UITextContentTypeNamePrefix;
+        case GivenName:
+            return UITextContentTypeGivenName;
+        case MiddleName:
+            return UITextContentTypeMiddleName;
+        case FamilyName:
+            return UITextContentTypeFamilyName;
+        case NameSuffix:
+            return UITextContentTypeNameSuffix;
+        case Nickname:
+            return UITextContentTypeNickname;
+        case JobTitle:
+            return UITextContentTypeJobTitle;
+        case OrganizationName:
+            return UITextContentTypeOrganizationName;
+        case FullStreetAddress:
+            return UITextContentTypeFullStreetAddress;
+        case StreetAddressLine1:
+            return UITextContentTypeStreetAddressLine1;
+        case StreetAddressLine2:
+            return UITextContentTypeStreetAddressLine2;
+        case AddressCity:
+            return UITextContentTypeAddressCity;
+        case AddressState:
+            return UITextContentTypeAddressState;
+        case CountryName:
+            return UITextContentTypeCountryName;
+        case PostalCode:
+            return UITextContentTypePostalCode;
+        case TelephoneNumber:
+            return UITextContentTypeTelephoneNumber;
+        case EmailAddress:
+            return UITextContentTypeEmailAddress;
+        case URL:
+            return UITextContentTypeURL;
+        case CreditCardNumber:
+            return UITextContentTypeCreditCardNumber;
+        case Username:
+            return UITextContentTypeUsername;
+        case Password:
+            return UITextContentTypePassword;
+        case NewPassword:
+            return UITextContentTypeNewPassword;
+        case OneTimeCode:
+            return UITextContentTypeOneTimeCode;
+    }
+    return nil;
+}
+
 // Morphglass has no gray text for them after the caret.
 - (UITextInlinePredictionType)inlinePredictionType API_AVAILABLE(ios(17.0)) {
     return UITextInlinePredictionTypeNo;
