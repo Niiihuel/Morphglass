@@ -70,7 +70,8 @@ glass::ResolvedGlass sourceGlass(const MorphSource &source, const TraitCollectio
          group && group->tintColor() ? std::optional(group->tintColor()->components(traits)) : std::nullopt,
          traits.displayScale,
          std::nullopt,
-         traits.accessibilityReduceTransparency}
+         traits.accessibilityReduceTransparency,
+         traits.accessibilityContrast == AccessibilityContrast::High}
     );
 }
 

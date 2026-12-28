@@ -120,7 +120,8 @@ glass::ResolvedGlass PlatterContainerView::resolvedGlassFor(
          tint,
          traitCollection().displayScale,
          std::nullopt,
-         traitCollection().accessibilityReduceTransparency}
+         traitCollection().accessibilityReduceTransparency,
+         traitCollection().accessibilityContrast == AccessibilityContrast::High}
     );
 }
 } // namespace morphglass::detail::navigationBar

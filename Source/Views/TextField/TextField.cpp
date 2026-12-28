@@ -163,7 +163,12 @@ TextField::TextField()
         clipView_->addSubview(view);
     }
     clearButton_->setTintColor(Color::dynamic([](const TraitCollection &traits) {
-        return Color::withWhite(traits.userInterfaceStyle == UserInterfaceStyle::Dark ? 1 : 0, 0.2f);
+        const bool dark = traits.userInterfaceStyle == UserInterfaceStyle::Dark;
+        if (traits.accessibilityContrast == AccessibilityContrast::High) {
+            return dark ? Color(174 / 255.0f, 174 / 255.0f, 178 / 255.0f, 1)
+                        : Color(99 / 255.0f, 99 / 255.0f, 102 / 255.0f, 1);
+        }
+        return Color::withWhite(dark ? 1 : 0, 0.2f);
     }));
     clearButton_->setImage(Image::systemNamed("xmark.circle.fill"));
     clearButton_->setAccessibilityLabel(Localization::text("Clear Text"));

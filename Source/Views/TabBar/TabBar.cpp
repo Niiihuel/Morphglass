@@ -954,7 +954,8 @@ void TabBar::updatePlatterGlass() {
              std::nullopt,
              traitCollection().displayScale,
              std::nullopt,
-             traitCollection().accessibilityReduceTransparency}
+             traitCollection().accessibilityReduceTransparency,
+             traitCollection().accessibilityContrast == AccessibilityContrast::High}
         )
     );
 }

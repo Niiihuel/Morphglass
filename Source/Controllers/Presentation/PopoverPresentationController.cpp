@@ -415,7 +415,8 @@ class PopoverView final : public View {
                  std::nullopt,
                  traits.displayScale,
                  std::nullopt,
-                 traits.accessibilityReduceTransparency}
+                 traits.accessibilityReduceTransparency,
+                 traits.accessibilityContrast == AccessibilityContrast::High}
             ),
             traits
         );

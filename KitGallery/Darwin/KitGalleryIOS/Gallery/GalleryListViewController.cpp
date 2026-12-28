@@ -359,13 +359,14 @@ std::shared_ptr<Menu> GalleryListViewController::makeOptionsMenu() {
         );
     };
     // What a person asks the system for, besides what this one's says.
-    const auto preference = [weak](std::string title, bool TraitCollection::*trait) {
-        return Action::create(std::move(title), [weak, trait](Action &performed) {
+    const auto preference = [weak](std::string title, auto trait, auto wanted) {
+        return Action::create(std::move(title), [weak, trait, wanted](Action &performed) {
             const auto self = weak.lock();
             if (const auto window = self ? self->view()->window() : nullptr) {
                 auto traits = window->traitOverrides();
-                traits.*trait = !(traits.*trait);
-                performed.setState(traits.*trait ? MenuElementState::On : MenuElementState::Off);
+                const bool on = traits.*trait != wanted;
+                traits.*trait = on ? wanted : TraitCollection().*trait;
+                performed.setState(on ? MenuElementState::On : MenuElementState::Off);
                 window->setTraitOverrides(traits);
             }
         });
@@ -423,11 +424,16 @@ std::shared_ptr<Menu> GalleryListViewController::makeOptionsMenu() {
              Image::systemNamed("person.crop.circle"),
              {},
              MenuOptions::None,
-             {preference("Reduce Motion", &TraitCollection::accessibilityReduceMotion),
+             {preference("Reduce Motion", &TraitCollection::accessibilityReduceMotion, true),
               preference(
-                  "Prefer Cross-Fade Transitions", &TraitCollection::accessibilityPrefersCrossFadeTransitions
+                  "Prefer Cross-Fade Transitions",
+                  &TraitCollection::accessibilityPrefersCrossFadeTransitions,
+                  true
               ),
-              preference("Reduce Transparency", &TraitCollection::accessibilityReduceTransparency)}
+              preference("Reduce Transparency", &TraitCollection::accessibilityReduceTransparency, true),
+              preference(
+                  "Increase Contrast", &TraitCollection::accessibilityContrast, AccessibilityContrast::High
+              )}
          ),
          toggle}
     );

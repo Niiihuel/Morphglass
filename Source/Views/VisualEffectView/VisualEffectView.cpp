@@ -273,6 +273,13 @@ BlurRecipe resolveBlurRecipe(const BlurEffect &blur, const TraitCollection &trai
             default:
                 break;
         }
+        if (traits.accessibilityReduceTransparency) {
+            // Only a color is left, measured on iOS 27's.
+            recipe.overlayWhite = recipe.overlayWhite < 0.5f   ? 10.0f / 255
+                                  : recipe.overlayWhite < 1.0f ? recipe.overlayWhite
+                                                               : 212.0f / 255;
+            recipe.overlayAlpha = 1.0f;
+        }
         return recipe;
     }
 
@@ -371,6 +378,12 @@ BlurRecipe resolveBlurRecipe(const BlurEffect &blur, const TraitCollection &trai
             recipe.luminanceAmount = 0.75;
             recipe.luminanceValues = {0.80, 0.90, 1.10, 0.825};
             recipe.blurRadius = 22.5;
+            // Those of bars are the only materials that hide more for whoever asks, within 1 of 255 of iOS
+            // 27's.
+            if (traits.accessibilityReduceTransparency) {
+                recipe.luminanceAmount = 0.818;
+                recipe.luminanceValues = {0.871, 0.848, 1.073, 0.843};
+            }
             break;
         case BlurEffectStyle::SystemChromeMaterialDark:
             recipe.saturation = 2.0f;
@@ -378,6 +391,10 @@ BlurRecipe resolveBlurRecipe(const BlurEffect &blur, const TraitCollection &trai
             recipe.luminanceAmount = 0.75;
             recipe.luminanceValues = {0.23, 0.52, 0.27, 0.255};
             recipe.blurRadius = 22.5;
+            if (traits.accessibilityReduceTransparency) {
+                recipe.luminanceAmount = 0.9255;
+                recipe.luminanceValues = {0.209, 0.316, 0.28, 0.269};
+            }
             break;
         default:
             break;
@@ -619,6 +636,7 @@ detail::glass::GlassConfiguration makeGlassConfiguration(
     configuration.displayScale = (std::isfinite(scale) && scale > 0.0) ? scale : 3.0;
     configuration.tintAmount = tintAmount;
     configuration.reducesTransparency = traits.accessibilityReduceTransparency;
+    configuration.increasesContrast = traits.accessibilityContrast == AccessibilityContrast::High;
     return configuration;
 }
 
@@ -1524,7 +1542,8 @@ void VisualEffectView::traitCollectionDidChange(const TraitCollection &previous)
     const auto &current = traitCollection();
     const bool styleChanged =
         previous.userInterfaceStyle != current.userInterfaceStyle ||
-        previous.accessibilityReduceTransparency != current.accessibilityReduceTransparency;
+        previous.accessibilityReduceTransparency != current.accessibilityReduceTransparency ||
+        previous.accessibilityContrast != current.accessibilityContrast;
     const bool levelChanged = (previous.userInterfaceLevel != current.userInterfaceLevel);
     const bool scaleChanged = (previous.displayScale != current.displayScale);
     if (!styleChanged && !levelChanged && !scaleChanged) {
@@ -1545,7 +1564,8 @@ void VisualEffectView::traitCollectionDidChange(const TraitCollection &previous)
             const bool isAutomatic = (s == BlurEffectStyle::Regular || s == BlurEffectStyle::Prominent);
             needsUpdate = scaleChanged || (isAutomatic && styleChanged);
         }
-        if (needsUpdate) {
+        if (needsUpdate ||
+            previous.accessibilityReduceTransparency != current.accessibilityReduceTransparency) {
             const double duration = detail::ViewAnimationState::currentAnimationDuration();
             if (duration > 0.0 && storage_->presentedBlur.order != BlurFilterOrder::None) {
                 const BlurRecipe target = resolveBlurRecipe(*blur, current);

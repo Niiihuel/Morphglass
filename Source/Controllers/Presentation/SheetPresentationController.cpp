@@ -171,7 +171,8 @@ class SheetPresentationState {
              std::nullopt,
              traits.displayScale,
              std::nullopt,
-             traits.accessibilityReduceTransparency}
+             traits.accessibilityReduceTransparency,
+             traits.accessibilityContrast == AccessibilityContrast::High}
         );
         glass.outerRefractionAmount = 0;
         glass.outerRefractionOpacity = 0;

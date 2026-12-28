@@ -49,7 +49,12 @@ uint64_t normalizedStateKey(ControlState state) {
 
 Color capsuleFillColor() {
     static const Color color = Color::dynamic([](const TraitCollection &traits) {
-        if (traits.userInterfaceStyle == UserInterfaceStyle::Dark) {
+        const bool dark = traits.userInterfaceStyle == UserInterfaceStyle::Dark;
+        if (traits.accessibilityContrast == AccessibilityContrast::High) {
+            return dark ? Color(235 / 255.0f, 235 / 255.0f, 245 / 255.0f, 0.2f)
+                        : Color(60 / 255.0f, 60 / 255.0f, 67 / 255.0f, 0.4f);
+        }
+        if (dark) {
             return Color(118.0f / 255.0f, 118.0f / 255.0f, 128.0f / 255.0f, 0.15f);
         }
         return Color(118.0f / 255.0f, 118.0f / 255.0f, 128.0f / 255.0f, 0.12f);

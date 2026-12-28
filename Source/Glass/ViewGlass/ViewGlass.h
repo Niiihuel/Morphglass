@@ -23,7 +23,8 @@ struct ViewGlass {
              std::nullopt,
              traits.displayScale,
              std::nullopt,
-             traits.accessibilityReduceTransparency}
+             traits.accessibilityReduceTransparency,
+             traits.accessibilityContrast == AccessibilityContrast::High}
         );
     }
 

@@ -143,7 +143,7 @@ ResolvedGlass resolveClear(lightmorph::Size size, double tintAmount) {
 }
 
 // Glass that hides what is behind it keeps its light and its shadow, and takes from all that is there only a
-// hue, or also its brightness when it is clear. Measured on Apple's over plain colors and over stripes.
+// hue, or also its brightness when it is clear. Measured on iOS 27's over plain colors and over stripes.
 ResolvedGlass hiding(ResolvedGlass glass, double m, bool regular, bool dark) {
     glass.innerRefractionAmount = glass.innerRefractionHeight = 0;
     glass.outerRefractionAmount = glass.outerRefractionHeight = glass.outerRefractionOpacity = 0;
@@ -155,14 +155,33 @@ ResolvedGlass hiding(ResolvedGlass glass, double m, bool regular, bool dark) {
     glass.faceFillOpacity = 0;
     glass.faceMaxLuminance = 1;
     if (regular) {
-        glass.faceWhite = glass.faceBlack = dark ? 20.0 / 255 : 242.0 / 255;
+        glass.faceWhite = dark ? 20.0 / 255 : 1;
+        glass.faceBlack = dark ? 20.0 / 255 : 250.0 / 255;
         glass.faceSaturation = dark ? 0.27 : 0.17;
         glass.shadowOpacity *= dark ? 0.4 : 1;
+        glass.ringShadowOpacity = 0;
     } else {
-        glass.faceWhite = dark ? 126.0 / 255 : 195.0 / 255;
-        glass.faceBlack = dark ? 11.0 / 255 : 66.0 / 255;
-        glass.faceSaturation = dark ? 0.4 : 0.53;
+        // It is darkest over white, where what is on it needs it most.
+        glass.faceWhite = dark ? 0 : 64.0 / 255;
+        glass.faceBlack = dark ? 24.0 / 255 : 88.0 / 255;
+        glass.faceSaturation = dark ? 0.52 : 0.67;
     }
+    return glass;
+}
+
+// Glass with more contrast bends and blurs as any, and only its face covers more, toward the color of the
+// appearance or, when it is clear, toward black. Measured on iOS 27's over nine grays and five colors.
+ResolvedGlass contrasting(ResolvedGlass glass, bool regular, bool dark) {
+    if (regular && !dark) {
+        glass.faceFillOpacity = 0.5425;
+        glass.faceSaturation = 0.965;
+    } else {
+        glass.faceFillOpacity = 0;
+        glass.faceWhite = regular ? 0.23 : 99.0 / 255;
+        glass.faceBlack = regular ? 0.106 : 17.0 / 255;
+        glass.faceSaturation = regular ? 0.49 : 0.52;
+    }
+    glass.bleedOpacity *= dark ? 0.85 : 0.7;
     return glass;
 }
 
@@ -443,6 +462,8 @@ ResolvedGlass GlassMaterialProvider::resolve(const GlassConfiguration &configura
                                   : resolveClear(configuration.size, tintAmount);
             if (configuration.reducesTransparency) {
                 result = hiding(result, shorterSide(configuration.size), regular, dark);
+            } else if (configuration.increasesContrast) {
+                result = contrasting(result, regular, dark);
             }
             if (configuration.controlTint) {
                 applyTint(result, *configuration.controlTint, regular && dark);

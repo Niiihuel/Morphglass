@@ -4,6 +4,7 @@
 //
 
 #include "Scene/GlassBackgroundFilter.h"
+#include "Scene/LuminanceCurveMapFilter.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Controllers/AlertController/AlertController.h"
@@ -15,15 +16,19 @@
 #include "Morphglass/Views/NavigationBar/NavigationBar.h"
 #include "Morphglass/Views/TabBar/TabBar.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/VisualEffects/BlurEffect.h"
 #include "Morphglass/VisualEffects/GlassEffect.h"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <functional>
 #include <iostream>
 #include <string>
+#include <tuple>
 #include <vector>
 
-// What Apple's glass is when a person asks for less transparency, and that every glass here follows.
+// What Apple's glass is when a person asks for less transparency or for more contrast, and that every glass
+// here follows, as the blurs do.
 namespace {
 using namespace morphglass;
 using namespace morphglass::testing;
@@ -31,7 +36,9 @@ using detail::glass::GlassMaterialProvider;
 using detail::glass::GlassVariant;
 using detail::glass::ResolvedGlass;
 
-ResolvedGlass resolve(GlassVariant variant, double side, bool dark, bool reduces) {
+enum class Wish { None, LessTransparency, MoreContrast };
+
+ResolvedGlass resolve(GlassVariant variant, double side, bool dark, Wish wish) {
     return GlassMaterialProvider::resolve(
         {variant,
          {side, side},
@@ -39,38 +46,36 @@ ResolvedGlass resolve(GlassVariant variant, double side, bool dark, bool reduces
          std::nullopt,
          3,
          std::nullopt,
-         reduces}
+         wish == Wish::LessTransparency,
+         wish == Wish::MoreContrast}
     );
 }
 
 // What a glass makes of a plain color behind it, as the filter does.
 double drawn(const ResolvedGlass &glass, const std::array<double, 3> &behind, size_t channel) {
-    const double luma = 0.2126 * behind[0] + 0.7152 * behind[1] + 0.0722 * behind[2];
-    const double color = glass.faceBlack * 255 + (glass.faceWhite - glass.faceBlack) * luma +
-                         glass.faceSaturation * (behind[channel] - luma);
-    return std::clamp(color, 0.0, 255.0);
+    const auto lumaOf = [](const std::array<double, 3> &color) {
+        return 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2];
+    };
+    const double ceiling = 1 - (1 - glass.faceMaxLuminance) * lumaOf(behind) / 255;
+    const double luma = lumaOf(behind) * ceiling;
+    const double face = glass.faceBlack * 255 + (glass.faceWhite - glass.faceBlack) * luma +
+                        glass.faceSaturation * (behind[channel] * ceiling - luma);
+    const double filled = std::lerp(face, glass.faceFillWhite * 255, glass.faceFillOpacity);
+    return std::clamp(filled, 0.0, 255.0);
 }
 
-// The middle of Apple's, of 255, over the same colors.
-void colors() {
-    struct Row {
-        std::array<double, 3> behind, light, dark, clearLight, clearDark;
-    };
+struct Row {
+    std::array<double, 3> behind, light, dark, clearLight, clearDark;
+};
 
-    const Row rows[] = {
-        {{0, 0, 0}, {242, 242, 242}, {20, 20, 20}, {66, 66, 66}, {11, 11, 11}},
-        {{128, 128, 128}, {242, 242, 242}, {20, 20, 20}, {131, 131, 131}, {69, 69, 69}},
-        {{255, 255, 255}, {242, 242, 242}, {20, 20, 20}, {195, 195, 195}, {126, 126, 126}},
-        {{255, 0, 0}, {255, 233, 233}, {74, 5, 5}, {198, 65, 65}, {117, 14, 13}},
-        {{0, 0, 255}, {239, 239, 255}, {15, 15, 84}, {65, 65, 199}, {12, 12, 116}},
-        {{51, 128, 153}, {231, 245, 249}, {3, 24, 31}, {91, 131, 144}, {37, 68, 79}},
-    };
-    for (const double side : {44.0, 88.0, 200.0}) {
+// The middle of Apple's, of 255, over the same colors.
+void colors(Wish wish, const std::vector<Row> &rows, const std::vector<double> &sides) {
+    for (const double side : sides) {
         for (const auto &row : rows) {
             for (size_t channel = 0; channel < 3; ++channel) {
                 const auto is = [&](GlassVariant variant, bool dark, const std::array<double, 3> &apple) {
                     return std::abs(
-                               drawn(resolve(variant, side, dark, true), row.behind, channel) - apple[channel]
+                               drawn(resolve(variant, side, dark, wish), row.behind, channel) - apple[channel]
                            ) < 3;
                 };
                 require(is(GlassVariant::Regular, false, row.light), "Another light glass");
@@ -82,10 +87,12 @@ void colors() {
     }
 }
 
-void lensesStayClear() {
+void lensesStayClear(Wish wish) {
     for (const auto variant : {GlassVariant::Control, GlassVariant::Slider, GlassVariant::Loupe}) {
         for (const bool dark : {false, true}) {
-            require(resolve(variant, 40, dark, true) == resolve(variant, 40, dark, false), "A lens changes");
+            require(
+                resolve(variant, 40, dark, wish) == resolve(variant, 40, dark, Wish::None), "A lens changes"
+            );
         }
     }
 }
@@ -115,38 +122,123 @@ void everyGlassFollows(
     Glasses glasses;
     collect(*f.window->outermostLayer(), glasses);
     require(glasses.size() == count, name + " has " + std::to_string(glasses.size()) + " glasses");
-    const auto reduce = [&](bool reduces) {
+    const auto ask = [&](Wish wish) {
         auto traits = f.scene->traitCollection();
-        traits.accessibilityReduceTransparency = reduces;
+        traits.accessibilityReduceTransparency = wish == Wish::LessTransparency;
+        traits.accessibilityContrast =
+            wish == Wish::MoreContrast ? AccessibilityContrast::High : AccessibilityContrast::Normal;
         f.scene->setTraitCollection(traits);
         f.advance(0.1);
     };
-    std::vector<double> before;
+    std::vector<lightmorph::GlassFace> before;
     for (const auto *glass : glasses) {
-        before.push_back(glass->inputs().faceColorMatrixWhite);
+        before.push_back(glass->face());
     }
-    reduce(true);
+    ask(Wish::LessTransparency);
     for (const auto *glass : glasses) {
         const auto &inputs = glass->inputs();
         require(
-            near(inputs.faceColorMatrixWhite, inputs.faceColorMatrixBlack) &&
+            near(inputs.faceColorMatrixWhite, inputs.faceColorMatrixBlack, 0.03) &&
                 inputs.blurFillBlurRadius == 0 && inputs.innerRefractionAmount == 0,
             name + " still shows what is behind it"
         );
     }
-    reduce(false);
-    for (size_t index = 0; index < glasses.size(); ++index) {
+    ask(Wish::MoreContrast);
+    for (const auto *glass : glasses) {
         require(
-            near(glasses[index]->inputs().faceColorMatrixWhite, before[index]), name + " stays as it was"
+            near(glass->face().fillColor.alpha, 0.5425) && glass->inputs().innerRefractionAmount != 0,
+            name + " has no more contrast"
         );
     }
+    ask(Wish::None);
+    for (size_t index = 0; index < glasses.size(); ++index) {
+        require(glasses[index]->face() == before[index], name + " stays as it was");
+    }
+}
+
+// Of the materials only those of bars hide more, and the older blurs become a color.
+void blurs() {
+    const auto layers = [](const std::shared_ptr<View> &view, const auto &visit) {
+        const auto walk = [&](const auto &self, const lightmorph::Layer &layer) -> void {
+            visit(layer);
+            for (const auto &sublayer : layer.sublayers()) {
+                self(self, *sublayer);
+            }
+        };
+        walk(walk, *view->outermostLayer());
+    };
+    for (const auto &[style, normal, reduced] :
+         {std::tuple(BlurEffectStyle::SystemMaterial, 0.75, 0.75),
+          std::tuple(BlurEffectStyle::SystemChromeMaterial, 0.75, 0.818),
+          std::tuple(BlurEffectStyle::SystemChromeMaterialDark, 0.75, 0.9255)}) {
+        ComponentScene f;
+        const auto view = std::make_shared<VisualEffectView>(BlurEffect::effectWithStyle(style));
+        view->setFrame({20, 100, 200, 60});
+        f.root->view()->addSubview(view);
+        for (const bool reduces : {false, true, false}) {
+            auto traits = f.scene->traitCollection();
+            traits.accessibilityReduceTransparency = reduces;
+            f.scene->setTraitCollection(traits);
+            f.advance(0.1);
+            double amount = 0;
+            layers(view, [&](const lightmorph::Layer &layer) {
+                for (const auto &filter : layer.filters()) {
+                    if (const auto *curve =
+                            dynamic_cast<const lightmorph::LuminanceCurveMapFilter *>(filter.get())) {
+                        amount = curve->amount();
+                    }
+                }
+            });
+            require(near(amount, reduces ? reduced : normal), "A material hides another amount");
+        }
+    }
+    ComponentScene f;
+    auto traits = f.scene->traitCollection();
+    traits.accessibilityReduceTransparency = true;
+    f.scene->setTraitCollection(traits);
+    const auto view = std::make_shared<VisualEffectView>(BlurEffect::effectWithStyle(BlurEffectStyle::Light));
+    view->setFrame({20, 100, 200, 60});
+    f.root->view()->addSubview(view);
+    f.advance(0.1);
+    bool covered = false;
+    layers(view, [&](const lightmorph::Layer &layer) {
+        const auto color = layer.backgroundColor();
+        covered |= color.alpha == 1 && near(color.red, 212.0 / 255);
+    });
+    require(covered, "An older blur still shows what is behind it");
 }
 } // namespace
 
 int main() {
     try {
-        colors();
-        lensesStayClear();
+        colors(
+            Wish::LessTransparency,
+            {
+                {{0, 0, 0}, {250, 250, 250}, {20, 20, 20}, {88, 88, 88}, {24, 24, 24}},
+                {{128, 128, 128}, {253, 253, 253}, {20, 20, 20}, {76, 76, 76}, {12, 12, 12}},
+                {{255, 255, 255}, {255, 255, 255}, {20, 20, 20}, {64, 64, 64}, {0, 0, 0}},
+                {{255, 0, 0}, {255, 242, 242}, {72, 7, 7}, {218, 46, 46}, {124, 0, 0}},
+                {{0, 0, 255}, {247, 247, 255}, {15, 15, 85}, {74, 74, 246}, {13, 13, 146}},
+                {{51, 128, 153}, {242, 255, 255}, {6, 24, 29}, {35, 87, 104}, {0, 21, 34}},
+            },
+            {44, 88, 200}
+        );
+        // A large one also takes light from around it, which this does not count.
+        colors(
+            Wish::MoreContrast,
+            {
+                {{0, 0, 0}, {185, 185, 185}, {27, 27, 27}, {17, 17, 17}, {17, 17, 17}},
+                {{128, 128, 128}, {222, 222, 222}, {40, 40, 40}, {58, 58, 58}, {58, 58, 58}},
+                {{255, 255, 255}, {254, 254, 254}, {46, 46, 46}, {99, 99, 99}, {99, 99, 99}},
+                {{255, 0, 0}, {255, 177, 177}, {124, 9, 9}, {139, 6, 6}, {139, 6, 6}},
+                {{0, 0, 255}, {182, 182, 255}, {21, 21, 141}, {13, 13, 146}, {13, 13, 146}},
+                {{51, 128, 153}, {190, 223, 234}, {13, 45, 55}, {21, 61, 74}, {21, 61, 74}},
+            },
+            {44}
+        );
+        lensesStayClear(Wish::LessTransparency);
+        lensesStayClear(Wish::MoreContrast);
+        blurs();
         everyGlassFollows("A glass effect", 1, [](ComponentScene &f) {
             const auto view =
                 std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));

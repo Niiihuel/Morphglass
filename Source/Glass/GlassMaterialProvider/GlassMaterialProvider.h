@@ -27,6 +27,8 @@ struct GlassConfiguration {
     std::optional<double> tintAmount;
     // Glass that hides what is behind it. Lenses do not follow it either.
     bool reducesTransparency = false;
+    // Glass that stands out more from what is behind it and from what is on it, as a person asks for.
+    bool increasesContrast = false;
 };
 
 // Whether what has these traits is the content of a glass.

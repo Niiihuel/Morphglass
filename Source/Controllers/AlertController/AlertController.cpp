@@ -620,7 +620,8 @@ class AlertView final : public View {
                          std::nullopt,
                          traitCollection().displayScale > 0 ? traitCollection().displayScale : 3,
                          std::nullopt,
-                         traitCollection().accessibilityReduceTransparency}
+                         traitCollection().accessibilityReduceTransparency,
+                         traitCollection().accessibilityContrast == AccessibilityContrast::High}
                     )
                 );
             }
