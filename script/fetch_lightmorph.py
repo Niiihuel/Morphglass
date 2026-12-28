@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_REPO = "https://github.com/Niiihuel/Lightmorph.git"
 # CMakeLists.txt names the same commit.
-DEFAULT_REF = "ceb8746d1a2124e5c463fa2e1faa64681a057afb"
+DEFAULT_REF = "1b6b3c565dc692c3952350af3e84a99c37d0537e"
 DEFAULT_DEST = ROOT / "External/Lightmorph"
 
 
