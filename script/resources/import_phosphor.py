@@ -518,6 +518,7 @@ SYMBOLS = {
     "lightbulb": ("lightbulb", False, 1),
     "camera": ("camera", False, 1),
     "camera.fill": ("camera", True, 1),
+    "video.fill": ("video-camera", True, 1),
     "map": ("map-trifold", False, 1),
     "lock": (LOCK, False, 0.9),
     "person.2": ("users", False, 1),
