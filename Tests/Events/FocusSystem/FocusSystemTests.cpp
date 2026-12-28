@@ -6,6 +6,7 @@
 #include "Scene/ShapeLayer.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
 #include "Morphglass/Controllers/TabBarController/TabBarController.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
@@ -18,6 +19,7 @@
 #include "Morphglass/Views/Switch/Switch.h"
 #include "Morphglass/Views/TableView/TableView.h"
 #include "Morphglass/Views/TextField/TextField.h"
+#include <cmath>
 #include <iostream>
 
 namespace {
@@ -399,6 +401,63 @@ void leavingARowOfChoices() {
     require(tv.focused() == segments && slider->value() == value, "The slider took the arrow that leaves it");
 }
 
+void comingCloserWithTheFocus() {
+    Television tv;
+    const auto first = std::make_shared<Button>();
+    ButtonConfiguration filled;
+    filled.style = ButtonConfiguration::Style::Filled;
+    filled.title = "First";
+    first->setConfiguration(filled);
+    const auto second = std::make_shared<Button>();
+    second->setConfiguration(filled);
+    auto traits = tv.scene->traitCollection();
+    traits.userInterfaceStyle = UserInterfaceStyle::Dark;
+    tv.scene->setTraitCollection(traits);
+    for (const auto &button : {first, second}) {
+        tv.window->addSubview(button);
+        const auto size = button->sizeThatFits({0, 0});
+        require(std::abs(size.height - 59) <= 2, "A button of a television had to be 59 points high");
+        button->setFrame({button == first ? 200.0 : 600.0, 400, 200, 59});
+    }
+    tv.advance();
+    tv.advance(0.2);
+    const auto scale = [](const Button &button) { return button.outermostLayer()->transform().m11; };
+    const auto style = [](const Button &button) { return button.traitCollection().userInterfaceStyle; };
+    require(tv.focused() == first, "The first button had to have the focus");
+    require(std::abs(scale(*first) - 208.0 / 200) < 1e-6, "The focused button did not come closer");
+    require(first->frame() == lightmorph::Rect{200, 400, 200, 59}, "The focus changed the button's frame");
+    require(style(*first) == UserInterfaceStyle::Light, "The content over the plate was still white");
+    require(style(*second) == UserInterfaceStyle::Dark, "The focus reached the other button");
+
+    tv.scene->dispatchKey({.key = Key::Return});
+    tv.advance(0.2);
+    require(std::abs(scale(*first) - 202.0 / 200) < 1e-6, "The pressed button did not go back");
+    tv.scene->dispatchKey({.key = Key::Return, .pressed = false});
+    tv.advance(0.2);
+    require(std::abs(scale(*first) - 208.0 / 200) < 1e-6, "The button stayed pressed");
+
+    tv.key(Key::Right);
+    require(style(*first) == UserInterfaceStyle::Dark, "The button without the focus kept its appearance");
+    tv.advance(0.6);
+    require(tv.focused() == second && scale(*first) == 1, "The button that lost the focus stayed closer");
+    require(first->interactions().empty(), "The focus left something in the button");
+    require(first->allSubviews().size() == first->subviews().size(), "The plate stayed in the button");
+}
+
+void stayingInTheColumn() {
+    Television tv;
+    const auto split = std::make_shared<SplitViewController>();
+    const auto left = std::make_shared<ButtonsPage>();
+    const auto right = std::make_shared<ButtonsPage>();
+    split->setViewController(left, SplitViewController::Column::Primary);
+    split->setViewController(right, SplitViewController::Column::Secondary);
+    tv.window->setRootViewController(split);
+    tv.advance(0.5);
+    tv.window->focusSystem().focus(right->buttons.back());
+    tv.key(Key::Down);
+    require(tv.focused() == right->buttons.back(), "Down went to the other column");
+}
+
 void goingBackThroughPages() {
     Television tv;
     const auto first = std::make_shared<ButtonsPage>();
@@ -446,6 +505,8 @@ int main() {
         alwaysHoldingTheFocus();
         pressingWithTheRemote();
         leavingARowOfChoices();
+        comingCloserWithTheFocus();
+        stayingInTheColumn();
         goingBackThroughPages();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

@@ -262,13 +262,13 @@ TextStyleFont televisionFont(FontTextStyle style) {
             return {48, 56, FontWeight::Medium};
         case FontTextStyle::Headline:
             return {38, 46, FontWeight::Medium};
-        case FontTextStyle::Subheadline:
-            return {38, 46, FontWeight::Regular};
         case FontTextStyle::Callout:
             return {31, 38, FontWeight::Medium};
         case FontTextStyle::Body:
-        case FontTextStyle::Footnote:
+        case FontTextStyle::Subheadline:
             return {29, 36, FontWeight::Medium};
+        case FontTextStyle::Footnote:
+            return {29, 36, FontWeight::Regular};
         case FontTextStyle::Caption1:
             return {25, 32, FontWeight::Medium};
         case FontTextStyle::Caption2:

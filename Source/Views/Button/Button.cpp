@@ -141,7 +141,14 @@ Color styleForegroundColor(ButtonConfiguration::Style style, const Color &tint) 
         case ButtonConfiguration::Style::Filled:
         case ButtonConfiguration::Style::ProminentGlass:
         case ButtonConfiguration::Style::ProminentClearGlass:
-            return Color::white();
+            // The tint of a television is white in the dark.
+            return Color::dynamic([tint](const TraitCollection &traits) {
+                const auto background = tint.components(traits);
+                return traits.userInterfaceIdiom == UserInterfaceIdiom::TV &&
+                               std::min({background.red, background.green, background.blue}) > 0.9f
+                           ? Color::black()
+                           : Color::white();
+            });
         case ButtonConfiguration::Style::Gray:
         case ButtonConfiguration::Style::Glass:
         case ButtonConfiguration::Style::ClearGlass:
@@ -193,6 +200,17 @@ struct Button::Content {
     std::optional<Color> titleColor;
     std::shared_ptr<const Image> image;
     std::shared_ptr<const Image> background;
+};
+
+// What the configuration has for a hand, in the sizes of a television where it has none of its own.
+struct Button::Measures {
+    ButtonInsets insets;
+    double fontSize = 0;
+    double subtitleFontSize = 0;
+    double titlePadding = 0;
+    FontWeight weight = FontWeight::Regular;
+    // Half the height of one with a single line, which one with a subtitle keeps.
+    double cornerRadius = 0;
 };
 
 struct Button::Geometry {
@@ -398,6 +416,9 @@ lightmorph::Color Button::displayedTitleColor() const {
     const auto &traits = traitCollection();
     if (const auto &config = storage_->configuration) {
         const auto style = displayedStyle();
+        if (isLifted()) {
+            return Color::label().components(traits);
+        }
         auto color =
             config->foregroundColor.value_or(styleForegroundColor(style, tintColor())).components(traits);
         if (!storage_->automaticallyUpdates) {
@@ -463,7 +484,7 @@ std::shared_ptr<const Image> Button::displayedImage() const {
         return image;
     }
     // A symbol goes with the title unless it has a size of its own.
-    const double size = scaledFontSize(s.configuration->fontSize);
+    const double size = scaledFontSize(measures().fontSize);
     if (s.sizedImageSource != image || s.sizedImageFontSize != size) {
         const auto preferred = ImageSymbolConfiguration::withPointSize(
             size, ImageSymbolWeight::Regular, ImageSymbolScale::Large
@@ -500,7 +521,7 @@ std::shared_ptr<const Image> Button::indicatorImage() const {
     return Image::systemNamed(
         "chevron.up.chevron.down",
         ImageSymbolConfiguration::withPointSize(
-            scaledFontSize(config->fontSize), ImageSymbolWeight::Regular, ImageSymbolScale::Small
+            scaledFontSize(measures().fontSize), ImageSymbolWeight::Regular, ImageSymbolScale::Small
         )
     );
 }
@@ -511,8 +532,9 @@ bool Button::looksEnabled() const {
 
 ButtonConfiguration::Style Button::displayedStyle() const {
     using Style = ButtonConfiguration::Style;
-    const auto style = storage_->configuration->style;
-    if (!isSelected() || !storage_->automaticallyUpdates) {
+    // Its plate is the one that comes with the focus.
+    const auto style = isLifted() ? Style::Plain : storage_->configuration->style;
+    if (isLifted() || !isSelected() || !storage_->automaticallyUpdates) {
         return style;
     }
     switch (style) {
@@ -604,6 +626,43 @@ void Button::updateConfiguration() {
     }
 }
 
+Button::Measures Button::measures() const {
+    using Size = ButtonConfiguration::Size;
+    const auto &config = *storage_->configuration;
+    Measures result{
+        config.contentInsets,
+        config.fontSize,
+        config.subtitleFontSize,
+        config.titlePadding,
+        FontWeight::Regular,
+        config.buttonSize == Size::Large    ? 25.0
+        : config.buttonSize == Size::Medium ? 17.0
+                                            : 14.0
+    };
+    if (traitCollection().userInterfaceIdiom != UserInterfaceIdiom::TV) {
+        return result;
+    }
+    ButtonConfiguration standard;
+    standard.setButtonSize(config.buttonSize);
+    result.weight = FontWeight::Medium;
+    if (config.contentInsets == standard.contentInsets) {
+        result.insets = {12, 30, 12, 30};
+    }
+    if (config.fontSize == standard.fontSize) {
+        result.fontSize = 29;
+    }
+    if (config.subtitleFontSize == standard.subtitleFontSize) {
+        result.subtitleFontSize = 25;
+    }
+    result.titlePadding = std::max(result.titlePadding, 1.0);
+    result.cornerRadius = config.subtitle && !config.subtitle->empty() ? 33 : 29.5;
+    return result;
+}
+
+bool Button::isLifted() const {
+    return traitCollection().userInterfaceIdiom == UserInterfaceIdiom::TV && isFocused();
+}
+
 void Button::ensureSubviews() {
     if (storage_->background) {
         return;
@@ -643,7 +702,7 @@ lightmorph::Rect Button::backgroundRectForBounds(lightmorph::Rect rect) const {
 
 lightmorph::Rect Button::contentRectForBounds(lightmorph::Rect rect) const {
     if (storage_->configuration) {
-        auto insets = storage_->configuration->contentInsets;
+        auto insets = measures().insets;
         if (layoutsRightToLeft()) {
             std::swap(insets.left, insets.right);
         }
@@ -658,11 +717,12 @@ lightmorph::Rect Button::contentRectForBounds(lightmorph::Rect rect) const {
 Button::Geometry Button::contentGeometry(lightmorph::Rect content) const {
     Geometry result;
     const auto &config = storage_->configuration;
+    const auto measures = config ? this->measures() : Measures{};
     auto title = titleSize();
     auto subtitle = config ? textSize(
                                  config->subtitle,
-                                 scaledFontSize(config->subtitleFontSize),
-                                 FontWeight::Regular,
+                                 scaledFontSize(measures.subtitleFontSize),
+                                 measures.weight,
                                  traitCollection().displayScale
                              )
                            : lightmorph::Size{};
@@ -698,7 +758,7 @@ Button::Geometry Button::contentGeometry(lightmorph::Rect content) const {
                 line->width = std::max(0.0, room);
             }
         }
-        const double titleGap = title.height > 0 && subtitle.height > 0 ? config->titlePadding : 0;
+        const double titleGap = title.height > 0 && subtitle.height > 0 ? measures.titlePadding : 0;
         const lightmorph::Size text{
             std::max(title.width, subtitle.width), title.height + subtitle.height + titleGap
         };
@@ -848,18 +908,19 @@ lightmorph::Size Button::sizeThatFits(lightmorph::Size) const {
     const auto image = displayedImage();
     const auto imageSize = image ? image->size() : lightmorph::Size{};
     lightmorph::Size result;
-    ButtonInsets insets = config ? config->contentInsets : storage_->contentInsets;
+    const auto measures = config ? this->measures() : Measures{};
+    ButtonInsets insets = config ? measures.insets : storage_->contentInsets;
     if (config) {
         const auto subtitle = textSize(
             config->subtitle,
-            scaledFontSize(config->subtitleFontSize),
-            FontWeight::Regular,
+            scaledFontSize(measures.subtitleFontSize),
+            measures.weight,
             traitCollection().displayScale
         );
         const lightmorph::Size text{
             std::max(title.width, subtitle.width),
             title.height + subtitle.height +
-                (title.height > 0 && subtitle.height > 0 ? config->titlePadding : 0)
+                (title.height > 0 && subtitle.height > 0 ? measures.titlePadding : 0)
         };
         const double gap = image && text.height > 0 ? config->imagePadding : 0;
         // A symbol is as tall as a line of its size, so that a button is as tall with it as with a title.
@@ -867,7 +928,7 @@ lightmorph::Size Button::sizeThatFits(lightmorph::Size) const {
         const auto *symbol = image ? image->symbolConfiguration() : nullptr;
         if (symbol && traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Mac) {
             const double scale = std::max(1.0, traitCollection().displayScale);
-            const auto font = Font::systemFont(symbol->pointSize.value_or(scaledFontSize(config->fontSize)));
+            const auto font = Font::systemFont(symbol->pointSize.value_or(scaledFontSize(measures.fontSize)));
             lineHeight = std::ceil(font.lineHeight() * scale) / scale;
         }
         const bool stacked = config->imagePlacement == ButtonImagePlacement::Top ||
@@ -952,7 +1013,8 @@ void Button::layoutSubviews() {
                                 storage_->subtitleRasterSize != geometry.subtitle.size;
     const auto style = config ? displayedStyle() : ButtonConfiguration::Style::Plain;
     // Where a press fades the content, the image view fades as a whole.
-    const bool fades = config && looksEnabled() && isHighlighted() && storage_->automaticallyUpdates &&
+    const bool fades = config && looksEnabled() && isHighlighted() && !isLifted() &&
+                       storage_->automaticallyUpdates &&
                        (!isDark(traits) || style == ButtonConfiguration::Style::Filled);
     if (updatesContent) {
         auto imageColor = tintColor().components(traits);
@@ -981,14 +1043,15 @@ void Button::layoutSubviews() {
     storage_->subtitle->setFrame(geometry.subtitle);
     const auto title = displayedTitle();
     const auto color = displayedTitleColor();
+    const auto measures = config ? this->measures() : Measures{};
     if (storage_->dirtyText || storage_->titleRasterSize != titleRect.size) {
         updateTextLabel(
             *storage_->title,
             title,
             config && config->titleFont ? *config->titleFont
                                         : Font::systemFont(
-                                              config ? scaledFontSize(config->fontSize) : storage_->fontSize,
-                                              config ? FontWeight::Regular : storage_->fontWeight
+                                              config ? scaledFontSize(measures.fontSize) : storage_->fontSize,
+                                              config ? measures.weight : storage_->fontWeight
                                           ),
             color
         );
@@ -998,7 +1061,10 @@ void Button::layoutSubviews() {
         updateTextLabel(
             *storage_->subtitle,
             config ? config->subtitle : std::nullopt,
-            Font::systemFont(config ? scaledFontSize(config->subtitleFontSize) : storage_->fontSize),
+            Font::systemFont(
+                config ? scaledFontSize(measures.subtitleFontSize) : storage_->fontSize,
+                config ? measures.weight : FontWeight::Regular
+            ),
             color
         );
         storage_->subtitleRasterSize = geometry.subtitle.size;
@@ -1026,7 +1092,7 @@ void Button::layoutSubviews() {
                 background = tintColor().components(traits);
                 break;
         }
-        if (config->backgroundColor) {
+        if (config->backgroundColor && !isLifted()) {
             background = config->backgroundColor->components(traits);
         }
         if (storage_->automaticallyUpdates) {
@@ -1108,14 +1174,7 @@ double Button::configuredCornerRadius() const {
     } else if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac) {
         radius = 6;
     } else if (!glassStyle(config.style)) {
-        // Half the height of one with a single line, in one that is taller too.
-        using Size = ButtonConfiguration::Size;
-        radius = FontMetrics().scaledValue(
-            config.buttonSize == Size::Large    ? 25
-            : config.buttonSize == Size::Medium ? 17
-                                                : 14,
-            traitCollection()
-        );
+        radius = FontMetrics().scaledValue(measures().cornerRadius, traitCollection());
     }
     // A container that has no size yet can leave the button a negative one.
     return std::max(0.0, std::min(radius, std::min(bounds().size.width, bounds().size.height) / 2));
@@ -1471,8 +1530,8 @@ lightmorph::Size Button::titleSize() const {
     const auto &config = storage_->configuration;
     return textSize(
         displayedTitle(),
-        config ? scaledFontSize(config->fontSize) : storage_->fontSize,
-        config ? FontWeight::Regular : storage_->fontWeight,
+        config ? scaledFontSize(measures().fontSize) : storage_->fontSize,
+        config ? measures().weight : storage_->fontWeight,
         traitCollection().displayScale,
         storage_->title ? storage_->title->numberOfLines() : 1,
         config ? config->titleFont : std::nullopt
@@ -1576,6 +1635,14 @@ std::optional<PointerShape> Button::shapeInContainer(const std::shared_ptr<View>
     const lightmorph::Rect converted{origin->x, origin->y, rect.size.width, rect.size.height};
     return radius >= 0 ? PointerShape::shapeWithRoundedRect(converted, radius)
                        : PointerShape::shapeWithRoundedRect(converted);
+}
+
+void Button::focusDidChange(bool focused) {
+    Control::focusDidChange(focused);
+    if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::TV) {
+        storage_->animateConfiguration = false;
+        invalidateContent();
+    }
 }
 
 std::optional<FocusEffect> Button::focusEffect() const {

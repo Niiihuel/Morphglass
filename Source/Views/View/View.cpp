@@ -1471,6 +1471,9 @@ void View::updateTraitCollection() {
         traits = resolved();
     }
     traits = traits.applying(traitOverrides_);
+    if (takesLightAppearance_) {
+        traits.userInterfaceStyle = UserInterfaceStyle::Light;
+    }
     traits.preferredContentSizeCategory =
         limitedContentSizeCategoryWithBaseValue(traits.preferredContentSizeCategory);
     // Unchanged traits still reach the subviews when an earlier propagation stopped at an exception.

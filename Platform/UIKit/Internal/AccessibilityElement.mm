@@ -111,6 +111,7 @@ using morphglass::detail::textOrNil;
 
 // MARK: Its text
 
+#if !TARGET_OS_TV
 // Of iOS 18.1. While a text is edited, what the keyboard types into answers for its characters, its lines and
 // its caret. A password has other characters than those told.
 - (id<UITextInput>)accessibilityTextInputResponder {
@@ -125,6 +126,7 @@ using morphglass::detail::textOrNil;
     }
     return nil;
 }
+#endif
 
 // MARK: What it does
 

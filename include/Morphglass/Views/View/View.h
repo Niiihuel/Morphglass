@@ -785,6 +785,7 @@ class View : public Responder {
     bool textShouldRenderWithTintColor_ = false;
     friend class Window;
     friend class detail::ViewAnimationState;
+    friend class detail::FocusLift;
     std::vector<std::shared_ptr<detail::ViewAnimationState>> propertyAnimations_;
     std::vector<detail::AdditiveModel> additiveModels_;
 
@@ -917,6 +918,8 @@ class View : public Responder {
     ContentSizeCategory minimumContentSizeCategory_ = ContentSizeCategory::Unspecified;
     ContentSizeCategory maximumContentSizeCategory_ = ContentSizeCategory::Unspecified;
     bool shouldReverseLayoutDirection_ = false;
+    // Over the white plate of a television's focus.
+    bool takesLightAppearance_ = false;
     Color backgroundColor_;
 
     Color normalInheritedTintColor() const;

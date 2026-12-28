@@ -7,6 +7,7 @@
 #include "Morphglass/Views/CollectionView/CollectionViewCell.h"
 #include "Morphglass/Views/CollectionView/CollectionView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Views/BackgroundConfiguration/Internal/SystemBackgroundView.h"
 #include "Morphglass/Images/Image.h"
 #include "Morphglass/Views/CollectionViewList/ListLayoutAttributes.h"
@@ -348,6 +349,11 @@ void CollectionViewCell::focusDidChange(bool focused) {
 std::optional<FocusEffect> CollectionViewCell::focusEffect() const {
     constexpr double inset = 4;
     const auto size = bounds().size;
+    if (detail::isTelevision(traitCollection())) {
+        return FocusEffect{
+            {0, 0, size.width, size.height}, layer()->cornerRadius(), nullptr, FocusStyle::Picture
+        };
+    }
     return FocusEffect{
         {inset, inset, std::max(0.0, size.width - 2 * inset), std::max(0.0, size.height - 2 * inset)}, 10
     };

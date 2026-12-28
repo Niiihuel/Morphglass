@@ -68,6 +68,8 @@ class AccessoryView final : public View {
 
     void updateImage();
 
+    void updateLabel();
+
     Color color(const Color &standard) const;
 
     // Points the arrow of a row down while the row is open.

@@ -79,12 +79,13 @@ class TableLayout final : public CollectionViewCompositionalLayout {
     explicit TableLayout(std::shared_ptr<TableView *> table = std::make_shared<TableView *>(nullptr))
         : CollectionViewCompositionalLayout(
               [table](size_t section, const CollectionLayoutEnvironment &environment) {
-                  // The Mac's rows are those of its lists.
-                  const bool mac = environment.traitCollection.userInterfaceIdiom == UserInterfaceIdiom::Mac;
+                  // The rows of a Mac and of a television are those of their lists.
+                  const auto idiom = environment.traitCollection.userInterfaceIdiom;
+                  const bool lists = idiom == UserInterfaceIdiom::Mac || idiom == UserInterfaceIdiom::TV;
                   return detail::list::ListLayoutSection::make(
                       (*table)->listConfiguration(section),
                       environment,
-                      !mac && !(*table)->hasListMetrics_,
+                      !lists && !(*table)->hasListMetrics_,
                       (*table)->rowHeight()
                   );
               }

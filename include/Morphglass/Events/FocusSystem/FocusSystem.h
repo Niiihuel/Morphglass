@@ -15,14 +15,24 @@ class View;
 class ViewController;
 class Window;
 
+namespace detail {
+class FocusLift;
+}
+
 enum class FocusHeading { Next, Previous, Up, Down, Left, Right };
 
 // The ring around the focused view, in its coordinates.
+// What a television's focus makes of a view, which comes closer there instead of having a ring: a control or
+// a row over a white plate a little bigger than it, or a card or a picture that grows as a whole, the picture
+// without a plate.
+enum class FocusStyle { Control, Row, Card, Picture };
+
 struct FocusEffect {
     lightmorph::Rect rect;
     double cornerRadius = 0;
     // The part of the view that the ring moves along with, which the rectangle is in. The view without one.
     std::shared_ptr<View> part;
+    FocusStyle style = FocusStyle::Control;
 };
 
 // Which view of a window the keyboard acts on. Tab and Shift+Tab go through the views that can be focused, in
@@ -39,7 +49,7 @@ class FocusSystem {
     // Null without any, and when the one it was cannot be focused anymore.
     std::shared_ptr<View> focusedView() const;
 
-    // Scrolls to the view and shows the ring around it. Null takes the focus away. Returns false if the view
+    // Scrolls to the view and shows its focusEffect(). Null takes the focus away. Returns false if the view
     // cannot be focused, or the field being edited does not end.
     bool focus(const std::shared_ptr<View> &view);
 
@@ -57,6 +67,9 @@ class FocusSystem {
     // Whether what the window shows in front, such as a menu, takes the keys and has its own way through
     // them.
     bool responderTakesKeys() const;
+
+    // While the remote presses it, what is focused goes back nearly to its size.
+    void setPressed(bool pressed);
 
     // What the keyboard can reach: the window, or the presented controller's view that covers it.
     std::shared_ptr<View> scope() const;
@@ -88,5 +101,6 @@ class FocusSystem {
     std::weak_ptr<ViewController> front_;
     std::shared_ptr<Ring> ring_;
     std::shared_ptr<Ring> fieldRing_;
+    std::shared_ptr<detail::FocusLift> lift_;
 };
 } // namespace morphglass

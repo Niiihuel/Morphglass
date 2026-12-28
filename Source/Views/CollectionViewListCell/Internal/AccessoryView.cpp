@@ -6,6 +6,7 @@
 #include "Source/Views/CollectionViewListCell/Internal/AccessoryView.h"
 #include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include <algorithm>
 #include <numbers>
@@ -89,9 +90,8 @@ void AccessoryView::configure() {
         }
     } else if (accessory_.kind() == Kind::Label) {
         label_ = std::make_shared<Label>();
-        label_->setFont(Font::preferredFont(FontTextStyle::Body));
         label_->setAdjustsFontForContentSizeCategory(true);
-        label_->setTextColor(color(Color::secondaryLabel()));
+        updateLabel();
         label_->setText(accessory_.text);
         addSubview(label_);
     } else {
@@ -133,10 +133,20 @@ void AccessoryView::setEmphasized(bool emphasized) {
     if (std::exchange(emphasized_, emphasized) == emphasized) {
         return;
     }
-    if (label_) {
-        label_->setTextColor(color(Color::secondaryLabel()));
-    }
+    updateLabel();
     updateImage();
+}
+
+void AccessoryView::updateLabel() {
+    if (!label_) {
+        return;
+    }
+    const bool tv = isTelevision(traitCollection());
+    label_->setFont(
+        tv ? Font::preferredFont(FontTextStyle::Headline).withWeight(FontWeight::Regular)
+           : Font::preferredFont(FontTextStyle::Body)
+    );
+    label_->setTextColor(color(tv ? Color::tertiaryLabel() : Color::secondaryLabel()));
 }
 
 Color AccessoryView::color(const Color &standard) const {
@@ -166,7 +176,18 @@ void AccessoryView::updateImage() {
         system->name = "checkmark.circle.fill";
         system->color = Color::tintColor();
     }
-    const double size = Font::preferredFont(FontTextStyle::Body, traitCollection()).pointSize();
+    const bool tv = isTelevision(traitCollection());
+    const double size =
+        Font::preferredFont(tv ? FontTextStyle::Headline : FontTextStyle::Body, traitCollection())
+            .pointSize();
+    if (tv) {
+        // As heavy as the text beside it, and as faint as what is not the text.
+        system->weight = ImageSymbolWeight::Medium;
+        system->scale = ImageSymbolScale::Medium;
+        if (system->color == Color::tintColor() && !selected_) {
+            system->color = Color::tertiaryLabel();
+        }
+    }
     // A forward chevron is directional: right-to-left layouts select the backward chevron glyph.
     std::string name = system->name;
     if (name == "chevron.forward" &&
@@ -241,6 +262,7 @@ void AccessoryView::traitCollectionDidChange(const TraitCollection &previous) {
     if (previous.preferredContentSizeCategory != traitCollection().preferredContentSizeCategory ||
         previous.layoutDirection != traitCollection().layoutDirection ||
         previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom) {
+        updateLabel();
         updateImage();
     }
 }

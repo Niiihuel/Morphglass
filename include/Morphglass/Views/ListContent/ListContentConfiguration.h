@@ -122,10 +122,15 @@ class ListContentConfiguration final : public ContentConfiguration {
     private:
     enum class MinimumHeight { None, Row, SidebarRow };
 
-    // Those that a sidebar changes.
-    enum class Style { Other, Cell, Subtitle, Value };
+    // Those that a sidebar or a television changes.
+    enum class Style { Other, Cell, Subtitle, Value, SidebarCell, Header, Footer };
 
     void adaptToSidebar();
+
+    void adaptToTelevision();
+
+    // Takes what still is as in the first one from the second.
+    void replaceDefaults(const ListContentConfiguration &from, const ListContentConfiguration &to);
 
     MinimumHeight minimumHeightStyle_ = MinimumHeight::None;
     Style style_ = Style::Other;

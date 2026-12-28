@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/CollectionViewList/Internal/ListLayoutSection.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Views/CollectionViewList/Internal/ListSeparatorView.h"
 #include "Source/Text/Font/Internal/TextStyleTable.h"
@@ -78,6 +79,9 @@ Color defaultBackgroundColor(CollectionLayoutListAppearance appearance) {
 }
 
 double defaultRowHeight(CollectionLayoutListAppearance appearance, const TraitCollection &traits) {
+    if (isTelevision(traits)) {
+        return television::rowHeight;
+    }
     auto category = traits.preferredContentSizeCategory;
     if (category == ContentSizeCategory::Unspecified) {
         category = ContentSizeCategory::Large;
@@ -108,6 +112,12 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
     const bool first = environment.sectionIndex == 0;
     const bool last = environment.sectionIndex + 1 >= environment.sectionCount;
     const auto margins = environment.layoutMargins;
+    const bool tv = isTelevision(environment.traitCollection);
+    if (tv) {
+        section->setInterGroupSpacing(
+            isSidebar(appearance) ? television::sidebarRowSpacing : television::rowSpacing
+        );
+    }
     // The section metrics: the top spacing, above the first row or header item, and the top padding above
     // a header view.
     DirectionalEdgeInsets insets;
@@ -134,6 +144,13 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
             metricsHeaderTopPadding = 22;
             break;
     }
+    if (tv) {
+        // The bars and the space above a header are all there is between the sections.
+        insets.top = first ? 0 : television::rowSpacing;
+        insets.bottom = footer ? 0 : television::rowSpacing;
+        metricsHeaderTopPadding = 22;
+        firstHeaderTopPadding = isGrouped(appearance) ? 22 : 0;
+    }
     // Without a header view the top spacing is the explicit header top padding, or, automatically, nothing
     // for the first section of a collection view whose navigation controller collapses its top spacing,
     // else the metrics'. A header view takes none. A plain sidebar adds 8 points above and below when it
@@ -149,7 +166,7 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
         insets.top += 8;
         insets.bottom += 8;
     }
-    if (appearance == Appearance::InsetGrouped || isSidebar(appearance)) {
+    if (tv || appearance == Appearance::InsetGrouped || isSidebar(appearance)) {
         insets.leading = margins.leading;
         insets.trailing = margins.trailing;
     }
@@ -169,6 +186,7 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
         // else the metrics'.
         const double padding = configuration.headerTopPadding.value_or(
             first && firstHeaderTopPadding > 0                        ? firstHeaderTopPadding
+            : first && tv                                             ? 0
             : first && environment.wantsCollapsedTopSpacing && !table ? 0
                                                                       : metricsHeaderTopPadding
         );
@@ -185,6 +203,10 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
             RectAlignment::Bottom
         );
         item->setPinToVisibleBounds(pins);
+        if (tv) {
+            // A group's is right under it.
+            item->setEdgeSpacing({.top = CollectionLayoutSpacing::fixed(isGrouped(appearance) ? 6 : 45)});
+        }
         item->setZIndex(200);
         boundaries.push_back(item);
     }
@@ -197,7 +219,7 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
     const double overscroll = 2 * environment.container.contentSize.height;
     background->setContentInsets({first ? -overscroll : 0, 0, last ? -overscroll : 0, 0});
     section->setDecorationItems({background});
-    if (configuration.showsSeparators) {
+    if (configuration.showsSeparators && !tv) {
         // Separators are 1-point-tall decorations placed at each row's bottom and top edges above cells.
         section->setItemDecorations({
             {bottomSeparatorElementKind, true, 1, 100},
@@ -224,13 +246,18 @@ std::shared_ptr<ListLayoutSection> ListLayoutSection::make(
         section->cellMargins_.leading = std::max(section->cellMargins_.leading, tableMargin);
         section->cellMargins_.trailing = std::max(section->cellMargins_.trailing, tableMargin);
     }
+    if (tv) {
+        const double margin = isGrouped(appearance) ? television::groupedRowMargin : television::rowMargin;
+        section->cellMargins_ = {0, margin, 0, margin};
+    }
     section->boundaryMargins_ = section->cellMargins_;
-    if (appearance == Appearance::SidebarPlain) {
+    if (appearance == Appearance::SidebarPlain && !tv) {
         // Its headers and footers go from edge to edge, with their text above that of the rows.
         section->boundaryMargins_.leading += margins.leading;
         section->boundaryMargins_.trailing += margins.trailing;
     }
-    section->cornerRadius_ = appearance == Appearance::InsetGrouped ? 26 : 0;
+    // Every row of a television is a capsule by itself.
+    section->cornerRadius_ = appearance == Appearance::InsetGrouped && !tv ? 26 : 0;
     return section;
 }
 
@@ -261,7 +288,7 @@ void ListLayoutSection::enrichLayoutAttributes(
             const bool headerItem = isHeaderItem(item);
             list->styledAsHeader = headerItem;
             // Assign rounded corner masks for inset-grouped list cells (respecting first-item headers).
-            if (appearance == Appearance::InsetGrouped) {
+            if (cornerRadius_ > 0) {
                 const bool firstRow =
                     configuration_.headerMode == CollectionLayoutListHeaderMode::FirstItemInSection
                         ? item == 1

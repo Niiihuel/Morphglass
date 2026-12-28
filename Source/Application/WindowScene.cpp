@@ -455,6 +455,7 @@ bool WindowScene::dispatchKey(KeyEvent event) {
     const bool television = traitCollection_.userInterfaceIdiom == UserInterfaceIdiom::TV;
     if (remotePress_ && (event.pressed ? !event.repeats : event.key == Key::Return)) {
         const auto phase = event.pressed ? PointerPhase::Cancelled : PointerPhase::Ended;
+        focus.setPressed(false);
         sendPointer(
             *std::exchange(remotePress_, std::nullopt), PointerKind::Touch, EventButtonMask::None, phase
         );
@@ -468,6 +469,7 @@ bool WindowScene::dispatchKey(KeyEvent event) {
             focus.updateFocusIfNeeded();
             remotePress_ = focusedPoint(*window);
             if (remotePress_) {
+                focus.setPressed(true);
                 sendPointer(*remotePress_, PointerKind::Touch, EventButtonMask::None, PointerPhase::Began);
                 return true;
             }

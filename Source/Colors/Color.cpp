@@ -317,6 +317,9 @@ Color Color::tintColor() {
     // The Mac's accent, which is not its systemBlue. Measured in macOS 27: with more contrast it is that of
     // the selected content.
     static const Color color = Color::dynamic([](const TraitCollection &traits) {
+        if (traits.userInterfaceIdiom == UserInterfaceIdiom::TV) {
+            return label();
+        }
         if (traits.userInterfaceIdiom != UserInterfaceIdiom::Mac) {
             return systemBlue();
         }

@@ -951,7 +951,9 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
 - (void)didMoveToWindow {
     [super didMoveToWindow];
     [self _updateTraitCollection];
+#if !TARGET_OS_TV
     [self _updatePointerLockState];
+#endif
     MorphglassSetScrollToTopRegistration(self.window, self, YES);
     if (self.window) {
         MorphglassDisplayLinkTarget *target = [MorphglassDisplayLinkTarget new];
@@ -1495,11 +1497,6 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
 // Morphglass moves its own focus: to the system all of the view is a single thing that has it.
 - (BOOL)canBecomeFocused {
     return YES;
-}
-
-// The host draws what has the focus.
-- (UIFocusEffect *)focusEffect API_AVAILABLE(tvos(15.0)) {
-    return nil;
 }
 
 // A finger that slides on the remote moves the focus as its arrows do, once for each stretch.

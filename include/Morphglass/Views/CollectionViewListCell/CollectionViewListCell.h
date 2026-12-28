@@ -64,6 +64,8 @@ class CollectionViewListCell : public CollectionViewCell {
 
     lightmorph::Size sizeThatFits(lightmorph::Size size) const override;
 
+    std::optional<FocusEffect> focusEffect() const override;
+
     std::shared_ptr<CollectionViewLayoutAttributes> preferredLayoutAttributesFittingAttributes(
         const std::shared_ptr<CollectionViewLayoutAttributes> &attributes
     ) override;

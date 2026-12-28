@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/BackgroundConfiguration/BackgroundConfiguration.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Colors/Internal/ControlColors.h"
 
 namespace morphglass {
@@ -45,6 +46,15 @@ BackgroundConfiguration BackgroundConfiguration::updated(const CellConfiguration
     // TableCell{Plain,Grouped}BackgroundColor, which are systemBackground and
     // secondarySystemGroupedBackground, and systemGray4 while highlighted or selected.
     auto result = *this;
+    if (detail::isTelevision(state.traitCollection) && style_ != Style::Custom) {
+        // The focus brings a plate of its own, and every row of a group is a capsule.
+        const bool sidebar = style_ == Style::ListSidebarCell || style_ == Style::ListAccompaniedSidebarCell;
+        const bool filled =
+            !state.isFocused && (style_ == Style::ListGroupedCell || (sidebar && state.isSelected));
+        result.backgroundColor = filled ? detail::television::fillColor() : Color::clear();
+        result.cornerRadius = detail::television::rowCornerRadius;
+        return result;
+    }
     const bool emphasized =
         state.isHighlighted || state.isSelected || state.cellDropState == CellDropState::Targeted;
     const auto strong = state.isDesktopDropTarget() ? detail::selectedContentColor() : Color::systemGray4();

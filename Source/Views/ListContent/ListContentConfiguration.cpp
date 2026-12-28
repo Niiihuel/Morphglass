@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/ListContent/ListContentConfiguration.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Views/CollectionViewList/Internal/ListLayoutSection.h"
 #include "Morphglass/Views/ListContent/ListContentView.h"
 #include <utility>
@@ -66,6 +67,7 @@ ListContentConfiguration ListContentConfiguration::sidebarCell() {
     configuration.secondaryTextProperties =
         sidebarText(style(FontTextStyle::Footnote), Color::secondaryLabel());
     configuration.minimumHeightStyle_ = MinimumHeight::SidebarRow;
+    configuration.style_ = Style::SidebarCell;
     return configuration;
 }
 
@@ -90,6 +92,7 @@ ListContentConfiguration ListContentConfiguration::header() {
     configuration.textProperties =
         makeTextProperties(style(FontTextStyle::Headline), Color::secondaryLabel());
     configuration.secondaryTextProperties = configuration.textProperties;
+    configuration.style_ = Style::Header;
     return configuration;
 }
 
@@ -99,6 +102,7 @@ ListContentConfiguration ListContentConfiguration::footer() {
     configuration.textProperties =
         makeTextProperties(style(FontTextStyle::Footnote).withTightLeading(), Color::secondaryLabel());
     configuration.secondaryTextProperties = configuration.textProperties;
+    configuration.style_ = Style::Footer;
     return configuration;
 }
 
@@ -156,8 +160,11 @@ double ListContentConfiguration::minimumHeight(const TraitCollection &traits) co
 void ListContentConfiguration::adaptToSidebar() {
     ListContentConfiguration from;
     ListContentConfiguration to;
-    switch (std::exchange(style_, Style::Other)) {
+    switch (style_) {
         case Style::Other:
+        case Style::SidebarCell:
+        case Style::Header:
+        case Style::Footer:
             return;
         case Style::Cell:
             from = cell();
@@ -173,6 +180,71 @@ void ListContentConfiguration::adaptToSidebar() {
             to.imageToTextPadding = 10;
             break;
     }
+    replaceDefaults(from, to);
+    style_ = to.style_ == Style::SidebarCell ? Style::SidebarCell : Style::Other;
+}
+
+void ListContentConfiguration::adaptToTelevision() {
+    ListContentConfiguration from;
+    const auto faint = Color::tertiaryLabel();
+    switch (style_) {
+        case Style::Other:
+            return;
+        case Style::Cell:
+        case Style::Subtitle:
+        case Style::Value: {
+            from = style_ == Style::Cell ? cell() : style_ == Style::Subtitle ? subtitleCell() : valueCell();
+            auto to = from;
+            const bool twoLines = style_ != Style::Value && (secondaryText || secondaryAttributedText);
+            to.directionalLayoutMargins =
+                twoLines ? DirectionalEdgeInsets{16, 20, 18, 20} : DirectionalEdgeInsets{10, 20, 10, 20};
+            to.imageToTextPadding = 15;
+            to.textToSecondaryTextVerticalPadding = 3;
+            to.textProperties.font = style(FontTextStyle::Headline);
+            to.secondaryTextProperties.color = faint;
+            to.secondaryTextProperties.font =
+                style_ == Style::Value ? style(FontTextStyle::Headline).withWeight(FontWeight::Regular)
+                                       : style(FontTextStyle::Callout);
+            replaceDefaults(from, to);
+            break;
+        }
+        case Style::SidebarCell: {
+            from = sidebarCell();
+            auto to = from;
+            to.directionalLayoutMargins = {10, 20, 10, 20};
+            to.imageToTextPadding = 15;
+            to.textProperties.font = style(FontTextStyle::Caption1);
+            to.secondaryTextProperties.font = style(FontTextStyle::Caption2);
+            to.secondaryTextProperties.color = faint;
+            replaceDefaults(from, to);
+            break;
+        }
+        case Style::Header: {
+            from = header();
+            auto to = from;
+            to.directionalLayoutMargins = {8, 20, 15, 20};
+            to.textProperties =
+                makeTextProperties(style(FontTextStyle::Body).withWeight(FontWeight::Bold), faint);
+            to.secondaryTextProperties = to.textProperties;
+            replaceDefaults(from, to);
+            break;
+        }
+        case Style::Footer: {
+            from = footer();
+            auto to = from;
+            to.directionalLayoutMargins = {0, 20, 0, 20};
+            to.textProperties = makeTextProperties(style(FontTextStyle::Body), faint);
+            to.secondaryTextProperties = to.textProperties;
+            replaceDefaults(from, to);
+            break;
+        }
+    }
+    style_ = Style::Other;
+}
+
+void ListContentConfiguration::replaceDefaults(
+    const ListContentConfiguration &from, const ListContentConfiguration &to
+) {
     const auto take = [&](auto ListContentConfiguration::*property) {
         if (this->*property == from.*property) {
             this->*property = to.*property;
@@ -202,6 +274,10 @@ ListContentConfiguration::updated(const CellConfigurationState &state) const {
     result->isEmphasized = state.isDesktopDropTarget();
     if (state.isInSidebar) {
         result->adaptToSidebar();
+    }
+    if (detail::isTelevision(state.traitCollection)) {
+        result->adaptToTelevision();
+        return result;
     }
     if (state.isSelectedInTabletSidebar()) {
         result->isEmphasized = true;

@@ -332,6 +332,7 @@ add_library(Morphglass
     Source/Interactions/DragSession/DragSession.cpp
     Source/Views/CollectionView/CollectionViewFocus.cpp
     Source/Events/FocusSystem/FocusSystem.cpp
+    Source/Events/FocusSystem/Internal/FocusLift.cpp
     Source/Events/FocusSystem/Internal/ReadingOrder.cpp
     Source/Text/TextEditing/TextSearch.cpp
     Source/Interactions/FindInteraction/FindInteraction.cpp

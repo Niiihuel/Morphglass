@@ -5,6 +5,7 @@
 
 #include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Views/CollectionViewList/Internal/ListLayoutSection.h"
 #include "Source/Views/CollectionViewListCell/Internal/AccessoryView.h"
 #include "Morphglass/Views/ListContent/ListContentView.h"
@@ -180,6 +181,16 @@ void CollectionViewListCell::applyLayoutAttributes(const CollectionViewLayoutAtt
     }
     setNeedsUpdateConfiguration();
     setNeedsLayout();
+}
+
+std::optional<FocusEffect> CollectionViewListCell::focusEffect() const {
+    if (!detail::isTelevision(traitCollection())) {
+        return CollectionViewCell::focusEffect();
+    }
+    const auto size = bounds().size;
+    return FocusEffect{
+        {0, 0, size.width, size.height}, detail::television::rowCornerRadius, nullptr, FocusStyle::Row
+    };
 }
 
 bool CollectionViewListCell::reversesLayout() const {

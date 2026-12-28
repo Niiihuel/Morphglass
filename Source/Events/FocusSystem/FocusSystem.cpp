@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Events/FocusSystem/FocusSystem.h"
+#include "Source/Events/FocusSystem/Internal/FocusLift.h"
 #include "Source/Events/FocusSystem/Internal/ReadingOrder.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Controllers/ViewController.h"
@@ -239,6 +240,10 @@ bool FocusSystem::focus(const std::shared_ptr<View> &view) {
 
 void FocusSystem::removeFocus(const View &view) {
     if (focused_.lock().get() == &view) {
+        // It is about to show something else.
+        if (const auto lift = std::exchange(lift_, nullptr)) {
+            lift->end(false);
+        }
         setFocused(nullptr);
     }
 }
@@ -277,9 +282,24 @@ void FocusSystem::setFocused(const std::shared_ptr<View> &view) {
             view->focusDidChange(true);
         }
     }
+    if (isTelevision() || lift_) {
+        if (lift_ && lift_->view() != view) {
+            std::exchange(lift_, nullptr)->end(true);
+        }
+        if (view && focused_.lock() == view && isTelevision()) {
+            lift_ = detail::FocusLift::begin(view);
+        }
+        return;
+    }
     if (const auto effect = view && focused_.lock() == view ? view->focusEffect() : std::nullopt) {
         ring_ = std::make_shared<Ring>();
         ring_->show(view, *effect);
+    }
+}
+
+void FocusSystem::setPressed(bool pressed) {
+    if (lift_) {
+        lift_->setPressed(pressed);
     }
 }
 
@@ -422,6 +442,12 @@ bool FocusSystem::moveFocus(FocusHeading heading) {
         }
         // What is straight ahead comes before what is closer, but to a side.
         const double aside = std::max(0.0, std::abs(horizontal ? dy : dx) - sideHalves);
+        // On a television the way up or down does not lead to another column of a split view.
+        if (aside > 0 && !horizontal && isTelevision() &&
+            view->traitCollection().splitViewControllerContext !=
+                current->traitCollection().splitViewControllerContext) {
+            continue;
+        }
         const double distance = std::max(0.0, along - halves) + 3 * aside;
         if (distance < bestDistance) {
             bestDistance = distance;

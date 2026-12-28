@@ -227,6 +227,8 @@ class Button : public Control {
 
     std::optional<FocusEffect> focusEffect() const override;
 
+    void focusDidChange(bool focused) override;
+
     void touchesBegan(const Touches &touches, const Event &event) override;
 
     ControlEvent controlEventsForActionTriggered() const override {
@@ -346,6 +348,14 @@ class Button : public Control {
 
     struct Content;
     struct Geometry;
+
+    struct Measures;
+
+    // Those of the configuration, which there must be.
+    Measures measures() const;
+
+    // Whether a television shows it with the focus.
+    bool isLifted() const;
     struct Storage;
     Geometry contentGeometry(lightmorph::Rect content) const;
 
