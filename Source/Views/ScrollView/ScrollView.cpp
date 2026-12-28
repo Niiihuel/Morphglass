@@ -10,6 +10,7 @@
 #include "Morphglass/Feedback/ClickFeedbackGenerator/ClickFeedbackGenerator.h"
 #include "Morphglass/Application/WindowScene.h"
 #include "Morphglass/Application/Window.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Source/Controllers/NavigationController/Internal/VisualEffectBackdropView.h"
@@ -3166,10 +3167,13 @@ void ScrollView::updateTopEdgeEffect(bool variantAnimated) {
     configuration.barHeight = bar ? bar->barHeight : 0;
     // A glass stays whole: the content fades into it.
     const bool dissolves = floating && detail::glass::isOnGlass(traitCollection());
+    // A television's bar has no edge.
+    const bool films = floating && !detail::isTelevision(traitCollection());
     switch (dissolves ? ScrollEdgeEffectStyle::Soft : effect.style()) {
         case ScrollEdgeEffectStyle::Automatic:
-            configuration.variant = floating ? detail::ScrollEdgeEffectVariant::ThinFilm
-                                             : detail::ScrollEdgeEffectVariant::StatusBar;
+            configuration.variant = films      ? detail::ScrollEdgeEffectVariant::ThinFilm
+                                    : floating ? detail::ScrollEdgeEffectVariant::Soft
+                                               : detail::ScrollEdgeEffectVariant::StatusBar;
             break;
         case ScrollEdgeEffectStyle::Soft:
             configuration.variant = detail::ScrollEdgeEffectVariant::Soft;

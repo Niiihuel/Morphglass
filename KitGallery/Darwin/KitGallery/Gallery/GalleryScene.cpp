@@ -95,7 +95,8 @@ const std::array<std::string_view, galleryCatalogSize> names = {
     "Welcome",
     "File Picker",
     "Charts",
-    "Control Tile"
+    "Control Tile",
+    "Posters & Cards"
 };
 const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "Tap a tab, or hold and drag the selection lens.",
@@ -178,7 +179,8 @@ const std::array<std::string_view, galleryCatalogSize> descriptions = {
     "A line of glass writes a word by hand. Show the first screen of an app, and go on from it.",
     "Photos and files of the person, in the system's own picker.",
     "Bars, lines, areas, points and pies that move from one value to the next.",
-    "The switches and buttons of a control center, in three sizes."
+    "The switches and buttons of a control center, in three sizes.",
+    "Shelves of pictures with their titles, and cards. On a television they come closer with the focus."
 };
 } // namespace
 

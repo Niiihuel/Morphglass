@@ -4,11 +4,13 @@
 //
 
 #include "Morphglass/Views/PlayerView/PlayerView.h"
+#include "Morphglass/Application/Window.h"
 #include "Morphglass/Controllers/PlayerViewController/PlayerViewController.h"
 #include "Morphglass/Controllers/RoutePickerController/RoutePickerController.h"
 #include "Morphglass/Controllers/Transition/ZoomTransition.h"
 #include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
 #include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Views/PlayerView/Internal/PlayerControls.h"
 #include <algorithm>
 #include <cmath>
@@ -20,6 +22,7 @@ constexpr float dimmed = 0.4f;
 constexpr double fadeDuration = 0.15;
 constexpr double restBeforeHiding = 3;
 constexpr double volumeStep = 1.0 / 16;
+constexpr double televisionControlsScale = 2;
 // Of the subtitles, by the height of the picture.
 constexpr double subtitleSize = 0.055;
 constexpr double subtitleBottom = 0.06;
@@ -323,6 +326,10 @@ bool PlayerView::handleKeyEvent(const KeyEvent &event) {
         player_->setMuted(false);
         player_->setVolume(std::clamp(player_->volume() + by, 0.0, 1.0));
     };
+    if ((event.key == Key::Up || event.key == Key::Down) && detail::isTelevision(traitCollection())) {
+        // The volume is the television's, and a remote goes to its controls and out of it.
+        return View::handleKeyEvent(event);
+    }
     switch (event.key) {
         case Key::Space:
         case Key::PlayPause:
@@ -362,6 +369,12 @@ bool PlayerView::handleKeyEvent(const KeyEvent &event) {
 
 void PlayerView::tapped(TapGestureRecognizer &gesture) {
     if (gesture.state() == GestureState::Ended && player_) {
+        if (detail::isTelevision(traitCollection())) {
+            // The middle of a remote plays and pauses.
+            togglePlaying();
+            setShowsControls(true);
+            return;
+        }
         becomeFirstResponder();
         // With a pointer they are there while it is.
         setShowsControls(desktop_ || !showsControls_);
@@ -465,7 +478,14 @@ void PlayerView::layoutSubviews() {
     overlay_->setFrame(area);
     dimming_->setFrame(area);
     if (controls_) {
-        controls_->setFrame(area);
+        // They are seen from farther on a television.
+        const double scale = detail::isTelevision(traitCollection()) ? televisionControlsScale : 1;
+        controls_->setBounds({0, 0, size.width / scale, size.height / scale});
+        controls_->setCenter({size.width / 2, size.height / 2});
+        controls_->setTransform(lightmorph::Transform3D::scale(scale, scale, 1));
+        auto traits = controls_->traitOverrides();
+        traits.displayScale = scale > 1 ? traitCollection().displayScale * scale : 0;
+        controls_->setTraitOverrides(traits);
     }
     const auto picture = pictureFrame();
     video_->setFrame(picture);
@@ -473,7 +493,12 @@ void PlayerView::layoutSubviews() {
         const double height = std::min(picture.size.height, size.height);
         const double bottom = std::min(picture.origin.y + picture.size.height, size.height);
         subtitle_->setFont(
-            Font::systemFont(std::clamp(height * subtitleSize, 12.0, 36.0), FontWeight::Medium)
+            Font::systemFont(
+                std::clamp(
+                    height * subtitleSize, 12.0, detail::isTelevision(traitCollection()) ? 60.0 : 36.0
+                ),
+                FontWeight::Medium
+            )
         );
         const auto fits = subtitle_->sizeThatFits({size.width * 0.8, height});
         const double free = showsControls_ && controls_
@@ -505,6 +530,37 @@ void PlayerView::safeAreaInsetsDidChange() {
 void PlayerView::didMoveToWindow() {
     View::didMoveToWindow();
     setNeedsAnimationUpdate();
+    const auto window = this->window();
+    if (const auto previous = commandWindow_.lock(); previous && previous != window) {
+        previous->setKeyCommand(this, std::nullopt);
+    }
+    commandWindow_ = window;
+    if (window) {
+        // The key of a remote or a keyboard for it plays it without the focus.
+        // shortcut: with several players in a window it is one of them, until the app needs to say which.
+        const auto weak = std::weak_ptr(std::static_pointer_cast<PlayerView>(shared_from_this()));
+        window->setKeyCommand(this, KeyCommand{.key = Key::PlayPause, .modifiers = 0, .handler = [weak] {
+                                                   if (const auto view = weak.lock(); view && view->player_) {
+                                                       view->togglePlaying();
+                                                       view->setShowsControls(true);
+                                                   }
+                                               }});
+    }
+}
+
+std::optional<FocusEffect> PlayerView::focusEffect() const {
+    const auto size = bounds().size;
+    if (!detail::isTelevision(traitCollection())) {
+        return View::focusEffect();
+    }
+    // What fills the screen has nowhere to come closer to.
+    const auto owner = window();
+    if (isFullScreen() || (owner && size.width >= owner->bounds().size.width)) {
+        return std::nullopt;
+    }
+    return FocusEffect{
+        {0, 0, size.width, size.height}, layer()->cornerRadius(), nullptr, FocusStyle::Picture
+    };
 }
 
 bool PlayerView::advanceAnimations(double timestamp) {

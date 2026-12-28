@@ -502,6 +502,7 @@ void draw(const Board &board, size_t component) {
         case 62: // Scroll Edge Effects
         case 63: // Background Extension
         case 71: // Video Player
+        case 78: // Posters & Cards
             board.page(component, 480);
             break;
         case 11: // Collection View

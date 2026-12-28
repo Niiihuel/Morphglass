@@ -392,6 +392,7 @@ add_library(Morphglass
     Source/Views/CollectionViewFlowLayout/CollectionViewFlowLayout.cpp
     Source/Views/CollectionViewFlowLayout/Internal/FlowLayoutInfo.cpp
     Source/Views/ControlTile/ControlTile.cpp
+    Source/Views/PosterView/PosterView.cpp
     Source/Views/Switch/Switch.cpp
     Source/Views/Switch/Internal/SwitchModernVisualElement.cpp
     Source/Views/Switch/Internal/SwitchMVEGestureTrackingSession.cpp
@@ -698,6 +699,7 @@ morphglass_add_component_test(Table Views/Table/TableTests.cpp)
     morphglass_add_component_test(ScrollEnd Views/ScrollView/ScrollEndTests.cpp)
     morphglass_add_component_test(Checkbox Views/Switch/CheckboxTests.cpp)
     morphglass_add_component_test(ControlTile Views/ControlTile/ControlTileTests.cpp)
+    morphglass_add_component_test(PosterView Views/PosterView/PosterViewTests.cpp)
     morphglass_add_component_test(TipView Views/TipView/TipViewTests.cpp)
     morphglass_add_component_test(SelfSizing Views/CollectionView/SelfSizingTests.cpp)
     morphglass_add_component_test(SplitView Views/SplitView/SplitViewTests.cpp)

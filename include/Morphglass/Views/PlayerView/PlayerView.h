@@ -116,6 +116,8 @@ class PlayerView final : public View {
         return player_ != nullptr;
     }
 
+    std::optional<FocusEffect> focusEffect() const override;
+
     void togglePlaying();
 
     void skip(double seconds);
@@ -187,6 +189,7 @@ class PlayerView final : public View {
     bool wasPlaying_ = false;
     // When the controls leave, if nothing keeps them: some time after the next frame, when it is not set.
     std::optional<double> hidesAt_;
+    std::weak_ptr<Window> commandWindow_;
     bool desktop_ = false;
 };
 } // namespace morphglass

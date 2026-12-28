@@ -492,12 +492,21 @@ void SplitViewController::layoutColumns() {
     } else if (behavior != SplitBehavior::Overlay) {
         covered = std::max(0.0, end);
     }
-    secondary->view()->setFrame(place(shift, bounds.size.width));
+    // On a television it is beside them, as nothing covers what goes on beneath.
+    const bool beside = detail::isTelevision(traitCollection()) && behavior != SplitBehavior::Overlay;
+    secondary->view()->setClipsToBounds(beside);
+    if (beside) {
+        secondary->view()->setFrame(place(shift + covered, std::max(0.0, bounds.size.width - covered)));
+        covered = 0;
+    } else {
+        secondary->view()->setFrame(place(shift, bounds.size.width));
+    }
+    const double edgeInset = beside && count > 0 ? 0 : reverse ? safe.right : safe.left;
     secondary->setContentOverlayInsets(
         {safe.top,
-         reverse ? safe.left : std::max(safe.left, covered),
+         reverse ? safe.left : std::max(edgeInset, covered),
          safe.bottom,
-         reverse ? std::max(safe.right, covered) : safe.right}
+         reverse ? std::max(edgeInset, covered) : safe.right}
     );
     const bool covers = behavior == SplitBehavior::Overlay && count > 0;
     dimming_->setFrame(bounds);
@@ -707,7 +716,7 @@ void SplitViewController::viewDidLoad() {
     swipe->addTarget(interaction_, &Interaction::present);
     dimming_->addGestureRecognizer(swipe);
     background_ = detail::makeSidebarMaterial();
-    background_->setHidden(backgroundStyle_ == BackgroundStyle::None);
+    background_->setHidden(!showsSidebarBackground());
     edgePan_ = std::make_shared<PanGestureRecognizer>();
     edgePan_->setMaximumNumberOfTouches(1);
     edgePan_->setDelegate(interaction_);
