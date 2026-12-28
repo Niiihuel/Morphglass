@@ -319,9 +319,7 @@ final class Shelf: UICollectionViewController {
     }
 
     func sidebar() async {
-        let tabs = tabBar()
-        tabs.mode = .tabSidebar
-        await show(tabs)
+        await show(UIHostingController(rootView: SidebarPage()))
         await snap("sidebar")
         await go(.left, "sidebar-left")
         await go(.down, "sidebar-down")
@@ -345,7 +343,7 @@ final class Shelf: UICollectionViewController {
         await record("navigation-pop", 1.2) { await press(.menu) }
         await snap("navigation-popped")
         let sheet = Rows(style: .plain)
-        for (name, style) in [("full", UIModalPresentationStyle.fullScreen), ("blur", .blurOverFullScreen), ("page", .pageSheet), ("form", .formSheet)] as [(String, UIModalPresentationStyle)] {
+        for (name, style) in [("full", UIModalPresentationStyle.fullScreen), ("blur", .blurOverFullScreen), ("form", .formSheet)] as [(String, UIModalPresentationStyle)] {
             sheet.modalPresentationStyle = style
             await record("present-\(name)", 1.2) { navigation.present(sheet, animated: true) }
             await snap("present-\(name)")
@@ -540,6 +538,18 @@ struct FormPage: View {
             }
             .navigationTitle("Settings")
         }
+    }
+}
+
+struct SidebarPage: View {
+    var body: some View {
+        TabView {
+            Tab("Listen Now", systemImage: "play.circle") { ButtonsPage() }
+            Tab("Browse", systemImage: "square.grid.2x2") { ListPage() }
+            Tab("Library", systemImage: "music.note.list") { FormPage() }
+            Tab("Search", systemImage: "magnifyingglass", role: .search) { ListPage() }
+        }
+        .tabViewStyle(.sidebarAdaptable)
     }
 }
 
