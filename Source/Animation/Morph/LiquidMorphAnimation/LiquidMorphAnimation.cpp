@@ -490,13 +490,14 @@ void LiquidMorphAnimation::morph(
             configureHierarchy(ItemKind::Pivot);
             animate(menuBlob_, state(all, StateName::Pivot), absorb, host);
             animate(groupBlob_, state(all, StateName::Source), absorb, host);
-            configureReparentingView(ItemKind::Pivot, ItemKind::Group);
             write(menuBlob_.kickAmount, kickAmount(s.menuKickBase), stepWrite(s.kickRiseSpring));
             write(groupBlob_.kickAmount, kickAmount(s.groupKickBase), absorb);
             schedule(s.menuKickReturnDelay * s.speed, [this] {
                 write(menuBlob_.kickAmount, 0, stepWrite(settings_.mainAbsorbSpring));
             });
             schedule(s.groupKickReturnDelay * s.speed, [this] {
+                // The menu crosses over once it has shrunk: until then its glass would be drawn twice.
+                configureReparentingView(ItemKind::Pivot, ItemKind::Group);
                 write(groupBlob_.kickAmount, 0, stepWrite(settings_.mainAbsorbSpring));
             });
         }
