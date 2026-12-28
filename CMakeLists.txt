@@ -80,6 +80,14 @@ if(NOT TARGET Typeset)
 endif()
 
 add_library(Morphglass
+    Source/Charts/Chart.cpp
+    Source/Charts/Internal/AxisValues.cpp
+    Source/Charts/Internal/ChartData.cpp
+    Source/Charts/Internal/ChartPlan.cpp
+    Source/Charts/Internal/ChartPlot.cpp
+    Source/Charts/Internal/Curve.cpp
+    Source/Charts/Internal/Moments.cpp
+    Source/Charts/Internal/PositionScale.cpp
     Source/Colors/Color.cpp
     Source/Colors/Internal/ControlColors.cpp
     Source/Colors/Internal/SystemColors.cpp
@@ -642,6 +650,8 @@ if(MORPHGLASS_BUILD_TESTS)
     morphglass_add_component_test(TableView Views/TableView/TableViewTests.cpp)
     morphglass_add_component_test(ColorWell Views/ColorWell/ColorWellTests.cpp)
     morphglass_add_component_test(Gauge Views/Gauge/GaugeTests.cpp)
+    morphglass_add_component_test(ChartData Charts/ChartDataTests.cpp)
+    morphglass_add_component_test(Chart Charts/ChartTests.cpp)
     morphglass_add_component_test(DisclosureGroup Views/DisclosureGroup/DisclosureGroupTests.cpp)
     morphglass_add_component_test(ControlGroup Views/ControlGroup/ControlGroupTests.cpp)
     morphglass_add_component_test(SearchController Controllers/SearchController/SearchControllerTests.cpp)
