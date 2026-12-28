@@ -9,6 +9,7 @@
 #include "Scene/GradientLayer.h"
 #include "Scene/ShapeLayer.h"
 #include "Source/Colors/Internal/GradientDrawing.h"
+#include "Source/Views/ShapeView/PathArc.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/ProgressView/ProgressView.h"
 #include <algorithm>
@@ -47,28 +48,9 @@ double barHeight(GaugeStyle style) {
     }
 }
 
-// Part of a turn, clockwise from the start angle, both as fractions of it.
 lightmorph::Path arc(lightmorph::Point center, double radius, double start, double length) {
     lightmorph::Path path;
-    const int pieces = std::max(1, static_cast<int>(std::ceil(length * 4)));
-    const double step = length * 2 * std::numbers::pi / pieces;
-    const double handle = 4.0 / 3 * std::tan(step / 4) * radius;
-    double angle = start * 2 * std::numbers::pi;
-    const auto at = [&](double angle) {
-        return lightmorph::path::Vec2{
-            center.x + std::cos(angle) * radius, center.y + std::sin(angle) * radius
-        };
-    };
-    path.moveToPoint(at(angle));
-    for (int piece = 0; piece < pieces; ++piece, angle += step) {
-        const auto from = at(angle);
-        const auto to = at(angle + step);
-        path.addCurveToPoint(
-            to,
-            {from.x - std::sin(angle) * handle, from.y + std::cos(angle) * handle},
-            {to.x + std::sin(angle + step) * handle, to.y - std::cos(angle + step) * handle}
-        );
-    }
+    detail::addArc(path, center, radius, start, length);
     return path;
 }
 } // namespace
