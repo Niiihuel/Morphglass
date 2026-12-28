@@ -134,10 +134,14 @@ class PeopleTable final : public TableViewController, public SearchResultsUpdati
     std::shared_ptr<Action>
     choice(std::string title, bool (*isOn)(const NavigationItem &), void (*set)(NavigationItem &, bool)) {
         const auto item = navigationItem();
-        const auto action = Action::create(std::move(title), [item, isOn, set](Action &sender) {
-            set(*item, !isOn(*item));
-            sender.setState(isOn(*item) ? MenuElementState::On : MenuElementState::Off);
-        });
+        const auto action =
+            Action::create(std::move(title), [weak = std::weak_ptr(item), isOn, set](Action &sender) {
+                // The item has the menu.
+                if (const auto item = weak.lock()) {
+                    set(*item, !isOn(*item));
+                    sender.setState(isOn(*item) ? MenuElementState::On : MenuElementState::Off);
+                }
+            });
         action->setState(isOn(*item) ? MenuElementState::On : MenuElementState::Off);
         return action;
     }
