@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh <output> [scenes] [settings]: builds the Swift file beside it and runs it, to record AppKit's own controls in light and dark. Needs a
+# run.sh <output> [scenes] [settings]: builds the Swift file beside it, with the charts of script/reference, and runs it, to record AppKit's own controls in light and dark. Needs a
 # Mac whose terminal may control the mouse and record the screen; .github/workflows/reference-mac.yml runs it on GitHub's. The settings are what a person asks
 # the system for, separated by commas: motion, transparency and contrast.
 set -euo pipefail
@@ -8,7 +8,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$output"
 app=$(mktemp -d)/Reference.app/Contents
 mkdir -p "$app/MacOS"
-xcrun swiftc -parse-as-library -O -swift-version 5 -target "arm64-apple-macos26.0" "$here/Reference.swift" -o "$app/MacOS/Reference"
+xcrun swiftc -parse-as-library -O -swift-version 5 -target "arm64-apple-macos26.0" "$here/Reference.swift" "$here/../reference/ChartPages.swift" -o "$app/MacOS/Reference"
 cat > "$app/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

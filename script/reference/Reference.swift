@@ -49,6 +49,19 @@ func describe(_ layer: CALayer, into result: inout [String: Any], _ traits: UITr
         ]
     }
     if let filters = layer.filters, !filters.isEmpty { result["filters"] = filters.map { "\($0)" } }
+    if let shape = layer as? CAShapeLayer, let path = shape.path {
+        var parts: [String] = []
+        path.applyWithBlock { element in
+            let kind = element.pointee.type
+            let count = [CGPathElementType.moveToPoint: 1, .addLineToPoint: 1, .addQuadCurveToPoint: 2, .addCurveToPoint: 3][kind] ?? 0
+            parts.append("\(kind.rawValue) " + (0..<count).map { "\(number(element.pointee.points[$0].x)) \(number(element.pointee.points[$0].y))" }.joined(separator: " "))
+        }
+        result["path"] = parts.prefix(400).joined(separator: "|")
+        result["fill"] = shape.fillColor.flatMap { hex(UIColor(cgColor: $0), traits) }
+        result["stroke"] = shape.strokeColor.flatMap { hex(UIColor(cgColor: $0), traits) }
+        result["line"] = [number(shape.lineWidth), number(shape.miterLimit)]
+        result["ends"] = [shape.lineCap.rawValue, shape.lineJoin.rawValue]
+    }
     if !CATransform3DIsIdentity(layer.transform) {
         let t = layer.transform
         result["transform"] = [number(t.m11), number(t.m12), number(t.m21), number(t.m22), number(t.m41), number(t.m42)]
@@ -320,6 +333,7 @@ final class Rows: UITableViewController {
             ("editing", editing), ("pulling", pulling), ("opened", opened), ("moretab", moretab), ("tabsidebar", tabsidebar), ("tabsidebarwide", tabsidebarwide), ("tabpaging", tabpaging), ("minimizing", minimizing), ("minimizingback", minimizingBack), ("searchtab", searchTab), ("searchhiding", searchHiding), ("searchshort", searchShort), ("searchscopes", searchScopes), ("accessorysidebar", accessorySidebar), ("tabsearch", tabsearch), ("splitsidebar", splitsidebar), ("sides", sides), ("searchstyles", searchStyles), ("pushing", pushing), ("buttonshapes", buttonShapes), ("breaks", breaks), ("weights", weights), ("musicsymbols", musicsymbols), ("compact", compactPlaces), ("remaining", remaining),
             ("material", material), ("blurs", blurs), ("menuheld", menuheld), ("editpages", editpages), ("selections", selections), ("pullshort", pullshort), ("tints", tinted), ("scrollaway", scrollaway),
             ("cardclasses", cardClasses), ("cardsettings", cardSettings), ("devicecard", deviceCard), ("overflow", overflow), ("keyboard", keyboard), ("keyboardbar", keyboardBar),
+            ("charts", charts), ("chartnumbers", chartNumbers), ("chartmotion", chartMotion), ("chartselection", chartSelection), ("chartscrolling", chartScrolling),
         ]
         for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) {
             await scene()

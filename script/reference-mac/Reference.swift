@@ -421,6 +421,7 @@ struct SplitScene: View {
                     ("grid", grid), ("popover", popover), ("fields", fields), ("scrolling", scrolling), ("sampler", sampler),
                     ("clicks", clicks), ("rings", rings), ("alerts", alerts), ("glass", glass),
                     ("player", player), ("overflow", overflow),
+                    ("charts", charts), ("chartpointer", chartPointer),
                 ]
                 for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) { await scene() }
             }
@@ -571,6 +572,52 @@ struct SplitScene: View {
             lines = describe(outline.scroll)
             save("outline-\(name)-views")
         }
+    }
+
+    private func showChart(_ page: some View) async -> NSView {
+        window.setFrame(NSRect(x: 60, y: 20, width: 393, height: 740), display: true)
+        let host = NSHostingView(rootView: page)
+        await show([(host, NSRect(x: 0, y: 0, width: 393, height: 700))])
+        return host
+    }
+
+    func charts() async {
+        for (name, page) in chartPages {
+            _ = await showChart(page)
+            capture([folder.appendingPathComponent("chart-\(name).png").path]).waitUntilExit()
+        }
+        guard folder.lastPathComponent == "light" else { return }
+        let host = NSHostingView(rootView: AnyView(EmptyView()))
+        await show([(host, NSRect(x: 0, y: 0, width: 393, height: 700))])
+        let numbers = measureCharts { view in
+            host.rootView = view
+            host.layoutSubtreeIfNeeded()
+        }
+        try? JSONSerialization.data(withJSONObject: numbers, options: [.sortedKeys]).write(to: folder.appendingPathComponent("chart-numbers.json"))
+    }
+
+    func chartPointer() async {
+        let model = ChartModel()
+        let host = await showChart(SelectingChart(model: model))
+        let place = { (x: CGFloat, y: CGFloat) -> CGPoint in
+            let rect = self.onScreen(host, host.bounds)
+            return CGPoint(x: rect.minX + x, y: rect.minY + 8 + y)
+        }
+        await record("chart-pointer", 12) {
+            model.note("event", "over the bars")
+            await play([.move(place(60, 100), 0.05), .wait(0.3), .move(place(260, 100), 1), .wait(0.4), .still("chart-hovered")], into: folder)
+            model.note("event", "drag over the bars")
+            await play([.down, .move(place(150, 120), 0.5), .up, .wait(0.4)], into: folder)
+            model.note("event", "over the line")
+            await play([.move(place(100, 324), 0.2), .wait(0.4)], into: folder)
+            model.note("event", "drag over the line")
+            await play([.down, .move(place(240, 324), 0.6), .wait(0.3), .still("chart-range"), .up, .wait(0.6)], into: folder)
+            model.note("event", "over the sectors")
+            await play([.move(place(255, 520), 0.2), .wait(0.4), .move(place(150, 560), 0.4), .wait(0.4)], into: folder)
+            model.note("event", "click on a sector")
+            await play([.down, .wait(0.05), .up, .wait(0.4), .move(place(380, 690), 0.3), .wait(0.3)], into: folder)
+        }
+        try? JSONSerialization.data(withJSONObject: model.log).write(to: folder.appendingPathComponent("chart-pointer-log.json"))
     }
 
     func disclosures() async {
