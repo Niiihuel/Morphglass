@@ -127,7 +127,7 @@ jobs:
   macos:
     name: macOS
     if: github.event_name != 'workflow_dispatch' || contains(inputs.platforms, 'macos')
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/ccache
