@@ -71,14 +71,20 @@ class GraphicsContext {
     // Together with the clips there are.
     void clip(lightmorph::Path path, lightmorph::path::FillRule rule = lightmorph::path::FillRule::NonZero);
 
-    // A gradient takes the box of the path.
+    // A gradient takes the box of the path, unless it is given another.
     void fill(
         const lightmorph::Path &path,
         const Paint &paint,
-        lightmorph::path::FillRule rule = lightmorph::path::FillRule::NonZero
+        lightmorph::path::FillRule rule = lightmorph::path::FillRule::NonZero,
+        std::optional<lightmorph::Rect> gradientBox = {}
     );
 
-    void stroke(const lightmorph::Path &path, const Paint &paint, StrokeStyle style = {});
+    void stroke(
+        const lightmorph::Path &path,
+        const Paint &paint,
+        StrokeStyle style = {},
+        std::optional<lightmorph::Rect> gradientBox = {}
+    );
 
     // Symbols that are not tinted take the color of labels.
     void draw(const std::shared_ptr<const Image> &image, lightmorph::Rect rect);
@@ -120,6 +126,14 @@ class GraphicsContext {
     detail::CanvasGroup &destination() const;
 
     void apply(lightmorph::Layer &layer) const;
+
+    void draw(
+        const lightmorph::Path &path,
+        const Paint &paint,
+        const StrokeStyle *style,
+        lightmorph::path::FillRule rule,
+        std::optional<lightmorph::Rect> gradientBox
+    );
 
     void drawText(
         const AttributedString &text,

@@ -129,7 +129,31 @@ void GraphicsContext::apply(lightmorph::Layer &layer) const {
 }
 
 void GraphicsContext::fill(
-    const lightmorph::Path &path, const Paint &paint, lightmorph::path::FillRule rule
+    const lightmorph::Path &path,
+    const Paint &paint,
+    lightmorph::path::FillRule rule,
+    std::optional<lightmorph::Rect> gradientBox
+) {
+    draw(path, paint, nullptr, rule, gradientBox);
+}
+
+void GraphicsContext::stroke(
+    const lightmorph::Path &path,
+    const Paint &paint,
+    StrokeStyle style,
+    std::optional<lightmorph::Rect> gradientBox
+) {
+    if (style.lineWidth > 0) {
+        draw(path, paint, &style, lightmorph::path::FillRule::NonZero, gradientBox);
+    }
+}
+
+void GraphicsContext::draw(
+    const lightmorph::Path &path,
+    const Paint &paint,
+    const StrokeStyle *style,
+    lightmorph::path::FillRule rule,
+    std::optional<lightmorph::Rect> gradientBox
 ) {
     const auto box = path.boundingBox();
     if (!box) {
@@ -146,27 +170,9 @@ void GraphicsContext::fill(
     }
     auto &group = destination();
     auto &drawing = group.path();
-    drawing.draw(*group.layer(), group.index(), path, *box, {gradient, data}, nullptr, rule);
-    apply(*drawing.layer());
-}
-
-void GraphicsContext::stroke(const lightmorph::Path &path, const Paint &paint, StrokeStyle style) {
-    const auto box = path.boundingBox();
-    if (!box || !(style.lineWidth > 0)) {
-        return;
-    }
-    std::vector<double> data;
-    std::optional<Gradient::Kind> gradient;
-    if (const auto *stops = std::get_if<Gradient>(&paint)) {
-        gradient = stops->kind();
-        detail::appendGradientData(data, *stops, *traits_);
-    } else {
-        const auto color = std::get<Color>(paint).components(*traits_);
-        data = {color.red, color.green, color.blue, color.alpha};
-    }
-    auto &group = destination();
-    auto &drawing = group.path();
-    drawing.draw(*group.layer(), group.index(), path, *box, {gradient, data}, &style);
+    drawing.draw(
+        *group.layer(), group.index(), path, gradientBox.value_or(*box), {gradient, data}, style, rule
+    );
     apply(*drawing.layer());
 }
 
