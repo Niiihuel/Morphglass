@@ -474,11 +474,14 @@ EM_JS(void, morphglass_canvas_install_input, (const char *selectorText, int host
 });
 
 // The scene's text input: whether a responder takes text, whether it is another one than before, whether the
-// text is secret, and where its caret is.
+// text is secret, which keys a keyboard on the screen shows, and where its caret is.
 EM_JS(void, morphglass_canvas_set_text_input,
-    (const char *selectorText, int active, int changed, int secure, double x, double y, double height), {
+    (const char *selectorText, int active, int changed, int secure, const char *keys, const char *returnKey,
+     double x, double y, double height), {
     var canvas = document.querySelector(UTF8ToString(selectorText));
     if (canvas && canvas.morphglassSetTextInput) {
+        canvas.morphglassTextInput.inputMode = UTF8ToString(keys);
+        canvas.morphglassTextInput.enterKeyHint = UTF8ToString(returnKey);
         canvas.morphglassSetTextInput(active != 0, changed != 0, secure != 0, x, y, height);
     }
 });
@@ -654,6 +657,44 @@ std::vector<CanvasHost::State *> &hostStates() {
 }
 
 // Who asked for the clipboard's text, by request.
+// What HTML calls the keys of a keyboard on the screen.
+const char *inputMode(KeyboardType type) {
+    switch (type) {
+        case KeyboardType::URL:
+            return "url";
+        case KeyboardType::NumberPad:
+            return "numeric";
+        case KeyboardType::PhonePad:
+            return "tel";
+        case KeyboardType::EmailAddress:
+            return "email";
+        case KeyboardType::DecimalPad:
+            return "decimal";
+        case KeyboardType::WebSearch:
+            return "search";
+        default:
+            return "";
+    }
+}
+
+const char *enterKeyHint(ReturnKeyType type) {
+    switch (type) {
+        case ReturnKeyType::Default:
+            return "";
+        case ReturnKeyType::Next:
+        case ReturnKeyType::Continue:
+            return "next";
+        case ReturnKeyType::Search:
+            return "search";
+        case ReturnKeyType::Send:
+            return "send";
+        case ReturnKeyType::Done:
+            return "done";
+        default:
+            return "go";
+    }
+}
+
 std::vector<Pasteboard::Completion> &pasteboardRequests() {
     static std::vector<Pasteboard::Completion> value;
     return value;
@@ -726,6 +767,7 @@ struct CanvasHost::State {
     // The scene's text input the page was last told of.
     std::weak_ptr<TextInput> textInput;
     lightmorph::Rect textInputCaret;
+    TextInputTraits textInputTraits;
     bool textInputActive = false;
     bool textInputSecure = false;
     std::shared_ptr<View> root;
@@ -1075,19 +1117,23 @@ struct CanvasHost::State {
         const auto input = windowScene->textInput();
         const bool changed = textInput.lock() != input || textInputActive != (input != nullptr);
         const bool secure = input && input->isSecureTextEntry();
+        const auto traits = input ? input->textInputTraits() : TextInputTraits{};
         const lightmorph::Rect caret = input ? input->caretRect() : lightmorph::Rect{};
-        if (!changed && secure == textInputSecure && caret == textInputCaret) {
+        if (!changed && secure == textInputSecure && traits == textInputTraits && caret == textInputCaret) {
             return;
         }
         textInput = input;
         textInputActive = input != nullptr;
         textInputSecure = secure;
+        textInputTraits = traits;
         textInputCaret = caret;
         morphglass_canvas_set_text_input(
             selector.c_str(),
             input ? 1 : 0,
             changed ? 1 : 0,
             secure ? 1 : 0,
+            inputMode(traits.keyboardType),
+            enterKeyHint(traits.returnKeyType),
             caret.origin.x,
             caret.origin.y,
             caret.size.height

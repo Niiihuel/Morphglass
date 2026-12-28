@@ -1214,6 +1214,12 @@ std::vector<GallerySection> textFieldSections() {
     auto password = makeField("Password");
     password->setSecureTextEntry(true);
 
+    const auto keyboard = [&](const std::string &placeholder, KeyboardType keys, ReturnKeyType returnKey) {
+        auto field = makeField(placeholder);
+        field->setTextInputTraits({keys, returnKey, AutocapitalizationType::None, false});
+        return RowField::row(field);
+    };
+
     auto rounded = makeField("Search or enter a name");
     rounded->setBorderStyle(TextFieldBorderStyle::RoundedRect);
     rounded->setClearButtonMode(TextFieldViewMode::WhileEditing);
@@ -1241,6 +1247,13 @@ std::vector<GallerySection> textFieldSections() {
 
     return {
         {"Account", {RowField::row(name), RowField::row(password)}, "Tab moves between the fields."},
+        {"Keyboards",
+         {keyboard("Email", KeyboardType::EmailAddress, ReturnKeyType::Next),
+          keyboard("Website", KeyboardType::URL, ReturnKeyType::Go),
+          keyboard("Phone", KeyboardType::PhonePad, ReturnKeyType::Default),
+          keyboard("Amount", KeyboardType::DecimalPad, ReturnKeyType::Default),
+          keyboard("Message", KeyboardType::Default, ReturnKeyType::Send)},
+         "Each one asks for its own keys, on devices with a keyboard on the screen."},
         {"Rounded Border", {GalleryRow::sample(rounded), GalleryRow::sample(tinted)}},
         {"Other Borders", {GalleryRow::sample(lined), GalleryRow::sample(bezeled)}},
         {"Alignment & Font", {RowField::row(centered), RowField::row(right), RowField::row(large, 60)}},
