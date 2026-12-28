@@ -63,6 +63,9 @@ class NowPlayingView final : public View {
 
     void setNowPlaying(std::shared_ptr<const Image> artwork, std::string title, std::string artist);
 
+    // How strong the artist is beside the title: each style has its own, and what is behind may need another.
+    void setArtistOpacity(float opacity);
+
     // A color of the picture, as the island has it. Without one it is as the glass has it.
     void setWaveformColor(std::optional<Color> color);
 

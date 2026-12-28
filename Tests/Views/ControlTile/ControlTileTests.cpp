@@ -138,6 +138,11 @@ void answersThePointer() {
     f.tile->setShowsGlass(false);
     f.tile->setDetailHandler([] {});
     f.advance();
+    // Both of its fills are the app's to choose.
+    const auto surface = [&] { return Fixture::named(f.tile, "ControlTileSurface")->backgroundColor(); };
+    const auto rest = surface();
+    f.tile->setFillColor(Color::systemRed(), Color::systemGreen());
+    require(surface() == Color::systemRed() && rest != surface(), "It keeps its shade");
     const auto arrow = Fixture::named(f.tile, "ControlTileArrow");
     require(arrow->alpha() == 0 && arrow->bounds().size.width > 0, "The arrow is always there, or never");
     // The words take all of the tile, and only fade beside the arrow.
@@ -148,6 +153,7 @@ void answersThePointer() {
     require(!texts->mask(), "The words are faded without the arrow");
     f.scene->dispatchHover({{60, 130}});
     f.advance(0.3);
+    require(surface() == Color::systemGreen(), "Its fill does not follow the pointer");
     require(arrow->alpha() == 1, "Nothing says that it opens");
     const auto fade = texts->mask() ? std::dynamic_pointer_cast<lightmorph::GradientLayer>(
                                           texts->mask()->layer()->sublayers().front()

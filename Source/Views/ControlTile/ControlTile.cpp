@@ -37,8 +37,6 @@ constexpr double symbolSize = 17;
 // Without a disc.
 constexpr double plainSymbolSize = 20;
 constexpr float discAlpha = 0.25F;
-constexpr float shadeAlpha = 0.72F;
-constexpr float hoveredShadeAlpha = 0.63F;
 constexpr float hoveredAlpha = 0.035F;
 
 constexpr float subtitleAlpha = 0.65F;
@@ -150,6 +148,7 @@ void ControlTile::install() {
     arrow_->setAlpha(0);
     arrow_->layer()->setName("ControlTileArrow");
     surface_ = std::make_shared<View>();
+    surface_->layer()->setName("ControlTileSurface");
     surface_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     const auto hover = std::make_shared<HoverGestureRecognizer>();
     hover->addTarget(std::static_pointer_cast<ControlTile>(shared_from_this()), &ControlTile::hovered);
@@ -245,6 +244,12 @@ void ControlTile::setShowsGlass(bool shows) {
     }
 }
 
+void ControlTile::setFillColor(Color rest, Color hovered) {
+    fill_ = std::move(rest);
+    hoveredFill_ = std::move(hovered);
+    update();
+}
+
 void ControlTile::hovered(HoverGestureRecognizer &recognizer) {
     const bool leaves =
         recognizer.state() == GestureState::Ended || recognizer.state() == GestureState::Cancelled;
@@ -290,7 +295,8 @@ void ControlTile::update() {
     const bool lit = hovered_ && isEnabled();
     surface_->setBackgroundColor(
         showsGlass_ ? Color::label().withAlphaComponent(lit ? hoveredAlpha : 0)
-                    : Color::black().withAlphaComponent(lit ? hoveredShadeAlpha : shadeAlpha)
+        : lit       ? hoveredFill_
+                    : fill_
     );
     arrow_->setAlpha(showsArrow() ? 1 : 0);
     updateFade();

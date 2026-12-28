@@ -98,6 +98,10 @@ class ControlTile final : public Control {
 
     void setShowsGlass(bool shows);
 
+    // What fills it without glass, at rest and under the pointer, in place of the dark shade: a card of the
+    // app's, say. `setOverrideUserInterfaceStyle` after `setShowsGlass` gives its text another style.
+    void setFillColor(Color rest, Color hovered);
+
     // The backdrop group of its glass, as `VisualEffectView`'s. Set it before it is in a window.
     void setBackdropGroupName(std::optional<std::string> name);
 
@@ -154,6 +158,9 @@ class ControlTile final : public Control {
     bool showsGlass_ = true;
     bool hovered_ = false;
     std::optional<Color> tint_;
+    // The shade of the Control Center of macOS 26.
+    Color fill_ = Color::black().withAlphaComponent(0.72F);
+    Color hoveredFill_ = Color::black().withAlphaComponent(0.63F);
     std::function<void()> detailHandler_;
 
     std::shared_ptr<VisualEffectView> glass_;

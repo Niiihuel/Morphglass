@@ -95,8 +95,9 @@ const Metrics &metricsFor(NowPlayingStyle style) {
                                                 : tile;
 }
 
+// White in the dark style that the view has until somebody gives it another.
 Color white(double alpha) {
-    return Color::white().withAlphaComponent(alpha);
+    return Color::label().withAlphaComponent(alpha);
 }
 
 std::shared_ptr<ImageView> makeSymbol(std::string_view name, double pointSize) {
@@ -324,7 +325,7 @@ void NowPlayingView::install() {
         }
         for (const auto &button : {backward_, playButton_, forward_}) {
             button->setTintColor(white(tileButtonAlpha));
-            button->setPressedColor(Color::white());
+            button->setPressedColor(white(1));
         }
     }
 
@@ -379,6 +380,10 @@ void NowPlayingView::setNowPlaying(
 
 void NowPlayingView::setWaveformColor(std::optional<Color> color) {
     waveform_->setColor(std::move(color));
+}
+
+void NowPlayingView::setArtistOpacity(float opacity) {
+    artist_->setAlpha(opacity);
 }
 
 void NowPlayingView::setTrackHandler(std::function<void(bool)> handler) {
