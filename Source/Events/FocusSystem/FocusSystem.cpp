@@ -89,8 +89,11 @@ Color macRingColor(const Color &tint, const TraitCollection &traits) {
     if (tint != Color::tintColor() && tint != Color::systemBlue()) {
         return tint;
     }
-    return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? Color(26 / 255.0f, 169 / 255.0f, 1, 1)
-                                                                 : Color(0, 103 / 255.0f, 244 / 255.0f, 1);
+    const bool dark = traits.userInterfaceStyle == UserInterfaceStyle::Dark;
+    if (traits.accessibilityContrast == AccessibilityContrast::High) {
+        return dark ? Color(70 / 255.0f, 154 / 255.0f, 245 / 255.0f) : Color(0, 34 / 255.0f, 175 / 255.0f);
+    }
+    return dark ? Color(26 / 255.0f, 169 / 255.0f, 1, 1) : Color(0, 103 / 255.0f, 244 / 255.0f, 1);
 }
 
 // A private view of the focused one, so that it moves along.
@@ -157,7 +160,7 @@ class FocusSystem::Ring final : public View {
         const auto owner = window();
         const auto tint = owner ? owner->tintColor() : tintColor();
         auto color = (mac ? macRingColor(tint, traitCollection()) : tint).components(traitCollection());
-        if (mac) {
+        if (mac && traitCollection().accessibilityContrast != AccessibilityContrast::High) {
             color.alpha *= macRingAlpha;
         }
         shape_->setStrokeColor(color);

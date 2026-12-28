@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Colors/Color.h"
+#include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Colors/Internal/SystemColors.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include <algorithm>
@@ -40,9 +41,12 @@ class SystemDynamicColor final : public DynamicColor {
         : variants_(systemColorVariants(color)), mac_(macSystemColor(color)) {}
 
     lightmorph::Color resolve(const TraitCollection &traits) const override {
-        if (mac_ && traits.userInterfaceIdiom == UserInterfaceIdiom::Mac &&
-            traits.accessibilityContrast != AccessibilityContrast::High) {
-            return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? mac_->dark : mac_->light;
+        if (mac_ && traits.userInterfaceIdiom == UserInterfaceIdiom::Mac) {
+            const bool dark = traits.userInterfaceStyle == UserInterfaceStyle::Dark;
+            if (traits.accessibilityContrast == AccessibilityContrast::High) {
+                return dark ? mac_->highDark : mac_->highLight;
+            }
+            return dark ? mac_->dark : mac_->light;
         }
         return variants_[variantIndex(traits)];
     }
@@ -310,9 +314,14 @@ MORPHGLASS_SYSTEM_COLOR(groupTableViewBackground, SystemGroupedBackground)
 #undef MORPHGLASS_SYSTEM_COLOR
 
 Color Color::tintColor() {
-    // The Mac's accent, which is not its systemBlue. Measured in macOS 27 in both appearances.
+    // The Mac's accent, which is not its systemBlue. Measured in macOS 27: with more contrast it is that of
+    // the selected content.
     static const Color color = Color::dynamic([](const TraitCollection &traits) {
-        return traits.userInterfaceIdiom == UserInterfaceIdiom::Mac ? Color(0, 122 / 255.f, 1) : systemBlue();
+        if (traits.userInterfaceIdiom != UserInterfaceIdiom::Mac) {
+            return systemBlue();
+        }
+        return traits.accessibilityContrast == AccessibilityContrast::High ? detail::selectedContentColor()
+                                                                           : Color(0, 122 / 255.f, 1);
     });
     return color;
 }

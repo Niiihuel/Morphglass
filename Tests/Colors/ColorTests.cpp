@@ -192,6 +192,15 @@ void systemColors() {
     requireComponents(
         Color::secondaryLabel().components(mac), 255, 255, 255, 0.55f, "The Mac's dark secondaryLabel"
     );
+    mac.accessibilityContrast = AccessibilityContrast::High;
+    requireComponents(
+        Color::separator().components(mac), 255, 255, 255, 0.3f, "The Mac's dark high separator"
+    );
+    requireComponents(Color::tintColor().components(mac), 23, 116, 218, 1, "The Mac's dark high accent");
+    requireComponents(Color::systemRed().components(mac), 255, 97, 101, 1, "The Mac's dark high systemRed");
+    mac.userInterfaceStyle = UserInterfaceStyle::Light;
+    requireComponents(Color::label().components(mac), 0, 0, 0, 1, "The Mac's high label");
+    requireComponents(Color::tintColor().components(mac), 0, 64, 221, 1, "The Mac's high accent");
     require(Color::label() == Color::label(), "Each call must return the same system color");
     require(Color::label().resolvedColor(dark) == Color::white(), "A resolved system color must be fixed");
 }

@@ -60,6 +60,9 @@ const SystemColorVariants &systemColorVariants(SystemColor color);
 struct MacColor {
     lightmorph::Color light;
     lightmorph::Color dark;
+    // With more contrast.
+    lightmorph::Color highLight;
+    lightmorph::Color highDark;
 };
 
 std::optional<MacColor> macSystemColor(SystemColor color);

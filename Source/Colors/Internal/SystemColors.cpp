@@ -414,25 +414,30 @@ const SystemColorVariants &systemColorVariants(SystemColor color) {
 
 // Read from NSColor in macOS 27.
 std::optional<MacColor> macSystemColor(SystemColor color) {
-    const auto shades = [](float light, float dark) {
-        return MacColor{lightmorph::Color{0, 0, 0, light}, lightmorph::Color{1, 1, 1, dark}};
+    const auto shades = [](float light, float dark, float highLight, float highDark) {
+        return MacColor{
+            lightmorph::Color{0, 0, 0, light},
+            lightmorph::Color{1, 1, 1, dark},
+            lightmorph::Color{0, 0, 0, highLight},
+            lightmorph::Color{1, 1, 1, highDark}
+        };
     };
     switch (color) {
         case SystemColor::Label:
-            return shades(0.85f, 0.85f);
+            return shades(0.85f, 0.85f, 1, 1);
         case SystemColor::SecondaryLabel:
         case SystemColor::PlaceholderText:
-            return shades(0.5f, 0.55f);
+            return shades(0.5f, 0.55f, 0.76f, 0.7f);
         case SystemColor::TertiaryLabel:
-            return shades(0.26f, 0.25f);
+            return shades(0.26f, 0.25f, 0.56f, 0.5f);
         case SystemColor::QuaternaryLabel:
         case SystemColor::Separator:
-            return shades(0.1f, 0.1f);
-        case SystemColor::Link:
-            return MacColor{
-                lightmorph::Color{0, 104 / 255.f, 218 / 255.f, 1},
-                lightmorph::Color{65 / 255.f, 156 / 255.f, 1, 1}
-            };
+            return shades(0.1f, 0.1f, 0.35f, 0.3f);
+        case SystemColor::Link: {
+            const lightmorph::Color light{0, 104 / 255.f, 218 / 255.f, 1};
+            const lightmorph::Color dark{65 / 255.f, 156 / 255.f, 1, 1};
+            return MacColor{light, dark, light, dark};
+        }
         default:
             return std::nullopt;
     }

@@ -65,16 +65,21 @@ Color surfaceColor(bool grouped) {
 
 Color selectedContentColor() {
     static const Color color = Color::dynamic([](const TraitCollection &traits) {
-        return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? Color(0, 89 / 255.f, 209 / 255.f)
-                                                                     : Color(0, 100 / 255.f, 225 / 255.f);
+        const bool dark = traits.userInterfaceStyle == UserInterfaceStyle::Dark;
+        if (traits.accessibilityContrast == AccessibilityContrast::High) {
+            return dark ? Color(23 / 255.f, 116 / 255.f, 218 / 255.f) : Color(0, 64 / 255.f, 221 / 255.f);
+        }
+        return dark ? Color(0, 89 / 255.f, 209 / 255.f) : Color(0, 100 / 255.f, 225 / 255.f);
     });
     return color;
 }
 
 Color prominentForegroundColor() {
     static const Color color = Color::dynamic([](const TraitCollection &traits) {
+        // The Mac's accent does not get lighter.
         return traits.userInterfaceStyle == UserInterfaceStyle::Dark &&
-                       traits.accessibilityContrast == AccessibilityContrast::High
+                       traits.accessibilityContrast == AccessibilityContrast::High &&
+                       traits.userInterfaceIdiom != UserInterfaceIdiom::Mac
                    ? Color::black()
                    : Color::white();
     });
