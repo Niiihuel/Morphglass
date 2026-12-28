@@ -10,7 +10,7 @@ set(MORPHGLASS_LIGHTMORPH_SOURCE_DIR "${MORPHGLASS_LIGHTMORPH_DEFAULT_DIR}" CACH
 set(MORPHGLASS_LIGHTMORPH_GIT_REPOSITORY "https://github.com/Niiihuel/Lightmorph.git" CACHE STRING
     "Git repository used to fetch Lightmorph")
 # script/fetch_lightmorph.py names the same commit.
-set(MORPHGLASS_LIGHTMORPH_GIT_TAG "6668c7a4df55222ecdb77da46d1df121ac3b82e1" CACHE STRING
+set(MORPHGLASS_LIGHTMORPH_GIT_TAG "63be4dd6997da2ad6066c2ddf55d0dd597539cd1" CACHE STRING
     "Git branch, tag, or commit used to fetch Lightmorph")
 option(MORPHGLASS_FETCH_LIGHTMORPH "Automatically fetch Lightmorph into External/Lightmorph when absent" ON)
 
@@ -352,6 +352,7 @@ add_library(Morphglass
     Source/Controllers/ColorPickerViewController/Internal/ColorViews.cpp
     Source/Controllers/ColorPickerViewController/ColorPickerViewController.cpp
     Source/Controllers/DeviceCardController/DeviceCardController.cpp
+    Source/Controllers/WelcomeController/WelcomeController.cpp
     Source/Controllers/TableViewController/TableViewController.cpp
     Source/Views/TableView/Internal/IndexView.cpp
     Source/Views/TableView/TableViewCell.cpp
@@ -395,6 +396,9 @@ add_library(Morphglass
     Source/Views/VisualEffectView/SidebarMaterial.cpp
     Source/Views/VisualEffectView/VisualEffectView.cpp
     Source/Views/WaveformView/WaveformView.cpp
+    Source/Views/HandwritingView/HandwritingView.cpp
+    Source/Views/HandwritingView/Internal/GlassRod.cpp
+    Source/Views/HandwritingView/Internal/Letters.cpp
     Source/Media/MediaPlayer/MediaPlayer.cpp
     Source/Views/NowPlayingView/NowPlayingView.cpp
     Source/Views/PlayerView/PlayerView.cpp
@@ -644,6 +648,8 @@ if(MORPHGLASS_BUILD_TESTS)
     morphglass_add_component_test(SegmentedControl Views/SegmentedControl/SegmentedControlTests.cpp)
     morphglass_add_component_test(Slider Views/Slider/SliderTests.cpp)
     morphglass_add_component_test(DeviceCardController Controllers/DeviceCardControllerTests.cpp)
+    morphglass_add_component_test(HandwritingView Views/HandwritingView/HandwritingViewTests.cpp)
+    morphglass_add_component_test(WelcomeController Controllers/WelcomeControllerTests.cpp)
     morphglass_add_component_test(NowPlayingView Views/NowPlayingView/NowPlayingViewTests.cpp)
     morphglass_add_component_test(PlayerView Views/PlayerView/PlayerViewTests.cpp)
 morphglass_add_component_test(Stepper Views/Stepper/StepperTests.cpp)
