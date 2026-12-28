@@ -5,6 +5,7 @@
 
 package io.github.niiihuel.morphglass;
 
+import android.annotation.TargetApi;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Insets;
@@ -99,6 +100,16 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
     private final HostDelegate delegate;
     private long nativeHandle;
     private boolean frameCallbackPosted;
+    // When the display shows the frame that is being made, how long it takes from one refresh to the next, and when the
+    // system needs the frame for that, in nanoseconds of the clock of its own time. 0 when the system does not say. The
+    // native host reads them.
+    // shortcut: before Android 13 the system does not, and a frame drawn early is shown early; work them out from
+    // Display.getAppVsyncOffsetNanos if motion looks uneven there.
+    private long presentationTimeNanos;
+    private long refreshIntervalNanos;
+    private long frameDeadlineNanos;
+    private final TimedFrame timedFrame =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ? new TimedFrame() : null;
     // The rate asked of the display, 0 for the system's choice, how many frames in a row moved something, and the last.
     private float requestedFrameRate;
     private int movingFrames;
@@ -177,7 +188,11 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
             frameCallbackPosted = true;
             // One that waits for a timer would come later.
             Choreographer.getInstance().removeFrameCallback(this);
-            Choreographer.getInstance().postFrameCallback(this);
+            if (timedFrame != null) {
+                timedFrame.post();
+            } else {
+                Choreographer.getInstance().postFrameCallback(this);
+            }
         }
     }
 
@@ -842,6 +857,9 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
         frameCallbackPosted = false;
         requestedFrameRate = 0;
         Choreographer.getInstance().removeFrameCallback(this);
+        if (timedFrame != null) {
+            timedFrame.cancel();
+        }
         if (nativeHandle != 0) {
             delegate.onDetachSurface(nativeHandle);
         }
@@ -872,6 +890,32 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
         }
         if (next > 0 && !frameCallbackPosted) {
             Choreographer.getInstance().postFrameCallbackDelayed(this, (long) Math.ceil(next * 1000));
+        }
+    }
+
+    // A frame with the times that the system gives it.
+    @TargetApi(Build.VERSION_CODES.TIRAMISU)
+    private final class TimedFrame implements Choreographer.VsyncCallback {
+        void post() {
+            Choreographer.getInstance().postVsyncCallback(this);
+        }
+
+        void cancel() {
+            Choreographer.getInstance().removeVsyncCallback(this);
+        }
+
+        @Override
+        public void onVsync(Choreographer.FrameData data) {
+            final Choreographer.FrameTimeline[] timelines = data.getFrameTimelines();
+            final Choreographer.FrameTimeline timeline = data.getPreferredFrameTimeline();
+            presentationTimeNanos = timeline.getExpectedPresentationTimeNanos();
+            frameDeadlineNanos = timeline.getDeadlineNanos();
+            refreshIntervalNanos = timelines.length < 2 ? 0 :
+                timelines[1].getExpectedPresentationTimeNanos() - timelines[0].getExpectedPresentationTimeNanos();
+            doFrame(data.getFrameTimeNanos());
+            presentationTimeNanos = 0;
+            refreshIntervalNanos = 0;
+            frameDeadlineNanos = 0;
         }
     }
 

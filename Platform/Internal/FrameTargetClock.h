@@ -13,9 +13,9 @@
 namespace morphglass::detail {
 
 // Estimates the presentation targetTimestamp for hosts whose display callback supplies only the frame start
-// time (browser requestAnimationFrame, Android Choreographer). Tracks the nominal refresh interval without
-// inflating on dropped frames or pauses, and bounds per-tick interval adjustments so targetTimestamp stays
-// monotonic and never collapses into a sub-millisecond step.
+// time (browser requestAnimationFrame, Android's Choreographer before Android 13). Tracks the nominal refresh
+// interval without inflating on dropped frames or pauses, and bounds per-tick interval adjustments so
+// targetTimestamp stays monotonic and never collapses into a sub-millisecond step.
 class FrameTargetClock {
     public:
     static constexpr double minimumInterval = 1.0 / 240.0;
@@ -34,7 +34,8 @@ class FrameTargetClock {
         return frameInterval_;
     }
 
-    double targetTimestamp(double timestamp) {
+    // `known` is the one that the display gives, where it does.
+    double targetTimestamp(double timestamp, std::optional<double> known = std::nullopt) {
         if (!std::isfinite(timestamp)) {
             return timestamp;
         }
@@ -65,7 +66,9 @@ class FrameTargetClock {
             }
         }
         lastTimestamp_ = timestamp;
-        double target = timestamp + frameInterval_;
+        double target = known && *known > timestamp && *known <= timestamp + pauseThreshold
+                            ? *known
+                            : timestamp + frameInterval_;
         if (lastTargetTimestamp_ && target < *lastTargetTimestamp_) {
             target = *lastTargetTimestamp_;
         }

@@ -88,6 +88,15 @@ void targetClockSurvivesDroppedFramesAndRateChanges() {
     require(std::abs((recovered - previous) - 0.0167) < 1e-4, "Recovery frame compressed target step");
     previous = recovered;
 
+    // What the display says is taken as it is, unless it cannot be the time of this frame, and never goes
+    // back.
+    morphglass::detail::FrameTargetClock told;
+    require(told.targetTimestamp(1.0, 1.025) == 1.025, "The time that the display gave was not used");
+    require(told.targetTimestamp(1.008, 1.02) == 1.025, "The target went back");
+    const double estimated = told.targetTimestamp(1.016, 0.9);
+    require(estimated >= 1.025 && estimated < 1.05, "A time gone by was used");
+    require(told.targetTimestamp(1.024, 9.0) < 1.05, "A time far away was used");
+
     // Switching from 60 Hz to 120 Hz steps down smoothly without collapsing targetTimestamp.
     for (int tick = 0; tick < 12; ++tick) {
         time += 1.0 / 120.0;

@@ -373,6 +373,11 @@ struct AndroidHost::State {
     double pointHeight = 0.0;
 
     detail::FrameTargetClock frameClock;
+    // The view with the times of each frame, once it is connected.
+    std::shared_ptr<_jobject> hostView;
+    jfieldID presentationTimeField = nullptr;
+    jfieldID refreshIntervalField = nullptr;
+    jfieldID frameDeadlineField = nullptr;
     double lastInputTime = 0.0;
     bool frameScheduled = false;
     // When the resting host frees what it does not need: infinitely long ago once it has.
@@ -426,6 +431,12 @@ struct AndroidHost::State {
             LIGHTMORPH_REPORT_ERROR(kLogCategory, "Text input failed: ", error.what());
         }
         wake();
+    }
+
+    // What the view says in `field` of the frame that is being made, in nanoseconds; 0 when it does not know.
+    uint64_t frameTime(jfieldID field) const {
+        JNIEnv *env = hostView ? android::currentJNIEnv() : nullptr;
+        return env ? static_cast<uint64_t>(std::max<jlong>(env->GetLongField(hostView.get(), field), 0)) : 0;
     }
 
     // Runs `task` with the renderer, on the thread that draws and before its next frame.
@@ -764,6 +775,16 @@ void AndroidHost::connectAccessibility(JNIEnv *env, jobject hostView) {
     const jclass viewClass = env->GetObjectClass(hostView);
     state->television =
         env->CallBooleanMethod(hostView, env->GetMethodID(viewClass, "isTelevision", "()Z")) == JNI_TRUE;
+    if (!isPropertySet("debug.morphglass.frame_pacing", '0')) {
+        state->presentationTimeField = env->GetFieldID(viewClass, "presentationTimeNanos", "J");
+        state->refreshIntervalField = env->GetFieldID(viewClass, "refreshIntervalNanos", "J");
+        state->frameDeadlineField = env->GetFieldID(viewClass, "frameDeadlineNanos", "J");
+        state->hostView = {env->NewGlobalRef(hostView), [](jobject view) {
+                               if (JNIEnv *current = android::currentJNIEnv()) {
+                                   current->DeleteGlobalRef(view);
+                               }
+                           }};
+    }
     env->DeleteLocalRef(viewClass);
     state->accessibility.emplace(env, hostView, [state] { state->wake(); });
     state->windowScene->setAccessibilityAnnouncementHandler([state](const std::string &announcement) {
@@ -936,7 +957,14 @@ double AndroidHost::tick(double frameTimeSeconds) {
 
     const double time = (std::isfinite(frameTimeSeconds) && frameTimeSeconds > 0.0) ? frameTimeSeconds
                                                                                     : monotonicTimeSeconds();
-    const UpdateInfo updateInfo{time, state.frameClock.targetTimestamp(time)};
+    const lightmorph::vulkan::PresentationTime shown{
+        state.frameTime(state.presentationTimeField),
+        state.frameTime(state.refreshIntervalField),
+        state.frameTime(state.frameDeadlineField)
+    };
+    const auto known =
+        shown.refresh ? std::optional(static_cast<double>(shown.refresh) * 1e-9) : std::nullopt;
+    const UpdateInfo updateInfo{time, state.frameClock.targetTimestamp(time, known)};
 
     if ((state.frameLogCheckCounter++ & 31u) == 0u) {
         const bool enabled = isPropertySet("debug.morphglass.frame_log");
@@ -997,11 +1025,12 @@ double AndroidHost::tick(double frameTimeSeconds) {
         if (state.hasWindow && state.pixelWidth > 0 && state.pixelHeight > 0) {
             char text[96];
             if (state.renderThread) {
-                if (state.renderThread->commitIfNeeded() != 0 && logFrame) {
+                if (state.renderThread->commitIfNeeded(shown) != 0 && logFrame) {
                     __android_log_print(ANDROID_LOG_INFO, "LIGHTMORPH_ANDROID_FRAME", "MAIN %s", times(text));
                 }
                 state.renderThread->setSuspended(false);
             } else if (state.renderer->needsRedraw()) {
+                state.output->setPresentationTime(shown);
                 const bool rendered = state.renderer->renderIfNeeded();
                 if (logFrame && rendered) {
                     printFrame(*state.renderer, times(text));
