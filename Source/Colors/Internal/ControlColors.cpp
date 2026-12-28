@@ -76,12 +76,12 @@ Color selectedContentColor() {
 
 Color prominentForegroundColor() {
     static const Color color = Color::dynamic([](const TraitCollection &traits) {
-        // The Mac's accent does not get lighter.
-        return traits.userInterfaceStyle == UserInterfaceStyle::Dark &&
-                       traits.accessibilityContrast == AccessibilityContrast::High &&
-                       traits.userInterfaceIdiom != UserInterfaceIdiom::Mac
-                   ? Color::black()
-                   : Color::white();
+        // The Mac's accent does not get lighter, and a television's is that of the text.
+        const bool isLighter = traits.userInterfaceIdiom == UserInterfaceIdiom::TV ||
+                               (traits.accessibilityContrast == AccessibilityContrast::High &&
+                                traits.userInterfaceIdiom != UserInterfaceIdiom::Mac);
+        return traits.userInterfaceStyle == UserInterfaceStyle::Dark && isLighter ? Color::black()
+                                                                                  : Color::white();
     });
     return color;
 }

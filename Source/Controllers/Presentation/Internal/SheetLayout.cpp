@@ -462,7 +462,10 @@ lightmorph::CornerRadii SheetLayout::cornerRadii() const {
 }
 
 bool SheetLayout::usesLargeBackground() const {
-    // A Mac's sheets are opaque.
+    // A Mac's sheets are opaque, and a television's never are.
+    if (input_.traits.userInterfaceIdiom == UserInterfaceIdiom::TV) {
+        return false;
+    }
     return input_.traits.userInterfaceIdiom == UserInterfaceIdiom::Mac ||
            (percentFullHeight().second > 0.5 && (percentDimmed() > 0 || edgeAttached_));
 }

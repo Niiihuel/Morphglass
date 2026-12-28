@@ -5,6 +5,7 @@
 
 #include "Morphglass/Controllers/AlertController/AlertController.h"
 #include "Source/Application/Internal/TelevisionMeasures.h"
+#include "Source/Controllers/Presentation/Internal/TelevisionCard.h"
 #include "Source/Views/Control/Internal/ArrowStep.h"
 #include "Source/Application/Internal/GlobalState.h"
 #include "Source/Colors/Internal/MaterialFill.h"
@@ -123,11 +124,6 @@ Font macFont(FontWeight weight, const TraitCollection &traits) {
     const double body = Font::preferredFont(FontTextStyle::Body, traits).pointSize();
     return Font::systemFont(std::round(body * 13 / 17), weight);
 }
-
-// A television's grows from nine tenths as well, and is opaque before it stops.
-constexpr double televisionPresentation = 0.333;
-constexpr double televisionDismissal = 0.25;
-constexpr double televisionSmallScale = 0.9;
 
 // Of the line between two fields, which is stronger than other separators.
 VibrancyEffect fieldSeparatorEffect() {
@@ -974,7 +970,7 @@ class AlertTransitionAnimator final : public AnimatedTransitioning {
     double transitionDuration(const TransitionContext &context) const override {
         const auto view = context.containerView();
         if (view && isTelevision(view->traitCollection())) {
-            return presenting_ ? televisionPresentation : televisionDismissal;
+            return televisionCard::duration(presenting_);
         }
         return view && Metrics::of(view->traitCollection()).mac ? detail::alert::macTransitionDuration
                                                                 : detail::alert::transitionDuration;
@@ -994,18 +990,13 @@ class AlertTransitionAnimator final : public AnimatedTransitioning {
         // With less motion it only fades.
         const bool grows = view && !view->traitCollection().accessibilityReduceMotion;
         if (view && isTelevision(view->traitCollection())) {
-            context->animate(duration, [view, dimming, presenting, grows, duration](double progress) {
-                static const auto growth = AnimationOptions().withTimingCurve({0.13, 0.38, 0.18, 1});
-                static const auto fade = AnimationOptions().withTimingCurve({0.35, 0, 0.18, 1});
-                const double faded = fade.progress(std::min(1.0, progress * duration / televisionDismissal));
-                const double alpha = presenting ? faded : 1 - faded;
-                const double grown = presenting ? growth.progress(progress) : 1 - growth.progress(progress);
-                const double scale = grows ? std::lerp(televisionSmallScale, 1.0, grown) : 1;
+            context->animate(duration, [view, dimming, presenting, grows](double progress) {
+                const auto state = televisionCard::state(presenting, progress, !grows);
                 View::performWithoutAnimation([&] {
-                    view->setAlpha(alpha);
-                    view->setTransform(lightmorph::Transform3D::scale(scale, scale));
+                    view->setAlpha(state.alpha);
+                    view->setTransform(lightmorph::Transform3D::scale(state.scale, state.scale));
                     if (dimming) {
-                        dimming->setAlpha(alpha);
+                        dimming->setAlpha(state.alpha);
                     }
                 });
             });

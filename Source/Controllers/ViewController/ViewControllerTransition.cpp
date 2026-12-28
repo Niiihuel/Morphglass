@@ -384,9 +384,10 @@ void ViewController::presentFrom(
         presentation = controller->presentationController();
         if (presentation) {
             if (const auto popover = std::dynamic_pointer_cast<PopoverPresentationController>(presentation);
-                popover && popover->adaptsToSheet() &&
-                !std::dynamic_pointer_cast<AlertController>(controller) &&
-                traitCollection().horizontalSizeClass == UserInterfaceSizeClass::Compact) {
+                popover && !std::dynamic_pointer_cast<AlertController>(controller) &&
+                (detail::isTelevision(traitCollection()) ||
+                 (popover->adaptsToSheet() &&
+                  traitCollection().horizontalSizeClass == UserInterfaceSizeClass::Compact))) {
                 auto sheet = std::make_shared<SheetPresentationController>(
                     controller, presenter, PresentationStyle::PageSheet
                 );

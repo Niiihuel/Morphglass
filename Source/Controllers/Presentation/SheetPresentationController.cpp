@@ -6,6 +6,8 @@
 #include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
 #include "Source/Application/Internal/GlobalState.h"
 #include "Source/Controllers/Presentation/Internal/SheetLayout.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
+#include "Source/Controllers/Presentation/Internal/TelevisionCard.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/GlassMaterialProvider/GlassMaterialProvider.h"
 #include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
@@ -265,8 +267,11 @@ class SheetDropShadowView final : public View {
     }
 };
 
-double SheetTransitionAnimator::transitionDuration(const TransitionContext &) const {
+double SheetTransitionAnimator::transitionDuration(const TransitionContext &context) const {
     const auto sheet = sheet_.lock();
+    if (const auto view = context.containerView(); view && isTelevision(view->traitCollection())) {
+        return televisionCard::duration(presenting_);
+    }
     if (sheet && sheet->state_->dismissSettle) {
         const auto &settle = *sheet->state_->dismissSettle;
         return settle.spring.settlingDuration(1, settle.velocity, 0.001);
@@ -286,6 +291,23 @@ void SheetTransitionAnimator::animateTransition(const std::shared_ptr<Transition
     const double duration = transitionDuration(*context);
     sheet->beginTransition(presenting_);
     const auto weakSheet = sheet_;
+    if (const auto view = context->containerView(); isTelevision(view->traitCollection())) {
+        const bool still = view->traitCollection().accessibilityReduceMotion;
+        context->animate(duration, [weakSheet, still, presenting = presenting_](double progress) {
+            const auto sheet = weakSheet.lock();
+            if (!sheet || !sheet->state_->transitionTo) {
+                return;
+            }
+            const auto state = televisionCard::state(presenting, progress, still);
+            const auto &shown = presenting ? sheet->state_->transitionTo : sheet->state_->transitionFrom;
+            auto appearance = *shown;
+            appearance.scale *= state.scale;
+            appearance.percentDimmed *= state.alpha;
+            sheet->applyAppearance(appearance);
+            View::performWithoutAnimation([&] { sheet->state_->dropShadowView->setAlpha(state.alpha); });
+        });
+        return;
+    }
     context->animate(duration, [weakSheet, settle, duration](double progress) {
         if (const auto sheet = weakSheet.lock()) {
             const double fraction = settle ? settle->spring.value(1.0, settle->velocity, progress * duration)
@@ -445,6 +467,15 @@ detail::sheet::SheetLayoutInput SheetPresentationController::layoutInput() const
         widthFollowsPreferredContentSizeWhenEdgeAttached_;
     input.preferredCornerRadius = preferredCornerRadius_;
     input.dismissible = !(presented && presented->isModalInPresentation());
+    if (detail::isTelevision(input.traits)) {
+        // A card in the middle, of one size.
+        input.mode = 1;
+        input.detents.clear();
+        input.selectedDetentIdentifier.reset();
+        input.latestUserChosenOffset.reset();
+        input.wantsGrabber = false;
+        input.preferredCornerRadius = preferredCornerRadius_.value_or(detail::televisionCard::cornerRadius);
+    }
     return input;
 }
 
@@ -455,7 +486,8 @@ lightmorph::Size SheetPresentationController::preferredSize() const {
         return {};
     }
     const auto bounds = container->bounds();
-    if (mode_ == 0) {
+    const bool television = detail::isTelevision(container->traitCollection());
+    if (mode_ == 0 && !television) {
         // The page sheet's readable width: 62 "M" in the body font rounded up to 8 points, plus a content
         // margin on each side (16 for a width of 402 points or less or with side safe insets, else 20);
         // the container's height.
@@ -471,6 +503,9 @@ lightmorph::Size SheetPresentationController::preferredSize() const {
     const auto preferred = presented ? presented->preferredContentSize() : lightmorph::Size{};
     if (preferred.width > 0 && preferred.height > 0) {
         return preferred;
+    }
+    if (television) {
+        return {620, 690};
     }
     // The screen's size: the display the scene is on, else the container's.
     lightmorph::Size screen = bounds.size;
