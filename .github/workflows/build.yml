@@ -183,6 +183,17 @@ jobs:
           -configuration Release -sdk appletvsimulator SYMROOT="$PWD/.build/KitGalleryTV"
           OBJROOT="$PWD/.build/KitGalleryTV" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
       - uses: ./.github/actions/ccache/save
+      # As the tests of iOS, only when the workflow is run by hand.
+      - name: Look
+        if: github.event_name == 'workflow_dispatch'
+        run: script/tvos/look.sh "$(find .build/KitGalleryTV -name KitGalleryIOS.app -maxdepth 3 | head -1)" .build/television
+        timeout-minutes: 30
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch' && !cancelled()
+        with:
+          name: television
+          path: .build/television
+          retention-days: 7
 
   android:
     name: Android
