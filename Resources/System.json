@@ -215,6 +215,9 @@
     "printer",
     "arrow.uturn.backward",
     "arrow.uturn.forward",
-    "wifi.slash"
+    "wifi.slash",
+    "moon.fill",
+    "power",
+    "rectangle.portrait.and.arrow.right"
   ]
 }

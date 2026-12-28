@@ -406,6 +406,9 @@ SYMBOLS = {
     "gamecontroller.fill": ("game-controller", True, 1),
     # The platform has no symbol of this name.
     "bluetooth": ("bluetooth", False, 1),
+    "moon.fill": ("moon", True, 1),
+    "power": ("power", False, 1),
+    "rectangle.portrait.and.arrow.right": ("sign-out", False, 1),
     "lightbulb": ("lightbulb", False, 1),
     "person.2": ("users", False, 1),
     "tag": ("tag", False, 1),
