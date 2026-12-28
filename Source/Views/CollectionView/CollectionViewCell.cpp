@@ -8,6 +8,7 @@
 #include "Morphglass/Views/CollectionView/CollectionView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Application/Internal/TelevisionMeasures.h"
+#include "Source/Events/FocusSystem/Internal/FocusLift.h"
 #include "Source/Views/BackgroundConfiguration/Internal/SystemBackgroundView.h"
 #include "Morphglass/Images/Image.h"
 #include "Morphglass/Views/CollectionViewList/ListLayoutAttributes.h"
@@ -365,7 +366,7 @@ CellConfigurationState CollectionViewCell::configurationState() const {
     state.isDisabled = !isUserInteractionEnabled();
     state.isHighlighted = highlighted_;
     state.isSelected = selected_;
-    state.isFocused = isFocused();
+    state.isFocused = isFocused() || detail::FocusLift::isOnPlate(*this);
     state.isEditing = editing_;
     state.isSwiped = swiped_ && !swipeReturns_;
     state.cellDragState = dragState_;

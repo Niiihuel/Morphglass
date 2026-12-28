@@ -238,6 +238,9 @@ void FocusLift::setTakesLightAppearance(bool takes) {
     if (host && host->takesLightAppearance_ != takes) {
         host->takesLightAppearance_ = takes;
         host->updateTraitCollection();
+        if (const auto cell = std::dynamic_pointer_cast<CollectionViewCell>(host)) {
+            cell->setNeedsUpdateConfiguration();
+        }
     }
 }
 } // namespace morphglass::detail

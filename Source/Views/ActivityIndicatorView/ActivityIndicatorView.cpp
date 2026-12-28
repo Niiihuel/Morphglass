@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/ActivityIndicatorView/ActivityIndicatorView.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -212,8 +213,15 @@ void ActivityIndicatorView::setGear(Gear gear) {
 }
 
 lightmorph::Size ActivityIndicatorView::gearSize() const {
-    return gear_ ? lightmorph::Size{gear_->diameter, gear_->diameter}
-                 : defaultSizeForStyle(activityIndicatorViewStyle_);
+    if (gear_) {
+        return {gear_->diameter, gear_->diameter};
+    }
+    if (detail::isTelevision(traitCollection())) {
+        // Measured in tvOS 26.
+        return activityIndicatorViewStyle_ == ActivityIndicatorViewStyle::Large ? lightmorph::Size{64, 64}
+                                                                                : lightmorph::Size{40, 40};
+    }
+    return defaultSizeForStyle(activityIndicatorViewStyle_);
 }
 
 void ActivityIndicatorView::setBounds(lightmorph::Rect bounds) {
@@ -235,8 +243,11 @@ void ActivityIndicatorView::layoutSubviews() {
 
 void ActivityIndicatorView::traitCollectionDidChange(const TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
-    if (previous.displayScale != traitCollection().displayScale) {
+    if (previous.displayScale != traitCollection().displayScale ||
+        previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom) {
+        updateSubviewFramesWithBounds(bounds());
         updateGearGeometry();
+        invalidateIntrinsicContentSize();
         setNeedsLayout();
     }
     if (previous.hasDifferentColorAppearance(traitCollection())) {

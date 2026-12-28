@@ -7,6 +7,7 @@
 
 #include "Morphglass/Events/FocusSystem/FocusSystem.h"
 #include "Morphglass/Interactions/Interaction.h"
+#include "Morphglass/Views/View/View.h"
 #include <memory>
 #include <optional>
 
@@ -20,6 +21,11 @@ class FocusLift final : public Interaction {
     public:
     // Goes on from the lift that the view has, if it is still going back from one.
     static std::shared_ptr<FocusLift> begin(const std::shared_ptr<View> &view);
+
+    // Whether the view is in front of a plate, also when the focus is in something of its content.
+    static bool isOnPlate(const View &view) {
+        return view.takesLightAppearance_;
+    }
 
     // What has the focus: the view of the interaction, or the one that it is a part of.
     std::shared_ptr<View> owner() const {

@@ -36,6 +36,13 @@ double cornerRadiusFor(const View &view) {
     return detail::isTelevision(view.traitCollection()) ? televisionCornerRadius : cornerRadius;
 }
 
+Color cardColor() {
+    return Color::dynamic([](const TraitCollection &traits) {
+        return detail::isTelevision(traits) ? detail::television::fillColor()
+                                            : Color::secondarySystemBackground();
+    });
+}
+
 void setPressed(const std::shared_ptr<View> &view, const Control &control) {
     // On a television the lift shows it.
     const bool pressed = control.isHighlighted() && !detail::isTelevision(control.traitCollection());
@@ -232,11 +239,7 @@ std::shared_ptr<CardView> CardView::create(std::shared_ptr<View> content) {
     card->surface_ = std::make_shared<View>();
     card->surface_->setUserInteractionEnabled(false);
     card->surface_->setClipsToBounds(true);
-    card->surface_->setBackgroundColor(Color::dynamic([](const TraitCollection &traits) {
-        // The plate of the focus is its background.
-        return !detail::isTelevision(traits) ? Color::secondarySystemGroupedBackground()
-                                             : detail::television::fillColor();
-    }));
+    card->surface_->setBackgroundColor(cardColor());
     card->surface_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     card->content_ = content ? std::move(content) : std::make_shared<View>();
     card->surface_->addSubview(card->content_);
@@ -254,6 +257,15 @@ void CardView::layoutSubviews() {
     surface_->layer()->setCornerRadius(cornerRadiusFor(*this));
     surface_->setFrame({0, 0, size.width, size.height});
     content_->setFrame({0, 0, size.width, size.height});
+}
+
+void CardView::focusDidChange(bool focused) {
+    Control::focusDidChange(focused);
+    // The plate of the focus takes the place of its own.
+    const bool plate = focused && detail::isTelevision(traitCollection());
+    View::animate(gainDuration, 0, {}, [&] {
+        surface_->setBackgroundColor(plate ? Color::clear() : cardColor());
+    });
 }
 
 void CardView::stateDidChange() {

@@ -68,7 +68,7 @@ struct Shelf {
 class ShelvesView final : public ScrollView {
     public:
     void install() {
-        setBackgroundColor(Color::systemGroupedBackground());
+        setBackgroundColor(Color::systemBackground());
         setAlwaysBounceVertical(true);
         const auto bundle = galleryResourceBundle();
         const auto picture = [&](const char *name) {

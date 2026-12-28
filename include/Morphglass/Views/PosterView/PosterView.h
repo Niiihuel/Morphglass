@@ -95,6 +95,8 @@ class CardView : public Control {
 
     void stateDidChange() override;
 
+    void focusDidChange(bool focused) override;
+
     AccessibilityTraits accessibilityRole() const override {
         return AccessibilityTraits::Button;
     }
