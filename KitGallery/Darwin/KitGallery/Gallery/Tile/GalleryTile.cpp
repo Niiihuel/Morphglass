@@ -12,6 +12,7 @@
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.h"
 #include "Morphglass/Controllers/DeviceCardController/DeviceCardController.h"
+#include "Morphglass/Views/HandwritingView/HandwritingView.h"
 #include "Morphglass/Controllers/FontPickerViewController/FontPickerViewController.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
@@ -635,6 +636,13 @@ void draw(const Board &board, size_t component) {
             view->setFrame({0, 0, size.width, size.height});
             phone->addSubview(view);
             board.addScaled(phone, {middle.x, middle.y + (874 - size.height) * 0.2}, 0.4, {size.width, 874});
+            break;
+        }
+        case 74: { // Welcome
+            board.photograph(whole, 0, GalleryWallpaper::Waves);
+            const auto word = HandwritingView::create("hello");
+            word->setLetterHeight(36);
+            board.add(word, whole);
             break;
         }
         default:

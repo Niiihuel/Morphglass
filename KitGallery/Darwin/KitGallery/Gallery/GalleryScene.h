@@ -129,6 +129,7 @@ enum class GalleryComponent : size_t {
     Player,
     NowPlaying,
     DeviceCard,
+    Welcome,
     Count
 };
 

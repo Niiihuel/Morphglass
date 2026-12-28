@@ -12,6 +12,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/PickerView/PickerViewDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/Pointer/PointerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/DeviceCard/DeviceCardDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Welcome/WelcomeDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/NowPlaying/NowPlayingDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/Player/PlayerDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/RoutePicker/RoutePickerDemo.h"
@@ -1784,6 +1785,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return titled(std::move(title), makeNowPlayingDemo());
         case Component::DeviceCard:
             return listPage(std::move(title), deviceCardDemoSections());
+        case Component::Welcome:
+            return listPage(std::move(title), welcomeDemoSections());
         case Component::Count:
             break;
     }
