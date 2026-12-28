@@ -29,13 +29,22 @@ constexpr double scrollMargin = 12;
 constexpr double overlap = 4;
 
 std::optional<lightmorph::Rect> frameInWindow(const View &view, const Window &window) {
+    // By its middle, which stays when it grows with the focus.
     const auto bounds = view.bounds();
     const auto target = std::static_pointer_cast<const View>(window.shared_from_this());
-    const auto origin = view.convertPointToView(bounds.origin, std::const_pointer_cast<View>(target));
-    if (!origin) {
+    const auto middle = view.convertPointToView(
+        {bounds.origin.x + bounds.size.width / 2, bounds.origin.y + bounds.size.height / 2},
+        std::const_pointer_cast<View>(target)
+    );
+    if (!middle) {
         return std::nullopt;
     }
-    return lightmorph::Rect{origin->x, origin->y, bounds.size.width, bounds.size.height};
+    return lightmorph::Rect{
+        middle->x - bounds.size.width / 2,
+        middle->y - bounds.size.height / 2,
+        bounds.size.width,
+        bounds.size.height
+    };
 }
 
 bool isReachable(const View &view) {

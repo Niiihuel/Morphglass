@@ -17,6 +17,8 @@ inline int arrowStep(const Control &control, const KeyEvent &event, bool vertica
         !control.isFocused()) {
         return 0;
     }
+    // The arrows are the only way that a remote has to go on to what is above and below.
+    vertical = vertical && control.traitCollection().userInterfaceIdiom != UserInterfaceIdiom::TV;
     const bool rtl =
         control.effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     switch (event.key) {
@@ -31,6 +33,11 @@ inline int arrowStep(const Control &control, const KeyEvent &event, bool vertica
         default:
             return 0;
     }
+}
+
+// What an arrow does at the end of a row of choices: a remote leaves it, and a keyboard stays.
+inline bool keepsArrowAtEnd(const View &view) {
+    return view.traitCollection().userInterfaceIdiom != UserInterfaceIdiom::TV;
 }
 
 inline FocusEffect capsuleFocusEffect(const View &view) {

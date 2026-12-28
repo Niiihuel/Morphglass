@@ -343,6 +343,9 @@ double SplitViewController::widthOf(Column column) const {
         return room;
     }
     const auto &[controller, navigation, width, dragged, edge, button, pushed] = slot(column);
+    if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::TV && width == ColumnWidth{}) {
+        return room / 3;
+    }
     double most = room - uncoveredWidth;
     if (splitBehavior() != SplitBehavior::Overlay) {
         most = room - slot(Column::Secondary).width.minimum;

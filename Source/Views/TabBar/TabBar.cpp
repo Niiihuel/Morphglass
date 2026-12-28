@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/TabBar/TabBar.h"
+#include "Source/Views/Control/Internal/ArrowStep.h"
 #include "Morphglass/Animation/Spring.h"
 #include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Animation/Internal/RectInterpolation.h"
@@ -1312,8 +1313,9 @@ bool TabBar::handleKeyEvent(const KeyEvent &event) {
     }
     if (index >= 0 && index < count) {
         chooseItem(static_cast<size_t>(index));
+        return true;
     }
-    return true;
+    return detail::keepsArrowAtEnd(*this) || View::handleKeyEvent(event);
 }
 
 void TabBar::chooseItem(size_t index) {

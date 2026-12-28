@@ -2069,8 +2069,9 @@ bool PageControl::handleKeyEvent(const KeyEvent &event) {
     if (step == 0) {
         return Control::handleKeyEvent(event);
     }
-    adjustAccessibilityValue(currentPage() + step);
-    return true;
+    const int previous = currentPage();
+    adjustAccessibilityValue(previous + step);
+    return currentPage() != previous || detail::keepsArrowAtEnd(*this) || Control::handleKeyEvent(event);
 }
 
 std::optional<AccessibilityRange> PageControl::accessibilityRange() const {

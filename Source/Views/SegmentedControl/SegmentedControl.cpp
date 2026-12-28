@@ -1417,8 +1417,9 @@ bool SegmentedControl::handleKeyEvent(const KeyEvent &event) {
     if (index >= 0 && index < count) {
         setSelectedSegmentIndex(static_cast<size_t>(index), true);
         sendValueChanged();
+        return true;
     }
-    return true;
+    return detail::keepsArrowAtEnd(*this) || Control::handleKeyEvent(event);
 }
 
 std::optional<FocusEffect> SegmentedControl::focusEffect() const {

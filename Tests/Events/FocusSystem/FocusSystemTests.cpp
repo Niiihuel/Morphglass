@@ -370,6 +370,35 @@ void pressingWithTheRemote() {
     require(presses == 1 && !button->isHighlighted(), "Going away does not cancel the press");
 }
 
+void leavingARowOfChoices() {
+    Television tv;
+    const auto segments = std::make_shared<SegmentedControl>();
+    segments->setSegments({{.title = "One"}, {.title = "Two"}});
+    segments->setSelectedSegmentIndex(0);
+    segments->setFrame({200, 400, 400, 66});
+    const auto slider = std::make_shared<Slider>();
+    slider->setFrame({200, 600, 400, 60});
+    const auto button = std::make_shared<Button>(ButtonType::System);
+    button->setTitle("Button");
+    button->setFrame({800, 400, 240, 66});
+    for (const auto &view : std::vector<std::shared_ptr<View>>{segments, slider, button}) {
+        tv.window->addSubview(view);
+    }
+    tv.advance();
+    require(tv.focused() == segments, "The first control had to have the focus");
+    tv.key(Key::Right);
+    require(segments->selectedSegmentIndex() == 1u, "The arrow did not choose the next segment");
+    require(tv.focused() == segments, "The focus left while there were segments to choose");
+    tv.key(Key::Right);
+    require(tv.focused() == button, "The focus stayed in the segments after the last one");
+    tv.key(Key::Left);
+    tv.key(Key::Down);
+    const float value = slider->value();
+    require(tv.focused() == slider, "The arrow did not go down to the slider");
+    tv.key(Key::Up);
+    require(tv.focused() == segments && slider->value() == value, "The slider took the arrow that leaves it");
+}
+
 void goingBackThroughPages() {
     Television tv;
     const auto first = std::make_shared<ButtonsPage>();
@@ -416,6 +445,7 @@ int main() {
         openingAMenu();
         alwaysHoldingTheFocus();
         pressingWithTheRemote();
+        leavingARowOfChoices();
         goingBackThroughPages();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
