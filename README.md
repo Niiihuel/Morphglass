@@ -137,6 +137,10 @@ double velocity = 0;
 spring.update(position, velocity, 100, 1.0 / 60.0);
 ```
 
+## Contributing
+
+Bug reports, fixes and work on any of the six platforms are welcome, in English or Spanish. So are AI tools, as long as a person understands the work, says that they were used and answers for it. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
 ## Support
 
 If Morphglass is useful to you, a star helps others find it, and [a sponsorship](https://github.com/sponsors/Niiihuel) helps me keep working on it.
