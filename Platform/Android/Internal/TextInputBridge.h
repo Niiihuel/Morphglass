@@ -18,14 +18,19 @@ class TextInputBridge {
     // Runs what changes the text in the host, which follows the composition and asks for a frame.
     using Edit = std::function<void(const std::function<void(TextInput &)> &)>;
 
-    TextInputBridge(JNIEnv *env, jobject hostView, const WindowScene &scene, Edit edit);
+    // How much of the page's bottom the keyboard covers now.
+    using KeyboardMoved = std::function<void(double height)>;
+
+    TextInputBridge(
+        JNIEnv *env, jobject hostView, const WindowScene &scene, Edit edit, KeyboardMoved keyboardMoved
+    );
     ~TextInputBridge();
 
     TextInputBridge(const TextInputBridge &) = delete;
     TextInputBridge &operator=(const TextInputBridge &) = delete;
 
-    // The keyboard should show, hide or start over.
-    void restart(bool active, bool secure) const;
+    // The keyboard should show, hide or start over. The text may have one of the application's instead.
+    void restart(bool active, bool secure, bool showsKeyboard) const;
 
     // The person may have put the keyboard away while the text kept its focus.
     void show() const;
@@ -45,6 +50,7 @@ class TextInputBridge {
     jobject view_ = nullptr;
     const WindowScene &scene_;
     Edit edit_;
+    KeyboardMoved keyboardMoved_;
     Ranges reported_{};
 };
 } // namespace morphglass::detail

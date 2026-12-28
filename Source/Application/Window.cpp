@@ -245,6 +245,7 @@ bool Window::isKeyWindow() const {
 void Window::makeKeyWindow() {
     if (auto scene = scene_.lock(); scene && !isHidden()) {
         scene->keyWindow_ = window();
+        scene->updateInputViews();
     }
 }
 
@@ -354,6 +355,9 @@ bool Window::setFirstResponder(const std::shared_ptr<Responder> &responder) {
     // The previous one's reaction may have changed it again.
     if (responder && firstResponder() == responder) {
         responder->firstResponderStatusDidChange(true);
+    }
+    if (const auto scene = scene_.lock()) {
+        scene->updateInputViews();
     }
     return firstResponder() == responder;
 }

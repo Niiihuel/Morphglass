@@ -193,6 +193,7 @@ struct AndroidHost::State {
     TextInputTraits textInputTraits;
     bool textInputActive = false;
     bool textInputSecure = false;
+    bool textInputWantsKeyboard = false;
     // The keyboard has unfinished text in the responder.
     bool composing = false;
 
@@ -232,8 +233,9 @@ struct AndroidHost::State {
         const bool secure = input && input->isSecureTextEntry();
         const bool leftComposition = composing && input && !input->hasMarkedText();
         const auto traits = input ? input->textInputTraits() : TextInputTraits{};
+        const bool wantsKeyboard = windowScene->wantsSystemKeyboard();
         if (textInputActive == (input != nullptr) && textInput.lock() == input && secure == textInputSecure &&
-            traits == textInputTraits && !leftComposition) {
+            traits == textInputTraits && wantsKeyboard == textInputWantsKeyboard && !leftComposition) {
             if (textInputBridge) {
                 textInputBridge->update();
             }
@@ -243,9 +245,10 @@ struct AndroidHost::State {
         textInputActive = input != nullptr;
         textInputSecure = secure;
         textInputTraits = traits;
+        textInputWantsKeyboard = wantsKeyboard;
         composing = false;
         if (textInputBridge) {
-            textInputBridge->restart(textInputActive, secure);
+            textInputBridge->restart(textInputActive, secure, wantsKeyboard);
         }
     }
 
@@ -512,9 +515,16 @@ void AndroidHost::setHapticCallback(std::function<void(int, double)> callback) {
 
 void AndroidHost::connectTextInput(JNIEnv *env, jobject hostView) {
     State *state = state_.get();
-    state->textInputBridge.emplace(env, hostView, *state->windowScene, [state](const auto &action) {
-        state->type(action);
-    });
+    state->textInputBridge.emplace(
+        env,
+        hostView,
+        *state->windowScene,
+        [state](const auto &action) { state->type(action); },
+        [state](double height) {
+            state->windowScene->setKeyboardHeight(std::max(height, 0.0));
+            state->wake();
+        }
+    );
 }
 
 void AndroidHost::connectAccessibility(JNIEnv *env, jobject hostView) {
@@ -893,7 +903,7 @@ void AndroidHost::pointerEvent(
 
     try {
         state.windowScene->sendEvent(frame);
-        if (phase == PointerPhase::Ended && state.textInputActive && state.textInputBridge &&
+        if (phase == PointerPhase::Ended && state.textInputWantsKeyboard && state.textInputBridge &&
             state.windowScene->hasTextInputAt(locationPoints)) {
             state.textInputBridge->show();
         }

@@ -87,6 +87,8 @@ class Toolbar : public View {
     // The groups and the widths of the spaces between them, in order; a negative one is flexible.
     std::vector<Group> groups_;
     bool shown_ = true;
+    // Whether it is the one of a navigation controller, whose symbols are larger.
+    bool belongsToController_ = false;
     std::vector<std::pair<size_t, double>> spaces_;
     std::vector<std::pair<std::shared_ptr<BarButtonItem>, std::shared_ptr<detail::navigationBar::ItemButton>>>
         buttons_;

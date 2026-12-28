@@ -136,6 +136,24 @@ class TextField : public Control, public TextInput {
         traits_ = traits;
     }
 
+    std::shared_ptr<View> inputView() const override {
+        return inputView_;
+    }
+
+    void setInputView(std::shared_ptr<View> view) {
+        inputView_ = std::move(view);
+        reloadInputViews();
+    }
+
+    std::shared_ptr<View> inputAccessoryView() const override {
+        return inputAccessoryView_;
+    }
+
+    void setInputAccessoryView(std::shared_ptr<View> view) {
+        inputAccessoryView_ = std::move(view);
+        reloadInputViews();
+    }
+
     size_t textLength() const override;
 
     std::string textInRange(TextRange range) const override;
@@ -277,6 +295,8 @@ class TextField : public Control, public TextInput {
 
     std::unique_ptr<detail::TextEditor> editor_;
     TextInputTraits traits_;
+    std::shared_ptr<View> inputView_;
+    std::shared_ptr<View> inputAccessoryView_;
     std::shared_ptr<ShapeView> boxView_;
     // Clips what scrolls within textRect.
     std::shared_ptr<View> clipView_;

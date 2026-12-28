@@ -11,6 +11,7 @@
 #include <vector>
 
 namespace morphglass {
+class View;
 class Window;
 
 struct KeyCommand;
@@ -43,6 +44,20 @@ class Responder : public std::enable_shared_from_this<Responder> {
     bool resignFirstResponder();
 
     bool isFirstResponder() const;
+
+    // While it is the first responder, or in the chain of the one that is: a view in place of the system's
+    // keyboard, and one over whichever keyboard there is, such as a Toolbar. They are as tall as their
+    // bounds, or as what fits when those are empty. A Mac shows neither.
+    virtual std::shared_ptr<View> inputView() const {
+        return nullptr;
+    }
+
+    virtual std::shared_ptr<View> inputAccessoryView() const {
+        return nullptr;
+    }
+
+    // Shows what the two return now.
+    void reloadInputViews();
 
     virtual void touchesBegan(const Touches &touches, const Event &event);
 

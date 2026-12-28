@@ -16,6 +16,10 @@
 #include "Morphglass/Text/TextInput/TextInput.h"
 
 namespace morphglass {
+namespace detail {
+class InputWindow;
+}
+
 class Application;
 
 // A host surface owns one scene. Windows have independent view and gesture hierarchies.
@@ -53,14 +57,27 @@ class WindowScene : public Responder {
 
     void setTraitCollection(TraitCollection traits);
 
-    // The insets of the host surface obscured by system bars, rounded corners, and sensor
-    // housings. Hosts set them from the platform; each window's safe area is the portion of these
-    // insets it overlaps.
+    // The insets of the host surface obscured by system bars, rounded corners, sensor housings, and the
+    // keyboard with the views that go with it. Each window's safe area is the portion of these insets it
+    // overlaps.
     const EdgeInsets &safeAreaInsets() const {
         return safeAreaInsets_;
     }
 
+    // Those of the platform but the keyboard's, set by the host.
     void setSafeAreaInsets(EdgeInsets insets);
+
+    // How much of the bottom the system's keyboard covers, set by the host. When animated, the page goes
+    // along with an iPhone's keyboard; a host that is told of every step of the way does not need it.
+    double keyboardHeight() const {
+        return keyboardHeight_;
+    }
+
+    void setKeyboardHeight(double height, bool animated = false);
+
+    // Whether the text being typed wants the system's keyboard and not one of the application's
+    // (Responder::inputView).
+    bool wantsSystemKeyboard() const;
 
     // The maximum frames per second supported by the host's display. Hosts set it from the
     // platform; defaults to 60.
@@ -261,7 +278,12 @@ class WindowScene : public Responder {
     bool updating_ = false;
 
     friend class Window;
+    friend class Responder;
     friend class Application;
+    // The first responder may have others now (Responder::inputView).
+    void updateInputViews(bool animated = true);
+    void updateSafeArea();
+    void layoutForKeyboard(bool animated);
     void orderWindows();
 
     std::shared_ptr<Window> windowAt(lightmorph::Point location);
@@ -270,6 +292,10 @@ class WindowScene : public Responder {
     std::shared_ptr<lightmorph::Layer> layer_;
     TraitCollection traitCollection_;
     EdgeInsets safeAreaInsets_;
+    // Without the keyboard.
+    EdgeInsets surfaceInsets_;
+    double keyboardHeight_ = 0;
+    std::shared_ptr<detail::InputWindow> inputWindow_;
     int maximumFramesPerSecond_ = 60;
     std::function<double()> mediaTimeSource_;
     double displayCornerRadius_ = 0;

@@ -30,8 +30,11 @@ void mark(TextInput &input, TextRange range) {
 }
 } // namespace
 
-TextInputBridge::TextInputBridge(JNIEnv *env, jobject hostView, const WindowScene &scene, Edit edit)
-    : view_(env->NewGlobalRef(hostView)), scene_(scene), edit_(std::move(edit)) {
+TextInputBridge::TextInputBridge(
+    JNIEnv *env, jobject hostView, const WindowScene &scene, Edit edit, KeyboardMoved keyboardMoved
+)
+    : view_(env->NewGlobalRef(hostView)), scene_(scene), edit_(std::move(edit)),
+      keyboardMoved_(std::move(keyboardMoved)) {
     const auto type = env->GetObjectClass(hostView);
     using Env = JNIEnv *;
     const JNINativeMethod methods[] = {
@@ -94,6 +97,9 @@ TextInputBridge::TextInputBridge(JNIEnv *env, jobject hostView, const WindowScen
              });
              return performed;
          })},
+        {"keyboardMoved", "(JD)V", reinterpret_cast<void *>(+[](Env, jclass, jlong handle, jdouble height) {
+             reinterpret_cast<TextInputBridge *>(handle)->keyboardMoved_(height);
+         })},
     };
     env->RegisterNatives(type, methods, static_cast<jint>(std::size(methods)));
     env->DeleteLocalRef(type);
@@ -122,8 +128,14 @@ void TextInputBridge::call(const char *name, const char *signature, Arguments...
     android::clearJNIException(env);
 }
 
-void TextInputBridge::restart(bool active, bool secure) const {
-    call("restartTextInput", "(ZZ)V", static_cast<jboolean>(active), static_cast<jboolean>(secure));
+void TextInputBridge::restart(bool active, bool secure, bool showsKeyboard) const {
+    call(
+        "restartTextInput",
+        "(ZZZ)V",
+        static_cast<jboolean>(active),
+        static_cast<jboolean>(secure),
+        static_cast<jboolean>(showsKeyboard)
+    );
 }
 
 void TextInputBridge::show() const {

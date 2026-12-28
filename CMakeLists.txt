@@ -122,6 +122,7 @@ add_library(Morphglass
     Source/Application/FilePicker.cpp
     Source/Application/Internal/LocalFile.cpp
     Source/Application/Internal/GlobalState.cpp
+    Source/Application/Internal/InputWindow.cpp
     Source/Application/Window.cpp
     Source/Application/WindowScene.cpp
     Source/Events/Responder.cpp
@@ -635,6 +636,7 @@ if(MORPHGLASS_BUILD_TESTS)
     morphglass_add_component_test(RefreshControl Views/RefreshControl/RefreshControlTests.cpp)
     morphglass_add_component_test(CalendarView Views/CalendarView/CalendarViewTests.cpp)
     morphglass_add_component_test(Localization Text/LocalizationTests.cpp)
+    morphglass_add_component_test(InputView Text/InputViewTests.cpp)
     morphglass_add_component_test(Toolbar Views/Toolbar/ToolbarTests.cpp)
     morphglass_add_component_test(DatePicker Views/DatePicker/DatePickerTests.cpp)
     morphglass_add_component_test(TableView Views/TableView/TableViewTests.cpp)

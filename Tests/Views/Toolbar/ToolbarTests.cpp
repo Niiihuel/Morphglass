@@ -203,6 +203,23 @@ void keepsTheShapeOfASymbol() {
     };
     const auto image = find(toolbar);
     require(image && near(image->bounds().size.width, image->image()->size().width, 0.5), "It is squeezed");
+    require(
+        image->image()->size() == item->image()->size(), "A bar of its own leaves the symbol at its size"
+    );
+
+    const auto page = std::make_shared<ViewController>();
+    page->setToolbarItems({item});
+    const auto navigation = std::make_shared<NavigationController>();
+    navigation->setViewControllers({page}, false);
+    ComponentScene controlled({402, 874});
+    controlled.window->setRootViewController(navigation);
+    navigation->setToolbarHidden(false, false);
+    controlled.advance();
+    const auto larger = find(navigation->toolbar());
+    require(
+        larger && larger->image()->size().width > 1.2 * image->image()->size().width,
+        "A controller's does not"
+    );
 }
 
 void sitsAtTheBottomOfATablet() {

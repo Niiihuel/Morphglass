@@ -11,7 +11,7 @@
 #include <optional>
 
 namespace morphglass::detail::glass {
-enum class GlassVariant { Regular, Clear, Control, Slider, Loupe };
+enum class GlassVariant { Regular, Clear, Control, Slider, Loupe, Keyboard };
 
 // Inputs from which a glass recipe is resolved. Shape size and color scheme determine the resolved
 // parameters; Unspecified user interface style resolves as Light.

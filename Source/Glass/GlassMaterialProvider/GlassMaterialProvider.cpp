@@ -99,6 +99,33 @@ ResolvedGlass resolveRegular(lightmorph::Size size, bool dark, double tintAmount
     return result;
 }
 
+// The glass behind the keys of a keyboard: an even face that lets a fifth of the colors through, or a third
+// in the dark. Measured on iOS 27's over white, gray, black and four colors.
+ResolvedGlass resolveKeyboard(lightmorph::Size size, bool dark) {
+    auto glass = resolveRegular(size, dark, standardTintAmount);
+    glass.blurOpacity0 = glass.blurOpacity1 = 0.35;
+    glass.blurFillRadius = 0;
+    glass.blurFillDarkenOpacity = glass.blurFillLightenOpacity = glass.blurFillNormalOpacity = 0;
+    glass.bleed = glass.bleedBlurRadius = glass.bleedOpacity = glass.gradientOvalization = 0;
+    glass.shadowOpacity = glass.ringShadowOpacity = 0;
+    glass.faceFillOpacity = 0;
+    glass.faceMaxLuminance = 1;
+    if (dark) {
+        glass.faceWhite = 0.218;
+        glass.faceBlack = 0.125;
+        glass.faceSaturation = 0.32;
+    } else {
+        // Its gray is a bit blue, which only a tint can be.
+        glass.faceWhite = 1;
+        glass.faceBlack = 0;
+        glass.faceSaturation = 1;
+        glass.tintShade = {0.962f, 0.968f, 0.994f, 1};
+        glass.tintLight = {0.848f, 0.854f, 0.88f, 1};
+        glass.tintOpacity = 0.79;
+    }
+    return glass;
+}
+
 // Clear glass recipe: lighter blur and stronger refraction with no bleed or drop shadow, and a blur fill only
 // above the middle of the tint amount.
 ResolvedGlass resolveClear(lightmorph::Size size, double tintAmount) {
@@ -456,9 +483,16 @@ ResolvedGlass GlassMaterialProvider::resolve(const GlassConfiguration &configura
     const double tintAmount =
         configuration.tintAmount ? *configuration.tintAmount : GlobalState::shared().glassTintAmount();
     switch (configuration.variant) {
+        case GlassVariant::Keyboard:
+            if (!configuration.reducesTransparency && !configuration.increasesContrast) {
+                return withPixelLengthLighting(
+                    resolveKeyboard(configuration.size, dark), configuration.displayScale
+                );
+            }
+            [[fallthrough]];
         case GlassVariant::Regular:
         case GlassVariant::Clear: {
-            const bool regular = configuration.variant == GlassVariant::Regular;
+            const bool regular = configuration.variant != GlassVariant::Clear;
             auto result = regular ? resolveRegular(configuration.size, dark, tintAmount)
                                   : resolveClear(configuration.size, tintAmount);
             if (configuration.reducesTransparency) {

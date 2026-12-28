@@ -96,6 +96,8 @@ CGRect rectFrom(lightmorph::Rect rect) {
     std::weak_ptr<TextInput> _input;
     TextInputTraits _traits;
     BOOL _secure;
+    BOOL _wantsKeyboard;
+    UIView *_emptyKeyboard;
     TextInputState _state;
     // The focus left first.
     BOOL _closing;
@@ -111,6 +113,7 @@ CGRect rectFrom(lightmorph::Rect rect) {
         _scene = std::move(scene);
         _changed = changed;
         _tokenizer = [[UITextInputStringTokenizer alloc] initWithTextInput:self];
+        _emptyKeyboard = [[UIView alloc] initWithFrame:CGRectZero];
         self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         self.userInteractionEnabled = NO;
         self.accessibilityElementsHidden = YES;
@@ -135,12 +138,15 @@ CGRect rectFrom(lightmorph::Rect rect) {
     const BOOL secure = input->isSecureTextEntry();
     const TextInputState state(*input);
     const bool isAnother = _input.lock() != input;
-    const bool isOther = isAnother || traits != _traits || secure != _secure;
+    const BOOL wantsKeyboard = _scene->wantsSystemKeyboard();
+    const bool isOther =
+        isAnother || traits != _traits || secure != _secure || wantsKeyboard != _wantsKeyboard;
     const bool textChanged = isAnother || state.length != _state.length || state.before != _state.before;
     const bool selectionChanged = state.selection != _state.selection;
     _input = input;
     _traits = traits;
     _secure = secure;
+    _wantsKeyboard = wantsKeyboard;
     _state = state;
     if (!self.isFirstResponder) {
         [self becomeFirstResponder];
@@ -164,6 +170,11 @@ CGRect rectFrom(lightmorph::Rect rect) {
 
 - (BOOL)canBecomeFirstResponder {
     return _scene && _scene->textInput() != nullptr;
+}
+
+// The application's own keyboard is drawn with the page. An empty view in place of the system's hides it.
+- (UIView *)inputView {
+    return _wantsKeyboard ? nil : _emptyKeyboard;
 }
 
 - (BOOL)resignFirstResponder {

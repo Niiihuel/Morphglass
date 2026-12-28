@@ -465,6 +465,21 @@ EM_JS(void, morphglass_canvas_install_input, (const char *selectorText, int host
         _morphglass_canvas_wake(host);
     };
     window.addEventListener("resize", invalidateLayout);
+    // How much of the canvas a keyboard on the screen covers. Browsers tell it by what is left in sight, which
+    // also shrinks when the person zooms.
+    globalThis.morphglassKeyboardHeight = function() {
+        var visible = window.visualViewport;
+        if (!visible || Math.abs(visible.scale - 1) > 0.01 || document.activeElement !== canvas.morphglassTextInput) {
+            return 0;
+        }
+        var layout = layoutOf();
+        var covered = layout.top + layout.cssH / layout.scaleY - visible.offsetTop - visible.height;
+        return Math.max(0, covered * layout.scaleY);
+    };
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", invalidateLayout);
+        window.visualViewport.addEventListener("scroll", invalidateLayout);
+    }
     window.addEventListener("scroll", invalidateLayout, true);
     if (typeof ResizeObserver == "function") {
         new ResizeObserver(invalidateLayout).observe(canvas);
@@ -650,7 +665,7 @@ EM_JS(void, morphglass_canvas_css_size, (const char *selectorText, double *out),
 });
 
 // The page's environment: the appearance (1 light, 2 dark), the safe area insets (top, left, bottom,
-// right) and the display's corner radius, in points.
+// right), the display's corner radius, what the person asked the system for and the height of the keyboard.
 EM_JS(void, morphglass_canvas_environment, (double *out), {
     var requested = globalThis.morphglassAppearance;
     var dark = requested == "dark";
@@ -674,6 +689,7 @@ EM_JS(void, morphglass_canvas_environment, (double *out), {
     for (var i = 0; i < 3; ++i) {
         HEAPF64[index + 6 + i] = globalThis.morphglassPreferences && globalThis.morphglassPreferences[i].matches ? 1 : 0;
     }
+    HEAPF64[index + 9] = globalThis.morphglassKeyboardHeight ? number(globalThis.morphglassKeyboardHeight()) : 0;
 });
 
 EM_JS(void, morphglass_canvas_status_bar_style, (int style), {
@@ -866,6 +882,7 @@ struct CanvasHost::State {
     TextInputTraits textInputTraits;
     bool textInputActive = false;
     bool textInputSecure = false;
+    bool textInputWantsKeyboard = false;
     std::shared_ptr<View> root;
 #if defined(MORPHGLASS_WEB_WEBGL)
     std::shared_ptr<lightmorph::webgl::Device> device;
@@ -1069,7 +1086,7 @@ struct CanvasHost::State {
 
     // Reads the page's appearance, safe area and display corners, and applies what changed.
     void updateEnvironment() {
-        double values[9] = {};
+        double values[10] = {};
         morphglass_canvas_environment(values);
         const auto style = values[0] == 2 ? UserInterfaceStyle::Dark : UserInterfaceStyle::Light;
         const bool motion = values[6] != 0;
@@ -1092,6 +1109,9 @@ struct CanvasHost::State {
                     homeIndicatorWindow->setHidden(insets.bottom <= 0);
                 }
             });
+        }
+        if (values[9] != windowScene->keyboardHeight()) {
+            dispatch([&] { windowScene->setKeyboardHeight(values[9], true); });
         }
         if (values[5] != displayCornerRadius) {
             displayCornerRadius = values[5];
@@ -1225,20 +1245,23 @@ struct CanvasHost::State {
         const bool secure = input && input->isSecureTextEntry();
         const auto traits = input ? input->textInputTraits() : TextInputTraits{};
         const lightmorph::Rect caret = input ? input->caretRect() : lightmorph::Rect{};
-        if (!changed && secure == textInputSecure && traits == textInputTraits && caret == textInputCaret) {
+        const bool wantsKeyboard = windowScene->wantsSystemKeyboard();
+        if (!changed && secure == textInputSecure && traits == textInputTraits && caret == textInputCaret &&
+            wantsKeyboard == textInputWantsKeyboard) {
             return;
         }
         textInput = input;
         textInputActive = input != nullptr;
         textInputSecure = secure;
         textInputTraits = traits;
+        textInputWantsKeyboard = wantsKeyboard;
         textInputCaret = caret;
         morphglass_canvas_set_text_input(
             selector.c_str(),
             input ? 1 : 0,
             changed ? 1 : 0,
             secure ? 1 : 0,
-            inputMode(traits.keyboardType),
+            wantsKeyboard ? inputMode(traits.keyboardType) : "none",
             enterKeyHint(traits.returnKeyType),
             caret.origin.x,
             caret.origin.y,

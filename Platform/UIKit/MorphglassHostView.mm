@@ -234,9 +234,6 @@ morphglass::Key keyFor(UIKeyboardHIDUsage usage) {
     }
 }
 
-// That of the keyboard's own spring, measured in iOS 26 and 27: critically damped, of stiffness 555.
-constexpr double keyboardResponse = 0.2667;
-
 double transformScaleValueForScale(double scale) {
     if (!(scale > 0)) {
         return 0;
@@ -724,17 +721,10 @@ double transformScaleValueForScale(double scale) {
 // The page makes room for the keyboard as it comes, with the same spring.
 - (void)_keyboardWillChangeFrame:(NSNotification *)notification {
     _keyboardFrame = [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    if ([notification.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue] <= 0 || !self.window) {
-        [self _updateSafeAreaInsets];
-        return;
-    }
+    const double duration = [notification.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
     try {
-        morphglass::View::animateSpring(keyboardResponse, 0, 0, 0, {}, [self] {
-            [self _updateSafeAreaInsets];
-            for (const auto &window : _windowScene->windows()) {
-                window->layoutIfNeeded();
-            }
-        });
+        _windowScene->setKeyboardHeight([self _keyboardCoverage], duration > 0 && self.window);
+        [self _wakeDisplayLink];
     } catch (const std::exception &error) {
         os_log_error(OS_LOG_DEFAULT, "Morphglass keyboard update failed: %{public}s", error.what());
     }
@@ -754,16 +744,15 @@ double transformScaleValueForScale(double scale) {
     return bottom - CGRectGetMinY(keyboard);
 }
 
-// The scene's safe area is this view's: the status bar, sensor housing and home indicator it
-// lies under, and the keyboard over it.
+// The scene's safe area is this view's: the status bar, sensor housing and home indicator it lies under.
+// The keyboard goes over it.
 - (void)_updateSafeAreaInsets {
     if (!_windowScene) {
         return;
     }
     const UIEdgeInsets insets = self.safeAreaInsets;
-    _windowScene->setSafeAreaInsets(
-        {insets.top, insets.left, std::max(insets.bottom, [self _keyboardCoverage]), insets.right}
-    );
+    _windowScene->setSafeAreaInsets({insets.top, insets.left, insets.bottom, insets.right});
+    _windowScene->setKeyboardHeight([self _keyboardCoverage]);
     [self _wakeDisplayLink];
 }
 

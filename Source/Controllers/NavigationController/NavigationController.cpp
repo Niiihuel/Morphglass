@@ -217,6 +217,7 @@ void NavigationController::beginInteractivePop() {
 std::shared_ptr<Toolbar> NavigationController::toolbar() {
     if (!toolbar_) {
         toolbar_ = std::make_shared<Toolbar>();
+        toolbar_->belongsToController_ = true;
         toolbar_->setShown(!toolbarHidden_, false);
     }
     return toolbar_;

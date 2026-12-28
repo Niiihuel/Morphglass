@@ -70,8 +70,10 @@
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
 #include "Morphglass/Views/ActivityIndicatorView/ActivityIndicatorView.h"
+#include "Morphglass/Application/Window.h"
 #include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
 #include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/Toolbar/Toolbar.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/NavigationItem/NavigationItem.h"
@@ -1179,6 +1181,49 @@ std::vector<GallerySection> activityIndicatorSections() {
     };
 }
 
+// A keyboard of an application's own.
+class DiceKeyboard final : public View {
+    public:
+    static std::shared_ptr<DiceKeyboard> create(const std::weak_ptr<morphglass::TextField> &field) {
+        auto keyboard = std::make_shared<DiceKeyboard>();
+        for (const char *face : {"⚀", "⚁", "⚂", "⚃", "⚄", "⚅"}) {
+            auto key = std::make_shared<Button>(ButtonType::System);
+            ButtonConfiguration configuration;
+            configuration.style = ButtonConfiguration::Style::Gray;
+            configuration.title = face;
+            configuration.fontSize = 28;
+            key->setConfiguration(configuration);
+            key->addAction(
+                [field, face](const auto &) {
+                    if (const auto target = field.lock()) {
+                        target->insertText(face);
+                    }
+                },
+                ControlEvent::TouchUpInside
+            );
+            keyboard->addSubview(key);
+            keyboard->keys_.push_back(std::move(key));
+        }
+        return keyboard;
+    }
+
+    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
+        return {size.width, 200};
+    }
+
+    protected:
+    void layoutSubviews() override {
+        View::layoutSubviews();
+        const double width = (bounds().size.width - 4 * 16) / 3;
+        for (size_t index = 0; index < keys_.size(); ++index) {
+            keys_[index]->setFrame({16 + (width + 16) * (index % 3), 16.0 + 66 * (index / 3), width, 50});
+        }
+    }
+
+    private:
+    std::vector<std::shared_ptr<Button>> keys_;
+};
+
 // The last rows show the last change in any of the page's fields.
 std::vector<GallerySection> textFieldSections() {
     auto text = ValueReadoutLabel::create("None", 200);
@@ -1221,6 +1266,38 @@ std::vector<GallerySection> textFieldSections() {
         return RowField::row(field);
     };
 
+    // Two fields share a bar that moves between them, and a third has keys of its own.
+    auto city = makeField("City");
+    auto country = makeField("Country");
+    const auto bar = std::make_shared<Toolbar>();
+    const auto item =
+        [](const char *symbol, const char *label, const std::shared_ptr<morphglass::TextField> &field) {
+            auto button = std::make_shared<BarButtonItem>(label, [weak = std::weak_ptr(field)] {
+                if (const auto field = weak.lock()) {
+                    field->becomeFirstResponder();
+                }
+            });
+            button->setImage(Image::systemNamed(symbol));
+            return button;
+        };
+    const auto done = [weak = std::weak_ptr(city)] {
+        const auto field = weak.lock();
+        const auto window = field ? field->window() : nullptr;
+        if (const auto responder = window ? window->firstResponder() : nullptr) {
+            responder->resignFirstResponder();
+        }
+    };
+    bar->setItems(
+        {item("chevron.up", "Previous", city),
+         item("chevron.down", "Next", country),
+         BarButtonItem::flexibleSpace(),
+         BarButtonItem::systemItem(BarButtonSystemItem::Done, done)}
+    );
+    city->setInputAccessoryView(bar);
+    country->setInputAccessoryView(bar);
+    auto dice = makeField("Dice");
+    dice->setInputView(DiceKeyboard::create(dice));
+
     auto rounded = makeField("Search or enter a name");
     rounded->setBorderStyle(TextFieldBorderStyle::RoundedRect);
     rounded->setClearButtonMode(TextFieldViewMode::WhileEditing);
@@ -1258,6 +1335,9 @@ std::vector<GallerySection> textFieldSections() {
         {"Rounded Border", {GalleryRow::sample(rounded), GalleryRow::sample(tinted)}},
         {"Other Borders", {GalleryRow::sample(lined), GalleryRow::sample(bezeled)}},
         {"Alignment & Font", {RowField::row(centered), RowField::row(right), RowField::row(large, 60)}},
+        {"With the Keyboard",
+         {RowField::row(city), RowField::row(country), RowField::row(dice)},
+         "A bar goes over the keyboard, and an application may have a keyboard of its own."},
         {"Text",
          {RowField::row(longText), RowField::row(languages)},
          "Double-tap a word and drag the handles, or hold to place the caret with the magnifier. "

@@ -5,7 +5,7 @@
 
 #include "Morphglass/Events/Responder.h"
 #include "Morphglass/Events/KeyCommand/KeyCommand.h"
-#include "Morphglass/Application/Window.h"
+#include "Morphglass/Application/WindowScene.h"
 #include <unordered_set>
 
 namespace morphglass {
@@ -31,6 +31,13 @@ bool Responder::resignFirstResponder() {
 bool Responder::isFirstResponder() const {
     auto owner = window();
     return owner && owner->firstResponder().get() == this;
+}
+
+void Responder::reloadInputViews() {
+    const auto owner = window();
+    if (const auto scene = owner ? owner->windowScene() : nullptr) {
+        scene->updateInputViews();
+    }
 }
 
 std::vector<KeyCommand> Responder::keyCommands() const {

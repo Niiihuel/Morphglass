@@ -31,7 +31,8 @@ class ItemButton final : public Button {
     ~ItemButton() override;
 
     // Shows an item's image: a symbol in the size and weight of the bars', under its own configuration.
-    void setItemImage(const std::shared_ptr<const Image> &image);
+    // The bars of a controller enlarge the symbols that ask for no size; a toolbar of its own does not.
+    void setItemImage(const std::shared_ptr<const Image> &image, bool enlargesSymbols = true);
 
     const std::shared_ptr<const Image> &itemImage() const {
         return itemImage_;

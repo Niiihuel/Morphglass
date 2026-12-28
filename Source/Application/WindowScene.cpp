@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Application/WindowScene.h"
+#include "Source/Application/Internal/InputWindow.h"
 #include "Source/Interactions/DropInteraction/Internal/DropTracker.h"
 #include <set>
 #include "Morphglass/Controllers/ViewController.h"
@@ -43,6 +44,9 @@ void WindowScene::setBounds(lightmorph::Rect bounds) {
         return;
     }
     layer_->setBounds(bounds);
+    if (inputWindow_) {
+        inputWindow_->setFrame(bounds);
+    }
     // A window's safe area is the part of the scene's it overlaps.
     for (const auto &window : windows_) {
         if (window->windowScene().get() == this) {
@@ -81,6 +85,20 @@ void WindowScene::setSafeAreaInsets(EdgeInsets insets) {
             throw std::invalid_argument("Safe area insets must be finite and nonnegative");
         }
     }
+    surfaceInsets_ = insets;
+    updateSafeArea();
+}
+
+void WindowScene::updateSafeArea() {
+    auto insets = surfaceInsets_;
+    if (inputWindow_) {
+        inputWindow_->setBottom(std::max(keyboardHeight_, surfaceInsets_.bottom));
+    }
+    insets.bottom = std::max(
+        {insets.bottom,
+         keyboardHeight_,
+         inputWindow_ && inputWindow_->hasContent() ? inputWindow_->coveredHeight() : 0}
+    );
     if (insets == safeAreaInsets_) {
         return;
     }
@@ -92,6 +110,63 @@ void WindowScene::setSafeAreaInsets(EdgeInsets insets) {
             window->setNeedsLayout();
         }
     }
+}
+
+void WindowScene::setKeyboardHeight(double height, bool animated) {
+    if (!std::isfinite(height) || height < 0) {
+        throw std::invalid_argument("A keyboard's height must be finite and nonnegative");
+    }
+    if (height == keyboardHeight_) {
+        return;
+    }
+    keyboardHeight_ = height;
+    layoutForKeyboard(animated);
+}
+
+void WindowScene::layoutForKeyboard(bool animated) {
+    const auto lifetime = shared_from_this();
+    const auto layout = [this] {
+        updateSafeArea();
+        const auto snapshot = windows_;
+        for (const auto &window : snapshot) {
+            window->layoutIfNeeded();
+        }
+    };
+    if (animated) {
+        View::animateSpring(detail::InputWindow::keyboardResponse, 0, 0, 0, {}, layout);
+    } else {
+        layout();
+    }
+}
+
+void WindowScene::updateInputViews(bool animated) {
+    std::shared_ptr<View> inputView;
+    std::shared_ptr<View> accessory;
+    const auto window = keyWindow();
+    // A Mac has no keyboard on its screen.
+    if (window && traitCollection_.userInterfaceIdiom != UserInterfaceIdiom::Mac) {
+        for (auto responder = window->firstResponder(); responder && !(inputView && accessory);
+             responder = responder->nextResponder()) {
+            inputView = inputView ? inputView : responder->inputView();
+            accessory = accessory ? accessory : responder->inputAccessoryView();
+        }
+    }
+    if (!inputWindow_) {
+        if (!inputView && !accessory) {
+            return;
+        }
+        inputWindow_ = std::make_shared<detail::InputWindow>();
+        View::performWithoutAnimation([this] { inputWindow_->setFrame(layer_->bounds()); });
+        inputWindow_->setHidden(false);
+        addWindow(inputWindow_);
+    }
+    if (inputWindow_->setContent(inputView, accessory, animated)) {
+        layoutForKeyboard(animated);
+    }
+}
+
+bool WindowScene::wantsSystemKeyboard() const {
+    return textInput() && !(inputWindow_ && inputWindow_->hasInputView());
 }
 
 void WindowScene::setDisplayCorners(double radius, lightmorph::Rect displayFrame) {
@@ -636,6 +711,10 @@ void WindowScene::update(const UpdateInfo &info) {
         }
     } guard{updating_};
 
+    // The view that was being typed in may have left its window.
+    if (inputWindow_ && inputWindow_->hasContent()) {
+        updateInputViews();
+    }
     const double timestamp = info.targetTimestamp;
     std::erase_if(updateLinks_, [](const auto &link) { return link.expired(); });
     const auto links = updateLinks_;

@@ -24,11 +24,13 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsAnimation;
 import android.view.accessibility.AccessibilityNodeProvider;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
+import java.util.List;
 
 public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Callback, Choreographer.FrameCallback {
     public interface HostDelegate {
@@ -123,6 +125,24 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
             applyInsets(insets);
             return insets;
         });
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // The page goes along with the keyboard. The end of its way comes first, to the listener above, and its
+            // start here, before the next frame.
+            setWindowInsetsAnimationCallback(
+                new WindowInsetsAnimation.Callback(WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+                    @Override
+                    public WindowInsets onProgress(WindowInsets insets, List<WindowInsetsAnimation> running) {
+                        applyInsets(insets);
+                        return insets;
+                    }
+
+                    @Override
+                    public void onEnd(WindowInsetsAnimation animation) {
+                        requestApplyInsets();
+                    }
+                }
+            );
+        }
     }
 
     public void setNativeHandle(long handle) {
@@ -222,6 +242,9 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
     private static native void markText(long handle, int start, int end);
     private static native boolean performAction(long handle, String action);
 
+    // The page makes room for the keyboard, whose height comes in points.
+    private static native void keyboardMoved(long handle, double height);
+
     // The native bridge calls the ones below.
     void connectTextInput(long handle) {
         textInput = handle;
@@ -244,7 +267,8 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
     }
 
     // A responder began to take text (active), or stopped, or needs the keyboard to start over.
-    void restartTextInput(boolean active, boolean secure) {
+    // The text may have a keyboard of the application's instead.
+    void restartTextInput(boolean active, boolean secure, boolean showsKeyboard) {
         textInputActive = active;
         textInputSecure = secure;
         textInputBatches = 0;
@@ -257,7 +281,7 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
             requestFocus();
         }
         manager.restartInput(this);
-        if (active) {
+        if (showsKeyboard) {
             manager.showSoftInput(this, 0);
         } else {
             manager.hideSoftInputFromWindow(getWindowToken(), 0);
@@ -596,11 +620,12 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
             return;
         }
         final double density = currentDensity();
+        final int keyboard;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             final Insets bars = insets.getInsets(
-                // The keyboard covers the page's bottom like a bar.
-                WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime()
+                WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
             );
+            keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
             safeTopPt = bars.top / density;
             safeLeftPt = bars.left / density;
             safeBottomPt = bars.bottom / density;
@@ -612,11 +637,17 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
         } else {
             safeTopPt = insets.getSystemWindowInsetTop() / density;
             safeLeftPt = insets.getSystemWindowInsetLeft() / density;
-            safeBottomPt = insets.getSystemWindowInsetBottom() / density;
+            final int bottom = insets.getSystemWindowInsetBottom();
+            final int bar = Math.min(insets.getStableInsetBottom(), bottom);
+            safeBottomPt = bar / density;
+            keyboard = bottom > bar ? bottom : 0;
             safeRightPt = insets.getSystemWindowInsetRight() / density;
             displayCornerRadiusPt = 0.0;
         }
         pushEnvironment();
+        if (textInput != 0) {
+            keyboardMoved(textInput, keyboard / density);
+        }
     }
 
     public void pushEnvironment() {

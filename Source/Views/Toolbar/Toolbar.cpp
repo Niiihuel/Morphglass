@@ -186,7 +186,7 @@ std::shared_ptr<View> Toolbar::itemView(const std::shared_ptr<BarButtonItem> &it
     button->setTitleFontWeight(item->isProminent() ? FontWeight::Semibold : FontWeight::Medium);
     button->setTitleFontSize(Font::preferredFont(FontTextStyle::Body, traitCollection()).pointSize());
     button->setTitle(item->titleInBar());
-    button->setItemImage(item->image());
+    button->setItemImage(item->image(), belongsToController_);
     const auto metrics = metricsFor(traitCollection());
     // A circle has room for its symbol, however wide it is.
     const double padding = inCircle                                      ? 0
