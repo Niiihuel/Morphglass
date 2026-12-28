@@ -341,8 +341,9 @@ void CollectionView::endItemAnimations() {
     }
 
     // The old model is frozen; a fresh model asks the data source for the new counts when first needed.
+    // The layout asks this view for the sections while it is brought up to date, so the model is still here.
+    collectionViewData_->validateLayoutInRect(visibleBounds());
     auto oldData = std::move(collectionViewData_);
-    oldData->validateLayoutInRect(visibleBounds());
     oldData->setLayoutLocked(true);
     invalidatedItemIndexPaths_.clear();
     invalidatedSupplementaryIndexPaths_.clear();

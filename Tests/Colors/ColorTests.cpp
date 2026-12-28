@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Colors/Color.h"
+#include "Source/Colors/Internal/MaterialFill.h"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -248,6 +249,21 @@ void dynamicColors() {
     }
     require(rejected, "A dynamic color requires a provider");
 }
+
+// A color that goes away keeps the effect of its material, or it would be the black that is under it.
+void fadingMaterials() {
+    TraitCollection traits;
+    traits.userInterfaceRenderingMode = UserInterfaceRenderingMode::Materials;
+    traits.vibrancy = UserInterfaceVibrancy::Vibrant;
+    const auto view = std::make_shared<View>();
+    view->setTraitOverrides(traits);
+    detail::fillWithMaterial(*view, Color::tertiarySystemFill());
+    require(!view->contentEffects().empty(), "a system fill has no material over one");
+    detail::fillWithMaterial(*view, Color::clear());
+    require(!view->contentEffects().empty(), "a fill that goes away turns black");
+    detail::fillWithMaterial(*view, Color::red());
+    require(view->contentEffects().empty(), "a plain color is seen as a material");
+}
 } // namespace
 
 int main() {
@@ -256,6 +272,7 @@ int main() {
         fixedColors();
         systemColors();
         dynamicColors();
+        fadingMaterials();
         std::cout << "Morphglass color tests passed\n";
         return 0;
     } catch (const std::exception &error) {

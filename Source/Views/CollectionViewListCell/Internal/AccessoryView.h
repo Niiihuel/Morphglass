@@ -40,6 +40,13 @@ class AccessoryView final : public View {
         return bool(accessory_.action);
     }
 
+    // One that does something is a button of its own: its press does not choose the row too.
+    void touchesBegan(const Touches &touches, const Event &event) override {
+        if (!accessory_.action) {
+            View::touchesBegan(touches, event);
+        }
+    }
+
     protected:
     bool isAccessibilityElementByDefault() const override {
         return bool(accessory_.action);

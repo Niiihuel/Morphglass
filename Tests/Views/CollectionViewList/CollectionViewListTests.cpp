@@ -150,6 +150,24 @@ void accessoriesKeepTheirSize() {
     f.advance(1);
     require(near(second->bounds().size.width, 90), "An accessory that grows stops on the way");
 }
+
+// The button of a row does what it is for, and the row is not chosen with it.
+void accessoriesKeepTheirPress() {
+    Stage stage(Appearance::InsetGrouped);
+    const auto cell =
+        std::static_pointer_cast<CollectionViewListCell>(stage.list->cellForItemAtIndexPath({0, 1}));
+    int presses = 0;
+    cell->setAccessories({CellAccessory::detail([&] { ++presses; })});
+    stage.advance(0.1);
+    const auto size = cell->bounds().size;
+    const auto press = [&](double x) {
+        stage.tap(*cell->convertPointToView({x, size.height / 2}, stage.window));
+        stage.advance(0.5);
+        return stage.list->indexPathsForSelectedItems().size();
+    };
+    require(press(size.width - 28) == 0 && presses == 1, "The button of a row chooses it");
+    require(press(size.width / 3) == 1 && presses == 1, "A row with a button is not chosen");
+}
 } // namespace
 
 int main() {
@@ -157,6 +175,7 @@ int main() {
         separatorsFollowTheText();
         backgroundsSpanTheList();
         accessoriesKeepTheirSize();
+        accessoriesKeepTheirPress();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;
