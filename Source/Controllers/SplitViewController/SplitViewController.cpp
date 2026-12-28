@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/VisualEffectView/SidebarMaterial.h"
@@ -519,7 +520,7 @@ void SplitViewController::updateButtons(bool animated) {
         }
         if (!slot.button) {
             slot.button = std::make_shared<BarButtonItem>(
-                "Sidebar",
+                Localization::text("Sidebar"),
                 [weak = std::weak_ptr(std::static_pointer_cast<SplitViewController>(shared_from_this()))] {
                     if (const auto self = weak.lock()) {
                         self->performButton();

@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/CollectionViewListCell/Internal/AccessoryView.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include <algorithm>
@@ -116,7 +117,7 @@ void AccessoryView::performAction() {
 
 std::string AccessoryView::defaultAccessibilityLabel() const {
     if (accessory_.kind() == Kind::OutlineDisclosure) {
-        return expanded_ ? "Collapse" : "Expand";
+        return expanded_ ? Localization::text("Collapse") : Localization::text("Expand");
     }
     const auto image = image_ ? image_->image() : nullptr;
     return image ? image->accessibilityLabel() : View::defaultAccessibilityLabel();

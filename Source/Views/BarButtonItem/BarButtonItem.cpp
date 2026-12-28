@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Morphglass/Views/NavigationBar/NavigationBar.h"
 #include "Morphglass/Views/Toolbar/Toolbar.h"
@@ -47,7 +48,7 @@ std::shared_ptr<BarButtonItem> BarButtonItem::systemItem(BarButtonSystemItem sys
         {"Close", "xmark"},
     }};
     const auto &look = looks.at(static_cast<size_t>(system));
-    auto item = std::make_shared<BarButtonItem>(look.title, std::move(action));
+    auto item = std::make_shared<BarButtonItem>(Localization::text(look.title), std::move(action));
     if (look.image) {
         item->image_ = Image::systemNamed(look.image);
     }

@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/Control/Internal/ArrowStep.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/PageControl/PageControl.h"
 #include "Morphglass/Animation/SpringState.h"
 #include "Morphglass/Animation/VelocityIntegrator/VelocityIntegrator.h"
@@ -2085,7 +2086,9 @@ void PageControl::adjustAccessibilityValue(double value) {
 }
 
 std::string PageControl::defaultAccessibilityValue() const {
-    return "page " + std::to_string(currentPage() + 1) + " of " + std::to_string(numberOfPages());
+    return Localization::text(
+        "page %1 of %2", {std::to_string(currentPage() + 1), std::to_string(numberOfPages())}
+    );
 }
 
 std::optional<FocusEffect> PageControl::focusEffect() const {

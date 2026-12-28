@@ -6,6 +6,7 @@
 #pragma once
 
 #include "Morphglass/Colors/Color.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/Control/Control.h"
 #include <memory>
 #include <optional>
@@ -75,7 +76,7 @@ class ColorWell : public Control {
 
     void openPicker();
 
-    std::string title_ = "Colors";
+    std::string title_ = Localization::text("Colors");
     std::optional<Color> color_;
     bool supportsAlpha_ = true;
     std::shared_ptr<View> ring_;

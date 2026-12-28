@@ -6,6 +6,7 @@
 #include "Source/Controllers/RoutePickerController/Internal/RoutePickerPanel.h"
 #include "Morphglass/Controllers/RoutePickerController/RoutePickerController.h"
 #include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
@@ -131,7 +132,7 @@ RoutePickerPanel::RoutePickerPanel(std::weak_ptr<RoutePickerController> controll
     volume_->setMaximumValueImage(symbol("speaker.wave.3.fill"));
     volume_->setTintColor(Color::secondaryLabel());
     volume_->setMinimumTrackTintColor(Color::label());
-    volume_->setAccessibilityLabel("Volume");
+    volume_->setAccessibilityLabel(Localization::text("Volume"));
     line_->setBackgroundColor(Color::separator());
     list_->setShowsHorizontalScrollIndicator(false);
     list_->setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);

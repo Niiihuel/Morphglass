@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/TableView/TableView.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Views/CollectionViewList/Internal/SwipeActionController/SwipeActionController.h"
 #include "Source/Views/ScrollView/Internal/Autoscroll.h"
@@ -385,7 +386,7 @@ class TableContent final : public CollectionViewDataSource, public CollectionVie
         const auto deletion = std::make_shared<ContextualAction>(
             ContextualActionStyle::Destructive,
             delegate ? delegate->titleForDeleteConfirmationButtonForRowAtIndexPath(table_, indexPath)
-                     : "Delete",
+                     : Localization::text("Delete"),
             [weak, indexPath, data = source](const auto &, const auto &, const auto &completion) {
                 const auto table = weak.lock();
                 if (const auto rows = data.lock(); table && rows) {

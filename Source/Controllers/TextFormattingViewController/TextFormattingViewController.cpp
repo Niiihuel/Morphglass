@@ -10,6 +10,7 @@
 #include "Morphglass/Images/Image.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/ColorWell/ColorWell.h"
 #include "Morphglass/Views/ControlGroup/ControlGroup.h"
@@ -117,7 +118,7 @@ class TextFormattingViewController::Well final : public ColorWell {
 
 TextFormattingViewController::TextFormattingViewController(TextFormattingConfiguration configuration)
     : configuration_(std::move(configuration)), receiver_(std::make_shared<Receiver>(*this)) {
-    setTitle("Format");
+    setTitle(Localization::text("Format"));
     makeGroups();
     setPreferredContentSize({popoverWidth, margin + contentHeight(popoverWidth)});
 }
@@ -359,9 +360,10 @@ TextFormattingViewController::addButtons(Component component, std::vector<std::s
                 if (const auto self = button.lock()) {
                     auto configuration = *self->configuration();
                     const auto font = onlyOne(descriptor_.fonts);
-                    const auto family = font ? font->familyName() : "Font";
-                    configuration.title =
-                        descriptor_.fonts.empty() || family == Font().familyName() ? "Default Font" : family;
+                    const auto family = font ? font->familyName() : Localization::text("Font");
+                    configuration.title = descriptor_.fonts.empty() || family == Font().familyName()
+                                              ? Localization::text("Default Font")
+                                              : family;
                     configuration.titleFont = font ? font->withSize(Font::labelFontSize) : Font();
                     self->setConfiguration(std::move(configuration));
                 }
@@ -412,9 +414,11 @@ TextFormattingViewController::addButtons(Component component, std::vector<std::s
                 const auto current = onlyOne(descriptor_.highlights);
                 std::vector<std::shared_ptr<MenuElement>> actions;
                 for (const auto &[highlight, title, color] : highlights) {
-                    auto action = choice(title, current == highlight, [this, highlight = highlight] {
-                        change({Kind::Highlight, highlight});
-                    });
+                    auto action = choice(
+                        Localization::text(title), current == highlight, [this, highlight = highlight] {
+                            change({Kind::Highlight, highlight});
+                        }
+                    );
                     if (const auto dot = Image::systemNamed("circle.fill")) {
                         action->setImage(dot->withTintColor(color()));
                     }

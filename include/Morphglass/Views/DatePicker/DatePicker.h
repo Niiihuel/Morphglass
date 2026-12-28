@@ -127,7 +127,7 @@ class DatePicker : public Control {
     std::optional<Date> maximum_;
     int minuteInterval_ = 1;
     std::chrono::minutes countDown_{1};
-    CalendarLocale locale_;
+    CalendarLocale locale_ = CalendarLocale::current();
     bool inPanel_ = false;
     std::shared_ptr<detail::datePicker::Element> element_;
 };

@@ -6,6 +6,7 @@
 #pragma once
 
 #include "Morphglass/Images/Image.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include <functional>
 #include <memory>
 #include <optional>
@@ -121,7 +122,7 @@ class SearchTab : public Tab {
     public:
     explicit SearchTab(
         ViewControllerProvider provider,
-        std::string title = "Search",
+        std::string title = Localization::text("Search"),
         std::shared_ptr<const Image> image = nullptr,
         std::string identifier = "search"
     );

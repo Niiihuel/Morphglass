@@ -5,6 +5,7 @@
 
 #include "Morphglass/Views/TabBar/TabBar.h"
 #include "Morphglass/Animation/Spring.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Animation/Internal/RectInterpolation.h"
 #include "Source/Application/Internal/GlobalState.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
@@ -773,7 +774,9 @@ void TabBar::layoutPageButtons() {
         const bool made = !button;
         if (made) {
             button = std::make_shared<Button>(ButtonType::System);
-            button->setAccessibilityLabel(next ? "Next Tabs" : "Previous Tabs");
+            button->setAccessibilityLabel(
+                next ? Localization::text("Next Tabs") : Localization::text("Previous Tabs")
+            );
             button->setAction([weak, next](const auto &) {
                 const auto bar = weak.lock();
                 if (bar && (next ? bar->page_ + 1 < bar->pages_.size() : bar->page_ > 0)) {

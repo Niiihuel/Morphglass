@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Controllers/TabBarController/TabBarController.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Animation/Internal/RectInterpolation.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Images/Internal/SymbolImage.h"
@@ -438,9 +439,10 @@ void TabBarController::updateMore() {
             }
         );
         moreTab_ = std::make_shared<Tab>(
-            "More", Image::systemNamed("ellipsis"), "more", [more = std::weak_ptr(more_)](Tab &) {
-                return more.lock();
-            }
+            Localization::text("More"),
+            Image::systemNamed("ellipsis"),
+            "more",
+            [more = std::weak_ptr(more_)](Tab &) { return more.lock(); }
         );
         moreTab_->owner_ = self;
     }

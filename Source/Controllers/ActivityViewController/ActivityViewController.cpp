@@ -8,6 +8,7 @@
 #include "Morphglass/Application/Pasteboard.h"
 #include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
 #include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/Control/Control.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/Label/Label.h"
@@ -103,17 +104,17 @@ std::vector<Activity> standardActivities() {
     const auto hasText = [](const Activity::Items &items) { return !textOf(items).empty(); };
     return {
         {.identifier = Activity::copyIdentifier,
-         .title = "Copy",
+         .title = Localization::text("Copy"),
          .image = Image::systemNamed("doc.on.doc"),
          .perform = [](const auto &items) { Pasteboard::general().setString(textOf(items)); },
          .canPerform = hasText},
         {.identifier = Activity::openIdentifier,
-         .title = "Open in Browser",
+         .title = Localization::text("Open in Browser"),
          .image = Image::systemNamed("safari"),
          .perform = [](const auto &items) { Application::openURL(firstURL(items)); },
          .canPerform = [](const auto &items) { return !firstURL(items).empty(); }},
         {.identifier = Activity::mailIdentifier,
-         .title = "Mail",
+         .title = Localization::text("Mail"),
          .image = Image::systemNamed("envelope"),
          .perform =
              [](const auto &items) {
@@ -289,7 +290,7 @@ void ActivityViewController::viewDidLoad() {
     }
     subtitle_ = std::make_shared<Label>();
     subtitle_->setText(
-        items_.size() > 1                       ? std::to_string(items_.size()) + " Items"
+        items_.size() > 1 ? Localization::text("%1 Items", {std::to_string(items_.size())})
         : item.url.empty() || item.text.empty() ? std::string()
                                                 : hostOf(item.url)
     );
@@ -324,7 +325,9 @@ void ActivityViewController::viewDidLoad() {
         scroll_->addSubview(actionCells_.back());
     }
     if (actions.size() > columns) {
-        more_ = ActivityCell::create({.title = "View More", .image = Image::systemNamed("chevron.down")});
+        more_ = ActivityCell::create(
+            {.title = Localization::text("View More"), .image = Image::systemNamed("chevron.down")}
+        );
         more_->setAction([weak](const auto &) {
             if (const auto self = weak.lock()) {
                 self->showAll();

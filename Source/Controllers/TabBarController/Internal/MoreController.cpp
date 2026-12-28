@@ -6,6 +6,7 @@
 #include "Source/Controllers/TabBarController/Internal/MoreController.h"
 #include "Morphglass/Controllers/TabBarController/Tab.h"
 #include "Morphglass/Controllers/TableViewController/TableViewController.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/ListContent/ListContentConfiguration.h"
 #include "Morphglass/Views/NavigationItem/NavigationItem.h"
 #include <algorithm>
@@ -24,7 +25,7 @@ constexpr double imageAlpha = 0.8;
 class MoreController::List final : public TableViewController {
     public:
     explicit List(std::function<void(const std::shared_ptr<Tab> &)> chosen) : chosen_(std::move(chosen)) {
-        setTitle("More");
+        setTitle(Localization::text("More"));
     }
 
     void setTabs(std::vector<std::shared_ptr<Tab>> tabs) {

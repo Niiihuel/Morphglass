@@ -5,6 +5,7 @@
 
 #include "Morphglass/Views/PasteControl/PasteControl.h"
 #include "Morphglass/Application/Pasteboard.h"
+#include "Morphglass/Text/Localization/Localization.h"
 
 namespace morphglass {
 std::shared_ptr<PasteControl> PasteControl::create(Handler handler, PasteControlDisplayMode displayMode) {
@@ -21,7 +22,7 @@ std::shared_ptr<PasteControl> PasteControl::create(Handler handler, PasteControl
         configuration.imagePadding = 4.5;
     }
     if (displayMode != PasteControlDisplayMode::IconOnly) {
-        configuration.title = "Paste";
+        configuration.title = Localization::text("Paste");
     }
     control->setConfiguration(std::move(configuration));
     control->setAction([handler = std::move(handler)](const std::shared_ptr<Control> &) {

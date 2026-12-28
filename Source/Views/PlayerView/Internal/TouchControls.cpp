@@ -6,6 +6,7 @@
 #include "Source/Views/PlayerView/Internal/PlayerControls.h"
 #include "Morphglass/Animation/Animation.h"
 #include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -239,7 +240,7 @@ class TouchControls final : public PlayerControls {
             menuGlass_->removeFromSuperview();
             menuGlass_.reset();
         }
-        const auto speeds = [this] { return speedMenu(false, "Playback Speed"); };
+        const auto speeds = [this] { return speedMenu(false, Localization::text("Playback Speed")); };
         const auto languages = [this] { return languageMenu(false, true); };
         const bool hasSpeeds = speeds() != nullptr;
         const bool hasLanguages = languages() != nullptr;
@@ -293,7 +294,7 @@ class TouchControls final : public PlayerControls {
         const double duration = media ? media->duration() : 0;
         const double elapsedWidth =
             isLive() ? 0 : std::max(27.3, widthOfTime(*elapsed_, timeText(duration, duration)));
-        const double remainingWidth = isLive() ? widthOfTime(*remaining_, "LIVE")
+        const double remainingWidth = isLive() ? widthOfTime(*remaining_, Localization::text("LIVE"))
                                                : widthOfTime(*remaining_, timeText(duration, duration, true));
         const double line = remaining_->font().lineHeight();
         elapsed_->setFrame({metrics.timeInset, (height - line) / 2, elapsedWidth, line});

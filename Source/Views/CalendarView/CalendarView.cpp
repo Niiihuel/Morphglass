@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/CalendarView/CalendarView.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Views/CalendarView/Internal/MonthView.h"
 #include "Morphglass/Views/Button/Button.h"
@@ -80,12 +81,12 @@ void CalendarView::ensureSubviews() {
     previous_ = std::make_shared<Button>(ButtonType::System);
     previous_->setImage(chevron("chevron.backward", 20));
     previous_->addAction(on([](CalendarView &calendar) { calendar.step(-1); }), ControlEvent::TouchUpInside);
-    previous_->setAccessibilityLabel("Previous Month");
+    previous_->setAccessibilityLabel(Localization::text("Previous Month"));
     addSubview(previous_);
     next_ = std::make_shared<Button>(ButtonType::System);
     next_->setImage(chevron("chevron.forward", 20));
     next_->addAction(on([](CalendarView &calendar) { calendar.step(1); }), ControlEvent::TouchUpInside);
-    next_->setAccessibilityLabel("Next Month");
+    next_->setAccessibilityLabel(Localization::text("Next Month"));
     addSubview(next_);
     for (int column = 0; column < detail::calendar::columns; ++column) {
         auto label = std::make_shared<Label>();

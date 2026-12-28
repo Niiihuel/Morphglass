@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/TextField/TextField.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/ShapeView/ShapeView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Text/TextEditing/TextEditor.h"
@@ -165,7 +166,7 @@ TextField::TextField()
         return Color::withWhite(traits.userInterfaceStyle == UserInterfaceStyle::Dark ? 1 : 0, 0.2f);
     }));
     clearButton_->setImage(Image::systemNamed("xmark.circle.fill"));
-    clearButton_->setAccessibilityLabel("Clear Text");
+    clearButton_->setAccessibilityLabel(Localization::text("Clear Text"));
     clearButton_->setAction([this](const auto &) {
         editor_->setText({});
         textDidChange(true);

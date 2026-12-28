@@ -207,7 +207,7 @@ class CalendarView : public View,
 
     void step(int months);
 
-    CalendarLocale locale_;
+    CalendarLocale locale_ = CalendarLocale::current();
     CalendarDay today_;
     std::chrono::year_month month_;
     std::optional<CalendarDay> first_;

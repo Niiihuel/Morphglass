@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/DisclosureGroup/DisclosureGroup.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Views/CollectionViewListCell/CollectionViewListCell.h"
@@ -65,7 +66,7 @@ void DisclosureGroup::install(std::shared_ptr<View> label, std::shared_ptr<View>
     addSubview(clip_);
     header_ = std::make_shared<Header>();
     header_->addSubview(label_);
-    header_->setAccessibilityValue("Collapsed");
+    header_->setAccessibilityValue(Localization::text("Collapsed"));
     label_->setUserInteractionEnabled(false);
     chevron_ = std::make_shared<ImageView>();
     header_->addSubview(chevron_);
@@ -112,7 +113,9 @@ void DisclosureGroup::setExpanded(bool expanded, bool animated) {
         View::performWithoutAnimation([this] { layoutIfNeeded(); });
     }
     expanded_ = expanded;
-    header_->setAccessibilityValue(expanded ? "Expanded" : "Collapsed");
+    header_->setAccessibilityValue(
+        expanded ? Localization::text("Expanded") : Localization::text("Collapsed")
+    );
     const auto lay = [this] {
         invalidateIntrinsicContentSize();
         setNeedsLayout();

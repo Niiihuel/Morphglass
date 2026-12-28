@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/ContentUnavailable/ContentUnavailableConfiguration.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/ContentUnavailable/ContentUnavailableView.h"
 
 namespace morphglass {
@@ -24,7 +25,7 @@ ContentUnavailableConfiguration ContentUnavailableConfiguration::loading() {
     auto result = empty();
     result.loading_ = true;
     result.imageToTextPadding = 8;
-    result.text = "Loading…";
+    result.text = Localization::text("Loading…");
     result.textProperties.font = Font::systemFont(15);
     result.textProperties.color = Color::secondaryLabel();
     return result;
@@ -33,8 +34,9 @@ ContentUnavailableConfiguration ContentUnavailableConfiguration::loading() {
 ContentUnavailableConfiguration ContentUnavailableConfiguration::search(const std::string &query) {
     auto result = empty();
     result.image = Image::systemNamed("magnifyingglass");
-    result.text = query.empty() ? "No Results" : "No Results for “" + query + "”";
-    result.secondaryText = "Check the spelling or try a new search.";
+    result.text =
+        query.empty() ? Localization::text("No Results") : Localization::text("No Results for “%1”", {query});
+    result.secondaryText = Localization::text("Check the spelling or try a new search.");
     return result;
 }
 

@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Controllers/ColorPickerViewController/ColorPickerViewController.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Controllers/ColorPickerViewController/Internal/ColorViews.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
@@ -41,7 +42,7 @@ double heightForWidth(double width, bool opacity) {
 } // namespace
 
 ColorPickerViewController::ColorPickerViewController() {
-    setTitle("Colors");
+    setTitle(Localization::text("Colors"));
     setPreferredContentSize({defaultWidth, heightForWidth(defaultWidth, true)});
 }
 
@@ -119,7 +120,9 @@ void ColorPickerViewController::viewDidLoad() {
     scroll_->addSubview(bar_);
 
     modes_ = std::make_shared<SegmentedControl>();
-    modes_->setSegments({{"Grid"}, {"Spectrum"}, {"Sliders"}});
+    modes_->setSegments(
+        {{Localization::text("Grid")}, {Localization::text("Spectrum")}, {Localization::text("Sliders")}}
+    );
     modes_->setSelectedSegmentIndex(0);
     modes_->addAction(
         [weak](const std::shared_ptr<Control> &) {
@@ -158,13 +161,13 @@ void ColorPickerViewController::viewDidLoad() {
     scroll_->addSubview(sliders_);
 
     auto opacityTitle = std::make_shared<Label>();
-    opacityTitle->setText("OPACITY");
+    opacityTitle->setText(Localization::text("OPACITY"));
     opacityTitle->setFont(Font::systemFont(13, FontWeight::Semibold));
     opacityTitle->setTextColor(Color::secondaryLabel());
     opacityTitle_ = opacityTitle;
     scroll_->addSubview(opacityTitle_);
     opacity_ = ColorSlider::create(100, "%", true);
-    opacity_->setAccessibilityLabel("Opacity");
+    opacity_->setAccessibilityLabel(Localization::text("Opacity"));
     opacity_->addAction(
         [weak](const std::shared_ptr<Control> &sender) {
             if (const auto self = weak.lock()) {

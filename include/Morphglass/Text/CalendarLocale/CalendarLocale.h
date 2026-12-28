@@ -18,8 +18,8 @@ std::chrono::local_seconds currentCalendarDate();
 
 CalendarDay currentCalendarDay();
 
-// The words and conventions calendars and date pickers write dates with, those of the United States by
-// default.
+// The words and conventions calendars and date pickers write dates with. They start with those of
+// Localization's language, and one made by itself has the United States'.
 struct CalendarLocale {
     enum class DateOrder { MonthDayYear, DayMonthYear, YearMonthDay };
 
@@ -51,6 +51,11 @@ struct CalendarLocale {
     std::string hour = "hour";
     std::string hours = "hours";
     std::string minutes = "min";
+    // Between a month and its year.
+    std::string yearSeparator = " ";
+
+    // Those of Localization's language, or the United States' when the library does not have them.
+    static CalendarLocale current();
 
     // "December 2026"
     std::string monthAndYear(std::chrono::year_month month) const;

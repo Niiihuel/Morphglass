@@ -4,6 +4,7 @@
 //
 
 #include "Source/Images/Internal/SymbolAccessibilityLabel.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -60,7 +61,7 @@ std::string symbolAccessibilityLabel(std::string_view name) {
     }
     const auto found = std::ranges::find(labels, name, [](const auto &entry) { return entry.first; });
     if (found != labels.end()) {
-        return std::string(found->second);
+        return Localization::text(found->second);
     }
     std::string words(name);
     std::ranges::replace(words, '.', ' ');

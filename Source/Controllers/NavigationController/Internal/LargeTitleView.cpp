@@ -5,6 +5,7 @@
 
 #include "Source/Controllers/NavigationController/Internal/LargeTitleView.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include <algorithm>
 
 namespace morphglass::detail::navigationController {
@@ -44,7 +45,7 @@ double LargeTitleView::restingHeight(const TraitCollection &traits) {
     measuring->setTraitOverrides(traits);
     measuring->setAdjustsFontForContentSizeCategory(true);
     measuring->setFont(Font::preferredFont(FontTextStyle::LargeTitle).withWeight(FontWeight::Bold));
-    measuring->setText(title.empty() ? "Back" : title);
+    measuring->setText(title.empty() ? Localization::text("Back") : title);
     const auto size = measuring->sizeThatFits({0, 0});
     measuring->setFrame({0, 0, size.width, size.height});
     const double textHeight = size.height;

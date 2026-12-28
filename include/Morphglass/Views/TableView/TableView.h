@@ -6,6 +6,7 @@
 #pragma once
 
 #include "Morphglass/Menus/SwipeActionsConfiguration/SwipeActionsConfiguration.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/CollectionView/CollectionView.h"
 #include "Morphglass/Views/CollectionViewList/CollectionLayoutListConfiguration.h"
 #include "Morphglass/Views/TableView/TableViewCell.h"
@@ -121,7 +122,7 @@ class TableViewDelegate : public ScrollViewDelegate {
     }
 
     virtual std::string titleForDeleteConfirmationButtonForRowAtIndexPath(TableView &, const IndexPath &) {
-        return "Delete";
+        return Localization::text("Delete");
     }
 
     // Without an answer, a row that can be deleted offers its deletion at the trailing edge.

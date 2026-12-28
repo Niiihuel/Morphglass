@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/PlayerView/Internal/PlayerControls.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Images/Internal/SymbolAccessibilityLabel.h"
 #include "Morphglass/Controllers/RoutePickerController/RoutePickerController.h"
 #include "Morphglass/Controllers/ViewController.h"
@@ -183,7 +184,9 @@ PlayerControls::makeSkipButton(bool forward, int seconds, double pointSize, Imag
     const auto symbol = std::string(forward ? "goforward." : "gobackward.") + std::to_string(seconds);
     const auto button = makeButton(symbol, pointSize, {}, weight);
     button->setAccessibilityLabel(
-        std::string(forward ? "Skip Forward " : "Skip Back ") + std::to_string(seconds) + " Seconds"
+        Localization::text(
+            forward ? "Skip Forward %1 Seconds" : "Skip Back %1 Seconds", {std::to_string(seconds)}
+        )
     );
     const std::weak_ptr<ImageView> image = button->symbolView();
     button->setAction([owner = owner_, image, forward, seconds](auto) {
@@ -240,7 +243,7 @@ std::shared_ptr<Slider> PlayerControls::makeTimeline(SliderStyle style) {
     slider->setSliderStyle(style);
     // AVPlayerViewController's is thicker than a slider alone, and grows less.
     slider->setThumblessTrack(8, 1.27);
-    slider->setAccessibilityLabel("Position");
+    slider->setAccessibilityLabel(Localization::text("Position"));
     slider->setMinimumTrackTintColor(Color::white().withAlphaComponent(0.9));
     slider->setMaximumTrackTintColor(Color::white().withAlphaComponent(0.33));
     const std::weak_ptr<Slider> weak = slider;
@@ -260,7 +263,7 @@ std::shared_ptr<Slider> PlayerControls::makeVolumeSlider(SliderStyle style) {
     const auto slider = std::make_shared<Slider>();
     slider->setSliderStyle(style);
     slider->setMinimumTrackTintColor(Color::white());
-    slider->setAccessibilityLabel("Volume");
+    slider->setAccessibilityLabel(Localization::text("Volume"));
     const std::weak_ptr<Slider> weak = slider;
     slider->setAction([owner = owner_, weak](auto) {
         const auto view = owner.lock();
@@ -293,7 +296,7 @@ std::shared_ptr<Menu> PlayerControls::speedMenu(bool nested, std::string title) 
         elements.push_back(action);
     }
     return Menu::create(
-        nested ? "Playback Speed" : std::move(title),
+        nested ? Localization::text("Playback Speed") : std::move(title),
         nested ? Image::systemNamed("gauge.with.needle") : nullptr,
         {},
         MenuOptions::SingleSelection,
@@ -335,11 +338,11 @@ std::shared_ptr<Menu> PlayerControls::languageMenu(bool nested, bool turnsOn) {
         if (turnsOn) {
             const size_t last = lastSubtitles_ =
                 std::min(selected.value_or(lastSubtitles_), names.size() - 1);
-            addAction(actions, "On", selected.has_value(), [last](MediaPlayer &media) {
+            addAction(actions, Localization::text("On"), selected.has_value(), [last](MediaPlayer &media) {
                 media.selectSubtitles(last);
             });
-            addAction(actions, "Off", !selected, turnOff);
-            addGroup("Subtitles", std::move(actions));
+            addAction(actions, Localization::text("Off"), !selected, turnOff);
+            addGroup(Localization::text("Subtitles"), std::move(actions));
             if (names.size() > 1) {
                 std::vector<std::shared_ptr<MenuElement>> languages;
                 for (size_t index = 0; index < names.size(); ++index) {
@@ -347,19 +350,24 @@ std::shared_ptr<Menu> PlayerControls::languageMenu(bool nested, bool turnsOn) {
                         media.selectSubtitles(index);
                     });
                 }
-                const auto language =
-                    Menu::create("Language", nullptr, {}, MenuOptions::SingleSelection, std::move(languages));
+                const auto language = Menu::create(
+                    Localization::text("Language"),
+                    nullptr,
+                    {},
+                    MenuOptions::SingleSelection,
+                    std::move(languages)
+                );
                 language->setSubtitle(names[last]);
                 groups.push_back(language);
             }
         } else {
-            addAction(actions, "Off", !selected, turnOff);
+            addAction(actions, Localization::text("Off"), !selected, turnOff);
             for (size_t index = 0; index < names.size(); ++index) {
                 addAction(actions, names[index], selected == index, [index](MediaPlayer &media) {
                     media.selectSubtitles(index);
                 });
             }
-            addGroup("Subtitles", std::move(actions));
+            addGroup(Localization::text("Subtitles"), std::move(actions));
         }
     }
     if (const auto names = media->audioTracks(); names.size() > 1) {
@@ -371,13 +379,13 @@ std::shared_ptr<Menu> PlayerControls::languageMenu(bool nested, bool turnsOn) {
                 }
             );
         }
-        addGroup("Audio", std::move(actions));
+        addGroup(Localization::text("Audio"), std::move(actions));
     }
     if (groups.empty()) {
         return nullptr;
     }
     return Menu::create(
-        nested ? "Languages" : "",
+        nested ? Localization::text("Languages") : "",
         nested ? Image::systemNamed("captions.bubble") : nullptr,
         {},
         MenuOptions::None,
@@ -465,7 +473,7 @@ void PlayerControls::update() {
     setText(elapsed_, isLive() ? "" : timeText(time, duration));
     setText(
         remaining_,
-        isLive()          ? "LIVE"
+        isLive()          ? Localization::text("LIVE")
         : showsRemaining_ ? timeText(knows ? std::ceil(duration - time) : 0, duration, true)
                           : timeText(duration, duration)
     );

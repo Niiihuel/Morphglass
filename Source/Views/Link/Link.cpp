@@ -5,6 +5,7 @@
 
 #include "Morphglass/Views/Link/Link.h"
 #include "Morphglass/Application/Application.h"
+#include "Morphglass/Text/Localization/Localization.h"
 
 namespace morphglass {
 std::shared_ptr<Link> Link::create(std::string title, std::string destination) {
@@ -53,7 +54,7 @@ ShareLink::ShareLink() : Button(ButtonType::System) {
 std::shared_ptr<ShareLink> ShareLink::create(SharedItem item, std::string title) {
     auto link = std::make_shared<ShareLink>();
     ButtonConfiguration configuration;
-    configuration.title = title.empty() ? "Share\u2026" : std::move(title);
+    configuration.title = title.empty() ? Localization::text("Share…") : std::move(title);
     configuration.image = Image::systemNamed(
         "square.and.arrow.up", ImageSymbolConfiguration::withScale(ImageSymbolScale::Medium)
     );

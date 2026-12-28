@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Text/CalendarLocale/CalendarLocale.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include <ctime>
 
 namespace morphglass {
@@ -29,8 +30,41 @@ CalendarDay currentCalendarDay() {
     return CalendarDay(std::chrono::floor<std::chrono::days>(currentCalendarDate()));
 }
 
+CalendarLocale CalendarLocale::current() {
+    CalendarLocale locale;
+    if (Localization::baseLanguage() != "es") {
+        return locale;
+    }
+    locale.months = {
+        "enero",
+        "febrero",
+        "marzo",
+        "abril",
+        "mayo",
+        "junio",
+        "julio",
+        "agosto",
+        "septiembre",
+        "octubre",
+        "noviembre",
+        "diciembre"
+    };
+    locale.shortMonths = {"ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"};
+    locale.shortWeekdays = {"dom", "lun", "mar", "mié", "jue", "vie", "sáb"};
+    locale.firstWeekday = std::chrono::Monday;
+    locale.dateOrder = DateOrder::DayMonthYear;
+    locale.uses24HourClock = true;
+    locale.am = "a. m.";
+    locale.pm = "p. m.";
+    locale.today = "Hoy";
+    locale.hour = "hora";
+    locale.hours = "horas";
+    locale.yearSeparator = " de ";
+    return locale;
+}
+
 std::string CalendarLocale::monthAndYear(std::chrono::year_month month) const {
-    return months[static_cast<unsigned>(month.month()) - 1] + " " +
+    return months[static_cast<unsigned>(month.month()) - 1] + yearSeparator +
            std::to_string(static_cast<int>(month.year()));
 }
 

@@ -6,6 +6,7 @@
 #include "Morphglass/Controllers/ViewController.h"
 #include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
 #include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Application/WindowScene.h"
@@ -642,7 +643,7 @@ void ViewController::setEditing(bool editing, bool) {
 
 void ViewController::updateEditButtonItem() {
     if (editButtonItem_) {
-        editButtonItem_->setTitle(editing_ ? "Done" : "Edit");
+        editButtonItem_->setTitle(editing_ ? Localization::text("Done") : Localization::text("Edit"));
         editButtonItem_->setImage(editing_ ? Image::systemNamed("checkmark") : nullptr);
         editButtonItem_->setProminent(editing_);
     }

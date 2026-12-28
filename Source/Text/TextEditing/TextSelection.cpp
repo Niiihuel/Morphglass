@@ -4,6 +4,7 @@
 //
 
 #include "Source/Text/TextEditing/TextSelection.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Text/TextEditing/TextSpans.h"
 #include "Morphglass/Menus/Menu/Menu.h"
 #include "Morphglass/Menus/Action/Action.h"
@@ -374,11 +375,11 @@ TextSelection::menuForConfiguration(EditMenuInteraction &, const EditMenuConfigu
             }));
         }
     };
-    add("Cut", "cut");
-    add("Copy", "copy");
-    add("Paste", "paste");
+    add(Localization::text("Cut"), "cut");
+    add(Localization::text("Copy"), "copy");
+    add(Localization::text("Paste"), "paste");
     if (!editor_.selection().length && !editor_.text().empty()) {
-        elements.push_back(Action::create("Select", [weak = weak_from_this()](auto &) {
+        elements.push_back(Action::create(Localization::text("Select"), [weak = weak_from_this()](auto &) {
             if (const auto selection = weak.lock()) {
                 const auto word = selection->editor_.wordAt(selection->editor_.head());
                 selection->editor_.select(word.location, word.end());
@@ -387,7 +388,7 @@ TextSelection::menuForConfiguration(EditMenuInteraction &, const EditMenuConfigu
             }
         }));
     }
-    add("Select All", "selectAll");
+    add(Localization::text("Select All"), "selectAll");
     return Menu::create(std::move(elements));
 }
 

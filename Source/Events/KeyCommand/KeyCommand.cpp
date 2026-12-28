@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Events/KeyCommand/KeyCommand.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include <algorithm>
 #include <string_view>
 
@@ -33,7 +34,7 @@ std::string nameOf(Key key) {
         case Key::Return:
             return usesSymbols ? "\u21A9" : "Enter";
         case Key::Space:
-            return usesSymbols ? "\u2423" : "Space";
+            return usesSymbols ? "\u2423" : Localization::text("Space");
         case Key::Tab:
             return usesSymbols ? "\u21E5" : "Tab";
         case Key::Left:
@@ -45,13 +46,13 @@ std::string nameOf(Key key) {
         case Key::Down:
             return "\u2193";
         case Key::Delete:
-            return usesSymbols ? "\u232B" : "Backspace";
+            return usesSymbols ? "\u232B" : Localization::text("Backspace");
         case Key::ForwardDelete:
-            return usesSymbols ? "\u2326" : "Del";
+            return usesSymbols ? "\u2326" : Localization::text("Del");
         case Key::Home:
-            return usesSymbols ? "\u2196" : "Home";
+            return usesSymbols ? "\u2196" : Localization::text("Home");
         case Key::End:
-            return usesSymbols ? "\u2198" : "End";
+            return usesSymbols ? "\u2198" : Localization::text("End");
         default:
             return {};
     }

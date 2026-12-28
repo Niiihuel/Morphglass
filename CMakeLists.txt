@@ -179,6 +179,7 @@ add_library(Morphglass
     Source/Controllers/TabBarController/Internal/SidebarMorph.cpp
     Source/Controllers/TabBarController/Internal/TabItemContent.cpp
     Source/Text/CalendarLocale/CalendarLocale.cpp
+    Source/Text/Localization/Localization.cpp
     Source/Controllers/CollectionViewController/CollectionViewController.cpp
     Source/Controllers/NavigationController/NavigationController.cpp
     Source/Controllers/SplitViewController/SplitViewController.cpp
@@ -631,6 +632,7 @@ if(MORPHGLASS_BUILD_TESTS)
     morphglass_add_component_test(TabBarController Controllers/TabBarControllerTests.cpp)
     morphglass_add_component_test(RefreshControl Views/RefreshControl/RefreshControlTests.cpp)
     morphglass_add_component_test(CalendarView Views/CalendarView/CalendarViewTests.cpp)
+    morphglass_add_component_test(Localization Text/LocalizationTests.cpp)
     morphglass_add_component_test(Toolbar Views/Toolbar/ToolbarTests.cpp)
     morphglass_add_component_test(DatePicker Views/DatePicker/DatePickerTests.cpp)
     morphglass_add_component_test(TableView Views/TableView/TableViewTests.cpp)

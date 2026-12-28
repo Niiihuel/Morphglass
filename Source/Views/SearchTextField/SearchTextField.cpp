@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/SearchTextField/SearchTextField.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
@@ -184,7 +185,7 @@ class SearchTextField::LeadingView final : public View {
 
 SearchTextField::SearchTextField() : leading_(std::make_shared<LeadingView>()) {
     leading_->install();
-    setPlaceholder("Search");
+    setPlaceholder(Localization::text("Search"));
     setTextInputTraits({.returnKeyType = ReturnKeyType::Search});
     setClearButtonMode(TextFieldViewMode::WhileEditing);
     setLeftView(leading_, TextFieldViewMode::Always);

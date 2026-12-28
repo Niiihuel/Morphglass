@@ -6,6 +6,7 @@
 #include "Source/Controllers/ColorPickerViewController/Internal/ColorViews.h"
 #include "Morphglass/Gestures/GestureRecognizer.h"
 #include "Morphglass/Images/Image.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/ShapeView/ShapeView.h"
@@ -541,7 +542,7 @@ void ColorSlider::choose(lightmorph::Point point) {
 
 std::shared_ptr<SlidersView> SlidersView::create() {
     auto view = std::make_shared<SlidersView>();
-    const auto title = [&](const char *text) {
+    const auto title = [&](const std::string &text) {
         auto label = std::make_shared<Label>();
         label->setText(text);
         label->setFont(Font::systemFont(13, FontWeight::Semibold));
@@ -556,10 +557,11 @@ std::shared_ptr<SlidersView> SlidersView::create() {
         }
     };
     size_t index = 0;
-    for (const auto *name : {"RED", "GREEN", "BLUE"}) {
+    for (const auto *english : {"RED", "GREEN", "BLUE"}) {
+        const auto name = Localization::text(english);
         view->titles_.push_back(title(name));
         auto slider = ColorSlider::create(255, "", false);
-        slider->setAccessibilityLabel(std::string(name));
+        slider->setAccessibilityLabel(name);
         slider->addAction(
             [weak = std::weak_ptr(view), changed, index](const std::shared_ptr<Control> &sender) {
                 if (const auto self = weak.lock()) {
@@ -578,12 +580,12 @@ std::shared_ptr<SlidersView> SlidersView::create() {
         view->sliders_.push_back(std::move(slider));
         ++index;
     }
-    view->hexTitle_ = title("sRGB Hex Color #");
+    view->hexTitle_ = title(Localization::text("sRGB Hex Color #"));
     view->hexTitle_->setFont(Font::systemFont(15));
     view->hexTitle_->setTextColor(Color::tintColor());
     view->hexTitle_->setTextAlignment(TextAlignment::Right);
     view->hex_ = makeField();
-    view->hex_->setAccessibilityLabel("sRGB Hex Color");
+    view->hex_->setAccessibilityLabel(Localization::text("sRGB Hex Color"));
     view->hex_->addAction(
         [weak = std::weak_ptr(view), changed](const std::shared_ptr<Control> &) {
             if (const auto self = weak.lock()) {
@@ -738,7 +740,7 @@ void SwatchView::rebuild() {
     for (const auto &color : colors) {
         auto circle = std::make_shared<Swatch>();
         circle->install(color);
-        circle->setAccessibilityLabel("Color " + hexOf(color));
+        circle->setAccessibilityLabel(Localization::text("Color %1", {hexOf(color)}));
         circle->addAction(
             [weak = std::weak_ptr(std::static_pointer_cast<SwatchView>(shared_from_this())),
              color](const std::shared_ptr<Control> &) {

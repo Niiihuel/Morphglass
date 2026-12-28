@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Controllers/FontPickerViewController/FontPickerViewController.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Colors/Internal/ControlColors.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Controllers/SearchController/SearchController.h"
@@ -131,9 +132,9 @@ class FontPickerViewController::List final : public ViewController, public Searc
         if (const auto &filter = picker_.configuration_.filter) {
             std::erase_if(families_, [&](const std::string &name) { return !filter(name); });
         }
-        navigationItem()->setTitle("Choose Font");
+        navigationItem()->setTitle(Localization::text("Choose Font"));
         const auto weak = picker_.weak_from_this();
-        auto cancel = std::make_shared<BarButtonItem>("Cancel", [weak] {
+        auto cancel = std::make_shared<BarButtonItem>(Localization::text("Cancel"), [weak] {
             if (const auto picker = weak.lock()) {
                 static_cast<FontPickerViewController &>(*picker).dismiss();
             }
@@ -186,7 +187,7 @@ class FontPickerViewController::List final : public ViewController, public Searc
 
 FontPickerViewController::FontPickerViewController(FontPickerConfiguration configuration)
     : configuration_(std::move(configuration)) {
-    setTitle("Choose Font");
+    setTitle(Localization::text("Choose Font"));
     setPreferredContentSize(defaultSize);
 }
 

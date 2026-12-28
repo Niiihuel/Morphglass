@@ -8,6 +8,7 @@
 #include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include <algorithm>
 #include <cmath>
 
@@ -171,11 +172,15 @@ class DesktopControls final : public PlayerControls {
     std::shared_ptr<Menu> moreMenu() {
         std::vector<std::shared_ptr<MenuElement>> elements;
         if (const auto view = owner(); view && view->pictureInPictureHandler()) {
-            elements.push_back(Action::create("Picture in Picture", [weak = std::weak_ptr(view)](Action &) {
-                if (const auto view = weak.lock(); view && view->pictureInPictureHandler()) {
-                    view->pictureInPictureHandler()();
-                }
-            }));
+            elements.push_back(
+                Action::create(
+                    Localization::text("Picture in Picture"), [weak = std::weak_ptr(view)](Action &) {
+                        if (const auto view = weak.lock(); view && view->pictureInPictureHandler()) {
+                            view->pictureInPictureHandler()();
+                        }
+                    }
+                )
+            );
         }
         if (const auto speeds = speedMenu(true)) {
             elements.push_back(speeds);

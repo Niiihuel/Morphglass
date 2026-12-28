@@ -4,6 +4,7 @@
 //
 
 #include "Source/Menus/ContextMenu/Internal/ListView.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Menus/ContextMenu/Internal/SelectionView.h"
 #include "Source/Animation/ViewAnimation/InProcessAnimationHost.h"
 #include "Source/Menus/ContextMenu/Internal/SymbolFallback.h"
@@ -1092,7 +1093,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
             break;
         case Row::Kind::Loading: {
             const auto text = makeText(
-                "Loading…",
+                Localization::text("Loading…"),
                 l.title,
                 textColor(secondaryLabelColor),
                 width - l.contentLeading - metrics().menuItemInternalPadding,

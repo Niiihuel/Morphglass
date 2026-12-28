@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/DatePicker/Internal/Element.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/CalendarView/CalendarView.h"
 #include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
@@ -48,7 +49,7 @@ class Inline final : public Element, public CalendarViewDelegate {
         }
         if (calendar_ && time_) {
             title_ = std::make_shared<Label>();
-            title_->setText("Time");
+            title_->setText(Localization::text("Time"));
             title_->setFont(Font::systemFont(17, FontWeight::Semibold));
             addSubview(title_);
         }

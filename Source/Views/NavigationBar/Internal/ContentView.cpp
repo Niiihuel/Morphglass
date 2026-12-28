@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/NavigationBar/Internal/ContentView.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Morphglass/Views/BarButtonItem/BarButtonItemGroup.h"
 #include <limits>
@@ -906,11 +907,11 @@ void NavigationBarContentView::layoutSubviews() {
         // Show the chevron alone unless the previous item sets an explicit back title.
         backTitle = items_[items_.size() - 2]->resolvedBackButtonTitle();
         if (!indicator_ && backTitle.empty()) {
-            backTitle = "Back";
+            backTitle = Localization::text("Back");
         }
     }
     const auto applyBackTitle = [&](const std::string &value) {
-        backButton_->setAccessibilityLabel(value.empty() ? "Back" : value);
+        backButton_->setAccessibilityLabel(value.empty() ? Localization::text("Back") : value);
         if (backButton_->currentTitle() != value) {
             backButton_->setTitle(value);
         }

@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Interactions/FindInteraction/FindInteraction.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Source/Text/TextEditing/TextSearch.h"
@@ -213,7 +214,7 @@ class FindInteraction::Navigator final : public View {
                 }
             };
         };
-        find_ = makeField("Find");
+        find_ = makeField(Localization::text("Find"));
         find_->setText(interaction.text_);
         find_->addAction(
             [weak](const std::shared_ptr<Control> &sender) {
@@ -259,8 +260,8 @@ class FindInteraction::Navigator final : public View {
         next_ = plainButton(
             {}, "chevron.down", perform([](FindInteraction &owner) { owner.findNext(); }), chevron
         );
-        previous_->setAccessibilityLabel("Previous");
-        next_->setAccessibilityLabel("Next");
+        previous_->setAccessibilityLabel(Localization::text("Previous"));
+        next_->setAccessibilityLabel(Localization::text("Next"));
         stepCapsule_ = makeCapsule();
         stepCapsule_.content->addSubview(previous_);
         stepCapsule_.content->addSubview(next_);
@@ -273,7 +274,7 @@ class FindInteraction::Navigator final : public View {
         closeGlass_ = makeGlass((phone_ ? phone::closeSide : row) / 2);
         closeGlass_->contentView()->addSubview(close_);
 
-        replace_ = makeField("Replace");
+        replace_ = makeField(Localization::text("Replace"));
         replaceCapsule_ = makeCapsule();
         replaceCapsule_.content->addSubview(replace_);
         const auto replacement = [this](bool all) {
@@ -297,7 +298,7 @@ class FindInteraction::Navigator final : public View {
             replaceCapsule_.content->addSubview(pencil_);
             replaceOne_ = std::make_shared<Button>(ButtonType::System);
             ButtonConfiguration configuration;
-            configuration.title = "Replace";
+            configuration.title = Localization::text("Replace");
             configuration.foregroundColor = Color::label();
             configuration.titleFont = Font::systemFont(15, FontWeight::Semibold);
             configuration.contentInsets = {};
@@ -306,7 +307,8 @@ class FindInteraction::Navigator final : public View {
             // Held, as there is no room for another button.
             replaceOne_->setMenu(
                 Menu::create({morphglass::Action::create(
-                    "Replace All", [replace = replacement(true)](morphglass::Action &) { replace(); }
+                    Localization::text("Replace All"),
+                    [replace = replacement(true)](morphglass::Action &) { replace(); }
                 )})
             );
             const auto applyGlass = makeGlass(radius);
@@ -318,8 +320,8 @@ class FindInteraction::Navigator final : public View {
             applyCapsule_.content->addSubview(applyFill_);
             applyCapsule_.content->addSubview(replaceOne_);
         } else {
-            replaceOne_ = plainButton("Replace", nullptr, replacement(false));
-            replaceAll_ = plainButton("All", nullptr, replacement(true));
+            replaceOne_ = plainButton(Localization::text("Replace"), nullptr, replacement(false));
+            replaceAll_ = plainButton(Localization::text("All"), nullptr, replacement(true));
             applyCapsule_ = makeCapsule();
             applyCapsule_.content->addSubview(replaceOne_);
             applyCapsule_.content->addSubview(replaceAll_);
@@ -353,8 +355,11 @@ class FindInteraction::Navigator final : public View {
         const auto current = owner->session_->currentResult();
         count_->setText(
             owner->text_.empty() ? std::string()
-            : results == 0       ? "Not Found"
-                                 : std::to_string(current.value_or(0) + 1) + " of " + std::to_string(results)
+            : results == 0
+                ? Localization::text("Not Found")
+                : Localization::text(
+                      "%1 of %2", {std::to_string(current.value_or(0) + 1), std::to_string(results)}
+                  )
         );
         for (const auto &button : {previous_, next_, replaceOne_, replaceAll_}) {
             if (button) {
@@ -398,20 +403,28 @@ class FindInteraction::Navigator final : public View {
                     nullptr,
                     {},
                     MenuOptions::DisplayInline,
-                    {option("Find", !replacing, [](auto &find) { find.presentFindNavigator(false); }),
-                     option("Find and Replace", replacing, [](auto &find) {
+                    {option(
+                         Localization::text("Find"),
+                         !replacing,
+                         [](auto &find) { find.presentFindNavigator(false); }
+                     ),
+                     option(Localization::text("Find and Replace"), replacing, [](auto &find) {
                          find.presentFindNavigator(true);
                      })}
                 )
             );
         }
         const auto options = owner->options_;
-        elements.push_back(option("Match Case", options.matchesCase, [options](auto &find) {
-            find.setOptions({!options.matchesCase, options.wholeWords});
-        }));
-        elements.push_back(option("Whole Words", options.wholeWords, [options](auto &find) {
-            find.setOptions({options.matchesCase, !options.wholeWords});
-        }));
+        elements.push_back(
+            option(Localization::text("Match Case"), options.matchesCase, [options](auto &find) {
+                find.setOptions({!options.matchesCase, options.wholeWords});
+            })
+        );
+        elements.push_back(
+            option(Localization::text("Whole Words"), options.wholeWords, [options](auto &find) {
+                find.setOptions({options.matchesCase, !options.wholeWords});
+            })
+        );
         options_->setMenu(Menu::create(std::move(elements)));
         setNeedsLayout();
     }
@@ -878,15 +891,24 @@ std::vector<KeyCommand> FindInteraction::keyCommands() const {
         };
     };
     return {
-        command("f", KeyCommand::Primary, "Find", [](auto &find) { find.presentFindNavigator(false); }),
+        command(
+            "f",
+            KeyCommand::Primary,
+            Localization::text("Find"),
+            [](auto &find) { find.presentFindNavigator(false); }
+        ),
         command(
             "f",
             KeyCommand::Primary | Option,
-            "Find and Replace",
+            Localization::text("Find and Replace"),
             [](auto &find) { find.presentFindNavigator(true); }
         ),
-        command("g", KeyCommand::Primary, "Find Next", [](auto &find) { find.findNext(); }),
-        command("g", KeyCommand::Primary | Shift, "Find Previous", [](auto &find) { find.findPrevious(); })
+        command(
+            "g", KeyCommand::Primary, Localization::text("Find Next"), [](auto &find) { find.findNext(); }
+        ),
+        command("g", KeyCommand::Primary | Shift, Localization::text("Find Previous"), [](auto &find) {
+            find.findPrevious();
+        })
     };
 }
 

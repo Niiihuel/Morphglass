@@ -8,6 +8,7 @@
 #include "Morphglass/Controllers/RoutePickerController/RoutePickerController.h"
 #include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/BackgroundExtensionView/BackgroundExtensionView.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
@@ -193,7 +194,7 @@ void NowPlayingView::install() {
     clearGlass_ = makeGlass();
     clearGlass_->setHidden(true);
     clearButton_ = std::make_shared<Button>();
-    clearButton_->setTitle("Clear", ControlState::Normal);
+    clearButton_->setTitle(Localization::text("Clear"), ControlState::Normal);
     clearButton_->setTitleColor(Color::white(), ControlState::Normal);
     clearButton_->titleLabel()->setFont(Font::systemFont(15));
     clearButton_->setAction(act([](NowPlayingView &view) { view.clear(); }));
@@ -230,7 +231,7 @@ void NowPlayingView::install() {
         label->setTextColor(white(0.5));
     }
     timeline_ = makeSlider(0.9, metrics.timelineHeight);
-    timeline_->setAccessibilityLabel("Position");
+    timeline_->setAccessibilityLabel(Localization::text("Position"));
     timeline_->setAction(act([](NowPlayingView &view) {
         const auto &media = view.player_;
         if (media && std::isfinite(media->duration())) {
@@ -277,7 +278,7 @@ void NowPlayingView::install() {
     quiet_ = makeSymbol("speaker.fill", 11);
     loud_ = makeSymbol("speaker.wave.3.fill", 11);
     volume_ = makeSlider(0.6, metrics.timelineHeight);
-    volume_->setAccessibilityLabel("Volume");
+    volume_->setAccessibilityLabel(Localization::text("Volume"));
     volume_->setAction(act([](NowPlayingView &view) {
         if (view.player_) {
             view.player_->setMuted(false);
@@ -661,12 +662,15 @@ void NowPlayingView::update() {
         }
     };
     setText(*elapsed_, live ? "" : timeText(time, duration));
-    setText(*remaining_, live ? "LIVE" : timeText(std::ceil(duration - time), duration, true));
+    setText(
+        *remaining_, live ? Localization::text("LIVE") : timeText(std::ceil(duration - time), duration, true)
+    );
     timeline_->setEnabled(knows);
     if (!timeline_->isTracking()) {
         timeline_->setValue(live ? 1 : knows ? static_cast<float>(time / duration) : 0);
     }
-    if (const auto longest = live ? "LIVE" : timeText(duration, duration, true); longest != longestTime_) {
+    if (const auto longest = live ? Localization::text("LIVE") : timeText(duration, duration, true);
+        longest != longestTime_) {
         longestTime_ = longest;
         timeWidth_ = detail::player::widestTime(*remaining_, longest);
         // A locked phone has the timeline in the middle, and the island beside each time.

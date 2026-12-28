@@ -7,6 +7,7 @@
 #include "Morphglass/Images/Image.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/NavigationBar/NavigationBar.h"
 #include <algorithm>
@@ -52,7 +53,10 @@ void NavigationTitleControl::install(std::shared_ptr<Menu> menu) {
                 {},
                 MenuOptions::DisplayInline,
                 {morphglass::Action::create(
-                    "Rename", Image::systemNamed("pencil"), {}, [weak](morphglass::Action &) {
+                    Localization::text("Rename"),
+                    Image::systemNamed("pencil"),
+                    {},
+                    [weak](morphglass::Action &) {
                         if (const auto self = weak.lock()) {
                             self->beginRenaming();
                         }
@@ -181,7 +185,7 @@ bool NavigationTitleControl::handleKeyEvent(const KeyEvent &event) {
 std::shared_ptr<RenameButton> RenameButton::create(const std::shared_ptr<NavigationTitleControl> &title) {
     auto button = std::make_shared<RenameButton>();
     ButtonConfiguration configuration;
-    configuration.title = "Rename";
+    configuration.title = Localization::text("Rename");
     configuration.image =
         Image::systemNamed("pencil", ImageSymbolConfiguration::withScale(ImageSymbolScale::Medium));
     configuration.imagePadding = 8;
