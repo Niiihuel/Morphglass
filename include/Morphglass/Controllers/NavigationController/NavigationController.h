@@ -253,6 +253,12 @@ class NavigationController : public ViewController {
     // the field among its items.
     bool searchFloats() const;
 
+    // Whether it is a button until it is active, wherever it is.
+    bool searchIsButton() const;
+
+    // Whether a phone's is in the bar until it is active, and in the bar's place then.
+    bool searchOpensFromBar() const;
+
     // Whether the search is at the end of the navigation bar's row, as an integrated one is elsewhere.
     bool searchJoinsBar() const;
 

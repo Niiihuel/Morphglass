@@ -56,6 +56,11 @@ class SearchTextField : public TextField {
 
     lightmorph::Size sizeThatFits(lightmorph::Size size) const override;
 
+    // As a button it takes no text gestures: its bar opens it.
+    bool pointInside(lightmorph::Point point) const override {
+        return !collapsed_ && TextField::pointInside(point);
+    }
+
     protected:
     AccessibilityTraits accessibilityRole() const override {
         return AccessibilityTraits::SearchField;
@@ -68,7 +73,7 @@ class SearchTextField : public TextField {
     bool drawsBorder() const override;
 
     bool hidesPlaceholder() const override {
-        return !tokens_.empty();
+        return !tokens_.empty() || collapsed_;
     }
 
     private:
@@ -81,6 +86,9 @@ class SearchTextField : public TextField {
     // In a floating bar the text begins farther from the glass's lens.
     void setFloating(bool floating);
 
+    // As a button of this side, only with its magnifying glass.
+    void setCollapsed(std::optional<double> side);
+
     // Whether its border is the glass.
     bool hasGlass() const;
 
@@ -91,5 +99,6 @@ class SearchTextField : public TextField {
     std::vector<SearchToken> tokens_;
     std::optional<size_t> selected_;
     std::optional<Color> tokenColor_;
+    std::optional<double> collapsed_;
 };
 } // namespace morphglass

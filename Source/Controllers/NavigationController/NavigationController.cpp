@@ -47,6 +47,11 @@ constexpr double toolbarMargin = 21;
 // it.
 constexpr double toolbarScreenMargin = 28;
 constexpr double toolbarSideMargin = 12;
+// On a phone on its side.
+constexpr double compactToolbarMargin = 24;
+constexpr double compactSearchWidth = 594;
+// Between a floating field and the keyboard, and between it and the sides while the keyboard is there.
+constexpr double keyboardSpacing = 8;
 // Between the toolbar and the content that ends above it.
 constexpr double toolbarSpacing = 10;
 
@@ -56,9 +61,18 @@ bool isPad(const View &view) {
     return view.traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Pad;
 }
 
+bool isPhoneOnItsSide(const View &view) {
+    return view.traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone &&
+           view.traitCollection().verticalSizeClass == UserInterfaceSizeClass::Compact &&
+           view.safeAreaInsets().left > 0;
+}
+
 double toolbarBottomMargin(const View &view) {
     if (isPad(view)) {
         return padToolbarMargin;
+    }
+    if (isPhoneOnItsSide(view)) {
+        return compactToolbarMargin;
     }
     return view.safeAreaInsets().bottom > 0 ? toolbarScreenMargin : toolbarMargin;
 }
@@ -297,24 +311,55 @@ bool NavigationController::searchIsAtBottom() const {
 
 bool NavigationController::searchFloats() const {
     const auto top = topViewController();
-    return search_ && top && traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone &&
-           top->navigationItem()->preferredSearchBarPlacement() != SearchBarPlacement::Stacked &&
-           toolbarHidden_ && !tabBarController();
+    if (!search_ || !top || traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Phone) {
+        return false;
+    }
+    const auto item = top->navigationItem();
+    return item->preferredSearchBarPlacement() != SearchBarPlacement::Stacked &&
+           item->searchBarPlacementAllowsToolbarIntegration() && toolbarHidden_ && !tabBarController();
+}
+
+bool NavigationController::searchIsButton() const {
+    const auto top = topViewController();
+    return search_ && top &&
+           top->navigationItem()->preferredSearchBarPlacement() == SearchBarPlacement::IntegratedButton;
+}
+
+bool NavigationController::searchOpensFromBar() const {
+    const auto top = topViewController();
+    if (!search_ || !top || traitCollection().userInterfaceIdiom != UserInterfaceIdiom::Phone ||
+        searchFloats()) {
+        return false;
+    }
+    const auto item = top->navigationItem();
+    return searchIsButton() || (item->preferredSearchBarPlacement() != SearchBarPlacement::Stacked &&
+                                !item->searchBarPlacementAllowsToolbarIntegration());
 }
 
 bool NavigationController::searchJoinsBar() const {
     const auto top = topViewController();
     const auto traits = traitCollection();
-    if (!search_ || !top || traits.userInterfaceIdiom == UserInterfaceIdiom::Phone) {
+    if (!search_ || !top) {
         return false;
     }
+    if (traits.userInterfaceIdiom == UserInterfaceIdiom::Phone) {
+        // While it is active it takes the place of the bar.
+        return searchOpensFromBar() && !search_->isActive();
+    }
     const auto placement = top->navigationItem()->preferredSearchBarPlacement();
-    return placement == SearchBarPlacement::Integrated ||
+    return placement == SearchBarPlacement::Integrated || searchIsButton() ||
            (placement == SearchBarPlacement::Automatic &&
             traits.horizontalSizeClass == UserInterfaceSizeClass::Regular);
 }
 
 bool NavigationController::searchCollapses() {
+    if (searchIsButton()) {
+        return !search_->isActive();
+    }
+    if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Phone) {
+        // Only a phone on its side has room for the field.
+        return searchJoinsBar() && traitCollection().verticalSizeClass != UserInterfaceSizeClass::Compact;
+    }
     const double room = (view()->bounds().size.width - coveredWidth_) / 2 - navigationBar_->itemMargin();
     return inlineTitleCovered_ && searchJoinsBar() && !search_->isActive() &&
            room < joinedSearchWidth + searchMargin;
@@ -361,6 +406,8 @@ void NavigationController::layoutSearchButton(const lightmorph::Rect *frame) {
         searchButton_->setFrame(
             {rtl ? frame->origin.x : frame->origin.x + frame->size.width - side, frame->origin.y, side, side}
         );
+        // One that is new does not grow from its corner.
+        searchButton_->layoutIfNeeded();
     });
     searchButton_->setAlpha(collapsed ? 1 : 0);
     searchButton_->setUserInteractionEnabled(collapsed);
@@ -368,7 +415,11 @@ void NavigationController::layoutSearchButton(const lightmorph::Rect *frame) {
 
 double NavigationController::floatingSearchMargin() {
     const double safe = view()->safeAreaInsets().bottom;
-    return safe > homeIndicatorHeight ? safe + toolbarSpacing : toolbarBottomMargin(*view());
+    const double rest = toolbarBottomMargin(*view());
+    // The keyboard takes it along without a jump.
+    return safe > homeIndicatorHeight
+               ? std::min(rest + 2 * (safe - homeIndicatorHeight), safe + keyboardSpacing)
+               : rest;
 }
 
 double NavigationController::searchTop() {
@@ -420,8 +471,9 @@ lightmorph::Rect NavigationController::scopeRow() {
     const auto bounds = view()->bounds();
     const auto safe = view()->safeAreaInsets();
     const auto search = shownSearch();
-    const double margin =
-        searchJoinsBar() ? navigationBar_->itemMargin() : systemMinimumLayoutMargins().leading;
+    const double margin = searchJoinsBar() || (searchReplacesBar() && isPhoneOnItsSide(*view()))
+                              ? navigationBar_->itemMargin()
+                              : systemMinimumLayoutMargins().leading;
     // It follows a large title that stretches past its height.
     const double stretch =
         searchReplacesBar() ? 0 : std::max(0.0, largeTitleHeight_ - largeTitleRestingHeight_);
@@ -487,7 +539,9 @@ void NavigationController::updateSearch() {
         bar->layoutIfNeeded();
     });
     if (fades) {
-        View::animate(0.2, 0, {}, [this, bar] { bar->setAlpha(searchCollapses() ? 0 : 1); });
+        View::animate(0.2, 0, {}, [this, bar] {
+            bar->setAlpha(searchJoinsBar() && searchCollapses() ? 0 : 1);
+        });
     }
 }
 
@@ -555,10 +609,19 @@ void NavigationController::layoutSearch() {
     const auto scopes = scopeRow();
     const double bottom =
         floats ? bounds.size.height - floatingSearchMargin() : scopes.origin.y - searchBottomSpacing;
-    const double margin = searchMargin + (safe.bottom > 0 ? toolbarSideMargin : 0);
-    const double left = floats ? safe.left + margin : scopes.origin.x;
-    const double room =
-        floats ? std::max(0.0, bounds.size.width - left - safe.right - margin) : scopes.size.width;
+    double left = scopes.origin.x;
+    double room = scopes.size.width;
+    if (floats) {
+        const double rest = searchMargin + (safe.bottom > 0 ? toolbarSideMargin : 0);
+        const double margin =
+            std::max(keyboardSpacing, rest - std::max(0.0, safe.bottom - homeIndicatorHeight));
+        left = safe.left + margin;
+        room = std::max(0.0, bounds.size.width - left - safe.right - margin);
+        if (isPhoneOnItsSide(*view()) && room > compactSearchWidth) {
+            left += (room - compactSearchWidth) / 2;
+            room = compactSearchWidth;
+        }
+    }
     lightmorph::Rect frame;
     if (joins) {
         const bool collapsed = searchCollapses();
@@ -578,9 +641,17 @@ void NavigationController::layoutSearch() {
         // Its top stays where it is while it hides.
         const double shown = std::max(0.0, height - (searchHides() ? search_->hiddenRoom_ : 0));
         frame = {left, bottom - shown, room, shown};
+        if (floats && searchCollapses()) {
+            // The field is the button: it opens to both sides of it.
+            frame = {left + (room - height) / 2, bottom - height, height, height};
+        }
         bar->setFrame(frame);
+        if (searchButton_) {
+            bar->setAlpha(1);
+        }
         layoutSearchButton(nullptr);
     }
+    bar->setCollapsed(floats && searchCollapses());
     // Out of the bar whose row it is in.
     bar->setScopeRow(
         {scopes.origin.x - frame.origin.x,
@@ -714,7 +785,7 @@ void NavigationController::viewWillLayoutSubviews() {
     }
     navigationBar_->setFrame(
         {bounds.origin.x,
-         bounds.origin.y + view()->safeAreaInsets().top - (replaced ? height : 0),
+         bounds.origin.y + view()->safeAreaInsets().top - (replaced && !searchOpensFromBar() ? height : 0),
          bounds.size.width,
          height + stretch}
     );
@@ -1073,7 +1144,8 @@ void NavigationController::updateTopEdgeBar() {
     ScrollView::TopEdgeBar bar;
     const double height = navigationBar_->bounds().size.height;
     const double search = showsInlineTitle ? searchCoverage() : 0;
-    bar.statusBarInset = barTop->y + (searching ? height : 0) - viewportTop->y;
+    // Where the bar is at rest: a search that takes its place may not have moved it away yet.
+    bar.statusBarInset = (searching ? view()->safeAreaInsets().top : barTop->y) - viewportTop->y;
     bar.barHeight = (searching ? searchTop() : height) + search;
     bar.barBottom = bar.statusBarInset + (searching ? searchTop() : std::min(height, 54.0)) + search;
     // A large title bar with a button reports its row in every state; a titleless bar with only a
@@ -1320,6 +1392,11 @@ void NavigationController::traitCollectionDidChange(const TraitCollection &previ
     if (largeTitleView_ &&
         previous.preferredContentSizeCategory != traitCollection().preferredContentSizeCategory) {
         largeTitleView_->setNeedsLayout();
+    }
+    // The bars at the bottom and the search are placed by them.
+    if (navigationBar_ && (previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom ||
+                           previous.verticalSizeClass != traitCollection().verticalSizeClass)) {
+        view()->setNeedsLayout();
     }
     // A split view's primary column shows no automatic large title (showsLargeTitle). The bar reads the
     // context from its own traits, which it receives after this call, in the layout that follows.

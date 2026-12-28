@@ -22,8 +22,12 @@ enum class LargeTitleDisplayMode { Automatic, Always, Never, Inline };
 
 // Where a navigation controller shows an item's search: Stacked is below the title, Integrated is with the
 // bar's or the toolbar's items, which on a phone is a glass field of its own at the bottom. Automatic is
-// Integrated on a phone.
-enum class SearchBarPlacement { Automatic, Integrated, Stacked };
+// Integrated on a phone. IntegratedButton is as Integrated, but until it is active it is a button, also where
+// a field has room.
+//
+// On a phone the button is at the bottom of the screen, where it opens into the field over the keyboard, or
+// the last one of the bar when there is a toolbar or a tab bar there, where the field takes the bar's place.
+enum class SearchBarPlacement { Automatic, Integrated, IntegratedButton, Stacked };
 
 class BarButtonItemGroup;
 
@@ -132,6 +136,14 @@ class NavigationItem {
 
     void setPreferredSearchBarPlacement(SearchBarPlacement placement);
 
+    // Whether an integrated search of a phone may be at the bottom, where the toolbar is. Otherwise it is in
+    // the bar, as a button unless the phone is on its side.
+    bool searchBarPlacementAllowsToolbarIntegration() const {
+        return allowsToolbarSearch_;
+    }
+
+    void setSearchBarPlacementAllowsToolbarIntegration(bool allows);
+
     // A search bar below the title gives its room to the content that scrolls away from its top, and takes it
     // back there. Otherwise it stays.
     bool hidesSearchBarWhenScrolling() const {
@@ -184,6 +196,7 @@ class NavigationItem {
     bool leftItemsSupplementBackButton_ = false;
     std::shared_ptr<SearchController> searchController_;
     SearchBarPlacement searchBarPlacement_ = SearchBarPlacement::Automatic;
+    bool allowsToolbarSearch_ = true;
     bool hidesSearchBarWhenScrolling_ = true;
     double manualScrollEdgeAppearanceProgress_ = 0;
 };

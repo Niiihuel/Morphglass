@@ -30,6 +30,8 @@ namespace morphglass {
 namespace {
 // The height of the bar's row of items.
 constexpr double rowHeight = 54;
+// How far the items of a phone on its side are out of the safe area, which is as wide as the camera there.
+constexpr double compactItemReach = 24;
 
 // Clamp bar content size category between Large and ExtraExtraLarge so bar titles stay within
 // standard navigation bar proportions.
@@ -197,10 +199,15 @@ void NavigationBar::ensureContent() {
 
 double NavigationBar::itemMargin() const {
     // The nearest ancestor view controller's system minimum layout margins, or 0 without one. An iPad's
-    // items reach out of them.
+    // items reach out of them, and those of a phone on its side out of the safe area too.
     const auto controller = viewControllerForAncestor();
     const double margin = controller ? controller->systemMinimumLayoutMargins().leading : 0;
-    const bool pad = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Pad;
+    const auto idiom = traitCollection().userInterfaceIdiom;
+    if (idiom == UserInterfaceIdiom::Phone && safeAreaInsets().left > compactItemReach &&
+        traitCollection().verticalSizeClass == UserInterfaceSizeClass::Compact) {
+        return -compactItemReach;
+    }
+    const bool pad = idiom == UserInterfaceIdiom::Pad;
     return pad ? std::max(0.0, margin - 10) : margin;
 }
 

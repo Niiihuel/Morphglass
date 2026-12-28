@@ -21,6 +21,8 @@ constexpr double leadingInset = 12;
 constexpr double trailingInset = 10;
 constexpr double fontSize = 17;
 constexpr double iconGap = 7;
+// The large scale of a symbol, that of a button's, against the medium one.
+constexpr double largeSymbolScale = 1.28;
 constexpr double floatingIconGap = 8;
 constexpr double tokenRadius = 4;
 constexpr double tokenPadding = 4;
@@ -106,14 +108,37 @@ class SearchTextField::LeadingView final : public View {
     }
 
     void setWeight(ImageSymbolWeight weight) {
-        icon_->setImage(
-            Image::systemNamed("magnifyingglass", ImageSymbolConfiguration::withPointSize(fontSize, weight))
-        );
+        weight_ = weight;
+        updateImage();
     }
 
     void setGap(double gap) {
         gap_ = gap;
         setNeedsLayout();
+    }
+
+    // The symbol of a button in the middle of a field of this side.
+    void collapse(std::optional<double> side) {
+        const double middle = side.value_or(collapsed_.value_or(0)) / 2 - leadingInset - iconSize().width / 2;
+        collapsed_ = side;
+        const auto transform = [&](double scale, double offset) {
+            const bool reversed =
+                effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+            icon_->setTransform(
+                lightmorph::concat(
+                    lightmorph::Transform3D::scale(scale, scale, 1),
+                    lightmorph::Transform3D::translation(reversed ? -offset : offset, 0, 0)
+                )
+            );
+        };
+        // The other drawing begins as large as this one is, and goes to its own size.
+        performWithoutAnimation([&] {
+            updateImage();
+            const auto drawn = icon_->sizeThatFits({});
+            icon_->setBounds({0, 0, drawn.width, drawn.height});
+            transform(side ? 1 / largeSymbolScale : largeSymbolScale, side ? 0 : middle);
+        });
+        transform(1, side ? middle : 0);
     }
 
     void setTokens(const std::vector<SearchToken> &tokens, std::function<void(size_t)> choose) {
@@ -147,7 +172,7 @@ class SearchTextField::LeadingView final : public View {
     }
 
     lightmorph::Size sizeThatFits(lightmorph::Size) const override {
-        const auto icon = icon_->sizeThatFits({});
+        const auto icon = iconSize();
         lightmorph::Size size{icon.width + gap_, icon.height};
         for (const auto &view : views_) {
             const auto token = view->sizeThatFits({});
@@ -166,8 +191,11 @@ class SearchTextField::LeadingView final : public View {
         const auto place = [&](View &view, double x, double width, double height) {
             view.setFrame({reversed ? size.width - x - width : x, (size.height - height) / 2, width, height});
         };
-        const auto image = icon_->sizeThatFits({});
-        place(*icon_, 0, image.width, image.height);
+        // A larger one has the same middle, and is transformed.
+        const auto image = iconSize();
+        const auto drawn = icon_->sizeThatFits({});
+        icon_->setBounds({0, 0, drawn.width, drawn.height});
+        icon_->setCenter({reversed ? size.width - image.width / 2 : image.width / 2, size.height / 2});
         double x = image.width + gap_;
         for (const auto &view : views_) {
             const auto token = view->sizeThatFits({});
@@ -178,8 +206,29 @@ class SearchTextField::LeadingView final : public View {
     }
 
     private:
+    void updateImage() {
+        icon_->setImage(
+            Image::systemNamed(
+                "magnifyingglass",
+                collapsed_ ? ImageSymbolConfiguration::withPointSize(
+                                 fontSize, ImageSymbolWeight::Medium, ImageSymbolScale::Large
+                             )
+                           : ImageSymbolConfiguration::withPointSize(fontSize, weight_)
+            )
+        );
+    }
+
+    // That of the field's.
+    lightmorph::Size iconSize() const {
+        const auto size = icon_->sizeThatFits({});
+        const double scale = collapsed_ ? largeSymbolScale : 1;
+        return {size.width / scale, size.height / scale};
+    }
+
     std::shared_ptr<ImageView> icon_;
     std::vector<std::shared_ptr<TokenView>> views_;
+    ImageSymbolWeight weight_ = ImageSymbolWeight::Regular;
+    std::optional<double> collapsed_;
     double gap_ = iconGap;
 };
 
@@ -204,6 +253,13 @@ void SearchTextField::joinBar() {
 void SearchTextField::setFloating(bool floating) {
     leading_->setGap(floating ? floatingIconGap : iconGap);
     setNeedsLayout();
+}
+
+void SearchTextField::setCollapsed(std::optional<double> side) {
+    if (std::exchange(collapsed_, side) != side) {
+        leading_->collapse(side);
+        setNeedsLayout();
+    }
 }
 
 bool SearchTextField::hasGlass() const {

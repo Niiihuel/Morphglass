@@ -24,6 +24,8 @@ struct Metrics {
     double sideMargin = 16;
     double symbolPadding = 8;
     double titlePadding = 11;
+    // How far its glass is out of the safe area's sides.
+    double reach = 0;
 
     double itemHeight() const {
         return glassHeight - 2 * itemPadding;
@@ -37,9 +39,13 @@ struct Metrics {
 
 constexpr double groupGap = 12;
 
-// A tablet's has those of a navigation bar.
+// A tablet's has those of a navigation bar, and a phone's on its side is as high as one.
 Metrics metricsFor(const TraitCollection &traits) {
-    return traits.userInterfaceIdiom == UserInterfaceIdiom::Pad ? Metrics{44, 8, 4, 10, 7, 12} : Metrics{};
+    if (traits.userInterfaceIdiom == UserInterfaceIdiom::Pad) {
+        return {44, 8, 4, 10, 7, 12};
+    }
+    return traits.verticalSizeClass == UserInterfaceSizeClass::Compact ? Metrics{44, 4, 4, 16, 8, 11, 24}
+                                                                       : Metrics{};
 }
 
 // That of the platters of the navigation bar.
@@ -206,8 +212,9 @@ void Toolbar::layoutSubviews() {
     const bool reversed =
         effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
     const auto safe = safeAreaInsets();
-    const double left = std::max(metrics.sideMargin, safe.left);
-    const double available = std::max(0.0, size.width - left - std::max(metrics.sideMargin, safe.right));
+    const double left = std::max(metrics.sideMargin, safe.left - metrics.reach);
+    const double available =
+        std::max(0.0, size.width - left - std::max(metrics.sideMargin, safe.right - metrics.reach));
     double used = 0;
     double flexible = 0;
     std::vector<double> gaps(groups_.size() + 1, 0);
@@ -288,7 +295,8 @@ void Toolbar::tintColorDidChange() {
 void Toolbar::traitCollectionDidChange(const TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
     if (previous.preferredContentSizeCategory != traitCollection().preferredContentSizeCategory ||
-        previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom) {
+        previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom ||
+        previous.verticalSizeClass != traitCollection().verticalSizeClass) {
         setNeedsLayout();
     }
 }

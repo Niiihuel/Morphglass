@@ -125,6 +125,11 @@ class SearchBar : public View {
     // Whether it floats over the content, where its way out materializes.
     void setFloating(bool floating);
 
+    // Whether it is only as wide as it is high, as a button that opens it.
+    void setCollapsed(bool collapsed);
+
+    void open();
+
     // The row that a bar in another one has for its scopes, in this bar and out of its bounds, and how far
     // above it they come from.
     void setScopeRow(const lightmorph::Rect &row, double rise);
@@ -146,6 +151,7 @@ class SearchBar : public View {
 
     std::weak_ptr<SearchBarDelegate> delegate_;
     std::shared_ptr<SearchTextField> field_;
+    std::shared_ptr<GestureRecognizer> opening_;
     std::shared_ptr<View> barBackground_;
     std::array<std::shared_ptr<View>, 2> lines_;
     std::shared_ptr<VisualEffectView> background_;

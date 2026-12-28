@@ -5,6 +5,7 @@
 
 #include "Morphglass/Views/SearchBar/SearchBar.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
@@ -17,6 +18,7 @@ namespace morphglass {
 namespace {
 constexpr double fieldHeight = 44;
 constexpr double floatingFieldHeight = 48;
+constexpr double floatingCancelGap = 12;
 constexpr double sideMargin = 8;
 constexpr double verticalMargin = 6;
 // With the scopes, whose margin is below them.
@@ -87,6 +89,27 @@ void SearchBar::setFloating(bool floating) {
         const double scale = floating ? materializationScale : 1;
         cancel_->setTransform(lightmorph::Transform3D::scale(scale, scale, 1));
     }
+}
+
+void SearchBar::setCollapsed(bool collapsed) {
+    if (collapsed && !opening_) {
+        const auto tap = std::make_shared<TapGestureRecognizer>();
+        tap->addTarget(std::static_pointer_cast<SearchBar>(shared_from_this()), &SearchBar::open);
+        background_->addGestureRecognizer(tap);
+        opening_ = tap;
+    }
+    if (opening_) {
+        opening_->setEnabled(collapsed);
+    }
+    if (collapsed) {
+        // The way out is gone before the field is as small as it.
+        performWithoutAnimation([this] { cancel_->setAlpha(0); });
+    }
+    field_->setCollapsed(collapsed ? std::optional(sizeThatFits({}).height) : std::nullopt);
+}
+
+void SearchBar::open() {
+    field_->becomeFirstResponder();
 }
 
 void SearchBar::setScopeRow(const lightmorph::Rect &row, double rise) {
@@ -327,7 +350,10 @@ lightmorph::Size SearchBar::sizeThatFits(lightmorph::Size size) const {
     const double margins = embedded_   ? 0
                            : scope > 0 ? scopeTopMargin + scopeBottomMargin
                                        : 2 * verticalMargin;
-    const double field = floating_ ? floatingFieldHeight : fieldHeight;
+    // A phone on its side has the bar's.
+    const double field = floating_ && traitCollection().verticalSizeClass != UserInterfaceSizeClass::Compact
+                             ? floatingFieldHeight
+                             : fieldHeight;
     return {std::isfinite(size.width) ? size.width : 320, field + scope + margins};
 }
 
@@ -361,7 +387,8 @@ void SearchBar::layoutSubviews() {
     const auto place = [&](double x, double y, double itemWidth, double itemHeight) {
         return lightmorph::Rect{side + (rtl ? width - x - itemWidth : x), y, itemWidth, itemHeight};
     };
-    const double fieldWidth = std::max(0.0, width - (cancelDisplayed_ ? height * (1 + cancelGap) : 0));
+    const double gap = floating_ ? floatingCancelGap : height * cancelGap;
+    const double fieldWidth = std::max(0.0, width - (cancelDisplayed_ ? height + gap : 0));
     background_->setContinuousCornerRadius(height / 2);
     background_->setFrame(place(0, top, fieldWidth, height));
     field_->setFrame({0, 0, fieldWidth, height});

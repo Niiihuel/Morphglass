@@ -120,6 +120,26 @@ class PeopleTable final : public TableViewController, public SearchResultsUpdati
                     }
                 ),
                 choice(
+                    "As a Button",
+                    [](const NavigationItem &item) {
+                        return item.preferredSearchBarPlacement() == SearchBarPlacement::IntegratedButton;
+                    },
+                    [](NavigationItem &item, bool on) {
+                        item.setPreferredSearchBarPlacement(
+                            on ? SearchBarPlacement::IntegratedButton : SearchBarPlacement::Automatic
+                        );
+                    }
+                ),
+                choice(
+                    "Away from the Bottom",
+                    [](const NavigationItem &item) {
+                        return !item.searchBarPlacementAllowsToolbarIntegration();
+                    },
+                    [](NavigationItem &item, bool on) {
+                        item.setSearchBarPlacementAllowsToolbarIntegration(!on);
+                    }
+                ),
+                choice(
                     "Hides While Scrolling",
                     [](const NavigationItem &item) { return item.hidesSearchBarWhenScrolling(); },
                     [](NavigationItem &item, bool on) { item.setHidesSearchBarWhenScrolling(on); }
@@ -135,15 +155,23 @@ class PeopleTable final : public TableViewController, public SearchResultsUpdati
     choice(std::string title, bool (*isOn)(const NavigationItem &), void (*set)(NavigationItem &, bool)) {
         const auto item = navigationItem();
         const auto action =
-            Action::create(std::move(title), [weak = std::weak_ptr(item), isOn, set](Action &sender) {
+            Action::create(std::move(title), [this, weak = std::weak_ptr(item), isOn, set](Action &) {
                 // The item has the menu.
                 if (const auto item = weak.lock()) {
                     set(*item, !isOn(*item));
-                    sender.setState(isOn(*item) ? MenuElementState::On : MenuElementState::Off);
+                    updateChoices();
                 }
             });
+        choices_.emplace_back(action, isOn);
         action->setState(isOn(*item) ? MenuElementState::On : MenuElementState::Off);
         return action;
+    }
+
+    // One may turn another off.
+    void updateChoices() {
+        for (const auto &[action, isOn] : choices_) {
+            action->setState(isOn(*navigationItem()) ? MenuElementState::On : MenuElementState::Off);
+        }
     }
 
     bool showsFields(size_t section) const {
@@ -170,6 +198,7 @@ class PeopleTable final : public TableViewController, public SearchResultsUpdati
     }
 
     std::shared_ptr<SearchController> search_;
+    std::vector<std::pair<std::shared_ptr<Action>, bool (*)(const NavigationItem &)>> choices_;
     std::vector<std::string> fields_;
     std::vector<Person> shown_;
 };

@@ -154,7 +154,7 @@ void floats() {
     require(bar->searchTextField()->bounds().size.width == 286, "The field makes room for the way out");
     f.scene->setSafeAreaInsets({62, 0, 300, 0});
     f.advance(0.05);
-    require(frame().origin.y == 516, "The keyboard pushes it up");
+    require(frame() == lightmorph::Rect{8, 518, 386, 48}, "The keyboard pushes it up, and it widens");
     f.advance(1);
     // Its scopes are at the top, where the title was, and stay there while the keyboard comes and goes.
     bar->setScopeButtonTitles({"All", "Mine", "Shared"});
@@ -167,7 +167,7 @@ void floats() {
     f.advance(1);
     require(scopes() == lightmorph::Rect{16, 62, 370, 36}, "The scopes take the title's place");
     require(scroll->adjustedContentInset().top_ == 98, "The content is not below them");
-    require(frame().origin.y == 516, "The field moves for them");
+    require(frame().origin.y == 518, "The field moves for them");
     f.tap({201, 80});
     require(bar->selectedScopeButtonIndex() == 1, "They are not touched where they are");
     f.key(Key::Delete);
@@ -191,6 +191,140 @@ void floats() {
     require(frame().origin.y == 62 && frame().size.height == 44, "It is not in the title's place");
     require(scopes() == lightmorph::Rect{16, 116, 370, 36}, "The scopes are not below it");
     require(scroll->adjustedContentInset().top_ == 152, "Nor the content below them");
+}
+
+// A phone has it at the bottom, unless there is something else there, and opens it where it is.
+void beginsAsAButton() {
+    ComponentScene f({402, 874});
+    auto traits = f.scene->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    traits.horizontalSizeClass = UserInterfaceSizeClass::Compact;
+    f.scene->setTraitCollection(traits);
+    f.scene->setSafeAreaInsets({62, 0, 34, 0});
+    const auto page = std::make_shared<ViewController>();
+    page->setTitle("Mail");
+    const auto item = page->navigationItem();
+    const auto next = std::make_shared<BarButtonItem>("Continue");
+    item->setRightBarButtonItem(next);
+    const auto search = SearchController::create();
+    item->setSearchController(search);
+    item->setPreferredSearchBarPlacement(SearchBarPlacement::IntegratedButton);
+    const auto navigation = std::make_shared<NavigationController>();
+    navigation->setViewControllers({page});
+    f.window->setRootViewController(navigation);
+    f.advance(0.5);
+    const auto bar = search->searchBar();
+    const auto place = [&](const std::shared_ptr<View> &view) {
+        const auto origin = view->convertPointToView({0, 0}, f.window).value();
+        return lightmorph::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
+    };
+    const lightmorph::Rect button{177, 798, 48, 48};
+    require(place(bar) == button, "It is not a button in the middle of the bottom");
+    // A long press is that of a button, not one for its text.
+    f.send(PointerPhase::Began, f.centerOf(bar));
+    f.advance(1);
+    const auto drawnSide = [&] {
+        const auto glass = bar->searchTextField()->superview();
+        return glass->convertDrawnPointToView({48, 0}, f.window)->x -
+               glass->convertDrawnPointToView({0, 0}, f.window)->x;
+    };
+    require(drawnSide() > 60, "The glass does not lift while it is held");
+    f.send(PointerPhase::Cancelled, f.centerOf(bar));
+    f.advance(1);
+    require(!search->isActive() && drawnSide() < 49, "A cancelled press opens it");
+    f.tap(f.centerOf(bar));
+    f.advance(1);
+    require(search->isActive() && place(bar) == lightmorph::Rect{28, 798, 346, 48}, "It does not open");
+    f.tap({350, 822});
+    f.advance(1);
+    require(!search->isActive() && place(bar) == button, "It does not close where it was");
+
+    // The last one of the bar.
+    item->setSearchBarPlacementAllowsToolbarIntegration(false);
+    f.advance(0.5);
+    const lightmorph::Point last{402 - 16 - 22, 62 + 22};
+    require(bar->alpha() == 0 && place(next->view()).origin.x < last.x - 44, "The items make no room for it");
+    f.tap(last);
+    f.advance(1);
+    require(search->isActive() && bar->alpha() == 1, "The button of the bar does not open it");
+    require(place(bar) == lightmorph::Rect{16, 62, 370, 44}, "The field does not take the bar's place");
+    require(
+        navigation->navigationBar()->alpha() == 0 && navigation->navigationBar()->frame().origin.y == 62,
+        "The bar does not fade away where it is"
+    );
+    f.tap(last);
+    f.advance(1);
+    require(!search->isActive() && bar->alpha() == 0, "It does not go back to the bar");
+    require(navigation->navigationBar()->alpha() == 1, "The bar does not come back");
+
+    // A field that may not be at the bottom has no room in the bar either, unless the phone is on its side.
+    item->setPreferredSearchBarPlacement(SearchBarPlacement::Integrated);
+    f.advance(0.5);
+    require(bar->alpha() == 0 && place(next->view()).origin.x < last.x - 44, "The field is not a button");
+    traits.verticalSizeClass = UserInterfaceSizeClass::Compact;
+    f.scene->setTraitCollection(traits);
+    f.advance(0.5);
+    require(bar->alpha() == 1 && place(bar).size.width == 185, "It is not a field in the bar on its side");
+}
+
+// Its bars, whose glass is as high as the navigation bar's, reach out of the safe area.
+void lieOnTheSide() {
+    ComponentScene f({874, 402});
+    auto traits = f.scene->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    f.scene->setTraitCollection(traits);
+    f.scene->setSafeAreaInsets({20, 62, 20, 62});
+    const auto page = std::make_shared<ViewController>();
+    page->setTitle("Mail");
+    const auto scroll = std::make_shared<ScrollView>();
+    scroll->setContentSize({874, 2000});
+    page->setView(scroll);
+    const auto item = page->navigationItem();
+    const auto search = SearchController::create();
+    item->setSearchController(search);
+    item->setPreferredSearchBarPlacement(SearchBarPlacement::IntegratedButton);
+    const auto next = std::make_shared<BarButtonItem>("Continue");
+    item->setRightBarButtonItem(next);
+    const auto share = std::make_shared<BarButtonItem>("Share");
+    page->setToolbarItems({share});
+    const auto navigation = std::make_shared<NavigationController>();
+    navigation->setViewControllers({page});
+    f.window->setRootViewController(navigation);
+    f.advance(0.5);
+    // Turning it lays them out again.
+    traits.verticalSizeClass = UserInterfaceSizeClass::Compact;
+    f.scene->setTraitCollection(traits);
+    f.advance(0.5);
+    const auto bar = search->searchBar();
+    const auto place = [&](const std::shared_ptr<View> &view) {
+        const auto origin = view->convertPointToView({0, 0}, f.window).value();
+        return lightmorph::Rect{origin.x, origin.y, view->bounds().size.width, view->bounds().size.height};
+    };
+    require(place(bar) == lightmorph::Rect{415, 334, 44, 44}, "The button is not in the middle");
+    f.tap(f.centerOf(bar));
+    f.scene->setSafeAreaInsets({20, 62, 224, 62});
+    f.advance(1);
+    require(place(bar) == lightmorph::Rect{140, 126, 594, 44}, "The field is not over the keyboard");
+    require(bar->searchTextField()->bounds().size.width == 538, "The way out has no room");
+    f.key(Key::Escape);
+    f.scene->setSafeAreaInsets({20, 62, 20, 62});
+    f.advance(1);
+
+    // With a toolbar it is in the navigation bar, whose place its field takes.
+    navigation->setToolbarHidden(false, false);
+    f.advance(0.5);
+    const auto tool = place(share->view());
+    const auto text = place(next->view());
+    require(near(text.origin.x + text.size.width, 836 - 44 - 12 - 4), "The items are not beside the button");
+    require(
+        near(tool.origin.y + tool.size.height / 2, 356) && tool.origin.x < 62, "The toolbar is not there"
+    );
+    f.tap({814, 42});
+    f.advance(1);
+    require(search->isActive() && place(bar).origin.x == 38, "The field does not take the bar's place");
+    require(place(bar).size.width == 798 && place(bar).origin.y < 40, "It does not fill the bar's row");
+    require(scroll->adjustedContentInset().top_ == 74, "The content is not below it");
+    require(scroll->contentOffset().y == -74, "The content goes under it");
 }
 
 // Elsewhere it is at the end of the bar's row, where it grows while it is active and the title stays.
@@ -605,6 +739,8 @@ int main() {
     changesItsNavigation();
     tokens();
     floats();
+    beginsAsAButton();
+    lieOnTheSide();
     joinsTheBar();
     ComponentScene f;
     auto page = std::make_shared<ViewController>();

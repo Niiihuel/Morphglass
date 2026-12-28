@@ -1448,7 +1448,9 @@ double NavigationBarContentView::navigationTitleWidth(const std::shared_ptr<Navi
 void NavigationBarContentView::traitCollectionDidChange(const TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
     if (previous.hasDifferentColorAppearance(traitCollection()) ||
-        previous.preferredContentSizeCategory != traitCollection().preferredContentSizeCategory) {
+        previous.preferredContentSizeCategory != traitCollection().preferredContentSizeCategory ||
+        previous.userInterfaceIdiom != traitCollection().userInterfaceIdiom ||
+        previous.verticalSizeClass != traitCollection().verticalSizeClass) {
         setNeedsLayout();
     }
 }

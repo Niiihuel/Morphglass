@@ -55,6 +55,12 @@ void NavigationItem::setPreferredSearchBarPlacement(SearchBarPlacement placement
     invalidate();
 }
 
+void NavigationItem::setSearchBarPlacementAllowsToolbarIntegration(bool allows) {
+    if (std::exchange(allowsToolbarSearch_, allows) != allows) {
+        invalidate();
+    }
+}
+
 void NavigationItem::setHidesSearchBarWhenScrolling(bool hides) {
     if (std::exchange(hidesSearchBarWhenScrolling_, hides) != hides) {
         invalidate();
