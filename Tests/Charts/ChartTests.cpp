@@ -99,6 +99,16 @@ void changes() {
     require(drawn(*shown.plot(), "0#2").empty(), "Nor is it kept");
 }
 
+void drawsNoBarOfNothing() {
+    // Its box, and not a mark around the line of the axis.
+    Shown shown(bars({40, 0, 70}));
+    int tall = 0;
+    for (const auto &layer : shown.plot()->subviews().front()->layer()->sublayers()) {
+        tall += layer->backgroundColor().alpha > 0 && layer->bounds().size.height > 0.5;
+    }
+    require(tall == 2, "A bar of nothing shows");
+}
+
 void drawsInPlainLayers() {
     // Those of the marks have the color of the marks.
     const auto layers = [](const Shown &shown) {
@@ -354,6 +364,7 @@ int main() {
     marksAxes();
     showsLegends();
     changes();
+    drawsNoBarOfNothing();
     drawsInPlainLayers();
     selects();
     scrolls();
