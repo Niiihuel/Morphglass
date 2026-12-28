@@ -124,6 +124,45 @@ struct Trial {
         check(!low->isFirstResponder() && bottom() == rest, "Closing the keyboard ends editing");
     }
 
+    void hasItsOwnKeyboard() {
+        const double rest = bottom();
+        const auto viewOfHeight = [&](double height) {
+            const auto view = std::make_shared<morphglass::View>();
+            view->setBounds({0, 0, host.bounds.size.width, height});
+            return view;
+        };
+        const auto bar = viewOfHeight(44);
+        const auto keys = viewOfHeight(200);
+        field->setInputAccessoryView(bar);
+        field->becomeFirstResponder();
+        wait(1.5);
+        const double keyboard = bottom();
+        check(bar->window() && keyboard > 244, "A bar goes over the keyboard: " + std::to_string(keyboard));
+        field->setInputView(keys);
+        wait(1.5);
+        check(
+            input.isFirstResponder && input.inputView && keys->window() && std::abs(bottom() - 244) < 1,
+            "Keys of its own take the keyboard's place: " + std::to_string(bottom())
+        );
+        [input insertText:@"6"];
+        check(field->text() == "6", "And it still types");
+        field->setText("");
+        field->setInputView(nullptr);
+        wait(1.5);
+        check(
+            !input.inputView && !keys->window() && std::abs(bottom() - keyboard) < 1,
+            "The keyboard comes back: " + std::to_string(bottom())
+        );
+        field->setInputAccessoryView(nullptr);
+        field->setTextInputTraits({.textContentType = morphglass::TextContentType::OneTimeCode});
+        wait(0.2);
+        check([input.textContentType isEqualToString:UITextContentTypeOneTimeCode], "It says what it is");
+        field->setTextInputTraits({});
+        field->resignFirstResponder();
+        wait(1);
+        check(bottom() == rest, "All of it leaves");
+    }
+
     void types() {
         field->setText("");
         field->becomeFirstResponder();
@@ -340,6 +379,7 @@ struct Trial {
                                         block:^(NSTimer *) {
                                           Trial trial(self.window);
                                           trial.opensAndCloses();
+                                          trial.hasItsOwnKeyboard();
                                           trial.types();
                                           trial.pastes();
                                           trial.takesHardwareKeys();

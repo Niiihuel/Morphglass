@@ -20,7 +20,8 @@ mkdir "$app"
 cp "$resources/default.metallib" "$resources/Morphglass.resources" "$app/"
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
 frameworks=()
-for name in Foundation CoreFoundation UIKit Metal QuartzCore CoreGraphics ImageIO CoreText IOSurface AVFoundation CoreMedia CoreVideo; do
+for name in Foundation CoreFoundation UIKit Metal QuartzCore CoreGraphics ImageIO CoreText IOSurface AVFoundation CoreMedia CoreVideo \
+    PhotosUI UniformTypeIdentifiers; do
     frameworks+=(-framework $name)
 done
 xcrun clang -c -fobjc-arc -isysroot "$sdk" -target arm64-apple-ios15.0-simulator script/reference/Touches.m -o "$app/../Touches.o"
