@@ -10,6 +10,7 @@
 #include "Morphglass/Controllers/ViewController.h"
 #include <android/native_window.h>
 #include <jni.h>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -19,7 +20,6 @@
 
 namespace lightmorph::vulkan {
 class Device;
-class LayerRenderer;
 } // namespace lightmorph::vulkan
 
 namespace morphglass {
@@ -46,8 +46,11 @@ class AndroidHost final {
 
     const std::shared_ptr<WindowScene> &windowScene() const;
     const std::shared_ptr<Window> &contentWindow() const;
+    // Belongs to the thread that draws: elsewhere, only for what never changes of it.
     lightmorph::vulkan::Device *device() const;
-    lightmorph::vulkan::LayerRenderer *renderer() const;
+    // Draws the scene again, although nothing changed in it.
+    void setNeedsRedraw();
+    uint64_t submittedFrameCount() const;
 
     void setWakeCallback(std::function<void()> callback);
     void setStatusBarStyleCallback(std::function<void(StatusBarStyle)> callback);

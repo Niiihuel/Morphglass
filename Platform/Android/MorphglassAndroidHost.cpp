@@ -20,12 +20,20 @@
 #include "Morphglass/Events/InputEvents.h"
 #include "Morphglass/Feedback/FeedbackGenerator/FeedbackPerformer.h"
 #include "Vulkan/Device.h"
+#include "Vulkan/FrozenInput.h"
 #include "Vulkan/LayerRenderer.h"
 #include "Vulkan/RenderOutput.h"
+#include "Vulkan/RenderThread.h"
 #include <android/log.h>
+#include <android/looper.h>
+#include <pthread.h>
+#include <sys/eventfd.h>
+#include <sys/resource.h>
 #include <sys/system_properties.h>
 #include <time.h>
+#include <unistd.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <exception>
 #include <limits>
@@ -157,11 +165,157 @@ void installAndroidDiagnosticsOnce() {
     std::call_once(once, [] { lightmorph::android::installDiagnosticSink(); });
 }
 
-// Whether `adb shell setprop` gave it a 1.
-bool isPropertySet(const char *name) {
+// Whether `adb shell setprop` gave it this value, 1 or 0.
+bool isPropertySet(const char *name, char wanted = '1') {
     char value[PROP_VALUE_MAX] = {};
-    return __system_property_get(name, value) > 0 && value[0] == '1';
+    return __system_property_get(name, value) > 0 && value[0] == wanted;
 }
+
+// What a frame cost, on the thread that drew it. `times` are those of the host's own work.
+void printFrame(const lightmorph::vulkan::LayerRenderer &renderer, const char *times) {
+    const lightmorph::FrameMetrics &m = renderer.frameMetrics();
+    auto reasonPasses = [&](lightmorph::RenderPassReason r) -> unsigned long long {
+        return static_cast<unsigned long long>(m.reasons[static_cast<size_t>(r)].passes);
+    };
+    auto reasonMpx = [&](lightmorph::RenderPassReason r) -> double {
+        return static_cast<double>(m.reasons[static_cast<size_t>(r)].allocatedPixels) * 1e-6;
+    };
+    auto reasonValidMpx = [&](lightmorph::RenderPassReason r) -> double {
+        return static_cast<double>(m.reasons[static_cast<size_t>(r)].validPixels) * 1e-6;
+    };
+    double totalAllocMpx = 0.0;
+    double totalValidMpx = 0.0;
+    for (size_t i = 0; i < lightmorph::renderPassReasonCount; ++i) {
+        totalAllocMpx += static_cast<double>(m.reasons[i].allocatedPixels) * 1e-6;
+        totalValidMpx += static_cast<double>(m.reasons[i].validPixels) * 1e-6;
+    }
+    __android_log_print(
+        ANDROID_LOG_INFO,
+        "LIGHTMORPH_ANDROID_FRAME",
+        "seq=%llu %s "
+        "acq=%.2f ana=%.2f res=%.2f atl=%.2f cmp=%.2f fin=%.2f sub=%.2f pres=%.2f "
+        "rp=%llu blt=%llu cp=%llu seg=%llu draws=%llu inst=%llu "
+        "allocMpx=%.2f validMpx=%.2f "
+        "cm=%llu bc=%llu off=%llu poolHit=%llu poolAlloc=%llu poolEv=%llu "
+        "texAlloc=%llu bufAlloc=%llu resMB=%.1f "
+        "R(fin=%llu/%.1f bc=%llu/%.1f flt=%llu/%.1f fld=%llu/%.1f cm=%llu/%.1f cp=%llu/%.1f)",
+        static_cast<unsigned long long>(m.sequence),
+        times,
+        renderer.lastAcquireMS(),
+        m.analysisMS,
+        m.resourcesMS,
+        m.atlasMS,
+        m.composeMS,
+        m.finalEncodeMS,
+        renderer.lastSubmitMS(),
+        renderer.lastPresentMS(),
+        static_cast<unsigned long long>(m.renderEncoders),
+        static_cast<unsigned long long>(m.blitEncoders),
+        static_cast<unsigned long long>(m.computeEncoders),
+        static_cast<unsigned long long>(m.frameTargetSegments),
+        static_cast<unsigned long long>(m.compositeDrawCalls),
+        static_cast<unsigned long long>(m.compositeInstances),
+        totalAllocMpx,
+        totalValidMpx,
+        static_cast<unsigned long long>(m.cornerMasks),
+        static_cast<unsigned long long>(m.backdropCaptures),
+        static_cast<unsigned long long>(m.offscreenGroups),
+        static_cast<unsigned long long>(m.poolHits),
+        static_cast<unsigned long long>(m.poolAllocations),
+        static_cast<unsigned long long>(m.poolEvictions),
+        static_cast<unsigned long long>(m.textureAllocations),
+        static_cast<unsigned long long>(m.bufferAllocations),
+        static_cast<double>(m.poolResidentBytes) / (1024.0 * 1024.0),
+        reasonPasses(lightmorph::RenderPassReason::final),
+        reasonMpx(lightmorph::RenderPassReason::final),
+        reasonPasses(lightmorph::RenderPassReason::backdrop),
+        reasonMpx(lightmorph::RenderPassReason::backdrop),
+        reasonPasses(lightmorph::RenderPassReason::filter),
+        reasonMpx(lightmorph::RenderPassReason::filter),
+        reasonPasses(lightmorph::RenderPassReason::field),
+        reasonMpx(lightmorph::RenderPassReason::field),
+        reasonPasses(lightmorph::RenderPassReason::cornerMask),
+        reasonMpx(lightmorph::RenderPassReason::cornerMask),
+        reasonPasses(lightmorph::RenderPassReason::copy),
+        reasonValidMpx(lightmorph::RenderPassReason::copy)
+    );
+}
+
+// What the thread that draws needs of Android.
+lightmorph::vulkan::RenderThread::Hooks renderThreadHooks() {
+    lightmorph::vulkan::RenderThread::Hooks hooks;
+    hooks.begin = [] {
+        pthread_setname_np(pthread_self(), "Morphglass draw");
+        // The one the system gives to those that draw the screen (`Process.THREAD_PRIORITY_DISPLAY`).
+        setpriority(PRIO_PROCESS, 0, -4);
+    };
+    // Some images are drawn by Java. What it returns is let go of when a call of its own ends, which never
+    // happens on a thread that Java did not start.
+    hooks.turn = [](const std::function<void()> &work) {
+        JNIEnv *env = android::currentJNIEnv();
+        const bool hasFrame = env && env->PushLocalFrame(32) == JNI_OK;
+        work();
+        if (hasFrame) {
+            env->PopLocalFrame(nullptr);
+        }
+    };
+    hooks.end = [] {
+        if (JavaVM *vm = android::javaVM()) {
+            vm->DetachCurrentThread();
+        }
+    };
+    return hooks;
+}
+
+// Calls a function on the thread that made it, when another one asks.
+class MainThreadCall {
+    public:
+    explicit MainThreadCall(std::function<void()> call) : call_(std::move(call)) {
+        ALooper *looper = ALooper_forThread();
+        event_ = looper ? eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC) : -1;
+        if (event_ < 0) {
+            return;
+        }
+        ALooper_acquire(looper);
+        looper_ = looper;
+        ALooper_addFd(
+            looper,
+            event_,
+            ALOOPER_POLL_CALLBACK,
+            ALOOPER_EVENT_INPUT,
+            [](int event, int, void *data) {
+                eventfd_t count = 0;
+                eventfd_read(event, &count);
+                static_cast<MainThreadCall *>(data)->call_();
+                return 1;
+            },
+            this
+        );
+    }
+
+    ~MainThreadCall() {
+        if (looper_) {
+            ALooper_removeFd(looper_, event_);
+            ALooper_release(looper_);
+            close(event_);
+        }
+    }
+
+    MainThreadCall(const MainThreadCall &) = delete;
+    MainThreadCall &operator=(const MainThreadCall &) = delete;
+
+    // From any thread.
+    void request() const {
+        if (looper_) {
+            eventfd_write(event_, 1);
+        }
+    }
+
+    private:
+    std::function<void()> call_;
+    ALooper *looper_ = nullptr;
+    int event_ = -1;
+};
 
 } // namespace
 
@@ -179,10 +333,17 @@ struct AndroidHost::State {
     std::shared_ptr<View> rootView;
 
     std::shared_ptr<lightmorph::vulkan::Device> device;
+    // With a render thread, the output, the video's surface and the format are its own.
     std::shared_ptr<lightmorph::vulkan::WindowOutput> output;
-    std::unique_ptr<lightmorph::vulkan::LayerRenderer> renderer;
     // While there is a window, and where a video can have a layer over it.
     std::shared_ptr<lightmorph::android::VideoSurface> videoSurface;
+    VkFormat preparedFormat = VK_FORMAT_UNDEFINED;
+    // One of the two draws.
+    std::unique_ptr<lightmorph::vulkan::LayerRenderer> renderer;
+    std::unique_ptr<MainThreadCall> notifications;
+    std::unique_ptr<lightmorph::vulkan::RenderThread> renderThread;
+    std::atomic<uint64_t> submittedFrames{0};
+    bool hasWindow = false;
 
     std::function<void()> wakeCallback;
     std::function<void(StatusBarStyle)> statusBarStyleCallback;
@@ -216,9 +377,8 @@ struct AndroidHost::State {
     bool frameScheduled = false;
     // When the resting host frees what it does not need: infinitely long ago once it has.
     std::optional<double> settlingDate;
-    bool frameLogEnabled = false;
+    std::atomic<bool> frameLogEnabled{false};
     uint32_t frameLogCheckCounter = 0;
-    VkFormat preparedFormat = VK_FORMAT_UNDEFINED;
 
     struct ActiveContact {
         int pointerId = 0;
@@ -266,6 +426,24 @@ struct AndroidHost::State {
             LIGHTMORPH_REPORT_ERROR(kLogCategory, "Text input failed: ", error.what());
         }
         wake();
+    }
+
+    // Runs `task` with the renderer, on the thread that draws and before its next frame.
+    void perform(std::function<void(lightmorph::vulkan::LayerRenderer &)> task) {
+        if (renderThread) {
+            renderThread->perform(std::move(task));
+        } else if (renderer) {
+            task(*renderer);
+        }
+    }
+
+    // Also waits for it.
+    void performAndWait(const std::function<void(lightmorph::vulkan::LayerRenderer &)> &task) {
+        if (renderThread) {
+            renderThread->performAndWait(task);
+        } else if (renderer) {
+            task(*renderer);
+        }
     }
 
     void wake() {
@@ -327,13 +505,17 @@ struct AndroidHost::State {
             std::abs(newPointWidth - pointWidth) > 1e-4 || std::abs(newPointHeight - pointHeight) > 1e-4;
         pointWidth = newPointWidth;
         pointHeight = newPointHeight;
-        if (videoSurface) {
-            videoSurface->setWindowSize(pixelWidth, pixelHeight);
+        if (renderThread) {
+            // Until the next tick, which lays the scene out: the last commit is of the size before.
+            renderThread->setSuspended(true);
         }
-        if (renderer) {
-            renderer->setRenderScale(displayScale);
-            renderer->setNeedsRedraw();
-        }
+        perform([this, width = pixelWidth, height = pixelHeight, scale = displayScale](auto &renderer) {
+            if (videoSurface) {
+                videoSurface->setWindowSize(width, height);
+            }
+            renderer.setRenderScale(scale);
+            renderer.setNeedsRedraw();
+        });
         if (changed) {
             const lightmorph::Rect bounds{0.0, 0.0, pointWidth, pointHeight};
             try {
@@ -369,6 +551,66 @@ struct AndroidHost::State {
         return nullptr;
     }
 
+    // Before the renderer draws anything, on the thread that draws.
+    void configure(lightmorph::vulkan::LayerRenderer &drawing) {
+#if defined(LIGHTMORPH_DEBUG)
+        drawing.frameEncoder().setValidatesUsages(true);
+#endif
+        drawing.setOutput(output);
+        drawing.setRecordsFrameMetrics(false);
+        drawing.setCompletedFrameMetricsHandler([this](const lightmorph::FrameMetrics &completed) {
+            if (!frameLogEnabled) {
+                return;
+            }
+            __android_log_print(
+                ANDROID_LOG_INFO,
+                "LIGHTMORPH_ANDROID_FRAME",
+                "GPU seq=%llu gpu=%.2f compLat=%.2f avail=%d",
+                static_cast<unsigned long long>(completed.sequence),
+                completed.gpuMS,
+                completed.completionLatencyMS,
+                completed.gpuTimeAvailable ? 1 : 0
+            );
+        });
+    }
+
+    // Draws on a thread of its own, unless something registered can only draw on this one.
+    void makeRenderer() {
+        if (!lightmorph::vulkan::registeredFactoriesAcceptFrozenInput() || !ALooper_forThread() ||
+            isPropertySet("debug.morphglass.render_thread", '0')) {
+            renderer = std::make_unique<lightmorph::vulkan::LayerRenderer>(device);
+            configure(*renderer);
+            renderer->setLayer(windowScene->layer());
+            renderer->setRedrawHandler([this] { wake(); });
+            return;
+        }
+        auto hooks = renderThreadHooks();
+        hooks.rendered = [this](lightmorph::vulkan::LayerRenderer &drawing) {
+            submittedFrames = drawing.submittedFrameCount();
+            if (frameLogEnabled) {
+                char times[32];
+                std::snprintf(times, sizeof(times), "tot=%.2f", drawing.frameMetrics().totalMS);
+                printFrame(drawing, times);
+            }
+        };
+        renderThread = std::make_unique<lightmorph::vulkan::RenderThread>(
+            device,
+            [this](lightmorph::vulkan::LayerRenderer &drawing) { configure(drawing); },
+            std::move(hooks)
+        );
+        renderThread->setSuspended(true);
+        notifications = std::make_unique<MainThreadCall>([this] {
+            try {
+                renderThread->processNotifications();
+            } catch (const std::exception &error) {
+                LIGHTMORPH_REPORT_ERROR(kLogCategory, "A notification failed: ", error.what());
+            }
+        });
+        renderThread->setNotificationHandler([call = notifications.get()] { call->request(); });
+        renderThread->setCommitRequestHandler([this] { wake(); });
+        renderThread->setLayer(windowScene->layer());
+    }
+
     void reportStatusBarStyle() {
         if (statusBarStyleCallback && windowScene) {
             statusBarStyleCallback(windowScene->preferredStatusBarStyle());
@@ -386,6 +628,8 @@ AndroidHost::AndroidHost() : state_(std::make_unique<State>()) {}
 
 AndroidHost::~AndroidHost() {
     detachSurface();
+    // It uses the rest of the state until it ends.
+    state_->renderThread.reset();
 }
 
 std::shared_ptr<AndroidHost> AndroidHost::create(
@@ -414,10 +658,6 @@ std::shared_ptr<AndroidHost> AndroidHost::create(
     }
 
     state.output = std::make_shared<lightmorph::vulkan::WindowOutput>(*state.device);
-    state.renderer = std::make_unique<lightmorph::vulkan::LayerRenderer>(state.device);
-#if defined(LIGHTMORPH_DEBUG)
-    state.renderer->frameEncoder().setValidatesUsages(true);
-#endif
 
     if (deviceReadyHandler) {
         deviceReadyHandler(*state.device);
@@ -451,24 +691,7 @@ std::shared_ptr<AndroidHost> AndroidHost::create(
     state.windowScene->addWindow(state.contentWindow);
     state.applyTraits();
 
-    state.renderer->setLayer(state.windowScene->layer());
-    state.renderer->setOutput(state.output);
-    state.renderer->setRecordsFrameMetrics(false);
-    state.renderer->setRedrawHandler([rawState] { rawState->wake(); });
-    state.renderer->setCompletedFrameMetricsHandler([rawState](const lightmorph::FrameMetrics &completed) {
-        if (!rawState->frameLogEnabled) {
-            return;
-        }
-        __android_log_print(
-            ANDROID_LOG_INFO,
-            "LIGHTMORPH_ANDROID_FRAME",
-            "GPU seq=%llu gpu=%.2f compLat=%.2f avail=%d",
-            static_cast<unsigned long long>(completed.sequence),
-            completed.gpuMS,
-            completed.completionLatencyMS,
-            completed.gpuTimeAvailable ? 1 : 0
-        );
-    });
+    state.makeRenderer();
 
     if (makeRootViewController) {
         state.rootViewController = makeRootViewController();
@@ -495,8 +718,13 @@ lightmorph::vulkan::Device *AndroidHost::device() const {
     return state_->device.get();
 }
 
-lightmorph::vulkan::LayerRenderer *AndroidHost::renderer() const {
-    return state_->renderer.get();
+void AndroidHost::setNeedsRedraw() {
+    state_->perform([](lightmorph::vulkan::LayerRenderer &renderer) { renderer.setNeedsRedraw(); });
+    state_->wake();
+}
+
+uint64_t AndroidHost::submittedFrameCount() const {
+    return state_->renderer ? state_->renderer->submittedFrameCount() : state_->submittedFrames.load();
 }
 
 void AndroidHost::setWakeCallback(std::function<void()> callback) {
@@ -609,17 +837,22 @@ bool AndroidHost::attachSurface(ANativeWindow *window, int pixelWidth, int pixel
     }
     state.pixelWidth = pixelWidth;
     state.pixelHeight = pixelHeight;
-    if (!state.output->attachWindow(window)) {
+    state.hasWindow = false;
+    state.performAndWait([&](auto &) {
+        state.hasWindow = state.output->attachWindow(window);
+        if (state.hasWindow && pixelWidth > 0 && pixelHeight > 0) {
+            state.output->resize(pixelWidth, pixelHeight);
+        }
+    });
+    if (!state.hasWindow) {
         return false;
     }
-    if (pixelWidth > 0 && pixelHeight > 0) {
-        state.output->resize(pixelWidth, pixelHeight);
-    }
     state.applyGeometry();
-    if (state.renderer) {
+    // The output holds the window until it is detached, which comes after this.
+    state.perform([&state, window, pixelWidth, pixelHeight](lightmorph::vulkan::LayerRenderer &renderer) {
         const VkFormat surfaceFormat = state.output->format();
         if (surfaceFormat != VK_FORMAT_UNDEFINED && surfaceFormat != state.preparedFormat) {
-            state.renderer->prepare(surfaceFormat);
+            renderer.prepare(surfaceFormat);
             state.preparedFormat = surfaceFormat;
         }
         // shortcut: only when it is asked for. The system has to show the colors that the engine draws, and
@@ -629,12 +862,12 @@ bool AndroidHost::attachSurface(ANativeWindow *window, int pixelWidth, int pixel
                 return device->completionFence();
             });
             if (state.videoSurface) {
-                state.videoSurface->setWindowSize(state.pixelWidth, state.pixelHeight);
+                state.videoSurface->setWindowSize(pixelWidth, pixelHeight);
             }
-            state.renderer->setVideoPresenter(state.videoSurface);
+            renderer.setVideoPresenter(state.videoSurface);
         }
-        state.renderer->setNeedsRedraw();
-    }
+        renderer.setNeedsRedraw();
+    });
     state.frameClock.markPaused();
     state.wake();
     return true;
@@ -647,7 +880,14 @@ void AndroidHost::resizeSurface(int pixelWidth, int pixelHeight) {
     }
     state.pixelWidth = pixelWidth;
     state.pixelHeight = pixelHeight;
-    if (state.output && state.output->hasWindow()) {
+    if (state.renderThread && state.hasWindow) {
+        // Without waiting for it, for it may be preparing the pipelines of a first launch.
+        state.renderThread->setSuspended(true);
+        state.perform([&state, pixelWidth, pixelHeight](auto &) {
+            state.output->resize(pixelWidth, pixelHeight);
+            state.output->refreshSize();
+        });
+    } else if (state.hasWindow) {
         state.output->resize(pixelWidth, pixelHeight);
         state.output->refreshSize();
         const VkExtent2D liveExtent = state.output->pixelSize();
@@ -663,30 +903,34 @@ void AndroidHost::resizeSurface(int pixelWidth, int pixelHeight) {
 void AndroidHost::detachSurface() {
     State &state = *state_;
     cancelAllInput();
-    if (state.device) {
+    if (state.renderThread) {
+        state.renderThread->setSuspended(true);
+    }
+    // The system takes the window back when this returns.
+    state.performAndWait([&state](lightmorph::vulkan::LayerRenderer &renderer) {
         state.device->waitUntilIdle();
-    }
-    if (state.videoSurface) {
-        state.renderer->setVideoPresenter(nullptr);
-        state.videoSurface.reset();
-    }
-    if (state.output && state.output->hasWindow()) {
-        state.output->detachWindow();
-        LIGHTMORPH_TRACE(kLogCategory, "Surface detached");
-    }
+        if (state.videoSurface) {
+            renderer.setVideoPresenter(nullptr);
+            state.videoSurface.reset();
+        }
+        if (state.output->hasWindow()) {
+            state.output->detachWindow();
+            LIGHTMORPH_TRACE(kLogCategory, "Surface detached");
+        }
+    });
+    state.hasWindow = false;
 }
 
 void AndroidHost::trimMemory() {
-    State &state = *state_;
-    if (state.renderer) {
-        state.renderer->releaseTransientResources();
-    }
+    state_->perform([](lightmorph::vulkan::LayerRenderer &renderer) {
+        renderer.releaseTransientResources();
+    });
 }
 
 double AndroidHost::tick(double frameTimeSeconds) {
     State &state = *state_;
     state.frameScheduled = false;
-    if (!state.device || !state.renderer || !state.output) {
+    if (!state.renderer && !state.renderThread) {
         return -1;
     }
 
@@ -698,15 +942,17 @@ double AndroidHost::tick(double frameTimeSeconds) {
         const bool enabled = isPropertySet("debug.morphglass.frame_log");
         if (enabled != state.frameLogEnabled) {
             state.frameLogEnabled = enabled;
-            state.renderer->setRecordsFrameMetrics(enabled);
-            state.renderer->setRecordsGPUTimestamps(enabled);
+            state.perform([enabled](lightmorph::vulkan::LayerRenderer &renderer) {
+                renderer.setRecordsFrameMetrics(enabled);
+                renderer.setRecordsGPUTimestamps(enabled);
+            });
         }
     }
     const bool logFrame = state.frameLogEnabled;
     const double t0 = logFrame ? monotonicTimeSeconds() : 0.0;
 
     try {
-        if (state.output->hasWindow() && state.output->needsSwapchainRecreation()) {
+        if (state.renderer && state.hasWindow && state.output->needsSwapchainRecreation()) {
             state.output->refreshSize();
             const VkExtent2D liveExtent = state.output->pixelSize();
             if (liveExtent.width > 0 && liveExtent.height > 0 &&
@@ -734,81 +980,31 @@ double AndroidHost::tick(double frameTimeSeconds) {
             state.accessibility->update(*state.windowScene, time);
         }
         const double t3 = logFrame ? monotonicTimeSeconds() : 0.0;
-        if (state.output->hasWindow() && state.pixelWidth > 0 && state.pixelHeight > 0) {
-            if (state.renderer->needsRedraw()) {
+        const auto times = [&](char (&text)[96]) {
+            const double t4 = monotonicTimeSeconds();
+            std::snprintf(
+                text,
+                sizeof(text),
+                "tick=%.2f ref=%.2f upd=%.2f lay=%.2f ren=%.2f",
+                (t4 - t0) * 1000.0,
+                (t1 - t0) * 1000.0,
+                (t2 - t1) * 1000.0,
+                (t3 - t2) * 1000.0,
+                (t4 - t3) * 1000.0
+            );
+            return text;
+        };
+        if (state.hasWindow && state.pixelWidth > 0 && state.pixelHeight > 0) {
+            char text[96];
+            if (state.renderThread) {
+                if (state.renderThread->commitIfNeeded() != 0 && logFrame) {
+                    __android_log_print(ANDROID_LOG_INFO, "LIGHTMORPH_ANDROID_FRAME", "MAIN %s", times(text));
+                }
+                state.renderThread->setSuspended(false);
+            } else if (state.renderer->needsRedraw()) {
                 const bool rendered = state.renderer->renderIfNeeded();
                 if (logFrame && rendered) {
-                    const double t4 = monotonicTimeSeconds();
-                    const lightmorph::FrameMetrics &m = state.renderer->frameMetrics();
-                    auto reasonPasses = [&](lightmorph::RenderPassReason r) -> unsigned long long {
-                        return static_cast<unsigned long long>(m.reasons[static_cast<size_t>(r)].passes);
-                    };
-                    auto reasonMpx = [&](lightmorph::RenderPassReason r) -> double {
-                        return static_cast<double>(m.reasons[static_cast<size_t>(r)].allocatedPixels) * 1e-6;
-                    };
-                    auto reasonValidMpx = [&](lightmorph::RenderPassReason r) -> double {
-                        return static_cast<double>(m.reasons[static_cast<size_t>(r)].validPixels) * 1e-6;
-                    };
-                    double totalAllocMpx = 0.0;
-                    double totalValidMpx = 0.0;
-                    for (size_t i = 0; i < lightmorph::renderPassReasonCount; ++i) {
-                        totalAllocMpx += static_cast<double>(m.reasons[i].allocatedPixels) * 1e-6;
-                        totalValidMpx += static_cast<double>(m.reasons[i].validPixels) * 1e-6;
-                    }
-                    __android_log_print(
-                        ANDROID_LOG_INFO,
-                        "LIGHTMORPH_ANDROID_FRAME",
-                        "seq=%llu tick=%.2f ref=%.2f upd=%.2f lay=%.2f ren=%.2f "
-                        "acq=%.2f ana=%.2f res=%.2f atl=%.2f cmp=%.2f fin=%.2f sub=%.2f pres=%.2f "
-                        "rp=%llu blt=%llu cp=%llu seg=%llu draws=%llu inst=%llu "
-                        "allocMpx=%.2f validMpx=%.2f "
-                        "cm=%llu bc=%llu off=%llu poolHit=%llu poolAlloc=%llu poolEv=%llu "
-                        "texAlloc=%llu bufAlloc=%llu resMB=%.1f "
-                        "R(fin=%llu/%.1f bc=%llu/%.1f flt=%llu/%.1f fld=%llu/%.1f cm=%llu/%.1f cp=%llu/%.1f)",
-                        static_cast<unsigned long long>(m.sequence),
-                        (t4 - t0) * 1000.0,
-                        (t1 - t0) * 1000.0,
-                        (t2 - t1) * 1000.0,
-                        (t3 - t2) * 1000.0,
-                        (t4 - t3) * 1000.0,
-                        state.renderer->lastAcquireMS(),
-                        m.analysisMS,
-                        m.resourcesMS,
-                        m.atlasMS,
-                        m.composeMS,
-                        m.finalEncodeMS,
-                        state.renderer->lastSubmitMS(),
-                        state.renderer->lastPresentMS(),
-                        static_cast<unsigned long long>(m.renderEncoders),
-                        static_cast<unsigned long long>(m.blitEncoders),
-                        static_cast<unsigned long long>(m.computeEncoders),
-                        static_cast<unsigned long long>(m.frameTargetSegments),
-                        static_cast<unsigned long long>(m.compositeDrawCalls),
-                        static_cast<unsigned long long>(m.compositeInstances),
-                        totalAllocMpx,
-                        totalValidMpx,
-                        static_cast<unsigned long long>(m.cornerMasks),
-                        static_cast<unsigned long long>(m.backdropCaptures),
-                        static_cast<unsigned long long>(m.offscreenGroups),
-                        static_cast<unsigned long long>(m.poolHits),
-                        static_cast<unsigned long long>(m.poolAllocations),
-                        static_cast<unsigned long long>(m.poolEvictions),
-                        static_cast<unsigned long long>(m.textureAllocations),
-                        static_cast<unsigned long long>(m.bufferAllocations),
-                        static_cast<double>(m.poolResidentBytes) / (1024.0 * 1024.0),
-                        reasonPasses(lightmorph::RenderPassReason::final),
-                        reasonMpx(lightmorph::RenderPassReason::final),
-                        reasonPasses(lightmorph::RenderPassReason::backdrop),
-                        reasonMpx(lightmorph::RenderPassReason::backdrop),
-                        reasonPasses(lightmorph::RenderPassReason::filter),
-                        reasonMpx(lightmorph::RenderPassReason::filter),
-                        reasonPasses(lightmorph::RenderPassReason::field),
-                        reasonMpx(lightmorph::RenderPassReason::field),
-                        reasonPasses(lightmorph::RenderPassReason::cornerMask),
-                        reasonMpx(lightmorph::RenderPassReason::cornerMask),
-                        reasonPasses(lightmorph::RenderPassReason::copy),
-                        reasonValidMpx(lightmorph::RenderPassReason::copy)
-                    );
+                    printFrame(*state.renderer, times(text));
                 }
             } else if (state.renderer->hasPendingWork()) {
                 state.renderer->pollCompletedWork();
@@ -818,16 +1014,18 @@ double AndroidHost::tick(double frameTimeSeconds) {
         LIGHTMORPH_REPORT_ERROR(kLogCategory, "Frame tick failed: ", error.what());
     }
 
+    const bool isDrawing = state.renderThread
+                               ? state.renderThread->needsCommit()
+                               : state.renderer->needsRedraw() || state.renderer->hasPendingWork();
     const bool keepRunning =
-        state.output->hasWindow() && (state.renderer->needsRedraw() || state.renderer->hasPendingWork() ||
-                                      state.windowScene->hasPendingUpdatesBesidesTimers());
+        state.hasWindow && (isDrawing || state.windowScene->hasPendingUpdatesBesidesTimers());
     if (keepRunning) {
         state.frameScheduled = true;
         state.settlingDate.reset();
         return 0;
     }
     state.frameClock.markPaused();
-    if (!state.output->hasWindow()) {
+    if (!state.hasWindow) {
         return -1;
     }
     const double now = monotonicTimeSeconds();
@@ -843,7 +1041,7 @@ double AndroidHost::tick(double frameTimeSeconds) {
     }
     if (std::isfinite(*state.settlingDate)) {
         state.settlingDate = -std::numeric_limits<double>::infinity();
-        state.renderer->trimIdleResources();
+        state.perform([](lightmorph::vulkan::LayerRenderer &renderer) { renderer.trimIdleResources(); });
     }
     return -1;
 }

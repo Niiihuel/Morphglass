@@ -8,6 +8,7 @@
 #include <android/bitmap.h>
 #include <algorithm>
 #include <cmath>
+#include <mutex>
 #include <vector>
 
 namespace morphglass::detail {
@@ -281,6 +282,9 @@ bool rasterizeVectorGlyph(
         return false;
     }
 
+    // They share one bitmap, and symbols are drawn by the thread that draws and by the main one.
+    static std::mutex mutex;
+    const std::scoped_lock lock(mutex);
     env->CallStaticVoidMethod(
         bridge,
         beginMethod,

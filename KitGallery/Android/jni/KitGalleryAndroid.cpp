@@ -13,7 +13,6 @@
 #include "Platform/Android/include/MorphglassAndroidHost.h"
 #include "Source/Resources/Internal/ResourceLocation.h"
 #include "Vulkan/Device.h"
-#include "Vulkan/LayerRenderer.h"
 #include <android/native_window_jni.h>
 #include <jni.h>
 #include <algorithm>
@@ -121,9 +120,7 @@ void applyPendingComponent(Session &session) {
         } else {
             list->showComponent(index, false);
         }
-        if (auto *renderer = session.host->renderer()) {
-            renderer->setNeedsRedraw();
-        }
+        session.host->setNeedsRedraw();
     } catch (const std::exception &error) {
         LIGHTMORPH_REPORT_ERROR(kLogCategory, "Component navigation failed: ", error.what());
     }
@@ -364,19 +361,14 @@ JNIEXPORT jdouble JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_native
     }
 
     const double nextFrame = session->host->tick(frameTimeSeconds);
-    if (auto *renderer = session->host->renderer()) {
-        const uint64_t submitted = renderer->submittedFrameCount();
-        if (submitted > 0 && submitted != session->lastLoggedFrame &&
-            (submitted == 1 || submitted % 60 == 0)) {
-            session->lastLoggedFrame = submitted;
-            uint64_t validationIssues = 0;
-            if (auto *device = session->host->device()) {
-                validationIssues = device->validationIssueCount();
-            }
-            LIGHTMORPH_TRACE(
-                kLogCategory, "Presented frame=", submitted, " validationIssues=", validationIssues
-            );
+    const uint64_t submitted = session->host->submittedFrameCount();
+    if (submitted > 0 && submitted != session->lastLoggedFrame && (submitted == 1 || submitted % 60 == 0)) {
+        session->lastLoggedFrame = submitted;
+        uint64_t validationIssues = 0;
+        if (auto *device = session->host->device()) {
+            validationIssues = device->validationIssueCount();
         }
+        LIGHTMORPH_TRACE(kLogCategory, "Presented frame=", submitted, " validationIssues=", validationIssues);
     }
     return nextFrame;
 }
@@ -552,9 +544,7 @@ JNIEXPORT void JNICALL Java_io_github_niiihuel_kitgallery_MainActivity_nativeSho
     session->pendingComponentIndex = *index;
     applyPendingComponent(*session);
     if (session->pendingComponentIndex && session->host) {
-        if (auto *renderer = session->host->renderer()) {
-            renderer->setNeedsRedraw();
-        }
+        session->host->setNeedsRedraw();
     }
 }
 
