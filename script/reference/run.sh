@@ -8,6 +8,8 @@ phone=Portrait
 tablet='<string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeRight</string>' whole=false
 case $model in *' landscape') model=${model% landscape} phone=LandscapeRight tablet='<string>UIInterfaceOrientationLandscapeRight</string>' whole=true ;; esac
 here=$(cd "$(dirname "$0")" && pwd)
+platform=iphonesimulator target=ios sources=$here
+case $model in 'Apple TV'*) platform=appletvsimulator target=tvos sources=$here/../reference-tv ;; esac
 bundle=me.niihuel.reference
 
 # within <seconds> <command>: the simulator's tools may wait forever, and macOS has no timeout(1).
@@ -19,15 +21,17 @@ app=$(mktemp -d)/Reference.app
 mkdir -p "$app" "$output"
 output=$(cd "$output" && pwd)
 
-sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+family='<integer>1</integer><integer>2</integer>'
+[ $target = ios ] || family='<integer>3</integer>'
+sdk=$(xcrun --sdk $platform --show-sdk-path)
 # The simulator may be older than the SDK by a minor version.
-version=$(xcrun --sdk iphonesimulator --show-sdk-version | cut -d. -f1).0
+version=$(xcrun --sdk $platform --show-sdk-version | cut -d. -f1).0
 touches=$(mktemp -d)/Touches.o
-xcrun clang -fobjc-arc -O -isysroot "$sdk" -target "arm64-apple-ios$version-simulator" -c "$here/Touches.m" -o "$touches"
-xcrun swiftc -parse-as-library -O -module-name Reference -sdk "$sdk" -target "arm64-apple-ios$version-simulator" \
-    -import-objc-header "$here/Touches.h" "$here"/*.swift "$touches" -o "$app/Reference"
+xcrun clang -fobjc-arc -O -isysroot "$sdk" -target "arm64-apple-$target$version-simulator" -c "$here/Touches.m" -o "$touches"
+xcrun swiftc -parse-as-library -O -module-name Reference -sdk "$sdk" -target "arm64-apple-$target$version-simulator" \
+    -import-objc-header "$here/Touches.h" $([ "$sources" = "$here" ] || echo "$here/Recording.swift") "$sources"/*.swift "$touches" -o "$app/Reference"
 # Each scene runs on its own, so that one that crashes does not take the rest with it.
-[ -n "$scenes" ] || scenes=$(sed -n '/let scenes:/,/^        \]/p' "$here/Reference.swift" | grep -oE '\("[a-z]+"' | tr -d '("' | paste -sd, -)
+[ -n "$scenes" ] || scenes=$(sed -n '/let scenes:/,/^        \]/p' "$sources/Reference.swift" | grep -oE '\("[a-z]+"' | tr -d '("' | paste -sd, -)
 cat > "$app/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -40,7 +44,7 @@ cat > "$app/Info.plist" <<PLIST
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>MinimumOSVersion</key><string>$version</string>
 <key>LSRequiresIPhoneOS</key><true/>
-<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+<key>UIDeviceFamily</key><array>$family</array>
 <key>UILaunchScreen</key><dict/>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientation$phone</string></array>
 <key>UISupportedInterfaceOrientations~ipad</key><array>$tablet</array>
@@ -50,12 +54,15 @@ cat > "$app/Info.plist" <<PLIST
 PLIST
 codesign --force --sign - "$app"
 
-device=$(xcrun simctl list devices available | grep "$model (" | tail -1 | grep -oE '[0-9A-F-]{36}')
+find_device() { xcrun simctl list devices available | grep "$model (" | tail -1 | grep -oE '[0-9A-F-]{36}'; }
+# A machine may have the SDK of the TV and not its simulator.
+device=$(find_device) || { xcrun simctl list runtimes; [ $target = tvos ] && xcodebuild -downloadPlatform tvOS
+    device=$(find_device) || device=$(xcrun simctl create "$model" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K); }
 echo "booting $device"
 within 600 xcrun simctl bootstatus "$device" -b
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 || true
 for style in light dark; do
-    xcrun simctl ui "$device" appearance "$style"
+    xcrun simctl ui "$device" appearance "$style" || echo "no appearance to set" >&2
     xcrun simctl uninstall "$device" "$bundle" 2>/dev/null || true
     xcrun simctl install "$device" "$app"
     files=$(xcrun simctl get_app_container "$device" "$bundle" data)/Documents
@@ -63,7 +70,7 @@ for style in light dark; do
     for scene in ${scenes//,/ }; do
         rm -f "$files"/ask "$files"/done-*
         xcrun simctl launch --terminate-running-process --stderr="$output/$style/$scene.log" --stdout="$output/$style/$scene.log" \
-            "$device" "$bundle" -scenes "$scene" ${settings:+-settings "$settings"} -AppleLocale en_US -AppleLanguages '(en)' >/dev/null || continue
+            "$device" "$bundle" -scenes "$scene" -style "$style" ${settings:+-settings "$settings"} -AppleLocale en_US -AppleLanguages '(en)' >/dev/null || continue
         last='' recorder='' idle=0
         while [ "$last" != finish ]; do
             request=$(cat "$files/ask" 2>/dev/null || true)
