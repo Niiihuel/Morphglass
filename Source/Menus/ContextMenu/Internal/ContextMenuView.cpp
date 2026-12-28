@@ -557,8 +557,9 @@ double ContextMenuView::actionsViewWidth() const {
     // content margin on each side; the Glass accessibilityMenuMaximumWidthProvider gives the same for the
     // screen, and the smaller wins.
     if (!isAccessibilityCategory(traitCollection().preferredContentSizeCategory)) {
-        const double needed = lists_.empty() ? 0 : lists_.front().list->widthForShortcuts();
-        return std::clamp(needed, metricsFor(traitCollection()).defaultMenuWidth, metrics::maximumMenuWidth);
+        const double needed = lists_.empty() ? 0 : lists_.front().list->widthForTitles();
+        const auto &metrics = metricsFor(traitCollection());
+        return std::clamp(needed, metrics.defaultMenuWidth, metrics.maximumMenuWidth);
     }
     const auto size = bounds().size;
     const auto safe = safeAreaInsets();
@@ -680,6 +681,10 @@ void ContextMenuView::traitCollectionDidChange(const TraitCollection &previous) 
     if (glass_ && glass_->window() && previous.hasDifferentColorAppearance(traitCollection())) {
         refreshGlassMaterials();
     }
+    if (previous.preferredContentSizeCategory != traitCollection().preferredContentSizeCategory) {
+        setNeedsLayout();
+        setNeedsAnimationUpdate();
+    }
 }
 
 void ContextMenuView::refreshGlassMaterials() {
@@ -693,7 +698,13 @@ void ContextMenuView::refreshGlassMaterials() {
 
 void ContextMenuView::startMorph(bool expanding) {
     morph_.start(
-        {contentHost_, menuView_, menuFrame_, bounds().size, metrics::cornerRadius, hangsDown_}, expanding
+        {contentHost_,
+         menuView_,
+         menuFrame_,
+         bounds().size,
+         metricsFor(traitCollection()).cornerRadius,
+         hangsDown_},
+        expanding
     );
 }
 
@@ -767,7 +778,26 @@ void ContextMenuView::retargetDismissingMenuToPreview() {
     });
 }
 
+void ContextMenuView::openUnderSource() {
+    // The compact layout leaves 2 points to a side of its point.
+    constexpr lightmorph::Point spacing{-2, 13};
+    const auto rect = source_.itemRect;
+    source_.attachmentPoint = {
+        source_.rightToLeft ? rect.origin.x + rect.size.width - spacing.x : rect.origin.x + spacing.x,
+        rect.origin.y + rect.size.height + spacing.y
+    };
+    source_.groupContent.reset();
+    source_.itemContent.reset();
+    source_.groupGlass = nullptr;
+    source_.setGlassHidden = nullptr;
+    source_.resolveLayout = nullptr;
+}
+
 void ContextMenuView::present(bool animated) {
+    // On a television what opens a menu stays in place.
+    if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::TV && !usesBasicMorph()) {
+        openUnderSource();
+    }
     buildHierarchy();
     setFrame(superview() ? superview()->bounds() : bounds());
     computeMenuFrame();
@@ -814,6 +844,7 @@ void ContextMenuView::present(bool animated) {
     // customViewForTouchContinuation, when it is in a window, takes the touches still down.
     if (const auto window = this->window()) {
         layoutIfNeeded();
+        highlightFirstElement();
         window->performTouchContinuation(shared_from_this());
         if (const auto dispatcher = EventDispatcher::eventDispatcherForView(*this)) {
             dispatcher->runTouchContinuationActions();
@@ -1168,8 +1199,9 @@ void ContextMenuView::updateGlass() {
     const bool basicMorph = usesBasicMorph();
     const double displayedHeight =
         basicMorph ? std::max(1.0, menuView_->bounds().size.height) : menuFrame_.size.height;
-    const double displayedRadius =
-        std::min(metrics::cornerRadius, std::min(menuFrame_.size.width, displayedHeight) / 2);
+    const double displayedRadius = std::min(
+        metricsFor(traitCollection()).cornerRadius, std::min(menuFrame_.size.width, displayedHeight) / 2
+    );
     const lightmorph::Point corner{
         menuFrame_.origin.x + menuFrame_.size.width * anchor_, menuFrame_.origin.y
     };
@@ -1318,8 +1350,9 @@ void ContextMenuView::updateSubmenus() {
         auto &level = lists_[index];
         const auto frame = displayedFrame(level);
         const double opacity = std::clamp(level.opacity.value(), 0.0, 1.0);
-        const double radius =
-            std::min(metrics::cornerRadius, std::min(frame.size.width, frame.size.height) / 2);
+        const double radius = std::min(
+            metricsFor(traitCollection()).cornerRadius, std::min(frame.size.width, frame.size.height) / 2
+        );
         level.host->setBounds({0, 0, frame.size.width, frame.size.height});
         const auto origin = usesBasicMorph() ? menuFrame_.origin : lightmorph::Point{};
         level.host->setCenter(
@@ -1341,7 +1374,7 @@ void ContextMenuView::updateSubmenus() {
         const auto size = level.list->preferredSize(menuFrame_.size.width);
         level.list->setFrame(
             {level.restRect.origin.x - frame.origin.x,
-             -metricsFor(traitCollection()).sectionInset * (1 - expansion),
+             -metricsFor(traitCollection()).edgeInset * (1 - expansion),
              menuFrame_.size.width,
              std::min(size.height, level.restRect.size.height)}
         );
@@ -1391,7 +1424,7 @@ void ContextMenuView::pushSubmenu(const std::shared_ptr<Menu> &menu) {
     // shrunken parent row ends up; its top section inset sits above the row.
     const double anchorY = menuFrame_.origin.y;
     const double rowTop = anchorY + (start.origin.y - anchorY) * parentScale / parentLevelScale;
-    const double top = std::max(minimumContainerInset, rowTop - metricsFor(traitCollection()).sectionInset);
+    const double top = std::max(minimumContainerInset, rowTop - metricsFor(traitCollection()).edgeInset);
     const double height = level.list->heightThatFits(
         {menuFrame_.size.width, bounds().size.height - top - minimumContainerInset}
     );
@@ -1414,6 +1447,18 @@ void ContextMenuView::pushSubmenu(const std::shared_ptr<Menu> &menu) {
     updateSubmenus();
     setNeedsAnimationUpdate();
     continueTouchesIntoMenuViewIfSelecting();
+    highlightFirstElement();
+}
+
+void ContextMenuView::highlightFirstElement() {
+    if (traitCollection().userInterfaceIdiom != UserInterfaceIdiom::TV) {
+        return;
+    }
+    // The first of a submenu is its title.
+    const auto elements = currentListView()->highlightableElements();
+    if (const size_t first = lists_.size() > 1 ? 1 : 0; first < elements.size()) {
+        highlight(elements[first], false);
+    }
 }
 
 void ContextMenuView::continueTouchesIntoMenuViewIfSelecting() {
@@ -1455,6 +1500,9 @@ void ContextMenuView::popSubmenu() {
     }
     level.opacity.setTarget(0);
     parent.list->setEmphasized(true);
+    if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::TV) {
+        parent.list->setHighlightedElement(level.list->menu());
+    }
     setNeedsAnimationUpdate();
     continueTouchesIntoMenuViewIfSelecting();
 }
@@ -1656,7 +1704,11 @@ bool ContextMenuView::handleKeyEvent(const KeyEvent &event) {
     const auto highlighted = list ? list->highlightedElement() : nullptr;
     switch (event.key) {
         case Key::Escape:
-            dismiss(DismissalReason::Cancel, true);
+            if (lists_.size() > 1 && traitCollection().userInterfaceIdiom == UserInterfaceIdiom::TV) {
+                popSubmenu();
+            } else {
+                dismiss(DismissalReason::Cancel, true);
+            }
             return true;
         case Key::Left:
             if (lists_.size() > 1) {
@@ -1745,9 +1797,10 @@ std::shared_ptr<View> ContextMenuView::hitTest(lightmorph::Point point) {
     if (dimmingView_) {
         return dimmingView_;
     }
-    // On the desktop a menu takes everything while it is open: a press outside only closes it, and the
-    // wheel moves nothing.
-    if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac) {
+    // On the desktop and on a television a menu takes everything while it is open: a press outside only
+    // closes it, and the wheel moves nothing.
+    if (traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac ||
+        traitCollection().userInterfaceIdiom == UserInterfaceIdiom::TV) {
         return shared_from_this();
     }
     lastHitTestPassedThrough_ = true;

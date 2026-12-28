@@ -509,6 +509,43 @@ void choosingInAnAlert() {
     require(!page->presentedViewController(), "An alert stays after its action");
 }
 
+void choosingInAMenu() {
+    Television tv;
+    const auto page = std::make_shared<ButtonsPage>();
+    tv.window->setRootViewController(page);
+    tv.advance(0.5);
+    std::string chosen;
+    const auto choose = [&](Action &action) { chosen = action.title(); };
+    const auto more = Menu::create("More", {Action::create("Rename", choose), Action::create("Delete")});
+    const auto &button = page->buttons[0];
+    button->setMenu(Menu::create({Action::create("Play"), Action::create("Share", choose), more}));
+    button->setShowsMenuAsPrimaryAction(true);
+    tv.window->focusSystem().focus(button);
+    tv.key(Key::Return);
+    tv.advance(1);
+    require(button->isMenuPresented() && !button->isHidden(), "The remote does not open a menu");
+    tv.key(Key::Down);
+    tv.key(Key::Return);
+    tv.advance(1);
+    require(chosen == "Share" && !button->isMenuPresented(), "A menu does not begin with its first element");
+    require(tv.focused() == button, "What opened a menu loses the focus");
+    // Into the submenu, back out of it, and in again.
+    tv.key(Key::Return);
+    tv.advance(1);
+    tv.key(Key::Down);
+    tv.key(Key::Down);
+    tv.key(Key::Return);
+    tv.advance(1);
+    tv.key(Key::Escape);
+    tv.advance(1);
+    require(button->isMenuPresented(), "Going back from a submenu closes the menu");
+    tv.key(Key::Return);
+    tv.advance(1);
+    tv.key(Key::Return);
+    tv.advance(1);
+    require(chosen == "Rename", "A submenu does not begin with its first element");
+}
+
 void goingBackThroughPages() {
     Television tv;
     const auto first = std::make_shared<ButtonsPage>();
@@ -560,6 +597,7 @@ int main() {
         stayingInTheColumn();
         choosingTabs();
         choosingInAnAlert();
+        choosingInAMenu();
         goingBackThroughPages();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

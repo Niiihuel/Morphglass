@@ -19,27 +19,14 @@
 
 namespace morphglass::detail::contextMenu {
 namespace metrics {
-// As wide as one with keyboard shortcuts gets.
-inline constexpr double maximumMenuWidth = 360;
 inline constexpr double maximumMenuHeight = 520;
-inline constexpr double cornerRadius = 32;
 inline constexpr double separatorHeight = 1;
-// The selection (checkmark) column a menu with a selected element adds to its leading margin.
-inline constexpr double leadingIndentationWidth = 15;
 inline constexpr double minIntraItemSpacing = 4;
 // Between a title and its keyboard shortcut.
 inline constexpr double shortcutSpacing = 16;
 inline constexpr double maximumImageWidth = 36;
-inline constexpr double leadingDecorationViewOffset = 6;
 // menuGutterWidth, set only by the base metrics.
 inline constexpr double menuGutterWidth = 12;
-inline constexpr double itemBaselineToBaseline = 19;
-// MenuTitlePadding {20, 24, 8, 24} and headerPadding {12, 24, 16, 24}: the menu title's and a section
-// title's top and bottom margins; their leading margins follow the rows' (alignMenuHeaderAndItemContents).
-inline constexpr double menuTitleTop = 20;
-inline constexpr double menuTitleBottom = 8;
-inline constexpr double headerTop = 12;
-inline constexpr double headerBottom = 16;
 inline constexpr double smallRowHeight = 52;
 inline constexpr double mediumItemCornerRadius = 24;
 inline constexpr double paletteItemHighlightInset = 8;
@@ -54,21 +41,48 @@ inline constexpr double chevronStep = 0.08;
 inline constexpr double titleMinimumScaleFactor = 0.9;
 } // namespace metrics
 
-// What differs between a phone and an iPad. These are the phone's, which the Mac takes too.
+// How a Mac and a television mark a row: a plate over it, with a copy of its content.
+struct RowPlate {
+    Color fill;
+    // Without one, the content's own colors in the light appearance.
+    std::optional<Color> content;
+    double cornerRadius = 0;
+    // How much it is larger than the row on each side; its content grows along.
+    double growth = 0;
+};
+
+// What differs between devices. These are the phone's.
 struct Metrics {
     FontTextStyle title = FontTextStyle::Body;
     FontTextStyle mediumTitle = FontTextStyle::Caption1;
-    // The menu is this wide whatever its titles, except at accessibility sizes.
+    // The menu is this wide whatever its titles, except at accessibility sizes and with keyboard shortcuts.
     double defaultMenuWidth = 250;
+    double maximumMenuWidth = 360;
+    // As wide as its titles need.
+    bool fitsTitles = false;
+    double cornerRadius = 32;
+    // Above the first row and under the last, and on each side of a separator.
+    double edgeInset = 10;
     double sectionInset = 10;
     double separatorInset = 24;
     // menuItemInternalPadding {0, 28, 0, 28}: the cells' unscaled leading and trailing padding.
     double menuItemInternalPadding = 28;
+    // The selection (checkmark) column a menu with a selected element adds to its leading margin.
+    double leadingIndentationWidth = 15;
+    double leadingDecorationViewOffset = 6;
     // The leading image column: its box, the offset of its centre and the gap to the text.
     double dynamicImageBoxWidth = 40;
     double leadingImageOffset = -8;
     double trailingDecorationViewOffset = 11;
+    // MenuTitlePadding {20, 24, 8, 24} and headerPadding {12, 24, 16, 24}: the menu title's and a section
+    // title's top and bottom margins; their leading margins follow the rows'
+    // (alignMenuHeaderAndItemContents).
+    double menuTitleTop = 20;
+    double menuTitleBottom = 8;
+    double headerTop = 12;
+    double headerBottom = 16;
     double itemTopToFirstBaseline = 27;
+    double itemBaselineToBaseline = 19;
     double itemLastBaselineToBottom = 15;
     double itemLastBaselineToBottomWithSubtitle = 14;
     // Default height of a menu row without a title or subtitle.
@@ -82,6 +96,7 @@ struct Metrics {
     double groupHorizontalInset = 8;
     double highlightInset = 10;
     double largeItemCornerRadius = 22;
+    std::optional<RowPlate> plate;
 };
 
 const Metrics &metricsFor(const TraitCollection &traits);
@@ -118,8 +133,8 @@ class ListView final : public View, public ScrollViewDelegate {
     // height.
     lightmorph::Size preferredSize(double width) const;
 
-    // What the titles with a keyboard shortcut take in one line. Zero without shortcuts.
-    double widthForShortcuts() const;
+    // What the titles that decide the width take in one line: those with a keyboard shortcut, or all.
+    double widthForTitles() const;
 
     // Whether the rows reserve the selection column: an element on display is selected.
     bool reservesSelectionColumn() const {
@@ -256,8 +271,12 @@ class ListView final : public View, public ScrollViewDelegate {
     // The highlight and selection background shape of a grouped item in row coordinates.
     std::pair<lightmorph::Rect, double> groupItemHighlightShape(const Row &row, size_t index) const;
 
-    std::shared_ptr<View>
-    makeRowView(const Row &row, double width, bool rowStyle = false, RowParts *parts = nullptr) const;
+    std::shared_ptr<View> makeRowView(
+        const Row &row, double width, bool rowStyle = false, RowParts *parts = nullptr, bool onPlate = false
+    ) const;
+
+    // Puts the plate on a row, or on none.
+    void movePlate(const Row *row, bool animated);
 
     void applyTitleExpansion();
 
@@ -291,6 +310,8 @@ class ListView final : public View, public ScrollViewDelegate {
     std::shared_ptr<ScrollView> scrollView_;
     std::shared_ptr<View> contentView_;
     std::shared_ptr<View> selectionView_;
+    std::shared_ptr<View> plate_;
+    const Row *platedRow_ = nullptr;
     // Up and down.
     std::array<std::shared_ptr<View>, 2> chevrons_;
     // Towards which end it goes on by itself, and since when it rests.

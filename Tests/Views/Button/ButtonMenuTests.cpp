@@ -313,7 +313,9 @@ void longerThanTheWindow(UserInterfaceIdiom idiom) {
     traits.userInterfaceIdiom = idiom;
     f.scene->setTraitCollection(traits);
     std::vector<std::shared_ptr<MenuElement>> elements;
-    for (int index = 1; index <= 40; ++index) {
+    // Its rows are lower.
+    const int count = mac ? 60 : 40;
+    for (int index = 1; index <= count; ++index) {
         elements.push_back(Action::create("Item " + std::to_string(index)));
     }
     const auto button = std::make_shared<Button>(ButtonType::System);
@@ -355,7 +357,7 @@ void longerThanTheWindow(UserInterfaceIdiom idiom) {
     }
     require(chevrons.size() == 1 && !rowAt(size.height - 12), "It does not tell that there is more below");
     require(rowAt(12) == first, "It does not begin with its first row");
-    require(rowAt(size.height - 28) && !rowAt(size.height - 24), "Its height is not that of whole rows");
+    require(rowAt(size.height - 18) && !rowAt(size.height - 16), "Its height is not that of whole rows");
     const double height = list->rectForElement(*first)->size.height;
     const auto isWhole = [&] {
         // The rows lie where they did, one or some further.
@@ -416,14 +418,43 @@ void longerThanTheWindow(UserInterfaceIdiom idiom) {
     }
     f.advance(0.2);
     const auto chosen = list->highlightedElement();
-    require(chosen == list->elements()[14], "The keys go elsewhere");
+    require(chosen == list->elements()[count - 26], "The keys go elsewhere");
     const auto rect = *list->rectForElement(*chosen);
     require(
         rowAt(rect.origin.y + height / 2) == chosen && isWhole(), "The keys leave their row out of sight"
     );
 }
 
+// A Mac's menu is as wide as its longest title and as high as its rows of 24 points. The others have their
+// own width whatever it says.
+void takesTheMeasuresOfItsDevice() {
+    const auto sizeOf = [](UserInterfaceIdiom idiom, const std::string &title) {
+        ComponentScene f;
+        auto traits = f.scene->traitCollection();
+        traits.userInterfaceIdiom = idiom;
+        f.scene->setTraitCollection(traits);
+        const auto button = std::make_shared<Button>(ButtonType::System);
+        button->setTitle("Menu");
+        button->setFrame({20, 40, 100, 44});
+        const auto last = Menu::create({}, nullptr, {}, MenuOptions::DisplayInline, {Action::create(title)});
+        button->setMenu(Menu::create({Action::create("Cut"), Action::create("Copy"), last}));
+        button->setShowsMenuAsPrimaryAction(true);
+        f.root->view()->addSubview(button);
+        f.advance(0.1);
+        f.tap(f.centerOf(button));
+        f.advance(1);
+        return listIn(f.window->subviews().back())->bounds().size;
+    };
+    const std::string longer = "Remove from Control Center";
+    const auto mac = sizeOf(UserInterfaceIdiom::Mac, longer);
+    require(near(mac.height, 93), "The rows of a Mac's menu have another height");
+    require(mac.width > 150 && mac.width < 230, "A Mac's menu does not fit its titles");
+    require(sizeOf(UserInterfaceIdiom::Mac, "Paste").width < 90, "A Mac's menu of short titles is wide");
+    require(sizeOf(UserInterfaceIdiom::Pad, longer).width == 236, "The width of a tablet's menu changes");
+}
+
 int main() {
+    takesTheMeasuresOfItsDevice();
     for (const auto idiom : {UserInterfaceIdiom::Phone, UserInterfaceIdiom::Pad, UserInterfaceIdiom::Mac}) {
         longerThanTheWindow(idiom);
     }

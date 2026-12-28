@@ -325,12 +325,27 @@ const ListView::Layout &ListView::layout() const {
     l.renderScale = traits.displayScale > 0 ? traits.displayScale : 1;
     const double pixel = l.renderScale;
     l.accessibility = isAccessibilityCategory(traits.preferredContentSizeCategory);
-    l.title = Font::preferredFont(metrics().title, traits).withTightLeading();
+    switch (traits.userInterfaceIdiom) {
+        case UserInterfaceIdiom::Mac:
+            l.title = Font::systemFont(13);
+            l.subtitle = Font::systemFont(11);
+            l.header = Font::systemFont(11, FontWeight::Semibold);
+            l.mediumTitle = Font::systemFont(11);
+            l.symbolPointSize = 13;
+            break;
+        case UserInterfaceIdiom::TV:
+            l.title = Font::systemFont(25, FontWeight::Medium);
+            l.subtitle = l.header = l.mediumTitle = Font::systemFont(23, FontWeight::Medium);
+            l.symbolPointSize = 25;
+            break;
+        default:
+            l.title = Font::preferredFont(metrics().title, traits).withTightLeading();
+            l.subtitle = Font::preferredFont(FontTextStyle::Footnote, traits);
+            l.header = l.subtitle.withWeight(FontWeight::Medium);
+            l.mediumTitle = Font::preferredFont(metrics().mediumTitle, traits).withWeight(FontWeight::Medium);
+            l.symbolPointSize = Font::preferredFont(FontTextStyle::Subheadline, traits).pointSize();
+    }
     l.emphasizedTitle = l.title.withWeight(FontWeight::Semibold);
-    l.subtitle = Font::preferredFont(FontTextStyle::Footnote, traits);
-    l.header = Font::preferredFont(FontTextStyle::Footnote, traits).withWeight(FontWeight::Medium);
-    l.mediumTitle = Font::preferredFont(metrics().mediumTitle, traits).withWeight(FontWeight::Medium);
-    l.symbolPointSize = Font::preferredFont(FontTextStyle::Subheadline, traits).pointSize();
     const auto body = Font::preferredFont(FontTextStyle::Body, traits);
     l.iconPointSize = l.title.pointSize();
     l.paletteHighlightInset =
@@ -342,28 +357,28 @@ const ListView::Layout &ListView::layout() const {
         return roundToPixel(font.scaledValueForValue(value), pixel);
     };
     l.topToFirstBaseline = scaled(l.title, metrics().itemTopToFirstBaseline);
-    l.baselineToBaseline = scaled(l.title, metrics::itemBaselineToBaseline);
+    l.baselineToBaseline = scaled(l.title, metrics().itemBaselineToBaseline);
     l.lastBaselineToBottom = scaled(l.title, metrics().itemLastBaselineToBottom);
     l.lastBaselineToBottomWithSubtitle = scaled(l.title, metrics().itemLastBaselineToBottomWithSubtitle);
     l.minimumRowHeight =
         scaled(l.title, metrics().itemTopToFirstBaseline + metrics().itemLastBaselineToBottom);
     l.contentLeadingWithoutSelection = metrics().menuItemInternalPadding;
     l.contentLeading = metrics().menuItemInternalPadding +
-                       (reservesSelection_ ? scaled(l.title, metrics::leadingIndentationWidth) : 0);
+                       (reservesSelection_ ? scaled(l.title, metrics().leadingIndentationWidth) : 0);
     l.contentTrailing = metrics().menuItemInternalPadding + (hasSubmenus_ ? metrics::menuGutterWidth : 0);
     l.imageBoxWidth = scaled(l.title, metrics().dynamicImageBoxWidth);
     l.selectionCenterX = roundToPixel(
-        l.contentLeading * 0.5 + l.title.scaledValueForValue(metrics::leadingDecorationViewOffset), pixel
+        l.contentLeading * 0.5 + l.title.scaledValueForValue(metrics().leadingDecorationViewOffset), pixel
     );
     l.childCenterFromTrailing = roundToPixel(
         l.title.scaledValueForValue(metrics().trailingDecorationViewOffset) +
             (metrics().menuItemInternalPadding + metrics::menuGutterWidth) * 0.5,
         pixel
     );
-    l.menuTitleTop = scaled(l.header, metrics::menuTitleTop);
-    l.menuTitleBottom = scaled(l.header, metrics::menuTitleBottom);
-    l.headerTop = scaled(l.header, metrics::headerTop);
-    l.headerBottom = scaled(l.header, metrics::headerBottom);
+    l.menuTitleTop = scaled(l.header, metrics().menuTitleTop);
+    l.menuTitleBottom = scaled(l.header, metrics().menuTitleBottom);
+    l.headerTop = scaled(l.header, metrics().headerTop);
+    l.headerBottom = scaled(l.header, metrics().headerBottom);
     l.mediumIconCenterY = scaled(
         l.title, (metrics().mediumItemTopToFirstBaseline + metrics().mediumItemBaselineToBaseline) * 0.5
     );
@@ -494,6 +509,7 @@ const Metrics &metricsFor(const TraitCollection &traits) {
         .title = FontTextStyle::Subheadline,
         .mediumTitle = FontTextStyle::Caption2,
         .defaultMenuWidth = 236,
+        .edgeInset = 8,
         .sectionInset = 8,
         .separatorInset = 20,
         .menuItemInternalPadding = 20,
@@ -512,7 +528,72 @@ const Metrics &metricsFor(const TraitCollection &traits) {
         .highlightInset = 8,
         .largeItemCornerRadius = 18,
     };
-    return traits.userInterfaceIdiom == UserInterfaceIdiom::Pad ? pad : phone;
+    // Measured in macOS 26. It has no measure of an image, which its menus did not show.
+    static const Metrics mac{
+        .defaultMenuWidth = 0,
+        .maximumMenuWidth = 10000,
+        .fitsTitles = true,
+        .cornerRadius = 13,
+        .edgeInset = 5,
+        .sectionInset = 5,
+        .separatorInset = 16,
+        .menuItemInternalPadding = 16,
+        .leadingIndentationWidth = 13,
+        .leadingDecorationViewOffset = 3.25,
+        .dynamicImageBoxWidth = 20,
+        .leadingImageOffset = -2,
+        .trailingDecorationViewOffset = 9.25,
+        .menuTitleTop = 12,
+        .menuTitleBottom = 1,
+        .headerTop = 7,
+        .headerBottom = 6,
+        .itemTopToFirstBaseline = 17,
+        .itemBaselineToBaseline = 13,
+        .itemLastBaselineToBottom = 7,
+        .itemLastBaselineToBottomWithSubtitle = 6,
+        .emptyRowHeight = 24,
+        .groupHorizontalInset = 5,
+        .highlightInset = 5,
+        .largeItemCornerRadius = 8,
+        .plate = RowPlate{.fill = Color::tintColor(), .content = Color::white(), .cornerRadius = 8},
+    };
+    // Measured in tvOS 26, but for what goes with a selected element, a title or a submenu.
+    static const Metrics television{
+        .defaultMenuWidth = 450,
+        .maximumMenuWidth = 450,
+        .cornerRadius = 55,
+        .edgeInset = 21,
+        .sectionInset = 14,
+        .separatorInset = 33,
+        .menuItemInternalPadding = 38,
+        .leadingIndentationWidth = 36,
+        .leadingDecorationViewOffset = 13,
+        .dynamicImageBoxWidth = 56,
+        .leadingImageOffset = -12,
+        .trailingDecorationViewOffset = 25,
+        .menuTitleTop = 24,
+        .menuTitleBottom = 0,
+        .headerTop = 8,
+        .headerBottom = 14,
+        .itemTopToFirstBaseline = 42,
+        .itemBaselineToBaseline = 30,
+        .itemLastBaselineToBottom = 24,
+        .itemLastBaselineToBottomWithSubtitle = 20,
+        .emptyRowHeight = 66,
+        .highlightInset = 21,
+        .largeItemCornerRadius = 33,
+        .plate = RowPlate{.fill = Color::white(), .cornerRadius = 37, .growth = 4},
+    };
+    switch (traits.userInterfaceIdiom) {
+        case UserInterfaceIdiom::Pad:
+            return pad;
+        case UserInterfaceIdiom::Mac:
+            return mac;
+        case UserInterfaceIdiom::TV:
+            return television;
+        default:
+            return phone;
+    }
 }
 
 ListView::ListView(std::shared_ptr<Menu> menu, bool submenu, bool rightToLeft)
@@ -622,9 +703,12 @@ void ListView::buildRows() {
                 sections.emplace_back();
             }
             sections.back().title = menu->title();
-            sections.back().palette = contains(menu->options(), MenuOptions::DisplayAsPalette);
-            sections.back().size =
-                sections.back().palette ? MenuElementSize::Small : menu->preferredElementSize();
+            // On a television every element has a row.
+            if (traitCollection().userInterfaceIdiom != UserInterfaceIdiom::TV) {
+                sections.back().palette = contains(menu->options(), MenuOptions::DisplayAsPalette);
+                sections.back().size =
+                    sections.back().palette ? MenuElementSize::Small : menu->preferredElementSize();
+            }
             append(menu->children());
             sections.emplace_back();
             visibleIndex = 0;
@@ -726,6 +810,7 @@ void ListView::traitCollectionDidChange(const TraitCollection &previous) {
     // weight and the display scale; accessibility sizes also change which rows are compact.
     if (previous.preferredContentSizeCategory != traits.preferredContentSizeCategory ||
         previous.legibilityWeight != traits.legibilityWeight ||
+        previous.userInterfaceIdiom != traits.userInterfaceIdiom ||
         previous.displayScale != traits.displayScale) {
         reloadData();
         return;
@@ -794,11 +879,11 @@ void ListView::measureRows(double width) const {
                 break;
             }
         }
-        y += compact ? 0 : metrics().sectionInset;
+        y += compact ? 0 : y > 0 ? metrics().sectionInset : metrics().edgeInset;
     };
-    const auto endSection = [&] {
+    const auto endSection = [&](double inset) {
         if (inSection) {
-            y += endsWithGroup ? 0 : metrics().sectionInset;
+            y += endsWithGroup ? 0 : inset;
         }
         inSection = false;
     };
@@ -821,7 +906,7 @@ void ListView::measureRows(double width) const {
                 y += row->height;
                 break;
             case Row::Kind::Separator:
-                endSection();
+                endSection(metrics().sectionInset);
                 row->y = y;
                 row->height = metrics::separatorHeight;
                 y += row->height;
@@ -916,7 +1001,7 @@ void ListView::measureRows(double width) const {
             }
         }
     }
-    endSection();
+    endSection(metrics().edgeInset);
     contentHeight_ = y;
 }
 
@@ -941,16 +1026,27 @@ double ListView::trailingInset(const Row &row) const {
     return metrics().menuItemInternalPadding;
 }
 
-double ListView::widthForShortcuts() const {
-    measureRows(metrics().defaultMenuWidth);
+double ListView::widthForTitles() const {
+    const auto &l = layout();
+    const bool all = metrics().fitsTitles;
     double width = 0;
+    const auto fit = [&](const std::string &text, const Font &font, double margins) {
+        const auto measured = makeText(text, font, measurementColor, unbounded, 1, 0);
+        width = std::max(width, margins + std::ceil(measured.size.width));
+    };
     for (const auto &row : rows_) {
-        if (row->kind == Row::Kind::Large && !shortcutOf(*row->element).empty()) {
-            const auto title =
-                makeText(row->element->title(), layout().title, measurementColor, unbounded, 1, 0);
-            width = std::max(
-                width, leadingForRow(*row).textLeading + std::ceil(title.size.width) + trailingInset(*row)
-            );
+        if (row->kind == Row::Kind::Large && (all || !shortcutOf(*row->element).empty())) {
+            const double margins = leadingForRow(*row).textLeading + trailingInset(*row);
+            fit(row->element->title(), l.title, margins);
+            if (all) {
+                fit(row->element->subtitle(), l.subtitle, margins);
+            }
+        } else if (all && row->kind == Row::Kind::Group) {
+            width = std::max(width, Metrics().defaultMenuWidth);
+        } else if (all && row->kind == Row::Kind::Loading) {
+            fit(Localization::text("Loading…"), l.title, l.contentLeading + l.contentTrailing);
+        } else if (all) {
+            fit(row->text, l.header, l.contentLeading + l.contentTrailing);
         }
     }
     return std::ceil(width);
@@ -959,19 +1055,22 @@ double ListView::widthForShortcuts() const {
 lightmorph::Size ListView::preferredSize(double width) const {
     width = std::max(0.0, width);
     measureRows(width);
-    // The Mac's take all the room there is.
-    const bool mac = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::Mac;
-    return {width, mac ? contentHeight_ : std::min(contentHeight_, metrics::maximumMenuHeight)};
+    // Those of the Mac and the television take all the room there is.
+    return {width, metrics().plate ? contentHeight_ : std::min(contentHeight_, metrics::maximumMenuHeight)};
 }
 
 std::shared_ptr<View>
-ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *parts) const {
+ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *parts, bool onPlate) const {
     auto view = std::make_shared<View>();
     view->setUserInteractionEnabled(false);
     view->setFrame({0, row.y, width, row.height});
     // Rows render their text and symbols in colors resolved for the list's traits; a change of
     // appearance builds them again.
-    const auto &traits = traitCollection();
+    auto traits = traitCollection();
+    const auto plateColor = onPlate ? metrics().plate->content : std::nullopt;
+    if (onPlate && !plateColor) {
+        traits.userInterfaceStyle = UserInterfaceStyle::Light;
+    }
     // The traits the row's glyph views resolve their colors with, under the content view.
     const auto glyphTraits = traits.applying(rowContentTraits());
     const auto &l = layout();
@@ -1082,15 +1181,16 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
             );
             break;
         }
-        case Row::Kind::Separator:
-            view->setFrame(
-                {metrics().separatorInset,
-                 row.y,
-                 std::max(0.0, width - 2 * metrics().separatorInset),
-                 row.height}
-            );
+        case Row::Kind::Separator: {
+            // That of the Mac goes with the titles.
+            const double leading =
+                metrics().separatorInset +
+                (metrics().fitsTitles ? l.contentLeading - l.contentLeadingWithoutSelection : 0);
+            const double length = std::max(0.0, width - leading - metrics().separatorInset);
+            view->setFrame({mirroredX(leading, length, width), row.y, length, row.height});
             view->setBackgroundColor(separatorColor());
             break;
+        }
         case Row::Kind::Loading: {
             const auto text = makeText(
                 Localization::text("Loading…"),
@@ -1114,9 +1214,10 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
             }
             const bool submenuRow = std::dynamic_pointer_cast<Menu>(row.element) != nullptr;
             const double trailing = trailingInset(row);
-            const auto color = title ? labelColor : contentColor(element);
-            // The submenu's title row cross-fades and stretches its titles; it stays flat.
-            const bool flat = titleRow;
+            const auto color = plateColor.value_or(title ? labelColor : contentColor(element));
+            // The submenu's title row cross-fades and stretches its titles; it stays flat, and so does what
+            // is over a plate.
+            const bool flat = titleRow || onPlate;
             const auto text = makeText(
                 element.title(),
                 title ? l.emphasizedTitle : l.title,
@@ -1132,20 +1233,30 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
                 parts->title = titleView;
             }
             if (const auto shortcut = shortcutOf(element); !shortcut.empty()) {
-                const auto &shortcutColor =
-                    element.canBeHighlighted() ? secondaryLabelColor : tertiaryLabelColor;
-                const auto keys = makeText(shortcut, l.title, textColor(shortcutColor), unbounded, 1, pixel);
+                const auto shortcutColor = plateColor.value_or(
+                    element.canBeHighlighted() ? secondaryLabelColor : tertiaryLabelColor
+                );
+                const auto keys = makeText(
+                    shortcut,
+                    l.title,
+                    flat ? shortcutColor.components(traits) : textColor(shortcutColor),
+                    unbounded,
+                    1,
+                    pixel
+                );
                 placeText(
                     keys,
                     width - metrics().menuItemInternalPadding - keys.size.width,
                     l.topToFirstBaseline,
-                    shortcutColor
+                    shortcutColor,
+                    flat
                 );
             }
             const double lastTitleBaseline = l.topToFirstBaseline + (text.lastBaseline - text.firstBaseline);
             if (!element.subtitle().empty()) {
-                const auto &subtitleColor =
-                    element.canBeHighlighted() ? secondaryLabelColor : tertiaryLabelColor;
+                const auto subtitleColor = plateColor.value_or(
+                    element.canBeHighlighted() ? secondaryLabelColor : tertiaryLabelColor
+                );
                 const auto subtitle = makeText(
                     element.subtitle(),
                     l.subtitle,
@@ -1198,7 +1309,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
                     rightToLeft_ ? "chevron.backward" : "chevron.forward",
                     width - l.childCenterFromTrailing,
                     decorationCenter,
-                    Color::label(),
+                    plateColor.value_or(Color::label()),
                     flat
                 );
                 if (parts) {
@@ -1294,12 +1405,13 @@ void ListView::layoutSubviews() {
         scrollView_->setFrame(bounds());
         scrollView_->setContentSize({size.width, contentHeight_});
         // The indicator keeps clear of the corners, r − 2 from each end for the clamped corner radius r.
-        const double radius = std::min(metrics::cornerRadius, std::min(size.width, size.height) / 2);
+        const double radius = std::min(metrics().cornerRadius, std::min(size.width, size.height) / 2);
         const double inset = std::max(0.0, radius - 2);
         scrollView_->setScrollIndicatorInsets({inset, 0, inset, 0});
     }
     if (builtWidth_ != size.width) {
         builtWidth_ = size.width;
+        movePlate(nullptr, false);
         for (auto &chevron : chevrons_) {
             if (chevron) {
                 chevron->removeFromSuperview();
@@ -1701,7 +1813,77 @@ std::optional<lightmorph::Rect> ListView::rectForElement(const MenuElement &elem
 void ListView::clearHighlightImmediately() {
     highlighted_.reset();
     ensureViews();
+    movePlate(nullptr, false);
     static_cast<SelectionView &>(*selectionView_).hideImmediately();
+}
+
+void ListView::movePlate(const Row *row, bool animated) {
+    if (row == platedRow_) {
+        return;
+    }
+    platedRow_ = row;
+    const auto &style = metrics().plate;
+    // The Mac's is there at once.
+    animated = animated && style && style->growth > 0;
+    static const auto options = AnimationOptions().withTimingCurve({0.25, 0.1, 0.25, 1});
+    if (const auto left = std::exchange(plate_, nullptr)) {
+        if (animated) {
+            View::animate(
+                0.2,
+                0,
+                options,
+                [&] { left->setTransform(lightmorph::Transform3D::identity); },
+                [left](bool) { left->removeFromSuperview(); }
+            );
+            View::animate(0.06, 0, options, [&] { left->setAlpha(0); });
+        } else {
+            left->removeFromSuperview();
+        }
+    }
+    if (!row || !style) {
+        return;
+    }
+    const double width = bounds().size.width;
+    const double inset = metrics().highlightInset;
+    const double rowWidth = std::max(1.0, width - 2 * inset);
+    // At rest it has the row's size, so that its content is that of the row.
+    const double scale = 1 + 2 * style->growth / rowWidth;
+    const double height = (row->height + 2 * style->growth) / scale;
+    plate_ = std::make_shared<View>();
+    plate_->setUserInteractionEnabled(false);
+    plate_->setFrame({inset, shownOffset() + row->y + (row->height - height) / 2, rowWidth, height});
+    const auto background = std::make_shared<View>();
+    background->setFrame(plate_->bounds());
+    background->setBackgroundColor(style->fill);
+    background->setClipsToBounds(true);
+    for (const auto &layer : {plate_->layer(), background->layer()}) {
+        layer->setCornerCurve(lightmorph::CornerCurve::Continuous);
+        layer->setCornerRadius(std::min(style->cornerRadius / scale, height / 2));
+    }
+    plate_->addSubview(background);
+    if (style->growth > 0) {
+        const bool dark = traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark;
+        const auto &layer = plate_->layer();
+        layer->setShadowColor({0, 0, 0, 1});
+        layer->setShadowPathIsBounds(true);
+        layer->setShadowOpacity(dark ? 0.3f : 0.2f);
+        layer->setShadowRadius(15);
+        layer->setShadowOffset({0, 20});
+    }
+    const auto content = makeRowView(*row, width, false, nullptr, true);
+    content->setFrame({-inset, (height - row->height) / 2, width, row->height});
+    plate_->addSubview(content);
+    contentView_->addSubview(plate_);
+    const auto lift = [plate = plate_, scale] {
+        plate->setAlpha(1);
+        plate->setTransform(lightmorph::Transform3D::scale(scale, scale));
+    };
+    if (animated) {
+        plate_->setAlpha(0);
+        View::animate(0.12, 0, options, lift);
+    } else {
+        lift();
+    }
 }
 
 void ListView::setHighlightedElement(const std::shared_ptr<MenuElement> &element) {
@@ -1713,6 +1895,7 @@ void ListView::setHighlightedElement(const std::shared_ptr<MenuElement> &element
     }
     auto &selection = static_cast<SelectionView &>(*selectionView_);
     if (!rect) {
+        movePlate(nullptr, true);
         if (selection.isShown()) {
             selection.hide();
         }
@@ -1724,6 +1907,13 @@ void ListView::setHighlightedElement(const std::shared_ptr<MenuElement> &element
     double radius = metrics().largeItemCornerRadius;
     bool grouped = false;
     for (const auto &row : rows_) {
+        if (row->element == element && metrics().plate) {
+            if (selection.isShown()) {
+                selection.hideImmediately();
+            }
+            movePlate(row.get(), true);
+            return;
+        }
         if (row->kind != Row::Kind::Group) {
             continue;
         }
@@ -1739,6 +1929,7 @@ void ListView::setHighlightedElement(const std::shared_ptr<MenuElement> &element
             break;
         }
     }
+    movePlate(nullptr, true);
     if (!grouped) {
         frame.origin.x += metrics().highlightInset;
         frame.size.width = std::max(0.0, frame.size.width - 2 * metrics().highlightInset);

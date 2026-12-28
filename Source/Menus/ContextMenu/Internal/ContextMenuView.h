@@ -213,6 +213,9 @@ class ContextMenuView final : public View {
     // Returns to the parent menu of a pushed submenu.
     void popSubmenu();
 
+    // On a television something always has the focus.
+    void highlightFirstElement();
+
     std::shared_ptr<View> hitTest(lightmorph::Point point) override;
 
     // A status bar tap while the menu shows is taken and scrolls nothing.
@@ -285,6 +288,8 @@ class ContextMenuView final : public View {
     bool usesBasicMorph() const {
         return isRichPresentation_ || source_.attachmentPoint.has_value();
     }
+
+    void openUnderSource();
 
     void handlePreviewTap();
 
