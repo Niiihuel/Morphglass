@@ -29,7 +29,10 @@ runs() {
     grep -F "$bundle" <<< "$jobs" | grep -qE '^[0-9]' || { echo "The gallery does not run at: $1" >&2; ended=1; }
 }
 open_page() {
-    within 60 xcrun simctl launch --terminate-running-process "$device" "$bundle" -component "$1" ||
+    # Launched while the one before still leaves, the gallery may stay behind the home screen.
+    within 60 xcrun simctl terminate "$device" "$bundle" 2>/dev/null || true
+    sleep 4
+    within 60 xcrun simctl launch "$device" "$bundle" -component "$1" ||
         echo "It was not launched at: $1" >&2
     sleep 12
 }
