@@ -34,6 +34,8 @@ class ListContentView final : public View, public ContentView {
     protected:
     void layoutSubviews() override;
 
+    void tintColorDidChange() override;
+
     private:
     struct Layout {
         lightmorph::Rect image;

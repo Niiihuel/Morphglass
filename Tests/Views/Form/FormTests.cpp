@@ -7,6 +7,7 @@
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/Form/Form.h"
+#include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/PickerView/PickerView.h"
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include <iostream>
@@ -164,10 +165,50 @@ void opensRows() {
     f.advance(1);
     require(form->numberOfRowsInSection(0) == 3 && near(below->center().y, y), "It loses its rows");
 }
+
+std::shared_ptr<Label> findLabel(const View &view, const std::string &text) {
+    for (const auto &subview : view.subviews()) {
+        auto label = std::dynamic_pointer_cast<Label>(subview);
+        if (label && label->text() == text) {
+            return label;
+        }
+        if ((label = findLabel(*subview, text))) {
+            return label;
+        }
+    }
+    return nullptr;
+}
+
+// The words that are of the tint's color take that of the views they are in.
+void takesTheTint() {
+    ComponentScene f;
+    std::vector<FormSection> sections{{"", {FormRow::button("Send", [] {})}, ""}};
+    const auto form = Form::create(sections);
+    form->setFrame({0, 0, 400, 600});
+    f.root->view()->addSubview(form);
+    f.advance();
+    const auto shown = [&] {
+        const auto label = findLabel(*form, "Send");
+        require(label != nullptr, "The button of the form is not there");
+        return label->textColor();
+    };
+    const auto traits = f.scene->traitCollection();
+    const auto is = [&](const Color &color) {
+        return shown().resolvedColor(traits) == color.resolvedColor(traits);
+    };
+    require(is(Color::tintColor()), "Without one of its own it is not the system's");
+    f.root->view()->setTintColor(Color::systemPink());
+    f.advance(0.5);
+    require(is(Color::systemPink()), "A button does not take the tint of its page");
+    form->setTintColor(Color::systemGreen());
+    f.advance(0.5);
+    require(is(Color::systemGreen()), "A button does not take the tint of its form");
+}
 } // namespace
 
 int main() {
     try {
+        takesTheTint();
         opensRows();
         picks();
         fillsForms();

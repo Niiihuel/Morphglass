@@ -37,11 +37,13 @@ void applyText(
     const std::optional<std::string> &text,
     const std::optional<AttributedString> &attributedText,
     const ListContentTextProperties &properties,
-    bool emphasized
+    bool emphasized,
+    const Color &tint
 ) {
     label->setFont(properties.font);
     label->setAdjustsFontForContentSizeCategory(true);
-    label->setTextColor(emphasized ? Color::white() : properties.color);
+    const bool followsTint = properties.color == Color::tintColor();
+    label->setTextColor(emphasized ? Color::white() : (followsTint ? tint : properties.color));
     label->setTextAlignment(properties.alignment);
     label->setLineBreakMode(properties.lineBreakMode);
     label->setNumberOfLines(properties.numberOfLines);
@@ -70,14 +72,16 @@ void ListContentView::applyConfiguration() {
         configuration_.text,
         configuration_.attributedText,
         configuration_.textProperties,
-        configuration_.isEmphasized
+        configuration_.isEmphasized,
+        tintColor()
     );
     applyText(
         secondaryTextLabel_,
         configuration_.secondaryText,
         configuration_.secondaryAttributedText,
         configuration_.secondaryTextProperties,
-        configuration_.isEmphasized
+        configuration_.isEmphasized,
+        tintColor()
     );
     auto image = configuration_.image;
     if (image && image->isSymbolImage()) {
@@ -103,6 +107,11 @@ void ListContentView::applyConfiguration() {
     // It takes them itself, and has to hear of their changes, as when its list comes in from a side.
     setPreservesSuperviewLayoutMargins(configuration_.axesPreservingSuperviewLayoutMargins != Axis::Neither);
     setNeedsLayout();
+}
+
+void ListContentView::tintColorDidChange() {
+    View::tintColorDidChange();
+    applyConfiguration();
 }
 
 EdgeInsets ListContentView::effectiveMargins() const {
