@@ -10,6 +10,7 @@
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/SearchBar/SearchBar.h"
 #include "Morphglass/Views/Toolbar/Toolbar.h"
+#include "Source/Controllers/Transition/Internal/DefaultTransitionAnimator.h"
 #include "Source/Controllers/NavigationController/Internal/LargeTitleView.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Application/Window.h"
@@ -1016,6 +1017,10 @@ void NavigationController::changeStack(
             interactor = animator ? zoomed->preferredInteractor() : nullptr;
         }
         const bool zooms = animator && zoomed->preferredTransition();
+        if (!animator && !startingInteractivePop_ &&
+            traitCollection().accessibilityPrefersCrossFadeTransitions) {
+            animator = std::make_shared<DefaultTransitionAnimator>(true);
+        }
         if (!animator) {
             animator = std::make_shared<NavigationTransitionAnimator>(shouldReverseLayoutDirection_);
         }

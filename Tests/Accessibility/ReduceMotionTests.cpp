@@ -7,6 +7,7 @@
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Animation/Animation.h"
+#include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
@@ -216,6 +217,34 @@ void joiningGlassFades() {
     f.advance(1);
     require(near(circles[1]->contentView()->alpha(), 1), "It does not arrive");
 }
+
+// A page gives way to the other in its place; one taken by a finger still follows it.
+void pagesFade() {
+    Fixture f;
+    auto traits = f.scene->traitCollection();
+    traits.accessibilityPrefersCrossFadeTransitions = true;
+    f.scene->setTraitCollection(traits);
+    const auto first = std::make_shared<ViewController>();
+    const auto second = std::make_shared<ViewController>();
+    const auto navigation = std::make_shared<NavigationController>();
+    navigation->setViewControllers({first});
+    f.window->setRootViewController(navigation);
+    f.advance(0.1);
+    const auto fades = [&](ViewController &from, ViewController &to) {
+        f.advance(0.25);
+        for (auto *page : {&from, &to}) {
+            require(near(page->view()->alpha(), 0.5, 0.1), "It does not fade halfway");
+            require(near(page->view()->frame().origin.x, 0), "It moves");
+        }
+        f.advance(0.5);
+        require(near(from.view()->alpha(), 1) && near(to.view()->alpha(), 1), "It stays faded");
+        require(!from.view()->window() && to.view()->window(), "It does not arrive");
+    };
+    navigation->pushViewController(second, true);
+    fades(*first, *second);
+    navigation->popViewController(true);
+    fades(*second, *first);
+}
 } // namespace
 
 int main() {
@@ -226,6 +255,7 @@ int main() {
         glassDoesNotStretch();
         menusFade();
         joiningGlassFades();
+        pagesFade();
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
         return 1;

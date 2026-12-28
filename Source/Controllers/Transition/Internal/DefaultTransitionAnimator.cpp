@@ -4,17 +4,19 @@
 //
 
 #include "Source/Controllers/Transition/Internal/DefaultTransitionAnimator.h"
+#include "Morphglass/Animation/Animation.h"
 
 namespace morphglass {
 double DefaultTransitionAnimator::transitionDuration(const TransitionContext &) const {
-    return 0.35;
+    return crossFades_ ? 0.5 : 0.35;
 }
 
 void DefaultTransitionAnimator::animateTransition(const std::shared_ptr<TransitionContext> &context) {
     auto from = context->viewForKey(TransitionKey::From);
     auto to = context->viewForKey(TransitionKey::To);
     const auto weakContext = std::weak_ptr(context);
-    const auto operation = context->operation();
+    const auto operation = crossFades_ ? TransitionOperation::Replace : context->operation();
+    const auto fade = crossFades_ ? Animation::easeInOut(1) : Animation::linear(1);
     const double fromAlpha = from->alpha();
     const double toAlpha = to->alpha();
     context->animate(transitionDuration(*context), [=](double progress) {
@@ -45,8 +47,8 @@ void DefaultTransitionAnimator::animateTransition(const std::shared_ptr<Transiti
                 to->setCenter({toCenter.x - extent.width * 0.3 * (1 - progress), toCenter.y});
                 break;
             case TransitionOperation::Replace:
-                from->setAlpha(fromAlpha * (1 - progress));
-                to->setAlpha(toAlpha * progress);
+                from->setAlpha(fromAlpha * (1 - fade.progress(progress)));
+                to->setAlpha(toAlpha * fade.progress(progress));
                 break;
         }
     });

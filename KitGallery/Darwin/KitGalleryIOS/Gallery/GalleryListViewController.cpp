@@ -424,6 +424,9 @@ std::shared_ptr<Menu> GalleryListViewController::makeOptionsMenu() {
              {},
              MenuOptions::None,
              {preference("Reduce Motion", &TraitCollection::accessibilityReduceMotion),
+              preference(
+                  "Prefer Cross-Fade Transitions", &TraitCollection::accessibilityPrefersCrossFadeTransitions
+              ),
               preference("Reduce Transparency", &TraitCollection::accessibilityReduceTransparency)}
          ),
          toggle}
