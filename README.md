@@ -21,7 +21,7 @@
 > [!WARNING]
 > **Morphglass and its engine, Lightmorph, are not stable until version 1.0.0.** Both are under active development: any version before it may change or remove parts of the API, and change how things look and behave, without a period of deprecation. Stay on one version (`GIT_TAG`), and read [what changes in the next one](https://github.com/Niiihuel/Morphglass/releases) before moving to it.
 
-**Morphglass** is a cross-platform C++20 UI framework in the style of Apple's UIKit, bringing its programming model, interaction feel, and visual craft to **iOS, macOS, Android, the Web, Linux, and Windows**.
+**Morphglass** is a cross-platform C++20 UI framework in the style of Apple's UIKit, bringing its programming model, interaction feel, and visual craft to **iOS, macOS, Android, the Web, Linux, and Windows**, and to **televisions** with a remote (tvOS, Android TV and Linux).
 
 Designed around the familiar architecture of Apple's UIKit — views, view controllers, responder chains, gesture arbitration, spring-driven animations, Dynamic Type, trait propagation, and glass/vibrancy materials — it pairs directly with [Lightmorph](https://github.com/Niiihuel/Lightmorph) for layer-tree GPU rendering (Metal, Vulkan, WebGPU, and WebGL 2) with no intermediate rendering abstraction:
 
@@ -39,7 +39,7 @@ Designed around the familiar architecture of Apple's UIKit — views, view contr
 ```cmake
 include(FetchContent)
 set(MORPHGLASS_BUILD_SDL ON) # The host for Linux and Windows, Morphglass::SDL.
-FetchContent_Declare(morphglass GIT_REPOSITORY https://github.com/Niiihuel/Morphglass.git GIT_TAG v0.0.7 EXCLUDE_FROM_ALL)
+FetchContent_Declare(morphglass GIT_REPOSITORY https://github.com/Niiihuel/Morphglass.git GIT_TAG v0.0.8 EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(morphglass)
 
 add_executable(Hello main.cpp)
