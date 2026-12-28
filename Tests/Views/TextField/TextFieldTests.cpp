@@ -417,6 +417,31 @@ void testKeyboard() {
     show(150);
     const auto caret = stage.second->caretRect();
     expect(caret.origin.y + caret.size.height <= 150, "The keyboard covers the text being typed");
+
+    // At the end of the page, which stays at its end and not beyond it.
+    show(0);
+    stage.second->setFrame({20, 560, 200, 34});
+    page->scrollRectToVisible({0, 560, 200, 34});
+    show(150);
+    expect(page->contentOffset().y > 300, "The end of the page stays under the keyboard");
+    show(0);
+    expect(page->contentOffset().y == 300, "The keyboard leaves an empty space behind");
+    stage.second->setFrame({20, 240, 200, 34});
+
+    // A page that fits the screen, but not what the keyboard leaves of it.
+    page->setContentSize({400, 300});
+    show(0);
+    expect(page->contentOffset().y == 0, "A page that fits does not come back");
+    show(150);
+    const auto shortCaret = stage.second->caretRect();
+    expect(
+        shortCaret.origin.y + shortCaret.size.height <= 150, "The keyboard covers a field of a short page"
+    );
+    show(0);
+    expect(page->contentOffset().y == 0, "A short page does not come back without the keyboard");
+    page->setContentSize({800, 300});
+    show(150);
+    expect(page->adjustedContentInset().bottom_ == 0, "A row that goes sideways begins to go up and down");
 }
 
 void testBorders() {

@@ -45,6 +45,12 @@ lightmorph::Point clamp(lightmorph::Point point, lightmorph::Point minimum, ligh
 
 // The default style is black at 0.35 in the light appearance and white at 0.5 in the dark one; the
 // explicit styles are 0.5 black or white.
+// Whether a keyboard takes the bottom of the screen, which keeps 34 points at most for itself.
+bool hasKeyboard(const std::shared_ptr<Window> &window) {
+    const auto scene = window ? window->windowScene() : nullptr;
+    return scene && scene->safeAreaInsets().bottom > 34;
+}
+
 Color indicatorColor(ScrollViewIndicatorStyle style) {
     static const Color automatic = Color::dynamic([](const TraitCollection &traits) {
         return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? Color::withWhite(1, 0.5f)
@@ -132,6 +138,7 @@ struct ScrollView::Storage {
     double refreshInset_ = 0;
     // The safe area systemInset_ was computed from.
     EdgeInsets systemInsetSafeArea_;
+    bool systemInsetHasKeyboard_ = false;
     // edgesPropagatingSafeAreaInsetsToSubviews() as the subviews last saw it.
     ScreenEdge propagatedSafeAreaEdges_ = ScreenEdge::All;
     // Whether top layout spacing should collapse for a donated navigation title view.
@@ -352,6 +359,12 @@ ScreenEdge ScrollView::edgesApplyingSafeAreaInsetsToContentInset() const {
         edges = s.contentSize_.width > size.width + 0.0001 || contentScrollsAlongXAxis() ? all : vertical;
         if (s.contentSize_.height <= size.height + 0.0001 && !contentScrollsAlongYAxis()) {
             edges &= horizontal;
+            // What fits the screen may not fit above the keyboard, which would cover a field for good. UIKit
+            // leaves it to each application.
+            if (!edges && s.contentSize_.height > size.height - safeAreaInsets().bottom &&
+                hasKeyboard(window())) {
+                edges |= static_cast<unsigned>(ScreenEdge::Bottom);
+            }
         }
     }
     if (s.adjustmentBehavior_ == ScrollViewContentInsetAdjustmentBehavior::Automatic &&
@@ -387,6 +400,7 @@ void ScrollView::updateSystemContentInset() {
     }
     const auto safeArea = safeAreaInsets();
     const bool safeAreaChanged = safeArea != std::exchange(s.systemInsetSafeArea_, safeArea);
+    const bool hadKeyboard = std::exchange(s.systemInsetHasKeyboard_, hasKeyboard(window()));
     // The applied edges follow the content size and the adjustment behavior; the subviews inherit
     // the others.
     if (const auto edges = edgesPropagatingSafeAreaInsetsToSubviews();
@@ -411,8 +425,9 @@ void ScrollView::updateSystemContentInset() {
         applyContentOffset(offset, true);
     }
     ++s.revision_;
-    if (!shifts) {
-        s.geometryChanged_ = true;
+    s.geometryChanged_ |= !shifts;
+    // A keyboard that leaves takes its room with it.
+    if (!shifts || (hadKeyboard && updated.bottom_ < previous.bottom_)) {
         adjustContentOffsetIfNecessary();
     }
     updateScrollIndicators();
