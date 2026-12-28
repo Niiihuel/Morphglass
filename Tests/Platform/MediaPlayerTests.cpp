@@ -5,6 +5,7 @@
 
 #include "Morphglass/Images/Image.h"
 #include "Morphglass/Media/MediaPlayer/MediaPlayer.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include <chrono>
 #include <cmath>
 #include <functional>
@@ -181,7 +182,16 @@ void languages(const std::string &path) {
     );
 #ifndef __APPLE__ // It names them in the language of the system.
     require(player->subtitles() == std::vector<std::string>{"English", "Español"}, "It has other subtitles");
-    require(player->audioTracks() == std::vector<std::string>{"eng", "spa"}, "It speaks other languages");
+    require(
+        player->audioTracks() == std::vector<std::string>{"English", "Spanish"}, "It speaks other languages"
+    );
+#endif
+#if defined(__linux__) && !defined(__ANDROID__) // FFmpeg, whose names are the library's.
+    Localization::setLanguage("es");
+    require(
+        player->audioTracks() == std::vector<std::string>{"Inglés", "Español"}, "It names them in English"
+    );
+    Localization::setLanguage("en");
 #endif
     player->selectSubtitles(0);
     player->seek(1);

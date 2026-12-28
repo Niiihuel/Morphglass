@@ -6,6 +6,7 @@
 #include "MorphglassFFmpegPlayer.h"
 #include "Scene/VideoFrame.h"
 #include "Morphglass/Images/Image.h"
+#include "Platform/FFmpeg/LanguageNames.h"
 #include "Source/Images/Internal/TurnedPixels.h"
 #if defined(MORPHGLASS_DECODES_WITH_VULKAN)
 #include "Vulkan/VideoDecoding.h"
@@ -477,14 +478,30 @@ std::string wordsOf(const char *event) {
     return words;
 }
 
-// shortcut: a language is said by its code when the file does not name the track, names need a table of them
-std::string nameOf(const AVStream &stream, size_t number) {
-    for (const char *key : {"title", "language"}) {
-        if (const auto *entry = av_dict_get(stream.metadata, key, nullptr, 0); entry && *entry->value) {
-            return entry->value;
+// What a file says of a track.
+struct TrackName {
+    std::string title;
+    std::string language;
+};
+
+TrackName nameOf(const AVStream &stream) {
+    const auto told = [&](const char *key) {
+        const auto *entry = av_dict_get(stream.metadata, key, nullptr, 0);
+        return std::string(entry ? entry->value : "");
+    };
+    return {told("title"), told("language")};
+}
+
+// Their names for a person. It is not for the decoder's thread, as the application's words may come from it.
+std::vector<std::string> shown(const std::vector<TrackName> &names) {
+    std::vector<std::string> result;
+    for (const auto &[title, language] : names) {
+        result.push_back(title.empty() ? detail::languageName(language) : title);
+        if (result.back().empty()) {
+            result.back() = Localization::text("Track %1", {std::to_string(result.size())});
         }
     }
-    return "Track " + std::to_string(number);
+    return result;
 }
 } // namespace
 
@@ -566,8 +583,8 @@ struct FFmpegPlayer::Decoder {
     std::string failure;
     double length = 0;
     bool hasPictures = false;
-    std::vector<std::string> trackNames;
-    std::vector<std::string> subtitleNames;
+    std::vector<TrackName> trackNames;
+    std::vector<TrackName> subtitleNames;
     size_t track = 0;
     std::vector<std::multimap<double, Subtitle>> words;
     // The time in the video of the end of what the speaker has, and how fast that sound is.
@@ -711,8 +728,8 @@ struct FFmpegPlayer::Decoder {
             return message(result);
         }
         begins = context->start_time == AV_NOPTS_VALUE ? 0 : double(context->start_time) / AV_TIME_BASE;
-        std::vector<std::string> names;
-        std::vector<std::string> languages;
+        std::vector<TrackName> names;
+        std::vector<TrackName> languages;
         Frame cover;
         int rotation = 0;
         video.index = av_find_best_stream(context, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
@@ -752,7 +769,7 @@ struct FFmpegPlayer::Decoder {
                 avcodec_find_decoder(stream.codecpar->codec_id)) {
                 chosen = static_cast<int>(index) == best ? tracks.size() : chosen;
                 tracks.push_back(static_cast<int>(index));
-                names.push_back(nameOf(stream, tracks.size()));
+                names.push_back(nameOf(stream));
             } else if (stream.codecpar->codec_type == AVMEDIA_TYPE_SUBTITLE) {
                 // shortcut: subtitles that are pictures, those of discs, are left out until a view can show
                 // them
@@ -760,7 +777,7 @@ struct FFmpegPlayer::Decoder {
                 if (descriptor && (descriptor->props & AV_CODEC_PROP_TEXT_SUB)) {
                     if (auto codec = openCodec(stream)) {
                         subtitleStreams.push_back({static_cast<int>(index), std::move(codec)});
-                        languages.push_back(nameOf(stream, subtitleStreams.size()));
+                        languages.push_back(nameOf(stream));
                     }
                 }
             }
@@ -1428,8 +1445,10 @@ void FFmpegPlayer::update() {
 }
 
 std::vector<std::string> FFmpegPlayer::subtitles() const {
-    const std::scoped_lock lock(decoder_->mutex);
-    return decoder_->subtitleNames;
+    std::unique_lock lock(decoder_->mutex);
+    const auto names = decoder_->subtitleNames;
+    lock.unlock();
+    return shown(names);
 }
 
 std::optional<size_t> FFmpegPlayer::selectedSubtitles() const {
@@ -1457,8 +1476,10 @@ std::string FFmpegPlayer::subtitleText() const {
 }
 
 std::vector<std::string> FFmpegPlayer::audioTracks() const {
-    const std::scoped_lock lock(decoder_->mutex);
-    return decoder_->trackNames;
+    std::unique_lock lock(decoder_->mutex);
+    const auto names = decoder_->trackNames;
+    lock.unlock();
+    return shown(names);
 }
 
 size_t FFmpegPlayer::selectedAudioTrack() const {
