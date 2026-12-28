@@ -204,6 +204,11 @@ void operate(const Reader &reader) {
     require(valueOf(*field.Get()) == L"Always with a clear button", "A field does not give its text");
     click(*reader.get(UIA_ButtonControlTypeId, L"Clear Text").Get());
     waitFor("field without text", [&] { return valueOf(*field.Get()).empty(); });
+    BSTR text = SysAllocString(L"Written");
+    const auto written = pattern<IUIAutomationValuePattern>(*field.Get(), UIA_ValuePatternId)->SetValue(text);
+    SysFreeString(text);
+    require(SUCCEEDED(written), "A field does not take a text");
+    waitFor("field with a text", [&] { return valueOf(*field.Get()) == L"Written"; });
 
     // A row of the sidebar, and the page it opens.
     click(*reader.get(UIA_ListItemControlTypeId, L"Form").Get());

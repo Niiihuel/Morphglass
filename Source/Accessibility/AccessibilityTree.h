@@ -81,6 +81,8 @@ struct AccessibilityNode {
     // By as many steps.
     void adjust(double steps) const;
     void select(TextRange range) const;
+    // Instead of what the field has, as if it were typed.
+    void setText(const std::string &text) const;
     // A page of it.
     void scroll(bool forward) const;
     // Within what scrolls around it.
@@ -118,6 +120,13 @@ constexpr bool isOperable(AccessibilityTraits traits) {
     return hasAny(
         traits, Button | Link | SearchField | Adjustable | ToggleButton | TextEntry | SecureTextEntry
     );
+}
+
+// Whether its text can be another.
+inline bool takesText(const AccessibilityNode &node) {
+    using enum AccessibilityTraits;
+    return node.selection && hasAny(node.traits, SearchField | TextEntry | SecureTextEntry) &&
+           !hasAny(node.traits, NotEnabled);
 }
 
 // A value of a range, as "50%".

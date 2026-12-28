@@ -11,6 +11,7 @@ using morphglass::hasAny;
 using morphglass::detail::AccessibilityBridge;
 using morphglass::detail::AccessibilityNode;
 using morphglass::detail::AccessibilityRole;
+using morphglass::detail::takesText;
 using morphglass::detail::textOrNil;
 
 @implementation MorphglassAccessibilityElement
@@ -222,6 +223,9 @@ using morphglass::detail::textOrNil;
         AccessibilityBridge::perform(self, [number](const AccessibilityNode &node) {
             node.setValue(number);
         });
+    } else if (takesText(_node) && [value isKindOfClass:NSString.class]) {
+        const std::string text = static_cast<NSString *>(value).UTF8String ?: "";
+        AccessibilityBridge::perform(self, [&text](const AccessibilityNode &node) { node.setText(text); });
     }
 }
 
@@ -243,6 +247,9 @@ using morphglass::detail::textOrNil;
     const bool isEnabled = _bridge && !hasAny(_node.traits, Traits::NotEnabled);
     if (selector == @selector(accessibilityPerformPress)) {
         return isEnabled && _node.isElement && !_node.range && morphglass::detail::isOperable(_node.traits);
+    }
+    if (selector == @selector(setAccessibilityValue:) && takesText(_node)) {
+        return isEnabled;
     }
     if (selector == @selector(accessibilityPerformIncrement) ||
         selector == @selector(accessibilityPerformDecrement) ||

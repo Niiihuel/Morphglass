@@ -112,6 +112,12 @@ AccessibilityBridge::AccessibilityBridge(JNIEnv *env, jobject hostView, std::fun
              const TextRange range{static_cast<size_t>(first), static_cast<size_t>(last - first)};
              perform(handle, node, [&](const auto &target) { target.select(range); });
          })},
+        {"setText",
+         "(JILjava/lang/String;)V",
+         reinterpret_cast<void *>(+[](Env environment, jclass, jlong handle, jint node, jstring text) {
+             const auto written = android::stringFrom(environment, text);
+             perform(handle, node, [&](const auto &target) { target.setText(written); });
+         })},
         {"scroll",
          "(JIZ)V",
          reinterpret_cast<void *>(+[](Env, jclass, jlong handle, jint node, jboolean forward) {
@@ -258,6 +264,7 @@ std::string AccessibilityBridge::describe(const AccessibilityNode &node) {
     mark("heading", node.role == AccessibilityRole::Header);
     mark("dialog", node.role == AccessibilityRole::Dialog);
     mark("editable", node.selection.has_value());
+    mark("writable", takesText(node));
     mark("password", node.role == AccessibilityRole::PasswordField);
     mark("multiline", node.role == AccessibilityRole::TextArea);
     mark("text", node.role == AccessibilityRole::Text || node.role == AccessibilityRole::Header);

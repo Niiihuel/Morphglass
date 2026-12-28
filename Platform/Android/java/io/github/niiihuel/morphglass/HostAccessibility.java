@@ -89,6 +89,7 @@ final class HostAccessibility extends AccessibilityNodeProvider {
     private static native void setValue(long handle, int node, double value);
     private static native void adjust(long handle, int node, double steps);
     private static native void select(long handle, int node, int start, int end);
+    private static native void setText(long handle, int node, String text);
     private static native void scroll(long handle, int node, boolean forward);
 
     // The native bridge calls the ones below.
@@ -338,7 +339,7 @@ final class HostAccessibility extends AccessibilityNodeProvider {
         if (node.is("editable")) {
             info.setText(value);
             info.setHintText(label);
-            info.setEditable(true);
+            info.setEditable(node.is("writable") || node.is("disabled"));
             info.setPassword(node.is("password"));
             info.setMultiLine(node.is("multiline"));
             info.setTextSelection((int) node.number("selection", 0), (int) node.number("selection", 1));
@@ -423,6 +424,9 @@ final class HostAccessibility extends AccessibilityNodeProvider {
         if (node.is("editable") && !node.is("password")) {
             info.addAction(AccessibilityAction.ACTION_SET_SELECTION);
         }
+        if (node.is("writable")) {
+            info.addAction(AccessibilityAction.ACTION_SET_TEXT);
+        }
         for (Node action : node.actions) {
             info.addAction(new AccessibilityAction(CUSTOM_ACTION | action.id, action.text("label")));
         }
@@ -496,6 +500,12 @@ final class HostAccessibility extends AccessibilityNodeProvider {
                 arguments == null ? end
                     : arguments.getInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
             );
+            return true;
+        }
+        if (action == AccessibilityNodeInfo.ACTION_SET_TEXT && node.is("writable")) {
+            final CharSequence text = arguments == null ? null
+                : arguments.getCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE);
+            setText(handle, id, text == null ? "" : text.toString());
             return true;
         }
         if ((action & CUSTOM_ACTION_MASK) == CUSTOM_ACTION) {

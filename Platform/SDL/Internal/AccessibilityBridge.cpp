@@ -37,6 +37,7 @@ struct Request {
     uint64_t node;
     std::optional<double> value;
     std::optional<accesskit_text_selection> selection;
+    std::optional<std::string> text;
 };
 
 // What AccessKit's thread shares with this one.
@@ -68,18 +69,20 @@ accesskit_tree_update *activated(void *data) {
 
 void requested(accesskit_action_request *request, void *data) {
     auto &mailbox = *static_cast<Mailbox *>(data);
-    Request copy{request->action, request->target_node, std::nullopt, std::nullopt};
+    Request copy{request->action, request->target_node, std::nullopt, std::nullopt, std::nullopt};
     if (const auto &[hasValue, data] = request->data; hasValue) {
         if (data.tag == ACCESSKIT_ACTION_DATA_NUMERIC_VALUE) {
             copy.value = data.numeric_value;
         } else if (data.tag == ACCESSKIT_ACTION_DATA_SET_TEXT_SELECTION) {
             copy.selection = data.set_text_selection;
+        } else if (data.tag == ACCESSKIT_ACTION_DATA_VALUE && data.value) {
+            copy.text = data.value;
         }
     }
     accesskit_action_request_free(request);
     const std::lock_guard lock(mailbox.mutex);
     if (mailbox.wake) {
-        mailbox.requests.push_back(copy);
+        mailbox.requests.push_back(std::move(copy));
         mailbox.wake();
     }
 }
@@ -371,6 +374,11 @@ void push(accesskit_tree_update &update, const AccessibilityNode &node) {
     if (enabled && node.selection && !hasAny(node.traits, SecureTextEntry)) {
         accesskit_node_add_action(result, ACCESSKIT_ACTION_SET_TEXT_SELECTION);
     }
+    if (takesText(node)) {
+        accesskit_node_add_action(result, ACCESSKIT_ACTION_SET_VALUE);
+    } else if (node.selection) {
+        accesskit_node_set_read_only(result);
+    }
     if (enabled && node.canBecomeFocused) {
         accesskit_node_add_action(result, ACCESSKIT_ACTION_FOCUS);
     }
@@ -459,6 +467,8 @@ struct AccessibilityBridge::State {
             case ACCESSKIT_ACTION_SET_VALUE:
                 if (request.value) {
                     node->setValue(*request.value);
+                } else if (request.text) {
+                    node->setText(*request.text);
                 }
                 break;
             case ACCESSKIT_ACTION_SET_TEXT_SELECTION:

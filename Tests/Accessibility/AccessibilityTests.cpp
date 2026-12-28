@@ -169,6 +169,16 @@ void testRequests() {
     require(slider->value() == 1, "A control that is not enabled does not change");
     get(tree, "Name").select({1, 2});
     require(field->selectedTextRange() == TextRange{1, 2}, "A reader selects text");
+    int edits = 0;
+    field->addAction([&](const auto &) { ++edits; }, ControlEvent::EditingChanged);
+    get(tree, "Name").setText("Eva 😀");
+    require(field->text() == "Eva 😀" && edits == 1, "A reader writes the whole text of a field");
+    require(field->selectedTextRange() == TextRange{6, 0}, "The caret goes to the end");
+    get(tree, "Name").setText("");
+    require(field->text().empty(), "A reader empties a field");
+    field->setEnabled(false);
+    get(tree, "Name").setText("Ana");
+    require(field->text().empty(), "One that is not enabled keeps its text");
     require(detail::quoted("a\"\\\n") == "\"a\\\"\\\\\\u000a\"", "Text is written as JSON has it");
 }
 

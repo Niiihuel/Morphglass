@@ -369,6 +369,17 @@ void AccessibilityNode::select(TextRange range) const {
     }
 }
 
+void AccessibilityNode::setText(const std::string &text) const {
+    const auto target = view.lock();
+    auto *input = dynamic_cast<TextInput *>(target.get());
+    if (input && takesText(*this) &&
+        !hasAny(target->accessibilityTraits(), AccessibilityTraits::NotEnabled)) {
+        input->unmarkText();
+        input->setSelectedTextRange({0, input->textLength()});
+        input->insertText(text);
+    }
+}
+
 void AccessibilityNode::scroll(bool forward) const {
     const auto target = std::dynamic_pointer_cast<ScrollView>(view.lock());
     if (!target) {

@@ -117,6 +117,10 @@ void run() {
     name.accessibilitySelectedTextRange = NSMakeRange(4, 2);
     require(field->selectedTextRange() == morphglass::TextRange{4, 2}, "A reader selects text");
     require([name.accessibilitySelectedText isEqualToString:@"😀"], "It reads what is selected");
+    require(allows(name, @selector(setAccessibilityValue:)), "A field takes another text");
+    require(!allows(title, @selector(setAccessibilityValue:)), "A label does not");
+    name.accessibilityValue = @"Eva";
+    require(field->text() == "Eva", "A reader writes the text of a field");
     name.accessibilityFocused = YES;
     require(
         field->isFirstResponder() && host.accessibilityFocusedUIElement == name, "A reader moves the focus"
