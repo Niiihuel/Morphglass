@@ -590,6 +590,50 @@ extension Driver {
         }
     }
 
+    // The search that is a button of the bar: on its own, beside other buttons, with a large title and in a page
+    // that goes back; opened with a finger, with a text, and closed.
+    func searchButton() async {
+        for name in ["alone", "beside", "large", "pushed", "tools"] {
+            let rows = Rows()
+            rows.title = "Rows"
+            let search = UISearchController(searchResultsController: nil)
+            rows.navigationItem.searchController = search
+            rows.navigationItem.preferredSearchBarPlacement = .integratedButton
+            let navigation = UINavigationController(rootViewController: name == "pushed" ? Rows() : rows)
+            navigation.navigationBar.prefersLargeTitles = name == "large"
+            if name != "alone" && name != "large" {
+                let next = UIBarButtonItem(title: "Continue", style: .prominent, target: nil, action: nil)
+                let heart = UIBarButtonItem(image: UIImage(systemName: "heart"), style: .plain, target: nil, action: nil)
+                rows.navigationItem.rightBarButtonItems = name == "pushed" ? [heart] : [next, heart]
+            }
+            if name == "tools" {
+                rows.toolbarItems = [UIBarButtonItem(systemItem: .action), .flexibleSpace(), UIBarButtonItem(systemItem: .add)]
+                navigation.isToolbarHidden = false
+            }
+            await show(navigation)
+            if name == "pushed" {
+                await record("searchbutton-pushed-push", 1.2) { navigation.pushViewController(rows, animated: true) }
+            }
+            await pause(0.5)
+            await snap("searchbutton-\(name)")
+            let glass = windows().flatMap { all(UIImageView.self, in: $0) }
+                .last { $0.bounds.width > 0 && $0.image.map { "\($0)".contains("magnifyingglass") } == true }
+            await record("searchbutton-\(name)-open", 1.6) {
+                if let glass { await tap(glass) }
+            }
+            if !search.isActive {
+                print("searchbutton: the finger did not open \(name)")
+                await record("searchbutton-\(name)-asked", 1.6) { search.isActive = true }
+            }
+            await snap("searchbutton-\(name)-active")
+            search.searchBar.searchTextField.insertText("a")
+            await pause(0.6)
+            await snap("searchbutton-\(name)-text")
+            await record("searchbutton-\(name)-close", 1.6) { search.isActive = false }
+            await snap("searchbutton-\(name)-closed")
+        }
+    }
+
     // The accessory of a tablet's tab bar, without its sidebar, beside it and as it comes and goes, and with
     // scopes in the search of the bar's row.
     func accessorySidebar() async {

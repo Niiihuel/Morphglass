@@ -1,11 +1,12 @@
 #!/bin/bash
-# run.sh <output> [scenes] [device] [settings]: a device that ends in " landscape" is an iPad on its side. Builds the Swift files beside it, runs it in the simulator in light and dark and collects its
+# run.sh <output> [scenes] [device] [settings]: a device that ends in " landscape" is on its side. Builds the Swift files beside it, runs it in the simulator in light and dark and collects its
 # hierarchies, screenshots and videos. Needs a Mac; .github/workflows/reference.yml runs it on GitHub's.
 set -euo pipefail
 output=$1 scenes=${2:-} model=${3:-iPhone 17} settings=${4:-}
-# iPadOS turns a scene that asks for it only when the application has no other way to be.
+# The system turns a scene that asks for it only when the application has no other way to be.
+phone=Portrait
 tablet='<string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeRight</string>' whole=false
-case $model in *' landscape') model=${model% landscape} tablet='<string>UIInterfaceOrientationLandscapeRight</string>' whole=true ;; esac
+case $model in *' landscape') model=${model% landscape} phone=LandscapeRight tablet='<string>UIInterfaceOrientationLandscapeRight</string>' whole=true ;; esac
 here=$(cd "$(dirname "$0")" && pwd)
 bundle=me.niihuel.reference
 
@@ -41,7 +42,7 @@ cat > "$app/Info.plist" <<PLIST
 <key>LSRequiresIPhoneOS</key><true/>
 <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
 <key>UILaunchScreen</key><dict/>
-<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientation$phone</string></array>
 <key>UISupportedInterfaceOrientations~ipad</key><array>$tablet</array>
 <key>UIRequiresFullScreen</key><$whole/>
 <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
