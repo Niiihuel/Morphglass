@@ -211,12 +211,12 @@ void ZoomTransitionAnimator::apply(const Placement &placement) {
     }
 }
 
-void ZoomTransitionAnimator::drag(lightmorph::Point translation) {
+void ZoomTransitionAnimator::drag(lightmorph::Point translation, bool shrinks) {
     const auto whole = opened();
     const auto size = whole.rect.size;
     const double length = std::hypot(translation.x, translation.y);
     const double part = std::min(length / std::max(size.height, 1.0), 1.0);
-    const double scale = 1 - dragShrinking * part;
+    const double scale = shrinks ? 1 - dragShrinking * part : 1;
     dragging_ = true;
     Placement placement;
     placement.rect = {
@@ -338,7 +338,7 @@ bool ZoomInteraction::gestureRecognizerShouldBegin(const GestureRecognizer &) {
         return false;
     }
     const bool vertical = std::abs(translation.y) >= std::abs(translation.x);
-    if (vertical && translation.y <= 0) {
+    if (vertical ? translation.y <= 0 : transition->dragsStraightDown) {
         return false;
     }
     // What scrolls under the finger goes to its start first.
@@ -390,18 +390,26 @@ void ZoomInteraction::handlePan(PanGestureRecognizer &pan) {
         return;
     }
     const auto container = context->containerView();
-    const auto translation = pan.translationInView(container).value_or(lightmorph::Point{});
+    const bool straight =
+        controller->preferredTransition() && controller->preferredTransition()->dragsStraightDown;
+    const auto down = [&](lightmorph::Point point) {
+        return straight ? lightmorph::Point{0, point.y} : point;
+    };
+    auto translation = down(pan.translationInView(container).value_or(lightmorph::Point{}));
+    if (straight) {
+        translation.y = std::max(translation.y, 0.0);
+    }
     const double height = std::max(container->bounds().size.height, 1.0);
     const double progress = std::clamp(std::hypot(translation.x, translation.y) / height * 0.5, 0.01, 0.6);
     switch (pan.state()) {
         case GestureState::Began:
         case GestureState::Changed:
-            animator->drag(translation);
+            animator->drag(translation, !straight);
             context->updateInteractiveTransition(progress);
             break;
         case GestureState::Ended:
         case GestureState::Cancelled: {
-            const auto velocity = pan.velocityInView(container).value_or(lightmorph::Point{});
+            const auto velocity = down(pan.velocityInView(container).value_or(lightmorph::Point{}));
             const lightmorph::Point reached{
                 translation.x + velocity.x * decelerationTime, translation.y + velocity.y * decelerationTime
             };

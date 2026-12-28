@@ -28,5 +28,8 @@ struct ZoomTransition {
     Color dimmingColor = Color::black().withAlphaComponent(0.2);
     // Asked when a drag begins, at a point of the controller's view.
     std::function<bool(lightmorph::Point location)> interactiveDismissShouldBegin;
+    // A drag takes it straight down, as wide as it is, and one to the side does nothing: for what covers the
+    // screen as a sheet does, such as a player.
+    bool dragsStraightDown = false;
 };
 } // namespace morphglass

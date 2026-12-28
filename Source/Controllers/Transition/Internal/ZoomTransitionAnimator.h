@@ -28,7 +28,7 @@ class ZoomTransitionAnimator final : public AnimatedTransitioning {
     void animateTransition(const std::shared_ptr<TransitionContext> &context) override;
 
     // The card goes with a finger.
-    void drag(lightmorph::Point translation);
+    void drag(lightmorph::Point translation, bool shrinks = true);
 
     // It goes on from there. Returns the speed that takes the spring's time from the progress of the context.
     double release(bool finishes, double progress, lightmorph::Point velocity);

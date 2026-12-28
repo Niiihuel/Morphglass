@@ -131,6 +131,39 @@ void dragging() {
     require(f.navigation->topViewController() == f.list, "A drag to the side does not take it back");
 }
 
+void draggingStraightDown() {
+    Fixture f;
+    f.page->setPreferredTransition(
+        ZoomTransition{.sourceView = [&](ViewController &) { return f.thumbnail; }, .dragsStraightDown = true}
+    );
+    f.navigation->pushViewController(f.page, true);
+    f.advance(1.5);
+    f.send(PointerPhase::Began, {200, 200});
+    for (int step = 1; step <= 10; ++step) {
+        f.send(PointerPhase::Moved, {200 + step * 8.0, 200 + step * 20.0});
+    }
+    require(f.navigation->isTransitioning(), "The drag does not take the page");
+    const auto held = f.shown();
+    require(near(held.origin.x, 0) && near(held.size.width, 400), "It leaves the sides of the screen");
+    require(held.origin.y > 100, "The page does not follow the finger");
+    // Not over its place either.
+    f.send(PointerPhase::Moved, {200, 60});
+    require(near(f.shown().origin.y, 0), "It goes up");
+    f.send(PointerPhase::Ended, {200, 60});
+    f.advance(1.5);
+    require(f.navigation->topViewController() == f.page, "It goes with a drag back up");
+
+    f.drag({200, 200}, {260, 600});
+    f.advance(1.5);
+    require(f.navigation->topViewController() == f.list, "It does not go down");
+
+    f.navigation->pushViewController(f.page, true);
+    f.advance(1.5);
+    f.drag({40, 400}, {360, 420});
+    f.advance(1.5);
+    require(f.navigation->topViewController() == f.page, "A drag to the side takes it");
+}
+
 // A picture in the middle of the page and its thumbnail are seen in the same place all the way.
 void aligning() {
     Fixture f;
@@ -246,6 +279,7 @@ int main() {
     try {
         pushing();
         dragging();
+        draggingStraightDown();
         aligning();
         presenting();
         ignoresASecondRequest();
