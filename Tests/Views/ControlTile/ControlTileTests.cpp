@@ -143,6 +143,9 @@ void answersThePointer() {
     const auto rest = surface();
     f.tile->setFillColor(Color::systemRed(), Color::systemGreen());
     require(surface() == Color::systemRed() && rest != surface(), "It keeps its shade");
+    f.tile->setShowsGlass(true);
+    require(surface() == Color::systemRed(), "There is no veil over its glass");
+    f.tile->setShowsGlass(false);
     const auto arrow = Fixture::named(f.tile, "ControlTileArrow");
     require(arrow->alpha() == 0 && arrow->bounds().size.width > 0, "The arrow is always there, or never");
     // The words take all of the tile, and only fade beside the arrow.

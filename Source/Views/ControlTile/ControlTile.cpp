@@ -37,6 +37,9 @@ constexpr double symbolSize = 17;
 // Without a disc.
 constexpr double plainSymbolSize = 20;
 constexpr float discAlpha = 0.25F;
+// The shade of the Control Center of macOS 26, for a tile without glass.
+constexpr float shadeAlpha = 0.72F;
+constexpr float hoveredShadeAlpha = 0.63F;
 constexpr float hoveredAlpha = 0.035F;
 
 constexpr float subtitleAlpha = 0.65F;
@@ -293,11 +296,10 @@ void ControlTile::update() {
                  : Color::label()
     );
     const bool lit = hovered_ && isEnabled();
-    surface_->setBackgroundColor(
-        showsGlass_ ? Color::label().withAlphaComponent(lit ? hoveredAlpha : 0)
-        : lit       ? hoveredFill_
-                    : fill_
-    );
+    const Color rest = showsGlass_ ? Color::clear() : Color::black().withAlphaComponent(shadeAlpha);
+    const Color hovered = showsGlass_ ? Color::label().withAlphaComponent(hoveredAlpha)
+                                      : Color::black().withAlphaComponent(hoveredShadeAlpha);
+    surface_->setBackgroundColor(lit ? hoveredFill_.value_or(hovered) : fill_.value_or(rest));
     arrow_->setAlpha(showsArrow() ? 1 : 0);
     updateFade();
     disc_->setUserInteractionEnabled(hasDetails());
