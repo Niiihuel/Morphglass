@@ -79,7 +79,7 @@ set_target_properties(Typeset PROPERTIES
 )
 
 option(TYPESET_BUILD_TESTS "Build Typeset tests" ${PROJECT_IS_TOP_LEVEL})
-if(TYPESET_BUILD_TESTS AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+if(TYPESET_BUILD_TESTS AND NOT CMAKE_SYSTEM_NAME MATCHES "^(iOS|tvOS)$")
     enable_testing()
     add_executable(TypesetTests Tests/TypesetTests.cpp)
     target_link_libraries(TypesetTests PRIVATE Typeset::Typeset)

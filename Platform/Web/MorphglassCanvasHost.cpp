@@ -436,7 +436,7 @@ EM_JS(void, morphglass_canvas_install_input, (const char *selectorText, int host
         event.preventDefault();
     }, {passive: false});
     var keys = {"Escape": 1, "Enter": 2, " ": 3, "Tab": 4, "ArrowLeft": 5, "ArrowRight": 6, "ArrowUp": 7,
-        "ArrowDown": 8, "Backspace": 9, "Delete": 10, "Home": 11, "End": 12, "ContextMenu": 13};
+        "ArrowDown": 8, "Backspace": 9, "Delete": 10, "Home": 11, "End": 12, "ContextMenu": 13, "MediaPlayPause": 14};
     var key = function(event, pressed) {
         var target = event.target;
         if (target === input) {
@@ -2029,7 +2029,7 @@ int morphglass_canvas_key(int host, int key, int pressed, int repeats, int modif
     if (!state) {
         return 0;
     }
-    const auto value = key >= 0 && key <= static_cast<int>(morphglass::Key::Menu)
+    const auto value = key >= 0 && key <= static_cast<int>(morphglass::Key::PlayPause)
                            ? static_cast<morphglass::Key>(key)
                            : morphglass::Key::Unknown;
     if (value == morphglass::Key::Escape && pressed) {

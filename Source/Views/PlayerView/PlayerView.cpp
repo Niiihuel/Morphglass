@@ -325,6 +325,7 @@ bool PlayerView::handleKeyEvent(const KeyEvent &event) {
     };
     switch (event.key) {
         case Key::Space:
+        case Key::PlayPause:
             togglePlaying();
             break;
         case Key::Left:

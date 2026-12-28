@@ -13,7 +13,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 // What the system's keyboard types into: the first responder of the host while one of Morphglass takes text.
 // It covers the host, whose coordinates it answers in, and draws nothing.
+#if TARGET_OS_TV
+@interface MorphglassTextInputView : UIView <UITextFieldDelegate>
+#else
 @interface MorphglassTextInputView : UIView <UITextInput>
+#endif
 // `changed` is called when the system did something to the text.
 - (instancetype)initWithScene:(std::shared_ptr<morphglass::WindowScene>)scene
                       changed:(dispatch_block_t)changed;

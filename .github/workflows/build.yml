@@ -14,7 +14,7 @@ on:
     inputs:
       platforms:
         description: The ones to build
-        default: linux windows macos ios android web
+        default: linux windows macos ios tvos android web
 
 permissions:
   contents: read
@@ -166,6 +166,23 @@ jobs:
         run: >
           script/ios/test.sh .build/KitGalleryIOS/Build/Products/Release-iphonesimulator/{MorphglassLibraries,KitGalleryIOS.app}
         timeout-minutes: 20
+
+  tvos:
+    name: tvOS
+    if: github.event_name != 'workflow_dispatch' || contains(inputs.platforms, 'tvos')
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/ccache
+      - name: Install the Metal toolchain
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      # A destination would ask for the simulator's system, which the machine may not have.
+      - name: Build
+        run: >
+          xcodebuild -quiet -project KitGallery/Darwin/KitGallery.xcodeproj -target KitGalleryIOS
+          -configuration Release -sdk appletvsimulator SYMROOT="$PWD/.build/KitGalleryTV"
+          OBJROOT="$PWD/.build/KitGalleryTV" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+      - uses: ./.github/actions/ccache/save
 
   android:
     name: Android

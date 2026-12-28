@@ -14,10 +14,12 @@
 #include "Platform/Apple/Presentation/RenderThreadLayerOutput.h"
 #include "Platform/Apple/Presentation/Signposts.h"
 #include "Platform/Apple/Text/TextInputBridge.h"
-#include "Platform/UIKit/Internal/SystemFilePicker.h"
 #include "Platform/UIKit/Internal/TextInputView.h"
 #include "Platform/UIKit/Internal/TouchFrameBuilder.h"
+#if !TARGET_OS_TV
+#include "Platform/UIKit/Internal/SystemFilePicker.h"
 #include "Platform/UIKit/Internal/UIKitFeedbackPerformer.h"
+#endif
 #include "Metal/LayerRenderer.h"
 #include "Metal/RenderThread.h"
 #include "Source/Application/Internal/GlobalState.h"
@@ -147,6 +149,7 @@ morphglass::PointerKind pointerKind(UITouchType type) {
     }
 }
 
+#if !TARGET_OS_TV
 // A UIKit recognizer's state as the HID phase of the input it reports.
 morphglass::InputPhase inputPhase(UIGestureRecognizerState state) {
     switch (state) {
@@ -163,8 +166,9 @@ morphglass::InputPhase inputPhase(UIGestureRecognizerState state) {
             return morphglass::InputPhase::None;
     }
 }
+#endif
 
-// The phone's pasteboard, and what opens its addresses.
+// The phone's pasteboard, and what opens its addresses. A television has only the second.
 void connectToSystem() {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -176,6 +180,7 @@ void connectToSystem() {
           [UIApplication.sharedApplication openURL:address options:@{} completionHandler:nil];
           return true;
       });
+#if !TARGET_OS_TV
       morphglass::Pasteboard::general().setSystem(
           [](const std::string &text) { UIPasteboard.generalPasteboard.string = @(text.c_str()); },
           [](morphglass::Pasteboard::Completion completion) {
@@ -197,6 +202,7 @@ void connectToSystem() {
           [] { return static_cast<bool>(UIPasteboard.generalPasteboard.hasStrings); }
       );
       morphglass::detail::connectFilePicker();
+#endif
     });
 }
 
@@ -234,6 +240,28 @@ morphglass::Key keyFor(UIKeyboardHIDUsage usage) {
     }
 }
 
+#if TARGET_OS_TV
+morphglass::Key keyFor(UIPress *press) {
+    switch (press.type) {
+        case UIPressTypeUpArrow:
+            return morphglass::Key::Up;
+        case UIPressTypeDownArrow:
+            return morphglass::Key::Down;
+        case UIPressTypeLeftArrow:
+            return morphglass::Key::Left;
+        case UIPressTypeRightArrow:
+            return morphglass::Key::Right;
+        case UIPressTypeSelect:
+            return morphglass::Key::Return;
+        case UIPressTypeMenu:
+            return morphglass::Key::Escape;
+        case UIPressTypePlayPause:
+            return morphglass::Key::PlayPause;
+        default:
+            return press.key ? keyFor(press.key.keyCode) : morphglass::Key::Unknown;
+    }
+}
+#else
 double transformScaleValueForScale(double scale) {
     if (!(scale > 0)) {
         return 0;
@@ -243,6 +271,7 @@ double transformScaleValueForScale(double scale) {
     }
     return -std::pow((1 / scale - 1) / 1.9, 1 / 1.1);
 }
+#endif
 } // namespace
 
 @interface MorphglassDisplayLinkTarget : NSObject
@@ -250,7 +279,11 @@ double transformScaleValueForScale(double scale) {
 - (void)displayLinkDidFire:(CADisplayLink *)link;
 @end
 
+#if TARGET_OS_TV
+@interface MorphglassHostView ()
+#else
 @interface MorphglassHostView () <UIGestureRecognizerDelegate, UIPointerInteractionDelegate>
+#endif
 - (void)displayLinkDidFire:(CADisplayLink *)link;
 - (void)_wakeDisplayLink;
 - (void)_setDisplayLinkPaused:(BOOL)paused;
@@ -290,6 +323,11 @@ double transformScaleValueForScale(double scale) {
     std::shared_ptr<double> _fixedClock;
     // Counts the waits for a timer, so that only the last one wakes the display link.
     uint64_t _timerWake;
+#if TARGET_OS_TV
+    // How far the finger went on the remote since the focus last moved, and the arrow that is held.
+    CGPoint _swipe;
+    NSTimer *_repeatTimer;
+#else
     // The host view's recognizers of indirect scrolls and transforms, and what they last reported.
     UIPanGestureRecognizer *_discreteScrollRecognizer;
     UIPanGestureRecognizer *_continuousScrollRecognizer;
@@ -299,10 +337,11 @@ double transformScaleValueForScale(double scale) {
     double _lastTransformScaleValue;
     double _lastTransformRotation;
     std::optional<CGPoint> _pointerLocation;
+    UIPointerInteraction *_hiddenPointerInteraction API_AVAILABLE(ios(13.4));
+#endif
     // Morphglass design: while Morphglass draws the pointer, a pointer interaction of the host view hides the
     // system's.
     BOOL _drawsPointer;
-    UIPointerInteraction *_hiddenPointerInteraction API_AVAILABLE(ios(13.4));
     BOOL _prefersPointerLocked;
     MorphglassTextInputView *_textInput;
     // Where the keyboard is or goes to, in the screen's coordinates.
@@ -331,12 +370,19 @@ double transformScaleValueForScale(double scale) {
     self = [super initWithFrame:frame];
     if (self) {
         _cancelsInputOnDeactivation = YES;
+#if TARGET_OS_TV
+        UIPanGestureRecognizer *swipe =
+            [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(_handleSwipe:)];
+        swipe.allowedTouchTypes = @[ @(UITouchTypeIndirect) ];
+        [self addGestureRecognizer:swipe];
+#else
         self.multipleTouchEnabled = YES;
         // The pointer's hover reaches Morphglass's hover event through a hover recognizer of the host view.
         [self
             addGestureRecognizer:[[UIHoverGestureRecognizer alloc] initWithTarget:self
                                                                            action:@selector(_handleHover:)]];
         [self _addIndirectInputRecognizers];
+#endif
         self.opaque = YES;
         [MorphglassHostView _updateApplicationLayoutDirection];
         _windowScene = std::make_shared<morphglass::WindowScene>();
@@ -354,6 +400,7 @@ double transformScaleValueForScale(double scale) {
         _windowScene->layer()->setBackgroundColor({0, 0, 0, 1});
         // Event handling measures time with the clock touches and display links share.
         _windowScene->setMediaTimeSource([] { return CACurrentMediaTime(); });
+#if !TARGET_OS_TV
         // Morphglass's feedback generators play through UIKit's: those in this scene for this view, those
         // in no scene as UIKit's generators made without a view.
         _windowScene->setFeedbackPerformerProvider(
@@ -364,6 +411,7 @@ double transformScaleValueForScale(double scale) {
                 morphglass::detail::makeUIKitFeedbackPerformerProvider(nil)
             );
         }
+#endif
         if (const char *interval = getenv("MORPHGLASS_FIXED_FRAME_INTERVAL")) {
             // Measurement only, as on the AppKit host: each display link tick advances the clock by
             // this many seconds, so a scene's states depend on the tick count alone and two runs
@@ -385,10 +433,12 @@ double transformScaleValueForScale(double scale) {
         _textInput.frame = self.bounds;
         [self addSubview:_textInput];
         _presses = [NSMutableSet new];
+#if !TARGET_OS_TV
         [NSNotificationCenter.defaultCenter addObserver:self
                                                selector:@selector(_keyboardWillChangeFrame:)
                                                    name:UIKeyboardWillChangeFrameNotification
                                                  object:nil];
+#endif
         _contentWindow = std::make_shared<morphglass::Window>();
         if (controller) {
             _contentWindow->setRootViewController(controller);
@@ -400,6 +450,7 @@ double transformScaleValueForScale(double scale) {
         _windowScene->addWindow(_contentWindow);
         [self _updateTraitCollection];
         [self _updateSafeAreaInsets];
+#if !TARGET_OS_TV
         __weak MorphglassHostView *statusBarOwner = self;
         _windowScene->setStatusBarAppearanceHandler([statusBarOwner] {
             // The view controller that owns this view reads preferredStatusBarStyle again.
@@ -420,6 +471,7 @@ double transformScaleValueForScale(double scale) {
                 }
             }
         });
+#endif
         _contentWindow->makeKeyAndVisible();
         _dispatcher = _contentWindow->eventDispatcher();
         id<MTLDevice> device = MTLCreateSystemDefaultDevice();
@@ -537,6 +589,7 @@ double transformScaleValueForScale(double scale) {
              ]) {
             [center addObserver:self selector:@selector(_updateTraitCollection) name:name object:nil];
         }
+#if !TARGET_OS_TV
         // The scene's pointer lock reaches Morphglass's hover events (WindowScene::setPointerLocked);
         // Morphglass's requests (WindowScene::setPrefersPointerLocked) reach the view controller through
         // pointerLockPreferenceDidChange, whose prefersPointerLocked UIKit reads.
@@ -562,11 +615,14 @@ double transformScaleValueForScale(double scale) {
                 owner.pointerLockPreferenceDidChange();
             }
         });
-        if (@available(iOS 17.0, *)) {
+#endif
+        if (@available(iOS 17.0, tvOS 17.0, *)) {
             [self registerForTraitChanges:@[
                 UITraitUserInterfaceStyle.class,
                 UITraitAccessibilityContrast.class,
+#if !TARGET_OS_TV
                 UITraitUserInterfaceLevel.class,
+#endif
                 UITraitDisplayScale.class,
                 UITraitHorizontalSizeClass.class,
                 UITraitVerticalSizeClass.class,
@@ -586,7 +642,7 @@ double transformScaleValueForScale(double scale) {
 
 - (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
     [super traitCollectionDidChange:previousTraitCollection];
-    if (@available(iOS 17.0, *)) {
+    if (@available(iOS 17.0, tvOS 17.0, *)) {
         return;
     }
     [self _updateTraitCollection];
@@ -623,6 +679,7 @@ double transformScaleValueForScale(double scale) {
         default:
             break;
     }
+#if !TARGET_OS_TV
     switch (native.userInterfaceLevel) {
         case UIUserInterfaceLevelBase:
             traits.userInterfaceLevel = morphglass::UserInterfaceLevel::Base;
@@ -633,6 +690,7 @@ double transformScaleValueForScale(double scale) {
         default:
             break;
     }
+#endif
     switch (native.accessibilityContrast) {
         case UIAccessibilityContrastNormal:
             traits.accessibilityContrast = morphglass::AccessibilityContrast::Normal;
@@ -655,6 +713,9 @@ double transformScaleValueForScale(double scale) {
             break;
         case UIUserInterfaceIdiomMac:
             traits.userInterfaceIdiom = morphglass::UserInterfaceIdiom::Mac;
+            break;
+        case UIUserInterfaceIdiomTV:
+            traits.userInterfaceIdiom = morphglass::UserInterfaceIdiom::TV;
             break;
         default:
             break;
@@ -718,6 +779,7 @@ double transformScaleValueForScale(double scale) {
     [self _updateSafeAreaInsets];
 }
 
+#if !TARGET_OS_TV
 // The page makes room for the keyboard as it comes, with the same spring.
 - (void)_keyboardWillChangeFrame:(NSNotification *)notification {
     _keyboardFrame = [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
@@ -729,6 +791,7 @@ double transformScaleValueForScale(double scale) {
         os_log_error(OS_LOG_DEFAULT, "Morphglass keyboard update failed: %{public}s", error.what());
     }
 }
+#endif
 
 // How much of the view's bottom the keyboard covers. One that floats, or is another's, covers none.
 - (double)_keyboardCoverage {
@@ -779,6 +842,7 @@ double transformScaleValueForScale(double scale) {
     }
 }
 
+#if !TARGET_OS_TV
 - (UIStatusBarStyle)preferredStatusBarStyle {
     switch (_windowScene ? _windowScene->preferredStatusBarStyle() : morphglass::StatusBarStyle::Default) {
         case morphglass::StatusBarStyle::Default:
@@ -790,6 +854,7 @@ double transformScaleValueForScale(double scale) {
     }
     return UIStatusBarStyleDefault;
 }
+#endif
 
 - (BOOL)prefersHomeIndicatorAutoHidden {
     return _windowScene && _windowScene->prefersHomeIndicatorAutoHidden();
@@ -1349,10 +1414,12 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
     for (UITouch *touch in touches) {
         const CGPoint point = [touch locationInView:self];
         auto kind = pointerKind(touch.type);
+#if !TARGET_OS_TV
         if (kind == morphglass::PointerKind::IndirectPointer && !_drawsPointer &&
             (event.buttonMask == 0 || event.buttonMask == UIEventButtonMaskPrimary)) {
             kind = morphglass::PointerKind::Touch;
         }
+#endif
         delivered.push_back(
             {(__bridge void *)touch,
              {point.x, point.y},
@@ -1405,12 +1472,14 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
         );
     }
     if (auto frame = _touchFrames.touchesDelivered(phase, delivered, event.timestamp, viewTouches)) {
+#if !TARGET_OS_TV
         // The event's buttons and modifier keys; UIEventButtonMask shares Morphglass's bit layout.
         if (std::any_of(frame->contacts.begin(), frame->contacts.end(), [](const auto &contact) {
                 return contact.kind == morphglass::PointerKind::IndirectPointer;
             })) {
             frame->buttonMask = static_cast<morphglass::EventButtonMask>(event.buttonMask);
         }
+#endif
         frame->modifierFlags = keyModifierFlags(event.modifierFlags);
         _windowScene->sendEvent(*frame);
     }
@@ -1420,6 +1489,44 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
     [self _wakeDisplayLink];
 }
 
+#if TARGET_OS_TV
+// MARK: The remote
+
+// Morphglass moves its own focus: to the system all of the view is a single thing that has it.
+- (BOOL)canBecomeFocused {
+    return YES;
+}
+
+// The host draws what has the focus.
+- (UIFocusEffect *)focusEffect API_AVAILABLE(tvos(15.0)) {
+    return nil;
+}
+
+// A finger that slides on the remote moves the focus as its arrows do, once for each stretch.
+// shortcut: the stretch is a guess, and a flick has no inertia; measure both with a remote in the hand.
+- (void)_handleSwipe:(UIPanGestureRecognizer *)recognizer {
+    if (recognizer.state == UIGestureRecognizerStateBegan) {
+        _swipe = CGPointZero;
+    }
+    const CGPoint moved = [recognizer translationInView:self];
+    [recognizer setTranslation:CGPointZero inView:self];
+    _swipe.x += moved.x;
+    _swipe.y += moved.y;
+    constexpr double stretch = 320;
+    const bool horizontal = std::abs(_swipe.x) > std::abs(_swipe.y);
+    const double distance = horizontal ? _swipe.x : _swipe.y;
+    if (std::abs(distance) < stretch) {
+        return;
+    }
+    _swipe = CGPointZero;
+    using morphglass::Key;
+    const Key key =
+        horizontal ? (distance > 0 ? Key::Right : Key::Left) : (distance > 0 ? Key::Down : Key::Up);
+    _windowScene->dispatchKey({key, true});
+    _windowScene->dispatchKey({key, false});
+    [self _wakeDisplayLink];
+}
+#else
 // The pointer over the view (UIHoverGestureRecognizer, with indirect input events): each change is a
 // hover frame of the window scene, and the end or cancellation of the hover an exited one. The scene
 // delivers it to Morphglass's hover recognizers through its windows' hover events.
@@ -1535,6 +1642,7 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
     _windowScene->dispatchTransform(frame);
     [self _wakeDisplayLink];
 }
+#endif
 
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     [self _sendTouches:touches phase:morphglass::PointerPhase::Began event:event];
@@ -1560,6 +1668,35 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
     return YES;
 }
 
+#if TARGET_OS_TV
+- (BOOL)_dispatchPress:(UIPress *)press pressed:(BOOL)pressed {
+    using morphglass::Key;
+    const Key key = keyFor(press);
+    [_repeatTimer invalidate];
+    _repeatTimer = nil;
+    [self _wakeDisplayLink];
+    if (key == Key::Escape) {
+        // Where there is nothing to go back to, the system leaves the application.
+        return pressed && _windowScene->goBack();
+    }
+    if (pressed && (key == Key::Up || key == Key::Down || key == Key::Left || key == Key::Right)) {
+        // The system repeats no press. As its focus does, and the kit's with a gamepad.
+        __weak MorphglassHostView *weakSelf = self;
+        _repeatTimer =
+            [NSTimer scheduledTimerWithTimeInterval:0.1
+                                            repeats:YES
+                                              block:^(NSTimer *) {
+                                                MorphglassHostView *view = weakSelf;
+                                                if (view) {
+                                                    view->_windowScene->dispatchKey({key, true, true});
+                                                    [view _wakeDisplayLink];
+                                                }
+                                              }];
+        _repeatTimer.fireDate = [NSDate dateWithTimeIntervalSinceNow:0.4];
+    }
+    return _windowScene->dispatchKey({key, static_cast<bool>(pressed), false, 0, ""});
+}
+#else
 - (BOOL)_dispatchPress:(UIPress *)press pressed:(BOOL)pressed {
     if (!press.key) {
         return NO;
@@ -1581,6 +1718,7 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
          key == morphglass::Key::Unknown ? press.key.characters.UTF8String ?: "" : ""}
     );
 }
+#endif
 
 - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
     NSMutableSet<UIPress *> *others = [presses mutableCopy];
@@ -1610,6 +1748,10 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
 }
 
 - (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+#if TARGET_OS_TV
+    [_repeatTimer invalidate];
+    _repeatTimer = nil;
+#endif
     [_presses minusSet:presses];
     [super pressesCancelled:presses withEvent:event];
 }
@@ -1625,6 +1767,7 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
         return;
     }
     _drawsPointer = drawsPointer;
+#if !TARGET_OS_TV
     if (@available(iOS 13.4, *)) {
         if (drawsPointer && !_hiddenPointerInteraction) {
             _hiddenPointerInteraction = [[UIPointerInteraction alloc] initWithDelegate:self];
@@ -1634,17 +1777,19 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
             _hiddenPointerInteraction = nil;
         }
     }
+#endif
     _windowScene->setDrawsPointer(drawsPointer);
     [self _wakeDisplayLink];
 }
 
+- (BOOL)prefersPointerLocked {
+    return _prefersPointerLocked;
+}
+
+#if !TARGET_OS_TV
 - (UIPointerStyle *)pointerInteraction:(UIPointerInteraction *)interaction
                         styleForRegion:(UIPointerRegion *)region API_AVAILABLE(ios(13.4)) {
     return [UIPointerStyle hiddenPointerStyle];
-}
-
-- (BOOL)prefersPointerLocked {
-    return _prefersPointerLocked;
 }
 
 - (void)_pointerLockStateDidChange:(NSNotification *)notification {
@@ -1669,9 +1814,13 @@ static void MorphglassSetScrollToTopRegistration(UIWindow *window, UIView *view,
         [self _wakeDisplayLink];
     }
 }
+#endif
 
 - (void)dealloc {
     [_displayLink invalidate];
+#if TARGET_OS_TV
+    [_repeatTimer invalidate];
+#endif
     [NSNotificationCenter.defaultCenter removeObserver:self];
     if (_windowScene) {
         _windowScene->cancelAllPointers();

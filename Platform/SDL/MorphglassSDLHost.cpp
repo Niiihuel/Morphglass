@@ -100,6 +100,8 @@ Key keyForKeycode(SDL_Keycode code) {
         case SDLK_MENU:
         case SDLK_APPLICATION:
             return Key::Menu;
+        case SDLK_MEDIA_PLAY_PAUSE:
+            return Key::PlayPause;
         default:
             return Key::Unknown;
     }

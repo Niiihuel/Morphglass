@@ -661,6 +661,8 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
                 return 12;
             case KeyEvent.KEYCODE_MENU:
                 return 13;
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                return 14;
             default:
                 return 0;
         }

@@ -17,6 +17,19 @@ using morphglass::detail::rangeFrom;
 using morphglass::detail::TextInputState;
 using morphglass::detail::utf8From;
 
+#if TARGET_OS_TV
+// Morphglass draws the field that has the focus.
+@interface MorphglassHiddenField : UITextField
+@end
+
+@implementation MorphglassHiddenField
+
+- (BOOL)canBecomeFocused {
+    return NO;
+}
+
+@end
+#else
 @interface MorphglassTextPosition : UITextPosition
 @property(nonatomic, readonly) NSUInteger offset;
 @end
@@ -88,6 +101,7 @@ CGRect rectFrom(lightmorph::Rect rect) {
     return {{rect.origin.x, rect.origin.y}, {rect.size.width, rect.size.height}};
 }
 } // namespace
+#endif
 
 @implementation MorphglassTextInputView {
     std::shared_ptr<morphglass::WindowScene> _scene;
@@ -96,6 +110,11 @@ CGRect rectFrom(lightmorph::Rect rect) {
     std::weak_ptr<TextInput> _input;
     TextInputTraits _traits;
     BOOL _secure;
+#if TARGET_OS_TV
+    UITextField *_field;
+    NSString *_text;
+    BOOL _returned;
+#else
     BOOL _wantsKeyboard;
     UIView *_emptyKeyboard;
     TextInputState _state;
@@ -105,6 +124,7 @@ CGRect rectFrom(lightmorph::Rect rect) {
     __weak id<UITextInputDelegate> _inputDelegate;
     // Where the caret and the finger were as the space bar began to move it.
     CGPoint _cursorOffset;
+#endif
 }
 
 - (instancetype)initWithScene:(std::shared_ptr<morphglass::WindowScene>)scene
@@ -112,8 +132,15 @@ CGRect rectFrom(lightmorph::Rect rect) {
     if ((self = [super initWithFrame:CGRectZero])) {
         _scene = std::move(scene);
         _changed = changed;
+#if TARGET_OS_TV
+        _field = [[MorphglassHiddenField alloc] initWithFrame:CGRectZero];
+        _field.delegate = self;
+        _field.alpha = 0;
+        [self addSubview:_field];
+#else
         _tokenizer = [[UITextInputStringTokenizer alloc] initWithTextInput:self];
         _emptyKeyboard = [[UIView alloc] initWithFrame:CGRectZero];
+#endif
         self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         self.userInteractionEnabled = NO;
         self.accessibilityElementsHidden = YES;
@@ -121,6 +148,57 @@ CGRect rectFrom(lightmorph::Rect rect) {
     return self;
 }
 
+#if TARGET_OS_TV
+// The keyboard fills the screen with a text of its own, and gives it back once it is done.
+- (void)update {
+    const auto input = _scene->textInput();
+    if (input == _input.lock()) {
+        return;
+    }
+    _input = input;
+    if (!input) {
+        [_field resignFirstResponder];
+        return;
+    }
+    _traits = input->textInputTraits();
+    _secure = input->isSecureTextEntry();
+    _text = _secure ? @"" : @(input->textInRange({0, input->textLength()}).c_str());
+    _returned = NO;
+    _field.text = _text;
+    _field.keyboardType = self.keyboardType;
+    _field.returnKeyType = self.returnKeyType;
+    _field.autocapitalizationType = self.autocapitalizationType;
+    _field.autocorrectionType = self.autocorrectionType;
+    _field.secureTextEntry = _secure;
+    _field.textContentType = self.textContentType;
+    [_field becomeFirstResponder];
+}
+
+- (BOOL)textFieldShouldReturn:(UITextField *)field {
+    _returned = YES;
+    [field resignFirstResponder];
+    return YES;
+}
+
+- (void)textFieldDidEndEditing:(UITextField *)field {
+    const auto input = _input.lock();
+    if (!input || input != _scene->textInput()) {
+        return;
+    }
+    if (![field.text isEqualToString:_text]) {
+        [self _type:[&](TextInput &text) {
+            morphglass::detail::replaceText(text, {0, text.textLength()}, utf8From(field.text));
+        }];
+    }
+    if (_returned) {
+        [self _press:Key::Return];
+    }
+    if (const auto responder = std::dynamic_pointer_cast<morphglass::Responder>(input)) {
+        responder->resignFirstResponder();
+    }
+    _changed();
+}
+#else
 - (void)update {
     const auto input = _scene->textInput();
     if (!input) {
@@ -188,6 +266,7 @@ CGRect rectFrom(lightmorph::Rect rect) {
     }
     return resigned;
 }
+#endif
 
 - (void)_type:(const std::function<void(TextInput &)> &)action {
     const auto input = _scene->textInput();
@@ -211,6 +290,7 @@ CGRect rectFrom(lightmorph::Rect rect) {
     }];
 }
 
+#if !TARGET_OS_TV
 // MARK: UIKeyInput
 
 - (BOOL)hasText {
@@ -429,6 +509,7 @@ CGRect rectFrom(lightmorph::Rect rect) {
 
 - (void)endFloatingCursor {
 }
+#endif
 
 // MARK: UITextInputTraits
 
@@ -556,6 +637,7 @@ CGRect rectFrom(lightmorph::Rect rect) {
     return nil;
 }
 
+#if !TARGET_OS_TV
 // Morphglass has no gray text for them after the caret.
 - (UITextInlinePredictionType)inlinePredictionType API_AVAILABLE(ios(17.0)) {
     return UITextInlinePredictionTypeNo;
@@ -598,5 +680,6 @@ CGRect rectFrom(lightmorph::Rect rect) {
 - (void)_edit:(const char *)action {
     [self _type:[&](TextInput &) { morphglass::detail::performEditingAction(*_scene, action); }];
 }
+#endif
 
 @end

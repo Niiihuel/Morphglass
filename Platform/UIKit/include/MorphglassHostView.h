@@ -47,9 +47,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)cancelInput;
 @property(nonatomic, readonly) NSUInteger presentedFrameCount;
+#if !TARGET_OS_TV
 /// The status bar style the Morphglass controllers want. The view's controller returns it from
 /// preferredStatusBarStyle; the host asks it to update when a Morphglass controller does.
 @property(nonatomic, readonly) UIStatusBarStyle preferredStatusBarStyle;
+#endif
 /// Whether the Morphglass controllers prefer the home indicator auto-hidden. The view's controller returns it
 /// from prefersHomeIndicatorAutoHidden; the host asks it to update when a Morphglass controller does.
 @property(nonatomic, readonly) BOOL prefersHomeIndicatorAutoHidden;
