@@ -16,6 +16,7 @@
 
     <application
         android:label="Morphglass Gallery"
+        android:banner="@drawable/banner"
         android:hardwareAccelerated="true"
         android:enableOnBackInvokedCallback="false"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the home of a television shows of the application. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path
+        android:fillColor="#FF16181D"
+        android:pathData="M0,0h320v180h-320z" />
+    <group android:translateX="-19.25">
+        <path
+            android:pathData="M48,104V64L63,92L78,64V104M87.5,93a11,11 0 1,0 22,0a11,11 0 1,0 -22,0M119,104V82M119,91a9,9 0 0,1 9,-9h2M138.5,93a11,11 0 1,0 22,0a11,11 0 1,0 -22,0M138.5,82V117M170,104V64M170,91.5a9.5,9.5 0 0,1 19,0V104M198.5,93a11,11 0 1,0 22,0a11,11 0 1,0 -22,0M220.5,82V108a10,10 0 0,1 -18,5M230,104V64M239.5,93a11,11 0 1,0 22,0a11,11 0 1,0 -22,0M261.5,82V104M286,86c-3,-5 -14,-5 -14,1.5c0,7.5 14,3 14,11c0,7 -12,7 -15.5,1M310.5,86c-3,-5 -14,-5 -14,1.5c0,7.5 14,3 14,11c0,7 -12,7 -15.5,1"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
