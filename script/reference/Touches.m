@@ -150,6 +150,17 @@ static HIDEvent hidEvent(UITouch *touch) {
 
 @implementation SyntheticKey
 
++ (void)setAttached:(BOOL)attached {
+    typedef void (*SetAttached)(Boolean attached, uint8_t country);
+    dlopen("/System/Library/PrivateFrameworks/GraphicsServices.framework/GraphicsServices", RTLD_LAZY);
+    SetAttached set = (SetAttached)dlsym(RTLD_DEFAULT, "GSEventSetHardwareKeyboardAttached");
+    if (set) {
+        set(attached, 0);
+    } else {
+        NSLog(@"no hardware keyboard to set");
+    }
+}
+
 + (void)send:(NSInteger)usage down:(BOOL)down {
     typedef HIDEvent (*CreateKey)(
         CFAllocatorRef, uint64_t time, uint32_t page, uint32_t usage, Boolean down, uint32_t options

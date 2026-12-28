@@ -14,6 +14,8 @@
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/SearchTextField/SearchTextField.h"
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -231,6 +233,7 @@ struct Trial {
     self.window = [[UIWindow alloc] initWithWindowScene:static_cast<UIWindowScene *>(scene)];
     self.window.rootViewController = [UIViewController new];
     [self.window makeKeyAndVisible];
+    [SyntheticKey setAttached:NO];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
       // From a timer, whose nested run loop takes the main queue's work too.
       [NSTimer scheduledTimerWithTimeInterval:0
@@ -267,6 +270,10 @@ struct Trial {
 
 int main(int argc, char *argv[]) {
     @autoreleasepool {
+        if (const char *log = getenv("MORPHGLASS_TEST_LOG")) {
+            freopen(log, "a", stdout);
+            freopen(log, "a", stderr);
+        }
         return UIApplicationMain(argc, argv, nil, NSStringFromClass(TrialApplication.class));
     }
 }

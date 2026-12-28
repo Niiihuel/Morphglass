@@ -53,6 +53,13 @@ codesign --force --sign - "$app"
 wait $booting
 xcrun simctl install "$device" "$app"
 log=$(mktemp)
-within 240 xcrun simctl launch --console --terminate-running-process "$device" "$bundle" -AppleLocale en_US \
-    -AppleLanguages '(en)' 2>&1 | tee "$log"
-grep -q '^passed' "$log"
+started=$(mktemp)
+# The application writes to the file itself: simctl may lose the last lines of one that ends.
+SIMCTL_CHILD_MORPHGLASS_TEST_LOG=$log within 240 xcrun simctl launch --console --terminate-running-process \
+    "$device" "$bundle" -AppleLocale en_US -AppleLanguages '(en)' >/dev/null 2>&1 || true
+cat "$log"
+grep -q '^passed' "$log" && exit
+echo "It ended without passing. What the system reports of it:"
+sleep 20
+find ~/Library/Logs/DiagnosticReports -name 'Tests*.ips' -newer "$started" -exec head -c 30000 {} \;
+exit 1

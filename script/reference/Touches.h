@@ -20,4 +20,6 @@ NS_SWIFT_UI_ACTOR
 NS_SWIFT_UI_ACTOR
 @interface SyntheticKey : NSObject
 + (void)send:(NSInteger)usage down:(BOOL)down NS_SWIFT_NAME(send(_:down:));
+// A hardware keyboard hides the screen's, and the simulator remembers it after the application ends.
++ (void)setAttached:(BOOL)attached;
 @end
