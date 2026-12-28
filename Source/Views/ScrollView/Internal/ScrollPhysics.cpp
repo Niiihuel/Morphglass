@@ -30,6 +30,10 @@ double roundToPixel(double value, double scale) {
         return std::round(value);
     }
     const double whole = std::floor(value);
+    if (scale != std::floor(scale)) {
+        // A point is not a whole number of pixels there: they are counted from zero, and not from the point.
+        return std::round(value * scale) / scale;
+    }
     return whole + std::round((value - whole) * scale) / scale;
 }
 

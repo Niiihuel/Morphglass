@@ -520,11 +520,9 @@ EdgeInsets ScrollView::collapsableContentPadding() const {
 }
 
 double ScrollView::maxTopOffset() const {
-    // The topmost offset, above the pixel-rounded top inset by the revealable padding, rounded again.
-    const double scale = pixelScale();
-    return detail::roundToPixel(
-        detail::roundToPixel(-adjustedContentInset().top_, scale) - revealableContentPadding().top, scale
-    );
+    // The topmost offset, above the top inset by the revealable padding. A bar that folds turns one into the
+    // other: rounded apart, the limit would go from a pixel to the next and back.
+    return detail::roundToPixel(-adjustedContentInset().top_ - revealableContentPadding().top, pixelScale());
 }
 
 double ScrollView::maxTopOffsetAdjustedForRevealableContentPadding(double maximum) const {
@@ -537,34 +535,32 @@ double ScrollView::maxTopOffsetAdjustedForRevealableContentPadding(double maximu
                           detail::roundToPixel(inset.bottom_ + storage_->contentSize_.height, scale);
     const double end =
         reveal.top + extent > height && extent - collapse < height ? collapse - inset.top_ : maximum;
-    return std::max(end, detail::roundToPixel(detail::roundToPixel(-inset.top_, scale) - reveal.top, scale));
+    return std::max(detail::roundToPixel(end, scale), detail::roundToPixel(-inset.top_ - reveal.top, scale));
 }
 
 lightmorph::Point ScrollView::minimumScrollOffset() const {
-    const double scale = pixelScale();
-    const auto inset = adjustedContentInset();
-    const auto reveal = revealableContentPadding();
     return {
-        detail::roundToPixel(-inset.left_, scale) - reveal.left,
-        detail::roundToPixel(-inset.top_, scale) - reveal.top
+        detail::roundToPixel(-adjustedContentInset().left_ - revealableContentPadding().left, pixelScale()),
+        maxTopOffset()
     };
 }
 
 lightmorph::Point ScrollView::maximumScrollOffset() const {
-    // Upper scroll bounds: the pixel-rounded end of the content plus revealable padding, clamped so
-    // the horizontal maximum never precedes the horizontal minimum.
+    // Upper scroll bounds: the end of the content plus revealable padding, clamped so the horizontal
+    // maximum never precedes the horizontal minimum. All of them are in whole pixels, as every offset is: a
+    // view cannot come to rest at a limit between two.
     const double scale = pixelScale();
     const auto inset = adjustedContentInset();
     const auto reveal = revealableContentPadding();
     const auto size = bounds().size;
     const auto &content = storage_->contentSize_;
-    const double minimumX = detail::roundToPixel(-inset.left_, scale) - reveal.left;
     return {
         std::max(
-            minimumX, detail::roundToPixel(inset.right_ + content.width, scale) - size.width + reveal.right
+            minimumScrollOffset().x,
+            detail::roundToPixel(inset.right_ + content.width - size.width + reveal.right, scale)
         ),
         maxTopOffsetAdjustedForRevealableContentPadding(
-            detail::roundToPixel(inset.bottom_ + content.height, scale) - size.height + reveal.bottom
+            inset.bottom_ + content.height - size.height + reveal.bottom
         )
     };
 }

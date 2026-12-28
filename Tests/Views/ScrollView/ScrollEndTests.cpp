@@ -6,9 +6,11 @@
 #include "Tests/Support/ComponentScene.h"
 #include "Tests/Support/ScrollInput.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Views/NavigationBar/NavigationBar.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/Switch/Switch.h"
 #include "Morphglass/Views/TextField/TextField.h"
+#include <cmath>
 #include <iostream>
 
 namespace {
@@ -22,19 +24,20 @@ void setDisplayScale(ComponentScene &scene, double scale) {
 }
 
 // The end of the content rarely falls on a pixel, and the offset always does.
-void answersATouchAtItsEnd(double scale, double height, double content) {
+void answersATouchAtItsEnd(double scale, double height, double content, double inset = 0) {
     ComponentScene scene;
     setDisplayScale(scene, scale);
     const auto scrollView = std::make_shared<ScrollView>();
     scrollView->setFrame({0, 0, 400, height});
     scrollView->setContentSize({400, content});
+    scrollView->setContentInset({0, 0, inset, 0});
     const auto control = std::make_shared<Switch>();
     control->setFrame({40, 900, 63, 28});
     scrollView->addSubview(control);
     scene.root->view()->addSubview(scrollView);
     scene.advance();
-    const std::string at =
-        " at " + std::to_string(scale) + ", " + std::to_string(height) + ", " + std::to_string(content);
+    const std::string at = " at " + std::to_string(scale) + ", " + std::to_string(height) + ", " +
+                           std::to_string(content) + ", " + std::to_string(inset);
 
     // Past the end, from where it comes back on its own.
     for (int drag = 0; drag < 3; ++drag) {
@@ -43,12 +46,50 @@ void answersATouchAtItsEnd(double scale, double height, double content) {
     }
     scene.advance(3);
     require(
-        near(scrollView->contentOffset().y, content - height, 1 / scale), "It does not rest at its end" + at
+        near(scrollView->contentOffset().y, content + inset - height, 1 / scale),
+        "It does not rest at its end" + at
     );
     require(!scrollView->isDecelerating(), "It still moves" + at);
     scene.tap(scene.centerOf(control));
     scene.advance(0.5);
     require(control->isOn(), "A touch at the end does nothing" + at);
+}
+
+// A page with less content than room comes back under its large title, whose height is seldom in whole
+// pixels.
+void restsUnderALargeTitle(double scale, double top) {
+    ComponentScene scene({411.43, 914.29});
+    auto traits = scene.scene->traitCollection();
+    traits.displayScale = scale;
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Phone;
+    scene.scene->setTraitCollection(traits);
+    scene.scene->setSafeAreaInsets({top, 0, 15.24, 0});
+    const auto scrollView = std::make_shared<ScrollView>();
+    scrollView->setContentSize({411.43, 300});
+    scrollView->setAlwaysBounceVertical(true);
+    const auto control = std::make_shared<Switch>();
+    control->setFrame({40, 240, 63, 28});
+    scrollView->addSubview(control);
+    const auto page = std::make_shared<ViewController>();
+    page->setTitle("Title");
+    page->setView(scrollView);
+    const auto navigation = std::make_shared<NavigationController>();
+    navigation->navigationBar()->setPrefersLargeTitles(true);
+    navigation->setViewControllers({page}, false);
+    scene.window->setRootViewController(navigation);
+    scene.advance(0.5);
+    for (int drag = 0; drag < 3; ++drag) {
+        scene.drag({200, 600}, {200, 200});
+        scene.advance(0.6);
+    }
+    scene.advance(2);
+    const std::string at = " at " + std::to_string(scale) + ", " + std::to_string(top);
+    const double pixels = scrollView->contentOffset().y * scale;
+    require(near(pixels, std::round(pixels), 1e-6), "It rests between two pixels" + at);
+    require(!scrollView->isDecelerating(), "It never comes to rest" + at);
+    scene.tap(scene.centerOf(control));
+    scene.advance(0.5);
+    require(control->isOn(), "A touch does nothing" + at);
 }
 
 void closesTheKeyboard() {
@@ -109,10 +150,16 @@ int main() {
     try {
         goesBackFromItsStart();
         closesTheKeyboard();
+        for (const double scale : {1.0, 1.25, 1.5, 1.75, 2.0, 2.625, 2.75, 3.0, 3.5}) {
+            for (const double top : {24.38, 38.1, 59.0}) {
+                restsUnderALargeTitle(scale, top);
+            }
+        }
         for (const double scale : {1.0, 1.5, 2.0, 2.625, 3.0}) {
             for (const double height : {300.0, 300.1, 300.25, 300.4, 301.0, 300.0 + 1.0 / 3}) {
                 for (const double content : {1000.0, 1000.2, 1000.5, 1000.9}) {
                     answersATouchAtItsEnd(scale, height, content);
+                    answersATouchAtItsEnd(scale, height, content, 83.0 + 1.0 / 7);
                 }
             }
         }
