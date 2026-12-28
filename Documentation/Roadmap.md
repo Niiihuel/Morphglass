@@ -58,6 +58,8 @@ Images are read by `stb_image`, as on Linux. WebP is read by the decoder of `lib
 
 The web build already decodes with `stb_image`; Linux uses the same code, with the current version of the library in `ThirdParty/stb`.
 
+On every platform a photo is upright, as its camera noted (Exif), and one of more than 16 million pixels is made smaller while it is read, so that several of them do not fill the memory.
+
 ### Icons: Phosphor
 
 `Image::systemNamed` takes Apple's symbol names, and Apple's license forbids its artwork outside its platforms. Phosphor (MIT) draws them everywhere: its strokes at the size of a text symbol match the weights of Apple's. `script/resources/import_phosphor.py` holds the correspondence. The gallery's wallpapers are CC0 photographs in the spirit of Apple's, which cannot be redistributed either; `THIRD_PARTY_NOTICES.md` lists them.
@@ -130,7 +132,7 @@ Left to do:
 - Showing high range on a display that has it.
 - The left and top edges that a decoder cuts, which are taken for zero. No file that was tried has them.
 - An application that keeps many images of `frame()` leaves the decoder without buffers; on the web, an old one shows what the element shows when it is first drawn.
-- Subtitles that are pictures, and names for the codes of the languages.
+- Subtitles that are pictures.
 
 ### Accessibility: AccessKit
 
@@ -185,13 +187,15 @@ A system that only types needs no more. One that capitalizes, corrects, predicts
 | --- | --- | --- |
 | iOS | A view over the host's, `MorphglassTextInputView`, is the `UITextInput` | The page makes room for the keyboard with its own spring: mass 1, stiffness 555 and damping 47.1, read from the simulator. With a hardware keyboard the system moves the caret, repeats a held key and offers its accents, as the calls it makes to a view of its own show (`script/reference`, scene `keyboard`); the kit only takes the shortcuts, Escape and Tab |
 | macOS | `MorphglassTextInputClient`, an `NSTextInputClient` | Keys go to the input method first. The Edit menu's actions work on the field, and a secret field turns on the secure input of the keyboard |
-| Android | `TextInputBridge`, behind the `InputConnection` of `MorphglassHostView` | The keyboard takes a word that is already written to correct it, and starts sentences with a capital. It comes back with a touch on the field, not with any |
-| Web | An invisible `<input>` | `inputmode` and `enterkeyhint` follow the traits |
+| Android | `TextInputBridge`, behind the `InputConnection` of `MorphglassHostView` | From Android 11 the page follows every step of the keyboard on its way. The keyboard takes a word that is already written to correct it, and starts sentences with a capital. It comes back with a touch on the field, not with any |
+| Web | An invisible `<input>` | `inputmode` and `enterkeyhint` follow the traits. The page makes room for the keyboard of a phone, which the browser tells by its `visualViewport` |
 | Linux, Windows | SDL | It has no calls for the text around the caret |
 
 The system's pasteboard is `Pasteboard::general()` on every platform, and links open in its browser. The edit menu offers to paste only when there is a text, which is asked without reading it: iOS asks the person before an app reads what another one copied.
 
 The keyboard is part of the safe area, and a `ScrollView` brings the text that is being typed above it, also when its content fits the screen but not what the keyboard leaves of it. UIKit leaves that to each application.
+
+An application puts a bar over the keyboard with `inputAccessoryView`, and keys of its own in its place with `inputView`, of a field or of any responder above it, such as a page for all its fields. They come and go with the keyboard's motion, and the page makes room for them too. Behind the keys there is the glass of iOS 27's keyboard, within 2 of 255 of Apple's in light and dark, and a `Toolbar` over it is where Apple's is. The hosts of iOS, Android and the browser then leave the system's keyboard closed. A Mac, which has no keyboard on its screen, shows neither.
 
 Left to do:
 
@@ -222,6 +226,18 @@ On a Mac of Actions a program outside the gallery read and operated it through t
 
 A reader can write the whole text of a field, which is how dictation does it: on Android, Windows and the Mac by a request of its own, and on iOS through the keyboard's text.
 
+**What a person asks the system for.** It reaches the views as traits, and changes while the application runs:
+
+| | Less motion | Less transparency | More contrast |
+| --- | --- | --- | --- |
+| iOS, macOS | Yes | Yes | Yes |
+| Windows | Animation effects | Transparency effects | Contrast themes |
+| Web | `prefers-reduced-motion` | `prefers-reduced-transparency` | `prefers-contrast` |
+| Linux | The desktop's portal | There is no such setting | The desktop's portal |
+| Android | Remove animations | There is no such setting | From Android 14 |
+
+With less motion, pages, sheets, menus and the glass stop travelling and growing, as in iOS 26 and 27; with "Prefer Cross-Fade Transitions", which only iOS tells apart, pages fade instead of sliding, and the swipe back still follows the finger. With less transparency the glass and the blurs hide what is behind them, and with more contrast the glass keeps its lens and shows less color. Both were measured on iOS 27, and the former on macOS 27 too; the middle of a glass is within 4 of 255 of Apple's. The gallery's options menu turns each of them on. Windows' settings were written from its documentation and have not been tried.
+
 Left to do:
 
 - Trying VoiceOver itself: neither the simulator nor the Macs of Actions let a program hear it. On iOS a field that is not being edited is read without its kind, as UIKit has no public trait for it.
@@ -238,13 +254,13 @@ Every component has an implementation, a public header, tests and a page of the 
 
 | Done | Measured on Apple's |
 | --- | --- |
-| `RefreshControl`, `PageViewController`, `ContentUnavailable`, `StackView`, `Toolbar` | The distance to refresh, the unavailable content and the toolbar |
+| `RefreshControl`, `PageViewController`, `ContentUnavailable`, `StackView`, `Toolbar` | The distance to refresh, the unavailable content and the toolbar, on its own, of a navigation controller and over the keyboard |
 | `CalendarView`, `DatePicker` | Paging, titles, wheels, and the compact style's panel |
 | `PickerView`: a notch of a mouse's wheel turns one row, with a spring | The release of a finger; the notch is Astryx's, not measured on a Mac |
 | `TableView`: sections, index, editing, moving, swiping, animated updates, diffable data source | Moving and swiping |
 | Popovers with an arrow, which go to a new preferred size as sheets do: animated | Opening, closing, the arrow's length, its side, and what they do while what is behind them scrolls |
 | `SearchBar`, `SearchController` with tokens, scopes and suggestions, in the bar, under it, where it gives its room to the content that scrolls, or at the bottom. The scopes come with the text, or on a Mac with the search, in a row below it or, if it is at the bottom, where the title was | Sizes, places and motions on iPhone and iPad, among them how the bar hides, also over a few rows, that it starts hidden, and its scopes with two, three and five titles. Apple's field below the title also grows from 44 to 62 points as the scopes come, which looks like a mistake and is left out. The scopes of a search tab and of a Mac are from the same row, not from Apple's |
-| `TabBarController`: accessory, which goes in the middle of what the sidebar leaves, minimizing on scroll, search tab, groups, sidebar and the More tab. On iPad the bar is at the top, turns pages when it does not fit and becomes the sidebar | The bar of iOS 27 on iPhone and iPad with its motions; not the Edit pages, which are missing |
+| `TabBarController`: accessory, which goes in the middle of what the sidebar leaves, minimizing on scroll until it goes back to the top or as soon as it scrolls back, search tab, groups, sidebar and the More tab. On iPad the bar is at the top, turns pages when it does not fit and becomes the sidebar | The bar of iOS 27 on iPhone and iPad with its motions; not the Edit pages, which are missing |
 | `ColorPickerViewController`, `ColorWell`, glass buttons, `Gauge`, `DisclosureGroup`, `GroupBox`, `ControlGroup`, `Link`, `PasteControl` | All but the picker's spectrum and sliders |
 | `ColorSampler`: a loupe over the window that takes the color of a pixel, which the picker's eyedropper opens | The Mac's `NSColorSampler`; with a finger, from memory |
 | `Form`, `Picker`, `LabeledContent` with a subtitle and an icon, `HostingConfiguration`, `Table`, `InspectorController` | The form, its groups and the pickers |
@@ -279,6 +295,7 @@ Every component has an implementation, a public header, tests and a page of the 
 | `FocusSystem`: Tab, arrows, Space and Return, with a ring | The Mac's ring: on the knob of a slider and the chosen segment, and over the edge of a field |
 | `UndoManager`, `KeyCommand` with the shortcuts of controls, bar items and menus | They have no look but the menu's |
 | `ActivityViewController`, `ShareLink`, `HelpLink`, `NavigationTitleControl`, `RenameButton` | The share sheet |
+| `FilePicker`: the system's own window to choose files or photos and to save one, with the same calls on every platform. What is chosen comes with its name and its contents, and without permissions to ask for | It is the system's own |
 | `FontPickerViewController`, with `Font::familyNames`, `Font::faces` and `Font::ofFamily` | Yes |
 | `TextFormattingViewController`; `TextAttributes` with a background, an underline and a strikethrough | Yes |
 | `ScrollEdgeEffect` at the bottom, `ScrollEdgeElementContainerInteraction` | No |
@@ -294,7 +311,7 @@ Every component has an implementation, a public header, tests and a page of the 
 
 The measurements are those that Meta published with Astryx, and `script/reference` records the rest in the simulator of one of GitHub's Macs. iOS 27 was recorded that way, in light and dark, and is what the phone's metrics follow. `script/reference-mac` records AppKit and SwiftUI on one of them with a real pointer, and does finish.
 
-Left to do: what belongs to each system: pickers of images and documents, printing, custom keyboards and web views. Whether the person asked for less motion is in the traits of every platform (`accessibilityReduceMotion`), and alerts and the steps of a wheel follow it; what goes a long way, such as pushing a page, does not yet. Reduce transparency is missing.
+Left to do: what belongs to each system: printing and web views.
 
 Known limits: `SearchController` is not placed in a toolbar; `ColorSampler` only sees its own window; `AsyncImageView` only reads files unless the app gives it a loader; `ActivityViewController` offers copying, opening and mail, and not the apps of the system; `FontPickerViewController` lists the known families that a browser has, writes the names of symbol fonts in their own symbols and leaves out the faces that only differ in their width; `SplitViewController` has no column at the other side (`InspectorController` does that), no compact column and no pointer of its own over the edges; `PlayerView` skips back where the Mac's plays backwards, leaves picture in picture to the app, and fills its window, not the display. `NowPlayingView` does not wind while an arrow is held. `DeviceCardController` does not find devices: the app knows what is near and what its batteries have. `HandwritingView` has no letters for other scripts, nor capitals, numbers or commas: `canWrite` tells.
 
@@ -314,14 +331,14 @@ Lightmorph takes about 3 µs of CPU per layer in every frame it draws, whether t
    | Later launches | 0.34, now 0.24 | 0.08 |
 
    What is left on NVIDIA is mostly its driver starting.
-5. Timers. While only a timer is due, such as a blinking caret's, the SDL host sleeps until it fires (`WindowScene::pendingTimerDate`), which took the gallery from 4 % of a core to under 2 %. The other hosts still update every frame.
+5. Timers. While only a timer is due, such as a blinking caret's, every host sleeps until it fires (`WindowScene::pendingTimerDate`), which took the gallery on Linux from 4 % of a core to under 2 %.
 6. High refresh rates. Dragging a segmented control in a window of 2560x1600 pixels on a 120 Hz output, a Release build draws 118 frames per second with an NVIDIA RTX 5060 and 81 with the AMD integrated GPU of the same machine, which is not enough for 120. A Debug build draws 92 and 80, and a display that waits for its refresh shows a late frame at half the rate: judge motion only in Release.
 7. While a view animates, its `bounds` and `center` are the ones being drawn and the engine lays it out again in every frame. Views that lay out their subviews by them would move them twice, so they ask `detail::ViewAnimationState` where the animation ends. Laying out once, at the start, would save the work and that trap.
 8. A stroke costs a boolean union on the CPU in every frame its path changes: 1.4 ms for a line of 160 segments, which was 2.0, and no frame loses its line now, as up to 3 of every 2000 did ([`8f406e6`](https://github.com/Niiihuel/Lightmorph/commit/8f406e6)). Drawing the pieces of a line with coverage, as fills of one color need no union, would save most of what is left.
 
 9. Done: an image is in memory once and not twice ([`1e797e8`](https://github.com/Niiihuel/Lightmorph/commit/1e797e8)), and a view that changes its size keeps its image on the GPU instead of uploading it in every frame. The gallery at rest holds 24 MB of its own instead of 34 on an AMD GPU; NVIDIA's driver adds 53. Decoded pixels stay in memory while an image is shown, next to the GPU's: dropping them would mean decoding again whenever a page comes back.
 
-10. Done: what the last animation needed goes back to the system when nothing has moved for 2 seconds ([`61380fa`](https://github.com/Niiihuel/Lightmorph/commit/61380fa), only in the SDL host). Opening a menu took the gallery from 29 to 77 MB of an NVIDIA GPU for as long as nothing changed; now 45 stay.
+10. Done: what the last animation needed goes back to the system when nothing has moved for 2 seconds ([`61380fa`](https://github.com/Niiihuel/Lightmorph/commit/61380fa)), in every host. Opening a menu took the gallery from 29 to 77 MB of an NVIDIA GPU for as long as nothing changed; now 45 stay.
 
 11. Done: a list solves again only the rows whose height changed, and the others move. A row that comes in used to solve them all. Instructions of the CPU per frame of a table of 10,000 rows that scrolls 20 points a frame, without drawing it:
 
