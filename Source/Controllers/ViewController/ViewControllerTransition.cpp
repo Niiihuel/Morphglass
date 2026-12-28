@@ -9,6 +9,7 @@
 #include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
 #include "Morphglass/Controllers/Transition/TransitioningDelegate.h"
 #include "Morphglass/Controllers/Transition/TransitionCoordinator.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Source/Controllers/Transition/Internal/TransitionView.h"
 #include "Source/Controllers/Transition/Internal/DefaultTransitionAnimator.h"
@@ -369,8 +370,9 @@ void ViewController::presentFrom(
 
     auto style = controller->modalPresentationStyle();
     if (const auto popover = controller->popoverPresentationController();
-        popover && !popover->sourceView() && std::dynamic_pointer_cast<AlertController>(controller)) {
-        // An action sheet that comes out of nothing is in the middle, as an alert.
+        popover && (!popover->sourceView() || detail::isTelevision(traitCollection())) &&
+        std::dynamic_pointer_cast<AlertController>(controller)) {
+        // An action sheet that comes out of nothing is in the middle, as an alert. So is any of a television.
         style = PresentationStyle::Custom;
     }
     auto presentation =

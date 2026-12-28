@@ -6,6 +6,7 @@
 #include "Scene/ShapeLayer.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
 #include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
 #include "Morphglass/Controllers/TabBarController/TabBarController.h"
 #include "Morphglass/Menus/Action/Action.h"
@@ -484,6 +485,30 @@ void choosingTabs() {
     );
 }
 
+void choosingInAnAlert() {
+    Television tv;
+    const auto page = std::make_shared<ButtonsPage>();
+    tv.window->setRootViewController(page);
+    tv.advance(0.5);
+    int removed = 0;
+    int kept = 0;
+    const auto alert = AlertController::create("Remove it?", "", AlertController::Style::Alert);
+    alert->addAction(AlertAction::create("Remove", AlertAction::Style::Destructive, [&](auto &) {
+        ++removed;
+    }));
+    alert->addAction(AlertAction::create("Keep", AlertAction::Style::Cancel, [&](auto &) { ++kept; }));
+    page->present(alert, true);
+    tv.advance(1);
+    require(alert->view()->bounds().size.width == 586, "Two actions of a television are not in a row");
+    const auto focused = tv.focused();
+    require(focused && focused->isDescendantOfView(alert->view()), "An alert does not get the focus");
+    require(focused == alert->preferredFocusedView(), "An alert begins with what destroys");
+    tv.key(Key::Return);
+    tv.advance(1);
+    require(kept == 1 && removed == 0, "The remote does not choose an action");
+    require(!page->presentedViewController(), "An alert stays after its action");
+}
+
 void goingBackThroughPages() {
     Television tv;
     const auto first = std::make_shared<ButtonsPage>();
@@ -534,6 +559,7 @@ int main() {
         comingCloserWithTheFocus();
         stayingInTheColumn();
         choosingTabs();
+        choosingInAnAlert();
         goingBackThroughPages();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

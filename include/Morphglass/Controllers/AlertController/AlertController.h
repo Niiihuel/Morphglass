@@ -113,6 +113,9 @@ class AlertController final : public ViewController {
 
     bool handleKeyEvent(const KeyEvent &event) override;
 
+    // The preferred action, or the first one that destroys nothing. The first field, if it has one.
+    std::shared_ptr<View> preferredFocusedView() override;
+
     protected:
     void loadView() override;
 

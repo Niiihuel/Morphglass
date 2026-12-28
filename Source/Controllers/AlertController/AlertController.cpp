@@ -4,6 +4,8 @@
 //
 
 #include "Morphglass/Controllers/AlertController/AlertController.h"
+#include "Source/Application/Internal/TelevisionMeasures.h"
+#include "Source/Views/Control/Internal/ArrowStep.h"
 #include "Source/Application/Internal/GlobalState.h"
 #include "Source/Colors/Internal/MaterialFill.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
@@ -43,6 +45,9 @@ constexpr double sequenceInset = 16;
 constexpr double actionContentMargin = 12;
 constexpr double rowSpacing = 8;
 constexpr double transitionDuration = 0.404;
+// Between two actions of a television's, which make it wider when they are in a row.
+constexpr double televisionRowSpacing = 24;
+constexpr double televisionRowWidth = 586;
 
 // An alert of the Mac is smaller. Measured from AppKit in macOS 27.
 struct Metrics {
@@ -59,9 +64,38 @@ struct Metrics {
     // The fields of a phone are the rows of one capsule, which is a point wider than the actions.
     double fieldInset = 15;
     double fieldHeight = 48;
+    double sequenceInset = alert::sequenceInset;
+    double rowSpacing = alert::rowSpacing;
+    double aboveFields = 12;
+    double belowFields = 4;
     bool mac = false;
+    bool television = false;
+
+    bool isPhone() const {
+        return !mac && !television;
+    }
 
     static Metrics of(const TraitCollection &traits) {
+        if (isTelevision(traits)) {
+            return {
+                .width = 502,
+                .labelInset = 47,
+                .cornerRadius = 64,
+                .actionHeight = television::rowHeight,
+                .actionMargin = 0,
+                .stackSpacing = 16,
+                .firstBaseline = 38,
+                .nextBaseline = 19,
+                .belowBaseline = 13,
+                .fieldInset = 90,
+                .fieldHeight = 70,
+                .sequenceInset = 31,
+                .rowSpacing = televisionRowSpacing,
+                .aboveFields = 81,
+                .belowFields = 43,
+                .television = true
+            };
+        }
         if (traits.userInterfaceIdiom != UserInterfaceIdiom::Mac) {
             return {};
         }
@@ -77,6 +111,8 @@ struct Metrics {
             .belowBaseline = 3,
             .fieldInset = 28,
             .fieldHeight = 24,
+            .aboveFields = alert::sequenceInset,
+            .belowFields = 0,
             .mac = true
         };
     }
@@ -87,6 +123,11 @@ Font macFont(FontWeight weight, const TraitCollection &traits) {
     const double body = Font::preferredFont(FontTextStyle::Body, traits).pointSize();
     return Font::systemFont(std::round(body * 13 / 17), weight);
 }
+
+// A television's grows from nine tenths as well, and is opaque before it stops.
+constexpr double televisionPresentation = 0.333;
+constexpr double televisionDismissal = 0.25;
+constexpr double televisionSmallScale = 0.9;
 
 // Of the line between two fields, which is stronger than other separators.
 VibrancyEffect fieldSeparatorEffect() {
@@ -178,8 +219,40 @@ class AlertActionView final : public View {
         return highlighted_;
     }
 
+    // The remote of a television moves the focus through them.
+    bool canBecomeFocused() const override {
+        return isTelevision(traitCollection()) && action_->isEnabled();
+    }
+
+    std::optional<FocusEffect> focusEffect() const override {
+        return capsuleFocusEffect(*this);
+    }
+
+    void focusDidChange(bool focused) override {
+        View::focusDidChange(focused);
+        updateStyle();
+    }
+
     void updateStyle() {
         const auto &traits = traitCollection();
+        if (isTelevision(traits)) {
+            setUserInteractionEnabled(true);
+            const bool destroys = action_->style() == AlertAction::Style::Destructive;
+            label_->setFont(Font::preferredFont(FontTextStyle::Body, traits));
+            label_->setTextColor(
+                !action_->isEnabled() ? Color::tertiaryLabel()
+                : destroys            ? Color::systemRed()
+                                      : Color::label()
+            );
+            fill_->setContentEffects({});
+            fill_->setBackgroundColor(
+                (destroys ? Color::systemRed() : Color::label()).withAlphaComponent(destroys ? 0.2f : 0.1f)
+            );
+            fill_->setHidden(isFocused());
+            return;
+        }
+        setUserInteractionEnabled(false);
+        fill_->setHidden(false);
         // Regular actions use medium Body; the preferred action uses semibold Body.
         const auto weight = preferred_ ? FontWeight::Semibold : FontWeight::Medium;
         label_->setFont(
@@ -354,7 +427,9 @@ class AlertView final : public View {
         // Title uses Headline (or Body when there is no message); message uses Subheadline in
         // secondaryLabel (or Body in label when there is no title).
         title_->setFont(
-            metrics.mac
+            metrics.television
+                ? Font::preferredFont(FontTextStyle::Callout, traits).withWeight(FontWeight::Bold)
+            : metrics.mac
                 ? macFont(FontWeight::Bold, traits)
                 : Font::preferredFont(hasMessage ? FontTextStyle::Headline : FontTextStyle::Body, traits)
         );
@@ -362,7 +437,8 @@ class AlertView final : public View {
         title_->setText(controller->title());
         title_->setHidden(!hasTitle);
         message_->setFont(
-            metrics.mac
+            metrics.television ? Font::preferredFont(FontTextStyle::Caption1, traits)
+            : metrics.mac
                 ? macFont(FontWeight::Regular, traits)
                 : Font::preferredFont(hasTitle ? FontTextStyle::Subheadline : FontTextStyle::Body, traits)
         );
@@ -371,21 +447,23 @@ class AlertView final : public View {
             line->removeFromSuperview();
         }
         separators_.clear();
-        fieldFill_->setHidden(metrics.mac);
+        fieldFill_->setHidden(!metrics.isPhone());
         detail::fillWithMaterial(*fieldFill_, Color::tertiarySystemFill());
         for (const auto &field : controller->textFields()) {
             if (field->superview() != fieldGroup_) {
                 fieldGroup_->addSubview(field);
             }
             field->setBorderStyle(
-                metrics.mac ? TextFieldBorderStyle::RoundedRect : TextFieldBorderStyle::None
+                metrics.isPhone() ? TextFieldBorderStyle::None : TextFieldBorderStyle::RoundedRect
             );
             // Unless the app has chosen another one. The traits may come after the view.
             const auto smaller = macFont(FontWeight::Regular, traits);
-            if (field->font() == (metrics.mac ? Font() : smaller)) {
+            if (metrics.television) {
+                field->setFont(Font::preferredFont(FontTextStyle::Body, traits));
+            } else if (field->font() == (metrics.mac ? Font() : smaller)) {
                 field->setFont(metrics.mac ? smaller : Font());
             }
-            if (!metrics.mac && field != controller->textFields().front()) {
+            if (metrics.isPhone() && field != controller->textFields().front()) {
                 const auto line = std::make_shared<View>();
                 fieldGroup_->addSubview(line);
                 line->setContentEffects({fieldSeparatorEffect()});
@@ -436,12 +514,35 @@ class AlertView final : public View {
         const bool roomy = traits.userInterfaceIdiom == UserInterfaceIdiom::Pad &&
                            traits.horizontalSizeClass == UserInterfaceSizeClass::Regular;
         const double anchored = roomy ? regularAnchoredWidth : anchoredWidth;
+        const auto metrics = Metrics::of(traits);
+        const bool wide = metrics.television && isRow(televisionRowWidth);
         const double width = std::clamp(
             available.width,
             0.0,
-            controller && controller->isAnchored() ? anchored : Metrics::of(traits).width
+            controller && controller->isAnchored() ? anchored
+            : wide                                 ? televisionRowWidth
+                                                   : metrics.width
         );
         return {width, const_cast<AlertView *>(this)->measure(width, false)};
+    }
+
+    // What has the focus of a television first, which destroys nothing.
+    std::shared_ptr<View> preferredFocusedView() const {
+        const auto controller = controller_.lock();
+        if (!controller) {
+            return nullptr;
+        }
+        if (!controller->textFields().empty()) {
+            return controller->textFields().front();
+        }
+        if (const auto preferred = viewFor(controller->preferredAction())) {
+            return preferred;
+        }
+        const auto order = orderedActions(*controller, isRow(bounds().size.width));
+        const auto safe = std::ranges::find_if(order, [](const auto &action) {
+            return action->isEnabled() && action->style() != AlertAction::Style::Destructive;
+        });
+        return safe == order.end() ? nullptr : viewFor(*safe);
     }
 
     protected:
@@ -460,6 +561,24 @@ class AlertView final : public View {
     }
 
     private:
+    double itemWidth(double width) const {
+        const auto metrics = Metrics::of(traitCollection());
+        const auto count = static_cast<double>(actionViews_.size());
+        return count > 0 ? (width - 2 * metrics.sequenceInset - (count - 1) * metrics.rowSpacing) / count : 0;
+    }
+
+    // Fewer than three actions are in one when every title fits the item width. One of a television's is as
+    // wide as a stack.
+    bool isRow(double width) const {
+        const auto controller = controller_.lock();
+        const bool alone = Metrics::of(traitCollection()).television && actionViews_.size() == 1;
+        return controller && controller->preferredStyle() == AlertController::Style::Alert &&
+               !actionViews_.empty() && actionViews_.size() < 3 && !alone &&
+               std::ranges::all_of(
+                   actionViews_, [&](const auto &view) { return view->fittingWidth() <= itemWidth(width); }
+               );
+    }
+
     // Lays the header and the actions out (or only measures), returning the card's height.
     double measure(double width, bool apply) {
         const auto controller = controller_.lock();
@@ -516,7 +635,9 @@ class AlertView final : public View {
         }
         // The text is at the leading side, except for one line on its own. On the Mac both texts may have
         // one, unless there are fields.
-        bool alone = metrics.mac ? controller->textFields().empty() : labels.size() == 1;
+        bool alone = metrics.mac          ? controller->textFields().empty()
+                     : metrics.television ? true
+                                          : labels.size() == 1;
         for (size_t i = 0; i < labels.size(); ++i) {
             alone = alone && std::round(sizes[i].height / labels[i]->font().lineHeight()) <= 1;
         }
@@ -529,12 +650,12 @@ class AlertView final : public View {
         }
         fieldGroup_->setHidden(controller->textFields().empty());
         if (!controller->textFields().empty()) {
-            header += metrics.mac ? sequenceInset : 12;
+            header += metrics.aboveFields;
             const double groupWidth = std::max(0.0, width - 2 * metrics.fieldInset);
             // A row of a phone has the field in its middle and a line below it, both as wide as the labels.
-            const double inset = metrics.mac ? 0 : metrics.labelInset - metrics.fieldInset;
-            const double margin = metrics.mac ? 0 : 6.5;
-            const double spacing = metrics.mac ? 8 : 0;
+            const double inset = metrics.isPhone() ? metrics.labelInset - metrics.fieldInset : 0;
+            const double margin = metrics.isPhone() ? 6.5 : 0;
+            const double spacing = metrics.mac ? 8 : metrics.television ? televisionRowSpacing : 0;
             double y = 0;
             size_t row = 0;
             for (const auto &field : controller->textFields()) {
@@ -556,24 +677,17 @@ class AlertView final : public View {
                 fieldFill_->setFrame({0, 0, groupWidth, y});
                 fieldFill_->layer()->setCornerRadius(metrics.fieldHeight / 2);
             }
-            header += y + (actionViews_.empty() ? sequenceInset : metrics.mac ? 0 : 4);
+            header += y + (actionViews_.empty() ? metrics.sequenceInset : metrics.belowFields);
         }
-        // Arrange actions horizontally for fewer than three actions when every title fits the item width.
         const size_t count = actionViews_.size();
-        const double inset = sequenceInset;
+        const double inset = metrics.sequenceInset;
         const auto body = metrics.mac ? macFont(FontWeight::Medium, traitCollection())
                                       : Font::preferredFont(FontTextStyle::Body, traitCollection());
         const double rowHeight =
             std::max(metrics.actionHeight, std::ceil(body.lineHeight()) + metrics.actionMargin);
-        const double itemWidth =
-            count > 0 ? (width - 2 * sequenceInset - (static_cast<double>(count) - 1) * rowSpacing) / count
-                      : 0;
-        bool horizontal =
-            controller->preferredStyle() == AlertController::Style::Alert && count > 0 && count < 3;
-        for (const auto &view : actionViews_) {
-            horizontal = horizontal && view->fittingWidth() <= itemWidth;
-        }
-        const double spacing = horizontal ? rowSpacing : metrics.stackSpacing;
+        const double itemWidth = this->itemWidth(width);
+        const bool horizontal = isRow(width);
+        const double spacing = horizontal ? metrics.rowSpacing : metrics.stackSpacing;
         double height = header;
         if (count > 0) {
             const auto order = orderedActions(*controller, horizontal);
@@ -839,7 +953,14 @@ class AlertPresentationController final : public PresentationController {
         const bool mac = traits.userInterfaceIdiom == UserInterfaceIdiom::Mac;
         View::performWithoutAnimation([&] {
             dimming_->setFrame(container->bounds());
-            dimming_->setBackgroundColor(Color(0, 0, 0, dark && !mac ? 0.48 : 0.2));
+            dimming_->setBackgroundColor(Color(
+                0,
+                0,
+                0,
+                isTelevision(traits) ? 0.45
+                : dark && !mac       ? 0.48
+                                     : 0.2
+            ));
         });
     }
 
@@ -852,6 +973,9 @@ class AlertTransitionAnimator final : public AnimatedTransitioning {
 
     double transitionDuration(const TransitionContext &context) const override {
         const auto view = context.containerView();
+        if (view && isTelevision(view->traitCollection())) {
+            return presenting_ ? televisionPresentation : televisionDismissal;
+        }
         return view && Metrics::of(view->traitCollection()).mac ? detail::alert::macTransitionDuration
                                                                 : detail::alert::transitionDuration;
     }
@@ -869,6 +993,24 @@ class AlertTransitionAnimator final : public AnimatedTransitioning {
         const double duration = transitionDuration(*context);
         // With less motion it only fades.
         const bool grows = view && !view->traitCollection().accessibilityReduceMotion;
+        if (view && isTelevision(view->traitCollection())) {
+            context->animate(duration, [view, dimming, presenting, grows, duration](double progress) {
+                static const auto growth = AnimationOptions().withTimingCurve({0.13, 0.38, 0.18, 1});
+                static const auto fade = AnimationOptions().withTimingCurve({0.35, 0, 0.18, 1});
+                const double faded = fade.progress(std::min(1.0, progress * duration / televisionDismissal));
+                const double alpha = presenting ? faded : 1 - faded;
+                const double grown = presenting ? growth.progress(progress) : 1 - growth.progress(progress);
+                const double scale = grows ? std::lerp(televisionSmallScale, 1.0, grown) : 1;
+                View::performWithoutAnimation([&] {
+                    view->setAlpha(alpha);
+                    view->setTransform(lightmorph::Transform3D::scale(scale, scale));
+                    if (dimming) {
+                        dimming->setAlpha(alpha);
+                    }
+                });
+            });
+            return;
+        }
         if (duration == detail::alert::macTransitionDuration) {
             context->animate(duration, [view, dimming, presenting, grows](double progress) {
                 const double time = progress * detail::alert::macTransitionDuration;
@@ -1006,6 +1148,10 @@ AlertController::addTextField(std::function<void(const std::shared_ptr<TextField
 }
 
 bool AlertController::isAnchored() const {
+    // A television has it in the middle.
+    if (detail::isTelevision(traitCollection())) {
+        return false;
+    }
     const auto popover = const_cast<AlertController *>(this)->popoverPresentationController();
     return style_ == Style::ActionSheet && popover && popover->sourceView();
 }
@@ -1018,6 +1164,10 @@ void AlertController::viewWillAppear(bool animated) {
 
 void AlertController::viewDidAppear(bool animated) {
     ViewController::viewDidAppear(animated);
+    if (detail::isTelevision(traitCollection())) {
+        // A field is edited once it is chosen.
+        return;
+    }
     for (const auto &field : textFields_) {
         if (field->becomeFirstResponder()) {
             return;
@@ -1031,6 +1181,10 @@ void AlertController::viewWillDisappear(bool animated) {
     if (const auto returnFocus = std::exchange(returnsFocus_, {})) {
         returnFocus();
     }
+}
+
+std::shared_ptr<View> AlertController::preferredFocusedView() {
+    return alertView_ ? alertView_->preferredFocusedView() : nullptr;
 }
 
 void AlertController::submit() {
