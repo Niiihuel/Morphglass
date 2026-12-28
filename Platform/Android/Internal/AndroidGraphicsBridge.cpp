@@ -5,9 +5,12 @@
 
 #include "Platform/Android/Internal/AndroidGraphicsBridge.h"
 #include "Morphglass/Application/Application.h"
+#include "Morphglass/Application/FilePicker.h"
 #include "Morphglass/Application/Pasteboard.h"
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Typeset/Platform/Android/AndroidText.h"
+#include <iterator>
+#include <map>
 #include <mutex>
 #include <utility>
 
@@ -53,6 +56,165 @@ bool ask(const char *name, const char *signature, const std::string *text = null
             return env->CallStaticBooleanMethod(services, method, argument) == JNI_TRUE;
         }
     );
+}
+
+// What waits for the system's answer about files, all on the main thread.
+struct FileRequests {
+    std::map<jint, std::function<void(std::vector<PickedFile>)>> picked;
+    std::map<jint, std::function<void(PickedFile::Contents)>> loaded;
+    std::map<jint, FilePicker::SaveCompletion> stored;
+    jint last = 0;
+};
+
+FileRequests &fileRequests() {
+    static FileRequests requests;
+    return requests;
+}
+
+template <typename Completion, typename Answer>
+void answer(std::map<jint, Completion> &requests, jint request, Answer &&value) {
+    // Those of a process that the system ended in between are not here.
+    if (auto entry = requests.extract(request)) {
+        entry.mapped()(std::forward<Answer>(value));
+    }
+}
+
+// Calls a function of AndroidPlatformGraphics that answers to a request later, or now that it cannot.
+template <typename Completion, typename Failure, typename... Arguments>
+void request(
+    std::map<jint, Completion> &requests,
+    Completion completion,
+    Failure &&failure,
+    const char *name,
+    const char *signature,
+    const std::string &text,
+    Arguments... arguments
+) {
+    const jint number = ++fileRequests().last;
+    requests.emplace(number, std::move(completion));
+    const bool asked =
+        callService(name, signature, &text, false, [&](auto *env, auto services, auto method, auto argument) {
+            return env->CallStaticBooleanMethod(services, method, argument, number, arguments...) == JNI_TRUE;
+        });
+    if (!asked) {
+        answer(requests, number, std::forward<Failure>(failure));
+    }
+}
+
+PickedFile pickedFile(std::string name, std::string address) {
+    auto load = [address](std::function<void(PickedFile::Contents)> loaded) {
+        request(
+            fileRequests().loaded,
+            std::move(loaded),
+            PickedFile::Contents(),
+            "loadFile",
+            "(Ljava/lang/String;I)Z",
+            address
+        );
+    };
+    return {std::move(name), std::move(address), std::move(load)};
+}
+
+void openFiles(const FilePicker::Options &options, FilePicker::OpenCompletion completion) {
+    std::string extensions;
+    for (const auto &extension : options.extensions) {
+        extensions += (extensions.empty() ? "" : ";") + extension;
+    }
+    request(
+        fileRequests().picked,
+        std::move(completion),
+        std::vector<PickedFile>(),
+        "openFiles",
+        "(Ljava/lang/String;IZZ)Z",
+        extensions,
+        static_cast<jboolean>(options.content == FilePicker::Content::Images),
+        static_cast<jboolean>(options.allowsMultipleSelection)
+    );
+}
+
+void saveFile(const std::string &name, std::vector<uint8_t> contents, FilePicker::SaveCompletion completion) {
+    const auto store = [contents = std::move(contents),
+                        completion = std::move(completion)](const std::vector<PickedFile> &files) {
+        JNIEnv *env = currentJNIEnv();
+        const auto size = static_cast<jsize>(contents.size());
+        const jbyteArray bytes = env && !files.empty() ? env->NewByteArray(size) : nullptr;
+        if (!bytes) {
+            clearJNIException(env);
+            completion(false);
+            return;
+        }
+        env->SetByteArrayRegion(bytes, 0, size, reinterpret_cast<const jbyte *>(contents.data()));
+        request(
+            fileRequests().stored,
+            completion,
+            false,
+            "storeFile",
+            "(Ljava/lang/String;I[B)Z",
+            files.front().address,
+            bytes
+        );
+        env->DeleteLocalRef(bytes);
+    };
+    request(
+        fileRequests().picked,
+        std::function<void(std::vector<PickedFile>)>(store),
+        std::vector<PickedFile>(),
+        "createFile",
+        "(Ljava/lang/String;I)Z",
+        name
+    );
+}
+
+void connectFiles() {
+    JNIEnv *env = currentJNIEnv();
+    const jclass picker = callService(
+        "filePicker",
+        "()Ljava/lang/Class;",
+        nullptr,
+        jclass(),
+        [](auto *env, auto services, auto method, auto) {
+            return static_cast<jclass>(env->CallStaticObjectMethod(services, method));
+        }
+    );
+    if (!picker) {
+        return;
+    }
+    using Env = JNIEnv *;
+    const JNINativeMethod methods[] = {
+        {"picked",
+         "(I[Ljava/lang/String;)V",
+         reinterpret_cast<void *>(+[](Env env, jclass, jint request, jobjectArray files) {
+             std::vector<PickedFile> result;
+             const auto text = [&](jsize index) {
+                 const auto string = static_cast<jstring>(env->GetObjectArrayElement(files, index));
+                 auto value = stringFrom(env, string);
+                 env->DeleteLocalRef(string);
+                 return value;
+             };
+             for (jsize index = 0; index + 1 < env->GetArrayLength(files); index += 2) {
+                 result.push_back(pickedFile(text(index), text(index + 1)));
+             }
+             answer(fileRequests().picked, request, std::move(result));
+         })},
+        {"loaded",
+         "(I[B)V",
+         reinterpret_cast<void *>(+[](Env env, jclass, jint request, jbyteArray contents) {
+             PickedFile::Contents result;
+             if (contents) {
+                 const auto size = env->GetArrayLength(contents);
+                 result.emplace(static_cast<size_t>(size));
+                 env->GetByteArrayRegion(contents, 0, size, reinterpret_cast<jbyte *>(result->data()));
+             }
+             answer(fileRequests().loaded, request, std::move(result));
+         })},
+        {"stored", "(IZ)V", reinterpret_cast<void *>(+[](Env, jclass, jint request, jboolean done) {
+             answer(fileRequests().stored, request, done == JNI_TRUE);
+         })},
+    };
+    env->RegisterNatives(picker, methods, static_cast<jint>(std::size(methods)));
+    env->DeleteLocalRef(picker);
+    clearJNIException(env);
+    FilePicker::setSystem(openFiles, saveFile);
 }
 
 } // namespace
@@ -147,6 +309,7 @@ void connectToSystem() {
         },
         [] { return ask("hasCopiedText", "()Z"); }
     );
+    connectFiles();
 }
 
 } // namespace morphglass::android

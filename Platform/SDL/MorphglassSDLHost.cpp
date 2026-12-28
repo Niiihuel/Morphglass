@@ -7,6 +7,7 @@
 #include "Diagnostics/Diagnostics.h"
 #include "Platform/Internal/FrameTargetClock.h"
 #include "Platform/SDL/Internal/AccessibilityBridge.h"
+#include "Platform/SDL/Internal/FileDialogs.h"
 #include "Platform/SDL/Internal/SystemPreferences.h"
 #include "Platform/Web/Internal/WheelEventInterpreter.h"
 #include "Morphglass/Application/Application.h"
@@ -279,6 +280,7 @@ struct SDLHost::State {
         accessibility.reset();
         SDL_RemoveEventWatch(&State::eventWatch, this);
         if (initialized) {
+            detail::disconnectFileDialogs();
             Pasteboard::general().setSystem({}, {});
             Application::setURLOpener({});
             SDL_DestroyCursor(textCursor);
@@ -384,6 +386,7 @@ struct SDLHost::State {
             }
             ownsWindow = true;
         }
+        detail::connectFileDialogs(window, [this](const std::function<void()> &body) { dispatch(body); });
         const bool transparent = (SDL_GetWindowFlags(window) & SDL_WINDOW_TRANSPARENT) != 0;
         // On Wayland a window's size is already in points; on Windows and X11 it is in pixels.
         const double windowUnitsPerPoint =

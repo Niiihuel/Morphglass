@@ -112,6 +112,7 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
     public MorphglassHostView(Context context, HostDelegate delegate) {
         super(context);
         VideoPlayer.context = context.getApplicationContext();
+        FilePicker.setContext(context);
         this.delegate = delegate;
         setFocusable(true);
         setFocusableInTouchMode(true);

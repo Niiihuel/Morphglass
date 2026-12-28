@@ -27,6 +27,7 @@ set(MORPHGLASS_GALLERY_SOURCES
     KitGallery/Darwin/KitGallery/Components/TextFormatting/TextFormattingDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Sheet/SheetDemo.cpp
     KitGallery/Darwin/KitGallery/Components/FontPicker/FontPickerDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/FilePicker/FilePickerDemo.cpp
     KitGallery/Darwin/KitGallery/Components/TextLoupe/TextLoupeDemo.cpp
     KitGallery/Darwin/KitGallery/Components/DeviceCard/DeviceCardDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Welcome/WelcomeDemo.cpp

@@ -28,7 +28,7 @@ jstring javaString(JNIEnv *env, const std::string &text);
 
 std::string stringFrom(JNIEnv *env, jstring text);
 
-// Connects Pasteboard and Application::openURL to the device's.
+// Connects Pasteboard, FilePicker and Application::openURL to the device's.
 void connectToSystem();
 
 } // namespace morphglass::android

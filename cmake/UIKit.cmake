@@ -13,6 +13,7 @@ add_library(
     MorphglassUIKit
     Platform/UIKit/MorphglassHostView.mm
     Platform/UIKit/Internal/TextInputView.mm
+    Platform/UIKit/Internal/SystemFilePicker.mm
     Platform/UIKit/Internal/AccessibilityElement.mm
     Platform/UIKit/Internal/UIKitFeedbackPerformer.mm
     Platform/Apple/Accessibility/AccessibilityBridge.mm
@@ -22,6 +23,6 @@ add_library(
 add_library(Morphglass::UIKit ALIAS MorphglassUIKit)
 target_include_directories(MorphglassUIKit PUBLIC Platform/UIKit/include PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" Platform/AppKit)
 target_compile_options(MorphglassUIKit PRIVATE -fobjc-arc)
-target_link_libraries(MorphglassUIKit PUBLIC Morphglass::Morphglass PRIVATE MorphglassLightmorphMetal "-framework UIKit" "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo" "-framework IOSurface")
+target_link_libraries(MorphglassUIKit PUBLIC Morphglass::Morphglass PRIVATE MorphglassLightmorphMetal "-framework UIKit" "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo" "-framework IOSurface" "-framework PhotosUI" "-framework UniformTypeIdentifiers")
 
 include(cmake/Gallery.cmake)

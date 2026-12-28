@@ -5,7 +5,7 @@ include(cmake/AppleMetal.cmake)
 add_library(MorphglassAppKit Platform/AppKit/MorphglassHostView.mm Platform/AppKit/Internal/AccessibilityElement.mm Platform/AppKit/Internal/TextInputClient.mm Platform/Apple/Accessibility/AccessibilityBridge.mm Platform/Apple/Media/AVFoundationPlayer.mm Platform/Apple/Presentation/DrawableProvider.mm)
 add_library(Morphglass::AppKit ALIAS MorphglassAppKit)
 target_include_directories(MorphglassAppKit PUBLIC Platform/AppKit/include PRIVATE Platform/AppKit "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(MorphglassAppKit PUBLIC Morphglass::Morphglass PRIVATE MorphglassLightmorphMetal "-framework AppKit" "-framework Carbon" "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo" "-framework IOSurface")
+target_link_libraries(MorphglassAppKit PUBLIC Morphglass::Morphglass PRIVATE MorphglassLightmorphMetal "-framework AppKit" "-framework Carbon" "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo" "-framework IOSurface" "-framework UniformTypeIdentifiers")
 target_compile_options(MorphglassAppKit PRIVATE -fobjc-arc)
 
 include(cmake/Gallery.cmake)

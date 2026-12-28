@@ -130,6 +130,7 @@ enum class GalleryComponent : size_t {
     NowPlaying,
     DeviceCard,
     Welcome,
+    FilePicker,
     Count
 };
 

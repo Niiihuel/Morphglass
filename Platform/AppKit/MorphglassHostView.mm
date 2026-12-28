@@ -6,8 +6,10 @@
 #import "Platform/AppKit/include/MorphglassHostView.h"
 #import <QuartzCore/CAMetalLayer.h>
 #import <QuartzCore/CADisplayLink.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <os/log.h>
 #include "Source/Application/Internal/GlobalState.h"
+#include "Source/Application/Internal/LocalFile.h"
 #include "Metal/LayerRenderer.h"
 #include "Metal/RenderThread.h"
 #include "Morphglass/Application/Application.h"
@@ -77,7 +79,51 @@ void installGlassTintBridge() {
     });
 }
 
-// The Mac's pasteboard, and what opens its addresses.
+// A panel hangs from the window in use, as those of SwiftUI do.
+void show(NSSavePanel *panel, void (^completion)(NSModalResponse)) {
+    if (NSWindow *window = NSApp.keyWindow) {
+        [panel beginSheetModalForWindow:window completionHandler:completion];
+    } else {
+        [panel beginWithCompletionHandler:completion];
+    }
+}
+
+void openFiles(
+    const morphglass::FilePicker::Options &options, morphglass::FilePicker::OpenCompletion completion
+) {
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    panel.allowsMultipleSelection = options.allowsMultipleSelection;
+    NSMutableArray<UTType *> *types = [NSMutableArray array];
+    for (const auto &extension : options.extensions) {
+        if (UTType *type = [UTType typeWithFilenameExtension:@(extension.c_str()) ?: @""]) {
+            [types addObject:type];
+        }
+    }
+    // Without any, all files can be chosen.
+    panel.allowedContentTypes = types;
+    show(panel, ^(NSModalResponse response) {
+      std::vector<morphglass::PickedFile> files;
+      for (NSURL *url in response == NSModalResponseOK ? panel.URLs : @[]) {
+          files.push_back(morphglass::detail::localFile(url.fileSystemRepresentation));
+      }
+      completion(std::move(files));
+    });
+}
+
+void saveFile(
+    const std::string &name, std::vector<uint8_t> contents, morphglass::FilePicker::SaveCompletion completion
+) {
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    panel.nameFieldStringValue = @(name.c_str()) ?: @"";
+    show(panel, ^(NSModalResponse response) {
+      completion(
+          response == NSModalResponseOK && panel.URL &&
+          morphglass::detail::writeLocalFile(panel.URL.fileSystemRepresentation, contents)
+      );
+    });
+}
+
+// The Mac's pasteboard, its panels, and what opens its addresses.
 void connectToSystem() {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -100,6 +146,7 @@ void connectToSystem() {
                   [NSPasteboard.generalPasteboard availableTypeFromArray:@[ NSPasteboardTypeString ]] != nil;
           }
       );
+      morphglass::FilePicker::setSystem(openFiles, saveFile);
     });
 }
 

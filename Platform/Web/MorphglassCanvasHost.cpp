@@ -9,6 +9,7 @@
 #include "Platform/Web/Internal/AnimationFrameLoop.h"
 #include "Platform/Web/Internal/WheelEventInterpreter.h"
 #include "Morphglass/Application/Application.h"
+#include "Morphglass/Application/FilePicker.h"
 #include "Morphglass/Application/Pasteboard.h"
 #include "Morphglass/Events/EventDispatcher.h"
 #include "Morphglass/Events/InputEvents.h"
@@ -87,6 +88,12 @@ EMSCRIPTEN_KEEPALIVE void morphglass_canvas_marked_text(int host, int selectionS
 EMSCRIPTEN_KEEPALIVE const char *morphglass_canvas_selected_text(int host);
 // The buffer's text answers a request for the clipboard's.
 EMSCRIPTEN_KEEPALIVE void morphglass_canvas_pasteboard_text(int request);
+// The buffer's text is a file that the person chose, its address and its name in lines, and after the last
+// one the request is done.
+EMSCRIPTEN_KEEPALIVE void morphglass_canvas_file_picked();
+EMSCRIPTEN_KEEPALIVE void morphglass_canvas_files_picked(int request);
+// The buffer has as many bytes of a file, or fewer than none when it cannot be read.
+EMSCRIPTEN_KEEPALIVE void morphglass_canvas_file_loaded(int request, int size);
 EMSCRIPTEN_KEEPALIVE void morphglass_canvas_blur(int host);
 EMSCRIPTEN_KEEPALIVE void morphglass_canvas_draws_pointer(int host, int draws);
 EMSCRIPTEN_KEEPALIVE void morphglass_canvas_pointer_lock(int host, int locked);
@@ -521,6 +528,60 @@ EM_JS(void, morphglass_canvas_read_clipboard, (int request), {
     });
 });
 
+// Without one there is no page, as in the tests.
+EM_JS(int, morphglass_canvas_has_document, (), {
+    return typeof document == "object" ? 1 : 0;
+});
+
+// The browser's own way to choose files, which it may refuse when no touch asked for it.
+EM_JS(void, morphglass_canvas_open_files, (const char *accepted, int multiple, int request), {
+    var input = document.createElement("input");
+    input.type = "file";
+    input.accept = UTF8ToString(accepted);
+    input.multiple = multiple != 0;
+    var done = function() {
+        input.remove();
+        Array.from(input.files).forEach(function(file) {
+            // shortcut: the address lasts as long as the page, as nothing says when a player no longer needs it. It
+            // holds no contents, only the way to them
+            var text = URL.createObjectURL(file) + "\n" + file.name;
+            var size = text.length * 3 + 1;
+            stringToUTF8(text, _morphglass_canvas_text_buffer(size), size);
+            _morphglass_canvas_file_picked();
+        });
+        _morphglass_canvas_files_picked(request);
+    };
+    input.addEventListener("change", done);
+    input.addEventListener("cancel", done);
+    // Safari only tells of one that is in the page.
+    input.style.display = "none";
+    document.body.appendChild(input);
+    input.click();
+});
+
+EM_JS(void, morphglass_canvas_load_file, (const char *address, int request), {
+    fetch(UTF8ToString(address)).then(function(response) {
+        return response.arrayBuffer();
+    }).then(function(contents) {
+        var buffer = _morphglass_canvas_text_buffer(contents.byteLength);
+        HEAPU8.set(new Uint8Array(contents), buffer);
+        _morphglass_canvas_file_loaded(request, contents.byteLength);
+    }, function(error) {
+        console.warn("Morphglass cannot read a file: " + error);
+        _morphglass_canvas_file_loaded(request, -1);
+    });
+});
+
+EM_JS(void, morphglass_canvas_save_file, (const char *name, const uint8_t *contents, int size), {
+    var link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([HEAPU8.slice(contents, contents + size)]));
+    link.download = UTF8ToString(name);
+    link.click();
+    setTimeout(function() {
+        URL.revokeObjectURL(link.href);
+    }, 60000);
+});
+
 EM_JS(int, morphglass_canvas_open_url, (const char *url), {
     // The browser may refuse a window that no touch asked for.
     return window.open(UTF8ToString(url), "_blank", "noopener") !== undefined ? 1 : 0;
@@ -699,6 +760,35 @@ const char *enterKeyHint(ReturnKeyType type) {
         default:
             return "go";
     }
+}
+
+// What waits for the browser to answer, by its place.
+template <typename Completion> int addRequest(std::vector<Completion> &requests, Completion completion) {
+    requests.push_back(std::move(completion));
+    return static_cast<int>(requests.size()) - 1;
+}
+
+template <typename Completion> Completion takeRequest(std::vector<Completion> &requests, int request) {
+    if (request < 0 || static_cast<size_t>(request) >= requests.size()) {
+        return {};
+    }
+    auto completion = std::exchange(requests[static_cast<size_t>(request)], {});
+    if (std::none_of(requests.begin(), requests.end(), [](const auto &entry) { return entry != nullptr; })) {
+        requests.clear();
+    }
+    return completion;
+}
+
+struct FileRequests {
+    std::vector<FilePicker::OpenCompletion> picked;
+    std::vector<std::function<void(PickedFile::Contents)>> loaded;
+    // Those of the request being answered.
+    std::vector<PickedFile> files;
+};
+
+FileRequests &fileRequests() {
+    static FileRequests value;
+    return value;
 }
 
 std::vector<Pasteboard::Completion> &pasteboardRequests() {
@@ -1581,9 +1671,28 @@ std::shared_ptr<CanvasHost> CanvasHost::start(
         Pasteboard::general().setSystem(
             [](const std::string &text) { morphglass_canvas_write_clipboard(text.c_str()); },
             [](Pasteboard::Completion completion) {
-                auto &requests = pasteboardRequests();
-                requests.push_back(std::move(completion));
-                morphglass_canvas_read_clipboard(static_cast<int>(requests.size()) - 1);
+                morphglass_canvas_read_clipboard(addRequest(pasteboardRequests(), std::move(completion)));
+            }
+        );
+    }
+    if (morphglass_canvas_has_document()) {
+        FilePicker::setSystem(
+            [](const FilePicker::Options &options, FilePicker::OpenCompletion completion) {
+                std::string accepted = options.content == FilePicker::Content::Images ? "image/*" : "";
+                for (const auto &extension : options.extensions) {
+                    accepted += (accepted.empty() ? "." : ",.") + extension;
+                }
+                morphglass_canvas_open_files(
+                    accepted.c_str(),
+                    options.allowsMultipleSelection,
+                    addRequest(fileRequests().picked, std::move(completion))
+                );
+            },
+            [](const std::string &name,
+               const std::vector<uint8_t> &contents,
+               const FilePicker::SaveCompletion &completion) {
+                morphglass_canvas_save_file(name.c_str(), contents.data(), static_cast<int>(contents.size()));
+                completion(true);
             }
         );
     }
@@ -1741,6 +1850,13 @@ morphglass::CanvasHost::State *readyHostState(int host) {
     auto *state = hostState(host);
     return state && state->isReady() ? state : nullptr;
 }
+
+// What changed outside an event of a canvas may be in any of them.
+void wakeAll() {
+    for (size_t host = 0; host < morphglass::hostStates().size(); ++host) {
+        hostState(static_cast<int>(host));
+    }
+}
 } // namespace
 
 extern "C" {
@@ -1887,21 +2003,46 @@ const char *morphglass_canvas_selected_text(int host) {
 }
 
 void morphglass_canvas_pasteboard_text(int request) {
-    auto &requests = morphglass::pasteboardRequests();
-    if (request < 0 || static_cast<size_t>(request) >= requests.size()) {
-        return;
-    }
-    const auto completion = std::exchange(requests[static_cast<size_t>(request)], {});
-    if (std::none_of(requests.begin(), requests.end(), [](const auto &entry) { return entry != nullptr; })) {
-        requests.clear();
-    }
-    if (completion) {
+    if (const auto completion = morphglass::takeRequest(morphglass::pasteboardRequests(), request)) {
         completion(morphglass::pageText().c_str());
     }
-    // The text changed outside an event of the canvas.
-    for (size_t host = 0; host < morphglass::hostStates().size(); ++host) {
-        hostState(static_cast<int>(host));
+    wakeAll();
+}
+
+void morphglass_canvas_file_picked() {
+    const std::string text = morphglass::pageText().c_str();
+    const auto line = text.find('\n');
+    const auto address = text.substr(0, line);
+    morphglass::fileRequests().files.push_back(
+        {text.substr(line + 1),
+         address,
+         [address](std::function<void(morphglass::PickedFile::Contents)> loaded) {
+             morphglass_canvas_load_file(
+                 address.c_str(), morphglass::addRequest(morphglass::fileRequests().loaded, std::move(loaded))
+             );
+         }}
+    );
+}
+
+void morphglass_canvas_files_picked(int request) {
+    auto &requests = morphglass::fileRequests();
+    auto files = std::exchange(requests.files, {});
+    if (const auto completion = morphglass::takeRequest(requests.picked, request)) {
+        completion(std::move(files));
     }
+    wakeAll();
+}
+
+void morphglass_canvas_file_loaded(int request, int size) {
+    // The buffer does not keep a whole file.
+    const auto contents = std::exchange(morphglass::pageText(), {});
+    if (const auto completion = morphglass::takeRequest(morphglass::fileRequests().loaded, request)) {
+        completion(
+            size < 0 ? morphglass::PickedFile::Contents()
+                     : std::vector<uint8_t>(contents.begin(), contents.begin() + size)
+        );
+    }
+    wakeAll();
 }
 
 void morphglass_canvas_blur(int host) {

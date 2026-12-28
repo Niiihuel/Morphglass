@@ -551,6 +551,26 @@ public final class AndroidPlatformGraphics {
         }
     }
 
+    static Class<?> filePicker() {
+        return FilePicker.class;
+    }
+
+    static boolean openFiles(String extensions, int request, boolean images, boolean multiple) {
+        return FilePicker.open(extensions, request, images, multiple);
+    }
+
+    static boolean createFile(String name, int request) {
+        return FilePicker.create(name, request);
+    }
+
+    static boolean loadFile(String address, int request) {
+        return VideoPlayer.context != null && FilePicker.load(address, request);
+    }
+
+    static boolean storeFile(String address, int request, byte[] contents) {
+        return VideoPlayer.context != null && FilePicker.store(address, request, contents);
+    }
+
     static VideoPlayer openVideo(String source, long handle) {
         return VideoPlayer.context != null ? new VideoPlayer(source, handle) : null;
     }

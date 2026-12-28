@@ -119,6 +119,8 @@ add_library(Morphglass
     Source/Accessibility/ViewAccessibility.cpp
     Source/Application/Application.cpp
     Source/Application/Pasteboard.cpp
+    Source/Application/FilePicker.cpp
+    Source/Application/Internal/LocalFile.cpp
     Source/Application/Internal/GlobalState.cpp
     Source/Application/Window.cpp
     Source/Application/WindowScene.cpp
@@ -701,6 +703,7 @@ morphglass_add_component_test(Table Views/Table/TableTests.cpp)
     morphglass_add_component_test(ButtonMenu Views/Button/ButtonMenuTests.cpp)
     morphglass_add_component_test(ButtonConfiguration Views/Button/ButtonConfigurationTests.cpp)
     morphglass_add_component_test(TintAdjustment Views/View/TintAdjustmentTests.cpp)
+    morphglass_add_component_test(FilePicker Application/FilePickerTests.cpp)
     morphglass_add_component_test(SearchBar Views/SearchBar/SearchBarTests.cpp)
     morphglass_add_component_test(TabBar Views/TabBar/TabBarTests.cpp)
     morphglass_add_component_test(TextView Views/TextView/TextViewTests.cpp)

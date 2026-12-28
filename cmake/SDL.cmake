@@ -5,7 +5,8 @@
 # (Documentation/Roadmap.md). It needs SDL 3.4, Vulkan's headers and loader, and glslc.
 find_package(SDL3 3.4 REQUIRED CONFIG)
 
-add_library(MorphglassSDL STATIC Platform/SDL/MorphglassSDLHost.cpp Platform/SDL/Internal/SystemPreferences.cpp)
+add_library(MorphglassSDL STATIC Platform/SDL/MorphglassSDLHost.cpp Platform/SDL/Internal/SystemPreferences.cpp
+    Platform/SDL/Internal/FileDialogs.cpp)
 add_library(Morphglass::SDL ALIAS MorphglassSDL)
 target_include_directories(MorphglassSDL PUBLIC Platform/SDL/include PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(MorphglassSDL PUBLIC Morphglass::Morphglass LightmorphVulkan PRIVATE SDL3::SDL3)

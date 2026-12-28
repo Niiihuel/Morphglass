@@ -14,6 +14,7 @@
 #include "Platform/Apple/Presentation/RenderThreadLayerOutput.h"
 #include "Platform/Apple/Presentation/Signposts.h"
 #include "Platform/Apple/Text/TextInputBridge.h"
+#include "Platform/UIKit/Internal/SystemFilePicker.h"
 #include "Platform/UIKit/Internal/TextInputView.h"
 #include "Platform/UIKit/Internal/TouchFrameBuilder.h"
 #include "Platform/UIKit/Internal/UIKitFeedbackPerformer.h"
@@ -195,6 +196,7 @@ void connectToSystem() {
           },
           [] { return static_cast<bool>(UIPasteboard.generalPasteboard.hasStrings); }
       );
+      morphglass::detail::connectFilePicker();
     });
 }
 

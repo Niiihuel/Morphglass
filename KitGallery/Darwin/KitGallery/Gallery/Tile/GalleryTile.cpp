@@ -645,6 +645,9 @@ void draw(const Board &board, size_t component) {
             board.add(word, whole);
             break;
         }
+        case 75: // File Picker
+            board.page(component, 480);
+            break;
         default:
             break;
     }

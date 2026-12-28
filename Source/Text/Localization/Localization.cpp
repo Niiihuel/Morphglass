@@ -37,6 +37,8 @@ constexpr auto spanish = std::to_array<std::pair<std::string_view, std::string_v
     {"Rename", "Renombrar"},
     {"Reply", "Responder"},
     {"Save", "Guardar"},
+    {"Open", "Abrir"},
+    {"Images", "Imágenes"},
     {"Search", "Buscar"},
     {"Select", "Seleccionar"},
     {"Select All", "Seleccionar todo"},
