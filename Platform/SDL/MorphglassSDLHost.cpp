@@ -10,6 +10,7 @@
 #include "Platform/SDL/Internal/FileDialogs.h"
 #include "Platform/SDL/Internal/SystemPreferences.h"
 #include "Platform/Web/Internal/WheelEventInterpreter.h"
+#include "Morphglass/Application/Television.h"
 #include "Morphglass/Application/Application.h"
 #include "Morphglass/Application/Pasteboard.h"
 #include "Morphglass/Events/InputEvents.h"
@@ -70,7 +71,9 @@ uint32_t modifierBits(SDL_Keymod state) {
 Key keyForKeycode(SDL_Keycode code) {
     switch (code) {
         case SDLK_ESCAPE:
+        case SDLK_AC_BACK:
             return Key::Escape;
+        case SDLK_SELECT:
         case SDLK_RETURN:
         case SDLK_KP_ENTER:
             return Key::Return;
@@ -101,6 +104,29 @@ Key keyForKeycode(SDL_Keycode code) {
             return Key::Unknown;
     }
 }
+
+Key keyForGamepadButton(uint8_t button) {
+    switch (button) {
+        case SDL_GAMEPAD_BUTTON_SOUTH:
+            return Key::Return;
+        case SDL_GAMEPAD_BUTTON_EAST:
+            return Key::Escape;
+        case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
+            return Key::Left;
+        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
+            return Key::Right;
+        case SDL_GAMEPAD_BUTTON_DPAD_UP:
+            return Key::Up;
+        case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
+            return Key::Down;
+        default:
+            return Key::Unknown;
+    }
+}
+
+// How long a direction of a gamepad is held before it repeats, and how often it does then.
+constexpr double repeatDelay = 0.4;
+constexpr double repeatInterval = 0.1;
 
 // The character a key types with the modifiers down; empty for keys that type none.
 std::string charactersForKey(const SDL_KeyboardEvent &event) {
@@ -218,6 +244,10 @@ struct SDLHost::State {
     std::shared_ptr<Window> contentWindow;
 
     std::optional<UserInterfaceStyle> appearanceOverride;
+    bool isTelevision = false;
+    // The button of a gamepad that is down, and when it repeats.
+    Key heldKey = Key::Unknown;
+    double repeatTime = 0;
     detail::SystemPreferences preferences = detail::systemPreferences();
     int pixelWidth = 0;
     int pixelHeight = 0;
@@ -306,7 +336,8 @@ struct SDLHost::State {
             SDL_DestroyWindow(window);
         }
         if (initialized) {
-            SDL_QuitSubSystem(SDL_INIT_VIDEO);
+            // Closes the gamepads too.
+            SDL_QuitSubSystem(isTelevision ? SDL_INIT_GAMEPAD | SDL_INIT_VIDEO : SDL_INIT_VIDEO);
         }
     }
 
@@ -373,6 +404,10 @@ struct SDLHost::State {
             SDL_HasClipboardText
         );
         appearanceOverride = options.appearanceOverride;
+        isTelevision = options.isTelevision;
+        if (isTelevision && !SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
+            LIGHTMORPH_REPORT_ERROR(logCategory, "SDL cannot use gamepads: ", SDL_GetError());
+        }
         window = options.window;
         if (!window) {
             window = SDL_CreateWindow(
@@ -452,7 +487,7 @@ struct SDLHost::State {
         // transparent.
         windowScene->layer()->setBackgroundColor({0, 0, 0, transparent ? 0.0f : 1.0f});
         windowScene->setMediaTimeSource(&now);
-        windowScene->setSafeAreaInsets(options.safeAreaInsets);
+        windowScene->setSafeAreaInsets(isTelevision ? television::safeAreaInsets : options.safeAreaInsets);
         windowScene->setPointerLockRequestHandler([this](bool prefers) {
             SDL_SetWindowRelativeMouseMode(window, prefers);
             dispatch([&] { windowScene->setPointerLocked(SDL_GetWindowRelativeMouseMode(window)); });
@@ -512,7 +547,9 @@ struct SDLHost::State {
         traits.horizontalSizeClass =
             regularWidth ? UserInterfaceSizeClass::Regular : UserInterfaceSizeClass::Compact;
         traits.verticalSizeClass = UserInterfaceSizeClass::Regular;
-        traits.userInterfaceIdiom = regularWidth ? UserInterfaceIdiom::Mac : UserInterfaceIdiom::Phone;
+        traits.userInterfaceIdiom = isTelevision   ? UserInterfaceIdiom::TV
+                                    : regularWidth ? UserInterfaceIdiom::Mac
+                                                   : UserInterfaceIdiom::Phone;
         traits.preferredContentSizeCategory = ContentSizeCategory::Large;
         traits.legibilityWeight = LegibilityWeight::Regular;
         traits.layoutDirection = TraitEnvironmentLayoutDirection::LeftToRight;
@@ -529,7 +566,10 @@ struct SDLHost::State {
         int width = 0;
         int height = 0;
         SDL_GetWindowSizeInPixels(window, &width, &height);
-        const double scale = SDL_GetWindowDisplayScale(window);
+        const double scale =
+            isTelevision
+                ? std::min(width / television::sceneSize.width, height / television::sceneSize.height)
+                : SDL_GetWindowDisplayScale(window);
         if (width <= 0 || height <= 0 || !(scale > 0)) {
             return;
         }
@@ -753,6 +793,9 @@ struct SDLHost::State {
                 if (visible && !movements.empty()) {
                     wait = std::max(movementInterval() - (now() - lastDrawTime), 0.0);
                 }
+                if (heldKey != Key::Unknown) {
+                    wait = std::min(wait, std::max(repeatTime - now(), 0.0));
+                }
                 const bool settles = !settled && wait > settlingTime;
                 if (settles) {
                     wait = settlingTime;
@@ -772,6 +815,10 @@ struct SDLHost::State {
             while (received && !closed) {
                 receive(event);
                 received = SDL_PollEvent(&event);
+            }
+            if (heldKey != Key::Unknown && now() >= repeatTime) {
+                repeatTime = now() + repeatInterval;
+                dispatch([&] { windowScene->dispatchKey({heldKey, true, true}); });
             }
             if (!movements.empty() && now() - lastDrawTime >= movementInterval()) {
                 frameNeeded = true;
@@ -929,6 +976,21 @@ struct SDLHost::State {
                          charactersForKey(event.key)}
                     );
                 });
+                break;
+            case SDL_EVENT_GAMEPAD_ADDED:
+                SDL_OpenGamepad(event.gdevice.which);
+                break;
+            case SDL_EVENT_GAMEPAD_REMOVED:
+                SDL_CloseGamepad(SDL_GetGamepadFromID(event.gdevice.which));
+                heldKey = Key::Unknown;
+                break;
+            case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            case SDL_EVENT_GAMEPAD_BUTTON_UP:
+                if (const Key key = keyForGamepadButton(event.gbutton.button); key != Key::Unknown) {
+                    heldKey = event.gbutton.down ? key : Key::Unknown;
+                    repeatTime = now() + repeatDelay;
+                    dispatch([&] { windowScene->dispatchKey({key, event.gbutton.down}); });
+                }
                 break;
             case SDL_EVENT_DROP_BEGIN:
                 droppedItems.clear();

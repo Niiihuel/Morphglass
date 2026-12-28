@@ -33,6 +33,9 @@ class SDLHost final {
         bool enablesValidation = false;
         // The system's appearance otherwise.
         std::optional<UserInterfaceStyle> appearanceOverride;
+        // A television's scene (UserInterfaceIdiom::TV), which the window shows whole at any size, and which
+        // the arrows of a keyboard, a remote or a gamepad use.
+        bool isTelevision = false;
         // Space the content keeps free at the window's edges, such as under its title bar.
         EdgeInsets safeAreaInsets;
         // A window of the application's to show the scene in, such as a panel of the desktop, instead of a

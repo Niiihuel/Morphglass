@@ -11,6 +11,7 @@
 #include "Android/Diagnostics.h"
 #include "Android/VideoSurface.h"
 #include "Diagnostics/Diagnostics.h"
+#include "Morphglass/Application/Television.h"
 #include "Morphglass/Application/Application.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
@@ -200,6 +201,7 @@ struct AndroidHost::State {
     double displayScale = 2.625;
     bool systemDarkMode = false;
     bool reducesMotion = false;
+    bool television = false;
     bool increasesContrast = false;
     bool rightToLeft = false;
     EdgeInsets safeAreaInsets{};
@@ -293,7 +295,9 @@ struct AndroidHost::State {
         const double shortestSide = std::min(width, height);
         const bool isPad = shortestSide >= 600.0;
 
-        traits.userInterfaceIdiom = isPad ? UserInterfaceIdiom::Pad : UserInterfaceIdiom::Phone;
+        traits.userInterfaceIdiom = television ? UserInterfaceIdiom::TV
+                                    : isPad    ? UserInterfaceIdiom::Pad
+                                               : UserInterfaceIdiom::Phone;
         traits.horizontalSizeClass =
             (isPad && width >= 700.0) ? UserInterfaceSizeClass::Regular : UserInterfaceSizeClass::Compact;
         traits.verticalSizeClass =
@@ -529,6 +533,10 @@ void AndroidHost::connectTextInput(JNIEnv *env, jobject hostView) {
 
 void AndroidHost::connectAccessibility(JNIEnv *env, jobject hostView) {
     State *state = state_.get();
+    const jclass viewClass = env->GetObjectClass(hostView);
+    state->television =
+        env->CallBooleanMethod(hostView, env->GetMethodID(viewClass, "isTelevision", "()Z")) == JNI_TRUE;
+    env->DeleteLocalRef(viewClass);
     state->accessibility.emplace(env, hostView, [state] { state->wake(); });
     state->windowScene->setAccessibilityAnnouncementHandler([state](const std::string &announcement) {
         state->accessibility->announce(announcement);
@@ -543,6 +551,9 @@ void AndroidHost::updateEnvironment(
     double displayCornerRadius
 ) {
     State &state = *state_;
+    if (state.television) {
+        safeAreaInsets = television::safeAreaInsets;
+    }
     const double sanitizedScale = (std::isfinite(displayScale) && displayScale > 0.0) ? displayScale : 1.0;
     const double sanitizedCorner =
         (std::isfinite(displayCornerRadius) && displayCornerRadius >= 0.0) ? displayCornerRadius : 0.0;
@@ -998,41 +1009,9 @@ void AndroidHost::cancelAllInput() {
 
 bool AndroidHost::handleBackPressed() {
     State &state = *state_;
-    if (!state.rootViewController) {
-        return false;
-    }
     try {
-        std::shared_ptr<ViewController> topModal = state.rootViewController;
-        while (topModal->presentedViewController()) {
-            topModal = topModal->presentedViewController();
-        }
-        if (topModal != state.rootViewController) {
-            if (!topModal->isModalInPresentation() && !topModal->isBeingDismissed() &&
-                !topModal->isBeingPresented()) {
-                topModal->dismiss(true);
-                state.wake();
-            }
-            return true;
-        }
-
-        // The tabs of an application hold the controller that is seen, as a split view's column does.
-        std::shared_ptr<ViewController> content = state.rootViewController;
-        while (const auto tabs = std::dynamic_pointer_cast<TabBarController>(content)) {
-            content = tabs->selectedViewController();
-        }
-        if (const auto split = std::dynamic_pointer_cast<SplitViewController>(content)) {
-            content = split->navigationController(
-                split->isCollapsed() ? SplitViewController::Column::Primary
-                                     : SplitViewController::Column::Secondary
-            );
-        }
-        const auto navigation = std::dynamic_pointer_cast<NavigationController>(content);
-
-        if (navigation && navigation->viewControllers().size() > 1) {
-            if (!navigation->isTransitioning()) {
-                (void)navigation->popViewController(true);
-                state.wake();
-            }
+        if (state.windowScene->goBack()) {
+            state.wake();
             return true;
         }
     } catch (const std::exception &error) {

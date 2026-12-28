@@ -635,6 +635,7 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
         switch (keyCode) {
             case KeyEvent.KEYCODE_ESCAPE:
                 return 1;
+            case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
                 return KEY_RETURN;
@@ -718,7 +719,17 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
         delegate.onHomeIndicatorAutoHiddenChanged(autoHidden);
     }
 
+    // The native host asks for it when it connects.
+    public boolean isTelevision() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK)
+            == Configuration.UI_MODE_TYPE_TELEVISION;
+    }
+
     private double currentDensity() {
+        if (isTelevision()) {
+            // Its scene is as tall on every screen.
+            return getResources().getDisplayMetrics().heightPixels / 1080.0;
+        }
         final float d = getResources().getDisplayMetrics().density;
         return d > 0f ? d : 1.0;
     }

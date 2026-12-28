@@ -51,6 +51,10 @@ int main(int argc, char **argv) {
     options.title = "Morphglass Gallery";
     // The bar buttons would touch the title bar.
     options.safeAreaInsets.top = 10;
+    options.isTelevision = std::getenv("MORPHGLASS_TV") != nullptr;
+    if (options.isTelevision) {
+        options.size = {1280, 720};
+    }
     options.enablesValidation = std::getenv("LIGHTMORPH_REQUIRE_VALIDATION_LAYERS") != nullptr;
     const auto host =
         morphglass::SDLHost::create(options, [&] { return makeGallerySplitViewController(component); });
