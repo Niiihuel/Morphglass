@@ -459,8 +459,8 @@ elseif(ANDROID)
     )
     target_link_libraries(Morphglass PRIVATE android dl jnigraphics)
 elseif(EMSCRIPTEN)
-    # The browser build (cmake/Web.cmake): vector glyphs through the 2D canvas, images through the
-    # Emscripten SDK's stb_image, resources from the module's file system.
+    # The browser build (cmake/Web.cmake): vector glyphs through the 2D canvas, images through
+    # stb_image, resources from the module's file system.
     target_sources(Morphglass PRIVATE
         Source/Application/Internal/UnsupportedDefaultWritingDirection.cpp
         Platform/Web/Images/ImageDecoder.cpp
@@ -468,7 +468,7 @@ elseif(EMSCRIPTEN)
         Platform/Web/Resources/ResourceLocation.cpp
     )
     set_source_files_properties(Platform/Web/Images/ImageDecoder.cpp PROPERTIES
-        INCLUDE_DIRECTORIES "${EMSCRIPTEN_ROOT_PATH}/third_party"
+        INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/stb"
         COMPILE_OPTIONS "$<$<NOT:$<CONFIG:Debug>>:-O2>")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # Vector glyphs through Cairo, which Typeset finds with Pango, and images through stb_image, as in the

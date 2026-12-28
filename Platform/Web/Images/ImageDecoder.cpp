@@ -5,18 +5,19 @@
 
 #include "Source/Images/Internal/ImageDecoder.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <string_view>
 #include <utility>
 
 // The browser decodes images only asynchronously, so the browser build decodes PNG and JPEG data
-// itself with the stb_image that ships in the Emscripten SDK (third_party/stb_image.h, cmake/Web.cmake
-// adds its directory). That decoder is old (v2.08) and is meant for the application's own resources:
-// Morphglass.resources and the built-in archive. The builds for Linux and Windows use this file with
-// ThirdParty/stb. Pixels are taken as sRGB; embedded color profiles and gamma are ignored. libwebp reads
-// WebP: the system's on Linux, where it has one, and one that the application carries on Windows
-// (cmake/WebP.cmake). shortcut: the browser build has no WebP, whose decoder it would have to carry.
+// itself with ThirdParty/stb, as the builds for Linux and Windows do. Pixels are taken as sRGB; embedded
+// color profiles and gamma are ignored. libwebp reads WebP: the system's on Linux, where it has one, and one
+// that the application carries on Windows (cmake/WebP.cmake). shortcut: the browser build has no WebP, whose
+// decoder it would have to carry.
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_STATIC
 #define STBI_ONLY_PNG
@@ -33,7 +34,6 @@
 #pragma clang diagnostic pop
 #endif
 #if MORPHGLASS_HAS_WEBP
-#include <cstdlib>
 #include <webp/decode.h>
 #endif
 
@@ -104,7 +104,119 @@ class DecodedImageSource final : public lightmorph::ImageSource {
     StbiBuffer pixels_;
 };
 
-constexpr double mostPixels = 16 * 1024 * 1024;
+// The most that are decoded, with four bytes for each, before the picture is made smaller.
+constexpr double mostDecodedPixels = 64.0 * 1024 * 1024;
+
+// How a camera was held, from 1 to 8, which JPEG says beside the pixels (TIFF 6.0, tag 274): 1 is upright.
+// shortcut: PNG and WebP can say it too, which cameras do not write.
+int orientationOf(std::span<const uint8_t> data) {
+    if (data.size() < 4 || data[0] != 0xff || data[1] != 0xd8) {
+        return 1;
+    }
+    constexpr std::string_view signature("Exif\0\0", 6);
+    for (size_t offset = 2; offset + 4 <= data.size() && data[offset] == 0xff && data[offset + 1] != 0xda;) {
+        const size_t length = size_t(data[offset + 2]) << 8 | data[offset + 3];
+        if (length < 2 || offset + 2 + length > data.size()) {
+            return 1;
+        }
+        const auto segment = data.subspan(offset + 4, length - 2);
+        const bool isExif = data[offset + 1] == 0xe1 && segment.size() >= signature.size() + 8 &&
+                            std::equal(signature.begin(), signature.end(), segment.begin());
+        offset += 2 + length;
+        if (!isExif) {
+            continue;
+        }
+        const auto tiff = segment.subspan(signature.size());
+        const bool little = tiff[0] == 'I';
+        const auto number = [&](size_t at, size_t bytes) {
+            size_t value = 0;
+            for (size_t index = 0; index < bytes; ++index) {
+                value = value << 8 | tiff[little ? at + bytes - 1 - index : at + index];
+            }
+            return value;
+        };
+        const size_t directory = number(4, 4);
+        if (directory > tiff.size() || tiff.size() - directory < 2) {
+            return 1;
+        }
+        const size_t entries = std::min(number(directory, 2), (tiff.size() - directory - 2) / 12);
+        for (size_t entry = 0; entry < entries; ++entry) {
+            const size_t at = directory + 2 + entry * 12;
+            if (number(at, 2) == 274) {
+                const size_t orientation = number(at + 8, 2);
+                return orientation >= 1 && orientation <= 8 ? static_cast<int>(orientation) : 1;
+            }
+        }
+        return 1;
+    }
+    return 1;
+}
+
+// The mean of each square of `factor` pixels, in the same memory. What is left at the end of a row or a
+// column is lost.
+void shrink(uint8_t *pixels, size_t &width, size_t &height, size_t factor) {
+    const size_t newWidth = width / factor;
+    const size_t newHeight = height / factor;
+    const size_t area = factor * factor;
+    for (size_t y = 0; y < newHeight; ++y) {
+        for (size_t x = 0; x < newWidth; ++x) {
+            std::array<size_t, 4> sums{};
+            for (size_t row = 0; row < factor; ++row) {
+                const uint8_t *from = pixels + ((y * factor + row) * width + x * factor) * 4;
+                for (size_t index = 0; index < factor * 4; ++index) {
+                    sums[index % 4] += from[index];
+                }
+            }
+            for (size_t channel = 0; channel < 4; ++channel) {
+                pixels[(y * newWidth + x) * 4 + channel] = uint8_t((sums[channel] + area / 2) / area);
+            }
+        }
+    }
+    width = newWidth;
+    height = newHeight;
+}
+
+// The pixels of what a camera took with that orientation, upright.
+StbiBuffer turned(const uint8_t *pixels, size_t &width, size_t &height, int orientation) {
+    const bool swaps = orientation >= 5;
+    const size_t newWidth = swaps ? height : width;
+    const size_t newHeight = swaps ? width : height;
+    const bool fromRight = orientation == 2 || orientation == 3 || orientation == 7 || orientation == 8;
+    const bool fromBottom = orientation == 3 || orientation == 4 || orientation == 6 || orientation == 7;
+    StbiBuffer result(static_cast<stbi_uc *>(std::malloc(width * height * 4)), std::free);
+    for (size_t y = 0; result && y < newHeight; ++y) {
+        for (size_t x = 0; x < newWidth; ++x) {
+            const size_t column = swaps ? y : x;
+            const size_t row = swaps ? x : y;
+            const size_t from =
+                (fromBottom ? height - 1 - row : row) * width + (fromRight ? width - 1 - column : column);
+            std::memcpy(result.get() + (y * newWidth + x) * 4, pixels + from * 4, 4);
+        }
+    }
+    width = newWidth;
+    height = newHeight;
+    return result;
+}
+
+// What is kept of some premultiplied pixels.
+std::shared_ptr<const lightmorph::ImageSource>
+finished(StbiBuffer pixels, size_t width, size_t height, bool opaque, int orientation = 1) {
+    if (const auto factor = std::ceil(std::sqrt(double(width) * double(height) / mostImagePixels));
+        factor > 1 && double(std::min(width, height)) >= factor) {
+        shrink(pixels.get(), width, height, size_t(factor));
+        if (void *smaller = std::realloc(pixels.get(), width * height * 4)) {
+            static_cast<void>(pixels.release());
+            pixels = StbiBuffer(static_cast<stbi_uc *>(smaller), std::free);
+        }
+    }
+    if (orientation != 1) {
+        pixels = turned(pixels.get(), width, height, orientation);
+        if (!pixels) {
+            return nullptr;
+        }
+    }
+    return std::make_shared<DecodedImageSource>(width, height, opaque, std::move(pixels));
+}
 
 #if MORPHGLASS_HAS_WEBP
 // Null for what is not a WebP, and for one that moves.
@@ -112,7 +224,7 @@ std::shared_ptr<const lightmorph::ImageSource> decodeWebP(std::span<const uint8_
     WebPDecoderConfig config;
     if (!WebPInitDecoderConfig(&config) ||
         WebPGetFeatures(data.data(), data.size(), &config.input) != VP8_STATUS_OK ||
-        config.input.has_animation || double(config.input.width) * config.input.height > mostPixels) {
+        config.input.has_animation || double(config.input.width) * config.input.height > mostDecodedPixels) {
         return nullptr;
     }
     const auto width = static_cast<size_t>(config.input.width);
@@ -124,7 +236,7 @@ std::shared_ptr<const lightmorph::ImageSource> decodeWebP(std::span<const uint8_
     if (!pixels || WebPDecode(data.data(), data.size(), &config) != VP8_STATUS_OK) {
         return nullptr;
     }
-    return std::make_shared<DecodedImageSource>(width, height, !config.input.has_alpha, std::move(pixels));
+    return finished(std::move(pixels), width, height, !config.input.has_alpha);
 }
 #endif
 } // namespace
@@ -138,7 +250,7 @@ std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8
     int channels = 0;
     const auto length = static_cast<int>(data.size());
     if (!stbi_info_from_memory(data.data(), length, &width, &height, &channels) || width <= 0 ||
-        height <= 0 || double(width) * double(height) > mostPixels) {
+        height <= 0 || double(width) * double(height) > mostDecodedPixels) {
 #if MORPHGLASS_HAS_WEBP
         return decodeWebP(data);
 #else
@@ -149,7 +261,7 @@ std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8
     if (!decoded) {
         return nullptr;
     }
-    StbiBuffer pixels(decoded, stbi_image_free);
+    StbiBuffer pixels(decoded, std::free);
     const size_t count = size_t(width) * size_t(height);
     bool opaque = true;
     uint8_t *bytes = pixels.get();
@@ -181,6 +293,6 @@ std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8
             }
         }
     }
-    return std::make_shared<DecodedImageSource>(size_t(width), size_t(height), opaque, std::move(pixels));
+    return finished(std::move(pixels), size_t(width), size_t(height), opaque, orientationOf(data));
 }
 } // namespace morphglass::detail

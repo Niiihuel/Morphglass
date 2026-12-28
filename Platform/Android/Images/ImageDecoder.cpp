@@ -87,6 +87,7 @@ struct NDKImageDecoderSymbols {
     using GetHeaderFn = const void *(*)(const void *);
     using GetDimFn = int32_t (*)(const void *);
     using SetFormatFn = int (*)(void *, int32_t);
+    using SetSizeFn = int (*)(void *, int32_t, int32_t);
     using DecodeFn = int (*)(void *, void *, size_t, size_t);
 
     CreateFn createFromBuffer = nullptr;
@@ -95,6 +96,7 @@ struct NDKImageDecoderSymbols {
     GetDimFn getWidth = nullptr;
     GetDimFn getHeight = nullptr;
     SetFormatFn setBitmapFormat = nullptr;
+    SetSizeFn setTargetSize = nullptr;
     DecodeFn decodeImage = nullptr;
     bool available = false;
 };
@@ -124,11 +126,13 @@ const NDKImageDecoderSymbols &ndkImageDecoder() {
         loaded.setBitmapFormat = reinterpret_cast<NDKImageDecoderSymbols::SetFormatFn>(
             dlsym(lib, "AImageDecoder_setAndroidBitmapFormat")
         );
+        loaded.setTargetSize =
+            reinterpret_cast<NDKImageDecoderSymbols::SetSizeFn>(dlsym(lib, "AImageDecoder_setTargetSize"));
         loaded.decodeImage =
             reinterpret_cast<NDKImageDecoderSymbols::DecodeFn>(dlsym(lib, "AImageDecoder_decodeImage"));
         loaded.available = loaded.createFromBuffer && loaded.deleteDecoder && loaded.getHeaderInfo &&
                            loaded.getWidth && loaded.getHeight && loaded.setBitmapFormat &&
-                           loaded.decodeImage;
+                           loaded.setTargetSize && loaded.decodeImage;
         return loaded;
     }();
     return symbols;
@@ -148,10 +152,17 @@ std::shared_ptr<const lightmorph::ImageSource> decodeWithNDK(std::span<const uin
     if (!header) {
         return nullptr;
     }
-    const int32_t w = api.getWidth(header);
-    const int32_t h = api.getHeight(header);
-    if (w <= 0 || h <= 0 || static_cast<double>(w) * static_cast<double>(h) > 16 * 1024 * 1024) {
+    int32_t w = api.getWidth(header);
+    int32_t h = api.getHeight(header);
+    if (w <= 0 || h <= 0) {
         return nullptr;
+    }
+    if (const double scale = std::sqrt(mostImagePixels / (double(w) * double(h))); scale < 1) {
+        w = std::max(1, static_cast<int32_t>(w * scale));
+        h = std::max(1, static_cast<int32_t>(h * scale));
+        if (api.setTargetSize(decoder, w, h) != 0) {
+            return nullptr;
+        }
     }
     if (api.setBitmapFormat(decoder, ANDROID_BITMAP_FORMAT_RGBA_8888) != 0) {
         return nullptr;
@@ -188,7 +199,7 @@ std::shared_ptr<const lightmorph::ImageSource> decodeWithJNI(std::span<const uin
     if (!env || !bridge) {
         return nullptr;
     }
-    jmethodID method = env->GetStaticMethodID(bridge, "decodeBitmap", "([B)Landroid/graphics/Bitmap;");
+    jmethodID method = env->GetStaticMethodID(bridge, "decodeBitmap", "([BI)Landroid/graphics/Bitmap;");
     if (!method) {
         android::clearJNIException(env);
         return nullptr;
@@ -200,7 +211,7 @@ std::shared_ptr<const lightmorph::ImageSource> decodeWithJNI(std::span<const uin
     env->SetByteArrayRegion(
         bytes, 0, static_cast<jsize>(data.size()), reinterpret_cast<const jbyte *>(data.data())
     );
-    jobject bitmap = env->CallStaticObjectMethod(bridge, method, bytes);
+    jobject bitmap = env->CallStaticObjectMethod(bridge, method, bytes, static_cast<jint>(mostImagePixels));
     env->DeleteLocalRef(bytes);
     android::clearJNIException(env);
     if (!bitmap) {
@@ -211,7 +222,7 @@ std::shared_ptr<const lightmorph::ImageSource> decodeWithJNI(std::span<const uin
     std::shared_ptr<const lightmorph::ImageSource> result;
     if (AndroidBitmap_getInfo(env, bitmap, &info) == ANDROID_BITMAP_RESULT_SUCCESS &&
         info.format == ANDROID_BITMAP_FORMAT_RGBA_8888 && info.width > 0 && info.height > 0 &&
-        static_cast<double>(info.width) * static_cast<double>(info.height) <= 16 * 1024 * 1024 &&
+        static_cast<double>(info.width) * static_cast<double>(info.height) <= mostImagePixels &&
         AndroidBitmap_lockPixels(env, bitmap, &address) == ANDROID_BITMAP_RESULT_SUCCESS &&
         address != nullptr) {
         const auto width = static_cast<size_t>(info.width);

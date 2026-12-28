@@ -8,9 +8,12 @@
 #include "Morphglass/Views/ImageView/ImageView.h"
 #include "Tests/Resources/ResourceArchiveWriter.h"
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -23,21 +26,15 @@ void require(bool condition, const char *message) {
     }
 }
 
-// A PNG of `width` x `height` opaque pixels whose red and green encode the row and blue the column.
-// Its data is not compressed.
-std::vector<uint8_t> coordinatePNG(uint32_t width, uint32_t height) {
+// A PNG of those rows, each after the byte of its filter, whose data is not compressed.
+std::vector<uint8_t> makePNG(
+    uint32_t width, uint32_t height, uint8_t bitDepth, uint8_t colorType, const std::vector<uint8_t> &rows
+) {
     const auto number = [](std::vector<uint8_t> &out, uint32_t value) {
         for (const int shift : {24, 16, 8, 0}) {
             out.push_back(uint8_t(value >> shift));
         }
     };
-    std::vector<uint8_t> rows;
-    for (uint32_t y = 0; y < height; ++y) {
-        rows.push_back(0); // The row is not filtered.
-        for (uint32_t x = 0; x < width; ++x) {
-            rows.insert(rows.end(), {uint8_t(y), uint8_t(y >> 8), uint8_t(x), 255});
-        }
-    }
     std::vector<uint8_t> data{0x78, 0x01};
     constexpr size_t blockSize = 65535;
     for (size_t start = 0; start < rows.size(); start += blockSize) {
@@ -73,11 +70,101 @@ std::vector<uint8_t> coordinatePNG(uint32_t width, uint32_t height) {
     std::vector<uint8_t> header;
     number(header, width);
     number(header, height);
-    header.insert(header.end(), {8, 6, 0, 0, 0});
+    header.insert(header.end(), {bitDepth, colorType, 0, 0, 0});
     chunk("IHDR", header);
     chunk("IDAT", data);
     chunk("IEND", {});
     return png;
+}
+
+// A PNG of `width` x `height` opaque pixels whose red and green encode the row and blue the column.
+std::vector<uint8_t> coordinatePNG(uint32_t width, uint32_t height) {
+    std::vector<uint8_t> rows;
+    for (uint32_t y = 0; y < height; ++y) {
+        rows.push_back(0); // The row is not filtered.
+        for (uint32_t x = 0; x < width; ++x) {
+            rows.insert(rows.end(), {uint8_t(y), uint8_t(y >> 8), uint8_t(x), 255});
+        }
+    }
+    return makePNG(width, height, 8, 6, rows);
+}
+
+// A photo is upright however the phone was held, and one of too many pixels is smaller and not refused.
+void photos() {
+    // Four grays, a third of white apart: the first two above the others.
+    const std::vector<uint8_t> jpeg{
+        0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00,
+        0x01, 0x00, 0x00, 0xff, 0xdb, 0x00, 0x43, 0x00, 0x03, 0x02, 0x02, 0x03, 0x02, 0x02, 0x03, 0x03, 0x03,
+        0x03, 0x04, 0x03, 0x03, 0x04, 0x05, 0x08, 0x05, 0x05, 0x04, 0x04, 0x05, 0x0a, 0x07, 0x07, 0x06, 0x08,
+        0x0c, 0x0a, 0x0c, 0x0c, 0x0b, 0x0a, 0x0b, 0x0b, 0x0d, 0x0e, 0x12, 0x10, 0x0d, 0x0e, 0x11, 0x0e, 0x0b,
+        0x0b, 0x10, 0x16, 0x10, 0x11, 0x13, 0x14, 0x15, 0x15, 0x15, 0x0c, 0x0f, 0x17, 0x18, 0x16, 0x14, 0x18,
+        0x12, 0x14, 0x15, 0x14, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x10, 0x00, 0x20, 0x01, 0x01, 0x11, 0x00,
+        0xff, 0xc4, 0x00, 0x16, 0x00, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x09, 0xff, 0xc4, 0x00, 0x14, 0x10, 0x01, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xda, 0x00, 0x08, 0x01,
+        0x01, 0x00, 0x00, 0x3f, 0x00, 0xca, 0xa1, 0x71, 0x0b, 0x8c, 0x5c, 0x63, 0xff, 0xd9
+    };
+    const std::array<std::array<int, 4>, 8> corners{
+        {{0, 1, 2, 3},
+         {1, 0, 3, 2},
+         {3, 2, 1, 0},
+         {2, 3, 0, 1},
+         {0, 2, 1, 3},
+         {2, 0, 3, 1},
+         {3, 1, 2, 0},
+         {1, 3, 0, 2}}
+    };
+    for (uint8_t orientation = 1; orientation <= 8; ++orientation) {
+        // An Exif segment with that entry alone, in one order of bytes and in the other.
+        const auto exif =
+            orientation % 2
+                ? std::vector<uint8_t>{0xff, 0xe1, 0, 34, 'E', 'x',         'i', 'f', 0, 0,  'M', 'M',
+                                       0,    42,   0, 0,  0,   8,           0,   1,   1, 18, 0,   3,
+                                       0,    0,    0, 1,  0,   orientation, 0,   0,   0, 0,  0,   0}
+                : std::vector<uint8_t>{0xff, 0xe1, 0, 34, 'E',         'x', 'i', 'f', 0,  0, 'I', 'I',
+                                       42,   0,    8, 0,  0,           0,   1,   0,   18, 1, 3,   0,
+                                       1,    0,    0, 0,  orientation, 0,   0,   0,   0,  0, 0,   0};
+        auto data = jpeg;
+        data.insert(data.begin() + 2, exif.begin(), exif.end());
+        const auto image = Image::fromData(data);
+        const size_t width = orientation < 5 ? 32 : 16;
+        const size_t height = 48 - width;
+        const auto name = "A photo with orientation " + std::to_string(orientation);
+        require(
+            image && image->pixelSize() == lightmorph::Size{double(width), double(height)},
+            (name + " has another size").c_str()
+        );
+        std::vector<uint8_t> pixels;
+        require(
+            image->source()->rasterize(width, height, image->pixelSize(), pixels),
+            (name + " did not rasterize").c_str()
+        );
+        const auto gray = [&](size_t x, size_t y) { return (pixels[(y * width + x) * 4] + 42) / 85; };
+        const std::array drawn{
+            gray(3, 3), gray(width - 4, 3), gray(3, height - 4), gray(width - 4, height - 4)
+        };
+        require(drawn == corners[orientation - 1], (name + " is not upright").c_str());
+        data.resize(20);
+        require(!Image::fromData(data), "Half a photo was accepted");
+    }
+
+    std::vector<uint8_t> rows((5000 / 8 + 1) * 4000, 0xff);
+    for (size_t row = 0; row < 4000; ++row) {
+        rows[row * (5000 / 8 + 1)] = 0;
+    }
+    const auto large = Image::fromData(makePNG(5000, 4000, 1, 0, rows));
+    require(large != nullptr, "A picture of 20 million pixels was refused");
+    const auto [width, height] = large->pixelSize();
+    require(
+        width * height <= 16 * 1024 * 1024 && width >= 2500 && std::abs(width / height - 1.25) < 0.001,
+        "A large picture has another size"
+    );
+    std::vector<uint8_t> pixels;
+    require(
+        large->source()->rasterizeRegion({width - 1, height - 1, 1, 1}, pixels) &&
+            pixels == std::vector<uint8_t>(4, 255),
+        "A large picture has other pixels"
+    );
 }
 
 // The rows of `region` cut from a whole top-down BGRA8 raster `width` pixels wide.
@@ -180,6 +267,7 @@ int main() {
 #if MORPHGLASS_TESTS_EXPECT_WEBP
         webP();
 #endif
+        photos();
         // A 1 x 2 PNG: an opaque red row above an opaque blue row.
         const std::vector<uint8_t> twoRows{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00,
                                            0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,

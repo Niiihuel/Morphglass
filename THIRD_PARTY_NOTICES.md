@@ -55,16 +55,7 @@ Lightmorph bundles Clipper2 (Boost Software License 1.0), RTree (Public Domain /
 
 ---
 
-## stb_image (Web backend)
-
-- **Location:** Used by `Platform/Web/Images/ImageDecoder.cpp` via Emscripten's bundled `stb_image.h`
-- **Upstream:** https://github.com/nothings/stb
-- **Author:** Sean Barrett
-- **License:** Dual-licensed under MIT License or Public Domain (Unlicense)
-
----
-
-## stb_image (Linux and Windows builds)
+## stb_image (Linux, Windows and Web builds)
 
 - **Location:** `ThirdParty/stb/stb_image.h` (v2.34, commit 21866938dc8288aec83f31bb02e655a0d3847cd7), used by `Platform/Web/Images/ImageDecoder.cpp`
 - **Upstream:** https://github.com/nothings/stb

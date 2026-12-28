@@ -81,7 +81,7 @@ std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8
     NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, nullptr));
     const double width = [properties[(__bridge NSString *)kCGImagePropertyPixelWidth] doubleValue];
     const double height = [properties[(__bridge NSString *)kCGImagePropertyPixelHeight] doubleValue];
-    if (!(width > 0 && height > 0) || width * height > 16 * 1024 * 1024) {
+    if (!(width > 0 && height > 0)) {
         CFRelease(source);
         return nullptr;
     }
@@ -89,7 +89,9 @@ std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8
     NSDictionary *options = @{
         (__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways : @YES,
         (__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform : @YES,
-        (__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize : @(std::max(width, height)),
+        (__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize : @(
+            std::floor(std::max(width, height) * std::min(1.0, std::sqrt(mostImagePixels / (width * height))))
+        ),
         (__bridge NSString *)kCGImageSourceShouldCacheImmediately : @YES
     };
     CGImageRef image = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options);

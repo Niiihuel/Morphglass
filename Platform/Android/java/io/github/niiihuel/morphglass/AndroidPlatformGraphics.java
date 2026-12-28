@@ -25,12 +25,15 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.icu.text.BreakIterator;
 import android.icu.util.ULocale;
+import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Build;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.View;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -339,7 +342,9 @@ public final class AndroidPlatformGraphics {
         return textBitmap;
     }
 
-    public static Bitmap decodeBitmap(byte[] bytes) {
+    // What devices without the NDK's decoder use, which does both things by itself: a picture of too many pixels
+    // is made smaller, and one that a phone took on its side is turned.
+    public static Bitmap decodeBitmap(byte[] bytes, int mostPixels) {
         if (bytes == null || bytes.length == 0) {
             return null;
         }
@@ -350,7 +355,41 @@ public final class AndroidPlatformGraphics {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             options.inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB);
         }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+        options.inJustDecodeBounds = false;
+        options.inSampleSize = 1;
+        while ((long) (options.outWidth / options.inSampleSize) * (options.outHeight / options.inSampleSize)
+            > mostPixels) {
+            options.inSampleSize *= 2;
+        }
+        final Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+        final Matrix upright = uprightMatrix(bytes);
+        return bitmap == null || upright.isIdentity()
+            ? bitmap
+            : Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), upright, false);
+    }
+
+    private static Matrix uprightMatrix(byte[] bytes) {
+        final Matrix matrix = new Matrix();
+        int orientation = ExifInterface.ORIENTATION_NORMAL;
+        try {
+            orientation = new ExifInterface(new ByteArrayInputStream(bytes))
+                .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+        } catch (IOException exception) {
+            // It is of a kind that says nothing of how it was taken.
+        }
+        switch (orientation) {
+            case ExifInterface.ORIENTATION_FLIP_HORIZONTAL: matrix.setScale(-1, 1); break;
+            case ExifInterface.ORIENTATION_ROTATE_180: matrix.setRotate(180); break;
+            case ExifInterface.ORIENTATION_FLIP_VERTICAL: matrix.setScale(1, -1); break;
+            case ExifInterface.ORIENTATION_TRANSPOSE: matrix.setRotate(90); matrix.postScale(-1, 1); break;
+            case ExifInterface.ORIENTATION_ROTATE_90: matrix.setRotate(90); break;
+            case ExifInterface.ORIENTATION_TRANSVERSE: matrix.setRotate(-90); matrix.postScale(-1, 1); break;
+            case ExifInterface.ORIENTATION_ROTATE_270: matrix.setRotate(-90); break;
+            default: break;
+        }
+        return matrix;
     }
 
     public static synchronized void beginPathRasterization(
