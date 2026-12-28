@@ -169,7 +169,9 @@ class SheetPresentationState {
              glassSize,
              traits.userInterfaceStyle,
              std::nullopt,
-             traits.displayScale}
+             traits.displayScale,
+             std::nullopt,
+             traits.accessibilityReduceTransparency}
         );
         glass.outerRefractionAmount = 0;
         glass.outerRefractionOpacity = 0;
@@ -255,9 +257,8 @@ class SheetDropShadowView final : public View {
 
     void traitCollectionDidChange(const TraitCollection &previous) override {
         View::traitCollectionDidChange(previous);
-        if (glassAppearanceDidChange &&
-            (previous.userInterfaceStyle != traitCollection().userInterfaceStyle ||
-             previous.displayScale != traitCollection().displayScale)) {
+        if (glassAppearanceDidChange && (previous.hasDifferentColorAppearance(traitCollection()) ||
+                                         previous.displayScale != traitCollection().displayScale)) {
             glassAppearanceDidChange();
         }
     }

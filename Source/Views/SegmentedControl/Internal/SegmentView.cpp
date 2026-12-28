@@ -263,7 +263,8 @@ void SegmentView::updateSelectionIndicator() {
     // use a per-segment indicator; sliding controls otherwise remove it. The info transform stays the
     // identity: a dragged, highlighted segment takes the style's segmentSelectionScaleFactor, which
     // the glass style sets to 1 (the default provider's 0.95 does not apply to the lens control).
-    if (!momentary_ && !(hovered_ && !animatingSelectionIndicator_)) {
+    if (!momentary_ && !traitCollection().accessibilityReduceMotion &&
+        !(hovered_ && !animatingSelectionIndicator_)) {
         if (selectionIndicatorView_) {
             selectionIndicatorView_->removeFromSuperview();
             selectionIndicatorView_.reset();
@@ -363,7 +364,8 @@ void SegmentView::updateSelectionIndicatorGeometry() {
 
 void SegmentView::traitCollectionDidChange(const TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
-    if (previous.hasDifferentColorAppearance(traitCollection())) {
+    if (previous.hasDifferentColorAppearance(traitCollection()) ||
+        previous.accessibilityReduceMotion != traitCollection().accessibilityReduceMotion) {
         View::performWithoutAnimation([this] { updateBackgroundAndContentViews(); });
     }
 }

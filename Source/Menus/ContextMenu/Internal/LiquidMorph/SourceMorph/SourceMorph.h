@@ -68,7 +68,8 @@ struct MorphDestination {
     bool hangsDown = true;
 };
 
-// The morph of a glass group in a bar, or of a button, into what one of its items presents, and back.
+// The morph of a glass group in a bar, or of a button, into what one of its items presents, and back. With
+// less motion nothing moves: one fades out where it is as the other fades in.
 class SourceMorph {
     public:
     static constexpr morph::SpringParameters presentationSpring{0.8, 0.32};
@@ -97,8 +98,9 @@ class SourceMorph {
     // From where it is, when it runs already.
     void start(const MorphDestination &destination, bool expanding);
 
-    // What is presented leaves with this, as the glass returns to the source.
-    static void animateReturn(const std::function<void()> &animations);
+    // What is presented leaves with this, as the glass returns to the source. It stays where it is when it
+    // only fades.
+    void animateReturn(const std::function<void()> &animations);
 
     void setWindowSize(lightmorph::Size size);
 
@@ -112,9 +114,14 @@ class SourceMorph {
         return running_;
     }
 
+    // Whether its glass stands for the destination's, which it does not when it only fades.
+    bool replacesGlass() const {
+        return running_ && !fades_;
+    }
+
     // 0 at the source, 1 at the destination; may overshoot.
     double progress() const {
-        return morph_.progress();
+        return fades_ ? presence_.value() : morph_.progress();
     }
 
     // Shows the glass between the destination's and the source's.
@@ -133,6 +140,10 @@ class SourceMorph {
     }
 
     private:
+    void startFade(const MorphDestination &destination, bool expanding);
+
+    void updateFade();
+
     void restoreSourceGlass();
 
     MorphSource &source_;
@@ -146,6 +157,13 @@ class SourceMorph {
     // The morph glass's material progress from the destination's (0) to the group's (1).
     SpringState glassMaterial_;
     bool running_ = false;
+    // Less motion was asked for when it began.
+    bool fades_ = false;
+    SpringState presence_;
+    SpringState sourcePresence_;
+    // The source's content while it fades, over its glass.
+    std::shared_ptr<View> fadingSource_;
+    std::weak_ptr<View> fadingDestination_;
     // Whether it hides its source group's glass (source_.setGlassHidden), from its presentation to
     // the end of its dismissal.
     bool hidesSourceGlass_ = false;

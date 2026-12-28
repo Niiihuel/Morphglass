@@ -43,6 +43,8 @@ const Spring submenuTitleSpring = Spring::fromResponse(0.2, 1.0);
 const Spring submenuTitleReturnSpring = Spring::fromResponse(0.5, 1.0);
 // The parent shrinks to 0.97 about its attachment corner.
 constexpr double parentScale = 0.97;
+// Of the menu as it comes from what was pressed, and as it goes.
+constexpr double dismissedScale = 0.2;
 constexpr double minimumContainerInset = 8;
 
 double lerp(double a, double b, double t) {
@@ -670,9 +672,14 @@ void ContextMenuView::computeMenuFrame() {
 }
 
 void ContextMenuView::resolveGlass() {
-    const auto style = traitCollection().userInterfaceStyle;
-    const double displayScale = traitCollection().displayScale;
-    menuGlass_ = glass::ViewGlass::contextMenu().resolve(menuFrame_.size, style, displayScale);
+    menuGlass_ = glass::ViewGlass::contextMenu().resolve(menuFrame_.size, traitCollection());
+}
+
+void ContextMenuView::traitCollectionDidChange(const TraitCollection &previous) {
+    View::traitCollectionDidChange(previous);
+    if (glass_ && glass_->window() && previous.hasDifferentColorAppearance(traitCollection())) {
+        refreshGlassMaterials();
+    }
 }
 
 void ContextMenuView::refreshGlassMaterials() {
@@ -717,8 +724,11 @@ ContextMenuView::ContextMenuItemLayout ContextMenuView::presentedMenuLayout() co
 
 ContextMenuView::ContextMenuItemLayout ContextMenuView::dismissedMenuLayout() const {
     auto layout = presentedMenuLayout();
+    const bool still = traitCollection().accessibilityReduceMotion;
     if (usesBasicMorph()) {
-        layout.bounds.size.height = std::min(layout.bounds.size.height, 110.0);
+        if (!still) {
+            layout.bounds.size.height = std::min(layout.bounds.size.height, 110.0);
+        }
         if (previewPlatter_) {
             const auto preview =
                 previewPlatter_
@@ -734,7 +744,9 @@ ContextMenuView::ContextMenuItemLayout ContextMenuView::dismissedMenuLayout() co
                 std::clamp(layout.center.y, preview.origin.y, preview.origin.y + preview.size.height);
         }
     }
-    layout.transform = scaleTransform(0.2);
+    if (!still) {
+        layout.transform = scaleTransform(dismissedScale);
+    }
     layout.alpha = 0;
     return layout;
 }
@@ -875,7 +887,7 @@ void ContextMenuView::dismiss(DismissalReason, bool animated, std::function<void
         }
         morph_.updateSourceLayout();
         startMorph(false);
-        SourceMorph::animateReturn([&] { contextMenuItemLayoutApply(dismissedMenuLayout(), *menuView_); });
+        morph_.animateReturn([&] { contextMenuItemLayoutApply(dismissedMenuLayout(), *menuView_); });
     }
     if (alongside) {
         alongside();
@@ -1093,8 +1105,8 @@ void ContextMenuView::updatePreviewTransition() {
         std::lerp(start.center.x, layout.center.x, t) + panState.platterOffset.x,
         std::lerp(start.center.y, layout.center.y, t) + panState.platterOffset.y
     };
-    const double baseScale = std::max(0.01, std::lerp(0.2, 1.0, t));
-    const double collapsedScale = std::lerp(1.0, 0.2, collapse);
+    const double baseScale = std::max(0.01, std::lerp(start.transform.m11, 1.0, t));
+    const double collapsedScale = std::lerp(1.0, dismissedScale, collapse);
     layout.transform = scaleTransform(std::max(0.01, baseScale * collapsedScale));
     layout.alpha = std::clamp(menuVisibility, 0.0, 1.0);
     contextMenuItemLayoutApply(layout, *menuView_);
@@ -1177,7 +1189,7 @@ void ContextMenuView::updateGlass() {
     root.list->setFrame({0, listOffsetY, menuFrame_.size.width, menuFrame_.size.height});
     glass_->setFrame(menuView_->bounds());
     const bool morphing = morph_.isRunning();
-    glass_->setHidden(morphing);
+    glass_->setHidden(morph_.replacesGlass());
     if (root.flex && root.flex->isGlowEnabled() == morphing) {
         // The glow blends with what is behind the menu, so the morph's shape cannot hold it.
         root.flex->setGlowEnabled(!morphing);
@@ -1196,7 +1208,8 @@ bool ContextMenuView::advanceAnimations(double timestamp) {
     bool pending = false;
     if (usesBasicMorph()) {
         const auto &parameters = dismissing_ ? SourceMorph::dismissalSpring : SourceMorph::presentationSpring;
-        const auto spring = Spring::fromResponse(parameters.response, parameters.dampingRatio);
+        const bool still = traitCollection().accessibilityReduceMotion;
+        const auto spring = Spring::fromResponse(parameters.response, still ? 1 : parameters.dampingRatio);
         pending |= previewTransition_.advance(delta, spring, SpringTolerance::standard());
         if (previewPlatter_) {
             pending |= previewScaleChannel_.advance(delta, spring, SpringTolerance::standard());
@@ -1296,9 +1309,7 @@ lightmorph::Rect ContextMenuView::displayedFrame(const Level &level) {
 
 void ContextMenuView::updateSubmenuGlass(const Level &level) {
     level.glass->setResolvedGlass(
-        glass::ViewGlass::contextMenu().resolve(
-            displayedFrame(level).size, traitCollection().userInterfaceStyle, traitCollection().displayScale
-        )
+        glass::ViewGlass::contextMenu().resolve(displayedFrame(level).size, traitCollection())
     );
 }
 

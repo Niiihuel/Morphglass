@@ -80,9 +80,11 @@ TraitCollection TraitCollection::applying(const TraitCollection &overrides) cons
 
 bool TraitCollection::hasDifferentColorAppearance(const TraitCollection &other) const {
     // Vibrancy and user interface rendering mode affect color appearance because a color may resolve
-    // to a material in one configuration and a flat color in another.
+    // to a material in one configuration and a flat color in another; materials hide what is behind them with
+    // less transparency.
     return isDark(*this) != isDark(other) || isElevated(*this) != isElevated(other) ||
            isHighContrast(*this) != isHighContrast(other) || vibrancy != other.vibrancy ||
+           accessibilityReduceTransparency != other.accessibilityReduceTransparency ||
            userInterfaceRenderingMode != other.userInterfaceRenderingMode;
 }
 } // namespace morphglass

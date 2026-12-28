@@ -142,6 +142,30 @@ ResolvedGlass resolveClear(lightmorph::Size size, double tintAmount) {
     return result;
 }
 
+// Glass that hides what is behind it keeps its light and its shadow, and takes from all that is there only a
+// hue, or also its brightness when it is clear. Measured on Apple's over plain colors and over stripes.
+ResolvedGlass hiding(ResolvedGlass glass, double m, bool regular, bool dark) {
+    glass.innerRefractionAmount = glass.innerRefractionHeight = 0;
+    glass.outerRefractionAmount = glass.outerRefractionHeight = glass.outerRefractionOpacity = 0;
+    glass.blurRadius = 4.1 * std::sqrt(m);
+    glass.blurOpacity0 = glass.blurOpacity1 = glass.blurOpacity2 = glass.blurOpacity3 = 1;
+    glass.blurFillRadius = 0;
+    glass.blurFillDarkenOpacity = glass.blurFillLightenOpacity = glass.blurFillNormalOpacity = 0;
+    glass.bleed = glass.bleedBlurRadius = glass.bleedOpacity = glass.gradientOvalization = 0;
+    glass.faceFillOpacity = 0;
+    glass.faceMaxLuminance = 1;
+    if (regular) {
+        glass.faceWhite = glass.faceBlack = dark ? 20.0 / 255 : 242.0 / 255;
+        glass.faceSaturation = dark ? 0.27 : 0.17;
+        glass.shadowOpacity *= dark ? 0.4 : 1;
+    } else {
+        glass.faceWhite = dark ? 126.0 / 255 : 195.0 / 255;
+        glass.faceBlack = dark ? 11.0 / 255 : 66.0 / 255;
+        glass.faceSaturation = dark ? 0.4 : 0.53;
+    }
+    return glass;
+}
+
 // A color with its HSL lightness and saturation set, which may lie outside of the displayed range.
 lightmorph::Color toned(const lightmorph::Color &color, double lightness, double chroma) {
     const auto [minimum, maximum] = std::minmax({color.red, color.green, color.blue});
@@ -417,6 +441,9 @@ ResolvedGlass GlassMaterialProvider::resolve(const GlassConfiguration &configura
             const bool regular = configuration.variant == GlassVariant::Regular;
             auto result = regular ? resolveRegular(configuration.size, dark, tintAmount)
                                   : resolveClear(configuration.size, tintAmount);
+            if (configuration.reducesTransparency) {
+                result = hiding(result, shorterSide(configuration.size), regular, dark);
+            }
             if (configuration.controlTint) {
                 applyTint(result, *configuration.controlTint, regular && dark);
                 result.tintCoversRim = !dark;

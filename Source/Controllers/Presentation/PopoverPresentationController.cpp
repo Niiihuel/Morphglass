@@ -297,10 +297,11 @@ class PopoverView final : public View {
         }
     }
 
-    void close() {
+    void close(const std::function<void()> &recede) {
         morph_->morph.updateSourceLayout();
         morph_->morph.endSourceHiding();
         startMorph(false);
+        morph_->morph.animateReturn(recede);
     }
 
     void didClose() {
@@ -389,7 +390,6 @@ class PopoverView final : public View {
         morph_->opening = opening;
         morph_->size = size;
         morph_->timestamp = -1;
-        glass_->setHidden(true);
         morph_->morph.start(
             {clip_,
              shared_from_this(),
@@ -400,6 +400,7 @@ class PopoverView final : public View {
                  morph_->source.groupRect.origin.y + morph_->source.groupRect.size.height / 2},
             opening
         );
+        glass_->setHidden(morph_->morph.replacesGlass());
         updateMorphGlass();
         setNeedsAnimationUpdate();
     }
@@ -412,7 +413,9 @@ class PopoverView final : public View {
                  morph_->size,
                  traits.userInterfaceStyle,
                  std::nullopt,
-                 traits.displayScale}
+                 traits.displayScale,
+                 std::nullopt,
+                 traits.accessibilityReduceTransparency}
             ),
             traits
         );
@@ -554,8 +557,7 @@ class MorphAnimator final : public AnimatedTransitioning {
 
     void animateTransition(const std::shared_ptr<TransitionContext> &context) override {
         if (recede_) {
-            view_->close();
-            contextMenu::SourceMorph::animateReturn(recede_);
+            view_->close(recede_);
         } else {
             view_->open(context->isAnimated());
         }

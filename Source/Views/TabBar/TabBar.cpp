@@ -512,7 +512,7 @@ void TabBar::traitCollectionDidChange(const TraitCollection &previous) {
     }
     // The platter glass follows the color scheme and the display scale. It is resolved again here
     // rather than in a layout pass, which would set the platter's frame under its Flex transform.
-    if (glassGroupView_ && (previous.userInterfaceStyle != traitCollection().userInterfaceStyle ||
+    if (glassGroupView_ && (previous.hasDifferentColorAppearance(traitCollection()) ||
                             previous.displayScale != traitCollection().displayScale)) {
         updatePlatterGlass();
     }
@@ -952,7 +952,9 @@ void TabBar::updatePlatterGlass() {
              itemPlatterView_->bounds().size,
              traitCollection().userInterfaceStyle,
              std::nullopt,
-             traitCollection().displayScale}
+             traitCollection().displayScale,
+             std::nullopt,
+             traitCollection().accessibilityReduceTransparency}
         )
     );
 }

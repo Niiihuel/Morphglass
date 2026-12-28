@@ -25,6 +25,8 @@ struct GlassConfiguration {
     // The glass tint amount, clear (0) to tinted (1), in place of the system's (GlobalState). Lenses do not
     // follow either.
     std::optional<double> tintAmount;
+    // Glass that hides what is behind it. Lenses do not follow it either.
+    bool reducesTransparency = false;
 };
 
 // Whether what has these traits is the content of a glass.

@@ -358,6 +358,18 @@ std::shared_ptr<Menu> GalleryListViewController::makeOptionsMenu() {
             std::move(title), Image::systemNamed(symbol), {}, MenuOptions::SingleSelection, std::move(actions)
         );
     };
+    // What a person asks the system for, besides what this one's says.
+    const auto preference = [weak](std::string title, bool TraitCollection::*trait) {
+        return Action::create(std::move(title), [weak, trait](Action &performed) {
+            const auto self = weak.lock();
+            if (const auto window = self ? self->view()->window() : nullptr) {
+                auto traits = window->traitOverrides();
+                traits.*trait = !(traits.*trait);
+                performed.setState(traits.*trait ? MenuElementState::On : MenuElementState::Off);
+                window->setTraitOverrides(traits);
+            }
+        });
+    };
     const auto size = [](ContentSizeCategory category) {
         return [category](TraitCollection &traits) { traits.preferredContentSizeCategory = category; };
     };
@@ -405,6 +417,14 @@ std::shared_ptr<Menu> GalleryListViewController::makeOptionsMenu() {
               {"iPhone", device(UserInterfaceIdiom::Phone)},
               {"iPad", device(UserInterfaceIdiom::Pad)},
               {"Mac", device(UserInterfaceIdiom::Mac)}}
+         ),
+         Menu::create(
+             "Accessibility",
+             Image::systemNamed("person.crop.circle"),
+             {},
+             MenuOptions::None,
+             {preference("Reduce Motion", &TraitCollection::accessibilityReduceMotion),
+              preference("Reduce Transparency", &TraitCollection::accessibilityReduceTransparency)}
          ),
          toggle}
     );

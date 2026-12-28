@@ -232,6 +232,8 @@ class ContextMenuView final : public View {
     // The menu registers with its window for the status bar's scroll to top.
     void didMoveToWindow() override;
 
+    void traitCollectionDidChange(const TraitCollection &previous) override;
+
     bool advanceAnimations(double timestamp) override;
 
     private:
@@ -306,7 +308,7 @@ class ContextMenuView final : public View {
 
     void updateSubmenuGlass(const Level &level);
 
-    // Shows a new glass tint amount in the menu, its morph and its submenus as they are now.
+    // Shows a new glass tint amount or appearance in the menu, its morph and its submenus as they are now.
     void refreshGlassMaterials();
 
     void computeMenuFrame();

@@ -68,8 +68,19 @@ glass::ResolvedGlass sourceGlass(const MorphSource &source, const TraitCollectio
          source.groupRect.size,
          traits.userInterfaceStyle,
          group && group->tintColor() ? std::optional(group->tintColor()->components(traits)) : std::nullopt,
-         traits.displayScale}
+         traits.displayScale,
+         std::nullopt,
+         traits.accessibilityReduceTransparency}
     );
+}
+
+// Of the fade, of what comes and of what goes.
+constexpr double enteringResponse = 0.5;
+constexpr double leavingResponse = 0.4;
+
+double cornerRadius(const MorphSource &source) {
+    const double capsule = std::min(source.groupRect.size.width, source.groupRect.size.height) / 2;
+    return std::min(source.groupCornerRadius.value_or(capsule), capsule);
 }
 
 // A replay of another view's rendering through a portal layer.
@@ -156,6 +167,13 @@ bool SourceMorph::updateSourceLayout() {
 }
 
 void SourceMorph::start(const MorphDestination &destination, bool expanding) {
+    if (!running_) {
+        fades_ = destination.container->traitCollection().accessibilityReduceMotion;
+    }
+    if (fades_) {
+        startFade(destination, expanding);
+        return;
+    }
     // The source group morphs into the menu through the tapped item. Each item is replayed by a portal
     // that hides it. The presentation's group blob starts from the group's model size about its presented
     // centre, at its presented (flex) scale. Once the menu has begun to dismiss, the group is back at its
@@ -172,8 +190,7 @@ void SourceMorph::start(const MorphDestination &destination, bool expanding) {
         size.height
     };
     collapsed.scale = fromPresentedGroup && size.width > 0 ? presented.size.width / size.width : 1;
-    const double capsuleRadius = std::min(size.width, size.height) / 2;
-    collapsed.cornerRadius = std::min(source_.groupCornerRadius.value_or(capsuleRadius), capsuleRadius);
+    collapsed.cornerRadius = cornerRadius(source_);
     if (const auto group = source_.groupContent.lock()) {
         collapsed.content = {
             group->outermostLayer(),
@@ -204,7 +221,48 @@ void SourceMorph::start(const MorphDestination &destination, bool expanding) {
     context_->setReparentingViewsUserInteractionEnabled(expanding);
 }
 
+void SourceMorph::startFade(const MorphDestination &destination, bool expanding) {
+    if (!running_) {
+        presence_.snap(expanding ? 0 : 1);
+        sourcePresence_.snap(expanding ? 1 : 0);
+    }
+    presence_.retarget(expanding ? 1 : 0, expanding ? enteringResponse : leavingResponse, 1);
+    sourcePresence_.retarget(expanding ? 0 : 1, expanding ? leavingResponse : enteringResponse, 1);
+    running_ = true;
+    fadingDestination_ = destination.container;
+    if (const auto group = source_.groupContent.lock()) {
+        const auto &container = context_->sharedAnimationContainerView();
+        const MorphableCoordinator item(group, unclippedContainer(group), source_.groupReparentingContainer);
+        context_->configureMorphAnimationHierarchyIfNeeded(&item);
+        context_->configureReparentingView({&item});
+        if (!fadingSource_) {
+            fadingSource_ = std::make_shared<PortalView>();
+        }
+        View::performWithoutAnimation([&] {
+            container->kickView()->addSubview(fadingSource_);
+            fadingSource_->setFrame(source_.groupRect);
+        });
+        std::static_pointer_cast<PortalView>(fadingSource_)
+            ->setSource(group->outermostLayer(), source_.groupContentOrigin, true);
+    }
+    updateFade();
+}
+
+void SourceMorph::updateFade() {
+    View::performWithoutAnimation([&] {
+        if (const auto destination = fadingDestination_.lock()) {
+            destination->setAlpha(static_cast<float>(std::clamp(presence_.value(), 0.0, 1.0)));
+        }
+        if (fadingSource_) {
+            fadingSource_->setAlpha(static_cast<float>(std::clamp(sourcePresence_.value(), 0.0, 1.0)));
+        }
+    });
+}
+
 void SourceMorph::animateReturn(const std::function<void()> &animations) {
+    if (fades_) {
+        return;
+    }
     animateUsingSpringWithDampingRatio(
         dismissalSpring.dampingRatio, dismissalSpring.response, false, animations
     );
@@ -218,12 +276,21 @@ void SourceMorph::setWindowSize(lightmorph::Size size) {
 }
 
 bool SourceMorph::isMoving() {
+    if (fades_) {
+        return presence_.isRunning() || sourcePresence_.isRunning();
+    }
     return morph_.advance(0);
 }
 
 bool SourceMorph::advance(double delta) {
     if (!running_) {
         return false;
+    }
+    if (fades_) {
+        const bool enters = presence_.advance(delta, SpringTolerance::standard());
+        const bool leaves = sourcePresence_.advance(delta, SpringTolerance::standard());
+        updateFade();
+        return enters || leaves;
     }
     const bool moves = morph_.advance(delta);
     return glassMaterial_.advance(delta, SpringTolerance::standard()) || moves;
@@ -235,6 +302,15 @@ void SourceMorph::updateGlass(const glass::ResolvedGlass &destination, const Tra
     }
     // The morph's SDF elements join the container's glass group (smoothness 0, 20 pt gaussian until union).
     const auto glass = glassView();
+    if (fades_) {
+        glass->setGaussianRadius(0);
+        glass->setShapes({{source_.groupRect, cornerRadius(source_)}});
+        glass->setResolvedGlass(sourceGlass(source_, traits));
+        glass->setAlpha(
+            source_.setGlassHidden ? static_cast<float>(std::clamp(sourcePresence_.value(), 0.0, 1.0)) : 0
+        );
+        return;
+    }
     const auto shapes = morph_.shapes();
     const double returned = glassMaterial_.value();
     glass->setGaussianRadius(morph_.unionGaussianRadius());
@@ -248,13 +324,16 @@ void SourceMorph::updateGlass(const glass::ResolvedGlass &destination, const Tra
 
 void SourceMorph::rest() {
     morph_.finish();
+    if (fadingSource_) {
+        fadingSource_->removeFromSuperview();
+        std::static_pointer_cast<PortalView>(fadingSource_)->setSource(nullptr, {}, false);
+    }
     context_->removeFromHierarchyAtRest();
     running_ = false;
 }
 
 void SourceMorph::finish() {
-    morph_.finish();
-    running_ = false;
+    rest();
     context_->teardown();
     endSourceHiding();
     multiLayerAssertion_.reset();

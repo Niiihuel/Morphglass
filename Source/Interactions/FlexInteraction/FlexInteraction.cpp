@@ -809,16 +809,18 @@ bool FlexInteraction::advanceAnimations(double timestamp) {
         pulsePosition_.advance(dt, SpringTolerance{0.0, 0.0});
     }
     const bool rested = animation_.advance(dt);
+    // With less motion a touch only lights the glass: it neither grows nor stretches.
+    const bool still = host->traitCollection().accessibilityReduceMotion;
     const auto desired = target(
         size,
         variant_,
-        sources_,
+        still ? FlexSources::None : sources_,
         translation_,
         internalTranslation_,
         movement,
         active_,
         liftEnabled_,
-        flexEnabled_,
+        flexEnabled_ && !still,
         pulsePosition_.velocity(),
         host->outermostLayer()->anchorPoint().y
     );

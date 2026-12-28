@@ -618,6 +618,7 @@ detail::glass::GlassConfiguration makeGlassConfiguration(
     const double scale = traits.displayScale;
     configuration.displayScale = (std::isfinite(scale) && scale > 0.0) ? scale : 3.0;
     configuration.tintAmount = tintAmount;
+    configuration.reducesTransparency = traits.accessibilityReduceTransparency;
     return configuration;
 }
 
@@ -888,7 +889,8 @@ void VisualEffectView::animatableDataDidChange() {
 }
 
 void VisualEffectView::updateContentBlur() {
-    const double hidden = animatableData().empty() ? 0 : std::max(0.0, animatableData().front());
+    const bool sharp = animatableData().empty() || traitCollection().accessibilityReduceMotion;
+    const double hidden = sharp ? 0 : std::max(0.0, animatableData().front());
     const double radius = std::hypot(hidden, storage_->appearance ? storage_->appearance->blurRadius() : 0);
     auto &blur = storage_->contentBlur;
     if (radius < 0.01) {
@@ -907,6 +909,13 @@ void VisualEffectView::updateContentBlur() {
 void VisualEffectView::appear(bool matched) {
     auto &s = *storage_;
     s.matches = matched;
+    if (traitCollection().accessibilityReduceMotion) {
+        // It only fades, with the size it has.
+        if (const auto appearance = std::exchange(s.appearance, nullptr)) {
+            removeInteraction(appearance);
+        }
+        return;
+    }
     if (!s.appearance) {
         s.appearance = std::make_shared<AppearanceInteraction>([this] { updateContentBlur(); });
         addInteraction(s.appearance);
@@ -915,6 +924,9 @@ void VisualEffectView::appear(bool matched) {
 
 void VisualEffectView::pulseGlass(const VisualEffectView &source, lightmorph::Rect other, bool blurs) {
     using namespace detail::placed;
+    if (traitCollection().accessibilityReduceMotion) {
+        return;
+    }
     // Of all the glass that there will be, whose nearest side stays where it is.
     std::optional<lightmorph::Rect> all;
     for (const auto &entry : ancestorGlassContainerView()->storage_->trackedDescendants) {
@@ -1510,7 +1522,9 @@ void VisualEffectView::traitCollectionDidChange(const TraitCollection &previous)
     ensureConfigured();
 
     const auto &current = traitCollection();
-    const bool styleChanged = (previous.userInterfaceStyle != current.userInterfaceStyle);
+    const bool styleChanged =
+        previous.userInterfaceStyle != current.userInterfaceStyle ||
+        previous.accessibilityReduceTransparency != current.accessibilityReduceTransparency;
     const bool levelChanged = (previous.userInterfaceLevel != current.userInterfaceLevel);
     const bool scaleChanged = (previous.displayScale != current.displayScale);
     if (!styleChanged && !levelChanged && !scaleChanged) {

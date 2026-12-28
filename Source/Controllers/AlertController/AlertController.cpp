@@ -618,7 +618,9 @@ class AlertView final : public View {
                          bounds.size,
                          traitCollection().userInterfaceStyle,
                          std::nullopt,
-                         traitCollection().displayScale > 0 ? traitCollection().displayScale : 3}
+                         traitCollection().displayScale > 0 ? traitCollection().displayScale : 3,
+                         std::nullopt,
+                         traitCollection().accessibilityReduceTransparency}
                     )
                 );
             }

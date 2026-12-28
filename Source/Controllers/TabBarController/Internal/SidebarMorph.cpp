@@ -105,7 +105,9 @@ void SidebarMorph::update() {
              frame.size,
              traits.userInterfaceStyle,
              std::nullopt,
-             traits.displayScale}
+             traits.displayScale,
+             std::nullopt,
+             traits.accessibilityReduceTransparency}
         )
     );
     // One gives way to the other as it grows.

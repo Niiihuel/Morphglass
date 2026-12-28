@@ -565,6 +565,12 @@ void SegmentedControl::traitCollectionDidChange(const TraitCollection &previous)
         effectiveUserInterfaceLayoutDirection()) {
         updateSegments();
     }
+    if (previous.accessibilityReduceMotion != traitCollection().accessibilityReduceMotion) {
+        if (storage_->tracking_) {
+            resetTracking();
+        }
+        setNeedsLayout();
+    }
 }
 
 std::optional<size_t> SegmentedControl::highlightedSegmentIndex() const {
@@ -730,8 +736,9 @@ bool SegmentedControl::pointMostlyInside(lightmorph::Point point) const {
 }
 
 bool SegmentedControl::disableSlidingControl() const {
-    // Momentary controls show a per-segment indicator instead of the sliding lens.
-    return storage_->momentary_;
+    // Momentary controls, and all of them with less motion, show a per-segment indicator instead of the
+    // sliding lens.
+    return storage_->momentary_ || traitCollection().accessibilityReduceMotion;
 }
 
 std::optional<size_t> SegmentedControl::segmentIndexToHighlight(bool &highlight) const {

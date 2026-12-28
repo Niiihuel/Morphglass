@@ -81,6 +81,46 @@ extension Driver {
         }
     }
 
+    // The blurs in the order of their styles, five a row, and what vibrancy makes of white over one of them.
+    func blurs() async {
+        let styles: [UIBlurEffect.Style] = [
+            .extraLight, .light, .dark, .regular, .prominent,
+            .systemUltraThinMaterial, .systemThinMaterial, .systemMaterial, .systemThickMaterial, .systemChromeMaterial,
+            .systemUltraThinMaterialLight, .systemThinMaterialLight, .systemMaterialLight, .systemThickMaterialLight, .systemChromeMaterialLight,
+            .systemUltraThinMaterialDark, .systemThinMaterialDark, .systemMaterialDark, .systemThickMaterialDark, .systemChromeMaterialDark,
+        ]
+        let vibrancies: [UIVibrancyEffectStyle] = [
+            .label, .secondaryLabel, .tertiaryLabel, .quaternaryLabel, .fill, .secondaryFill, .tertiaryFill, .separator,
+        ]
+        let colors: [(String, UIColor)] = [
+            ("0", .black), ("128", UIColor(white: 128 / 255, alpha: 1)), ("255", .white),
+            ("red", UIColor(red: 1, green: 0, blue: 0, alpha: 1)), ("blue", UIColor(red: 0, green: 0, blue: 1, alpha: 1)),
+            ("teal", UIColor(red: 0.2, green: 0.5, blue: 0.6, alpha: 1)),
+        ]
+        for (name, color) in colors {
+            let page = await page(color)
+            for (index, style) in styles.enumerated() {
+                let view = UIVisualEffectView(effect: UIBlurEffect(style: style))
+                view.frame = CGRect(x: 20 + 74 * (index % 5), y: 80 + 74 * (index / 5), width: 64, height: 64)
+                page.view.addSubview(view)
+            }
+            let blur = UIBlurEffect(style: .systemMaterial)
+            let material = UIVisualEffectView(effect: blur)
+            material.frame = CGRect(x: 20, y: 400, width: 362, height: 170)
+            page.view.addSubview(material)
+            for (index, style) in vibrancies.enumerated() {
+                let view = UIVisualEffectView(effect: UIVibrancyEffect(blurEffect: blur, style: style))
+                view.frame = CGRect(x: 15 + 86 * (index % 4), y: 15 + 75 * (index / 4), width: 64, height: 64)
+                let block = UIView(frame: view.bounds)
+                block.backgroundColor = .white
+                view.contentView.addSubview(block)
+                material.contentView.addSubview(view)
+            }
+            await pause(0.6)
+            await ask("shot blurs-" + name)
+        }
+    }
+
     private func stripe(_ page: Page, _ frame: CGRect) {
         let view = UIView(frame: frame)
         view.backgroundColor = .white

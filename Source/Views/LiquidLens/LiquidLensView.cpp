@@ -178,6 +178,10 @@ void LiquidLensView::retarget(bool lifted) {
 void LiquidLensView::setLifted(bool lifted, bool animated, LiquidLensAlongsideAnimations alongside) {
     ensureMaterial();
     auto &s = *storage_;
+    if (lifted && !s.lifted_ && traitCollection().accessibilityReduceMotion) {
+        // It stays the material it rests as, with its size, and only moves.
+        return;
+    }
     if (lifted == s.lifted_) {
         // The current state: only the alongside animations run, in the caller's context. A pending
         // delayed lowering is left in place.

@@ -81,7 +81,7 @@ const glass::ResolvedGlass &PlatterContainerView::resolvedGlass() const {
 
 void PlatterContainerView::traitCollectionDidChange(const TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
-    if (previous.userInterfaceStyle != traitCollection().userInterfaceStyle ||
+    if (previous.hasDifferentColorAppearance(traitCollection()) ||
         previous.displayScale != traitCollection().displayScale) {
         refreshGlassMaterials();
     }
@@ -118,7 +118,9 @@ glass::ResolvedGlass PlatterContainerView::resolvedGlassFor(
          size,
          traitCollection().userInterfaceStyle,
          tint,
-         traitCollection().displayScale}
+         traitCollection().displayScale,
+         std::nullopt,
+         traitCollection().accessibilityReduceTransparency}
     );
 }
 } // namespace morphglass::detail::navigationBar
