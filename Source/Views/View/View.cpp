@@ -1462,8 +1462,13 @@ void View::updateTraitCollection() {
     }
     auto traits = inheritedTraitCollection_;
     if (controller) {
-        traits = traits.applying(controller->parentTraitOverrides_).applying(controller->traitOverrides_);
-        controller->updateTraitCollection(traits);
+        const auto resolved = [&] {
+            return inheritedTraitCollection_.applying(controller->parentTraitOverrides_)
+                .applying(controller->traitOverrides_);
+        };
+        controller->updateTraitCollection(resolved());
+        // It may change its overrides as it learns of them.
+        traits = resolved();
     }
     traits = traits.applying(traitOverrides_);
     traits.preferredContentSizeCategory =

@@ -301,6 +301,38 @@ void controllers() {
     );
 }
 
+// A page that gives its views other traits as it learns of its own.
+class AdaptingController final : public ViewController {
+    protected:
+    void traitCollectionDidChange(const TraitCollection &previous) override {
+        ViewController::traitCollectionDidChange(previous);
+        setOverrideUserInterfaceStyle(
+            traitCollection().layoutDirection == TraitEnvironmentLayoutDirection::RightToLeft
+                ? UserInterfaceStyle::Dark
+                : UserInterfaceStyle::Unspecified
+        );
+    }
+};
+
+void controllersThatAdapt() {
+    Hierarchy hierarchy;
+    hierarchy.scene->setTraitCollection(light);
+    const auto controller = std::make_shared<AdaptingController>();
+    hierarchy.window->addSubview(controller->view());
+    auto traits = light;
+    for (const bool reversed : {true, false, true}) {
+        traits.layoutDirection = reversed ? TraitEnvironmentLayoutDirection::RightToLeft
+                                          : TraitEnvironmentLayoutDirection::LeftToRight;
+        hierarchy.scene->setTraitCollection(traits);
+        const auto style = reversed ? UserInterfaceStyle::Dark : light.userInterfaceStyle;
+        require(
+            controller->traitCollection().userInterfaceStyle == style &&
+                controller->view()->traitCollection().userInterfaceStyle == style,
+            "The view has the traits from before its controller changed them"
+        );
+    }
+}
+
 void images() {
     Hierarchy hierarchy;
     const auto image = Image::fromSource(std::make_shared<WhitePixels>());
@@ -468,6 +500,7 @@ int main() {
         propagation();
         backgrounds();
         controllers();
+        controllersThatAdapt();
         images();
         tints();
         buttons();
