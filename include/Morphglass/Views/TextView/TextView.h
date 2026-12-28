@@ -85,8 +85,8 @@ class TextView : public ScrollView, public TextInput {
         return editing_;
     }
 
-    TextRange selectedTextRange() const;
-    void setSelectedTextRange(TextRange range);
+    TextRange selectedTextRange() const override;
+    void setSelectedTextRange(TextRange range) override;
     void scrollRangeToVisible(TextRange range);
 
     // The user can undo it.
@@ -122,6 +122,24 @@ class TextView : public ScrollView, public TextInput {
     }
 
     lightmorph::Rect caretRect() const override;
+
+    TextInputTraits textInputTraits() const override {
+        return traits_;
+    }
+
+    void setTextInputTraits(TextInputTraits traits) {
+        traits_ = traits;
+    }
+
+    size_t textLength() const override;
+
+    std::string textInRange(TextRange range) const override;
+
+    std::optional<TextRange> markedTextRange() const override;
+
+    lightmorph::Rect firstRectForRange(TextRange range) const override;
+
+    size_t closestOffsetToPoint(lightmorph::Point point) override;
 
     bool canBecomeFirstResponder() const override;
 
@@ -198,6 +216,7 @@ class TextView : public ScrollView, public TextInput {
     void revealRange(TextRange range);
 
     std::unique_ptr<detail::TextEditor> editor_;
+    TextInputTraits traits_;
     std::shared_ptr<detail::TextSelection> selection_;
     std::shared_ptr<detail::TextEditMenu<TextView>> menuDelegate_;
     std::shared_ptr<View> textView_;

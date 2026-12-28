@@ -367,7 +367,8 @@ struct SDLHost::State {
                 std::string copy = text ? text : "";
                 SDL_free(text);
                 completion(std::move(copy));
-            }
+            },
+            SDL_HasClipboardText
         );
         appearanceOverride = options.appearanceOverride;
         window = options.window;

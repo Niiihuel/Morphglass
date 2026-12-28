@@ -51,6 +51,16 @@ double insetOf(TextFieldBorderStyle style) {
     }
 }
 
+// shortcut: an emoji shows a bullet for each of its UTF-16 units, so offsets need no translation; map them
+// when secrets with emoji matter.
+std::string bullets(size_t count) {
+    std::string result;
+    while (count-- > 0) {
+        result += "\u2022";
+    }
+    return result;
+}
+
 // A line that is wider at the top and the left, as if its light came from there.
 Shape bezel() {
     return Shape::custom("bezel", [](lightmorph::Rect rect, const std::vector<double> &) {
@@ -397,11 +407,7 @@ bool TextField::hasMarkedText() const {
 }
 
 std::string TextField::selectedText() const {
-    const auto selection = editor_->selection();
-    return secure_ ? std::string()
-                   : detail::utf8FromUTF16(
-                         std::u16string_view(editor_->text()).substr(selection.location, selection.length)
-                     );
+    return secure_ ? std::string() : editor_->textInRange(editor_->selection());
 }
 
 lightmorph::Rect TextField::lineAt(size_t offset) const {
@@ -419,6 +425,35 @@ lightmorph::Rect TextField::caretRect() const {
     auto rect = lineAt(editor_->head());
     rect.origin = convertPointToView(rect.origin, window()).value_or(rect.origin);
     return rect;
+}
+
+size_t TextField::textLength() const {
+    return editor_->text().size();
+}
+
+std::string TextField::textInRange(TextRange range) const {
+    const size_t length = editor_->text().size();
+    return secure_ ? bullets(std::min(range.length, length - std::min(range.location, length)))
+                   : editor_->textInRange(range);
+}
+
+std::optional<TextRange> TextField::markedTextRange() const {
+    return editor_->markedRange();
+}
+
+lightmorph::Rect TextField::firstRectForRange(TextRange range) const {
+    const size_t length = editor_->text().size();
+    auto rect = lineAt(std::min(range.location, length));
+    const double end = lineAt(std::min(range.end(), length)).origin.x;
+    rect.size.width = std::abs(end - rect.origin.x);
+    rect.origin.x = std::min(end, rect.origin.x);
+    rect.origin = convertPointToView(rect.origin, window()).value_or(rect.origin);
+    return rect;
+}
+
+size_t TextField::closestOffsetToPoint(lightmorph::Point point) {
+    const auto window = this->window();
+    return offsetAt(window ? window->convertPointToView(point, shared_from_this()).value_or(point) : point);
 }
 
 // MARK: Responder
@@ -545,7 +580,7 @@ bool TextField::canPerformAction(std::string_view action, const std::shared_ptr<
         return !secure_ && editor_->selection().length > 0;
     }
     if (action == "paste") {
-        return isEnabled();
+        return isEnabled() && Pasteboard::general().hasString();
     }
     if (action == "selectAll") {
         return editor_->selection().length < editor_->text().size();
@@ -604,13 +639,7 @@ std::string TextField::displayedText() const {
     if (!secure_) {
         return text();
     }
-    // shortcut: an emoji shows a bullet for each of its UTF-16 units, so offsets need no translation; map
-    // them when secrets with emoji matter.
-    std::string bullets;
-    for (size_t index = 0; index < editor_->text().size(); ++index) {
-        bullets += "\u2022";
-    }
-    return bullets;
+    return bullets(editor_->text().size());
 }
 
 const std::shared_ptr<const StringLayout> &TextField::layout() const {

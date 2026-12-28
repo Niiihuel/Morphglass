@@ -111,6 +111,11 @@ void TextEditor::setText(std::u16string text) {
     undo_->removeAllActions();
 }
 
+std::string TextEditor::textInRange(TextRange range) const {
+    const size_t start = std::min(range.location, text_.size());
+    return utf8FromUTF16(std::u16string_view(text_).substr(start, range.length));
+}
+
 TextRange TextEditor::selection() const {
     return {std::min(anchor_, head_), std::max(anchor_, head_) - std::min(anchor_, head_)};
 }

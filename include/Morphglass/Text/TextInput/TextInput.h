@@ -7,6 +7,7 @@
 
 #include "Scene/Layer.h"
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -21,6 +22,35 @@ struct TextRange {
     }
 
     bool operator==(const TextRange &) const = default;
+};
+
+// What the keys of a keyboard on the screen are for.
+enum class KeyboardType {
+    Default,
+    ASCII,
+    NumbersAndPunctuation,
+    URL,
+    NumberPad,
+    PhonePad,
+    EmailAddress,
+    DecimalPad,
+    WebSearch
+};
+
+// What its Return key says.
+enum class ReturnKeyType { Default, Go, Join, Next, Route, Search, Send, Done, Continue };
+
+enum class AutocapitalizationType { None, Words, Sentences, AllCharacters };
+
+// How a text wants to be typed. iOS and Android follow all of it, and browsers the keys. A computer has no
+// use for it.
+struct TextInputTraits {
+    KeyboardType keyboardType = KeyboardType::Default;
+    ReturnKeyType returnKeyType = ReturnKeyType::Default;
+    AutocapitalizationType autocapitalization = AutocapitalizationType::Sentences;
+    bool autocorrects = true;
+
+    bool operator==(const TextInputTraits &) const = default;
 };
 
 // A responder that takes typed text. While the key window's first responder is one
@@ -56,5 +86,42 @@ class TextInput {
 
     // Where the caret is, in the window's coordinates: input methods show their candidates beside it.
     virtual lightmorph::Rect caretRect() const = 0;
+
+    virtual TextInputTraits textInputTraits() const {
+        return {};
+    }
+
+    // MARK: The text around the caret
+    //
+    // From it a system capitalizes, corrects, predicts, and moves the caret. Without it, typing still works.
+
+    virtual size_t textLength() const {
+        return 0;
+    }
+
+    // Offsets past the end stop at it. A secret gives something else of the same length.
+    virtual std::string textInRange(TextRange) const {
+        return {};
+    }
+
+    virtual TextRange selectedTextRange() const {
+        return {};
+    }
+
+    virtual void setSelectedTextRange(TextRange) {}
+
+    virtual std::optional<TextRange> markedTextRange() const {
+        return {};
+    }
+
+    // Where the first line of a range is, in the window's coordinates.
+    virtual lightmorph::Rect firstRectForRange(TextRange) const {
+        return caretRect();
+    }
+
+    // The offset nearest a point of the window.
+    virtual size_t closestOffsetToPoint(lightmorph::Point) {
+        return 0;
+    }
 };
 } // namespace morphglass

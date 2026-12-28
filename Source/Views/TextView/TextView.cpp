@@ -179,14 +179,40 @@ bool TextView::hasMarkedText() const {
 }
 
 std::string TextView::selectedText() const {
-    const auto range = editor_->selection();
-    return detail::utf8FromUTF16(std::u16string_view(editor_->text()).substr(range.location, range.length));
+    return editor_->textInRange(editor_->selection());
 }
 
 lightmorph::Rect TextView::caretRect() const {
     auto rect = caretAt(editor_->head(), visualLine_);
     rect.origin = convertPointToView(rect.origin, window()).value_or(rect.origin);
     return rect;
+}
+
+size_t TextView::textLength() const {
+    return editor_->text().size();
+}
+
+std::string TextView::textInRange(TextRange range) const {
+    return editor_->textInRange(range);
+}
+
+std::optional<TextRange> TextView::markedTextRange() const {
+    return editor_->markedRange();
+}
+
+lightmorph::Rect TextView::firstRectForRange(TextRange range) const {
+    const size_t line = lineAt(range.location);
+    auto rect = caretAt(range.location, line);
+    const double end = caretAt(std::max(range.location, std::min(range.end(), lineEnd(line))), line).origin.x;
+    rect.size.width = std::abs(end - rect.origin.x);
+    rect.origin.x = std::min(end, rect.origin.x);
+    rect.origin = convertPointToView(rect.origin, window()).value_or(rect.origin);
+    return rect;
+}
+
+size_t TextView::closestOffsetToPoint(lightmorph::Point point) {
+    const auto window = this->window();
+    return offsetAt(window ? window->convertPointToView(point, shared_from_this()).value_or(point) : point);
 }
 
 bool TextView::canBecomeFirstResponder() const {
@@ -323,7 +349,7 @@ bool TextView::canPerformAction(std::string_view action, const std::shared_ptr<R
         return selectable_ && (editable_ || action == "copy") && editor_->selection().length;
     }
     if (action == "paste") {
-        return editable_;
+        return editable_ && Pasteboard::general().hasString();
     }
     if (action == "selectAll") {
         return selectable_ && editor_->selection().length < editor_->text().size();

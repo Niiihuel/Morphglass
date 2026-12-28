@@ -185,6 +185,7 @@ class SearchTextField::LeadingView final : public View {
 SearchTextField::SearchTextField() : leading_(std::make_shared<LeadingView>()) {
     leading_->install();
     setPlaceholder("Search");
+    setTextInputTraits({.returnKeyType = ReturnKeyType::Search});
     setClearButtonMode(TextFieldViewMode::WhileEditing);
     setLeftView(leading_, TextFieldViewMode::Always);
     setContentInsets(leadingInset, trailingInset);

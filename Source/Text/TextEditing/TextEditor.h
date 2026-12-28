@@ -44,6 +44,9 @@ class TextEditor final {
     // The caret goes to the end. The edits before it are forgotten.
     void setText(std::u16string text);
 
+    // Offsets past the end stop at it.
+    std::string textInRange(TextRange range) const;
+
     size_t anchor() const {
         return anchor_;
     }

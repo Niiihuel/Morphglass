@@ -98,6 +98,13 @@ int main() {
     view->setText("One\nTwo\nThree\nFour\nFive\nSix\nSeven\n");
     if (typeset::TextLayout::isSupported()) {
         view->setContentOffset({});
+        const auto two = view->firstRectForRange({4, 9});
+        require(
+            near(two.origin.x, view->firstRectForRange({4, 0}).origin.x) && two.size.width > 15 &&
+                two.size.width < 60 && two.size.height < 40,
+            "the first line of a range"
+        );
+        require(view->closestOffsetToPoint({200, two.origin.y + 5}) == 7, "the end of the line at a point");
         // From the middle of a line to the break of the next.
         view->setSelectedTextRange({1, 7});
         f.advance();

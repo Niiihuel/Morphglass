@@ -100,10 +100,10 @@ class TextField : public Control, public TextInput {
         return editing_;
     }
 
-    TextRange selectedTextRange() const;
+    TextRange selectedTextRange() const override;
 
     // Offsets past the end stop at it.
-    void setSelectedTextRange(TextRange range);
+    void setSelectedTextRange(TextRange range) override;
 
     // The area of the text, within the border and beside the clear button.
     lightmorph::Rect textRect() const;
@@ -127,6 +127,24 @@ class TextField : public Control, public TextInput {
     }
 
     lightmorph::Rect caretRect() const override;
+
+    TextInputTraits textInputTraits() const override {
+        return traits_;
+    }
+
+    void setTextInputTraits(TextInputTraits traits) {
+        traits_ = traits;
+    }
+
+    size_t textLength() const override;
+
+    std::string textInRange(TextRange range) const override;
+
+    std::optional<TextRange> markedTextRange() const override;
+
+    lightmorph::Rect firstRectForRange(TextRange range) const override;
+
+    size_t closestOffsetToPoint(lightmorph::Point point) override;
 
     // MARK: Responder
 
@@ -258,6 +276,7 @@ class TextField : public Control, public TextInput {
     void selectionDidChange();
 
     std::unique_ptr<detail::TextEditor> editor_;
+    TextInputTraits traits_;
     std::shared_ptr<ShapeView> boxView_;
     // Clips what scrolls within textRect.
     std::shared_ptr<View> clipView_;

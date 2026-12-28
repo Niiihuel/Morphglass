@@ -10,9 +10,11 @@
 #include "Morphglass/Application/WindowScene.h"
 #include "Morphglass/Controllers/ViewController.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Morphglass/Views/SearchTextField/SearchTextField.h"
 #include "Morphglass/Views/TextField/TextField.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include <cmath>
 #include <iostream>
 #include <string>
 
@@ -188,14 +190,50 @@ void testKeys() {
     expect(selection() == TextRange{0, 0}, "The caret stopped inside an accented letter");
 }
 
+void testTextAround() {
+    Stage stage;
+    auto &field = *stage.field;
+    field.setText("Ein Ma\u00DF \U0001F600 gut");
+    field.becomeFirstResponder();
+    expect(field.textLength() == 14, "The length is not in UTF-16 units");
+    expect(field.textInRange({4, 3}) == "Ma\u00DF", "A range gives other text");
+    expect(field.textInRange({12, 90}) == "ut" && field.textInRange({90, 1}).empty(), "A range past the end");
+    const auto word = field.firstRectForRange({4, 3});
+    const auto after = field.firstRectForRange({7, 0});
+    expect(
+        word.origin.x > 20 && word.size.width > 5 &&
+            std::abs(word.origin.x + word.size.width - after.origin.x) < 0.01,
+        "A range is not where its text is"
+    );
+    expect(
+        field.closestOffsetToPoint({after.origin.x + 0.5, after.origin.y + 5}) == 7,
+        "The nearest offset is not that of the point"
+    );
+    field.setSelectedTextRange({4, 3});
+    field.setMarkedText("Mu", {1, 0});
+    expect(field.markedTextRange() == TextRange{4, 2}, "The marked range is not the composition's");
+    field.unmarkText();
+    expect(!field.markedTextRange(), "It stays marked");
+    field.setSecureTextEntry(true);
+    expect(field.textInRange({4, 2}) == "\u2022\u2022", "A secret was told");
+    expect(
+        std::make_shared<SearchTextField>()->textInputTraits().returnKeyType == ReturnKeyType::Search,
+        "Return does not say that it searches"
+    );
+}
+
 void testPasteboard() {
     Stage stage;
+    expect(!Pasteboard::general().hasString(), "A new pasteboard has text");
+    stage.field->becomeFirstResponder();
+    expect(!stage.field->canPerformAction("paste", nullptr), "It offers to paste nothing");
     stage.field->setText("copy me");
     stage.field->becomeFirstResponder();
     stage.key(Key::Unknown, shortcut, "a");
     expect(stage.field->selectedTextRange() == TextRange{0, 7}, "Select All did not select everything");
     stage.key(Key::Unknown, shortcut, "x");
     expect(stage.field->text().empty(), "Cut left the text");
+    expect(stage.field->canPerformAction("paste", nullptr), "It does not offer to paste");
     stage.key(Key::Unknown, shortcut, "v");
     stage.key(Key::Unknown, shortcut, "v");
     expect(stage.field->text() == "copy mecopy me", "Paste did not insert the text: " + stage.field->text());
@@ -400,6 +438,7 @@ int main() {
     testFocusAndTyping();
     testKeys();
     testPasteboard();
+    testTextAround();
     testPointerSelection();
     testTouchSelection();
     testComposition();
