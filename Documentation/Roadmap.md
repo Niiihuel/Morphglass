@@ -391,6 +391,19 @@ Lightmorph takes about 3 µs of CPU per layer in every frame it draws, whether t
    - `MORPHGLASS_RENDER_THREAD=0` draws on the main thread, to compare, as does a filter or a content of an application's that cannot be drawn on another one.
    - On X11 both threads share SDL's connection to the server. Where the driver copies each frame through it, as in `Xvfb`, the main thread waits for the copy to end as it did before.
 
+17. Done: the thread that renders draws a text, the first time that a frame shows it. Where there is one, the commit used to draw every text of the tree, in sight or not, keep its pixels, and leave out a text too long for one picture: a `TextView` higher than 16,384 pixels was blank. So any thread may call `TextLayout::rasterize`: Pango and Android's canvas stand behind a lock, Core Text's lines behind one of their layout, and DirectWrite needs none. Hit testing and carets stay with the thread that made the layout.
+
+    What is left to the main thread is to lay the lines out. On Android each question to Java costs, and where a line may break most of all, so `AndroidText.cpp` keeps the answers, up to about a megabyte of each kind, and `PlainSegments.h` divides text of common characters by itself. It repeats the rules of `segmentText` in Java: change both. Linux keeps up to 8 MB of shaped text, whole paragraphs too. Milliseconds of the main thread, in the middle and for 5 frames of every 100:
+
+    | | Linux, Radeon 780M | Android's emulator |
+    | --- | --- | --- |
+    | A page of 60 new labels | 13.5 and 20.6, now 7.3 and 9.8 | 37.9 and 95.1, now 8.0 and 10.5 |
+    | The same page again | 8.6 and 9.5, now 1.9 and 2.1 | 35.1 and 97.5, now 1.7 and 2.7 |
+    | A clock of two labels | 0.52 and 0.91, now 0.07 and 0.18 | 0.91 and 1.15, now 0.20 and 0.31 |
+    | A list that scrolls | 0.17 and 1.05, now 0.10 and 0.67 | 0.30 and 4.80, now 0.27 and 0.90 |
+
+    The page takes 33 MB of memory instead of 105 on Linux, and 33 of native memory instead of 66 on Android. What is left of a new page is the first measure of each word.
+
 At rest nothing runs: the gallery takes 0 % of a core and its threads wake up once in 4 seconds (NVIDIA's driver wakes one of its own 4 times per second).
 
 Memory: every test and every page of the gallery run without leaks, memory errors or undefined behavior under Clang's sanitizers (`-fsanitize=address,undefined`); what is left is D-Bus's and the graphics driver's. `MorphglassGalleryTests <first page> <end> [seed]` opens each page, uses it at random and closes it while it moves, and fails if anything throws or stays in memory. It found that views out of their window kept their animations, and what those retained, for good, and that a second request during a transition ended the application. The tests also pass under ThreadSanitizer.
