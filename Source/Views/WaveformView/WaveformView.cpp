@@ -26,6 +26,12 @@ void WaveformView::setPlaying(bool playing) {
     setNeedsAnimationUpdate();
 }
 
+void WaveformView::setLevelSource(std::function<Levels()> source) {
+    source_ = std::move(source);
+    drawnAt_ = -1;
+    setNeedsAnimationUpdate();
+}
+
 void WaveformView::setColor(std::optional<Color> color) {
     color_ = std::move(color);
     for (const auto &bar : bars_) {
@@ -57,12 +63,14 @@ bool WaveformView::advanceAnimations(double timestamp) {
     static constexpr std::array<double, barCount> lows{0.05, 0.07, 0.3, 0.12, 0.09, 0.06};
     static constexpr std::array<double, barCount> highs{0.6, 0.55, 0.85, 0.95, 0.76, 0.5};
     static constexpr std::array<double, barCount> speeds{2.3, 2.7, 7.4, 8.3, 9.1, 9.7};
+    const Levels heard = playing_ && source_ ? source_() : Levels{};
     for (size_t index = 0; index < bars_.size(); ++index) {
         const double angle = timestamp * speeds[index] + index * 1.7;
         const double wave = 0.5 + 0.3 * std::sin(angle) + 0.2 * std::sin(angle * 1.7);
-        const double height =
-            playing_ ? std::max(barWidth, size.height * std::lerp(lows[index], highs[index], wave))
-                     : barWidth;
+        const double level = !playing_ ? 0
+                             : source_ ? std::clamp(heard[index], 0.0, 1.0)
+                                       : std::lerp(lows[index], highs[index], wave);
+        const double height = std::max(barWidth, size.height * level);
         const double x = barWidth / 2 + index * (size.width - barWidth) / (barCount - 1);
         View::performWithoutAnimation([&] {
             bars_[index]->setFrame({x - barWidth / 2, (size.height - height) / 2, barWidth, height});

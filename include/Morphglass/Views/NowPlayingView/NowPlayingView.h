@@ -9,6 +9,7 @@
 #include "Morphglass/Images/Image.h"
 #include "Morphglass/Media/MediaPlayer/MediaPlayer.h"
 #include "Morphglass/Views/View/View.h"
+#include "Morphglass/Views/WaveformView/WaveformView.h"
 #include <array>
 #include <functional>
 #include <memory>
@@ -25,7 +26,6 @@ class RoutePickerController;
 class Slider;
 class TapGestureRecognizer;
 class VisualEffectView;
-class WaveformView;
 
 namespace detail::nowPlaying {
 class MarqueeLabel;
@@ -68,6 +68,9 @@ class NowPlayingView final : public View {
 
     // A color of the picture, as the island has it. Without one it is as the glass has it.
     void setWaveformColor(std::optional<Color> color);
+
+    // What is heard, for its waveform. Without one it moves on its own.
+    void setWaveformLevelSource(std::function<WaveformView::Levels()> source);
 
     // Called by the double arrows, which are dim without it.
     void setTrackHandler(std::function<void(bool next)> handler);

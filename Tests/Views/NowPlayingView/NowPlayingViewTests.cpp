@@ -64,6 +64,30 @@ struct Fixture : ComponentScene {
     }
 };
 
+// The bars are as tall as what is heard, and dots without a sound or while nothing plays.
+void waveformLevels() {
+    ComponentScene scene({100, 100});
+    const auto view = WaveformView::create();
+    scene.root->view()->addSubview(view);
+    view->setFrame({0, 0, 20, 20});
+    WaveformView::Levels heard{0, 0.25, 0.5, 1, 7, -1};
+    view->setLevelSource([&] { return heard; });
+    const auto requireHeights = [&](std::array<double, WaveformView::barCount> heights) {
+        scene.advance(0.1);
+        for (size_t index = 0; index < heights.size(); ++index) {
+            require(
+                near(view->subviews().at(index)->bounds().size.height, heights[index]),
+                "A bar is not as tall as what is heard"
+            );
+        }
+    };
+    requireHeights({2, 2, 2, 2, 2, 2});
+    view->setPlaying(true);
+    requireHeights({2, 5, 10, 20, 20, 2});
+    heard = {};
+    requireHeights({2, 2, 2, 2, 2, 2});
+}
+
 // Where the lock screen of iOS 27 has them, in points.
 void layout() {
     Fixture f;
@@ -277,6 +301,7 @@ void fitsInATile() {
 
 int main() {
     try {
+        waveformLevels();
         fitsInATile();
         layout();
         playing();

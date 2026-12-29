@@ -378,6 +378,10 @@ void NowPlayingView::setNowPlaying(
     setNeedsLayout();
 }
 
+void NowPlayingView::setWaveformLevelSource(std::function<WaveformView::Levels()> source) {
+    waveform_->setLevelSource(std::move(source));
+}
+
 void NowPlayingView::setWaveformColor(std::optional<Color> color) {
     waveform_->setColor(std::move(color));
 }

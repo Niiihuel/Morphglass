@@ -8,6 +8,7 @@
 #include "Morphglass/Colors/Color.h"
 #include "Morphglass/Views/View/View.h"
 #include <array>
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -19,6 +20,11 @@ class WaveformView final : public View {
     // It is drawn for this size, whatever its frame.
     static constexpr lightmorph::Size size{20, 20};
 
+    static constexpr size_t barCount = 6;
+
+    // How tall each bar is, from 0 to 1 and from the left.
+    using Levels = std::array<double, barCount>;
+
     static std::shared_ptr<WaveformView> create();
 
     bool isPlaying() const {
@@ -26,6 +32,10 @@ class WaveformView final : public View {
     }
 
     void setPlaying(bool playing);
+
+    // What is heard, which it asks for each time that it draws while it plays. Without one the bars move on
+    // their own.
+    void setLevelSource(std::function<Levels()> source);
 
     // Without one it is white, with the material that glass gives to secondary text.
     void setColor(std::optional<Color> color);
@@ -44,9 +54,9 @@ class WaveformView final : public View {
 
     void updateMaterial();
 
-    static constexpr size_t barCount = 6;
     static constexpr double barWidth = 2;
     std::array<std::shared_ptr<View>, barCount> bars_;
+    std::function<Levels()> source_;
     std::optional<Color> color_;
     bool playing_ = false;
     double drawnAt_ = -1;
