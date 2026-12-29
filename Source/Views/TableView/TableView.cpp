@@ -477,6 +477,11 @@ CollectionLayoutListConfiguration TableView::listConfiguration(size_t section) {
         : style_ == TableViewStyle::Grouped ? Appearance::Grouped
                                             : Appearance::InsetGrouped
     );
+    // The layout gives the list its color while it has none of its own.
+    if (const Color own = backgroundColor();
+        own != Color::clear() && own != detail::surfaceColor(style_ != TableViewStyle::Plain)) {
+        configuration.backgroundColor = own;
+    }
     if (content_->shows(section, true)) {
         configuration.headerMode = CollectionLayoutListHeaderMode::Supplementary;
     }

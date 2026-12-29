@@ -3,9 +3,11 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
+#include "Source/Views/CollectionViewList/Internal/ListBackgroundView.h"
 #include "Source/Views/CollectionViewList/Internal/ListSeparatorView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Tests/Support/ScrollInput.h"
+#include "Tests/Support/TestMediaPlayer.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Controllers/TableViewController/TableViewController.h"
 #include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
@@ -554,6 +556,22 @@ void comesInFromASide() {
     const auto label = labelWithText(fruits->tableView(), "Apple");
     require(label && label->bounds().size.width > 30, "The row shows its text");
 }
+
+// Behind the rows there is the color of the table, and not that of its style.
+void hasItsOwnBackground() {
+    ComponentScene f;
+    const auto fruits = std::make_shared<Fruits>(TableViewStyle::Plain);
+    const auto clear = Color::white().withAlphaComponent(0);
+    fruits->tableView()->setBackgroundColor(clear);
+    f.window->setRootViewController(fruits);
+    f.advance(0.1);
+    const auto behind = all<detail::list::ListBackgroundView>(fruits->tableView());
+    require(!behind.empty(), "The sections have a background");
+    for (const auto &view : behind) {
+        require(view->backgroundColor() == clear, "The style paints over the color of the table");
+    }
+    require(fruits->tableView()->backgroundColor() == clear, "The table loses its color");
+}
 } // namespace
 
 int main() {
@@ -571,6 +589,7 @@ int main() {
         {"swipe back", swipesAndGoesBack},
         {"wheel", scrollsWithTheWheel},
         {"push", comesInFromASide},
+        {"background", hasItsOwnBackground},
         {"autoscroll", scrollsWhileARowMoves},
         {"move", movesRows},
         {"index", slidesOverTheIndex},
