@@ -532,7 +532,7 @@ int main() {
     scene.host->run();
     expect(step == steps.size(), "The window closed before the last step");
     expect(scene.host->device()->validationIssueCount() == 0, "Vulkan validation reported an issue");
-    scene.host.reset();
+    // While it runs, and not only as it ends: a system may kill it.
     if (std::getenv(cacheVariable)) {
         // The checksum and the header every cache has: Mesa's software driver keeps nothing else.
         const auto files = storedPipelines();
@@ -543,6 +543,7 @@ int main() {
             "The compiled pipelines were not kept"
         );
     }
+    scene.host.reset();
 
     SDL_InitSubSystem(SDL_INIT_VIDEO);
     options.window =

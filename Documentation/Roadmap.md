@@ -337,11 +337,11 @@ Lightmorph takes about 3 µs of CPU per layer in every frame it draws, whether t
 1. Done: the Vulkan backend keeps its frame and draws only what changed ([`3372634`](https://github.com/Niiihuel/Lightmorph/commit/3372634)). While a switch turns that is 16 % of the pixels, and the GPU takes 0.23 ms instead of 0.30. `LIGHTMORPH_FULL_REDRAW=1` draws everything, to compare.
 2. Done: an animation finds the property of a view with an index and not by looking through all of them. A frame of 800 views that animate takes 0.65 ms instead of 23.6, and one of 50, 0.04 instead of 0.12.
 3. Done: a switch or a slider at rest is 13 layers and not 21. Its lens has no content to bend, so the stages that bend it wait outside the tree like the other stages of a lifted lens.
-4. Done: the first launch. Most of it was compiling 118 pipelines one after the other. They compile on several threads ([`33507f1`](https://github.com/Niiihuel/Lightmorph/commit/33507f1)), and the SDL host keeps them in `~/.cache/morphglass` for every application of the kit ([`58164d1`](https://github.com/Niiihuel/Lightmorph/commit/58164d1)), as NVIDIA's driver keeps them for each application apart. Seconds from the launch to the first frame, in a Release build:
+4. Done: the first launch. Most of it was compiling 118 pipelines one after the other. They compile on several threads ([`33507f1`](https://github.com/Niiihuel/Lightmorph/commit/33507f1)), the first frame waits only for those that it uses, and the SDL host keeps them in `~/.cache/morphglass` for every application of the kit ([`58164d1`](https://github.com/Niiihuel/Lightmorph/commit/58164d1)), as NVIDIA's driver keeps them for each application apart. Seconds from the launch to the first frame, in a Release build:
 
    | | NVIDIA RTX 5060 | AMD integrated |
    | --- | --- | --- |
-   | Nothing cached | 2.82, now 0.90 | 0.52, now 0.21 |
+   | Nothing cached | 2.82, now 0.68 | 0.52, now 0.18 |
    | First launch of another application | 2.80, now 0.33 | 0.08, now 0.09 |
    | Later launches | 0.34, now 0.24 | 0.08 |
 
