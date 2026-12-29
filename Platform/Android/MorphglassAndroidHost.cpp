@@ -818,6 +818,14 @@ bool AndroidHost::isTelevision(JNIEnv *env, jobject hostView) {
     const jclass viewClass = env->GetObjectClass(hostView);
     const bool television =
         env->CallBooleanMethod(hostView, env->GetMethodID(viewClass, "isTelevision", "()Z")) == JNI_TRUE;
+    env->DeleteLocalRef(viewClass);
+    return television;
+}
+
+void AndroidHost::connectAccessibility(JNIEnv *env, jobject hostView) {
+    State *state = state_.get();
+    state->television = state->options.isTelevision || isTelevision(env, hostView);
+    const jclass viewClass = env->GetObjectClass(hostView);
     if (!isPropertySet("debug.morphglass.frame_pacing", '0')) {
         state->presentationTimeField = env->GetFieldID(viewClass, "presentationTimeNanos", "J");
         state->refreshIntervalField = env->GetFieldID(viewClass, "refreshIntervalNanos", "J");
@@ -829,12 +837,6 @@ bool AndroidHost::isTelevision(JNIEnv *env, jobject hostView) {
                            }};
     }
     env->DeleteLocalRef(viewClass);
-    return television;
-}
-
-void AndroidHost::connectAccessibility(JNIEnv *env, jobject hostView) {
-    State *state = state_.get();
-    state->television = state->options.isTelevision || isTelevision(env, hostView);
     state->accessibility.emplace(env, hostView, [state] { state->wake(); });
     state->windowScene->setAccessibilityAnnouncementHandler([state](const std::string &announcement) {
         state->accessibility->announce(announcement);
