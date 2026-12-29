@@ -85,7 +85,8 @@ const std::array<std::string_view, galleryCatalogSize> names = {
     "File Picker",
     "Charts",
     "Control Tile",
-    "Posters & Cards"
+    "Posters & Cards",
+    "Face Scan"
 };
 } // namespace
 
