@@ -24,7 +24,7 @@ SDL covers what a host needs and would otherwise be written twice: Wayland, X11 
 | Topic | What SDL does | What the host does |
 | --- | --- | --- |
 | Scale | On Wayland and macOS the window's size is in points and its pixel density is 2 on a 2x display. On Windows and X11 the size is already in pixels, the density is 1 and the display scale is 2 | Uses `SDL_GetWindowSizeInPixels` for the swapchain and `SDL_GetWindowDisplayScale` for points, and converts every event's position with both |
-| Resizing | On Windows the event loop blocks while the window is dragged or resized | Draws from an event watch on `SDL_EVENT_WINDOW_EXPOSED`, which SDL sends on the main thread |
+| Resizing | On Windows the event loop blocks while the window is dragged or resized | Draws from an event watch on `SDL_EVENT_WINDOW_EXPOSED`, which SDL sends on the main thread, and waits up to 100 ms for the thread that draws to show the new size |
 | Vulkan | Gives the instance extensions; the surface must be destroyed before the window | Passes the extensions to Lightmorph's device and hands it the surface |
 | Pointers | Reports every movement of the mouse, up to thousands a second | Keeps each pointer's last one until the next display update or the next event of another kind |
 | Input methods | Reports the composition and candidates; the hint that says who draws them must be set before `SDL_Init` | Draws the composition in the text field and leaves the candidates to the system |
@@ -376,6 +376,20 @@ Lightmorph takes about 3 µs of CPU per layer in every frame it draws, whether t
    | Instructions of the CPU, mouse at 1,000 Hz | 36 M | 12 M |
    | Pixels drawn | 100 % | 55 % |
    | Render passes | 52 | 33 |
+
+16. Done: the SDL host draws on a thread of its own (`lightmorph::vulkan::RenderThread`), as Android's does. The main thread lays out and commits, and what it waits for, the window's events and the compositor's answer, ends one same sleep. A page of pictures that scrolls at 120 Hz on an AMD integrated GPU, against a Wayland compositor made for the measure:
+
+   | | Before | Now |
+   | --- | --- | --- |
+   | What asks for the main thread waits (median, 95 %) | 4.2 ms, 7.9 ms | 0.03 ms, 0.09 ms |
+   | The main thread | 20.6 % of a core | 6.5 % |
+   | All threads | 21.1 % | 24.0 % |
+   | Frames that take 7 ms to lay out | 60 per second | 120 |
+
+   - A frame waits for the display's answer to the last one, so that it has the newest input. After one that came a refresh late, the next 30 are laid out while the last is drawn: waiting would show half the rate. Nothing limits the rate.
+   - While a window changes size, the main thread waits for the frame of the new size, 100 ms at most. On Wayland that frame goes after SDL acknowledges the size and none of the old size goes after it, so the content and the decorations change together.
+   - `MORPHGLASS_RENDER_THREAD=0` draws on the main thread, to compare, as does a filter or a content of an application's that cannot be drawn on another one.
+   - On X11 both threads share SDL's connection to the server. Where the driver copies each frame through it, as in `Xvfb`, the main thread waits for the copy to end as it did before.
 
 At rest nothing runs: the gallery takes 0 % of a core and its threads wake up once in 4 seconds (NVIDIA's driver wakes one of its own 4 times per second).
 

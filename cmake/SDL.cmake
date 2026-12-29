@@ -70,10 +70,14 @@ if(MORPHGLASS_BUILD_TESTS)
     add_executable(MorphglassSDLHostTests Tests/Platform/SDLHostTests.cpp)
     target_link_libraries(MorphglassSDLHostTests PRIVATE Morphglass::SDL SDL3::SDL3 $<$<BOOL:${WIN32}>:imm32>)
     add_test(NAME MorphglassSDLHostTests COMMAND MorphglassSDLHostTests)
-    set_tests_properties(MorphglassSDLHostTests PROPERTIES
+    # And as where a view of the application's cannot be drawn on another thread.
+    add_test(NAME MorphglassSDLHostSingleThreadTests COMMAND MorphglassSDLHostTests)
+    set_tests_properties(MorphglassSDLHostTests MorphglassSDLHostSingleThreadTests PROPERTIES
         ENVIRONMENT "${host_test_environment}"
+        RESOURCE_LOCK MorphglassTestCache
         SKIP_RETURN_CODE 77
     )
+    set_property(TEST MorphglassSDLHostSingleThreadTests APPEND PROPERTY ENVIRONMENT MORPHGLASS_RENDER_THREAD=0)
     if(accesskit_object)
         # Reads and operates the gallery as a screen reader does, in a session of its own.
         find_package(Python3 REQUIRED COMPONENTS Interpreter)

@@ -22,7 +22,10 @@ class Device;
 namespace morphglass {
 
 // A desktop window (Linux, Windows) showing a window scene: an SDL 3 window rendered by Lightmorph's Vulkan
-// backend. Everything runs on the main thread.
+// backend. The application, its views and every method here belong to the main thread; what is seen is drawn
+// on another one, except when a filter or a content of the application's cannot be
+// (`lightmorph::vulkan::registeredFactoriesAcceptFrozenInput`, or MORPHGLASS_RENDER_THREAD=0 in the
+// environment).
 class SDLHost final {
     public:
     struct Options {
@@ -66,6 +69,8 @@ class SDLHost final {
 
     SDL_Window *window() const;
 
+    // The thread that draws uses it while the host lives: only what never changes of it, such as its
+    // capabilities, may be read.
     lightmorph::vulkan::Device *device() const;
 
     private:

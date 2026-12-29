@@ -365,16 +365,6 @@ int main() {
         // CTest reads this as skipped: a machine without a Vulkan driver cannot run the host.
         return 77;
     }
-    if (std::getenv(cacheVariable)) {
-        // The checksum and the header every cache has: Mesa's software driver keeps nothing else.
-        const auto files = storedPipelines();
-        expect(
-            std::ranges::any_of(
-                files, [](const auto &file) { return std::filesystem::file_size(file) >= 8 + 32; }
-            ),
-            "The compiled pipelines were not kept"
-        );
-    }
 
     const auto offset = [&] { return scene.scroll->contentOffset().y; };
     double before = 0;
@@ -543,6 +533,16 @@ int main() {
     expect(step == steps.size(), "The window closed before the last step");
     expect(scene.host->device()->validationIssueCount() == 0, "Vulkan validation reported an issue");
     scene.host.reset();
+    if (std::getenv(cacheVariable)) {
+        // The checksum and the header every cache has: Mesa's software driver keeps nothing else.
+        const auto files = storedPipelines();
+        expect(
+            std::ranges::any_of(
+                files, [](const auto &file) { return std::filesystem::file_size(file) >= 8 + 32; }
+            ),
+            "The compiled pipelines were not kept"
+        );
+    }
 
     SDL_InitSubSystem(SDL_INIT_VIDEO);
     options.window =

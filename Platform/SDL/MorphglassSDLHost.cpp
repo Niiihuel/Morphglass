@@ -15,8 +15,10 @@
 #include "Morphglass/Application/Pasteboard.h"
 #include "Morphglass/Events/InputEvents.h"
 #include "Vulkan/Device.h"
+#include "Vulkan/FrozenInput.h"
 #include "Vulkan/LayerRenderer.h"
 #include "Vulkan/RenderOutput.h"
+#include "Vulkan/RenderThread.h"
 #if defined(MORPHGLASS_WAYLAND)
 #include "Wayland/FramePacer.h"
 #include "Wayland/VideoSurface.h"
@@ -26,13 +28,19 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <filesystem>
+#include <mutex>
+#include <utility>
 #include <variant>
 #include <vector>
+#if defined(__linux__)
+#include <pthread.h>
+#endif
 
 namespace morphglass {
 
@@ -203,7 +211,7 @@ class FrameLog {
             file_.get(),
             "%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu\n",
             now(),
-            update_,
+            update_.load(),
             frame.analysisMS,
             frame.resourcesMS,
             frame.atlasMS,
@@ -223,7 +231,7 @@ class FrameLog {
 
     std::unique_ptr<std::FILE, Close> file_;
     // Of the frame before the one that completes, at most.
-    double update_ = 0;
+    std::atomic<double> update_ = 0;
 };
 } // namespace
 
@@ -241,6 +249,10 @@ struct SDLHost::State {
     std::shared_ptr<lightmorph::wayland::VideoSurface> videoSurface;
 #endif
     std::unique_ptr<FrameLog> log;
+    // Draws what the main thread commits, on a thread of its own that the renderer, the output, the pacer and
+    // the video's surface belong to. Null where a registered factory cannot run there: `renderer` then draws
+    // on the main thread.
+    std::unique_ptr<lightmorph::vulkan::RenderThread> renderThread;
     std::unique_ptr<lightmorph::vulkan::LayerRenderer> renderer;
     std::shared_ptr<WindowScene> windowScene;
     std::shared_ptr<Window> contentWindow;
@@ -256,12 +268,50 @@ struct SDLHost::State {
     double displayScale = 0;
     lightmorph::Size size;
     double frameInterval = 1.0 / 60.0;
+    static constexpr double displaySilence = 1;
     bool scrollsInPoints = false;
 
     detail::FrameTargetClock frameClock;
     std::atomic<bool> frameNeeded = true;
-    // Of the main thread.
-    bool waitsForEvent = false;
+    // Whether the main thread sleeps until something happens.
+    std::atomic<bool> waitsForEvent = false;
+
+    // What the thread that draws has done.
+    struct Progress {
+        std::mutex mutex;
+        std::condition_variable changed;
+        // The last commit that it is done with, and the last one that a presented frame shows.
+        uint64_t finished = 0;
+        uint64_t presented = 0;
+    };
+
+    Progress progress;
+    // Only it uses these: its renderer, whether it began a frame in the turn it is in, whether it presented
+    // it, and whether the window has a size that no frame has.
+    lightmorph::vulkan::LayerRenderer *threadRenderer = nullptr;
+    bool beganFrame = false;
+    bool presentedFrame = false;
+    bool hasNewSize = false;
+    // `renderThread` while it is whole.
+    std::atomic<lightmorph::vulkan::RenderThread *> committer = nullptr;
+    // The commit that the main thread made last and the one before, with the time when it began each, and the
+    // last one whose frame the compositor has taken.
+    uint64_t committed = 0;
+    uint64_t committedBefore = 0;
+    double commitTime = 0;
+    double commitTimeBefore = 0;
+    uint64_t displayed = 0;
+    double displayTime = 0;
+    // The frames to go on overlapping for since one came a refresh late: those that take about a refresh are
+    // late now and then, and each return to waiting for the display costs one.
+    static constexpr int overlapAfterLate = 30;
+    int overlap = 0;
+    // Whether the thread that draws has something to tell the scene.
+    std::atomic<bool> hasNotifications = false;
+    // Whether it could not present a frame, which the next `draw` asks for again.
+    std::atomic<bool> hasFailedFrame = false;
+    // Whether the window has a size that no frame has shown.
+    bool isResized = false;
     // While no frame is needed before a timer fires, such as a caret's: when it does.
     std::optional<double> timerDate;
     bool visible = false;
@@ -317,6 +367,8 @@ struct SDLHost::State {
             Application::setURLOpener({});
             SDL_DestroyCursor(textCursor);
         }
+        committer = nullptr;
+        renderThread.reset();
         renderer.reset();
 #if defined(MORPHGLASS_WAYLAND)
         videoSurface.reset();
@@ -351,18 +403,174 @@ struct SDLHost::State {
     // Any source of change calls this, on any thread; the loop sleeps while nothing is pending. SDL runs what
     // other threads leave for the main one (SDL_RunOnMainThread) while it waits, and goes on waiting.
     void wake() {
-        if (!frameNeeded.exchange(true) && (!SDL_IsMainThread() || waitsForEvent)) {
+        if (!frameNeeded.exchange(true)) {
+            endWait();
+        }
+    }
+
+    // Any thread. Pushes nothing to a main thread that is awake: it looks again before it sleeps, and SDL
+    // holds a lock during `eventWatch`, which waits for the thread that draws.
+    void endWait() {
+        if (waitsForEvent.exchange(false)) {
             SDL_Event event{};
             event.type = SDL_EVENT_USER;
             SDL_PushEvent(&event);
         }
     }
 
-    bool waitForEvent(SDL_Event &event, double seconds) {
+    // `isOver` says whether what would end the wait has happened already.
+    template <typename Condition> bool waitForEvent(SDL_Event &event, double seconds, Condition &&isOver) {
         waitsForEvent = true;
-        const bool received = SDL_WaitEventTimeout(&event, static_cast<Sint32>(std::ceil(seconds * 1000)));
+        const bool received =
+            isOver() ? SDL_PollEvent(&event)
+                     : SDL_WaitEventTimeout(&event, static_cast<Sint32>(std::ceil(seconds * 1000)));
         waitsForEvent = false;
         return received;
+    }
+
+    // Runs `task` where the drawing is done, before the next frame.
+    void perform(std::function<void(lightmorph::vulkan::LayerRenderer &)> task) {
+        if (renderThread) {
+            renderThread->perform(std::move(task));
+        } else {
+            task(*renderer);
+        }
+    }
+
+    void setNeedsRedraw() {
+        perform([](lightmorph::vulkan::LayerRenderer &drawing) { drawing.setNeedsRedraw(); });
+    }
+
+    void configure(lightmorph::vulkan::LayerRenderer &drawing) {
+        drawing.setOutput(output);
+#if defined(MORPHGLASS_WAYLAND)
+        drawing.setVideoPresenter(videoSurface);
+#endif
+        log = std::make_unique<FrameLog>(drawing);
+    }
+
+    void makeRenderer(bool drawsOnThread) {
+        if (!drawsOnThread) {
+            renderer = std::make_unique<lightmorph::vulkan::LayerRenderer>(device);
+            configure(*renderer);
+            renderer->setLayer(windowScene->layer());
+            renderer->setRedrawHandler([this] { wake(); });
+            return;
+        }
+        lightmorph::vulkan::RenderThread::Hooks hooks;
+#if defined(__linux__)
+        hooks.begin = [] { pthread_setname_np(pthread_self(), "Morphglass draw"); };
+#endif
+        hooks.turn = [this](const std::function<void()> &work) {
+            beganFrame = false;
+            presentedFrame = false;
+            work();
+            finishTurn();
+        };
+        hooks.drawing = [this](lightmorph::vulkan::LayerRenderer &) {
+            beganFrame = true;
+            beginPacedFrame();
+        };
+        hooks.rendered = [this](lightmorph::vulkan::LayerRenderer &) { presentedFrame = true; };
+        renderThread = std::make_unique<lightmorph::vulkan::RenderThread>(
+            device,
+            [this](lightmorph::vulkan::LayerRenderer &drawing) {
+                configure(drawing);
+                threadRenderer = &drawing;
+            },
+            std::move(hooks)
+        );
+        renderThread->setNotificationHandler([this] {
+            hasNotifications = true;
+            wake();
+        });
+        renderThread->setCommitRequestHandler([this] { wake(); });
+        renderThread->setLayer(windowScene->layer());
+        committer = renderThread.get();
+    }
+
+    // On the thread that draws: tells the main one that it can go on, unless the display is to say it.
+    void finishTurn() {
+        const auto *commits = committer.load();
+        if (!commits) {
+            return;
+        }
+        const uint64_t commit = commits->appliedCommitVersion();
+        const bool failed = beganFrame && !presentedFrame;
+        if (failed) {
+            cancelPacedFrame();
+        }
+        {
+            std::lock_guard lock(progress.mutex);
+            if (presentedFrame) {
+                progress.presented = commit;
+            } else if (failed || !threadRenderer->needsRedraw()) {
+                progress.finished = commit;
+            }
+        }
+        progress.changed.notify_all();
+        if (presentedFrame) {
+            if (!isPaced() && !hasNewSize) {
+                // Until the window has an image for the next frame, which the main thread begins only then:
+                // what it hears until that moment is in it. Not while the window changes size: the next
+                // one, which comes with images of its own, would wait too.
+                threadRenderer->waitForOutput();
+            }
+            hasNewSize = false;
+            std::lock_guard lock(progress.mutex);
+            progress.finished = commit;
+        }
+        if (failed && threadRenderer->needsRedraw()) {
+            hasFailedFrame = true;
+            wake();
+        }
+        if (frameNeeded) {
+            endWait();
+        }
+    }
+
+    bool isPaced() const {
+#if defined(MORPHGLASS_WAYLAND)
+        return pacer != nullptr;
+#else
+        return false;
+#endif
+    }
+
+    enum class FrameState { Awaited, Done, Skipped };
+
+    // Whether the scene can make the frame after the last commit's, which was `Skipped` when nothing of it is
+    // seen or the window did not take it. It waits for the display, so that a frame has the newest input;
+    // but one that takes longer than a refresh to lay out and draw does not cost the next refresh too: that
+    // one's is laid out while it is drawn. So it goes while the graphics card ends them late, with one frame
+    // on its way at most.
+    FrameState frameState() {
+        std::lock_guard lock(progress.mutex);
+        const bool isPresented = progress.presented >= committed;
+        const bool isFinished = progress.finished >= committed;
+        if (isFinished && !isPresented) {
+            return FrameState::Skipped;
+        }
+        const double passed = now() - lastDrawTime;
+        const bool isLate =
+            passed >= frameInterval && !isPresented && renderThread->appliedCommitVersion() >= committed;
+        // One for each refresh: as the display answers, or when it has nothing to answer.
+        const bool overlaps = overlap > 0 && displayed >= committedBefore &&
+                              (displayTime > lastDrawTime || passed >= frameInterval);
+        // The display may never answer for a window that is not seen.
+        return (isPaced() ? displayed >= committed || overlaps : isFinished) || isLate ||
+                       passed >= displaySilence
+                   ? FrameState::Done
+                   : FrameState::Awaited;
+    }
+
+    // While the window changes size nothing else may happen to it before its frame is there, but a thread
+    // that the system holds does not hold the window with it.
+    void waitForPresentation() {
+        std::unique_lock lock(progress.mutex);
+        progress.changed.wait_for(lock, std::chrono::milliseconds(100), [this] {
+            return progress.presented >= committed || progress.finished >= committed;
+        });
     }
 
     template <typename Body> void dispatch(Body &&body) {
@@ -464,6 +672,9 @@ struct SDLHost::State {
         }
         output = std::make_shared<lightmorph::vulkan::WindowOutput>(*device);
         output->setOpaque(!transparent);
+        const char *thread = std::getenv("MORPHGLASS_RENDER_THREAD");
+        const bool drawsOnThread = lightmorph::vulkan::registeredFactoriesAcceptFrozenInput() &&
+                                   !(thread && std::strcmp(thread, "0") == 0);
 #if defined(MORPHGLASS_WAYLAND)
         const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
         auto *display = static_cast<wl_display *>(
@@ -473,12 +684,29 @@ struct SDLHost::State {
             SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr)
         );
         if (display && windowSurface) {
-            pacer = std::make_unique<lightmorph::wayland::FramePacer>(display, windowSurface);
+            // The display's answer ends the main thread's sleep by itself, beside its input.
+            pacer = std::make_unique<lightmorph::wayland::FramePacer>(
+                display,
+                windowSurface,
+                drawsOnThread ? std::function<void(uint64_t)>([this](uint64_t commit) {
+                    displayed = commit;
+                    displayTime = now();
+                    const double began = commit > committedBefore ? commitTime : commitTimeBefore;
+                    if (displayTime - began > 1.5 * frameInterval) {
+                        overlap = overlapAfterLate;
+                    } else if (overlap > 0) {
+                        --overlap;
+                    }
+                    if (frameNeeded) {
+                        endWait();
+                    }
+                })
+                              : nullptr
+            );
             output->setPacedByHost(true);
             videoSurface = lightmorph::wayland::VideoSurface::create(display, windowSurface, *pacer);
         }
 #endif
-        renderer = std::make_unique<lightmorph::vulkan::LayerRenderer>(device);
         SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
         if (!output->attachSurface(surface, pixelWidth, pixelHeight)) {
             return false;
@@ -498,16 +726,10 @@ struct SDLHost::State {
         contentWindow = std::make_shared<Window>();
         windowScene->addWindow(contentWindow);
 
-        renderer->setLayer(windowScene->layer());
-        renderer->setOutput(output);
-#if defined(MORPHGLASS_WAYLAND)
-        renderer->setVideoPresenter(videoSurface);
-#endif
-        renderer->setRedrawHandler([this] { wake(); });
-        log = std::make_unique<FrameLog>(*renderer);
+        makeRenderer(drawsOnThread);
         updateDisplay();
         updateGeometry(true);
-        renderer->prepare(output->format());
+        perform([this](lightmorph::vulkan::LayerRenderer &drawing) { drawing.prepare(output->format()); });
         accessibility.emplace(window, [this] { wake(); });
         windowScene->setAccessibilityAnnouncementHandler([this](const std::string &announcement) {
             accessibility->announce(announcement);
@@ -582,17 +804,25 @@ struct SDLHost::State {
         pixelHeight = height;
         displayScale = scale;
         size = {width / scale, height / scale};
-        output->resize(width, height);
-#if defined(MORPHGLASS_WAYLAND)
-        if (videoSurface) {
-            int across = 0;
-            int down = 0;
-            SDL_GetWindowSize(window, &across, &down);
-            videoSurface->setWindowSize(across, down, width, height);
+        isResized = true;
+        if (renderThread) {
+            // Until `draw`, whose commit has the new size too.
+            renderThread->setSuspended(true);
         }
+        int across = 0;
+        int down = 0;
+        SDL_GetWindowSize(window, &across, &down);
+        perform([this, width, height, across, down, scale](lightmorph::vulkan::LayerRenderer &drawing) {
+            output->resize(width, height);
+            hasNewSize = true;
+#if defined(MORPHGLASS_WAYLAND)
+            if (videoSurface) {
+                videoSurface->setWindowSize(across, down, width, height);
+            }
 #endif
-        renderer->setRenderScale(scale);
-        renderer->setNeedsRedraw();
+            drawing.setRenderScale(scale);
+            drawing.setNeedsRedraw();
+        });
         const lightmorph::Rect bounds{0, 0, size.width, size.height};
         updateTraits();
         dispatch([&] {
@@ -657,7 +887,8 @@ struct SDLHost::State {
     void beginPacedFrame() {
 #if defined(MORPHGLASS_WAYLAND)
         if (pacer) {
-            pacer->beginFrame();
+            const auto *commits = committer.load();
+            pacer->beginFrame(commits ? commits->appliedCommitVersion() : 0);
         }
 #endif
     }
@@ -690,7 +921,8 @@ struct SDLHost::State {
         return frameInterval - std::fmod(passed, frameInterval);
     }
 
-    // Advances the scene and draws it. Returns whether a frame was presented, which waits for the display.
+    // Advances the scene and draws it, or commits it for the thread that does. Returns whether a frame was
+    // presented or is to be, which the next one waits for.
     bool draw() {
         if (drawing) {
             return false;
@@ -700,6 +932,12 @@ struct SDLHost::State {
         frameNeeded = false;
         if (accessibility->isActive() != windowScene->traitCollection().accessibilityVoiceOverEnabled) {
             updateTraits();
+        }
+        if (hasNotifications.exchange(false)) {
+            dispatch([this] { renderThread->processNotifications(); });
+        }
+        if (hasFailedFrame.exchange(false)) {
+            setNeedsRedraw();
         }
         // After that: a request that comes from now on asks for another frame.
         if (accessibility->hasRequests()) {
@@ -723,7 +961,17 @@ struct SDLHost::State {
             updateTextInput();
             accessibility->update(*windowScene, displayScale, time);
             log->updated(time);
-            if (renderer->needsRedraw()) {
+            if (renderThread) {
+                if (const uint64_t commit = renderThread->commitIfNeeded()) {
+                    committedBefore = std::exchange(committed, commit);
+                    commitTimeBefore = std::exchange(commitTime, lastDrawTime);
+                    presented = true;
+                }
+                renderThread->setSuspended(false);
+                if (presented && isResized) {
+                    waitForPresentation();
+                }
+            } else if (renderer->needsRedraw()) {
                 beginPacedFrame();
                 presented = renderer->renderIfNeeded();
                 if (!presented) {
@@ -736,12 +984,14 @@ struct SDLHost::State {
             LIGHTMORPH_REPORT_ERROR(logCategory, "Frame failed: ", error.what());
         }
         drawing = false;
+        isResized = false;
         if (presented) {
             lastPresentTime = lastDrawTime;
         }
         timerDate = windowScene->pendingTimerDate();
-        if (renderer->needsRedraw() || renderer->hasPendingWork() || wheelInterpreter.isActive() ||
-            (!timerDate && windowScene->hasPendingUpdates())) {
+        const bool isDrawing = renderThread ? renderThread->needsCommit()
+                                            : renderer->needsRedraw() || renderer->hasPendingWork();
+        if (isDrawing || wheelInterpreter.isActive() || (!timerDate && windowScene->hasPendingUpdates())) {
             frameNeeded = true;
         } else {
             frameClock.markPaused();
@@ -755,11 +1005,25 @@ struct SDLHost::State {
     // Windows blocks the event loop while the user drags or resizes a window, but still delivers this.
     static bool eventWatch(void *data, SDL_Event *event) {
         auto &state = *static_cast<State *>(data);
-        if (event->type == SDL_EVENT_WINDOW_EXPOSED && state.visible &&
-            event->window.windowID == SDL_GetWindowID(state.window)) {
+        if (event->type != SDL_EVENT_WINDOW_EXPOSED && event->type != SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
+            return true;
+        }
+        if (event->window.windowID != SDL_GetWindowID(state.window)) {
+            return true;
+        }
+        if (state.isPaced()) {
+            // Wayland's compositor already stretches the window to its new size, and its frame may only come
+            // once SDL has acknowledged it, which is after this.
+            if (event->type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
+                state.output->announceSize(event->window.data1, event->window.data2);
+            }
+        } else if (event->type == SDL_EVENT_WINDOW_EXPOSED && state.visible) {
+            const bool waited = state.waitsForEvent.exchange(false);
             state.updateGeometry();
-            state.renderer->setNeedsRedraw();
+            state.setNeedsRedraw();
             state.draw();
+            // This event ends the wait anyway.
+            state.waitsForEvent = waited;
         }
         return true;
     }
@@ -767,13 +1031,15 @@ struct SDLHost::State {
     // Nothing has moved for a while: what the last animation needed goes back to the system.
     void settle() {
         settled = true;
+        perform([this](lightmorph::vulkan::LayerRenderer &drawing) {
 #if defined(MORPHGLASS_WAYLAND)
-        if (pacer) {
-            // Takes in the pictures that the compositor gave back since the last frame.
-            pacer->isReady();
-        }
+            if (pacer) {
+                // Takes in the pictures that the compositor gave back since the last frame.
+                pacer->takeEvents();
+            }
 #endif
-        renderer->trimIdleResources();
+            drawing.trimIdleResources();
+        });
     }
 
     // The least time between two updates for movements alone: the display does not pace the ones that change
@@ -802,28 +1068,43 @@ struct SDLHost::State {
                 if (settles) {
                     wait = settlingTime;
                 }
-                received = waitForEvent(event, wait);
+                received = waitForEvent(event, wait, [this] { return visible && frameNeeded; });
                 if (settles && !received) {
                     settle();
                 }
                 frameNeeded = frameNeeded || (waitsForTimer && now() >= *timerDate);
+            } else if (presented && renderThread) {
+                const double refresh = lastDrawTime + frameInterval - now();
+                received = waitForEvent(event, refresh > 0 ? refresh : displaySilence, [this] {
+                    return frameState() != FrameState::Awaited;
+                });
             } else if (presented) {
                 waits = !waitForDisplay();
                 received = SDL_PollEvent(&event);
             } else {
                 // Nothing was presented, so the display does not pace the loop.
-                received = waitForEvent(event, untilNextFrame());
+                received = waitForEvent(event, untilNextFrame(), [] { return false; });
             }
             while (received && !closed) {
                 receive(event);
                 received = SDL_PollEvent(&event);
             }
+            if (isResized) {
+                waits = false;
+            } else if (presented && renderThread) {
+                const FrameState state = frameState();
+                presented = state != FrameState::Skipped;
+                waits = state != FrameState::Done;
+            }
             if (heldKey != Key::Unknown && now() >= repeatTime) {
                 repeatTime = now() + repeatInterval;
                 dispatch([&] { windowScene->dispatchKey({heldKey, true, true}); });
             }
-            if (!movements.empty() && now() - lastDrawTime >= movementInterval()) {
+            if (!movements.empty() && !frameNeeded && now() - lastDrawTime >= movementInterval()) {
                 frameNeeded = true;
+                // Its frame takes the place of the one that the display has not shown yet, with a place of
+                // the mouse that is half a refresh newer.
+                waits = false;
             }
             if (!waits) {
                 presented = !closed && visible && frameNeeded && draw();
@@ -847,6 +1128,10 @@ struct SDLHost::State {
     // report it hears of. As in UIKit it hears of the last one, once per display update or before any other
     // event.
     void receive(const SDL_Event &event) {
+        if (event.type == SDL_EVENT_USER) {
+            // Only ends a wait.
+            return;
+        }
         const bool isMouse = event.type == SDL_EVENT_MOUSE_MOTION;
         if (!isMouse && event.type != SDL_EVENT_FINGER_MOTION) {
             deliverMovements();
@@ -894,13 +1179,16 @@ struct SDLHost::State {
             case SDL_EVENT_WINDOW_MAXIMIZED:
             case SDL_EVENT_WINDOW_EXPOSED:
                 visible = true;
-                renderer->setNeedsRedraw();
+                setNeedsRedraw();
                 wake();
                 break;
             case SDL_EVENT_WINDOW_HIDDEN:
             case SDL_EVENT_WINDOW_MINIMIZED:
             case SDL_EVENT_WINDOW_OCCLUDED:
                 visible = false;
+                if (renderThread) {
+                    renderThread->setSuspended(true);
+                }
                 frameClock.markPaused();
                 break;
             case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
@@ -908,6 +1196,7 @@ struct SDLHost::State {
                 updateGeometry();
                 break;
             case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+            case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED:
                 updateDisplay();
                 break;
             case SDL_EVENT_SYSTEM_THEME_CHANGED:
