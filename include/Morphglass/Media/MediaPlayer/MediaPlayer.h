@@ -116,7 +116,8 @@ class MediaPlayer {
 
     virtual void selectAudioTrack(size_t) {}
 
-    // Calls `changed` when anything but the time does, while `owner` lives.
+    // Calls `changed` when anything but the time does, while `owner` lives. An owner has one: another takes
+    // its place, as when a view comes back to a player that it had.
     void addObserver(const std::shared_ptr<void> &owner, std::function<void()> changed);
 
     protected:

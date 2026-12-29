@@ -393,6 +393,19 @@ void displayTime() {
     require(near(f.media->seenAt, f.time + 0.03, 1e-9), "The player does not know when its picture is seen");
 }
 
+void observers() {
+    const auto media = std::make_shared<Media>();
+    const auto owner = std::make_shared<int>();
+    const auto other = std::make_shared<int>();
+    int first = 0;
+    int calls = 0;
+    media->addObserver(owner, [&] { ++first; });
+    media->addObserver(other, [&] { ++calls; });
+    media->addObserver(owner, [&] { ++calls; });
+    media->play();
+    require(first == 0 && calls == 2, "Who observes a player again does it once");
+}
+
 void lifetime() {
     std::weak_ptr<PlayerView> view;
     const auto media = std::make_shared<Media>();
@@ -427,6 +440,7 @@ int main() {
         desktop();
         picturePlace();
         displayTime();
+        observers();
         lifetime();
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

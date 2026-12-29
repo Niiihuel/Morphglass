@@ -15,6 +15,10 @@ void MediaPlayer::setRepeating(bool repeating) {
 }
 
 void MediaPlayer::addObserver(const std::shared_ptr<void> &owner, std::function<void()> changed) {
+    std::erase_if(observers_, [&](const auto &observer) {
+        const auto other = observer.first.lock();
+        return !other || other == owner;
+    });
     observers_.emplace_back(owner, std::move(changed));
 }
 
