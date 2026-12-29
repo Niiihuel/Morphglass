@@ -11,12 +11,14 @@
 #include "Tests/Resources/ResourceArchiveWriter.h"
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 using namespace morphglass;
@@ -325,6 +327,44 @@ void decodedPixels() {
     require(morphglass::detail::decodedImageBytes() == 0, "It was decoded before anyone asked");
 #endif
     require(trusted->rasterize(1200, 1000, {1200, 1000}, again) && first == again, "Its pixels are others");
+
+    // Decoded ahead by another thread, whether it has not begun, is at it or is done, it is the same.
+    std::vector<uint8_t> trustedHalved;
+    require(trusted->rasterizeHalved(2, trustedHalved) && trustedHalved == halved, "It was halved otherwise");
+    for (int round = 0; round < 60; ++round) {
+        morphglass::detail::discardDecodedImages();
+        const auto ahead = std::static_pointer_cast<const EncodedImageSource>(trusted);
+        for (const unsigned times : {2u, 0u, 2u, 1u}) {
+            ahead->willRasterizeHalved(times);
+        }
+        // One that goes away while it is decoded, or waits for it.
+        std::static_pointer_cast<const EncodedImageSource>(EncodedImageSource::create(nullptr, png, true))
+            ->willRasterizeHalved(round % 3);
+        std::this_thread::sleep_for(std::chrono::microseconds(round * 200));
+        require(ahead->rasterizeHalved(2, again) && again == halved, "Decoded ahead, it has other pixels");
+        require(
+            ahead->rasterize(1200, 1000, {1200, 1000}, again) && again == first,
+            "Decoded ahead, the whole one has other pixels"
+        );
+    }
+    morphglass::detail::discardDecodedImages();
+#if !defined(__EMSCRIPTEN__)
+    // What was decoded ahead goes at rest, and is decoded again with the next that is asked for.
+    const auto waitForPixels = [] {
+        for (int attempt = 0; attempt < 5000 && morphglass::detail::decodedImageBytes() == 0; ++attempt) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return morphglass::detail::decodedImageBytes() > 0;
+    };
+    trusted->willRasterizeHalved(2);
+    require(waitForPixels(), "Nothing was decoded ahead");
+    morphglass::detail::discardDecodedImages();
+    require(morphglass::detail::decodedImageBytes() == 0, "What was decoded ahead stays at rest");
+    trusted->willRasterizeHalved(2);
+    require(waitForPixels(), "Nothing was decoded ahead after a rest");
+    require(trusted->rasterizeHalved(2, again) && again == halved, "After a rest it has other pixels");
+    morphglass::detail::discardDecodedImages();
+#endif
 
     // Two photos of more than the limit take turns, as in a transition, without being decoded each time.
     const std::array photos{Image::fromData(bits(3000, 2000)), Image::fromData(bits(3000, 2000))};

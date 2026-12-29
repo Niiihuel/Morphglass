@@ -6,8 +6,11 @@
 #include "Source/Images/Internal/EncodedImageSource.h"
 #include "Source/Images/Internal/ImageDecoder.h"
 #include <algorithm>
+#include <condition_variable>
 #include <list>
 #include <mutex>
+#include <thread>
+#include <utility>
 
 namespace morphglass::detail {
 namespace {
@@ -17,11 +20,44 @@ struct Decoded {
     size_t bytes;
 };
 
+// What `willRasterizeHalved` was told of.
+struct Ahead {
+    enum class State { Waiting, Decoding, Ready };
+
+    const EncodedImageSource *source;
+    unsigned times;
+    State state = State::Waiting;
+    std::vector<uint8_t> pixels;
+};
+
 // The pixels that are kept, those asked for last first.
 struct DecodedImages {
     std::mutex mutex;
     std::list<Decoded> entries;
     size_t bytes = 0;
+    // Those asked for last are last.
+    std::list<Ahead> ahead;
+    size_t aheadBytes = 0;
+    std::condition_variable aheadChanged;
+    bool hasThread = false;
+    // Nothing moves: what was let go is decoded again once something is asked for.
+    bool rests = false;
+
+    auto findAhead(const EncodedImageSource *source, unsigned times) {
+        return std::find_if(ahead.begin(), ahead.end(), [=](const Ahead &entry) {
+            return entry.source == source && entry.times == times;
+        });
+    }
+
+    void drop(std::list<Ahead>::iterator entry, std::list<Ahead> &dropped) {
+        aheadBytes -= entry->pixels.size();
+        dropped.splice(dropped.end(), ahead, entry);
+    }
+
+    void wake() {
+        rests = false;
+        aheadChanged.notify_all();
+    }
 
     auto find(const EncodedImageSource *source) {
         return std::find_if(entries.begin(), entries.end(), [source](const Decoded &entry) {
@@ -76,6 +112,10 @@ EncodedImageSource::~EncodedImageSource() {
         images.bytes -= entry->bytes;
         images.entries.erase(entry);
     }
+    images.ahead.remove_if([&](const Ahead &entry) {
+        images.aheadBytes -= entry.source == this ? entry.pixels.size() : 0;
+        return entry.source == this;
+    });
 }
 
 lightmorph::Size EncodedImageSource::pixelSize() const {
@@ -103,15 +143,122 @@ bool EncodedImageSource::rasterizeRegion(lightmorph::Rect region, std::vector<ui
 }
 
 bool EncodedImageSource::rasterizeHalved(unsigned times, std::vector<uint8_t> &pixels) const {
+    return takeAhead(times, pixels) || halve(times, pixels);
+}
+
+bool EncodedImageSource::halve(unsigned times, std::vector<uint8_t> &pixels) const {
     unsigned left = times;
     if (const auto smaller = decodeHalvedImage(data_, left)) {
         return smaller->rasterizeHalved(left, pixels);
     }
-    const auto source = decoded();
+    const auto source = decode();
     return source && source->rasterizeHalved(times, pixels);
 }
 
+void EncodedImageSource::willRasterizeHalved([[maybe_unused]] unsigned times) const {
+#if !defined(__EMSCRIPTEN__)
+    auto &images = decodedImages();
+    std::list<Ahead> dropped; // Let go after the lock.
+    std::lock_guard lock(images.mutex);
+    if (images.findAhead(this, times) == images.ahead.end()) {
+        images.ahead.push_back({this, times});
+    }
+    // A fast scroll has left the first ones behind.
+    constexpr size_t mostAhead = 16;
+    if (images.ahead.size() > mostAhead) {
+        images.drop(
+            std::find_if(
+                images.ahead.begin(),
+                images.ahead.end(),
+                [](const Ahead &entry) { return entry.state != Ahead::State::Decoding; }
+            ),
+            dropped
+        );
+    }
+    if (!images.hasThread) {
+        // It never ends: Android wants a thread that has called Java to say so before it does.
+        std::thread(decodeWaiting).detach();
+        images.hasThread = true;
+    }
+    images.wake();
+#endif
+}
+
+void EncodedImageSource::decodeWaiting() {
+    auto &images = decodedImages();
+    std::unique_lock lock(images.mutex);
+    while (true) {
+        // The last one first: the thread that draws starts with the first of those that show at once.
+        const auto last = std::find_if(images.ahead.rbegin(), images.ahead.rend(), [](const Ahead &entry) {
+            return entry.state == Ahead::State::Waiting;
+        });
+        if (images.rests || last == images.ahead.rend()) {
+            images.aheadChanged.wait(lock);
+            continue;
+        }
+        const auto next = std::prev(last.base());
+        auto source = next->source->weak_from_this().lock();
+        if (!source) {
+            images.ahead.erase(next); // Its destructor waits for the lock.
+            continue;
+        }
+        next->state = Ahead::State::Decoding;
+        lock.unlock();
+        std::vector<uint8_t> pixels;
+        // The whole picture stays among those that are kept.
+        const bool made = next->times == 0 ? source->decode() != nullptr : source->halve(next->times, pixels);
+        std::list<Ahead> dropped;
+        lock.lock();
+        next->state = Ahead::State::Ready;
+        next->pixels = std::move(pixels);
+        images.aheadBytes += next->pixels.size();
+        if (!made) {
+            images.drop(next, dropped);
+        }
+        while (images.aheadBytes > mostAheadBytes) {
+            const auto oldest =
+                std::find_if(images.ahead.begin(), images.ahead.end(), [](const Ahead &entry) {
+                    return !entry.pixels.empty();
+                });
+            images.drop(oldest, dropped);
+        }
+        images.aheadChanged.notify_all();
+        const bool rests = images.rests;
+        lock.unlock();
+        source.reset();
+        dropped.clear();
+        if (rests) {
+            discardDecodedImages();
+        }
+        lock.lock();
+    }
+}
+
+bool EncodedImageSource::takeAhead(unsigned times, std::vector<uint8_t> &pixels) const {
+    auto &images = decodedImages();
+    std::list<Ahead> taken; // Let go after the lock.
+    std::unique_lock lock(images.mutex);
+    images.wake();
+    auto entry = images.findAhead(this, times);
+    while (entry != images.ahead.end() && entry->state == Ahead::State::Decoding) {
+        images.aheadChanged.wait(lock);
+        entry = images.findAhead(this, times);
+    }
+    if (entry == images.ahead.end()) {
+        return false;
+    }
+    images.drop(entry, taken);
+    pixels = std::move(entry->pixels);
+    return entry->state == Ahead::State::Ready;
+}
+
 std::shared_ptr<const lightmorph::ImageSource> EncodedImageSource::decoded() const {
+    std::vector<uint8_t> none;
+    takeAhead(0, none);
+    return decode();
+}
+
+std::shared_ptr<const lightmorph::ImageSource> EncodedImageSource::decode() const {
     auto &images = decodedImages();
     {
         std::lock_guard lock(images.mutex);
@@ -139,7 +286,7 @@ void EncodedImageSource::keep(std::shared_ptr<const lightmorph::ImageSource> dec
     images.entries.push_front({this, std::move(decoded), bytes});
     images.bytes += bytes;
     // The last two stay whatever they take: a transition between two photos asks for both in each frame.
-    while (images.bytes > mostDecodedBytes && images.entries.size() > 2) {
+    while (images.bytes + images.aheadBytes > mostDecodedBytes && images.entries.size() > 2) {
         images.bytes -= images.entries.back().bytes;
         dropped.splice(dropped.begin(), images.entries, std::prev(images.entries.end()));
     }
@@ -148,14 +295,23 @@ void EncodedImageSource::keep(std::shared_ptr<const lightmorph::ImageSource> dec
 size_t decodedImageBytes() {
     auto &images = decodedImages();
     std::lock_guard lock(images.mutex);
-    return images.bytes;
+    return images.bytes + images.aheadBytes;
 }
 
 void discardDecodedImages() {
     std::list<Decoded> dropped;
+    std::vector<std::vector<uint8_t>> droppedAhead;
     auto &images = decodedImages();
     std::lock_guard lock(images.mutex);
     dropped.swap(images.entries);
     images.bytes = 0;
+    images.rests = true;
+    for (Ahead &entry : images.ahead) {
+        if (entry.state == Ahead::State::Ready) {
+            droppedAhead.push_back(std::exchange(entry.pixels, {}));
+            entry.state = Ahead::State::Waiting;
+        }
+    }
+    images.aheadBytes = 0;
 }
 } // namespace morphglass::detail

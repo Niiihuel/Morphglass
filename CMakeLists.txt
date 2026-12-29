@@ -10,7 +10,7 @@ set(MORPHGLASS_LIGHTMORPH_SOURCE_DIR "${MORPHGLASS_LIGHTMORPH_DEFAULT_DIR}" CACH
 set(MORPHGLASS_LIGHTMORPH_GIT_REPOSITORY "https://github.com/Niiihuel/Lightmorph.git" CACHE STRING
     "Git repository used to fetch Lightmorph")
 # script/fetch_lightmorph.py names the same commit.
-set(MORPHGLASS_LIGHTMORPH_GIT_TAG "b54f8a05904f35778d24f7be60efa9209f7d7739" CACHE STRING
+set(MORPHGLASS_LIGHTMORPH_GIT_TAG "03baa56a1a383bc7a65e2c94294db5e4b5ce890c" CACHE STRING
     "Git branch, tag, or commit used to fetch Lightmorph")
 option(MORPHGLASS_FETCH_LIGHTMORPH "Automatically fetch Lightmorph into External/Lightmorph when absent" ON)
 

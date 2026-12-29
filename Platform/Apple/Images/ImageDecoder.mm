@@ -77,9 +77,8 @@ CGImageSourceRef imageSource(std::span<const uint8_t> data) {
     CFRelease(bytes);
     return source;
 }
-} // namespace
 
-std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8_t> data) {
+std::shared_ptr<const lightmorph::ImageSource> decode(std::span<const uint8_t> data) {
     CGImageSourceRef source = imageSource(data);
     if (!source) {
         return nullptr;
@@ -129,6 +128,14 @@ std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8
     CGContextRelease(context);
     CGImageRelease(image);
     return std::make_shared<DecodedImageSource>(w, h, std::move(pixels));
+}
+} // namespace
+
+std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8_t> data) {
+    // The thread that decodes ahead has no pool of its own.
+    @autoreleasepool {
+        return decode(data);
+    }
 }
 
 std::optional<lightmorph::Size> opaqueImageSize(std::span<const uint8_t> data) {
