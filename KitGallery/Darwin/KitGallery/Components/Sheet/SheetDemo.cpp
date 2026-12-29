@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Sheet/SheetDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Controllers/NavigationController/NavigationController.h"
 #include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
 #include "Morphglass/Views/OutlineView/OutlineView.h"
@@ -59,48 +60,33 @@ class Places final : public ViewController {
     std::shared_ptr<OutlineView> list_;
 };
 
-GalleryRow
-row(const std::shared_ptr<std::weak_ptr<ViewController>> &page,
-    const char *title,
-    std::vector<Detent> detents,
-    bool undimmed = false) {
-    return GalleryRow::action(title, [page, detents = std::move(detents), undimmed] {
-        const auto presenter = page->lock();
-        if (!presenter) {
-            return;
+std::shared_ptr<Button> button(const char *title, std::vector<Detent> detents, bool undimmed = false) {
+    return makeStageButton(
+        title, [detents = std::move(detents), undimmed](const std::shared_ptr<View> &source) {
+            const auto navigation = std::make_shared<NavigationController>();
+            navigation->setViewControllers({std::make_shared<Places>()});
+            navigation->setModalPresentationStyle(PresentationStyle::PageSheet);
+            const auto sheet = navigation->sheetPresentationController();
+            sheet->setDetents(detents);
+            sheet->setPrefersGrabberVisible(detents.size() > 1);
+            if (undimmed) {
+                sheet->setLargestUndimmedDetentIdentifier(
+                    SheetPresentationController::mediumDetentIdentifier
+                );
+            }
+            source->viewControllerForAncestor()->present(navigation, true);
         }
-        const auto navigation = std::make_shared<NavigationController>();
-        navigation->setViewControllers({std::make_shared<Places>()});
-        navigation->setModalPresentationStyle(PresentationStyle::PageSheet);
-        const auto sheet = navigation->sheetPresentationController();
-        sheet->setDetents(detents);
-        sheet->setPrefersGrabberVisible(detents.size() > 1);
-        if (undimmed) {
-            sheet->setLargestUndimmedDetentIdentifier(SheetPresentationController::mediumDetentIdentifier);
-        }
-        presenter->present(navigation, true);
-    });
+    );
 }
 } // namespace
 
 std::shared_ptr<ViewController> makeSheetDemo() {
-    const auto presenter = std::make_shared<std::weak_ptr<ViewController>>();
-    const auto low = Detent::custom("low", [](const SheetPresentationController::DetentResolutionContext &) {
-        return 260;
-    });
-    const auto page = std::make_shared<GalleryListPage>(
-        "Sheet",
-        std::vector<GallerySection>{
-            {"Heights",
-             {row(presenter, "Large", {Detent::large()}),
-              row(presenter, "Medium and Large", {Detent::medium(), Detent::large()}),
-              row(presenter, "Medium, Without Dimming", {Detent::medium(), Detent::large()}, true),
-              row(presenter, "260 Points and Medium", {low, Detent::medium()})},
-             "In a window as wide as a phone a sheet that is not at its full height is glass, and it turns "
-             "opaque "
-             "as it grows. In a wider one it is a panel in the middle."}
-        }
-    );
-    *presenter = page;
-    return page;
+    return makeGalleryStage({GalleryStagePane::grid(
+        {},
+        {button("Medium", {Detent::medium(), Detent::large()}),
+         button("Large", {Detent::large()}),
+         button("Undimmed", {Detent::medium(), Detent::large()}, true)},
+        1,
+        galleryStageButtonSize
+    )});
 }

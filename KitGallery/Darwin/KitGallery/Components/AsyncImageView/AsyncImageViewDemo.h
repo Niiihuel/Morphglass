@@ -5,6 +5,6 @@
 
 #pragma once
 
-#include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
+#include "Morphglass/Controllers/ViewController.h"
 
-std::vector<GallerySection> asyncImageViewDemoSections();
+std::shared_ptr<morphglass::ViewController> makeAsyncImageViewDemo();

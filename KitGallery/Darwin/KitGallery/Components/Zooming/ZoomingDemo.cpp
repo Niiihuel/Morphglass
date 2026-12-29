@@ -4,13 +4,12 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Zooming/ZoomingDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
-#include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include <algorithm>
-#include <cstdio>
 
 using namespace morphglass;
 
@@ -18,10 +17,10 @@ namespace {
 // A picture as Photos shows it: whole at first, in the middle, and two taps fill the view with it.
 class PhotoView final : public View, public ScrollViewDelegate {
     public:
-    static std::shared_ptr<PhotoView> create(const std::string &name, std::shared_ptr<Label> said) {
+    static std::shared_ptr<PhotoView> create(const std::string &name) {
         auto view = std::make_shared<PhotoView>();
         view->setClipsToBounds(true);
-        view->said_ = std::move(said);
+        view->setCornerConfiguration(CornerConfiguration::corners(24));
         view->scrollView_ = std::make_shared<ScrollView>();
         view->scrollView_->setAlwaysBounceVertical(false);
         view->scrollView_->setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
@@ -39,19 +38,12 @@ class PhotoView final : public View, public ScrollViewDelegate {
         return view;
     }
 
-    const std::shared_ptr<ScrollView> &scrollView() const {
-        return scrollView_;
-    }
-
     std::shared_ptr<View> viewForZooming(ScrollView &) override {
         return picture_;
     }
 
     void scrollViewDidZoom(ScrollView &) override {
         centerPicture();
-        char text[16];
-        std::snprintf(text, sizeof(text), "%.2f×", scrollView_->zoomScale());
-        said_->setText(text);
     }
 
     // Fills the view, or shows it whole again.
@@ -103,27 +95,15 @@ class PhotoView final : public View, public ScrollViewDelegate {
 
     std::shared_ptr<ScrollView> scrollView_;
     std::shared_ptr<ImageView> picture_;
-    std::shared_ptr<Label> said_;
     lightmorph::Size pictureSize_;
     lightmorph::Size laidOut_;
 };
 } // namespace
 
-std::vector<GallerySection> zoomingDemoSections() {
-    auto said = std::make_shared<Label>();
-    said->setText("1.00×");
-    said->setTextColor(Color::secondaryLabel());
-    auto photo = PhotoView::create("Wallpapers/CoastLight", said);
-    const auto scrollView = photo->scrollView();
-    return {
-        {"Photo",
-         {GalleryRow::card(photo, 340), GalleryRow::value("Scale", said)},
-         "Pinch it, or turn the wheel holding Control. Two taps fill the view and show it whole again."},
-        {"Zoom",
-         {GalleryRow::action(
-              "Twice as Large", [scrollView] { scrollView->setZoomScale(scrollView->zoomScale() * 2, true); }
-          ),
-          GalleryRow::action("Whole", [scrollView] { scrollView->setZoomScale(1, true); })},
-         ""},
-    };
+std::shared_ptr<ViewController> makeZoomingDemo() {
+    return makeGalleryStage(
+        {{.content = PhotoView::create("Wallpapers/CoastLight"),
+          .size = lightmorph::Size{540, 360},
+          .caption = makeStageCaption("Pinch, or tap twice")}}
+    );
 }

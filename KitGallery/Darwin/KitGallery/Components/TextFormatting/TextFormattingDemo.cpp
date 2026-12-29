@@ -4,11 +4,11 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/TextFormatting/TextFormattingDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Controllers/Presentation/SheetPresentationController.h"
 #include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
 #include "Morphglass/Controllers/TextFormattingViewController/TextFormattingViewController.h"
-#include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/Label/Label.h"
 #include <algorithm>
 
@@ -54,18 +54,12 @@ class Document final : public View, public TextFormattingViewControllerDelegate 
         };
     }
 
-    // From the source in a popover, or in a sheet without one.
     void format(TextFormattingConfiguration configuration, const std::shared_ptr<View> &source) {
         const auto panel = std::make_shared<TextFormattingViewController>(std::move(configuration));
         panel->setDelegate(std::static_pointer_cast<Document>(View::shared_from_this()));
         panel->setFormattingDescriptor(formatting_);
-        if (source) {
-            panel->setModalPresentationStyle(PresentationStyle::Popover);
-            panel->popoverPresentationController()->setSourceView(source);
-        } else {
-            const auto sheet = panel->sheetPresentationController();
-            sheet->setLargestUndimmedDetentIdentifier(sheet->detents().front().identifier());
-        }
+        panel->setModalPresentationStyle(PresentationStyle::Popover);
+        panel->popoverPresentationController()->setSourceView(source);
         window()->rootViewController()->present(panel, true);
     }
 
@@ -107,7 +101,7 @@ class Document final : public View, public TextFormattingViewControllerDelegate 
     void layoutSubviews() override {
         View::layoutSubviews();
         const auto size = bounds().size;
-        text_->setFrame({16, 12, size.width - 32, size.height - 24});
+        text_->setFrame({0, 0, size.width, size.height});
     }
 
     private:
@@ -160,16 +154,9 @@ class Document final : public View, public TextFormattingViewControllerDelegate 
 };
 } // namespace
 
-std::vector<GallerySection> textFormattingDemoSections() {
+std::shared_ptr<ViewController> makeTextFormattingDemo() {
     const auto document = Document::create();
     const auto weak = std::weak_ptr(document);
-    const TextFormattingConfiguration notes{
-        .groups =
-            {{Component::FormattingStyles},
-             {Component::FontAttributes, Component::Highlight, Component::HighlightPicker},
-             {Component::ListStyles, Component::TextIndentation, Component::TextColor}},
-        .styles = Document::styles(),
-    };
     const TextFormattingConfiguration all{
         .groups =
             {{Component::FormattingStyles},
@@ -179,28 +166,12 @@ std::vector<GallerySection> textFormattingDemoSections() {
              {Component::ListStyles, Component::TextIndentation}},
         .styles = Document::styles(),
     };
-    const auto sheet = [weak](std::string title, TextFormattingConfiguration configuration) {
-        return GalleryRow::action(std::move(title), [weak, configuration] {
-            if (const auto self = weak.lock()) {
-                self->format(configuration, nullptr);
-            }
-        });
-    };
-    auto button = std::make_shared<Button>(ButtonType::System);
-    button->setTitle("Format…");
-    button->setAction([weak, all](const std::shared_ptr<Control> &sender) {
+    const auto format = [weak, all](const std::shared_ptr<View> &source) {
         if (const auto self = weak.lock()) {
-            self->format(all, sender);
+            self->format(all, source);
         }
-    });
-    return {
-        {"Text", {GalleryRow::card(document, 180)}, ""},
-        {"Panel",
-         {sheet("As Apple Sets It", {}),
-          sheet("As in Notes", notes),
-          sheet("Everything", all),
-          GalleryRow::value("In a Popover", button)},
-         "The panel tells what to change and the app applies it to its text. It does not dim what is behind, "
-         "so that the change is seen."}
     };
+    return makeGalleryStage({GalleryStagePane::column(
+        {}, {{document, {360, 150}}, {makeStageButton("Format…", format), galleryStageButtonSize}}
+    )});
 }

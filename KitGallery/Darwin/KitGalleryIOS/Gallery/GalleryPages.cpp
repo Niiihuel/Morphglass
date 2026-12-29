@@ -67,13 +67,11 @@
 #include "KitGallery/Darwin/KitGallery/Components/Sheet/SheetDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/TextFormatting/TextFormattingDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/GalleryScene.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
 #include "Morphglass/Interactions/FlexInteraction/FlexInteraction.h"
-#include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
 #include "Morphglass/Views/ActivityIndicatorView/ActivityIndicatorView.h"
-#include "Morphglass/Application/Window.h"
 #include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/Toolbar/Toolbar.h"
@@ -95,156 +93,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdio>
 
 using namespace morphglass;
 
 namespace {
 using Component = GalleryComponent;
-
-// Places a view at a size inside a row: at its fitting size, centered, unless a size is given.
-class AlignedSample final : public morphglass::View {
-    public:
-    static std::shared_ptr<AlignedSample>
-    create(std::shared_ptr<morphglass::View> content, std::optional<lightmorph::Size> size, bool centered) {
-        auto sample = std::make_shared<AlignedSample>();
-        sample->content_ = std::move(content);
-        sample->size_ = size;
-        sample->centered_ = centered;
-        sample->addSubview(sample->content_);
-        return sample;
-    }
-
-    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
-        return {size.width, contentSize(size.width).height};
-    }
-
-    protected:
-    void layoutSubviews() override {
-        morphglass::View::layoutSubviews();
-        const auto bounds = this->bounds().size;
-        const auto size = contentSize(bounds.width);
-        const double x = centered_ ? (bounds.width - size.width) / 2 : 0;
-        content_->setFrame(
-            {std::round(x), std::round((bounds.height - size.height) / 2), size.width, size.height}
-        );
-    }
-
-    private:
-    lightmorph::Size contentSize(double width) const {
-        auto size = size_.value_or(content_->sizeThatFits({width, std::numeric_limits<double>::infinity()}));
-        size.width = std::min(size.width, std::max(0.0, width));
-        return size;
-    }
-
-    std::shared_ptr<morphglass::View> content_;
-    std::optional<lightmorph::Size> size_;
-    bool centered_ = true;
-};
-
-// A text field as tall as its row, so a click anywhere in the row reaches it.
-class RowField final : public morphglass::View {
-    public:
-    static GalleryRow row(std::shared_ptr<morphglass::TextField> field, double height = 44) {
-        auto view = std::make_shared<RowField>();
-        view->setPreservesSuperviewLayoutMargins(true);
-        view->field_ = std::move(field);
-        view->addSubview(view->field_);
-        return GalleryRow::card(std::move(view), height);
-    }
-
-    protected:
-    void layoutSubviews() override {
-        morphglass::View::layoutSubviews();
-        const auto size = bounds().size;
-        const auto margins = layoutMargins();
-        field_->setFrame({margins.left, 0, size.width - margins.left - margins.right, size.height});
-    }
-
-    private:
-    std::shared_ptr<morphglass::TextField> field_;
-};
-
-// Views side by side at equal widths.
-class HorizontalSample final : public morphglass::View {
-    public:
-    static std::shared_ptr<HorizontalSample> create(std::vector<std::shared_ptr<morphglass::View>> views) {
-        auto sample = std::make_shared<HorizontalSample>();
-        sample->views_ = std::move(views);
-        for (const auto &view : sample->views_) {
-            sample->addSubview(view);
-        }
-        return sample;
-    }
-
-    protected:
-    void layoutSubviews() override {
-        morphglass::View::layoutSubviews();
-        const auto size = bounds().size;
-        constexpr double spacing = 16;
-        const double count = double(views_.size());
-        const double width = std::max(0.0, (size.width - spacing * (count - 1)) / count);
-        for (size_t index = 0; index < views_.size(); ++index) {
-            views_[index]->setFrame({index * (width + spacing), 0, width, size.height});
-        }
-    }
-
-    private:
-    std::vector<std::shared_ptr<morphglass::View>> views_;
-};
-
-// A right-aligned readout label with a stable accessory slot width.
-class ValueReadoutLabel final : public Label {
-    public:
-    explicit ValueReadoutLabel(double width = 64) : width_(width) {}
-
-    static std::shared_ptr<ValueReadoutLabel> create(std::string initialText, double width = 64) {
-        auto label = std::make_shared<ValueReadoutLabel>(width);
-        label->setFont(Font::systemFont(15, FontWeight::Regular));
-        label->setTextColor(Color::secondaryLabel());
-        label->setTextAlignment(TextAlignment::Right);
-        label->setText(std::move(initialText));
-        return label;
-    }
-
-    lightmorph::Size sizeThatFits(lightmorph::Size) const override {
-        return {width_, 22};
-    }
-
-    private:
-    double width_ = 64;
-};
-
-// A label with a line along its first baseline.
-class BaselineSample final : public morphglass::View {
-    public:
-    static std::shared_ptr<BaselineSample> create(std::shared_ptr<Label> label) {
-        auto sample = std::make_shared<BaselineSample>();
-        sample->label_ = std::move(label);
-        sample->addSubview(sample->label_);
-        sample->line_ = std::make_shared<morphglass::View>();
-        sample->line_->setBackgroundColor(Color::systemBlue().withAlphaComponent(0.45f));
-        sample->line_->setUserInteractionEnabled(false);
-        sample->addSubview(sample->line_);
-        return sample;
-    }
-
-    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
-        return label_->sizeThatFits(size);
-    }
-
-    protected:
-    void layoutSubviews() override {
-        morphglass::View::layoutSubviews();
-        const auto size = bounds().size;
-        label_->setFrame({0, 0, size.width, size.height});
-        line_->setFrame({0, label_->firstBaselineOffsetFromTop(), size.width, 0.5});
-    }
-
-    private:
-    std::shared_ptr<Label> label_;
-    std::shared_ptr<morphglass::View> line_;
-};
+using Pane = GalleryStagePane;
 
 // A page whose view is supplied whole, such as a full-screen scene.
 class ViewPage final : public ViewController {
@@ -262,24 +116,6 @@ class ViewPage final : public ViewController {
 
     private:
     std::function<std::shared_ptr<morphglass::View>()> makeView_;
-};
-
-// The mouse and trackpad page: the shared pointer demo, with bar buttons in the page's own navigation bar,
-// whose bar buttons take pointer effects as the demo's embedded bar's do.
-class PointerPage final : public ViewController {
-    public:
-    explicit PointerPage(std::string title) {
-        setTitle(std::move(title));
-        navigationItem()->setLargeTitleDisplayMode(LargeTitleDisplayMode::Never);
-    }
-
-    protected:
-    void loadView() override {
-        setView(makePointerDemo());
-        auto favorite = std::make_shared<BarButtonItem>();
-        favorite->setImage(Image::systemNamed("star"));
-        navigationItem()->setRightBarButtonItems({std::make_shared<BarButtonItem>("Done"), favorite});
-    }
 };
 
 // A vertical scroll view holding a horizontal wallpaper pager synced with a PageControl, plus feed rows.
@@ -415,10 +251,40 @@ class ScrollViewPage final : public ViewController, public ScrollViewDelegate {
     std::vector<std::pair<std::shared_ptr<morphglass::View>, std::shared_ptr<Label>>> rows_;
 };
 
-std::shared_ptr<morphglass::View>
-aligned(std::shared_ptr<morphglass::View> view, std::optional<lightmorph::Size> size = std::nullopt) {
-    return AlignedSample::create(std::move(view), size, true);
-}
+// An effect with its name in the middle, vibrant or not.
+class TitledEffect final : public VisualEffectView {
+    public:
+    using VisualEffectView::VisualEffectView;
+
+    void install(std::string title, const std::shared_ptr<VisualEffect> &vibrancy = nullptr) {
+        const auto glass = std::dynamic_pointer_cast<GlassEffect>(effect());
+        if (glass && glass->tintColor()) {
+            label_->setTextColor(Color::white());
+        }
+        label_->setFont(Font::systemFont(15, FontWeight::Semibold));
+        label_->setTextAlignment(TextAlignment::Center);
+        label_->setText(std::move(title));
+        content_ = label_;
+        if (vibrancy) {
+            const auto view = std::make_shared<VisualEffectView>(vibrancy);
+            view->contentView()->addSubview(label_);
+            content_ = view;
+        }
+        contentView()->addSubview(content_);
+    }
+
+    protected:
+    void layoutSubviews() override {
+        VisualEffectView::layoutSubviews();
+        const lightmorph::Rect frame{0, 0, bounds().size.width, bounds().size.height};
+        content_->setFrame(frame);
+        label_->setFrame(frame);
+    }
+
+    private:
+    std::shared_ptr<Label> label_ = std::make_shared<Label>();
+    std::shared_ptr<morphglass::View> content_;
+};
 
 std::shared_ptr<Switch> makeSwitch(bool on, bool enabled) {
     auto control = std::make_shared<Switch>();
@@ -436,7 +302,7 @@ std::shared_ptr<Switch> makeCheckbox(std::string title, bool on) {
 }
 
 // One box for all, mixed while they are not alike.
-GallerySection checkboxSection() {
+Pane checkboxes() {
     const auto all = makeCheckbox("All notifications", false);
     const std::vector boxes{makeCheckbox("Sounds", true), makeCheckbox("Badges", false)};
     // The boxes keep this: it cannot keep them.
@@ -466,28 +332,22 @@ GallerySection checkboxSection() {
         );
     }
     update(false);
-    const auto disabled = makeCheckbox("Previews", true);
-    disabled->setEnabled(false);
-    return {
-        "Checkbox",
-        {GalleryRow::sample(all),
-         GalleryRow::sample(boxes[0]),
-         GalleryRow::sample(boxes[1]),
-         GalleryRow::sample(disabled)},
-        "A switch with the checkbox style, for lists on a desktop."
-    };
+    return Pane::column("Checkbox", {{all, {180, 24}}, {boxes[0], {180, 24}}, {boxes[1], {180, 24}}});
 }
 
-std::vector<GallerySection> switchSections() {
-    return {
-        {"Enabled",
-         {GalleryRow::value("Off", makeSwitch(false, true)),
-          GalleryRow::value("On", makeSwitch(true, true))}},
-        {"Disabled",
-         {GalleryRow::value("Off", makeSwitch(false, false)),
-          GalleryRow::value("On", makeSwitch(true, false))}},
-        checkboxSection(),
-    };
+std::shared_ptr<ViewController> switchPage() {
+    return makeGalleryStage(
+        {Pane::grid(
+             "Switch",
+             {makeSwitch(true, true),
+              makeSwitch(false, true),
+              makeSwitch(true, false),
+              makeSwitch(false, false)},
+             2,
+             {63, 28}
+         ),
+         checkboxes()}
+    );
 }
 
 std::shared_ptr<SegmentedControl>
@@ -500,93 +360,54 @@ makeSegmentedControl(std::vector<Segment> segments, std::optional<size_t> select
     return control;
 }
 
-std::vector<GallerySection> segmentedControlSections() {
+std::shared_ptr<ViewController> segmentedControlPage() {
     const auto symbol = [](const char *name) { return Image::systemNamed(name); };
-    auto sized = makeSegmentedControl({{"Day"}, {"Work Week"}, {"Month"}}, 0);
-    sized->setApportionsSegmentWidthsByContent(true);
-    auto momentary = makeSegmentedControl({{"Undo"}, {"Redo"}, {"Clear"}}, std::nullopt);
+    auto momentary = makeSegmentedControl({{"Undo"}, {"Redo"}, {"Disabled", nullptr, false}}, std::nullopt);
     momentary->setMomentary(true);
-    const auto row = [](std::shared_ptr<morphglass::View> control) {
-        return GalleryRow::sample(std::move(control));
-    };
-    return {
-        {"Titles", {row(makeSegmentedControl({{"First"}, {"Second"}, {"Third"}}, 0))}},
-        {"Images",
-         {row(makeSegmentedControl(
-             {{"Home", symbol("house.fill")},
-              {"Search", symbol("magnifyingglass")},
-              {"Account", symbol("person.crop.circle")}},
-             1
-         ))}},
-        {"Sized by Content", {row(sized)}},
-        {"Disabled Segment",
-         {row(makeSegmentedControl({{"Available"}, {"Disabled", nullptr, false}, {"Available"}}, 0))}},
-        {"Momentary", {row(momentary)}, "A momentary control does not keep its selection."},
-    };
+    constexpr lightmorph::Size size{320, 36};
+    return makeGalleryStage({Pane::column(
+        {},
+        {{makeSegmentedControl({{"Day"}, {"Week"}, {"Month"}}, 0), size},
+         {makeSegmentedControl(
+              {{"Home", symbol("house.fill")},
+               {"Search", symbol("magnifyingglass")},
+               {"Account", symbol("person.crop.circle")}},
+              1
+          ),
+          size},
+         {momentary, size}}
+    )});
 }
 
-class LiquidLensHeroCard final : public morphglass::View {
-    public:
-    static std::shared_ptr<LiquidLensHeroCard> create() {
-        auto card = std::make_shared<LiquidLensHeroCard>();
-        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Sea);
-        card->addSubview(card->wallpaper_);
+std::shared_ptr<VisualEffectView>
+makeGlass(std::shared_ptr<VisualEffect> effect, std::string title, double radius) {
+    auto view = std::make_shared<TitledEffect>(std::move(effect));
+    view->install(std::move(title));
+    view->setContinuousCornerRadius(radius);
+    return view;
+}
 
-        card->glass_ =
-            std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
-        card->glass_->setContinuousCornerRadius(28);
-        card->addSubview(card->glass_);
+std::shared_ptr<ViewController> liquidLensPage() {
+    auto pane = Pane::column(
+        {},
+        {{makeGlass(GlassEffect::effectWithStyle(GlassEffectStyle::Regular), "Liquid Glass", 28), {220, 56}},
+         {makeSwitch(true, true), {63, 28}}}
+    );
+    pane.photograph = GalleryWallpaper::Sea;
+    return makeGalleryStage({std::move(pane)});
+}
 
-        card->caption_ = std::make_shared<Label>();
-        card->caption_->setFont(Font::systemFont(15, FontWeight::Semibold));
-        card->caption_->setTextColor(Color::label());
-        card->caption_->setTextAlignment(TextAlignment::Center);
-        card->caption_->setText("Liquid Glass");
-        card->glass_->contentView()->addSubview(card->caption_);
-
-        for (size_t index = 0; index < card->switches_.size(); ++index) {
-            auto control = std::make_shared<Switch>();
-            control->setOn(index % 2 != 0);
-            control->setEnabled(index < 2);
-            card->addSubview(control);
-            card->switches_[index] = control;
-        }
-        return card;
-    }
-
+// Its photograph fills it.
+class FlexControl final : public Control {
     protected:
     void layoutSubviews() override {
-        morphglass::View::layoutSubviews();
-        const auto size = bounds().size;
-        wallpaper_->setFrame({0, 0, size.width, size.height});
-        const double lensWidth = std::min(220.0, std::max(120.0, size.width - 48.0));
-        glass_->setFrame({std::round((size.width - lensWidth) / 2), 34, lensWidth, 56});
-        caption_->setFrame({0, 0, lensWidth, 56});
-        constexpr double spacing = 18;
-        const double total = switches_.size() * 63 + (switches_.size() - 1) * spacing;
-        const double left = std::round((size.width - total) / 2);
-        for (size_t index = 0; index < switches_.size(); ++index) {
-            switches_[index]->setFrame({left + index * (63 + spacing), 132, 63, 28});
-        }
+        Control::layoutSubviews();
+        subviews().front()->setFrame({0, 0, bounds().size.width, bounds().size.height});
     }
-
-    private:
-    std::shared_ptr<GalleryWallpaperView> wallpaper_;
-    std::shared_ptr<VisualEffectView> glass_;
-    std::shared_ptr<Label> caption_;
-    std::array<std::shared_ptr<Switch>, 4> switches_;
 };
 
-std::vector<GallerySection> liquidLensSections() {
-    return {
-        {"Refraction Backdrop",
-         {GalleryRow::card(LiquidLensHeroCard::create(), 204)},
-         "The photograph behind the glass shows its real-time refraction and rim highlights."},
-    };
-}
-
 std::shared_ptr<Control> makeFlexControl(size_t photograph, double cornerRadius) {
-    auto control = std::make_shared<Control>();
+    auto control = std::make_shared<FlexControl>();
     control->layer()->setCornerRadius(cornerRadius);
     control->setClipsToBounds(true);
     control->addInteraction(std::make_shared<FlexInteraction>());
@@ -596,85 +417,16 @@ std::shared_ptr<Control> makeFlexControl(size_t photograph, double cornerRadius)
     return control;
 }
 
-// A static page holding the three Flex block sizes directly, without a scroll view, so dragging a
-// block in any direction deforms it without competing with scrolling.
-class ControlAndFlexView final : public morphglass::View {
-    public:
-    static std::shared_ptr<ControlAndFlexView> create() {
-        auto view = std::make_shared<ControlAndFlexView>();
-        view->setBackgroundColor(Color::systemGroupedBackground());
-        view->controls_ = {
-            makeFlexControl(0, 20),
-            makeFlexControl(1, 20),
-            makeFlexControl(2, 24),
-        };
-        for (const auto &control : view->controls_) {
-            view->addSubview(control);
-        }
-        view->caption_ = std::make_shared<Label>();
-        view->caption_->setFont(Font::preferredFont(FontTextStyle::Footnote));
-        view->caption_->setAdjustsFontForContentSizeCategory(true);
-        view->caption_->setTextColor(Color::secondaryLabel());
-        view->caption_->setNumberOfLines(0);
-        view->caption_->setUserInteractionEnabled(false);
-        view->caption_->setText(
-            "Press and drag a control to see it deform, then release it to watch the spring recover."
-        );
-        view->addSubview(view->caption_);
-        return view;
-    }
-
-    protected:
-    void traitCollectionDidChange(const TraitCollection &previous) override {
-        morphglass::View::traitCollectionDidChange(previous);
-        if (previous.preferredContentSizeCategory != traitCollection().preferredContentSizeCategory) {
-            setNeedsLayout();
-        }
-    }
-
-    void layoutSubviews() override {
-        morphglass::View::layoutSubviews();
-        constexpr double horizontalMargin = 32;
-        constexpr double maximumWidth = 440;
-        constexpr std::array<double, 3> baseHeights = {70, 60, 170};
-        constexpr double baseBlockSum = 70 + 60 + 170;
-
-        const auto size = bounds().size;
-        const auto safe = safeAreaInsets();
-        const double safeWidth = std::max(0.0, size.width - safe.left - safe.right);
-        const double safeHeight = std::max(0.0, size.height - safe.top - safe.bottom);
-        const double width = std::min(maximumWidth, std::max(0.0, safeWidth - horizontalMargin * 2));
-        const double left = std::round(safe.left + (safeWidth - width) / 2);
-        const double captionHeight =
-            std::ceil(caption_->sizeThatFits({width, std::numeric_limits<double>::infinity()}).height);
-
-        double topPadding = 24;
-        double blockGap = 20;
-        double captionGap = 16;
-        if (topPadding + baseBlockSum + blockGap * 2 + captionGap + captionHeight + 16 > safeHeight) {
-            topPadding = 12;
-            blockGap = 12;
-            captionGap = 10;
-        }
-        const double availableForBlocks =
-            std::max(0.0, safeHeight - topPadding - blockGap * 2 - captionGap - captionHeight - 12);
-        const double heightScale = std::min(1.0, availableForBlocks / baseBlockSum);
-
-        double y = safe.top + topPadding;
-        const std::array<double, 3> widths = {std::min(90.0, width), width, width};
-        for (size_t index = 0; index < controls_.size(); ++index) {
-            const double height = std::round(baseHeights[index] * heightScale);
-            controls_[index]->setFrame({left, y, widths[index], height});
-            controls_[index]->subviews().front()->setFrame({0, 0, widths[index], height});
-            y += height + (index + 1 < controls_.size() ? blockGap : captionGap);
-        }
-        caption_->setFrame({left, y, width, captionHeight});
-    }
-
-    private:
-    std::array<std::shared_ptr<Control>, 3> controls_;
-    std::shared_ptr<Label> caption_;
-};
+std::shared_ptr<ViewController> flexPage() {
+    auto pane = Pane::column(
+        {},
+        {{makeFlexControl(0, 20), {90, 70}},
+         {makeFlexControl(1, 20), {400, 60}},
+         {makeFlexControl(2, 24), {400, 160}}}
+    );
+    pane.caption = makeStageCaption("Press and drag");
+    return makeGalleryStage({std::move(pane)});
+}
 
 std::shared_ptr<morphglass::View> makeWallpaperImageSample(lightmorph::ContentGravity gravity) {
     auto image = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Sky);
@@ -698,29 +450,27 @@ std::shared_ptr<morphglass::View> makeSymbolSample(const char *symbolName, Color
     return image;
 }
 
-std::vector<GallerySection> imageViewSections() {
-    return {
-        {"Scale to Fill",
-         {GalleryRow::sample(makeWallpaperImageSample(lightmorph::ContentGravity::Resize), 140)}},
-        {"Aspect Fit",
-         {GalleryRow::sample(makeWallpaperImageSample(lightmorph::ContentGravity::ResizeAspect), 140)},
-         "1:1 square artwork centered without cropping."},
-        {"Aspect Fill",
-         {GalleryRow::sample(makeWallpaperImageSample(lightmorph::ContentGravity::ResizeAspectFill), 140)}},
-        {"Symbols & Tinting",
-         {GalleryRow::sample(
-             HorizontalSample::create({
-                 makeSymbolSample("photo", Color::systemBlue()),
-                 makeSymbolSample("sparkles", Color::systemPurple()),
-                 makeSymbolSample("heart.fill", Color::systemPink()),
-             }),
-             76
-         )}},
+std::shared_ptr<ViewController> imageViewPage() {
+    const auto photograph = [](std::string title, lightmorph::ContentGravity gravity) {
+        return Pane{
+            .title = std::move(title),
+            .content = makeWallpaperImageSample(gravity),
+            .size = lightmorph::Size{360, 220}
+        };
     };
-}
-
-std::shared_ptr<morphglass::View> makeRoundedView(double radius) {
-    return makeGalleryPhotograph(size_t(radius / 14), radius);
+    return makeGalleryStage(
+        {photograph("Fill", lightmorph::ContentGravity::ResizeAspectFill),
+         photograph("Fit", lightmorph::ContentGravity::ResizeAspect),
+         photograph("Stretch", lightmorph::ContentGravity::Resize),
+         Pane::grid(
+             "Symbols",
+             {makeSymbolSample("photo", Color::systemBlue()),
+              makeSymbolSample("sparkles", Color::systemPurple()),
+              makeSymbolSample("heart.fill", Color::systemPink())},
+             3,
+             {100, 100}
+         )}
+    );
 }
 
 std::shared_ptr<morphglass::View> makeClippingView(bool clips) {
@@ -729,33 +479,21 @@ std::shared_ptr<morphglass::View> makeClippingView(bool clips) {
     view->layer()->setCornerRadius(16);
     view->setClipsToBounds(clips);
     const auto child = makeGalleryPhotograph(3, 0);
-    child->setFrame({60, 40, 80, 80});
+    child->setFrame({-28, 60, 100, 100});
     view->addSubview(child);
     return view;
 }
 
-std::vector<GallerySection> viewSections() {
-    return {
-        {"Corner Radius",
-         {GalleryRow::sample(
-             HorizontalSample::create(
-                 std::vector<std::shared_ptr<morphglass::View>>{
-                     makeRoundedView(0), makeRoundedView(14), makeRoundedView(28)
-                 }
-             ),
-             80
-         )}},
-        {"Clipping",
-         {GalleryRow::sample(
-             HorizontalSample::create(
-                 std::vector<std::shared_ptr<morphglass::View>>{
-                     makeClippingView(false), makeClippingView(true)
-                 }
-             ),
-             100
-         )},
-         "The view on the left lets its child extend past its bounds; the one on the right clips it."},
-    };
+std::shared_ptr<ViewController> viewPage() {
+    return makeGalleryStage(
+        {Pane::grid(
+             "Corners",
+             {makeGalleryPhotograph(0, 0), makeGalleryPhotograph(1, 20), makeGalleryPhotograph(2, 50)},
+             3,
+             {100, 100}
+         ),
+         Pane::grid("Clipping", {makeClippingView(false), makeClippingView(true)}, 2, {130, 130})}
+    );
 }
 
 TextAttributes attributes(Font font, Color color) {
@@ -765,423 +503,138 @@ TextAttributes attributes(Font font, Color color) {
     return result;
 }
 
-std::shared_ptr<Label> makeBodyLabel(size_t lines = 0) {
-    auto label = std::make_shared<Label>();
-    label->setFont(Font::preferredFont(FontTextStyle::Body));
-    label->setAdjustsFontForContentSizeCategory(true);
-    label->setNumberOfLines(lines);
-    return label;
-}
-
-std::vector<GallerySection> textSections() {
+std::shared_ptr<ViewController> textPage() {
     const auto body = Font::preferredFont(FontTextStyle::Body);
-    const auto emphasis = attributes(body.withWeight(FontWeight::Bold), Color::systemBlue());
-    const auto large = attributes(Font::preferredFont(FontTextStyle::Title1), Color::label());
-    auto multilingual = makeBodyLabel();
-    multilingual->setText("Hello 世界 · 日本語\n👩‍💻 🌍 👨‍👩‍👧‍👦");
-    AttributedString styledText("One layout. ");
-    styledText.append("Bold blue.\n", emphasis);
-    styledText.append("Mixed sizes.", large);
-    auto styled = makeBodyLabel();
-    styled->setAttributedText(styledText);
-    auto bidirectional = makeBodyLabel();
-    bidirectional->setText("مرحبا بالعالم\nשלום עולם · 123");
-    auto wrapping = makeBodyLabel();
-    wrapping->setText("Text layout wraps these words at the width of the row, breaking lines between words.");
-    auto truncation = makeBodyLabel(1);
-    truncation->setText("A single long line ends with an ellipsis when it runs out of space in the row.");
-    AttributedString baselineText("Ag ", large);
-    baselineText.append("世界 ");
-    baselineText.append("baseline", emphasis);
-    auto baseline = makeBodyLabel();
-    baseline->setAttributedText(baselineText);
-    return {
-        {"Multilingual & Emoji", {GalleryRow::sample(multilingual)}},
-        {"Styled Runs", {GalleryRow::sample(styled)}},
-        {"Bidirectional Text", {GalleryRow::sample(bidirectional)}},
-        {"Word Wrapping", {GalleryRow::sample(wrapping)}},
-        {"Tail Truncation", {GalleryRow::sample(truncation)}},
-        {"Typographic Baseline",
-         {GalleryRow::sample(BaselineSample::create(baseline))},
-         "The line marks the first baseline."},
+    const auto label = [](FontTextStyle style, size_t lines = 0) {
+        auto view = std::make_shared<Label>();
+        view->setFont(Font::preferredFont(style));
+        view->setAdjustsFontForContentSizeCategory(true);
+        view->setNumberOfLines(lines);
+        view->setTextAlignment(TextAlignment::Center);
+        return view;
     };
+    auto languages = label(FontTextStyle::Title2);
+    languages->setText(
+        "Hello 世界 · 日本語\nمرحبا بالعالم\nשלום עולם\n👩‍💻 🌍 "
+        "👨‍👩‍👧‍👦"
+    );
+    AttributedString runs("One layout. ");
+    runs.append("Bold blue.\n", attributes(body.withWeight(FontWeight::Bold), Color::systemBlue()));
+    runs.append("Mixed sizes.", attributes(Font::preferredFont(FontTextStyle::Title1), Color::label()));
+    auto styled = label(FontTextStyle::Body);
+    styled->setAttributedText(runs);
+    auto wrapping = label(FontTextStyle::Body);
+    wrapping->setText("Text wraps at the width that it has, and breaks its lines between words.");
+    auto truncated = label(FontTextStyle::Body, 1);
+    truncated->setText("A single line ends with an ellipsis when it runs out of room.");
+    constexpr double width = 300;
+    return makeGalleryStage(
+        {Pane::column("Languages", {{languages, {340, 220}}}),
+         Pane::column("Styles", {{styled, {width, 90}}}),
+         Pane::column("Lines", {{wrapping, {width, 70}}, {truncated, {width, 28}}})}
+    );
 }
 
-class SliderHeroCard final : public morphglass::View {
-    public:
-    static std::shared_ptr<SliderHeroCard> create() {
-        auto card = std::make_shared<SliderHeroCard>();
-        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Flowers);
-        card->addSubview(card->wallpaper_);
-
-        card->scrim_ = std::make_shared<morphglass::View>();
-        card->scrim_->setBackgroundColor(Color::black().withAlphaComponent(0.18f));
-        card->scrim_->setUserInteractionEnabled(false);
-        card->addSubview(card->scrim_);
-
-        card->platter_ = std::make_shared<VisualEffectView>(
-            BlurEffect::effectWithStyle(BlurEffectStyle::SystemThinMaterial)
-        );
-        card->platter_->setContinuousCornerRadius(22);
-        card->addSubview(card->platter_);
-
-        card->header_ = std::make_shared<Label>();
-        card->header_->setFont(Font::systemFont(13, FontWeight::Semibold));
-        card->header_->setTextColor(Color::secondaryLabel());
-        card->header_->setText("DISPLAY BRIGHTNESS");
-        card->platter_->contentView()->addSubview(card->header_);
-
-        card->readout_ = std::make_shared<Label>();
-        card->readout_->setFont(Font::systemFont(13, FontWeight::Semibold));
-        card->readout_->setTextColor(Color::label());
-        card->readout_->setTextAlignment(TextAlignment::Right);
-        card->readout_->setText("72%");
-        card->platter_->contentView()->addSubview(card->readout_);
-
-        card->slider_ = std::make_shared<Slider>();
-        card->slider_->setMinimumValue(0);
-        card->slider_->setMaximumValue(1);
-        card->slider_->setValue(0.72f);
-        card->slider_->setMinimumValueImage(Image::systemNamed("sun.min"));
-        card->slider_->setMaximumValueImage(Image::systemNamed("sun.max.fill"));
-        const std::weak_ptr<Slider> weakSlider = card->slider_;
-        const std::weak_ptr<Label> weakReadout = card->readout_;
-        const std::weak_ptr<morphglass::View> weakScrim = card->scrim_;
-        card->slider_->setAction([weakSlider, weakReadout, weakScrim](auto) {
-            const auto slider = weakSlider.lock();
-            if (!slider) {
-                return;
-            }
-            const float value = slider->value();
-            if (const auto readout = weakReadout.lock()) {
-                readout->setText(std::to_string(static_cast<int>(std::round(value * 100.0f))) + "%");
-            }
-            if (const auto scrim = weakScrim.lock()) {
-                scrim->setBackgroundColor(Color::black().withAlphaComponent(0.45f * (1.0f - value)));
-            }
-        });
-        card->platter_->contentView()->addSubview(card->slider_);
-        return card;
-    }
-
-    protected:
-    void layoutSubviews() override {
-        morphglass::View::layoutSubviews();
-        const auto size = bounds().size;
-        wallpaper_->setFrame({0, 0, size.width, size.height});
-        scrim_->setFrame({0, 0, size.width, size.height});
-        constexpr double inset = 20;
-        const double platterWidth = std::max(120.0, size.width - inset * 2);
-        platter_->setFrame({inset, size.height - 96 - 18, platterWidth, 96});
-        header_->setFrame({18, 14, std::max(0.0, platterWidth - 96), 18});
-        readout_->setFrame({platterWidth - 78, 14, 60, 18});
-        slider_->setFrame({18, 44, std::max(40.0, platterWidth - 36), 34});
-    }
-
-    private:
-    std::shared_ptr<GalleryWallpaperView> wallpaper_;
-    std::shared_ptr<morphglass::View> scrim_;
-    std::shared_ptr<VisualEffectView> platter_;
-    std::shared_ptr<Label> header_;
-    std::shared_ptr<Label> readout_;
-    std::shared_ptr<Slider> slider_;
-};
-
-std::vector<GallerySection> sliderSections() {
-    auto continuousReadout = ValueReadoutLabel::create("0.50");
-    auto continuous = std::make_shared<Slider>();
-    continuous->setValue(0.5f);
-    const std::weak_ptr<Slider> weakContinuous = continuous;
-    const std::weak_ptr<ValueReadoutLabel> weakContinuousReadout = continuousReadout;
-    continuous->setAction([weakContinuous, weakContinuousReadout](auto) {
-        const auto slider = weakContinuous.lock();
-        const auto readout = weakContinuousReadout.lock();
-        if (!slider || !readout) {
-            return;
-        }
-        char buffer[16];
-        std::snprintf(buffer, sizeof(buffer), "%.2f", slider->value());
-        readout->setText(buffer);
-    });
-
-    auto releaseReadout = ValueReadoutLabel::create("50");
-    auto discrete = std::make_shared<Slider>();
-    discrete->setMinimumValue(0);
-    discrete->setMaximumValue(100);
-    discrete->setValue(50);
-    discrete->setContinuous(false);
-    const std::weak_ptr<Slider> weakDiscrete = discrete;
-    const std::weak_ptr<ValueReadoutLabel> weakReleaseReadout = releaseReadout;
-    discrete->setAction([weakDiscrete, weakReleaseReadout](auto) {
-        const auto slider = weakDiscrete.lock();
-        const auto readout = weakReleaseReadout.lock();
-        if (!slider || !readout) {
-            return;
-        }
-        readout->setText(std::to_string(static_cast<int>(std::round(slider->value()))));
-    });
-
-    auto tinted = std::make_shared<Slider>();
-    tinted->setValue(0.65f);
-    tinted->setMinimumTrackTintColor(Color::systemOrange());
-    tinted->setMinimumValueImage(Image::systemNamed("speaker.fill"));
-    tinted->setMaximumValueImage(Image::systemNamed("speaker.wave.3.fill"));
-
+std::shared_ptr<ViewController> sliderPage() {
+    auto plain = std::make_shared<Slider>();
+    plain->setValue(0.5f);
+    auto volume = std::make_shared<Slider>();
+    volume->setValue(0.65f);
+    volume->setMinimumTrackTintColor(Color::systemOrange());
+    volume->setMinimumValueImage(Image::systemNamed("speaker.fill"));
+    volume->setMaximumValueImage(Image::systemNamed("speaker.wave.3.fill"));
     auto thumbless = std::make_shared<Slider>();
     thumbless->setSliderStyle(SliderStyle::Thumbless);
     thumbless->setThumblessTrack(7, 2);
     thumbless->setValue(0.3f);
-
-    auto disabled = std::make_shared<Slider>();
-    disabled->setValue(0.4f);
-    disabled->setEnabled(false);
-
-    return {
-        {"Control Center Platter", {GalleryRow::card(SliderHeroCard::create(), 188)}},
-        {"Continuous",
-         {GalleryRow::sample(continuous, 34), GalleryRow::value("Current Value", continuousReadout)}},
-        {"Updates on Release",
-         {GalleryRow::sample(discrete, 34), GalleryRow::value("Committed Value", releaseReadout)},
-         "With isContinuous set to false, ValueChanged fires when the thumb is released."},
-        {"Custom Tint & Value Images", {GalleryRow::sample(tinted, 34)}},
-        {"Without a Thumb", {GalleryRow::sample(thumbless, 34)}, "The bar grows while it is held."},
-        {"Disabled", {GalleryRow::sample(disabled, 34)}},
-    };
+    constexpr lightmorph::Size size{300, 34};
+    return makeGalleryStage({Pane::column({}, {{plain, size}, {volume, size}, {thumbless, size}})});
 }
 
-// Full-bleed wallpaper base with a vertical scroll view showcasing all system, light, dark, and
-// classic blur materials, vibrancy styles, and glass effects with live corner radius and merge sliders.
-class VisualEffectPage final : public ViewController {
-    public:
-    explicit VisualEffectPage(std::string title) {
-        setTitle(std::move(title));
-        navigationItem()->setLargeTitleDisplayMode(LargeTitleDisplayMode::Never);
+std::shared_ptr<ViewController> visualEffectPage() {
+    const auto glass = [](std::string title, GlassEffectStyle style, std::optional<Color> tint = {}) {
+        const auto effect = GlassEffect::effectWithStyle(style);
+        effect->setInteractive(true);
+        effect->setTintColor(std::move(tint));
+        return makeGlass(effect, std::move(title), 28);
+    };
+    const auto material = [](std::string title, BlurEffectStyle style) {
+        return makeGlass(BlurEffect::effectWithStyle(style), std::move(title), 28);
+    };
+    constexpr lightmorph::Size size{160, 100};
+    auto glasses = Pane::grid(
+        "Glass",
+        {glass("Regular", GlassEffectStyle::Regular),
+         glass("Clear", GlassEffectStyle::Clear),
+         glass("Tinted", GlassEffectStyle::Regular, Color::systemBlue()),
+         glass("Clear Tinted", GlassEffectStyle::Clear, Color::systemPink())},
+        2,
+        size
+    );
+    glasses.photograph = GalleryWallpaper::Sky;
+    auto materials = Pane::grid(
+        "Materials",
+        {material("Ultra Thin", BlurEffectStyle::SystemUltraThinMaterial),
+         material("Thin", BlurEffectStyle::SystemThinMaterial),
+         material("Regular", BlurEffectStyle::SystemMaterial),
+         material("Thick", BlurEffectStyle::SystemThickMaterial)},
+        2,
+        size
+    );
+    materials.photograph = GalleryWallpaper::Coast;
+    // The text of each lets more of what is behind through than the last.
+    const auto blur = BlurEffect::effectWithStyle(BlurEffectStyle::SystemMaterial);
+    std::vector<std::shared_ptr<morphglass::View>> labels;
+    for (const auto &[title, style] :
+         {std::pair("Label", VibrancyEffectStyle::Label),
+          std::pair("Secondary", VibrancyEffectStyle::SecondaryLabel),
+          std::pair("Tertiary", VibrancyEffectStyle::TertiaryLabel),
+          std::pair("Quaternary", VibrancyEffectStyle::QuaternaryLabel)}) {
+        auto platter = std::make_shared<TitledEffect>(blur);
+        platter->install(title, VibrancyEffect::effectForBlurEffect(blur, style));
+        platter->setContinuousCornerRadius(28);
+        labels.push_back(std::move(platter));
     }
+    auto vibrancy = Pane::grid("Vibrancy", std::move(labels), 2, size);
+    vibrancy.photograph = GalleryWallpaper::Sunset;
+    return makeGalleryStage({std::move(glasses), std::move(materials), std::move(vibrancy)});
+}
 
-    protected:
-    void loadView() override {
-        showcase_ = VisualEffectShowcaseView::create();
-        setView(showcase_);
-        setContentScrollView(showcase_->scrollView(), ScreenEdge::Top | ScreenEdge::Bottom);
-    }
-
-    private:
-    std::shared_ptr<VisualEffectShowcaseView> showcase_;
-};
-
-class ProgressHeroCard final : public morphglass::View {
-    public:
-    static std::shared_ptr<ProgressHeroCard> create() {
-        auto card = std::make_shared<ProgressHeroCard>();
-        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Sky);
-        card->addSubview(card->wallpaper_);
-
-        card->platter_ = std::make_shared<VisualEffectView>(
-            BlurEffect::effectWithStyle(BlurEffectStyle::SystemThinMaterial)
-        );
-        card->platter_->setContinuousCornerRadius(20);
-        card->addSubview(card->platter_);
-
-        card->title_ = std::make_shared<Label>();
-        card->title_->setFont(Font::systemFont(15, FontWeight::Semibold));
-        card->title_->setTextColor(Color::label());
-        card->title_->setText("Transferring Assets…");
-        card->platter_->contentView()->addSubview(card->title_);
-
-        card->percentage_ = std::make_shared<Label>();
-        card->percentage_->setFont(Font::systemFont(14, FontWeight::Semibold));
-        card->percentage_->setTextColor(Color::secondaryLabel());
-        card->percentage_->setTextAlignment(TextAlignment::Right);
-        card->percentage_->setText("65%");
-        card->platter_->contentView()->addSubview(card->percentage_);
-
-        card->progress_ = std::make_shared<ProgressView>(ProgressViewStyle::Default);
-        card->progress_->setProgress(0.65f);
-        card->platter_->contentView()->addSubview(card->progress_);
-        return card;
-    }
-
-    const std::shared_ptr<ProgressView> &progress() const {
-        return progress_;
-    }
-
-    const std::shared_ptr<Label> &percentage() const {
-        return percentage_;
-    }
-
-    protected:
-    void layoutSubviews() override {
-        morphglass::View::layoutSubviews();
-        const auto size = bounds().size;
-        wallpaper_->setFrame({0, 0, size.width, size.height});
-        const double width = std::max(100.0, size.width - 40.0);
-        platter_->setFrame({20, std::round((size.height - 82) / 2), width, 82});
-        title_->setFrame({18, 18, std::max(0.0, width - 96), 20});
-        percentage_->setFrame({width - 78, 18, 60, 20});
-        const auto fitting = progress_->sizeThatFits({width - 36, 20});
-        progress_->setFrame({18, 52, std::max(40.0, width - 36), fitting.height});
-    }
-
-    private:
-    std::shared_ptr<GalleryWallpaperView> wallpaper_;
-    std::shared_ptr<VisualEffectView> platter_;
-    std::shared_ptr<Label> title_;
-    std::shared_ptr<Label> percentage_;
-    std::shared_ptr<ProgressView> progress_;
-};
-
-std::vector<GallerySection> progressViewSections() {
-    auto hero = ProgressHeroCard::create();
-    auto stepValue = std::make_shared<float>(0.65f);
-    const std::weak_ptr<ProgressView> weakProgress = hero->progress();
-    const std::weak_ptr<Label> weakPercentage = hero->percentage();
-
-    auto defaultStyle = std::make_shared<ProgressView>(ProgressViewStyle::Default);
-    defaultStyle->setProgress(0.65f);
-
-    auto barStyle = std::make_shared<ProgressView>(ProgressViewStyle::Bar);
-    barStyle->setProgress(0.45f);
-
+std::shared_ptr<ViewController> progressViewPage() {
+    auto plain = std::make_shared<ProgressView>(ProgressViewStyle::Default);
     auto tinted = std::make_shared<ProgressView>(ProgressViewStyle::Default);
-    tinted->setProgress(0.8f);
     tinted->setProgressTintColor(Color::systemGreen());
     tinted->setTrackTintColor(Color::systemGreen().withAlphaComponent(0.2f));
-
-    return {
-        {"Animated Progress",
-         {GalleryRow::card(hero, 152),
-          GalleryRow::action(
-              "Advance (+25%)",
-              [stepValue, weakProgress, weakPercentage] {
-                  *stepValue = *stepValue >= 1.0f ? 0.25f : std::min(1.0f, *stepValue + 0.25f);
-                  if (const auto progress = weakProgress.lock()) {
-                      progress->setProgress(*stepValue, true);
-                  }
-                  if (const auto percentage = weakPercentage.lock()) {
-                      percentage->setText(
-                          std::to_string(static_cast<int>(std::round(*stepValue * 100.0f))) + "%"
-                      );
-                  }
-              }
-          ),
-          GalleryRow::action(
-              "Reset to Zero",
-              [stepValue, weakProgress, weakPercentage] {
-                  *stepValue = 0.0f;
-                  if (const auto progress = weakProgress.lock()) {
-                      progress->setProgress(0.0f, true);
-                  }
-                  if (const auto percentage = weakPercentage.lock()) {
-                      percentage->setText("0%");
-                  }
-              }
-          )}},
-        {"Default Style", {GalleryRow::sample(aligned(defaultStyle), 20)}},
-        {"Bar Style", {GalleryRow::sample(aligned(barStyle), 20)}},
-        {"Custom Tint", {GalleryRow::sample(aligned(tinted), 20)}},
+    plain->setProgress(0.65f);
+    tinted->setProgress(0.65f);
+    const auto advance = [plain, tinted](const auto &) {
+        const float next = plain->progress() >= 1 ? 0 : std::min(1.0f, plain->progress() + 0.25f);
+        plain->setProgress(next, true);
+        tinted->setProgress(next, true);
     };
+    const lightmorph::Size size{300, plain->sizeThatFits({300, 20}).height};
+    return makeGalleryStage({Pane::column(
+        {}, {{plain, size}, {tinted, size}, {makeStageButton("Advance", advance), galleryStageButtonSize}}
+    )});
 }
 
-class ActivityHeroCard final : public morphglass::View {
-    public:
-    static std::shared_ptr<ActivityHeroCard> create() {
-        auto card = std::make_shared<ActivityHeroCard>();
-        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Sea);
-        card->addSubview(card->wallpaper_);
-
-        card->platter_ = std::make_shared<VisualEffectView>(
-            BlurEffect::effectWithStyle(BlurEffectStyle::SystemThinMaterial)
-        );
-        card->platter_->setContinuousCornerRadius(22);
-        card->addSubview(card->platter_);
-
-        card->indicator_ = std::make_shared<ActivityIndicatorView>(ActivityIndicatorViewStyle::Large);
-        card->indicator_->startAnimating();
-        card->platter_->contentView()->addSubview(card->indicator_);
-
-        card->caption_ = std::make_shared<Label>();
-        card->caption_->setFont(Font::systemFont(14, FontWeight::Medium));
-        card->caption_->setTextColor(Color::secondaryLabel());
-        card->caption_->setTextAlignment(TextAlignment::Center);
-        card->caption_->setText("Preparing Workspace…");
-        card->platter_->contentView()->addSubview(card->caption_);
-        return card;
-    }
-
-    const std::shared_ptr<ActivityIndicatorView> &indicator() const {
-        return indicator_;
-    }
-
-    protected:
-    void layoutSubviews() override {
-        morphglass::View::layoutSubviews();
-        const auto size = bounds().size;
-        wallpaper_->setFrame({0, 0, size.width, size.height});
-        const double cardWidth = std::min(220.0, std::max(140.0, size.width - 48.0));
-        platter_->setFrame(
-            {std::round((size.width - cardWidth) / 2), std::round((size.height - 112) / 2), cardWidth, 112}
-        );
-        indicator_->setFrame({std::round((cardWidth - 37) / 2), 20, 37, 37});
-        caption_->setFrame({12, 70, std::max(0.0, cardWidth - 24), 22});
-    }
-
-    private:
-    std::shared_ptr<GalleryWallpaperView> wallpaper_;
-    std::shared_ptr<VisualEffectView> platter_;
-    std::shared_ptr<ActivityIndicatorView> indicator_;
-    std::shared_ptr<Label> caption_;
-};
-
-std::vector<GallerySection> activityIndicatorSections() {
-    auto hero = ActivityHeroCard::create();
-
-    auto medium = std::make_shared<ActivityIndicatorView>(ActivityIndicatorViewStyle::Medium);
-    medium->startAnimating();
-
-    auto large = std::make_shared<ActivityIndicatorView>(ActivityIndicatorViewStyle::Large);
-    large->startAnimating();
-
-    auto blue = std::make_shared<ActivityIndicatorView>(ActivityIndicatorViewStyle::Large);
-    blue->setColor(Color::systemBlue());
-    blue->startAnimating();
-
-    auto orange = std::make_shared<ActivityIndicatorView>(ActivityIndicatorViewStyle::Large);
-    orange->setColor(Color::systemOrange());
-    orange->startAnimating();
-
-    auto controllable = std::make_shared<ActivityIndicatorView>(ActivityIndicatorViewStyle::Medium);
-    controllable->setHidesWhenStopped(true);
-    controllable->startAnimating();
-
-    auto toggle = std::make_shared<Switch>();
-    toggle->setOn(true);
-    const std::weak_ptr<Switch> weakToggle = toggle;
-    const std::weak_ptr<ActivityIndicatorView> weakControllable = controllable;
-    const std::weak_ptr<ActivityIndicatorView> weakHeroIndicator = hero->indicator();
-    toggle->setAction([weakToggle, weakControllable, weakHeroIndicator](auto) {
-        const auto sw = weakToggle.lock();
-        if (!sw) {
-            return;
+std::shared_ptr<ViewController> activityIndicatorPage() {
+    const auto spinner = [](ActivityIndicatorViewStyle style, std::optional<Color> color = {}) {
+        auto view = std::make_shared<ActivityIndicatorView>(style);
+        if (color) {
+            view->setColor(*color);
         }
-        for (const auto &weak : {weakControllable, weakHeroIndicator}) {
-            if (const auto indicator = weak.lock()) {
-                if (sw->isOn()) {
-                    indicator->startAnimating();
-                } else {
-                    indicator->stopAnimating();
-                }
-            }
-        }
-    });
-
-    return {
-        {"Material HUD", {GalleryRow::card(hero, 164)}},
-        {"Styles", {GalleryRow::value("Medium (20 × 20)", medium), GalleryRow::sample(aligned(large), 48)}},
-        {"Custom Colors",
-         {GalleryRow::sample(HorizontalSample::create({aligned(blue), aligned(orange)}), 48)}},
-        {"Playback & hidesWhenStopped",
-         {GalleryRow::value("Animating", toggle), GalleryRow::value("Indicator", controllable)}},
+        view->startAnimating();
+        return view;
     };
+    return makeGalleryStage({Pane::grid(
+        {},
+        {spinner(ActivityIndicatorViewStyle::Medium),
+         spinner(ActivityIndicatorViewStyle::Large),
+         spinner(ActivityIndicatorViewStyle::Large, Color::systemBlue())},
+        3,
+        {60, 60}
+    )});
 }
 
 // A keyboard of an application's own.
@@ -1227,218 +680,82 @@ class DiceKeyboard final : public View {
     std::vector<std::shared_ptr<Button>> keys_;
 };
 
-// The last rows show the last change in any of the page's fields.
-std::vector<GallerySection> textFieldSections() {
-    auto text = ValueReadoutLabel::create("None", 200);
-    auto event = ValueReadoutLabel::create("None", 200);
-    const auto makeField = [&](std::string placeholder, std::string initialText = {}) {
-        auto field = std::make_shared<morphglass::TextField>();
-        field->setPlaceholder(std::move(placeholder));
-        field->setText(initialText);
-        const auto report = [&](ControlEvent events, std::string name) {
-            field->addAction(
-                [weakField = std::weak_ptr<morphglass::TextField>(field), text, event, name](const auto &) {
-                    if (const auto field = weakField.lock()) {
-                        const auto value = field->text();
-                        text->setText(
-                            value.empty()                ? "Empty"
-                            : field->isSecureTextEntry() ? "Hidden"
-                                                         : value
-                        );
-                        event->setText(name);
-                    }
-                },
-                events
-            );
-        };
-        report(ControlEvent::EditingDidBegin, "Began Editing");
-        report(ControlEvent::EditingChanged, "Changed");
-        report(ControlEvent::EditingDidEnd, "Ended Editing");
-        report(ControlEvent::EditingDidEndOnExit, "Return");
-        return field;
+std::shared_ptr<ViewController> textFieldPage() {
+    const auto field = [](std::string placeholder,
+                          TextFieldBorderStyle border = TextFieldBorderStyle::RoundedRect) {
+        auto view = std::make_shared<morphglass::TextField>();
+        view->setPlaceholder(std::move(placeholder));
+        view->setBorderStyle(border);
+        view->setClearButtonMode(TextFieldViewMode::WhileEditing);
+        return view;
     };
-
-    const auto setTraits = [](const std::shared_ptr<morphglass::TextField> &field,
-                              KeyboardType keys,
-                              ReturnKeyType returnKey,
-                              TextContentType content) {
-        field->setTextInputTraits({keys, returnKey, AutocapitalizationType::None, false, content});
-    };
-    auto name = makeField("Name");
-    name->setClearButtonMode(TextFieldViewMode::WhileEditing);
-    setTraits(name, KeyboardType::Default, ReturnKeyType::Next, TextContentType::Username);
-    auto password = makeField("Password");
-    password->setSecureTextEntry(true);
-    setTraits(password, KeyboardType::Default, ReturnKeyType::Done, TextContentType::Password);
-
-    const auto keyboard = [&](const std::string &placeholder,
-                              KeyboardType keys,
-                              ReturnKeyType returnKey,
-                              TextContentType content = TextContentType::Unspecified) {
-        auto field = makeField(placeholder);
-        setTraits(field, keys, returnKey, content);
-        return RowField::row(field);
-    };
-
-    // Two fields share a bar that moves between them, and a third has keys of its own.
-    auto city = makeField("City");
-    auto country = makeField("Country");
-    const auto bar = std::make_shared<Toolbar>();
-    const auto item =
-        [](const char *symbol, const char *label, const std::shared_ptr<morphglass::TextField> &field) {
-            auto button = std::make_shared<BarButtonItem>(label, [weak = std::weak_ptr(field)] {
-                if (const auto field = weak.lock()) {
-                    field->becomeFirstResponder();
-                }
-            });
-            button->setImage(Image::systemNamed(symbol));
-            return button;
-        };
-    const auto done = [weak = std::weak_ptr(city)] {
-        const auto field = weak.lock();
-        const auto window = field ? field->window() : nullptr;
-        if (const auto responder = window ? window->firstResponder() : nullptr) {
-            responder->resignFirstResponder();
-        }
-    };
-    bar->setItems(
-        {item("chevron.up", "Previous", city),
-         item("chevron.down", "Next", country),
-         BarButtonItem::flexibleSpace(),
-         BarButtonItem::systemItem(BarButtonSystemItem::Done, done)}
+    const auto none = AutocapitalizationType::None;
+    auto email = field("Email");
+    email->setText("ana@example.com");
+    email->setClearButtonMode(TextFieldViewMode::Always);
+    email->setTextInputTraits(
+        {KeyboardType::EmailAddress, ReturnKeyType::Next, none, false, TextContentType::EmailAddress}
     );
-    city->setInputAccessoryView(bar);
-    country->setInputAccessoryView(bar);
-    auto dice = makeField("Dice");
+    auto password = field("Password");
+    password->setSecureTextEntry(true);
+    password->setTextInputTraits(
+        {KeyboardType::Default, ReturnKeyType::Done, none, false, TextContentType::Password}
+    );
+
+    // A field with a bar over the keyboard, and one with keys of its own.
+    auto amount = field("Amount");
+    amount->setTextInputTraits(
+        {KeyboardType::DecimalPad, ReturnKeyType::Default, none, false, TextContentType::Unspecified}
+    );
+    const auto bar = std::make_shared<Toolbar>();
+    bar->setItems(
+        {BarButtonItem::flexibleSpace(),
+         BarButtonItem::systemItem(BarButtonSystemItem::Done, [weak = std::weak_ptr(amount)] {
+             if (const auto self = weak.lock()) {
+                 self->resignFirstResponder();
+             }
+         })}
+    );
+    amount->setInputAccessoryView(bar);
+    auto dice = field("Dice");
     dice->setInputView(DiceKeyboard::create(dice));
 
-    auto rounded = makeField("Search or enter a name");
-    rounded->setBorderStyle(TextFieldBorderStyle::RoundedRect);
-    rounded->setClearButtonMode(TextFieldViewMode::WhileEditing);
-    auto tinted = makeField("Tinted", "Always with a clear button");
-    tinted->setBorderStyle(TextFieldBorderStyle::RoundedRect);
-    tinted->setClearButtonMode(TextFieldViewMode::Always);
-    tinted->setTintColor(Color::systemPink());
-
-    auto lined = makeField("With a line");
-    lined->setBorderStyle(TextFieldBorderStyle::Line);
-    auto bezeled = makeField("With a bezel");
-    bezeled->setBorderStyle(TextFieldBorderStyle::Bezel);
-
-    auto centered = makeField("Centered", "Centered");
-    centered->setTextAlignment(TextAlignment::Center);
-    auto right = makeField("Right", "Right");
-    right->setTextAlignment(TextAlignment::Right);
-    auto large = makeField("Large", "Large and bold");
-    large->setFont(Font::systemFont(28, FontWeight::Bold));
-
-    auto longText = makeField(
-        "Long text", "A line longer than its field scrolls to keep the caret in view while you move or type."
+    constexpr lightmorph::Size size{300, 40};
+    return makeGalleryStage(
+        {Pane::column("Account", {{email, size}, {password, size}}),
+         Pane::column(
+             "Borders",
+             {{field("Rounded"), size},
+              {field("Line", TextFieldBorderStyle::Line), size},
+              {field("Bezel", TextFieldBorderStyle::Bezel), size}}
+         ),
+         Pane::column("Keyboards", {{amount, size}, {dice, size}})}
     );
-    auto languages = makeField("Languages", "Zoë, 東京, مرحبا, 👩‍👩‍👧 and 🇦🇷");
-
-    return {
-        {"Account",
-         {RowField::row(name), RowField::row(password)},
-         "Tab moves between the fields. A phone offers the accounts it saved."},
-        {"Keyboards",
-         {keyboard("Email", KeyboardType::EmailAddress, ReturnKeyType::Next, TextContentType::EmailAddress),
-          keyboard("Website", KeyboardType::URL, ReturnKeyType::Go, TextContentType::URL),
-          keyboard("Phone", KeyboardType::PhonePad, ReturnKeyType::Default, TextContentType::TelephoneNumber),
-          keyboard("Amount", KeyboardType::DecimalPad, ReturnKeyType::Default),
-          keyboard("Message", KeyboardType::Default, ReturnKeyType::Send)},
-         "Each one asks for its own keys, on devices with a keyboard on the screen."},
-        {"Rounded Border", {GalleryRow::sample(rounded), GalleryRow::sample(tinted)}},
-        {"Other Borders", {GalleryRow::sample(lined), GalleryRow::sample(bezeled)}},
-        {"Alignment & Font", {RowField::row(centered), RowField::row(right), RowField::row(large, 60)}},
-        {"With the Keyboard",
-         {RowField::row(city), RowField::row(country), RowField::row(dice)},
-         "A bar goes over the keyboard, and an application may have a keyboard of its own."},
-        {"Text",
-         {RowField::row(longText), RowField::row(languages)},
-         "Double-tap a word and drag the handles, or hold to place the caret with the magnifier. "
-         "A secondary click opens the edit menu."},
-        {"Last Change", {GalleryRow::value("Text", text), GalleryRow::value("Event", event)}},
-    };
 }
 
-std::vector<GallerySection> stepperSections() {
-    auto standard = std::make_shared<Stepper>();
-    standard->setMinimumValue(0);
-    standard->setMaximumValue(10);
-    standard->setStepValue(1);
-    standard->setValue(3);
-    auto standardLabel = std::make_shared<Label>();
-    standardLabel->setFont(Font::systemFont(16, FontWeight::Semibold));
-    standardLabel->setText("Quantity: 3");
-    const std::weak_ptr<Stepper> weakStandard = standard;
-    const std::weak_ptr<Label> weakStandardLabel = standardLabel;
-    standard->setAction([weakStandard, weakStandardLabel](auto) {
-        if (const auto stepper = weakStandard.lock()) {
-            if (const auto label = weakStandardLabel.lock()) {
-                label->setText("Quantity: " + std::to_string(static_cast<int>(stepper->value())));
-            }
-        }
-    });
-
-    auto wrapping = std::make_shared<Stepper>();
-    wrapping->setMinimumValue(1);
-    wrapping->setMaximumValue(5);
-    wrapping->setStepValue(1);
-    wrapping->setValue(5);
-    wrapping->setWraps(true);
-    auto wrappingLabel = std::make_shared<Label>();
-    wrappingLabel->setFont(Font::systemFont(16, FontWeight::Regular));
-    wrappingLabel->setText("Cycle (1–5): 5");
-    const std::weak_ptr<Stepper> weakWrapping = wrapping;
-    const std::weak_ptr<Label> weakWrappingLabel = wrappingLabel;
-    wrapping->setAction([weakWrapping, weakWrappingLabel](auto) {
-        if (const auto stepper = weakWrapping.lock()) {
-            if (const auto label = weakWrappingLabel.lock()) {
-                label->setText("Cycle (1–5): " + std::to_string(static_cast<int>(stepper->value())));
-            }
-        }
-    });
-
-    auto autorepeat = std::make_shared<Stepper>();
-    autorepeat->setMinimumValue(0);
-    autorepeat->setMaximumValue(500);
-    autorepeat->setStepValue(5);
-    autorepeat->setValue(100);
-    autorepeat->setAutorepeat(true);
-    auto autorepeatLabel = std::make_shared<Label>();
-    autorepeatLabel->setFont(Font::systemFont(16, FontWeight::Regular));
-    autorepeatLabel->setText("Step ×5: 100");
-    const std::weak_ptr<Stepper> weakAutorepeat = autorepeat;
-    const std::weak_ptr<Label> weakAutorepeatLabel = autorepeatLabel;
-    autorepeat->setAction([weakAutorepeat, weakAutorepeatLabel](auto) {
-        if (const auto stepper = weakAutorepeat.lock()) {
-            if (const auto label = weakAutorepeatLabel.lock()) {
-                label->setText("Step ×5: " + std::to_string(static_cast<int>(stepper->value())));
-            }
-        }
-    });
-
-    auto disabled = std::make_shared<Stepper>();
-    disabled->setValue(2);
-    disabled->setEnabled(false);
-
-    return {
-        {"Standard (0 to 10)",
-         {GalleryRow::value("Quantity", standard), GalleryRow::sample(standardLabel, 24)}},
-        {"Wrapping",
-         {GalleryRow::value("Wraps Around", wrapping), GalleryRow::sample(wrappingLabel, 24)},
-         "Incrementing past the maximum wraps back to the minimum."},
-        {"Autorepeat (Hold +/-)",
-         {GalleryRow::value("Hold to Accelerate", autorepeat), GalleryRow::sample(autorepeatLabel, 24)}},
-        {"Disabled", {GalleryRow::value("Unavailable", disabled)}},
-    };
+std::shared_ptr<ViewController> stepperPage() {
+    auto stepper = std::make_shared<Stepper>();
+    stepper->setMaximumValue(10);
+    stepper->setValue(3);
+    auto value = std::make_shared<Label>();
+    value->setFont(Font::systemFont(56, FontWeight::Semibold));
+    value->setTextAlignment(TextAlignment::Center);
+    value->setText("3");
+    stepper->addAction(
+        [value](const std::shared_ptr<Control> &sender) {
+            value->setText(std::to_string(std::lround(std::static_pointer_cast<Stepper>(sender)->value())));
+        },
+        ControlEvent::ValueChanged
+    );
+    return makeGalleryStage({Pane::column({}, {{value, {120, 64}}, {stepper, stepper->sizeThatFits({})}})});
 }
 
 class PageControlCarouselCard final : public morphglass::View, public ScrollViewDelegate {
     public:
     static std::shared_ptr<PageControlCarouselCard> create() {
         auto card = std::make_shared<PageControlCarouselCard>();
+        card->setClipsToBounds(true);
+        card->setCornerConfiguration(CornerConfiguration::corners(24));
         card->scroll_ = std::make_shared<morphglass::ScrollView>();
         card->scroll_->setPagingEnabled(true);
         card->scroll_->setShowsHorizontalScrollIndicator(false);
@@ -1453,18 +770,8 @@ class PageControlCarouselCard final : public morphglass::View, public ScrollView
         };
         for (const auto wallpaper : wallpapers) {
             auto slide = std::make_shared<GalleryWallpaperView>(wallpaper);
-            auto badge = std::make_shared<morphglass::View>();
-            badge->setBackgroundColor(Color::black().withAlphaComponent(0.38f));
-            badge->layer()->setCornerRadius(15);
-            badge->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
-            auto title = std::make_shared<Label>();
-            title->setFont(Font::systemFont(15, FontWeight::Semibold));
-            title->setTextColor(Color::white());
-            title->setText(std::string(galleryWallpaperTitle(wallpaper)));
-            badge->addSubview(title);
-            slide->addSubview(badge);
             card->scroll_->addSubview(slide);
-            card->slides_.push_back({slide, badge, title});
+            card->slides_.push_back(slide);
         }
 
         card->pageControl_ = std::make_shared<PageControl>();
@@ -1503,10 +810,7 @@ class PageControlCarouselCard final : public morphglass::View, public ScrollView
         const auto size = bounds().size;
         scroll_->setFrame({0, 0, size.width, size.height});
         for (size_t index = 0; index < slides_.size(); ++index) {
-            slides_[index].view->setFrame({index * size.width, 0, size.width, size.height});
-            const auto measured = slides_[index].title->sizeThatFits({std::max(0.0, size.width - 48), 24});
-            slides_[index].badge->setFrame({16, 16, measured.width + 24, 30});
-            slides_[index].title->setFrame({12, 3, measured.width + 4, 24});
+            slides_[index]->setFrame({index * size.width, 0, size.width, size.height});
         }
         scroll_->setContentSize({slides_.size() * size.width, size.height});
         const auto fitting = pageControl_->sizeThatFits({size.width, 32});
@@ -1519,221 +823,115 @@ class PageControlCarouselCard final : public morphglass::View, public ScrollView
     }
 
     private:
-    struct Slide {
-        std::shared_ptr<GalleryWallpaperView> view;
-        std::shared_ptr<morphglass::View> badge;
-        std::shared_ptr<Label> title;
-    };
-
     std::shared_ptr<morphglass::ScrollView> scroll_;
     std::shared_ptr<PageControl> pageControl_;
-    std::vector<Slide> slides_;
+    std::vector<std::shared_ptr<morphglass::View>> slides_;
 };
 
-std::vector<GallerySection> pageControlSections() {
-    auto prominent = std::make_shared<PageControl>();
-    prominent->setNumberOfPages(6);
-    prominent->setCurrentPage(2);
-    prominent->setBackgroundStyle(PageControlBackgroundStyle::Prominent);
-
-    auto minimal = std::make_shared<PageControl>();
-    minimal->setNumberOfPages(5);
-    minimal->setCurrentPage(1);
-    minimal->setBackgroundStyle(PageControlBackgroundStyle::Minimal);
-    minimal->setPageIndicatorTintColor(Color::systemGray3());
-    minimal->setCurrentPageIndicatorTintColor(Color::systemBlue());
-
-    auto windowed = std::make_shared<PageControl>();
-    windowed->setNumberOfPages(12);
-    windowed->setCurrentPage(5);
-    windowed->setBackgroundStyle(PageControlBackgroundStyle::Prominent);
-
-    return {
-        {"Wallpaper Pager",
-         {GalleryRow::card(PageControlCarouselCard::create(), 220)},
-         "Swipe pages, tap either side of the pill, or hold and scrub across the dots."},
-        {"Prominent Platter", {GalleryRow::sample(aligned(prominent), 32)}},
-        {"Minimal & Custom Tint", {GalleryRow::sample(aligned(minimal), 32)}},
-        {"Windowed Dots (12 Pages)", {GalleryRow::sample(aligned(windowed), 32)}},
+std::shared_ptr<ViewController> pageControlPage() {
+    const auto dots = [](int pages, PageControlBackgroundStyle style) {
+        auto control = std::make_shared<PageControl>();
+        control->setNumberOfPages(pages);
+        control->setCurrentPage(1);
+        control->setBackgroundStyle(style);
+        return control;
     };
+    const auto tinted = dots(5, PageControlBackgroundStyle::Minimal);
+    tinted->setPageIndicatorTintColor(Color::systemGray3());
+    tinted->setCurrentPageIndicatorTintColor(Color::systemBlue());
+    constexpr lightmorph::Size size{300, 32};
+    return makeGalleryStage(
+        {{.title = "Pages", .content = PageControlCarouselCard::create(), .size = lightmorph::Size{420, 280}},
+         Pane::column(
+             "Dots",
+             {{dots(6, PageControlBackgroundStyle::Prominent), size},
+              {tinted, size},
+              {dots(12, PageControlBackgroundStyle::Prominent), size}}
+         )}
+    );
 }
 
-std::shared_ptr<ViewController> listPage(std::string title, std::vector<GallerySection> sections) {
-    return std::make_shared<GalleryListPage>(std::move(title), std::move(sections));
-}
-
-// Each row presents one of the shared alert samples from the page; the last row shows the action chosen.
-std::shared_ptr<ViewController> alertPage(std::string title) {
-    auto presenter = std::make_shared<std::weak_ptr<ViewController>>();
-    auto result = makeBodyLabel(1);
-    result->setTextColor(Color::secondaryLabel());
-    result->setText("No action chosen yet.");
-    const std::weak_ptr<Label> weakResult = result;
-    std::vector<GallerySection> sections;
+std::shared_ptr<ViewController> alertPage() {
+    auto result = makeStageCaption({});
+    std::vector<std::shared_ptr<morphglass::View>> buttons;
     for (const auto &sample : alertDemoSamples()) {
-        if (sections.empty() || sections.back().header != sample.section) {
-            sections.push_back({sample.section, {}});
+        if (!sample.isOnPage) {
+            continue;
         }
-        sections.back().rows.push_back(GalleryRow::action(sample.name, [presenter, weakResult, &sample] {
-            presentDemoAlert(presenter->lock(), sample, [weakResult](const std::string &title) {
-                if (const auto result = weakResult.lock()) {
-                    result->setText("Chose “" + title + "”.");
-                }
+        buttons.push_back(makeStageButton(sample.name, [result, &sample](const auto &source) {
+            presentDemoAlert(source->viewControllerForAncestor(), sample, [result](const std::string &title) {
+                result->setText("Chose “" + title + "”");
             });
         }));
     }
-    sections.front().footer = "Fewer than three actions sit side by side when their titles fit.";
-    sections.push_back({"Last Action", {GalleryRow::sample(result)}});
-    auto page = listPage(std::move(title), std::move(sections));
-    *presenter = page;
-    return page;
+    auto pane = Pane::grid({}, std::move(buttons), 1, {200, 40});
+    pane.caption = result;
+    return makeGalleryStage({std::move(pane)});
 }
 
-class RoutePickerHeroCard final : public morphglass::View {
+// A song, and the button that chooses where it plays.
+class NowPlayingPlatter final : public VisualEffectView {
     public:
-    static std::shared_ptr<RoutePickerHeroCard> create(
-        const std::string &song, std::function<void(const std::shared_ptr<morphglass::View> &source)> present
-    ) {
-        auto card = std::make_shared<RoutePickerHeroCard>();
-        card->wallpaper_ = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Waves);
-        card->addSubview(card->wallpaper_);
+    using VisualEffectView::VisualEffectView;
 
-        card->platter_ = std::make_shared<VisualEffectView>(
-            BlurEffect::effectWithStyle(BlurEffectStyle::SystemThinMaterial)
+    void install(const RoutePickerDemoSample &sample) {
+        setContinuousCornerRadius(22);
+        const auto label = [this](std::string text, Font font, Color color) {
+            auto view = std::make_shared<Label>();
+            view->setFont(std::move(font));
+            view->setTextColor(std::move(color));
+            view->setText(std::move(text));
+            contentView()->addSubview(view);
+            return view;
+        };
+        const auto picker = makeDemoRoutePicker(sample, [](const AudioRoute &) {});
+        song_ = label(sample.song, Font::systemFont(17, FontWeight::Semibold), Color::label());
+        artist_ = label(std::string(routePickerDemoArtist()), Font::systemFont(13), Color::secondaryLabel());
+        button_ = std::make_shared<Button>(ButtonType::System);
+        button_->setImage(routePickerDemoSymbol());
+        button_->addAction(
+            [picker, &sample](const std::shared_ptr<Control> &source) {
+                presentDemoRoutePicker(source->viewControllerForAncestor(), sample, picker, source);
+            },
+            ControlEvent::TouchUpInside
         );
-        card->platter_->setContinuousCornerRadius(22);
-        card->addSubview(card->platter_);
-
-        card->song_ = std::make_shared<Label>();
-        card->song_->setFont(Font::systemFont(17, FontWeight::Semibold));
-        card->song_->setTextColor(Color::label());
-        card->song_->setText(song);
-        card->platter_->contentView()->addSubview(card->song_);
-
-        card->artist_ = std::make_shared<Label>();
-        card->artist_->setFont(Font::systemFont(13, FontWeight::Regular));
-        card->artist_->setTextColor(Color::secondaryLabel());
-        card->artist_->setText(std::string(routePickerDemoArtist()));
-        card->platter_->contentView()->addSubview(card->artist_);
-
-        card->button_ = std::make_shared<Button>(ButtonType::System);
-        card->button_->setImage(routePickerDemoSymbol());
-        const std::weak_ptr<Button> weakButton = card->button_;
-        card->button_->setAction([present = std::move(present), weakButton](auto) {
-            present(weakButton.lock());
-        });
-        card->platter_->contentView()->addSubview(card->button_);
-        return card;
+        contentView()->addSubview(button_);
     }
 
     protected:
     void layoutSubviews() override {
-        morphglass::View::layoutSubviews();
-        const auto size = bounds().size;
-        wallpaper_->setFrame({0, 0, size.width, size.height});
-        constexpr double inset = 20;
-        const double platterWidth = std::max(120.0, size.width - inset * 2);
-        platter_->setFrame({inset, size.height - 76 - 18, platterWidth, 76});
-        const double textWidth = std::max(0.0, platterWidth - 18 - 68);
+        VisualEffectView::layoutSubviews();
+        const double width = bounds().size.width;
+        const double textWidth = std::max(0.0, width - 18 - 68);
         song_->setFrame({18, 16, textWidth, 24});
         artist_->setFrame({18, 41, textWidth, 18});
         // The icon, half as wide as the button, ends as far from the edge as the text begins.
-        button_->setFrame({platterWidth - 51, 16, 44, 44});
+        button_->setFrame({width - 51, 16, 44, 44});
     }
 
     private:
-    std::shared_ptr<GalleryWallpaperView> wallpaper_;
-    std::shared_ptr<VisualEffectView> platter_;
     std::shared_ptr<Label> song_;
     std::shared_ptr<Label> artist_;
     std::shared_ptr<Button> button_;
 };
 
-// The hero's button and each row present one of the shared picker samples from the page; the last rows show
-// the output that changed last.
-std::shared_ptr<ViewController> routePickerPage(std::string title) {
-    auto presenter = std::make_shared<std::weak_ptr<ViewController>>();
-    auto output = ValueReadoutLabel::create("", 180);
-    auto volume = ValueReadoutLabel::create("");
-    const auto show = [weakOutput = std::weak_ptr<Label>(output),
-                       weakVolume = std::weak_ptr<Label>(volume)](const AudioRoute &route) {
-        const auto output = weakOutput.lock();
-        const auto volume = weakVolume.lock();
-        if (output && volume) {
-            output->setText(route.name);
-            volume->setText(std::to_string(std::lround(route.volume * 100)) + "%");
-        }
-    };
-    std::vector<GallerySection> sections;
-    for (const auto &sample : routePickerDemoSamples()) {
-        const auto picker = makeDemoRoutePicker(sample, show);
-        if (sections.empty()) {
-            show(picker->routes()[picker->selectedIndex()]);
-            auto hero =
-                RoutePickerHeroCard::create(sample.song, [presenter, picker, &sample](const auto &source) {
-                    presentDemoRoutePicker(presenter->lock(), sample, picker, source);
-                });
-            sections.push_back({"Now Playing", {GalleryRow::card(std::move(hero), 164)}});
-        }
-        if (sections.back().header != sample.section) {
-            sections.push_back({sample.section, {}});
-        }
-        sections.back().rows.push_back(
-            GalleryRow::source(sample.name, [presenter, picker, &sample](const auto &source) {
-                presentDemoRoutePicker(presenter->lock(), sample, picker, source);
-            })
-        );
-    }
-    sections.front().footer =
-        "On a computer the picker opens out of its button. On a phone it opens over it, and on a tablet in "
-        "the middle.";
-    sections.back().footer =
-        "Drag the selected output to change its volume. In the changing list an output joins or "
-        "leaves two seconds after the picker opens, also during a drag.";
-    sections.push_back(
-        {"Selected Output", {GalleryRow::value("Output", output), GalleryRow::value("Volume", volume)}}
+std::shared_ptr<ViewController> routePickerPage() {
+    const auto platter =
+        std::make_shared<NowPlayingPlatter>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
+    platter->install(routePickerDemoSamples().front());
+    return makeGalleryStage(
+        {{.content = platter, .size = lightmorph::Size{340, 76}, .photograph = GalleryWallpaper::Waves}}
     );
-    auto page = listPage(std::move(title), std::move(sections));
-    *presenter = page;
-    return page;
 }
 
-std::vector<GallerySection> textViewSections() {
-    auto editor = makeTextViewDemo();
-    auto readOnly = std::make_shared<TextView>();
-    readOnly->setText("Select a few words to copy them. The text stays the same, even if you press Delete.");
-    readOnly->setEditable(false);
-    readOnly->setTextColor(Color::secondaryLabel());
-    auto journal = std::make_shared<TextView>();
-    journal->setFont(Font::systemFont(19, FontWeight::Medium));
-    journal->setTintColor(Color::systemPink());
-    journal->setText("Córdoba, Argentina 🇦🇷\nBuenos Aires · Montevideo\n東京 · 京都");
-    return {
-        {"Notes",
-         {GalleryRow::sample(editor, 140)},
-         "Press Return to add a line. Hold to move the insertion point."},
-        {"Read Only", {GalleryRow::sample(readOnly, 95)}},
-        {"Font & Tint", {GalleryRow::sample(journal, 110)}},
-    };
+std::shared_ptr<ViewController> textViewPage() {
+    const auto editor = makeTextViewDemo();
+    editor->setBackgroundColor(Color::secondarySystemGroupedBackground());
+    editor->setCornerConfiguration(CornerConfiguration::corners(24));
+    editor->setClipsToBounds(true);
+    return makeGalleryStage({{.content = editor, .size = lightmorph::Size{360, 260}}});
 }
 
-std::vector<GallerySection> searchBarSections() {
-    auto plain = std::make_shared<SearchBar>();
-    auto tinted = std::make_shared<SearchBar>();
-    tinted->setPlaceholder("Look up a contact");
-    tinted->setTintColor(Color::systemPink());
-    tinted->setText("Martina");
-    return {
-        {"Search Library",
-         {GalleryRow::sample(makeSearchBarDemo(), 282)},
-         "Filter as you type. Return finishes the search and the button beside it clears it."},
-        {"Default", {GalleryRow::sample(plain)}},
-        {"Custom Tint", {GalleryRow::sample(tinted)}},
-    };
-}
-} // namespace
-
-namespace {
 std::shared_ptr<ViewController> titled(std::string title, std::shared_ptr<ViewController> page) {
     page->setTitle(std::move(title));
     page->navigationItem()->setLargeTitleDisplayMode(LargeTitleDisplayMode::Never);
@@ -1747,21 +945,21 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
         case Component::TabBar:
             return std::make_shared<ViewPage>(std::move(title), [] { return TabBarDemoScene::create(); });
         case Component::SegmentedControl:
-            return listPage(std::move(title), segmentedControlSections());
+            return titled(std::move(title), segmentedControlPage());
         case Component::Switch:
-            return listPage(std::move(title), switchSections());
+            return titled(std::move(title), switchPage());
         case Component::LiquidLens:
-            return listPage(std::move(title), liquidLensSections());
+            return titled(std::move(title), liquidLensPage());
         case Component::ControlAndFlex:
-            return std::make_shared<ViewPage>(std::move(title), [] { return ControlAndFlexView::create(); });
+            return titled(std::move(title), flexPage());
         case Component::ImageView:
-            return listPage(std::move(title), imageViewSections());
+            return titled(std::move(title), imageViewPage());
         case Component::View:
-            return listPage(std::move(title), viewSections());
+            return titled(std::move(title), viewPage());
         case Component::Button:
             return titled(std::move(title), makeButtonDemo());
         case Component::Text:
-            return listPage(std::move(title), textSections());
+            return titled(std::move(title), textPage());
         case Component::ScrollView:
             return std::make_shared<ScrollViewPage>(std::move(title));
         case Component::Navigation: {
@@ -1772,31 +970,31 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
         case Component::CollectionView:
             return std::make_shared<ViewPage>(std::move(title), [] { return makeCollectionViewDemo(); });
         case Component::Alert:
-            return alertPage(std::move(title));
+            return titled(std::move(title), alertPage());
         case Component::Slider:
-            return listPage(std::move(title), sliderSections());
+            return titled(std::move(title), sliderPage());
         case Component::VisualEffect:
-            return std::make_shared<VisualEffectPage>(std::move(title));
+            return titled(std::move(title), visualEffectPage());
         case Component::ProgressView:
-            return listPage(std::move(title), progressViewSections());
+            return titled(std::move(title), progressViewPage());
         case Component::ActivityIndicator:
-            return listPage(std::move(title), activityIndicatorSections());
+            return titled(std::move(title), activityIndicatorPage());
         case Component::Stepper:
-            return listPage(std::move(title), stepperSections());
+            return titled(std::move(title), stepperPage());
         case Component::PageControl:
-            return listPage(std::move(title), pageControlSections());
+            return titled(std::move(title), pageControlPage());
         case Component::PickerView:
-            return std::make_shared<ViewPage>(std::move(title), makePickerViewDemo);
+            return titled(std::move(title), makePickerViewDemo());
         case Component::Pointer:
-            return std::make_shared<PointerPage>(std::move(title));
+            return titled(std::move(title), makePointerDemo());
         case Component::ContextMenu:
             return titled(std::move(title), makeContextMenuDemo());
         case Component::RoutePicker:
-            return routePickerPage(std::move(title));
+            return titled(std::move(title), routePickerPage());
         case Component::TextField:
-            return listPage(std::move(title), textFieldSections());
+            return titled(std::move(title), textFieldPage());
         case Component::StackView:
-            return listPage(std::move(title), stackViewDemoSections());
+            return titled(std::move(title), makeStackViewDemo());
         case Component::PageViewController:
             return titled(std::move(title), makePageViewControllerDemo());
         case Component::TabBarController:
@@ -1804,27 +1002,29 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
         case Component::RefreshControl:
             return makeRefreshControlDemo(std::move(title));
         case Component::CalendarView:
-            return listPage(std::move(title), calendarViewDemoSections());
+            return titled(std::move(title), makeCalendarViewDemo());
         case Component::Toolbar:
             return titled(std::move(title), makeToolbarDemo());
         case Component::DatePicker:
-            return listPage(std::move(title), datePickerDemoSections());
+            return titled(std::move(title), makeDatePickerDemo());
         case Component::ContentUnavailable:
             return titled(std::move(title), makeContentUnavailableDemoController());
         case Component::Popover:
             return titled(std::move(title), makePopoverDemoController());
         case Component::TextView:
-            return listPage(std::move(title), textViewSections());
+            return titled(std::move(title), textViewPage());
         case Component::SearchBar:
-            return listPage(std::move(title), searchBarSections());
+            return titled(
+                std::move(title), makeGalleryStage({Pane::column({}, {{makeSearchBarDemo(), {360, 296}}})})
+            );
         case Component::TableView:
             return titled(std::move(title), makeTableViewDemoController());
         case Component::ColorWell:
-            return listPage(std::move(title), colorWellDemoSections());
+            return titled(std::move(title), makeColorWellDemo());
         case Component::Gauge:
-            return listPage(std::move(title), gaugeDemoSections());
+            return titled(std::move(title), makeGaugeDemo());
         case Component::DisclosureGroup:
-            return listPage(std::move(title), disclosureGroupDemoSections());
+            return titled(std::move(title), makeDisclosureGroupDemo());
         case Component::ControlTile:
             return titled(std::move(title), makeControlTileDemo());
         case Component::PosterView:
@@ -1834,11 +1034,11 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
         case Component::SearchController:
             return titled(std::move(title), makeSearchControllerDemo());
         case Component::GridView:
-            return listPage("Grid", gridViewDemoSections());
+            return titled("Grid", makeGridViewDemo());
         case Component::AsyncImageView:
-            return listPage("Async Image", asyncImageViewDemoSections());
+            return titled("Async Image", makeAsyncImageViewDemo());
         case Component::MeshGradientView:
-            return listPage("Mesh Gradient", meshGradientViewDemoSections());
+            return titled("Mesh Gradient", makeMeshGradientViewDemo());
         case Component::Form:
             return titled("Form", makeFormDemo());
         case Component::Outline:
@@ -1852,27 +1052,27 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
         case Component::DragAndDrop:
             return titled("Drag & Drop", makeDragAndDropDemo());
         case Component::Shapes:
-            return listPage("Shapes & Gradients", shapesDemoSections());
+            return titled("Shapes & Gradients", makeShapesDemo());
         case Component::SymbolEffects:
-            return listPage("Symbol Effects", symbolEffectsDemoSections());
+            return titled("Symbol Effects", makeSymbolEffectsDemo());
         case Component::ContentTransitions:
-            return listPage("Text Transitions", contentTransitionsDemoSections());
+            return titled("Text Transitions", makeContentTransitionsDemo());
         case Component::Animators:
-            return listPage("Animators", animatorsDemoSections());
+            return titled("Animators", makeAnimatorsDemo());
         case Component::Canvas:
-            return listPage("Canvas & Timeline", canvasDemoSections());
+            return titled("Canvas & Timeline", makeCanvasDemo());
         case Component::ScrollTransitions:
-            return listPage("Scroll Transitions", scrollTransitionsDemoSections());
+            return titled("Scroll Transitions", makeScrollTransitionsDemo());
         case Component::ZoomTransition:
             return titled(std::move(title), makeZoomTransitionDemoController());
         case Component::Zooming:
-            return listPage(std::move(title), zoomingDemoSections());
+            return titled(std::move(title), makeZoomingDemo());
         case Component::Tips:
-            return listPage(std::move(title), tipsDemoSections());
+            return titled(std::move(title), makeTipsDemo());
         case Component::SplitView:
-            return listPage(std::move(title), splitViewDemoSections());
+            return titled(std::move(title), makeSplitViewDemo());
         case Component::MatchedGeometry:
-            return listPage(std::move(title), matchedGeometryDemoSections());
+            return titled(std::move(title), makeMatchedGeometryDemo());
         case Component::ListDragAndDrop:
             return titled(std::move(title), makeListDragAndDropDemo());
         case Component::ScrollEdges:
@@ -1880,31 +1080,31 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
         case Component::BackgroundExtension:
             return titled(std::move(title), makeBackgroundExtensionDemoController());
         case Component::Corners:
-            return listPage(std::move(title), cornersDemoSections());
+            return titled(std::move(title), makeCornersDemo());
         case Component::SplitViewController:
             return titled(std::move(title), makeSplitViewControllerDemo());
         case Component::GlassTransitions:
-            return listPage(std::move(title), glassTransitionsDemoSections());
+            return titled(std::move(title), makeGlassTransitionsDemo());
         case Component::TextLoupe:
-            return listPage(std::move(title), textLoupeDemoSections());
+            return titled(std::move(title), makeTextLoupeDemo());
         case Component::FontPicker:
-            return listPage(std::move(title), fontPickerDemoSections());
+            return titled(std::move(title), makeFontPickerDemo());
         case Component::Sheet:
             return titled(std::move(title), makeSheetDemo());
         case Component::TextFormatting:
-            return listPage(std::move(title), textFormattingDemoSections());
+            return titled(std::move(title), makeTextFormattingDemo());
         case Component::Player:
             return titled(std::move(title), makePlayerDemo());
         case Component::NowPlaying:
             return titled(std::move(title), makeNowPlayingDemo());
         case Component::DeviceCard:
-            return listPage(std::move(title), deviceCardDemoSections());
+            return titled(std::move(title), makeDeviceCardDemo());
         case Component::Welcome:
-            return listPage(std::move(title), welcomeDemoSections());
+            return titled(std::move(title), makeWelcomeDemo());
         case Component::Charts:
-            return listPage(std::move(title), chartsDemoSections());
+            return titled(std::move(title), makeChartsDemo());
         case Component::FilePicker:
-            return listPage(std::move(title), filePickerDemoSections());
+            return titled(std::move(title), makeFilePickerDemo());
         case Component::Count:
             break;
     }

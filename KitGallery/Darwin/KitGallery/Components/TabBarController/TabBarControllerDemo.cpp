@@ -14,7 +14,6 @@
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/NavigationItem/NavigationItem.h"
 #include "Morphglass/Views/SearchBar/SearchBar.h"
-#include "Morphglass/Views/Switch/Switch.h"
 
 using namespace morphglass;
 
@@ -158,42 +157,18 @@ class TabsDemo final : public TabBarController {
              ),
              searchTab}
         );
-        setAccessoryShown(true);
+        auto playing = std::make_shared<NowPlaying>();
+        playing->create();
+        setBottomAccessory(std::make_shared<TabAccessory>(playing), false);
         setTabBarMinimizeBehavior(TabBarMinimizeBehavior::OnScrollDown);
     }
 
     private:
-    void setAccessoryShown(bool shown, bool animated = false) {
-        std::shared_ptr<TabAccessory> accessory;
-        if (shown) {
-            auto playing = std::make_shared<NowPlaying>();
-            playing->create();
-            accessory = std::make_shared<TabAccessory>(playing);
-        }
-        setBottomAccessory(accessory, animated);
-    }
-
     std::shared_ptr<ViewController> home() {
         const auto weak = std::weak_ptr(std::static_pointer_cast<TabsDemo>(shared_from_this()));
-        const auto toggle = [&](bool on, void (TabsDemo::*change)(bool, bool)) {
-            auto control = std::make_shared<Switch>();
-            control->setOn(on);
-            control->addAction(
-                [weak, change](const std::shared_ptr<Control> &sender) {
-                    if (const auto self = weak.lock()) {
-                        ((*self).*change)(std::static_pointer_cast<Switch>(sender)->isOn(), true);
-                    }
-                },
-                ControlEvent::ValueChanged
-            );
-            return control;
-        };
         std::vector<GallerySection> sections{
-            {"Bar",
-             {GalleryRow::value("Accessory", toggle(true, &TabsDemo::setAccessoryShown)),
-              GalleryRow::value("Minimize on Scroll", toggle(true, &TabsDemo::minimizeBar)),
-              GalleryRow::value("Hide Tab Bar", toggle(false, &TabsDemo::hideBar)),
-              GalleryRow::action(
+            {{},
+             {GalleryRow::action(
                   "Show a Sidebar",
                   [weak] {
                       if (const auto self = weak.lock()) {
@@ -201,22 +176,18 @@ class TabsDemo final : public TabBarController {
                       }
                   }
               ),
-              GalleryRow::action(
-                  "Show Seven Tabs",
-                  [weak] {
-                      if (const auto self = weak.lock()) {
-                          self->present(crowdedApp(), true);
-                      }
+              GalleryRow::action("Show Seven Tabs", [weak] {
+                  if (const auto self = weak.lock()) {
+                      self->present(crowdedApp(), true);
                   }
-              )},
-             "Tap Home again after scrolling to return to the top."}
+              })}}
         };
         sections.push_back(songs());
         return std::make_shared<GalleryListPage>("Home", std::move(sections));
     }
 
     static GallerySection songs() {
-        GallerySection songs{"Songs", {}, {}};
+        GallerySection songs;
         for (int index = 1; index <= 24; ++index) {
             auto label = std::make_shared<Label>();
             label->setText("Song " + std::to_string(index));
@@ -231,16 +202,6 @@ class TabsDemo final : public TabBarController {
         search->searchBar()->setPlaceholder("Songs and Artists");
         page->navigationItem()->setSearchController(search);
         return page;
-    }
-
-    void minimizeBar(bool minimizes, bool) {
-        setTabBarMinimizeBehavior(
-            minimizes ? TabBarMinimizeBehavior::OnScrollDown : TabBarMinimizeBehavior::Never
-        );
-    }
-
-    void hideBar(bool hidden, bool animated) {
-        setTabBarHidden(hidden, animated);
     }
 };
 } // namespace

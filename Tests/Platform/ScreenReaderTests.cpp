@@ -182,7 +182,7 @@ void read(const Reader &reader) {
     reader.get(UIA_TextControlTypeId, L"Text Field");
     reader.get(UIA_ListItemControlTypeId, L"Form");
     const auto button = reader.get(UIA_ButtonControlTypeId, L"Clear Text");
-    const auto field = reader.get(UIA_EditControlTypeId, L"Tinted");
+    const auto field = reader.get(UIA_EditControlTypeId, L"Email");
     require(is(*field.Get(), UIA_IsKeyboardFocusablePropertyId), "A field cannot take the focus");
     // The button is at the end of its field.
     RECT inner{};
@@ -197,11 +197,10 @@ void read(const Reader &reader) {
 }
 
 void operate(const Reader &reader) {
-    const auto name = reader.get(UIA_EditControlTypeId, L"Name");
-    require(SUCCEEDED(name->SetFocus()), "A field does not take the focus");
-    waitFor("field with the focus", [&] { return is(*name.Get(), UIA_HasKeyboardFocusPropertyId); });
-    const auto field = reader.get(UIA_EditControlTypeId, L"Tinted");
-    require(valueOf(*field.Get()) == L"Always with a clear button", "A field does not give its text");
+    const auto field = reader.get(UIA_EditControlTypeId, L"Email");
+    require(SUCCEEDED(field->SetFocus()), "A field does not take the focus");
+    waitFor("field with the focus", [&] { return is(*field.Get(), UIA_HasKeyboardFocusPropertyId); });
+    require(valueOf(*field.Get()) == L"ana@example.com", "A field does not give its text");
     click(*reader.get(UIA_ButtonControlTypeId, L"Clear Text").Get());
     waitFor("field without text", [&] { return valueOf(*field.Get()).empty(); });
     BSTR text = SysAllocString(L"Written");

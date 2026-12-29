@@ -4,7 +4,6 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Navigation/NavigationDemo.h"
-#include "KitGallery/Darwin/KitGallery/Gallery/Text/GalleryLabel.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Menus/DeferredMenuElement/DeferredMenuElement.h"
 #include "Morphglass/Application/Window.h"
@@ -38,10 +37,6 @@ class NavigationPage final : public ViewController {
             scroll_->addSubview(card);
             cards_.push_back(card);
         }
-        label_ = makeGalleryLabel({}, 15, false, 0);
-        scroll_->addSubview(label_);
-        push_ = std::make_shared<Button>(ButtonType::System);
-        push_->setTitle("Open Another Page");
         const auto weak = std::weak_ptr(std::static_pointer_cast<NavigationPage>(shared_from_this()));
         const auto pushNext = [weak] {
             if (auto page = weak.lock()) {
@@ -55,8 +50,6 @@ class NavigationPage final : public ViewController {
                 }
             }
         };
-        push_->setAction([pushNext](auto) { pushNext(); });
-        scroll_->addSubview(push_);
         auto more = std::make_shared<BarButtonItem>();
         // Bar button images use the body point size at medium weight and large
         // scale. Without system resources the item shows its title.
@@ -83,52 +76,20 @@ class NavigationPage final : public ViewController {
             // Below another page, the pop-up button sits beside the back button.
             navigationItem()->setLeftItemsSupplementBackButton(true);
         }
-        root_ = std::make_shared<Button>(ButtonType::System);
-        root_->setTitle("Back to the First Page");
-        root_->setEnabled(depth_ > 1);
-        root_->setAction([weak](auto) {
-            const auto page = weak.lock();
-            const auto navigation = page ? page->navigationController() : nullptr;
-            if (!navigation || navigation->isTransitioning()) {
-                return;
-            }
-            // The first page may sit above other controllers, such as the gallery's component list.
-            for (const auto &controller : navigation->viewControllers()) {
-                if (std::dynamic_pointer_cast<NavigationPage>(controller)) {
-                    navigation->popToViewController(controller);
-                    return;
-                }
-            }
-        });
-        scroll_->addSubview(root_);
     }
 
-    std::shared_ptr<Action> action(const std::string &title, const char *symbol = nullptr) {
-        const auto weak = std::weak_ptr(std::static_pointer_cast<NavigationPage>(shared_from_this()));
-        return Action::create(
-            title, symbol ? Image::systemNamed(symbol) : nullptr, {}, [weak](Action &performed) {
-                if (auto page = weak.lock()) {
-                    page->lastAction_ = performed.title();
-                    page->view()->setNeedsLayout();
-                }
-            }
-        );
+    static std::shared_ptr<Action> action(const std::string &title, const char *symbol = nullptr) {
+        return Action::create(title, symbol ? Image::systemNamed(symbol) : nullptr, {}, [](Action &) {});
     }
 
-    std::shared_ptr<Menu> makeMenu() {
+    static std::shared_ptr<Menu> makeMenu() {
         auto share = action("Share", "square.and.arrow.up");
         share->setSubtitle("Send to a contact");
-        const auto weak = std::weak_ptr(std::static_pointer_cast<NavigationPage>(shared_from_this()));
-        auto favorite =
-            Action::create("Favorite", Image::systemNamed("heart"), {}, [weak](Action &performed) {
-                performed.setState(
-                    performed.state() == MenuElementState::On ? MenuElementState::Off : MenuElementState::On
-                );
-                if (auto page = weak.lock()) {
-                    page->lastAction_ = performed.title();
-                    page->view()->setNeedsLayout();
-                }
-            });
+        auto favorite = Action::create("Favorite", Image::systemNamed("heart"), {}, [](Action &performed) {
+            performed.setState(
+                performed.state() == MenuElementState::On ? MenuElementState::Off : MenuElementState::On
+            );
+        });
         favorite->setState(MenuElementState::On);
         favorite->setSelectedImage(Image::systemNamed("heart.fill"));
         auto pin = action("Keep Open", "pin");
@@ -149,7 +110,7 @@ class NavigationPage final : public ViewController {
              action("Duplicate", "plus.square.on.square")}
         );
         edit->setPreferredElementSize(MenuElementSize::Medium);
-        auto recent = DeferredMenuElement::createUncached([this](DeferredMenuElement::Completion completion) {
+        auto recent = DeferredMenuElement::createUncached([](DeferredMenuElement::Completion completion) {
             completion({action("Recent Item", "clock")});
         });
         return Menu::create(
@@ -178,31 +139,16 @@ class NavigationPage final : public ViewController {
         const auto safe = view()->safeAreaInsets();
         const double left = safe.left + 20;
         const double width = std::max(0.0, size.width - safe.left - safe.right - 40);
-        // The scroll view insets its content below the bar.
-        const double top = 24;
-        label_->setFrame({left, top, width, 52});
-        label_->setText(
-            lastAction_.empty() ? "Scroll the photographs under the bar, whose glass takes their colors."
-                                : "You chose " + lastAction_ + "."
-        );
-        // Side by side.
-        const double half = (width - 12) / 2;
-        push_->setFrame({left, top + 68, half, 44});
-        root_->setFrame({left + half + 12, top + 68, half, 44});
         for (size_t index = 0; index < cards_.size(); ++index) {
-            cards_[index]->setFrame({left, top + 132 + double(index) * 176, width, 160});
+            cards_[index]->setFrame({left, 16 + double(index) * 176, width, 160});
         }
-        scroll_->setContentSize({size.width, top + 152 + double(cards_.size()) * 176});
+        scroll_->setContentSize({size.width, 16 + double(cards_.size()) * 176});
     }
 
     private:
     unsigned depth_;
     std::shared_ptr<ScrollView> scroll_;
     std::vector<std::shared_ptr<View>> cards_;
-    std::shared_ptr<Label> label_;
-    std::shared_ptr<Button> push_;
-    std::shared_ptr<Button> root_;
-    std::string lastAction_;
 };
 } // namespace
 

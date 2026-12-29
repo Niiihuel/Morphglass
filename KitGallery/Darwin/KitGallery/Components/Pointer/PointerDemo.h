@@ -5,13 +5,8 @@
 
 #pragma once
 
-#include "Morphglass/Views/View/View.h"
-#include <memory>
+#include "Morphglass/Controllers/ViewController.h"
 
-// The Pointer page: mouse and trackpad behaviour. Buttons and views with each pointer effect (automatic,
-// highlight, lift and hover) and pointer shape (an I-beam, a rounded rectangle, a hidden pointer), a view
-// with a region per cell, a segmented control, a navigation bar with bar buttons, a scroll view for wheel
-// and trackpad scrolling, a pinch and rotation target, a secondary-click context menu, and a pointer lock
-// toggle. A switch at the top asks the host for Morphglass's drawn pointer (off by default), a Morphglass
-// design; while it is off, the browser and desktop hosts turn mouse presses into touches.
-std::shared_ptr<morphglass::View> makePointerDemo();
+// What the pointer becomes over views with each effect, over text, and over the regions of one view. A switch
+// asks the host for Morphglass's drawn pointer, which is off by default.
+std::shared_ptr<morphglass::ViewController> makePointerDemo();

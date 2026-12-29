@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
+#include "Morphglass/Controllers/ViewController.h"
 
 // Date pickers of every mode, as wheels and as a calendar.
-std::vector<GallerySection> datePickerDemoSections();
+std::shared_ptr<morphglass::ViewController> makeDatePickerDemo();

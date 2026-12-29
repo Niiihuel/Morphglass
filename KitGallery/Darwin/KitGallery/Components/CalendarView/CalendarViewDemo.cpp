@@ -4,10 +4,9 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/CalendarView/CalendarViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Views/CalendarView/CalendarView.h"
 #include "Morphglass/Views/Label/Label.h"
-#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
-#include "Morphglass/Views/Switch/Switch.h"
 
 using namespace morphglass;
 
@@ -62,51 +61,20 @@ class DecoratedCalendar final : public CalendarView, public CalendarViewDelegate
 };
 } // namespace
 
-std::vector<GallerySection> calendarViewDemoSections() {
-    auto summary = std::make_shared<Label>();
-    const auto calendar = DecoratedCalendar::create(summary);
-    auto mode = std::make_shared<SegmentedControl>();
-    mode->insertSegment({"One Day"}, 0);
-    mode->insertSegment({"Several Days"}, 1);
-    mode->setSelectedSegmentIndex(0);
-    mode->addAction(
-        [calendar](const std::shared_ptr<Control> &sender) {
-            const auto index = std::static_pointer_cast<SegmentedControl>(sender)->selectedSegmentIndex();
-            calendar->setSelectionMode(
-                index == 0 ? CalendarSelectionMode::SingleDay : CalendarSelectionMode::MultipleDays
-            );
-            calendar->summarize();
-        },
-        ControlEvent::ValueChanged
+std::shared_ptr<ViewController> makeCalendarViewDemo() {
+    const auto pane = [](std::string title, CalendarSelectionMode mode) {
+        auto summary = makeStageCaption({});
+        const auto calendar = DecoratedCalendar::create(summary);
+        calendar->setSelectionMode(mode);
+        return GalleryStagePane{
+            .title = std::move(title),
+            .content = calendar,
+            .size = lightmorph::Size{360, 350},
+            .caption = summary
+        };
+    };
+    return makeGalleryStage(
+        {pane("One Day", CalendarSelectionMode::SingleDay),
+         pane("Several Days", CalendarSelectionMode::MultipleDays)}
     );
-    const auto toggle = [&](void (*change)(CalendarView &, bool)) {
-        auto control = std::make_shared<Switch>();
-        control->addAction(
-            [calendar, change](const std::shared_ptr<Control> &sender) {
-                change(*calendar, std::static_pointer_cast<Switch>(sender)->isOn());
-            },
-            ControlEvent::ValueChanged
-        );
-        return control;
-    };
-    return {
-        {"Calendar",
-         {GalleryRow::sample(calendar, 350)},
-         "Swipe between months, or tap the month to choose one."},
-        {"Selection", {GalleryRow::sample(mode, 32), GalleryRow::sample(summary, 24)}},
-        {"Options",
-         {GalleryRow::value("Weeks Begin on Monday", toggle([](CalendarView &view, bool on) {
-                                auto locale = view.locale();
-                                locale.firstWeekday = on ? std::chrono::Monday : std::chrono::Sunday;
-                                view.setLocale(std::move(locale));
-                            })),
-          GalleryRow::value("Only the Next 30 Days", toggle([](CalendarView &view, bool on) {
-                                const auto today = std::chrono::sys_days(currentCalendarDay());
-                                view.setAvailableDays(
-                                    on ? std::optional<CalendarDay>(today) : std::nullopt,
-                                    on ? std::optional<CalendarDay>(today + std::chrono::days(30))
-                                       : std::nullopt
-                                );
-                            }))}},
-    };
 }

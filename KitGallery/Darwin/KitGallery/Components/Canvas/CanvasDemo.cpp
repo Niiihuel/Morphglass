@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Canvas/CanvasDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Text/CalendarLocale/CalendarLocale.h"
 #include "Morphglass/Views/Canvas/Canvas.h"
 #include "Morphglass/Views/TimelineView/TimelineView.h"
@@ -172,34 +173,19 @@ std::shared_ptr<View> animated(
 }
 } // namespace
 
-std::vector<GallerySection> canvasDemoSections() {
-    return {
-        {"Every Second",
-         {GalleryRow::card(
-             animated(
-                 1,
-                 [](GraphicsContext &context, lightmorph::Size size, TimelineSchedule::Date date) {
-                     drawClock(context, size, std::floor(secondsOfDay(date) + 0.01));
-                 }
-             ),
-             220
-         )},
-         "A canvas in a timeline: nothing is drawn between one second and the next."},
-        {"Every Frame",
-         {GalleryRow::card(
-             animated(
-                 0,
-                 [](GraphicsContext &context, lightmorph::Size size, TimelineSchedule::Date date) {
-                     drawWaves(
-                         context,
-                         size,
-                         std::fmod(std::chrono::duration<double>(date.time_since_epoch()).count(), 1000)
-                     );
-                 }
-             ),
-             110
-         )},
-         ""},
-        {"Graphics Context", {GalleryRow::card(Canvas::create(drawEverything), 130)}, ""}
-    };
+std::shared_ptr<ViewController> makeCanvasDemo() {
+    auto clock =
+        animated(1, [](GraphicsContext &context, lightmorph::Size size, TimelineSchedule::Date date) {
+            drawClock(context, size, std::floor(secondsOfDay(date) + 0.01));
+        });
+    auto waves =
+        animated(0, [](GraphicsContext &context, lightmorph::Size size, TimelineSchedule::Date date) {
+            const double seconds = std::chrono::duration<double>(date.time_since_epoch()).count();
+            drawWaves(context, size, std::fmod(seconds, 1000));
+        });
+    return makeGalleryStage(
+        {{.title = "Clock", .content = clock, .size = lightmorph::Size{260, 260}},
+         {.title = "Waves", .content = waves, .size = lightmorph::Size{560, 200}},
+         {.title = "Drawing", .content = Canvas::create(drawEverything), .size = lightmorph::Size{440, 130}}}
+    );
 }

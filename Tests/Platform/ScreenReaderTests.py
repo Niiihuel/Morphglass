@@ -107,13 +107,13 @@ def operate(gallery):
     try:
         get("frame", "Morphglass Gallery")
         get("heading", "Text Field")
-        field = get("entry", "Name")
+        field = get("entry", "Email")
         assert field.get_component_iface().grab_focus(), "A field takes the focus"
         wait_for("field with the focus", lambda: has(field, Atspi.StateType.FOCUSED))
-        text = Atspi.Text.get_text(get("entry", "Tinted"), 0, -1)
-        assert text == "Always with a clear button", f"A field gives its text, not {text!r}"
+        text = Atspi.Text.get_text(get("entry", "Email"), 0, -1)
+        assert text == "ana@example.com", f"A field gives its text, not {text!r}"
         click(get("button", "Clear Text"))
-        wait_for("field without text", lambda: Atspi.Text.get_character_count(get("entry", "Tinted")) == 0)
+        wait_for("field without text", lambda: Atspi.Text.get_character_count(get("entry", "Email")) == 0)
 
         # A row of the sidebar, and the page it opens.
         click(get("list item", "Form"))

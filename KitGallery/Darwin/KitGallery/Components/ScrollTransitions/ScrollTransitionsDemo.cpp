@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/ScrollTransitions/ScrollTransitionsDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Interactions/ScrollTransition/ScrollTransitionInteraction.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
@@ -62,49 +63,35 @@ std::shared_ptr<View> cards(bool vertical, double length, const Cards::Transitio
 }
 } // namespace
 
-std::vector<GallerySection> scrollTransitionsDemoSections() {
+std::shared_ptr<ViewController> makeScrollTransitionsDemo() {
     using Transition = ScrollTransitionInteraction;
-    return {
-        {"Interactive",
-         {GalleryRow::card(
-             cards(
-                 false,
-                 150,
-                 [] {
-                     return Transition::interactive(
-                         [](View &view, double phase) {
-                             const double scale = 1 - 0.3 * std::abs(phase);
-                             view.setTransform(
-                                 lightmorph::Transform3D::scale(scale, scale)
-                                     .concatenated(lightmorph::Transform3D::rotation(phase * 0.25, 0, 0, 1))
-                             );
-                             view.setAlpha(1 - 0.6 * std::abs(phase));
-                         },
-                         Transition::Axis::Horizontal
-                     );
-                 }
-             ),
-             190
-         )},
-         "The cards follow the scrolling as they come in and go."},
-        {"Animated",
-         {GalleryRow::card(
-             cards(
-                 true,
-                 88,
-                 [] {
-                     return Transition::animated(
-                         [](View &view, double phase) {
-                             view.setTransform(lightmorph::Transform3D::translation(phase == 0 ? 0 : 60, 0));
-                             view.setAlpha(phase == 0 ? 1 : 0);
-                         },
-                         Transition::Axis::Vertical,
-                         Animation::bouncy(0.45)
-                     );
-                 }
-             ),
-             300
-         )},
-         "Each one comes in at once when half of it is seen."}
-    };
+    // They follow the scrolling.
+    const auto interactive = cards(false, 150, [] {
+        return Transition::interactive(
+            [](View &view, double phase) {
+                const double scale = 1 - 0.3 * std::abs(phase);
+                view.setTransform(
+                    lightmorph::Transform3D::scale(scale, scale)
+                        .concatenated(lightmorph::Transform3D::rotation(phase * 0.25, 0, 0, 1))
+                );
+                view.setAlpha(1 - 0.6 * std::abs(phase));
+            },
+            Transition::Axis::Horizontal
+        );
+    });
+    // Each comes in at once when half of it is seen.
+    const auto animated = cards(true, 88, [] {
+        return Transition::animated(
+            [](View &view, double phase) {
+                view.setTransform(lightmorph::Transform3D::translation(phase == 0 ? 0 : 60, 0));
+                view.setAlpha(phase == 0 ? 1 : 0);
+            },
+            Transition::Axis::Vertical,
+            Animation::bouncy(0.45)
+        );
+    });
+    return makeGalleryStage(
+        {{.title = "Interactive", .content = interactive, .size = lightmorph::Size{600, 200}},
+         {.title = "Animated", .content = animated, .size = lightmorph::Size{360, 380}}}
+    );
 }

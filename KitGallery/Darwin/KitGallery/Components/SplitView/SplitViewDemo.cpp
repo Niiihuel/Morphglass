@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/SplitView/SplitViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/SplitView/SplitView.h"
@@ -48,7 +49,7 @@ class Pane final : public View {
 };
 } // namespace
 
-std::vector<GallerySection> splitViewDemoSections() {
+std::shared_ptr<ViewController> makeSplitViewDemo() {
     const auto editor = SplitView::create(
         Axis::Vertical,
         {{.view = Pane::create("Photo", true), .minimumLength = 80},
@@ -60,9 +61,7 @@ std::vector<GallerySection> splitViewDemoSections() {
          {.view = editor, .minimumLength = 120},
          {.view = Pane::create("Details"), .maximumLength = 240, .length = 130}}
     );
-    return {
-        {"Side by Side, and One Above the Other",
-         {GalleryRow::card(window, 380)},
-         "Drag a line between two of them. Each goes as far as both let it."},
-    };
+    window->setClipsToBounds(true);
+    window->setCornerConfiguration(CornerConfiguration::corners(24));
+    return makeGalleryStage({{.content = window, .size = lightmorph::Size{640, 380}}});
 }

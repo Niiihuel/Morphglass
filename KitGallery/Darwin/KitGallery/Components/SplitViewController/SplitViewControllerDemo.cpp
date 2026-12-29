@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/SplitViewController/SplitViewControllerDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
 #include "Morphglass/Controllers/SplitViewController/SplitViewController.h"
 #include "Morphglass/Views/BarButtonItem/BarButtonItem.h"
@@ -110,12 +111,8 @@ std::shared_ptr<ViewController> settings(const std::shared_ptr<SplitViewControll
     const auto page = std::make_shared<GalleryListPage>(
         "Message",
         std::vector<GallerySection>{
-            {"Columns",
-             {GalleryRow::sample(columns, 32), GalleryRow::sample(behavior, 32)},
-             "Drag the edge of a column to make it wider, or well past its minimum to hide it. With a "
-             "finger, "
-             "drag from the edge of the window to bring it back."},
-            {"Sidebar", {GalleryRow::value("Material", material)}, {}},
+            {"Columns", {GalleryRow::sample(columns, 32), GalleryRow::sample(behavior, 32)}},
+            {{}, {GalleryRow::value("Sidebar Material", material)}},
         }
     );
     const auto done = std::make_shared<BarButtonItem>("Done", [weak] {
@@ -143,22 +140,10 @@ std::shared_ptr<ViewController> mail() {
 } // namespace
 
 std::shared_ptr<ViewController> makeSplitViewControllerDemo() {
-    const auto presenter = std::make_shared<std::weak_ptr<ViewController>>();
-    const auto page = std::make_shared<GalleryListPage>(
-        "Split View Controller",
-        std::vector<GallerySection>{
-            {"Three Columns",
-             {GalleryRow::action(
-                 "Open Mail",
-                 [presenter] {
-                     if (const auto self = presenter->lock()) {
-                         self->present(mail(), true);
-                     }
-                 }
-             )},
-             "A window as narrow as a phone shows one column at a time. The gallery itself has two."},
-        }
+    const auto open = [](const std::shared_ptr<View> &source) {
+        source->viewControllerForAncestor()->present(mail(), true);
+    };
+    return makeGalleryStage(
+        {GalleryStagePane::column({}, {{makeStageButton("Open Mail", open), galleryStageButtonSize}})}
     );
-    *presenter = page;
-    return page;
 }

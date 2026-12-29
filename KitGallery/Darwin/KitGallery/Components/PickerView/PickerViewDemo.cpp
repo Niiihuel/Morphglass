@@ -7,10 +7,10 @@
 #include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/PickerView/PickerView.h"
-#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <vector>
 
 namespace {
 using namespace morphglass;
@@ -19,66 +19,42 @@ constexpr std::array weekdays{"Monday", "Tuesday", "Wednesday", "Thursday", "Fri
 constexpr std::array months{
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
 };
-constexpr std::array<std::array<int, 4>, 4> initialRows{{{2}, {12, 30}, {10, 23, 6}, {1, 9, 8, 4}}};
 
-enum class RowStyle { Title, Attributed, View };
+enum class Sample { Time, Date, Views };
 
 class PickerSample final : public View, public PickerViewDataSource, public PickerViewDelegate {
     public:
+    explicit PickerSample(Sample sample, std::vector<int> rows) : sample_(sample), rows_(std::move(rows)) {}
+
     void configure() {
-        setBackgroundColor(Color::systemBackground());
         const auto self = std::static_pointer_cast<PickerSample>(shared_from_this());
         picker_->setDataSource(self);
         picker_->setDelegate(self);
-        columns_->setSegments({{"1 column"}, {"2 columns"}, {"3 columns"}, {"4 columns"}});
-        columns_->setSelectedSegmentIndex(1);
-        styles_->setSegments({{"Titles"}, {"Attributed"}, {"Views"}});
-        styles_->setSelectedSegmentIndex(0);
-        const std::weak_ptr<PickerSample> weak = self;
-        columns_->setAction([weak](auto) {
-            if (auto sample = weak.lock()) {
-                sample->count_ = static_cast<int>(sample->columns_->selectedSegmentIndex().value()) + 1;
-                sample->reload();
-            }
-        });
-        styles_->setAction([weak](auto) {
-            if (auto sample = weak.lock()) {
-                sample->style_ = static_cast<RowStyle>(sample->styles_->selectedSegmentIndex().value());
-                sample->reload();
-            }
-        });
-        readout_->setTextAlignment(TextAlignment::Center);
-        readout_->setFont(Font::preferredFont(FontTextStyle::Title2));
-        readout_->setAdjustsFontForContentSizeCategory(true);
-        addSubview(columns_);
-        addSubview(styles_);
-        addSubview(readout_);
         addSubview(picker_);
-        reload();
-    }
-
-    int numberOfComponents(PickerView &) override {
-        return count_;
-    }
-
-    int numberOfRowsInComponent(PickerView &, int component) override {
-        switch (count_) {
-            case 1:
-                return weekdays.size();
-            case 2:
-                return component == 0 ? 24 : 60;
-            case 3:
-                if (component == 1) {
-                    return daysInMonth();
-                }
-                return component == 0 ? 12 : 20;
-            default:
-                return 10;
+        picker_->reloadAllComponents();
+        for (size_t component = 0; component < rows_.size(); ++component) {
+            picker_->selectRow(rows_[component], component);
         }
     }
 
+    int numberOfComponents(PickerView &) override {
+        return rows_.size();
+    }
+
+    int numberOfRowsInComponent(PickerView &, int component) override {
+        switch (sample_) {
+            case Sample::Time:
+                return component == 0 ? 24 : 60;
+            case Sample::Date:
+                return component == 0 ? months.size() : component == 1 ? daysInMonth() : 20;
+            case Sample::Views:
+                return weekdays.size();
+        }
+        return 0;
+    }
+
     std::optional<double> widthForComponent(PickerView &, int component) override {
-        if (count_ == 3) {
+        if (sample_ == Sample::Date) {
             constexpr std::array widths{90.0, 54.0, 84.0};
             return widths[component];
         }
@@ -86,26 +62,24 @@ class PickerSample final : public View, public PickerViewDataSource, public Pick
     }
 
     std::optional<double> rowHeightForComponent(PickerView &, int) override {
-        if (style_ == RowStyle::View) {
-            return 40;
-        }
-        return std::nullopt;
+        return sample_ == Sample::Views ? std::optional(40.0) : std::nullopt;
     }
 
     std::string titleForRow(PickerView &, int row, int component) override {
-        return title(row, component);
-    }
-
-    std::optional<AttributedString> attributedTitleForRow(PickerView &, int row, int component) override {
-        if (style_ == RowStyle::Attributed) {
-            return AttributedString(title(row, component), {.foregroundColor = Color::systemIndigo()});
+        switch (sample_) {
+            case Sample::Time:
+                return (row < 10 ? "0" : "") + std::to_string(row);
+            case Sample::Date:
+                return component == 0 ? months[row] : std::to_string(component == 1 ? row + 1 : 2020 + row);
+            case Sample::Views:
+                return weekdays[row];
         }
-        return std::nullopt;
+        return {};
     }
 
     std::shared_ptr<View>
-    viewForRow(PickerView &, int row, int component, const std::shared_ptr<View> &reuse) override {
-        if (style_ != RowStyle::View) {
+    viewForRow(PickerView &picker, int row, int component, const std::shared_ptr<View> &reuse) override {
+        if (sample_ != Sample::Views) {
             return nullptr;
         }
         auto label = std::dynamic_pointer_cast<Label>(reuse);
@@ -117,100 +91,51 @@ class PickerSample final : public View, public PickerViewDataSource, public Pick
             label->layer()->setCornerRadius(7);
             label->setClipsToBounds(true);
         }
-        label->setText(title(row, component));
+        label->setText(titleForRow(picker, row, component));
         const auto width = label->sizeThatFits({300, 28}).width + 18;
         label->setBounds({0, 0, width, 28});
         return label;
     }
 
+    // Without the days that the month does not have.
     void didSelectRow(PickerView &, int row, int component) override {
-        auto &selection = rows_[count_ - 1];
-        selection[component] = row;
-        if (count_ == 3 && component != 1) {
-            selection[1] = std::min(selection[1], daysInMonth() - 1);
+        rows_[component] = row;
+        if (sample_ == Sample::Date && component != 1) {
+            rows_[1] = std::min(rows_[1], daysInMonth() - 1);
             picker_->reloadComponent(1);
-            picker_->selectRow(selection[1], 1);
+            picker_->selectRow(rows_[1], 1);
         }
-        updateReadout();
     }
 
     protected:
     void layoutSubviews() override {
-        const auto size = bounds().size;
-        const auto safe = safeAreaInsets();
-        const double width = std::clamp(size.width - safe.left - safe.right, 0.0, 320.0);
-        const double available = std::max(0.0, size.height - safe.top - safe.bottom);
-        const auto columns = galleryControlSize(*columns_, {width, 32});
-        const auto styles = galleryControlSize(*styles_, {width, 32});
-        const double readout = galleryControlSize(*readout_, {width, 36}).height;
-        const double head = 24 + columns.height + styles.height + readout;
-        const double height = std::min(picker_->sizeThatFits(size).height, std::max(0.0, available - head));
-        const double x = safe.left + (size.width - safe.left - safe.right - width) / 2;
-        const double y = safe.top + std::max(0.0, (available - height - head) / 2);
-        const double middle = x + width / 2;
-        columns_->setFrame({middle - columns.width / 2, y, columns.width, columns.height});
-        styles_->setFrame({middle - styles.width / 2, y + columns.height + 8, styles.width, styles.height});
-        readout_->setFrame({x, y + head - 8 - readout, width, readout});
-        picker_->setFrame({x, y + head, width, height});
+        View::layoutSubviews();
+        picker_->setFrame({0, 0, bounds().size.width, bounds().size.height});
     }
 
     private:
     int daysInMonth() const {
-        const auto &date = rows_[2];
-        const auto month = std::chrono::year{2020 + date[2]} / (date[0] + 1);
+        const auto month = std::chrono::year{2020 + rows_[2]} / (rows_[0] + 1);
         return static_cast<unsigned>((month / std::chrono::last).day());
     }
 
-    std::string title(int row, int component) const {
-        switch (count_) {
-            case 1:
-                return weekdays[row];
-            case 2:
-                return (row < 10 ? "0" : "") + std::to_string(row);
-            case 3:
-                if (component == 0) {
-                    return months[row];
-                }
-                return std::to_string(component == 1 ? row + 1 : 2020 + row);
-            default:
-                return std::to_string(row);
-        }
-    }
-
-    void reload() {
-        picker_->reloadAllComponents();
-        for (int component = 0; component < count_; ++component) {
-            picker_->selectRow(rows_[count_ - 1][component], component);
-        }
-        updateReadout();
-    }
-
-    void updateReadout() {
-        const auto &selection = rows_[count_ - 1];
-        std::string text = title(selection[0], 0);
-        for (int component = 1; component < count_; ++component) {
-            if (count_ == 2) {
-                text += ":";
-            } else if (count_ == 3) {
-                text += component == 1 ? " " : ", ";
-            }
-            text += title(selection[component], component);
-        }
-        readout_->setText(text);
-    }
-
-    int count_ = 2;
-    RowStyle style_ = RowStyle::Title;
-    std::array<std::array<int, 4>, 4> rows_ = initialRows;
-    std::shared_ptr<SegmentedControl> columns_ = std::make_shared<SegmentedControl>();
-    std::shared_ptr<SegmentedControl> styles_ = std::make_shared<SegmentedControl>();
-    std::shared_ptr<Label> readout_ = std::make_shared<Label>();
+    Sample sample_;
+    std::vector<int> rows_;
     std::shared_ptr<PickerView> picker_ = std::make_shared<PickerView>();
 };
 } // namespace
 
-std::shared_ptr<morphglass::View> makePickerViewDemo() {
-    auto sample = std::make_shared<PickerSample>();
-    sample->configure();
-    return sample;
+std::shared_ptr<ViewController> makePickerViewDemo() {
+    const auto pane = [](std::string title, Sample kind, std::vector<int> rows) {
+        auto sample = std::make_shared<PickerSample>(kind, std::move(rows));
+        sample->configure();
+        return GalleryStagePane{
+            .title = std::move(title), .content = sample, .size = lightmorph::Size{320, 216}
+        };
+    };
+    return makeGalleryStage(
+        {pane("Time", Sample::Time, {12, 30}),
+         pane("Date", Sample::Date, {10, 23, 6}),
+         pane("Views", Sample::Views, {2})}
+    );
 }

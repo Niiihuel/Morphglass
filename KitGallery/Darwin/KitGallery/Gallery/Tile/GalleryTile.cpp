@@ -9,7 +9,6 @@
 #include "KitGallery/Darwin/KitGallery/Components/TabBar/TabBarDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
-#include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
 #include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryPages.h"
 #include "Morphglass/Controllers/DeviceCardController/DeviceCardController.h"
 #include "Morphglass/Views/HandwritingView/HandwritingView.h"
@@ -36,6 +35,7 @@
 #include "Morphglass/Views/PageControl/PageControl.h"
 #include "Morphglass/Views/Picker/Picker.h"
 #include "Morphglass/Views/ProgressView/ProgressView.h"
+#include "Morphglass/Views/SearchBar/SearchBar.h"
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include "Morphglass/Views/Slider/Slider.h"
 #include "Morphglass/Views/Stepper/Stepper.h"
@@ -167,31 +167,6 @@ class Board {
         add(result, frame);
     }
 
-    // A sample of the component's own page. A card fills the tile, or is `width` wide, and another is on a
-    // platter, as in the page.
-    void sample(size_t component, size_t section, size_t row, double width = 0) const {
-        const auto page = std::static_pointer_cast<GalleryListPage>(makeGalleryPage(component));
-        kept_.push_back(page);
-        const auto &sample = page->sections().at(section).rows.at(row);
-        if (sample.style == GalleryRow::Style::Card) {
-            const double height = *sample.height;
-            const double fits = std::max(width, height * 16 / 9);
-            addScaled(sample.view, middle, boardSize.width / fits, {fits, height});
-            return;
-        }
-        constexpr double margin = 18;
-        width = width > 0 ? width : 320;
-        const double height = sample.height.value_or(sample.view->sizeThatFits({width, 1000}).height);
-        auto platter = std::make_shared<View>();
-        platter->setBackgroundColor(adaptive({1, 1, 1, 1}, {0.173, 0.173, 0.18, 1}));
-        platter->setCornerConfiguration(CornerConfiguration::corners(CornerRadius::fixed(26)));
-        platter->setClipsToBounds(true);
-        sample.view->setFrame({margin, margin, width, height});
-        platter->addSubview(sample.view);
-        const lightmorph::Size size{width + margin * 2, height + margin * 2};
-        addScaled(platter, middle, std::min(272 / size.width, 144 / size.height), size);
-    }
-
     // What the component's page shows first, where it shows one thing at a time.
     void stage(size_t component) const {
         const auto page = makeGalleryPage(component);
@@ -200,7 +175,7 @@ class Board {
         if (pane.photograph) {
             photograph(whole, 0, *pane.photograph);
         }
-        const double scale = pane.size ? 272 / pane.size->width : 0.68;
+        const double scale = pane.size ? std::min(272 / pane.size->width, 144 / pane.size->height) : 0.68;
         const auto size =
             pane.size.value_or(lightmorph::Size{boardSize.width / scale, boardSize.height / scale});
         addScaled(pane.content, middle, scale, size);
@@ -270,13 +245,16 @@ class Board {
         this->page(navigation, width);
     }
 
-    // The page, and what one of its rows presents.
-    void presenting(size_t component, size_t section, size_t row, double width) const {
-        const auto page = std::static_pointer_cast<GalleryListPage>(makeGalleryPage(component));
+    // The page, and what one of its buttons presents.
+    void presenting(size_t component, size_t button, double width) const {
+        const auto page = makeGalleryPage(component);
         // Wide enough for what it presents, which a tile that presents nothing has no need of.
         this->page(page, presents_ ? width : 480);
-        whenReady([page = page.get(), section, row] {
-            page->sections().at(section).rows.at(row).handler(nullptr);
+        const auto &content = firstStagePane(page).content;
+        const auto source = std::dynamic_pointer_cast<Control>(content);
+        whenReady([source =
+                       source ? source : std::static_pointer_cast<Control>(content->subviews().at(button))] {
+            source->sendActionsForControlEvents(ControlEvent::TouchUpInside);
         });
     }
 
@@ -447,46 +425,42 @@ void draw(const Board &board, size_t component) {
             break;
         }
         case 3:  // Liquid Lens
+        case 4:  // Control & Flex
+        case 19: // Pointer
         case 22: // Route Picker
+        case 23: // Text Field
         case 24: // Stack View
+        case 29: // Toolbar
         case 33: // Text View
+        case 39: // Control Group
         case 41: // Grid
         case 42: // Async Image
+        case 50: // Shapes & Gradients
+        case 51: // Symbol Effects
+        case 52: // Text Transitions
+        case 53: // Animators
         case 54: // Canvas & Timeline
         case 55: // Scroll Transitions
         case 57: // Zooming
         case 58: // Tips
-        case 76: // Charts
         case 64: // Corners
         case 66: // Glass Transitions
-            board.sample(component, 0, 0);
-            break;
-        case 29: // Toolbar
-        case 39: // Control Group
+        case 76: // Charts
         case 77: // Control Tile
             board.stage(component);
             break;
-        case 50: // Shapes & Gradients
-        case 51: // Symbol Effects
-            board.sample(component, 0, 0, 480);
-            break;
         case 60: { // Matched Geometry
-            // The player as it is before it opens, at the bottom of its card.
-            const auto page = std::static_pointer_cast<GalleryListPage>(makeGalleryPage(component));
+            const auto page = makeGalleryPage(component);
             board.keep(page);
-            board.addScaled(page->sections().front().rows.front().view, {160, -54}, 0.9, {320, 400});
+            board.addScaled(firstStagePane(page).content, {160, 100}, 0.9, {320, 400});
             break;
         }
-        case 23: // Text Field
-            board.sample(component, 1, 1, 260);
+        case 34: { // Search Bar
+            auto bar = std::make_shared<SearchBar>();
+            bar->setSearchBarStyle(SearchBarStyle::Minimal);
+            board.addScaled(bar, middle, 1, {280, bar->sizeThatFits({280, 0}).height});
             break;
-        case 34: // Search Bar
-            board.sample(component, 1, 0, 260);
-            break;
-        case 52: // Text Transitions
-            board.sample(component, 1, 0, 360);
-            break;
-        case 4:  // Control & Flex
+        }
         case 38: // Disclosure Group
         case 9:  // Scroll View
         case 10: // Navigation
@@ -497,7 +471,6 @@ void draw(const Board &board, size_t component) {
         case 44: // Form
         case 45: // Outline
         case 48: // Document
-        case 53: // Animators
         case 56: // Zoom Transition
         case 59: // Split View
         case 62: // Scroll Edge Effects
@@ -507,7 +480,6 @@ void draw(const Board &board, size_t component) {
             board.page(component, 480);
             break;
         case 11: // Collection View
-        case 19: // Pointer
         case 27: // Refresh Control
         case 35: // Table View
         case 47: // Table & Inspector
@@ -516,13 +488,13 @@ void draw(const Board &board, size_t component) {
             board.page(component, 600);
             break;
         case 12: // Alert
-            board.presenting(component, 0, 1, 480);
+            board.presenting(component, 0, 480);
             break;
         case 65: // Split View Controller
-            board.presenting(component, 0, 0, 900);
+            board.presenting(component, 0, 900);
             break;
         case 69: // Sheet
-            board.presenting(component, 0, 1, 900);
+            board.presenting(component, 0, 900);
             break;
         case 21: { // Context Menu
             const auto button = filledButton("Options");

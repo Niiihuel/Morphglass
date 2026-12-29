@@ -19,8 +19,8 @@ constexpr double sampleVerticalPadding = 12;
 
 class SampleConfiguration final : public ContentConfiguration {
     public:
-    SampleConfiguration(std::shared_ptr<View> sample, std::optional<double> height, bool fullBleed = false)
-        : sample_(std::move(sample)), height_(height), fullBleed_(fullBleed) {}
+    SampleConfiguration(std::shared_ptr<View> sample, std::optional<double> height)
+        : sample_(std::move(sample)), height_(height) {}
 
     const std::shared_ptr<View> &sample() const {
         return sample_;
@@ -28,10 +28,6 @@ class SampleConfiguration final : public ContentConfiguration {
 
     std::optional<double> height() const {
         return height_;
-    }
-
-    bool fullBleed() const {
-        return fullBleed_;
     }
 
     std::shared_ptr<View> makeContentView() const override;
@@ -43,10 +39,9 @@ class SampleConfiguration final : public ContentConfiguration {
     private:
     std::shared_ptr<View> sample_;
     std::optional<double> height_;
-    bool fullBleed_ = false;
 };
 
-// Holds the row's sample between the cell's layout margins (or edge-to-edge for a full-bleed card).
+// Holds the row's sample between the cell's layout margins.
 // The sample belongs to the page, so a reused cell hands it to the cell that shows its row next.
 class SampleContentView final : public View, public ContentView {
     public:
@@ -68,7 +63,6 @@ class SampleContentView final : public View, public ContentView {
             configuration_->sample()->removeFromSuperview();
         }
         configuration_ = std::move(sample);
-        setClipsToBounds(configuration_->fullBleed());
         if (configuration_->sample()->superview().get() != this) {
             addSubview(configuration_->sample());
         }
@@ -84,9 +78,6 @@ class SampleContentView final : public View, public ContentView {
         if (!configuration_) {
             return {width, 0};
         }
-        if (configuration_->fullBleed()) {
-            return {width, std::ceil(sampleHeight(width))};
-        }
         const auto margins = layoutMargins();
         const double sampleWidth = std::max(0.0, width - margins.left - margins.right);
         return {width, std::ceil(sampleHeight(sampleWidth)) + sampleVerticalPadding * 2};
@@ -100,10 +91,6 @@ class SampleContentView final : public View, public ContentView {
             return;
         }
         const auto size = bounds().size;
-        if (configuration_->fullBleed()) {
-            configuration_->sample()->setFrame({0, 0, size.width, size.height});
-            return;
-        }
         const auto margins = layoutMargins();
         configuration_->sample()->setFrame(
             {margins.left,
@@ -142,12 +129,8 @@ std::shared_ptr<View> SampleConfiguration::makeContentView() const {
 
 std::shared_ptr<CollectionViewCompositionalLayout> listLayout(const std::vector<GallerySection> &sections) {
     CollectionLayoutListConfiguration configuration(CollectionLayoutListAppearance::InsetGrouped);
-    configuration.headerMode = CollectionLayoutListHeaderMode::Supplementary;
-    const bool footers = std::any_of(sections.begin(), sections.end(), [](const GallerySection &section) {
-        return !section.footer.empty();
-    });
-    if (footers) {
-        configuration.footerMode = CollectionLayoutListFooterMode::Supplementary;
+    if (std::ranges::any_of(sections, [](const auto &section) { return !section.header.empty(); })) {
+        configuration.headerMode = CollectionLayoutListHeaderMode::Supplementary;
     }
     return CollectionViewCompositionalLayout::list(configuration);
 }
@@ -169,19 +152,7 @@ GalleryRow GalleryRow::sample(std::shared_ptr<View> view, std::optional<double> 
     return row;
 }
 
-GalleryRow GalleryRow::card(std::shared_ptr<View> view, double height) {
-    GalleryRow row;
-    row.style = Style::Card;
-    row.view = std::move(view);
-    row.height = height;
-    return row;
-}
-
 GalleryRow GalleryRow::action(std::string text, std::function<void()> handler) {
-    return source(std::move(text), [handler = std::move(handler)](const auto &) { handler(); });
-}
-
-GalleryRow GalleryRow::source(std::string text, std::function<void(const std::shared_ptr<View> &)> handler) {
     GalleryRow row;
     row.style = Style::Action;
     row.text = std::move(text);
@@ -203,15 +174,7 @@ GalleryListPage::GalleryListPage(std::string title, std::vector<GallerySection> 
                   break;
               }
               case GalleryRow::Style::Sample:
-                  cell.setContentConfiguration(
-                      std::make_shared<SampleConfiguration>(row->view, row->height, false)
-                  );
-                  cell.setAccessories({});
-                  break;
-              case GalleryRow::Style::Card:
-                  cell.setContentConfiguration(
-                      std::make_shared<SampleConfiguration>(row->view, row->height, true)
-                  );
+                  cell.setContentConfiguration(std::make_shared<SampleConfiguration>(row->view, row->height));
                   cell.setAccessories({});
                   break;
               case GalleryRow::Style::Action: {
@@ -229,14 +192,6 @@ GalleryListPage::GalleryListPage(std::string title, std::vector<GallerySection> 
           [this](CollectionViewListCell &cell, const std::string &, const IndexPath &indexPath) {
               auto content = cell.defaultContentConfiguration();
               content.text = sections_[indexPath.section].header;
-              cell.setContentConfiguration(std::make_shared<ListContentConfiguration>(content));
-          }
-      ),
-      footers_(
-          CollectionElementKindSectionFooter,
-          [this](CollectionViewListCell &cell, const std::string &, const IndexPath &indexPath) {
-              auto content = cell.defaultContentConfiguration();
-              content.text = sections_[indexPath.section].footer;
               cell.setContentConfiguration(std::make_shared<ListContentConfiguration>(content));
           }
       ) {
@@ -271,12 +226,9 @@ GalleryListPage::cellForItemAtIndexPath(CollectionView &collectionView, const In
 }
 
 std::shared_ptr<CollectionReusableView> GalleryListPage::viewForSupplementaryElementOfKind(
-    CollectionView &collectionView, const std::string &kind, const IndexPath &indexPath
+    CollectionView &collectionView, const std::string &, const IndexPath &indexPath
 ) {
-    if (kind == CollectionElementKindSectionHeader) {
-        return collectionView.dequeueConfiguredReusableSupplementary(headers_, indexPath);
-    }
-    return collectionView.dequeueConfiguredReusableSupplementary(footers_, indexPath);
+    return collectionView.dequeueConfiguredReusableSupplementary(headers_, indexPath);
 }
 
 bool GalleryListPage::shouldHighlightItemAtIndexPath(CollectionView &, const IndexPath &indexPath) {
@@ -287,6 +239,6 @@ bool GalleryListPage::shouldHighlightItemAtIndexPath(CollectionView &, const Ind
 void GalleryListPage::didSelectItemAtIndexPath(CollectionView &collectionView, const IndexPath &indexPath) {
     collectionView.deselectItemAtIndexPath(indexPath, true);
     if (const auto &handler = row(indexPath).handler) {
-        handler(collectionView.cellForItemAtIndexPath(indexPath));
+        handler();
     }
 }

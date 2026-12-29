@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Animators/AnimatorsDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Animation/PropertyAnimator.h"
 #include "Morphglass/Interactions/KeyframeAnimator/KeyframeAnimator.h"
 #include "Morphglass/Interactions/PhaseAnimator/PhaseAnimator.h"
@@ -33,14 +34,14 @@ class Stage final : public View {
 
     // From one edge to the other.
     double travel() const {
-        return bounds().size.width - size_.width - 32;
+        return bounds().size.width - size_.width;
     }
 
     protected:
     void layoutSubviews() override {
         const auto size = bounds().size;
         actor_->setBounds({0, 0, size_.width, size_.height});
-        actor_->setCenter({leading_ ? 16 + size_.width / 2 : size.width / 2, size.height / 2});
+        actor_->setCenter({leading_ ? size_.width / 2 : size.width / 2, size.height / 2});
     }
 
     private:
@@ -75,7 +76,7 @@ lightmorph::Transform3D placed(double x, double y, double angle, double scale = 
         .concatenated(lightmorph::Transform3D::translation(x, y));
 }
 
-// An animation that the slider and the buttons share.
+// An animation that the slider and the button share.
 struct Scrubbed {
     std::shared_ptr<Stage> stage = ::stage(tile(Color::systemBlue()), 56, true);
     std::shared_ptr<PropertyAnimator> animator;
@@ -99,7 +100,7 @@ struct Scrubbed {
 };
 } // namespace
 
-std::vector<GallerySection> animatorsDemoSections() {
+std::shared_ptr<ViewController> makeAnimatorsDemo() {
     const auto scrubbed = std::make_shared<Scrubbed>();
     auto slider = std::make_shared<Slider>();
     slider->addAction(
@@ -108,22 +109,6 @@ std::vector<GallerySection> animatorsDemoSections() {
         },
         ControlEvent::ValueChanged
     );
-
-    const auto square = stage(tile(Color::systemOrange()), 40);
-    const auto goRound = [square](KeyframeCalculationMode mode) {
-        View::animateKeyframes(2, 0, AnimationOptions(AnimationCurve::EaseInOut), mode, [square] {
-            constexpr double x = 90;
-            constexpr double y = 32;
-            const lightmorph::Point corners[] = {{x, -y}, {x, y}, {-x, y}, {-x, -y}, {0, 0}};
-            for (int corner = 0; corner < 5; ++corner) {
-                View::addKeyframe(corner * 0.2, 0.2, [&] {
-                    square->actor()->setTransform(
-                        placed(corners[corner].x, corners[corner].y, (corner + 1) * pi * 2 / 5)
-                    );
-                });
-            }
-        });
-    };
 
     const auto heart = stage(symbol("heart.fill"), 64);
     // Its height, its scale and its turn, each on its own track.
@@ -159,36 +144,26 @@ std::vector<GallerySection> animatorsDemoSections() {
             [](size_t phase) { return phase == 3 ? Animation::easeInOut(0.7) : Animation::snappy(0.35, 0.2); }
         )
     );
-    return {
-        {"Property Animator",
-         {GalleryRow::card(scrubbed->stage, 96),
-          GalleryRow::sample(slider, 52),
-          GalleryRow::action(
-              "Play or Pause",
-              [scrubbed] {
-                  auto &animator = scrubbed->active();
-                  animator.isRunning() ? animator.pauseAnimation() : animator.startAnimation();
-              }
-          ),
-          GalleryRow::action(
-              "Turn Back",
-              [scrubbed] {
-                  auto &animator = scrubbed->active();
-                  animator.setReversed(!animator.isReversed());
-                  animator.startAnimation();
-              }
-          )},
-         "The slider moves the animation by hand, and it goes on from where it was left."},
-        {"Keyframes",
-         {GalleryRow::card(square, 140),
-          GalleryRow::action("Go Round", [goRound] { goRound(KeyframeCalculationMode::Linear); }),
-          GalleryRow::action("Go Round on a Curve", [goRound] { goRound(KeyframeCalculationMode::Cubic); })},
-         ""},
-        {"Keyframe Animator",
-         {GalleryRow::card(heart, 150), GalleryRow::action("React", [reaction] { reaction->trigger(); })},
-         "Height, scale and turn have keyframes of their own."},
-        {"Phase Animator",
-         {GalleryRow::card(bell, 110)},
-         "Each phase begins when the animation of the last one ends."}
-    };
+    return makeGalleryStage(
+        {GalleryStagePane::column(
+             "Property",
+             {{scrubbed->stage, {320, 90}},
+              {slider, {320, 34}},
+              {makeStageButton(
+                   "Play or Pause",
+                   [scrubbed](const auto &) {
+                       auto &animator = scrubbed->active();
+                       animator.isRunning() ? animator.pauseAnimation() : animator.startAnimation();
+                   }
+               ),
+               galleryStageButtonSize}}
+         ),
+         GalleryStagePane::column(
+             "Keyframes",
+             {{heart, {320, 140}},
+              {makeStageButton("React", [reaction](const auto &) { reaction->trigger(); }),
+               galleryStageButtonSize}}
+         ),
+         {.title = "Phases", .content = bell, .size = lightmorph::Size{320, 140}}}
+    );
 }

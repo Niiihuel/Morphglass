@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Corners/CornersDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/Slider/Slider.h"
@@ -34,10 +35,8 @@ class Nested final : public View {
     void layoutSubviews() override {
         View::layoutSubviews();
         const auto size = bounds().size;
-        const double width = std::min(420.0, size.width - 40);
-        const double height = size.height - 40;
-        panel_->setFrame({(size.width - width) / 2, 20, width, height});
-        const lightmorph::Size inner{width - 2 * gap_, height - 2 * gap_};
+        panel_->setFrame({0, 0, size.width, size.height});
+        const lightmorph::Size inner{size.width - 2 * gap_, size.height - 2 * gap_};
         picture_->setFrame({gap_, gap_, inner.width, inner.height});
         const double glass = std::max(44.0, inner.height * 0.36);
         glass_->setFrame({gap_, inner.height - gap_ - glass, inner.width - 2 * gap_, glass});
@@ -82,11 +81,11 @@ class Heights final : public View {
     void layoutSubviews() override {
         View::layoutSubviews();
         const auto size = bounds().size;
-        const double width = (size.width - 72) / 3;
+        const double width = (size.width - 24) / 3;
         double height = 36;
         for (size_t index = 0; index < shapes_.size(); ++index) {
             shapes_[index]->setFrame(
-                {24 + static_cast<double>(index) * (width + 12), (size.height - height) / 2, width, height}
+                {static_cast<double>(index) * (width + 12), (size.height - height) / 2, width, height}
             );
             height += 32;
         }
@@ -97,7 +96,7 @@ class Heights final : public View {
 };
 } // namespace
 
-std::vector<GallerySection> cornersDemoSections() {
+std::shared_ptr<ViewController> makeCornersDemo() {
     const auto nested = Nested::create();
     const auto gap = std::make_shared<Slider>();
     gap->setMinimumValue(0);
@@ -109,18 +108,13 @@ std::vector<GallerySection> cornersDemoSections() {
         },
         ControlEvent::ValueChanged
     );
-    return {
-        {"Concentric",
-         {GalleryRow::card(nested, 300), GalleryRow::sample(gap)},
-         "Every corner keeps the center of the one around it as they move apart."},
-        {"Capsule",
-         {GalleryRow::card(Heights::create(CornerConfiguration::capsule(), Color::systemBlue()), 140),
-          GalleryRow::card(Heights::create(CornerConfiguration::capsule(24), Color::systemIndigo()), 140)},
-         "The second stops at 24 points, and then its sides are straight."},
-        {"Each Its Own",
-         {GalleryRow::card(
-             Heights::create(CornerConfiguration::uniformEdges(24, 6), Color::systemTeal()), 140
-         )},
-         ""},
-    };
+    return makeGalleryStage(
+        {GalleryStagePane::column("Concentric", {{nested, {380, 260}}, {gap, {280, 34}}}),
+         {.title = "Capsule",
+          .content = Heights::create(CornerConfiguration::capsule(), Color::systemBlue()),
+          .size = lightmorph::Size{380, 100}},
+         {.title = "Each Its Own",
+          .content = Heights::create(CornerConfiguration::uniformEdges(24, 6), Color::systemTeal()),
+          .size = lightmorph::Size{380, 100}}}
+    );
 }

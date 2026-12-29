@@ -4,11 +4,11 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Charts/ChartsDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Animation/ViewAnimation/ViewAnimation.h"
 #include "Morphglass/Charts/Chart.h"
 #include "Morphglass/Views/Label/Label.h"
 #include <array>
-#include <cmath>
 
 using namespace morphglass;
 
@@ -62,29 +62,6 @@ std::vector<ChartMark> lines(int turn) {
             .symbolBy = {"Kind", kinds[static_cast<size_t>(kind)]}
         };
     });
-}
-
-std::vector<ChartMark> band() {
-    std::vector<ChartMark> result;
-    for (int month = 0; month < 8; ++month) {
-        const double middle = amount(month, 0);
-        const PlottableValue when{"Month", day(month + 1)};
-        result.push_back(
-            {.kind = ChartMarkKind::Area,
-             .x = when,
-             .yStart = {"Least", middle - 18},
-             .yEnd = {"Most", middle + 18},
-             .interpolation = InterpolationMethod::catmullRom(),
-             .opacity = 0.3}
-        );
-        result.push_back(
-            {.kind = ChartMarkKind::Line,
-             .x = when,
-             .y = {"Amount", middle},
-             .interpolation = InterpolationMethod::catmullRom()}
-        );
-    }
-    return result;
 }
 
 std::vector<ChartMark> parts(std::optional<double> selected = {}) {
@@ -150,21 +127,21 @@ std::vector<ChartMark> crowd() {
 }
 
 // Changes a chart's marks to the next ones in an animation.
-GalleryRow change(const std::shared_ptr<Chart> &chart, std::function<std::vector<ChartMark>(int)> marks) {
+std::shared_ptr<Button>
+change(const std::shared_ptr<Chart> &chart, std::function<std::vector<ChartMark>(int)> marks) {
     const auto turn = std::make_shared<int>(0);
-    return GalleryRow::action("Change the Values", [chart, marks = std::move(marks), turn] {
+    return makeStageButton("Change", [chart, marks = std::move(marks), turn](const auto &) {
         ++*turn;
-
         View::animate(0.6, [&] { chart->setMarks(marks(*turn)); });
     });
 }
 } // namespace
 
-std::vector<GallerySection> chartsDemoSections() {
+std::shared_ptr<ViewController> makeChartsDemo() {
     const auto bars = Chart::create(stacks(0));
     const auto series = Chart::create(lines(0));
-    // As the card it is on, which its symbols have inside.
-    series->setBackgroundColor(Color::secondarySystemGroupedBackground());
+    // As the page it is on, which its symbols have inside.
+    series->setBackgroundColor(Color::systemGroupedBackground());
     const auto pie = Chart::create(parts());
     pie->setAngleSelectionHandler([chart = std::weak_ptr(pie)](std::optional<double> value) {
         if (const auto pie = chart.lock()) {
@@ -181,23 +158,12 @@ std::vector<GallerySection> chartsDemoSections() {
             days->setMarks(visits(value, callout));
         }
     });
-    const auto waves = Chart::create(
-        {{.kind = ChartMarkKind::Line, .function = [](double x) { return std::sin(x); }},
-         {.kind = ChartMarkKind::Area, .function = [](double x) { return std::cos(x) / 2; }, .opacity = 0.3}}
+    constexpr lightmorph::Size size{560, 260};
+    return makeGalleryStage(
+        {GalleryStagePane::column("Bars", {{bars, size}, {change(bars, stacks), galleryStageButtonSize}}),
+         GalleryStagePane::column("Lines", {{series, size}, {change(series, lines), galleryStageButtonSize}}),
+         {.title = "Points", .content = Chart::create(crowd()), .size = size},
+         {.title = "Parts", .content = pie, .size = size},
+         {.title = "Scroll", .content = days, .size = size}}
     );
-    waves->setXScale({.domain = {-6, 6}});
-    waves->setYScale({.domain = {-1.5, 1.5}});
-    return {
-        {"Bars",
-         {GalleryRow::sample(bars, 240), change(bars, stacks)},
-         "Each bar goes from where it was, and the axis with them."},
-        {"Lines", {GalleryRow::sample(series, 240), change(series, lines)}, ""},
-        {"Between Two Values", {GalleryRow::sample(Chart::create(band()), 200)}, ""},
-        {"Points", {GalleryRow::sample(Chart::create(crowd()), 240)}, ""},
-        {"Parts", {GalleryRow::sample(pie, 260)}, "Hold a finger over a part, or put the pointer on it."},
-        {"Scrolling",
-         {GalleryRow::sample(days, 220)},
-         "Three weeks at a time. It stops where a week starts, and a finger that holds chooses a day."},
-        {"Functions", {GalleryRow::sample(waves, 200)}, ""}
-    };
 }

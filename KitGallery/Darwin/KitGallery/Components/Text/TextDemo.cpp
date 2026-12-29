@@ -127,6 +127,8 @@ std::shared_ptr<View> makeTextDemo() {
 
 std::shared_ptr<View> makeTextViewDemo() {
     const auto view = std::make_shared<TextView>();
+    view->setTextContainerInset({16, 14, 16, 14});
+    view->topEdgeEffect().setHidden(true);
     view->setText(
         "Weekend plans\n\nMeet at the station at 9:30. Take the trail past the river, then stop for lunch at "
         "the old mill.\n\nBring a camera, a water bottle and a spare jacket.\n\nLast bus home at 18:45."

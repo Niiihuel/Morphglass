@@ -6,7 +6,7 @@ This document records what was decided, why, and what is done. Update it in the 
 
 ## Rules
 
-- **One gallery everywhere.** KitGallery is the demo and the test bed on every platform. A new component gets one page, laid out like the existing ones: `listPage` sections, `GalleryRow` samples, and a hero card where it helps. It never gets a design of its own.
+- **One gallery everywhere.** KitGallery is the demo and the test bed on every platform. A new component gets one page, laid out like the existing ones: the component alone in the middle of a `makeGalleryStage`, with a pane for each form of it that the others do not show. It never gets a design of its own.
 - **Names.** The kit is Morphglass and its engine Lightmorph, since 2026-12-26: the `morphglass` and `lightmorph` namespaces, `include/Morphglass`, the CMake targets and the `MORPHGLASS_` and `LIGHTMORPH_` macros. Types and functions keep the names Apple's API gives them.
 - **Independence.** Neither follows UiUi or IPR, by ktiays, any more. A fix worth having from there is brought by hand.
 - **Engine.** Lightmorph has [its own repository](https://github.com/Niiihuel/Lightmorph). `CMakeLists.txt` and `script/fetch_lightmorph.py` name the commit this project builds.

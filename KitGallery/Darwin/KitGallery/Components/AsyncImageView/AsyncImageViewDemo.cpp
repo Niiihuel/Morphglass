@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/AsyncImageView/AsyncImageViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Views/AsyncImageView/AsyncImageView.h"
 #include "Morphglass/Views/ContentUnavailable/ContentUnavailableConfiguration.h"
@@ -54,7 +55,7 @@ class Network final : public View {
 };
 } // namespace
 
-std::vector<GallerySection> asyncImageViewDemoSections() {
+std::shared_ptr<ViewController> makeAsyncImageViewDemo() {
     const auto network = std::make_shared<Network>();
     AsyncImageView::setLoader(
         [weak = std::weak_ptr(network)](const std::string &url, AsyncImageView::Completion completion) {
@@ -73,16 +74,17 @@ std::vector<GallerySection> asyncImageViewDemoSections() {
     image->addSubview(network);
     image->setURL("coast");
     const auto load = [image](const char *url) {
-        return [image, url] {
+        return [image, url](const auto &) {
             image->setURL({});
             image->setURL(url);
         };
     };
-    return {
-        {"Image", {GalleryRow::card(image, 260)}, ""},
-        {"Load",
-         {GalleryRow::action("Load Again", load("coast")),
-          GalleryRow::action("Load an Address Without an Image", load("nowhere"))},
-         "The application sets how the images are fetched. Here a loader answers after a second."}
-    };
+    image->setClipsToBounds(true);
+    image->setCornerConfiguration(CornerConfiguration::corners(24));
+    return makeGalleryStage({GalleryStagePane::column(
+        {},
+        {{image, {360, 240}},
+         {makeStageButton("Load Again", load("coast")), galleryStageButtonSize},
+         {makeStageButton("Fail", load("nowhere")), galleryStageButtonSize}}
+    )});
 }

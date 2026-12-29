@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-// One alert of the Alert page: the row that presents it and the alert's content.
+// One alert, which `-alert <name>` presents, and the Alert page if it has a button for it.
 struct AlertDemoSample {
     struct Action {
         std::string title;
@@ -21,7 +21,7 @@ struct AlertDemoSample {
         bool preferred = false;
     };
 
-    std::string section;
+    bool isOnPage = false;
     std::string name;
     std::string title;
     std::string message;

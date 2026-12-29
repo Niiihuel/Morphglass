@@ -5,8 +5,7 @@
 
 #pragma once
 
-#include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
-#include <vector>
+#include "Morphglass/Controllers/ViewController.h"
 
 // Corners that follow those of what is around them.
-std::vector<GallerySection> cornersDemoSections();
+std::shared_ptr<morphglass::ViewController> makeCornersDemo();

@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
+#include "Morphglass/Controllers/ViewController.h"
 
 // A calendar with decorated days, and the choices that change how it selects.
-std::vector<GallerySection> calendarViewDemoSections();
+std::shared_ptr<morphglass::ViewController> makeCalendarViewDemo();

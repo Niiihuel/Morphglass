@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
+#include "Morphglass/Controllers/ViewController.h"
 
 // Boxes in a stack view whose properties the page's controls change.
-std::vector<GallerySection> stackViewDemoSections();
+std::shared_ptr<morphglass::ViewController> makeStackViewDemo();

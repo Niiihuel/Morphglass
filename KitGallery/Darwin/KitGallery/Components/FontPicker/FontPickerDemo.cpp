@@ -4,12 +4,11 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/FontPicker/FontPickerDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Controllers/FontPickerViewController/FontPickerViewController.h"
 #include "Morphglass/Controllers/Presentation/PopoverPresentationController.h"
-#include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Application/Window.h"
-#include <algorithm>
 
 using namespace morphglass;
 
@@ -39,15 +38,13 @@ class Specimen final : public View, public FontPickerViewControllerDelegate {
         picker.dismiss();
     }
 
-    // From the source in a popover, or in a sheet without one.
-    void choose(FontPickerConfiguration configuration, const std::shared_ptr<View> &source) {
-        const auto picker = std::make_shared<FontPickerViewController>(std::move(configuration));
+    void choose(const std::shared_ptr<View> &source) {
+        const auto picker =
+            std::make_shared<FontPickerViewController>(FontPickerConfiguration{.includeFaces = true});
         picker->setDelegate(std::static_pointer_cast<Specimen>(View::shared_from_this()));
         picker->setSelectedFont(chosen_);
-        if (source) {
-            picker->setModalPresentationStyle(PresentationStyle::Popover);
-            picker->popoverPresentationController()->setSourceView(source);
-        }
+        picker->setModalPresentationStyle(PresentationStyle::Popover);
+        picker->popoverPresentationController()->setSourceView(source);
         window()->rootViewController()->present(picker, true);
     }
 
@@ -71,43 +68,14 @@ class Specimen final : public View, public FontPickerViewControllerDelegate {
 };
 } // namespace
 
-std::vector<GallerySection> fontPickerDemoSections() {
+std::shared_ptr<ViewController> makeFontPickerDemo() {
     const auto specimen = Specimen::create();
-    const auto weak = std::weak_ptr(specimen);
-    const auto sheet = [weak](std::string title, FontPickerConfiguration configuration) {
-        return GalleryRow::action(std::move(title), [weak, configuration] {
-            if (const auto self = weak.lock()) {
-                self->choose(configuration, nullptr);
-            }
-        });
+    const auto choose = [weak = std::weak_ptr(specimen)](const std::shared_ptr<View> &source) {
+        if (const auto self = weak.lock()) {
+            self->choose(source);
+        }
     };
-    auto button = std::make_shared<Button>(ButtonType::System);
-    button->setTitle("Choose…");
-    button->addAction(
-        [weak](const std::shared_ptr<Control> &sender) {
-            if (const auto self = weak.lock()) {
-                self->choose({.includeFaces = true}, sender);
-            }
-        },
-        ControlEvent::TouchUpInside
-    );
-    return {
-        {"Text", {GalleryRow::card(specimen, 112)}, ""},
-        {"Picker",
-         {sheet("Families", {}),
-          sheet("Families and Faces", {.includeFaces = true}),
-          sheet("Names in the System Font", {.includeFaces = true, .displayUsingSystemFont = true}),
-          sheet(
-              "Only Families with a Bold Italic",
-              {.filter =
-                   [](const std::string &family) {
-                       return std::ranges::any_of(Font::faces(family), [](const FontFace &face) {
-                           return face.italic && face.weight == FontWeight::Bold;
-                       });
-                   }}
-          ),
-          GalleryRow::value("In a Popover", button)},
-         "The picker lists the fonts of the platform. A browser only tells which of the well-known ones it "
-         "has."}
-    };
+    return makeGalleryStage({GalleryStagePane::column(
+        {}, {{specimen, {360, 100}}, {makeStageButton("Choose…", choose), galleryStageButtonSize}}
+    )});
 }

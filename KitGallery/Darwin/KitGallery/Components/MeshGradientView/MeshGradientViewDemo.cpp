@@ -4,8 +4,8 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/MeshGradientView/MeshGradientViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Views/MeshGradientView/MeshGradientView.h"
-#include "Morphglass/Views/Switch/Switch.h"
 #include <cmath>
 #include <optional>
 
@@ -34,21 +34,12 @@ class Flow final : public View {
         setNeedsAnimationUpdate();
     }
 
-    void setMoving(bool moving) {
-        moving_ = moving;
-        timestamp_.reset();
-        setNeedsAnimationUpdate();
-    }
-
     protected:
     void layoutSubviews() override {
         mesh_->setFrame(bounds());
     }
 
     bool advanceAnimations(double timestamp) override {
-        if (!moving_) {
-            return false;
-        }
         time_ += timestamp_ ? timestamp - *timestamp_ : 0;
         timestamp_ = timestamp;
         mesh_->setPoints(points(time_));
@@ -82,31 +73,11 @@ class Flow final : public View {
     std::shared_ptr<MeshGradientView> mesh_;
     std::optional<double> timestamp_;
     double time_ = 0;
-    bool moving_ = true;
 };
 } // namespace
 
-std::vector<GallerySection> meshGradientViewDemoSections() {
+std::shared_ptr<ViewController> makeMeshGradientViewDemo() {
     const auto flow = std::make_shared<Flow>();
     flow->create();
-    auto moves = std::make_shared<Switch>();
-    moves->setOn(true);
-    moves->addAction(
-        [flow](const std::shared_ptr<Control> &sender) {
-            flow->setMoving(std::static_pointer_cast<Switch>(sender)->isOn());
-        },
-        ControlEvent::ValueChanged
-    );
-    auto square = MeshGradientView::create(
-        2,
-        2,
-        {{0, 0}, {1, 0}, {0, 1}, {1, 1}},
-        {Color::systemBlue(), Color::systemPurple(), Color::systemGreen(), Color::systemYellow()}
-    );
-    return {
-        {"Three by Three",
-         {GalleryRow::card(flow, 320), GalleryRow::value("Moves", moves)},
-         "Nine colored points. The ones on the edges move along them, and the one in the middle is free."},
-        {"Two by Two", {GalleryRow::card(square, 160)}, "System colors, which follow the appearance."}
-    };
+    return makeGalleryStage({{.content = flow}});
 }

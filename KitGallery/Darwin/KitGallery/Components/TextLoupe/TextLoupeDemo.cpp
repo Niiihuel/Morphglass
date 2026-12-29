@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/TextLoupe/TextLoupeDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
 #include "Morphglass/Interactions/TextLoupeSession/TextLoupeSession.h"
@@ -49,12 +50,13 @@ class Magnified final : public View {
 };
 } // namespace
 
-std::vector<GallerySection> textLoupeDemoSections() {
-    return {
-        {"Any View",
-         {GalleryRow::card(
-             Magnified::create(std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Dunes)), 320
-         )},
-         "Press and drag. Text fields show the same loupe while a finger moves the insertion point."},
-    };
+std::shared_ptr<ViewController> makeTextLoupeDemo() {
+    const auto photograph = std::make_shared<GalleryWallpaperView>(GalleryWallpaper::Dunes);
+    photograph->setClipsToBounds(true);
+    photograph->setCornerConfiguration(CornerConfiguration::corners(24));
+    return makeGalleryStage(
+        {{.content = Magnified::create(photograph),
+          .size = lightmorph::Size{520, 300},
+          .caption = makeStageCaption("Press and drag")}}
+    );
 }

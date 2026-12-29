@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Gauge/GaugeDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Views/Gauge/Gauge.h"
 #include "Morphglass/Views/Slider/Slider.h"
 #include <cmath>
@@ -41,75 +42,57 @@ class GaugeRow final : public View {
     private:
     std::vector<std::shared_ptr<Gauge>> gauges_;
 };
-} // namespace
 
-std::vector<GallerySection> gaugeDemoSections() {
-    std::vector<std::shared_ptr<Gauge>> gauges;
-    const auto gauge = [&](GaugeStyle style, std::vector<Color> colors = {}) {
-        auto view = std::make_shared<Gauge>();
-        view->setGaugeStyle(style);
-        view->setRange(0, 100);
-        view->setTintColors(std::move(colors));
-        gauges.push_back(view);
-        return view;
-    };
-    const std::vector heat{
-        Color::systemGreen(), Color::systemYellow(), Color::systemOrange(), Color::systemRed()
-    };
-    const auto linear = gauge(GaugeStyle::LinearCapacity);
-    linear->setTitle("Battery");
-    linear->setMinimumValueText("0");
-    linear->setMaximumValueText("100");
-    const auto marker = gauge(GaugeStyle::AccessoryLinear, heat);
-    marker->setMinimumValueText("0");
-    marker->setMaximumValueText("100");
-    const auto bar = gauge(GaugeStyle::AccessoryLinearCapacity, {Color::systemGreen()});
-    bar->setTitle("Storage");
-    const auto open = gauge(GaugeStyle::AccessoryCircular, heat);
-    open->setMinimumValueText("0");
-    open->setMaximumValueText("100");
-    const auto named = gauge(GaugeStyle::AccessoryCircular);
-    named->setTitle("AQI");
-    const auto closed = gauge(GaugeStyle::AccessoryCircularCapacity, {Color::systemPink()});
+std::shared_ptr<Gauge> makeGauge(GaugeStyle style, std::vector<Color> colors = {}) {
+    auto view = std::make_shared<Gauge>();
+    view->setGaugeStyle(style);
+    view->setRange(0, 100);
+    view->setTintColors(std::move(colors));
+    return view;
+}
 
-    auto rings = std::make_shared<GaugeRow>(std::vector{open, named, closed});
-    rings->install();
-    auto slider = std::make_shared<Slider>();
-    slider->setMaximumValue(100);
-    const auto show = [gauges](double value, bool animated) {
+// The gauges, and the slider that moves them.
+GalleryStagePane gauged(
+    std::string title, std::vector<GalleryStagePane::Item> items, std::vector<std::shared_ptr<Gauge>> gauges
+) {
+    const auto show = [gauges = std::move(gauges)](double value) {
         for (const auto &gauge : gauges) {
-            gauge->setValue(value, animated);
-            const auto number = std::to_string(static_cast<int>(std::lround(value)));
-            const bool circular = gauge->gaugeStyle() == GaugeStyle::AccessoryCircular ||
-                                  gauge->gaugeStyle() == GaugeStyle::AccessoryCircularCapacity;
-            gauge->setCurrentValueText(circular ? number : number + " %");
+            gauge->setValue(value);
+            gauge->setCurrentValueText(std::to_string(static_cast<int>(std::lround(value))));
         }
     };
+    auto slider = std::make_shared<Slider>();
+    slider->setMaximumValue(100);
     slider->setValue(64);
-    show(64, false);
+    show(64);
     slider->addAction(
         [show](const std::shared_ptr<Control> &sender) {
-            show(static_cast<const Slider &>(*sender).value(), false);
+            show(static_cast<const Slider &>(*sender).value());
         },
         ControlEvent::ValueChanged
     );
-    const auto to = [show, weak = std::weak_ptr(slider)](float value) {
-        return [show, weak, value] {
-            show(value, true);
-            if (const auto slider = weak.lock()) {
-                slider->setValue(value, true);
-            }
-        };
+    items.push_back({slider, {280, 34}});
+    return GalleryStagePane::column(std::move(title), std::move(items));
+}
+} // namespace
+
+std::shared_ptr<ViewController> makeGaugeDemo() {
+    const std::vector heat{
+        Color::systemGreen(), Color::systemYellow(), Color::systemOrange(), Color::systemRed()
     };
-    return {
-        {"Value",
-         {GalleryRow::sample(slider),
-          GalleryRow::action("Animate to 15 %", to(15)),
-          GalleryRow::action("Animate to 90 %", to(90))},
-         ""},
-        {"Circular", {GalleryRow::sample(rings, 90)}, ""},
-        {"Linear",
-         {GalleryRow::sample(linear, 84), GalleryRow::sample(marker, 52), GalleryRow::sample(bar, 64)},
-         "The gauge shows a value within a range. It writes none of its texts: the app does."}
-    };
+    const auto open = makeGauge(GaugeStyle::AccessoryCircular, heat);
+    open->setMinimumValueText("0");
+    open->setMaximumValueText("100");
+    const auto closed = makeGauge(GaugeStyle::AccessoryCircularCapacity, {Color::systemPink()});
+    auto rings = std::make_shared<GaugeRow>(std::vector{open, closed});
+    rings->install();
+    const auto capacity = makeGauge(GaugeStyle::LinearCapacity);
+    capacity->setTitle("Battery");
+    const auto marker = makeGauge(GaugeStyle::AccessoryLinear, heat);
+    marker->setMinimumValueText("0");
+    marker->setMaximumValueText("100");
+    return makeGalleryStage(
+        {gauged("Circular", {{rings, {200, 80}}}, {open, closed}),
+         gauged("Linear", {{capacity, {280, 64}}, {marker, {280, 36}}}, {capacity, marker})}
+    );
 }

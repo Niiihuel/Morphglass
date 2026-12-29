@@ -4,7 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/GridView/GridViewDemo.h"
-#include "Morphglass/Views/Button/Button.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Views/GridView/GridView.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/Label/Label.h"
@@ -55,53 +55,16 @@ std::shared_ptr<View> forecast() {
     return grid;
 }
 
-// The same buttons in a line or one below the other.
-std::shared_ptr<View> buttons(const std::shared_ptr<Label> &said) {
-    const auto button = [&](const char *title) {
-        auto view = std::make_shared<Button>(ButtonType::System);
-        ButtonConfiguration configuration;
-        configuration.style = ButtonConfiguration::Style::Gray;
-        configuration.title = title;
-        configuration.cornerRadius = 12;
-        view->setConfiguration(std::move(configuration));
-        view->setAction([title, said](const auto &) { said->setText(title); });
-        return view;
-    };
-    const auto line = GridView::create({{button("Not Now"), button("Remind Me Later"), button("Continue")}});
-    const auto column =
-        GridView::create({{button("Continue")}, {button("Remind Me Later")}, {button("Not Now")}});
+// The same buttons in a line, or one below the other where they do not fit.
+std::shared_ptr<View> buttons() {
+    const auto button = [](const char *title) { return makeStageButton(title, [](const auto &) {}); };
+    const auto line = GridView::create({{button("Not Now"), button("Later"), button("Continue")}});
+    const auto column = GridView::create({{button("Continue")}, {button("Later")}, {button("Not Now")}});
     return ViewThatFits::create({line, column}, ViewThatFits::Axes::Horizontal);
 }
-
-// Gives its content less than the whole width.
-class Narrow final : public View {
-    public:
-    explicit Narrow(std::shared_ptr<View> content) : content_(std::move(content)) {}
-
-    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
-        return {size.width, content_->sizeThatFits({width, 0}).height};
-    }
-
-    protected:
-    void layoutSubviews() override {
-        if (!content_->superview()) {
-            addSubview(content_);
-        }
-        content_->setFrame({(bounds().size.width - width) / 2, 0, width, bounds().size.height});
-    }
-
-    private:
-    static constexpr double width = 180;
-    std::shared_ptr<View> content_;
-};
 } // namespace
 
-std::vector<GallerySection> gridViewDemoSections() {
-    auto said = label("Nothing tapped yet");
-    said->setTextColor(Color::secondaryLabel());
-    said->setTextAlignment(TextAlignment::Center);
-    auto update = LabeledContent::create("iOS 26.2", "Installed");
-    update->setSubtitle("Released in December");
+std::shared_ptr<ViewController> makeGridViewDemo() {
     auto account = LabeledContent::create("Ana Torres", "Signed In");
     account->setSubtitle("Two devices");
     account->setIconView(
@@ -111,28 +74,18 @@ std::vector<GallerySection> gridViewDemoSections() {
     );
     auto slider = std::make_shared<Slider>();
     slider->setValue(0.6f);
-    return {
-        {"Grid",
-         {GalleryRow::sample(forecast())},
-         "The cells line up, and the bars take the room that is left."},
-        {"The First That Fits",
-         {GalleryRow::sample(buttons(said)),
-          GalleryRow::sample(std::make_shared<Narrow>(buttons(said))),
-          GalleryRow::sample(said)},
-         "Without room for a line, the same buttons go one below the other."},
-        {"Labeled Content",
-         {GalleryRow::sample(LabeledContent::create("Name", "Aconcagua")),
-          GalleryRow::sample(update),
-          GalleryRow::sample(account),
-          GalleryRow::sample(LabeledContent::create("Brightness", std::shared_ptr<View>(slider))),
-          GalleryRow::sample(
-              LabeledContent::create(
-                  "Notes",
-                  "Text that does not fit beside its label goes below it, and takes as many lines as it "
-                  "needs to "
-                  "be read in full."
-              )
-          )},
-         ""}
-    };
+    auto grid = forecast();
+    const double height = grid->sizeThatFits({360, 1000}).height;
+    auto fits = GalleryStagePane::column("What Fits", {{buttons(), {320, 40}}, {buttons(), {140, 140}}});
+    auto labeled = GalleryStagePane::column(
+        "Labeled",
+        {{account, {340, 48}},
+         {LabeledContent::create("Version", "26.2"), {340, 24}},
+         {LabeledContent::create("Brightness", std::shared_ptr<View>(slider)), {340, 34}}}
+    );
+    return makeGalleryStage(
+        {{.title = "Grid", .content = grid, .size = lightmorph::Size{360, height}},
+         std::move(fits),
+         std::move(labeled)}
+    );
 }

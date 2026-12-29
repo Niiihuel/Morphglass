@@ -65,10 +65,10 @@ class PopoverDemoController final : public ViewController {
         wallpaper_->setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
         wallpaper_->setClipsToBounds(true);
         view()->addSubview(wallpaper_);
-        for (const auto *title : {"Top", "Leading", "Actions", "Trailing", "Bottom", "Panel", "Panel"}) {
+        for (const auto *title : {"Top", "Leading", "Actions", "Trailing", "Bottom"}) {
             auto button = std::make_shared<Button>(ButtonType::System);
             ButtonConfiguration configuration;
-            configuration.style = ButtonConfiguration::Style::Filled;
+            configuration.style = ButtonConfiguration::Style::Glass;
             configuration.title = title;
             configuration.cornerRadius = 18;
             button->setConfiguration(configuration);
@@ -106,14 +106,8 @@ class PopoverDemoController final : public ViewController {
         const double bottom = size.height - safe.bottom - 16 - button.height;
         const double middleX = (left + right) / 2;
         const double middleY = (top + bottom) / 2;
-        const std::array<lightmorph::Point, 7> origins{
-            {{middleX, top},
-             {left, middleY},
-             {middleX, middleY},
-             {right, middleY},
-             {middleX, bottom},
-             {left, top},
-             {right, top}}
+        const std::array<lightmorph::Point, 5> origins{
+            {{middleX, top}, {left, middleY}, {middleX, middleY}, {right, middleY}, {middleX, bottom}}
         };
         for (size_t index = 0; index < buttons_.size(); ++index) {
             buttons_[index]->setFrame({origins[index].x, origins[index].y, button.width, button.height});
@@ -142,12 +136,6 @@ class PopoverDemoController final : public ViewController {
         popover->setAdaptsToSheet(false);
         if (source == buttons_[1] || source == buttons_[3]) {
             popover->setPermittedArrowDirections(PopoverArrowDirection::Left | PopoverArrowDirection::Right);
-        }
-        if (source == buttons_[5] || source == buttons_[6]) {
-            // Without an arrow, as those of a menu bar.
-            popover->setPanelAlignment(
-                source == buttons_[5] ? PopoverPanelAlignment::Leading : PopoverPanelAlignment::Trailing
-            );
         }
         if (source == buttons_[3]) {
             // A material in place of the glass, the arrow included.

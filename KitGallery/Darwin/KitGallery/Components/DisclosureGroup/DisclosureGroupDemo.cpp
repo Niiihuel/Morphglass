@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/DisclosureGroup/DisclosureGroupDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Views/DisclosureGroup/DisclosureGroup.h"
 #include "Morphglass/Views/GroupBox/GroupBox.h"
 #include "Morphglass/Views/Label/Label.h"
@@ -13,13 +14,9 @@
 using namespace morphglass;
 
 namespace {
-std::shared_ptr<Label> text(const char *text, bool secondary = false) {
+std::shared_ptr<Label> text(const char *text) {
     auto label = std::make_shared<Label>();
     label->setText(text);
-    label->setNumberOfLines(0);
-    if (secondary) {
-        label->setTextColor(Color::secondaryLabel());
-    }
     return label;
 }
 
@@ -39,22 +36,20 @@ std::shared_ptr<View> option(const char *title, bool on) {
     return row;
 }
 
-// Boxes one below the other at their own heights.
-class Boxes final : public View {
+// A box at its own height, which its groups change.
+class Box final : public View {
     public:
-    explicit Boxes(std::shared_ptr<View> stack) : stack_(std::move(stack)) {}
+    explicit Box(std::shared_ptr<View> content) : content_(std::move(content)) {}
 
     void install() {
-        // The boxes stand out from a plain background.
-        setBackgroundColor(Color::systemBackground());
-        addSubview(stack_);
+        addSubview(content_);
     }
 
     protected:
     void layoutSubviews() override {
         View::layoutSubviews();
-        const double width = std::max(0.0, bounds().size.width - 32);
-        stack_->setFrame({16, 16, width, stack_->sizeThatFits({width, 1e9}).height});
+        const double width = bounds().size.width;
+        content_->setFrame({0, 0, width, content_->sizeThatFits({width, 1e9}).height});
     }
 
     void subviewIntrinsicContentSizeDidChange(View &) override {
@@ -62,11 +57,11 @@ class Boxes final : public View {
     }
 
     private:
-    std::shared_ptr<View> stack_;
+    std::shared_ptr<View> content_;
 };
 } // namespace
 
-std::vector<GallerySection> disclosureGroupDemoSections() {
+std::shared_ptr<ViewController> makeDisclosureGroupDemo() {
     const auto advanced = DisclosureGroup::create(
         "Advanced", column({option("Low Data Mode", false), option("Private Relay", true)})
     );
@@ -74,14 +69,10 @@ std::vector<GallerySection> disclosureGroupDemoSections() {
         "Network", column({option("Wi-Fi", true), option("Bluetooth", true), advanced})
     );
     network->setExpanded(true);
-    const auto about = DisclosureGroup::create(
-        "About This Kit",
-        text("A disclosure group hides its content until it is needed, and the views below follow it.", true)
-    );
-    auto boxes = std::make_shared<Boxes>(column(
-        {GroupBox::create("Settings", column({network, about})),
-         GroupBox::create("", text("A group box needs no title.", true))}
-    ));
-    boxes->install();
-    return {{"Group Boxes", {GalleryRow::card(boxes, 460)}, "Touch a label to open or close its group."}};
+    auto box = std::make_shared<Box>(GroupBox::create("Settings", network));
+    box->install();
+    const auto stage = makeGalleryStage({{.content = box, .size = lightmorph::Size{360, 300}}});
+    // The box is the color of the page of the others.
+    stage->view()->setBackgroundColor(Color::systemBackground());
+    return stage;
 }

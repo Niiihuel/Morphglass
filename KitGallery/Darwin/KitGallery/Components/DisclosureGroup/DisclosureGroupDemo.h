@@ -5,7 +5,6 @@
 
 #pragma once
 
-#include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
+#include "Morphglass/Controllers/ViewController.h"
 
-// Wells that open the color picker, and what their colors look like.
-std::vector<GallerySection> disclosureGroupDemoSections();
+std::shared_ptr<morphglass::ViewController> makeDisclosureGroupDemo();

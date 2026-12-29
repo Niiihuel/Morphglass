@@ -8,7 +8,7 @@ Native platform applications for previewing and exercising Morphglass components
 
 ## Component checks
 
-The shared gallery includes Text View, Search Bar, Stack View, Toolbar, Tab Bar Controller and Popover. Edit the note, filter the search results, hide the middle view of a stack and pick an action from a toolbar. In Tab Bar Controller, edit the Home note, change the badge in Profile and revisit Home. Popover shows automatic placement, a restricted arrow direction and an anchored action sheet. Alert, Button, Text Field and Tab Bar also have updated examples.
+Each page shows its component alone in the middle, and nothing else. When a component has a few forms, a segmented control over it chooses which one is shown, and a short line under it says what to do when that is not plain to see. A page is made of panes with `makeGalleryStage` (`Darwin/KitGallery/Gallery/Stage/GalleryStage.h`): add a pane for what the component does that the others do not show, not for each of its settings. Components that take a whole page, such as Navigation or Tab Bar Controller, have one of their own.
 
 ## macOS gallery
 

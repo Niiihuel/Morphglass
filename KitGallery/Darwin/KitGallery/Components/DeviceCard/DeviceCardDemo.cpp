@@ -4,6 +4,8 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/DeviceCard/DeviceCardDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
+#include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Controllers/DeviceCardController/DeviceCardController.h"
 #include "Morphglass/Events/EventDispatcher.h"
@@ -14,7 +16,7 @@
 namespace {
 using namespace morphglass;
 
-// What is in the page: the devices, side by side.
+// What is in the page: the devices, side by side. A tap opens the card of one.
 class Devices final : public View {
     public:
     void install() {
@@ -22,11 +24,36 @@ class Devices final : public View {
             pictures_.push_back(devicePicture(name));
             addSubview(pictures_.back());
         }
+        const auto tap = std::make_shared<TapGestureRecognizer>();
+        tap->addTarget(std::static_pointer_cast<Devices>(shared_from_this()), &Devices::tapped);
+        addGestureRecognizer(tap);
     }
 
     ~Devices() override {
         if (timer_) {
             timer_->invalidate();
+        }
+    }
+
+    void tapped(TapGestureRecognizer &tap) {
+        const double x = tap.locationInView(shared_from_this()).value_or(lightmorph::Point{}).x;
+        const auto index = static_cast<size_t>(std::clamp(x / bounds().size.width * 3, 0.0, 2.0));
+        if (index == 0) {
+            connectAirPods();
+        } else if (index == 1) {
+            present(
+                {.name = "Earbuds",
+                 .parts = {
+                     {.picture = devicePicture("Earbuds"), .batteryLevel = 1, .isCharging = true},
+                     {.picture = devicePicture("Case"), .batteryLevel = 0.64}
+                 }}
+            );
+        } else {
+            present(
+                {.name = "Studio Headphones",
+                 .picture = devicePicture("Headphones"),
+                 .parts = {{.batteryLevel = 0.18}}}
+            );
         }
     }
 
@@ -55,17 +82,13 @@ class Devices final : public View {
         present(std::move(card));
     }
 
-    lightmorph::Size sizeThatFits(lightmorph::Size size) const override {
-        return {size.width, 150};
-    }
-
     protected:
     void layoutSubviews() override {
         const auto size = bounds().size;
         const double pitch = size.width / static_cast<double>(pictures_.size());
         for (size_t index = 0; index < pictures_.size(); ++index) {
             const auto natural = pictures_[index]->sizeThatFits(size);
-            const double scale = std::min((pitch - 24) / natural.width, (size.height - 36) / natural.height);
+            const double scale = std::min((pitch - 24) / natural.width, size.height / natural.height);
             const double width = natural.width * scale;
             const double height = natural.height * scale;
             pictures_[index]->setFrame(
@@ -117,38 +140,12 @@ std::shared_ptr<View> devicePicture(const std::string &name) {
     return std::make_shared<ImageView>(bundle ? Image::named("Devices/" + name, *bundle) : nullptr);
 }
 
-std::vector<GallerySection> deviceCardDemoSections() {
+std::shared_ptr<ViewController> makeDeviceCardDemo() {
     const auto devices = std::make_shared<Devices>();
     devices->install();
-    const auto row = [weak = std::weak_ptr(devices)](std::string title, auto action) {
-        return GalleryRow::action(std::move(title), [weak, action] {
-            if (const auto self = weak.lock()) {
-                action(*self);
-            }
-        });
-    };
-    return {
-        {"Nearby", {GalleryRow::card(devices, 150)}, ""},
-        {"Open Its Case",
-         {row("AirPods", [](Devices &self) { self.connectAirPods(); }),
-          row("Earbuds",
-              [](Devices &self) {
-                  self.present(
-                      {.name = "Earbuds",
-                       .parts = {
-                           {.picture = devicePicture("Earbuds"), .batteryLevel = 1, .isCharging = true},
-                           {.picture = devicePicture("Case"), .batteryLevel = 0.64}
-                       }}
-                  );
-              }),
-          row("Headphones",
-              [](Devices &self) {
-                  self.present(
-                      {.name = "Studio Headphones",
-                       .picture = devicePicture("Headphones"),
-                       .parts = {{.batteryLevel = 0.18}}}
-                  );
-              })},
-         "The pictures are the application's: a photograph, a drawing or a view that moves, of any brand."}
-    };
+    return makeGalleryStage(
+        {{.content = devices,
+          .size = lightmorph::Size{560, 130},
+          .caption = makeStageCaption("Tap a device")}}
+    );
 }

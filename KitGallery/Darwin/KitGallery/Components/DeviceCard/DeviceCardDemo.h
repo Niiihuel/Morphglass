@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
+#include "Morphglass/Controllers/ViewController.h"
 
-std::vector<GallerySection> deviceCardDemoSections();
+std::shared_ptr<morphglass::ViewController> makeDeviceCardDemo();
 
 // One of the gallery's pictures of devices: AirPods, Earbuds, Case or Headphones.
 std::shared_ptr<morphglass::View> devicePicture(const std::string &name);

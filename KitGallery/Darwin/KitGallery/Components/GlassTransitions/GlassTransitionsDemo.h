@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "KitGallery/Darwin/KitGalleryIOS/Gallery/GalleryListPage.h"
+#include "Morphglass/Controllers/ViewController.h"
 
 // Glass that comes out of other glass, turns into it, or is one with it.
-std::vector<GallerySection> glassTransitionsDemoSections();
+std::shared_ptr<morphglass::ViewController> makeGlassTransitionsDemo();

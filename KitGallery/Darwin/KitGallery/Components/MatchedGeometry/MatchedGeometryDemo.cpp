@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/MatchedGeometry/MatchedGeometryDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Animation/MatchedGeometry.h"
 #include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
@@ -34,14 +35,15 @@ class Player final : public View {
         }
         laidOut_ = size;
         const double small = 64;
+        const double top = (size.height - small) / 2;
         const auto place = [](const std::shared_ptr<View> &view, lightmorph::Rect frame) {
             view->setFrame(frame);
         };
         const auto name = titles_[0]->sizeThatFits({});
         const auto largeName = titles_[1]->sizeThatFits({});
-        place(panels_[0], {16, size.height - small - 16, size.width - 32, small});
-        place(covers_[0], {24, size.height - small - 8, 48, 48});
-        place(titles_[0], {84, size.height - 16 - (small + name.height) / 2, name.width, name.height});
+        place(panels_[0], {16, top, size.width - 32, small});
+        place(covers_[0], {24, top + 8, 48, 48});
+        place(titles_[0], {84, top + (small - name.height) / 2, name.width, name.height});
         const double cover = std::max(1.0, std::min(size.height - 110, size.width - 80));
         place(panels_[1], {16, 16, size.width - 32, size.height - 32});
         place(covers_[1], {(size.width - cover) / 2, 32, cover, cover});
@@ -102,8 +104,10 @@ class Player final : public View {
 };
 } // namespace
 
-std::vector<GallerySection> matchedGeometryDemoSections() {
-    return {
-        {"Player", {GalleryRow::card(Player::create(), 400)}, "Tap it. It can turn back on its way."},
-    };
+std::shared_ptr<ViewController> makeMatchedGeometryDemo() {
+    return makeGalleryStage(
+        {{.content = Player::create(),
+          .size = lightmorph::Size{360, 400},
+          .caption = makeStageCaption("Tap the player")}}
+    );
 }

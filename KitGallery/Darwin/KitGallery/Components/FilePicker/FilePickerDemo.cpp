@@ -4,6 +4,7 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/FilePicker/FilePickerDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Application/FilePicker.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/Label/Label.h"
@@ -69,8 +70,8 @@ class ChosenFiles final : public View {
     void layoutSubviews() override {
         View::layoutSubviews();
         const auto size = bounds().size;
-        picture_->setFrame({16, 16, size.width - 32, size.height - 64});
-        text_->setFrame({16, size.height - 40, size.width - 32, 24});
+        picture_->setFrame({0, 0, size.width, size.height - 40});
+        text_->setFrame({0, size.height - 24, size.width, 24});
     }
 
     private:
@@ -94,35 +95,26 @@ class ChosenFiles final : public View {
 };
 } // namespace
 
-std::vector<GallerySection> filePickerDemoSections() {
+std::shared_ptr<ViewController> makeFilePickerDemo() {
     const auto chosen = ChosenFiles::create();
-    const auto open = [&](std::string title, FilePicker::Options options) {
-        return GalleryRow::action(std::move(title), [weak = std::weak_ptr(chosen), options] {
-            if (const auto view = weak.lock()) {
-                view->open(options);
+    const auto button = [&](std::string title, std::function<void(ChosenFiles &)> action) {
+        return makeStageButton(
+            std::move(title), [weak = std::weak_ptr(chosen), action = std::move(action)](const auto &) {
+                if (const auto view = weak.lock()) {
+                    action(*view);
+                }
             }
-        });
+        );
     };
-    return {
-        {"Chosen", {GalleryRow::card(chosen, 260)}, ""},
-        {"Open",
-         {open("Choose a Photo", {.content = FilePicker::Content::Images}),
-          open(
-              "Choose Several Photos",
-              {.content = FilePicker::Content::Images, .allowsMultipleSelection = true}
-          ),
-          open("Choose Any File", {}),
-          open("Choose a Text or a PDF", {.extensions = {"txt", "pdf"}})},
-         "Each system shows its own picker, so the application only knows of what the person chooses."},
-        {"Save",
-         {GalleryRow::action(
-             "Save a Note",
-             [weak = std::weak_ptr(chosen)] {
-                 if (const auto view = weak.lock()) {
-                     view->save();
-                 }
-             }
-         )},
-         ""}
-    };
+    const auto buttons = GalleryStagePane::grid(
+        {},
+        {button("Photo…", [](auto &view) { view.open({.content = FilePicker::Content::Images}); }),
+         button("File…", [](auto &view) { view.open({}); }),
+         button("Save…", [](auto &view) { view.save(); })},
+        3,
+        {104, 36}
+    );
+    return makeGalleryStage(
+        {GalleryStagePane::column({}, {{chosen, {340, 220}}, {buttons.content, *buttons.size}})}
+    );
 }

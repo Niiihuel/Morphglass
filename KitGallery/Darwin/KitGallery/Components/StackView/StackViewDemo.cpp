@@ -4,19 +4,16 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/StackView/StackViewDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Wallpaper/GalleryWallpaper.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
-#include "Morphglass/Views/Slider/Slider.h"
 #include "Morphglass/Views/StackView/StackView.h"
-#include "Morphglass/Views/Switch/Switch.h"
 #include <array>
 
 using namespace morphglass;
 
 namespace {
-constexpr double inset = 16;
-
 // The stack over a fill that shows its bounds.
 class StackCard final : public View {
     public:
@@ -51,7 +48,7 @@ class StackCard final : public View {
     void layoutSubviews() override {
         View::layoutSubviews();
         const auto size = bounds().size;
-        stack->setFrame({inset, inset, size.width - 2 * inset, size.height - 2 * inset});
+        stack->setFrame({0, 0, size.width, size.height});
         stack->layoutIfNeeded();
         for (const auto &box : boxes_) {
             const auto bounds = box->superview()->bounds();
@@ -66,7 +63,7 @@ class StackCard final : public View {
 
 // A segmented control whose segments each set the card's stack.
 template <typename Value>
-GalleryRow choice(
+std::shared_ptr<View> choice(
     const std::shared_ptr<StackCard> &card,
     std::vector<std::pair<std::string, Value>> values,
     void (StackView::*set)(Value)
@@ -93,75 +90,28 @@ GalleryRow choice(
         },
         ControlEvent::ValueChanged
     );
-    return GalleryRow::sample(std::move(control), 32);
+    return control;
 }
 } // namespace
 
-std::vector<GallerySection> stackViewDemoSections() {
+std::shared_ptr<ViewController> makeStackViewDemo() {
     auto card = std::make_shared<StackCard>();
     card->install();
-    const std::weak_ptr<StackCard> weakCard = card;
-
-    auto spacing = std::make_shared<Slider>();
-    spacing->setMaximumValue(40);
-    spacing->setValue(8);
-    spacing->addAction(
-        [weakCard, weak = std::weak_ptr<Slider>(spacing)](const auto &) {
-            const auto slider = weak.lock();
-            if (const auto card = weakCard.lock(); card && slider) {
-                card->stack->setSpacing(slider->value());
-                card->setNeedsLayout();
-            }
-        },
-        ControlEvent::ValueChanged
-    );
-
-    auto hidden = std::make_shared<Switch>();
-    hidden->setOn(true);
-    hidden->addAction(
-        [weakCard, weak = std::weak_ptr<Switch>(hidden)](const auto &) {
-            const auto toggle = weak.lock();
-            if (const auto card = weakCard.lock(); card && toggle) {
-                View::animateSpring(0.4, 0, 0, 0, {}, [&] {
-                    card->stack->arrangedSubviews()[1]->setHidden(!toggle->isOn());
-                    card->setNeedsLayout();
-                    card->layoutIfNeeded();
-                });
-            }
-        },
-        ControlEvent::ValueChanged
-    );
-
     using Distribution = StackViewDistribution;
-    using Alignment = StackViewAlignment;
-    return {
-        {"Stack", {GalleryRow::card(card, 240)}},
-        {"Axis",
+    return makeGalleryStage({GalleryStagePane::column(
+        {},
+        {{card, {340, 220}},
          {choice<Axis>(
-             card, {{"Horizontal", Axis::Horizontal}, {"Vertical", Axis::Vertical}}, &StackView::setAxis
-         )}},
-        {"Distribution",
+              card, {{"Horizontal", Axis::Horizontal}, {"Vertical", Axis::Vertical}}, &StackView::setAxis
+          ),
+          {340, 34}},
          {choice<Distribution>(
-             card,
-             {{"Fill", Distribution::Fill},
-              {"Equally", Distribution::FillEqually},
-              {"In Ratio", Distribution::FillProportionally},
-              {"Spacing", Distribution::EqualSpacing},
-              {"Centers", Distribution::EqualCentering}},
-             &StackView::setDistribution
-         )}},
-        {"Alignment",
-         {choice<Alignment>(
-             card,
-             {{"Fill", Alignment::Fill},
-              {"Leading", Alignment::Leading},
-              {"Center", Alignment::Center},
-              {"Trailing", Alignment::Trailing}},
-             &StackView::setAlignment
-         )}},
-        {"Spacing", {GalleryRow::sample(spacing)}},
-        {"Arranged Subviews",
-         {GalleryRow::value("Second View", hidden)},
-         "A hidden view takes no room, nor the gap beside it."},
-    };
+              card,
+              {{"Fill", Distribution::Fill},
+               {"Equally", Distribution::FillEqually},
+               {"Spacing", Distribution::EqualSpacing}},
+              &StackView::setDistribution
+          ),
+          {340, 34}}}
+    )});
 }

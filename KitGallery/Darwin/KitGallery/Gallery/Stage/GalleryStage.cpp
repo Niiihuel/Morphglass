@@ -14,6 +14,7 @@ using namespace morphglass;
 namespace {
 constexpr double margin = 20;
 constexpr double gridGap = 12;
+constexpr double columnGap = 24;
 constexpr double segmentsHeight = 40;
 
 class StageGrid final : public View {
@@ -47,6 +48,49 @@ class StageGrid final : public View {
     private:
     std::vector<std::shared_ptr<View>> items_;
     size_t columns_;
+};
+
+class StageColumn final : public View {
+    public:
+    explicit StageColumn(std::vector<GalleryStagePane::Item> items) : items_(std::move(items)) {}
+
+    void install() {
+        for (const auto &item : items_) {
+            addSubview(item.view);
+        }
+    }
+
+    lightmorph::Size naturalSize() const {
+        lightmorph::Size size{0, columnGap * double(items_.size() - 1)};
+        for (const auto &item : items_) {
+            size = {std::max(size.width, item.size.width), size.height + item.size.height};
+        }
+        return size;
+    }
+
+    protected:
+    // On a television everything grows. Without room for all, the tallest gives way.
+    void layoutSubviews() override {
+        View::layoutSubviews();
+        const auto size = bounds().size;
+        const auto natural = naturalSize();
+        const auto tallest =
+            std::ranges::max_element(items_, {}, [](const auto &item) { return item.size.height; });
+        double y = 0;
+        for (auto item = items_.begin(); item != items_.end(); ++item) {
+            const double width =
+                std::min(size.width, item->size.width * std::max(1.0, size.width / natural.width));
+            double height = item->size.height * std::max(1.0, size.height / natural.height);
+            if (item == tallest) {
+                height = std::max(0.0, height - std::max(0.0, natural.height - size.height));
+            }
+            item->view->setFrame({(size.width - width) / 2, y, width, height});
+            y += height + columnGap * std::max(1.0, size.height / natural.height);
+        }
+    }
+
+    private:
+    std::vector<GalleryStagePane::Item> items_;
 };
 
 class GalleryStage final : public ViewController {
@@ -154,9 +198,10 @@ class GalleryStage final : public ViewController {
             pane.content->setFrame(view()->bounds());
             return;
         }
-        // The controls of a grid hold a television's text.
+        // The controls of these hold a television's text.
         const bool isLarger = traitCollection().userInterfaceIdiom == UserInterfaceIdiom::TV &&
-                              std::dynamic_pointer_cast<StageGrid>(pane.content);
+                              (std::dynamic_pointer_cast<StageGrid>(pane.content) ||
+                               std::dynamic_pointer_cast<StageColumn>(pane.content));
         const lightmorph::Size paneSize = {
             pane.size->width * (isLarger ? 1.8 : 1), pane.size->height * (isLarger ? 1.4 : 1)
         };
@@ -164,11 +209,12 @@ class GalleryStage final : public ViewController {
         const double across = size.width - safe.left - safe.right;
         const double width = std::min(paneSize.width, across - 2 * margin);
         const double room = size.height - safe.bottom - margin - top;
-        const double y = top + std::max(0.0, (room - paneSize.height - captionHeight) / 2);
-        pane.content->setFrame({safe.left + (across - width) / 2, y, width, paneSize.height});
+        const double height = std::min(paneSize.height, std::max(0.0, room - captionHeight));
+        const double y = top + std::max(0.0, (room - height - captionHeight) / 2);
+        pane.content->setFrame({safe.left + (across - width) / 2, y, width, height});
         if (pane.caption) {
             pane.caption->setFrame(
-                {safe.left + margin, y + paneSize.height + captionHeight - 24, across - 2 * margin, 24}
+                {safe.left + margin, y + height + captionHeight - 24, across - 2 * margin, 24}
             );
         }
     }
@@ -203,6 +249,27 @@ GalleryStagePane GalleryStagePane::grid(
             item.height * double(rows) + gridGap * double(rows - 1)
         }
     };
+}
+
+GalleryStagePane GalleryStagePane::column(std::string title, std::vector<Item> items) {
+    const auto view = std::make_shared<StageColumn>(std::move(items));
+    view->install();
+    return {.title = std::move(title), .content = view, .size = view->naturalSize()};
+}
+
+std::shared_ptr<Button>
+makeStageButton(std::string title, std::function<void(const std::shared_ptr<View> &)> action) {
+    auto button = std::make_shared<Button>(ButtonType::System);
+    ButtonConfiguration configuration;
+    configuration.style = ButtonConfiguration::Style::Gray;
+    configuration.title = std::move(title);
+    configuration.cornerRadius = ButtonConfiguration::capsule;
+    button->setConfiguration(std::move(configuration));
+    button->addAction(
+        [action = std::move(action)](const std::shared_ptr<Control> &sender) { action(sender); },
+        ControlEvent::TouchUpInside
+    );
+    return button;
 }
 
 std::shared_ptr<Label> makeStageCaption(std::string text) {

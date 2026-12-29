@@ -5,6 +5,6 @@
 
 #pragma once
 
-#include "Morphglass/Views/View/View.h"
+#include "Morphglass/Controllers/ViewController.h"
 
-std::shared_ptr<morphglass::View> makePickerViewDemo();
+std::shared_ptr<morphglass::ViewController> makePickerViewDemo();
