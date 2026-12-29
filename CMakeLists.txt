@@ -2,7 +2,7 @@
 # Copyright (c) 2026 ktiays. All rights reserved.
 
 cmake_minimum_required(VERSION 3.20)
-project(Morphglass VERSION 0.0.8 LANGUAGES CXX)
+project(Morphglass VERSION 0.0.9 LANGUAGES CXX)
 
 set(MORPHGLASS_LIGHTMORPH_DEFAULT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/External/Lightmorph")
 set(MORPHGLASS_LIGHTMORPH_SOURCE_DIR "${MORPHGLASS_LIGHTMORPH_DEFAULT_DIR}" CACHE PATH
@@ -10,7 +10,7 @@ set(MORPHGLASS_LIGHTMORPH_SOURCE_DIR "${MORPHGLASS_LIGHTMORPH_DEFAULT_DIR}" CACH
 set(MORPHGLASS_LIGHTMORPH_GIT_REPOSITORY "https://github.com/Niiihuel/Lightmorph.git" CACHE STRING
     "Git repository used to fetch Lightmorph")
 # script/fetch_lightmorph.py names the same commit.
-set(MORPHGLASS_LIGHTMORPH_GIT_TAG "03baa56a1a383bc7a65e2c94294db5e4b5ce890c" CACHE STRING
+set(MORPHGLASS_LIGHTMORPH_GIT_TAG "175d8b3863e8a2c8d69c47be212da750cc575af5" CACHE STRING
     "Git branch, tag, or commit used to fetch Lightmorph")
 option(MORPHGLASS_FETCH_LIGHTMORPH "Automatically fetch Lightmorph into External/Lightmorph when absent" ON)
 
