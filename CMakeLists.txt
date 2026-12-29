@@ -106,6 +106,7 @@ add_library(Morphglass
     Source/Images/Internal/SymbolImage.cpp
     Source/Images/Internal/TintedImageSource.cpp
     Source/Images/Internal/EncodedImageSource.cpp
+    Source/Images/Internal/ImageFile.cpp
     Source/Images/Internal/HorizontallyFlippedImageSource.cpp
     Source/Images/Internal/VectorGlyphImageSource.cpp
     Source/Resources/ResourceBundle.cpp

@@ -5,6 +5,7 @@
 
 #include "Morphglass/Views/AsyncImageView/AsyncImageView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Images/Internal/ImageFile.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
 
 namespace morphglass {
@@ -16,9 +17,9 @@ AsyncImageView::Loader &sharedLoader() {
     return loader;
 }
 
-void loadFile(const std::string &url, const AsyncImageView::Completion &completion) {
+std::string filePath(const std::string &url) {
     constexpr std::string_view scheme = "file://";
-    completion(Image::fromFile(url.starts_with(scheme) ? url.substr(scheme.size()) : url));
+    return url.starts_with(scheme) ? url.substr(scheme.size()) : url;
 }
 } // namespace
 
@@ -54,11 +55,23 @@ void AsyncImageView::setURL(std::string url) {
 
 void AsyncImageView::reload() {
     const unsigned request = ++request_;
+    file_.reset();
     if (phase_ != AsyncImagePhase::Empty) {
         phase_ = AsyncImagePhase::Empty;
         update(false);
     }
     if (url_.empty()) {
+        return;
+    }
+    const auto &loader = sharedLoader();
+    starting_ = true;
+    if (!loader) {
+        file_ = detail::ImageFile::read(filePath(url_));
+        finishFile();
+        starting_ = false;
+        if (file_) {
+            setNeedsAnimationUpdate();
+        }
         return;
     }
     const auto weak = std::weak_ptr(std::static_pointer_cast<AsyncImageView>(shared_from_this()));
@@ -67,10 +80,20 @@ void AsyncImageView::reload() {
             self->finish(std::move(image));
         }
     };
-    const auto &loader = sharedLoader();
-    starting_ = true;
-    loader ? loader(url_, completion) : loadFile(url_, completion);
+    loader(url_, completion);
     starting_ = false;
+}
+
+void AsyncImageView::finishFile() {
+    if (file_ && file_->isDone) {
+        finish(std::exchange(file_, nullptr)->image);
+    }
+}
+
+bool AsyncImageView::advanceAnimations(double timestamp) {
+    const bool pending = View::advanceAnimations(timestamp);
+    finishFile();
+    return pending || file_;
 }
 
 void AsyncImageView::finish(std::shared_ptr<const Image> image) {

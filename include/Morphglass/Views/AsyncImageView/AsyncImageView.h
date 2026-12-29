@@ -14,6 +14,10 @@
 namespace morphglass {
 class ImageView;
 
+namespace detail {
+struct ImageFile;
+}
+
 enum class AsyncImagePhase {
     // Loading, or without an address.
     Empty,
@@ -21,9 +25,10 @@ enum class AsyncImagePhase {
     Failure
 };
 
-// Loads an image and shows a placeholder in the meantime. The library reads files; an application that shows
-// images from the network sets how they are fetched. Every subview is as large as it, also one that the
-// application adds: what goes over a corner of the picture belongs beside this view, not in it.
+// Loads an image and shows a placeholder in the meantime. The library reads files, on another thread, and
+// shows them once the view is in a window; an application that shows images from the network sets how they
+// are fetched. Every subview is as large as it, also one that the application adds: what goes over a corner
+// of the picture belongs beside this view, not in it.
 class AsyncImageView : public View {
     public:
     // Null when it failed.
@@ -68,10 +73,14 @@ class AsyncImageView : public View {
     protected:
     void layoutSubviews() override;
 
+    bool advanceAnimations(double timestamp) override;
+
     private:
     void install();
 
     void finish(std::shared_ptr<const Image> image);
+
+    void finishFile();
 
     void update(bool animated);
 
@@ -81,6 +90,8 @@ class AsyncImageView : public View {
     std::shared_ptr<View> failure_;
     std::function<void(AsyncImageView &)> phaseChanged_;
     AsyncImagePhase phase_ = AsyncImagePhase::Empty;
+    // The one that is being read, without a loader.
+    std::shared_ptr<const detail::ImageFile> file_;
     // Tells an answer that came late from the one it waits for.
     unsigned request_ = 0;
     // While the loader is asked, which answers at once if it has the image.

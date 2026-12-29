@@ -8,7 +8,11 @@
 #include "Morphglass/Views/AsyncImageView/AsyncImageView.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/MeshGradientView/MeshGradientView.h"
+#include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <map>
+#include <thread>
 
 namespace {
 using namespace morphglass;
@@ -18,9 +22,59 @@ std::vector<uint8_t> pixels(const View &view) {
     std::dynamic_pointer_cast<lightmorph::ImageContent>(view.layer()->content())->copyPixels(96, 96, result);
     return result;
 }
+
+// One pixel, as a PNG.
+constexpr unsigned char dot[] = {
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
+    0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00,
+    0x00, 0x90, 0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x78,
+    0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0xc9, 0xfe, 0x92,
+    0xef, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+};
+
+// Without a loader another thread reads the file.
+void testFiles() {
+    using namespace morphglass::testing;
+    ComponentScene f;
+    const auto path = std::filesystem::temp_directory_path() / "MorphglassAsyncImageViewTests.png";
+    std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char *>(dot), sizeof(dot));
+    const auto show = [&](const std::shared_ptr<AsyncImageView> &view) {
+        for (int i = 0; i < 500 && view->phase() == AsyncImagePhase::Empty; ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            f.advance();
+        }
+        return view->phase();
+    };
+    const auto view = AsyncImageView::create("file://" + path.string());
+    require(view->phase() == AsyncImagePhase::Empty, "The interface does not wait for a file");
+    f.root->view()->addSubview(view);
+    require(show(view) == AsyncImagePhase::Success, "It shows once it was read");
+    const auto image = view->imageView()->image();
+    const auto again = AsyncImageView::create(path.string());
+    require(
+        again->phase() == AsyncImagePhase::Success && again->imageView()->image() == image,
+        "One read lately is at hand"
+    );
+    std::filesystem::last_write_time(path, std::filesystem::last_write_time(path) + std::chrono::seconds(2));
+    again->reload();
+    require(again->phase() == AsyncImagePhase::Empty, "One that has changed is read again");
+    again->setURL("");
+    f.root->view()->addSubview(again);
+    for (int i = 0; i < 5; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        f.advance();
+    }
+    require(again->phase() == AsyncImagePhase::Empty, "One that nobody waits for does not show");
+    std::ofstream(path, std::ios::trunc) << "not a picture";
+    std::filesystem::last_write_time(path, std::filesystem::last_write_time(path) + std::chrono::seconds(4));
+    again->setURL(path.string());
+    require(show(again) == AsyncImagePhase::Failure, "What is not a picture fails");
+    std::filesystem::remove(path);
+}
 } // namespace
 
 int main() {
+    testFiles();
     using namespace morphglass::testing;
     ComponentScene f;
     std::map<std::string, AsyncImageView::Completion> waiting;
