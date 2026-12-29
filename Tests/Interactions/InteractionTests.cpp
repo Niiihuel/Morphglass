@@ -174,6 +174,10 @@ void tellsWhatAViewDoes() {
     hover({300, 400});
     f.advance(0.5);
     require(!interaction->isToolTipVisible() && !named(f.window, "ToolTip"), "Until it leaves");
+    hover({150, 120});
+    view->setCenter({600, 500});
+    f.advance(1.5);
+    require(!interaction->isToolTipVisible(), "Nor for a view that left it");
 }
 
 struct Holding final : ContextMenuInteractionDelegate {

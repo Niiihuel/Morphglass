@@ -83,7 +83,9 @@ void ToolTipInteraction::hovered(HoverGestureRecognizer &gesture) {
 
 void ToolTipInteraction::show() {
     const auto window = view() ? view()->window() : nullptr;
-    if (!window) {
+    // The view may have left a pointer that rests, which tells nothing until it moves.
+    const auto place = window ? window->convertPointToView(pointer_, view()) : std::nullopt;
+    if (!place || !view()->pointInside(*place)) {
         return;
     }
     auto label = std::make_shared<Label>();
