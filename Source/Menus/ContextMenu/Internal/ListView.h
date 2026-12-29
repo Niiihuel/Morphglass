@@ -41,11 +41,9 @@ inline constexpr double chevronStep = 0.08;
 inline constexpr double titleMinimumScaleFactor = 0.9;
 } // namespace metrics
 
-// How a Mac and a television mark a row: a plate over it, with a copy of its content.
+// How a television marks a row: a plate over it, with a copy of its content in the light appearance.
 struct RowPlate {
     Color fill;
-    // Without one, the content's own colors in the light appearance.
-    std::optional<Color> content;
     double cornerRadius = 0;
     // How much it is larger than the row on each side; its content grows along.
     double growth = 0;

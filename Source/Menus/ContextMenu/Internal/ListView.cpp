@@ -528,7 +528,8 @@ const Metrics &metricsFor(const TraitCollection &traits) {
         .highlightInset = 8,
         .largeItemCornerRadius = 18,
     };
-    // Measured in macOS 26. It has no measure of an image, which its menus did not show.
+    // Measured in macOS 26, but for the highlight, which is the phone's: it is seen through and glides from row to
+    // row. It has no measure of an image, which its menus did not show.
     static const Metrics mac{
         .defaultMenuWidth = 0,
         .maximumMenuWidth = 10000,
@@ -555,7 +556,6 @@ const Metrics &metricsFor(const TraitCollection &traits) {
         .groupHorizontalInset = 5,
         .highlightInset = 5,
         .largeItemCornerRadius = 8,
-        .plate = RowPlate{.fill = Color::tintColor(), .content = Color::white(), .cornerRadius = 8},
     };
     // Measured in tvOS 26, but for what goes with a selected element, a title or a submenu.
     static const Metrics television{
@@ -1056,7 +1056,9 @@ lightmorph::Size ListView::preferredSize(double width) const {
     width = std::max(0.0, width);
     measureRows(width);
     // Those of the Mac and the television take all the room there is.
-    return {width, metrics().plate ? contentHeight_ : std::min(contentHeight_, metrics::maximumMenuHeight)};
+    const auto idiom = traitCollection().userInterfaceIdiom;
+    const bool all = idiom == UserInterfaceIdiom::Mac || idiom == UserInterfaceIdiom::TV;
+    return {width, all ? contentHeight_ : std::min(contentHeight_, metrics::maximumMenuHeight)};
 }
 
 std::shared_ptr<View>
@@ -1067,8 +1069,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
     // Rows render their text and symbols in colors resolved for the list's traits; a change of
     // appearance builds them again.
     auto traits = traitCollection();
-    const auto plateColor = onPlate ? metrics().plate->content : std::nullopt;
-    if (onPlate && !plateColor) {
+    if (onPlate) {
         traits.userInterfaceStyle = UserInterfaceStyle::Light;
     }
     // The traits the row's glyph views resolve their colors with, under the content view.
@@ -1214,7 +1215,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
             }
             const bool submenuRow = std::dynamic_pointer_cast<Menu>(row.element) != nullptr;
             const double trailing = trailingInset(row);
-            const auto color = plateColor.value_or(title ? labelColor : contentColor(element));
+            const auto color = title ? labelColor : contentColor(element);
             // The submenu's title row cross-fades and stretches its titles; it stays flat, and so does what
             // is over a plate.
             const bool flat = titleRow || onPlate;
@@ -1233,9 +1234,8 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
                 parts->title = titleView;
             }
             if (const auto shortcut = shortcutOf(element); !shortcut.empty()) {
-                const auto shortcutColor = plateColor.value_or(
-                    element.canBeHighlighted() ? secondaryLabelColor : tertiaryLabelColor
-                );
+                const auto shortcutColor =
+                    element.canBeHighlighted() ? secondaryLabelColor : tertiaryLabelColor;
                 const auto keys = makeText(
                     shortcut,
                     l.title,
@@ -1254,9 +1254,8 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
             }
             const double lastTitleBaseline = l.topToFirstBaseline + (text.lastBaseline - text.firstBaseline);
             if (!element.subtitle().empty()) {
-                const auto subtitleColor = plateColor.value_or(
-                    element.canBeHighlighted() ? secondaryLabelColor : tertiaryLabelColor
-                );
+                const auto subtitleColor =
+                    element.canBeHighlighted() ? secondaryLabelColor : tertiaryLabelColor;
                 const auto subtitle = makeText(
                     element.subtitle(),
                     l.subtitle,
@@ -1309,7 +1308,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
                     rightToLeft_ ? "chevron.backward" : "chevron.forward",
                     width - l.childCenterFromTrailing,
                     decorationCenter,
-                    plateColor.value_or(Color::label()),
+                    Color::label(),
                     flat
                 );
                 if (parts) {
@@ -1823,8 +1822,6 @@ void ListView::movePlate(const Row *row, bool animated) {
     }
     platedRow_ = row;
     const auto &style = metrics().plate;
-    // The Mac's is there at once.
-    animated = animated && style && style->growth > 0;
     static const auto options = AnimationOptions().withTimingCurve({0.25, 0.1, 0.25, 1});
     if (const auto left = std::exchange(plate_, nullptr)) {
         if (animated) {

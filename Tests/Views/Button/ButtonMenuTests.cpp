@@ -453,8 +453,51 @@ void takesTheMeasuresOfItsDevice() {
     require(sizeOf(UserInterfaceIdiom::Pad, longer).width == 236, "The width of a tablet's menu changes");
 }
 
+// A Mac's rows have the phone's highlight, which is seen through and glides from one to the next.
+void glidesOnTheDesktop() {
+    ComponentScene f;
+    auto traits = f.scene->traitCollection();
+    traits.userInterfaceIdiom = UserInterfaceIdiom::Mac;
+    f.scene->setTraitCollection(traits);
+    const auto button = std::make_shared<Button>(ButtonType::System);
+    button->setTitle("Menu");
+    button->setFrame({20, 40, 100, 44});
+    button->setMenu(Menu::create({Action::create("Cut"), Action::create("Copy"), Action::create("Paste")}));
+    button->setShowsMenuAsPrimaryAction(true);
+    f.root->view()->addSubview(button);
+    f.advance(0.1);
+    f.tap(f.centerOf(button));
+    f.advance(1);
+    const auto list = listIn(f.window->subviews().back());
+    const auto elements = list->highlightableElements();
+    list->setHighlightedElement(elements.front());
+    f.advance(1);
+    const std::function<std::shared_ptr<View>(const std::shared_ptr<View> &)> find =
+        [&](const std::shared_ptr<View> &view) -> std::shared_ptr<View> {
+        if (view->layer()->name() == "ContextMenuSelection") {
+            return view;
+        }
+        for (const auto &child : view->subviews()) {
+            if (const auto found = find(child)) {
+                return found;
+            }
+        }
+        return nullptr;
+    };
+    const auto highlight = find(list);
+    require(highlight && near(highlight->alpha(), 1), "A row of a desktop's menu has no highlight");
+    const auto top = [&] { return highlight->layer()->position().y; };
+    const double from = top();
+    list->setHighlightedElement(elements.back());
+    f.advance(0.04);
+    const double between = top();
+    f.advance(1);
+    require(from < between && between < top(), "The highlight of a desktop's menu jumps to its row");
+}
+
 int main() {
     takesTheMeasuresOfItsDevice();
+    glidesOnTheDesktop();
     for (const auto idiom : {UserInterfaceIdiom::Phone, UserInterfaceIdiom::Pad, UserInterfaceIdiom::Mac}) {
         longerThanTheWindow(idiom);
     }
