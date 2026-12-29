@@ -27,8 +27,9 @@ namespace {
 // font. The desktop's UI font otherwise.
 constexpr const char *systemFamilies = "Inter Variable,Inter,Adwaita Sans,system-ui,sans-serif";
 
-constexpr size_t maximumCachedTextLength = 128;
-constexpr size_t maximumCachedTexts = 4096;
+// A label asks for its whole paragraph in each layout, to see whether one line holds it.
+constexpr size_t maximumCachedTextLength = 1024;
+constexpr size_t maximumCachedBytes = 8 << 20;
 
 template <auto Release> struct Releaser {
     template <typename T> void operator()(T *value) const {
@@ -83,6 +84,7 @@ struct Engine {
     std::vector<Face> faces;
     std::map<std::tuple<std::string, double, int, bool>, int> indices;
     std::unordered_map<Key, std::shared_ptr<const ShapedText>, KeyHash> texts;
+    size_t textBytes = 0;
 
     Engine() {
         PangoFontMap *map = pango_cairo_font_map_new();
@@ -205,9 +207,13 @@ shapedText(int font, const char16_t *text, size_t length, double kern, bool righ
     if (const auto found = shared.texts.find(key); found != shared.texts.end()) {
         return found->second;
     }
-    if (shared.texts.size() >= maximumCachedTexts) {
+    // About what an entry takes: its glyphs with their clusters, and the rest.
+    const size_t bytes = length * 50 + 400;
+    if (shared.textBytes + bytes > maximumCachedBytes) {
         shared.texts.clear();
+        shared.textBytes = 0;
     }
+    shared.textBytes += bytes;
     auto shaped = makeShapedText(key);
     shared.texts.emplace(std::move(key), shaped);
     return shaped;
