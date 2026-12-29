@@ -36,7 +36,7 @@ namespace {
 // The margin of the floating bar, at its sides and below it.
 constexpr double barMargin = 21;
 constexpr double barHeight = 62;
-constexpr double accessoryHeight = 48;
+constexpr double phoneAccessoryHeight = 48;
 constexpr double spacing = 8;
 // Of a minimized bar within the whole one's place.
 constexpr double minimizedInset = (barHeight - TabBar::minimizedHeight) / 2;
@@ -75,6 +75,21 @@ constexpr double topBarMaximumWidth = 600;
 constexpr double topAccessoryMargin = 20;
 // Of an accessory at the bottom of a tablet whose view has no width of its own.
 constexpr double topAccessoryWidth = 360;
+
+// How much of a television's bar is out of the screen, where it goes with the content.
+double televisionBarScroll(const ScrollView &scrollView, double safeTop) {
+    return std::clamp(
+        scrollView.contentOffset().y + scrollView.adjustedContentInset().top_,
+        0.0,
+        safeTop + televisionRowHeight
+    );
+}
+
+// tvOS has no accessory: there it is as high as the bar.
+double accessoryHeightFor(const TraitCollection &traits) {
+    return detail::isTelevision(traits) ? detail::television::barHeight : phoneAccessoryHeight;
+}
+
 // How far a person scrolls before the bar gives its room.
 constexpr double minimizingDistance = 48;
 // Where the width is compact.
@@ -986,9 +1001,11 @@ void TabBarController::updateScrollObserver() {
         previous->removeScrollObserver(scrollObserver_);
     }
     observedScrollView_ = next;
-    // Every page starts with the whole bar.
+    // Every page starts with the whole bar, and one that comes back on a television with what its scroll
+    // leaves of it.
     scrolledAway_ = false;
-    barScroll_ = 0;
+    const double scroll = tv && next ? televisionBarScroll(*next, view()->safeAreaInsets().top) : 0;
+    const bool moves = std::exchange(barScroll_, scroll) != scroll;
     scrollTurn_.reset();
     if (next) {
         if (!scrollObserver_) {
@@ -999,6 +1016,9 @@ void TabBarController::updateScrollObserver() {
         next->addScrollObserver(scrollObserver_);
     }
     updateMinimized();
+    if (moves) {
+        animateBars([this] { layoutBars(); });
+    }
 }
 
 void TabBarController::pageDidScroll(ScrollView &scrollView) {
@@ -1007,10 +1027,7 @@ void TabBarController::pageDidScroll(ScrollView &scrollView) {
     const double end =
         std::max(start, scrollView.contentSize().height + inset.bottom_ - scrollView.bounds().size.height);
     if (detail::isTelevision(traitCollection())) {
-        // The bar goes out of the screen with the content.
-        const double scroll = std::clamp(
-            scrollView.contentOffset().y - start, 0.0, view()->safeAreaInsets().top + televisionRowHeight
-        );
+        const double scroll = televisionBarScroll(scrollView, view()->safeAreaInsets().top);
         if (std::exchange(barScroll_, scroll) != scroll) {
             layoutBars();
         }
@@ -1187,9 +1204,7 @@ void TabBarController::setBottomAccessory(std::shared_ptr<TabAccessory> accessor
         auto glass = GlassEffect::effectWithStyle(GlassEffectStyle::Regular);
         glass->setInteractive(true);
         accessoryView_ = std::make_shared<VisualEffectView>(glass);
-        accessoryView_->setContinuousCornerRadius(accessoryHeight / 2);
         accessoryView_->contentView()->setClipsToBounds(true);
-        accessoryView_->contentView()->layer()->setCornerRadius(accessoryHeight / 2);
         accessoryView_->contentView()->addSubview(accessory_->contentView());
         updateAccessoryEnvironment();
         // Above the page, below the bar.
@@ -1394,6 +1409,9 @@ void TabBarController::layoutBars() {
 
     double coverage = hidden ? size.height : top;
     if (accessoryView_) {
+        const double accessoryHeight = accessoryHeightFor(traitCollection());
+        accessoryView_->setContinuousCornerRadius(accessoryHeight / 2);
+        accessoryView_->contentView()->layer()->setCornerRadius(accessoryHeight / 2);
         // Without a bar the accessory takes its place.
         const double margin = std::max(atTop ? topAccessoryMargin : barMargin, safe.bottom);
         const double above =

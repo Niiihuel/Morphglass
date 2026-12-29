@@ -266,7 +266,8 @@ void CollectionViewCell::updateBackgroundView() {
 }
 
 bool CollectionViewCell::canBecomeFocused() const {
-    return std::dynamic_pointer_cast<CollectionView>(superview()) != nullptr;
+    // In the list, or in a section of it that scrolls by itself.
+    return item().has_value();
 }
 
 std::optional<std::pair<std::shared_ptr<CollectionView>, IndexPath>> CollectionViewCell::item() const {

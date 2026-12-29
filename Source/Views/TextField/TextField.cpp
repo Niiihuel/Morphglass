@@ -578,9 +578,11 @@ void TextField::stateDidChange() {
 }
 
 bool TextField::handleKeyEvent(const KeyEvent &event) {
-    // A remote goes over it, and up and down leave it while it writes as well.
+    // A remote goes over it, and up and down leave it while it writes as well. The window tells who moves the
+    // focus: the field may have the shapes of a phone.
+    const auto window = this->window();
     const bool leaves =
-        detail::isTelevision(traitCollection()) &&
+        window && detail::isTelevision(window->traitCollection()) &&
         (!isFirstResponder() || ((event.key == Key::Up || event.key == Key::Down) && !hasMarkedText()));
     if (!event.pressed || leaves) {
         return View::handleKeyEvent(event);

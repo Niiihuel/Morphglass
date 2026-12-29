@@ -1015,6 +1015,9 @@ class CollectionView : public ScrollView {
     std::vector<std::function<void()>> pendingCompletions_;
 
     std::optional<IndexPath> focusedIndexPath_;
+
+    // Where the item is seen: a section that scrolls by itself has its own offset.
+    lightmorph::Rect shownFrame(const CollectionViewLayoutAttributes &attributes) const;
     bool selfSizingInvalidation_ = true;
     bool allowsSelection_ = true;
     bool allowsMultipleSelection_ = false;

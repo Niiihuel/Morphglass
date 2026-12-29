@@ -29,9 +29,15 @@ class AndroidHost final {
     struct Options {
         bool enablesValidation = false;
         std::optional<UserInterfaceStyle> appearanceOverride;
+        // A television's scene (UserInterfaceIdiom::TV) from the start, for the root view controller as well:
+        // `isTelevision(env, hostView)`. Otherwise it is one since `connectAccessibility`.
+        bool isTelevision = false;
         // The app's cache folder, where compiled pipelines stay between launches. Empty: they are not kept.
         std::filesystem::path pipelineCacheDirectory;
     };
+
+    // Whether the system says that this is a television.
+    static bool isTelevision(JNIEnv *env, jobject hostView);
 
     ~AndroidHost();
 

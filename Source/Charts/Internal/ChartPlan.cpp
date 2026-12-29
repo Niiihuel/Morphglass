@@ -769,7 +769,9 @@ ChartPlan::band(const ChartPiece &piece, bool isHorizontal, MarkDimension size) 
         if (from > to) {
             std::swap(from, to);
         }
-        isPoint = !side.isUnit && side.amounts->first == side.amounts->second;
+        // A bar is as long as its value, also when that is nothing.
+        const bool isLength = piece.mark->kind == ChartMarkKind::Bar && isHorizontal != piece.isVertical;
+        isPoint = !isLength && !side.isUnit && side.amounts->first == side.amounts->second;
     }
     if (piece.positions > 1 && isHorizontal == piece.isVertical) {
         const double margin = (to - from) * (1 - barRatio) / 2;
