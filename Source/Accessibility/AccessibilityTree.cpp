@@ -297,20 +297,26 @@ class TreeBuilder {
     }
 
     std::optional<lightmorph::Rect> frameInScene(const View &view, lightmorph::Rect rect) const {
-        const auto a = view.convertPointToView(rect.origin, window_);
-        const auto b = view.convertPointToView(
-            {rect.origin.x + rect.size.width, rect.origin.y + rect.size.height}, window_
-        );
-        if (!a || !b) {
-            return std::nullopt;
+        // All four corners, as the view may be turned.
+        lightmorph::Point low{INFINITY, INFINITY};
+        lightmorph::Point high{-INFINITY, -INFINITY};
+        for (const double x : {rect.origin.x, rect.origin.x + rect.size.width}) {
+            for (const double y : {rect.origin.y, rect.origin.y + rect.size.height}) {
+                const auto corner = view.convertPointToView({x, y}, window_);
+                if (!corner) {
+                    return std::nullopt;
+                }
+                low = {std::min(low.x, corner->x), std::min(low.y, corner->y)};
+                high = {std::max(high.x, corner->x), std::max(high.y, corner->y)};
+            }
         }
         const auto bounds = window_->bounds();
         const auto center = window_->center();
         return lightmorph::Rect{
-            std::min(a->x, b->x) + center.x - bounds.size.width / 2 - bounds.origin.x,
-            std::min(a->y, b->y) + center.y - bounds.size.height / 2 - bounds.origin.y,
-            std::abs(a->x - b->x),
-            std::abs(a->y - b->y)
+            low.x + center.x - bounds.size.width / 2 - bounds.origin.x,
+            low.y + center.y - bounds.size.height / 2 - bounds.origin.y,
+            high.x - low.x,
+            high.y - low.y
         };
     }
 

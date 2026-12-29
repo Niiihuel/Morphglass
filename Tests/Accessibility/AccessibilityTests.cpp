@@ -117,6 +117,20 @@ void testNamesValuesAndTraits() {
     require(get(secure, "Name").value == "\u2022\u2022\u2022", "A password is never told");
 }
 
+void testTurnedView() {
+    ComponentScene scene;
+    auto button = place(scene, std::make_shared<Button>(), 100);
+    button->setTitle("Play");
+    button->setFrame({100, 200, 100, 100});
+    button->setTransform(lightmorph::Transform3D::rotation(std::acos(-1) / 4, 0, 0, 1));
+    const auto frame = get(AccessibilityTree(*scene.scene), "Play").frame;
+    require(
+        frame && near(frame->size.width, 141.42, 0.01) && near(frame->size.height, 141.42, 0.01) &&
+            near(frame->origin.x, 79.29, 0.01) && near(frame->origin.y, 179.29, 0.01),
+        "A view that is turned has the frame around its four corners"
+    );
+}
+
 void testRequests() {
     ComponentScene scene;
     auto scroll = place(scene, std::make_shared<ScrollView>(), 100);
@@ -377,6 +391,7 @@ void testAlerts() {
 int main() {
     try {
         testNamesValuesAndTraits();
+        testTurnedView();
         testRequests();
         testWhatIsLeftOut();
         testParts();
