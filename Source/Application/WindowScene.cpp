@@ -14,6 +14,7 @@
 #include "Morphglass/Application/Application.h"
 #include "Morphglass/Events/EventDispatcher.h"
 #include "Morphglass/Interactions/DragInteraction/DragInteraction.h"
+#include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/Slider/Slider.h"
 #include <algorithm>
 #include <cmath>
@@ -578,6 +579,23 @@ bool WindowScene::hasTextInputAt(lightmorph::Point location) {
     const auto point = window ? window->convertPointFromSuperview(location) : std::nullopt;
     const auto hit = point ? window->hitTest(*point) : nullptr;
     return std::dynamic_pointer_cast<TextInput>(hit) && hit->canBecomeFirstResponder();
+}
+
+bool WindowScene::hasPointerDragScrollingAt(lightmorph::Point location) {
+    const auto window = windowAt(location);
+    const auto point = window ? window->convertPointFromSuperview(location) : std::nullopt;
+    for (auto view = point ? window->hitTest(*point) : nullptr; view; view = view->superview()) {
+        const auto scroll = std::dynamic_pointer_cast<ScrollView>(view);
+        if (scroll && scroll->supportsPointerDragScrolling()) {
+            // What only bounces stays where it is.
+            const auto inset = scroll->adjustedContentInset();
+            const auto content = scroll->contentSize();
+            const auto size = scroll->bounds().size;
+            return content.width + inset.left_ + inset.right_ > size.width + 0.5 ||
+                   content.height + inset.top_ + inset.bottom_ > size.height + 0.5;
+        }
+    }
+    return false;
 }
 
 bool WindowScene::prefersPointerAt(lightmorph::Point location) {

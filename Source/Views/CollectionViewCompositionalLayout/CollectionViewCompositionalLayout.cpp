@@ -918,6 +918,7 @@ CollectionViewCompositionalLayout::orthogonalSectionDescriptors() const {
         descriptor.decelerationRate = properties.decelerationRate < 0 ? 0.998 : properties.decelerationRate;
         descriptor.bounces = properties.bounce != Bounce::Never;
         descriptor.alwaysBounce = properties.bounce == Bounce::Always;
+        descriptor.supportsPointerDragScrolling = properties.supportsPointerDragScrolling;
         descriptor.pagingEnabled = behavior == Behavior::Paging || behavior == Behavior::GroupPaging ||
                                    behavior == Behavior::GroupPagingCentered;
         descriptor.pagingDimension = behavior == Behavior::Paging ? 0

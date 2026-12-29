@@ -182,6 +182,10 @@ class WindowScene : public Responder {
     // a text beam.
     bool hasTextInputAt(lightmorph::Point location);
 
+    // Whether a pointer that presses at a scene location drags what scrolls there, where the system's pointer
+    // is a hand.
+    bool hasPointerDragScrollingAt(lightmorph::Point location);
+
     // For hosts whose mouse acts as a finger: whether at a scene location it is a pointer instead, which
     // selects text, drags what has a DragInteraction without waiting and takes a slider to where it presses.
     bool prefersPointerAt(lightmorph::Point location);

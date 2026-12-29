@@ -49,6 +49,7 @@ class OrthogonalScrollView : public ScrollView {
     using ScrollView::isScrollAnimating;
     using ScrollView::setInterpageSpacing;
     using ScrollView::setPagingOrigin;
+    using ScrollView::setSupportsPointerDragScrolling;
 
     // The delegate is attached once the scroll view has shared ownership.
     void attachDelegate() {
@@ -162,6 +163,7 @@ void OrthogonalScrollerSectionController::configure(
         scrollView.setAlwaysBounceVertical(!descriptor.horizontal && descriptor.alwaysBounce);
         scrollView.setPagingEnabled(descriptor.pagingEnabled);
         scrollView.setDecelerationRate(descriptor.decelerationRate);
+        scrollView.setSupportsPointerDragScrolling(descriptor.supportsPointerDragScrolling);
         // Base insets make content coordinates equal the collection view's content coordinates. Group
         // paging steps by the paging dimension: the interpage spacing takes the difference from the
         // viewport off the page size. Centered group paging moves the paging origin back by the centering

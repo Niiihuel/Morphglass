@@ -378,6 +378,7 @@ class ScrollView : public View {
     friend class detail::ScrollViewPanGestureRecognizer;
     friend class detail::ScrollViewKnobLongPressGestureRecognizer;
     friend class ViewController;
+    friend class WindowScene;
     friend class ScrollEdgeEffect;
     friend class ScrollEdgeElementContainerInteraction;
     friend class NavigationContentPopGestureRecognizer;

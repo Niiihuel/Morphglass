@@ -43,6 +43,7 @@ struct OrthogonalSectionDescriptor {
     double decelerationRate = 0.998;
     bool bounces = true;
     bool alwaysBounce = false;
+    bool supportsPointerDragScrolling = false;
     // Paging behaviors page by pagingDimension (one group plus its spacing), or by the scroll view's
     // size when it is zero.
     bool pagingEnabled = false;

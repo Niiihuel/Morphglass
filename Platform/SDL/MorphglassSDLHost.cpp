@@ -135,6 +135,72 @@ Key keyForGamepadButton(uint8_t button) {
     }
 }
 
+enum class PointerShape { Arrow, Text, OpenHand, ClosedHand };
+
+// The hands that drag, which SDL does not have, are those of the pointers' theme. The hand of a link without them.
+SDL_Cursor *createHandCursor(const char *name) {
+    SDL_Cursor *cursor = nullptr;
+#if defined(__linux__)
+    // XcursorImage, in a library that whoever has a theme has.
+    struct Image {
+        unsigned int version, size, width, height, left, top, delay;
+        uint32_t *pixels;
+    };
+    SDL_SharedObject *library = SDL_LoadObject("libXcursor.so.1");
+    const auto load = library ? reinterpret_cast<Image *(*)(const char *, const char *, int)>(
+                                    SDL_LoadFunction(library, "XcursorLibraryLoadImage")
+                                )
+                              : nullptr;
+    const auto destroy =
+        library ? reinterpret_cast<void (*)(Image *)>(SDL_LoadFunction(library, "XcursorImageDestroy")) : nullptr;
+    SDL_Surface *surface = nullptr;
+    lightmorph::Point spot;
+    const char *setting = std::getenv("XCURSOR_SIZE");
+    const int size = setting ? std::clamp(std::atoi(setting), 16, 256) : 24;
+    // The second is for screens with two pixels in each point.
+    for (int scale = 1; load && destroy && scale <= 2; ++scale) {
+        Image *image = load(name, std::getenv("XCURSOR_THEME"), size * scale);
+        if (!image) {
+            break;
+        }
+        const auto width = static_cast<int>(image->width);
+        const auto height = static_cast<int>(image->height);
+        if (SDL_Surface *copy = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_ARGB8888)) {
+            for (int y = 0; y < height; ++y) {
+                auto *row = reinterpret_cast<uint32_t *>(static_cast<uint8_t *>(copy->pixels) + y * copy->pitch);
+                for (int x = 0; x < width; ++x) {
+                    // SDL multiplies the colors by the alpha itself.
+                    const uint32_t pixel = image->pixels[y * width + x];
+                    const uint32_t alpha = pixel >> 24;
+                    row[x] = alpha << 24;
+                    for (int shift = 0; alpha != 0 && shift < 24; shift += 8) {
+                        row[x] |= std::min((pixel >> shift & 0xff) * 255 / alpha, 255u) << shift;
+                    }
+                }
+            }
+            if (surface) {
+                SDL_AddSurfaceAlternateImage(surface, copy);
+                SDL_DestroySurface(copy);
+            } else {
+                surface = copy;
+                spot = {static_cast<double>(image->left), static_cast<double>(image->top)};
+            }
+        }
+        destroy(image);
+    }
+    if (surface) {
+        cursor = SDL_CreateColorCursor(surface, static_cast<int>(spot.x), static_cast<int>(spot.y));
+        SDL_DestroySurface(surface);
+    }
+    if (library) {
+        SDL_UnloadObject(library);
+    }
+#else
+    static_cast<void>(name);
+#endif
+    return cursor ? cursor : SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER);
+}
+
 // How long a direction of a gamepad is held before it repeats, and how often it does then.
 constexpr double repeatDelay = 0.4;
 constexpr double repeatInterval = 0.1;
@@ -354,7 +420,9 @@ struct SDLHost::State {
     SDL_Rect textInputArea{};
     std::optional<detail::AccessibilityBridge> accessibility;
     SDL_Cursor *textCursor = nullptr;
-    bool showsTextCursor = false;
+    SDL_Cursor *openHandCursor = nullptr;
+    SDL_Cursor *closedHandCursor = nullptr;
+    PointerShape pointerShape = PointerShape::Arrow;
 
     ~State() {
         if (windowScene) {
@@ -366,7 +434,9 @@ struct SDLHost::State {
             detail::disconnectFileDialogs();
             Pasteboard::general().setSystem({}, {});
             Application::setURLOpener({});
-            SDL_DestroyCursor(textCursor);
+            for (SDL_Cursor *cursor : {textCursor, openHandCursor, closedHandCursor}) {
+                SDL_DestroyCursor(cursor);
+            }
         }
         committer = nullptr;
         renderThread.reset();
@@ -593,6 +663,8 @@ struct SDLHost::State {
         }
         initialized = true;
         textCursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_TEXT);
+        openHandCursor = createHandCursor("grab");
+        closedHandCursor = createHandCursor("grabbing");
         Application::setURLOpener([](const std::string &url) {
             if (SDL_OpenURL(url.c_str())) {
                 return true;
@@ -1408,12 +1480,24 @@ struct SDLHost::State {
     void hover(bool exited, double time) {
         dispatch([&] {
             windowScene->dispatchHover({mouseLocation, exited, modifierBits(SDL_GetModState()), time});
-            const bool overText = !exited && windowScene->hasTextInputAt(mouseLocation);
-            if (overText != showsTextCursor) {
-                showsTextCursor = overText;
-                SDL_SetCursor(overText ? textCursor : SDL_GetDefaultCursor());
-            }
+            setPointerShape(
+                exited                                                  ? PointerShape::Arrow
+                : windowScene->hasTextInputAt(mouseLocation)            ? PointerShape::Text
+                : windowScene->hasPointerDragScrollingAt(mouseLocation) ? PointerShape::OpenHand
+                                                                        : PointerShape::Arrow
+            );
         });
+    }
+
+    void setPointerShape(PointerShape shape) {
+        if (std::exchange(pointerShape, shape) != shape) {
+            SDL_SetCursor(
+                shape == PointerShape::Text         ? textCursor
+                : shape == PointerShape::OpenHand   ? openHandCursor
+                : shape == PointerShape::ClosedHand ? closedHandCursor
+                                                    : SDL_GetDefaultCursor()
+            );
+        }
     }
 
     void mouseMoved(const SDL_Event &event) {
@@ -1430,6 +1514,9 @@ struct SDLHost::State {
         }
         const double time = eventTime(event);
         if (contact(mousePointer)) {
+            if (pointerShape == PointerShape::OpenHand && (event.motion.state & SDL_BUTTON_LMASK) != 0) {
+                setPointerShape(PointerShape::ClosedHand);
+            }
             pointer(
                 PointerPhase::Moved,
                 mousePointer,
@@ -1493,7 +1580,15 @@ struct SDLHost::State {
         wheel.controlKey = (wheel.modifiers & ControlModifier) != 0;
         wheel.pageHeight = size.height;
         // A page's delta is how far it scrolls down, the opposite of SDL's.
-        const lightmorph::Point steps{event.wheel.x, -event.wheel.y};
+        lightmorph::Point steps{event.wheel.x, -event.wheel.y};
+        // Down is to the right, as in the other windows of a computer. A Mac already turned it, and the scroll event
+        // would turn it again, to the other side.
+        if ((wheel.modifiers & Shift) != 0) {
+            if (steps.x == 0) {
+                std::swap(steps.x, steps.y);
+            }
+            wheel.modifiers &= ~static_cast<uint32_t>(Shift);
+        }
         const bool whole = std::trunc(steps.x) == steps.x && std::trunc(steps.y) == steps.y;
         // A trackpad's distance is now and then a whole number of steps.
         if (whole && wheel.timestamp - lastSmoothScrollTime > smoothScrollPause) {

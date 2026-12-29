@@ -122,11 +122,16 @@ class KeyView final : public View {
     size_t movementsAtEnd = 0;
 };
 
+class DraggedView final : public ScrollView {
+    public:
+    using ScrollView::setSupportsPointerDragScrolling;
+};
+
 struct Scene {
     std::shared_ptr<SDLHost> host;
     std::shared_ptr<ViewController> controller = std::make_shared<ViewController>();
     std::shared_ptr<Switch> control = std::make_shared<Switch>();
-    std::shared_ptr<ScrollView> scroll = std::make_shared<ScrollView>();
+    std::shared_ptr<DraggedView> scroll = std::make_shared<DraggedView>();
     std::shared_ptr<KeyView> keys = std::make_shared<KeyView>();
     std::shared_ptr<TextField> field = std::make_shared<TextField>();
 
@@ -428,6 +433,24 @@ int main() {
         expect(scene.control->isOn(), "A secondary click toggled the switch");
         expect(offset() > 20, "A notch of the wheel did not scroll down: " + std::to_string(offset()));
         before = offset();
+        auto &window = *scene.host->windowScene();
+        expect(!window.hasPointerDragScrollingAt({200, 200}), "The pointer is a hand over what it does not drag");
+        scene.scroll->setSupportsPointerDragScrolling(true);
+        expect(window.hasPointerDragScrollingAt({200, 200}), "The pointer is not a hand over what it drags");
+        expect(!window.hasPointerDragScrollingAt({150, 50}), "The pointer is a hand beside what it drags");
+        scene.scroll->setSupportsPointerDragScrolling(false);
+        scene.scroll->setContentSize({2000, 2000});
+        SDL_SetModState(SDL_KMOD_LSHIFT);
+        scene.wheel(-1);
+    });
+    settle();
+    steps.push_back([&] {
+        expect(
+            scene.scroll->contentOffset().x > 20 && offset() == before,
+            "A notch with Shift did not scroll to the right: " + std::to_string(scene.scroll->contentOffset().x)
+        );
+        SDL_SetModState(SDL_KMOD_NONE);
+        scene.scroll->setContentSize({400, 2000});
     });
     for (int index = 0; index < 5; ++index) {
         steps.push_back([&] { scene.wheel(-0.75f); });

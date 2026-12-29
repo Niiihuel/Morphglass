@@ -29,13 +29,15 @@ enum class CollectionLayoutSectionOrthogonalScrollingBehavior {
     GroupPagingCentered,
 };
 
-// Deceleration and bounce configuration for an orthogonally scrolling section.
+// Deceleration, bounce and pointer configuration for an orthogonally scrolling section.
 struct CollectionLayoutSectionOrthogonalScrollingProperties {
     enum class Bounce { Automatic, Always, Never };
 
     // A negative rate selects ScrollView::DecelerationRateNormal.
     double decelerationRate = -1;
     Bounce bounce = Bounce::Automatic;
+    // Whether a pointer's press drags the section, as ScrollView::setSupportsPointerDragScrolling.
+    bool supportsPointerDragScrolling = false;
 };
 
 // A displayed item passed to a section's visibleItemsInvalidationHandler.
