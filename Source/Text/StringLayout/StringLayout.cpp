@@ -22,8 +22,11 @@ bool TextImageSource::rasterize(
     size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
 ) const {
     if (contentSize != pixelSize() || width < pixelSize_.width || height < pixelSize_.height ||
-        width > SIZE_MAX / 4 || height > SIZE_MAX / (width * 4) || !layout_->isCreatingThread()) {
+        width > SIZE_MAX / 4 || height > SIZE_MAX / (width * 4)) {
         return false;
+    }
+    if (width == pixelSize_.width && height == pixelSize_.height) {
+        return rasterizeRegion({0, 0, contentSize.width, contentSize.height}, pixels);
     }
     const auto bitmap = layout_->rasterize(canvasSize_, scale_, offset_);
     if (!bitmap || bitmap->width() != pixelSize_.width || bitmap->height() != pixelSize_.height) {
@@ -41,8 +44,8 @@ bool TextImageSource::rasterize(
 }
 
 bool TextImageSource::rasterizeRegion(lightmorph::Rect region, std::vector<uint8_t> &pixels) const {
-    if (!layout_->isCreatingThread() || !(region.origin.x >= 0) || !(region.origin.y >= 0) ||
-        !(region.size.width >= 1) || !(region.size.height >= 1)) {
+    if (!(region.origin.x >= 0) || !(region.origin.y >= 0) || !(region.size.width >= 1) ||
+        !(region.size.height >= 1)) {
         return false;
     }
     const typeset::PixelRect pixelRegion{
@@ -95,10 +98,6 @@ void TextImageSource::decorate(std::vector<uint8_t> &pixels, const typeset::Pixe
             }
         }
     }
-}
-
-bool TextImageSource::rasterizesOnOwningThread() const {
-    return true;
 }
 } // namespace detail
 

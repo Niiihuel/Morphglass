@@ -732,7 +732,6 @@ std::optional<PixelSize> TextLayout::canvasPixelSize(Size canvasSize, double sca
 }
 
 std::shared_ptr<const Bitmap> TextLayout::rasterize(Size canvasSize, double scale, Point offset) const {
-    storage_->requireOwner();
     const auto pixels = detail::canvasPixelSize(canvasSize, scale);
     if (!pixels) {
         return nullptr;
@@ -742,7 +741,6 @@ std::shared_ptr<const Bitmap> TextLayout::rasterize(Size canvasSize, double scal
 
 std::shared_ptr<const Bitmap>
 TextLayout::rasterize(Size canvasSize, double scale, Point offset, PixelRect region) const {
-    storage_->requireOwner();
     const auto pixels = detail::canvasPixelSize(canvasSize, scale);
     if (!pixels || !std::isfinite(offset.x) || !std::isfinite(offset.y) || region.width == 0 ||
         region.height == 0 || region.x > pixels->width || region.width > pixels->width - region.x ||

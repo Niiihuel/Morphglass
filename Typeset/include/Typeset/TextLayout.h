@@ -49,8 +49,8 @@ struct CaretOffsets {
 
 // Text set into lines by the platform typesetter: font fallback, shaping, bidirectional
 // ordering, line breaking and truncation happen once, and measurement, hit testing and drawing use
-// the same lines. Immutable. Queries that reach the platform objects (hit testing, carets and
-// rasterization) must run on the creating thread.
+// the same lines. Immutable. Hit testing and carets must run on the creating thread; any thread may
+// rasterize, several at once too.
 class TextLayout final {
     public:
     // Whether this build has a platform typesetter. Without one, create returns null.
@@ -83,8 +83,7 @@ class TextLayout final {
     // truncated line.
     std::optional<CaretOffsets> caretOffsets(size_t lineIndex, size_t utf16Offset) const;
 
-    // Whether the calling thread created this layout, as the queries that reach the platform
-    // objects require.
+    // Whether the calling thread created this layout, as hit testing and carets require.
     bool isCreatingThread() const;
 
     // The pixels of a canvas of this size at this scale: each side rounded up. Null when the size

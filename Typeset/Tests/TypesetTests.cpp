@@ -5,6 +5,7 @@
 
 #include "Typeset/TextLayout.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <iterator>
@@ -358,7 +359,7 @@ void layout() {
     bool rejected = false;
     std::thread worker([&] {
         try {
-            latin->rasterize({180, 160}, 1);
+            latin->hitTest({1, 1});
         } catch (const std::logic_error &) {
             rejected = true;
         }
@@ -520,17 +521,42 @@ void regions() {
         require(part && moved && part->pixels() == moved->pixels(), "A region of a tall canvas differs");
         require(inked(part->pixels()), "A region of a tall canvas is empty");
     }
-    bool rejected = false;
-    std::thread worker([&] {
-        rejected = !tall->isCreatingThread();
-        try {
-            tall->rasterize(tallCanvas, 3, {}, {0, 0, 10, 10});
-            rejected = false;
-        } catch (const std::logic_error &) {
-        }
-    });
-    worker.join();
-    require(rejected && tall->isCreatingThread(), "A region crossed the layout's owning thread");
+}
+
+// Threads draw the same layout and others at once, while the one that made them goes on with its own.
+void threads() {
+    const std::string texts[] = {
+        "Hello 世界 👩‍💻", "e\u0301 a\u0308\u0301 مرحبا بالعالم", "The quick brown fox jumps"
+    };
+    std::vector<std::shared_ptr<const TextLayout>> layouts;
+    std::vector<std::vector<uint8_t>> expected;
+    const Size canvas{160, 60};
+    for (const auto &text : texts) {
+        layouts.push_back(TextLayout::create({text, attributes(19)}, {{160, 400}}));
+        expected.push_back(layouts.back()->rasterize(canvas, 2)->pixels());
+    }
+    std::atomic<bool> same = true;
+    std::vector<std::thread> workers;
+    for (int worker = 0; worker < 3; ++worker) {
+        workers.emplace_back([&] {
+            for (size_t turn = 0; turn < 60; ++turn) {
+                const size_t index = turn % layouts.size();
+                const PixelRect region{20, 10, 200, 50};
+                same = same && layouts[index]->rasterize(canvas, 2)->pixels() == expected[index] &&
+                       layouts[index]->rasterize(canvas, 2, {}, region) != nullptr &&
+                       !layouts[index]->isCreatingThread();
+            }
+        });
+    }
+    for (int turn = 0; turn < 60; ++turn) {
+        const auto other =
+            TextLayout::create({"Line " + std::to_string(turn), attributes(12 + turn % 5)}, {});
+        require(other->size().width > 0 && layouts[turn % 3]->hitTest({40, 10}), "Layout failed meanwhile");
+    }
+    for (auto &worker : workers) {
+        worker.join();
+    }
+    require(same, "Text drawn on another thread differs");
 }
 } // namespace
 
@@ -543,6 +569,7 @@ int main() {
         fonts();
         layout();
         regions();
+        threads();
         std::cout << "Typeset tests passed\n";
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

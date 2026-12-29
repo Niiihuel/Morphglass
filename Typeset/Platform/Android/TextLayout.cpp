@@ -11,6 +11,7 @@
 #include "Typeset/Source/LineBreakStrategy.h"
 #include <algorithm>
 #include <cmath>
+#include <mutex>
 #include <stdexcept>
 #include <thread>
 
@@ -690,7 +691,6 @@ std::optional<PixelSize> TextLayout::canvasPixelSize(Size canvasSize, double sca
 }
 
 std::shared_ptr<const Bitmap> TextLayout::rasterize(Size canvasSize, double scale, Point offset) const {
-    storage_->requireOwner();
     const auto pixels = detail::canvasPixelSize(canvasSize, scale);
     if (!pixels) {
         return nullptr;
@@ -700,7 +700,6 @@ std::shared_ptr<const Bitmap> TextLayout::rasterize(Size canvasSize, double scal
 
 std::shared_ptr<const Bitmap>
 TextLayout::rasterize(Size canvasSize, double scale, Point offset, PixelRect region) const {
-    storage_->requireOwner();
     const auto pixels = detail::canvasPixelSize(canvasSize, scale);
     if (!pixels || !std::isfinite(offset.x) || !std::isfinite(offset.y) || region.width == 0 ||
         region.height == 0 || region.x > pixels->width || region.width > pixels->width - region.x ||
@@ -713,6 +712,9 @@ TextLayout::rasterize(Size canvasSize, double scale, Point offset, PixelRect reg
         width * height > detail::maximumBitmapPixels) {
         return nullptr;
     }
+    // The canvas in Java is one for all threads.
+    static std::mutex canvas;
+    const std::lock_guard lock(canvas);
     detail::android::beginDrawing(
         region.width,
         region.height,

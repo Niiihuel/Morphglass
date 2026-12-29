@@ -21,8 +21,8 @@ struct TextDecoration {
 
 // Hands laid-out text to Lightmorph without drawing it in advance: it keeps the finished layout, and
 // draws the pixels Lightmorph asks for when it asks, the whole canvas or one region of it. The lines are
-// set once, so no region changes wrapping, truncation or baselines. Drawing runs on the thread that
-// created the layout; on another thread it fails.
+// set once, so no region changes wrapping, truncation or baselines. It draws on whichever thread renders, so
+// that text costs the one of the interface no pixel and holds none while it is out of sight.
 class TextImageSource final : public lightmorph::ImageSource {
     public:
     TextImageSource(
@@ -43,10 +43,6 @@ class TextImageSource final : public lightmorph::ImageSource {
     ) const override;
 
     bool rasterizeRegion(lightmorph::Rect region, std::vector<uint8_t> &pixels) const override;
-
-    // True: a commit for a render thread draws the whole canvas while it is built, on the
-    // creating thread, and the render thread uploads those pixels.
-    bool rasterizesOnOwningThread() const override;
 
     private:
     // Draws the decorations into the pixels of a region of the canvas, which hold its text.

@@ -19,7 +19,7 @@ struct TextDecoration;
 
 // An attributed string laid out into lines for one trait collection: colors are resolved against
 // the traits and Typeset performs the line layout. Measurement and drawing share the laid-out
-// lines. Immutable; drawing must run on the creating thread.
+// lines. Immutable.
 class StringLayout {
     public:
     // Attributes a run leaves out come from the defaults, and then from the 17-point system font and
@@ -48,7 +48,7 @@ class StringLayout {
     // The lines drawn into a transparent image of this size in points, at this scale, moved by the
     // offset. The image keeps this layout and draws only when Lightmorph asks for its pixels: the whole
     // canvas, or for a canvas too large for Lightmorph's shared atlas, the region its draws show. It draws
-    // on the creating thread; asked on another thread, it fails.
+    // on the thread that asks.
     std::shared_ptr<const Image>
     image(lightmorph::Size canvasSize, double scale, lightmorph::Point offset = {}) const;
 

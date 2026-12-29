@@ -5,6 +5,7 @@
 
 #include "Morphglass/Application/WindowScene.h"
 #include "Morphglass/Views/Label/Label.h"
+#include "Scene/ImageContent.h"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -158,7 +159,7 @@ void naturalAlignment() {
 
 // A text image draws nothing when it is made and only the pixels asked for later: a canvas far
 // larger than any one bitmap still has an image, and each region is drawn alone, on the thread that
-// made the layout.
+// asks. A commit for a thread that draws carries the text, not its pixels.
 void textImageRegions() {
     std::string text;
     for (int line = 0; line < 900; ++line) {
@@ -194,13 +195,15 @@ void textImageRegions() {
         !source.rasterizeRegion({0, pixelSize.height - 10, 900, 20}, pixels),
         "A region past the canvas was drawn"
     );
-    bool drawn = true;
-    std::thread worker([&] {
-        std::vector<uint8_t> other;
-        drawn = source.rasterizeRegion({0, 0, 900, 30}, other);
-    });
+    lightmorph::ImageContent content(image->source());
+    require(
+        content.resolveOwningThreadInputs() && content.source() == image->source(), "The commit drew the text"
+    );
+    require(source.rasterizeRegion({0, 0, 900, 30}, pixels), "The first lines were not drawn");
+    std::vector<uint8_t> other;
+    std::thread worker([&] { source.rasterizeRegion({0, 0, 900, 30}, other); });
     worker.join();
-    require(!drawn, "A region was drawn on another thread than the layout's");
+    require(other == pixels, "A region drawn on another thread differs");
 }
 
 void decorations() {
