@@ -32,7 +32,7 @@ SDL covers what a host needs and would otherwise be written twice: Wayland, X11 
 
 **Known limit: no news of lifted fingers on Wayland.** SDL does not implement `axis_stop`, so a trackpad scroll ends when no event came for a while and its content stops instead of coasting. To be solved in the host by ending the sequence sooner and keeping its velocity.
 
-**Known limit: compositors without `fifo-v1`.** SDL prefers XWayland there, for performance. `SDL_VIDEO_DRIVER=wayland` overrides it.
+**Compositors without `fifo-v1`.** SDL prefers XWayland there, for the pace of its frames. The host paces its own, so it asks for Wayland first and X11 after. An app's `SDL_HINT_VIDEO_DRIVER` and the variable `SDL_VIDEO_DRIVER` choose another.
 
 **Known limit: input methods on Wayland cannot see the text around the caret.** SDL never sends `set_surrounding_text` and ignores `delete_surrounding_text` (checked in the sources of 3.4.22 and of the 3.5.2 preview). Composing Chinese, Japanese, Korean and accents works. What does not work is an input method that edits text already committed, such as reconverting a word, or predictions that depend on what precedes the caret. If that matters, the way out is to bind `zwp_text_input_v3` on SDL's `wl_display` for that one feature, or to contribute it to SDL. It is no reason to write a second host.
 

@@ -658,6 +658,11 @@ struct SDLHost::State {
     bool open(const Options &options) {
         // Fields show the text being composed; the input method shows its candidates.
         SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
+#ifdef __linux__
+        // SDL prefers X11 where the compositor has no fifo-v1, for its pace, and there a scaled pointer is blurry. The host
+        // paces its own frames. An app's own hint and `SDL_VIDEO_DRIVER` go first.
+        SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "wayland,x11,kmsdrm", SDL_HINT_DEFAULT);
+#endif
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             return fail("SDL cannot use the display");
         }
