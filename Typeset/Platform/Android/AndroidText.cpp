@@ -4,11 +4,13 @@
 //
 
 #include "Typeset/Platform/Android/AndroidText.h"
+#include "Typeset/Platform/Android/PlainSegments.h"
 #include <android/bitmap.h>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <mutex>
+#include <optional>
 #include <tuple>
 #include <unordered_map>
 
@@ -143,6 +145,7 @@ namespace {
 struct RegisteredFont {
     FontKey key;
     int javaId = -1;
+    std::optional<FontMetrics> metrics;
 };
 
 struct FontTable {
@@ -155,6 +158,57 @@ FontTable &fontTable() {
     static FontTable table;
     return table;
 }
+
+// What Java said about the texts of a label or a line, for every layout asks about the same ones: up to about
+// a megabyte, and then all is asked again.
+template <typename Value> class TextCache {
+    public:
+    // The kept value, or else that of `make`, which runs without the lock.
+    template <typename Make> Value get(int font, double kern, std::u16string_view text, const Make &make) {
+        if (text.size() > 1024) {
+            return make();
+        }
+        Key key{font, kern, std::u16string(text)};
+        {
+            const std::lock_guard lock(mutex_);
+            if (const auto found = values_.find(key); found != values_.end()) {
+                return found->second;
+            }
+        }
+        Value value = make();
+        const std::lock_guard lock(mutex_);
+        // The text, a flag for each of its units, and the rest of an entry.
+        const size_t size = text.size() * 3 + 128;
+        if (size_ + size > 1 << 20) {
+            values_.clear();
+            size_ = 0;
+        }
+        if (values_.emplace(std::move(key), value).second) {
+            size_ += size;
+        }
+        return value;
+    }
+
+    private:
+    struct Key {
+        int font;
+        double kern;
+        std::u16string text;
+
+        bool operator==(const Key &) const = default;
+    };
+
+    struct Hash {
+        size_t operator()(const Key &key) const {
+            return std::hash<std::u16string>()(key.text) ^
+                   (static_cast<size_t>(key.font) * 31 + std::hash<double>()(key.kern)) * 0x9E3779B9;
+        }
+    };
+
+    std::mutex mutex_;
+    std::unordered_map<Key, Value, Hash> values_;
+    size_t size_ = 0;
+};
 
 FontKey lookupFontKey(int slot) {
     FontTable &table = fontTable();
@@ -346,6 +400,13 @@ FontMetrics fontMetrics(int font) {
             size * 0.5263671875,
         };
     }
+    FontTable &table = fontTable();
+    {
+        const std::lock_guard lock(table.mutex);
+        if (const auto &metrics = table.entries[static_cast<size_t>(font)].metrics) {
+            return *metrics;
+        }
+    }
     jdoubleArray array = env->NewDoubleArray(4);
     env->CallStaticVoidMethod(
         state.graphicsClass, state.fontMetricsMethod, static_cast<jint>(javaFont), array
@@ -354,7 +415,10 @@ FontMetrics fontMetrics(int font) {
     jdouble values[4] = {};
     env->GetDoubleArrayRegion(array, 0, 4, values);
     env->DeleteLocalRef(array);
-    return {values[0], values[1], values[2], values[3]};
+    const FontMetrics metrics{values[0], values[1], values[2], values[3]};
+    const std::lock_guard lock(table.mutex);
+    table.entries[static_cast<size_t>(font)].metrics = metrics;
+    return metrics;
 }
 
 double measure(int font, const char16_t *text, size_t length, double kern) {
@@ -381,20 +445,26 @@ double measure(int font, const char16_t *text, size_t length, double kern) {
         }
         return std::max(0.0, total);
     }
-    jstring string = env->NewString(reinterpret_cast<const jchar *>(text), static_cast<jsize>(length));
-    const jdouble width = env->CallStaticDoubleMethod(
-        state.graphicsClass,
-        state.measureTextMethod,
-        static_cast<jint>(javaFont),
-        string,
-        static_cast<jdouble>(kern)
-    );
-    env->DeleteLocalRef(string);
-    clearExceptionIfNeeded(env);
-    return static_cast<double>(width);
+    static TextCache<double> widths;
+    return widths.get(font, kern, {text, length}, [&] {
+        jstring string = env->NewString(reinterpret_cast<const jchar *>(text), static_cast<jsize>(length));
+        const jdouble width = env->CallStaticDoubleMethod(
+            state.graphicsClass,
+            state.measureTextMethod,
+            static_cast<jint>(javaFont),
+            string,
+            static_cast<jdouble>(kern)
+        );
+        env->DeleteLocalRef(string);
+        clearExceptionIfNeeded(env);
+        return static_cast<double>(width);
+    });
 }
 
 std::vector<uint8_t> segment(const char16_t *text, size_t length) {
+    if (auto plain = plainSegments({text, length})) {
+        return std::move(*plain);
+    }
     std::vector<uint8_t> flags(length + 1, 0);
     JNIEnv *env = currentEnv();
     BridgeState &state = bridgeState();
@@ -421,14 +491,19 @@ std::vector<uint8_t> segment(const char16_t *text, size_t length) {
         }
         return flags;
     }
-    jstring string = env->NewString(reinterpret_cast<const jchar *>(text), static_cast<jsize>(length));
-    jbyteArray out = env->NewByteArray(static_cast<jsize>(length + 1));
-    env->CallStaticVoidMethod(state.graphicsClass, state.segmentTextMethod, string, out);
-    clearExceptionIfNeeded(env);
-    env->GetByteArrayRegion(out, 0, static_cast<jsize>(length + 1), reinterpret_cast<jbyte *>(flags.data()));
-    env->DeleteLocalRef(out);
-    env->DeleteLocalRef(string);
-    return flags;
+    static TextCache<std::vector<uint8_t>> segments;
+    return segments.get(0, 0, {text, length}, [&] {
+        jstring string = env->NewString(reinterpret_cast<const jchar *>(text), static_cast<jsize>(length));
+        jbyteArray out = env->NewByteArray(static_cast<jsize>(length + 1));
+        env->CallStaticVoidMethod(state.graphicsClass, state.segmentTextMethod, string, out);
+        clearExceptionIfNeeded(env);
+        env->GetByteArrayRegion(
+            out, 0, static_cast<jsize>(length + 1), reinterpret_cast<jbyte *>(flags.data())
+        );
+        env->DeleteLocalRef(out);
+        env->DeleteLocalRef(string);
+        return flags;
+    });
 }
 
 void beginDrawing(

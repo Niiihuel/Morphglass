@@ -218,6 +218,7 @@ public final class AndroidPlatformGraphics {
             (code >= 0xFF00 && code <= 0xFFEF);
     }
 
+    // Typeset/Platform/Android/PlainSegments.h has these rules too, for text that need not come here.
     private static boolean breaksBetween(char before, char after, boolean wordLike) {
         if (isSpace(after)) {
             return false;

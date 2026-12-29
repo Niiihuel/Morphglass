@@ -5,6 +5,7 @@
 
 #include "Morphglass/Application/WindowScene.h"
 #include "Morphglass/Views/Label/Label.h"
+#include "Typeset/Platform/Android/PlainSegments.h"
 #include "Scene/ImageContent.h"
 #include <cmath>
 #include <iostream>
@@ -206,6 +207,29 @@ void textImageRegions() {
     require(other == pixels, "A region drawn on another thread differs");
 }
 
+// Android's rules for where lines may break, which need no Android for common characters: `|` marks each
+// place.
+void plainSegments() {
+    const auto divided = [](std::u16string_view text) {
+        const auto flags = typeset::detail::android::plainSegments(text);
+        require(flags && flags->size() == text.size() + 1, "Common text was left to Java");
+        std::u16string result;
+        for (size_t index = 0; index < text.size(); ++index) {
+            result += (*flags)[index] & 2 ? u"|" : u"";
+            result += (*flags)[index] & 1 ? u"" : u"+";
+            result += text[index];
+        }
+        return result;
+    };
+    require(divided(u"Two  words, (año) 3/4.") == u"Two  |words, |(año) |3/|4.", "Words");
+    require(divided(u"well-known - x–y -.5 http://a") == u"well-|known |- |x–|y |-.5 |http://|a", "Dashes");
+    require(divided(u"「世界」へ, ok世") == u"「世|界」|へ, |ok|世", "Ideographs");
+    require(divided(u"a\r\nb\tc") == u"a\r+\nb\t|c", "Separators");
+    for (const std::u16string_view text : {u"e\u0301", u"\U0001F600", u"\u0915\u094D\u0937", u"-_a", u"-д"}) {
+        require(!typeset::detail::android::plainSegments(text), "Text that needs Unicode's rules has them");
+    }
+}
+
 void decorations() {
     TraitCollection traits;
     const Color red(1, 0, 0);
@@ -402,6 +426,7 @@ int main() {
         stringLayout();
         naturalAlignment();
         textImageRegions();
+        plainSegments();
         decorations();
         wrappedDecorations();
         label();
