@@ -5,6 +5,7 @@
 
 #include "Platform/Android/Internal/AccessibilityBridge.h"
 #include "Platform/Android/Internal/AndroidGraphicsBridge.h"
+#include "Platform/Android/Internal/PerformanceHint.h"
 #include "Platform/Android/Internal/TextInputBridge.h"
 #include "Platform/Android/include/MorphglassAndroidHost.h"
 #include "Platform/Internal/FrameTargetClock.h"
@@ -342,6 +343,11 @@ struct AndroidHost::State {
     std::unique_ptr<lightmorph::vulkan::LayerRenderer> renderer;
     std::unique_ptr<MainThreadCall> notifications;
     std::unique_ptr<lightmorph::vulkan::RenderThread> renderThread;
+    // Null before Android 13.
+    std::unique_ptr<detail::PerformanceHint> performanceHint;
+    // When the thread that draws began what it does now, and the last tick did.
+    double drawingDate = 0.0;
+    double tickDate = 0.0;
     std::atomic<uint64_t> submittedFrames{0};
     bool hasWindow = false;
 
@@ -461,6 +467,10 @@ struct AndroidHost::State {
         if (!frameScheduled && wakeCallback) {
             frameScheduled = true;
             wakeCallback();
+            if (performanceHint && performanceHint->canResume() &&
+                AndroidHost::monotonicTimeSeconds() - tickDate > 0.1) {
+                perform([this](auto &) { performanceHint->resume(); });
+            }
         }
     }
 
@@ -562,6 +572,28 @@ struct AndroidHost::State {
         return nullptr;
     }
 
+    void openPerformanceHint() {
+        if (!isPropertySet("debug.morphglass.performance_hints", '0')) {
+            performanceHint = detail::PerformanceHint::create();
+        }
+        if (performanceHint) {
+            perform([this](auto &) { performanceHint->open(gettid()); });
+        }
+    }
+
+    // Tells the system what a frame took since `drawingDate`, on the thread that drew it.
+    void reportFrame(lightmorph::vulkan::LayerRenderer &drawing) {
+        if (!performanceHint) {
+            return;
+        }
+        const double waited = drawing.lastAcquireMS() * 1e-3;
+        performanceHint->frameDrawn(AndroidHost::monotonicTimeSeconds() - drawingDate - waited);
+        if (performanceHint->takesGPUDuration() && !drawing.recordsFrameMetrics()) {
+            drawing.setRecordsFrameMetrics(true);
+            drawing.setRecordsGPUTimestamps(true);
+        }
+    }
+
     // Before the renderer draws anything, on the thread that draws.
     void configure(lightmorph::vulkan::LayerRenderer &drawing) {
 #if defined(LIGHTMORPH_DEBUG)
@@ -570,6 +602,9 @@ struct AndroidHost::State {
         drawing.setOutput(output);
         drawing.setRecordsFrameMetrics(false);
         drawing.setCompletedFrameMetricsHandler([this](const lightmorph::FrameMetrics &completed) {
+            if (performanceHint && completed.gpuTimeAvailable) {
+                performanceHint->setGPUDuration(completed.gpuMS * 1e-3);
+            }
             if (!frameLogEnabled) {
                 return;
             }
@@ -593,11 +628,17 @@ struct AndroidHost::State {
             configure(*renderer);
             renderer->setLayer(windowScene->layer());
             renderer->setRedrawHandler([this] { wake(); });
+            openPerformanceHint();
             return;
         }
         auto hooks = renderThreadHooks();
+        hooks.turn = [this, turn = std::move(hooks.turn)](const std::function<void()> &work) {
+            drawingDate = AndroidHost::monotonicTimeSeconds();
+            turn(work);
+        };
         hooks.rendered = [this](lightmorph::vulkan::LayerRenderer &drawing) {
             submittedFrames = drawing.submittedFrameCount();
+            reportFrame(drawing);
             if (frameLogEnabled) {
                 char times[32];
                 std::snprintf(times, sizeof(times), "tot=%.2f", drawing.frameMetrics().totalMS);
@@ -610,6 +651,7 @@ struct AndroidHost::State {
             std::move(hooks)
         );
         renderThread->setSuspended(true);
+        openPerformanceHint();
         notifications = std::make_unique<MainThreadCall>([this] {
             try {
                 renderThread->processNotifications();
@@ -955,6 +997,7 @@ double AndroidHost::tick(double frameTimeSeconds) {
         return -1;
     }
 
+    state.tickDate = monotonicTimeSeconds();
     const double time = (std::isfinite(frameTimeSeconds) && frameTimeSeconds > 0.0) ? frameTimeSeconds
                                                                                     : monotonicTimeSeconds();
     const lightmorph::vulkan::PresentationTime shown{
@@ -1024,6 +1067,17 @@ double AndroidHost::tick(double frameTimeSeconds) {
         };
         if (state.hasWindow && state.pixelWidth > 0 && state.pixelHeight > 0) {
             char text[96];
+            if (state.performanceHint) {
+                const double now = monotonicTimeSeconds();
+                const double budget =
+                    shown.deadline ? static_cast<double>(shown.deadline) * 1e-9 - time : 0.0;
+                state.performanceHint->setLayout(
+                    state.tickDate, now - state.tickDate, budget, static_cast<double>(shown.interval) * 1e-9
+                );
+                if (state.renderer) {
+                    state.drawingDate = now;
+                }
+            }
             if (state.renderThread) {
                 if (state.renderThread->commitIfNeeded(shown) != 0 && logFrame) {
                     __android_log_print(ANDROID_LOG_INFO, "LIGHTMORPH_ANDROID_FRAME", "MAIN %s", times(text));
@@ -1032,6 +1086,9 @@ double AndroidHost::tick(double frameTimeSeconds) {
             } else if (state.renderer->needsRedraw()) {
                 state.output->setPresentationTime(shown);
                 const bool rendered = state.renderer->renderIfNeeded();
+                if (rendered) {
+                    state.reportFrame(*state.renderer);
+                }
                 if (logFrame && rendered) {
                     printFrame(*state.renderer, times(text));
                 }
