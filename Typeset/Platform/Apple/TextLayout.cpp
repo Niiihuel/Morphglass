@@ -10,6 +10,7 @@
 #include <CoreGraphics/CoreGraphics.h>
 #include <CoreText/CoreText.h>
 #include <algorithm>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -232,6 +233,9 @@ class BitmapContext {
 } // namespace
 
 struct TextLayout::Storage {
+    // Core Text's lines may be used by one thread at a time: the one that draws them holds this, and so does
+    // the one that asks where their characters are.
+    mutable std::mutex mutex;
     std::vector<CFHandle<CTLineRef>> nativeLines;
     std::vector<LineMetrics> metrics;
     Size size;
@@ -243,7 +247,7 @@ struct TextLayout::Storage {
     std::thread::id owner = std::this_thread::get_id();
     // How far each line's drawing reaches above and below its baseline: the larger of its ascent
     // or descent and its glyphs' path bounds, which include stacked marks. Measured on the first
-    // region drawn, on the owning thread.
+    // region drawn.
     mutable std::vector<std::pair<double, double>> inkExtents;
 
     const std::vector<std::pair<double, double>> &lineInkExtents() const {
@@ -629,6 +633,7 @@ std::optional<HitTestResult> TextLayout::hitTest(Point point) const {
     if (line.truncated) {
         return std::nullopt;
     }
+    const std::lock_guard lock(storage_->mutex);
     const CTLineRef native = storage_->nativeLines[chosen].get();
     const double x = point.x - line.baseline.x;
     const CFIndex index = CTLineGetStringIndexForPosition(native, CGPointMake(x, 0));
@@ -658,6 +663,7 @@ std::optional<CaretOffsets> TextLayout::caretOffsets(size_t lineIndex, size_t ut
         return std::nullopt;
     }
     CGFloat secondary = 0;
+    const std::lock_guard lock(storage_->mutex);
     const double primary = CTLineGetOffsetForStringIndex(
         storage_->nativeLines[lineIndex].get(), static_cast<CFIndex>(utf16Offset), &secondary
     );
@@ -673,7 +679,6 @@ std::optional<PixelSize> TextLayout::canvasPixelSize(Size canvasSize, double sca
 }
 
 std::shared_ptr<const Bitmap> TextLayout::rasterize(Size canvasSize, double scale, Point offset) const {
-    storage_->requireOwner();
     const auto pixels = detail::canvasPixelSize(canvasSize, scale);
     if (!pixels) {
         return nullptr;
@@ -683,7 +688,6 @@ std::shared_ptr<const Bitmap> TextLayout::rasterize(Size canvasSize, double scal
 
 std::shared_ptr<const Bitmap>
 TextLayout::rasterize(Size canvasSize, double scale, Point offset, PixelRect region) const {
-    storage_->requireOwner();
     const auto pixels = detail::canvasPixelSize(canvasSize, scale);
     if (!pixels || !std::isfinite(offset.x) || !std::isfinite(offset.y) || region.width == 0 ||
         region.height == 0 || region.x > pixels->width || region.width > pixels->width - region.x ||
@@ -715,6 +719,7 @@ TextLayout::rasterize(Size canvasSize, double scale, Point offset, PixelRect reg
         region.x == 0 && region.y == 0 && region.width == pixels->width && region.height == pixels->height;
     const double regionTop = static_cast<double>(region.y) / scale;
     const double regionBottom = static_cast<double>(region.y + region.height) / scale;
+    const std::lock_guard lock(storage_->mutex);
     const auto &extents = whole ? storage_->inkExtents : storage_->lineInkExtents();
     for (size_t index = 0; index < storage_->nativeLines.size(); ++index) {
         const auto &line = storage_->metrics[index];
