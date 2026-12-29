@@ -10,6 +10,7 @@
 #import <os/log.h>
 #include "Source/Application/Internal/GlobalState.h"
 #include "Source/Application/Internal/LocalFile.h"
+#include "Source/Images/Internal/EncodedImageSource.h"
 #include "Metal/LayerRenderer.h"
 #include "Metal/RenderThread.h"
 #include "Morphglass/Application/Application.h"
@@ -486,6 +487,7 @@ morphglass::Key keyForEvent(NSEvent *event) {
 }
 
 - (void)_trimIdleResources {
+    morphglass::detail::discardDecodedImages();
     if (_renderThread) {
         _renderThread->perform([](lightmorph::metal::LayerRenderer &renderer) {
             renderer.trimIdleResources();
@@ -496,6 +498,7 @@ morphglass::Key keyForEvent(NSEvent *event) {
 }
 
 - (void)releaseTransientResources {
+    morphglass::detail::discardDecodedImages();
     if (_renderThread) {
         _renderThread->perform([](lightmorph::metal::LayerRenderer &renderer) {
             renderer.releaseTransientResources();
@@ -753,8 +756,8 @@ morphglass::Key keyForEvent(NSEvent *event) {
     if (_windowScene) {
         _windowScene->setMaximumFramesPerSecond(static_cast<int>(maximum));
     }
-    // What moves gets the panel's maximum, by the pointer or on its own; the display link is paused when nothing does,
-    // and the system lowers the rate itself to save power.
+    // What moves gets the panel's maximum, by the pointer or on its own; the display link is paused when
+    // nothing does, and the system lowers the rate itself to save power.
     if (_presentationLog) {
         using Preference = PresentationLog::RefreshPreference;
         _presentationLog->setRefreshPreference(

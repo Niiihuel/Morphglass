@@ -66,15 +66,21 @@ class DecodedImageSource final : public lightmorph::ImageSource {
     size_t height_;
     std::vector<uint8_t> pixels_;
 };
-} // namespace
 
-std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8_t> data) {
+// The source of encoded data, which the caller releases; null for what is too large or no picture.
+CGImageSourceRef imageSource(std::span<const uint8_t> data) {
     if (data.empty() || data.size() > 64 * 1024 * 1024) {
         return nullptr;
     }
     CFDataRef bytes = CFDataCreate(kCFAllocatorDefault, data.data(), data.size());
     CGImageSourceRef source = CGImageSourceCreateWithData(bytes, nullptr);
     CFRelease(bytes);
+    return source;
+}
+} // namespace
+
+std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8_t> data) {
+    CGImageSourceRef source = imageSource(data);
     if (!source) {
         return nullptr;
     }
@@ -123,5 +129,31 @@ std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8
     CGContextRelease(context);
     CGImageRelease(image);
     return std::make_shared<DecodedImageSource>(w, h, std::move(pixels));
+}
+
+std::optional<lightmorph::Size> opaqueImageSize(std::span<const uint8_t> data) {
+    CGImageSourceRef source = imageSource(data);
+    if (!source) {
+        return std::nullopt;
+    }
+    NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, nullptr));
+    CFRelease(source);
+    const double width = [properties[(__bridge NSString *)kCGImagePropertyPixelWidth] doubleValue];
+    const double height = [properties[(__bridge NSString *)kCGImagePropertyPixelHeight] doubleValue];
+    // ImageIO rounds the sides of one that is made smaller, and only it knows how.
+    if (!(width > 0 && height > 0) || width * height > mostImagePixels ||
+        [properties[(__bridge NSString *)kCGImagePropertyHasAlpha] boolValue]) {
+        return std::nullopt;
+    }
+    // From 5 on, a camera that lay on its side.
+    return [properties[(__bridge NSString *)kCGImagePropertyOrientation] intValue] >= 5
+               ? lightmorph::Size(height, width)
+               : lightmorph::Size(width, height);
+}
+
+// shortcut: ImageIO decodes a photo whole. It can make a JPEG smaller on the way, to be written where a Mac
+// measures it.
+std::shared_ptr<const lightmorph::ImageSource> decodeHalvedImage(std::span<const uint8_t>, unsigned &) {
+    return nullptr;
 }
 } // namespace morphglass::detail

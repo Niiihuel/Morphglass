@@ -20,6 +20,7 @@
 #include "Morphglass/Events/EventDispatcher.h"
 #include "Morphglass/Events/InputEvents.h"
 #include "Morphglass/Feedback/FeedbackGenerator/FeedbackPerformer.h"
+#include "Source/Images/Internal/EncodedImageSource.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/FrozenInput.h"
 #include "Vulkan/LayerRenderer.h"
@@ -988,6 +989,7 @@ void AndroidHost::trimMemory() {
     state_->perform([](lightmorph::vulkan::LayerRenderer &renderer) {
         renderer.releaseTransientResources();
     });
+    detail::discardDecodedImages();
 }
 
 double AndroidHost::tick(double frameTimeSeconds) {
@@ -1128,6 +1130,7 @@ double AndroidHost::tick(double frameTimeSeconds) {
     if (std::isfinite(*state.settlingDate)) {
         state.settlingDate = -std::numeric_limits<double>::infinity();
         state.perform([](lightmorph::vulkan::LayerRenderer &renderer) { renderer.trimIdleResources(); });
+        detail::discardDecodedImages();
     }
     return -1;
 }

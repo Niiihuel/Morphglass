@@ -14,6 +14,7 @@
 #include "Morphglass/Application/Application.h"
 #include "Morphglass/Application/Pasteboard.h"
 #include "Morphglass/Events/InputEvents.h"
+#include "Source/Images/Internal/EncodedImageSource.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/FrozenInput.h"
 #include "Vulkan/LayerRenderer.h"
@@ -1040,6 +1041,7 @@ struct SDLHost::State {
 #endif
             drawing.trimIdleResources();
         });
+        detail::discardDecodedImages();
     }
 
     // The least time between two updates for movements alone: the display does not pace the ones that change

@@ -10,7 +10,7 @@ set(MORPHGLASS_LIGHTMORPH_SOURCE_DIR "${MORPHGLASS_LIGHTMORPH_DEFAULT_DIR}" CACH
 set(MORPHGLASS_LIGHTMORPH_GIT_REPOSITORY "https://github.com/Niiihuel/Lightmorph.git" CACHE STRING
     "Git repository used to fetch Lightmorph")
 # script/fetch_lightmorph.py names the same commit.
-set(MORPHGLASS_LIGHTMORPH_GIT_TAG "aa9ef996e9a62777fdfbba5fe54659e7279b8b2a" CACHE STRING
+set(MORPHGLASS_LIGHTMORPH_GIT_TAG "b54f8a05904f35778d24f7be60efa9209f7d7739" CACHE STRING
     "Git branch, tag, or commit used to fetch Lightmorph")
 option(MORPHGLASS_FETCH_LIGHTMORPH "Automatically fetch Lightmorph into External/Lightmorph when absent" ON)
 
@@ -105,6 +105,7 @@ add_library(Morphglass
     Source/Images/Internal/SymbolAccessibilityLabel.cpp
     Source/Images/Internal/SymbolImage.cpp
     Source/Images/Internal/TintedImageSource.cpp
+    Source/Images/Internal/EncodedImageSource.cpp
     Source/Images/Internal/HorizontallyFlippedImageSource.cpp
     Source/Images/Internal/VectorGlyphImageSource.cpp
     Source/Resources/ResourceBundle.cpp

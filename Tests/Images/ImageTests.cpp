@@ -6,6 +6,8 @@
 #include "Morphglass/Images/Image.h"
 #include "Morphglass/Resources/ResourceBundle.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
+#include "Source/Images/Internal/EncodedImageSource.h"
+#include "Source/Images/Internal/ImageDecoder.h"
 #include "Tests/Resources/ResourceArchiveWriter.h"
 #include <algorithm>
 #include <array>
@@ -260,6 +262,77 @@ void webP() {
     require(!Image::fromData(data), "Half a WebP was accepted");
 }
 #endif
+// A picture keeps what it came as: its pixels leave memory and are the same when they come back.
+void decodedPixels() {
+    using morphglass::detail::EncodedImageSource;
+    morphglass::detail::discardDecodedImages();
+    // One bit for each pixel, which are 32 once it is decoded.
+    const auto bits = [](uint32_t width, uint32_t height) {
+        const size_t row = width / 8 + 1;
+        std::vector<uint8_t> rows(row * height);
+        for (size_t index = 0; index < rows.size(); ++index) {
+            rows[index] = index % row ? uint8_t(index * 37 >> 3) : 0;
+        }
+        return makePNG(width, height, 1, 0, rows);
+    };
+    const auto png = bits(1200, 1000);
+    std::vector<std::shared_ptr<const Image>> images;
+    for (size_t index = 0; index < 12; ++index) {
+        images.push_back(Image::fromData(png));
+        require(images.back() != nullptr, "The picture did not decode");
+        require(
+            morphglass::detail::decodedImageBytes() <= EncodedImageSource::mostDecodedBytes,
+            "The decoded pictures take more than they may"
+        );
+    }
+    std::vector<uint8_t> first;
+    std::vector<uint8_t> again;
+    require(images.front()->source()->rasterize(1200, 1000, {1200, 1000}, first), "It did not come back");
+    morphglass::detail::discardDecodedImages();
+    require(morphglass::detail::decodedImageBytes() == 0, "Decoded pictures were left");
+    require(
+        images.front()->source()->rasterize(1200, 1000, {1200, 1000}, again) && first == again,
+        "It came back with other pixels"
+    );
+    require(
+        morphglass::detail::decodedImageBytes() == 1200 * 1000 * 4 &&
+            images.front()->source()->rasterizeRegion({7, 11, 40, 30}, again) &&
+            again == cut(first, 1200, {7, 11, 40, 30}),
+        "A region has other pixels"
+    );
+    // Halved, it is the mean of what it stands for.
+    std::vector<uint8_t> halved;
+    require(
+        images.front()->source()->drawsHalved() && images.front()->source()->rasterizeHalved(2, halved) &&
+            halved.size() == size_t(300) * 250 * 4,
+        "It was not halved"
+    );
+    unsigned sum = 0;
+    for (size_t index = 0; index < 16; ++index) {
+        sum += first[((8 + index / 4) * 1200 + 20 + index % 4) * 4];
+    }
+    require(halved[(2 * 300 + 5) * 4] == (sum + 8) / 16, "A halved pixel is not the mean of its own");
+    images.clear();
+    require(morphglass::detail::decodedImageBytes() == 0, "A picture that is gone left its pixels");
+
+    // An application's own is not decoded until its pixels are asked for, and is the same one.
+    const auto trusted = EncodedImageSource::create(nullptr, png, true);
+    require(
+        trusted && trusted->isOpaque() && trusted->pixelSize() == lightmorph::Size{1200, 1000},
+        "Its header is wrong"
+    );
+#if !defined(__APPLE__)
+    require(morphglass::detail::decodedImageBytes() == 0, "It was decoded before anyone asked");
+#endif
+    require(trusted->rasterize(1200, 1000, {1200, 1000}, again) && first == again, "Its pixels are others");
+
+    // Two photos of more than the limit take turns, as in a transition, without being decoded each time.
+    const std::array photos{Image::fromData(bits(3000, 2000)), Image::fromData(bits(3000, 2000))};
+    require(
+        photos[0] && photos[1] && morphglass::detail::decodedImageBytes() == size_t(2) * 3000 * 2000 * 4,
+        "The last two pictures did not stay"
+    );
+}
 } // namespace
 
 int main() {
@@ -406,6 +479,7 @@ int main() {
             "ImageView did not tint a template image"
         );
         imageRegions();
+        decodedPixels();
         std::cout << "Image and resource tests passed\n";
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

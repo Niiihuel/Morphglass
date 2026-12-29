@@ -18,6 +18,7 @@
 #include "Morphglass/Events/PointerEvent.h"
 #include "Morphglass/Views/HomeGrabber/HomeGrabberView.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
+#include "Source/Images/Internal/EncodedImageSource.h"
 #if defined(MORPHGLASS_WEB_WEBGL)
 #include "Diagnostics/Diagnostics.h"
 #include "WebGL/Device.h"
@@ -1539,6 +1540,7 @@ struct CanvasHost::State {
                 auto &state = *static_cast<State *>(data);
                 state.settling = 0;
                 state.renderer->trimIdleResources();
+                detail::discardDecodedImages();
             },
             2000,
             this

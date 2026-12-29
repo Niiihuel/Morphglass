@@ -6,8 +6,8 @@
 #include "Morphglass/Images/Image.h"
 #include "Source/Images/Internal/SymbolAccessibilityLabel.h"
 #include "Morphglass/Resources/ResourceBundle.h"
+#include "Source/Images/Internal/EncodedImageSource.h"
 #include "Source/Images/Internal/HorizontallyFlippedImageSource.h"
-#include "Source/Images/Internal/ImageDecoder.h"
 #include "Source/Images/Internal/SymbolImage.h"
 #include "Source/Images/Internal/TintedImageSource.h"
 #include "Source/Resources/Internal/ResourceBundleAccess.h"
@@ -16,6 +16,13 @@
 #include <mutex>
 
 namespace morphglass {
+namespace {
+std::shared_ptr<const Image> fromEncoded(std::vector<uint8_t> bytes, double scale) {
+    const auto owner = std::make_shared<const std::vector<uint8_t>>(std::move(bytes));
+    return Image::fromSource(detail::EncodedImageSource::create(owner, *owner), scale);
+}
+} // namespace
+
 Image::Image(std::shared_ptr<const lightmorph::ImageSource> source, double scale)
     : source_(std::move(source)), scale_(scale) {}
 
@@ -35,7 +42,7 @@ std::shared_ptr<const Image> Image::fromData(std::span<const uint8_t> data, doub
     if (data.empty() || !std::isfinite(scale) || scale <= 0) {
         return nullptr;
     }
-    return fromSource(detail::decodeImage(data), scale);
+    return fromEncoded({data.begin(), data.end()}, scale);
 }
 
 std::shared_ptr<const Image> Image::fromFile(const std::filesystem::path &path, double scale) {
@@ -52,7 +59,7 @@ std::shared_ptr<const Image> Image::fromFile(const std::filesystem::path &path, 
     if (!file.read(reinterpret_cast<char *>(bytes.data()), size)) {
         return nullptr;
     }
-    return fromData(bytes, scale);
+    return fromEncoded(std::move(bytes), scale);
 }
 
 std::shared_ptr<const Image> Image::named(
@@ -85,7 +92,9 @@ std::shared_ptr<const Image> Image::named(
     if (auto image = caches.images[selected->index].lock()) {
         return image;
     }
-    auto image = fromData(selected->data, selected->scale);
+    auto image = fromSource(
+        detail::EncodedImageSource::create(bundle.shared_from_this(), selected->data, true), selected->scale
+    );
     caches.images[selected->index] = image;
     return image;
 }

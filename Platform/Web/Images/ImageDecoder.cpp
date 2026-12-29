@@ -176,9 +176,20 @@ void shrink(uint8_t *pixels, size_t &width, size_t &height, size_t factor) {
     height = newHeight;
 }
 
+// How many pixels a side are made one of a picture with more than are kept.
+size_t shrinkFactor(size_t width, size_t height) {
+    const auto factor = std::ceil(std::sqrt(double(width) * double(height) / mostImagePixels));
+    return factor > 1 && double(std::min(width, height)) >= factor ? size_t(factor) : 1;
+}
+
+// Whether what a camera took with that orientation lies on its side.
+bool swapsSides(int orientation) {
+    return orientation >= 5;
+}
+
 // The pixels of what a camera took with that orientation, upright.
 StbiBuffer turned(const uint8_t *pixels, size_t &width, size_t &height, int orientation) {
-    const bool swaps = orientation >= 5;
+    const bool swaps = swapsSides(orientation);
     const size_t newWidth = swaps ? height : width;
     const size_t newHeight = swaps ? width : height;
     const bool fromRight = orientation == 2 || orientation == 3 || orientation == 7 || orientation == 8;
@@ -201,9 +212,8 @@ StbiBuffer turned(const uint8_t *pixels, size_t &width, size_t &height, int orie
 // What is kept of some premultiplied pixels.
 std::shared_ptr<const lightmorph::ImageSource>
 finished(StbiBuffer pixels, size_t width, size_t height, bool opaque, int orientation = 1) {
-    if (const auto factor = std::ceil(std::sqrt(double(width) * double(height) / mostImagePixels));
-        factor > 1 && double(std::min(width, height)) >= factor) {
-        shrink(pixels.get(), width, height, size_t(factor));
+    if (const size_t factor = shrinkFactor(width, height); factor > 1) {
+        shrink(pixels.get(), width, height, factor);
         if (void *smaller = std::realloc(pixels.get(), width * height * 4)) {
             static_cast<void>(pixels.release());
             pixels = StbiBuffer(static_cast<stbi_uc *>(smaller), std::free);
@@ -294,5 +304,43 @@ std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8
         }
     }
     return finished(std::move(pixels), size_t(width), size_t(height), opaque, orientationOf(data));
+}
+
+std::optional<lightmorph::Size> opaqueImageSize(std::span<const uint8_t> data) {
+    if (data.empty() || data.size() > 64 * 1024 * 1024) {
+        return std::nullopt;
+    }
+    int width = 0;
+    int height = 0;
+    int channels = 0;
+    int orientation = 1;
+    if (stbi_info_from_memory(data.data(), static_cast<int>(data.size()), &width, &height, &channels)) {
+        if (channels != 1 && channels != 3) {
+            return std::nullopt;
+        }
+        orientation = orientationOf(data);
+    } else {
+#if MORPHGLASS_HAS_WEBP
+        WebPBitstreamFeatures features;
+        if (WebPGetFeatures(data.data(), data.size(), &features) != VP8_STATUS_OK || features.has_animation ||
+            features.has_alpha) {
+            return std::nullopt;
+        }
+        width = features.width;
+        height = features.height;
+#endif
+    }
+    if (width <= 0 || height <= 0 || double(width) * double(height) > mostDecodedPixels) {
+        return std::nullopt;
+    }
+    const size_t factor = shrinkFactor(size_t(width), size_t(height));
+    const lightmorph::Size size(double(size_t(width) / factor), double(size_t(height) / factor));
+    return swapsSides(orientation) ? lightmorph::Size(size.height, size.width) : size;
+}
+
+// shortcut: stb decodes a JPEG whole. A decoder that halves it on the way, when these platforms need the
+// time.
+std::shared_ptr<const lightmorph::ImageSource> decodeHalvedImage(std::span<const uint8_t>, unsigned &) {
+    return nullptr;
 }
 } // namespace morphglass::detail

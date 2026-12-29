@@ -13,12 +13,16 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 namespace morphglass::detail {
 
 namespace {
+
+constexpr size_t mostEncodedBytes = 64 * 1024 * 1024;
 
 class DecodedImageSource final : public lightmorph::ImageSource {
     public:
@@ -86,6 +90,7 @@ struct NDKImageDecoderSymbols {
     using DeleteFn = void (*)(void *);
     using GetHeaderFn = const void *(*)(const void *);
     using GetDimFn = int32_t (*)(const void *);
+    using GetNameFn = const char *(*)(const void *);
     using SetFormatFn = int (*)(void *, int32_t);
     using SetSizeFn = int (*)(void *, int32_t, int32_t);
     using DecodeFn = int (*)(void *, void *, size_t, size_t);
@@ -95,6 +100,8 @@ struct NDKImageDecoderSymbols {
     GetHeaderFn getHeaderInfo = nullptr;
     GetDimFn getWidth = nullptr;
     GetDimFn getHeight = nullptr;
+    GetDimFn getAlphaFlags = nullptr;
+    GetNameFn getMimeType = nullptr;
     SetFormatFn setBitmapFormat = nullptr;
     SetSizeFn setTargetSize = nullptr;
     DecodeFn decodeImage = nullptr;
@@ -123,6 +130,12 @@ const NDKImageDecoderSymbols &ndkImageDecoder() {
         loaded.getHeight = reinterpret_cast<NDKImageDecoderSymbols::GetDimFn>(
             dlsym(lib, "AImageDecoderHeaderInfo_getHeight")
         );
+        loaded.getAlphaFlags = reinterpret_cast<NDKImageDecoderSymbols::GetDimFn>(
+            dlsym(lib, "AImageDecoderHeaderInfo_getAlphaFlags")
+        );
+        loaded.getMimeType = reinterpret_cast<NDKImageDecoderSymbols::GetNameFn>(
+            dlsym(lib, "AImageDecoderHeaderInfo_getMimeType")
+        );
         loaded.setBitmapFormat = reinterpret_cast<NDKImageDecoderSymbols::SetFormatFn>(
             dlsym(lib, "AImageDecoder_setAndroidBitmapFormat")
         );
@@ -131,38 +144,61 @@ const NDKImageDecoderSymbols &ndkImageDecoder() {
         loaded.decodeImage =
             reinterpret_cast<NDKImageDecoderSymbols::DecodeFn>(dlsym(lib, "AImageDecoder_decodeImage"));
         loaded.available = loaded.createFromBuffer && loaded.deleteDecoder && loaded.getHeaderInfo &&
-                           loaded.getWidth && loaded.getHeight && loaded.setBitmapFormat &&
-                           loaded.setTargetSize && loaded.decodeImage;
+                           loaded.getWidth && loaded.getHeight && loaded.getAlphaFlags &&
+                           loaded.getMimeType && loaded.setBitmapFormat && loaded.setTargetSize &&
+                           loaded.decodeImage;
         return loaded;
     }();
     return symbols;
 }
 
-std::shared_ptr<const lightmorph::ImageSource> decodeWithNDK(std::span<const uint8_t> data) {
+// A picture whose pixels are not decoded yet, and what it is decoded to.
+struct NDKPicture {
+    std::unique_ptr<void, NDKImageDecoderSymbols::DeleteFn> decoder{nullptr, nullptr};
+    int32_t width = 0;
+    int32_t height = 0;
+    bool isScaled = false;
+    bool isOpaque = false;
+    bool isJPEG = false;
+};
+
+std::optional<NDKPicture> openWithNDK(std::span<const uint8_t> data) {
     const NDKImageDecoderSymbols &api = ndkImageDecoder();
-    if (!api.available) {
-        return nullptr;
-    }
     void *decoder = nullptr;
-    if (api.createFromBuffer(data.data(), data.size(), &decoder) != 0 || !decoder) {
-        return nullptr;
+    if (!api.available || data.empty() || data.size() > mostEncodedBytes ||
+        api.createFromBuffer(data.data(), data.size(), &decoder) != 0 || !decoder) {
+        return std::nullopt;
     }
-    const std::unique_ptr<void, NDKImageDecoderSymbols::DeleteFn> guard(decoder, api.deleteDecoder);
+    NDKPicture picture;
+    picture.decoder = {decoder, api.deleteDecoder};
     const void *header = api.getHeaderInfo(decoder);
     if (!header) {
-        return nullptr;
+        return std::nullopt;
     }
-    int32_t w = api.getWidth(header);
-    int32_t h = api.getHeight(header);
-    if (w <= 0 || h <= 0) {
-        return nullptr;
+    picture.width = api.getWidth(header);
+    picture.height = api.getHeight(header);
+    if (picture.width <= 0 || picture.height <= 0) {
+        return std::nullopt;
     }
-    if (const double scale = std::sqrt(mostImagePixels / (double(w) * double(h))); scale < 1) {
-        w = std::max(1, static_cast<int32_t>(w * scale));
-        h = std::max(1, static_cast<int32_t>(h * scale));
-        if (api.setTargetSize(decoder, w, h) != 0) {
-            return nullptr;
-        }
+    if (const double scale = std::sqrt(mostImagePixels / (double(picture.width) * double(picture.height)));
+        scale < 1) {
+        picture.width = std::max(1, static_cast<int32_t>(picture.width * scale));
+        picture.height = std::max(1, static_cast<int32_t>(picture.height * scale));
+        picture.isScaled = true;
+    }
+    const char *type = api.getMimeType(header);
+    picture.isOpaque = api.getAlphaFlags(header) == ANDROID_BITMAP_FLAGS_ALPHA_OPAQUE;
+    picture.isJPEG = type && std::string_view(type) == "image/jpeg";
+    return picture;
+}
+
+std::shared_ptr<const lightmorph::ImageSource> decodeWithNDK(const NDKPicture &picture) {
+    const NDKImageDecoderSymbols &api = ndkImageDecoder();
+    void *decoder = picture.decoder.get();
+    const int32_t w = picture.width;
+    const int32_t h = picture.height;
+    if (picture.isScaled && api.setTargetSize(decoder, w, h) != 0) {
+        return nullptr;
     }
     if (api.setBitmapFormat(decoder, ANDROID_BITMAP_FORMAT_RGBA_8888) != 0) {
         return nullptr;
@@ -262,13 +298,46 @@ std::shared_ptr<const lightmorph::ImageSource> decodeWithJNI(std::span<const uin
 } // namespace
 
 std::shared_ptr<const lightmorph::ImageSource> decodeImage(std::span<const uint8_t> data) {
-    if (data.empty() || data.size() > 64 * 1024 * 1024) {
+    if (data.empty() || data.size() > mostEncodedBytes) {
         return nullptr;
     }
-    if (auto source = decodeWithNDK(data)) {
-        return source;
+    if (const auto picture = openWithNDK(data)) {
+        if (auto source = decodeWithNDK(*picture)) {
+            return source;
+        }
     }
     return decodeWithJNI(data);
+}
+
+std::optional<lightmorph::Size> opaqueImageSize(std::span<const uint8_t> data) {
+    const auto picture = openWithNDK(data);
+    return picture && picture->isOpaque ? std::optional(lightmorph::Size(picture->width, picture->height))
+                                        : std::nullopt;
+}
+
+std::shared_ptr<const lightmorph::ImageSource>
+decodeHalvedImage(std::span<const uint8_t> data, unsigned &times) {
+    auto picture = openWithNDK(data);
+    // A JPEG keeps its pixels in squares of eight, which are decoded to four, two or one a side. Other
+    // pictures are decoded whole, and the decoder would only leave pixels out.
+    if (!picture || !picture->isJPEG || picture->isScaled) {
+        return nullptr;
+    }
+    const unsigned halvings = std::min(times, 3u);
+    // It takes half of an odd side, rounded up, for less than a half: it would decode all and leave pixels
+    // out.
+    if (halvings == 1 && ((picture->width | picture->height) & 1) != 0) {
+        return nullptr;
+    }
+    // Rounded up, as the format does.
+    picture->width = ((picture->width - 1) >> halvings) + 1;
+    picture->height = ((picture->height - 1) >> halvings) + 1;
+    picture->isScaled = true;
+    auto source = decodeWithNDK(*picture);
+    if (source) {
+        times -= halvings;
+    }
+    return source;
 }
 
 } // namespace morphglass::detail
