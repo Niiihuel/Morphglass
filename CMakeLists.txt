@@ -772,6 +772,17 @@ if(MORPHGLASS_BUILD_TESTS)
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/script/web/test_build.py"
         )
     endif()
+    find_package(Java COMPONENTS Development)
+    if(Java_FOUND AND NOT CMAKE_CROSSCOMPILING)
+        add_custom_target(MorphglassFrameTimesTests ALL
+            COMMAND "${Java_JAVAC_EXECUTABLE}" -d "${CMAKE_CURRENT_BINARY_DIR}/FrameTimesTests"
+                Platform/Android/java/io/github/niiihuel/morphglass/FrameTimes.java Tests/Platform/FrameTimesTests.java
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+        add_test(NAME MorphglassFrameTimesTests COMMAND "${Java_JAVA_EXECUTABLE}"
+            -cp "${CMAKE_CURRENT_BINARY_DIR}/FrameTimesTests" io.github.niiihuel.morphglass.FrameTimesTests
+        )
+    endif()
     # Every suite runs its layout passes under verification: a safe area, margin or subview order
     # that a skipped visit left stale fails the test that produced it.
     get_property(MORPHGLASS_TESTS DIRECTORY PROPERTY TESTS)

@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.graphics.Rect;
+import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -103,13 +104,25 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
     // When the display shows the frame that is being made, how long it takes from one refresh to the next, and when the
     // system needs the frame for that, in nanoseconds of the clock of its own time. 0 when the system does not say. The
     // native host reads them.
-    // shortcut: before Android 13 the system does not, and a frame drawn early is shown early; work them out from
-    // Display.getAppVsyncOffsetNanos if motion looks uneven there.
     private long presentationTimeNanos;
     private long refreshIntervalNanos;
     private long frameDeadlineNanos;
     private final TimedFrame timedFrame =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ? new TimedFrame() : null;
+    // Before Android 13, once there is a surface.
+    private FrameTimes frameTimes;
+    private final DisplayManager.DisplayListener displayListener = new DisplayManager.DisplayListener() {
+        @Override
+        public void onDisplayAdded(int displayId) {}
+
+        @Override
+        public void onDisplayRemoved(int displayId) {}
+
+        @Override
+        public void onDisplayChanged(int displayId) {
+            updateFrameTimes();
+        }
+    };
     // The rate asked of the display, 0 for the system's choice, how many frames in a row moved something, and the last.
     private float requestedFrameRate;
     private int movingFrames;
@@ -835,6 +848,10 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
             return;
         }
         pushEnvironment();
+        if (timedFrame == null) {
+            getContext().getSystemService(DisplayManager.class).registerDisplayListener(displayListener, null);
+            updateFrameTimes();
+        }
         final android.graphics.Rect frame = holder.getSurfaceFrame();
         final int w = frame != null ? frame.width() : getWidth();
         final int h = frame != null ? frame.height() : getHeight();
@@ -859,6 +876,8 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
         Choreographer.getInstance().removeFrameCallback(this);
         if (timedFrame != null) {
             timedFrame.cancel();
+        } else {
+            getContext().getSystemService(DisplayManager.class).unregisterDisplayListener(displayListener);
         }
         if (nativeHandle != 0) {
             delegate.onDetachSurface(nativeHandle);
@@ -870,6 +889,11 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
         frameCallbackPosted = false;
         if (nativeHandle == 0) {
             return;
+        }
+        if (frameTimes != null) {
+            presentationTimeNanos = frameTimeNanos + frameTimes.presentation;
+            refreshIntervalNanos = frameTimes.interval;
+            frameDeadlineNanos = frameTimeNanos + frameTimes.deadline;
         }
         final double next = delegate.onTick(nativeHandle, frameTimeNanos * 1e-9);
         if (next == 0) {
@@ -916,6 +940,16 @@ public class MorphglassHostView extends SurfaceView implements SurfaceHolder.Cal
             presentationTimeNanos = 0;
             refreshIntervalNanos = 0;
             frameDeadlineNanos = 0;
+        }
+    }
+
+    // Again when the display changes its rate, and with it the rest.
+    private void updateFrameTimes() {
+        final Display display = getDisplay();
+        if (display != null && display.getRefreshRate() > 0) {
+            frameTimes = new FrameTimes(
+                display.getRefreshRate(), display.getAppVsyncOffsetNanos(), display.getPresentationDeadlineNanos()
+            );
         }
     }
 
