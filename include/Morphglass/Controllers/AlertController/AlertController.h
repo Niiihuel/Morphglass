@@ -130,6 +130,7 @@ class AlertController final : public ViewController {
     friend class detail::alert::AlertPresentationController;
     friend class PopoverPresentationController;
     friend class SearchController;
+    friend class TextView;
 
     AlertController(std::string title, std::string message, Style style);
 

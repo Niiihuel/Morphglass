@@ -5,6 +5,7 @@
 
 #include "Source/Text/TextEditing/TextSpans.h"
 #include "Tests/Support/ComponentScene.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
 #include "Morphglass/Text/StringLayout/StringLayout.h"
 #include "Morphglass/Views/TextView/TextView.h"
 #include "Typeset/TextLayout.h"
@@ -68,11 +69,30 @@ void reachesBeyondItsEdge() {
     const auto scrolled = start->convertPointToView({1, 0}, f.window).value();
     require(near(scrolled.y, 100 + stem.y - 10, 0.5), "It scrolls with the text");
 }
+
+// An alert only borrows the keyboard.
+void getsTheKeyboardBack() {
+    ComponentScene f({402, 874});
+    auto view = std::make_shared<TextView>();
+    view->setFrame({20, 100, 300, 90});
+    f.root->view()->addSubview(view);
+    f.advance();
+    require(view->becomeFirstResponder(), "It is edited");
+    const auto alert = AlertController::create("One", "Two");
+    alert->addAction(AlertAction::create("OK", AlertAction::Style::Cancel));
+    f.root->present(alert, false);
+    f.advance(1);
+    require(!view->isFirstResponder(), "The alert has the keyboard");
+    alert->dismiss(false);
+    f.advance(1);
+    require(view->isFirstResponder() && view->isEditing(), "The text has it again");
+}
 } // namespace
 
 int main() {
     if (typeset::TextLayout::isSupported()) {
         reachesBeyondItsEdge();
+        getsTheKeyboardBack();
     }
     ComponentScene f;
     auto view = std::make_shared<TextView>();

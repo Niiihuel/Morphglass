@@ -5,6 +5,8 @@
 
 #include "Morphglass/Views/TextView/TextView.h"
 #include "Morphglass/Application/Window.h"
+#include "Morphglass/Controllers/AlertController/AlertController.h"
+#include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Source/Application/Internal/TelevisionMeasures.h"
 #include "Source/Text/TextEditing/TextEditor.h"
 #include "Source/Text/TextEditing/TextEditMenu.h"
@@ -226,6 +228,22 @@ bool TextView::canBecomeFirstResponder() const {
 void TextView::firstResponderStatusDidChange(bool focused) {
     if (showsMenu_) {
         return;
+    }
+    if (!focused && editing_) {
+        // A menu or an alert only borrows the keyboard.
+        const auto window = this->window();
+        const auto responder = window ? window->firstResponder() : nullptr;
+        const std::weak_ptr<TextView> weak = std::static_pointer_cast<TextView>(shared_from_this());
+        const auto comeBack = [weak] {
+            if (const auto text = weak.lock(); text && text->window()) {
+                text->becomeFirstResponder();
+            }
+        };
+        if (const auto menu = std::dynamic_pointer_cast<detail::contextMenu::ContextMenuView>(responder)) {
+            menu->setReturnsFocus(comeBack);
+        } else if (const auto alert = std::dynamic_pointer_cast<AlertController>(responder)) {
+            alert->returnsFocus_ = comeBack;
+        }
     }
     if (!focused || !editable_) {
         endEditing();
