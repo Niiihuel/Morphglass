@@ -380,9 +380,11 @@ void LiquidMorphAnimation::writeLensing(bool lensing) {
 
 void LiquidMorphAnimation::writeUnion(bool smooth) {
     const auto &s = settings_;
+    const auto &menu = expanded_.frame.size;
+    const double radius = std::min(s.unionGaussianRadius, std::min(menu.width, menu.height) * s.unionMaximumPart);
     write(
         unionRadius_,
-        smooth ? s.unionGaussianRadius : 0.0,
+        smooth ? radius : 0.0,
         stepWrite(smooth ? s.unionRiseSpring : s.unionReturnSpring)
     );
 }

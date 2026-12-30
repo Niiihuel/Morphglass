@@ -43,6 +43,8 @@ struct MorphAnimationSettings {
     // (0.1 × speed), holds until 0.3 × speed while growing or 0.1 × speed while shrinking, then returns
     // to zero on a critically damped 0.42 s spring.
     double unionGaussianRadius = 20;
+    // The most of it, as a part of the menu's shorter side: the whole of it would erase a menu of one row.
+    double unionMaximumPart = 0.25;
     double unionGrowDuration = 0.3 * 0.7;
     double unionShrinkDuration = 0.1 * 0.7;
     SpringParameters unionRiseSpring{1.0, 0.1};
