@@ -21,6 +21,12 @@
 
 namespace morphglass::detail::contextMenu {
 namespace {
+// The idiom whose sizes a menu takes.
+UserInterfaceIdiom sizingIdiom(const TraitCollection &traits) {
+    const auto idiom = traits.userInterfaceIdiom;
+    return idiom == UserInterfaceIdiom::Mac && Menu::tabletSizeOnComputers ? UserInterfaceIdiom::Pad : idiom;
+}
+
 // Row titles and symbols use label at 0.96 alpha, destructive rows use systemRed, and disabled rows
 // use tertiaryLabel.
 Color rowLabelColor() {
@@ -326,7 +332,7 @@ const ListView::Layout &ListView::layout() const {
     l.renderScale = traits.displayScale > 0 ? traits.displayScale : 1;
     const double pixel = l.renderScale;
     l.accessibility = isAccessibilityCategory(traits.preferredContentSizeCategory);
-    switch (traits.userInterfaceIdiom) {
+    switch (sizingIdiom(traits)) {
         case UserInterfaceIdiom::Mac:
             l.title = Font::systemFont(13);
             l.subtitle = Font::systemFont(11);
@@ -587,7 +593,7 @@ const Metrics &metricsFor(const TraitCollection &traits) {
         .largeItemCornerRadius = 33,
         .plate = RowPlate{.fill = Color::white(), .cornerRadius = 37, .growth = 4},
     };
-    switch (traits.userInterfaceIdiom) {
+    switch (sizingIdiom(traits)) {
         case UserInterfaceIdiom::Pad:
             return pad;
         case UserInterfaceIdiom::Mac:

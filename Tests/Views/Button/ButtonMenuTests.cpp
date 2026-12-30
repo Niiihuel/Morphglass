@@ -488,6 +488,11 @@ void takesTheMeasuresOfItsDevice() {
     require(mac.width > 150 && mac.width < 230, "A Mac's menu does not fit its titles");
     require(sizeOf(UserInterfaceIdiom::Mac, "Paste").width < 90, "A Mac's menu of short titles is wide");
     require(sizeOf(UserInterfaceIdiom::Pad, longer).width == 236, "The width of a tablet's menu changes");
+    Menu::tabletSizeOnComputers = true;
+    require(
+        sizeOf(UserInterfaceIdiom::Mac, longer).width == 236, "A computer's menu is not a tablet's when asked"
+    );
+    Menu::tabletSizeOnComputers = false;
 }
 
 // A Mac's rows have the phone's highlight, which is seen through and glides from one to the next.

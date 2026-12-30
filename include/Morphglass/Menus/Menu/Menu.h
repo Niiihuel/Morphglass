@@ -44,6 +44,9 @@ enum class MenuElementOrder { Automatic, Priority, Fixed };
 // An immutable group of menu elements. Replace a menu to change its children.
 class Menu final : public MenuElement {
     public:
+    // A computer's menus have a tablet's size instead of macOS's, for an app whose text is a tablet's.
+    static inline bool tabletSizeOnComputers = false;
+
     static std::shared_ptr<Menu> create(
         std::string title,
         std::shared_ptr<const Image> image,
