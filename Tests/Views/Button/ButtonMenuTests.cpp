@@ -112,6 +112,43 @@ void keepsItsSubmenuOpen() {
     require(menu->submenuDepth() == 0, "A submenu that is gone stays");
 }
 
+// A submenu's title is as high as the row it comes from and goes back to, also when its heavier letters would
+// need a line more.
+void keepsTheHeightOfItsRow() {
+    // From one line to three, by a narrow letter each time.
+    std::string title = "Add to a list";
+    for (int length = 0; length < 110; ++length) {
+        title += length % 12 == 0 ? ' ' : 'i';
+        ComponentScene f;
+        auto traits = f.scene->traitCollection();
+        traits.userInterfaceIdiom = UserInterfaceIdiom::Pad;
+        f.scene->setTraitCollection(traits);
+        const auto button = std::make_shared<Button>(ButtonType::System);
+        button->setTitle("More");
+        button->setFrame({80, 120, 140, 44});
+        f.root->view()->addSubview(button);
+        button->setMenu(
+            Menu::create({Menu::create(title, {Action::create("Kitchen")}), Action::create("Share")})
+        );
+        const auto submenu = button->menu()->children().front();
+        button->setShowsMenuAsPrimaryAction(true);
+        f.advance(0.1);
+        f.tap(f.centerOf(button));
+        f.advance(1);
+        const auto menu =
+            std::dynamic_pointer_cast<detail::contextMenu::ContextMenuView>(f.window->subviews().back());
+        require(menu != nullptr, "The menu does not open");
+        const double row = menu->currentListView()->rectForElement(*submenu)->size.height;
+        menu->selectElement(submenu);
+        f.advance(1);
+        require(menu->submenuDepth() == 1, "The submenu does not open");
+        require(
+            near(menu->currentListView()->rectForElement(*submenu)->size.height, row),
+            "A submenu's title has another height than its row"
+        );
+    }
+}
+
 std::shared_ptr<detail::contextMenu::ListView> listIn(const std::shared_ptr<View> &view) {
     if (const auto list = std::dynamic_pointer_cast<detail::contextMenu::ListView>(view)) {
         return list;
@@ -504,6 +541,7 @@ int main() {
     fadesAroundPlainButton();
     followsItsButton();
     keepsItsSubmenuOpen();
+    keepsTheHeightOfItsRow();
     showsTheIndicatorOfAPopup();
     ordersItsElements();
     for (const auto idiom : {UserInterfaceIdiom::Phone, UserInterfaceIdiom::Pad, UserInterfaceIdiom::Mac}) {

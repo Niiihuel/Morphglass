@@ -37,7 +37,8 @@ inline constexpr double paletteItemCornerRadius = 8;
 inline constexpr double chevronPointSize = 0.62;
 inline constexpr double chevronHeight = 12.0 / 13;
 inline constexpr double chevronStep = 0.08;
-// A one-line title shrinks to 90% before it truncates.
+// A one-line title shrinks to 90% before it truncates, and a submenu's title before it takes more lines than
+// its row.
 inline constexpr double titleMinimumScaleFactor = 0.9;
 } // namespace metrics
 

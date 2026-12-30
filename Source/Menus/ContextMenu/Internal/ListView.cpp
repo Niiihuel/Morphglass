@@ -73,7 +73,7 @@ std::shared_ptr<const StringLayout> makeLayout(
 }
 
 // Lays out a menu label with up to `maximumLines` lines (0 for unlimited), tail-truncating the last
-// line; a single-line label with a minimum scale factor shrinks its font to fit first. Draws at
+// line; a label with limited lines and a minimum scale factor shrinks its font to fit first. Draws at
 // `renderScale` pixels per point, or measures only when 0.
 Text makeText(
     const std::string &string,
@@ -93,7 +93,7 @@ Text makeText(
     const auto fits = [](const StringLayout &candidate) {
         return !candidate.isTruncated() && !candidate.isOverflowing();
     };
-    if (layout && maximumLines == 1 && minimumScaleFactor < 1 && !fits(*layout)) {
+    if (layout && maximumLines > 0 && minimumScaleFactor < 1 && !fits(*layout)) {
         const auto scaled = [&](double factor) {
             return makeLayout(
                 string, font.withSize(font.pointSize() * factor), color, maximumWidth, maximumLines, alignment
@@ -293,6 +293,7 @@ struct ListView::Layout {
     // into large rows.
     bool accessibility = false;
     size_t titleLines = 3;
+    double titleMinimumScale = 1;
     double topToFirstBaseline = 0;
     double baselineToBaseline = 0;
     double lastBaselineToBottom = 0;
@@ -352,6 +353,7 @@ const ListView::Layout &ListView::layout() const {
         roundToPixel(body.scaledValueForValue(metrics::paletteItemHighlightInset), pixel);
     const size_t requestedLines = menu_ ? menu_->maximumNumberOfTitleLines() : 0;
     l.titleLines = requestedLines > 0 ? requestedLines : (l.accessibility ? 0 : 3);
+    l.titleMinimumScale = l.titleLines == 1 ? metrics::titleMinimumScaleFactor : 1;
     // Lengths scale with the title font's scaledValueForValue and round to the display pixel grid.
     const auto scaled = [&](const Font &font, double value) {
         return roundToPixel(font.scaledValueForValue(value), pixel);
@@ -474,7 +476,7 @@ std::pair<lightmorph::Rect, double> ListView::groupItemHighlightShape(const Row 
                            l.titleLines,
                            0,
                            TextAlignment::Natural,
-                           metrics::titleMinimumScaleFactor
+                           l.titleMinimumScale
         )
                            .size.width;
     }
@@ -499,6 +501,7 @@ std::optional<RowLeading> ListView::rowLeading(const MenuElement &element) const
 
 void ListView::setExpansionSource(const RowLeading &leading) {
     expansionSource_ = leading;
+    measuredWidth_ = -1;
     builtWidth_ = -1;
     setNeedsLayout();
 }
@@ -917,18 +920,20 @@ void ListView::measureRows(double width) const {
                 y += row->height;
                 break;
             case Row::Kind::Large: {
+                // A submenu's title is as high as the parent's row, which it expands from and goes back to.
                 const bool title = submenu_ && row->element == menu_;
-                const double leading = title ? titleLeading().textLeading : leadingForRow(*row).textLeading;
+                const double leading = title ? expansionSource_.value_or(titleLeading()).textLeading
+                                             : leadingForRow(*row).textLeading;
                 const double trailing = trailingInset(*row);
                 const auto text = makeText(
                     row->element->title(),
-                    title ? l.emphasizedTitle : l.title,
+                    l.title,
                     measurementColor,
                     width - leading - trailing,
                     l.titleLines,
                     0,
                     TextAlignment::Natural,
-                    metrics::titleMinimumScaleFactor
+                    l.titleMinimumScale
                 );
                 double lastBaseline = l.topToFirstBaseline + (text.lastBaseline - text.firstBaseline);
                 double bottom = l.lastBaselineToBottom;
@@ -1219,15 +1224,31 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
             // The submenu's title row cross-fades and stretches its titles; it stays flat, and so does what
             // is over a plate.
             const bool flat = titleRow || onPlate;
+            // The emphasized title shrinks to fit the lines of the parent's row, whose height it has.
+            size_t titleLines = l.titleLines;
+            if (title) {
+                const double rowLeading = expansionSource_.value_or(leading).textLeading;
+                titleLines = makeText(
+                                 element.title(),
+                                 l.title,
+                                 measurementColor,
+                                 width - rowLeading - trailing,
+                                 l.titleLines,
+                                 0,
+                                 alignment,
+                                 l.titleMinimumScale
+                )
+                                 .lines;
+            }
             const auto text = makeText(
                 element.title(),
                 title ? l.emphasizedTitle : l.title,
                 flat ? color.components(traits) : textColor(color),
                 width - leading.textLeading - trailing,
-                l.titleLines,
+                titleLines,
                 pixel,
                 alignment,
-                metrics::titleMinimumScaleFactor
+                title ? metrics::titleMinimumScaleFactor : l.titleMinimumScale
             );
             const auto titleView = placeText(text, leading.textLeading, l.topToFirstBaseline, color, flat);
             if (parts) {
