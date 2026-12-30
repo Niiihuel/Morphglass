@@ -17,6 +17,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
@@ -742,6 +743,10 @@ class CollectionView : public ScrollView {
 
     void setContentSizeFromLayout(lightmorph::Size size);
 
+    void slideInNewViews(
+        const std::vector<std::tuple<std::shared_ptr<CollectionReusableView>, size_t, lightmorph::Point>>
+            &before
+    );
     void removeVisibleViews(const detail::collectionView::SubviewCollection &views);
 
     size_t createVisibleViews(const std::vector<std::shared_ptr<CollectionViewLayoutAttributes>> &attributes);

@@ -1016,6 +1016,18 @@ size_t CollectionView::updateVisibleCellsNow(bool createViews) {
         }
     }
     removeVisibleViews(leftovers);
+    // Where the cells were, for what appears within an animation to move in along with its section.
+    std::vector<std::tuple<std::shared_ptr<CollectionReusableView>, size_t, lightmorph::Point>> before;
+    if (refreshAttributes && detail::ViewAnimationState::isCapturing()) {
+        subviewManager_->visibleViews().enumerate([&](CollectionElementCategory category,
+                                                      const std::string &,
+                                                      const IndexPath &path,
+                                                      const auto &view) {
+            if (category == CollectionElementCategory::Cell) {
+                before.emplace_back(view, path.section, view->center());
+            }
+        });
+    }
     size_t created = createViews ? createVisibleViews(toCreate) : 0;
     if (!reloadSkippedDuringSuspension_) {
         lastVisibleBounds_ = visibleBounds();
@@ -1023,6 +1035,7 @@ size_t CollectionView::updateVisibleCellsNow(bool createViews) {
             updateLayoutAttributesForExistingVisibleViews();
         }
         processViewSpecificInvalidationsForVisibleViews();
+        slideInNewViews(before);
     }
     lastLayoutOffset_ = contentOffset();
     updatingVisibleCells_ = wasUpdatingVisibleCells;
@@ -1077,6 +1090,36 @@ size_t CollectionView::updateVisibleCellsNow(bool createViews) {
         );
     }
     return created;
+}
+
+void CollectionView::slideInNewViews(
+    const std::vector<std::tuple<std::shared_ptr<CollectionReusableView>, size_t, lightmorph::Point>> &before
+) {
+    // How far each section's cells went.
+    std::map<size_t, lightmorph::Point> moved;
+    for (const auto &[view, section, center] : before) {
+        const auto now = view->center();
+        moved.try_emplace(section, lightmorph::Point{center.x - now.x, center.y - now.y});
+    }
+    if (moved.empty()) {
+        return;
+    }
+    const auto &preparing = subviewManager_->viewsPreparingForDisplay();
+    subviewManager_->visibleViews().enumerate([&](CollectionElementCategory category,
+                                                  const std::string &,
+                                                  const IndexPath &path,
+                                                  const auto &view) {
+        const auto found = moved.find(path.section);
+        if (category != CollectionElementCategory::Cell || found == moved.end() ||
+            preparing.count(view.get()) == 0) {
+            return;
+        }
+        const auto center = view->center();
+        View::performWithoutAnimation([&] {
+            view->setCenter({center.x + found->second.x, center.y + found->second.y});
+        });
+        view->setCenter(center);
+    });
 }
 
 void CollectionView::removeVisibleViews(const SubviewCollection &views) {

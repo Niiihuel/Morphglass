@@ -88,6 +88,66 @@ void growing() {
     require(height(1) == kept, "The row follows its content when it should not");
 }
 
+class Squares final : public CollectionViewDataSource {
+    public:
+    size_t numberOfItemsInSection(CollectionView &, size_t) override {
+        return 20;
+    }
+
+    std::shared_ptr<CollectionViewCell>
+    cellForItemAtIndexPath(CollectionView &view, const IndexPath &indexPath) override {
+        return view.dequeueReusableCell("square", indexPath);
+    }
+};
+
+// A sidebar pushes a scrolled row: what appears at its start slides in with the rest, over none of it.
+void slidingIn() {
+    ComponentScene f;
+    const auto inset = std::make_shared<double>(0);
+    const auto layout = std::make_shared<CollectionViewCompositionalLayout>(
+        [inset](size_t, const CollectionLayoutEnvironment &) {
+            const CollectionLayoutSize size{
+                CollectionLayoutDimension::absolute(100), CollectionLayoutDimension::absolute(100)
+            };
+            const auto item = CollectionLayoutItem::make(size);
+            const auto section =
+                CollectionLayoutSection::make(CollectionLayoutGroup::horizontal(size, {item}));
+            section->setOrthogonalScrollingBehavior(
+                CollectionLayoutSectionOrthogonalScrollingBehavior::Continuous
+            );
+            section->setContentInsets({0, *inset, 0, 0});
+            return section;
+        }
+    );
+    const auto squares = std::make_shared<Squares>();
+    const auto view = std::make_shared<CollectionView>(layout);
+    view->registerCell("square", [] { return std::make_shared<CollectionViewCell>(); });
+    view->setDataSource(squares);
+    view->setFrame({0, 0, 400, 200});
+    f.root->view()->addSubview(view);
+    f.advance(0.2);
+    for (const auto &child : view->subviews()) {
+        if (const auto row = std::dynamic_pointer_cast<ScrollView>(child)) {
+            row->setContentOffset({800, row->contentOffset().y});
+        }
+    }
+    f.advance(0.2);
+    require(!view->cellForItemAtIndexPath({0, 7}), "The row is not scrolled");
+    View::animate(0.4, [&] {
+        *inset = 250;
+        layout->invalidateLayout();
+        view->layoutIfNeeded();
+    });
+    const auto appeared = view->cellForItemAtIndexPath({0, 7});
+    const auto next = view->cellForItemAtIndexPath({0, 8});
+    require(appeared && next, "Nothing appears at the start of the row");
+    for (int frame = 0; frame < 6; ++frame) {
+        const double gap = next->center().x - appeared->center().x;
+        require(near(gap, 100, 1), "A cell that appears lands over its neighbour");
+        f.advance(0.05);
+    }
+}
+
 // Rows that appear in an animation have their size at once: they do not grow to it.
 void appearing() {
     ComponentScene f;
@@ -346,6 +406,7 @@ int main() {
         solvingWhatChanged();
         growing();
         appearing();
+        slidingIn();
         resizing();
         centering();
     } catch (const std::exception &error) {
