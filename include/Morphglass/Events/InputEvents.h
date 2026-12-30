@@ -50,7 +50,9 @@ enum class Key {
     // The one that opens the context menu of what has the focus. Hosts send it for Shift-F10 too.
     Menu,
     // A remote's.
-    PlayPause
+    PlayPause,
+    PageUp,
+    PageDown
 };
 
 enum InputModifier : uint32_t { Shift = 1, ControlModifier = 2, Option = 4, Command = 8, CapsLock = 16 };

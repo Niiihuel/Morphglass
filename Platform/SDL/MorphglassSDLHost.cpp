@@ -102,6 +102,10 @@ Key keyForKeycode(SDL_Keycode code) {
             return Key::Delete;
         case SDLK_DELETE:
             return Key::ForwardDelete;
+        case SDLK_PAGEUP:
+            return Key::PageUp;
+        case SDLK_PAGEDOWN:
+            return Key::PageDown;
         case SDLK_HOME:
             return Key::Home;
         case SDLK_END:
