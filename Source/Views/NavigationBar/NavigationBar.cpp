@@ -542,7 +542,9 @@ void NavigationBar::layoutPlatters() {
     // One pulse per platter and update: the first request wins.
     std::set<unsigned> pulsed;
     const auto startPulse = [&](unsigned key, lightmorph::Point anchor, bool blur) {
-        if (!pulsed.insert(key).second) {
+        // The elements of a group that hides its background are of a section without a platter.
+        const bool hasPlatter = current.contains(key) || state.platters.contains(key);
+        if (!hasPlatter || !pulsed.insert(key).second) {
             return;
         }
         auto &platter = state.platters[key];
@@ -904,6 +906,19 @@ void NavigationBar::updatePlatterContentTransform(unsigned key) {
     for (const auto &content : buttonAnimation_->contents) {
         const auto group = content->platterContentView(key);
         if (!group) {
+            continue;
+        }
+        // Sections are counted from the edge, so one without a platter may come to where one with it was.
+        const auto &items = content->itemLayouts();
+        if (!content->platterFrames().contains(key) &&
+            std::any_of(items.begin(), items.end(), [&](const auto &item) {
+                return item.section == key && !item.retired;
+            })) {
+            if (group->superview() != content) {
+                content->addSubview(group);
+            }
+            group->setTransform({});
+            group->setFrame(content->bounds());
             continue;
         }
         if (group->superview() != platter) {

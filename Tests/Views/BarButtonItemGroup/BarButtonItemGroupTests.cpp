@@ -140,10 +140,45 @@ void systemItems() {
     BarButtonItem::systemItem(BarButtonSystemItem::Add, [&] { ++times; })->performAction();
     require(times == 1, "A system item does not perform its action");
 }
+
+// An item without glass comes to be where one that had it was, and is seen as before.
+void withoutBackground() {
+    Stage stage(800);
+    const auto &items = stage.items;
+    items[2]->setHidesSharedBackground(true);
+    Groups groups;
+    for (size_t index = 0; index < 3; ++index) {
+        groups.push_back(std::make_shared<BarButtonItemGroup>(std::vector{items[index]}));
+    }
+    const auto isSeen = [&] {
+        for (auto view = stage.find(stage.window, items[2]); view; view = view->superview()) {
+            if (view->alpha() < 0.99) {
+                return false;
+            }
+        }
+        return stage.position(items[2]).has_value();
+    };
+    stage.page->navigationItem()->setLeadingItemGroups(groups);
+    stage.advance(1);
+    const double before = stage.position(items[2]).value();
+    const double second = stage.position(items[1]).value();
+    require(isSeen(), "The item without glass is not seen");
+    stage.page->navigationItem()->setLeadingItemGroups({groups[1], groups[2]});
+    stage.advance(1);
+    require(isSeen(), "The item went with the glass that was there");
+    require(
+        near(before - stage.position(items[2]).value(), second - stage.position(items[1]).value()),
+        "The item is not beside the others"
+    );
+    stage.page->navigationItem()->setLeadingItemGroups(groups);
+    stage.advance(1);
+    require(isSeen() && near(stage.position(items[2]).value(), before), "The item does not go back");
+}
 } // namespace
 
 int main() {
     try {
+        withoutBackground();
         systemItems();
         separating();
         collapsing();
