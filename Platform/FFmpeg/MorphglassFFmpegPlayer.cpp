@@ -850,6 +850,10 @@ struct FFmpegPlayer::Decoder {
             } else {
                 lock.lock();
                 drained = ended && (!video || video.flushed) && (!sound || !speaker || sound.flushed);
+                // A file can say that it is longer than what it has: what begins late can count from zero.
+                if (drained && video && expected > 0) {
+                    length = std::min(length, speaker && sound ? std::max(expected, soundEnd) : expected);
+                }
                 const auto ready = [this] { return stopping || touched || request; };
                 if (sounds && !drained) {
                     wake.wait_for(lock, std::chrono::milliseconds(20), ready);

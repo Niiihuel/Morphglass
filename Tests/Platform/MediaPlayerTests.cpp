@@ -8,6 +8,7 @@
 #include "Morphglass/Text/Localization/Localization.h"
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <functional>
 #include <iostream>
 #include <stdexcept>
@@ -111,6 +112,19 @@ void repeating(const std::string &path) {
     player->seek(3.6);
     require(until(*player, [&] { return !player->isPlaying(); }), "It does not end any more");
     require(second(*player) == 3, "It ends somewhere else");
+}
+
+// A file that begins late can say that it is as long as where it ends, as Apple's moving covers do.
+void endingEarly(const std::string &path) {
+    const auto player = open(path);
+    player->setRepeating(true);
+    player->seek(3.6);
+    player->play();
+    require(
+        until(*player, [&] { return !player->isWaiting() && second(*player) == 0; }),
+        "It waits for more after its last picture"
+    );
+    require(std::abs(player->duration() - 4) < 0.2, "It is longer than what it has");
 }
 
 void seeking(const std::string &path) {
@@ -231,6 +245,7 @@ int main(int count, char **arguments) {
         languages(arguments[1]);
         failing(arguments[1]);
 #ifndef __APPLE__ // The system's player keeps its own time.
+        endingEarly(std::filesystem::path(arguments[1]).replace_filename("Late.mp4").string());
         for (int index = 1; index < count; ++index) {
             hiding(arguments[index]);
         }
