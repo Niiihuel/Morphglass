@@ -173,7 +173,8 @@ std::shared_ptr<const StringLayout> StringLayout::create(
     const AttributedString &string,
     const TraitCollection &traits,
     const typeset::LayoutConstraints &constraints,
-    const TextAttributes &defaults
+    const TextAttributes &defaults,
+    const StringLayout *previous
 ) {
     typeset::AttributedString resolved;
     const auto font = defaults.font.value_or(Font());
@@ -187,7 +188,8 @@ std::shared_ptr<const StringLayout> StringLayout::create(
         attributes.kern = run.attributes.kern != 0 ? run.attributes.kern : defaults.kern;
         resolved.append(run.text, attributes);
     }
-    auto layout = typeset::TextLayout::create(resolved, constraints);
+    auto layout =
+        typeset::TextLayout::create(resolved, constraints, previous ? previous->layout_.get() : nullptr);
     if (!layout) {
         return nullptr;
     }

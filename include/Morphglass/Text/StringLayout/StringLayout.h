@@ -23,12 +23,13 @@ struct TextDecoration;
 class StringLayout {
     public:
     // Attributes a run leaves out come from the defaults, and then from the 17-point system font and
-    // the label color.
+    // the label color. `previous`, that of the text before an edit, only makes it take less.
     static std::shared_ptr<const StringLayout> create(
         const AttributedString &string,
         const TraitCollection &traits,
         const typeset::LayoutConstraints &constraints = {},
-        const TextAttributes &defaults = {}
+        const TextAttributes &defaults = {},
+        const StringLayout *previous = nullptr
     );
 
     ~StringLayout();

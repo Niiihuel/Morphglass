@@ -560,6 +560,75 @@ void threads() {
 }
 } // namespace
 
+// The layout of an edited text is the same whether it is made from the one before the edit or not.
+void edits() {
+    const std::vector<std::string> parts{
+        "word ",
+        "\n",
+        "\r\n",
+        "\r",
+        "a line that is long enough to wrap two times at least ",
+        "\u00e9",
+        "\u05d0\u05d1 ",
+        "\U0001F468\u200D\U0001F469 ",
+        "e\u0301",
+        "\t",
+        "\n\n"
+    };
+    const LayoutConstraints constraints{.size = {120, 1000000}};
+    uint32_t seed = 7;
+    const auto random = [&](size_t count) {
+        seed = seed * 1664525 + 1013904223;
+        return static_cast<size_t>(seed >> 8) % count;
+    };
+    std::vector<std::string> pieces;
+    std::shared_ptr<const TextLayout> previous;
+    for (int step = 0; step < 400; ++step) {
+        const size_t at = random(pieces.size() + 1);
+        if (pieces.size() > 40 || (at < pieces.size() && random(3) == 0)) {
+            pieces.erase(pieces.begin() + static_cast<std::ptrdiff_t>(std::min(at, pieces.size() - 1)));
+        } else {
+            pieces.insert(pieces.begin() + static_cast<std::ptrdiff_t>(at), parts[random(parts.size())]);
+        }
+        std::string whole;
+        for (const auto &piece : pieces) {
+            whole += piece;
+        }
+        const AttributedString plain(whole, attributes(13));
+        const auto fresh = TextLayout::create(plain, constraints);
+        const auto edited = TextLayout::create(plain, constraints, previous.get());
+        require(fresh && edited && fresh->lines().size() == edited->lines().size(), "An edit loses lines");
+        require(
+            fresh->size() == edited->size() && fresh->isOverflowing() == edited->isOverflowing(),
+            "An edit changes the size"
+        );
+        for (size_t line = 0; line < fresh->lines().size(); ++line) {
+            const auto &one = fresh->lines()[line];
+            const auto &other = edited->lines()[line];
+            require(
+                one.location == other.location && one.length == other.length &&
+                    one.baseline == other.baseline && one.width == other.width,
+                "An edit moves a line"
+            );
+            for (size_t offset = one.location; offset <= one.location + one.length; ++offset) {
+                const auto caret = fresh->caretOffsets(line, offset);
+                const auto moved = edited->caretOffsets(line, offset);
+                require(
+                    caret.has_value() == moved.has_value() && (!caret || caret->primary == moved->primary),
+                    "An edit moves a caret"
+                );
+            }
+        }
+        if (step % 20 == 0) {
+            const Size canvas{120, std::max(1.0, fresh->size().height)};
+            const auto drawn = fresh->rasterize(canvas, 1);
+            const auto redrawn = edited->rasterize(canvas, 1);
+            require(drawn && redrawn && drawn->pixels() == redrawn->pixels(), "An edit is drawn otherwise");
+        }
+        previous = edited;
+    }
+}
+
 int main() {
     try {
         if (!TextLayout::isSupported()) {
@@ -570,6 +639,7 @@ int main() {
         layout();
         regions();
         threads();
+        edits();
         std::cout << "Typeset tests passed\n";
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

@@ -17,7 +17,8 @@ bool TextLayout::isSupported() {
     return false;
 }
 
-std::shared_ptr<const TextLayout> TextLayout::create(const AttributedString &, const LayoutConstraints &) {
+std::shared_ptr<const TextLayout>
+TextLayout::create(const AttributedString &, const LayoutConstraints &, const TextLayout *) {
     return nullptr;
 }
 

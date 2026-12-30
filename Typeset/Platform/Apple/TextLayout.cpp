@@ -306,7 +306,7 @@ bool TextLayout::isSupported() {
 }
 
 std::shared_ptr<const TextLayout>
-TextLayout::create(const AttributedString &string, const LayoutConstraints &constraints) {
+TextLayout::create(const AttributedString &string, const LayoutConstraints &constraints, const TextLayout *) {
     if (!detail::isValidConstraints(constraints.size)) {
         return nullptr;
     }

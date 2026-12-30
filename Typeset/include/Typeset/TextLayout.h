@@ -58,8 +58,15 @@ class TextLayout final {
 
     // Null for invalid UTF-8, non-finite or nonpositive constraints, invalid attributes, or an
     // unsupported platform. An empty string gives a layout with no lines.
-    static std::shared_ptr<const TextLayout>
-    create(const AttributedString &string, const LayoutConstraints &constraints = {});
+    //
+    // `previous` is a layout of the text before an edit, from which the paragraphs that are the same are
+    // taken when it is of one run with the same attributes and width. It never changes the result, only how
+    // long it takes. The Apple and Android typesetters do not use it.
+    static std::shared_ptr<const TextLayout> create(
+        const AttributedString &string,
+        const LayoutConstraints &constraints = {},
+        const TextLayout *previous = nullptr
+    );
 
     ~TextLayout();
 

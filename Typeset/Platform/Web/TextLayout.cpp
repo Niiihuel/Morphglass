@@ -138,6 +138,42 @@ struct BrokenLine {
     bool firstInParagraph = false;
     bool rightToLeft = false;
 };
+
+// Whether a paragraph starts at `index`, between the two characters of no separator.
+bool isParagraphStart(std::u16string_view text, size_t index) {
+    return index == 0 || (isSeparator(text[index - 1]) &&
+                          !(text[index - 1] == '\r' && index < text.size() && text[index] == '\n'));
+}
+
+// The paragraphs that two texts have in common: those before `head`, and those from `tail` on, which is
+// `previousTail` in the other text.
+struct CommonParagraphs {
+    size_t head = 0;
+    size_t tail = 0;
+    size_t previousTail = 0;
+};
+
+CommonParagraphs commonParagraphs(std::u16string_view text, std::u16string_view previous) {
+    const auto differs = std::ranges::mismatch(text, previous);
+    CommonParagraphs common;
+    common.head = static_cast<size_t>(differs.in1 - text.begin());
+    while (!isParagraphStart(text, common.head) || !isParagraphStart(previous, common.head)) {
+        --common.head;
+    }
+    common.tail = text.size();
+    common.previousTail = previous.size();
+    while (common.tail > common.head && common.previousTail > common.head &&
+           text[common.tail - 1] == previous[common.previousTail - 1]) {
+        --common.tail;
+        --common.previousTail;
+    }
+    while (common.tail < text.size() &&
+           (!isParagraphStart(text, common.tail) || !isParagraphStart(previous, common.previousTail))) {
+        ++common.tail;
+        ++common.previousTail;
+    }
+    return common;
+}
 } // namespace
 
 struct TextLayout::Storage {
@@ -148,6 +184,9 @@ struct TextLayout::Storage {
     std::vector<LineMetrics> metrics;
     std::vector<std::vector<Piece>> pieces;
     std::vector<bool> rightToLeft;
+    // For the layout of the text after an edit: the lines as they were broken, and the width.
+    std::vector<BrokenLine> broken;
+    double constrainedWidth = 0;
     Size size;
     bool overflowing = false;
     bool truncated = false;
@@ -437,8 +476,9 @@ bool TextLayout::isSupported() {
     return true;
 }
 
-std::shared_ptr<const TextLayout>
-TextLayout::create(const AttributedString &string, const LayoutConstraints &constraints) {
+std::shared_ptr<const TextLayout> TextLayout::create(
+    const AttributedString &string, const LayoutConstraints &constraints, const TextLayout *previous
+) {
     if (!detail::isValidConstraints(constraints.size)) {
         return nullptr;
     }
@@ -474,12 +514,51 @@ TextLayout::create(const AttributedString &string, const LayoutConstraints &cons
         storage->flags.assign(1, GraphemeBoundary);
         return std::shared_ptr<const TextLayout>(new TextLayout(std::move(storage)));
     }
-    storage->flags = detail::canvas::segment(text.data(), length);
+    const double width = constraints.size.width;
+    storage->constrainedWidth = width;
+    const Storage *old = previous ? previous->storage_.get() : nullptr;
+    if (old && (old->runs.size() != 1 || storage->runs.size() != 1 || old->constrainedWidth != width ||
+                old->truncated || old->pieces.size() < old->broken.size() ||
+                old->attributes.front() != storage->attributes.front())) {
+        old = nullptr;
+    }
+    const CommonParagraphs common = old ? commonParagraphs(text, old->text) : CommonParagraphs{0, length, 0};
+    if (old) {
+        const auto flagsAt = [&](size_t index) { return old->flags.begin() + static_cast<ptrdiff_t>(index); };
+        storage->flags.assign(old->flags.begin(), flagsAt(common.head));
+        if (common.tail > common.head) {
+            const auto changed =
+                detail::canvas::segment(text.data() + common.head, common.tail - common.head);
+            storage->flags.insert(storage->flags.end(), changed.begin(), changed.end() - 1);
+        }
+        storage->flags.insert(storage->flags.end(), flagsAt(common.previousTail), old->flags.end());
+        storage->flags.back() |= GraphemeBoundary;
+    } else {
+        storage->flags = detail::canvas::segment(text.data(), length);
+    }
 
     // Break every paragraph into lines in the width.
-    const double width = constraints.size.width;
-    std::vector<BrokenLine> broken;
-    for (size_t start = 0; start < length;) {
+    std::vector<BrokenLine> &broken = storage->broken;
+    // The line of the previous layout that each one is.
+    constexpr size_t none = SIZE_MAX;
+    std::vector<size_t> sources;
+    const auto takeLines = [&](size_t from, size_t to, size_t moved) {
+        const auto &lines = old->broken;
+        auto line = std::ranges::lower_bound(lines, from, {}, &BrokenLine::start);
+        for (; line != lines.end() && line->start < to; ++line) {
+            BrokenLine taken = *line;
+            for (size_t *offset :
+                 {&taken.start, &taken.end, &taken.contentEnd, &taken.paragraphContentsEnd}) {
+                *offset = *offset - from + moved;
+            }
+            broken.push_back(taken);
+            sources.push_back(static_cast<size_t>(line - lines.begin()));
+        }
+    };
+    if (common.head > 0) {
+        takeLines(0, common.head, 0);
+    }
+    for (size_t start = common.head; start < common.tail;) {
         size_t contentsEnd = start;
         while (contentsEnd < length && !isSeparator(text[contentsEnd])) {
             ++contentsEnd;
@@ -540,6 +619,10 @@ TextLayout::create(const AttributedString &string, const LayoutConstraints &cons
             }
         }
         start = paragraphEnd;
+        sources.resize(broken.size(), none);
+    }
+    if (common.tail < length) {
+        takeLines(common.previousTail, old->text.size(), common.tail);
     }
 
     // Stack the lines into vertical line fragments: a line is as tall
@@ -598,7 +681,16 @@ TextLayout::create(const AttributedString &string, const LayoutConstraints &cons
             (!truncates(paragraph.lineBreakMode) && paragraph.lineBreakMode != LineBreakMode::Clipping)) {
             std::vector<Piece> pieces;
             double x = 0;
-            storage->appendPieces(pieces, line.start, line.contentEnd, x);
+            if (const size_t source = sources[index]; source != none) {
+                pieces = old->pieces[source];
+                for (Piece &piece : pieces) {
+                    piece.start = piece.start - old->broken[source].start + line.start;
+                    piece.end = piece.end - old->broken[source].start + line.start;
+                }
+                x = old->metrics[source].width;
+            } else {
+                storage->appendPieces(pieces, line.start, line.contentEnd, x);
+            }
             metric.width = x;
             metric.baseline.x = indent + std::max(0.0, width - indent - x) * flush;
             storage->append(metric, std::move(pieces), line.rightToLeft);

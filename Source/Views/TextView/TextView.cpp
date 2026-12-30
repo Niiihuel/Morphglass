@@ -500,7 +500,9 @@ std::shared_ptr<const StringLayout> TextView::measure(double width) const {
     attributes.paragraphStyle = paragraph;
     typeset::LayoutConstraints constraints;
     constraints.size = {width, 1000000};
-    return StringLayout::create(AttributedString(text()), traitCollection(), constraints, attributes);
+    return StringLayout::create(
+        AttributedString(text()), traitCollection(), constraints, attributes, drawn_.get()
+    );
 }
 
 const std::shared_ptr<const StringLayout> &TextView::layout() const {
