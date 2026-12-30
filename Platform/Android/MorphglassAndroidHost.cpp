@@ -1125,22 +1125,23 @@ double AndroidHost::tick(double frameTimeSeconds) {
         return -1;
     }
     const double now = monotonicTimeSeconds();
-    if (const auto timerDate = state.windowScene->pendingTimerDate()) {
-        return std::max(0.001, *timerDate - now);
-    }
-    // When nothing has moved for a while, what the last animation needed goes back to the system.
+    const auto timerDate = state.windowScene->pendingTimerDate();
+    const double timerDelay = timerDate ? std::max(0.001, *timerDate - now) : -1;
+    // When nothing has moved for a while, what the last animation needed goes back to the system. An
+    // application may always have a timer to wait for.
     if (!state.settlingDate) {
         state.settlingDate = now + 2;
     }
     if (now < *state.settlingDate) {
-        return *state.settlingDate - now;
+        const double settlingDelay = *state.settlingDate - now;
+        return timerDate ? std::min(timerDelay, settlingDelay) : settlingDelay;
     }
     if (std::isfinite(*state.settlingDate)) {
         state.settlingDate = -std::numeric_limits<double>::infinity();
         state.perform([](lightmorph::vulkan::LayerRenderer &renderer) { renderer.trimIdleResources(); });
         detail::discardDecodedImages();
     }
-    return -1;
+    return timerDelay;
 }
 
 void AndroidHost::pointerEvent(
