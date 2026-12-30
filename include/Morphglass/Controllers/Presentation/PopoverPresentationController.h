@@ -265,6 +265,8 @@ class PopoverPresentationController final : public PresentationController {
     // It stays at this side of its source while it follows it, if there is room.
     std::optional<PopoverArrowDirection> side_;
     std::shared_ptr<detail::popover::SourceObserver> observer_;
+    // Where it was, in the container.
+    mutable std::optional<lightmorph::Rect> lastSource_;
     std::shared_ptr<detail::popover::BackdropView> backdrop_;
 };
 } // namespace morphglass

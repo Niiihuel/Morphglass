@@ -642,6 +642,7 @@ PopoverPresentationController::~PopoverPresentationController() = default;
 
 void PopoverPresentationController::setSourceView(const std::shared_ptr<View> &view) {
     sourceView_ = view;
+    lastSource_.reset();
     invalidateLayout();
 }
 
@@ -652,6 +653,7 @@ std::shared_ptr<View> PopoverPresentationController::sourceView() const {
 
 void PopoverPresentationController::setSourceItem(const std::shared_ptr<BarButtonItem> &item) {
     sourceItem_ = item;
+    lastSource_.reset();
     invalidateLayout();
 }
 
@@ -733,7 +735,10 @@ PopoverPresentationController::Source PopoverPresentationController::source() co
         frame = frameIn(container, *view, sourceRect_.value_or(view->bounds()));
     } else if (container && observer_) {
         frame = observer_->lastFrameIn(container);
+        // One that is in no list can go too, as while the popover that it opened leaves.
+        frame = frame ? frame : lastSource_;
     }
+    lastSource_ = frame;
     if (!frame) {
         // Without a source it is in the middle.
         const auto bounds = container ? container->bounds() : lightmorph::Rect{};

@@ -880,6 +880,21 @@ void closesForAScroll() {
     stage.advance(1);
     require(isOpen() && scrollView->contentOffset().y == 0 && presses == 0, "Not when it is modal");
 }
+
+// What it came from can go while it is open, or while it leaves.
+void staysWhereItsSourceWas() {
+    Stage stage;
+    const auto frame = stage.open({400, 100, 60, 40});
+    const auto popover = stage.content->popoverPresentationController();
+    const auto view = popover->presentedView();
+    stage.source->removeFromSuperview();
+    view->superview()->setNeedsLayout();
+    stage.advance(0.1);
+    require(popover->frameOfPresentedViewInContainerView() == frame, "It goes elsewhere without its source");
+    stage.content->dismiss(true);
+    stage.advance(0.05);
+    require(view->window() && view->center().y < 300, "It leaves from the middle of the screen");
+}
 } // namespace
 
 int main() {
@@ -902,6 +917,7 @@ int main() {
         anchorsAnActionSheet();
         comesOutOfABarsGlass();
         opensFromAnother();
+        staysWhereItsSourceWas();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;
