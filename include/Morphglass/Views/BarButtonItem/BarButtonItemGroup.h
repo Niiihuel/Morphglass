@@ -15,7 +15,8 @@ namespace morphglass {
 class BarButtonItemGroup {
     public:
     // Without an action or a menu, the representative item shows the others in a menu. By default it is an
-    // ellipsis. Items with a custom view are not in that menu.
+    // ellipsis. Items with a custom view are not in that menu. A group of one item only gives way to a
+    // representative item of its own.
     explicit BarButtonItemGroup(
         std::vector<std::shared_ptr<BarButtonItem>> items,
         std::shared_ptr<BarButtonItem> representativeItem = nullptr
@@ -38,6 +39,7 @@ class BarButtonItemGroup {
 
     std::vector<std::shared_ptr<BarButtonItem>> items_;
     std::shared_ptr<BarButtonItem> representative_;
+    bool hasOwnRepresentative_ = false;
     bool displaysRepresentative_ = false;
 };
 } // namespace morphglass

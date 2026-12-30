@@ -41,7 +41,8 @@ menuElements(const std::vector<std::shared_ptr<BarButtonItem>> &items) {
 BarButtonItemGroup::BarButtonItemGroup(
     std::vector<std::shared_ptr<BarButtonItem>> items, std::shared_ptr<BarButtonItem> representativeItem
 )
-    : items_(std::move(items)), representative_(std::move(representativeItem)) {
+    : items_(std::move(items)), representative_(std::move(representativeItem)),
+      hasOwnRepresentative_(representative_ != nullptr) {
     for (const auto &item : items_) {
         if (!item) {
             throw std::invalid_argument("A bar button item must not be null");

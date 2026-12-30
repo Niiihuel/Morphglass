@@ -841,8 +841,8 @@ void NavigationBarContentView::layoutSubviews() {
             layoutMaxX - layoutMinX) {
             break;
         }
-        // One item takes no less.
-        if (group->items().size() < 2) {
+        // One item takes no less, unless it is a wide view that a button of its own stands for.
+        if (group->items().size() < 2 && !group->hasOwnRepresentative_) {
             continue;
         }
         group->displaysRepresentative_ = true;

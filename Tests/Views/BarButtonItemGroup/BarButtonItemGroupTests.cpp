@@ -121,6 +121,18 @@ void collapsing() {
     require(
         stage.position(items[0]) && !stage.position(more->representativeItem()), "The items did not come back"
     );
+
+    // One item alone, with and without another that stands for it.
+    const auto own = std::make_shared<BarButtonItemGroup>(
+        std::vector{items[0]}, std::make_shared<BarButtonItem>("Own", [] {})
+    );
+    const auto alone = std::make_shared<BarButtonItemGroup>(std::vector{items[1]});
+    stage.page->navigationItem()->setTrailingItemGroups({own, alone, more, last});
+    resize(200);
+    require(
+        own->isDisplayingRepresentativeItem() && !alone->isDisplayingRepresentativeItem(),
+        "The wrong item alone gives way"
+    );
 }
 
 void systemItems() {
