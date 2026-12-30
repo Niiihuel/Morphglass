@@ -46,7 +46,6 @@ void testFiles() {
         return view->phase();
     };
     const auto view = AsyncImageView::create("file://" + path.string());
-    require(view->phase() == AsyncImagePhase::Empty, "The interface does not wait for a file");
     f.root->view()->addSubview(view);
     require(show(view) == AsyncImagePhase::Success, "It shows once it was read");
     const auto image = view->imageView()->image();
@@ -57,9 +56,15 @@ void testFiles() {
     );
     std::filesystem::last_write_time(path, std::filesystem::last_write_time(path) + std::chrono::seconds(2));
     again->reload();
-    require(again->phase() == AsyncImagePhase::Empty, "One that has changed is read again");
-    again->setURL("");
     f.root->view()->addSubview(again);
+    // The other thread may be done before `reload` returns, so what it shows tells, and not when.
+    require(
+        show(again) == AsyncImagePhase::Success && again->imageView()->image() != image,
+        "One that has changed is read again"
+    );
+    std::filesystem::last_write_time(path, std::filesystem::last_write_time(path) + std::chrono::seconds(2));
+    again->reload();
+    again->setURL("");
     for (int i = 0; i < 5; ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
         f.advance();
