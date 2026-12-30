@@ -204,6 +204,9 @@ void PlayerView::applyControlsVisibility(bool animated) {
             controls_->setAlpha(showsControls_ ? 1 : 0);
         }
         dimming_->setAlpha(showsControls_ && controls_ && controls_->dims() ? 1 : 0);
+        if (controlsVisibilityHandler_) {
+            controlsVisibilityHandler_(showsControls_);
+        }
         setNeedsLayout();
         layoutIfNeeded();
     };

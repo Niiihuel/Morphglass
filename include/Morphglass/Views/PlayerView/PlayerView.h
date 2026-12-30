@@ -95,6 +95,11 @@ class PlayerView final : public View {
     // While it plays they leave on their own.
     void setShowsControls(bool shows, bool animated = true);
 
+    // Told in the animation with which they come and leave, for what an app has with them, such as a title.
+    void setControlsVisibilityHandler(std::function<void(bool visible)> handler) {
+        controlsVisibilityHandler_ = std::move(handler);
+    }
+
     bool isFullScreen() const;
 
     // The player that fills the screen is another one, over everything, with this one's player.
@@ -178,6 +183,7 @@ class PlayerView final : public View {
     std::shared_ptr<RoutePickerController> routePicker_;
     std::function<void()> pictureInPicture_;
     std::function<void(bool)> fullScreenHandler_;
+    std::function<void(bool)> controlsVisibilityHandler_;
     std::vector<double> speeds_{0.5, 1, 1.25, 1.5, 2};
     // The full screen's controller: of the one in the page, the one it opened; of the other, its own.
     std::weak_ptr<PlayerViewController> fullScreen_;
