@@ -523,6 +523,7 @@ SYMBOLS = {
     "cube": ("cube", False, 1),
     "internaldrive": ("hard-drive", False, 1),
     "memorychip": ("memory", False, 1),
+    "eject.fill": ("eject", True, 1),
     "map": ("map-trifold", False, 1),
     "lock": (LOCK, False, 0.9),
     "person.2": ("users", False, 1),
