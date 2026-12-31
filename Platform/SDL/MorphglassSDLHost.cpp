@@ -5,6 +5,7 @@
 
 #include "Platform/SDL/include/MorphglassSDLHost.h"
 #include "Diagnostics/Diagnostics.h"
+#include "Platform/Internal/DeviceRecovery.h"
 #include "Platform/Internal/FrameTargetClock.h"
 #include "Platform/SDL/Internal/AccessibilityBridge.h"
 #include "Platform/SDL/Internal/FileDialogs.h"
@@ -310,7 +311,15 @@ struct SDLHost::State {
     SDL_Window *window = nullptr;
     bool ownsWindow = false;
     bool initialized = false;
+    lightmorph::vulkan::Device::Options deviceOptions;
     std::shared_ptr<lightmorph::vulkan::Device> device;
+    bool isTransparent = false;
+    bool drawsOnThread = false;
+    // Whether the graphics card was reset or taken away, or the window's surface was, which the thread that
+    // draws finds out. Until `recoveryDate` nothing draws: neither `renderThread` nor `renderer` is there.
+    std::atomic<bool> isLost = false;
+    detail::DeviceRecovery recovery;
+    std::optional<double> recoveryDate;
     VkSurfaceKHR surface = VK_NULL_HANDLE;
     std::shared_ptr<lightmorph::vulkan::WindowOutput> output;
 #if defined(MORPHGLASS_WAYLAND)
@@ -442,21 +451,7 @@ struct SDLHost::State {
                 SDL_DestroyCursor(cursor);
             }
         }
-        committer = nullptr;
-        renderThread.reset();
-        renderer.reset();
-#if defined(MORPHGLASS_WAYLAND)
-        videoSurface.reset();
-        pacer.reset();
-#endif
-        if (output) {
-            output->detachWindow();
-            output.reset();
-        }
-        // Without a device the instance is already gone, and the surface with it.
-        if (surface != VK_NULL_HANDLE && device) {
-            SDL_Vulkan_DestroySurface(device->instance(), surface, nullptr);
-        }
+        stopDrawing();
         // Views may own resources of the device.
         contentWindow.reset();
         windowScene.reset();
@@ -503,11 +498,12 @@ struct SDLHost::State {
         return received;
     }
 
-    // Runs `task` where the drawing is done, before the next frame.
+    // Runs `task` where the drawing is done, before the next frame. Not while the device is being replaced:
+    // the new renderer gets everything again.
     void perform(std::function<void(lightmorph::vulkan::LayerRenderer &)> task) {
         if (renderThread) {
             renderThread->perform(std::move(task));
-        } else {
+        } else if (renderer) {
             task(*renderer);
         }
     }
@@ -524,7 +520,62 @@ struct SDLHost::State {
         log = std::make_unique<FrameLog>(drawing);
     }
 
-    void makeRenderer(bool drawsOnThread) {
+    // Everything that draws, but the device: it stays, for `SDLHost::device`, until there is another.
+    void stopDrawing() {
+        committer = nullptr;
+        renderThread.reset();
+        renderer.reset();
+#if defined(MORPHGLASS_WAYLAND)
+        videoSurface.reset();
+        pacer.reset();
+#endif
+        if (output) {
+            output->detachWindow();
+            output.reset();
+        }
+        if (surface != VK_NULL_HANDLE) {
+            SDL_Vulkan_DestroySurface(device->instance(), surface, nullptr);
+            surface = VK_NULL_HANDLE;
+        }
+        // The commits of the next thread are counted from the first again.
+        progress.finished = progress.presented = 0;
+        committed = committedBefore = displayed = 0;
+        overlap = 0;
+        hasNotifications = false;
+        hasFailedFrame = false;
+        isLost = false;
+    }
+
+    // Takes note of a device that has to be replaced, on the thread that draws.
+    void checkDevice(const lightmorph::vulkan::LayerRenderer &drawing) {
+        if ((drawing.device().isLost() ||
+             output->status() == lightmorph::vulkan::OutputStatus::SurfaceLost) &&
+            !isLost.exchange(true)) {
+            wake();
+        }
+    }
+
+    // Replaces a device that was lost, with all that draws. The scene goes on without it until one is made.
+    void recoverDevice() {
+        if (isLost) {
+            stopDrawing();
+            recoveryDate = recovery.nextAttempt(now());
+        }
+        if (!recoveryDate || now() < *recoveryDate) {
+            return;
+        }
+        if (!makeOutput()) {
+            stopDrawing();
+            recoveryDate = recovery.nextAttempt(now());
+            return;
+        }
+        recoveryDate.reset();
+        makeRenderer();
+        sizeOutput();
+        perform([this](lightmorph::vulkan::LayerRenderer &drawing) { drawing.prepare(output->format()); });
+    }
+
+    void makeRenderer() {
         if (!drawsOnThread) {
             renderer = std::make_unique<lightmorph::vulkan::LayerRenderer>(device);
             configure(*renderer);
@@ -570,6 +621,7 @@ struct SDLHost::State {
         if (!commits) {
             return;
         }
+        checkDevice(*threadRenderer);
         const uint64_t commit = commits->appliedCommitVersion();
         const bool failed = beganFrame && !presentedFrame;
         if (failed) {
@@ -657,6 +709,53 @@ struct SDLHost::State {
         wake();
     }
 
+    // The device and the window's output on it, for a window of `pixelWidth` by `pixelHeight`.
+    bool makeOutput() {
+        auto made = lightmorph::vulkan::Device::create(deviceOptions);
+        if (!made) {
+            return fail("No Vulkan device can present to the window");
+        }
+        device = std::move(made);
+        if (!SDL_Vulkan_CreateSurface(window, device->instance(), nullptr, &surface)) {
+            return fail("SDL cannot present with Vulkan");
+        }
+        output = std::make_shared<lightmorph::vulkan::WindowOutput>(*device);
+        output->setOpaque(!isTransparent);
+#if defined(MORPHGLASS_WAYLAND)
+        const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
+        auto *display = static_cast<wl_display *>(
+            SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr)
+        );
+        auto *windowSurface = static_cast<wl_surface *>(
+            SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr)
+        );
+        if (display && windowSurface) {
+            // The display's answer ends the main thread's sleep by itself, beside its input.
+            pacer = std::make_unique<lightmorph::wayland::FramePacer>(
+                display,
+                windowSurface,
+                drawsOnThread ? std::function<void(uint64_t)>([this](uint64_t commit) {
+                    displayed = commit;
+                    displayTime = now();
+                    const double began = commit > committedBefore ? commitTime : commitTimeBefore;
+                    if (displayTime - began > 1.5 * frameInterval) {
+                        overlap = overlapAfterLate;
+                    } else if (overlap > 0) {
+                        --overlap;
+                    }
+                    if (frameNeeded) {
+                        endWait();
+                    }
+                })
+                              : nullptr
+            );
+            output->setPacedByHost(true);
+            videoSurface = lightmorph::wayland::VideoSurface::create(display, windowSurface, *pacer);
+        }
+#endif
+        return output->attachSurface(surface, pixelWidth, pixelHeight);
+    }
+
     // The window is hidden until its controller is laid out: accessibility adapters must exist before a
     // window first shows, and the first frame then has its content.
     bool open(const Options &options) {
@@ -714,7 +813,7 @@ struct SDLHost::State {
             ownsWindow = true;
         }
         detail::connectFileDialogs(window, [this](const std::function<void()> &body) { dispatch(body); });
-        const bool transparent = (SDL_GetWindowFlags(window) & SDL_WINDOW_TRANSPARENT) != 0;
+        isTransparent = (SDL_GetWindowFlags(window) & SDL_WINDOW_TRANSPARENT) != 0;
         // On Wayland a window's size is already in points; on Windows and X11 it is in pixels.
         const double windowUnitsPerPoint =
             SDL_GetWindowDisplayScale(window) / SDL_GetWindowPixelDensity(window);
@@ -729,7 +828,6 @@ struct SDLHost::State {
         const char *driver = SDL_GetCurrentVideoDriver();
         scrollsInPoints = driver && std::strcmp(driver, "wayland") == 0;
 
-        lightmorph::vulkan::Device::Options deviceOptions;
         deviceOptions.enablesValidation = options.enablesValidation;
         Uint32 count = 0;
         const char *const *extensions = SDL_Vulkan_GetInstanceExtensions(&count);
@@ -737,67 +835,32 @@ struct SDLHost::State {
             return fail("SDL cannot present with Vulkan");
         }
         deviceOptions.surfaceInstanceExtensions.assign(extensions, extensions + count);
-        // The surface belongs to the instance, which exists once the device is being chosen.
+        // With a surface of its own, for the instance outlives a device that cannot be made.
         deviceOptions.supportsPresentation =
             [this](VkInstance instance, VkPhysicalDevice candidate, uint32_t queueFamily) {
+                VkSurfaceKHR trial = VK_NULL_HANDLE;
                 VkBool32 supported = VK_FALSE;
-                return (surface != VK_NULL_HANDLE ||
-                        SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface)) &&
-                       vkGetPhysicalDeviceSurfaceSupportKHR(candidate, queueFamily, surface, &supported) ==
-                           VK_SUCCESS &&
-                       supported;
+                if (!SDL_Vulkan_CreateSurface(window, instance, nullptr, &trial)) {
+                    return false;
+                }
+                const VkResult result =
+                    vkGetPhysicalDeviceSurfaceSupportKHR(candidate, queueFamily, trial, &supported);
+                SDL_Vulkan_DestroySurface(instance, trial, nullptr);
+                return result == VK_SUCCESS && supported;
             };
         deviceOptions.pipelineCacheDirectory = cacheDirectory();
-        device = lightmorph::vulkan::Device::create(deviceOptions);
-        if (!device) {
-            return fail("No Vulkan device can present to the window");
-        }
-        output = std::make_shared<lightmorph::vulkan::WindowOutput>(*device);
-        output->setOpaque(!transparent);
         const char *thread = std::getenv("MORPHGLASS_RENDER_THREAD");
-        const bool drawsOnThread = lightmorph::vulkan::registeredFactoriesAcceptFrozenInput() &&
-                                   !(thread && std::strcmp(thread, "0") == 0);
-#if defined(MORPHGLASS_WAYLAND)
-        const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
-        auto *display = static_cast<wl_display *>(
-            SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr)
-        );
-        auto *windowSurface = static_cast<wl_surface *>(
-            SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr)
-        );
-        if (display && windowSurface) {
-            // The display's answer ends the main thread's sleep by itself, beside its input.
-            pacer = std::make_unique<lightmorph::wayland::FramePacer>(
-                display,
-                windowSurface,
-                drawsOnThread ? std::function<void(uint64_t)>([this](uint64_t commit) {
-                    displayed = commit;
-                    displayTime = now();
-                    const double began = commit > committedBefore ? commitTime : commitTimeBefore;
-                    if (displayTime - began > 1.5 * frameInterval) {
-                        overlap = overlapAfterLate;
-                    } else if (overlap > 0) {
-                        --overlap;
-                    }
-                    if (frameNeeded) {
-                        endWait();
-                    }
-                })
-                              : nullptr
-            );
-            output->setPacedByHost(true);
-            videoSurface = lightmorph::wayland::VideoSurface::create(display, windowSurface, *pacer);
-        }
-#endif
+        drawsOnThread = lightmorph::vulkan::registeredFactoriesAcceptFrozenInput() &&
+                        !(thread && std::strcmp(thread, "0") == 0);
         SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
-        if (!output->attachSurface(surface, pixelWidth, pixelHeight)) {
+        if (!makeOutput()) {
             return false;
         }
 
         windowScene = std::make_shared<WindowScene>();
         // What no window covers shows black, matching the other platform hosts, unless the window is
         // transparent.
-        windowScene->layer()->setBackgroundColor({0, 0, 0, transparent ? 0.0f : 1.0f});
+        windowScene->layer()->setBackgroundColor({0, 0, 0, isTransparent ? 0.0f : 1.0f});
         windowScene->setMediaTimeSource(&now);
         windowScene->setSafeAreaInsets(isTelevision ? television::safeAreaInsets : options.safeAreaInsets);
         windowScene->setPointerLockRequestHandler([this](bool prefers) {
@@ -808,7 +871,7 @@ struct SDLHost::State {
         contentWindow = std::make_shared<Window>();
         windowScene->addWindow(contentWindow);
 
-        makeRenderer(drawsOnThread);
+        makeRenderer();
         updateDisplay();
         updateGeometry(true);
         perform([this](lightmorph::vulkan::LayerRenderer &drawing) { drawing.prepare(output->format()); });
@@ -868,6 +931,26 @@ struct SDLHost::State {
         });
     }
 
+    // Tells what draws the size that the window has.
+    void sizeOutput() {
+        int across = 0;
+        int down = 0;
+        SDL_GetWindowSize(window, &across, &down);
+        perform([this, width = pixelWidth, height = pixelHeight, across, down, scale = displayScale](
+                    lightmorph::vulkan::LayerRenderer &drawing
+                ) {
+            output->resize(width, height);
+            hasNewSize = true;
+#if defined(MORPHGLASS_WAYLAND)
+            if (videoSurface) {
+                videoSurface->setWindowSize(across, down, width, height);
+            }
+#endif
+            drawing.setRenderScale(scale);
+            drawing.setNeedsRedraw();
+        });
+    }
+
     void updateGeometry(bool force = false) {
         int width = 0;
         int height = 0;
@@ -891,20 +974,7 @@ struct SDLHost::State {
             // Until `draw`, whose commit has the new size too.
             renderThread->setSuspended(true);
         }
-        int across = 0;
-        int down = 0;
-        SDL_GetWindowSize(window, &across, &down);
-        perform([this, width, height, across, down, scale](lightmorph::vulkan::LayerRenderer &drawing) {
-            output->resize(width, height);
-            hasNewSize = true;
-#if defined(MORPHGLASS_WAYLAND)
-            if (videoSurface) {
-                videoSurface->setWindowSize(across, down, width, height);
-            }
-#endif
-            drawing.setRenderScale(scale);
-            drawing.setNeedsRedraw();
-        });
+        sizeOutput();
         const lightmorph::Rect bounds{0, 0, size.width, size.height};
         updateTraits();
         dispatch([&] {
@@ -1012,6 +1082,10 @@ struct SDLHost::State {
         lastDrawTime = now();
         deliverMovements();
         frameNeeded = false;
+        // Windows can deliver an event of the window meanwhile, which draws (`eventWatch`).
+        drawing = true;
+        recoverDevice();
+        drawing = false;
         if (accessibility->isActive() != windowScene->traitCollection().accessibilityVoiceOverEnabled) {
             updateTraits();
         }
@@ -1053,14 +1127,17 @@ struct SDLHost::State {
                 if (presented && isResized) {
                     waitForPresentation();
                 }
-            } else if (renderer->needsRedraw()) {
-                beginPacedFrame();
-                presented = renderer->renderIfNeeded();
-                if (!presented) {
-                    cancelPacedFrame();
+            } else if (renderer) {
+                if (renderer->needsRedraw()) {
+                    beginPacedFrame();
+                    presented = renderer->renderIfNeeded();
+                    if (!presented) {
+                        cancelPacedFrame();
+                    }
+                } else if (renderer->hasPendingWork()) {
+                    renderer->pollCompletedWork();
                 }
-            } else if (renderer->hasPendingWork()) {
-                renderer->pollCompletedWork();
+                checkDevice(*renderer);
             }
         } catch (const std::exception &error) {
             LIGHTMORPH_REPORT_ERROR(logCategory, "Frame failed: ", error.what());
@@ -1071,8 +1148,9 @@ struct SDLHost::State {
             lastPresentTime = lastDrawTime;
         }
         timerDate = windowScene->pendingTimerDate();
-        const bool isDrawing = renderThread ? renderThread->needsCommit()
-                                            : renderer->needsRedraw() || renderer->hasPendingWork();
+        const bool isDrawing = renderThread
+                                   ? renderThread->needsCommit()
+                                   : renderer && (renderer->needsRedraw() || renderer->hasPendingWork());
         if (isDrawing || wheelInterpreter.isActive() || (!timerDate && windowScene->hasPendingUpdates())) {
             frameNeeded = true;
         } else {
@@ -1080,6 +1158,9 @@ struct SDLHost::State {
         }
         if (const auto date = accessibility->nextUpdate()) {
             timerDate = std::min(timerDate.value_or(*date), *date);
+        }
+        if (recoveryDate) {
+            timerDate = std::min(timerDate.value_or(*recoveryDate), *recoveryDate);
         }
         return presented;
     }

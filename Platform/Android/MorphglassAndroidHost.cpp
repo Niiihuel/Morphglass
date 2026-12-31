@@ -8,6 +8,7 @@
 #include "Platform/Android/Internal/PerformanceHint.h"
 #include "Platform/Android/Internal/TextInputBridge.h"
 #include "Platform/Android/include/MorphglassAndroidHost.h"
+#include "Platform/Internal/DeviceRecovery.h"
 #include "Platform/Internal/FrameTargetClock.h"
 #include "Android/Diagnostics.h"
 #include "Android/VideoSurface.h"
@@ -334,7 +335,16 @@ struct AndroidHost::State {
     std::shared_ptr<ViewController> rootViewController;
     std::shared_ptr<View> rootView;
 
+    lightmorph::vulkan::Device::Options deviceOptions;
+    std::function<void(lightmorph::vulkan::Device &)> deviceReadyHandler;
     std::shared_ptr<lightmorph::vulkan::Device> device;
+    // Whether the graphics card was reset, which the thread that draws finds out. Until `recoveryDate`
+    // nothing draws: neither `renderThread` nor `renderer` is there.
+    std::atomic<bool> isLost{false};
+    detail::DeviceRecovery recovery;
+    std::optional<double> recoveryDate;
+    // The system's, from when it gives it until it takes it back.
+    std::unique_ptr<ANativeWindow, decltype(&ANativeWindow_release)> window{nullptr, &ANativeWindow_release};
     // With a render thread, the output, the video's surface and the format are its own.
     std::shared_ptr<lightmorph::vulkan::WindowOutput> output;
     // While there is a window, and where a video can have a layer over it.
@@ -621,6 +631,102 @@ struct AndroidHost::State {
         });
     }
 
+    bool makeDevice() {
+        auto made = lightmorph::vulkan::Device::create(deviceOptions);
+        if (!made) {
+            return false;
+        }
+        device = std::move(made);
+        output = std::make_shared<lightmorph::vulkan::WindowOutput>(*device);
+        if (deviceReadyHandler) {
+            deviceReadyHandler(*device);
+        }
+        return true;
+    }
+
+    // Everything that draws, but the device: it stays, for `AndroidHost::device`, until there is another.
+    void stopDrawing() {
+        if (renderThread) {
+            // What it draws with belongs to it.
+            renderThread->setSuspended(true);
+        }
+        performAndWait([this](lightmorph::vulkan::LayerRenderer &drawing) {
+            drawing.setVideoPresenter(nullptr);
+            videoSurface.reset();
+            output->detachWindow();
+        });
+        renderThread.reset();
+        notifications.reset();
+        renderer.reset();
+        performanceHint.reset();
+        output.reset();
+        preparedFormat = VK_FORMAT_UNDEFINED;
+        hasWindow = false;
+        // The next tick turns it on again for the new renderer.
+        frameLogEnabled = false;
+        isLost = false;
+    }
+
+    // Replaces a device that was lost, with all that draws, once there is a window. Until then the scene
+    // waits.
+    void recoverDevice() {
+        const double now = AndroidHost::monotonicTimeSeconds();
+        if (isLost) {
+            stopDrawing();
+            recoveryDate = recovery.nextAttempt(now);
+        }
+        if (!window || !recoveryDate || now < *recoveryDate) {
+            return;
+        }
+        if (!makeDevice()) {
+            LIGHTMORPH_REPORT_ERROR(kLogCategory, "No Vulkan device can take the place of the lost one");
+            recoveryDate = recovery.nextAttempt(now);
+            return;
+        }
+        recoveryDate.reset();
+        makeRenderer();
+        if (!attachWindow()) {
+            isLost = true;
+        }
+    }
+
+    // Draws in `window` from now on. When that fails for a device that was lost, the next tick replaces it.
+    bool attachWindow() {
+        hasWindow = false;
+        performAndWait([this](auto &) {
+            hasWindow = output->attachWindow(window.get());
+            if (hasWindow && pixelWidth > 0 && pixelHeight > 0) {
+                output->resize(pixelWidth, pixelHeight);
+            }
+            isLost = isLost || device->isLost();
+        });
+        if (!hasWindow) {
+            return false;
+        }
+        applyGeometry();
+        // The output holds the window until it is detached, which comes after this.
+        perform([this, width = pixelWidth, height = pixelHeight](lightmorph::vulkan::LayerRenderer &drawing) {
+            const VkFormat surfaceFormat = output->format();
+            if (surfaceFormat != VK_FORMAT_UNDEFINED && surfaceFormat != preparedFormat) {
+                drawing.prepare(surfaceFormat);
+                preparedFormat = surfaceFormat;
+            }
+            // shortcut: only when it is asked for. The system has to show the colors that the engine draws,
+            // and no telephone has been looked at yet: make it the default once some have.
+            if (isPropertySet("debug.morphglass.direct_video")) {
+                videoSurface = lightmorph::android::VideoSurface::create(window.get(), [device = device] {
+                    return device->completionFence();
+                });
+                if (videoSurface) {
+                    videoSurface->setWindowSize(width, height);
+                }
+                drawing.setVideoPresenter(videoSurface);
+            }
+            drawing.setNeedsRedraw();
+        });
+        return true;
+    }
+
     // Draws on a thread of its own, unless something registered can only draw on this one.
     void makeRenderer() {
         if (!lightmorph::vulkan::registeredFactoriesAcceptFrozenInput() || !ALooper_forThread() ||
@@ -632,10 +738,24 @@ struct AndroidHost::State {
             openPerformanceHint();
             return;
         }
+        notifications = std::make_unique<MainThreadCall>([this] {
+            try {
+                renderThread->processNotifications();
+            } catch (const std::exception &error) {
+                LIGHTMORPH_REPORT_ERROR(kLogCategory, "A notification failed: ", error.what());
+            }
+            if (isLost) {
+                wake();
+            }
+        });
         auto hooks = renderThreadHooks();
         hooks.turn = [this, turn = std::move(hooks.turn)](const std::function<void()> &work) {
             drawingDate = AndroidHost::monotonicTimeSeconds();
             turn(work);
+            if (device->isLost() && !isLost.exchange(true)) {
+                // The next tick replaces it.
+                notifications->request();
+            }
         };
         hooks.rendered = [this](lightmorph::vulkan::LayerRenderer &drawing) {
             submittedFrames = drawing.submittedFrameCount();
@@ -653,13 +773,6 @@ struct AndroidHost::State {
         );
         renderThread->setSuspended(true);
         openPerformanceHint();
-        notifications = std::make_unique<MainThreadCall>([this] {
-            try {
-                renderThread->processNotifications();
-            } catch (const std::exception &error) {
-                LIGHTMORPH_REPORT_ERROR(kLogCategory, "A notification failed: ", error.what());
-            }
-        });
         renderThread->setNotificationHandler([call = notifications.get()] { call->request(); });
         renderThread->setCommitRequestHandler([this] { wake(); });
         renderThread->setLayer(windowScene->layer());
@@ -699,23 +812,16 @@ std::shared_ptr<AndroidHost> AndroidHost::create(
     state.options = options;
     state.television = options.isTelevision;
 
-    lightmorph::vulkan::Device::Options deviceOptions;
-    deviceOptions.enablesValidation = options.enablesValidation;
-    deviceOptions.enablesSurfaceExtensions = true;
-    deviceOptions.pipelineCacheDirectory = options.pipelineCacheDirectory;
-    state.device = lightmorph::vulkan::Device::create(deviceOptions);
-    if (!state.device) {
+    state.deviceOptions.enablesValidation = options.enablesValidation;
+    state.deviceOptions.enablesSurfaceExtensions = true;
+    state.deviceOptions.pipelineCacheDirectory = options.pipelineCacheDirectory;
+    state.deviceReadyHandler = std::move(deviceReadyHandler);
+    if (!state.makeDevice()) {
         LIGHTMORPH_REPORT_ERROR(kLogCategory, "Failed to create Vulkan device for MorphglassAndroidHost");
         return nullptr;
     }
     if (options.enablesValidation && state.device->enablesValidation()) {
         LIGHTMORPH_TRACE(kLogCategory, "Khronos validation enabled");
-    }
-
-    state.output = std::make_shared<lightmorph::vulkan::WindowOutput>(*state.device);
-
-    if (deviceReadyHandler) {
-        deviceReadyHandler(*state.device);
     }
 
     state.windowScene = std::make_shared<WindowScene>();
@@ -904,42 +1010,18 @@ void AndroidHost::updateEnvironment(
 
 bool AndroidHost::attachSurface(ANativeWindow *window, int pixelWidth, int pixelHeight) {
     State &state = *state_;
-    if (!window || !state.output || !state.device) {
+    if (!window) {
         return false;
     }
     state.pixelWidth = pixelWidth;
     state.pixelHeight = pixelHeight;
-    state.hasWindow = false;
-    state.performAndWait([&](auto &) {
-        state.hasWindow = state.output->attachWindow(window);
-        if (state.hasWindow && pixelWidth > 0 && pixelHeight > 0) {
-            state.output->resize(pixelWidth, pixelHeight);
-        }
-    });
-    if (!state.hasWindow) {
+    ANativeWindow_acquire(window);
+    state.window.reset(window);
+    const bool draws = state.renderThread || state.renderer;
+    if (draws && !state.attachWindow() && !state.isLost) {
+        state.window.reset();
         return false;
     }
-    state.applyGeometry();
-    // The output holds the window until it is detached, which comes after this.
-    state.perform([&state, window, pixelWidth, pixelHeight](lightmorph::vulkan::LayerRenderer &renderer) {
-        const VkFormat surfaceFormat = state.output->format();
-        if (surfaceFormat != VK_FORMAT_UNDEFINED && surfaceFormat != state.preparedFormat) {
-            renderer.prepare(surfaceFormat);
-            state.preparedFormat = surfaceFormat;
-        }
-        // shortcut: only when it is asked for. The system has to show the colors that the engine draws, and
-        // no telephone has been looked at yet: make it the default once some have.
-        if (isPropertySet("debug.morphglass.direct_video")) {
-            state.videoSurface = lightmorph::android::VideoSurface::create(window, [device = state.device] {
-                return device->completionFence();
-            });
-            if (state.videoSurface) {
-                state.videoSurface->setWindowSize(pixelWidth, pixelHeight);
-            }
-            renderer.setVideoPresenter(state.videoSurface);
-        }
-        renderer.setNeedsRedraw();
-    });
     state.frameClock.markPaused();
     state.wake();
     return true;
@@ -991,6 +1073,7 @@ void AndroidHost::detachSurface() {
         }
     });
     state.hasWindow = false;
+    state.window.reset();
 }
 
 void AndroidHost::trimMemory() {
@@ -1003,8 +1086,11 @@ void AndroidHost::trimMemory() {
 double AndroidHost::tick(double frameTimeSeconds) {
     State &state = *state_;
     state.frameScheduled = false;
+    state.recoverDevice();
     if (!state.renderer && !state.renderThread) {
-        return -1;
+        return state.window && state.recoveryDate
+                   ? std::max(0.001, *state.recoveryDate - monotonicTimeSeconds())
+                   : -1;
     }
 
     state.tickDate = monotonicTimeSeconds();
@@ -1110,6 +1196,13 @@ double AndroidHost::tick(double frameTimeSeconds) {
         LIGHTMORPH_REPORT_ERROR(kLogCategory, "Frame tick failed: ", error.what());
     }
 
+    if (state.renderer && state.device->isLost()) {
+        state.isLost = true;
+    }
+    if (state.isLost) {
+        state.frameScheduled = true;
+        return 0;
+    }
     const bool isDrawing = state.renderThread
                                ? state.renderThread->needsCommit()
                                : state.renderer->needsRedraw() || state.renderer->hasPendingWork();

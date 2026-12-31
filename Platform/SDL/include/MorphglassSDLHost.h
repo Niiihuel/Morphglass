@@ -70,7 +70,8 @@ class SDLHost final {
     SDL_Window *window() const;
 
     // The thread that draws uses it while the host lives: only what never changes of it, such as its
-    // capabilities, may be read.
+    // capabilities, may be read. Another one takes its place when the graphics card is reset or taken away:
+    // ask for it each time.
     lightmorph::vulkan::Device *device() const;
 
     private:

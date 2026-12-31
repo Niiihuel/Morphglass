@@ -78,6 +78,20 @@ if(MORPHGLASS_BUILD_TESTS)
         SKIP_RETURN_CODE 77
     )
     set_property(TEST MorphglassSDLHostSingleThreadTests APPEND PROPERTY ENVIRONMENT MORPHGLASS_RENDER_THREAD=0)
+    if(NOT WIN32)
+        # Takes the place of some of the Vulkan loader's functions, which Windows does not let a test do.
+        add_executable(MorphglassSDLLostDeviceTests Tests/Platform/SDLLostDeviceTests.cpp)
+        target_link_libraries(MorphglassSDLLostDeviceTests PRIVATE Morphglass::SDL SDL3::SDL3 ${CMAKE_DL_LIBS})
+        add_test(NAME MorphglassSDLLostDeviceTests COMMAND MorphglassSDLLostDeviceTests)
+        add_test(NAME MorphglassSDLLostDeviceSingleThreadTests COMMAND MorphglassSDLLostDeviceTests)
+        set_tests_properties(MorphglassSDLLostDeviceTests MorphglassSDLLostDeviceSingleThreadTests PROPERTIES
+            ENVIRONMENT "${host_test_environment}"
+            RESOURCE_LOCK MorphglassTestCache
+            SKIP_RETURN_CODE 77
+        )
+        set_property(TEST MorphglassSDLLostDeviceSingleThreadTests APPEND PROPERTY
+            ENVIRONMENT MORPHGLASS_RENDER_THREAD=0)
+    endif()
     if(accesskit_object)
         # Reads and operates the gallery as a screen reader does, in a session of its own.
         find_package(Python3 REQUIRED COMPONENTS Interpreter)

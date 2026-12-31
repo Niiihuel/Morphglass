@@ -44,6 +44,7 @@ class AndroidHost final {
     AndroidHost(const AndroidHost &) = delete;
     AndroidHost &operator=(const AndroidHost &) = delete;
 
+    // `deviceReadyHandler` hears of each device: another one takes the place of a device that was lost.
     static std::shared_ptr<AndroidHost> create(
         const Options &options,
         std::function<void(lightmorph::vulkan::Device &)> deviceReadyHandler,
@@ -52,7 +53,8 @@ class AndroidHost final {
 
     const std::shared_ptr<WindowScene> &windowScene() const;
     const std::shared_ptr<Window> &contentWindow() const;
-    // Belongs to the thread that draws: elsewhere, only for what never changes of it.
+    // Belongs to the thread that draws: elsewhere, only for what never changes of it. Ask for it each time,
+    // for another one takes its place when it is lost.
     lightmorph::vulkan::Device *device() const;
     // Draws the scene again, although nothing changed in it.
     void setNeedsRedraw();
