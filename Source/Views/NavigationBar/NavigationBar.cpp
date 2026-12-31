@@ -30,8 +30,9 @@
 namespace morphglass {
 namespace {
 // The height of the bar's row of items.
-double rowHeight(const View &view) {
-    return detail::isTelevision(view.traitCollection()) ? detail::television::navigationBarHeight : 54;
+double rowHeight(const NavigationBar &bar) {
+    return detail::isTelevision(bar.traitCollection()) ? detail::television::navigationBarHeight
+                                                       : bar.itemHeight() + 10;
 }
 
 // How far the items of a phone on its side are out of the safe area, which is as wide as the camera there.
@@ -1345,6 +1346,18 @@ void NavigationBar::setCompact(bool compact) {
     if (auto parent = superview()) {
         parent->setNeedsLayout();
     }
+    setNeedsLayout();
+}
+
+void NavigationBar::setItemHeight(double height) {
+    if (height == itemHeight_) {
+        return;
+    }
+    itemHeight_ = height;
+    if (auto parent = superview()) {
+        parent->setNeedsLayout();
+    }
+    updateContentForTopItem(false);
     setNeedsLayout();
 }
 

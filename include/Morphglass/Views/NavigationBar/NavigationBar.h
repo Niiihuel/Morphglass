@@ -68,6 +68,14 @@ class NavigationBar : public View {
         return compact_;
     }
 
+    // Of the glass of its buttons, and of the search in its row. Their symbols and the row go with it: 44 is
+    // for fingers, and the windows of macOS have 36. Not of a television, which has its own.
+    void setItemHeight(double height);
+
+    double itemHeight() const {
+        return itemHeight_;
+    }
+
     // Whether items may display large titles below the bar's primary row. The navigation controller
     // places the large title in its top controller's content scroll view and folds the bar to its
     // standard row as the content scrolls up.
@@ -91,6 +99,8 @@ class NavigationBar : public View {
     bool advanceAnimations(double timestamp) override;
 
     private:
+    static constexpr double usualItemHeight = 44;
+
     friend class NavigationController;
     friend class NavigationBarContentView;
     friend class NavigationItem;
@@ -106,6 +116,7 @@ class NavigationBar : public View {
     // What the end of the row keeps for the container's search.
     void setTrailingReserve(double width);
     double trailingReserve_ = 0;
+    double itemHeight_ = usualItemHeight;
 
     std::shared_ptr<BarButtonItem> containerItem_;
     bool containerItemTrailing_ = false;

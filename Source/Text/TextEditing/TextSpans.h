@@ -9,6 +9,7 @@
 #include "Morphglass/Colors/Color.h"
 #include "Morphglass/Text/TextInput/TextInput.h"
 #include "Morphglass/Views/View/View.h"
+#include "Path/Path.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -132,5 +133,52 @@ inline void showBands(
             bands[index]->setFrame(rects[index]);
         }
     }
+}
+
+// Around rects that are in the order of their lines: those that touch are one outline, whose corners are
+// round both where a line goes further than the next one and where it falls short.
+inline lightmorph::Path roundedOutline(const std::vector<lightmorph::Rect> &rects, double radius) {
+    using Point = lightmorph::path::Vec2;
+    const auto right = [](const lightmorph::Rect &rect) { return rect.origin.x + rect.size.width; };
+    const auto bottom = [](const lightmorph::Rect &rect) { return rect.origin.y + rect.size.height; };
+    lightmorph::Path outline;
+    for (size_t first = 0, last = 0; first < rects.size(); first = ++last) {
+        while (last + 1 < rects.size() && std::abs(bottom(rects[last]) - rects[last + 1].origin.y) < 0.5 &&
+               std::max(rects[last].origin.x, rects[last + 1].origin.x) <
+                   std::min(right(rects[last]), right(rects[last + 1]))) {
+            ++last;
+        }
+        std::vector<Point> corners;
+        const auto add = [&](double x, double y) {
+            // One between two that are in line with it is not a corner.
+            if (corners.size() > 1 && corners.back().x == x && corners[corners.size() - 2].x == x) {
+                corners.pop_back();
+            }
+            if (corners.empty() || corners.back().x != x || corners.back().y != y) {
+                corners.push_back({x, y});
+            }
+        };
+        for (size_t index = first; index <= last; ++index) {
+            add(right(rects[index]), rects[index].origin.y);
+            add(right(rects[index]), index < last ? rects[index + 1].origin.y : bottom(rects[index]));
+        }
+        for (size_t index = last + 1; index-- > first;) {
+            add(rects[index].origin.x, index < last ? rects[index + 1].origin.y : bottom(rects[index]));
+            add(rects[index].origin.x, rects[index].origin.y);
+        }
+        for (size_t index = 0; index < corners.size(); ++index) {
+            const Point corner = corners[index];
+            const auto towards = [&](Point other) {
+                const double length = std::hypot(other.x - corner.x, other.y - corner.y);
+                const double part = length > 0 ? std::min(radius / length, 0.5) : 0;
+                return Point{corner.x + (other.x - corner.x) * part, corner.y + (other.y - corner.y) * part};
+            };
+            const Point start = towards(corners[(index + corners.size() - 1) % corners.size()]);
+            index ? outline.addLineToPoint(start) : outline.moveToPoint(start);
+            outline.addQuadCurveToPoint(towards(corners[(index + 1) % corners.size()]), corner);
+        }
+        outline.closeSubpath();
+    }
+    return outline;
 }
 } // namespace morphglass::detail

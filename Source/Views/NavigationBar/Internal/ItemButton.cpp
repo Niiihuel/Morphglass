@@ -123,12 +123,15 @@ ItemButton::pointerInteractionStyleForRegion(PointerInteraction &, const std::sh
     return PointerStyle::styleWithEffect(PointerHighlightEffect::effectWithPreview(preview), shape);
 }
 
-void ItemButton::setItemImage(const std::shared_ptr<const Image> &image, bool enlargesSymbols) {
+void ItemButton::setItemImage(
+    const std::shared_ptr<const Image> &image, bool enlargesSymbols, double pointSize
+) {
     itemImage_ = image;
     auto shown = image;
     if (const auto *own = image && enlargesSymbols ? image->symbolConfiguration() : nullptr) {
-        const auto bars =
-            ImageSymbolConfiguration::withPointSize(17, ImageSymbolWeight::Medium, ImageSymbolScale::Large);
+        const auto bars = ImageSymbolConfiguration::withPointSize(
+            pointSize, ImageSymbolWeight::Medium, ImageSymbolScale::Large
+        );
         shown = image->withConfiguration(bars.applying(*own));
     }
     if (currentImage() != shown) {

@@ -82,10 +82,14 @@ class SearchTextField : public TextField {
 
     private:
     friend class SearchBar;
+    friend class NavigationController;
     class LeadingView;
 
     // Those of a search bar's field, whose glass is the bar's.
     void joinBar();
+
+    // Of its text and its magnifying glass in a bar, whose height it goes with.
+    void setBarPointSize(double size);
 
     // In a floating bar the text begins farther from the glass's lens.
     void setFloating(bool floating);

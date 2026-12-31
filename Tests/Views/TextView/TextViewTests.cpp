@@ -7,6 +7,7 @@
 #include "Tests/Support/ComponentScene.h"
 #include "Morphglass/Controllers/AlertController/AlertController.h"
 #include "Morphglass/Text/StringLayout/StringLayout.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 #include "Morphglass/Views/TextView/TextView.h"
 #include "Typeset/TextLayout.h"
 
@@ -140,6 +141,31 @@ int main() {
         require(
             near(bands[1]->center().y + first.height / 2, bands[0]->center().y - second.height / 2),
             "without a gap between them"
+        );
+        view->setSelectionHugsText(true);
+        f.advance();
+        const auto outline = std::dynamic_pointer_cast<ShapeView>(view->subviews()[0]);
+        require(outline && !outline->isHidden() && bands[0]->isHidden(), "the selection is one outline");
+        const auto around = outline->presentedPath().boundingBox();
+        require(
+            around && around->size.width > 25 && around->size.width < 80 &&
+                near(around->size.height, first.height + second.height),
+            "which ends with the text"
+        );
+        view->setSelectionHugsText(false);
+        f.advance();
+        require(outline->isHidden() && !bands[0]->isHidden(), "and is not left over");
+        // Two lines that do not touch have an outline each.
+        const auto curves = [](const std::vector<lightmorph::Rect> &rects) {
+            const auto path = detail::roundedOutline(rects, 4);
+            return std::ranges::count(path.data().verbs, lightmorph::path::Verb::Quad);
+        };
+        require(
+            curves({{0, 0, 50, 10}, {0, 10, 30, 10}}) == 6 &&
+                curves({{0, 0, 50, 10}, {0, 10, 50, 10}}) == 4 &&
+                curves({{20, 0, 50, 10}, {0, 10, 30, 10}}) == 8 &&
+                curves({{40, 0, 50, 10}, {0, 10, 30, 10}}) == 8,
+            "a corner where a line is not as long as the next one"
         );
         view->setSelectedTextRange({2, 0});
         f.advance();

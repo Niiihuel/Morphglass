@@ -121,6 +121,12 @@ class NavigationBarContentView : public View {
     // The point size of bar button and back button titles at the content view's traits.
     double barButtonTitleFontSize() const;
 
+    // Of the symbols in the buttons, in proportion to them.
+    double symbolSize() const;
+
+    // How large the buttons are, of the usual ones.
+    double itemShare() const;
+
     private:
     std::shared_ptr<View> itemView(const std::shared_ptr<BarButtonItem> &item);
 
@@ -184,7 +190,8 @@ class NavigationBarContentView : public View {
     bool itemContentClipped_ = false;
     std::shared_ptr<Button> backButton_;
     std::shared_ptr<const Image> indicator_;
-    bool indicatorResolved_ = false;
+    // None until there is one.
+    double indicatorSize_ = 0;
     bool indicatorRightToLeft_ = false;
 
     // One hosted view's wrapper: whether it is hosted, its alpha and its frame. Without an animator
