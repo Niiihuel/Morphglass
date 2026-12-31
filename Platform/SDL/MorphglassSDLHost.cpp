@@ -829,6 +829,7 @@ struct SDLHost::State {
         scrollsInPoints = driver && std::strcmp(driver, "wayland") == 0;
 
         deviceOptions.enablesValidation = options.enablesValidation;
+        deviceOptions.prefersLowPower = options.prefersLowPower;
         Uint32 count = 0;
         const char *const *extensions = SDL_Vulkan_GetInstanceExtensions(&count);
         if (!extensions) {

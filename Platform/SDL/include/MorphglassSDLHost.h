@@ -34,6 +34,9 @@ class SDLHost final {
         lightmorph::Size size{1000, 720};
         // Requires the Khronos validation layer.
         bool enablesValidation = false;
+        // Of a computer's two graphics cards, draws with the integrated one: slower, but it takes less memory
+        // and power and starts sooner.
+        bool prefersLowPower = false;
         // The system's appearance otherwise.
         std::optional<UserInterfaceStyle> appearanceOverride;
         // A television's scene (UserInterfaceIdiom::TV), which the window shows whole at any size, and which
