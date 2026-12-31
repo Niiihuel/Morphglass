@@ -41,7 +41,8 @@ constexpr double activeJoinedSearchWidth = 280;
 constexpr double scopeRowHeight = 36;
 // How far a television's search goes with the content until it is gone.
 constexpr double televisionSearchFade = 60;
-constexpr double searchSymbolSize = 17;
+// Of what is as high as the buttons of a bar, for its symbol or its text.
+constexpr double searchSymbolShare = 17.0 / 44;
 // The most that the bottom of a screen keeps for itself; more than that is the keyboard's.
 constexpr double homeIndicatorHeight = 34;
 // The room below the toolbar's glass on a display without a safe area there.
@@ -393,7 +394,7 @@ void NavigationController::layoutSearchButton(const lightmorph::Rect *frame) {
             configuration.image = Image::systemNamed(
                 "magnifyingglass",
                 ImageSymbolConfiguration::withPointSize(
-                    searchSymbolSize, ImageSymbolWeight::Medium, ImageSymbolScale::Large
+                    side * searchSymbolShare, ImageSymbolWeight::Medium, ImageSymbolScale::Large
                 )
             );
             configuration.contentInsets = {};
@@ -618,7 +619,8 @@ void NavigationController::layoutSearch() {
     }
     const bool joins = searchJoinsBar();
     search_->joinsBar_ = joins;
-    const double height = bar->sizeThatFits(bounds.size).height;
+    const double height = joins ? navigationBar_->itemHeight() : bar->sizeThatFits(bounds.size).height;
+    bar->searchTextField()->setBarPointSize((joins ? height : 44) * searchSymbolShare);
     const auto scopes = scopeRow();
     const double bottom =
         floats ? bounds.size.height - floatingSearchMargin() : scopes.origin.y - searchBottomSpacing;

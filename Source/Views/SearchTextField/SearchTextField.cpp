@@ -119,6 +119,9 @@ class SearchTextField::LeadingView final : public View {
     }
 
     void setPointSize(double size) {
+        if (size == pointSize_) {
+            return;
+        }
         pointSize_ = size;
         updateImage();
         setNeedsLayout();
@@ -223,7 +226,7 @@ class SearchTextField::LeadingView final : public View {
             Image::systemNamed(
                 "magnifyingglass",
                 collapsed_ ? ImageSymbolConfiguration::withPointSize(
-                                 fontSize, ImageSymbolWeight::Medium, ImageSymbolScale::Large
+                                 pointSize_, ImageSymbolWeight::Medium, ImageSymbolScale::Large
                              )
                            : ImageSymbolConfiguration::withPointSize(pointSize_, weight_)
             )
@@ -289,6 +292,14 @@ void SearchTextField::joinBar() {
     setPlaceholderColor(Color::secondaryLabel());
     setClearButtonColor(Color::label());
     leading_->setWeight(ImageSymbolWeight::Medium);
+}
+
+void SearchTextField::setBarPointSize(double size) {
+    if (television_ || font().pointSize() == size) {
+        return;
+    }
+    setFont(Font::systemFont(size, FontWeight::Medium));
+    leading_->setPointSize(size);
 }
 
 void SearchTextField::setFloating(bool floating) {

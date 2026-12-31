@@ -397,6 +397,18 @@ void joinsTheBar() {
     };
     require(place(bar) == lightmorph::Rect{584, 32, 240, 44}, "It is at the end of the row");
     require(scroll->adjustedContentInset().top_ == 86, "It takes no room below the title");
+    // In a lower bar all of it is lower.
+    navigation->navigationBar()->setItemHeight(36);
+    f.advance(0.5);
+    require(
+        place(bar) == lightmorph::Rect{584, 32, 240, 36}, "The field is not as high as the bar's buttons"
+    );
+    require(scroll->adjustedContentInset().top_ == 78, "The content does not follow the bar");
+    require(
+        near(bar->searchTextField()->font().pointSize(), 17 * 36.0 / 44), "Its text is that of another bar"
+    );
+    navigation->navigationBar()->setItemHeight(44);
+    f.advance(0.5);
     const auto edit = place(item->view());
     require(edit.origin.x + edit.size.width < 584, "The items are before it");
     f.tap(f.centerOf(bar));

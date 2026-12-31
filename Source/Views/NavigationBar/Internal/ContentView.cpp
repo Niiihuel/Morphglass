@@ -556,7 +556,7 @@ std::shared_ptr<View> NavigationBarContentView::itemView(const std::shared_ptr<B
         if (const auto title = item->titleInBar(); button->currentTitle() != title) {
             button->setTitle(title);
         }
-        button->setItemImage(item->image());
+        button->setItemImage(item->image(), true, symbolSize());
         const bool imageAlone = item->titleInBar().empty() && item->image();
         const double padding = detail::isTelevision(traitCollection()) ? (imageAlone ? 20 : 35)
                                : item->hidesSharedBackground()         ? 7
@@ -618,12 +618,13 @@ void NavigationBarContentView::layoutSubviews() {
 
     // Each button of a television has its own platter, which is all of it.
     const bool tv = detail::isTelevision(traitCollection());
-    const double platterHeight = std::min(tv ? detail::television::navigationButtonHeight : 44.0, height);
+    const double platterHeight =
+        std::min(tv ? detail::television::navigationButtonHeight : bar->itemHeight(), height);
     const double rowY = tv ? detail::television::navigationButtonTop : 0;
     const double itemGap = 8;
     const double itemPadding = tv ? 0 : 4;
     const double sectionGap = tv ? 24 : 12;
-    const double minimumItemWidth = tv ? 88 : 36;
+    const double minimumItemWidth = tv ? 88 : bar->itemHeight() - 2 * itemPadding;
     const double elementSpacing = tv ? 24 : 12;
     const double minimumTitleWidth = 75;
     const double buttonHeight = std::max(0.0, platterHeight - 2 * itemPadding);
@@ -902,13 +903,13 @@ void NavigationBarContentView::layoutSubviews() {
         if (const double size = barButtonTitleFontSize(); backButton_->titleFontSize() != size) {
             backButton_->setTitleFontSize(size);
         }
-        if (!indicatorResolved_ || indicatorRightToLeft_ != rtl) {
-            indicatorResolved_ = true;
+        if (const double size = symbolSize(); indicatorSize_ != size || indicatorRightToLeft_ != rtl) {
+            indicatorSize_ = size;
             indicatorRightToLeft_ = rtl;
             indicator_ = Image::systemNamed(
                 rtl ? "chevron.forward" : "chevron.backward",
                 ImageSymbolConfiguration::withPointSize(
-                    17, ImageSymbolWeight::Semibold, ImageSymbolScale::Large
+                    indicatorSize_, ImageSymbolWeight::Semibold, ImageSymbolScale::Large
                 )
             );
             backButton_->setImage(indicator_);
@@ -1471,9 +1472,19 @@ void NavigationBarContentView::traitCollectionDidChange(const TraitCollection &p
     }
 }
 
+double NavigationBarContentView::symbolSize() const {
+    return 17 * itemShare();
+}
+
+double NavigationBarContentView::itemShare() const {
+    const auto bar = bar_.lock();
+    return bar ? bar->itemHeight() / NavigationBar::usualItemHeight : 1;
+}
+
 double NavigationBarContentView::barButtonTitleFontSize() const {
     const bool tv = detail::isTelevision(traitCollection());
-    return Font::preferredFont(tv ? FontTextStyle::Headline : FontTextStyle::Body, traitCollection())
-        .pointSize();
+    const auto font =
+        Font::preferredFont(tv ? FontTextStyle::Headline : FontTextStyle::Body, traitCollection());
+    return tv ? font.pointSize() : font.pointSize() * itemShare();
 }
 } // namespace morphglass
