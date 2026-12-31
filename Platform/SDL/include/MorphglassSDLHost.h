@@ -8,6 +8,7 @@
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Application/WindowScene.h"
 #include "Morphglass/Controllers/ViewController.h"
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -46,10 +47,14 @@ class SDLHost final {
         // Space the content keeps free at the window's edges, such as under its title bar.
         EdgeInsets safeAreaInsets;
         // A window of the application's to show the scene in, such as a panel of the desktop, instead of a
-        // new one. It needs SDL_WINDOW_VULKAN; with SDL_WINDOW_TRANSPARENT, what the content does not cover
-        // shows what is behind. The application destroys it, after the host.
+        // new one, made with `createWindow`. It needs SDL_WINDOW_VULKAN; with SDL_WINDOW_TRANSPARENT, what the
+        // content does not cover shows what is behind. The application destroys it, after the host.
         SDL_Window *window = nullptr;
     };
+
+    // SDL_CreateWindowWithProperties, for the application's own windows. SDL's loads the drivers of every graphics
+    // card, and so wakes one that sleeps, for seconds. Null when SDL makes none: SDL_GetError says why.
+    static SDL_Window *createWindow(uint32_t properties);
 
     // Opens a window showing the controller `makeRootViewController` returns, which is called once the scene
     // has its size and traits. Null when the system offers no window or no Vulkan device, which is reported.

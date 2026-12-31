@@ -21,6 +21,7 @@
 #include "Vulkan/LayerRenderer.h"
 #include "Vulkan/RenderOutput.h"
 #include "Vulkan/RenderThread.h"
+#include "Vulkan/SystemDrivers.h"
 #if defined(MORPHGLASS_WAYLAND)
 #include "Wayland/CompositorDrivers.h"
 #include "Wayland/FramePacer.h"
@@ -38,6 +39,7 @@
 #include <exception>
 #include <filesystem>
 #include <mutex>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -51,47 +53,61 @@ namespace {
 constexpr const char *logCategory = "MorphglassSDL";
 constexpr int64_t mousePointer = -1;
 
-// While it lives, Vulkan loads no driver but the one of the GPU that the compositor draws with, which is also the one the
-// system chooses. It does nothing when that is not known, or an application asks for one of its GPUs.
-class CompositorDriversOnly {
+// While it lives, Vulkan loads no driver but the one of the GPU that the system draws with, which is also the one it
+// chooses. It does nothing when the system does not say, or the environment asks for a GPU.
+class SystemDriversOnly {
 public:
-    explicit CompositorDriversOnly([[maybe_unused]] const SDLHost::Options &options) {
-#if defined(MORPHGLASS_WAYLAND)
-        auto *display = static_cast<wl_display *>(SDL_GetPointerProperty(
-            SDL_GetGlobalProperties(), SDL_PROP_GLOBAL_VIDEO_WAYLAND_WL_DISPLAY_POINTER, nullptr
-        ));
+    SystemDriversOnly() {
         const char *driver = SDL_GetCurrentVideoDriver();
-        if (!display || options.prefersLowPower || !driver || std::strcmp(driver, "wayland") != 0) {
-            return;
+        const std::string_view name = driver ? driver : "";
+#if defined(MORPHGLASS_WAYLAND)
+        if (name == "wayland") {
+            if (auto *display = static_cast<wl_display *>(SDL_GetPointerProperty(
+                    SDL_GetGlobalProperties(), SDL_PROP_GLOBAL_VIDEO_WAYLAND_WL_DISPLAY_POINTER, nullptr
+                ))) {
+                filter = lightmorph::wayland::compositorDrivers(display);
+            }
         }
-        const std::string drivers = lightmorph::wayland::compositorDrivers(display);
+#endif
+        if (name == "x11" || name == "windows") {
+            filter = lightmorph::vulkan::systemDrivers();
+        }
         // shortcut: before glibc 2.41 no other thread may read the environment meanwhile; if an application has one
         // that does as it opens a window, use VK_LUNARG_direct_driver_loading.
-        selects = !drivers.empty() && setenv(variable, drivers.c_str(), 1) == 0;
-#endif
+        if (filter && !set(filter->variable, filter->drivers.c_str())) {
+            filter.reset();
+        }
     }
 
-    ~CompositorDriversOnly() {
+    ~SystemDriversOnly() {
         clear();
     }
 
-    CompositorDriversOnly(const CompositorDriversOnly &) = delete;
+    SystemDriversOnly(const SystemDriversOnly &) = delete;
 
-    CompositorDriversOnly &operator=(const CompositorDriversOnly &) = delete;
+    SystemDriversOnly &operator=(const SystemDriversOnly &) = delete;
 
     // Every driver can be loaded again, also by what the application launches. Whether some could not.
     bool clear() {
-#if defined(MORPHGLASS_WAYLAND)
-        if (selects) {
-            unsetenv(variable);
+        if (!filter) {
+            return false;
         }
-#endif
-        return std::exchange(selects, false);
+        set(filter->variable, nullptr);
+        filter.reset();
+        return true;
     }
 
 private:
-    static constexpr const char *variable = "VK_LOADER_DRIVERS_SELECT";
-    bool selects = false;
+    static bool set(const char *variable, const char *value) {
+#if defined(_WIN32)
+        // Also changes the environment of the process, which the loader reads. An empty value removes it.
+        return _putenv_s(variable, value ? value : "") == 0;
+#else
+        return (value ? setenv(variable, value, 1) : unsetenv(variable)) == 0;
+#endif
+    }
+
+    std::optional<lightmorph::vulkan::DriverFilter> filter;
 };
 
 // Seconds since SDL started, the timebase of SDL's event timestamps.
@@ -755,6 +771,14 @@ struct SDLHost::State {
 
     // The device and the window's output on it, for a window of `pixelWidth` by `pixelHeight`.
     bool makeOutput() {
+        if (deviceOptions.prefersLowPower) {
+            return openOutput();
+        }
+        SystemDriversOnly drivers;
+        return openOutput() || (drivers.clear() && openOutput());
+    }
+
+    bool openOutput() {
         auto made = lightmorph::vulkan::Device::create(deviceOptions);
         if (!made) {
             return fail("No Vulkan device can present to the window");
@@ -843,21 +867,24 @@ struct SDLHost::State {
         if (isTelevision && !SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
             LIGHTMORPH_REPORT_ERROR(logCategory, "SDL cannot use gamepads: ", SDL_GetError());
         }
-        // SDL looks for the drivers to make the window, before the device does.
-        CompositorDriversOnly drivers(options);
         window = options.window;
         if (!window) {
-            const auto makeWindow = [&] {
-                window = SDL_CreateWindow(
-                    options.title.c_str(),
-                    static_cast<int>(options.size.width),
-                    static_cast<int>(options.size.height),
-                    SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
-                        SDL_WINDOW_HIDDEN
-                );
-                return window != nullptr;
-            };
-            if (!makeWindow() && !(drivers.clear() && makeWindow())) {
+            const SDL_PropertiesID properties = SDL_CreateProperties();
+            SDL_SetStringProperty(properties, SDL_PROP_WINDOW_CREATE_TITLE_STRING, options.title.c_str());
+            SDL_SetNumberProperty(
+                properties, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, static_cast<int>(options.size.width)
+            );
+            SDL_SetNumberProperty(
+                properties, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, static_cast<int>(options.size.height)
+            );
+            SDL_SetNumberProperty(
+                properties,
+                SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER,
+                SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN
+            );
+            window = createWindow(properties);
+            SDL_DestroyProperties(properties);
+            if (!window) {
                 return fail("SDL cannot create a window");
             }
             ownsWindow = true;
@@ -904,10 +931,9 @@ struct SDLHost::State {
         drawsOnThread = lightmorph::vulkan::registeredFactoriesAcceptFrozenInput() &&
                         !(thread && std::strcmp(thread, "0") == 0);
         SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
-        if (!makeOutput() && !(drivers.clear() && makeOutput())) {
+        if (!makeOutput()) {
             return false;
         }
-        drivers.clear();
 
         windowScene = std::make_shared<WindowScene>();
         // What no window covers shows black, matching the other platform hosts, unless the window is
@@ -1792,6 +1818,12 @@ struct SDLHost::State {
 SDLHost::SDLHost() : state_(std::make_unique<State>()) {}
 
 SDLHost::~SDLHost() = default;
+
+SDL_Window *SDLHost::createWindow(uint32_t properties) {
+    SystemDriversOnly drivers;
+    SDL_Window *window = SDL_CreateWindowWithProperties(properties);
+    return window || !drivers.clear() ? window : SDL_CreateWindowWithProperties(properties);
+}
 
 std::shared_ptr<SDLHost> SDLHost::create(
     const Options &options, std::function<std::shared_ptr<ViewController>()> makeRootViewController

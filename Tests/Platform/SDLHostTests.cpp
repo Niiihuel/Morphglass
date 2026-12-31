@@ -569,8 +569,16 @@ int main() {
     scene.host.reset();
 
     SDL_InitSubSystem(SDL_INIT_VIDEO);
-    options.window =
-        SDL_CreateWindow("Panel", 300, 40, SDL_WINDOW_VULKAN | SDL_WINDOW_TRANSPARENT | SDL_WINDOW_HIDDEN);
+    const SDL_PropertiesID properties = SDL_CreateProperties();
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, 300);
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, 40);
+    SDL_SetNumberProperty(
+        properties,
+        SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER,
+        SDL_WINDOW_VULKAN | SDL_WINDOW_TRANSPARENT | SDL_WINDOW_HIDDEN
+    );
+    options.window = SDLHost::createWindow(properties);
+    SDL_DestroyProperties(properties);
     auto panel = SDLHost::create(options, {});
     expect(panel && panel->window() == options.window, "The host did not take the application's window");
     if (panel) {
@@ -591,6 +599,10 @@ int main() {
         expect(SDL_GetWindowID(options.window) != 0, "The host destroyed the application's window");
     }
     SDL_DestroyWindow(options.window);
+    expect(
+        !std::getenv("VK_LOADER_DRIVERS_SELECT") && !std::getenv("VK_LOADER_DRIVERS_DISABLE"),
+        "What the application launches would lack Vulkan drivers"
+    );
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 
     if (failures == 0) {
