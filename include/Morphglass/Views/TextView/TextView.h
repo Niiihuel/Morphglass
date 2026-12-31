@@ -24,6 +24,7 @@ template <class Input> class TextEditMenu;
 // Set as the scroll view's delegate to also observe user edits.
 class FindInteraction;
 class Label;
+class ShapeView;
 
 class TextViewDelegate : public ScrollViewDelegate {
     public:
@@ -88,6 +89,17 @@ class TextView : public ScrollView, public TextInput {
     TextRange selectedTextRange() const override;
     void setSelectedTextRange(TextRange range) override;
     void scrollRangeToVisible(TextRange range);
+
+    // Whether the selection ends where the text of each line does, in one outline with round corners, as in
+    // the editors of code. Without it, the default, it fills the lines that it goes on from.
+    bool selectionHugsText() const {
+        return hugsText_;
+    }
+
+    void setSelectionHugsText(bool hugs);
+
+    // None is that of the tint.
+    void setSelectionColor(std::optional<Color> color);
 
     // The user can undo it.
     void replaceRange(TextRange range, std::string_view text);
@@ -219,7 +231,8 @@ class TextView : public ScrollView, public TextInput {
     size_t lineEnd(size_t line) const;
     lightmorph::Rect caretAt(size_t offset, std::optional<size_t> line = {}) const;
     size_t offsetAt(lightmorph::Point point) const;
-    // The rects of a selection also fill the lines that it goes on from and to.
+    // The rects of a selection also fill the lines that it goes on from and to, or tell that it takes their
+    // breaks.
     std::vector<lightmorph::Rect> visibleRects(TextRange range, bool selection = false) const;
 
     // Whether the text of the line goes to the left.
@@ -230,6 +243,9 @@ class TextView : public ScrollView, public TextInput {
 
     lightmorph::Rect selectionEdge(bool start) const;
     void drawRange(TextRange range, bool marked);
+    // In one outline.
+    void drawSelection(TextRange range);
+
     void drawHighlights();
     void revealRange(TextRange range);
 
@@ -242,6 +258,9 @@ class TextView : public ScrollView, public TextInput {
     std::shared_ptr<View> textView_;
     std::shared_ptr<View> caret_;
     std::vector<std::shared_ptr<View>> selectionRects_;
+    std::shared_ptr<ShapeView> selectionShape_;
+    std::optional<Color> selectionColor_;
+    bool hugsText_ = false;
     std::vector<std::shared_ptr<View>> markedRects_;
     std::vector<std::shared_ptr<View>> highlightRects_;
     std::vector<TextRange> highlights_;

@@ -15,12 +15,18 @@
 #include "Morphglass/Interactions/FindInteraction/FindInteraction.h"
 #include "Morphglass/Text/StringLayout/StringLayout.h"
 #include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 #include <algorithm>
 #include <cmath>
 
 namespace morphglass {
 namespace {
 using Unit = detail::TextEditor::Unit;
+
+// Of a selection that hugs the text.
+constexpr double selectionRadius = 4;
+// How much of the size of the font a selected line break takes.
+constexpr double lineBreakShare = 0.35;
 
 bool lineBreak(char16_t unit) {
     return unit == '\r' || unit == '\n' || unit == 0x85 || unit == 0x2028 || unit == 0x2029;
@@ -598,8 +604,9 @@ lightmorph::Rect TextView::selectionEdge(bool start) const {
     }
     const size_t line = lineAt(start ? offset : offset - 1);
     const auto [top, bottom] = extentOf(line, range);
-    const double x = offset <= lineEnd(line) ? caretAt(offset, line).origin.x
-                                             : inset_.left + (runsLeftward(line) ? 0 : layoutWidth_);
+    const double x = offset <= lineEnd(line) || hugsText_
+                         ? caretAt(std::min(offset, lineEnd(line)), line).origin.x
+                         : inset_.left + (runsLeftward(line) ? 0 : layoutWidth_);
     return {x, top, 2, bottom - top};
 }
 
@@ -633,7 +640,10 @@ std::vector<lightmorph::Rect> TextView::visibleRects(TextRange range, bool selec
             const double edge = caretAt(end, i).origin.x - inset_.left;
             spans.emplace_back(edge, edge);
         }
-        if ((comes || goes) && !spans.empty()) {
+        if (hugsText_ && goes && !spans.empty() && editor_->text()[lineEnd(i)] == '\n') {
+            const double width = font_.pointSize() * lineBreakShare;
+            (runsLeftward(i) ? spans.front().first : spans.back().second) += runsLeftward(i) ? -width : width;
+        } else if (!hugsText_ && (comes || goes) && !spans.empty()) {
             const bool leftward = runsLeftward(i);
             if (leftward ? goes : comes) {
                 spans.front().first = 0;
@@ -664,8 +674,63 @@ void TextView::drawRange(TextRange range, bool marked) {
         *this,
         marked ? markedRects_ : selectionRects_,
         rects,
-        marked ? tintColor() : detail::textColorsOf(*this).selection
+        marked ? tintColor() : selectionColor_.value_or(detail::textColorsOf(*this).selection)
     );
+}
+
+void TextView::drawSelection(TextRange range) {
+    const auto rects = visibleRects(range, true);
+    if (selectionShape_) {
+        selectionShape_->setHidden(rects.empty());
+    }
+    if (rects.empty()) {
+        return;
+    }
+    lightmorph::Point least = rects.front().origin;
+    lightmorph::Point most = least;
+    std::vector<double> numbers;
+    for (const auto &[origin, size] : rects) {
+        least = {std::min(least.x, origin.x), std::min(least.y, origin.y)};
+        most = {std::max(most.x, origin.x + size.width), std::max(most.y, origin.y + size.height)};
+        numbers.insert(numbers.end(), {origin.x, origin.y, size.width, size.height});
+    }
+    // From the corner of the view, for a selection that scrolls to be the same one.
+    for (size_t index = 0; index < numbers.size(); index += 4) {
+        numbers[index] -= least.x;
+        numbers[index + 1] -= least.y;
+    }
+    auto shape = Shape::custom(
+        "selection",
+        [](lightmorph::Rect, const std::vector<double> &all) {
+            std::vector<lightmorph::Rect> lines;
+            for (size_t index = 0; index + 3 < all.size(); index += 4) {
+                lines.push_back({all[index], all[index + 1], all[index + 2], all[index + 3]});
+            }
+            return detail::roundedOutline(lines, selectionRadius);
+        },
+        std::move(numbers)
+    );
+    const Color color = selectionColor_.value_or(detail::textColorsOf(*this).selection);
+    View::performWithoutAnimation([&] {
+        if (!selectionShape_) {
+            selectionShape_ = ShapeView::create(shape, color);
+            selectionShape_->setUserInteractionEnabled(false);
+            insertSubview(selectionShape_, 0);
+        }
+        selectionShape_->setShape(std::move(shape));
+        selectionShape_->setFill(color);
+        selectionShape_->setFrame({least.x, least.y, most.x - least.x, most.y - least.y});
+    });
+}
+
+void TextView::setSelectionHugsText(bool hugs) {
+    hugsText_ = hugs;
+    setNeedsLayout();
+}
+
+void TextView::setSelectionColor(std::optional<Color> color) {
+    selectionColor_ = std::move(color);
+    setNeedsLayout();
 }
 
 void TextView::drawHighlights() {
@@ -795,7 +860,9 @@ void TextView::layoutSubviews() {
     caret_->setHidden(!editing_ || editor_->selection().length);
     caret_->setBackgroundColor(detail::textColorsOf(*this).caret);
     caret_->setFrame(detail::caretFrame(*this, caretAt(editor_->head(), visualLine_)));
-    drawRange(focused ? editor_->selection() : TextRange{}, false);
+    const auto selection = focused ? editor_->selection() : TextRange{};
+    drawRange(hugsText_ ? TextRange{} : selection, false);
+    drawSelection(hugsText_ ? selection : TextRange{});
     drawRange(editor_->markedRange().value_or(TextRange{}), true);
     drawHighlights();
     selection_->layout();
