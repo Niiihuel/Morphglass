@@ -22,6 +22,7 @@
 #include "Vulkan/RenderOutput.h"
 #include "Vulkan/RenderThread.h"
 #if defined(MORPHGLASS_WAYLAND)
+#include "Wayland/CompositorDrivers.h"
 #include "Wayland/FramePacer.h"
 #include "Wayland/VideoSurface.h"
 #endif
@@ -49,6 +50,49 @@ namespace morphglass {
 namespace {
 constexpr const char *logCategory = "MorphglassSDL";
 constexpr int64_t mousePointer = -1;
+
+// While it lives, Vulkan loads no driver but the one of the GPU that the compositor draws with, which is also the one the
+// system chooses. It does nothing when that is not known, or an application asks for one of its GPUs.
+class CompositorDriversOnly {
+public:
+    explicit CompositorDriversOnly([[maybe_unused]] const SDLHost::Options &options) {
+#if defined(MORPHGLASS_WAYLAND)
+        auto *display = static_cast<wl_display *>(SDL_GetPointerProperty(
+            SDL_GetGlobalProperties(), SDL_PROP_GLOBAL_VIDEO_WAYLAND_WL_DISPLAY_POINTER, nullptr
+        ));
+        const char *driver = SDL_GetCurrentVideoDriver();
+        if (!display || options.prefersLowPower || !driver || std::strcmp(driver, "wayland") != 0) {
+            return;
+        }
+        const std::string drivers = lightmorph::wayland::compositorDrivers(display);
+        // shortcut: before glibc 2.41 no other thread may read the environment meanwhile; if an application has one
+        // that does as it opens a window, use VK_LUNARG_direct_driver_loading.
+        selects = !drivers.empty() && setenv(variable, drivers.c_str(), 1) == 0;
+#endif
+    }
+
+    ~CompositorDriversOnly() {
+        clear();
+    }
+
+    CompositorDriversOnly(const CompositorDriversOnly &) = delete;
+
+    CompositorDriversOnly &operator=(const CompositorDriversOnly &) = delete;
+
+    // Every driver can be loaded again, also by what the application launches. Whether some could not.
+    bool clear() {
+#if defined(MORPHGLASS_WAYLAND)
+        if (selects) {
+            unsetenv(variable);
+        }
+#endif
+        return std::exchange(selects, false);
+    }
+
+private:
+    static constexpr const char *variable = "VK_LOADER_DRIVERS_SELECT";
+    bool selects = false;
+};
 
 // Seconds since SDL started, the timebase of SDL's event timestamps.
 // The user's folder for what can be made again, shared by every application of Morphglass. Empty without one.
@@ -799,15 +843,21 @@ struct SDLHost::State {
         if (isTelevision && !SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
             LIGHTMORPH_REPORT_ERROR(logCategory, "SDL cannot use gamepads: ", SDL_GetError());
         }
+        // SDL looks for the drivers to make the window, before the device does.
+        CompositorDriversOnly drivers(options);
         window = options.window;
         if (!window) {
-            window = SDL_CreateWindow(
-                options.title.c_str(),
-                static_cast<int>(options.size.width),
-                static_cast<int>(options.size.height),
-                SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN
-            );
-            if (!window) {
+            const auto makeWindow = [&] {
+                window = SDL_CreateWindow(
+                    options.title.c_str(),
+                    static_cast<int>(options.size.width),
+                    static_cast<int>(options.size.height),
+                    SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+                        SDL_WINDOW_HIDDEN
+                );
+                return window != nullptr;
+            };
+            if (!makeWindow() && !(drivers.clear() && makeWindow())) {
                 return fail("SDL cannot create a window");
             }
             ownsWindow = true;
@@ -854,9 +904,10 @@ struct SDLHost::State {
         drawsOnThread = lightmorph::vulkan::registeredFactoriesAcceptFrozenInput() &&
                         !(thread && std::strcmp(thread, "0") == 0);
         SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
-        if (!makeOutput()) {
+        if (!makeOutput() && !(drivers.clear() && makeOutput())) {
             return false;
         }
+        drivers.clear();
 
         windowScene = std::make_shared<WindowScene>();
         // What no window covers shows black, matching the other platform hosts, unless the window is
