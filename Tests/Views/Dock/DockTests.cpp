@@ -289,9 +289,21 @@ void hides() {
     f.scene.advance(0.5);
     require(f.dock->glassFrame().origin.y >= 768, "It stays");
     require(!f.dock->pointInside({500, 721}), "What is hidden takes the pointer");
-    f.hover({500, 767});
+    f.hover({60, 765});
     f.scene.advance(0.5);
+    require(f.dock->glassFrame().origin.y >= 768, "It comes back before the edge");
+    // At the edge, beside where it will be.
+    f.hover({60, 767});
+    f.scene.advance(0.1);
+    require(f.dock->glassFrame().origin.y >= 768, "It does not wait");
+    f.scene.advance(0.4);
     require(near(f.dock->glassFrame().origin.y, 679), "It does not come back");
+    f.hover({61, 767});
+    f.scene.advance(0.5);
+    require(near(f.dock->glassFrame().origin.y, 679), "It leaves while the pointer is at the edge");
+    f.hover({500, 675});
+    f.scene.advance(0.5);
+    require(near(f.dock->glassFrame().origin.y, 679), "It leaves right over its glass");
     f.hover({500, 300});
     f.scene.advance(0.5);
     require(f.dock->glassFrame().origin.y >= 768, "It does not leave again");

@@ -44,7 +44,7 @@ constexpr double dropDuration = 0.33;
 constexpr double roomDuration = 0.5;
 constexpr double hideDuration = 0.25;
 // How long the pointer waits at the edge of the screen for a Dock that is hidden.
-constexpr double revealDelay = 0.2;
+constexpr double revealDelay = 0.15;
 constexpr double fadeDuration = 0.25;
 constexpr double hopDuration = 0.7;
 constexpr double hopHeight = 18.0 / 64;
@@ -108,6 +108,8 @@ constexpr double resizeLead = 4;
 constexpr double textDuration = 1;
 // What the pointer touches at the edge of the screen for a Dock that is hidden.
 constexpr double revealStrip = 2;
+// How far over its glass the pointer goes before one that hides leaves.
+constexpr double hideMargin = 5;
 
 bool isGone(const GestureState state) {
     return state == GestureState::Ended || state == GestureState::Cancelled || state == GestureState::Failed;
@@ -614,8 +616,12 @@ bool Dock::pointInside(lightmorph::Point point) const {
     const double position = along(point);
     const double first = along(glass.origin);
     const double last = first + (edge_ == DockEdge::Bottom ? glass.size.width : glass.size.height);
-    return (from >= 0 && from < metrics().thickness() + edgeGap && position >= first && position < last) ||
-           tileAt(point);
+    // The edge keeps it where it called it, beside the glass too.
+    if (autohides_ && from < revealStrip) {
+        return true;
+    }
+    const double top = metrics().thickness() + edgeGap + (autohides_ ? hideMargin : 0);
+    return (from >= 0 && from < top && position >= first && position < last) || tileAt(point);
 }
 
 std::shared_ptr<View> Dock::hitTest(lightmorph::Point point) {
@@ -855,6 +861,7 @@ std::optional<std::string> Dock::focusedItem() const {
 
 void Dock::focusDidChange(bool focused) {
     View::focusDidChange(focused);
+    state_->text.clear();
     const auto tiles = focusableTiles();
     focusTile(focused && !tiles.empty() ? tiles.front() : nullptr);
 }
