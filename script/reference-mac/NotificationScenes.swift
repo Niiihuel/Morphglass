@@ -297,6 +297,34 @@ extension Recorder {
         save("bannerleave")
     }
 
+    // What is beside "Edit Widgets" when there are notifications and no widgets.
+    func clearMenu() async {
+        await prepareNotifications()
+        var all = lines
+        for name in ["Red", "Blue"] { notify(name, "one|Dinner||It waits."); await pause(1) }
+        await pause(6)
+        await pressClock()
+        func button() -> Shown? { widgetElements().first { $0.role == "AXMenuButton" && $0.line.contains("Clear Notifications") } }
+        func note(_ name: String) { all += ["== \(name)"] + widgetElements().filter { !$0.role.hasPrefix("AXMenuBar") }.map(\.line) + allWindows() }
+        note("center")
+        if let found = button() {
+            let place = middle(found.frame)
+            await record("clearmenu-hover", 3) {
+                await play([.move(desktopPoint, 0.1), .wait(0.5), .still("clearmenu-before"), .move(place, 0.2), .wait(1), .still("clearmenu-over"), .move(desktopPoint, 0.1), .wait(0.6)], into: folder)
+            }
+            await record("clearmenu-open", 4) {
+                await play([.move(place, 0.2), .wait(0.4), .down, .wait(0.05), .up, .wait(1.2), .still("clearmenu-menu")], into: folder)
+                note("menu")
+            }
+            await play([.move(CGPoint(x: place.x, y: place.y + 30), 0.2), .wait(0.5), .still("clearmenu-item"), .down, .wait(0.05), .up, .wait(1.5), .still("clearmenu-after")], into: folder)
+            note("after")
+        }
+        press(key: 53, [])
+        for name in ["Red", "Blue"] { ask(name, "quit") }
+        lines = all
+        save("clearmenu")
+    }
+
     // One of them over what is behind it, and several that fill the center.
     func notificationsGlass() async {
         await prepareNotifications()
