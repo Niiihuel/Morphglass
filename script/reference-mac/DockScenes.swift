@@ -535,30 +535,30 @@ extension Recorder {
         await prepareDock()
         await setDock(["show-recents": true], applications: ["Red", "Blue"])
         var all = lines + ["start"] + describeDock()
-        for name in ["Green", "White", "Black", "Gray"] {
-            await recordDock("dockrecents-open-\(name)", name == "Gray" ? 9 : 4) { open(name); await pause(name == "Gray" ? 7 : 3) }
-            all += ["open \(name)"] + describeDock()
-        }
-        await play([.still("dockrecents-open")], into: folder)
-        for name in ["Green", "White", "Black", "Gray"] {
-            await recordDock("dockrecents-quit-\(name)", 4) { ask(name, "quit"); await pause(2.5) }
-            all += ["quit \(name)"] + describeDock()
-        }
-        await play([.still("dockrecents-quit")], into: folder)
         func drag(_ name: String, _ item: String, to target: CGPoint) async {
+            guard dockItems().contains(where: { words($0, kAXTitleAttribute as String) == item }) else { all.append("\(name): no \(item)"); return }
             await recordDock("dockrecents-\(name)", 5) {
                 await play([.move(middle(dockItem(item)), 0.1), .wait(0.3), .down, .wait(0.1), .move(target, 1), .wait(0.6), .still("dockrecents-\(name)"), .up, .wait(1.2)], into: folder)
             }
             all += [name] + describeDock()
             await play([.move(away, 0.1)], into: folder)
         }
-        let recents = dockItems().filter { ["Green", "White", "Black", "Gray"].contains(words($0, kAXTitleAttribute as String)) }.map { words($0, kAXTitleAttribute as String) }
-        all.append("recents \(recents)")
-        if let last = recents.last { await drag("keep", last, to: middle(dockItem("Blue"))) }
-        if let first = recents.first, recents.count > 1 { await drag("out", first, to: CGPoint(x: 512, y: 400)) }
-        if recents.count > 2 { await drag("within", recents[1], to: middle(dockItem("Red"))) }
-        // One that is kept there, to the recent ones.
-        await drag("unkeep", "Red", to: CGPoint(x: dockItem("AXTrashDockItem").minX - 50, y: middle(dockItem("Red")).y))
+        for name in ["Green", "White", "Black", "Gray"] {
+            open(name)
+            await pause(3)
+            all += ["open \(name)"] + describeDock()
+        }
+        await drag("keep", "Gray", to: middle(dockItem("Blue")))
+        await drag("within", "Black", to: middle(dockItem("Green")))
+        await drag("out", "White", to: CGPoint(x: 512, y: 400))
+        // One that runs and is kept, out of the Dock.
+        await drag("unkeep-running", "Gray", to: CGPoint(x: 512, y: 400))
+        await drag("unkeep-over", "Red", to: middle(dockItem("Green")))
+        for name in ["Green", "White", "Black", "Gray"] {
+            ask(name, "quit")
+            await pause(2.5)
+            all += ["quit \(name)"] + describeDock()
+        }
         lines = all
         save("dockrecents")
     }

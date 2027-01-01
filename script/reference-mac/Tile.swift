@@ -8,7 +8,7 @@
 import AppKit
 import UserNotifications
 
-@main final class Tile: NSObject, NSApplicationDelegate {
+@main final class Tile: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     var window: NSWindow?
 
     static func main() {
@@ -57,6 +57,7 @@ import UserNotifications
         case "restore": window?.deminiaturize(nil)
         case "close": window?.close()
         case "allow":
+            UNUserNotificationCenter.current().delegate = self
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { allowed, error in
                 print("allowed \(allowed) \(error.map { "\($0)" } ?? "")")
             }
@@ -80,5 +81,10 @@ import UserNotifications
         case "quit": NSApp.terminate(nil)
         default: break
         }
+    }
+
+    // Shown while it is the active one too.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done([.banner, .list])
     }
 }

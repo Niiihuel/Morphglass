@@ -13,6 +13,21 @@ extension Recorder {
         widgetElements().filter { $0.line.contains("AXNotificationCenter") || $0.line.contains("alert") || $0.line.contains("banner") || ($0.role == "AXGroup" && $0.frame.width > 300 && $0.frame.width < 400) }
     }
 
+    private func banner(_ words: String) -> Shown? { banners().first { $0.line.contains(words) } }
+
+    private func clickAt(_ place: CGPoint) async { await play([.move(place, 0.2), .wait(0.3), .down, .wait(0.05), .up, .wait(1)], into: folder) }
+
+    // Those of the system, by the round button that they show under the pointer.
+    private func dismissOthers() async {
+        for _ in 0..<8 {
+            guard let other = banners().first(where: { $0.role == "AXGroup" && $0.name.contains(",") && !$0.name.contains("Red") && !$0.name.contains("Blue") }) else { return }
+            await play([.move(middle(other.frame), 0.2), .wait(0.8)], into: folder)
+            guard let close = widgetElements().first(where: { $0.role == "AXButton" && $0.name.contains("Close") }) else { continue }
+            await clickAt(middle(close.frame))
+            await pause(0.8)
+        }
+    }
+
     private func notify(_ application: String, _ words: String) { ask(application, "notify " + words) }
 
     private func prepareNotifications() async {
@@ -30,21 +45,23 @@ extension Recorder {
             ask(name, "allow")
             await pause(2)
             await snapshot("notifications-allow-\(name)")
-            // The question shows its buttons under the pointer.
-            if let question = banners().first {
+            // The question shows its button under the pointer.
+            if let question = banner("“\(name)” Notifications") {
                 await play([.move(middle(question.frame), 0.2), .wait(1), .still("notifications-allow-\(name)-hover")], into: folder)
-                lines += ["== hover \(name)"] + widgetElements().map(\.line)
-                for title in ["Options", "Allow"] {
-                    if let button = widgetElements().first(where: { ["AXButton", "AXMenuButton", "AXMenuItem"].contains($0.role) && $0.name.contains(title) }) {
-                        await play([.move(middle(button.frame), 0.2), .wait(0.2), .down, .wait(0.05), .up, .wait(1), .still("notifications-allow-\(name)-\(title)")], into: folder)
-                        lines += ["== \(title) \(name)"] + widgetElements().map(\.line)
-                    } else if let menu = windowFrames(of: "Notification Center", level: 101).first, title == "Allow" {
-                        await play([.move(CGPoint(x: menu.midX, y: menu.minY + 17), 0.2), .wait(0.2), .down, .wait(0.05), .up, .wait(1)], into: folder)
+                if let options = widgetElements().first(where: { $0.role == "AXMenuButton" && $0.name.contains("Options") }) {
+                    await clickAt(middle(options.frame))
+                    await play([.still("notifications-allow-\(name)-options")], into: folder)
+                    lines += ["== options \(name)"] + widgetElements().filter { $0.frame.width > 0 }.map(\.line)
+                    if let allow = widgetElements().first(where: { $0.role == "AXMenuItem" && $0.name.hasPrefix("Allow") && $0.frame.width > 0 }) {
+                        await clickAt(middle(allow.frame))
+                    } else if let menu = windowFrames(of: "Notification Center", level: 101).first {
+                        await clickAt(CGPoint(x: menu.midX, y: menu.minY + 17))
                     }
                 }
             }
             await pause(1)
         }
+        await dismissOthers()
         await play([.move(desktopPoint, 0.1), .wait(6)], into: folder)
     }
 
@@ -73,7 +90,7 @@ extension Recorder {
         await pause(1.5)
         await play([.still("notifications-picture")], into: folder)
         note("picture")
-        if let banner = banners().first {
+        if let banner = banner("With a picture") {
             await record("notifications-hover", 8) {
                 await play([.move(middle(banner.frame), 0.3), .wait(1), .still("notifications-hover"), .wait(5)], into: folder)
             }
@@ -92,11 +109,13 @@ extension Recorder {
             await play([.still("notifications-two")], into: folder)
             await pause(5)
         }
+        for index in 1...2 { notify("Red", "one|Again||The number \(index)."); await pause(0.6) }
+        await pause(7)
         // In the center, where those of an application are one over the other.
         await pressClock()
         await play([.move(desktopPoint, 0.1), .wait(0.5), .still("notifications-center")], into: folder)
         note("center")
-        let first = { self.banners().first { $0.frame.minY > 30 } }
+        let first = { self.banner("stacked") }
         if let stack = first() {
             await play([.move(middle(stack.frame), 0.2), .wait(1), .still("notifications-center-hover")], into: folder)
             note("center hover")
@@ -113,7 +132,7 @@ extension Recorder {
             }
             note("less")
             await play([.move(desktopPoint, 0.1), .wait(0.5), .still("notifications-less")], into: folder)
-            if let one = first() {
+            if let one = banner("Blue,") {
                 await play([.move(middle(one.frame), 0.2), .wait(0.8), .secondary, .wait(1), .still("notifications-menu")], into: folder)
                 press(key: 53)
                 await pause(0.5)
@@ -161,7 +180,7 @@ extension Recorder {
             await play([.still("notificationsglass-center-\(name)")], into: folder)
         }
         note("center")
-        let stacks = banners().filter { $0.frame.minY > 30 }
+        let stacks = banners().filter { $0.name.contains("Blue,") }
         if let stack = stacks.last {
             await play([.move(middle(stack.frame), 0.2), .down, .wait(0.05), .up, .wait(2), .still("notificationsglass-expanded")], into: folder)
             note("expanded")
