@@ -440,6 +440,32 @@ func settings() {
 
 // How the color of the desktop's picture goes into windows: one of a color each time, then two halves, with the
 // window over the one and the other.
+// The space bar over a picture, a text and a film, and what there is to know of a picture.
+func quicklook() {
+    let app = App("com.apple.finder")
+    press("w", [.maskCommand, .maskAlternate]); wait(0.5); app.open(samples.path); app.put(CGSize(width: 920, height: 560))
+    wait(1.5)
+    press("2", .maskCommand)
+    wait(1)
+    for name in ["Dunes", "trip", "ocean", "Lake"] {
+        guard let item = app.part("AXTextField", name) ?? app.part("AXStaticText", name) else { print("no \(name)"); continue }
+        click(CGPoint(x: item.frame.minX + 12, y: item.frame.midY))
+        wait(0.6)
+        press("space")
+        wait(1.8)
+        app.keep("quicklook-\(name)")
+        press("space")
+        wait(0.8)
+        if name == "Dunes" || name == "trip" {
+            press("i", .maskCommand)
+            wait(2)
+            app.keep("info-\(name)")
+            press("w", .maskCommand)
+            wait(0.6)
+        }
+    }
+}
+
 func tint() {
     let app = App("com.apple.TextEdit")
     let colors: [(String, [CGFloat])] = [("black", [0, 0, 0]), ("gray", [0.5, 0.5, 0.5]), ("white", [1, 1, 1]), ("red", [1, 0, 0]), ("green", [0, 1, 0]), ("blue", [0, 0, 1]), ("teal", [0.1, 0.4, 0.5]), ("halves", [])]
@@ -526,7 +552,7 @@ func setAppearance(dark: Bool) {
         makePages()
         for screen in NSScreen.screens { try? NSWorkspace.shared.setDesktopImageURL(samples.appendingPathComponent("Lake.jpg"), for: screen, options: [:]) }
         let scenes: [(String, () -> Void)] = [
-            ("calculator", calculator), ("quicktime", quicktime), ("preview", preview), ("textedit", textedit), ("activity", activity), ("finder", finder), ("settings", settings), ("tint", tint), ("disks", disks), ("screenshots", screenshots),
+            ("calculator", calculator), ("quicktime", quicktime), ("preview", preview), ("textedit", textedit), ("activity", activity), ("finder", finder), ("settings", settings), ("tint", tint), ("quicklook", quicklook), ("disks", disks), ("screenshots", screenshots),
         ]
         for dark in [false, true] {
             setAppearance(dark: dark)
