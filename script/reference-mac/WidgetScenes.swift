@@ -389,14 +389,17 @@ extension Recorder {
             type("Measures")
             await pause(2.5)
         }
-        for size in sizes {
+        for (index, size) in sizes.enumerated() {
+            lines += ["== before \(size)"] + widgetElements().filter { $0.line.contains("measures") || $0.line.contains("sheet") }.map(\.line)
+            await play([.still("fill-\(index)")], into: folder)
             let count = centerPlaces().count
             for _ in 0..<5 where centerPlaces().count == count {
                 // One that is under the Dock is brought up first.
                 if let from = preview(size), from.midY > 690 || from.midY < 400 {
                     await play([.move(CGPoint(x: 560, y: 560), 0.1), .scroll(from.midY - 560, 0.3), .wait(0.8)], into: folder)
                 }
-                if let from = preview(size), from.midY < 690 { await play([.move(middle(from), 0.2), .wait(0.4), .down, .wait(0.05), .up, .wait(2)], into: folder) }
+                // Near its left: its middle may be under the center, which a press closes.
+                if let from = preview(size), from.midY < 690 { await play([.move(CGPoint(x: from.minX + 14, y: from.midY), 0.2), .wait(0.4), .down, .wait(0.05), .up, .wait(2)], into: folder) }
             }
         }
         return centerPlaces().count > 1
@@ -408,12 +411,39 @@ extension Recorder {
         }
     }
 
+    // The card that tells how to begin, which moves by itself, and the button that puts it away for good.
+    func galleryIntroduction() async {
+        await prepareWidgets()
+        var all = lines
+        func note(_ name: String) { all += ["== \(name)"] + widgetElements().filter { !$0.role.hasPrefix("AXMenu") && $0.frame.minX > 360 }.map(\.line) }
+        guard await openGallery() else { lines = all + ["no gallery"]; return save("galleryintro") }
+        let away = CGPoint(x: 560, y: 738)
+        await play([.move(away, 0.2), .wait(0.5), .still("galleryintro")], into: folder)
+        note("card")
+        await record("galleryintro-loop", 16) { await pause(15) }
+        await play([.move(CGPoint(x: 470, y: 420), 0.2), .wait(0.8), .still("galleryintro-over")], into: folder)
+        note("over")
+        await play([.move(CGPoint(x: 384, y: 282), 0.2), .wait(0.8), .still("galleryintro-close")], into: folder)
+        // It does not come back, and dark is after light.
+        if isDark {
+            await record("galleryintro-closes", 4) { await play([.down, .wait(0.05), .up, .wait(2)], into: folder) }
+            await play([.still("galleryintro-closed")], into: folder)
+            note("closed")
+        }
+        await endEditing()
+        lines = all
+        save("galleryintro")
+    }
+
     // How the widgets of the center part for one that is dragged, at each place that the pointer rests.
     func centerDrag() async {
         await prepareWidgets()
         var all = lines
         func note(_ name: String) { all += ["== \(name)"] + widgetPlaces().map(\.line) }
-        guard await fillCenter(["Small", "Small", "Medium", "Small"]) else { lines = all + ["no center"]; return save("centerdrag") }
+        lines = []
+        let isFilled = await fillCenter(["Small", "Small", "Medium", "Small"])
+        all += lines
+        guard isFilled else { lines = all + ["no center"]; return save("centerdrag") }
         await play([.still("centerdrag-start")], into: folder)
         note("start")
         let screen = NSScreen.screens[0].frame
@@ -465,7 +495,10 @@ extension Recorder {
         await prepareWidgets()
         var all = lines
         func note(_ name: String) { all += ["== \(name)"] + widgetElements().filter { !$0.role.hasPrefix("AXMenu") }.map(\.line) }
-        guard await fillCenter(["Large", "Medium", "Large"]) else { lines = all + ["no center"]; return save("centerscroll") }
+        lines = []
+        let isFilled = await fillCenter(["Large", "Medium", "Large"])
+        all += lines
+        guard isFilled else { lines = all + ["no center"]; return save("centerscroll") }
         note("editing")
         await play([.still("centerscroll-editing")], into: folder)
         let over = CGPoint(x: NSScreen.screens[0].frame.width - 190, y: 300)

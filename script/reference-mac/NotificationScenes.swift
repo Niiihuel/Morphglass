@@ -245,6 +245,58 @@ extension Recorder {
         save("bannertimes")
     }
 
+    // How long a banner stays once the pointer leaves it, and what the buttons of a heading do under the pointer.
+    func bannerLeave() async {
+        await prepareNotifications()
+        var all = lines
+        func now() -> Double { ProcessInfo.processInfo.systemUptime }
+        func shows(_ words: String) -> Bool { widgetElements().contains { $0.role == "AXGroup" && $0.name.contains(words) } }
+        func wait(_ words: String, _ there: Bool, _ most: Double) async {
+            let first = now()
+            while now() < first + most && shows(words) != there { await pause(0.03) }
+        }
+        for turn in 0..<2 {
+            for stay in [1.0, 3.0, 4.5, 7.0] {
+                let words = "Leave \(turn) \(Int(stay * 10))"
+                notify("Red", "one|\(words)||It waits.")
+                await wait(words, true, 4)
+                let came = now()
+                await pause(0.4)
+                guard let banner = banner(words) else { all.append("\(words): none"); continue }
+                await play([.move(CGPoint(x: banner.frame.midX + 20, y: banner.frame.midY), 0.1)], into: folder)
+                while now() < came + stay { await pause(0.02) }
+                let there = shows(words)
+                await play([.move(desktopPoint, 0.05)], into: folder)
+                let away = now()
+                await wait(words, false, 12)
+                all.append(String(format: "%@: over until %.2f, there %@, gone %.2f after", words, away - came, there ? "yes" : "no", now() - away))
+                await pause(1)
+            }
+        }
+        await dismissOthers()
+        await pressClock()
+        await play([.move(desktopPoint, 0.1), .wait(0.5), .still("bannerleave-center")], into: folder)
+        func headings() -> [Shown] { widgetElements().filter { $0.role == "AXHeading" && $0.frame.minX > 600 } }
+        func hover(_ name: String, _ place: CGPoint) async {
+            await record("bannerleave-\(name)", 4) {
+                await play([.move(CGPoint(x: place.x - 20, y: place.y - 40), 0.1), .wait(0.5), .move(place, 0.1), .wait(1.1), .still("bannerleave-\(name)"), .move(desktopPoint, 0.1), .wait(0.9)], into: folder)
+            }
+        }
+        if let seen = headings().first(where: { $0.name.contains("Notification") }) { await hover("seen", CGPoint(x: 998, y: seen.frame.midY)) }
+        if let stack = banner("stacked") {
+            await play([.move(middle(stack.frame), 0.2), .wait(0.5), .down, .wait(0.05), .up, .wait(1.5)], into: folder)
+            if let heading = headings().first {
+                await hover("group", CGPoint(x: 998, y: heading.frame.midY))
+                await hover("less", CGPoint(x: 940, y: heading.frame.midY))
+                all += ["== group"] + widgetElements().filter { !$0.role.hasPrefix("AXMenu") }.map(\.line)
+            }
+        }
+        await play([.move(clock, 0.2), .down, .wait(0.1), .up, .wait(1)], into: folder)
+        for name in ["Red", "Blue"] { ask(name, "quit") }
+        lines = all + ["== tiles", (try? String(contentsOfFile: "/tmp/tiles.log", encoding: .utf8)) ?? ""]
+        save("bannerleave")
+    }
+
     // One of them over what is behind it, and several that fill the center.
     func notificationsGlass() async {
         await prepareNotifications()

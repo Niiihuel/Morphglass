@@ -530,6 +530,79 @@ extension Recorder {
         save("dockfocus")
     }
 
+    // Each key on its own, as the keyboard leaves the Dock after some of them.
+    func dockKeys() async {
+        await prepareDock()
+        var all = lines
+        func selected() -> String {
+            let found = dockElement().flatMap { attribute($0, kAXChildrenAttribute as String) as? [AXUIElement] }?.first
+                .flatMap { attribute($0, kAXSelectedChildrenAttribute as String) as? [AXUIElement] } ?? []
+            return found.isEmpty ? "none" : found.map { words($0, kAXTitleAttribute as String) }.joined(separator: ", ")
+        }
+        func test(_ name: String, _ keys: [(CGKeyCode, CGEventFlags)], every time: Double = 0.45) async {
+            press(key: 99, [.maskControl, .maskSecondaryFn])
+            await pause(0.5)
+            var states = [selected()]
+            for (key, flags) in keys {
+                press(key: key, flags)
+                await pause(time)
+                states.append(selected())
+            }
+            await pause(0.5)
+            states.append(selected())
+            all.append("key \(name): " + states.joined(separator: " > ") + " front \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "")")
+            await play([.still("dockkeys-\(name)")], into: folder)
+            for _ in 0..<2 { press(key: 53); await pause(0.25) }
+        }
+        let fn = CGEventFlags.maskSecondaryFn
+        let right = (CGKeyCode(124), CGEventFlags()), left = (CGKeyCode(123), CGEventFlags()), down = (CGKeyCode(125), CGEventFlags()), up = (CGKeyCode(126), CGEventFlags())
+        for (edge, name) in [("bottom", "bottom"), ("left", "left")] {
+            await setDock(["show-recents": false, "orientation": edge], folderAs: 1)
+            open("Green")
+            await pause(1.5)
+            all += describeDock()
+            let next = edge == "bottom" ? right : down, last = edge == "bottom" ? left : up
+            await test("\(name)-end", [next, (119, fn)])
+            await test("\(name)-home", [next, next, (115, fn)])
+            await test("\(name)-before-first", [last])
+            await test("\(name)-after-last", [last, next])
+            await test("\(name)-across", [next, edge == "bottom" ? down : left])
+            await test("\(name)-menu", [next, edge == "bottom" ? up : right])
+            guard edge == "bottom" else { continue }
+            await test("end-right", [(119, fn), right])
+            await test("menu-escape", [right, up, (53, []), right])
+            await test("menu-down", [right, up, down, down])
+            await test("tab", [right, (48, [])])
+            await test("shift-tab", [right, right, (48, .maskShift)])
+            await test("option-right", [right, (124, .maskAlternate)])
+            await test("command-right", [right, (124, .maskCommand)])
+            await test("control-right", [right, (124, .maskControl)])
+            await test("page-down", [right, (121, fn)])
+            await test("page-up", [right, right, (116, fn)])
+            await test("delete", [right, (51, [])])
+            await test("letter-b", [(11, [])])
+            await test("letters-pa", [(35, []), (0, [])], every: 0.12)
+            await test("letters-slow", [(11, []), (5, [])], every: 1.6)
+            await test("letter-z", [right, (6, [])])
+            await test("escape", [right, (53, [])])
+            await test("space", [right, (49, [])])
+            ask("Red", "quit")
+            await pause(1)
+            await test("enter", [right, (76, [])])
+            ask("Red", "quit")
+            await pause(1)
+            await test("return", [right, (36, [])])
+            ask("Red", "quit")
+            await pause(1)
+            await test("command-return", [right, (36, .maskCommand)])
+            await test("option-return", [right, (36, .maskAlternate)])
+        }
+        await setDock(["orientation": "bottom"])
+        for name in ["Green", "Red"] { ask(name, "quit") }
+        lines = all
+        save("dockkeys")
+    }
+
     // Applications that are not kept in the Dock, as they open, quit and are dragged.
     func dockRecents() async {
         await prepareDock()

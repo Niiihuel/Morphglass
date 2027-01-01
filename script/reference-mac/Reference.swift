@@ -526,7 +526,7 @@ struct SplitScene: View {
                     ("charts", charts), ("chartpointer", chartPointer), ("switches", switches), ("controlcenter", controlCenter),
                     ("dock", dock), ("dockpointer", dockPointer), ("dockmotion", dockMotion), ("dockmenus", dockMenus),
                     ("dockstacks", dockStacks), ("dockdrag", dockDrag), ("docksides", dockSides), ("docksizes", dockSizes), ("dockbounce", dockBounce), ("dockresize", dockResize), ("widgets", widgets), ("widgetsdesk", widgetsDesk), ("widgetslook", widgetsLook),
-                    ("dockfocus", dockFocus), ("dockrecents", dockRecents), ("dockhide", dockHide), ("centerdrag", centerDrag), ("centerscroll", centerScroll),
+                    ("dockfocus", dockFocus), ("dockkeys", dockKeys), ("galleryintro", galleryIntroduction), ("bannerleave", bannerLeave), ("dockrecents", dockRecents), ("dockhide", dockHide), ("centerdrag", centerDrag), ("centerscroll", centerScroll),
                     ("gallerymore", galleryMore), ("tips", tips), ("notifications", notifications), ("bannertimes", bannerTimes), ("notificationsglass", notificationsGlass),
                 ]
                 for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) { await scene() }
