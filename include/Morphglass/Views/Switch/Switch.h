@@ -33,6 +33,9 @@ class Switch : public Control {
 
     void setOnTintColor(std::optional<Color> color);
 
+    // Of the well while it is off. By default that of a phone, which is darker than a Mac's.
+    void setOffTintColor(std::optional<Color> color);
+
     void setOn(bool on, bool animated = false);
 
     // Null for a checkbox.
@@ -112,5 +115,6 @@ class Switch : public Control {
     bool mixed_ = false;
     bool on_ = false;
     std::optional<Color> onTintColor_;
+    std::optional<Color> offTintColor_;
 };
 } // namespace morphglass

@@ -203,6 +203,9 @@ void NavigationBar::ensureContent() {
 }
 
 EdgeInsets NavigationBar::itemMargins() const {
+    if (itemSpacing_) {
+        return {0, *itemSpacing_, 0, *itemSpacing_};
+    }
     // The nearest ancestor view controller's system minimum layout margins, or 0 without one. An iPad's
     // items reach out of them, and those of a phone on its side out of the safe area too.
     const auto controller = viewControllerForAncestor();
@@ -1359,6 +1362,25 @@ void NavigationBar::setItemHeight(double height) {
     }
     updateContentForTopItem(false);
     setNeedsLayout();
+}
+
+void NavigationBar::setItemSpacing(std::optional<double> spacing) {
+    if (spacing == itemSpacing_) {
+        return;
+    }
+    itemSpacing_ = spacing;
+    updateContentForTopItem(false);
+    setNeedsLayout();
+}
+
+void NavigationBar::setSearchWidth(double width) {
+    if (width == searchWidth_) {
+        return;
+    }
+    searchWidth_ = width;
+    if (const auto controller = viewControllerForAncestor()) {
+        controller->view()->setNeedsLayout();
+    }
 }
 
 lightmorph::Size NavigationBar::sizeThatFits(lightmorph::Size availableSize) const {

@@ -407,6 +407,17 @@ void joinsTheBar() {
     require(
         near(bar->searchTextField()->font().pointSize(), 17 * 36.0 / 44), "Its text is that of another bar"
     );
+    require(bar->searchTextField()->superview()->alpha() == 1, "Its text fades as that of one that hides");
+    navigation->navigationBar()->setSearchWidth(180);
+    f.advance(0.5);
+    require(place(bar) == lightmorph::Rect{644, 32, 180, 36}, "It has another width");
+    // As in the toolbars of macOS: nothing between those that share a glass, and the same to the sides.
+    const double before = place(item->view()).origin.x;
+    navigation->navigationBar()->setItemSpacing(7.5);
+    f.advance(0.5);
+    require(place(item->view()).origin.x != before, "The items stay where they were");
+    navigation->navigationBar()->setItemSpacing(std::nullopt);
+    navigation->navigationBar()->setSearchWidth(240);
     navigation->navigationBar()->setItemHeight(44);
     f.advance(0.5);
     const auto edit = place(item->view());
