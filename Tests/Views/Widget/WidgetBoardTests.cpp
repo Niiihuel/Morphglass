@@ -20,7 +20,12 @@ using namespace morphglass::testing;
 
 struct Listener final : WidgetBoardDelegate {
     int changes = 0;
+    int dismissed = 0;
     std::vector<std::string> selected;
+
+    void widgetBoardDidDismissGallery(WidgetBoard &) override {
+        ++dismissed;
+    }
 
     void widgetBoardDidChange(WidgetBoard &) override {
         ++changes;
@@ -205,9 +210,12 @@ void showsItsGallery() {
     require(f.board->placements().size() == 5 && f.listener->changes == 2, "A drag does not add it");
     require(f.board->showsGallery(), "The gallery does not come back after a drag");
 
-    f.board->dismissGallery();
+    KeyEvent escape;
+    escape.key = Key::Escape;
+    f.scene.scene->dispatchKey(escape);
     f.scene.advance(2);
-    require(!f.board->showsGallery() && !f.board->isEditing(), "It does not leave");
+    require(!f.board->showsGallery() && !f.board->isEditing(), "Escape does not end it");
+    require(f.listener->dismissed == 1, "Its end is not told");
 }
 
 void makesRoomForADrag() {

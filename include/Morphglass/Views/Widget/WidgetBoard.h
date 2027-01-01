@@ -58,6 +58,15 @@ class WidgetBoardDelegate {
     // "Edit Widgets…" in the menu of one. By default it shows the gallery.
     virtual void widgetBoardWantsGallery(WidgetBoard &board);
 
+    // The gallery is out of sight.
+    virtual void widgetBoardDidDismissGallery(WidgetBoard &) {}
+
+    // The menu of a widget is about to show, and starts to go: for a window that is behind others to come over
+    // them meanwhile.
+    virtual void widgetBoardWillShowMenu(WidgetBoard &) {}
+
+    virtual void widgetBoardWillEndMenu(WidgetBoard &) {}
+
     // The person closed the card of the gallery: the time to remember it, for `setShowsIntroduction`.
     virtual void widgetBoardDidCloseIntroduction(WidgetBoard &) {}
 
@@ -179,6 +188,11 @@ class WidgetBoard final : public View {
     std::shared_ptr<WidgetView> viewOfWidget(const std::string &identifier) const;
 
     bool pointInside(lightmorph::Point point) const override;
+
+    // For Escape, which ends what is open.
+    bool canBecomeFirstResponder() const override {
+        return gallery_ || panel_ || showsCenter_;
+    }
 
     bool handleKeyEvent(const KeyEvent &event) override;
 

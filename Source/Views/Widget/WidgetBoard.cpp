@@ -192,6 +192,18 @@ class WidgetBoard::Item final : public View, public ContextMenuInteractionDelega
         );
     }
 
+    void willDisplayMenu(ContextMenuInteraction &, const ContextMenuConfiguration &) override {
+        if (const auto delegate = board_.delegate_.lock()) {
+            delegate->widgetBoardWillShowMenu(board_);
+        }
+    }
+
+    void willEnd(ContextMenuInteraction &, const ContextMenuConfiguration &) override {
+        if (const auto delegate = board_.delegate_.lock()) {
+            delegate->widgetBoardWillEndMenu(board_);
+        }
+    }
+
     protected:
     void layoutSubviews() override {
         view_->setBounds(bounds());
@@ -831,6 +843,9 @@ void WidgetBoard::slideGallery(bool shows) {
             if (self && self->gallery_ && !self->galleryRises_ && self->adding_.empty()) {
                 self->gallery_->removeFromSuperview();
                 self->gallery_.reset();
+                if (const auto delegate = self->delegate_.lock()) {
+                    delegate->widgetBoardDidDismissGallery(*self);
+                }
             }
         }
     );
