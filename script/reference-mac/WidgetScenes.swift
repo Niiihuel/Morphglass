@@ -363,17 +363,37 @@ extension Recorder {
     // The widgets of the center or of the desktop, with where each is.
     func widgetPlaces() -> [Shown] { widgetElements().filter { $0.role == "AXGroup" && $0.line.contains("widget-local:") } }
 
-    // Opens the center with these, and edits it.
+    // Those of the center, once each.
+    func centerPlaces() -> [CGRect] {
+        let column = NSScreen.screens[0].frame.width - 16 - 344
+        var result: [CGRect] = []
+        for place in widgetPlaces().map(\.frame) where place.minX >= column - 6 && !result.contains(place) { result.append(place) }
+        return result.sorted { ($0.minY, $0.minX) < ($1.minY, $1.minX) }
+    }
+
+    // Opens the center with these and no others, and edits it. What did not work is done again.
     func fillCenter(_ sizes: [String]) async -> Bool {
         await pressClock()
+        let over = CGPoint(x: NSScreen.screens[0].frame.width - 190, y: 300)
+        await play([.move(over, 0.2), .scroll(3000, 0.5), .wait(1)], into: folder)
         guard let edit = widgetElements().first(where: { $0.line.contains("widget-editor-button") }) else { return false }
         await play([.move(middle(edit.frame), 0.3), .down, .wait(0.05), .up, .wait(2.5)], into: folder)
-        type("Measures")
-        await pause(2)
-        for size in sizes {
-            if let from = preview(size) { await play([.move(middle(from), 0.2), .wait(0.3), .down, .wait(0.05), .up, .wait(1.2)], into: folder) }
+        for _ in 0..<8 {
+            guard let old = centerPlaces().first else { break }
+            await play([.move(CGPoint(x: old.minX + 8, y: old.minY + 8), 0.2), .wait(0.3), .down, .wait(0.05), .up, .wait(1)], into: folder)
         }
-        return true
+        for _ in 0..<4 where preview(sizes[0]) == nil {
+            for _ in 0..<10 { press(key: 51) }
+            type("Measures")
+            await pause(2.5)
+        }
+        for size in sizes {
+            let count = centerPlaces().count
+            for _ in 0..<3 where centerPlaces().count == count {
+                if let from = preview(size) { await play([.move(middle(from), 0.2), .wait(0.4), .down, .wait(0.05), .up, .wait(2)], into: folder) }
+            }
+        }
+        return !centerPlaces().isEmpty
     }
 
     func endEditing() async {
@@ -393,9 +413,9 @@ extension Recorder {
         let screen = NSScreen.screens[0].frame
         let column = screen.width - 16 - 344
         func drag(_ name: String, _ index: Int, through points: [CGPoint]) async {
-            let now = widgetPlaces().filter { $0.frame.minX >= column - 2 }.sorted { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }
+            let now = centerPlaces()
             guard now.count > index else { all.append("no \(name)"); return }
-            await play([.move(middle(now[index].frame), 0.2), .wait(0.3), .down, .wait(0.2)], into: folder)
+            await play([.move(middle(now[index]), 0.2), .wait(0.3), .down, .wait(0.2)], into: folder)
             for (step, point) in points.enumerated() {
                 await play([.move(point, 0.25), .wait(0.6)], into: folder)
                 note("\(name) \(step) at \(point)")
@@ -412,10 +432,10 @@ extension Recorder {
         await drag("medium", 2, through: stride(from: 480.0, through: 120, by: -30).map { CGPoint(x: column + 172, y: $0) })
         // In one go, to see how long it takes.
         for (name, index, target) in [("fast", 0, CGPoint(x: column + 172, y: 330)), ("leave", 0, CGPoint(x: 300, y: 250))] {
-            let now = widgetPlaces().filter { $0.frame.minX >= column - 2 }.sorted { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }
+            let now = centerPlaces()
             guard now.count > index else { continue }
             await record("centerdrag-\(name)", 5) {
-                await play([.move(middle(now[index].frame), 0.1), .wait(0.3), .down, .wait(0.2), .move(target, 0.15), .wait(1.2), .up, .wait(1.2)], into: folder)
+                await play([.move(middle(now[index]), 0.1), .wait(0.3), .down, .wait(0.2), .move(target, 0.15), .wait(1.2), .up, .wait(1.2)], into: folder)
             }
             note(name)
         }
