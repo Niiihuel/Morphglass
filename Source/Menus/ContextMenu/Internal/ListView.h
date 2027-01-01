@@ -59,6 +59,8 @@ struct Metrics {
     double maximumMenuWidth = 360;
     // As wide as its titles need.
     bool fitsTitles = false;
+    // What every title leaves at its end in a menu with a submenu, if it is more than the title's own.
+    double submenuTrailing = 0;
     double cornerRadius = 32;
     // Above the first row and under the last, and on each side of a separator.
     double edgeInset = 10;

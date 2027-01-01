@@ -6,15 +6,40 @@
 #pragma once
 
 #include <optional>
-#include <vector>
 
+// Measured on macOS 27.
 namespace morphglass::detail::dock {
-// Measured on macOS 27. What an item takes along the Dock besides its picture.
-inline constexpr double itemSpacing = 4;
+// Between the glass and the edge of the screen.
+inline constexpr double edgeGap = 5;
 // What a separator takes, in the places of an item.
 inline constexpr double separatorPlaces = 0.45;
 // How far the pointer makes items larger, in places.
 inline constexpr double reach = 3;
+
+// What depends on the side of the pictures.
+struct Metrics {
+    double size = 0;
+    // What an item takes along the Dock besides its picture.
+    double spacing = 0;
+    // What the glass has across it besides the place of an item.
+    double across = 0;
+    // Of the glass, before the first item and after the last one.
+    double padding = 0;
+    double cornerRadius = 0;
+
+    double place() const {
+        return size + spacing;
+    }
+
+    double thickness() const {
+        return place() + across;
+    }
+};
+
+Metrics metricsFor(double size);
+
+// The side of pictures that take `places` within a length, no larger than `size`.
+double fittingSize(double size, double places, double length);
 
 struct Span {
     double start = 0;
@@ -42,14 +67,7 @@ struct Magnification {
 
 // Where a point of the Dock at rest goes. An item in the middle of the pointer is as large as it is asked
 // for.
-double magnified(double position, double size, const Magnification &magnification);
+double magnified(double position, const Metrics &metrics, const std::optional<Magnification> &magnification);
 
-// Items one after the other from `start`. `places` is what each one takes, 1 for a picture, less while it
-// comes or goes.
-std::vector<Span> spans(
-    const std::vector<double> &places,
-    double start,
-    double size,
-    const std::optional<Magnification> &magnification = std::nullopt
-);
+Span magnified(const Span &span, const Metrics &metrics, const std::optional<Magnification> &magnification);
 } // namespace morphglass::detail::dock

@@ -4,6 +4,7 @@
 //
 
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
+#include "Source/Views/Dock/DockBalloon.h"
 #include "Source/Animation/ViewAnimation/InProcessAnimationHost.h"
 #include "Source/Menus/ContextMenu/Internal/ActionScrubbingHandoffGestureRecognizer/ActionScrubbingHandoffGestureRecognizer.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuFlocker/ContextMenuFlocker.h"
@@ -626,6 +627,9 @@ void ContextMenuView::computeMenuFrame() {
             source_.alignment =
                 layoutResult_.alignedLeading ? MenuAlignment::Leading : MenuAlignment::Trailing;
         }
+        if (source_.arrowEdge) {
+            placeBesideArrow(content);
+        }
         previewFrame_ = layoutResult_.previewFrame;
         previewCenter_ = rectCenter(layoutResult_.previewFrame);
         previewScale_ = layoutResult_.previewScale;
@@ -672,8 +676,40 @@ void ContextMenuView::computeMenuFrame() {
     resolveGlass();
 }
 
+void ContextMenuView::placeBesideArrow(const lightmorph::Rect &content) {
+    // Measured on macOS 27: how far the arrow is from the start of the menu.
+    constexpr double inset = 27;
+    const auto tip = *source_.attachmentPoint;
+    const auto size = menuFrame_.size;
+    const bool isBelow = source_.arrowEdge == ScreenEdge::Bottom;
+    lightmorph::Point origin{tip.x - inset, tip.y - inset};
+    if (isBelow) {
+        origin.y = tip.y - dock::panelArrow.length - size.height;
+    } else {
+        origin.x = source_.arrowEdge == ScreenEdge::Left ? tip.x + dock::panelArrow.length
+                                                         : tip.x - dock::panelArrow.length - size.width;
+    }
+    const auto within = [](double value, double start, double length, double taken) {
+        return std::clamp(value, start, std::max(start, start + length - taken));
+    };
+    // On whole points, for its text.
+    menuFrame_.origin = {
+        std::round(within(origin.x, content.origin.x, content.size.width, size.width)),
+        std::round(within(origin.y, content.origin.y, content.size.height, size.height))
+    };
+    layoutResult_.menuFrame = menuFrame_;
+    anchor_ = size.width > 0 ? std::clamp((tip.x - menuFrame_.origin.x) / size.width, 0.0, 1.0) : 0;
+    verticalAnchor_ = size.height > 0 ? std::clamp((tip.y - menuFrame_.origin.y) / size.height, 0.0, 1.0) : 1;
+    layoutResult_.menuAnchorPoint = {anchor_, verticalAnchor_};
+    hangsDown_ = !isBelow;
+}
+
 void ContextMenuView::resolveGlass() {
     menuGlass_ = glass::ViewGlass::contextMenu().resolve(menuFrame_.size, traitCollection());
+    if (source_.arrowEdge && traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark) {
+        // Measured on macOS 27: its outline is almost black.
+        menuGlass_.lightingColorBias = -0.43;
+    }
 }
 
 void ContextMenuView::traitCollectionDidChange(const TraitCollection &previous) {
@@ -1229,7 +1265,21 @@ void ContextMenuView::updateGlass() {
     morph_.updateGlass(menuGlass_, traitCollection());
     // The glass matches the content under its level scale and flex.
     glass_->setGaussianRadius(0);
-    glass_->setShapes({{presentedFrame(*contentHost_), displayedRadius * presentedScale(*contentHost_)}});
+    std::vector<glass::GlassShape> shapes{
+        {presentedFrame(*contentHost_), displayedRadius * presentedScale(*contentHost_)}
+    };
+    if (source_.arrowEdge) {
+        const auto tip = *source_.attachmentPoint;
+        shapes.push_back(
+            dock::arrowShape(
+                dock::panelArrow,
+                *source_.arrowEdge,
+                {tip.x - menuFrame_.origin.x, tip.y - menuFrame_.origin.y}
+            )
+        );
+        glass_->setSmoothness(dock::panelArrow.joint);
+    }
+    glass_->setShapes(std::move(shapes));
     glass_->setResolvedGlass(menuGlass_);
 }
 

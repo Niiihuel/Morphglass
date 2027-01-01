@@ -537,12 +537,13 @@ const Metrics &metricsFor(const TraitCollection &traits) {
         .highlightInset = 8,
         .largeItemCornerRadius = 18,
     };
-    // Measured in macOS 26, but for the highlight, which is the phone's: it is seen through and glides from row to
-    // row. It has no measure of an image, which its menus did not show.
+    // Measured in macOS 26, but for the highlight, which is the phone's: it is seen through and glides from
+    // row to row. It has no measure of an image, which its menus did not show.
     static const Metrics mac{
         .defaultMenuWidth = 0,
         .maximumMenuWidth = 10000,
         .fitsTitles = true,
+        .submenuTrailing = 48,
         .cornerRadius = 13,
         .edgeInset = 5,
         .sectionInset = 5,
@@ -1040,6 +1041,10 @@ double ListView::trailingInset(const Row &row) const {
 double ListView::widthForTitles() const {
     const auto &l = layout();
     const bool all = metrics().fitsTitles;
+    const bool hasSubmenu = std::ranges::any_of(rows_, [](const auto &row) {
+        return row->kind == Row::Kind::Large && std::dynamic_pointer_cast<Menu>(row->element);
+    });
+    const double leastTrailing = hasSubmenu ? metrics().submenuTrailing : 0;
     double width = 0;
     const auto fit = [&](const std::string &text, const Font &font, double margins) {
         const auto measured = makeText(text, font, measurementColor, unbounded, 1, 0);
@@ -1047,7 +1052,8 @@ double ListView::widthForTitles() const {
     };
     for (const auto &row : rows_) {
         if (row->kind == Row::Kind::Large && (all || !shortcutOf(*row->element).empty())) {
-            const double margins = leadingForRow(*row).textLeading + trailingInset(*row);
+            const double margins =
+                leadingForRow(*row).textLeading + std::max(leastTrailing, trailingInset(*row));
             fit(row->element->title(), l.title, margins);
             if (all) {
                 fit(row->element->subtitle(), l.subtitle, margins);

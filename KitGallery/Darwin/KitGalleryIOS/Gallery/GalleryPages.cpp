@@ -32,6 +32,7 @@
 #include "KitGallery/Darwin/KitGallery/Components/DisclosureGroup/DisclosureGroupDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/ControlGroup/ControlGroupDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/ControlTile/ControlTileDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Dock/DockDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/PosterView/PosterViewDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/FaceScan/FaceScanDemo.h"
 #include "KitGallery/Darwin/KitGallery/Components/SearchController/SearchControllerDemo.h"
@@ -1028,6 +1029,8 @@ std::shared_ptr<ViewController> makeGalleryPage(size_t component) {
             return titled(std::move(title), makeDisclosureGroupDemo());
         case Component::ControlTile:
             return titled(std::move(title), makeControlTileDemo());
+        case Component::Dock:
+            return titled(std::move(title), makeDockDemo());
         case Component::PosterView:
             return titled(std::move(title), makePosterViewDemo());
         case Component::FaceScan:

@@ -448,6 +448,7 @@ void draw(const Board &board, size_t component) {
         case 76: // Charts
         case 77: // Control Tile
         case 79: // Face Scan
+        case 80: // Dock
             board.stage(component);
             break;
         case 60: { // Matched Geometry

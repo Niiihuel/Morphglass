@@ -87,6 +87,7 @@ enum class GalleryComponent : size_t {
     ControlTile,
     PosterView,
     FaceScan,
+    Dock,
     Count
 };
 

@@ -57,6 +57,8 @@ struct ContextMenuSource : MorphSource {
     // preview. The menu then has no source group: groupRect and itemRect are the point, and no group
     // content is morphed or hidden.
     std::optional<lightmorph::Point> attachmentPoint;
+    // The menu has an arrow that points to this edge and ends at the attachment point, as those of a Dock.
+    std::optional<ScreenEdge> arrowEdge;
     // True for rich long-press presentations (preview + menu, with dimming and platter transition).
     bool isRichPresentation = false;
     // A rich presentation on the collection background has a point target and an empty preview.
@@ -317,6 +319,8 @@ class ContextMenuView final : public View {
     void refreshGlassMaterials();
 
     void computeMenuFrame();
+
+    void placeBesideArrow(const lightmorph::Rect &content);
 
     // The menu's width for the traits.
     double actionsViewWidth() const;
