@@ -50,6 +50,9 @@ struct DockItem {
     // It can be dragged neither to another place nor out of the Dock.
     bool isFixed = false;
     bool isSeparator = false;
+    // It is here because it runs or ran, and not because the person keeps it. Dropped among those before the
+    // separator of its section it is kept, and anywhere else it goes back.
+    bool isRecent = false;
 
     static DockItem separator(std::string identifier);
 
@@ -89,7 +92,8 @@ class DockDelegate {
         return nullptr;
     }
 
-    // The person dragged an item to another place, or out of the Dock. `items` has it already.
+    // The person dragged an item to another place, or out of the Dock. `items` has it already, but one that
+    // runs stays in them until you take it out, when it ends.
     virtual void dockDidMoveItem(Dock &, const DockItem &) {}
 
     virtual void dockDidRemoveItem(Dock &, const DockItem &) {}

@@ -761,7 +761,8 @@ void Dock::pointerMoved(std::optional<lightmorph::Point> point) {
 }
 
 bool Dock::leaves() const {
-    return state_->isOut && across(state_->dragPoint) > metrics().thickness() + edgeGap + removalDistance;
+    return state_->isOut && !state_->dragged->item().isRecent &&
+           across(state_->dragPoint) > metrics().thickness() + edgeGap + removalDistance;
 }
 
 void Dock::updateLabel() {
@@ -1154,8 +1155,20 @@ void Dock::drag(lightmorph::Point point) {
     bool isPast = false;
     if (!isOut) {
         const double position = along(point);
+        // The separator before those that are not kept, which only they pass.
+        std::shared_ptr<Tile> gate;
+        const bool isRecent = state_->dragged->item().isRecent;
+        if (isRecent) {
+            for (const auto &item : items_) {
+                if (item.isSeparator) {
+                    gate = state_->tileOf(item.identifier);
+                } else if (item.identifier == state_->dragged->item().identifier) {
+                    break;
+                }
+            }
+        }
         const auto canPass = [&](size_t index) {
-            return index < tiles.size() && !tiles[index]->item().isFixed;
+            return index < tiles.size() && (!tiles[index]->item().isFixed || tiles[index] == gate);
         };
         while (canPass(to + 1) && position > spanOf(*tiles[to + 1]).middle()) {
             ++to;
@@ -1166,8 +1179,13 @@ void Dock::drag(lightmorph::Point point) {
         const auto separates = [&](size_t index) {
             return index < tiles.size() && tiles[index]->item().isSeparator;
         };
-        isPast = (separates(to + 1) && position > spanOf(*tiles[to + 1]).middle()) ||
-                 (to > 0 && separates(to - 1) && position < spanOf(*tiles[to - 1]).middle());
+        if (isRecent) {
+            const size_t place = std::ranges::find(tiles, gate) - tiles.begin();
+            isPast = !gate || (from > place ? to > place : to >= place);
+        } else {
+            isPast = (separates(to + 1) && position > spanOf(*tiles[to + 1]).middle()) ||
+                     (to > 0 && separates(to - 1) && position < spanOf(*tiles[to - 1]).middle());
+        }
     }
     if (to != from) {
         const auto tile = state_->dragged;
@@ -1183,8 +1201,9 @@ void Dock::drag(lightmorph::Point point) {
 }
 
 void Dock::endDrag(bool cancelled) {
+    const bool isRemoved = !cancelled && this->leaves();
     const auto tile = std::exchange(state_->dragged, nullptr);
-    const auto item = tile->item();
+    auto item = tile->item();
     const auto order = [this] {
         std::vector<DockItem> items;
         for (const auto &tile : state_->tiles) {
@@ -1194,8 +1213,13 @@ void Dock::endDrag(bool cancelled) {
         }
         return items;
     };
-    const bool leaves = !cancelled && this->leaves();
-    if (state_->isPast && !leaves) {
+    // One that runs stays where it was until it ends.
+    const bool leaves = isRemoved && !item.isRunning;
+    const bool isKept = item.isRecent && !cancelled && !state_->isPast && !state_->isOut;
+    if (isKept) {
+        item.isRecent = false;
+        tile->setItem(item);
+    } else if (!leaves && (state_->isPast || isRemoved || item.isRecent)) {
         std::ranges::stable_sort(state_->tiles, {}, [this](const auto &tile) {
             return std::ranges::find(items_, tile->item().identifier, &DockItem::identifier) - items_.begin();
         });
@@ -1220,7 +1244,7 @@ void Dock::endDrag(bool cancelled) {
     items_ = std::move(items);
     updateHiding();
     if (const auto delegate = delegate_.lock()) {
-        if (leaves) {
+        if (isRemoved) {
             delegate->dockDidRemoveItem(*this, item);
         } else if (moved) {
             delegate->dockDidMoveItem(*this, item);

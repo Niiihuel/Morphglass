@@ -32,7 +32,8 @@ void hasAppleSizes() {
     };
     require(
         is(WidgetFamily::Small, 164, 164) && is(WidgetFamily::Medium, 344, 164) &&
-            is(WidgetFamily::Large, 344, 344) && is(WidgetFamily::ExtraLarge, 704, 344),
+            is(WidgetFamily::Large, 344, 344) && is(WidgetFamily::ExtraLarge, 704, 344) &&
+            is(WidgetFamily::ExtraLargePortrait, 344, 704),
         "The sizes are not those of a Mac"
     );
     const auto record = std::make_shared<Record>();

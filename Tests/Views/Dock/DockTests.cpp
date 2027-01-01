@@ -250,6 +250,65 @@ void returnsFromAnotherSection() {
     require(f.listener->moved.empty() && f.listener->removed.empty(), "It tells of a move that was not");
 }
 
+void keepsARecentItem() {
+    Fixture f;
+    const auto recent = [](const std::string &name) {
+        auto result = item(name);
+        result.isRunning = result.isRecent = true;
+        return result;
+    };
+    auto running = item("blue");
+    running.isRunning = true;
+    f.dock->setItems(
+        {item("finder", true),
+         item("red"),
+         running,
+         DockItem::separator("first"),
+         recent("white"),
+         recent("black"),
+         recent("gray"),
+         DockItem::separator("separator"),
+         item("trash", true)},
+        false
+    );
+    f.scene.advance(0.5);
+    const auto before = f.order();
+    const double width = f.dock->glassFrame().size.width;
+    const auto drag = [&](const std::string &name, lightmorph::Point end, bool opens) {
+        const auto start = f.middle(name);
+        f.scene.send(PointerPhase::Began, start);
+        for (int step = 1; step <= 10; ++step) {
+            f.scene.send(
+                PointerPhase::Moved,
+                {start.x + (end.x - start.x) * step / 10, start.y + (end.y - start.y) * step / 10}
+            );
+        }
+        f.scene.advance(0.4);
+        require(
+            near(f.dock->glassFrame().size.width, opens ? width : width - 68, 0.7),
+            "Its room is wrong: " + name
+        );
+        f.scene.send(PointerPhase::Ended, end);
+        f.scene.advance(0.6);
+    };
+    // Neither to another place of its section nor out.
+    drag("gray", f.middle("white"), false);
+    drag("gray", {400, 300}, false);
+    require(f.order() == before, "One that is not kept moves: " + f.order());
+    require(f.listener->moved.empty() && f.listener->removed.empty(), "It tells of what was not");
+    drag("gray", {f.middle("red").x + 40, 721}, true);
+    require(
+        f.order().starts_with("finder red gray blue first white black separator"),
+        "It is not kept: " + f.order()
+    );
+    require(f.listener->moved == std::vector<std::string>{"gray"}, "Nobody is told that it is kept");
+    require(!f.dock->items()[2].isRecent, "It is kept and recent");
+    // One that is kept and runs stays until it ends.
+    drag("blue", {400, 300}, false);
+    require(f.order().starts_with("finder red gray blue first"), "One that runs leaves");
+    require(f.listener->removed == std::vector<std::string>{"blue"}, "Nobody is told that it is not kept");
+}
+
 void resizesWithTheSeparator() {
     Fixture f;
     f.dock->setTileSize(48);
@@ -492,6 +551,7 @@ int main() {
         movesWithADrag();
         removesWithADrag();
         returnsFromAnotherSection();
+        keepsARecentItem();
         resizesWithTheSeparator();
         makesRoom();
         hides();

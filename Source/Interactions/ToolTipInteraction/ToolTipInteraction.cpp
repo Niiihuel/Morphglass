@@ -17,7 +17,8 @@
 
 namespace morphglass {
 namespace {
-constexpr double showDelay = 1;
+// From when the pointer comes in, which may move meanwhile.
+constexpr double showDelay = 1.5;
 constexpr double hideDelay = 10;
 constexpr double maximumWidth = 264;
 constexpr double horizontalPadding = 7;
@@ -72,12 +73,8 @@ void ToolTipInteraction::hovered(HoverGestureRecognizer &gesture) {
         return;
     }
     pointer_ = gesture.locationInView(window).value_or(pointer_);
-    if (tip_ || toolTip_.empty()) {
+    if (tip_ || timer_ || toolTip_.empty()) {
         return;
-    }
-    // Once the pointer rests.
-    if (timer_) {
-        timer_->invalidate();
     }
     timer_ = Timer::create(showDelay, false, [weak = weak_from_this()](Timer &) {
         if (const auto self = std::static_pointer_cast<ToolTipInteraction>(weak.lock())) {
@@ -88,6 +85,7 @@ void ToolTipInteraction::hovered(HoverGestureRecognizer &gesture) {
 }
 
 void ToolTipInteraction::show() {
+    timer_.reset();
     const auto window = view() ? view()->window() : nullptr;
     // The view may have left a pointer that rests, which tells nothing until it moves.
     const auto place = window ? window->convertPointToView(pointer_, view()) : std::nullopt;

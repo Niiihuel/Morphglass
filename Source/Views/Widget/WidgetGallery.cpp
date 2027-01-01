@@ -74,6 +74,8 @@ double scaleOf(WidgetFamily family) {
             return 213.5 / 344;
         case WidgetFamily::Large:
             return 194.0 / 344;
+        case WidgetFamily::ExtraLargePortrait:
+            return 194.0 / 704;
         default:
             return 221.0 / 704;
     }
