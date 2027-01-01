@@ -448,11 +448,11 @@ extension Recorder {
         note("start")
         let screen = NSScreen.screens[0].frame
         let column = screen.width - 16 - 344
-        func drag(_ name: String, _ index: Int, through points: [CGPoint]) async {
+        func drag(_ name: String, _ index: Int, at grab: CGPoint = CGPoint(x: 84, y: 84), through points: [CGPoint]) async {
             let now = centerPlaces()
             guard now.count > index else { all.append("no \(name)"); return }
             // In one go: the button does not stay down from one to another.
-            var steps: [Step] = [.move(middle(now[index]), 0.2), .wait(0.3), .down, .wait(0.2)]
+            var steps: [Step] = [.move(CGPoint(x: now[index].minX + grab.x, y: now[index].minY + grab.y), 0.2), .wait(0.3), .down, .wait(0.2)]
             for (step, point) in points.enumerated() { steps += [.move(point, 0.25), .wait(0.6), .still("centerdrag-\(name)-\(step)")] }
             await play(steps + [.up, .wait(1), .still("centerdrag-\(name)-dropped")], into: folder)
             note("\(name) dropped")
@@ -462,6 +462,9 @@ extension Recorder {
         await drag("down", 0, through: stride(from: 130.0, through: 610, by: 30).map { CGPoint(x: left, y: $0) })
         await drag("across", 0, through: stride(from: left, through: right + 40, by: 20).map { CGPoint(x: $0, y: 126) })
         await drag("medium", 2, through: stride(from: 480.0, through: 120, by: -30).map { CGPoint(x: column + 172, y: $0) })
+        // By its corners: whether it is the pointer that says where, or the middle of the widget.
+        await drag("top", 0, at: CGPoint(x: 30, y: 30), through: stride(from: 90.0, through: 590, by: 20).map { CGPoint(x: left, y: $0) })
+        await drag("end", 0, at: CGPoint(x: 140, y: 140), through: stride(from: 170.0, through: 650, by: 20).map { CGPoint(x: left, y: $0) })
         // In one go, to see how long it takes.
         for (name, index, target) in [("fast", 0, CGPoint(x: column + 172, y: 330)), ("leave", 0, CGPoint(x: 300, y: 250))] {
             let now = centerPlaces()
