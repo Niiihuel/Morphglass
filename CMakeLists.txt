@@ -405,6 +405,7 @@ add_library(Morphglass
     Source/Views/Widget/WidgetBoard.cpp
     Source/Views/Widget/WidgetBoardLayout.cpp
     Source/Views/Widget/WidgetGallery.cpp
+    Source/Views/Widget/WidgetIntroduction.cpp
     Source/Views/Widget/WidgetPanel.cpp
     Source/Views/Widget/WidgetView.cpp
     Source/Views/PosterView/PosterView.cpp

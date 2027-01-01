@@ -57,6 +57,9 @@ class WidgetBoardDelegate {
 
     // "Edit Widgets…" in the menu of one. By default it shows the gallery.
     virtual void widgetBoardWantsGallery(WidgetBoard &board);
+
+    // The person closed the card of the gallery: the time to remember it, for `setShowsIntroduction`.
+    virtual void widgetBoardDidCloseIntroduction(WidgetBoard &) {}
 };
 
 // The widgets of a Mac's desktop, which fill a window or a screen. A widget that is dragged near others goes
@@ -104,6 +107,16 @@ class WidgetBoard final : public View {
 
     void setSuggestions(std::vector<WidgetSuggestion> suggestions) {
         suggestions_ = std::move(suggestions);
+    }
+
+    // Whether the gallery has a card that tells how to begin, until the person closes it.
+    bool showsIntroduction() const {
+        return showsIntroduction_;
+    }
+
+    // For the next time that the gallery shows.
+    void setShowsIntroduction(bool shows) {
+        showsIntroduction_ = shows;
     }
 
     // The sheet at the bottom with every widget, which are pressed or dragged to the board. Meanwhile the
@@ -227,6 +240,7 @@ class WidgetBoard final : public View {
     std::vector<std::shared_ptr<Item>> items_;
     std::shared_ptr<ShapeView> outline_;
     std::vector<WidgetSuggestion> suggestions_;
+    bool showsIntroduction_ = true;
     std::shared_ptr<detail::widget::Gallery> gallery_;
     bool galleryRises_ = false;
     // What is dragged from the gallery.

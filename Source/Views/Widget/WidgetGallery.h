@@ -20,6 +20,8 @@ class GlassGroupView;
 }
 
 namespace morphglass::detail::widget {
+class Introduction;
+
 // One of the sheet that the person presses or drags.
 struct GalleryPick {
     const Widget &widget;
@@ -38,6 +40,8 @@ class Gallery final : public View {
         std::function<void(const GalleryPick &)> chosen;
         std::function<void(const GalleryPick &, GestureState)> dragged;
         std::function<void()> done;
+        // None for a gallery without its card.
+        std::function<void()> introductionClosed;
     };
 
     static constexpr lightmorph::Size size{771, 512};
@@ -65,6 +69,8 @@ class Gallery final : public View {
     // The apps whose name or whose widgets' names have what is searched.
     std::vector<std::string> applications() const;
 
+    void closeIntroduction();
+
     void updateRows();
 
     void updatePreviews();
@@ -90,6 +96,7 @@ class Gallery final : public View {
     std::shared_ptr<SearchTextField> search_;
     std::shared_ptr<ScrollView> sidebar_;
     std::shared_ptr<ScrollView> content_;
+    std::shared_ptr<Introduction> introduction_;
     std::shared_ptr<View> bar_;
     std::shared_ptr<View> column_;
     std::shared_ptr<View> line_;

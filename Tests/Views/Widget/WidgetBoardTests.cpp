@@ -25,6 +25,12 @@ struct Listener final : WidgetBoardDelegate {
     void widgetBoardDidSelect(WidgetBoard &, const WidgetPlacement &placement) override {
         selected.push_back(placement.identifier);
     }
+
+    int closed = 0;
+
+    void widgetBoardDidCloseIntroduction(WidgetBoard &) override {
+        ++closed;
+    }
 };
 
 Widget widget(std::string kind, int &asked) {
@@ -168,6 +174,12 @@ void showsItsGallery() {
     require(f.clocks > asked, "The gallery does not show the clock");
     require(f.board->pointInside({512, 700}), "The gallery does not take the pointer");
 
+    // The card that tells how to begin goes away for good.
+    require(f.board->showsIntroduction(), "The gallery does not tell how to begin");
+    f.scene.tap({126 + 241 + 18, 256 + 26});
+    f.scene.advance(0.5);
+    require(!f.board->showsIntroduction() && f.listener->closed == 1, "Its button does not close the card");
+
     // The first picture, in the first of two columns.
     const lightmorph::Point picture{126 + 241 + 128, 256 + 71 + 51};
     f.scene.tap(picture);
@@ -221,6 +233,7 @@ void hasANotificationCenter() {
     require(f.isAt("a", 844 - 300, 16 + 500), "It does not stay under the pointer that takes it out");
     require(f.listener->changes == 2, "Nobody is told of both");
 
+    f.board->setShowsIntroduction(false);
     f.board->showGallery();
     f.scene.advance(2);
     f.scene.tap({241 + 128, 256 + 71 + 51});
@@ -277,11 +290,11 @@ void scrollsItsCenter() {
         f.scene.advance(0.02);
     }
     f.scene.advance(3);
-    // The last one, the gap and the two buttons end at the gap from the edge.
-    require(near(top("o"), 768 - 16 - 24 - 16 - 164, 1), "It does not scroll to its end");
+    // The last one, the gap and the two buttons end at the edge.
+    require(near(top("o"), 768 - 24 - 16 - 164, 1), "It does not scroll to its end");
     // What is taken from it stays under the pointer.
     f.drag({800, 600}, {400, 600});
-    require(f.board->placements().size() == 4 && f.isAt("o", 264, 548), "It jumps as it leaves the column");
+    require(f.board->placements().size() == 4 && f.isAt("o", 264, 564), "It jumps as it leaves the column");
 }
 
 void configuresOne() {

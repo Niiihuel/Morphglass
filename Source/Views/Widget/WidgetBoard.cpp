@@ -68,7 +68,8 @@ constexpr double buttonTextShift = 1;
 constexpr float buttonTextAlpha = 0.55F;
 // From the button that removes the notifications to the widgets.
 constexpr double notificationsGap = 10;
-// Of the lower end of the column, over the Dock.
+// Of the two ends of a column that scrolls, under the menu bar and over the Dock.
+constexpr double topFade = gap;
 constexpr double edgeFade = 50;
 constexpr double doneOverhang = 12;
 constexpr double hintTop = 136;
@@ -600,6 +601,12 @@ void WidgetBoard::showGallery() {
                              {self->nextIdentifier(), pick.widget.kind, pick.family, {}}
                          );
                          self->updateItems();
+                         const auto added = std::ranges::find(
+                             self->items_, self->centerWidgets_.back().identifier, &Item::identifier
+                         );
+                         if (added != self->items_.end()) {
+                             self->column_->scrollRectToVisible((*added)->frame(), true);
+                         }
                          self->changed();
                      } else if (self->addWidget(pick.widget.kind, pick.family)) {
                          self->changed();
@@ -616,7 +623,18 @@ void WidgetBoard::showGallery() {
                      if (const auto self = locked()) {
                          self->dismissGallery();
                      }
-                 }}
+                 },
+             .introductionClosed = showsIntroduction_ ? std::function<void()>([locked] {
+                 const auto self = locked();
+                 if (!self) {
+                     return;
+                 }
+                 self->showsIntroduction_ = false;
+                 if (const auto delegate = self->delegate_.lock()) {
+                     delegate->widgetBoardDidCloseIntroduction(*self);
+                 }
+             })
+                                                      : nullptr}
         );
         addSubview(gallery_);
         View::performWithoutAnimation([this] { placeGallery(); });
@@ -962,11 +980,17 @@ void WidgetBoard::placeCenter() {
     const double height = std::max(0.0, bounds().size.height - insets.top - insets.bottom);
     center_->setFrame({corner.x - gap + away, insets.top, width, height});
     column_->setFrame(center_->bounds());
-    column_->setContentSize({width, 2 * gap + bottom + buttonHeight});
-    const bool isTaller = column_->contentSize().height > height && height > edgeFade;
+    column_->setContentSize({width, gap + bottom + buttonHeight});
+    const bool isTaller = column_->contentSize().height > height && height > topFade + edgeFade;
     if (isTaller) {
-        Gradient::Stops stops{{Color::black(), 0}};
+        Gradient::Stops stops;
         constexpr int steps = 8;
+        for (int step = 0; step <= steps; ++step) {
+            const double way = double(step) / steps;
+            stops.push_back(
+                {Color(lightmorph::Color{0, 0, 0, float(way * way * (3 - 2 * way))}), topFade * way / height}
+            );
+        }
         for (int step = 0; step <= steps; ++step) {
             const double way = double(step) / steps;
             const auto shade = float(1 - way * way * (3 - 2 * way));

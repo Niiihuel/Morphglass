@@ -59,6 +59,9 @@ constexpr auto spanish = std::to_array<std::pair<std::string_view, std::string_v
     // Widgets
     {"All Widgets", "Todos los widgets"},
     {"Drag a widget to place it on the desktop…", "Arrastra un widget para colocarlo en el escritorio…"},
+    {"Drag a widget from this gallery to any place of the desktop, or press it to add it beside the others.",
+     "Arrastra un widget de esta galería a cualquier lugar del escritorio, o púlsalo para agregarlo junto a "
+     "los demás."},
     {"Drag widgets here to add them to Notification Center",
      "Arrastra widgets aquí para agregarlos al centro de notificaciones"},
     {"Edit “%1”…", "Editar “%1”…"},
@@ -73,6 +76,7 @@ constexpr auto spanish = std::to_array<std::pair<std::string_view, std::string_v
     {"Size", "Tamaño"},
     {"Small", "Pequeño"},
     {"Suggestions", "Sugerencias"},
+    {"Widgets on Desktop", "Widgets en el escritorio"},
     // What a view is or does, for a reader
     {"Back", "Atrás"},
     {"Clear Text", "Borrar texto"},
