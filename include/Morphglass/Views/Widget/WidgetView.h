@@ -76,6 +76,8 @@ class WidgetView final : public View {
 
     void updateWhite();
 
+    void whiten(const std::shared_ptr<View> &view);
+
     bool isDimmed() const {
         return context_.renderingMode != WidgetRenderingMode::FullColor;
     }
@@ -93,6 +95,8 @@ class WidgetView final : public View {
     std::shared_ptr<detail::glass::GlassGroupView> dimGlass_;
     std::shared_ptr<ShapeView> dimEdge_;
     std::shared_ptr<View> content_;
+    // Those in one white.
+    std::vector<std::weak_ptr<View>> whitened_;
     std::shared_ptr<detail::glass::GlassGroupView> light_;
 };
 } // namespace morphglass

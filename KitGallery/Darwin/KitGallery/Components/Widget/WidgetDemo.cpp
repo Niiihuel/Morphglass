@@ -36,9 +36,8 @@ std::tm localTime(Clock::time_point date) {
     return result;
 }
 
-void addText(
-    View &view, std::string text, double size, FontWeight weight, Color color, lightmorph::Rect frame
-) {
+std::shared_ptr<Label>
+addText(View &view, std::string text, double size, FontWeight weight, Color color, lightmorph::Rect frame) {
     const auto label = std::make_shared<Label>();
     label->setText(std::move(text));
     label->setFont(Font::systemFont(size, weight));
@@ -46,6 +45,7 @@ void addText(
     label->setContentTransition(ContentTransition::numericText());
     label->setFrame(frame);
     view.addSubview(label);
+    return label;
 }
 
 std::function<std::shared_ptr<View>(const WidgetContext &)>
@@ -85,7 +85,7 @@ Widget makeClock() {
                                                 Color(lightmorph::Color{1, 1, 1, 0.7F}),
                                                 {0, 0, width, 16}
                                             );
-                                            addText(
+                                            const auto figure = addText(
                                                 *view,
                                                 std::format("{}:{:02}", time.tm_hour, time.tm_min),
                                                 46,
@@ -93,6 +93,7 @@ Widget makeClock() {
                                                 Color::white(),
                                                 {0, context.size.height - 54, width, 54}
                                             );
+                                            setWidgetAccentable(*figure);
                                             return view;
                                         }});
         }

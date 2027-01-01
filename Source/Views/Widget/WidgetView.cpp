@@ -30,6 +30,19 @@ constexpr double shortestReload = 1;
 // Of a widget that steps back: its content, all of it in one white.
 constexpr double dimDuration = 0.45;
 constexpr float whiteAlpha = 0.747F;
+// A brighter part adds as much white, and lets more of what is behind through.
+constexpr float accentWhite = 0.749F;
+constexpr float accentAlpha = 0.603F;
+constexpr const char *accentName = "WidgetAccent";
+
+bool isAccentable(const View &view) {
+    return view.layer()->name() == accentName;
+}
+
+bool hasAccentable(const View &view) {
+    return isAccentable(view) ||
+           std::ranges::any_of(view.subviews(), [](const auto &each) { return hasAccentable(*each); });
+}
 
 // The dark line at its sides, which ends where its corners turn to the light.
 constexpr float edgeLight = 0.58F;
@@ -80,6 +93,10 @@ detail::glass::ResolvedGlass light(lightmorph::Size size, const TraitCollection 
     return result;
 }
 } // namespace
+
+void setWidgetAccentable(View &view, bool isAccentable) {
+    view.layer()->setName(isAccentable ? std::optional<std::string>(accentName) : std::nullopt);
+}
 
 lightmorph::Size sizeOfWidget(WidgetFamily family) {
     const double columns = family == WidgetFamily::Small ? 1 : family == WidgetFamily::ExtraLarge ? 4 : 2;
@@ -275,16 +292,34 @@ void WidgetView::show(const std::shared_ptr<View> &content) {
 
 // Only its alpha is left of each color.
 void WidgetView::updateWhite() {
-    if (!content_) {
-        return;
+    for (const auto &view : std::exchange(whitened_, {})) {
+        if (const auto white = view.lock()) {
+            white->layer()->setFilters({});
+        }
     }
-    if (!isDimmed()) {
-        content_->layer()->setFilters({});
+    if (content_ && isDimmed()) {
+        whiten(content_);
+    }
+}
+
+void WidgetView::whiten(const std::shared_ptr<View> &view) {
+    const bool isBright = isAccentable(*view);
+    if (!isBright && hasAccentable(*view)) {
+        for (const auto &each : view->subviews()) {
+            whiten(each);
+        }
         return;
     }
     const auto white = std::make_shared<lightmorph::ColorMatrixFilter>();
-    white->setColorMatrix({0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, whiteAlpha, 0});
-    content_->layer()->setFilters({white});
+    if (isBright) {
+        white->setPremultipliedValues(true);
+        white->setColorMatrix({0, 0, 0, accentWhite, 0, 0, 0, 0, accentWhite, 0,
+                               0, 0, 0, accentWhite, 0, 0, 0, 0, accentAlpha, 0});
+    } else {
+        white->setColorMatrix({0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, whiteAlpha, 0});
+    }
+    view->layer()->setFilters({white});
+    whitened_.push_back(view);
 }
 
 lightmorph::Size WidgetView::sizeThatFits(lightmorph::Size) const {
