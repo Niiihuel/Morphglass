@@ -33,7 +33,20 @@ extension Recorder {
         NSWorkspace.shared.runningApplications.filter {
             let name = ($0.bundleIdentifier ?? "").lowercased()
             return name.contains("notificationcenter") || name.contains("widget") || name.contains("chrono")
-        }.flatMap { shown(in: AXUIElementCreateApplication($0.processIdentifier)) }
+        }.flatMap { application -> [Shown] in
+            let element = AXUIElementCreateApplication(application.processIdentifier)
+            let all = shown(in: element)
+            // What is not among its children, as in those that only have panels.
+            return [Shown(depth: 0, role: "", name: "", frame: .zero, line: "# \(application.bundleIdentifier ?? "") \(application.processIdentifier)")] + all
+                + (attribute(element, kAXWindowsAttribute as String) as? [AXUIElement] ?? []).flatMap { shown(in: $0, 1) }
+        }
+    }
+
+    func windowFrames(of owner: String, level: Int? = nil) -> [CGRect] {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        return windows.filter { $0[kCGWindowOwnerName as String] as? String == owner && (level == nil || $0[kCGWindowLayer as String] as? Int == level) }.compactMap {
+            ($0[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
+        }
     }
 
     func allWindows() -> [String] {
@@ -62,21 +75,23 @@ extension Recorder {
         lines.append(run("/usr/bin/pluginkit", ["-m", "-A", "-p", "com.apple.widgetkit-extension"]))
         lines.append(run("/usr/bin/defaults", ["read", "com.apple.WindowManager"]))
         let screen = NSScreen.screens[0].frame
-        let desk = CGPoint(x: screen.midX, y: screen.height * 0.6)
-        await play([.move(desk, 0.1), .down, .wait(0.05), .up, .wait(0.6), .secondary, .wait(1)], into: folder)
-        await play([.still("widgets-menu")], into: folder)
-        if let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first {
-            let menu = shown(in: AXUIElementCreateApplication(finder.processIdentifier)).filter { $0.role == "AXMenuItem" && $0.name.contains("Widgets") && $0.frame.width > 0 }
-            lines += menu.map(\.line)
-            if let item = menu.last { await play([.move(middle(item.frame), 0.2), .wait(0.2), .down, .wait(0.05), .up, .wait(3)], into: folder) }
-        }
+        let desk = CGPoint(x: screen.midX, y: screen.height * 0.4)
+        run("/usr/bin/defaults", ["write", "com.apple.WindowManager", "EnableStandardClickToShowDesktop", "-bool", "false"])
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate()
+        await play([.move(desk, 0.1), .wait(0.5), .secondary, .wait(1)], into: folder)
+        // "Edit Widgets…" in the menu, whose items no one else can read.
+        guard let menu = windowFrames(of: "Finder", level: 101).first else { return save("widgets") }
+        await play([.move(CGPoint(x: menu.minX + 60, y: menu.minY + 100), 0.2), .wait(0.3), .still("widgets-menu"), .down, .wait(0.05), .up, .wait(1.5), .still("widgets-opening"), .wait(3)], into: folder)
         await snapshot("widgets-gallery")
         await typeAndAdd()
+        await snapshot("widgets-editing")
+        press(key: 53)
+        await pause(1.5)
         press(key: 53)
         await pause(1.5)
         await snapshot("widgets-desktop")
         // The clock of the menu bar opens the notification center.
-        await play([.move(CGPoint(x: screen.width - 50, y: 12), 0.2), .wait(0.2), .down, .wait(0.05), .up, .wait(2)], into: folder)
+        await play([.move(CGPoint(x: screen.width - 60, y: 15), 0.3), .wait(0.5), .down, .wait(0.1), .up, .wait(1.5), .still("widgets-center-opening"), .wait(3)], into: folder)
         await snapshot("widgets-center")
         press(key: 53)
         await pause(1)
