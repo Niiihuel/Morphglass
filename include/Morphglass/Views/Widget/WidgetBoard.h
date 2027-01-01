@@ -1,0 +1,246 @@
+//
+//  Created by niihuel on 2027/01/01.
+//  Copyright (c) 2027 niihuel. All rights reserved.
+//
+
+#pragma once
+
+#include "Morphglass/Gestures/GestureRecognizer.h"
+#include "Morphglass/Views/View/View.h"
+#include "Morphglass/Views/Widget/Widget.h"
+
+namespace morphglass {
+namespace detail::widget {
+class Gallery;
+struct GalleryPick;
+} // namespace detail::widget
+
+class Button;
+class Label;
+class ScrollView;
+class ShapeView;
+class TapGestureRecognizer;
+class WidgetBoard;
+class WidgetView;
+
+// A widget on a board.
+struct WidgetPlacement {
+    // Unique on its board.
+    std::string identifier;
+    std::string kind;
+    WidgetFamily family = WidgetFamily::Small;
+    // In the board's coordinates.
+    lightmorph::Point origin;
+
+    bool operator==(const WidgetPlacement &) const = default;
+};
+
+// One that the gallery shows before the others.
+struct WidgetSuggestion {
+    std::string kind;
+    WidgetFamily family = WidgetFamily::Small;
+
+    bool operator==(const WidgetSuggestion &) const = default;
+};
+
+class WidgetBoardDelegate {
+    public:
+    virtual ~WidgetBoardDelegate() = default;
+
+    // The person added, moved, resized or removed one: the time to save them.
+    virtual void widgetBoardDidChange(WidgetBoard &) {}
+
+    // A press of a widget, outside of the controls of its content, which opens its app.
+    virtual void widgetBoardDidSelect(WidgetBoard &, const WidgetPlacement &) {}
+
+    // "Edit Widgets…" in the menu of one. By default it shows the gallery.
+    virtual void widgetBoardWantsGallery(WidgetBoard &board);
+};
+
+// The widgets of a Mac's desktop, which fill a window or a screen. A widget that is dragged near others goes
+// to a place in line with them, and elsewhere it stays where it is dropped. Only the widgets take the
+// pointer.
+class WidgetBoard final : public View {
+    public:
+    // Widgets of a kind that is not among `widgets` keep their place, but are not shown.
+    static std::shared_ptr<WidgetBoard>
+    create(std::vector<Widget> widgets, std::vector<WidgetPlacement> placements = {});
+
+    ~WidgetBoard() override;
+
+    const std::vector<Widget> &widgets() const {
+        return widgets_;
+    }
+
+    const std::vector<WidgetPlacement> &placements() const {
+        return placements_;
+    }
+
+    void setPlacements(std::vector<WidgetPlacement> placements);
+
+    void setDelegate(const std::shared_ptr<WidgetBoardDelegate> &delegate) {
+        delegate_ = delegate;
+    }
+
+    // Puts one at the free place beside the others that is nearest to a point, by default the first of the
+    // board, and returns its identifier, or none if there is no place for it.
+    std::optional<std::string>
+    addWidget(const std::string &kind, WidgetFamily family, lightmorph::Point point = {});
+
+    void removeWidget(const std::string &identifier);
+
+    // In place if there is room for the new size, or at the nearest place with it. Returns whether there was.
+    bool resizeWidget(const std::string &identifier, WidgetFamily family);
+
+    // Asks for the timelines of a kind again, because what they show has changed.
+    void reloadWidgets(const std::string &kind);
+
+    // The panel of a widget that has a configuration, beside it.
+    void configureWidget(const std::string &identifier);
+
+    void endConfiguration();
+
+    void setSuggestions(std::vector<WidgetSuggestion> suggestions) {
+        suggestions_ = std::move(suggestions);
+    }
+
+    // The sheet at the bottom with every widget, which are pressed or dragged to the board. Meanwhile the
+    // board is edited.
+    void showGallery();
+
+    void dismissGallery();
+
+    bool showsGallery() const {
+        return gallery_ != nullptr;
+    }
+
+    // Those of the notification center, one below the other in this order. Their origins are not used.
+    const std::vector<WidgetPlacement> &centerWidgets() const {
+        return centerWidgets_;
+    }
+
+    void setCenterWidgets(std::vector<WidgetPlacement> widgets);
+
+    // The column at the right with the widgets of the notification center, over the board. While it shows,
+    // widgets are dragged between the two, and those of the gallery go to it.
+    void showCenter();
+
+    void dismissCenter();
+
+    bool showsCenter() const {
+        return showsCenter_;
+    }
+
+    // Whether each has a button that removes it.
+    bool isEditing() const {
+        return editing_;
+    }
+
+    void setEditing(bool editing);
+
+    // Whether they step back into the desktop, as a Mac's while there is a window over it.
+    bool isDimmed() const {
+        return dimmed_;
+    }
+
+    void setDimmed(bool dimmed);
+
+    // The view of a widget, or null.
+    std::shared_ptr<WidgetView> viewOfWidget(const std::string &identifier) const;
+
+    bool pointInside(lightmorph::Point point) const override;
+
+    bool handleKeyEvent(const KeyEvent &event) override;
+
+    protected:
+    void layoutSubviews() override;
+
+    private:
+    class Item;
+
+    explicit WidgetBoard(std::vector<Widget> widgets);
+
+    void install();
+
+    void updateItems();
+
+    void drag(Item &item, lightmorph::Rect frame, GestureState state);
+
+    void dragFromGallery(const detail::widget::GalleryPick &pick, GestureState state);
+
+    void placeGallery();
+
+    void slideGallery(bool shows);
+
+    void showOutline(std::optional<lightmorph::Rect> frame);
+
+    std::string nextIdentifier() const;
+
+    void installCenter();
+
+    // Where the center's widgets and its buttons are, or to the right of the board while it does not show.
+    void placeCenter();
+
+    void slideCenter();
+
+    void hideCenter(bool hides);
+
+    void tappedBeside(TapGestureRecognizer &gesture);
+
+    void wantGallery();
+
+    // What is over what.
+    void arrange();
+
+    bool isInCenter(const std::string &identifier) const;
+
+    // Of the center's widgets without the one that is dragged, and with the place that it would take.
+    std::vector<WidgetFamily> centerFamilies(bool withHole) const;
+
+    lightmorph::Point centerCorner() const;
+
+    // Where an item is, also while it is in the center's column.
+    lightmorph::Rect frameOnBoard(const Item &item) const;
+
+    // Without one of them.
+    std::vector<lightmorph::Rect> frames(const std::string &without = {}) const;
+
+    lightmorph::Rect area() const;
+
+    WidgetPlacement *placementOf(const std::string &identifier);
+
+    void changed();
+
+    std::vector<Widget> widgets_;
+    std::vector<WidgetPlacement> placements_;
+    std::weak_ptr<WidgetBoardDelegate> delegate_;
+    std::vector<std::shared_ptr<Item>> items_;
+    std::shared_ptr<ShapeView> outline_;
+    std::vector<WidgetSuggestion> suggestions_;
+    std::shared_ptr<detail::widget::Gallery> gallery_;
+    bool galleryRises_ = false;
+    // What is dragged from the gallery.
+    std::string adding_;
+    std::shared_ptr<View> panel_;
+    std::string configured_;
+    std::vector<WidgetPlacement> centerWidgets_;
+    bool showsCenter_ = false;
+    // What darkens and blurs the desktop behind the center.
+    std::shared_ptr<View> shade_;
+    std::shared_ptr<View> haze_;
+    std::shared_ptr<View> hazeMask_;
+    std::shared_ptr<View> hazeShape_;
+    // The column, whose content is the center's widgets and its two buttons.
+    std::shared_ptr<ScrollView> column_;
+    std::shared_ptr<View> hint_;
+    std::shared_ptr<Label> hintText_;
+    std::shared_ptr<Button> edit_;
+    std::shared_ptr<Button> close_;
+    std::shared_ptr<Button> done_;
+    // What is dragged, and the place that opens for it in the center.
+    std::string dragged_;
+    std::optional<size_t> hole_;
+    bool editing_ = false;
+    bool dimmed_ = false;
+};
+} // namespace morphglass

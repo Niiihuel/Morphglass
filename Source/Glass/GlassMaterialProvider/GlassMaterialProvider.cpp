@@ -169,6 +169,20 @@ ResolvedGlass resolveClear(lightmorph::Size size, double tintAmount) {
     return result;
 }
 
+// The Dock's: clear glass with a gray that stays over anything. Measured on macOS 27's over white, gray,
+// black and five colors.
+ResolvedGlass resolveDock(lightmorph::Size size, bool dark) {
+    auto glass = resolveClear(size, standardTintAmount);
+    // In the dark the brightest gets less of it.
+    glass.faceWhite = dark ? 0.93 : 229.0 / 255;
+    glass.faceBlack = (dark ? 12.0 : 38.0) / 255;
+    glass.faceSaturation = dark ? 1.27 : 1.22;
+    glass.faceMaxLuminance = dark ? 0.7225 : 1;
+    glass.highlightLuminance = dark ? 0.695 : 1;
+    glass.highlightBias = dark ? 0.252 : 0.2;
+    return glass;
+}
+
 // Glass that hides what is behind it keeps its light and its shadow, and takes from all that is there only a
 // hue, or also its brightness when it is clear. Measured on iOS 27's over plain colors and over stripes, and
 // on macOS 27's over bands of color, which tell the blur.
@@ -488,6 +502,16 @@ ResolvedGlass GlassMaterialProvider::resolve(const GlassConfiguration &configura
                 return withPixelLengthLighting(
                     resolveKeyboard(configuration.size, dark), configuration.displayScale
                 );
+            }
+            [[fallthrough]];
+        case GlassVariant::Dock:
+            if (!configuration.reducesTransparency && !configuration.increasesContrast) {
+                auto result = withPixelLengthLighting(
+                    resolveDock(configuration.size, dark), configuration.displayScale
+                );
+                // Its outline is darker in the dark.
+                result.lightingColorBias -= dark ? 0.055 : 0;
+                return result;
             }
             [[fallthrough]];
         case GlassVariant::Regular:
