@@ -18,7 +18,7 @@ extension Recorder {
     private func clickAt(_ place: CGPoint) async { await play([.move(place, 0.2), .wait(0.3), .down, .wait(0.05), .up, .wait(1)], into: folder) }
 
     // Those of the system, by the round button that they show under the pointer.
-    private func dismissOthers() async {
+    func dismissOthers() async {
         for _ in 0..<8 {
             guard let other = banners().first(where: { $0.role == "AXGroup" && $0.name.contains(",") && !$0.name.contains("Red") && !$0.name.contains("Blue") }) else { return }
             await play([.move(middle(other.frame), 0.2), .wait(0.8)], into: folder)
@@ -149,6 +149,100 @@ extension Recorder {
         for name in ["Red", "Blue"] { ask(name, "quit") }
         lines = all + ["== tiles", (try? String(contentsOfFile: "/tmp/tiles.log", encoding: .utf8)) ?? ""]
         save("notifications")
+    }
+
+    // How banners come, how long they stay and how far they are thrown. Nothing comes while the screen is filmed,
+    // so these are pictures one after the other, with a bar that is as long as half the milliseconds that passed.
+    func bannerTimes() async {
+        await prepareNotifications()
+        var all = lines
+        let bar = NSWindow(contentRect: NSRect(x: 0, y: 120, width: 0, height: 12), styleMask: .borderless, backing: .buffered, defer: false)
+        bar.isReleasedWhenClosed = false
+        bar.level = .floating
+        bar.backgroundColor = .green
+        bar.orderFrontRegardless()
+        var start = 0.0
+        func since() -> Double { ProcessInfo.processInfo.systemUptime - start }
+        let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { _ in
+            MainActor.assumeIsolated { bar.setFrame(NSRect(x: 0, y: 120, width: min(1000, since() * 500), height: 12), display: true) }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        func shows(_ words: String) -> Bool { widgetElements().contains { $0.role == "AXGroup" && $0.name.contains(words) } }
+        // Until it is there, or is there no more.
+        func wait(_ words: String, _ there: Bool, _ most: Double) async -> Double {
+            let first = since()
+            while since() < first + most && shows(words) != there { await pause(0.03) }
+            return since()
+        }
+        for turn in 0..<4 {
+            start = ProcessInfo.processInfo.systemUptime
+            notify("Red", "one|Turn \(turn)||It comes.")
+            await pause(0.1 + Double(turn) * 0.03)
+            for index in 0..<14 {
+                _ = capture([folder.appendingPathComponent("bannertimes-\(turn)-\(index).png").path])
+                await pause(0.12)
+            }
+            let came = since()
+            all.append("turn \(turn): there \(shows("Turn \(turn)")) at \(came), gone at \(await wait("Turn \(turn)", false, 12))")
+            await pause(1)
+        }
+        for turn in 0..<2 {
+            start = ProcessInfo.processInfo.systemUptime
+            notify("Red", "one|Stay \(turn)||It waits.")
+            let came = await wait("Stay \(turn)", true, 4)
+            let gone = await wait("Stay \(turn)", false, 12)
+            all.append("stay \(turn): came \(came), gone \(gone)")
+            await pause(1)
+        }
+        // The pointer over it, and away.
+        start = ProcessInfo.processInfo.systemUptime
+        notify("Red", "one|Over||It waits.")
+        _ = await wait("Over", true, 4)
+        await pause(1)
+        if let banner = banner("Over") {
+            await play([.move(middle(banner.frame), 0.2), .wait(7)], into: folder)
+            all.append("over: there \(shows("Over")) at \(since())")
+            await play([.move(desktopPoint, 0.1)], into: folder)
+            let away = since()
+            all.append("over: away at \(away), gone at \(await wait("Over", false, 12))")
+        }
+        for (way, time) in [(40.0, 0.5), (80, 0.5), (115, 0.5), (150, 0.5), (190, 0.5), (240, 0.5), (40, 0.05), (80, 0.05)] {
+            let words = "Way \(Int(way)) \(Int(time * 100))"
+            notify("Red", "one|\(words)||It is thrown.")
+            _ = await wait(words, true, 4)
+            await pause(0.8)
+            guard let banner = banner(words) else { all.append("\(words): none"); continue }
+            let from = middle(banner.frame)
+            // Without a stop before it is let go if it is fast.
+            let stop: [Step] = time < 0.1 ? [] : [.wait(0.4)]
+            await play([.move(from, 0.2), .down, .wait(0.1), .move(CGPoint(x: from.x + way, y: from.y), time)] + stop + [.up, .wait(0.7)], into: folder)
+            all.append("\(words): there \(shows(words))")
+            await play([.move(desktopPoint, 0.1)], into: folder)
+            _ = await wait(words, false, 9)
+        }
+        timer.invalidate()
+        bar.close()
+        // A group that is spread as the first of all, and what its buttons become under the pointer.
+        await dismissOthers()
+        await pressClock()
+        await play([.move(desktopPoint, 0.1), .wait(0.5), .still("bannertimes-center")], into: folder)
+        func note(_ name: String) { all += ["== \(name)"] + widgetElements().filter { !$0.role.hasPrefix("AXMenu") }.map(\.line) }
+        note("center")
+        if let stack = banner("stacked") {
+            await play([.move(middle(stack.frame), 0.2), .wait(0.5), .down, .wait(0.05), .up, .wait(1.5), .still("bannertimes-spread")], into: folder)
+            note("spread")
+            if let card = banner("Red,") {
+                await play([.move(middle(card.frame), 0.2), .wait(0.8), .move(CGPoint(x: card.frame.minX + 4, y: card.frame.minY + 6), 0.2), .wait(1), .still("bannertimes-one")], into: folder)
+            }
+            if let clear = widgetElements().first(where: { $0.role == "AXButton" && $0.name.hasPrefix("Clear") && $0.frame.minX > 900 }) {
+                await play([.move(middle(clear.frame), 0.2), .wait(1), .still("bannertimes-clear")], into: folder)
+                note("clear")
+            }
+        }
+        await play([.move(clock, 0.2), .down, .wait(0.1), .up, .wait(1)], into: folder)
+        for name in ["Red", "Blue"] { ask(name, "quit") }
+        lines = all + ["== tiles", (try? String(contentsOfFile: "/tmp/tiles.log", encoding: .utf8)) ?? ""]
+        save("bannertimes")
     }
 
     // One of them over what is behind it, and several that fill the center.

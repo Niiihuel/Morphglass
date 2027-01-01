@@ -373,6 +373,8 @@ extension Recorder {
 
     // Opens the center with these and no others, and edits it. What did not work is done again.
     func fillCenter(_ sizes: [String]) async -> Bool {
+        // They would be over the widgets, and hide as these are edited.
+        await dismissOthers()
         await pressClock()
         let over = CGPoint(x: NSScreen.screens[0].frame.width - 190, y: 300)
         await play([.move(over, 0.2), .scroll(3000, 0.5), .wait(1)], into: folder)
@@ -389,11 +391,15 @@ extension Recorder {
         }
         for size in sizes {
             let count = centerPlaces().count
-            for _ in 0..<3 where centerPlaces().count == count {
-                if let from = preview(size) { await play([.move(middle(from), 0.2), .wait(0.4), .down, .wait(0.05), .up, .wait(2)], into: folder) }
+            for _ in 0..<5 where centerPlaces().count == count {
+                // One that is under the Dock is brought up first.
+                if let from = preview(size), from.midY > 690 || from.midY < 400 {
+                    await play([.move(CGPoint(x: 560, y: 560), 0.1), .scroll(from.midY - 560, 0.3), .wait(0.8)], into: folder)
+                }
+                if let from = preview(size), from.midY < 690 { await play([.move(middle(from), 0.2), .wait(0.4), .down, .wait(0.05), .up, .wait(2)], into: folder) }
             }
         }
-        return !centerPlaces().isEmpty
+        return centerPlaces().count > 1
     }
 
     func endEditing() async {
