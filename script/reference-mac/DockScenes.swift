@@ -137,7 +137,8 @@ final class DockSampler: @unchecked Sendable {
 extension Recorder {
     var isDark: Bool { folder.lastPathComponent == "dark" }
 
-    var away: CGPoint { CGPoint(x: 30, y: 300) }
+    // Far from the Dock at any side.
+    var away: CGPoint { CGPoint(x: 480, y: 250) }
 
     func dockElement() -> AXUIElement? {
         NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first.map { AXUIElementCreateApplication($0.processIdentifier) }
