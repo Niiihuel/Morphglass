@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/Widget/WidgetBoard.h"
+#include "Morphglass/Views/NotificationList/NotificationList.h"
 #include "Morphglass/Views/Control/Control.h"
 #include "Morphglass/Views/Widget/WidgetView.h"
 #include "Tests/Support/ComponentScene.h"
@@ -198,6 +199,15 @@ void hasANotificationCenter() {
     require(frame("n") == lightmorph::Point(664, 16), "Its first widget is not at the top of its column");
     require(frame("m") == lightmorph::Point(664, 196), "A wide widget is not below a small one");
 
+    // Without editing, a drag on the desktop puts it away.
+    f.drag({100, 100}, {100, 104});
+    f.scene.advance(2);
+    require(!f.board->showsCenter(), "It stays while a widget of the desktop is dragged");
+    f.board->showCenter();
+    f.board->setEditing(true);
+    f.scene.advance(2);
+    f.listener->changes = 0;
+
     // From the desktop into the place beside the small one, and back.
     f.drag({100, 100}, {900, 110});
     require(
@@ -222,6 +232,27 @@ void hasANotificationCenter() {
     f.scene.advance(2);
     require(!f.board->showsCenter(), "A press beside it does not dismiss it");
     require(!f.board->pointInside({700, 100}), "Its widgets stay");
+}
+
+void showsNotificationsOverItsWidgets() {
+    Fixture f;
+    f.board->setCenterWidgets({{"n", "clock", WidgetFamily::Small, {}}});
+    f.board->notifications()->setItems({{.identifier = "one", .title = "One", .body = "A few words."}});
+    f.board->showCenter();
+    f.scene.advance(2);
+    const auto top = [&] { return f.board->viewOfWidget("n")->convertPointToView({}, f.board)->y; };
+    // A card, a gap, the button that removes it and another gap.
+    require(near(top(), 16 + 58 + 16 + 20 + 10), "The widgets do not go under the notifications");
+    f.drag({700, 200}, {900, 200});
+    require(f.board->centerWidgets().size() == 1 && near(top(), 120), "A drag in the column moves it wrong");
+    f.board->setEditing(true);
+    f.scene.advance(1);
+    require(near(top(), 16), "They stay while the center is edited");
+    f.board->setEditing(false);
+    f.scene.advance(1);
+    f.board->notifications()->removeItems({"one"});
+    f.scene.advance(1);
+    require(near(top(), 16), "The widgets do not go up when there are none");
 }
 
 void scrollsItsCenter() {
@@ -295,6 +326,7 @@ int main() {
         addsAndRemovesThem();
         showsItsGallery();
         hasANotificationCenter();
+        showsNotificationsOverItsWidgets();
         scrollsItsCenter();
         configuresOne();
     } catch (const std::exception &error) {

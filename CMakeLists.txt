@@ -399,6 +399,8 @@ add_library(Morphglass
     Source/Views/Dock/DockLayout.cpp
     Source/Views/Dock/DockMinimize.cpp
     Source/Views/Dock/DockStackView.cpp
+    Source/Views/NotificationList/NotificationList.cpp
+    Source/Views/NotificationList/NotificationListLayout.cpp
     Source/Views/Widget/WidgetBadge.cpp
     Source/Views/Widget/WidgetBoard.cpp
     Source/Views/Widget/WidgetBoardLayout.cpp
@@ -716,6 +718,7 @@ morphglass_add_component_test(Table Views/Table/TableTests.cpp)
     morphglass_add_component_test(ControlTile Views/ControlTile/ControlTileTests.cpp)
     morphglass_add_component_test(Dock Views/Dock/DockTests.cpp)
     morphglass_add_component_test(DockLayout Views/Dock/DockLayoutTests.cpp)
+    morphglass_add_component_test(NotificationList Views/NotificationList/NotificationListTests.cpp)
     morphglass_add_component_test(WidgetView Views/Widget/WidgetViewTests.cpp)
     morphglass_add_component_test(WidgetBoardLayout Views/Widget/WidgetBoardLayoutTests.cpp)
     morphglass_add_component_test(WidgetBoard Views/Widget/WidgetBoardTests.cpp)

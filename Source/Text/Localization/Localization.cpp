@@ -47,6 +47,15 @@ constexpr auto spanish = std::to_array<std::pair<std::string_view, std::string_v
     {"Stop", "Detener"},
     {"Undo", "Deshacer"},
     {"View More", "Ver más"},
+    // Notifications
+    {"Clear All", "Borrar todo"},
+    {"Clear All Notifications", "Borrar todas las notificaciones"},
+    {"Options", "Opciones"},
+    {"Notification Center", "Centro de notificaciones"},
+    {"Show less", "Mostrar menos"},
+    {"%1m ago", "hace %1 min"},
+    {"%1h ago", "hace %1 h"},
+    {"%1d ago", "hace %1 d"},
     // Widgets
     {"All Widgets", "Todos los widgets"},
     {"Drag a widget to place it on the desktop…", "Arrastra un widget para colocarlo en el escritorio…"},

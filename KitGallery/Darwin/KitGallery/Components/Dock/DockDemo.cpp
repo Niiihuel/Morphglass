@@ -104,7 +104,7 @@ class IconSource final : public lightmorph::ImageSource {
 DockItem item(const char *title, const char *symbol, lightmorph::Color top, lightmorph::Color bottom) {
     DockItem result;
     result.identifier = result.title = title;
-    result.image = Image::fromSource(std::make_shared<IconSource>(symbol, top, bottom), 4);
+    result.image = makeAppIcon(symbol, top, bottom);
     return result;
 }
 
@@ -388,6 +388,11 @@ GalleryStagePane pane(
     };
 }
 } // namespace
+
+std::shared_ptr<const Image>
+makeAppIcon(const char *symbol, lightmorph::Color top, lightmorph::Color bottom) {
+    return Image::fromSource(std::make_shared<IconSource>(symbol, top, bottom), 4);
+}
 
 std::shared_ptr<ViewController> makeDockDemo() {
     return makeGalleryStage(

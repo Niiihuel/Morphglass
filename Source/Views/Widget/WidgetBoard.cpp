@@ -18,7 +18,9 @@
 #include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/Control/Control.h"
+#include "Morphglass/Views/GradientView/GradientView.h"
 #include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/NotificationList/NotificationList.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/ShapeView/ShapeView.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
@@ -53,12 +55,22 @@ constexpr double shadeBlur = 32;
 constexpr double editedShadeEnd = 76;
 constexpr double hazeBlur = 2;
 constexpr double shadeOpacity = 0.21;
-constexpr double partDuration = 0.25;
+constexpr double partDuration = 0.52;
+// Of what shows where the dragged one would go.
+constexpr float copyOpacity = 0.18F;
 constexpr double panelDuration = 0.25;
 constexpr double buttonHeight = 24;
-constexpr double buttonGap = 6;
+constexpr double buttonGap = 7;
 constexpr double buttonTextSize = 11;
-constexpr double buttonInset = 11;
+constexpr double buttonInset = 10;
+// How far under the top of its line a label puts its text, next to Apple's.
+constexpr double buttonTextShift = 1;
+constexpr float buttonTextAlpha = 0.55F;
+// From the button that removes the notifications to the widgets.
+constexpr double notificationsGap = 10;
+// Of the lower end of the column, over the Dock.
+constexpr double edgeFade = 50;
+constexpr double doneOverhang = 12;
 constexpr double hintTop = 136;
 constexpr double hintHeight = 76;
 constexpr double hintTextSize = 15;
@@ -480,27 +492,39 @@ void WidgetBoard::drag(Item &item, lightmorph::Rect frame, GestureState state) {
         return;
     }
     auto placement = *found;
+    const bool begins = state == GestureState::Began && dragged_ != identifier;
+    // Unless it is edited, the center gives way to what is done on the desktop.
+    if (begins && showsCenter_ && !editing_ && !isInCenter(identifier)) {
+        dismissCenter();
+    }
     const auto corner = centerCorner();
     const bool isOverCenter = showsCenter_ && placement.family != WidgetFamily::ExtraLarge &&
                               frame.origin.x + frame.size.width / 2 >= corner.x;
     const auto result = landing(frame, frames(identifier), area());
     if (state == GestureState::Began || state == GestureState::Changed) {
-        const auto hole = isOverCenter ? std::optional(columnIndex(
-                                             centerFamilies(false),
-                                             placement.family,
-                                             {frame.origin.x - corner.x,
-                                              frame.origin.y - corner.y + column_->contentOffset().y,
-                                              frame.size.width,
-                                              frame.size.height}
-                                         ))
-                                       : std::nullopt;
-        const bool begins = std::exchange(dragged_, identifier) != identifier;
-        if (begins) {
+        const auto hole =
+            isOverCenter
+                ? std::optional(columnIndex(
+                      centerFamilies(false),
+                      placement.family,
+                      {frame.origin.x - corner.x,
+                       frame.origin.y - corner.y + column_->contentOffset().y - notificationsHeight(),
+                       frame.size.width,
+                       frame.size.height}
+                  ))
+                : std::nullopt;
+        if (std::exchange(dragged_, identifier) != identifier) {
+            if (showsCenter_) {
+                copy_ = WidgetView::create(item.view()->widget(), placement.family, false, identifier);
+                copy_->setUserInteractionEnabled(false);
+                copy_->setAlpha(copyOpacity);
+                column_->insertSubview(copy_, 0);
+            }
             arrange();
         }
         item.setFrame(frame);
         if (std::exchange(hole_, hole) != hole || begins) {
-            View::animate(partDuration, [this] { placeCenter(); });
+            View::animateSpring(partDuration, 0, 0, 0, {}, [this] { placeCenter(); }, {});
         }
         showOutline(!isOverCenter && result && result->isPlace ? std::optional(result->frame) : std::nullopt);
         return;
@@ -509,6 +533,9 @@ void WidgetBoard::drag(Item &item, lightmorph::Rect frame, GestureState state) {
         return;
     }
     showOutline(std::nullopt);
+    if (copy_) {
+        std::exchange(copy_, nullptr)->removeFromSuperview();
+    }
     dragged_.clear();
     const auto hole = std::exchange(hole_, std::nullopt);
     const bool isNew = adding_ == identifier;
@@ -760,6 +787,14 @@ void WidgetBoard::installCenter() {
     hazeShape_ = soft();
     hazeMask_->addSubview(hazeShape_);
     haze_->setMask(hazeMask_);
+    center_ = std::make_shared<View>();
+    fade_ = GradientView::create(Gradient::linear(Gradient::evenly({Color::black(), Color::black()})));
+    notifications_ = NotificationList::create();
+    notifications_->heightDidChange_ = [weak] {
+        if (const auto self = std::static_pointer_cast<WidgetBoard>(weak.lock())) {
+            self->placeCenter();
+        }
+    };
     column_ = std::make_shared<ScrollView>();
     column_->setContentInsetAdjustmentBehavior(ScrollViewContentInsetAdjustmentBehavior::Never);
     column_->setShowsVerticalScrollIndicator(false);
@@ -779,8 +814,9 @@ void WidgetBoard::installCenter() {
     hint_->addSubview(hintText_);
     const auto button = [&](const std::string &title, const char *symbol, void (*perform)(WidgetBoard &)) {
         auto configuration = ButtonConfiguration::glass();
-        configuration.contentInsets = {0, buttonInset, 0, buttonInset};
+        configuration.contentInsets = {2 * buttonTextShift, buttonInset, 0, buttonInset + 1};
         configuration.titleFont = Font::systemFont(buttonTextSize);
+        configuration.foregroundColor = Color::label().withAlphaComponent(buttonTextAlpha);
         if (symbol) {
             configuration.contentInsets = {};
             configuration.image = Image::systemNamed(
@@ -815,11 +851,13 @@ void WidgetBoard::installCenter() {
     });
     tap->addTarget(std::static_pointer_cast<WidgetBoard>(shared_from_this()), &WidgetBoard::tappedBeside);
     addGestureRecognizer(tap);
-    for (const auto &view : std::initializer_list<std::shared_ptr<View>>{haze_, shade_, column_, done_}) {
+    for (const auto &view : std::initializer_list<std::shared_ptr<View>>{haze_, shade_, center_, done_}) {
         view->setHidden(true);
         addSubview(view);
     }
-    for (const auto &view : std::initializer_list<std::shared_ptr<View>>{hint_, edit_, close_}) {
+    center_->addSubview(column_);
+    for (const auto &view :
+         std::initializer_list<std::shared_ptr<View>>{notifications_, hint_, edit_, close_}) {
         column_->addSubview(view);
     }
 }
@@ -873,14 +911,38 @@ std::vector<WidgetFamily> WidgetBoard::centerFamilies(bool withHole) const {
     return result;
 }
 
+double WidgetBoard::notificationsHeight() const {
+    const double height = editing_ ? 0 : notifications_->sizeThatFits({}).height;
+    if (height == 0) {
+        return 0;
+    }
+    return height + (notifications_->showsClear_ ? notificationsGap : gap);
+}
+
 void WidgetBoard::placeCenter() {
     const auto corner = centerCorner();
     const double away = showsCenter_ ? 0 : columnWidth + gap;
     const auto places = columnPlaces(centerFamilies(true));
+    notifications_->setShowsClearButton(!places.empty());
+    notifications_->setAlpha(editing_ ? 0 : 1);
+    notifications_->setUserInteractionEnabled(!editing_);
+    notifications_->setFrame({gap, gap, columnWidth, notifications_->sizeThatFits({}).height});
+    const double top = notificationsHeight();
     size_t index = 0;
-    double bottom = 0;
+    double bottom = top;
     for (const auto &frame : places) {
-        bottom = std::max(bottom, frame.origin.y + frame.size.height + gap);
+        bottom = std::max(bottom, top + frame.origin.y + frame.size.height + gap);
+    }
+    if (copy_) {
+        copy_->setHidden(!hole_);
+        if (hole_ && *hole_ < places.size()) {
+            const auto frame = places[*hole_];
+            View::performWithoutAnimation([&] {
+                copy_->setFrame(
+                    {gap + frame.origin.x, gap + top + frame.origin.y, frame.size.width, frame.size.height}
+                );
+            });
+        }
     }
     for (const auto &placement : centerWidgets_) {
         if (placement.identifier == dragged_) {
@@ -891,16 +953,29 @@ void WidgetBoard::placeCenter() {
         const auto item = std::ranges::find(items_, placement.identifier, &Item::identifier);
         if (item != items_.end()) {
             (*item)->setFrame(
-                {gap + frame.origin.x, gap + frame.origin.y, frame.size.width, frame.size.height}
+                {gap + frame.origin.x, gap + top + frame.origin.y, frame.size.width, frame.size.height}
             );
         }
     }
     const auto insets = safeAreaInsets();
     const double width = columnWidth + 2 * gap;
-    column_->setFrame(
-        {corner.x - gap + away, insets.top, width, bounds().size.height - insets.top - insets.bottom}
-    );
+    const double height = std::max(0.0, bounds().size.height - insets.top - insets.bottom);
+    center_->setFrame({corner.x - gap + away, insets.top, width, height});
+    column_->setFrame(center_->bounds());
     column_->setContentSize({width, 2 * gap + bottom + buttonHeight});
+    const bool isTaller = column_->contentSize().height > height && height > edgeFade;
+    if (isTaller) {
+        Gradient::Stops stops{{Color::black(), 0}};
+        constexpr int steps = 8;
+        for (int step = 0; step <= steps; ++step) {
+            const double way = double(step) / steps;
+            const auto shade = float(1 - way * way * (3 - 2 * way));
+            stops.push_back({Color(lightmorph::Color{0, 0, 0, shade}), 1 - edgeFade * (1 - way) / height});
+        }
+        fade_->setGradient(Gradient::linear(std::move(stops)));
+        fade_->setFrame(center_->bounds());
+    }
+    center_->setMask(isTaller ? fade_ : nullptr);
     const bool isEmpty = places.empty();
     shade_->setAlpha(showsCenter_ ? shadeOpacity : 0);
     const lightmorph::Rect shade{
@@ -908,7 +983,7 @@ void WidgetBoard::placeCenter() {
         insets.top,
         width,
         editing_ ? bounds().size.height - insets.top - insets.bottom - editedShadeEnd
-                 : gap + bottom + buttonHeight
+                 : std::min(gap + bottom + buttonHeight, height - edgeFade / 2)
     };
     shade_->setFrame(shade);
     haze_->setAlpha(showsCenter_ ? 1 : 0);
@@ -925,7 +1000,7 @@ void WidgetBoard::placeCenter() {
     const double doneWidth = std::ceil(done_->sizeThatFits({}).width);
     done_->setFrame(
         {corner.x + away + (columnWidth - doneWidth) / 2,
-         bounds().size.height - insets.bottom - gap - buttonHeight,
+         bounds().size.height - std::max(insets.bottom - doneOverhang, gap) - buttonHeight,
          doneWidth,
          buttonHeight}
     );
@@ -958,7 +1033,7 @@ void WidgetBoard::arrange() {
         }
     }
     for (const auto &view :
-         std::initializer_list<std::shared_ptr<View>>{haze_, shade_, column_, done_, top, panel_, gallery_}) {
+         std::initializer_list<std::shared_ptr<View>>{haze_, shade_, center_, done_, top, panel_, gallery_}) {
         if (view) {
             order.push_back(view);
         }
@@ -974,6 +1049,11 @@ void WidgetBoard::showCenter() {
     if (!showsCenter_) {
         hideCenter(false);
         showsCenter_ = true;
+        if (closed_) {
+            // It opens with its groups together.
+            notifications_->expanded_.clear();
+            notifications_->setSeenDate(closed_);
+        }
         becomeFirstResponder();
         slideCenter();
     }
@@ -983,12 +1063,13 @@ void WidgetBoard::dismissCenter() {
     if (showsCenter_) {
         dismissGallery();
         showsCenter_ = false;
+        closed_ = NotificationItem::Date::clock::now();
         slideCenter();
     }
 }
 
 void WidgetBoard::hideCenter(bool hides) {
-    for (const auto &view : std::initializer_list<std::shared_ptr<View>>{haze_, shade_, column_, done_}) {
+    for (const auto &view : std::initializer_list<std::shared_ptr<View>>{haze_, shade_, center_, done_}) {
         view->setHidden(hides);
     }
 }
