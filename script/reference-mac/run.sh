@@ -8,7 +8,41 @@ here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$output"
 app=$(mktemp -d)/Reference.app/Contents
 mkdir -p "$app/MacOS"
-xcrun swiftc -parse-as-library -O -swift-version 5 -target "arm64-apple-macos26.0" "$here/Reference.swift" "$here/../reference/ChartPages.swift" -o "$app/MacOS/Reference"
+xcrun swiftc -parse-as-library -O -swift-version 5 -target "arm64-apple-macos26.0" "$here/Reference.swift" "$here/DockScenes.swift" "$here/WidgetScenes.swift" "$here/../reference/ChartPages.swift" -o "$app/MacOS/Reference"
+mkdir -p "$app/Resources"
+# What the Dock shows while it is recorded, and a widget of our own.
+xcrun swiftc -parse-as-library -O -swift-version 5 -target "arm64-apple-macos26.0" "$here/Tile.swift" -o "$app/Resources/Tile"
+widgets=$HOME/Applications/Measures.app/Contents
+mkdir -p "$widgets/MacOS" "$widgets/PlugIns/Widgets.appex/Contents/MacOS"
+cp "$app/Resources/Tile" "$widgets/MacOS/Measures"
+xcrun swiftc -parse-as-library -O -swift-version 5 -application-extension -target "arm64-apple-macos26.0" "$here/Widgets.swift" \
+    -Xlinker -e -Xlinker _NSExtensionMain -o "$widgets/PlugIns/Widgets.appex/Contents/MacOS/Widgets"
+for bundle in "$widgets:Measures:APPL:" "$widgets/PlugIns/Widgets.appex/Contents:Widgets:XPC!:.widgets"; do
+    IFS=: read -r place name kind suffix <<< "$bundle"
+    cat > "$place/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>me.niihuel.measures$suffix</string>
+<key>CFBundleExecutable</key><string>$name</string>
+<key>CFBundleName</key><string>$name</string>
+<key>CFBundleDisplayName</key><string>Measures</string>
+<key>CFBundlePackageType</key><string>$kind</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
+$([ -n "$suffix" ] && echo '<key>NSExtension</key><dict><key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string></dict>')
+</dict></plist>
+PLIST
+done
+cat > "$app/Resources/sandbox.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>com.apple.security.app-sandbox</key><true/></dict></plist>
+PLIST
+codesign -f -s - --entitlements "$app/Resources/sandbox.plist" "$widgets/PlugIns/Widgets.appex"
+codesign -f -s - --entitlements "$app/Resources/sandbox.plist" "$(dirname "$widgets")"
 cat > "$app/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

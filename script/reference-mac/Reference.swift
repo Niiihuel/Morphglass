@@ -33,6 +33,8 @@ enum Step {
     case move(CGPoint, Double)
     case down
     case up
+    // A press of the other button.
+    case secondary
     case wait(Double)
     case still(String)
     // Of the wheel, in points, over a time.
@@ -76,6 +78,11 @@ func play(_ steps: [Step], into folder: URL) async {
                 case .up:
                     pressed = false
                     post(.leftMouseUp)
+                case .secondary:
+                    for type in [CGEventType.rightMouseDown, .rightMouseUp] {
+                        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: at, mouseButton: .right)?.post(tap: .cghidEventTap)
+                        usleep(50_000)
+                    }
                 case let .wait(seconds):
                     usleep(UInt32(seconds * 1e6))
                 case let .still(name):
@@ -517,6 +524,8 @@ struct SplitScene: View {
                     ("clicks", clicks), ("rings", rings), ("alerts", alerts), ("glass", glass),
                     ("player", player), ("overflow", overflow), ("menus", menus),
                     ("charts", charts), ("chartpointer", chartPointer), ("switches", switches), ("controlcenter", controlCenter),
+                    ("dock", dock), ("dockpointer", dockPointer), ("dockmotion", dockMotion), ("dockmenus", dockMenus),
+                    ("dockstacks", dockStacks), ("dockdrag", dockDrag), ("docksides", dockSides), ("widgets", widgets),
                 ]
                 for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) { await scene() }
             }
