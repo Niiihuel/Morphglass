@@ -512,26 +512,25 @@ func menus() {
         try? lines.joined(separator: "\n").write(to: folder.appendingPathComponent(name + ".txt"), atomically: true, encoding: .utf8)
         print("kept \(name), \(lines.count) parts")
     }
-    func extras() -> [Part] {
-        var found = [Part]()
-        for identifier in ["com.apple.controlcenter", "com.apple.systemuiserver", "com.apple.Spotlight", "com.apple.TextInputMenuAgent"] {
-            guard let element = App(identifier).element, let bar = attribute(element, "AXExtrasMenuBar") else { continue }
-            found += parts(in: bar as! AXUIElement, from: .zero).filter { $0.role == "AXMenuBarItem" }
-        }
-        return found.sorted { $0.frame.minX > $1.frame.minX }
-    }
     move(CGPoint(x: 500, y: 700))
     keepScreen("menus-bar")
-    for item in extras() where item.frame.minX >= 0 && item.frame.maxX <= 1440 {
-        print("extra \(item.line)")
-        let name = String(item.name.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }.prefix(40))
-        click(CGPoint(x: item.frame.midX, y: item.frame.midY))
-        wait(1.5)
+    // The icons of the Control Center are not told to accessibility: these are their places in the picture of the bar.
+    let places: [(String, CGFloat)] = [
+        ("controls", 1274), ("user", 1206), ("wifi", 1171), ("bluetooth", 1135), ("sound", 1100), ("playing", 1066), ("mirroring", 1025),
+        ("display", 982), ("focus", 945), ("airdrop", 910), ("timer", 865), ("weather", 764), ("clock", 1361),
+    ]
+    for (name, x) in places {
+        click(CGPoint(x: x, y: 15))
+        wait(2)
         keepScreen("menus-\(name)")
+        if name == "controls" {
+            move(CGPoint(x: 1240, y: 300))
+            keepScreen("menus-controls-over")
+        }
         press("escape")
-        wait(0.6)
+        wait(0.8)
         click(CGPoint(x: 500, y: 700))
-        wait(0.6)
+        wait(0.8)
     }
 }
 
