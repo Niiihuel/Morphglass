@@ -116,7 +116,7 @@ void spreadsAGroup() {
     require(f.list->expandedGroup() == "red", "A press does not spread it");
     require(f.listener->selected.empty(), "A press of a group selects");
     // The heading, the three, and the other group.
-    const double heading = 20 + 7;
+    const double heading = 1 + 20 + 7;
     require(near(f.height(), heading + 3 * 58 + 2 * 6 + 22 + 58 + 36), "They are not one below the other");
     f.scene.tap({192, 20 + heading + 64 + 29});
     require(f.listener->selected == std::vector<std::string>{"middle"}, "A press selects nothing");
@@ -197,13 +197,21 @@ void hidesBanners() {
     hover({200, 49});
     scene.advance(8);
     require(list->items().size() == 1, "It goes away under the pointer");
-    // A short drag brings it back, and a long one puts it aside.
-    scene.drag({200, 49}, {240, 49});
+    // Once it leaves, soon.
+    hover({20, 400});
+    scene.advance(0.3);
+    require(list->items().size() == 1, "It goes away at once");
+    scene.advance(0.4);
+    require(list->items().empty() && listener->hidden.back() == "two", "It stays once the pointer leaves");
+    // A short drag brings it back, and one over its half puts it aside.
+    list->setItems({item("three", "", 0min)});
+    scene.advance(0.5);
+    scene.drag({100, 49}, {250, 49});
     scene.advance(0.5);
     require(list->items().size() == 1, "A short drag puts it aside");
-    scene.drag({200, 49}, {360, 49});
+    scene.drag({100, 49}, {290, 49});
     scene.advance(0.5);
-    require(listener->hidden.back() == "two" && list->items().empty(), "A long drag does not put it aside");
+    require(listener->hidden.back() == "three" && list->items().empty(), "A long drag does not put it aside");
     require(list->subviews().size() == 1, "The card stays in the view");
 }
 } // namespace

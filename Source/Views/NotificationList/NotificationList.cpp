@@ -85,10 +85,11 @@ constexpr float optionsShade = 0.1F;
 // From where to where the text goes away beside the button.
 constexpr double optionsFade[] = {50, 8};
 constexpr double clockStep = 10;
-// shortcut: these three are as remembered, until they are recorded.
 constexpr double bannerTime = 5;
-constexpr double throwWay = NotificationList::width / 3;
-constexpr double throwSpeed = 500;
+// How long it stays once the pointer leaves it, when its time is over.
+constexpr double leftTime = 0.5;
+// However fast it goes: Apple's stay after a short and quick one.
+constexpr double throwWay = NotificationList::width / 2;
 
 std::shared_ptr<Label> makeLabel(double size, FontWeight weight, Color color) {
     const auto label = std::make_shared<Label>();
@@ -521,14 +522,20 @@ class NotificationList::Card final : public View {
         );
     }
 
-    void startTimer(bool again) {
+    void startTimer() {
         const auto host = window();
-        if (!host || (timer_ && !again)) {
+        if (!host || timer_) {
             return;
         }
-        stopTimer();
-        timer_ = Timer::create(bannerTime, false, [weak = weak_from_this()](Timer &) {
-            if (const auto self = std::static_pointer_cast<Card>(weak.lock())) {
+        timer_ = Timer::create(isDue_ ? leftTime : bannerTime, false, [weak = weak_from_this()](Timer &) {
+            const auto self = std::static_pointer_cast<Card>(weak.lock());
+            if (!self) {
+                return;
+            }
+            self->timer_.reset();
+            self->isDue_ = true;
+            // Under the pointer they wait.
+            if (!self->list_.isHovered_) {
                 self->list_.hide(*self);
             }
         });
@@ -661,10 +668,8 @@ class NotificationList::Card final : public View {
             gesture.state() == GestureState::Began || gesture.state() == GestureState::Changed;
         showButtons(isOver);
         list_.isHovered_ = isOver;
-        if (isOver) {
-            list_.stopTimers();
-        } else {
-            list_.startTimers(true);
+        if (!isOver) {
+            list_.startTimers();
         }
     }
 
@@ -689,7 +694,7 @@ class NotificationList::Card final : public View {
                 break;
             case GestureState::Ended:
                 speed_ = speed ? std::max(0.0, speed->x) : 0;
-                if (place_.offset > throwWay || (place_.offset > 0 && speed_ > throwSpeed)) {
+                if (place_.offset > throwWay) {
                     isThrown_ = true;
                     list_.hide(*this);
                     break;
@@ -711,6 +716,7 @@ class NotificationList::Card final : public View {
     CardPlace place_;
     bool isThrown_ = false;
     double speed_ = 0;
+    bool isDue_ = false;
     std::shared_ptr<Timer> timer_;
     std::shared_ptr<detail::glass::GlassGroupView> glass_;
     std::shared_ptr<CardContent> content_;
@@ -842,7 +848,7 @@ void NotificationList::arrange(
     } else {
         settle();
     }
-    startTimers(false);
+    startTimers();
 }
 
 void NotificationList::hoveredClear(HoverGestureRecognizer &gesture) {
@@ -868,10 +874,10 @@ void NotificationList::hide(Card &card) {
     }
 }
 
-void NotificationList::startTimers(bool again) {
+void NotificationList::startTimers() {
     if (style_ == NotificationListStyle::Banners && !isHovered_) {
         for (const auto &card : cards_) {
-            card->startTimer(again);
+            card->startTimer();
         }
     }
 }
@@ -892,7 +898,7 @@ void NotificationList::stopTimers() {
 void NotificationList::didMoveToWindow() {
     View::didMoveToWindow();
     if (const auto host = window()) {
-        startTimers(false);
+        startTimers();
         clock_ = Timer::create(clockStep, true, [weak = weak_from_this()](Timer &) {
             if (const auto self = std::static_pointer_cast<NotificationList>(weak.lock())) {
                 self->updateTimes();

@@ -16,6 +16,7 @@ constexpr double stackScales[] = {1, 0.932, 0.88};
 // Over the heading of a group that is spread and of those seen before, and under each.
 constexpr double groupHeadingGap = 23;
 constexpr double seenHeadingGap = 16;
+constexpr double firstHeadingGap = 1;
 constexpr double groupHeadingEnd = 7;
 constexpr double seenHeadingEnd = 8;
 // Under a group that is spread.

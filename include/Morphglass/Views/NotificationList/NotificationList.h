@@ -135,8 +135,8 @@ class NotificationList final : public View {
 
     void placeClear();
 
-    // Starts the time of the banners that have none yet, or of all when the pointer leaves them.
-    void startTimers(bool again);
+    // Of the banners that have none.
+    void startTimers();
 
     void stopTimers();
 

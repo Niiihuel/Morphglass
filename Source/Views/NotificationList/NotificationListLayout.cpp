@@ -31,7 +31,7 @@ ListPlaces placeCards(
     // Between what is over and what comes.
     double gap = 0;
     const auto addHeading = [&](HeadingPlace heading, double over, double under) {
-        heading.y = y + (y > 0 ? std::max(gap, over) : 0);
+        heading.y = y + (y > 0 ? std::max(gap, over) : firstHeadingGap);
         y = heading.y + clearHeight;
         gap = under;
         result.headings.push_back(std::move(heading));
