@@ -17,6 +17,7 @@ struct GalleryPick;
 
 class Button;
 class Label;
+class ScrollView;
 class ShapeView;
 class TapGestureRecognizer;
 class WidgetBoard;
@@ -198,6 +199,9 @@ class WidgetBoard final : public View {
 
     lightmorph::Point centerCorner() const;
 
+    // Where an item is, also while it is in the center's column.
+    lightmorph::Rect frameOnBoard(const Item &item) const;
+
     // Without one of them.
     std::vector<lightmorph::Rect> frames(const std::string &without = {}) const;
 
@@ -226,6 +230,8 @@ class WidgetBoard final : public View {
     std::shared_ptr<View> haze_;
     std::shared_ptr<View> hazeMask_;
     std::shared_ptr<View> hazeShape_;
+    // The column, whose content is the center's widgets and its two buttons.
+    std::shared_ptr<ScrollView> column_;
     std::shared_ptr<View> hint_;
     std::shared_ptr<Label> hintText_;
     std::shared_ptr<Button> edit_;

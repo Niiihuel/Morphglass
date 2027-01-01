@@ -83,7 +83,9 @@ detail::glass::ResolvedGlass light(lightmorph::Size size, const TraitCollection 
 
 lightmorph::Size sizeOfWidget(WidgetFamily family) {
     const double columns = family == WidgetFamily::Small ? 1 : family == WidgetFamily::ExtraLarge ? 4 : 2;
-    const double rows = family == WidgetFamily::Small || family == WidgetFamily::Medium ? 1 : 2;
+    const double rows = family == WidgetFamily::Small || family == WidgetFamily::Medium ? 1
+                        : family == WidgetFamily::ExtraLargePortrait                    ? 4
+                                                                                        : 2;
     return {columns * place - gap, rows * place - gap};
 }
 

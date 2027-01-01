@@ -56,6 +56,7 @@ constexpr auto spanish = std::to_array<std::pair<std::string_view, std::string_v
     {"Edit Widgets", "Editar widgets"},
     {"Edit Widgets…", "Editar widgets…"},
     {"Extra Large", "Extragrande"},
+    {"Extra Large Portrait", "Extragrande vertical"},
     {"Large", "Grande"},
     {"Medium", "Mediano"},
     {"Remove Widget", "Eliminar widget"},

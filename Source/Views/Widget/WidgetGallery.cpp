@@ -12,6 +12,7 @@
 #include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
 #include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
+#include "Morphglass/Interactions/ToolTipInteraction/ToolTipInteraction.h"
 #include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
@@ -209,7 +210,9 @@ class Gallery::Preview final : public View {
         badge_->setHidden(true);
         badge_->setFrame({-Badge::overhang, -Badge::overhang, Badge::side, Badge::side});
         addSubview(badge_);
-        setAccessibilityLabel(view_->widget().name);
+        const auto name = view_->widget().name + " – " + nameOf(view_->family());
+        addInteraction(std::make_shared<ToolTipInteraction>(name));
+        setAccessibilityLabel(name);
         setAccessibilityTraits(AccessibilityTraits::Button);
 
         const auto self = std::static_pointer_cast<Preview>(shared_from_this());
@@ -527,14 +530,20 @@ void Gallery::layoutSubviews() {
     glass_->setFrame(bounds());
     glass_->setShapes({{.rect = whole, .cornerRadius = cornerRadius}});
     auto resolved = glass::ViewGlass{}.resolve(size, traitCollection());
-    // A window's, and not a control's: its edge is fainter, and its shadow larger.
+    // A window's, and not a control's: even inside, with a fainter edge and a larger shadow. Measured over
+    // black, gray and blue.
     const bool dark = traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark;
-    resolved.lightingAmount = resolved.lightingColorBias = 0;
-    resolved.highlightSpread = 0.1;
+    resolved.bleedOpacity = 0;
+    resolved.faceWhite = dark ? 1.07 : 1.085;
+    resolved.faceBlack = dark ? 0.139 : 0.416;
+    resolved.faceMaxLuminance = dark ? 0.337 : resolved.faceMaxLuminance;
+    resolved.highlightLuminance = 0.906;
+    resolved.highlightChroma = 1.12;
+    resolved.highlightBias = 0.143;
     resolved.shadowOpacity = 1;
-    resolved.shadowRadius = 20;
+    resolved.shadowRadius = dark ? 23 : 20;
     resolved.shadowOffset = 12;
-    resolved.shadowColor = {0, 0, 0, dark ? 0.33F : 0.26F};
+    resolved.shadowColor = {0, 0, 0, dark ? 0.42F : 0.26F};
     glass_->setResolvedGlass(resolved);
     plate_->setFrame(whole);
     const double bottom = size.height - barHeight;

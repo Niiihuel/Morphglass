@@ -19,7 +19,7 @@ class Image;
 class View;
 
 // The sizes of a widget on a Mac.
-enum class WidgetFamily { Small, Medium, Large, ExtraLarge };
+enum class WidgetFamily { Small, Medium, Large, ExtraLarge, ExtraLargePortrait };
 
 lightmorph::Size sizeOfWidget(WidgetFamily family);
 

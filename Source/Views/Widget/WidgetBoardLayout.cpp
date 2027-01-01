@@ -4,6 +4,7 @@
 //
 
 #include "Source/Views/Widget/WidgetBoardLayout.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include <algorithm>
 #include <limits>
 #include <cmath>
@@ -40,6 +41,21 @@ int places(double length) {
     return int(std::lround((length + gap) / place));
 }
 } // namespace
+
+std::string nameOf(WidgetFamily family) {
+    switch (family) {
+        case WidgetFamily::Small:
+            return Localization::text("Small");
+        case WidgetFamily::Medium:
+            return Localization::text("Medium");
+        case WidgetFamily::Large:
+            return Localization::text("Large");
+        case WidgetFamily::ExtraLarge:
+            return Localization::text("Extra Large");
+        default:
+            return Localization::text("Extra Large Portrait");
+    }
+}
 
 std::vector<Rect> freePlaces(const Rect &frame, const std::vector<Rect> &others, const Rect &area) {
     std::vector<Rect> result;

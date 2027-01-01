@@ -193,7 +193,7 @@ void hasANotificationCenter() {
     f.board->showCenter();
     f.scene.advance(2);
     const auto frame = [&](const char *identifier) {
-        return f.board->viewOfWidget(identifier)->superview()->frame().origin;
+        return *f.board->viewOfWidget(identifier)->convertPointToView({}, f.board);
     };
     require(frame("n") == lightmorph::Point(664, 16), "Its first widget is not at the top of its column");
     require(frame("m") == lightmorph::Point(664, 196), "A wide widget is not below a small one");
@@ -206,8 +206,9 @@ void hasANotificationCenter() {
         "A widget of the desktop does not go into it"
     );
     require(frame("a") == lightmorph::Point(844, 16), "It does not take its place");
-    f.drag({900, 100}, {100, 600});
+    f.drag({900, 100}, {600, 600});
     require(f.board->centerWidgets().size() == 2 && f.board->placements().size() == 3, "It does not go back");
+    require(f.isAt("a", 844 - 300, 16 + 500), "It does not stay under the pointer that takes it out");
     require(f.listener->changes == 2, "Nobody is told of both");
 
     f.board->showGallery();
@@ -220,7 +221,36 @@ void hasANotificationCenter() {
     f.scene.tap({500, 700});
     f.scene.advance(2);
     require(!f.board->showsCenter(), "A press beside it does not dismiss it");
-    require(f.board->viewOfWidget("n")->superview()->isHidden(), "Its widgets stay");
+    require(!f.board->pointInside({700, 100}), "Its widgets stay");
+}
+
+void scrollsItsCenter() {
+    Fixture f;
+    f.board->setCenterWidgets(
+        {{"n", "clock", WidgetFamily::Large, {}},
+         {"m", "note", WidgetFamily::Large, {}},
+         {"o", "note", WidgetFamily::Medium, {}}}
+    );
+    f.board->showCenter();
+    f.scene.advance(2);
+    const auto top = [&](const char *identifier) {
+        return f.board->viewOfWidget(identifier)->convertPointToView({}, f.board)->y;
+    };
+    for (const auto phase : {InputPhase::Began, InputPhase::Changed, InputPhase::Ended}) {
+        ScrollFrame frame;
+        frame.timestamp = f.scene.time;
+        frame.location = {800, 300};
+        frame.delta = {0, phase == InputPhase::Changed ? -2000.0 : 0};
+        frame.phase = phase;
+        f.scene.scene->dispatchScroll(frame);
+        f.scene.advance(0.02);
+    }
+    f.scene.advance(3);
+    // The last one, the gap and the two buttons end at the gap from the edge.
+    require(near(top("o"), 768 - 16 - 24 - 16 - 164, 1), "It does not scroll to its end");
+    // What is taken from it stays under the pointer.
+    f.drag({800, 600}, {400, 600});
+    require(f.board->placements().size() == 4 && f.isAt("o", 264, 548), "It jumps as it leaves the column");
 }
 
 void configuresOne() {
@@ -265,6 +295,7 @@ int main() {
         addsAndRemovesThem();
         showsItsGallery();
         hasANotificationCenter();
+        scrollsItsCenter();
         configuresOne();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';

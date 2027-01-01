@@ -7,6 +7,7 @@
 
 #include "Morphglass/Views/Widget/Widget.h"
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace morphglass::detail::widget {
@@ -15,6 +16,9 @@ inline constexpr double place = 180;
 inline constexpr double gap = 16;
 // How near a place beside others a widget has to be to go to it.
 inline constexpr double attraction = place / 2;
+
+// As the menus and the gallery call it.
+std::string nameOf(WidgetFamily family);
 
 // The places beside others, in line with their grid, that are free and inside the area, from the nearest to
 // `frame`. In an empty area it is the first one.
