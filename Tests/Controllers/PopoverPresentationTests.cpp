@@ -256,6 +256,12 @@ void pointsAtItsSource() {
             background->isHidden() && shapesOf(material).size() == (isTransparent ? 1 : 2),
             "The glass does not come back"
         );
+        popover->setShowsBackground(false);
+        material.advance(0.1);
+        require(shapesOf(material).empty(), "There is glass behind what has no background");
+        popover->setShowsBackground(true);
+        material.advance(0.1);
+        require(!shapesOf(material).empty(), "The background does not come back");
     }
 }
 

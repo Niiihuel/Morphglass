@@ -8,7 +8,9 @@
 #include "Morphglass/Events/KeyCommand/KeyCommand.h"
 #include "Morphglass/Views/View/View.h"
 #include <map>
+#include <optional>
 #include <set>
+#include <string>
 
 namespace morphglass {
 class EventDispatcher;
@@ -45,6 +47,14 @@ class Window : public View {
 
     // The exclusive-touch view that holds the window's touches (View::setExclusiveTouch), until they end.
     std::shared_ptr<View> exclusiveTouchView() const;
+
+    // The `BackdropSourceView` that the glass of a transparent window takes what is behind it from, its menus
+    // included. Glass that has a group of its own keeps it.
+    void setBackdropGroupName(std::optional<std::string> name);
+
+    const std::optional<std::string> &backdropGroupName() const {
+        return backdropGroupName_;
+    }
 
     bool isKeyWindow() const;
 
@@ -120,6 +130,7 @@ class Window : public View {
     void recordFocusAncestry(const std::shared_ptr<Responder> &responder);
 
     std::weak_ptr<WindowScene> scene_;
+    std::optional<std::string> backdropGroupName_;
     std::weak_ptr<Responder> firstResponder_;
     std::map<const void *, KeyCommand> keyCommands_;
     std::vector<std::pair<std::weak_ptr<View>, uint64_t>> focusAncestry_;

@@ -22,6 +22,17 @@ struct Listener final : DockDelegate {
     std::vector<std::string> asked;
     std::vector<std::string> chosen;
     int resized = 0;
+    int placed = 0;
+    int dismissed = 0;
+    bool hasRoom = true;
+
+    void dockDidLayout(Dock &) override {
+        ++placed;
+    }
+
+    void dockDidDismiss(Dock &) override {
+        ++dismissed;
+    }
 
     void dockDidChangeTileSize(Dock &) override {
         ++resized;
@@ -33,6 +44,9 @@ struct Listener final : DockDelegate {
 
     std::shared_ptr<Menu> dockMenuForItem(Dock &, const DockItem &item) override {
         asked.push_back(item.identifier);
+        if (!hasRoom) {
+            return nullptr;
+        }
         return Menu::create({Action::create("Open", [](Action &) {})});
     }
 
@@ -184,6 +198,26 @@ void selectsWithAPress() {
     f.scene.tap({500, 300});
     require(f.listener->selected.size() == 1, "A separator or the desktop selects something");
     require(!f.dock->pointInside({500, 300}) && f.dock->pointInside({500, 766}), "It takes other points");
+}
+
+void waitsForRoomForAMenu() {
+    Fixture f;
+    const size_t views = f.scene.window->subviews().size();
+    f.listener->hasRoom = false;
+    f.dock->showMenu("red");
+    require(f.scene.window->subviews().size() == views, "A menu opens without one");
+    f.listener->hasRoom = true;
+    const int placed = f.listener->placed;
+    f.dock->showMenu("red");
+    f.scene.advance(0.6);
+    require(f.listener->asked.size() == 2 && f.scene.window->subviews().size() > views, "It does not open");
+    require(f.listener->dismissed == 0, "It closes as it opens");
+    f.scene.tap({500, 100});
+    f.scene.advance(1);
+    require(f.listener->dismissed == 1, "Nobody is told that it closes");
+    f.dock->setTileSize(48);
+    f.scene.advance();
+    require(f.listener->placed > placed, "Nobody is told where its items are");
 }
 
 void movesWithADrag() {
@@ -418,6 +452,7 @@ int main() {
         growsUnderThePointer();
         saysWhatIsUnderThePointer();
         selectsWithAPress();
+        waitsForRoomForAMenu();
         movesWithADrag();
         removesWithADrag();
         resizesWithTheSeparator();

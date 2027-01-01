@@ -12,6 +12,7 @@
 #include "Morphglass/Text/TextInput/TextInput.h"
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Source/Animation/ViewAnimation/Internal/ViewAnimationState.h"
+#include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -26,6 +27,19 @@ Window::Window() {
 }
 
 Window::~Window() = default;
+
+void Window::setBackdropGroupName(std::optional<std::string> name) {
+    backdropGroupName_ = std::move(name);
+    const auto update = [](const auto &self, const View &view) -> void {
+        for (const auto &child : view.subviews()) {
+            if (const auto glass = std::dynamic_pointer_cast<detail::glass::GlassGroupView>(child)) {
+                glass->updateBackdropGroup();
+            }
+            self(self, *child);
+        }
+    };
+    update(update, *this);
+}
 
 void Window::addCornerView(const std::shared_ptr<View> &view) {
     cornerViews_.insert(view);

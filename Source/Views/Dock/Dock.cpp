@@ -839,6 +839,13 @@ ScreenEdge Dock::screenEdge() const {
                                      : ScreenEdge::Right;
 }
 
+void Dock::showMenu(const std::string &identifier) {
+    if (!state_->menus->active.lock() && showMenu(state_->tileOf(identifier))) {
+        // The press that asked for it does not select too.
+        state_->pressed.reset();
+    }
+}
+
 bool Dock::showMenu(const std::shared_ptr<Tile> &tile) {
     const auto delegate = delegate_.lock();
     return tile && delegate && showMenu(tile, delegate->dockMenuForItem(*this, tile->item()), true);
@@ -871,6 +878,9 @@ bool Dock::showMenu(const std::shared_ptr<Tile> &tile, const std::shared_ptr<Men
             }
             // The pointer may be anywhere by now: the next time it moves tells.
             self->pointerMoved(std::nullopt);
+            if (const auto delegate = self->delegate_.lock()) {
+                delegate->dockDidDismiss(*self);
+            }
         }
     });
     tile->setDimmed(dims);
@@ -933,6 +943,8 @@ void Dock::showStack(const std::string &identifier, DockStack stack) {
         showMenu(tile, Menu::create(std::move(sections)), false);
         return;
     }
+    // Its bounds may have changed since its last frame.
+    place();
     const auto picture = tile->pictureFrame();
     const auto glass = glassFrame();
     const auto origin = convertPointToView(
@@ -952,6 +964,9 @@ void Dock::showStack(const std::string &identifier, DockStack stack) {
                                                   if (const auto self = weak.lock()) {
                                                       self->state_->stack.reset();
                                                       self->updateHiding();
+                                                      if (const auto delegate = self->delegate_.lock()) {
+                                                          delegate->dockDidDismiss(*self);
+                                                      }
                                                   }
                                               }}
     );
@@ -1203,6 +1218,9 @@ void Dock::place() {
         }
         placeLabel();
     });
+    if (const auto delegate = delegate_.lock()) {
+        delegate->dockDidLayout(*this);
+    }
 }
 
 // Takes its picture the given part of the way to a point.

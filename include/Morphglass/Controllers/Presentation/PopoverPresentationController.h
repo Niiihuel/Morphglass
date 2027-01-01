@@ -120,6 +120,13 @@ class PopoverPresentationController final : public PresentationController {
 
     void setBackgroundEffect(std::shared_ptr<const VisualEffect> effect);
 
+    // False for what has a material of its own in each of its parts, as the controls of a Mac.
+    bool showsBackground() const {
+        return showsBackground_;
+    }
+
+    void setShowsBackground(bool shows);
+
     // The backdrop group of its glass or its material, as `VisualEffectView`'s, for one that opens over a
     // `BackdropSourceView`. Set it before the presentation.
     const std::optional<std::string> &backdropGroupName() const {
@@ -254,6 +261,7 @@ class PopoverPresentationController final : public PresentationController {
     PopoverArrowDirection permitted_ = PopoverArrowDirection::Any;
     EdgeInsets margins_{10, 10, 10, 10};
     std::shared_ptr<const VisualEffect> backgroundEffect_;
+    bool showsBackground_ = true;
     std::optional<std::string> backdropGroupName_;
     bool adaptsToSheet_ = true;
     std::function<void(SheetPresentationController &)> sheetConfiguration_;

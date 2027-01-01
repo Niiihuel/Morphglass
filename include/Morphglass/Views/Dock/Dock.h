@@ -101,6 +101,13 @@ class DockDelegate {
 
     // What opens the folder itself.
     virtual void dockDidOpenStack(Dock &, const DockItem &) {}
+
+    // Its glass or its items are elsewhere, such as at each frame of a magnification: for a window that takes
+    // the pointer only where they are, or that tells others where its icons are.
+    virtual void dockDidLayout(Dock &) {}
+
+    // A menu or a stack starts to close.
+    virtual void dockDidDismiss(Dock &) {}
 };
 
 // The Dock of a Mac: a row of icons on glass at an edge of its bounds, which are those of a window or a
@@ -155,6 +162,10 @@ class Dock final : public View {
     void bounceItem(const std::string &identifier, bool once = false, DockBounce bounce = DockBounce::Launch);
 
     void stopBouncingItem(const std::string &identifier);
+
+    // Opens the menu of an item, as the other button does. A window that has to grow for it answers nothing
+    // to `dockMenuForItem` until it has, and then asks for it with this.
+    void showMenu(const std::string &identifier);
 
     // Shows what an item has, until something is chosen or the person presses elsewhere. Shown again, it
     // closes.

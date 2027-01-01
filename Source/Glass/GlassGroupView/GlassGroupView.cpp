@@ -10,6 +10,7 @@
 #include "Scene/SDFElementLayer.h"
 #include "Scene/SDFLayer.h"
 #include "Morphglass/Views/View/MultiLayer.h"
+#include "Morphglass/Application/Window.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -267,7 +268,7 @@ struct GlassGroupView::Storage {
 };
 
 GlassGroupView::GlassGroupView(const std::optional<std::string> &backdropGroupName)
-    : storage_(std::make_unique<Storage>()) {
+    : backdropGroupName_(backdropGroupName), storage_(std::make_unique<Storage>()) {
     setUserInteractionEnabled(false);
     layer()->setName("GlassGroup");
     auto &s = *storage_;
@@ -287,12 +288,23 @@ GlassGroupView::GlassGroupView(const std::optional<std::string> &backdropGroupNa
     s.highlightPortal_->setSourceLayer(s.contour_.container);
     s.highlightContour_->addSublayer(s.highlightPortal_);
     s.layers_ = std::make_unique<GlassLayers>(s.contour_.field, s.highlightContour_);
-    static_cast<lightmorph::BackdropLayer &>(*s.layers_->backdropStage()).setGroupName(backdropGroupName);
+    updateBackdropGroup();
     for (const auto &stage : s.layers_->stages()) {
         layer()->addSublayer(stage);
     }
     s.layers_->apply(GlassMaterialProvider::resolve({}));
     s.layers_->setDisplayScale(traitCollection().displayScale);
+}
+
+void GlassGroupView::didMoveToWindow() {
+    View::didMoveToWindow();
+    updateBackdropGroup();
+}
+
+void GlassGroupView::updateBackdropGroup() {
+    const auto window = this->window();
+    static_cast<lightmorph::BackdropLayer &>(*storage_->layers_->backdropStage())
+        .setGroupName(!backdropGroupName_ && window ? window->backdropGroupName() : backdropGroupName_);
 }
 
 GlassGroupView::~GlassGroupView() {

@@ -68,11 +68,16 @@ class GlassGroupView final : public View {
 
     double gaussianRadius() const;
 
+    // Its own group, or that of its window.
+    void updateBackdropGroup();
+
     void setResolvedGlass(const ResolvedGlass &glass);
 
     const ResolvedGlass &resolvedGlass() const;
 
     protected:
+    void didMoveToWindow() override;
+
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
     void layoutSubviews() override;
@@ -83,6 +88,7 @@ class GlassGroupView final : public View {
     void updateTrackedElements();
 
     struct Storage;
+    const std::optional<std::string> backdropGroupName_;
     std::unique_ptr<Storage> storage_;
     std::vector<GlassShape> shapes_;
     std::vector<GlassShape> contourShapes_;
