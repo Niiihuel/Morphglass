@@ -434,6 +434,25 @@ extension Recorder {
         save("dockdrag")
     }
 
+    // The separator sets the size, and an item leaves once it is far enough.
+    func dockResize() async {
+        await prepareDock()
+        await setDock(["tilesize": 48], applications: ["Blue", "Red"])
+        let separator = middle(dockItem("AXSeparatorDockItem"))
+        await recordDock("dock-resize", 8) {
+            await play([.move(separator, 0.1), .wait(0.5), .still("dock-resize-hover"), .down, .wait(0.1), .move(CGPoint(x: separator.x, y: separator.y - 60), 1.5), .wait(0.3), .move(CGPoint(x: separator.x, y: separator.y + 20), 1.5), .wait(0.3), .move(CGPoint(x: separator.x + 80, y: separator.y + 20), 0.5), .wait(0.3), .up, .wait(0.5)], into: folder)
+        }
+        await setDock()
+        let green = middle(dockItem("Green"))
+        for (name, height) in [("remove", 320.0), ("keep", 90.0)] {
+            await recordDock("dock-\(name)", 8) {
+                await play([.move(green, 0.1), .wait(0.2), .down, .wait(0.1), .move(CGPoint(x: green.x, y: green.y - height), 4), .wait(0.5), .still("dock-\(name)"), .up, .wait(1.5)], into: folder)
+            }
+        }
+        lines = describeDock()
+        save("dockresize")
+    }
+
     func dockSides() async {
         await prepareDock()
         var all = lines

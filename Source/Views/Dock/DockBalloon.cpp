@@ -46,7 +46,7 @@ void Balloon::install(const std::shared_ptr<View> &content) {
     addSubview(content_);
 }
 
-void Balloon::pointTo(ScreenEdge edge, lightmorph::Point tip) {
+void Balloon::pointTo(ScreenEdge edge, std::optional<lightmorph::Point> tip) {
     edge_ = edge;
     tip_ = tip;
     update();
@@ -66,9 +66,12 @@ void Balloon::traitCollectionDidChange(const TraitCollection &previous) {
 void Balloon::update() {
     const auto size = bounds().size;
     glass_->setResolvedGlass(glass::ViewGlass{}.resolve(size, traitCollection()));
-    glass_->setShapes(
-        {{.rect = bounds(), .cornerRadius = std::min({cornerRadius_, size.width / 2, size.height / 2})},
-         arrowShape(arrow_, edge_, tip_)}
-    );
+    std::vector<glass::GlassShape> shapes{
+        {.rect = bounds(), .cornerRadius = std::min({cornerRadius_, size.width / 2, size.height / 2})}
+    };
+    if (tip_) {
+        shapes.push_back(arrowShape(arrow_, edge_, *tip_));
+    }
+    glass_->setShapes(std::move(shapes));
 }
 } // namespace morphglass::detail::dock

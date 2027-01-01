@@ -292,6 +292,8 @@ struct ListView::Layout {
     Font mediumTitle;
     // Decoration and child indicators use small semibold Subheadline symbols; icons use Body size.
     double symbolPointSize = 15;
+    // Of the chevron of a submenu. None is that of the other symbols.
+    double childPointSize = 0;
     double iconPointSize = 17;
     double childIndicatorWidth = 0;
     double renderScale = 1;
@@ -339,6 +341,7 @@ const ListView::Layout &ListView::layout() const {
             l.header = Font::systemFont(11, FontWeight::Semibold);
             l.mediumTitle = Font::systemFont(11);
             l.symbolPointSize = 13;
+            l.childPointSize = 19;
             break;
         case UserInterfaceIdiom::TV:
             l.title = Font::systemFont(25, FontWeight::Medium);
@@ -351,6 +354,9 @@ const ListView::Layout &ListView::layout() const {
             l.header = l.subtitle.withWeight(FontWeight::Medium);
             l.mediumTitle = Font::preferredFont(metrics().mediumTitle, traits).withWeight(FontWeight::Medium);
             l.symbolPointSize = Font::preferredFont(FontTextStyle::Subheadline, traits).pointSize();
+    }
+    if (l.childPointSize == 0) {
+        l.childPointSize = l.symbolPointSize;
     }
     l.emphasizedTitle = l.title.withWeight(FontWeight::Semibold);
     const auto body = Font::preferredFont(FontTextStyle::Body, traits);
@@ -394,7 +400,7 @@ const ListView::Layout &ListView::layout() const {
         scaled(l.title, metrics().mediumItemTopToFirstBaseline + metrics().mediumItemBaselineToBaseline);
     l.mediumCaptionBottom = scaled(l.title, metrics().mediumItemLastBaselineToBottom);
     const auto configuration = ImageSymbolConfiguration::withPointSize(
-        l.symbolPointSize, ImageSymbolWeight::Semibold, ImageSymbolScale::Small
+        l.childPointSize, ImageSymbolWeight::Semibold, ImageSymbolScale::Small
     );
     if (const auto chevron = Image::systemNamed("chevron.forward", configuration)) {
         l.childIndicatorWidth = chevron->size().width;
@@ -472,7 +478,7 @@ std::pair<lightmorph::Rect, double> ListView::groupItemHighlightShape(const Row 
     if (const auto image = configureSymbolImage(
             displayedImage(item), l.iconPointSize, ImageSymbolWeight::Unspecified, l.renderScale
         )) {
-        contentWidth = fittedImageSize(image, metrics::maximumImageWidth).width;
+        contentWidth = fittedImageSize(image, metrics().maximumImageWidth).width;
     } else if (!item.title().empty()) {
         contentWidth = makeText(
                            item.title(),
@@ -538,7 +544,7 @@ const Metrics &metricsFor(const TraitCollection &traits) {
         .largeItemCornerRadius = 18,
     };
     // Measured in macOS 26, but for the highlight, which is the phone's: it is seen through and glides from
-    // row to row. It has no measure of an image, which its menus did not show.
+    // row to row, and for images, of macOS 27.
     static const Metrics mac{
         .defaultMenuWidth = 0,
         .maximumMenuWidth = 10000,
@@ -553,6 +559,7 @@ const Metrics &metricsFor(const TraitCollection &traits) {
         .leadingDecorationViewOffset = 3.25,
         .dynamicImageBoxWidth = 20,
         .leadingImageOffset = -2,
+        .maximumImageWidth = 16,
         .trailingDecorationViewOffset = 9.25,
         .menuTitleTop = 12,
         .menuTitleBottom = 1,
@@ -1126,11 +1133,15 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
         view->addSubview(textView);
         return textView;
     };
-    // A template image in the content colour.
+    // A template image in the content colour, or one that keeps its own.
     const auto placeImage = [&](const std::shared_ptr<const Image> &image,
                                 lightmorph::Rect frame,
                                 const Color &color,
                                 bool flat = false) {
+        if (image->renderingMode() == ImageRenderingMode::AlwaysOriginal) {
+            view->addSubview(makeImageView(image, frame));
+            return;
+        }
         if (!flat && drawsAsMaterial(color, glyphTraits)) {
             view->addSubview(makeMaterialGlyphView(image, frame, color));
             return;
@@ -1157,8 +1168,9 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
             placed = material ? makeMaterialGlyphView(image, frame, color) : makeImageView(image, frame);
             view->addSubview(placed);
         };
+        const double pointSize = name.starts_with("chevron") ? l.childPointSize : l.symbolPointSize;
         auto configuration = ImageSymbolConfiguration::withPointSize(
-            l.symbolPointSize, ImageSymbolWeight::Semibold, ImageSymbolScale::Small
+            pointSize, ImageSymbolWeight::Semibold, ImageSymbolScale::Small
         );
         configuration.displayScale = pixel;
         if (const auto symbol = Image::systemNamed(name, configuration)) {
@@ -1169,7 +1181,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
         // Without system resources the decoration is drawn as text in the same style.
         const auto text = makeText(
             std::string(symbolFallbackText(name)),
-            Font::systemFont(l.symbolPointSize, FontWeight::Semibold),
+            Font::systemFont(pointSize, FontWeight::Semibold),
             material ? measurementColor : color.components(traits),
             unbounded,
             1,
@@ -1312,7 +1324,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
                 // Emphasized title icons use the semibold symbol weight.
                 image =
                     iconImage(image, title ? ImageSymbolWeight::Semibold : ImageSymbolWeight::Unspecified);
-                const auto size = fittedImageSize(image, metrics::maximumImageWidth);
+                const auto size = fittedImageSize(image, metrics().maximumImageWidth);
                 placeImage(
                     image,
                     {mirroredX(*leading.imageCenterX - size.width / 2, size.width, width),
@@ -1376,7 +1388,7 @@ ListView::makeRowView(const Row &row, double width, bool rowStyle, RowParts *par
                 const bool medium = row.size == MenuElementSize::Medium;
                 const double imageCenterY = medium ? l.mediumIconCenterY : row.height / 2;
                 if (const auto image = iconImage(displayedImage(item), ImageSymbolWeight::Unspecified)) {
-                    const auto size = fittedImageSize(image, metrics::maximumImageWidth);
+                    const auto size = fittedImageSize(image, metrics().maximumImageWidth);
                     placeImage(
                         image,
                         {rect.origin.x + (rect.size.width - size.width) / 2,

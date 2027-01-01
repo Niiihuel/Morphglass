@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <optional>
 
 // Measured on macOS 27.
@@ -70,4 +72,47 @@ struct Magnification {
 double magnified(double position, const Metrics &metrics, const std::optional<Magnification> &magnification);
 
 Span magnified(const Span &span, const Metrics &metrics, const std::optional<Magnification> &magnification);
+
+// A number on its way to another, that eases in and out, or only out.
+struct Ramp {
+    double from = 0;
+    double to = 0;
+    double duration = 0;
+    double start = -1;
+    // It only slows down, and is fastest when it starts.
+    bool slows = false;
+
+    bool isRunning() const {
+        return duration > 0;
+    }
+
+    double at(double time) const {
+        if (!isRunning() || start < 0) {
+            return isRunning() ? from : to;
+        }
+        const double t = std::clamp((time - start) / duration, 0.0, 1.0);
+        return std::lerp(from, to, slows ? 1 - (1 - t) * (1 - t) * (1 - t) : t * t * (3 - 2 * t));
+    }
+
+    void set(double value) {
+        *this = {value, value};
+    }
+
+    void go(double value, double time, double seconds) {
+        if (value == to) {
+            return;
+        }
+        *this = {at(time), value, seconds, -1};
+    }
+
+    // Starts with the first frame that it is in, and tells whether it goes on.
+    bool advance(double time) {
+        if (isRunning() && start < 0) {
+            start = time;
+        } else if (isRunning() && time - start >= duration) {
+            set(to);
+        }
+        return isRunning();
+    }
+};
 } // namespace morphglass::detail::dock

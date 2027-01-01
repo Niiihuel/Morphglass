@@ -24,7 +24,6 @@ inline constexpr double separatorHeight = 1;
 inline constexpr double minIntraItemSpacing = 4;
 // Between a title and its keyboard shortcut.
 inline constexpr double shortcutSpacing = 16;
-inline constexpr double maximumImageWidth = 36;
 // menuGutterWidth, set only by the base metrics.
 inline constexpr double menuGutterWidth = 12;
 inline constexpr double smallRowHeight = 52;
@@ -74,6 +73,7 @@ struct Metrics {
     // The leading image column: its box, the offset of its centre and the gap to the text.
     double dynamicImageBoxWidth = 40;
     double leadingImageOffset = -8;
+    double maximumImageWidth = 36;
     double trailingDecorationViewOffset = 11;
     // MenuTitlePadding {20, 24, 8, 24} and headerPadding {12, 24, 16, 24}: the menu title's and a section
     // title's top and bottom margins; their leading margins follow the rows'

@@ -27,6 +27,8 @@ func press(key: CGKeyCode) {
     }
 }
 
+@MainActor var desktopPoint = CGPoint.zero
+
 extension Recorder {
     // Everything that the applications with a part in the widgets show.
     func widgetElements() -> [Shown] {
@@ -62,7 +64,7 @@ extension Recorder {
         lines += ["== \(name)"] + allWindows() + widgetElements().map(\.line)
     }
 
-    func widgets() async {
+    func prepareWidgets() async {
         lines = ["trusted \(AXIsProcessTrusted())", sharpen()]
         setSystemAppearance(dark: isDark)
         window.orderOut(nil)
@@ -74,11 +76,30 @@ extension Recorder {
         await pause(3)
         lines.append(run("/usr/bin/pluginkit", ["-m", "-A", "-p", "com.apple.widgetkit-extension"]))
         lines.append(run("/usr/bin/defaults", ["read", "com.apple.WindowManager"]))
+        // GitHub's machines turn off what shows the gallery and the notification center.
+        let service = "gui/\(getuid())/com.apple.notificationcenterui.agent"
+        let agent = "/System/Library/LaunchAgents/com.apple.notificationcenterui.plist"
+        for words in [["enable", service], ["bootstrap", "gui/\(getuid())", agent], ["kickstart", "-p", service]] {
+            lines.append("launchctl \(words[0]): " + run("/bin/launchctl", words))
+        }
+        await pause(4)
+        if NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").isEmpty {
+            lines.append("open: " + run("/usr/bin/open", ["-g", "/System/Library/CoreServices/NotificationCenter.app"]))
+            await pause(4)
+        }
+        lines.append("center: " + run("/usr/bin/pgrep", ["-lf", "NotificationCenter"]))
+        lines.append(run("/bin/launchctl", ["print-disabled", "gui/\(getuid())"]))
         let screen = NSScreen.screens[0].frame
         let desk = CGPoint(x: screen.midX, y: screen.height * 0.4)
         run("/usr/bin/defaults", ["write", "com.apple.WindowManager", "EnableStandardClickToShowDesktop", "-bool", "false"])
+        desktopPoint = desk
         NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate()
-        await play([.move(desk, 0.1), .wait(0.5), .secondary, .wait(1)], into: folder)
+    }
+
+    func widgets() async {
+        await prepareWidgets()
+        let screen = NSScreen.screens[0].frame
+        await play([.move(desktopPoint, 0.1), .wait(0.5), .secondary, .wait(1)], into: folder)
         // "Edit Widgets…" in the menu, whose items no one else can read.
         guard let menu = windowFrames(of: "Finder", level: 101).first else { return save("widgets") }
         await play([.move(CGPoint(x: menu.minX + 60, y: menu.minY + 100), 0.2), .wait(0.3), .still("widgets-menu"), .down, .wait(0.05), .up, .wait(1.5), .still("widgets-opening"), .wait(3)], into: folder)
@@ -96,6 +117,146 @@ extension Recorder {
         press(key: 53)
         await pause(1)
         save("widgets")
+    }
+
+    func openGallery() async -> Bool {
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate()
+        await play([.move(desktopPoint, 0.1), .wait(0.5), .secondary, .wait(1)], into: folder)
+        guard let menu = windowFrames(of: "Finder", level: 101).first else { return false }
+        await play([.move(CGPoint(x: menu.minX + 60, y: menu.minY + 100), 0.2), .wait(0.3), .down, .wait(0.05), .up, .wait(2.5)], into: folder)
+        return widgetElements().contains { $0.line.contains("widget-add-sheet-done") }
+    }
+
+    private func preview(_ size: String) -> CGRect? {
+        widgetElements().first { $0.role == "AXGroup" && $0.line.contains("measures:system\(size)") }?.frame
+    }
+
+    // Ours on the desktop, by size.
+    private func placed() -> [CGRect] {
+        widgetElements().filter { $0.role == "AXGroup" && $0.line.contains("widget-local:me.niihuel.measures") }.map(\.frame)
+    }
+
+    // What a person does with them on the desktop.
+    func widgetsDesk() async {
+        await prepareWidgets()
+        var all = lines
+        func note(_ name: String) { all += ["== \(name)"] + allWindows() + widgetElements().filter { !$0.role.hasPrefix("AXMenu") }.map(\.line) }
+        func done() async {
+            if let button = widgetElements().first(where: { $0.line.contains("widget-add-sheet-done") }) {
+                await play([.move(middle(button.frame), 0.3), .wait(0.2), .down, .wait(0.05), .up, .wait(1.5)], into: folder)
+            }
+        }
+        await record("desk-open", 5) { if !(await openGallery()) { log("no gallery") } }
+        type("Measures")
+        await pause(2)
+        // Each goes to another place, and the first to one between two cells.
+        for (size, place) in [("Small", CGPoint(x: 470, y: 150)), ("Medium", CGPoint(x: 650, y: 150)), ("Small", CGPoint(x: 940, y: 130))] {
+            guard let from = preview(size) else { all.append("no \(size)"); continue }
+            await record("desk-add-\(size)-\(Int(place.x))", 6) {
+                await play([.move(middle(from), 0.2), .wait(0.4), .still("desk-hover-\(size)"), .down, .wait(0.2), .move(place, 1), .wait(0.6), .still("desk-drag-\(size)-\(Int(place.x))"), .up, .wait(1.5)], into: folder)
+            }
+            note("added \(size) at \(place)")
+        }
+        await play([.still("desk-editing")], into: folder)
+        await record("desk-done", 4) { await done() }
+        await play([.move(desktopPoint, 0.1), .wait(0.5), .still("desk-rest")], into: folder)
+        note("rest")
+        if let first = placed().first {
+            await play([.move(middle(first), 0.2), .wait(0.8), .still("desk-widget-hover"), .secondary, .wait(1), .still("desk-widget-menu")], into: folder)
+            note("menu")
+            press(key: 53)
+            await pause(0.8)
+            // By hand, without the gallery: near the others, then over one.
+            await record("desk-move", 8) {
+                let other = placed().last ?? first
+                await play([.move(middle(first), 0.2), .wait(0.3), .down, .wait(0.2), .move(CGPoint(x: first.midX + 40, y: first.midY + 200), 1), .wait(0.6), .still("desk-move-near"), .move(CGPoint(x: other.midX - 30, y: other.midY + 190), 0.8), .wait(0.6), .still("desk-move-other"), .up, .wait(1.5)], into: folder)
+            }
+            note("moved")
+            await play([.still("desk-moved")], into: folder)
+            if let now = placed().first, let over = placed().last, now != over {
+                await record("desk-over", 6) {
+                    await play([.move(middle(now), 0.2), .wait(0.3), .down, .wait(0.2), .move(middle(over), 1), .wait(0.8), .still("desk-over"), .up, .wait(1.5)], into: folder)
+                }
+                note("over")
+            }
+        }
+        await play([.move(desktopPoint, 0.1)], into: folder)
+        await record("desk-entry", 24) { await pause(22) }
+        // Behind an application they fade.
+        window.makeKeyAndOrderFront(nil)
+        await record("desk-fade", 5) {
+            NSApp.activate(ignoringOtherApps: true)
+            await pause(2)
+            NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate()
+            await pause(1.5)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        await pause(1.5)
+        await play([.still("desk-behind")], into: folder)
+        for look in [0, 1, 2] {
+            run("/usr/bin/defaults", ["write", "com.apple.widgets", "widgetAppearance", "-int", "\(look)"])
+            await pause(2)
+            await play([.still("desk-appearance-\(look)")], into: folder)
+        }
+        window.orderOut(nil)
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate()
+        await pause(1)
+        for (name, wallpaper) in [("stripes", AnyView(Stripes())), ("gray", AnyView(Color(.sRGB, white: 0.5)))] {
+            setWallpaper(name, wallpaper)
+            await pause(1.5)
+            await play([.still("desk-full-\(name)")], into: folder)
+        }
+        // The style of icons and widgets of the system.
+        for style in ["ClearAutomatic", "TintedAutomatic", "RegularAutomatic"] {
+            run("/usr/bin/defaults", ["write", "-g", "AppleIconAppearanceTheme", style])
+            DistributedNotificationCenter.default().postNotificationName(.init("AppleIconAppearanceThemeChangedNotification"), object: nil, userInfo: nil, deliverImmediately: true)
+            await pause(3)
+            await play([.still("desk-style-\(style)")], into: folder)
+        }
+        run("/usr/bin/defaults", ["delete", "-g", "AppleIconAppearanceTheme"])
+        // Each size in the gallery, then one leaves with its button.
+        if await openGallery() {
+            setWallpaper("stripes", Stripes())
+            await pause(1.5)
+            await play([.still("desk-gallery-stripes")], into: folder)
+            setWallpaper("gray", Color(.sRGB, white: 0.5))
+            if let button = widgetElements().first(where: { $0.role == "AXButton" && $0.name == "Remove" }) {
+                await record("desk-remove", 5) {
+                    await play([.move(middle(button.frame), 0.3), .wait(0.6), .still("desk-remove-hover"), .down, .wait(0.05), .up, .wait(1.5)], into: folder)
+                }
+                note("removed")
+            }
+            await done()
+        }
+        // The notification center, and its own widgets.
+        let clock = CGPoint(x: NSScreen.screens[0].frame.width - 60, y: 15)
+        await record("desk-center", 6) { await play([.move(clock, 0.2), .wait(0.3), .down, .wait(0.1), .up, .wait(2), .down, .wait(0.1), .up, .wait(1.5)], into: folder) }
+        await play([.down, .wait(0.1), .up, .wait(2)], into: folder)
+        if let edit = widgetElements().first(where: { $0.line.contains("widget-editor-button") }) {
+            await play([.move(middle(edit.frame), 0.3), .down, .wait(0.05), .up, .wait(2.5), .still("desk-center-editing")], into: folder)
+            type("Measures")
+            await pause(2)
+            for size in ["Small", "Medium"] {
+                if let from = preview(size) { await play([.move(middle(from), 0.2), .wait(0.3), .down, .wait(0.05), .up, .wait(1.5)], into: folder) }
+            }
+            await play([.still("desk-center-added")], into: folder)
+            note("center editing")
+            await done()
+            await play([.still("desk-center-widgets")], into: folder)
+            note("center")
+        }
+        press(key: 53)
+        await pause(1)
+        // Dark has a desktop of its own to fill.
+        for _ in 0..<4 {
+            guard let one = placed().first else { break }
+            await play([.move(middle(one), 0.1), .wait(0.3), .secondary, .wait(0.8)], into: folder)
+            guard let menu = windowFrames(of: "Notification Center", level: 101).first else { break }
+            await play([.move(CGPoint(x: menu.minX + 50, y: menu.maxY - 17), 0.2), .wait(0.2), .down, .wait(0.05), .up, .wait(1)], into: folder)
+        }
+        note("end")
+        lines = all
+        save("widgetsdesk")
     }
 
     // Looks for ours in the gallery and presses each size of it.

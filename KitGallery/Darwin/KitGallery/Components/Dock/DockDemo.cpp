@@ -7,6 +7,7 @@
 #include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/Dock/Dock.h"
 #include <algorithm>
 #include <cmath>
@@ -20,8 +21,7 @@ namespace {
 class IconSource final : public lightmorph::ImageSource {
     public:
     IconSource(const char *symbol, lightmorph::Color top, lightmorph::Color bottom)
-        : symbol_(Image::systemNamed(symbol, ImageSymbolConfiguration::withPointSize(symbolSize))), top_(top),
-          bottom_(bottom) {}
+        : symbol_(makeSymbol(symbol)), top_(top), bottom_(bottom) {}
 
     lightmorph::Size pixelSize() const override {
         return {side, side};
@@ -55,6 +55,15 @@ class IconSource final : public lightmorph::ImageSource {
     }
 
     private:
+    // Of `symbolSize` pixels, whatever density symbols have.
+    static std::shared_ptr<const Image> makeSymbol(const char *name) {
+        const auto sized = [&](double size) {
+            return Image::systemNamed(name, ImageSymbolConfiguration::withPointSize(size));
+        };
+        const auto symbol = sized(symbolSize);
+        return symbol && symbol->scale() != 1 ? sized(symbolSize / symbol->scale()) : symbol;
+    }
+
     static uint8_t channel(double value) {
         return uint8_t(std::lround(std::clamp(value, 0.0, 1.0) * 255));
     }
@@ -110,14 +119,31 @@ std::vector<DockItem> makeItems() {
     return {
         std::move(finder),
         std::move(mail),
-        item("Messages", "message.fill", {0.45, 0.95, 0.5, 1}, {0.1, 0.75, 0.25, 1}),
+        item("Messages", "bubble.left.fill", {0.45, 0.95, 0.5, 1}, {0.1, 0.75, 0.25, 1}),
         item("Photos", "photo", {1, 0.75, 0.35, 1}, {0.95, 0.45, 0.2, 1}),
         std::move(music),
         item("Calendar", "calendar", {0.95, 0.45, 0.42, 1}, {0.85, 0.2, 0.2, 1}),
         item("Settings", "gearshape.fill", {0.65, 0.67, 0.7, 1}, {0.35, 0.37, 0.4, 1}),
         DockItem::separator("separator"),
+        item("Downloads", "tray", {0.45, 0.8, 1, 1}, {0.15, 0.55, 0.95, 1}),
         std::move(trash)
     };
+}
+
+DockStack makeDownloads() {
+    DockStack result{.title = "Downloads", .openTitle = [](size_t left) {
+                         return left ? std::to_string(left) + " More in Files" : "Open in Files";
+                     }};
+    const auto add =
+        [&](const char *title, const char *symbol, lightmorph::Color top, lightmorph::Color bottom) {
+            const auto file = item(title, symbol, top, bottom);
+            result.items.push_back({file.identifier, file.title, file.image});
+        };
+    add("Budget.pdf", "doc.fill", {1, 0.5, 0.45, 1}, {0.85, 0.2, 0.2, 1});
+    add("Coast.jpg", "photo", {1, 0.75, 0.35, 1}, {0.95, 0.45, 0.2, 1});
+    add("Demo.m4a", "music.note", {0.8, 0.55, 1, 1}, {0.5, 0.25, 0.9, 1});
+    add("Trip", "folder.fill", {0.35, 0.78, 1, 1}, {0.05, 0.45, 0.95, 1});
+    return result;
 }
 
 // Fills the stage, and does for the Dock what a desktop would.
@@ -129,12 +155,42 @@ class Desktop final : public View, public DockDelegate {
         addSubview(dock_);
     }
 
+    // A window to put into the Dock.
+    void addNote() {
+        note_ = std::make_shared<View>();
+        note_->setBackgroundColor(Color::secondarySystemBackground());
+        note_->layer()->setCornerRadius(16);
+        note_->layer()->setShadowOpacity(0.35f);
+        note_->layer()->setShadowRadius(14);
+        note_->layer()->setShadowOffset({0, 8});
+        auto configuration = ButtonConfiguration::glass();
+        configuration.title = "Minimize";
+        minimize_ = std::make_shared<Button>(ButtonType::System);
+        minimize_->setConfiguration(configuration);
+        minimize_->addAction(
+            [weak = weak_from_this()](const auto &) {
+                if (const auto self = std::static_pointer_cast<Desktop>(weak.lock())) {
+                    auto window = item("Note", "note.text", {1, 0.85, 0.35, 1}, {0.95, 0.65, 0.1, 1});
+                    window.isFixed = true;
+                    self->dock_->minimize(self->note_, std::move(window));
+                }
+            },
+            ControlEvent::TouchUpInside
+        );
+        note_->addSubview(minimize_);
+        insertSubview(note_, 0);
+    }
+
     const std::shared_ptr<Dock> &dock() const {
         return dock_;
     }
 
     void dockDidSelectItem(Dock &dock, const DockItem &item) override {
-        if (!item.isRunning && !item.isFixed) {
+        if (item.identifier == "Note") {
+            dock.restore(item.identifier);
+        } else if (item.identifier == "Downloads") {
+            dock.showStack(item.identifier, makeDownloads());
+        } else if (!item.isRunning && !item.isFixed) {
             dock.bounceItem(item.identifier);
             opening_[item.identifier] = -1;
             setNeedsAnimationUpdate();
@@ -172,6 +228,20 @@ class Desktop final : public View, public DockDelegate {
     protected:
     void layoutSubviews() override {
         dock_->setFrame(bounds());
+        if (note_) {
+            constexpr lightmorph::Size size{220, 130};
+            const auto inset = safeAreaInsets();
+            const lightmorph::Size area{bounds().size.width - inset.left - inset.right, bounds().size.height};
+            note_->setBounds({0, 0, size.width, size.height});
+            note_->setCenter({inset.left + area.width / 2, area.height * 0.4});
+            const auto fitting = minimize_->sizeThatFits(size);
+            minimize_->setFrame(
+                {(size.width - fitting.width) / 2,
+                 (size.height - fitting.height) / 2,
+                 fitting.width,
+                 fitting.height}
+            );
+        }
     }
 
     // An app takes a while to open.
@@ -255,13 +325,20 @@ class Desktop final : public View, public DockDelegate {
     }
 
     std::shared_ptr<Dock> dock_;
+    std::shared_ptr<View> note_;
+    std::shared_ptr<Button> minimize_;
     // The apps that are opening, since when.
     std::map<std::string, double> opening_;
 };
 
-GalleryStagePane pane(const char *title, const char *caption, const std::function<void(Dock &)> &configure) {
+GalleryStagePane pane(
+    const char *title, const char *caption, const std::function<void(Dock &)> &configure, bool hasNote = false
+) {
     const auto desktop = std::make_shared<Desktop>();
     desktop->install();
+    if (hasNote) {
+        desktop->addNote();
+    }
     desktop->dock()->setTileSize(48);
     configure(*desktop->dock());
     return {
@@ -278,7 +355,8 @@ std::shared_ptr<ViewController> makeDockDemo() {
         {pane(
              "Magnified",
              "Drag an item to move it or take it out, and press the other button for its menu",
-             [](Dock &dock) { dock.setMagnifiedSize(80); }
+             [](Dock &dock) { dock.setMagnifiedSize(80); },
+             true
          ),
          pane("Side", "At an edge of the screen", [](Dock &dock) { dock.setEdge(DockEdge::Left); }),
          pane("Hidden", "Take the pointer to the bottom edge", [](Dock &dock) { dock.setAutohides(true); })}

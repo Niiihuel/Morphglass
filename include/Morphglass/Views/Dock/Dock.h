@@ -7,6 +7,7 @@
 
 #include "Morphglass/Images/Image.h"
 #include "Morphglass/Views/View/View.h"
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -28,6 +29,9 @@ struct Span;
 // The edge of its bounds where a Dock is.
 enum class DockEdge { Bottom, Left, Right };
 
+// How a view goes into the Dock.
+enum class DockMinimizeEffect { Genie, Scale };
+
 struct DockItem {
     // Unique in its Dock: an item keeps its place on the screen while it has the same one.
     std::string identifier;
@@ -48,6 +52,28 @@ struct DockItem {
     bool operator==(const DockItem &) const = default;
 };
 
+struct DockStackItem {
+    std::string identifier;
+    std::string title;
+    std::shared_ptr<const Image> image;
+};
+
+// Automatic is a fan for what fits in one, and a grid for more or at a side of the screen.
+enum class DockStackStyle { Automatic, Fan, Grid, List };
+
+// What a folder of the Dock shows.
+struct DockStack {
+    // Over a grid.
+    std::string title;
+    std::vector<DockStackItem> items;
+    DockStackStyle style = DockStackStyle::Automatic;
+    // The name of what opens the folder itself, with how many items the stack leaves out. Without it there is
+    // none.
+    std::function<std::string(size_t left)> openTitle;
+    // Over it in a list.
+    std::shared_ptr<Menu> options;
+};
+
 class DockDelegate {
     public:
     virtual ~DockDelegate() = default;
@@ -63,6 +89,14 @@ class DockDelegate {
     virtual void dockDidMoveItem(Dock &, const DockItem &) {}
 
     virtual void dockDidRemoveItem(Dock &, const DockItem &) {}
+
+    // The person dragged a separator.
+    virtual void dockDidChangeTileSize(Dock &) {}
+
+    virtual void dockDidSelectStackItem(Dock &, const DockItem &, const DockStackItem &) {}
+
+    // What opens the folder itself.
+    virtual void dockDidOpenStack(Dock &, const DockItem &) {}
 };
 
 // The Dock of a Mac: a row of icons on glass at an edge of its bounds, which are those of a window or a
@@ -118,6 +152,27 @@ class Dock final : public View {
 
     void stopBouncingItem(const std::string &identifier);
 
+    // Shows what an item has, until something is chosen or the person presses elsewhere. Shown again, it
+    // closes.
+    void showStack(const std::string &identifier, DockStack stack);
+
+    void dismissStack();
+
+    DockMinimizeEffect minimizeEffect() const {
+        return minimizeEffect_;
+    }
+
+    void setMinimizeEffect(DockMinimizeEffect effect) {
+        minimizeEffect_ = effect;
+    }
+
+    // Takes a view of its window, such as one that looks like a window, into the Dock. Its new item goes
+    // after the last separator and shows the view live, with its own image over a corner.
+    void minimize(const std::shared_ptr<View> &view, DockItem item, std::function<void()> completion = {});
+
+    // Takes it back to where it was, without its item. Nothing happens to other items.
+    void restore(const std::string &identifier, std::function<void()> completion = {});
+
     // In the Dock's coordinates, where its icon is now, such as for a window that goes into it.
     std::optional<lightmorph::Rect> frameOfItem(const std::string &identifier) const;
 
@@ -161,9 +216,17 @@ class Dock final : public View {
 
     void finishRemoval();
 
+    bool leaves() const;
+
+    void resize(double size);
+
     void select(const std::string &identifier);
 
     bool showMenu(const std::shared_ptr<Tile> &tile);
+
+    bool showMenu(const std::shared_ptr<Tile> &tile, const std::shared_ptr<Menu> &menu, bool dims);
+
+    ScreenEdge screenEdge() const;
 
     void pointerMoved(std::optional<lightmorph::Point> point);
 
@@ -209,6 +272,7 @@ class Dock final : public View {
     std::optional<double> magnifiedSize_;
     DockEdge edge_ = DockEdge::Bottom;
     bool autohides_ = false;
+    DockMinimizeEffect minimizeEffect_ = DockMinimizeEffect::Genie;
     std::unique_ptr<State> state_;
 };
 } // namespace morphglass

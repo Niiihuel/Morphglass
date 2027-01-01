@@ -5,6 +5,7 @@
 
 #include "Morphglass/Views/Dock/Dock.h"
 #include "Tests/Support/ComponentScene.h"
+#include "Source/Views/Dock/DockMinimize.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
 #include <iostream>
@@ -19,6 +20,12 @@ struct Listener final : DockDelegate {
     std::vector<std::string> moved;
     std::vector<std::string> removed;
     std::vector<std::string> asked;
+    std::vector<std::string> chosen;
+    int resized = 0;
+
+    void dockDidChangeTileSize(Dock &) override {
+        ++resized;
+    }
 
     void dockDidSelectItem(Dock &, const DockItem &item) override {
         selected.push_back(item.identifier);
@@ -31,6 +38,10 @@ struct Listener final : DockDelegate {
 
     void dockDidMoveItem(Dock &, const DockItem &item) override {
         moved.push_back(item.identifier);
+    }
+
+    void dockDidSelectStackItem(Dock &, const DockItem &, const DockStackItem &item) override {
+        chosen.push_back(item.identifier);
     }
 
     void dockDidRemoveItem(Dock &, const DockItem &item) override {
@@ -205,6 +216,7 @@ void removesWithADrag() {
     f.scene.advance(0.4);
     require(near(f.dock->glassFrame().size.width, 590.6, 0.7), "The room of what is out stays");
     require(f.dock->items().size() == 10, "It leaves before it is dropped");
+    require(!f.label()->isHidden(), "Nothing says that it leaves");
     f.scene.send(PointerPhase::Ended, {start.x, start.y - 300});
     f.scene.advance(0.6);
     require(f.listener->removed == std::vector<std::string>{"red"}, "Nobody is told of it");
@@ -214,6 +226,22 @@ void removesWithADrag() {
     f.scene.drag(green, {green.x, 660});
     f.scene.advance(0.6);
     require(f.dock->items().size() == 9 && near(f.middle("green").x, green.x), "It does not come back");
+}
+
+void resizesWithTheSeparator() {
+    Fixture f;
+    f.dock->setTileSize(48);
+    f.scene.advance();
+    const auto point = f.middle("separator");
+    f.scene.send(PointerPhase::Began, point);
+    f.scene.send(PointerPhase::Moved, {point.x, point.y - 10});
+    require(near(f.dock->tileSize(), 62), "It does not grow as Apple's");
+    f.scene.send(PointerPhase::Moved, {point.x, point.y + 20});
+    require(near(f.dock->tileSize(), 32), "It does not shrink as Apple's");
+    f.scene.send(PointerPhase::Moved, {point.x, 100});
+    require(near(f.dock->tileSize(), 86), "It grows past the screen");
+    f.scene.send(PointerPhase::Ended, {point.x, 100});
+    require(f.listener->resized == 3, "Nobody is told of it");
 }
 
 void makesRoom() {
@@ -272,6 +300,104 @@ void opensItsMenu() {
     f.scene.send(PointerPhase::Ended, f.middle("red"));
     require(f.listener->selected.empty(), "It selects too");
 }
+
+DockStack papers(DockStackStyle style) {
+    DockStack stack;
+    stack.style = style;
+    for (int index = 1; index <= 9; ++index) {
+        stack.items.push_back({.identifier = std::to_string(index), .title = "Paper"});
+    }
+    stack.openTitle = [](size_t left) { return std::to_string(left) + " More"; };
+    return stack;
+}
+
+void opensAStack() {
+    Fixture f;
+    const auto stack = [&]() -> std::shared_ptr<View> {
+        for (const auto &view : f.scene.window->subviews()) {
+            if (view->layer()->name() == "DockStack") {
+                return view;
+            }
+        }
+        return nullptr;
+    };
+    f.dock->showStack("red", papers(DockStackStyle::Fan));
+    require(stack() != nullptr, "There is no stack");
+    f.scene.advance(0.6);
+    // The first of a fan is 82 points over its icon, and seven fit under what opens the rest.
+    require(stack()->subviews().size() == 8, "The fan has another number of items");
+    const auto red = f.middle("red");
+    f.scene.tap({red.x, red.y - 82});
+    require(f.listener->chosen == std::vector<std::string>{"1"}, "A press chooses nothing of the fan");
+    f.scene.advance(0.6);
+    require(!stack(), "The stack stays after a choice");
+
+    f.dock->showStack("red", papers(DockStackStyle::Automatic));
+    f.scene.advance(0.6);
+    require(stack()->subviews().size() == 1, "What does not fit in a fan is not in a grid");
+    f.scene.tap({20, 20});
+    f.scene.advance(0.6);
+    require(!stack() && f.listener->chosen.size() == 1, "A press elsewhere does not close it");
+
+    f.dock->showStack("red", papers(DockStackStyle::Grid));
+    f.scene.advance(0.6);
+    f.dock->showStack("red", papers(DockStackStyle::Grid));
+    f.scene.advance(0.6);
+    require(!stack(), "Shown again it does not close");
+}
+
+// Apple's window went from there to there. Its left and its right side were measured in a recording, 0.25
+// seconds after it started.
+void poursAsApples() {
+    using detail::dock::Pour;
+    const Pour pour{{300, 145, 420, 292}, {735.3, 700, 60, 41.7}};
+    const auto isAt = [&](lightmorph::Point unit, double time, double x, double y, double tolerance) {
+        const auto point = pour.at(unit, time);
+        return near(point.x, x, tolerance) && near(point.y, y, tolerance);
+    };
+    require(isAt({0, 0}, 0, 300, 145, 0.01) && isAt({1, 1}, 0, 720, 437, 0.01), "It starts elsewhere");
+    require(
+        isAt({0, 0}, 0.5, 735.3, 700, 0.01) && isAt({1, 1}, 0.5, 795.3, 741.7, 0.01), "It ends elsewhere"
+    );
+    // By then the Dock had made half of the room.
+    const Pour half{pour.window, {750, 700, 30, 41.7}};
+    for (const auto &[y, left] : {std::pair{480.0, 600.0}, {544.0, 672.0}, {608.0, 724.0}}) {
+        double part = 0;
+        for (double unit = 0; unit <= 1; unit += 0.001) {
+            if (half.at({0, unit}, 0.28).y <= y) {
+                part = unit;
+            }
+        }
+        require(near(half.at({0, part}, 0.28).x, left, 5), "Its sides close in another way than Apple's");
+    }
+    const Pour left{{300, 145, 420, 292}, {20, 300, 60, 41.7}, DockEdge::Left};
+    require(
+        near(left.at({0, 0}, 0.5).x, 20) && near(left.at({1, 1}, 0.5).y, 341.7), "It ends elsewhere at a side"
+    );
+}
+
+void minimizesAView() {
+    for (const auto effect : {DockMinimizeEffect::Genie, DockMinimizeEffect::Scale}) {
+        Fixture f;
+        const auto view = std::make_shared<View>();
+        f.scene.root->view()->insertSubview(view, 0);
+        view->setFrame({300, 145, 420, 292});
+        f.dock->setMinimizeEffect(effect);
+        int done = 0;
+        f.dock->minimize(view, item("window"), [&] { ++done; });
+        require(f.order().ends_with("separator window trash "), "It is not after the separator");
+        require(!view->isUserInteractionEnabled(), "What is hidden takes the pointer");
+        f.scene.advance(0.1);
+        require(done == 0 && f.scene.root->view()->subviews().size() == 3, "It does not move");
+        f.scene.advance(0.6);
+        require(done == 1 && f.scene.root->view()->subviews().size() == 2, "It does not arrive");
+        f.dock->restore("window", [&] { ++done; });
+        require(!f.dock->frameOfItem("window"), "It is still an item");
+        f.scene.advance(0.7);
+        require(done == 2 && view->isUserInteractionEnabled(), "It does not come back");
+        require(f.scene.root->view()->subviews().size() == 2, "Something of it stays");
+    }
+}
 } // namespace
 
 int main() {
@@ -283,10 +409,14 @@ int main() {
         selectsWithAPress();
         movesWithADrag();
         removesWithADrag();
+        resizesWithTheSeparator();
         makesRoom();
         hides();
         jumps();
         opensItsMenu();
+        poursAsApples();
+        minimizesAView();
+        opensAStack();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

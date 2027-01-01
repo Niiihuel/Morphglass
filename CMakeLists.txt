@@ -397,6 +397,8 @@ add_library(Morphglass
     Source/Views/Dock/Dock.cpp
     Source/Views/Dock/DockBalloon.cpp
     Source/Views/Dock/DockLayout.cpp
+    Source/Views/Dock/DockMinimize.cpp
+    Source/Views/Dock/DockStackView.cpp
     Source/Views/PosterView/PosterView.cpp
     Source/Views/FaceEnrollmentView/FaceEnrollmentView.cpp
     Source/Views/FaceScanView/FaceScanView.cpp

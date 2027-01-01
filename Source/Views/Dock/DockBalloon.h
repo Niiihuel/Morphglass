@@ -29,6 +29,13 @@ inline constexpr ArrowShape panelArrow{10, 20, 4.5, 9};
 // The square for an arrow whose end is at `tip`, and that points to `edge`.
 glass::GlassShape arrowShape(const ArrowShape &arrow, ScreenEdge edge, lightmorph::Point tip);
 
+// A color for the light style and one for the dark.
+inline Color shade(Color light, Color dark) {
+    return Color::dynamic([light, dark](const TraitCollection &traits) {
+        return traits.userInterfaceStyle == UserInterfaceStyle::Dark ? dark : light;
+    });
+}
+
 // Glass with an arrow in one piece. Its bounds are those of the glass without it.
 class Balloon final : public View {
     public:
@@ -36,8 +43,8 @@ class Balloon final : public View {
 
     void install(const std::shared_ptr<View> &content);
 
-    // In its coordinates.
-    void pointTo(ScreenEdge edge, lightmorph::Point tip);
+    // In its coordinates; without a tip it has no arrow.
+    void pointTo(ScreenEdge edge, std::optional<lightmorph::Point> tip);
 
     protected:
     void layoutSubviews() override;
@@ -50,7 +57,7 @@ class Balloon final : public View {
     ArrowShape arrow_;
     double cornerRadius_;
     ScreenEdge edge_ = ScreenEdge::Bottom;
-    lightmorph::Point tip_;
+    std::optional<lightmorph::Point> tip_;
     std::shared_ptr<glass::GlassGroupView> glass_;
     std::shared_ptr<View> content_;
 };

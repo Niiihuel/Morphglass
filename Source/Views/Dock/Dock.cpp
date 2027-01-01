@@ -12,13 +12,19 @@
 #include "Source/Menus/ContextMenuInteraction/Internal/VariableGestureContextMenuInteraction/VariableGestureContextMenuInteraction.h"
 #include "Source/Views/Dock/DockBalloon.h"
 #include "Source/Views/Dock/DockLayout.h"
+#include "Source/Views/Dock/DockMinimize.h"
+#include "Source/Views/Dock/DockStackView.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
 #include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
+#include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
+#include "Morphglass/Text/Localization/Localization.h"
 #include "Morphglass/Views/Control/Control.h"
+#include "Morphglass/Views/GradientView/GradientView.h"
 #include "Morphglass/Views/ImageView/ImageView.h"
 #include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 #include "Scene/MultiplyColorFilter.h"
 #include <algorithm>
 #include <cmath>
@@ -55,53 +61,24 @@ constexpr lightmorph::Color badgeColor{1, 0.231F, 0.188F, 0.94F};
 constexpr double separatorInset = 11;
 constexpr float pressedShade = 0.478F;
 constexpr double menuHold = 0.5;
+// What an open stack shows in place of its picture, in parts of the picture's side.
+constexpr double openSide = 52.0 / 64;
+constexpr double openRadius = 12.0 / 64;
+constexpr double chevronWidth = 16.0 / 64;
+constexpr double chevronHeight = 8.5 / 64;
+constexpr double chevronLine = 2.5;
+// A minimized view fits in this, and the image of its item is smaller, at its corner.
+constexpr double windowSide = 60.0 / 64;
+constexpr double windowImage = 19.5 / 64;
+constexpr double windowImageOffset = 18.7 / 64;
 // What the pointer moves before it drags an item.
 constexpr double dragSlop = 4;
 // How far from the glass an item that is dropped leaves the Dock.
-constexpr double removalDistance = 48;
+constexpr double removalDistance = 100;
+// The separator starts to size the Dock this much ahead of the pointer.
+constexpr double resizeLead = 4;
 // What the pointer touches at the edge of the screen for a Dock that is hidden.
 constexpr double revealStrip = 2;
-
-// A number on its way to another, that eases in and out.
-struct Ramp {
-    double from = 0;
-    double to = 0;
-    double duration = 0;
-    double start = -1;
-
-    bool isRunning() const {
-        return duration > 0;
-    }
-
-    double at(double time) const {
-        if (!isRunning() || start < 0) {
-            return isRunning() ? from : to;
-        }
-        const double t = std::clamp((time - start) / duration, 0.0, 1.0);
-        return std::lerp(from, to, t * t * (3 - 2 * t));
-    }
-
-    void set(double value) {
-        *this = {value, value};
-    }
-
-    void go(double value, double time, double seconds) {
-        if (value == to) {
-            return;
-        }
-        *this = {at(time), value, seconds, -1};
-    }
-
-    // Starts with the first frame that it is in, and tells whether it goes on.
-    bool advance(double time) {
-        if (isRunning() && start < 0) {
-            start = time;
-        } else if (isRunning() && time - start >= duration) {
-            set(to);
-        }
-        return isRunning();
-    }
-};
 
 bool isGone(const GestureState state) {
     return state == GestureState::Ended || state == GestureState::Cancelled || state == GestureState::Failed;
@@ -166,8 +143,35 @@ class Dock::Tile final : public Control {
                 shade->setColor({pressedShade, pressedShade, pressedShade, 1});
                 filters.push_back(shade);
             }
+            if (minimized_) {
+                minimized_->picture()->layer()->setFilters(filters);
+            }
             picture_->layer()->setFilters(std::move(filters));
         }
+    }
+
+    const std::shared_ptr<Minimized> &minimized() const {
+        return minimized_;
+    }
+
+    void setMinimized(std::shared_ptr<Minimized> minimized) {
+        minimized_ = std::move(minimized);
+        insertSubview(minimized_->picture(), 0);
+    }
+
+    // Where a minimized view is, in the Dock.
+    lightmorph::Rect windowFrame() const {
+        const auto size = minimized_->size();
+        const double longest = std::max({1.0, size.width, size.height});
+        const double width = size.width / longest * pictureRect_.size.width * windowSide;
+        const double height = size.height / longest * pictureRect_.size.height * windowSide;
+        const auto picture = pictureFrame();
+        return {
+            picture.origin.x + (picture.size.width - width) / 2,
+            picture.origin.y + (picture.size.height - height) / 2,
+            width,
+            height
+        };
     }
 
     // `across` is where the middle of the picture is, from the edge of the screen, and `hop` how far it is
@@ -183,7 +187,29 @@ class Dock::Tile final : public Control {
                                             : lightmorph::Point{size.width - from, along};
         };
         const auto center = at(middle, across + hop);
-        picture_->setFrame({center.x - side / 2, center.y - side / 2, side, side});
+        pictureRect_ = {center.x - side / 2, center.y - side / 2, side, side};
+        picture_->setFrame(pictureRect_);
+        if (minimized_) {
+            const double length = side * windowImage;
+            const double offset = side * windowImageOffset - length / 2;
+            picture_->setFrame({center.x + offset, center.y + offset, length, length});
+            picture_->setHidden(!minimized_->showsImage());
+            const auto &window = minimized_->picture();
+            window->setHidden(!minimized_->isShown());
+            window->setCenter(center);
+            const double scale =
+                std::max(0.001, windowFrame().size.width / std::max(1.0, minimized_->size().width));
+            window->setTransform(lightmorph::Transform3D::scale(scale, scale));
+        }
+        if (open_) {
+            const double length = side * openSide;
+            open_->setFrame({center.x - length / 2, center.y - length / 2, length, length});
+            open_->layer()->setCornerRadius(side * openRadius);
+            const lightmorph::Size size{side * chevronWidth, side * chevronHeight};
+            chevron_->setFrame(
+                {(length - size.width) / 2, (length - size.height) / 2, size.width, size.height}
+            );
+        }
         const auto dot = at(middle, edgeGap + dotGap);
         dot_->setFrame({dot.x - dotSide / 2, dot.y - dotSide / 2, dotSide, dotSide});
         if (item_.isSeparator) {
@@ -217,7 +243,7 @@ class Dock::Tile final : public Control {
 
     // In the Dock.
     lightmorph::Rect pictureFrame() const {
-        auto rect = picture_->frame();
+        auto rect = pictureRect_;
         rect.origin.x += frame().origin.x;
         rect.origin.y += frame().origin.y;
         return rect;
@@ -234,6 +260,40 @@ class Dock::Tile final : public Control {
 
     void fadeDot(double alpha) {
         dot_->setAlpha(alpha);
+    }
+
+    // Shows that its stack is open.
+    void setOpen(bool opens) {
+        if (!open_ && opens) {
+            open_ = GradientView::create(
+                Gradient::linear(
+                    Gradient::evenly(
+                        {shade(Color::withWhite(0.69F), Color::withWhite(0.37F)),
+                         shade(Color::withWhite(0.56F), Color::withWhite(0.21F))}
+                    )
+                )
+            );
+            open_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
+            open_->setClipsToBounds(true);
+            open_->setUserInteractionEnabled(false);
+            chevron_ = ShapeView::create(chevronShape(), std::nullopt);
+            chevron_->setStroke(Color::label());
+            chevron_->setStrokeStyle(
+                {.lineWidth = chevronLine,
+                 .lineCap = lightmorph::path::LineCap::Round,
+                 .lineJoin = lightmorph::path::LineJoin::Round}
+            );
+            open_->addSubview(chevron_);
+            open_->setAlpha(0);
+            insertSubview(open_, subviews().size() - 1);
+            dock_.place();
+        }
+        if (open_) {
+            View::animate(fadeDuration, [&] {
+                open_->setAlpha(opens ? 1 : 0);
+                picture_->setAlpha(opens ? 0 : 1);
+            });
+        }
     }
 
     protected:
@@ -273,11 +333,15 @@ class Dock::Tile final : public Control {
     Dock &dock_;
     DockItem item_;
     bool dimmed_ = false;
+    lightmorph::Rect pictureRect_;
+    std::shared_ptr<Minimized> minimized_;
     std::shared_ptr<ImageView> picture_ = std::make_shared<ImageView>();
     std::shared_ptr<View> badge_ = std::make_shared<View>();
     std::shared_ptr<Label> badgeText_ = std::make_shared<Label>();
     std::shared_ptr<View> dot_ = std::make_shared<View>();
     std::shared_ptr<View> line_ = std::make_shared<View>();
+    std::shared_ptr<GradientView> open_;
+    std::shared_ptr<ShapeView> chevron_;
 };
 
 struct Dock::State {
@@ -299,6 +363,8 @@ struct Dock::State {
 
     std::weak_ptr<Tile> pressed;
     lightmorph::Point pressPoint;
+    // While the separator is dragged, the size less where the pointer was.
+    std::optional<double> resizeStart;
     std::shared_ptr<Tile> dragged;
     // Of the middle of the picture to the pointer.
     lightmorph::Point grab;
@@ -316,6 +382,8 @@ struct Dock::State {
     std::shared_ptr<LongPressGestureRecognizer> press = std::make_shared<LongPressGestureRecognizer>(0);
     std::shared_ptr<LongPressGestureRecognizer> hold = std::make_shared<LongPressGestureRecognizer>(menuHold);
     std::shared_ptr<MenuInteraction> menus;
+    std::weak_ptr<StackView> stack;
+    std::weak_ptr<Tile> stackTile;
 
     std::shared_ptr<Tile> tileOf(const std::string &identifier) const {
         const auto found = std::ranges::find_if(tiles, [&](const auto &tile) {
@@ -595,7 +663,8 @@ void Dock::setAutohides(bool autohides) {
 }
 
 void Dock::updateHiding() {
-    const bool stays = !autohides_ || state_->pointer || state_->dragged || state_->menus->active.lock();
+    const bool stays = !autohides_ || state_->pointer || state_->dragged || state_->menus->active.lock() ||
+                       state_->stack.lock();
     state_->hidden.go(stays ? 0 : 1, state_->time, window() ? hideDuration : 0);
     animate();
 }
@@ -636,13 +705,23 @@ void Dock::pointerMoved(std::optional<lightmorph::Point> point) {
     updateLabel();
 }
 
+bool Dock::leaves() const {
+    return state_->isOut && across(state_->dragPoint) > metrics().thickness() + edgeGap + removalDistance;
+}
+
 void Dock::updateLabel() {
-    const bool isBusy = state_->menus->active.lock() || state_->dragged || state_->hidden.to > 0;
-    const auto tile = !isBusy && state_->pointer ? tileAt(*state_->pointer) : nullptr;
-    const bool shows = tile && !tile->item().title.empty();
+    const bool isBusy =
+        state_->menus->active.lock() || state_->stack.lock() || state_->resizeStart || state_->hidden.to > 0;
+    const auto tile = state_->dragged              ? (leaves() ? state_->dragged : nullptr)
+                      : !isBusy && state_->pointer ? tileAt(*state_->pointer)
+                                                   : nullptr;
+    const auto text = !tile             ? std::string()
+                      : state_->dragged ? Localization::text("Remove")
+                                        : tile->item().title;
+    const bool shows = !text.empty();
     if (shows) {
         state_->labeled = tile;
-        state_->labelText->setText(tile->item().title);
+        state_->labelText->setText(text);
     }
     state_->labelAlpha.go(shows ? 1 : 0, state_->time, fadeDuration);
     animate();
@@ -661,10 +740,23 @@ void Dock::pressed(LongPressGestureRecognizer &gesture) {
     const auto point = gesture.locationInView(shared_from_this());
     if (gesture.state() == GestureState::Began && point) {
         const auto tile = tileAt(*point);
-        if (tile && !tile->item().isSeparator) {
+        if (tile && tile->item().isSeparator) {
+            state_->resizeStart = metrics().size - across(*point);
+            updateLabel();
+        } else if (tile) {
             state_->pressed = tile;
             state_->pressPoint = *point;
             tile->setDimmed(true);
+        }
+        return;
+    }
+    if (state_->resizeStart) {
+        const bool ends = isGone(gesture.state());
+        if (point && !ends) {
+            resize(*state_->resizeStart + across(*point));
+        } else if (ends) {
+            state_->resizeStart.reset();
+            updateLabel();
         }
         return;
     }
@@ -697,6 +789,15 @@ void Dock::pressed(LongPressGestureRecognizer &gesture) {
     }
 }
 
+void Dock::resize(double size) {
+    const double before = tileSize_;
+    // It steps back to where it was only with the pointer.
+    setTileSize(std::round(fittingSize(size + resizeLead, state_->total.to, length())));
+    if (const auto delegate = delegate_.lock(); delegate && tileSize_ != before) {
+        delegate->dockDidChangeTileSize(*this);
+    }
+}
+
 void Dock::held(LongPressGestureRecognizer &gesture) {
     if (const auto tile = state_->pressed.lock();
         tile && !state_->dragged && gesture.state() == GestureState::Began) {
@@ -707,11 +808,20 @@ void Dock::held(LongPressGestureRecognizer &gesture) {
     }
 }
 
+ScreenEdge Dock::screenEdge() const {
+    return edge_ == DockEdge::Bottom ? ScreenEdge::Bottom
+           : edge_ == DockEdge::Left ? ScreenEdge::Left
+                                     : ScreenEdge::Right;
+}
+
 bool Dock::showMenu(const std::shared_ptr<Tile> &tile) {
     const auto delegate = delegate_.lock();
+    return tile && delegate && showMenu(tile, delegate->dockMenuForItem(*this, tile->item()), true);
+}
+
+bool Dock::showMenu(const std::shared_ptr<Tile> &tile, const std::shared_ptr<Menu> &menu, bool dims) {
     const auto host = window();
-    const auto menu = tile && delegate && host ? delegate->dockMenuForItem(*this, tile->item()) : nullptr;
-    if (!menu || menu->children().empty()) {
+    if (!host || !menu || menu->children().empty()) {
         return false;
     }
     const auto span = spanOf(*tile);
@@ -723,9 +833,7 @@ bool Dock::showMenu(const std::shared_ptr<Tile> &tile) {
     }
     detail::contextMenu::ContextMenuSource source;
     source.attachmentPoint = *tip;
-    source.arrowEdge = edge_ == DockEdge::Bottom ? ScreenEdge::Bottom
-                       : edge_ == DockEdge::Left ? ScreenEdge::Left
-                                                 : ScreenEdge::Right;
+    source.arrowEdge = screenEdge();
     source.groupRect = source.itemRect = {tip->x, tip->y, 0, 0};
     source.sender = shared_from_this();
     source.rightToLeft = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
@@ -740,13 +848,135 @@ bool Dock::showMenu(const std::shared_ptr<Tile> &tile) {
             self->pointerMoved(std::nullopt);
         }
     });
-    tile->setDimmed(true);
+    tile->setDimmed(dims);
     state_->menus->active = view;
     updateLabel();
     host->addSubview(view);
     view->setFrame(host->bounds());
     view->present(true);
     return true;
+}
+
+void Dock::showStack(const std::string &identifier, DockStack stack) {
+    const auto tile = state_->tileOf(identifier);
+    const auto host = window();
+    const auto shown = state_->stack.lock();
+    const bool isShown = shown && state_->stackTile.lock() == tile;
+    dismissStack();
+    if (!tile || !host || isShown) {
+        return;
+    }
+    const auto weak = std::weak_ptr(std::static_pointer_cast<Dock>(shared_from_this()));
+    const auto tell = [weak, item = tile->item(), items = stack.items](const std::string &chosen) {
+        const auto self = weak.lock();
+        const auto delegate = self ? self->delegate_.lock() : nullptr;
+        if (!delegate) {
+            return;
+        }
+        const auto found = std::ranges::find(items, chosen, &DockStackItem::identifier);
+        if (found == items.end()) {
+            delegate->dockDidOpenStack(*self, item);
+        } else {
+            delegate->dockDidSelectStackItem(*self, item, *found);
+        }
+    };
+    if (stack.style == DockStackStyle::List) {
+        std::vector<std::shared_ptr<MenuElement>> rows;
+        for (const auto &item : stack.items) {
+            rows.push_back(
+                Action::create(
+                    item.title,
+                    item.image ? item.image->withRenderingMode(ImageRenderingMode::AlwaysOriginal) : nullptr,
+                    {},
+                    [tell, item](Action &) { tell(item.identifier); }
+                )
+            );
+        }
+        std::vector<std::shared_ptr<MenuElement>> sections{
+            Menu::create("", nullptr, {}, MenuOptions::DisplayInline, std::move(rows))
+        };
+        std::vector<std::shared_ptr<MenuElement>> last;
+        if (stack.options) {
+            last.push_back(stack.options);
+        }
+        if (stack.openTitle) {
+            last.push_back(Action::create(stack.openTitle(0), [tell](Action &) { tell({}); }));
+        }
+        if (!last.empty()) {
+            sections.push_back(Menu::create("", nullptr, {}, MenuOptions::DisplayInline, std::move(last)));
+        }
+        showMenu(tile, Menu::create(std::move(sections)), false);
+        return;
+    }
+    const auto picture = tile->pictureFrame();
+    const auto glass = glassFrame();
+    const auto origin = convertPointToView(
+        {picture.origin.x + picture.size.width / 2, picture.origin.y + picture.size.height / 2}, host
+    );
+    const auto end = convertPointToView(
+        {edge_ == DockEdge::Left ? glass.origin.x + glass.size.width : glass.origin.x, glass.origin.y}, host
+    );
+    if (!origin || !end) {
+        return;
+    }
+    const auto view = std::make_shared<StackView>(
+        std::move(stack), StackView::Handlers{.selected = tell, .closes = [weak, item = std::weak_ptr(tile)] {
+                                                  if (const auto tile = item.lock()) {
+                                                      tile->setOpen(false);
+                                                  }
+                                                  if (const auto self = weak.lock()) {
+                                                      self->state_->stack.reset();
+                                                      self->updateHiding();
+                                                  }
+                                              }}
+    );
+    view->install();
+    host->addSubview(view);
+    view->setFrame(host->bounds());
+    view->open(screenEdge(), *origin, edge_ == DockEdge::Bottom ? end->y : end->x, metrics().size);
+    state_->stack = view;
+    state_->stackTile = tile;
+    tile->setOpen(true);
+    updateLabel();
+}
+
+void Dock::dismissStack() {
+    if (const auto stack = state_->stack.lock()) {
+        stack->close();
+    }
+}
+
+void Dock::minimize(const std::shared_ptr<View> &view, DockItem item, std::function<void()> completion) {
+    if (!view || state_->tileOf(item.identifier)) {
+        return;
+    }
+    auto items = items_;
+    auto place = items.end();
+    for (auto next = items.begin(); next != items.end(); ++next) {
+        const auto tile = state_->tileOf(next->identifier);
+        if (next->isSeparator || (tile && tile->minimized())) {
+            place = std::next(next);
+        }
+    }
+    const auto identifier = item.identifier;
+    item.isFixed = true;
+    items.insert(place, std::move(item));
+    setItems(std::move(items));
+    const auto minimized = std::make_shared<Minimized>(view, minimizeEffect_);
+    state_->tileOf(identifier)->setMinimized(minimized);
+    minimized->start(false, std::move(completion));
+    animate();
+}
+
+void Dock::restore(const std::string &identifier, std::function<void()> completion) {
+    const auto tile = state_->tileOf(identifier);
+    if (!tile || !tile->minimized()) {
+        return;
+    }
+    tile->minimized()->start(true, std::move(completion));
+    auto items = items_;
+    std::erase_if(items, [&](const auto &item) { return item.identifier == identifier; });
+    setItems(std::move(items));
 }
 
 // Dragging.
@@ -796,7 +1026,7 @@ void Dock::drag(lightmorph::Point point) {
         state_->isOut = isOut;
         arrange(moveDuration);
     }
-    animate();
+    updateLabel();
 }
 
 void Dock::endDrag(bool cancelled) {
@@ -811,8 +1041,7 @@ void Dock::endDrag(bool cancelled) {
         }
         return items;
     };
-    const bool leaves = state_->isOut && !cancelled &&
-                        across(state_->dragPoint) > metrics().thickness() + edgeGap + removalDistance;
+    const bool leaves = !cancelled && this->leaves();
     state_->isOut = false;
     if (leaves) {
         std::erase(state_->tiles, tile);
@@ -827,6 +1056,7 @@ void Dock::endDrag(bool cancelled) {
         state_->drop.go(0, state_->time, dropDuration);
     }
     arrange(moveDuration);
+    updateLabel();
     auto items = order();
     const bool moved = items != items_;
     items_ = std::move(items);
@@ -876,7 +1106,8 @@ bool Dock::advanceAnimations(double timestamp) {
         }
     }
     std::erase_if(state_->tiles, [](const auto &tile) {
-        const bool isGone = tile->isLeaving && !tile->taken.isRunning();
+        const bool isGone = tile->isLeaving && !tile->taken.isRunning() &&
+                            !(tile->minimized() && tile->minimized()->isMoving());
         if (isGone) {
             tile->removeFromSuperview();
         }
@@ -890,6 +1121,15 @@ bool Dock::advanceAnimations(double timestamp) {
     }
     // The last frame too, which is the one where everything rests.
     place();
+    // After the Dock, whose items they follow. What a completion does may change them.
+    for (const auto &tile : std::vector(state_->tiles)) {
+        if (const auto &minimized = tile->minimized(); minimized && minimized->isMoving()) {
+            if (!minimized->advance(timestamp, *this, tile->windowFrame(), edge_)) {
+                setNeedsLayout();
+            }
+            runs = true;
+        }
+    }
     return runs;
 }
 
@@ -963,28 +1203,18 @@ void Dock::placeLabel() {
     const double away = labelGap + labelArrow.length;
     const double x = picture.origin.x + picture.size.width / 2;
     const double y = picture.origin.y + picture.size.height / 2;
-    switch (edge_) {
-        case DockEdge::Left:
-            label->setFrame(
-                {picture.origin.x + picture.size.width + away, y - labelHeight / 2, width, labelHeight}
-            );
-            label->pointTo(ScreenEdge::Left, {-labelArrow.length, labelHeight / 2});
-            break;
-        case DockEdge::Right:
-            label->setFrame({picture.origin.x - away - width, y - labelHeight / 2, width, labelHeight});
-            label->pointTo(ScreenEdge::Right, {width + labelArrow.length, labelHeight / 2});
-            break;
-        default:
-            // On whole pixels, for its text.
-            label->setFrame(
-                {std::round(x - width / 2),
-                 std::round(picture.origin.y - away - labelHeight),
-                 width,
-                 labelHeight}
-            );
-            label->pointTo(ScreenEdge::Bottom, {width / 2, labelHeight + labelArrow.length});
-            break;
+    // On whole points, for its text. Only over a Dock at the bottom does it have an arrow.
+    if (edge_ == DockEdge::Bottom) {
+        label->setFrame(
+            {std::round(x - width / 2), std::round(picture.origin.y - away - labelHeight), width, labelHeight}
+        );
+        label->pointTo(ScreenEdge::Bottom, lightmorph::Point{width / 2, labelHeight + labelArrow.length});
+        return;
     }
+    const double start = edge_ == DockEdge::Left ? picture.origin.x + picture.size.width + away
+                                                 : picture.origin.x - away - width;
+    label->setFrame({std::round(start), std::round(y - labelHeight / 2), width, labelHeight});
+    label->pointTo(screenEdge(), std::nullopt);
 }
 
 void Dock::resolveGlass() {
