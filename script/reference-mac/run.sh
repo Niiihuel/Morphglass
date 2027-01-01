@@ -1,32 +1,27 @@
 #!/bin/bash
-# run.sh <output> [scenes] [settings]: builds the Swift file beside it, with the charts of script/reference, and runs it, to record AppKit's own controls in light and dark. Needs a
-# Mac whose terminal may control the mouse and record the screen; .github/workflows/reference-mac.yml runs it on GitHub's. The settings are what a person asks
-# the system for, separated by commas: motion, transparency and contrast.
+# run.sh <output> [scenes]: on this branch, it records the system's own applications with apps/Apps.swift, in light and dark. The scenes are those of its list,
+# separated by commas. Needs a Mac whose terminal may control the mouse and record the screen: GitHub's.
 set -euo pipefail
 output=$1
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$output"
-app=$(mktemp -d)/Reference.app/Contents
-mkdir -p "$app/MacOS"
-xcrun swiftc -parse-as-library -O -swift-version 5 -target "arm64-apple-macos26.0" "$here/Reference.swift" "$here/../reference/ChartPages.swift" -o "$app/MacOS/Reference"
-cat > "$app/Info.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>me.niihuel.reference-mac</string>
-<key>CFBundleExecutable</key><string>Reference</string>
-<key>CFBundlePackageType</key><string>APPL</string>
-<key>NSHighResolutionCapable</key><true/>
-</dict></plist>
-PLIST
-sw_vers
-# GitHub's machines reduce motion and transparency, which hides the glass and most animations.
-for setting in motion:reduceMotion transparency:reduceTransparency contrast:increaseContrast; do
-    case ",${3:-}," in *",${setting%:*},"*) wanted=true ;; *) wanted=false ;; esac
-    defaults write com.apple.universalaccess "${setting#*:}" -bool $wanted || echo "cannot turn $setting $wanted"
+samples=$HOME/Pictures/Trip
+mkdir -p "$samples"
+for name in Aurora Dunes Foam Lake Mist Sandbar Snow; do
+    curl -fsSL -o "$samples/$name.jpg" "https://raw.githubusercontent.com/Niiihuel/Dewmorph/main/Wallpapers/$name.jpg"
 done
-killall cfprefsd universalaccessd 2>/dev/null || true
+curl -fsSL -o "$samples/film.mp4" https://github.com/Niiihuel/Dewmorph/releases/download/v0.0.1-13/menus.mp4
+printf '# Weekend trip\n\n- Take the early train\n- Pack the camera\n- Book the cabin by the lake\n\n## Photos to take\n\n1. The fog over the water\n2. The first light on the peaks\n' > "$samples/trip.txt"
+defaults write com.apple.finder ShowPathbar -bool true
+defaults write com.apple.finder ShowStatusBar -bool false
+defaults write com.apple.TextEdit NSShowAppCentricOpenPanelInsteadOfUntitledFile -bool false
+defaults write -g NSQuitAlwaysKeepsWindows -bool false
+# GitHub's machines reduce motion and transparency, which hides the glass.
+for setting in reduceMotion reduceTransparency increaseContrast; do defaults write com.apple.universalaccess $setting -bool false || true; done
+killall cfprefsd universalaccessd Finder 2>/dev/null || true
 sleep 3
-# Not through open(1): it keeps the permissions of whoever runs it. macOS has no timeout(1).
-perl -e 'alarm shift; exec @ARGV or die "$!"' 840 "$app/MacOS/Reference" "$output" ${2:+"$2"}
-ls -R "$output" | head -80
+sw_vers
+build=$(mktemp -d)
+xcrun swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macos26.0 -import-objc-header "$here/apps/Display.h" "$here/apps/Apps.swift" -o "$build/Apps"
+perl -e 'alarm shift; exec @ARGV or die "$!"' 1000 "$build/Apps" "$output" "$samples" ${2:+"$2"} || echo "ended early"
+find "$output" -type f | wc -l
