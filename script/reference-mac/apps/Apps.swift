@@ -447,8 +447,12 @@ func quicklook() {
     wait(1.5)
     press("2", .maskCommand)
     wait(1)
-    for name in ["Dunes", "trip", "ocean", "Lake"] {
-        guard let item = app.part("AXTextField", name) ?? app.part("AXStaticText", name) else { print("no \(name)"); continue }
+    for name in ["Dunes", "trip", "film", "Lake"] {
+        // In the list a name is a value.
+        let all = app.front.map { parts(in: $0, from: .zero) } ?? []
+        guard let item = all.first(where: { ["AXTextField", "AXStaticText"].contains($0.role) && $0.line.contains(name + ".") }) else {
+            print("no \(name)"); all.prefix(80).forEach { print($0.line) }; continue
+        }
         click(CGPoint(x: item.frame.minX + 12, y: item.frame.midY))
         wait(0.6)
         press("space")
@@ -463,6 +467,71 @@ func quicklook() {
             press("w", .maskCommand)
             wait(0.6)
         }
+    }
+}
+
+// Each icon at the right of the menu bar, all of them brought there first, with what it opens.
+func menus() {
+    let settings = App("com.apple.systempreferences")
+    func all() -> [Part] { settings.front.map { parts(in: $0, from: .zero) } ?? [] }
+    run("/usr/bin/open", "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")
+    wait(5)
+    settings.put(CGSize(width: 740, height: 790))
+    for step in 0..<3 {
+        for box in all() where box.role == "AXCheckBox" && !box.line.contains("AXSwitch") && box.line.hasSuffix("= 0") {
+            print("box \(box.line)", AXUIElementPerformAction(box.element, kAXPressAction as CFString).rawValue)
+            wait(0.4)
+        }
+        for choice in all() where choice.role == "AXPopUpButton" && choice.line.contains("When Active") {
+            AXUIElementPerformAction(choice.element, kAXPressAction as CFString)
+            wait(0.7)
+            let items = parts(in: choice.element, from: .zero).filter { $0.role == "AXMenuItem" }
+            print("choices", items.map(\.name))
+            if let always = items.first(where: { $0.name.contains("Always") }) { AXUIElementPerformAction(always.element, kAXPressAction as CFString) } else { press("escape") }
+            wait(0.5)
+        }
+        settings.keep("menus-settings\(step)")
+        move(CGPoint(x: 700, y: 600))
+        scroll(560)
+    }
+    settings.quit()
+    wait(1)
+    func keepScreen(_ name: String) {
+        wait(0.4)
+        run("/usr/sbin/screencapture", "-x", "-m", folder.appendingPathComponent(name + "-screen.png").path)
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        var lines = [String]()
+        for window in windows {
+            let bounds = (window[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .zero
+            let layer = window[kCGWindowLayer as String] as? Int ?? 0
+            guard layer > 20, bounds.height > 50, bounds.width > 100, bounds.width < 1000, let owner = window[kCGWindowOwnerPID as String] as? Int32 else { continue }
+            lines.append("# \(window[kCGWindowOwnerName as String] ?? "") layer \(layer) \(bounds)")
+            run("/usr/sbin/screencapture", "-x", "-o", "-l\(window[kCGWindowNumber as String] as? Int ?? 0)", folder.appendingPathComponent("\(name)-\(lines.count).png").path)
+            for element in attribute(AXUIElementCreateApplication(owner), kAXWindowsAttribute) as? [AXUIElement] ?? [] { lines += parts(in: element, from: place(of: element).origin).map(\.line) }
+        }
+        try? lines.joined(separator: "\n").write(to: folder.appendingPathComponent(name + ".txt"), atomically: true, encoding: .utf8)
+        print("kept \(name), \(lines.count) parts")
+    }
+    func extras() -> [Part] {
+        var found = [Part]()
+        for identifier in ["com.apple.controlcenter", "com.apple.systemuiserver", "com.apple.Spotlight", "com.apple.TextInputMenuAgent"] {
+            guard let element = App(identifier).element, let bar = attribute(element, "AXExtrasMenuBar") else { continue }
+            found += parts(in: bar as! AXUIElement, from: .zero).filter { $0.role == "AXMenuBarItem" }
+        }
+        return found.sorted { $0.frame.minX > $1.frame.minX }
+    }
+    move(CGPoint(x: 500, y: 700))
+    keepScreen("menus-bar")
+    for item in extras() where item.frame.minX >= 0 && item.frame.maxX <= 1440 {
+        print("extra \(item.line)")
+        let name = String(item.name.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }.prefix(40))
+        click(CGPoint(x: item.frame.midX, y: item.frame.midY))
+        wait(1.5)
+        keepScreen("menus-\(name)")
+        press("escape")
+        wait(0.6)
+        click(CGPoint(x: 500, y: 700))
+        wait(0.6)
     }
 }
 
@@ -552,7 +621,7 @@ func setAppearance(dark: Bool) {
         makePages()
         for screen in NSScreen.screens { try? NSWorkspace.shared.setDesktopImageURL(samples.appendingPathComponent("Lake.jpg"), for: screen, options: [:]) }
         let scenes: [(String, () -> Void)] = [
-            ("calculator", calculator), ("quicktime", quicktime), ("preview", preview), ("textedit", textedit), ("activity", activity), ("finder", finder), ("settings", settings), ("tint", tint), ("quicklook", quicklook), ("disks", disks), ("screenshots", screenshots),
+            ("calculator", calculator), ("quicktime", quicktime), ("preview", preview), ("textedit", textedit), ("activity", activity), ("finder", finder), ("settings", settings), ("tint", tint), ("quicklook", quicklook), ("menus", menus), ("disks", disks), ("screenshots", screenshots),
         ]
         for dark in [false, true] {
             setAppearance(dark: dark)
