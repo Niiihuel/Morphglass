@@ -9,6 +9,8 @@
 #include "Morphglass/Views/Widget/WidgetView.h"
 #include "Morphglass/Application/Window.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
+#include "Source/Views/Widget/WidgetBadge.h"
+#include "Source/Views/Widget/WidgetGallery.h"
 #include "Tests/Support/ComponentScene.h"
 #include <iostream>
 
@@ -198,6 +200,39 @@ void showsItsGallery() {
     require(!f.board->showsGallery() && !f.board->isEditing(), "It does not leave");
 }
 
+void makesRoomForADrag() {
+    Fixture f;
+    f.board->setShowsIntroduction(false);
+    f.board->showGallery();
+    f.scene.advance(2);
+    std::shared_ptr<View> gallery;
+    for (const auto &view : f.board->subviews()) {
+        if (std::dynamic_pointer_cast<detail::widget::Gallery>(view)) {
+            gallery = view;
+        }
+    }
+    const auto hasSign = [&] {
+        const auto views = f.board->viewOfWidget("a")->superview()->subviews();
+        return std::ranges::any_of(views, [](const auto &view) {
+            return std::dynamic_pointer_cast<detail::widget::Badge>(view) && !view->isHidden();
+        });
+    };
+    require(gallery && hasSign(), "There is nothing to try");
+    f.scene.send(PointerPhase::Began, {100, 100});
+    f.scene.advance(0.02);
+    f.scene.send(PointerPhase::Moved, {500, 200});
+    f.scene.advance(0.1);
+    require(gallery->alpha() == 1, "The gallery hides before the pointer is over it");
+    require(!hasSign(), "What is dragged can be removed");
+    f.scene.send(PointerPhase::Moved, {500, 400});
+    f.scene.advance(0.1);
+    require(gallery->alpha() == 0, "The gallery is over where it goes");
+    f.scene.send(PointerPhase::Ended, {500, 400});
+    f.scene.advance(2);
+    require(gallery->alpha() == 1 && f.board->showsGallery(), "The gallery does not come back");
+    require(hasSign(), "It cannot be removed any more");
+}
+
 void hasANotificationCenter() {
     Fixture f;
     f.board->setCenterWidgets(
@@ -361,6 +396,7 @@ int main() {
         leavesItsControlsToThem();
         addsAndRemovesThem();
         showsItsGallery();
+        makesRoomForADrag();
         hasANotificationCenter();
         showsNotificationsOverItsWidgets();
         scrollsItsCenter();

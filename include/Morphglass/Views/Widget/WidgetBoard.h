@@ -203,6 +203,9 @@ class WidgetBoard final : public View {
 
     void slideCenter();
 
+    // It hides at once where a widget that was already there is dragged over it, until this is dropped.
+    void keepGalleryAside(lightmorph::Point point, GestureState state);
+
     void hideCenter(bool hides);
 
     void tappedBeside(TapGestureRecognizer &gesture);

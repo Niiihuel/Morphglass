@@ -47,6 +47,9 @@ constexpr double outlineRadius = 27.5 + outlineGap + outlineWidth;
 constexpr double dragSlop = 4;
 // Of the spring that moves the gallery.
 constexpr double galleryDuration = 0.68;
+// How it comes back after a widget that was already there is dragged.
+constexpr double galleryReturnDelay = 0.65;
+constexpr double galleryReturnDuration = 0.25;
 // The notification center: its column, its spring, and what darkens the desktop behind it.
 constexpr double columnWidth = 2 * place - gap;
 constexpr double centerDuration = 0.35;
@@ -57,6 +60,7 @@ constexpr double editedShadeEnd = 76;
 constexpr double hazeBlur = 2;
 constexpr double shadeOpacity = 0.21;
 constexpr double partDuration = 0.52;
+constexpr double copyDuration = 0.3;
 // Of what shows where the dragged one would go.
 constexpr float copyOpacity = 0.18F;
 constexpr double panelDuration = 0.25;
@@ -206,6 +210,11 @@ class WidgetBoard::Item final : public View, public ContextMenuInteractionDelega
             // From where it was pressed, also what the pointer moved before that was a drag.
             frame.origin.x += point.x - pressPoint_.x;
             frame.origin.y += point.y - pressPoint_.y;
+            const auto host = board_.window();
+            if (const auto place =
+                    host ? host->convertPointToView(point, board_.shared_from_this()) : std::nullopt) {
+                board_.keepGalleryAside(*place, gesture.state());
+            }
             board_.drag(*this, frame, gesture.state());
         }
     }
@@ -518,16 +527,29 @@ void WidgetBoard::drag(Item &item, lightmorph::Rect frame, GestureState state) {
                                          ))
                                        : std::nullopt;
         if (std::exchange(dragged_, identifier) != identifier) {
-            if (showsCenter_) {
+            item.setEditing(false);
+            arrange();
+        }
+        item.setFrame(frame);
+        if (std::exchange(hole_, hole) != hole || begins) {
+            // It is at once in the new place, and fades from the one before.
+            if (const auto old = std::exchange(copy_, nullptr)) {
+                View::animateSpring(
+                    copyDuration,
+                    0,
+                    0,
+                    0,
+                    {},
+                    [old] { old->setAlpha(0); },
+                    [old](bool) { old->removeFromSuperview(); }
+                );
+            }
+            if (hole) {
                 copy_ = WidgetView::create(item.view()->widget(), placement.family, false, identifier);
                 copy_->setUserInteractionEnabled(false);
                 copy_->setAlpha(copyOpacity);
                 column_->insertSubview(copy_, 0);
             }
-            arrange();
-        }
-        item.setFrame(frame);
-        if (std::exchange(hole_, hole) != hole || begins) {
             View::animateSpring(partDuration, 0, 0, 0, {}, [this] { placeCenter(); }, {});
         }
         showOutline(!isOverCenter && result && result->isPlace ? std::optional(result->frame) : std::nullopt);
@@ -564,7 +586,18 @@ void WidgetBoard::drag(Item &item, lightmorph::Rect frame, GestureState state) {
             *placementOf(identifier) = placement;
         }
     }
-    View::animate(landDuration, [this] { updateItems(); });
+    View::animate(
+        landDuration,
+        [this] { updateItems(); },
+        [weak = weak_from_this(), identifier](bool) {
+            if (const auto self = std::static_pointer_cast<WidgetBoard>(weak.lock())) {
+                const auto landed = std::ranges::find(self->items_, identifier, &Item::identifier);
+                if (landed != self->items_.end() && self->dragged_ != identifier) {
+                    (*landed)->setEditing(self->editing_);
+                }
+            }
+        }
+    );
     if (before != std::pair(placements_, centerWidgets_) || (isNew && placementOf(identifier))) {
         changed();
     }
@@ -655,6 +688,25 @@ void WidgetBoard::dismissGallery() {
     }
 }
 
+void WidgetBoard::keepGalleryAside(lightmorph::Point point, GestureState state) {
+    if (!gallery_ || !galleryRises_) {
+        return;
+    }
+    const auto frame = gallery_->frame();
+    if (state == GestureState::Began || state == GestureState::Changed) {
+        if (point.x >= frame.origin.x && point.x < frame.origin.x + frame.size.width &&
+            point.y >= frame.origin.y) {
+            View::performWithoutAnimation([this] { gallery_->setAlpha(0); });
+        }
+    } else if (gallery_->alpha() < 1) {
+        View::animate(
+            galleryReturnDuration, galleryReturnDelay, AnimationCurve::EaseInOut, [gallery = gallery_] {
+                gallery->setAlpha(1);
+            }
+        );
+    }
+}
+
 void WidgetBoard::dragFromGallery(const GalleryPick &pick, GestureState state) {
     const auto host = window();
     const auto point = host ? host->convertPointToView(pick.point, shared_from_this()) : std::nullopt;
@@ -681,7 +733,6 @@ void WidgetBoard::dragFromGallery(const GalleryPick &pick, GestureState state) {
     }
     drag(*item, frame, state);
     if (state != GestureState::Began && state != GestureState::Changed) {
-        item->setEditing(editing_);
         slideGallery(true);
     }
 }
@@ -991,16 +1042,13 @@ void WidgetBoard::placeCenter() {
     for (const auto &frame : places) {
         bottom = std::max(bottom, top + frame.origin.y + frame.size.height + gap);
     }
-    if (copy_) {
-        copy_->setHidden(!hole_);
-        if (hole_ && *hole_ < places.size()) {
-            const auto frame = places[*hole_];
-            View::performWithoutAnimation([&] {
-                copy_->setFrame(
-                    {gap + frame.origin.x, gap + top + frame.origin.y, frame.size.width, frame.size.height}
-                );
-            });
-        }
+    if (copy_ && hole_ && *hole_ < places.size()) {
+        const auto frame = places[*hole_];
+        View::performWithoutAnimation([&] {
+            copy_->setFrame(
+                {gap + frame.origin.x, gap + top + frame.origin.y, frame.size.width, frame.size.height}
+            );
+        });
     }
     for (const auto &placement : centerWidgets_) {
         if (placement.identifier == dragged_) {
