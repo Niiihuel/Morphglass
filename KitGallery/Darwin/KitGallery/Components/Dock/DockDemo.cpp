@@ -115,7 +115,7 @@ std::vector<DockItem> makeItems() {
     mail.badge = "3";
     auto music = item("Music", "music.note", {1, 0.4, 0.5, 1}, {0.95, 0.15, 0.3, 1});
     music.isRunning = true;
-    auto notes = item("Notes", "note.text", {1, 0.85, 0.35, 1}, {0.95, 0.65, 0.1, 1});
+    auto notes = item("Notes", "square.and.pencil", {1, 0.85, 0.35, 1}, {0.95, 0.65, 0.1, 1});
     notes.isRunning = notes.isRecent = true;
     auto trash = item("Trash", "trash.fill", {0.75, 0.78, 0.82, 1}, {0.5, 0.53, 0.58, 1});
     trash.isFixed = true;
@@ -175,7 +175,7 @@ class Desktop final : public View, public DockDelegate {
         minimize_->addAction(
             [weak = weak_from_this()](const auto &) {
                 if (const auto self = std::static_pointer_cast<Desktop>(weak.lock())) {
-                    auto window = item("Note", "note.text", {1, 0.85, 0.35, 1}, {0.95, 0.65, 0.1, 1});
+                    auto window = item("Note", "square.and.pencil", {1, 0.85, 0.35, 1}, {0.95, 0.65, 0.1, 1});
                     window.isFixed = true;
                     self->dock_->minimize(self->note_, std::move(window));
                 }
