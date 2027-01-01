@@ -3,6 +3,7 @@
 //  Copyright (c) 2027 niihuel. All rights reserved.
 //
 
+#include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/NotificationList/NotificationList.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Source/Views/NotificationList/NotificationListLayout.h"
@@ -120,6 +121,30 @@ void spreadsAGroup() {
     require(near(f.height(), heading + 3 * 58 + 2 * 6 + 22 + 58 + 36), "They are not one below the other");
     f.scene.tap({192, 20 + heading + 64 + 29});
     require(f.listener->selected == std::vector<std::string>{"middle"}, "A press selects nothing");
+    // The round button of the heading says what it does under the pointer, and "Show less" becomes round.
+    const auto buttons = [&] {
+        std::string sizes;
+        for (const auto &view : f.list->subviews()) {
+            for (const auto &each : view->subviews()) {
+                if (std::dynamic_pointer_cast<Button>(each) && view->frame().size.height == 20) {
+                    sizes += each->frame().size.width == 20 ? "round " : "long ";
+                }
+            }
+        }
+        return sizes;
+    };
+    require(buttons() == "long round ", "The buttons of the heading are " + buttons());
+    HoverFrame frame;
+    frame.location = {20 + 344 - 10, 30};
+    frame.timestamp = f.scene.time;
+    f.scene.scene->dispatchHover(frame);
+    f.scene.advance(0.5);
+    require(buttons() == "round long ", "Under the pointer they are " + buttons());
+    frame.location = {192, 500};
+    frame.timestamp = f.scene.time;
+    f.scene.scene->dispatchHover(frame);
+    f.scene.advance(0.5);
+    require(buttons() == "long round ", "Once it leaves they are " + buttons());
     // "Show less" is beside the round button.
     f.scene.tap({20 + 344 - 28 - 20, 30});
     f.scene.advance(0.6);
@@ -201,7 +226,7 @@ void hidesBanners() {
     hover({20, 400});
     scene.advance(0.3);
     require(list->items().size() == 1, "It goes away at once");
-    scene.advance(0.4);
+    scene.advance(0.5);
     require(list->items().empty() && listener->hidden.back() == "two", "It stays once the pointer leaves");
     // A short drag brings it back, and one over its half puts it aside.
     list->setItems({item("three", "", 0min)});

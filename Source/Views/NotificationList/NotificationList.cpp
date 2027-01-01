@@ -56,11 +56,12 @@ constexpr double buttonSide = 20;
 constexpr lightmorph::Point buttonPlace{-6, -4};
 // Of a card, and of a heading.
 constexpr double closeSymbolSizes[] = {8, 9};
+constexpr double closeSymbolShifts[] = {0, 1};
 constexpr float closeTextAlpha = 0.65F;
 constexpr float buttonTextAlpha = 0.55F;
 constexpr double clearTextSize = 11;
 constexpr double clearInset = 10;
-// The round button becomes a longer one under the pointer, where it removes many.
+// Of a card's, which becomes a longer one under the pointer when it removes many.
 constexpr double grownHeight = 24;
 constexpr double growDuration = 0.3;
 constexpr lightmorph::Color headingColor{1, 1, 1, 0.85F};
@@ -87,7 +88,7 @@ constexpr double optionsFade[] = {50, 8};
 constexpr double clockStep = 10;
 constexpr double bannerTime = 5;
 // How long it stays once the pointer leaves it, when its time is over.
-constexpr double leftTime = 0.5;
+constexpr double leftTime = 0.6;
 // However fast it goes: Apple's stay after a short and quick one.
 constexpr double throwWay = NotificationList::width / 2;
 
@@ -126,7 +127,7 @@ class CardContent final : public View {
     std::shared_ptr<lightmorph::BlurFilter> blur_;
 };
 
-// "Clear" and "Show less", which are as high as the round button.
+// "Clear", which is as high as the round button.
 std::shared_ptr<Button> makePill(const std::string &title, std::function<void()> perform) {
     auto configuration = ButtonConfiguration::glass();
     configuration.contentInsets = {2 * textShift, clearInset, 0, clearInset};
@@ -141,14 +142,17 @@ std::shared_ptr<Button> makePill(const std::string &title, std::function<void()>
     return result;
 }
 
-// The round button at the corner of a card or at the end of a heading. Its glass is over what the cards are
-// over, and not over the card.
+// A round button with a symbol that grows into one with words: at the corner of a card or at the end of a
+// heading. Its glass is over what the cards are over, and not over the card.
 class CloseButton final : public Button {
     public:
-    void install(const std::string &backdropGroup, double symbolSize) {
+    void install(const std::string &backdropGroup, const char *symbol, bool isInHeading) {
+        grownHeight_ = isInHeading ? buttonSide : grownHeight;
+        symbolShift_ = closeSymbolShifts[isInHeading];
         glass_ = std::make_shared<detail::glass::GlassGroupView>(backdropGroup);
         symbol_ = std::make_shared<ImageView>(Image::systemNamed(
-            "xmark", ImageSymbolConfiguration::withPointSize(symbolSize, ImageSymbolWeight::Medium)
+            symbol,
+            ImageSymbolConfiguration::withPointSize(closeSymbolSizes[isInHeading], ImageSymbolWeight::Medium)
         ));
         symbol_->setTintColor(Color::label().withAlphaComponent(closeTextAlpha));
         symbol_->setContentGravity(lightmorph::ContentGravity::Center);
@@ -156,7 +160,6 @@ class CloseButton final : public Button {
         words_->setClipsToBounds(true);
         title_ =
             makeLabel(clearTextSize, FontWeight::Regular, Color::label().withAlphaComponent(closeTextAlpha));
-        title_->setText(Localization::text("Clear All"));
         words_->addSubview(title_);
         for (const auto &view : std::initializer_list<std::shared_ptr<View>>{glass_, symbol_, words_}) {
             view->setUserInteractionEnabled(false);
@@ -165,12 +168,12 @@ class CloseButton final : public Button {
         const auto hover = std::make_shared<HoverGestureRecognizer>();
         hover->addTarget(std::static_pointer_cast<CloseButton>(shared_from_this()), &CloseButton::hovered);
         addGestureRecognizer(hover);
-        setRemovesMany(false);
     }
 
-    void setRemovesMany(bool many) {
-        removesMany_ = many;
-        setAccessibilityLabel(Localization::text(many ? "Clear All" : "Close"));
+    // What it grows into under the pointer, or nothing to stay round.
+    void setWords(const std::string &words) {
+        title_->setText(words);
+        setAccessibilityLabel(words.empty() ? Localization::text("Close") : words);
     }
 
     // While it is round. It grows to the right, or to the left at the end of a heading.
@@ -180,10 +183,22 @@ class CloseButton final : public Button {
         updateFrame();
     }
 
+    void setGrown(bool isGrown) {
+        isGrown_ = isGrown;
+        updateFrame();
+        setNeedsLayout();
+        layoutIfNeeded();
+    }
+
+    // Called as it grows and shrinks under the pointer, for others to move with it.
+    void setGrowHandler(std::function<void(bool)> handler) {
+        growHandler_ = std::move(handler);
+    }
+
     void setShown(bool shows) {
         setHidden(!shows);
         if (!shows) {
-            isGrown_ = false;
+            isOver_ = isGrown_ = false;
             updateFrame();
         }
     }
@@ -195,9 +210,7 @@ class CloseButton final : public Button {
         glass_->setResolvedGlass(detail::glass::ViewGlass{}.resolve(bounds().size, traitCollection()));
         const auto size = bounds().size;
         glass_->setShapes({{.rect = bounds(), .cornerRadius = size.height / 2}});
-        symbol_->setFrame(
-            {growsLeft_ ? size.width - buttonSide : 0, (size.height - buttonSide) / 2, buttonSide, buttonSide}
-        );
+        symbol_->setFrame({0, (size.height - buttonSide) / 2 + symbolShift_, buttonSide, buttonSide});
         symbol_->setAlpha(isGrown_ ? 0 : 1);
         words_->setFrame(bounds());
         words_->setAlpha(isGrown_ ? 1 : 0);
@@ -218,8 +231,8 @@ class CloseButton final : public Button {
         if (isGrown_) {
             const double more = std::ceil(title_->sizeThatFits({}).width) + 2 * clearInset - buttonSide;
             frame.origin.x -= growsLeft_ ? more : 0;
-            frame.origin.y -= (grownHeight - buttonSide) / 2;
-            frame.size = {buttonSide + more, grownHeight};
+            frame.origin.y -= (grownHeight_ - buttonSide) / 2;
+            frame.size = {buttonSide + more, grownHeight_};
         }
         setFrame(frame);
     }
@@ -227,13 +240,12 @@ class CloseButton final : public Button {
     void hovered(HoverGestureRecognizer &gesture) {
         const bool isOver =
             gesture.state() == GestureState::Began || gesture.state() == GestureState::Changed;
-        if (isGrown_ != (isOver && removesMany_)) {
-            isGrown_ = !isGrown_;
-            View::animate(growDuration, [this] {
-                updateFrame();
-                setNeedsLayout();
-                layoutIfNeeded();
-            });
+        if (isOver == isOver_ || title_->text().empty()) {
+            return;
+        }
+        isOver_ = isOver;
+        if (growHandler_) {
+            View::animate(growDuration, [this] { growHandler_(isOver_); });
         }
     }
 
@@ -242,8 +254,11 @@ class CloseButton final : public Button {
     std::shared_ptr<View> words_;
     std::shared_ptr<Label> title_;
     lightmorph::Point corner_;
+    double grownHeight_ = 0;
+    double symbolShift_ = 0;
+    std::function<void(bool)> growHandler_;
     bool growsLeft_ = false;
-    bool removesMany_ = false;
+    bool isOver_ = false;
     bool isGrown_ = false;
 };
 
@@ -270,8 +285,17 @@ class NotificationList::Heading final : public View {
         title_->setAlpha(0);
         addSubview(title_);
         clear_ = std::make_shared<CloseButton>();
-        clear_->install(backdropGroup(list), closeSymbolSizes[1]);
-        clear_->setRemovesMany(true);
+        clear_->install(backdropGroup(list), "xmark", true);
+        clear_->setWords(Localization::text(place_.group ? "Clear" : "Clear All"));
+        // The two trade their shapes.
+        clear_->setGrowHandler([this](bool isOver) {
+            clear_->setGrown(isOver);
+            if (less_) {
+                less_->setGrown(!isOver);
+            }
+            setNeedsLayout();
+            layoutIfNeeded();
+        });
         // The list has it, and is there as long as it is.
         clear_->addAction(
             [&list, place = place_](const auto &) {
@@ -283,7 +307,13 @@ class NotificationList::Heading final : public View {
             ControlEvent::TouchUpInside
         );
         if (place_.group) {
-            less_ = makePill(Localization::text("Show less"), [&list] { list.setExpandedGroup({}); });
+            less_ = std::make_shared<CloseButton>();
+            less_->install(backdropGroup(list), "chevron.up", true);
+            less_->setWords(Localization::text("Show less"));
+            less_->setGrown(true);
+            less_->addAction(
+                [&list](const auto &) { list.setExpandedGroup({}); }, ControlEvent::TouchUpInside
+            );
             addSubview(less_);
         }
         addSubview(clear_);
@@ -319,12 +349,10 @@ class NotificationList::Heading final : public View {
     protected:
     void layoutSubviews() override {
         clear_->setPlace({width - buttonSide, 0}, true);
-        double right = width - buttonSide - headingButtonGap;
+        double right = clear_->frame().origin.x - headingButtonGap;
         if (less_) {
-            const double lessWidth = std::ceil(less_->sizeThatFits({}).width);
-            right -= lessWidth;
-            less_->setFrame({right, 0, lessWidth, buttonSide});
-            right -= headingButtonGap;
+            less_->setPlace({right - buttonSide, 0}, true);
+            right = less_->frame().origin.x - headingButtonGap;
         }
         const double height = std::ceil(title_->sizeThatFits({}).height);
         title_->setFrame({headingLeft, std::ceil((buttonSide - height) / 2), right - headingLeft, height});
@@ -333,7 +361,7 @@ class NotificationList::Heading final : public View {
     private:
     HeadingPlace place_;
     std::shared_ptr<Label> title_;
-    std::shared_ptr<Button> less_;
+    std::shared_ptr<CloseButton> less_;
     std::shared_ptr<CloseButton> clear_;
 };
 
@@ -364,7 +392,9 @@ class NotificationList::Card final : public View {
             content_->addSubview(view);
         }
         close_ = std::make_shared<CloseButton>();
-        close_->install(group, closeSymbolSizes[0]);
+        close_->install(group, "xmark", false);
+        close_->setWords({});
+        close_->setGrowHandler([this](bool isOver) { close_->setGrown(isOver); });
         close_->addAction(
             [weak = std::weak_ptr(self)](const auto &) {
                 if (const auto card = weak.lock()) {
@@ -466,7 +496,7 @@ class NotificationList::Card final : public View {
         }
         setAccessibilityElementsHidden(place.isCovered);
         under_ = place.under;
-        close_->setRemovesMany(under_ > 0);
+        close_->setWords(under_ > 0 ? Localization::text("Clear All") : std::string());
     }
 
     // Before it moves there. One that was not seen under its group is at once in its place, and those that go
