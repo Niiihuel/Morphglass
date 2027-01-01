@@ -52,6 +52,8 @@ constexpr auto spanish = std::to_array<std::pair<std::string_view, std::string_v
     {"Clear All Notifications", "Borrar todas las notificaciones"},
     {"Options", "Opciones"},
     {"Notification Center", "Centro de notificaciones"},
+    {"Clear Notifications…", "Borrar notificaciones…"},
+    {"No recent notifications", "No hay notificaciones recientes"},
     {"Show less", "Mostrar menos"},
     {"%1m ago", "hace %1 min"},
     {"%1h ago", "hace %1 h"},

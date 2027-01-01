@@ -7,6 +7,8 @@
 #include "Morphglass/Views/NotificationList/NotificationList.h"
 #include "Morphglass/Views/Control/Control.h"
 #include "Morphglass/Views/Widget/WidgetView.h"
+#include "Morphglass/Application/Window.h"
+#include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Tests/Support/ComponentScene.h"
 #include <iostream>
 
@@ -266,6 +268,27 @@ void showsNotificationsOverItsWidgets() {
     f.board->notifications()->removeItems({"one"});
     f.scene.advance(1);
     require(near(top(), 16), "The widgets do not go up when there are none");
+
+    // The round button is beside "Edit Widgets", and has a menu that removes them all.
+    f.board->setCenterWidgets({});
+    f.board->notifications()->setItems({{.identifier = "one", .title = "One", .body = "A few words."}});
+    f.scene.advance(1);
+    const auto clear = f.scene.root->view()->hitTest({884, 16 + 58 + 16 + 12});
+    require(
+        clear && clear->accessibilityLabel() == "Clear Notifications…", "There is no button that removes them"
+    );
+    f.scene.tap({884, 16 + 58 + 16 + 12});
+    f.scene.advance(1);
+    const auto menu =
+        std::dynamic_pointer_cast<detail::contextMenu::ContextMenuView>(f.board->window()->subviews().back());
+    require(menu && menu->accessibilityElements().size() == 1, "It has no menu");
+    const auto item = menu->accessibilityElements()[0].frame;
+    require(item.origin.y > 16 + 58 + 16 + 24, "The menu is not under its button");
+    f.scene.tap({item.origin.x + item.size.width / 2, item.origin.y + item.size.height / 2});
+    f.scene.advance(1);
+    require(f.board->notifications()->items().empty(), "Its menu does not remove them");
+    const auto gone = f.scene.root->view()->hitTest({884, 16 + 58 + 16 + 12});
+    require(gone != clear, "The button stays when there are none");
 }
 
 void scrollsItsCenter() {

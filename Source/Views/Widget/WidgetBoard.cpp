@@ -5,6 +5,7 @@
 
 #include "Morphglass/Views/Widget/WidgetBoard.h"
 #include "Source/Views/Widget/WidgetBoardLayout.h"
+#include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Source/Views/Widget/WidgetBadge.h"
 #include "Source/Views/Widget/WidgetGallery.h"
 #include "Source/Views/Widget/WidgetPanel.h"
@@ -60,7 +61,7 @@ constexpr double partDuration = 0.52;
 constexpr float copyOpacity = 0.18F;
 constexpr double panelDuration = 0.25;
 constexpr double buttonHeight = 24;
-constexpr double buttonGap = 7;
+constexpr double buttonGap = 8;
 constexpr double buttonTextSize = 11;
 constexpr double buttonInset = 10;
 // How far under the top of its line a label puts its text, next to Apple's.
@@ -72,9 +73,15 @@ constexpr double notificationsGap = 10;
 constexpr double topFade = gap;
 constexpr double edgeFade = 50;
 constexpr double doneOverhang = 12;
+constexpr double clearMenuGap = 3;
 constexpr double hintTop = 136;
 constexpr double hintHeight = 76;
 constexpr double hintTextSize = 15;
+// What a center with nothing in it says, in the middle of all up to the screen's edge.
+constexpr double emptyHeight = 64;
+constexpr double emptyTop = 30;
+constexpr double emptyTextHeight = 17;
+constexpr double emptyTextSize = 14;
 
 lightmorph::Rect frameOf(const WidgetPlacement &placement) {
     const auto size = sizeOfWidget(placement.family);
@@ -830,13 +837,21 @@ void WidgetBoard::installCenter() {
     hintText_->setTextAlignment(TextAlignment::Center);
     hintText_->setNumberOfLines(0);
     hint_->addSubview(hintText_);
+    empty_ = std::make_shared<Label>();
+    empty_->setText(Localization::text("No recent notifications"));
+    empty_->setFont(Font::systemFont(emptyTextSize, FontWeight::Bold));
+    empty_->setTextColor(Color(lightmorph::Color{1, 1, 1, 0.85F}));
+    empty_->setTextAlignment(TextAlignment::Center);
+    empty_->layer()->setShadowOpacity(0.3F);
+    empty_->layer()->setShadowRadius(2);
+    empty_->layer()->setShadowOffset({0, 1});
     const auto button = [&](const std::string &title, const char *symbol, void (*perform)(WidgetBoard &)) {
         auto configuration = ButtonConfiguration::glass();
         configuration.contentInsets = {2 * buttonTextShift, buttonInset, 0, buttonInset + 1};
         configuration.titleFont = Font::systemFont(buttonTextSize);
         configuration.foregroundColor = Color::label().withAlphaComponent(buttonTextAlpha);
         if (symbol) {
-            configuration.contentInsets = {};
+            configuration.contentInsets = {2 * buttonTextShift, 0, 0, 0};
             configuration.image = Image::systemNamed(
                 symbol, ImageSymbolConfiguration::withPointSize(buttonTextSize - 1, ImageSymbolWeight::Medium)
             );
@@ -857,7 +872,9 @@ void WidgetBoard::installCenter() {
         return result;
     };
     edit_ = button(Localization::text("Edit Widgets"), nullptr, [](auto &board) { board.wantGallery(); });
-    close_ = button(Localization::text("Close"), "xmark", [](auto &board) { board.dismissCenter(); });
+    clear_ = button(Localization::text("Clear Notifications…"), "xmark", [](auto &board) {
+        board.showClearMenu();
+    });
     done_ = button(Localization::text("Done"), nullptr, [](auto &board) { board.dismissGallery(); });
     const auto tap = std::make_shared<TapGestureRecognizer>();
     // Beside the column, and not what it has.
@@ -875,9 +892,34 @@ void WidgetBoard::installCenter() {
     }
     center_->addSubview(column_);
     for (const auto &view :
-         std::initializer_list<std::shared_ptr<View>>{notifications_, hint_, edit_, close_}) {
+         std::initializer_list<std::shared_ptr<View>>{notifications_, hint_, empty_, edit_, clear_}) {
         column_->addSubview(view);
     }
+}
+
+void WidgetBoard::showClearMenu() {
+    const auto host = window();
+    const auto corner =
+        host ? clear_->convertPointToView({0, buttonHeight + clearMenuGap}, host) : std::nullopt;
+    if (!corner) {
+        return;
+    }
+    detail::contextMenu::ContextMenuSource source;
+    source.attachmentPoint = *corner;
+    source.groupRect = source.itemRect = {corner->x, corner->y, 0, 0};
+    source.sender = shared_from_this();
+    source.rightToLeft = effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
+    const auto menu = Menu::create({Action::create(
+        Localization::text("Clear All Notifications"), [weak = weak_from_this()](const auto &) {
+            if (const auto self = std::static_pointer_cast<WidgetBoard>(weak.lock())) {
+                self->notifications_->dismiss([](const auto &) { return true; });
+            }
+        }
+    )});
+    const auto view = std::make_shared<detail::contextMenu::ContextMenuView>(menu, std::move(source));
+    host->addSubview(view);
+    view->setFrame(host->bounds());
+    view->present(true);
 }
 
 void WidgetBoard::tappedBeside(TapGestureRecognizer &) {
@@ -947,7 +989,9 @@ void WidgetBoard::placeCenter() {
     notifications_->setFrame({gap, gap, columnWidth, notifications_->sizeThatFits({}).height});
     const double top = notificationsHeight();
     size_t index = 0;
-    double bottom = top;
+    const bool hasNotifications = !notifications_->items().empty();
+    const bool isBare = places.empty() && !hasNotifications;
+    double bottom = isBare && !editing_ ? emptyHeight + gap : top;
     for (const auto &frame : places) {
         bottom = std::max(bottom, top + frame.origin.y + frame.size.height + gap);
     }
@@ -1018,9 +1062,9 @@ void WidgetBoard::placeCenter() {
     hint_->setFrame({gap, gap + hintTop, columnWidth, hintHeight});
     hintText_->setFrame({40, 34, columnWidth - 80, 42});
     const double editWidth = std::ceil(edit_->sizeThatFits({}).width);
-    const double left = (width - editWidth - buttonGap - buttonHeight) / 2;
+    const double left = (width - editWidth - (hasNotifications ? buttonGap + buttonHeight : 0)) / 2;
     edit_->setFrame({left, gap + bottom, editWidth, buttonHeight});
-    close_->setFrame({left + editWidth + buttonGap, gap + bottom, buttonHeight, buttonHeight});
+    clear_->setFrame({left + editWidth + buttonGap, gap + bottom, buttonHeight, buttonHeight});
     const double doneWidth = std::ceil(done_->sizeThatFits({}).width);
     done_->setFrame(
         {corner.x + away + (columnWidth - doneWidth) / 2,
@@ -1028,9 +1072,10 @@ void WidgetBoard::placeCenter() {
          doneWidth,
          buttonHeight}
     );
-    for (const auto &button : {edit_, close_}) {
-        button->setAlpha(editing_ ? 0 : 1);
-    }
+    edit_->setAlpha(editing_ ? 0 : 1);
+    clear_->setAlpha(editing_ || !hasNotifications ? 0 : 1);
+    empty_->setAlpha(isBare && !editing_ ? 1 : 0);
+    empty_->setFrame({gap, gap + emptyTop, columnWidth + gap, emptyTextHeight});
     done_->setAlpha(editing_ ? 1 : 0);
 }
 

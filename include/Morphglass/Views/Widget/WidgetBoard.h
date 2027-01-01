@@ -209,6 +209,8 @@ class WidgetBoard final : public View {
 
     void wantGallery();
 
+    void showClearMenu();
+
     // What is over what.
     void arrange();
 
@@ -265,7 +267,9 @@ class WidgetBoard final : public View {
     std::shared_ptr<View> hint_;
     std::shared_ptr<Label> hintText_;
     std::shared_ptr<Button> edit_;
-    std::shared_ptr<Button> close_;
+    // What it says when there is nothing in it.
+    std::shared_ptr<Label> empty_;
+    std::shared_ptr<Button> clear_;
     std::shared_ptr<Button> done_;
     // Of what is dragged, in the place that opens for it in the center.
     std::shared_ptr<WidgetView> copy_;
