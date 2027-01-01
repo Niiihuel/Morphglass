@@ -343,6 +343,41 @@ extension Recorder {
         }
     }
 
+    // Few items, so that every size fits.
+    func dockSizes() async {
+        await prepareDock()
+        var all = lines
+        for side in stride(from: 16, through: 128, by: 4) {
+            await setDock(["tilesize": side], applications: ["Blue"])
+            all += ["at \(side)"] + describeDock()
+            await play([.still("docksize-\(side)")], into: folder)
+        }
+        lines = all
+        save("docksizes")
+    }
+
+    func dockBounce() async {
+        await prepareDock()
+        await setDock()
+        await recordDock("dockbounce-launch", 9) {
+            await pause(0.3)
+            await play([.move(middle(dockItem("Gray")), 0.1), .wait(0.1), .down, .wait(0.05), .up, .move(away, 0.1)], into: folder)
+            await pause(7)
+        }
+        open("Green")
+        await pause(2)
+        for kind in ["informational", "critical"] {
+            run("/usr/bin/open", ["-a", "Finder"])
+            await pause(1)
+            await recordDock("dockbounce-\(kind)", 6) {
+                ask("Green", "attention \(kind)")
+                await pause(5)
+            }
+        }
+        ask("Green", "quit")
+        ask("Gray", "quit")
+    }
+
     func dockMenus() async {
         await prepareDock()
         await setDock(["show-recents": true], folderAs: 1)

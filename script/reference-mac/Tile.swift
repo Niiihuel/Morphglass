@@ -12,6 +12,8 @@ import AppKit
 
     static func main() {
         let tile = Tile()
+        // One that takes its time to open, while the Dock waits for it.
+        if Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String == "Gray" { sleep(5) }
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.delegate = tile
         withExtendedLifetime(tile) { NSApplication.shared.run() }
