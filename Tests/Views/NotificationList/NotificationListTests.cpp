@@ -241,6 +241,24 @@ void hidesBanners() {
 }
 } // namespace
 
+void takesTheKeyboard() {
+    Fixture f;
+    const auto press = [&](Key key) {
+        f.scene.scene->dispatchKey({.key = key, .pressed = true});
+        f.scene.scene->dispatchKey({.key = key, .pressed = false});
+        f.scene.advance(1);
+    };
+    press(Key::Tab);
+    press(Key::Return);
+    require(f.list->expandedGroup() == "red", "Return does not spread a group");
+    f.list->setExpandedGroup({});
+    f.scene.advance(1);
+    press(Key::Delete);
+    require(f.order() == "blue " && f.listener->removed.size() == 3, "Delete does not remove the group");
+    press(Key::Space);
+    require(f.listener->selected == std::vector<std::string>{"blue"}, "The next one is not a key away");
+}
+
 int main() {
     try {
         measuresAsApples();
@@ -249,6 +267,7 @@ int main() {
         keepsApartThoseSeen();
         removes();
         hidesBanners();
+        takesTheKeyboard();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

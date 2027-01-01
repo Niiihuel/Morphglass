@@ -143,7 +143,10 @@ void WidgetView::install() {
     plate_->layer()->setCornerRadius(cornerRadius);
     plate_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     addSubview(plate_);
-    light_ = std::make_shared<detail::glass::GlassGroupView>();
+    // Over what the widget draws, and not over what its window has behind.
+    light_ = std::make_shared<detail::glass::GlassGroupView>(
+        "WidgetLight " + std::to_string(reinterpret_cast<std::uintptr_t>(this))
+    );
     light_->setUserInteractionEnabled(false);
     plate_->addSubview(light_);
     updateContext();

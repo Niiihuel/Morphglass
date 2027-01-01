@@ -30,6 +30,16 @@ struct Listener final : WidgetBoardDelegate {
         selected.push_back(placement.identifier);
     }
 
+    std::string dismissals;
+
+    void widgetBoardWillDismissCenter(WidgetBoard &) override {
+        dismissals += "will ";
+    }
+
+    void widgetBoardDidDismissCenter(WidgetBoard &) override {
+        dismissals += "did ";
+    }
+
     int closed = 0;
 
     void widgetBoardDidCloseIntroduction(WidgetBoard &) override {
@@ -284,6 +294,25 @@ void hasANotificationCenter() {
     require(!f.board->pointInside({700, 100}), "Its widgets stay");
 }
 
+void isOnlyANotificationCenter() {
+    Fixture f;
+    f.board->setPlacements({});
+    f.board->setHasDesktop(false);
+    f.board->setCenterWidgets({{"n", "clock", WidgetFamily::Small, {}}});
+    f.board->showCenter();
+    f.scene.advance(2);
+    f.listener->changes = 0;
+    f.drag({750, 100}, {300, 300});
+    require(
+        f.board->placements().empty() && f.board->centerWidgets().size() == 1 && f.listener->changes == 0,
+        "A widget goes to a desktop that there is not"
+    );
+    f.board->dismissCenter();
+    require(f.listener->dismissals == "will ", "Nobody is told that it goes: " + f.listener->dismissals);
+    f.scene.advance(2);
+    require(f.listener->dismissals == "will did ", "Nobody is told that it is gone");
+}
+
 void showsNotificationsOverItsWidgets() {
     Fixture f;
     f.board->setCenterWidgets({{"n", "clock", WidgetFamily::Small, {}}});
@@ -398,6 +427,7 @@ int main() {
         showsItsGallery();
         makesRoomForADrag();
         hasANotificationCenter();
+        isOnlyANotificationCenter();
         showsNotificationsOverItsWidgets();
         scrollsItsCenter();
         configuresOne();

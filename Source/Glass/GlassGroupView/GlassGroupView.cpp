@@ -303,8 +303,15 @@ void GlassGroupView::didMoveToWindow() {
 
 void GlassGroupView::updateBackdropGroup() {
     const auto window = this->window();
+    const auto group = window ? window->backdropGroupName() : std::nullopt;
+    const bool isOfWindow = !backdropGroupName_ || (prefersWindowBackdropGroup_ && group);
     static_cast<lightmorph::BackdropLayer &>(*storage_->layers_->backdropStage())
-        .setGroupName(!backdropGroupName_ && window ? window->backdropGroupName() : backdropGroupName_);
+        .setGroupName(isOfWindow ? group : backdropGroupName_);
+}
+
+void GlassGroupView::setPrefersWindowBackdropGroup(bool prefers) {
+    prefersWindowBackdropGroup_ = prefers;
+    updateBackdropGroup();
 }
 
 GlassGroupView::~GlassGroupView() {

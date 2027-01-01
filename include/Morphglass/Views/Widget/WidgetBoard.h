@@ -60,6 +60,11 @@ class WidgetBoardDelegate {
 
     // The person closed the card of the gallery: the time to remember it, for `setShowsIntroduction`.
     virtual void widgetBoardDidCloseIntroduction(WidgetBoard &) {}
+
+    // The notification center starts to go, by itself or because of `dismissCenter`, and is out of sight.
+    virtual void widgetBoardWillDismissCenter(WidgetBoard &) {}
+
+    virtual void widgetBoardDidDismissCenter(WidgetBoard &) {}
 };
 
 // The widgets of a Mac's desktop, which fill a window or a screen. A widget that is dragged near others goes
@@ -146,6 +151,11 @@ class WidgetBoard final : public View {
         return showsCenter_;
     }
 
+    // False for a board that has only the notification center: a widget that is dropped out of it goes back.
+    void setHasDesktop(bool hasDesktop) {
+        hasDesktop_ = hasDesktop;
+    }
+
     // Those of the notification center, over its widgets. Give them items and a delegate.
     const std::shared_ptr<NotificationList> &notifications() const {
         return notifications_;
@@ -174,6 +184,8 @@ class WidgetBoard final : public View {
 
     protected:
     void layoutSubviews() override;
+
+    void didMoveToWindow() override;
 
     private:
     class Item;
@@ -254,9 +266,12 @@ class WidgetBoard final : public View {
     std::string configured_;
     std::vector<WidgetPlacement> centerWidgets_;
     bool showsCenter_ = false;
+    bool hasDesktop_ = true;
     // What darkens and blurs the desktop behind the center.
     std::shared_ptr<View> shade_;
     std::shared_ptr<View> haze_;
+    // What the haze takes from behind a window that knows it.
+    std::optional<std::string> hazeGroup_;
     std::shared_ptr<View> hazeMask_;
     std::shared_ptr<View> hazeShape_;
     // What the column shows through. What does not fit goes away towards its lower end.

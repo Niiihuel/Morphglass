@@ -49,7 +49,7 @@ class Window : public View {
     std::shared_ptr<View> exclusiveTouchView() const;
 
     // The `BackdropSourceView` that the glass of a transparent window takes what is behind it from, its menus
-    // included. Glass that has a group of its own keeps it.
+    // included. Glass that was given a group of its own keeps it.
     void setBackdropGroupName(std::optional<std::string> name);
 
     const std::optional<std::string> &backdropGroupName() const {

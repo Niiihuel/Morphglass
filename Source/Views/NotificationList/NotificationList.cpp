@@ -150,6 +150,7 @@ class CloseButton final : public Button {
         grownHeight_ = isInHeading ? buttonSide : grownHeight;
         symbolShift_ = closeSymbolShifts[isInHeading];
         glass_ = std::make_shared<detail::glass::GlassGroupView>(backdropGroup);
+        glass_->setPrefersWindowBackdropGroup(true);
         symbol_ = std::make_shared<ImageView>(Image::systemNamed(
             symbol,
             ImageSymbolConfiguration::withPointSize(closeSymbolSizes[isInHeading], ImageSymbolWeight::Medium)
@@ -373,6 +374,7 @@ class NotificationList::Card final : public View {
         const auto self = std::static_pointer_cast<Card>(shared_from_this());
         const auto group = backdropGroup(list_);
         glass_ = std::make_shared<detail::glass::GlassGroupView>(group);
+        glass_->setPrefersWindowBackdropGroup(true);
         addSubview(glass_);
         content_ = std::make_shared<CardContent>();
         content_->setBlur(0);
@@ -445,6 +447,7 @@ class NotificationList::Card final : public View {
         addGestureRecognizer(hover);
         setIsAccessibilityElement(true);
         setAccessibilityTraits(AccessibilityTraits::Button);
+        setFocusable(true);
         update();
     }
 
@@ -596,6 +599,40 @@ class NotificationList::Card final : public View {
                                                                        {point.x - close_->frame().origin.x,
                                                                         point.y - close_->frame().origin.y}
                                                                    ));
+    }
+
+    std::optional<FocusEffect> focusEffect() const override {
+        return FocusEffect{.rect = bounds(), .cornerRadius = cornerRadius};
+    }
+
+    void focusDidChange(bool focused) override {
+        View::focusDidChange(focused);
+        showButtons(focused);
+    }
+
+    // As a press, its round button and its menu.
+    bool handleKeyEvent(const KeyEvent &event) override {
+        if (!event.pressed || event.repeats) {
+            return View::handleKeyEvent(event);
+        }
+        switch (event.key) {
+            case Key::Return:
+            case Key::Space: {
+                const auto lifetime = shared_from_this();
+                list_.pressed(*this);
+                return true;
+            }
+            case Key::Delete:
+            case Key::ForwardDelete:
+                // For the next one to be a key away.
+                window()->focusSystem().moveFocus(FocusHeading::Next);
+                close_->sendActionsForControlEvents(ControlEvent::TouchUpInside);
+                return true;
+            case Key::Menu:
+                return item_.actions && options_->showMenu();
+            default:
+                return View::handleKeyEvent(event);
+        }
     }
 
     protected:

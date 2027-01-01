@@ -42,6 +42,8 @@ class Gallery final : public View {
         std::function<void()> done;
         // None for a gallery without its card.
         std::function<void()> introductionClosed;
+        // Whether it tells that a widget can be dragged to it.
+        bool hasDesktop = true;
     };
 
     static constexpr lightmorph::Size size{771, 512};

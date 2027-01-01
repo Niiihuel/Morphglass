@@ -91,6 +91,14 @@ lightmorph::Rect frameOf(const WidgetPlacement &placement) {
     const auto size = sizeOfWidget(placement.family);
     return {placement.origin.x, placement.origin.y, size.width, size.height};
 }
+
+std::shared_ptr<VisualEffectView> makeHaze(std::optional<std::string> backdropGroup) {
+    const auto haze = std::make_shared<VisualEffectView>(
+        BlurEffect::effectWithBlurRadius(hazeBlur), std::move(backdropGroup)
+    );
+    haze->setUserInteractionEnabled(false);
+    return haze;
+}
 } // namespace
 
 void WidgetBoardDelegate::widgetBoardWantsGallery(WidgetBoard &board) {
@@ -517,7 +525,7 @@ void WidgetBoard::drag(Item &item, lightmorph::Rect frame, GestureState state) {
     const auto corner = centerCorner();
     const bool isOverCenter = showsCenter_ && placement.family != WidgetFamily::ExtraLarge &&
                               frame.origin.x + frame.size.width / 2 >= corner.x;
-    const auto result = landing(frame, frames(identifier), area());
+    const auto result = hasDesktop_ ? landing(frame, frames(identifier), area()) : std::nullopt;
     if (state == GestureState::Began || state == GestureState::Changed) {
         const auto hole = isOverCenter ? std::optional(columnIndex(
                                              centerFamilies(false),
@@ -670,7 +678,8 @@ void WidgetBoard::showGallery() {
                      delegate->widgetBoardDidCloseIntroduction(*self);
                  }
              })
-                                                      : nullptr}
+                                                      : nullptr,
+             .hasDesktop = hasDesktop_}
         );
         addSubview(gallery_);
         View::performWithoutAnimation([this] { placeGallery(); });
@@ -841,6 +850,22 @@ void WidgetBoard::placeGallery() {
     gallery_->setFrame({left, size.height - (galleryRises_ ? height : 0), width, height});
 }
 
+void WidgetBoard::didMoveToWindow() {
+    View::didMoveToWindow();
+    const auto host = window();
+    const auto group = host ? host->backdropGroupName() : std::nullopt;
+    if (std::exchange(hazeGroup_, group) != group) {
+        const auto haze = makeHaze(group);
+        haze->setHidden(haze_->isHidden());
+        haze_->setMask(nullptr);
+        haze->setMask(hazeMask_);
+        insertSubview(haze, 0);
+        std::exchange(haze_, haze)->removeFromSuperview();
+        arrange();
+        placeCenter();
+    }
+}
+
 void WidgetBoard::installCenter() {
     const auto weak = weak_from_this();
     const auto soft = [] {
@@ -853,8 +878,7 @@ void WidgetBoard::installCenter() {
         return view;
     };
     shade_ = soft();
-    haze_ = std::make_shared<VisualEffectView>(BlurEffect::effectWithBlurRadius(hazeBlur));
-    haze_->setUserInteractionEnabled(false);
+    haze_ = makeHaze(std::nullopt);
     hazeMask_ = std::make_shared<View>();
     hazeShape_ = soft();
     hazeMask_->addSubview(hazeShape_);
@@ -1177,6 +1201,9 @@ void WidgetBoard::dismissCenter() {
         dismissGallery();
         showsCenter_ = false;
         closed_ = NotificationItem::Date::clock::now();
+        if (const auto delegate = delegate_.lock()) {
+            delegate->widgetBoardWillDismissCenter(*this);
+        }
         slideCenter();
     }
 }
@@ -1201,6 +1228,10 @@ void WidgetBoard::slideCenter() {
         [weak = weak_from_this()](bool) {
             if (const auto self = std::static_pointer_cast<WidgetBoard>(weak.lock())) {
                 self->hideCenter(!self->showsCenter_);
+                const auto delegate = self->showsCenter_ ? nullptr : self->delegate_.lock();
+                if (delegate) {
+                    delegate->widgetBoardDidDismissCenter(*self);
+                }
             }
         }
     );

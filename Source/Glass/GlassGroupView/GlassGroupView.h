@@ -71,6 +71,9 @@ class GlassGroupView final : public View {
     // Its own group, or that of its window.
     void updateBackdropGroup();
 
+    // Its own group is only for a window that has none.
+    void setPrefersWindowBackdropGroup(bool prefers);
+
     void setResolvedGlass(const ResolvedGlass &glass);
 
     const ResolvedGlass &resolvedGlass() const;
@@ -89,6 +92,7 @@ class GlassGroupView final : public View {
 
     struct Storage;
     const std::optional<std::string> backdropGroupName_;
+    bool prefersWindowBackdropGroup_ = false;
     std::unique_ptr<Storage> storage_;
     std::vector<GlassShape> shapes_;
     std::vector<GlassShape> contourShapes_;
