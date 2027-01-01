@@ -20,9 +20,11 @@ func type(_ text: String) {
     }
 }
 
-func press(key: CGKeyCode) {
+func press(key: CGKeyCode, _ flags: CGEventFlags = []) {
     for down in [true, false] {
-        CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)?.post(tap: .cghidEventTap)
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)
+        event?.flags = flags
+        event?.post(tap: .cghidEventTap)
         usleep(30_000)
     }
 }
@@ -127,7 +129,7 @@ extension Recorder {
         return widgetElements().contains { $0.line.contains("widget-add-sheet-done") }
     }
 
-    private func preview(_ size: String) -> CGRect? {
+    func preview(_ size: String) -> CGRect? {
         widgetElements().first { $0.role == "AXGroup" && $0.line.contains("measures:system\(size)") }?.frame
     }
 
@@ -350,5 +352,156 @@ extension Recorder {
             await play([.move(middle(found.frame), 0.2), .wait(0.5), .still("widgets-hover-\(index)"), .down, .wait(0.05), .up, .wait(1.5)], into: folder)
             await snapshot("widgets-added-\(index)")
         }
+    }
+
+    // MARK: The notification center's own
+
+    var clock: CGPoint { CGPoint(x: NSScreen.screens[0].frame.width - 60, y: 15) }
+
+    func pressClock() async { await play([.move(clock, 0.2), .wait(0.3), .down, .wait(0.1), .up, .wait(2)], into: folder) }
+
+    // The widgets of the center or of the desktop, with where each is.
+    func widgetPlaces() -> [Shown] { widgetElements().filter { $0.role == "AXGroup" && $0.line.contains("widget-local:") } }
+
+    // Opens the center with these, and edits it.
+    func fillCenter(_ sizes: [String]) async -> Bool {
+        await pressClock()
+        guard let edit = widgetElements().first(where: { $0.line.contains("widget-editor-button") }) else { return false }
+        await play([.move(middle(edit.frame), 0.3), .down, .wait(0.05), .up, .wait(2.5)], into: folder)
+        type("Measures")
+        await pause(2)
+        for size in sizes {
+            if let from = preview(size) { await play([.move(middle(from), 0.2), .wait(0.3), .down, .wait(0.05), .up, .wait(1.2)], into: folder) }
+        }
+        return true
+    }
+
+    func endEditing() async {
+        if let button = widgetElements().first(where: { $0.line.contains("widget-add-sheet-done") }) {
+            await play([.move(middle(button.frame), 0.3), .wait(0.2), .down, .wait(0.05), .up, .wait(1.5)], into: folder)
+        }
+    }
+
+    // How the widgets of the center part for one that is dragged, at each place that the pointer rests.
+    func centerDrag() async {
+        await prepareWidgets()
+        var all = lines
+        func note(_ name: String) { all += ["== \(name)"] + widgetPlaces().map(\.line) }
+        guard await fillCenter(["Small", "Small", "Medium", "Small"]) else { lines = all + ["no center"]; return save("centerdrag") }
+        await play([.still("centerdrag-start")], into: folder)
+        note("start")
+        let screen = NSScreen.screens[0].frame
+        let column = screen.width - 16 - 344
+        func drag(_ name: String, _ index: Int, through points: [CGPoint]) async {
+            let now = widgetPlaces().filter { $0.frame.minX >= column - 2 }.sorted { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }
+            guard now.count > index else { all.append("no \(name)"); return }
+            await play([.move(middle(now[index].frame), 0.2), .wait(0.3), .down, .wait(0.2)], into: folder)
+            for (step, point) in points.enumerated() {
+                await play([.move(point, 0.25), .wait(0.6)], into: folder)
+                note("\(name) \(step) at \(point)")
+                if step % 3 == 0 { await play([.still("centerdrag-\(name)-\(step)")], into: folder) }
+            }
+            await play([.up, .wait(1)], into: folder)
+            note("\(name) dropped")
+            await play([.still("centerdrag-\(name)-dropped")], into: folder)
+        }
+        let left = column + 82, right = column + 262
+        // The first, down the left side and up the right one.
+        await drag("down", 0, through: stride(from: 130.0, through: 610, by: 30).map { CGPoint(x: left, y: $0) })
+        await drag("across", 0, through: stride(from: left, through: right + 40, by: 20).map { CGPoint(x: $0, y: 126) })
+        await drag("medium", 2, through: stride(from: 480.0, through: 120, by: -30).map { CGPoint(x: column + 172, y: $0) })
+        // In one go, to see how long it takes.
+        for (name, index, target) in [("fast", 0, CGPoint(x: column + 172, y: 330)), ("leave", 0, CGPoint(x: 300, y: 250))] {
+            let now = widgetPlaces().filter { $0.frame.minX >= column - 2 }.sorted { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }
+            guard now.count > index else { continue }
+            await record("centerdrag-\(name)", 5) {
+                await play([.move(middle(now[index].frame), 0.1), .wait(0.3), .down, .wait(0.2), .move(target, 0.15), .wait(1.2), .up, .wait(1.2)], into: folder)
+            }
+            note(name)
+        }
+        // From the desktop to the center.
+        if let one = widgetPlaces().first(where: { $0.frame.maxX < column && $0.line.contains("measures") }) {
+            await record("centerdrag-enter", 6) {
+                await play([.move(middle(one.frame), 0.1), .wait(0.3), .down, .wait(0.2), .move(CGPoint(x: column + 90, y: 200), 0.5), .wait(1), .still("centerdrag-enter"), .up, .wait(1.2)], into: folder)
+            }
+            note("enter")
+        }
+        await endEditing()
+        await play([.still("centerdrag-end")], into: folder)
+        note("end")
+        await play([.move(clock, 0.2), .down, .wait(0.1), .up, .wait(1)], into: folder)
+        lines = all
+        save("centerdrag")
+    }
+
+    // One with more widgets than fit.
+    func centerScroll() async {
+        await prepareWidgets()
+        var all = lines
+        func note(_ name: String) { all += ["== \(name)"] + widgetElements().filter { !$0.role.hasPrefix("AXMenu") }.map(\.line) }
+        guard await fillCenter(["Large", "Medium", "Large"]) else { lines = all + ["no center"]; return save("centerscroll") }
+        note("editing")
+        await play([.still("centerscroll-editing")], into: folder)
+        let over = CGPoint(x: NSScreen.screens[0].frame.width - 190, y: 300)
+        await play([.move(over, 0.2), .scroll(200, 0.3), .wait(1), .still("centerscroll-editing-200"), .scroll(-200, 0.3), .wait(0.5)], into: folder)
+        await endEditing()
+        setWallpaper("stripes", Stripes())
+        await pause(1.5)
+        await play([.still("centerscroll-stripes")], into: folder)
+        await play([.move(over, 0.1), .scroll(150, 0.3), .wait(1), .still("centerscroll-stripes-150")], into: folder)
+        setWallpaper("gray", Color(.sRGB, white: 0.5))
+        await pause(1.5)
+        note("at 150")
+        await play([.still("centerscroll-150")], into: folder)
+        await record("centerscroll-motion", 8) {
+            await play([.move(over, 0.1), .scroll(-300, 0.3), .wait(0.8), .scroll(240, 0.3), .wait(0.8), .scroll(1200, 0.5), .wait(1.2), .still("centerscroll-end"), .scroll(-2000, 0.5), .wait(1)], into: folder)
+        }
+        await play([.scroll(3000, 0.5), .wait(1)], into: folder)
+        note("end")
+        await play([.still("centerscroll-bottom"), .move(clock, 0.2), .down, .wait(0.1), .up, .wait(1)], into: folder)
+        lines = all
+        save("centerscroll")
+    }
+
+    // The name of what the pointer rests on in the gallery, and the sizes that only some widgets have.
+    func galleryMore() async {
+        await prepareWidgets()
+        var all = lines
+        func note(_ name: String) { all += ["== \(name)"] + allWindows() + widgetElements().filter { !$0.role.hasPrefix("AXMenu") }.map(\.line) }
+        guard await openGallery() else { lines = all + ["no gallery"]; return save("gallerymore") }
+        type("Measures")
+        await pause(2)
+        for size in ["Small", "Large"] {
+            guard let from = preview(size) else { continue }
+            await record("gallerymore-tip-\(size)", 7) {
+                await play([.move(CGPoint(x: from.midX + 11, y: from.midY + 7), 0.1), .wait(3), .still("gallerymore-tip-\(size)"), .move(CGPoint(x: from.midX + 25, y: from.midY + 7), 0.2), .wait(0.8), .still("gallerymore-tip-\(size)-moved"), .move(CGPoint(x: 500, y: 200), 0.1), .wait(0.8)], into: folder)
+            }
+        }
+        for _ in 0..<8 { press(key: 51) }
+        type("Weather")
+        await pause(2.5)
+        note("weather")
+        await play([.still("gallerymore-weather")], into: folder)
+        func portraits() -> [Shown] { widgetElements().filter { $0.role == "AXGroup" && $0.line.lowercased().contains("portrait") } }
+        let sheet = CGPoint(x: 640, y: 560)
+        for turn in 0..<6 where portraits().first.map({ $0.frame.midY > 700 }) ?? true {
+            await play([.move(sheet, 0.1), .scroll(260, 0.3), .wait(0.8), .still("gallerymore-scrolled-\(turn)")], into: folder)
+        }
+        note("scrolled")
+        if let one = portraits().first {
+            await play([.move(CGPoint(x: one.frame.midX, y: min(one.frame.midY, 690)), 0.2), .wait(3), .still("gallerymore-portrait-tip"), .down, .wait(0.05), .up, .wait(2)], into: folder)
+            note("added")
+        } else {
+            all.append("no portrait")
+        }
+        await endEditing()
+        await play([.move(desktopPoint, 0.1), .wait(1), .still("gallerymore-desktop")], into: folder)
+        note("desktop")
+        if let placed = widgetPlaces().first(where: { $0.frame.height > 400 }) {
+            await play([.move(middle(placed.frame), 0.2), .wait(0.3), .secondary, .wait(1), .still("gallerymore-portrait-menu")], into: folder)
+            press(key: 53)
+        }
+        lines = all
+        save("gallerymore")
     }
 }

@@ -8,7 +8,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$output"
 app=$(mktemp -d)/Reference.app/Contents
 mkdir -p "$app/MacOS"
-xcrun swiftc -parse-as-library -O -swift-version 5 -target "arm64-apple-macos26.0" "$here/Reference.swift" "$here/DockScenes.swift" "$here/WidgetScenes.swift" "$here/../reference/ChartPages.swift" -o "$app/MacOS/Reference"
+xcrun swiftc -parse-as-library -O -swift-version 5 -target "arm64-apple-macos26.0" "$here/Reference.swift" "$here/DockScenes.swift" "$here/WidgetScenes.swift" "$here/NotificationScenes.swift" "$here/../reference/ChartPages.swift" -o "$app/MacOS/Reference"
 mkdir -p "$app/Resources"
 # What the Dock shows while it is recorded, and a widget of our own.
 xcrun swiftc -parse-as-library -O -swift-version 5 -target "arm64-apple-macos26.0" "$here/Tile.swift" -o "$app/Resources/Tile"

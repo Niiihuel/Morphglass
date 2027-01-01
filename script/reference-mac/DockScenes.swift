@@ -467,4 +467,129 @@ extension Recorder {
         lines = all
         save("docksides")
     }
+
+    // What each key does once the keyboard is in the Dock.
+    func dockFocus() async {
+        await prepareDock()
+        await setDock(["show-recents": true], folderAs: 1)
+        open("Green")
+        await pause(2)
+        var all = lines + describeDock()
+        func state(_ name: String) {
+            let selected = dockElement().flatMap { attribute($0, kAXChildrenAttribute as String) as? [AXUIElement] }?.first
+                .flatMap { attribute($0, kAXSelectedChildrenAttribute as String) as? [AXUIElement] } ?? []
+            all += ["\(name): " + selected.map { "\(words($0, kAXTitleAttribute as String)) \(words($0, kAXSubroleAttribute as String)) \(numbers(place(of: $0)))" }.joined(separator: ", ")]
+        }
+        let steps: [(String, CGKeyCode, CGEventFlags)] = [
+            ("focus", 99, [.maskControl, .maskSecondaryFn]), ("right", 124, []), ("right-again", 124, []), ("left", 123, []), ("up-menu", 126, []), ("menu-down", 125, []),
+            ("escape-menu", 53, []), ("letter-w", 13, []), ("end", 119, []), ("home", 115, []), ("left-at-start", 123, []), ("down", 125, []), ("option-right", 124, .maskAlternate),
+            ("tab", 48, []), ("escape", 53, []),
+        ]
+        await recordDock("dockfocus-motion", 22) {
+            for (name, key, flags) in steps {
+                press(key: key, flags)
+                await pause(0.7)
+                await play([.still("dockfocus-\(name)")], into: folder)
+                state(name)
+            }
+        }
+        // The items themselves, where the shortcut is not to be had.
+        if let list = dockElement().flatMap({ attribute($0, kAXChildrenAttribute as String) as? [AXUIElement] })?.first {
+            let item = dockItems()[2]
+            all.append("select \(AXUIElementSetAttributeValue(list, kAXSelectedChildrenAttribute as CFString, [item] as CFArray).rawValue) focus \(AXUIElementSetAttributeValue(item, kAXFocusedAttribute as CFString, kCFBooleanTrue).rawValue)")
+            await pause(0.7)
+            await play([.still("dockfocus-selected")], into: folder)
+            state("selected")
+        }
+        press(key: 53)
+        // Over stripes, and what Return does to one and to a folder.
+        setWallpaper("stripes", Stripes())
+        await pause(1.5)
+        press(key: 99, [.maskControl, .maskSecondaryFn])
+        await pause(0.5)
+        press(key: 124)
+        await pause(0.7)
+        await play([.still("dockfocus-stripes")], into: folder)
+        press(key: 36)
+        await pause(1.5)
+        await play([.still("dockfocus-return")], into: folder)
+        state("return")
+        setWallpaper("gray", Color(.sRGB, white: 0.5))
+        press(key: 99, [.maskControl, .maskSecondaryFn])
+        await pause(0.5)
+        type("Pap")
+        await pause(0.7)
+        state("letters")
+        press(key: 36)
+        await pause(1.5)
+        await play([.still("dockfocus-stack")], into: folder)
+        press(key: 53)
+        press(key: 53)
+        for name in ["Green", "Red"] { ask(name, "quit") }
+        lines = all
+        save("dockfocus")
+    }
+
+    // Applications that are not kept in the Dock, as they open, quit and are dragged.
+    func dockRecents() async {
+        await prepareDock()
+        await setDock(["show-recents": true], applications: ["Red", "Blue"])
+        var all = lines + ["start"] + describeDock()
+        for name in ["Green", "White", "Black", "Gray"] {
+            await recordDock("dockrecents-open-\(name)", name == "Gray" ? 9 : 4) { open(name); await pause(name == "Gray" ? 7 : 3) }
+            all += ["open \(name)"] + describeDock()
+        }
+        await play([.still("dockrecents-open")], into: folder)
+        for name in ["Green", "White", "Black", "Gray"] {
+            await recordDock("dockrecents-quit-\(name)", 4) { ask(name, "quit"); await pause(2.5) }
+            all += ["quit \(name)"] + describeDock()
+        }
+        await play([.still("dockrecents-quit")], into: folder)
+        func drag(_ name: String, _ item: String, to target: CGPoint) async {
+            await recordDock("dockrecents-\(name)", 5) {
+                await play([.move(middle(dockItem(item)), 0.1), .wait(0.3), .down, .wait(0.1), .move(target, 1), .wait(0.6), .still("dockrecents-\(name)"), .up, .wait(1.2)], into: folder)
+            }
+            all += [name] + describeDock()
+            await play([.move(away, 0.1)], into: folder)
+        }
+        let recents = dockItems().filter { ["Green", "White", "Black", "Gray"].contains(words($0, kAXTitleAttribute as String)) }.map { words($0, kAXTitleAttribute as String) }
+        all.append("recents \(recents)")
+        if let last = recents.last { await drag("keep", last, to: middle(dockItem("Blue"))) }
+        if let first = recents.first, recents.count > 1 { await drag("out", first, to: CGPoint(x: 512, y: 400)) }
+        if recents.count > 2 { await drag("within", recents[1], to: middle(dockItem("Red"))) }
+        // One that is kept there, to the recent ones.
+        await drag("unkeep", "Red", to: CGPoint(x: dockItem("AXTrashDockItem").minX - 50, y: middle(dockItem("Red")).y))
+        lines = all
+        save("dockrecents")
+    }
+
+    // How long it waits to come and to leave: one item only, so that it is read often, for pointers that come in several ways.
+    func dockHide() async {
+        await prepareDock()
+        await setDock(["autohide": true])
+        let bottom = NSScreen.screens[0].frame.height - 1
+        let high = CGPoint(x: 500, y: bottom - 250), edge = CGPoint(x: 500, y: bottom)
+        let item = [dockItems()[2]]
+        func timed(_ name: String, _ steps: [Step]) async {
+            await play([.move(high, 0.1), .wait(1.5)], into: folder)
+            var samples: [String] = []
+            await record(name, 5) {
+                let sampler = DockSampler(item, since: began)
+                await play(steps, into: folder)
+                samples = sampler.end()
+            }
+            try? samples.joined(separator: "\n").write(to: folder.appendingPathComponent(name + "-items.txt"), atomically: true, encoding: .utf8)
+        }
+        for turn in 0..<3 { await timed("dockhide-\(turn)", [.move(edge, 0.05), .wait(1.3), .move(high, 0.05), .wait(1)]) }
+        await timed("dockhide-slow", [.move(edge, 1), .wait(1.3), .move(high, 1), .wait(1)])
+        // A point over the edge, and beside where the Dock will be.
+        await timed("dockhide-near", [.move(CGPoint(x: 500, y: bottom - 2), 0.05), .wait(1), .move(CGPoint(x: 500, y: bottom - 1), 0.02), .wait(1), .move(edge, 0.02), .wait(1)])
+        await timed("dockhide-beside", [.move(CGPoint(x: 60, y: bottom), 0.1), .wait(1.3), .move(high, 0.05), .wait(1)])
+        // It leaves before it came, and comes back while it leaves.
+        await timed("dockhide-brief", [.move(edge, 0.05), .wait(0.1), .move(high, 0.05), .wait(1.5)])
+        await timed("dockhide-back", [.move(edge, 0.05), .wait(1.3), .move(high, 0.05), .wait(0.1), .move(edge, 0.05), .wait(1)])
+        // How far over the glass it stays.
+        await timed("dockhide-over", [.move(edge, 0.05), .wait(1), .move(CGPoint(x: 500, y: bottom - 110), 2), .wait(0.8)])
+        await setDock()
+    }
 }

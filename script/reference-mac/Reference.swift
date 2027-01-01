@@ -526,6 +526,8 @@ struct SplitScene: View {
                     ("charts", charts), ("chartpointer", chartPointer), ("switches", switches), ("controlcenter", controlCenter),
                     ("dock", dock), ("dockpointer", dockPointer), ("dockmotion", dockMotion), ("dockmenus", dockMenus),
                     ("dockstacks", dockStacks), ("dockdrag", dockDrag), ("docksides", dockSides), ("docksizes", dockSizes), ("dockbounce", dockBounce), ("dockresize", dockResize), ("widgets", widgets), ("widgetsdesk", widgetsDesk), ("widgetslook", widgetsLook),
+                    ("dockfocus", dockFocus), ("dockrecents", dockRecents), ("dockhide", dockHide), ("centerdrag", centerDrag), ("centerscroll", centerScroll),
+                    ("gallerymore", galleryMore), ("tips", tips), ("notifications", notifications), ("notificationsglass", notificationsGlass),
                 ]
                 for (name, scene) in scenes where wanted.isEmpty || wanted.contains(name) { await scene() }
             }
@@ -1468,6 +1470,35 @@ struct SplitScene: View {
     }
 
     // The loupe that takes a color of the screen, and the panel it is in.
+    // The tips of views over several colors, and how they come and go.
+    func tips() async {
+        let colors: [(String, NSColor)] = [
+            ("black", .init(srgbRed: 0, green: 0, blue: 0, alpha: 1)), ("white", .init(srgbRed: 1, green: 1, blue: 1, alpha: 1)),
+            ("gray", .init(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1)), ("red", .init(srgbRed: 1, green: 0, blue: 0, alpha: 1)),
+            ("green", .init(srgbRed: 0, green: 1, blue: 0, alpha: 1)), ("blue", .init(srgbRed: 0, green: 0, blue: 1, alpha: 1)),
+        ]
+        let views = colors.enumerated().map { index, color -> (NSView, NSRect) in
+            let box = NSBox()
+            box.boxType = .custom
+            box.borderWidth = 0
+            box.fillColor = color.1
+            box.toolTip = index == 2 ? "A tip with so many words that it does not fit in one line and has to go on in the next one" : "Tip over \(color.0)"
+            return (box, NSRect(x: CGFloat(index % 3) * 213, y: CGFloat(index / 3) * 210, width: 213, height: 210))
+        }
+        await show(views)
+        for (index, color) in colors.enumerated() {
+            let place = onScreen(views[index].0, views[index].0.bounds)
+            let point = CGPoint(x: place.minX + 50, y: place.midY)
+            let steps: [Step] = [.move(CGPoint(x: point.x, y: point.y - 20), 0.2), .wait(0.5), .move(point, 0.1), .wait(3), .still("tips-\(color.0)")]
+            if index == 0 {
+                await record("tips-motion", 7) { await play(steps + [.move(CGPoint(x: point.x + 10, y: point.y), 0.1), .wait(0.8), .move(CGPoint(x: 20, y: 400), 0.1), .wait(0.8)], into: folder) }
+            } else {
+                await play(steps, into: folder)
+            }
+        }
+        window.orderOut(nil)
+    }
+
     func sampler() async {
         let picture = NSImageView(image: NSImage(systemSymbolName: "star.fill", accessibilityDescription: nil)!)
         picture.contentTintColor = .systemRed
