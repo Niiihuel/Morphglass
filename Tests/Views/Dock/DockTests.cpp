@@ -6,6 +6,8 @@
 #include "Morphglass/Views/Dock/Dock.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Source/Views/Dock/DockMinimize.h"
+#include "Morphglass/Application/Window.h"
+#include "Morphglass/Events/FocusSystem/FocusSystem.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
 #include <iostream>
@@ -199,7 +201,7 @@ void movesWithADrag() {
     require(f.order().starts_with("finder green"), "It goes past a fixed one");
     f.scene.drag(f.middle("green"), {f.middle("trash").x, 721});
     f.scene.advance(0.6);
-    require(f.order().ends_with("reference green separator trash "), "It goes past a separator");
+    require(f.order().starts_with("finder green blue red"), "It goes past a separator: " + f.order());
     f.scene.drag(f.middle("finder"), {400, 300});
     f.scene.advance(0.6);
     require(f.order().starts_with("finder "), "A fixed one leaves");
@@ -226,6 +228,26 @@ void removesWithADrag() {
     f.scene.drag(green, {green.x, 660});
     f.scene.advance(0.6);
     require(f.dock->items().size() == 9 && near(f.middle("green").x, green.x), "It does not come back");
+}
+
+void returnsFromAnotherSection() {
+    Fixture f;
+    const auto start = f.middle("green");
+    const double width = f.dock->glassFrame().size.width;
+    const double end = f.middle("separator").x;
+    f.scene.send(PointerPhase::Began, start);
+    for (int step = 1; step <= 10; ++step) {
+        f.scene.send(PointerPhase::Moved, {start.x + (end - 3 - start.x) * step / 10, start.y});
+    }
+    f.scene.advance(0.4);
+    require(near(f.dock->glassFrame().size.width, width, 0.7), "Its room closes before the separator");
+    f.scene.send(PointerPhase::Moved, {end + 3, start.y});
+    f.scene.advance(0.4);
+    require(near(f.dock->glassFrame().size.width, width - 68, 0.7), "Its room stays past the separator");
+    f.scene.send(PointerPhase::Ended, {end + 3, start.y});
+    f.scene.advance(0.6);
+    require(near(f.middle("green").x, start.x), "It does not go back to where it was");
+    require(f.listener->moved.empty() && f.listener->removed.empty(), "It tells of a move that was not");
 }
 
 void resizesWithTheSeparator() {
@@ -273,6 +295,43 @@ void hides() {
     f.hover({500, 300});
     f.scene.advance(0.5);
     require(f.dock->glassFrame().origin.y >= 768, "It does not leave again");
+}
+
+void takesTheKeyboard() {
+    Fixture f;
+    f.dock->setAutohides(true);
+    f.scene.advance(0.5);
+    const auto window = f.dock->window();
+    const auto press = [&](Key key, std::string characters = {}) {
+        f.scene.key(key, 0, std::move(characters));
+    };
+    window->focusSystem().focus(f.dock);
+    f.scene.advance(0.5);
+    require(f.dock->focusedItem() == "finder", "It does not start with its first item");
+    require(near(f.dock->glassFrame().origin.y, 679), "It stays hidden with the keyboard in it");
+    require(!f.label()->isHidden(), "It does not tell the name of its item");
+    press(Key::Left);
+    require(f.dock->focusedItem() == "finder", "It goes past its first item");
+    press(Key::End);
+    press(Key::Left);
+    require(f.dock->focusedItem() == "reference", "It stops at a separator");
+    press(Key::Unknown, "b");
+    press(Key::Unknown, "la");
+    require(f.dock->focusedItem() == "black", "Letters do not find an item");
+    f.scene.advance(1.5);
+    press(Key::Unknown, "g");
+    require(f.dock->focusedItem() == "green", "It adds letters to those of before");
+    press(Key::Up);
+    require(f.listener->asked == std::vector<std::string>{"green"}, "It does not open a menu");
+    press(Key::Escape);
+    f.scene.advance(0.5);
+    require(!f.dock->focusedItem(), "The keyboard stays after a menu");
+    window->focusSystem().focus(f.dock);
+    press(Key::Unknown, "g");
+    press(Key::Return);
+    f.scene.advance(0.5);
+    require(f.listener->selected == std::vector<std::string>{"green"}, "It does not choose an item");
+    require(!f.dock->focusedItem() && f.dock->glassFrame().origin.y >= 768, "It keeps the keyboard");
 }
 
 void jumps() {
@@ -420,9 +479,11 @@ int main() {
         selectsWithAPress();
         movesWithADrag();
         removesWithADrag();
+        returnsFromAnotherSection();
         resizesWithTheSeparator();
         makesRoom();
         hides();
+        takesTheKeyboard();
         jumps();
         opensItsMenu();
         poursAsApples();

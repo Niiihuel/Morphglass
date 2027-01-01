@@ -183,6 +183,24 @@ class Dock final : public View {
     // The glass, whose end toward the middle of the screen is where windows may go.
     lightmorph::Rect glassFrame() const;
 
+    // The keyboard reaches it as one view (FocusSystem). The arrows along it go through its items, the one
+    // away from the edge opens a menu, Return and Space choose, letters go to the item whose title starts
+    // with them, and Escape leaves.
+    bool canBecomeFocused() const override {
+        return true;
+    }
+
+    std::optional<FocusEffect> focusEffect() const override {
+        return std::nullopt;
+    }
+
+    void focusDidChange(bool focused) override;
+
+    bool handleKeyEvent(const KeyEvent &event) override;
+
+    // The item that the keyboard is on.
+    std::optional<std::string> focusedItem() const;
+
     bool pointInside(lightmorph::Point point) const override;
 
     std::shared_ptr<View> hitTest(lightmorph::Point point) override;
@@ -239,6 +257,13 @@ class Dock final : public View {
     void animate();
 
     void updateHiding();
+
+    void focusTile(const std::shared_ptr<Tile> &tile);
+
+    // Those that the keyboard goes through.
+    std::vector<std::shared_ptr<Tile>> focusableTiles() const;
+
+    void focusByText(const std::string &text);
 
     void updateLabel();
 

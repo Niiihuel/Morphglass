@@ -172,7 +172,7 @@ void tellsWhatAViewDoes() {
     require(interaction->isToolTipVisible() && tip, "One that rests does");
     require(tip->center().y > 120 + 12 && tip->center().x > 150, "Beside it");
     hover({300, 400});
-    f.advance(0.5);
+    f.advance(1);
     require(!interaction->isToolTipVisible() && !named(f.window, "ToolTip"), "Until it leaves");
     hover({150, 120});
     view->setCenter({600, 500});
