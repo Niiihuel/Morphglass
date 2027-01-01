@@ -380,13 +380,60 @@ func activity() {
     app.quit()
 }
 
+// A scroll of the wheel where the pointer is, in points.
+func scroll(_ distance: Int32) {
+    CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -distance, wheel2: 0, wheel3: 0)?.post(tap: .cghidEventTap)
+    wait(0.5)
+}
+
+// Each page of the sidebar, as far down as it goes, and those that General has.
 func settings() {
     let app = App("com.apple.systempreferences")
-    for (name, page) in [("appearance", "com.apple.Appearance-Settings.extension"), ("sound", "com.apple.Sound-Settings.extension"), ("storage", "com.apple.settings.Storage"), ("general", "com.apple.systempreferences.GeneralSettings")] {
-        run("/usr/bin/open", "x-apple.systempreferences:\(page)")
-        wait(name == "storage" ? 9 : 4)
-        app.put(nil)
+    run("/usr/bin/open", "x-apple.systempreferences:com.apple.systempreferences.GeneralSettings")
+    wait(5)
+    app.put(nil)
+    app.keep("settings-own")
+    app.put(CGSize(width: 740, height: 790))
+    func simple(_ text: String) -> String { String(text.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }) }
+    func list() -> [Part] {
+        guard let front = app.front else { return [] }
+        return parts(in: front, from: .zero).filter { $0.role == "AXButton" && $0.name.contains("| com.apple.settings.") && $0.frame.maxX < 440 && !$0.name.contains("FOLLOWUP") }
+    }
+    func keepPage(_ name: String) {
         app.keep("settings-\(name)")
+        move(CGPoint(x: 700, y: 600))
+        for step in 1...2 {
+            let before = app.front.map { parts(in: $0, from: .zero).map(\.line).joined() }
+            scroll(560)
+            guard before != app.front.map({ parts(in: $0, from: .zero).map(\.line).joined() }) else { break }
+            app.keep("settings-\(name)-down\(step)", rest: false)
+        }
+        scroll(-3000)
+    }
+    var seen = Set<String>()
+    for pass in 0..<4 {
+        for name in list().map(\.name) where !seen.contains(name) {
+            guard let row = list().first(where: { $0.name == name }), row.frame.minY > 190, row.frame.maxY < 870 else { continue }
+            seen.insert(name)
+            click(CGPoint(x: row.frame.midX, y: row.frame.midY))
+            wait(2)
+            keepPage(simple(String(name.split(separator: "|")[0]).trimmingCharacters(in: .whitespaces)))
+        }
+        if pass == 0 { app.keep("settings-sidebar") }
+        move(CGPoint(x: 300, y: 600))
+        scroll(420)
+        app.keep("settings-sidebar-down\(pass)", rest: false)
+    }
+    for (name, page) in [("about", "com.apple.SystemProfiler.AboutExtension"), ("update", "com.apple.Software-Update-Settings.extension"), ("storage", "com.apple.settings.Storage"), ("login-items", "com.apple.LoginItems-Settings.extension"), ("language", "com.apple.Localization-Settings.extension"), ("date", "com.apple.Date-Time-Settings.extension"), ("sharing", "com.apple.Sharing-Settings.extension")] {
+        run("/usr/bin/open", "x-apple.systempreferences:\(page)")
+        wait(name == "storage" ? 8 : 3)
+        keepPage("general-\(name)")
+    }
+    if let field = app.part("AXTextField", "Search") {
+        click(CGPoint(x: field.frame.midX, y: field.frame.midY))
+        type("sound")
+        wait(1.5)
+        app.keep("settings-search")
     }
     app.quit()
 }

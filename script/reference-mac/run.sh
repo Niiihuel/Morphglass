@@ -23,5 +23,5 @@ sleep 3
 sw_vers
 build=$(mktemp -d)
 xcrun swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macos26.0 -import-objc-header "$here/apps/Display.h" "$here/apps/Apps.swift" -o "$build/Apps"
-perl -e 'alarm shift; exec @ARGV or die "$!"' 1000 "$build/Apps" "$output" "$samples" ${2:+"$2"} || echo "ended early"
+perl -e 'alarm shift; exec @ARGV or die "$!"' 1150 "$build/Apps" "$output" "$samples" ${2:+"$2"} || echo "ended early"
 find "$output" -type f | wc -l
