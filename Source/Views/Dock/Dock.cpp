@@ -905,6 +905,51 @@ void Dock::focusByText(const std::string &text) {
     }
 }
 
+std::ptrdiff_t Dock::pageFrom(std::ptrdiff_t at, bool isBack) const {
+    // The first of each section, and the last of all.
+    std::vector<std::ptrdiff_t> stops{0};
+    std::ptrdiff_t count = 0;
+    for (const auto &tile : state_->tiles) {
+        if (tile->item().isSeparator) {
+            stops.push_back(count);
+        } else if (!tile->isLeaving) {
+            ++count;
+        }
+    }
+    stops.push_back(count - 1);
+    if (isBack) {
+        const auto before =
+            std::ranges::find_if(stops.rbegin(), stops.rend(), [at](auto stop) { return stop < at; });
+        return before == stops.rend() ? stops.back() : *before;
+    }
+    const auto after = std::ranges::find_if(stops, [at](auto stop) { return stop > at; });
+    return after == stops.end() ? 0 : *after;
+}
+
+void Dock::moveItem(const std::shared_ptr<Tile> &tile, int step) {
+    auto &tiles = state_->tiles;
+    const auto from = std::ranges::find(tiles, tile) - tiles.begin();
+    const auto to = from + step;
+    if (state_->dragged || to < 0 || to >= std::ssize(tiles)) {
+        return;
+    }
+    const auto item = tile->item();
+    const auto other = tiles[size_t(to)]->item();
+    if (item.isFixed || other.isFixed || item.isRecent != other.isRecent || tiles[size_t(to)]->isLeaving) {
+        return;
+    }
+    std::swap(tiles[size_t(from)], tiles[size_t(to)]);
+    std::iter_swap(
+        std::ranges::find(items_, item.identifier, &DockItem::identifier),
+        std::ranges::find(items_, other.identifier, &DockItem::identifier)
+    );
+    arrange(moveDuration);
+    updateLabel();
+    if (const auto delegate = delegate_.lock()) {
+        delegate->dockDidMoveItem(*this, item);
+    }
+}
+
 bool Dock::handleKeyEvent(const KeyEvent &event) {
     const auto tile = state_->focused.lock();
     if (!event.pressed || !isFocused() || !tile) {
@@ -918,13 +963,20 @@ bool Dock::handleKeyEvent(const KeyEvent &event) {
     };
     const bool isBack = event.modifiers & Shift;
     const bool isAcross = edge_ == DockEdge::Bottom;
+    const Key before = isAcross ? Key::Left : Key::Up;
+    const Key after = isAcross ? Key::Right : Key::Down;
     const Key away = isAcross ? Key::Up : edge_ == DockEdge::Left ? Key::Right : Key::Left;
     if (event.key == Key::Tab) {
         go(at + (isBack ? -1 : 1));
-    } else if (event.key == (isAcross ? Key::Left : Key::Up)) {
-        go(at - 1);
-    } else if (event.key == (isAcross ? Key::Right : Key::Down)) {
-        go(at + 1);
+    } else if (event.key == before || event.key == after) {
+        const int step = event.key == before ? -1 : 1;
+        if (event.modifiers & Option) {
+            moveItem(tile, step);
+        } else {
+            go(at + step);
+        }
+    } else if (event.key == Key::PageUp || event.key == Key::PageDown) {
+        go(pageFrom(at, event.key == Key::PageUp));
     } else if (event.key == away) {
         showMenu(tile);
     } else if (event.key == Key::Home) {

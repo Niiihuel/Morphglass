@@ -408,6 +408,31 @@ void takesTheKeyboard() {
     require(!f.dock->focusedItem() && f.dock->glassFrame().origin.y >= 768, "It keeps the keyboard");
 }
 
+void movesWithTheKeyboard() {
+    Fixture f;
+    f.dock->window()->focusSystem().focus(f.dock);
+    const auto press = [&](Key key, uint32_t modifiers = 0) {
+        f.scene.key(key, modifiers);
+        return f.dock->focusedItem().value_or("");
+    };
+    require(press(Key::PageDown) == "trash" && press(Key::PageDown) == "finder", "A page is not a section");
+    require(press(Key::PageUp) == "trash" && press(Key::PageUp) == "finder", "A page back is not a section");
+    press(Key::Right);
+    press(Key::Right);
+    require(press(Key::PageUp) == "finder", "A page back does not stop at the first of its section");
+    const auto rest = f.order();
+    press(Key::Right, Option);
+    require(f.order() == rest, "One that is fixed moves");
+    press(Key::Right);
+    require(press(Key::Right, Option) == "red", "It does not go on with the item that moves");
+    f.scene.advance(1);
+    require(f.order().starts_with("finder green red blue "), "It does not move: " + f.order());
+    require(f.middle("green").x < f.middle("red").x, "The icons do not change places");
+    press(Key::Left, Option);
+    press(Key::Left, Option);
+    require(f.order() == rest, "It goes past one that is fixed");
+}
+
 void jumps() {
     Fixture f;
     const double rest = f.middle("green").y;
@@ -559,6 +584,7 @@ int main() {
         makesRoom();
         hides();
         takesTheKeyboard();
+        movesWithTheKeyboard();
         jumps();
         opensItsMenu();
         poursAsApples();

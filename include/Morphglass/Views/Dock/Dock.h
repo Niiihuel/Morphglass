@@ -187,9 +187,10 @@ class Dock final : public View {
     // The glass, whose end toward the middle of the screen is where windows may go.
     lightmorph::Rect glassFrame() const;
 
-    // The keyboard reaches it as one view (FocusSystem). The arrows along it go through its items, the one
-    // away from the edge opens a menu, Return and Space choose, letters go to the item whose title starts
-    // with them, and Escape leaves.
+    // The keyboard reaches it as one view (FocusSystem), at the item where it was. The arrows along it and
+    // Tab go through its items and round its ends, and with Option the arrows move the item. Page Up and Page
+    // Down go to the next section. The arrow away from the edge opens a menu, Return and Space choose,
+    // letters go to the item whose title starts with them, and Escape leaves.
     bool canBecomeFocused() const override {
         return true;
     }
@@ -268,6 +269,11 @@ class Dock final : public View {
     std::vector<std::shared_ptr<Tile>> focusableTiles() const;
 
     void focusByText(const std::string &text);
+
+    std::ptrdiff_t pageFrom(std::ptrdiff_t at, bool isBack) const;
+
+    // To the place beside it, if the two can change theirs.
+    void moveItem(const std::shared_ptr<Tile> &tile, int step);
 
     void updateLabel();
 
