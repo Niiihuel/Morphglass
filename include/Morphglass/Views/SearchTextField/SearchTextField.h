@@ -14,6 +14,10 @@
 #include <vector>
 
 namespace morphglass {
+namespace detail::widget {
+class Gallery;
+}
+
 // Part of a search that is not text, shown as a capsule before it.
 struct SearchToken {
     std::shared_ptr<const Image> icon;
@@ -83,6 +87,7 @@ class SearchTextField : public TextField {
     private:
     friend class SearchBar;
     friend class NavigationController;
+    friend class detail::widget::Gallery;
     class LeadingView;
 
     // Those of a search bar's field, whose glass is the bar's.

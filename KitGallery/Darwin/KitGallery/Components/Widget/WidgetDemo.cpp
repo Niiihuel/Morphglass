@@ -1,0 +1,255 @@
+//
+//  Created by niihuel on 2027/01/01.
+//  Copyright (c) 2027 niihuel. All rights reserved.
+//
+
+#include "KitGallery/Darwin/KitGallery/Components/Widget/WidgetDemo.h"
+#include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
+#include "Morphglass/Views/Button/Button.h"
+#include "Morphglass/Views/GradientView/GradientView.h"
+#include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/Widget/WidgetBoard.h"
+#include <ctime>
+#include <format>
+#include <utility>
+
+using namespace morphglass;
+using namespace std::chrono_literals;
+
+namespace {
+using Clock = std::chrono::system_clock;
+
+std::tm localTime(Clock::time_point date) {
+    const auto time = Clock::to_time_t(date);
+    std::tm result{};
+#ifdef _WIN32
+    localtime_s(&result, &time);
+#else
+    localtime_r(&time, &result);
+#endif
+    return result;
+}
+
+void addText(
+    View &view, std::string text, double size, FontWeight weight, Color color, lightmorph::Rect frame
+) {
+    const auto label = std::make_shared<Label>();
+    label->setText(std::move(text));
+    label->setFont(Font::systemFont(size, weight));
+    label->setTextColor(std::move(color));
+    label->setContentTransition(ContentTransition::numericText());
+    label->setFrame(frame);
+    view.addSubview(label);
+}
+
+std::function<std::shared_ptr<View>(const WidgetContext &)>
+gradient(lightmorph::Color top, lightmorph::Color bottom) {
+    return [=](const WidgetContext &) {
+        return GradientView::create(
+            Gradient::linear({{Color(top), 0}, {Color(bottom), 1}}, {0.5, 0}, {0.5, 1})
+        );
+    };
+}
+
+// A new entry for each minute of the next hour.
+Widget makeClock() {
+    Widget result;
+    result.kind = "clock";
+    result.application = "Clock";
+    result.name = "Digital";
+    result.description = "The time, to the minute.";
+    result.families = {WidgetFamily::Small, WidgetFamily::Medium};
+    result.makeBackground = gradient({0.35F, 0.4F, 0.95F, 1}, {0.2F, 0.16F, 0.6F, 1});
+    result.timeline = [](const WidgetContext &, const auto &answer) {
+        WidgetTimeline timeline;
+        const auto first = std::chrono::floor<std::chrono::minutes>(Clock::now());
+        for (int minute = 0; minute < 60; ++minute) {
+            const Clock::time_point date = first + minute * 1min;
+            timeline.entries.push_back({date, [date](const WidgetContext &context) {
+                                            const auto view = std::make_shared<View>();
+                                            const auto time = localTime(date);
+                                            const double width = context.size.width;
+                                            char day[32];
+                                            std::strftime(day, sizeof day, "%A %d", &time);
+                                            addText(
+                                                *view,
+                                                day,
+                                                13,
+                                                FontWeight::Semibold,
+                                                Color(lightmorph::Color{1, 1, 1, 0.7F}),
+                                                {0, 0, width, 16}
+                                            );
+                                            addText(
+                                                *view,
+                                                std::format("{}:{:02}", time.tm_hour, time.tm_min),
+                                                46,
+                                                FontWeight::Light,
+                                                Color::white(),
+                                                {0, context.size.height - 54, width, 54}
+                                            );
+                                            return view;
+                                        }});
+        }
+        answer(std::move(timeline));
+    };
+    return result;
+}
+
+std::shared_ptr<View> makeMonth(const WidgetContext &context, Clock::time_point date) {
+    const auto view = std::make_shared<View>();
+    const auto today = localTime(date);
+    const std::chrono::year_month_day first{
+        std::chrono::year(today.tm_year + 1900),
+        std::chrono::month(unsigned(today.tm_mon + 1)),
+        std::chrono::day(1)
+    };
+    const auto last = std::chrono::year_month_day_last(first.year(), first.month() / std::chrono::last);
+    const auto start = std::chrono::weekday(std::chrono::sys_days(first)).c_encoding();
+    char month[32];
+    std::strftime(month, sizeof month, "%B", &today);
+    const double column = context.size.width / 7;
+    const double row = context.size.height / 7;
+    const double text = std::min(column, row) * 0.58;
+    addText(*view, month, text, FontWeight::Semibold, Color::systemRed(), {0, 0, context.size.width, row});
+    for (unsigned day = 1; day <= unsigned(last.day()); ++day) {
+        const unsigned cell = start + day - 1;
+        const lightmorph::Point middle{(cell % 7 + 0.5) * column, (cell / 7 + 1.5) * row};
+        const bool isToday = int(day) == today.tm_mday;
+        if (isToday) {
+            const double side = std::min(column, row);
+            const auto circle = std::make_shared<View>();
+            circle->setBackgroundColor(Color::systemRed());
+            // In one white, a whole circle would hide the day.
+            circle->setAlpha(context.renderingMode == WidgetRenderingMode::Accented ? 0.35 : 1);
+            circle->layer()->setCornerRadius(side / 2);
+            circle->setFrame({middle.x - side / 2, middle.y - side / 2, side, side});
+            view->addSubview(circle);
+        }
+        const auto label = std::make_shared<Label>();
+        label->setText(std::to_string(day));
+        label->setFont(Font::systemFont(text, FontWeight::Medium));
+        label->setTextAlignment(TextAlignment::Center);
+        label->setTextColor(
+            isToday                          ? Color::white()
+            : cell % 7 == 0 || cell % 7 == 6 ? Color::secondaryLabel()
+                                             : Color::label()
+        );
+        label->setFrame({middle.x - column / 2, middle.y - row / 2, column, row});
+        view->addSubview(label);
+    }
+    return view;
+}
+
+Widget makeCalendar() {
+    Widget result;
+    result.kind = "month";
+    result.application = "Calendar";
+    result.name = "Month";
+    result.description = "The days of this month.";
+    result.families = {WidgetFamily::Small, WidgetFamily::Large};
+    result.timeline = [](const WidgetContext &, const auto &answer) {
+        const auto now = Clock::now();
+        answer(
+            {.entries = {{now, [now](const WidgetContext &context) { return makeMonth(context, now); }}},
+             .reloadDate = now + 1h}
+        );
+    };
+    return result;
+}
+
+// Its button changes what it shows.
+Widget makeWater(const std::shared_ptr<int> &glasses, std::function<void()> changes) {
+    Widget result;
+    result.kind = "water";
+    result.application = "Health";
+    result.name = "Water";
+    result.description = "Count the glasses of today.";
+    result.families = {WidgetFamily::Small, WidgetFamily::Medium};
+    result.makeBackground = gradient({0.25F, 0.75F, 0.95F, 1}, {0.05F, 0.45F, 0.85F, 1});
+    result.timeline = [glasses, changes = std::move(changes)](const WidgetContext &, const auto &answer) {
+        const auto make = [glasses, changes](const WidgetContext &context) {
+            const auto view = std::make_shared<View>();
+            const auto [width, height] = context.size;
+            addText(*view, "Glasses", 13, FontWeight::Semibold, Color::white(), {0, 0, width, 16});
+            addText(
+                *view, std::to_string(*glasses), 46, FontWeight::Bold, Color::white(), {0, 22, width, 54}
+            );
+            ButtonConfiguration configuration;
+            configuration.style = ButtonConfiguration::Style::Filled;
+            configuration.cornerRadius = ButtonConfiguration::capsule;
+            configuration.title = "Add";
+            configuration.titleFont = Font::systemFont(13, FontWeight::Semibold);
+            configuration.contentInsets = {};
+            configuration.backgroundColor = Color(lightmorph::Color{1, 1, 1, 0.25F});
+            configuration.foregroundColor = Color::white();
+            const auto button = std::make_shared<Button>(ButtonType::System);
+            button->setConfiguration(configuration);
+            button->setFrame({0, height - 28, 72, 28});
+            button->addAction(
+                [glasses, changes](const auto &) {
+                    ++*glasses;
+                    changes();
+                },
+                ControlEvent::TouchUpInside
+            );
+            view->addSubview(button);
+            return view;
+        };
+        answer({.entries = {{Clock::now(), make}}, .reloads = false});
+    };
+    return result;
+}
+
+// Fills the stage, and puts its first widgets in place once it has a size.
+class Desktop final : public View {
+    public:
+    void install(bool isDimmed) {
+        const auto weak = weak_from_this();
+        board_ =
+            WidgetBoard::create({makeClock(), makeCalendar(), makeWater(std::make_shared<int>(3), [weak] {
+                                     if (const auto self = std::static_pointer_cast<Desktop>(weak.lock())) {
+                                         self->board_->reloadWidgets("water");
+                                     }
+                                 })});
+        board_->setSuggestions(
+            {{"clock", WidgetFamily::Small}, {"water", WidgetFamily::Small}, {"month", WidgetFamily::Large}}
+        );
+        board_->setDimmed(isDimmed);
+        addSubview(board_);
+    }
+
+    protected:
+    void layoutSubviews() override {
+        // Under the control that chooses the pane.
+        const double top = safeAreaInsets().top + 48;
+        board_->setFrame({0, top, bounds().size.width, bounds().size.height - top});
+        if (board_->placements().empty() && !std::exchange(isFilled_, bounds().size.width > 0)) {
+            board_->addWidget("clock", WidgetFamily::Small);
+            board_->addWidget("month", WidgetFamily::Small);
+            board_->addWidget("water", WidgetFamily::Medium);
+        }
+    }
+
+    private:
+    std::shared_ptr<WidgetBoard> board_;
+    bool isFilled_ = false;
+};
+
+GalleryStagePane pane(const char *title, const char *caption, bool isDimmed) {
+    const auto desktop = std::make_shared<Desktop>();
+    desktop->install(isDimmed);
+    return {
+        .title = title,
+        .content = desktop,
+        .photograph = GalleryWallpaper::Coast,
+        .caption = makeStageCaption(caption)
+    };
+}
+} // namespace
+
+std::shared_ptr<ViewController> makeWidgetDemo() {
+    return makeGalleryStage(
+        {pane("Desktop", "Drag a widget to move it, and press the other button to edit them", false),
+         pane("Behind Windows", "They step back while an app is in use", true)}
+    );
+}

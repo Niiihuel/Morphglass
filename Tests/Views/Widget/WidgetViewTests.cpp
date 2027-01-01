@@ -100,12 +100,45 @@ void followsItsTimeline() {
     answer({.entries = {entry(record, start, "away"), entry(record, start + 1h, "never")}});
     require(record->shown.back() == "away", "It does not change out of a window");
 }
+
+void stepsBack() {
+    ComponentScene scene;
+    std::vector<WidgetRenderingMode> modes;
+    const auto background = std::make_shared<View>();
+    Widget widget;
+    widget.makeBackground = [&](const WidgetContext &) { return background; };
+    widget.timeline = [&](const WidgetContext &, const auto &answer) {
+        answer(
+            {.entries =
+                 {{{},
+                   [&](const WidgetContext &context) {
+                       modes.push_back(context.renderingMode);
+                       return std::make_shared<View>();
+                   }}},
+             .reloads = false}
+        );
+    };
+    const auto view = WidgetView::create(widget, WidgetFamily::Small);
+    scene.root->view()->addSubview(view);
+    scene.advance();
+    const auto full = view->contentView();
+    view->setRenderingMode(WidgetRenderingMode::Accented);
+    scene.advance(1);
+    require(modes.back() == WidgetRenderingMode::Accented, "The content is not made for its mode");
+    require(background->alpha() == 0 && !full->superview(), "It keeps its background or its old content");
+    require(view->contentView()->layer()->filters().size() == 1, "Its content keeps its colors");
+    view->setRenderingMode(WidgetRenderingMode::FullColor);
+    scene.advance(1);
+    require(background->alpha() == 1, "Its background does not come back");
+    require(view->contentView()->layer()->filters().empty(), "Its content stays white");
+}
 } // namespace
 
 int main() {
     try {
         hasAppleSizes();
         followsItsTimeline();
+        stepsBack();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

@@ -47,6 +47,18 @@ constexpr auto spanish = std::to_array<std::pair<std::string_view, std::string_v
     {"Stop", "Detener"},
     {"Undo", "Deshacer"},
     {"View More", "Ver más"},
+    // Widgets
+    {"All Widgets", "Todos los widgets"},
+    {"Drag a widget to place it on the desktop…", "Arrastra un widget para colocarlo en el escritorio…"},
+    {"Edit Widgets…", "Editar widgets…"},
+    {"Extra Large", "Extragrande"},
+    {"Large", "Grande"},
+    {"Medium", "Mediano"},
+    {"Remove Widget", "Eliminar widget"},
+    {"Search Widgets", "Buscar widgets"},
+    {"Size", "Tamaño"},
+    {"Small", "Pequeño"},
+    {"Suggestions", "Sugerencias"},
     // What a view is or does, for a reader
     {"Back", "Atrás"},
     {"Clear Text", "Borrar texto"},

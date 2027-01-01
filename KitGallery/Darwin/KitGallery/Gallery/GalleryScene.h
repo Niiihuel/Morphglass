@@ -88,6 +88,7 @@ enum class GalleryComponent : size_t {
     PosterView,
     FaceScan,
     Dock,
+    Widgets,
     Count
 };
 

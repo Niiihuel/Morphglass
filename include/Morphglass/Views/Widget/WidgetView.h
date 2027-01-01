@@ -9,6 +9,8 @@
 #include "Morphglass/Views/Widget/Widget.h"
 
 namespace morphglass {
+class ShapeView;
+class VisualEffectView;
 class Timer;
 
 namespace detail::glass {
@@ -72,6 +74,12 @@ class WidgetView final : public View {
 
     void updateLight();
 
+    void updateWhite();
+
+    bool isDimmed() const {
+        return context_.renderingMode != WidgetRenderingMode::FullColor;
+    }
+
     Widget widget_;
     WidgetContext context_;
     WidgetTimeline timeline_;
@@ -81,6 +89,10 @@ class WidgetView final : public View {
     std::shared_ptr<Timer> timer_;
     std::shared_ptr<View> plate_;
     std::shared_ptr<View> background_;
+    // What is in place of the background when it steps back.
+    std::shared_ptr<VisualEffectView> dimPlate_;
+    std::shared_ptr<View> dimTint_;
+    std::shared_ptr<ShapeView> dimEdge_;
     std::shared_ptr<View> content_;
     std::shared_ptr<detail::glass::GlassGroupView> light_;
 };

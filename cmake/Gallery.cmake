@@ -64,6 +64,7 @@ set(MORPHGLASS_GALLERY_SOURCES
     KitGallery/Darwin/KitGallery/Components/ControlGroup/ControlGroupDemo.cpp
     KitGallery/Darwin/KitGallery/Components/ControlTile/ControlTileDemo.cpp
     KitGallery/Darwin/KitGallery/Components/Dock/DockDemo.cpp
+    KitGallery/Darwin/KitGallery/Components/Widget/WidgetDemo.cpp
     KitGallery/Darwin/KitGallery/Components/PosterView/PosterViewDemo.cpp
     KitGallery/Darwin/KitGallery/Components/FaceScan/FaceScanDemo.cpp
     KitGallery/Darwin/KitGallery/Components/DisclosureGroup/DisclosureGroupDemo.cpp

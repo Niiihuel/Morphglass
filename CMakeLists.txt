@@ -402,6 +402,7 @@ add_library(Morphglass
     Source/Views/Widget/WidgetBadge.cpp
     Source/Views/Widget/WidgetBoard.cpp
     Source/Views/Widget/WidgetBoardLayout.cpp
+    Source/Views/Widget/WidgetGallery.cpp
     Source/Views/Widget/WidgetView.cpp
     Source/Views/PosterView/PosterView.cpp
     Source/Views/FaceEnrollmentView/FaceEnrollmentView.cpp

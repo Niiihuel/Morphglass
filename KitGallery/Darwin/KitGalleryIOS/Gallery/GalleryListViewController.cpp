@@ -68,7 +68,7 @@ const std::vector<GalleryCatalogSection> &galleryCatalogSections() {
         {"Selection & Input",
          "slider.horizontal.3",
          {28, 36, 4, 30, 68, 44, 20, 19, 1, 13, 17, 2, 23, 70, 67, 33}},
-        {"Navigation & Search", "sidebar.left", {10, 18, 80, 25, 34, 40, 65, 0, 26}},
+        {"Navigation & Search", "sidebar.left", {10, 18, 80, 81, 25, 34, 40, 65, 0, 26}},
         {"Presentation", "square.on.square", {12, 32, 22, 69, 73, 74, 75, 58}},
         {"Layout & Organization", "rectangle.split.3x1", {11, 38, 61, 41, 45, 9, 59, 24, 47, 35, 6, 57}},
         {"Content", "photo", {42, 78, 76, 71, 72, 54, 48, 5, 43, 50, 8}},

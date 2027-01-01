@@ -6,6 +6,7 @@
 #include "Morphglass/Views/Widget/WidgetBoard.h"
 #include "Source/Views/Widget/WidgetBoardLayout.h"
 #include "Source/Views/Widget/WidgetBadge.h"
+#include "Source/Views/Widget/WidgetGallery.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
@@ -18,6 +19,7 @@
 #include "Morphglass/Views/ShapeView/ShapeView.h"
 #include "Morphglass/Views/Widget/WidgetView.h"
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace morphglass {
@@ -33,6 +35,8 @@ constexpr double outlineWidth = 3;
 constexpr float outlineOpacity = 0.4F;
 constexpr double outlineRadius = 27.5 + outlineGap + outlineWidth;
 constexpr double dragSlop = 4;
+// Of the spring that moves the gallery.
+constexpr double slideRate = 9.2;
 
 const char *nameOf(WidgetFamily family) {
     switch (family) {
@@ -54,7 +58,7 @@ lightmorph::Rect frameOf(const WidgetPlacement &placement) {
 } // namespace
 
 void WidgetBoardDelegate::widgetBoardWantsGallery(WidgetBoard &board) {
-    board.setEditing(true);
+    board.showGallery();
 }
 
 // A widget with the button that removes it, and what the pointer does to it.
@@ -109,18 +113,23 @@ class WidgetBoard::Item final : public View, public ContextMenuInteractionDelega
         return identifier_;
     }
 
-    // From where it was pressed, also what the pointer moved before that was a drag.
-    lightmorph::Point moved(const PanGestureRecognizer &gesture) const {
-        const auto point = gesture.locationInView().value_or(pressPoint_);
-        return {point.x - pressPoint_.x, point.y - pressPoint_.y};
-    }
-
     const std::shared_ptr<WidgetView> &view() const {
         return view_;
     }
 
     void setEditing(bool editing) {
         badge_->setHidden(!editing);
+    }
+
+    // From its size in the gallery, without leaving the pointer.
+    void grow(double scale) {
+        const auto size = bounds().size;
+        auto small = lightmorph::Transform3D::scale(scale, scale);
+        // Around its corner, and not its middle.
+        small.m41 = -size.width * (1 - scale) / 2;
+        small.m42 = -size.height * (1 - scale) / 2;
+        view_->setTransform(small);
+        View::animate(landDuration, [view = view_] { view->setTransform({}); });
     }
 
     bool pointInside(lightmorph::Point point) const override {
@@ -141,7 +150,8 @@ class WidgetBoard::Item final : public View, public ContextMenuInteractionDelega
 
     protected:
     void layoutSubviews() override {
-        view_->setFrame(bounds());
+        view_->setBounds(bounds());
+        view_->setCenter({bounds().size.width / 2, bounds().size.height / 2});
         badge_->setFrame({-Badge::overhang, -Badge::overhang, Badge::side, Badge::side});
     }
 
@@ -155,7 +165,14 @@ class WidgetBoard::Item final : public View, public ContextMenuInteractionDelega
     }
 
     void panned(PanGestureRecognizer &gesture) {
-        board_.dragged(*this, gesture);
+        if (const auto *placement = board_.placementOf(identifier_)) {
+            const auto point = gesture.locationInView().value_or(pressPoint_);
+            auto frame = frameOf(*placement);
+            // From where it was pressed, also what the pointer moved before that was a drag.
+            frame.origin.x += point.x - pressPoint_.x;
+            frame.origin.y += point.y - pressPoint_.y;
+            board_.drag(*this, frame, gesture.state());
+        }
     }
 
     std::shared_ptr<Menu> makeMenu() {
@@ -198,7 +215,7 @@ class WidgetBoard::Item final : public View, public ContextMenuInteractionDelega
                                        if (const auto delegate = board.delegate_.lock()) {
                                            delegate->widgetBoardWantsGallery(board);
                                        } else {
-                                           board.setEditing(true);
+                                           board.showGallery();
                                        }
                                    })}));
         return Menu::create(std::move(sections));
@@ -315,12 +332,17 @@ WidgetBoard::addWidget(const std::string &kind, WidgetFamily family, lightmorph:
     if (places.empty() || std::ranges::find(widgets_, kind, &Widget::kind) == widgets_.end()) {
         return std::nullopt;
     }
+    auto identifier = nextIdentifier();
+    placements_.push_back({identifier, kind, family, places.front().origin});
+    updateItems();
+    return identifier;
+}
+
+std::string WidgetBoard::nextIdentifier() {
     size_t number = placements_.size() + 1;
     while (placementOf(std::to_string(number))) {
         ++number;
     }
-    placements_.push_back({std::to_string(number), kind, family, places.front().origin});
-    updateItems();
     return std::to_string(number);
 }
 
@@ -378,24 +400,24 @@ std::shared_ptr<WidgetView> WidgetBoard::viewOfWidget(const std::string &identif
 }
 
 bool WidgetBoard::pointInside(lightmorph::Point point) const {
+    if (gallery_ && point.y >= gallery_->frame().origin.y &&
+        std::abs(point.x - gallery_->center().x) <= gallery_->bounds().size.width / 2) {
+        return true;
+    }
     return std::ranges::any_of(items_, [&](const auto &item) {
         return item->pointInside({point.x - item->frame().origin.x, point.y - item->frame().origin.y});
     });
 }
 
-void WidgetBoard::dragged(Item &item, PanGestureRecognizer &gesture) {
+void WidgetBoard::drag(Item &item, lightmorph::Rect frame, GestureState state) {
     auto *placement = placementOf(item.identifier());
     if (!placement) {
         return;
     }
-    const auto moved = item.moved(gesture);
-    auto frame = frameOf(*placement);
-    frame.origin.x += moved.x;
-    frame.origin.y += moved.y;
     const auto result = landing(frame, frames(item.identifier()), area());
-    switch (gesture.state()) {
+    switch (state) {
         case GestureState::Began:
-            insertSubview(item.shared_from_this(), subviews().size() - 1);
+            insertSubview(item.shared_from_this(), subviews().size() - (gallery_ ? 2 : 1));
             [[fallthrough]];
         case GestureState::Changed:
             item.setFrame(frame);
@@ -405,14 +427,22 @@ void WidgetBoard::dragged(Item &item, PanGestureRecognizer &gesture) {
         case GestureState::Cancelled:
         case GestureState::Failed: {
             showOutline(std::nullopt);
+            const bool isNew = adding_ == placement->identifier;
+            adding_.clear();
+            const bool lands = state == GestureState::Ended && result;
+            if (isNew && !lands) {
+                std::erase(placements_, WidgetPlacement(*placement));
+                updateItems();
+                break;
+            }
             const auto before = placement->origin;
-            if (gesture.state() == GestureState::Ended && result) {
+            if (lands) {
                 placement->origin = result->frame.origin;
             }
             const auto target = frameOf(*placement);
             const auto view = item.shared_from_this();
             View::animate(landDuration, [view, target] { view->setFrame(target); });
-            if (placement->origin != before) {
+            if (isNew || placement->origin != before) {
                 changed();
             }
             break;
@@ -435,5 +465,141 @@ void WidgetBoard::showOutline(std::optional<lightmorph::Rect> frame) {
     } else if (outline_->alpha() > 0) {
         View::animate(outlineDuration, [outline = outline_] { outline->setAlpha(0); });
     }
+}
+
+void WidgetBoard::showGallery() {
+    setEditing(true);
+    if (!gallery_) {
+        const auto weak = weak_from_this();
+        const auto locked = [weak] { return std::static_pointer_cast<WidgetBoard>(weak.lock()); };
+        gallery_ = Gallery::create(
+            widgets_,
+            suggestions_,
+            {.chosen =
+                 [locked](const GalleryPick &pick) {
+                     const auto self = locked();
+                     if (self && self->addWidget(pick.widget.kind, pick.family)) {
+                         self->changed();
+                     }
+                 },
+             .dragged =
+                 [locked](const GalleryPick &pick, GestureState state) {
+                     if (const auto self = locked()) {
+                         self->dragFromGallery(pick, state);
+                     }
+                 },
+             .done =
+                 [locked] {
+                     if (const auto self = locked()) {
+                         self->dismissGallery();
+                     }
+                 }}
+        );
+        galleryPart_ = gallerySpeed_ = 0;
+        addSubview(gallery_);
+        becomeFirstResponder();
+    }
+    slideGallery(true);
+}
+
+void WidgetBoard::dismissGallery() {
+    if (gallery_) {
+        gallery_->setUserInteractionEnabled(false);
+        setEditing(false);
+        slideGallery(false);
+    }
+}
+
+void WidgetBoard::dragFromGallery(const GalleryPick &pick, GestureState state) {
+    const auto host = window();
+    const auto point = host ? host->convertPointToView(pick.point, shared_from_this()) : std::nullopt;
+    if (!point) {
+        return;
+    }
+    const auto size = sizeOfWidget(pick.family);
+    const lightmorph::Rect frame{point->x - pick.grab.x, point->y - pick.grab.y, size.width, size.height};
+    if (state == GestureState::Began) {
+        adding_ = nextIdentifier();
+        placements_.push_back({adding_, pick.widget.kind, pick.family, frame.origin});
+        updateItems();
+        slideGallery(false);
+    }
+    const auto found = std::ranges::find(items_, adding_, &Item::identifier);
+    if (found == items_.end()) {
+        return;
+    }
+    const auto item = *found;
+    if (state == GestureState::Began) {
+        item->setEditing(false);
+        item->grow(pick.scale);
+    }
+    drag(*item, frame, state);
+    if (state != GestureState::Began && state != GestureState::Changed) {
+        item->setEditing(editing_);
+        slideGallery(true);
+    }
+}
+
+bool WidgetBoard::handleKeyEvent(const KeyEvent &event) {
+    if (gallery_ && event.key == Key::Escape && event.pressed) {
+        dismissGallery();
+        return true;
+    }
+    return View::handleKeyEvent(event);
+}
+
+void WidgetBoard::layoutSubviews() {
+    View::layoutSubviews();
+    placeGallery();
+}
+
+void WidgetBoard::slideGallery(bool shows) {
+    galleryRises_ = shows;
+    time_ = -1;
+    if (!window() || traitCollection().accessibilityReduceMotion) {
+        galleryPart_ = shows ? 1 : 0;
+    }
+    setNeedsAnimationUpdate();
+    placeGallery();
+}
+
+void WidgetBoard::placeGallery() {
+    if (!gallery_) {
+        return;
+    }
+    const auto size = bounds().size;
+    const double width = std::min(Gallery::size.width, size.width);
+    const double height = std::min(Gallery::size.height, size.height * 2 / 3);
+    gallery_->setFrame(
+        {std::round((size.width - width) / 2), size.height - height * galleryPart_, width, height}
+    );
+}
+
+bool WidgetBoard::advanceAnimations(double timestamp) {
+    const bool runs = View::advanceAnimations(timestamp);
+    const double target = galleryRises_ ? 1 : 0;
+    if (!gallery_ || (galleryPart_ == target && galleryRises_)) {
+        return runs;
+    }
+    const double step = time_ < 0 ? 0 : timestamp - time_;
+    time_ = timestamp;
+    // A spring without a bounce.
+    const double away = galleryPart_ - target;
+    const double push = gallerySpeed_ + slideRate * away;
+    const double decay = std::exp(-slideRate * step);
+    galleryPart_ = target + (away + push * step) * decay;
+    gallerySpeed_ = (gallerySpeed_ - slideRate * push * step) * decay;
+    if (std::abs(galleryPart_ - target) < 0.0005 && std::abs(gallerySpeed_) < 0.01) {
+        galleryPart_ = target;
+        gallerySpeed_ = 0;
+        // While one of its widgets is dragged it waits below.
+        if (!galleryRises_ && adding_.empty()) {
+            gallery_->removeFromSuperview();
+            gallery_.reset();
+            return runs;
+        }
+    }
+    placeGallery();
+    return runs || galleryPart_ != target;
 }
 } // namespace morphglass

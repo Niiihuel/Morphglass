@@ -9,6 +9,10 @@
 #include "Morphglass/Events/Timer/Timer.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/ViewGlass/ViewGlass.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/VisualEffects/BlurEffect.h"
+#include "Scene/ColorMatrixFilter.h"
 #include <algorithm>
 #include <utility>
 
@@ -24,6 +28,24 @@ constexpr double margin = 18;
 constexpr double cornerRadius = 27.5;
 // A timeline that ends at once is not asked for again sooner.
 constexpr double shortestReload = 1;
+
+// Of a widget that steps back: its plate over what is behind, and its content, all of it in one white.
+constexpr double dimDuration = 0.45;
+constexpr double dimBlur = 20;
+constexpr float dimLight = 0.13F;
+constexpr float dimDark = 0.697F;
+constexpr float dimEdgeLight = 0.61F;
+constexpr float dimEdgeDark = 0.906F;
+constexpr float whiteLight = 0.747F;
+constexpr float whiteDark = 0.747F;
+
+Color shade(float light, float dark) {
+    return Color::dynamic([=](const TraitCollection &traits) {
+        return Color(
+            lightmorph::Color{0, 0, 0, traits.userInterfaceStyle == UserInterfaceStyle::Dark ? dark : light}
+        );
+    });
+}
 
 // The light of a widget's upper and lower edges, without the rest of the glass.
 detail::glass::ResolvedGlass light(lightmorph::Size size, const TraitCollection &traits) {
@@ -69,11 +91,25 @@ std::shared_ptr<WidgetView> WidgetView::create(Widget widget, WidgetFamily famil
 }
 
 void WidgetView::install() {
+    dimPlate_ = std::make_shared<VisualEffectView>(BlurEffect::effectWithBlurRadius(dimBlur));
+    dimPlate_->setUserInteractionEnabled(false);
+    dimPlate_->setAlpha(0);
+    const auto tint = std::make_shared<View>();
+    tint->setBackgroundColor(shade(dimLight, dimDark));
+    dimEdge_ = ShapeView::create(Shape::roundedRectangle(cornerRadius), std::nullopt);
+    dimEdge_->setStroke(shade(dimEdgeLight, dimEdgeDark));
+    dimEdge_->setStrokeStyle({.lineWidth = 1, .isInside = true});
+    dimTint_ = tint;
+    dimPlate_->contentView()->addSubview(tint);
+    dimEdge_->setUserInteractionEnabled(false);
+    dimEdge_->setAlpha(0);
+    addSubview(dimEdge_);
     plate_ = std::make_shared<View>();
     plate_->setClipsToBounds(true);
     plate_->layer()->setCornerRadius(cornerRadius);
     plate_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     addSubview(plate_);
+    plate_->addSubview(dimPlate_);
     light_ = std::make_shared<detail::glass::GlassGroupView>();
     light_->setUserInteractionEnabled(false);
     plate_->addSubview(light_);
@@ -92,7 +128,8 @@ void WidgetView::updateContext() {
     if (!widget_.makeBackground) {
         background_->setBackgroundColor(Color::systemBackground());
     }
-    plate_->insertSubview(background_, 0);
+    background_->setAlpha(isDimmed() ? 0 : 1);
+    plate_->insertSubview(background_, 1);
     setBounds({0, 0, size.width, size.height});
     setNeedsLayout();
     reload();
@@ -109,6 +146,11 @@ void WidgetView::setRenderingMode(WidgetRenderingMode mode) {
     if (context_.renderingMode != mode) {
         context_.renderingMode = mode;
         update(Clock::now(), true);
+        View::animate(dimDuration, [this] {
+            dimPlate_->setAlpha(isDimmed() ? 1 : 0);
+            dimEdge_->setAlpha(isDimmed() ? 1 : 0);
+            background_->setAlpha(isDimmed() ? 0 : 1);
+        });
     }
 }
 
@@ -166,9 +208,9 @@ void WidgetView::update(WidgetEntry::Date now, bool rebuilds) {
     timer_ = Timer::create(
         Seconds(*change - now).count(), false, [weak = weak_from_this(), date = *change, reloads](Timer &) {
             if (const auto self = std::static_pointer_cast<WidgetView>(weak.lock())) {
-                // Late if the computer slept.
                 // It asks once, however long the answer takes.
                 self->timeline_.reloads &= !reloads;
+                // Late if the computer slept.
                 self->update(std::max(date, Clock::now()), false);
                 if (reloads) {
                     self->reload();
@@ -181,16 +223,54 @@ void WidgetView::update(WidgetEntry::Date now, bool rebuilds) {
 
 void WidgetView::show(const std::shared_ptr<View> &content) {
     if (content_ == content) {
+        updateWhite();
+        return;
+    }
+    const auto old = std::exchange(content_, content);
+    if (content_) {
+        plate_->insertSubview(content_, 2);
+        updateWhite();
+    }
+    setNeedsLayout();
+    if (!old) {
+        return;
+    }
+    if (!window()) {
+        old->removeFromSuperview();
         return;
     }
     if (content_) {
-        content_->removeFromSuperview();
+        View::performWithoutAnimation([this] { content_->setAlpha(0); });
     }
-    content_ = content;
-    if (content_) {
-        plate_->insertSubview(content_, 1);
+    View::animate(
+        dimDuration,
+        0,
+        {},
+        [this, old] {
+            old->setAlpha(0);
+            if (content_) {
+                content_->setAlpha(1);
+            }
+        },
+        [old](bool) { old->removeFromSuperview(); }
+    );
+}
+
+// Only its alpha is left of each color.
+void WidgetView::updateWhite() {
+    if (!content_) {
+        return;
     }
-    setNeedsLayout();
+    if (!isDimmed()) {
+        content_->layer()->setFilters({});
+        return;
+    }
+    const auto white = std::make_shared<lightmorph::ColorMatrixFilter>();
+    const bool dark = traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark;
+    white->setColorMatrix(
+        {0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, dark ? whiteDark : whiteLight, 0}
+    );
+    content_->layer()->setFilters({white});
 }
 
 lightmorph::Size WidgetView::sizeThatFits(lightmorph::Size) const {
@@ -200,6 +280,10 @@ lightmorph::Size WidgetView::sizeThatFits(lightmorph::Size) const {
 void WidgetView::layoutSubviews() {
     plate_->setFrame(bounds());
     background_->setFrame(bounds());
+    dimPlate_->setFrame(bounds());
+    dimTint_->setFrame(bounds());
+    // Beside it, and not over or under it.
+    dimEdge_->setFrame({-1, 0, bounds().size.width + 2, bounds().size.height});
     light_->setFrame(bounds());
     light_->setShapes({{.rect = bounds(), .cornerRadius = cornerRadius}});
     updateLight();
@@ -217,6 +301,7 @@ void WidgetView::didMoveToWindow() {
 void WidgetView::traitCollectionDidChange(const TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
     updateLight();
+    updateWhite();
 }
 
 void WidgetView::updateLight() {

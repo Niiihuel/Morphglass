@@ -25,10 +25,8 @@ lightmorph::Size sizeOfWidget(WidgetFamily family);
 
 enum class WidgetRenderingMode {
     FullColor,
-    // In the light of one color, without its background.
-    Accented,
-    // By how bright it is, over what is behind, as the desktop's while a window is in use.
-    Vibrant
+    // All in one white and without its background, as the desktop's while a window is over it.
+    Accented
 };
 
 // What a widget is asked to draw itself for.

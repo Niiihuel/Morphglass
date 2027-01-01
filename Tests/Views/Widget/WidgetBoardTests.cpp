@@ -157,6 +157,31 @@ void addsAndRemovesThem() {
     f.scene.tap({corner.x - 2, corner.y + 4});
     require(!f.board->viewOfWidget("b") && f.listener->changes == 1, "The button does not remove it");
 }
+
+void showsItsGallery() {
+    Fixture f;
+    const auto asked = f.clocks;
+    f.board->showGallery();
+    f.scene.advance(2);
+    require(f.board->showsGallery() && f.board->isEditing(), "The board is not edited with its gallery");
+    require(f.clocks > asked, "The gallery does not show the clock");
+    require(f.board->pointInside({512, 700}), "The gallery does not take the pointer");
+
+    // The first picture, in the first of two columns.
+    const lightmorph::Point picture{126 + 241 + 128, 256 + 71 + 51};
+    f.scene.tap(picture);
+    f.scene.advance(0.5);
+    require(f.board->placements().size() == 4 && f.listener->changes == 1, "A press does not add it");
+
+    f.drag(picture, {600, 420});
+    f.scene.advance(2);
+    require(f.board->placements().size() == 5 && f.listener->changes == 2, "A drag does not add it");
+    require(f.board->showsGallery(), "The gallery does not come back after a drag");
+
+    f.board->dismissGallery();
+    f.scene.advance(2);
+    require(!f.board->showsGallery() && !f.board->isEditing(), "It does not leave");
+}
 } // namespace
 
 int main() {
@@ -165,6 +190,7 @@ int main() {
         dragsThem();
         leavesItsControlsToThem();
         addsAndRemovesThem();
+        showsItsGallery();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

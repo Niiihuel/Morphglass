@@ -5,11 +5,16 @@
 
 #pragma once
 
+#include "Morphglass/Gestures/GestureRecognizer.h"
 #include "Morphglass/Views/View/View.h"
 #include "Morphglass/Views/Widget/Widget.h"
 
 namespace morphglass {
-class PanGestureRecognizer;
+namespace detail::widget {
+class Gallery;
+struct GalleryPick;
+} // namespace detail::widget
+
 class ShapeView;
 class WidgetBoard;
 class WidgetView;
@@ -26,6 +31,14 @@ struct WidgetPlacement {
     bool operator==(const WidgetPlacement &) const = default;
 };
 
+// One that the gallery shows before the others.
+struct WidgetSuggestion {
+    std::string kind;
+    WidgetFamily family = WidgetFamily::Small;
+
+    bool operator==(const WidgetSuggestion &) const = default;
+};
+
 class WidgetBoardDelegate {
     public:
     virtual ~WidgetBoardDelegate() = default;
@@ -36,7 +49,7 @@ class WidgetBoardDelegate {
     // A press of a widget, outside of the controls of its content, which opens its app.
     virtual void widgetBoardDidSelect(WidgetBoard &, const WidgetPlacement &) {}
 
-    // "Edit Widgets…" in the menu of one. By default it only turns editing on.
+    // "Edit Widgets…" in the menu of one. By default it shows the gallery.
     virtual void widgetBoardWantsGallery(WidgetBoard &board);
 };
 
@@ -78,6 +91,20 @@ class WidgetBoard final : public View {
     // Asks for the timelines of a kind again, because what they show has changed.
     void reloadWidgets(const std::string &kind);
 
+    void setSuggestions(std::vector<WidgetSuggestion> suggestions) {
+        suggestions_ = std::move(suggestions);
+    }
+
+    // The sheet at the bottom with every widget, which are pressed or dragged to the board. Meanwhile the
+    // board is edited.
+    void showGallery();
+
+    void dismissGallery();
+
+    bool showsGallery() const {
+        return gallery_ != nullptr;
+    }
+
     // Whether each has a button that removes it.
     bool isEditing() const {
         return editing_;
@@ -97,6 +124,13 @@ class WidgetBoard final : public View {
 
     bool pointInside(lightmorph::Point point) const override;
 
+    bool handleKeyEvent(const KeyEvent &event) override;
+
+    protected:
+    void layoutSubviews() override;
+
+    bool advanceAnimations(double timestamp) override;
+
     private:
     class Item;
 
@@ -106,9 +140,18 @@ class WidgetBoard final : public View {
 
     void updateItems();
 
-    void dragged(Item &item, PanGestureRecognizer &gesture);
+    void drag(Item &item, lightmorph::Rect frame, GestureState state);
+
+    void dragFromGallery(const detail::widget::GalleryPick &pick, GestureState state);
+
+    // Where the sheet is, from out of the board to all of it.
+    void placeGallery();
+
+    void slideGallery(bool shows);
 
     void showOutline(std::optional<lightmorph::Rect> frame);
+
+    std::string nextIdentifier();
 
     // Without one of them.
     std::vector<lightmorph::Rect> frames(const std::string &without = {}) const;
@@ -124,6 +167,15 @@ class WidgetBoard final : public View {
     std::weak_ptr<WidgetBoardDelegate> delegate_;
     std::vector<std::shared_ptr<Item>> items_;
     std::shared_ptr<ShapeView> outline_;
+    std::vector<WidgetSuggestion> suggestions_;
+    std::shared_ptr<detail::widget::Gallery> gallery_;
+    // Where the sheet is and goes, in parts of its height.
+    double galleryPart_ = 0;
+    double gallerySpeed_ = 0;
+    bool galleryRises_ = false;
+    double time_ = -1;
+    // What is dragged from the gallery.
+    std::string adding_;
     bool editing_ = false;
     bool dimmed_ = false;
 };
