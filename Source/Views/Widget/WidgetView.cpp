@@ -10,8 +10,6 @@
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/ViewGlass/ViewGlass.h"
 #include "Morphglass/Views/ShapeView/ShapeView.h"
-#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
-#include "Morphglass/VisualEffects/BlurEffect.h"
 #include "Scene/ColorMatrixFilter.h"
 #include <algorithm>
 #include <utility>
@@ -29,22 +27,38 @@ constexpr double cornerRadius = 27.5;
 // A timeline that ends at once is not asked for again sooner.
 constexpr double shortestReload = 1;
 
-// Of a widget that steps back: its plate over what is behind, and its content, all of it in one white.
+// Of a widget that steps back: its content, all of it in one white.
 constexpr double dimDuration = 0.45;
-constexpr double dimBlur = 20;
-constexpr float dimLight = 0.13F;
-constexpr float dimDark = 0.697F;
-constexpr float dimEdgeLight = 0.61F;
-constexpr float dimEdgeDark = 0.906F;
-constexpr float whiteLight = 0.747F;
-constexpr float whiteDark = 0.747F;
+constexpr float whiteAlpha = 0.747F;
 
-Color shade(float light, float dark) {
-    return Color::dynamic([=](const TraitCollection &traits) {
-        return Color(
-            lightmorph::Color{0, 0, 0, traits.userInterfaceStyle == UserInterfaceStyle::Dark ? dark : light}
-        );
-    });
+// The dark line at its sides, which ends where its corners turn to the light.
+constexpr float edgeLight = 0.58F;
+constexpr float edgeDark = 0.89F;
+constexpr double edgeStart = 27;
+constexpr double edgeEnd = 45;
+
+Gradient edge(double height, const TraitCollection &traits) {
+    const bool dark = traits.userInterfaceStyle == UserInterfaceStyle::Dark;
+    const Color line(lightmorph::Color{0, 0, 0, dark ? edgeDark : edgeLight});
+    const Color none(lightmorph::Color{0, 0, 0, 0});
+    const double start = edgeStart / height;
+    const double end = edgeEnd / height;
+    return Gradient::linear({{none, start}, {line, end}, {line, 1 - end}, {none, 1 - start}});
+}
+
+// What it steps back into: clear glass, darker than the system's. Measured over white, gray, black and blue.
+detail::glass::ResolvedGlass dimGlass(lightmorph::Size size, const TraitCollection &traits) {
+    auto glass =
+        detail::glass::ViewGlass{.variant = detail::glass::GlassVariant::Clear}.resolve(size, traits);
+    const bool dark = traits.userInterfaceStyle == UserInterfaceStyle::Dark;
+    glass.faceWhite = (dark ? 77.0 : 186.0) / 255;
+    glass.faceBlack = (dark ? 0.0 : 31.0) / 255;
+    glass.faceSaturation = dark ? 0.8 : 1.21;
+    glass.highlightLuminance = 0.933;
+    glass.highlightChroma = 1.35;
+    // Its outline is another one.
+    glass.lightingColorBias = 0;
+    return glass;
 }
 
 // The light of a widget's upper and lower edges, without the rest of the glass.
@@ -73,7 +87,9 @@ lightmorph::Size sizeOfWidget(WidgetFamily family) {
     return {columns * place - gap, rows * place - gap};
 }
 
-WidgetView::WidgetView(Widget widget, WidgetFamily family, bool isPreview) : widget_(std::move(widget)) {
+WidgetView::WidgetView(Widget widget, WidgetFamily family, bool isPreview, std::string identifier)
+    : widget_(std::move(widget)) {
+    context_.identifier = std::move(identifier);
     context_.family = family;
     context_.isPreview = isPreview;
 }
@@ -84,23 +100,22 @@ WidgetView::~WidgetView() {
     }
 }
 
-std::shared_ptr<WidgetView> WidgetView::create(Widget widget, WidgetFamily family, bool isPreview) {
-    const auto view = std::shared_ptr<WidgetView>(new WidgetView(std::move(widget), family, isPreview));
+std::shared_ptr<WidgetView>
+WidgetView::create(Widget widget, WidgetFamily family, bool isPreview, std::string identifier) {
+    const auto view = std::shared_ptr<WidgetView>(
+        new WidgetView(std::move(widget), family, isPreview, std::move(identifier))
+    );
     view->install();
     return view;
 }
 
 void WidgetView::install() {
-    dimPlate_ = std::make_shared<VisualEffectView>(BlurEffect::effectWithBlurRadius(dimBlur));
-    dimPlate_->setUserInteractionEnabled(false);
-    dimPlate_->setAlpha(0);
-    const auto tint = std::make_shared<View>();
-    tint->setBackgroundColor(shade(dimLight, dimDark));
+    dimGlass_ = std::make_shared<detail::glass::GlassGroupView>();
+    dimGlass_->setUserInteractionEnabled(false);
+    dimGlass_->setAlpha(0);
+    addSubview(dimGlass_);
     dimEdge_ = ShapeView::create(Shape::roundedRectangle(cornerRadius), std::nullopt);
-    dimEdge_->setStroke(shade(dimEdgeLight, dimEdgeDark));
     dimEdge_->setStrokeStyle({.lineWidth = 1, .isInside = true});
-    dimTint_ = tint;
-    dimPlate_->contentView()->addSubview(tint);
     dimEdge_->setUserInteractionEnabled(false);
     dimEdge_->setAlpha(0);
     addSubview(dimEdge_);
@@ -109,7 +124,6 @@ void WidgetView::install() {
     plate_->layer()->setCornerRadius(cornerRadius);
     plate_->layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
     addSubview(plate_);
-    plate_->addSubview(dimPlate_);
     light_ = std::make_shared<detail::glass::GlassGroupView>();
     light_->setUserInteractionEnabled(false);
     plate_->addSubview(light_);
@@ -129,7 +143,7 @@ void WidgetView::updateContext() {
         background_->setBackgroundColor(Color::systemBackground());
     }
     background_->setAlpha(isDimmed() ? 0 : 1);
-    plate_->insertSubview(background_, 1);
+    plate_->insertSubview(background_, 0);
     setBounds({0, 0, size.width, size.height});
     setNeedsLayout();
     reload();
@@ -147,8 +161,9 @@ void WidgetView::setRenderingMode(WidgetRenderingMode mode) {
         context_.renderingMode = mode;
         update(Clock::now(), true);
         View::animate(dimDuration, [this] {
-            dimPlate_->setAlpha(isDimmed() ? 1 : 0);
+            dimGlass_->setAlpha(isDimmed() ? 1 : 0);
             dimEdge_->setAlpha(isDimmed() ? 1 : 0);
+            light_->setAlpha(isDimmed() ? 0 : 1);
             background_->setAlpha(isDimmed() ? 0 : 1);
         });
     }
@@ -228,7 +243,7 @@ void WidgetView::show(const std::shared_ptr<View> &content) {
     }
     const auto old = std::exchange(content_, content);
     if (content_) {
-        plate_->insertSubview(content_, 2);
+        plate_->insertSubview(content_, 1);
         updateWhite();
     }
     setNeedsLayout();
@@ -266,10 +281,7 @@ void WidgetView::updateWhite() {
         return;
     }
     const auto white = std::make_shared<lightmorph::ColorMatrixFilter>();
-    const bool dark = traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark;
-    white->setColorMatrix(
-        {0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, dark ? whiteDark : whiteLight, 0}
-    );
+    white->setColorMatrix({0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, whiteAlpha, 0});
     content_->layer()->setFilters({white});
 }
 
@@ -280,10 +292,9 @@ lightmorph::Size WidgetView::sizeThatFits(lightmorph::Size) const {
 void WidgetView::layoutSubviews() {
     plate_->setFrame(bounds());
     background_->setFrame(bounds());
-    dimPlate_->setFrame(bounds());
-    dimTint_->setFrame(bounds());
-    // Beside it, and not over or under it.
+    dimGlass_->setFrame(bounds());
     dimEdge_->setFrame({-1, 0, bounds().size.width + 2, bounds().size.height});
+    dimGlass_->setShapes({{.rect = bounds(), .cornerRadius = cornerRadius}});
     light_->setFrame(bounds());
     light_->setShapes({{.rect = bounds(), .cornerRadius = cornerRadius}});
     updateLight();
@@ -301,10 +312,11 @@ void WidgetView::didMoveToWindow() {
 void WidgetView::traitCollectionDidChange(const TraitCollection &previous) {
     View::traitCollectionDidChange(previous);
     updateLight();
-    updateWhite();
 }
 
 void WidgetView::updateLight() {
     light_->setResolvedGlass(light(bounds().size, traitCollection()));
+    dimGlass_->setResolvedGlass(dimGlass(bounds().size, traitCollection()));
+    dimEdge_->setStroke(edge(bounds().size.height, traitCollection()));
 }
 } // namespace morphglass

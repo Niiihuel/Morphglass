@@ -8,9 +8,11 @@
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/GradientView/GradientView.h"
 #include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include "Morphglass/Views/Widget/WidgetBoard.h"
 #include <ctime>
 #include <format>
+#include <map>
 #include <utility>
 
 using namespace morphglass;
@@ -200,21 +202,84 @@ Widget makeWater(const std::shared_ptr<int> &glasses, std::function<void()> chan
     return result;
 }
 
+// Its color is chosen for each one.
+Widget makeNote(const std::shared_ptr<std::map<std::string, size_t>> &colors) {
+    static constexpr lightmorph::Color papers[]{
+        {1, 0.85F, 0.35F, 1}, {0.65F, 0.9F, 0.55F, 1}, {1, 0.7F, 0.75F, 1}
+    };
+    Widget result;
+    result.kind = "note";
+    result.application = "Notes";
+    result.name = "Note";
+    result.description = "A note, on the paper that you choose.";
+    result.families = {WidgetFamily::Small, WidgetFamily::Medium};
+    result.hasMargins = false;
+    result.timeline = [colors](const WidgetContext &, const auto &answer) {
+        answer(
+            {.entries =
+                 {{Clock::now(),
+                   [colors](const WidgetContext &context) {
+                       const auto view = std::make_shared<View>();
+                       if (context.renderingMode == WidgetRenderingMode::FullColor) {
+                           view->setBackgroundColor(Color(papers[(*colors)[context.identifier]]));
+                       }
+                       addText(
+                           *view,
+                           "Buy milk",
+                           15,
+                           FontWeight::Semibold,
+                           Color(lightmorph::Color{0, 0, 0, 0.8F}),
+                           {18, 18, context.size.width - 36, 20}
+                       );
+                       return view;
+                   }}},
+             .reloads = false}
+        );
+    };
+    result.makeConfiguration = [colors](const std::string &identifier) -> std::shared_ptr<View> {
+        const auto choice = std::make_shared<SegmentedControl>();
+        choice->setSegments({{.title = "Yellow"}, {.title = "Green"}, {.title = "Pink"}});
+        choice->setSelectedSegmentIndex((*colors)[identifier]);
+        choice->addAction(
+            [colors, identifier, weak = std::weak_ptr(choice)](const auto &) {
+                if (const auto choice = weak.lock()) {
+                    (*colors)[identifier] = choice->selectedSegmentIndex().value_or(0);
+                }
+            },
+            ControlEvent::ValueChanged
+        );
+        return choice;
+    };
+    return result;
+}
+
 // Fills the stage, and puts its first widgets in place once it has a size.
 class Desktop final : public View {
     public:
-    void install(bool isDimmed) {
+    void install(bool isDimmed, bool showsCenter) {
         const auto weak = weak_from_this();
-        board_ =
-            WidgetBoard::create({makeClock(), makeCalendar(), makeWater(std::make_shared<int>(3), [weak] {
-                                     if (const auto self = std::static_pointer_cast<Desktop>(weak.lock())) {
-                                         self->board_->reloadWidgets("water");
-                                     }
-                                 })});
+        board_ = WidgetBoard::create(
+            {makeClock(),
+             makeCalendar(),
+             makeNote(std::make_shared<std::map<std::string, size_t>>()),
+             makeWater(std::make_shared<int>(3), [weak] {
+                 if (const auto self = std::static_pointer_cast<Desktop>(weak.lock())) {
+                     self->board_->reloadWidgets("water");
+                 }
+             })}
+        );
         board_->setSuggestions(
             {{"clock", WidgetFamily::Small}, {"water", WidgetFamily::Small}, {"month", WidgetFamily::Large}}
         );
         board_->setDimmed(isDimmed);
+        if (showsCenter) {
+            board_->setCenterWidgets(
+                {{"first", "clock", WidgetFamily::Small, {}},
+                 {"second", "note", WidgetFamily::Small, {}},
+                 {"third", "water", WidgetFamily::Medium, {}}}
+            );
+            board_->showCenter();
+        }
         addSubview(board_);
     }
 
@@ -226,7 +291,7 @@ class Desktop final : public View {
         if (board_->placements().empty() && !std::exchange(isFilled_, bounds().size.width > 0)) {
             board_->addWidget("clock", WidgetFamily::Small);
             board_->addWidget("month", WidgetFamily::Small);
-            board_->addWidget("water", WidgetFamily::Medium);
+            board_->addWidget(board_->showsCenter() ? "note" : "water", WidgetFamily::Medium);
         }
     }
 
@@ -235,9 +300,9 @@ class Desktop final : public View {
     bool isFilled_ = false;
 };
 
-GalleryStagePane pane(const char *title, const char *caption, bool isDimmed) {
+GalleryStagePane pane(const char *title, const char *caption, bool isDimmed, bool showsCenter = false) {
     const auto desktop = std::make_shared<Desktop>();
-    desktop->install(isDimmed);
+    desktop->install(isDimmed, showsCenter);
     return {
         .title = title,
         .content = desktop,
@@ -250,6 +315,12 @@ GalleryStagePane pane(const char *title, const char *caption, bool isDimmed) {
 std::shared_ptr<ViewController> makeWidgetDemo() {
     return makeGalleryStage(
         {pane("Desktop", "Drag a widget to move it, and press the other button to edit them", false),
-         pane("Behind Windows", "They step back while an app is in use", true)}
+         pane("Behind Windows", "They step back while an app is in use", true),
+         pane(
+             "Notification Center",
+             "Its widgets go to the desktop, and those of the desktop to it",
+             false,
+             true
+         )}
     );
 }

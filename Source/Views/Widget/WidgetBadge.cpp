@@ -67,4 +67,18 @@ void Badge::install(Kind kind) {
         plate->addSubview(bar({middle, middle + width, width, middle - start}, addLine));
     }
 }
+
+std::shared_ptr<View> makeSign(Color color) {
+    const auto sign = std::make_shared<View>();
+    sign->setUserInteractionEnabled(false);
+    sign->setBounds({0, 0, 23, 15});
+    for (const auto &frame : {lightmorph::Rect{0, 0, 10.4, 5.4}, {2, 8.8, 10, 5.4}, {14.2, 0.8, 8.6, 12.6}}) {
+        const auto shape = ShapeView::create(Shape::roundedRectangle(1.5), std::nullopt);
+        shape->setStroke(color);
+        shape->setStrokeStyle({.lineWidth = 1.2, .isInside = true});
+        shape->setFrame(frame);
+        sign->addSubview(shape);
+    }
+    return sign;
+}
 } // namespace morphglass::detail::widget

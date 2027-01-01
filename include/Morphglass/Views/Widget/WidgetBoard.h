@@ -15,7 +15,10 @@ class Gallery;
 struct GalleryPick;
 } // namespace detail::widget
 
+class Button;
+class Label;
 class ShapeView;
+class TapGestureRecognizer;
 class WidgetBoard;
 class WidgetView;
 
@@ -91,6 +94,11 @@ class WidgetBoard final : public View {
     // Asks for the timelines of a kind again, because what they show has changed.
     void reloadWidgets(const std::string &kind);
 
+    // The panel of a widget that has a configuration, beside it.
+    void configureWidget(const std::string &identifier);
+
+    void endConfiguration();
+
     void setSuggestions(std::vector<WidgetSuggestion> suggestions) {
         suggestions_ = std::move(suggestions);
     }
@@ -103,6 +111,23 @@ class WidgetBoard final : public View {
 
     bool showsGallery() const {
         return gallery_ != nullptr;
+    }
+
+    // Those of the notification center, one below the other in this order. Their origins are not used.
+    const std::vector<WidgetPlacement> &centerWidgets() const {
+        return centerWidgets_;
+    }
+
+    void setCenterWidgets(std::vector<WidgetPlacement> widgets);
+
+    // The column at the right with the widgets of the notification center, over the board. While it shows,
+    // widgets are dragged between the two, and those of the gallery go to it.
+    void showCenter();
+
+    void dismissCenter();
+
+    bool showsCenter() const {
+        return showsCenter_;
     }
 
     // Whether each has a button that removes it.
@@ -129,8 +154,6 @@ class WidgetBoard final : public View {
     protected:
     void layoutSubviews() override;
 
-    bool advanceAnimations(double timestamp) override;
-
     private:
     class Item;
 
@@ -144,14 +167,36 @@ class WidgetBoard final : public View {
 
     void dragFromGallery(const detail::widget::GalleryPick &pick, GestureState state);
 
-    // Where the sheet is, from out of the board to all of it.
     void placeGallery();
 
     void slideGallery(bool shows);
 
     void showOutline(std::optional<lightmorph::Rect> frame);
 
-    std::string nextIdentifier();
+    std::string nextIdentifier() const;
+
+    void installCenter();
+
+    // Where the center's widgets and its buttons are, or to the right of the board while it does not show.
+    void placeCenter();
+
+    void slideCenter();
+
+    void hideCenter(bool hides);
+
+    void tappedBeside(TapGestureRecognizer &gesture);
+
+    void wantGallery();
+
+    // What is over what.
+    void arrange();
+
+    bool isInCenter(const std::string &identifier) const;
+
+    // Of the center's widgets without the one that is dragged, and with the place that it would take.
+    std::vector<WidgetFamily> centerFamilies(bool withHole) const;
+
+    lightmorph::Point centerCorner() const;
 
     // Without one of them.
     std::vector<lightmorph::Rect> frames(const std::string &without = {}) const;
@@ -169,13 +214,26 @@ class WidgetBoard final : public View {
     std::shared_ptr<ShapeView> outline_;
     std::vector<WidgetSuggestion> suggestions_;
     std::shared_ptr<detail::widget::Gallery> gallery_;
-    // Where the sheet is and goes, in parts of its height.
-    double galleryPart_ = 0;
-    double gallerySpeed_ = 0;
     bool galleryRises_ = false;
-    double time_ = -1;
     // What is dragged from the gallery.
     std::string adding_;
+    std::shared_ptr<View> panel_;
+    std::string configured_;
+    std::vector<WidgetPlacement> centerWidgets_;
+    bool showsCenter_ = false;
+    // What darkens and blurs the desktop behind the center.
+    std::shared_ptr<View> shade_;
+    std::shared_ptr<View> haze_;
+    std::shared_ptr<View> hazeMask_;
+    std::shared_ptr<View> hazeShape_;
+    std::shared_ptr<View> hint_;
+    std::shared_ptr<Label> hintText_;
+    std::shared_ptr<Button> edit_;
+    std::shared_ptr<Button> close_;
+    std::shared_ptr<Button> done_;
+    // What is dragged, and the place that opens for it in the center.
+    std::string dragged_;
+    std::optional<size_t> hole_;
     bool editing_ = false;
     bool dimmed_ = false;
 };

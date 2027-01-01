@@ -10,7 +10,6 @@
 
 namespace morphglass {
 class ShapeView;
-class VisualEffectView;
 class Timer;
 
 namespace detail::glass {
@@ -21,7 +20,8 @@ class GlassGroupView;
 // another when it ends.
 class WidgetView final : public View {
     public:
-    static std::shared_ptr<WidgetView> create(Widget widget, WidgetFamily family, bool isPreview = false);
+    static std::shared_ptr<WidgetView>
+    create(Widget widget, WidgetFamily family, bool isPreview = false, std::string identifier = {});
 
     ~WidgetView() override;
 
@@ -59,7 +59,7 @@ class WidgetView final : public View {
     void traitCollectionDidChange(const TraitCollection &previous) override;
 
     private:
-    WidgetView(Widget widget, WidgetFamily family, bool isPreview);
+    WidgetView(Widget widget, WidgetFamily family, bool isPreview, std::string identifier);
 
     void install();
 
@@ -90,8 +90,7 @@ class WidgetView final : public View {
     std::shared_ptr<View> plate_;
     std::shared_ptr<View> background_;
     // What is in place of the background when it steps back.
-    std::shared_ptr<VisualEffectView> dimPlate_;
-    std::shared_ptr<View> dimTint_;
+    std::shared_ptr<detail::glass::GlassGroupView> dimGlass_;
     std::shared_ptr<ShapeView> dimEdge_;
     std::shared_ptr<View> content_;
     std::shared_ptr<detail::glass::GlassGroupView> light_;

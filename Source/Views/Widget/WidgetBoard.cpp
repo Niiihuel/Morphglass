@@ -7,6 +7,7 @@
 #include "Source/Views/Widget/WidgetBoardLayout.h"
 #include "Source/Views/Widget/WidgetBadge.h"
 #include "Source/Views/Widget/WidgetGallery.h"
+#include "Source/Views/Widget/WidgetPanel.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
 #include "Morphglass/Gestures/TapGestureRecognizer/TapGestureRecognizer.h"
@@ -15,9 +16,14 @@
 #include "Morphglass/Menus/ContextMenuInteraction/ContextMenuInteraction.h"
 #include "Morphglass/Menus/Menu/Menu.h"
 #include "Morphglass/Text/Localization/Localization.h"
+#include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/Control/Control.h"
+#include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include "Morphglass/Views/Widget/WidgetView.h"
+#include "Morphglass/VisualEffects/BlurEffect.h"
+#include "Scene/BlurFilter.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -36,7 +42,25 @@ constexpr float outlineOpacity = 0.4F;
 constexpr double outlineRadius = 27.5 + outlineGap + outlineWidth;
 constexpr double dragSlop = 4;
 // Of the spring that moves the gallery.
-constexpr double slideRate = 9.2;
+constexpr double galleryDuration = 0.68;
+// The notification center: its column, its spring, and what darkens the desktop behind it.
+constexpr double columnWidth = 2 * place - gap;
+constexpr double centerDuration = 0.35;
+constexpr double centerBounce = 0.15;
+constexpr double shadeBlur = 32;
+// How far from the lower edge what darkens the desktop ends while widgets are edited.
+constexpr double editedShadeEnd = 76;
+constexpr double hazeBlur = 2;
+constexpr double shadeOpacity = 0.21;
+constexpr double partDuration = 0.25;
+constexpr double panelDuration = 0.25;
+constexpr double buttonHeight = 24;
+constexpr double buttonGap = 6;
+constexpr double buttonTextSize = 11;
+constexpr double buttonInset = 11;
+constexpr double hintTop = 136;
+constexpr double hintHeight = 76;
+constexpr double hintTextSize = 15;
 
 const char *nameOf(WidgetFamily family) {
     switch (family) {
@@ -66,7 +90,7 @@ class WidgetBoard::Item final : public View, public ContextMenuInteractionDelega
     public:
     Item(WidgetBoard &board, const Widget &widget, const WidgetPlacement &placement)
         : board_(board), identifier_(placement.identifier),
-          view_(WidgetView::create(widget, placement.family)) {}
+          view_(WidgetView::create(widget, placement.family, false, placement.identifier)) {}
 
     void install() {
         addSubview(view_);
@@ -182,13 +206,18 @@ class WidgetBoard::Item final : public View, public ContextMenuInteractionDelega
         }
         const auto row = [&](const std::string &title, auto perform) {
             return Action::create(title, [weak = weak_from_this(), perform](Action &) {
-                if (const auto self = std::static_pointer_cast<Item>(weak.lock())) {
+                // An open menu can outlive the board.
+                if (const auto self = std::static_pointer_cast<Item>(weak.lock());
+                    self && self->superview()) {
                     perform(self->board_, self->identifier_);
                 }
             });
         };
         std::vector<std::shared_ptr<MenuElement>> sizes;
         for (const auto family : view_->widget().families) {
+            if (family == WidgetFamily::ExtraLarge && board_.isInCenter(identifier_)) {
+                continue;
+            }
             const auto size =
                 row(Localization::text(nameOf(family)),
                     [family](WidgetBoard &board, const std::string &identifier) {
@@ -203,6 +232,15 @@ class WidgetBoard::Item final : public View, public ContextMenuInteractionDelega
             return Menu::create(std::move(title), nullptr, {}, MenuOptions::DisplayInline, std::move(rows));
         };
         std::vector<std::shared_ptr<MenuElement>> sections;
+        if (view_->widget().makeConfiguration) {
+            sections.push_back(section(
+                "",
+                {row(
+                    Localization::text("Edit “%1”…", {view_->widget().name}),
+                    [](auto &board, auto &identifier) { board.configureWidget(identifier); }
+                )}
+            ));
+        }
         if (sizes.size() > 1) {
             sections.push_back(section(Localization::text("Size"), std::move(sizes)));
         }
@@ -212,11 +250,7 @@ class WidgetBoard::Item final : public View, public ContextMenuInteractionDelega
                     })})
         );
         sections.push_back(section("", {row(Localization::text("Edit Widgets…"), [](auto &board, auto &) {
-                                       if (const auto delegate = board.delegate_.lock()) {
-                                           delegate->widgetBoardWantsGallery(board);
-                                       } else {
-                                           board.showGallery();
-                                       }
+                                       board.wantGallery();
                                    })}));
         return Menu::create(std::move(sections));
     }
@@ -252,6 +286,7 @@ void WidgetBoard::install() {
     outline_->setUserInteractionEnabled(false);
     outline_->setAlpha(0);
     addSubview(outline_);
+    installCenter();
 }
 
 void WidgetBoard::setPlacements(std::vector<WidgetPlacement> placements) {
@@ -261,9 +296,18 @@ void WidgetBoard::setPlacements(std::vector<WidgetPlacement> placements) {
     }
 }
 
+void WidgetBoard::setCenterWidgets(std::vector<WidgetPlacement> widgets) {
+    if (centerWidgets_ != widgets) {
+        centerWidgets_ = std::move(widgets);
+        updateItems();
+    }
+}
+
 void WidgetBoard::updateItems() {
     std::vector<std::shared_ptr<Item>> items;
-    for (const auto &placement : placements_) {
+    auto all = placements_;
+    all.insert(all.end(), centerWidgets_.begin(), centerWidgets_.end());
+    for (const auto &placement : all) {
         const auto widget = std::ranges::find(widgets_, placement.kind, &Widget::kind);
         if (widget == widgets_.end()) {
             continue;
@@ -279,10 +323,13 @@ void WidgetBoard::updateItems() {
             item->view()->setRenderingMode(
                 dimmed_ ? WidgetRenderingMode::Accented : WidgetRenderingMode::FullColor
             );
+            item->setHidden(!showsCenter_ && isInCenter(placement.identifier));
             addSubview(item);
         }
         item->view()->setFamily(placement.family);
-        item->setFrame(frameOf(placement));
+        if (placement.identifier != dragged_ && !isInCenter(placement.identifier)) {
+            item->setFrame(frameOf(placement));
+        }
         items.push_back(std::move(item));
     }
     for (const auto &item : items_) {
@@ -291,6 +338,8 @@ void WidgetBoard::updateItems() {
         }
     }
     items_ = std::move(items);
+    placeCenter();
+    arrange();
 }
 
 lightmorph::Rect WidgetBoard::area() const {
@@ -315,8 +364,13 @@ std::vector<lightmorph::Rect> WidgetBoard::frames(const std::string &without) co
 }
 
 WidgetPlacement *WidgetBoard::placementOf(const std::string &identifier) {
-    const auto found = std::ranges::find(placements_, identifier, &WidgetPlacement::identifier);
-    return found == placements_.end() ? nullptr : &*found;
+    for (auto *list : {&placements_, &centerWidgets_}) {
+        const auto found = std::ranges::find(*list, identifier, &WidgetPlacement::identifier);
+        if (found != list->end()) {
+            return &*found;
+        }
+    }
+    return nullptr;
 }
 
 void WidgetBoard::changed() {
@@ -338,16 +392,18 @@ WidgetBoard::addWidget(const std::string &kind, WidgetFamily family, lightmorph:
     return identifier;
 }
 
-std::string WidgetBoard::nextIdentifier() {
-    size_t number = placements_.size() + 1;
-    while (placementOf(std::to_string(number))) {
+std::string WidgetBoard::nextIdentifier() const {
+    size_t number = placements_.size() + centerWidgets_.size() + 1;
+    const auto isTaken = [&](const auto &item) { return item.identifier == std::to_string(number); };
+    while (std::ranges::any_of(placements_, isTaken) || std::ranges::any_of(centerWidgets_, isTaken)) {
         ++number;
     }
     return std::to_string(number);
 }
 
 void WidgetBoard::removeWidget(const std::string &identifier) {
-    if (std::erase_if(placements_, [&](const auto &item) { return item.identifier == identifier; }) > 0) {
+    const auto isIt = [&](const auto &item) { return item.identifier == identifier; };
+    if (std::erase_if(placements_, isIt) + std::erase_if(centerWidgets_, isIt) > 0) {
         updateItems();
         changed();
     }
@@ -357,6 +413,14 @@ bool WidgetBoard::resizeWidget(const std::string &identifier, WidgetFamily famil
     auto *placement = placementOf(identifier);
     if (!placement || placement->family == family) {
         return false;
+    }
+    if (isInCenter(identifier)) {
+        if (family == WidgetFamily::ExtraLarge) {
+            return false;
+        }
+        placement->family = family;
+        updateItems();
+        return true;
     }
     const auto size = sizeOfWidget(family);
     const lightmorph::Rect wanted{placement->origin.x, placement->origin.y, size.width, size.height};
@@ -383,6 +447,7 @@ void WidgetBoard::setEditing(bool editing) {
     for (const auto &item : items_) {
         item->setEditing(editing);
     }
+    placeCenter();
 }
 
 void WidgetBoard::setDimmed(bool dimmed) {
@@ -404,51 +469,83 @@ bool WidgetBoard::pointInside(lightmorph::Point point) const {
         std::abs(point.x - gallery_->center().x) <= gallery_->bounds().size.width / 2) {
         return true;
     }
+    if (panel_ &&
+        panel_->pointInside({point.x - panel_->frame().origin.x, point.y - panel_->frame().origin.y})) {
+        return true;
+    }
+    // A press beside the center dismisses it.
+    if (showsCenter_ && (!editing_ || point.x >= centerCorner().x)) {
+        return View::pointInside(point);
+    }
     return std::ranges::any_of(items_, [&](const auto &item) {
-        return item->pointInside({point.x - item->frame().origin.x, point.y - item->frame().origin.y});
+        return !item->isHidden() &&
+               item->pointInside({point.x - item->frame().origin.x, point.y - item->frame().origin.y});
     });
 }
 
 void WidgetBoard::drag(Item &item, lightmorph::Rect frame, GestureState state) {
-    auto *placement = placementOf(item.identifier());
-    if (!placement) {
+    const auto identifier = item.identifier();
+    const auto *found = placementOf(identifier);
+    if (!found) {
         return;
     }
-    const auto result = landing(frame, frames(item.identifier()), area());
-    switch (state) {
-        case GestureState::Began:
-            insertSubview(item.shared_from_this(), subviews().size() - (gallery_ ? 2 : 1));
-            [[fallthrough]];
-        case GestureState::Changed:
-            item.setFrame(frame);
-            showOutline(result && result->isPlace ? std::optional(result->frame) : std::nullopt);
-            break;
-        case GestureState::Ended:
-        case GestureState::Cancelled:
-        case GestureState::Failed: {
-            showOutline(std::nullopt);
-            const bool isNew = adding_ == placement->identifier;
-            adding_.clear();
-            const bool lands = state == GestureState::Ended && result;
-            if (isNew && !lands) {
-                std::erase(placements_, WidgetPlacement(*placement));
-                updateItems();
-                break;
-            }
-            const auto before = placement->origin;
-            if (lands) {
-                placement->origin = result->frame.origin;
-            }
-            const auto target = frameOf(*placement);
-            const auto view = item.shared_from_this();
-            View::animate(landDuration, [view, target] { view->setFrame(target); });
-            if (isNew || placement->origin != before) {
-                changed();
-            }
-            break;
+    auto placement = *found;
+    const auto corner = centerCorner();
+    const bool isOverCenter = showsCenter_ && placement.family != WidgetFamily::ExtraLarge &&
+                              frame.origin.x + frame.size.width / 2 >= corner.x;
+    const auto result = landing(frame, frames(identifier), area());
+    if (state == GestureState::Began || state == GestureState::Changed) {
+        const auto hole = isOverCenter ? std::optional(columnIndex(
+                                             centerFamilies(false),
+                                             placement.family,
+                                             {frame.origin.x - corner.x,
+                                              frame.origin.y - corner.y,
+                                              frame.size.width,
+                                              frame.size.height}
+                                         ))
+                                       : std::nullopt;
+        const bool begins = std::exchange(dragged_, identifier) != identifier;
+        if (begins) {
+            arrange();
         }
-        default:
-            break;
+        item.setFrame(frame);
+        if (std::exchange(hole_, hole) != hole || begins) {
+            View::animate(partDuration, [this] { placeCenter(); });
+        }
+        showOutline(!isOverCenter && result && result->isPlace ? std::optional(result->frame) : std::nullopt);
+        return;
+    }
+    if (state != GestureState::Ended && state != GestureState::Cancelled && state != GestureState::Failed) {
+        return;
+    }
+    showOutline(std::nullopt);
+    dragged_.clear();
+    const auto hole = std::exchange(hole_, std::nullopt);
+    const bool isNew = adding_ == identifier;
+    adding_.clear();
+    const auto isIt = [&](const auto &other) { return other.identifier == identifier; };
+    const auto before = std::pair(placements_, centerWidgets_);
+    if (state != GestureState::Ended || (!isOverCenter && !result)) {
+        // It goes back to where it was.
+        if (isNew) {
+            std::erase_if(placements_, isIt);
+        }
+    } else if (isOverCenter) {
+        std::erase_if(placements_, isIt);
+        std::erase_if(centerWidgets_, isIt);
+        const auto index = std::min(hole.value_or(centerWidgets_.size()), centerWidgets_.size());
+        centerWidgets_.insert(centerWidgets_.begin() + std::ptrdiff_t(index), placement);
+    } else {
+        placement.origin = result->frame.origin;
+        if (std::erase_if(centerWidgets_, isIt) > 0) {
+            placements_.push_back(placement);
+        } else {
+            *placementOf(identifier) = placement;
+        }
+    }
+    View::animate(landDuration, [this] { updateItems(); });
+    if (before != std::pair(placements_, centerWidgets_) || (isNew && placementOf(identifier))) {
+        changed();
     }
 }
 
@@ -478,7 +575,16 @@ void WidgetBoard::showGallery() {
             {.chosen =
                  [locked](const GalleryPick &pick) {
                      const auto self = locked();
-                     if (self && self->addWidget(pick.widget.kind, pick.family)) {
+                     if (!self) {
+                         return;
+                     }
+                     if (self->showsCenter_ && pick.family != WidgetFamily::ExtraLarge) {
+                         self->centerWidgets_.push_back(
+                             {self->nextIdentifier(), pick.widget.kind, pick.family, {}}
+                         );
+                         self->updateItems();
+                         self->changed();
+                     } else if (self->addWidget(pick.widget.kind, pick.family)) {
                          self->changed();
                      }
                  },
@@ -495,10 +601,11 @@ void WidgetBoard::showGallery() {
                      }
                  }}
         );
-        galleryPart_ = gallerySpeed_ = 0;
         addSubview(gallery_);
+        View::performWithoutAnimation([this] { placeGallery(); });
         becomeFirstResponder();
     }
+    gallery_->setUserInteractionEnabled(true);
     slideGallery(true);
 }
 
@@ -519,7 +626,7 @@ void WidgetBoard::dragFromGallery(const GalleryPick &pick, GestureState state) {
     const auto size = sizeOfWidget(pick.family);
     const lightmorph::Rect frame{point->x - pick.grab.x, point->y - pick.grab.y, size.width, size.height};
     if (state == GestureState::Began) {
-        adding_ = nextIdentifier();
+        adding_ = dragged_ = nextIdentifier();
         placements_.push_back({adding_, pick.widget.kind, pick.family, frame.origin});
         updateItems();
         slideGallery(false);
@@ -532,6 +639,7 @@ void WidgetBoard::dragFromGallery(const GalleryPick &pick, GestureState state) {
     if (state == GestureState::Began) {
         item->setEditing(false);
         item->grow(pick.scale);
+        arrange();
     }
     drag(*item, frame, state);
     if (state != GestureState::Began && state != GestureState::Changed) {
@@ -540,9 +648,65 @@ void WidgetBoard::dragFromGallery(const GalleryPick &pick, GestureState state) {
     }
 }
 
+void WidgetBoard::configureWidget(const std::string &identifier) {
+    endConfiguration();
+    const auto item = std::ranges::find(items_, identifier, &Item::identifier);
+    if (item == items_.end() || !(*item)->view()->widget().makeConfiguration) {
+        return;
+    }
+    configured_ = identifier;
+    panel_ = makePanel((*item)->view()->widget(), identifier, [weak = weak_from_this()] {
+        if (const auto self = std::static_pointer_cast<WidgetBoard>(weak.lock())) {
+            self->endConfiguration();
+        }
+    });
+    // From the corner of the widget, as far as it fits.
+    const auto corner = (*item)->frame().origin;
+    const auto whole = area();
+    const auto fit = [](double wanted, double start, double room) {
+        return std::max(start, std::min(wanted, start + room));
+    };
+    panel_->setFrame(
+        {fit(corner.x + gap, whole.origin.x, whole.size.width - panelSize.width),
+         fit(corner.y + gap, whole.origin.y, whole.size.height - panelSize.height),
+         panelSize.width,
+         panelSize.height}
+    );
+    addSubview(panel_);
+    becomeFirstResponder();
+    View::performWithoutAnimation([this] { panel_->setAlpha(0); });
+    View::animate(panelDuration, 0, AnimationCurve::EaseOut, [this] { panel_->setAlpha(1); });
+}
+
+void WidgetBoard::endConfiguration() {
+    const auto panel = std::exchange(panel_, nullptr);
+    if (!panel) {
+        return;
+    }
+    panel->setUserInteractionEnabled(false);
+    View::animate(
+        panelDuration,
+        0,
+        AnimationCurve::EaseOut,
+        [panel] { panel->setAlpha(0); },
+        [panel](bool) { panel->removeFromSuperview(); }
+    );
+    if (const auto view = viewOfWidget(std::exchange(configured_, {}))) {
+        view->reload();
+    }
+}
+
 bool WidgetBoard::handleKeyEvent(const KeyEvent &event) {
+    if (panel_ && event.key == Key::Escape && event.pressed) {
+        endConfiguration();
+        return true;
+    }
     if (gallery_ && event.key == Key::Escape && event.pressed) {
         dismissGallery();
+        return true;
+    }
+    if (showsCenter_ && event.key == Key::Escape && event.pressed) {
+        dismissCenter();
         return true;
     }
     return View::handleKeyEvent(event);
@@ -551,16 +715,27 @@ bool WidgetBoard::handleKeyEvent(const KeyEvent &event) {
 void WidgetBoard::layoutSubviews() {
     View::layoutSubviews();
     placeGallery();
+    placeCenter();
 }
 
 void WidgetBoard::slideGallery(bool shows) {
     galleryRises_ = shows;
-    time_ = -1;
-    if (!window() || traitCollection().accessibilityReduceMotion) {
-        galleryPart_ = shows ? 1 : 0;
-    }
-    setNeedsAnimationUpdate();
-    placeGallery();
+    View::animateSpring(
+        traitCollection().accessibilityReduceMotion ? 0 : galleryDuration,
+        0,
+        0,
+        0,
+        {},
+        [this] { placeGallery(); },
+        [weak = weak_from_this()](bool) {
+            const auto self = std::static_pointer_cast<WidgetBoard>(weak.lock());
+            // While one of its widgets is dragged it waits below.
+            if (self && self->gallery_ && !self->galleryRises_ && self->adding_.empty()) {
+                self->gallery_->removeFromSuperview();
+                self->gallery_.reset();
+            }
+        }
+    );
 }
 
 void WidgetBoard::placeGallery() {
@@ -570,36 +745,261 @@ void WidgetBoard::placeGallery() {
     const auto size = bounds().size;
     const double width = std::min(Gallery::size.width, size.width);
     const double height = std::min(Gallery::size.height, size.height * 2 / 3);
-    gallery_->setFrame(
-        {std::round((size.width - width) / 2), size.height - height * galleryPart_, width, height}
-    );
+    double left = std::round((size.width - width) / 2);
+    if (showsCenter_) {
+        left = std::max(0.0, std::min(left, centerCorner().x - gap - width));
+    }
+    gallery_->setFrame({left, size.height - (galleryRises_ ? height : 0), width, height});
 }
 
-bool WidgetBoard::advanceAnimations(double timestamp) {
-    const bool runs = View::advanceAnimations(timestamp);
-    const double target = galleryRises_ ? 1 : 0;
-    if (!gallery_ || (galleryPart_ == target && galleryRises_)) {
-        return runs;
+void WidgetBoard::installCenter() {
+    const auto weak = weak_from_this();
+    const auto soft = [] {
+        const auto view = std::make_shared<View>();
+        view->setUserInteractionEnabled(false);
+        view->setBackgroundColor(Color::black());
+        const auto blur = std::make_shared<lightmorph::BlurFilter>();
+        blur->setRadius(shadeBlur);
+        view->layer()->setFilters({blur});
+        return view;
+    };
+    shade_ = soft();
+    haze_ = std::make_shared<VisualEffectView>(BlurEffect::effectWithBlurRadius(hazeBlur));
+    haze_->setUserInteractionEnabled(false);
+    hazeMask_ = std::make_shared<View>();
+    hazeShape_ = soft();
+    hazeMask_->addSubview(hazeShape_);
+    haze_->setMask(hazeMask_);
+    hint_ = std::make_shared<View>();
+    hint_->setUserInteractionEnabled(false);
+    const auto white = Color(lightmorph::Color{1, 1, 1, 0.85F});
+    const auto sign = makeSign(white);
+    sign->setTransform(lightmorph::Transform3D::scale(1.55, 1.55));
+    sign->setCenter({columnWidth / 2, 12});
+    hint_->addSubview(sign);
+    hintText_ = std::make_shared<Label>();
+    hintText_->setText(Localization::text("Drag widgets here to add them to Notification Center"));
+    hintText_->setFont(Font::systemFont(hintTextSize, FontWeight::Semibold));
+    hintText_->setTextColor(white);
+    hintText_->setTextAlignment(TextAlignment::Center);
+    hintText_->setNumberOfLines(0);
+    hint_->addSubview(hintText_);
+    const auto button = [&](const std::string &title, const char *symbol, void (*perform)(WidgetBoard &)) {
+        auto configuration = ButtonConfiguration::glass();
+        configuration.contentInsets = {0, buttonInset, 0, buttonInset};
+        configuration.titleFont = Font::systemFont(buttonTextSize);
+        if (symbol) {
+            configuration.contentInsets = {};
+            configuration.image = Image::systemNamed(
+                symbol, ImageSymbolConfiguration::withPointSize(buttonTextSize - 1, ImageSymbolWeight::Medium)
+            );
+        } else {
+            configuration.title = title;
+        }
+        const auto result = std::make_shared<Button>(ButtonType::System);
+        result->setConfiguration(configuration);
+        result->setAccessibilityLabel(title);
+        result->addAction(
+            [weak, perform](const auto &) {
+                if (const auto self = std::static_pointer_cast<WidgetBoard>(weak.lock())) {
+                    perform(*self);
+                }
+            },
+            ControlEvent::TouchUpInside
+        );
+        return result;
+    };
+    edit_ = button(Localization::text("Edit Widgets"), nullptr, [](auto &board) { board.wantGallery(); });
+    close_ = button(Localization::text("Close"), "xmark", [](auto &board) { board.dismissCenter(); });
+    done_ = button(Localization::text("Done"), nullptr, [](auto &board) { board.dismissGallery(); });
+    const auto tap = std::make_shared<TapGestureRecognizer>();
+    // Beside the column, and not what it has.
+    tap->setShouldReceive([weak](const PointerEvent &event) {
+        const auto self = std::static_pointer_cast<WidgetBoard>(weak.lock());
+        const auto host = self ? self->window() : nullptr;
+        const auto point = host ? host->convertPointToView(event.location, self) : std::nullopt;
+        return point && self->showsCenter_ && !self->editing_ && point->x < self->centerCorner().x;
+    });
+    tap->addTarget(std::static_pointer_cast<WidgetBoard>(shared_from_this()), &WidgetBoard::tappedBeside);
+    addGestureRecognizer(tap);
+    for (const auto &view :
+         std::initializer_list<std::shared_ptr<View>>{haze_, shade_, hint_, edit_, close_, done_}) {
+        view->setHidden(true);
+        addSubview(view);
     }
-    const double step = time_ < 0 ? 0 : timestamp - time_;
-    time_ = timestamp;
-    // A spring without a bounce.
-    const double away = galleryPart_ - target;
-    const double push = gallerySpeed_ + slideRate * away;
-    const double decay = std::exp(-slideRate * step);
-    galleryPart_ = target + (away + push * step) * decay;
-    gallerySpeed_ = (gallerySpeed_ - slideRate * push * step) * decay;
-    if (std::abs(galleryPart_ - target) < 0.0005 && std::abs(gallerySpeed_) < 0.01) {
-        galleryPart_ = target;
-        gallerySpeed_ = 0;
-        // While one of its widgets is dragged it waits below.
-        if (!galleryRises_ && adding_.empty()) {
-            gallery_->removeFromSuperview();
-            gallery_.reset();
-            return runs;
+}
+
+void WidgetBoard::tappedBeside(TapGestureRecognizer &) {
+    dismissCenter();
+}
+
+void WidgetBoard::wantGallery() {
+    if (const auto delegate = delegate_.lock()) {
+        delegate->widgetBoardWantsGallery(*this);
+    } else {
+        showGallery();
+    }
+}
+
+bool WidgetBoard::isInCenter(const std::string &identifier) const {
+    return std::ranges::find(centerWidgets_, identifier, &WidgetPlacement::identifier) !=
+           centerWidgets_.end();
+}
+
+lightmorph::Point WidgetBoard::centerCorner() const {
+    const auto whole = area();
+    return {whole.origin.x + whole.size.width - columnWidth, whole.origin.y};
+}
+
+std::vector<WidgetFamily> WidgetBoard::centerFamilies(bool withHole) const {
+    std::vector<WidgetFamily> result;
+    std::optional<WidgetFamily> family;
+    for (const auto *list : {&placements_, &centerWidgets_}) {
+        for (const auto &placement : *list) {
+            if (placement.identifier == dragged_) {
+                family = placement.family;
+            } else if (list == &centerWidgets_) {
+                result.push_back(placement.family);
+            }
         }
     }
-    placeGallery();
-    return runs || galleryPart_ != target;
+    if (withHole && hole_ && family) {
+        result.insert(result.begin() + std::ptrdiff_t(std::min(*hole_, result.size())), *family);
+    }
+    return result;
+}
+
+// shortcut: widgets below the end of the screen are not reached, until the column scrolls.
+void WidgetBoard::placeCenter() {
+    const auto corner = centerCorner();
+    const double away = showsCenter_ ? 0 : columnWidth + gap;
+    const auto places = columnPlaces(centerFamilies(true));
+    size_t index = 0;
+    double bottom = 0;
+    for (const auto &frame : places) {
+        bottom = std::max(bottom, frame.origin.y + frame.size.height + gap);
+    }
+    for (const auto &placement : centerWidgets_) {
+        if (placement.identifier == dragged_) {
+            continue;
+        }
+        index += hole_ && index == *hole_ ? 1 : 0;
+        const auto frame = places[index++];
+        const auto item = std::ranges::find(items_, placement.identifier, &Item::identifier);
+        if (item != items_.end()) {
+            (*item)->setFrame(
+                {corner.x + away + frame.origin.x,
+                 corner.y + frame.origin.y,
+                 frame.size.width,
+                 frame.size.height}
+            );
+        }
+    }
+    const double middle = corner.x + away + columnWidth / 2;
+    const auto insets = safeAreaInsets();
+    const bool isEmpty = places.empty();
+    shade_->setAlpha(showsCenter_ ? shadeOpacity : 0);
+    const lightmorph::Rect shade{
+        corner.x - gap,
+        insets.top,
+        columnWidth + 2 * gap,
+        editing_ ? bounds().size.height - insets.top - insets.bottom - editedShadeEnd
+                 : gap + bottom + buttonHeight
+    };
+    shade_->setFrame(shade);
+    haze_->setAlpha(showsCenter_ ? 1 : 0);
+    haze_->setFrame(bounds());
+    hazeMask_->setFrame(bounds());
+    hazeShape_->setFrame(shade);
+    hint_->setAlpha(editing_ && isEmpty ? 1 : 0);
+    hint_->setFrame({corner.x + away, corner.y + hintTop, columnWidth, hintHeight});
+    hintText_->setFrame({40, 34, columnWidth - 80, 42});
+    const double width = std::ceil(edit_->sizeThatFits({}).width);
+    const double left = middle - (width + buttonGap + buttonHeight) / 2;
+    edit_->setFrame({left, corner.y + bottom, width, buttonHeight});
+    close_->setFrame({left + width + buttonGap, corner.y + bottom, buttonHeight, buttonHeight});
+    const double doneWidth = std::ceil(done_->sizeThatFits({}).width);
+    done_->setFrame(
+        {middle - doneWidth / 2,
+         bounds().size.height - insets.bottom - gap - buttonHeight,
+         doneWidth,
+         buttonHeight}
+    );
+    for (const auto &button : {edit_, close_}) {
+        button->setAlpha(editing_ ? 0 : 1);
+    }
+    done_->setAlpha(editing_ ? 1 : 0);
+}
+
+void WidgetBoard::arrange() {
+    std::vector<std::shared_ptr<View>> order{outline_};
+    std::vector<std::shared_ptr<View>> center{haze_, shade_, hint_, edit_, close_, done_};
+    std::shared_ptr<View> top;
+    for (const auto &item : items_) {
+        if (item->identifier() == dragged_) {
+            top = item;
+        } else if (isInCenter(item->identifier())) {
+            center.push_back(item);
+        } else {
+            order.push_back(item);
+        }
+    }
+    order.insert(order.end(), center.begin(), center.end());
+    for (const auto &view : {top, panel_, std::static_pointer_cast<View>(gallery_)}) {
+        if (view) {
+            order.push_back(view);
+        }
+    }
+    for (size_t index = 0; index < order.size(); ++index) {
+        if (subviews()[index] != order[index]) {
+            insertSubview(order[index], index);
+        }
+    }
+}
+
+void WidgetBoard::showCenter() {
+    if (!showsCenter_) {
+        hideCenter(false);
+        showsCenter_ = true;
+        becomeFirstResponder();
+        slideCenter();
+    }
+}
+
+void WidgetBoard::dismissCenter() {
+    if (showsCenter_) {
+        dismissGallery();
+        showsCenter_ = false;
+        slideCenter();
+    }
+}
+
+void WidgetBoard::hideCenter(bool hides) {
+    for (const auto &view :
+         std::initializer_list<std::shared_ptr<View>>{haze_, shade_, hint_, edit_, close_, done_}) {
+        view->setHidden(hides);
+    }
+    for (const auto &item : items_) {
+        item->setHidden(hides && isInCenter(item->identifier()));
+    }
+}
+
+void WidgetBoard::slideCenter() {
+    View::animateSpring(
+        traitCollection().accessibilityReduceMotion ? 0 : centerDuration,
+        centerBounce,
+        0,
+        0,
+        {},
+        [this] {
+            placeCenter();
+            placeGallery();
+        },
+        [weak = weak_from_this()](bool) {
+            if (const auto self = std::static_pointer_cast<WidgetBoard>(weak.lock())) {
+                self->hideCenter(!self->showsCenter_);
+            }
+        }
+    );
 }
 } // namespace morphglass

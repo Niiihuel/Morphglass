@@ -32,4 +32,12 @@ struct Landing {
 std::optional<Landing> landing(
     const lightmorph::Rect &frame, const std::vector<lightmorph::Rect> &others, const lightmorph::Rect &area
 );
+
+// The places of a column of widgets, from its corner: two small ones to a row, and the others alone in
+// theirs.
+std::vector<lightmorph::Rect> columnPlaces(const std::vector<WidgetFamily> &families);
+
+// Where in the order of a column a widget that is at `frame` goes.
+size_t
+columnIndex(const std::vector<WidgetFamily> &families, WidgetFamily family, const lightmorph::Rect &frame);
 } // namespace morphglass::detail::widget

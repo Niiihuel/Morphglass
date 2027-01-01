@@ -136,15 +136,9 @@ class Gallery::Row final : public View {
             setBackgroundColor(tone(0, 1, 0.08F, 0.1F));
         }
         if (application_.empty()) {
-            // The sign of all: three widgets.
-            for (const auto &frame :
-                 {lightmorph::Rect{9, 13.5, 10.4, 5.4}, {11, 22.3, 10, 5.4}, {23.2, 14.3, 8.6, 12.6}}) {
-                const auto shape = ShapeView::create(Shape::roundedRectangle(1.5), std::nullopt);
-                shape->setStroke(paleInk());
-                shape->setStrokeStyle({.lineWidth = 1.2, .isInside = true});
-                shape->setFrame(frame);
-                addSubview(shape);
-            }
+            const auto sign = makeSign(paleInk());
+            sign->setFrame({9, 13.5, 23, 15});
+            addSubview(sign);
         } else if (image_) {
             const auto icon = std::make_shared<ImageView>(image_);
             icon->setFrame(
@@ -532,7 +526,16 @@ void Gallery::layoutSubviews() {
     const lightmorph::Rect whole{0, 0, size.width, size.height + 2 * cornerRadius};
     glass_->setFrame(bounds());
     glass_->setShapes({{.rect = whole, .cornerRadius = cornerRadius}});
-    glass_->setResolvedGlass(glass::ViewGlass{}.resolve(size, traitCollection()));
+    auto resolved = glass::ViewGlass{}.resolve(size, traitCollection());
+    // A window's, and not a control's: its edge is fainter, and its shadow larger.
+    const bool dark = traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark;
+    resolved.lightingAmount = resolved.lightingColorBias = 0;
+    resolved.highlightSpread = 0.1;
+    resolved.shadowOpacity = 1;
+    resolved.shadowRadius = 20;
+    resolved.shadowOffset = 12;
+    resolved.shadowColor = {0, 0, 0, dark ? 0.33F : 0.26F};
+    glass_->setResolvedGlass(resolved);
     plate_->setFrame(whole);
     const double bottom = size.height - barHeight;
     search_->setFrame({20, 20, 200, fieldHeight});

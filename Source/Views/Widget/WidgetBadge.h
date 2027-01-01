@@ -22,4 +22,7 @@ class Badge final : public Control {
     private:
     void install(Kind kind);
 };
+
+// The sign of widgets, three of them, of 23 by 15 points.
+std::shared_ptr<View> makeSign(Color color);
 } // namespace morphglass::detail::widget

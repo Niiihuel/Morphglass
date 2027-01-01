@@ -50,6 +50,10 @@ constexpr auto spanish = std::to_array<std::pair<std::string_view, std::string_v
     // Widgets
     {"All Widgets", "Todos los widgets"},
     {"Drag a widget to place it on the desktop…", "Arrastra un widget para colocarlo en el escritorio…"},
+    {"Drag widgets here to add them to Notification Center",
+     "Arrastra widgets aquí para agregarlos al centro de notificaciones"},
+    {"Edit “%1”…", "Editar “%1”…"},
+    {"Edit Widgets", "Editar widgets"},
     {"Edit Widgets…", "Editar widgets…"},
     {"Extra Large", "Extragrande"},
     {"Large", "Grande"},

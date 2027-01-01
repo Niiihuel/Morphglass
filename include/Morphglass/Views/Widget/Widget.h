@@ -31,6 +31,9 @@ enum class WidgetRenderingMode {
 
 // What a widget is asked to draw itself for.
 struct WidgetContext {
+    // Of its placement on a board, for widgets of a kind that are configured each in its way. None in the
+    // gallery.
+    std::string identifier;
     WidgetFamily family = WidgetFamily::Small;
     // Of the content, between the margins.
     lightmorph::Size size;
@@ -74,6 +77,9 @@ struct Widget {
     std::function<void(const WidgetContext &, std::function<void(WidgetTimeline)>)> timeline;
     // What fills it behind its content, white or black without it.
     std::function<std::shared_ptr<View>(const WidgetContext &)> makeBackground;
+    // The controls that configure one of them, for its identifier. With it, the widget's menu opens them, and
+    // its timeline is asked for again when they close.
+    std::function<std::shared_ptr<View>(const std::string &identifier)> makeConfiguration;
     // Whether its content stays 18 points from its edges.
     bool hasMargins = true;
 };

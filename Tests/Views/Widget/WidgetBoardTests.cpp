@@ -182,6 +182,79 @@ void showsItsGallery() {
     f.scene.advance(2);
     require(!f.board->showsGallery() && !f.board->isEditing(), "It does not leave");
 }
+
+void hasANotificationCenter() {
+    Fixture f;
+    f.board->setCenterWidgets(
+        {{"n", "clock", WidgetFamily::Small, {}}, {"m", "note", WidgetFamily::Medium, {}}}
+    );
+    f.scene.advance(0.1);
+    require(!f.board->pointInside({800, 600}), "It takes the pointer before it shows");
+    f.board->showCenter();
+    f.scene.advance(2);
+    const auto frame = [&](const char *identifier) {
+        return f.board->viewOfWidget(identifier)->superview()->frame().origin;
+    };
+    require(frame("n") == lightmorph::Point(664, 16), "Its first widget is not at the top of its column");
+    require(frame("m") == lightmorph::Point(664, 196), "A wide widget is not below a small one");
+
+    // From the desktop into the place beside the small one, and back.
+    f.drag({100, 100}, {900, 110});
+    require(
+        f.board->centerWidgets().size() == 3 && f.board->centerWidgets()[1].identifier == "a" &&
+            f.board->placements().size() == 2,
+        "A widget of the desktop does not go into it"
+    );
+    require(frame("a") == lightmorph::Point(844, 16), "It does not take its place");
+    f.drag({900, 100}, {100, 600});
+    require(f.board->centerWidgets().size() == 2 && f.board->placements().size() == 3, "It does not go back");
+    require(f.listener->changes == 2, "Nobody is told of both");
+
+    f.board->showGallery();
+    f.scene.advance(2);
+    f.scene.tap({241 + 128, 256 + 71 + 51});
+    f.scene.advance(1);
+    require(f.board->centerWidgets().size() == 3, "The gallery does not add to it");
+    f.board->dismissGallery();
+    f.scene.advance(2);
+    f.scene.tap({500, 700});
+    f.scene.advance(2);
+    require(!f.board->showsCenter(), "A press beside it does not dismiss it");
+    require(f.board->viewOfWidget("n")->superview()->isHidden(), "Its widgets stay");
+}
+
+void configuresOne() {
+    ComponentScene scene{{1024, 768}};
+    std::vector<std::string> asked;
+    std::string configured;
+    Widget widget;
+    widget.kind = "city";
+    widget.timeline = [&](const WidgetContext &context, const auto &answer) {
+        asked.push_back(context.identifier);
+        answer({.reloads = false});
+    };
+    widget.makeConfiguration = [&](const std::string &identifier) {
+        configured = identifier;
+        return std::make_shared<View>();
+    };
+    const auto board = WidgetBoard::create(
+        {widget},
+        {{"a", "city", WidgetFamily::Small, {16, 16}}, {"b", "city", WidgetFamily::Small, {844, 16}}}
+    );
+    scene.root->view()->addSubview(board);
+    board->setFrame({0, 0, 1024, 768});
+    scene.advance();
+    board->configureWidget("b");
+    scene.advance(1);
+    require(configured == "b", "It configures another");
+    require(board->pointInside({680, 340}), "The panel is not kept inside the board");
+    asked.clear();
+    // Done.
+    scene.tap({1024 - 16 - 344 + 289, 32 + 28});
+    scene.advance(1);
+    require(asked == std::vector<std::string>{"b"}, "Its timeline is not asked for again");
+    require(!board->pointInside({680, 340}), "The panel does not close");
+}
 } // namespace
 
 int main() {
@@ -191,6 +264,8 @@ int main() {
         leavesItsControlsToThem();
         addsAndRemovesThem();
         showsItsGallery();
+        hasANotificationCenter();
+        configuresOne();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;
