@@ -438,6 +438,44 @@ func settings() {
     app.quit()
 }
 
+// How the color of the desktop's picture goes into windows: one of a color each time, then two halves, with the
+// window over the one and the other.
+func tint() {
+    let app = App("com.apple.TextEdit")
+    let colors: [(String, [CGFloat])] = [("black", [0, 0, 0]), ("gray", [0.5, 0.5, 0.5]), ("white", [1, 1, 1]), ("red", [1, 0, 0]), ("green", [0, 1, 0]), ("blue", [0, 0, 1]), ("teal", [0.1, 0.4, 0.5]), ("halves", [])]
+    app.open(sample("trip.txt"))
+    for (name, color) in colors {
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let context = CGContext(data: nil, width: 2880, height: 1800, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        for (index, part) in (color.isEmpty ? [[1, 0, 0], [0, 0, 1]] : [color]).enumerated() {
+            context.setFillColor(CGColor(colorSpace: space, components: part + [1])!)
+            context.fill(CGRect(x: index * 1440, y: 0, width: 2880, height: 1800))
+        }
+        let file = samples.deletingLastPathComponent().appendingPathComponent("tint-\(name).png")
+        try? NSBitmapImageRep(cgImage: context.makeImage()!).representation(using: .png, properties: [:])?.write(to: file)
+        for screen in NSScreen.screens { try? NSWorkspace.shared.setDesktopImageURL(file, for: screen, options: [:]) }
+        wait(2.5)
+        app.put(CGSize(width: 500, height: 360))
+        app.keep("tint-\(name)")
+        guard name == "halves", let front = app.front else { continue }
+        for x in [470, 860] {
+            var origin = CGPoint(x: x, y: 90)
+            AXUIElementSetAttributeValue(front, kAXPositionAttribute as CFString, AXValueCreate(.cgPoint, &origin)!)
+            wait(2)
+            app.keep("tint-halves-\(x)")
+        }
+    }
+    app.quit()
+    let settings = App("com.apple.systempreferences")
+    run("/usr/bin/open", "x-apple.systempreferences:com.apple.systempreferences.GeneralSettings")
+    wait(4)
+    settings.put(nil)
+    settings.keep("tint-settings")
+    settings.quit()
+    for screen in NSScreen.screens { try? NSWorkspace.shared.setDesktopImageURL(samples.appendingPathComponent("Lake.jpg"), for: screen, options: [:]) }
+    wait(2)
+}
+
 func disks() {
     let app = App("com.apple.DiskUtility")
     app.open(seconds: 5)
@@ -488,7 +526,7 @@ func setAppearance(dark: Bool) {
         makePages()
         for screen in NSScreen.screens { try? NSWorkspace.shared.setDesktopImageURL(samples.appendingPathComponent("Lake.jpg"), for: screen, options: [:]) }
         let scenes: [(String, () -> Void)] = [
-            ("calculator", calculator), ("quicktime", quicktime), ("preview", preview), ("textedit", textedit), ("activity", activity), ("finder", finder), ("settings", settings), ("disks", disks), ("screenshots", screenshots),
+            ("calculator", calculator), ("quicktime", quicktime), ("preview", preview), ("textedit", textedit), ("activity", activity), ("finder", finder), ("settings", settings), ("tint", tint), ("disks", disks), ("screenshots", screenshots),
         ]
         for dark in [false, true] {
             setAppearance(dark: dark)
