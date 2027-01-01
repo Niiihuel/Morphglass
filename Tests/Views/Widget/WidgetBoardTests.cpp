@@ -1,0 +1,173 @@
+//
+//  Created by niihuel on 2027/01/01.
+//  Copyright (c) 2027 niihuel. All rights reserved.
+//
+
+#include "Morphglass/Views/Widget/WidgetBoard.h"
+#include "Morphglass/Views/Control/Control.h"
+#include "Morphglass/Views/Widget/WidgetView.h"
+#include "Tests/Support/ComponentScene.h"
+#include <iostream>
+
+namespace {
+using namespace morphglass;
+using namespace morphglass::testing;
+
+struct Listener final : WidgetBoardDelegate {
+    int changes = 0;
+    std::vector<std::string> selected;
+
+    void widgetBoardDidChange(WidgetBoard &) override {
+        ++changes;
+    }
+
+    void widgetBoardDidSelect(WidgetBoard &, const WidgetPlacement &placement) override {
+        selected.push_back(placement.identifier);
+    }
+};
+
+Widget widget(std::string kind, int &asked) {
+    Widget result;
+    result.kind = std::move(kind);
+    result.timeline = [&asked](const WidgetContext &, const auto &answer) {
+        ++asked;
+        answer(
+            {.entries = {{{}, [](const WidgetContext &) { return std::make_shared<View>(); }}},
+             .reloads = false}
+        );
+    };
+    return result;
+}
+
+struct Fixture {
+    ComponentScene scene{{1024, 768}};
+    int clocks = 0;
+    int notes = 0;
+    std::shared_ptr<Listener> listener = std::make_shared<Listener>();
+    std::shared_ptr<WidgetBoard> board = WidgetBoard::create(
+        {widget("clock", clocks), widget("note", notes)},
+        {{"a", "clock", WidgetFamily::Small, {16, 16}},
+         {"b", "note", WidgetFamily::Medium, {196, 16}},
+         {"c", "gone", WidgetFamily::Small, {16, 196}}}
+    );
+
+    Fixture() {
+        board->setDelegate(listener);
+        scene.root->view()->addSubview(board);
+        board->setFrame({0, 0, 1024, 768});
+        scene.advance(0.1);
+    }
+
+    const WidgetPlacement &placement(const std::string &identifier) const {
+        for (const auto &placement : board->placements()) {
+            if (placement.identifier == identifier) {
+                return placement;
+            }
+        }
+        throw std::runtime_error(identifier + " is not on the board");
+    }
+
+    bool isAt(const std::string &identifier, double x, double y) const {
+        return placement(identifier).origin == lightmorph::Point(x, y);
+    }
+
+    void drag(lightmorph::Point from, lightmorph::Point to) {
+        scene.send(PointerPhase::Began, from);
+        for (int step = 1; step <= 10; ++step) {
+            scene.advance(0.02);
+            const double part = step / 10.0;
+            scene.send(PointerPhase::Moved, {std::lerp(from.x, to.x, part), std::lerp(from.y, to.y, part)});
+        }
+        scene.send(PointerPhase::Ended, to);
+        scene.advance(0.5);
+    }
+};
+
+void showsWhatItKnows() {
+    Fixture f;
+    require(f.board->viewOfWidget("a") && f.board->viewOfWidget("b"), "It does not show its widgets");
+    require(!f.board->viewOfWidget("c"), "It shows a kind that it does not know");
+    require(f.board->placements().size() == 3, "It forgets a kind that it does not know");
+    require(f.board->pointInside({100, 100}), "A widget does not take the pointer");
+    require(!f.board->pointInside({700, 500}), "The desktop takes the pointer");
+    f.board->reloadWidgets("clock");
+    require(f.clocks == 2 && f.notes == 1, "It does not reload one kind only");
+}
+
+void dragsThem() {
+    Fixture f;
+    // Near the place under the medium one.
+    f.drag({100, 100}, {100 + 200, 100 + 150});
+    require(f.isAt("a", 196, 196), "It does not go beside the others");
+    require(f.listener->changes == 1, "Nobody is told of it");
+    f.drag({280, 280}, {700, 600});
+    require(f.isAt("a", 616, 516), "It does not stay where it is dropped");
+    // Where a widget of an unknown kind is, there is no place.
+    f.drag({700, 600}, {100, 280});
+    require(!f.isAt("a", 16, 196), "It goes over a widget that is not shown");
+    require(f.listener->selected.empty(), "A drag is a press");
+    f.scene.tap({300, 60});
+    require(f.listener->selected == std::vector<std::string>{"b"}, "A press does not open its app");
+}
+
+void leavesItsControlsToThem() {
+    ComponentScene scene;
+    int pressed = 0;
+    Widget widget;
+    widget.kind = "switch";
+    widget.timeline = [&](const WidgetContext &, const auto &answer) {
+        answer(
+            {.entries =
+                 {{{},
+                   [&](const WidgetContext &) {
+                       const auto control = std::make_shared<Control>();
+                       control->addAction([&](const auto &) { ++pressed; }, ControlEvent::TouchUpInside);
+                       return control;
+                   }}},
+             .reloads = false}
+        );
+    };
+    const auto board = WidgetBoard::create({widget}, {{"a", "switch", WidgetFamily::Small, {16, 16}}});
+    const auto listener = std::make_shared<Listener>();
+    board->setDelegate(listener);
+    scene.root->view()->addSubview(board);
+    board->setFrame({0, 0, 400, 400});
+    scene.advance();
+    scene.tap({100, 100});
+    require(pressed == 1 && listener->selected.empty(), "A control of a widget does not take its press");
+    scene.tap({20, 100});
+    require(pressed == 1 && listener->selected.size() == 1, "The margin of a widget does not open its app");
+}
+
+void addsAndRemovesThem() {
+    Fixture f;
+    const auto added = f.board->addWidget("note", WidgetFamily::Small, {600, 100});
+    require(added && f.isAt(*added, 556, 16), "It does not go to the nearest free place");
+    require(!f.board->addWidget("other", WidgetFamily::Small), "It adds a kind that it does not know");
+    require(f.board->resizeWidget("a", WidgetFamily::Large), "There is room for a larger one");
+    require(!f.isAt("a", 16, 16), "A larger one goes over others");
+    require(f.listener->changes == 0, "The app is told of what it did");
+
+    // The button that removes one.
+    const auto corner = f.placement("b").origin;
+    f.scene.tap({corner.x + 1, corner.y + 1});
+    require(f.board->placements().size() == 4, "It has a button before it is edited");
+    f.board->setEditing(true);
+    f.scene.advance();
+    f.scene.tap({corner.x - 2, corner.y + 4});
+    require(!f.board->viewOfWidget("b") && f.listener->changes == 1, "The button does not remove it");
+}
+} // namespace
+
+int main() {
+    try {
+        showsWhatItKnows();
+        dragsThem();
+        leavesItsControlsToThem();
+        addsAndRemovesThem();
+    } catch (const std::exception &error) {
+        std::cerr << "FAILED: " << error.what() << '\n';
+        return 1;
+    }
+    return 0;
+}

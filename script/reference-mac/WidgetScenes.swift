@@ -259,6 +259,84 @@ extension Recorder {
         save("widgetsdesk")
     }
 
+    // What widgets look like over other colors, and what a press does to them.
+    func widgetsLook() async {
+        await prepareWidgets()
+        var all = lines
+        func note(_ name: String) { all += ["== \(name)"] + allWindows() + widgetElements().filter { !$0.role.hasPrefix("AXMenu") }.map(\.line) }
+        func press(_ name: String, _ matches: (Shown) -> Bool, _ seconds: Int) async {
+            guard let found = widgetElements().first(where: matches) else { all.append("no \(name)"); return }
+            await record("look-\(name)", seconds) {
+                await play([.move(middle(found.frame), 0.3), .wait(0.5), .still("look-\(name)-hover"), .down, .wait(0.05), .up, .wait(Double(seconds) - 2)], into: folder)
+            }
+            note(name)
+            await play([.still("look-\(name)-after")], into: folder)
+        }
+        let finder = { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate() }
+        let wallpapers: [(String, AnyView)] = [
+            ("black", AnyView(Color.black)), ("white", AnyView(Color.white)), ("blue", AnyView(Color(.sRGB, red: 0.1, green: 0.3, blue: 0.9))),
+            ("stripes", AnyView(Stripes())), ("gray", AnyView(Color(.sRGB, white: 0.5))),
+        ]
+        if await openGallery() {
+            type("Measures")
+            await pause(2)
+            await press("add", { $0.role == "AXGroup" && $0.line.contains("measures:systemSmall") }, 4)
+            await press("add-large", { $0.role == "AXGroup" && $0.line.contains("measures:systemLarge") }, 4)
+            for (name, wallpaper) in wallpapers {
+                setWallpaper(name, wallpaper)
+                await pause(1.5)
+                await play([.still("look-gallery-\(name)")], into: folder)
+            }
+            await press("remove", { $0.role == "AXButton" && $0.name == "Remove" && $0.frame.minX > 300 }, 4)
+            await press("done", { $0.line.contains("widget-add-sheet-done") }, 4)
+        } else {
+            all.append("no gallery")
+        }
+        // A small window of ours, away from them, is enough to dim them.
+        let frame = window.frame
+        window.setFrame(NSRect(x: 780, y: 90, width: 200, height: 100), display: true)
+        window.makeKeyAndOrderFront(nil)
+        for (name, wallpaper) in wallpapers {
+            setWallpaper(name, wallpaper)
+            NSApp.activate(ignoringOtherApps: true)
+            await pause(1.5)
+            await play([.still("look-behind-\(name)")], into: folder)
+        }
+        window.orderOut(nil)
+        window.setFrame(frame, display: false)
+        finder()
+        await pause(1)
+        // One with something to choose.
+        if let weather = widgetElements().first(where: { $0.role == "AXGroup" && $0.line.contains("widget-local:com.apple.weather") }) {
+            await play([.move(middle(weather.frame), 0.2), .wait(0.5), .secondary, .wait(1), .still("look-weather-menu")], into: folder)
+            if let menu = windowFrames(of: "Notification Center", level: 101).first {
+                await record("look-configure", 5) {
+                    await play([.move(CGPoint(x: menu.minX + 50, y: menu.minY + 17), 0.2), .wait(0.3), .down, .wait(0.05), .up, .wait(3)], into: folder)
+                }
+                note("configure")
+                await play([.still("look-configure-after")], into: folder)
+                await press("configured", { $0.role == "AXButton" && $0.name == "Done" }, 4)
+            } else {
+                all.append("no menu")
+            }
+        }
+        setWallpaper("stripes", Stripes())
+        let clock = CGPoint(x: NSScreen.screens[0].frame.width - 60, y: 15)
+        await play([.move(clock, 0.2), .wait(0.3), .down, .wait(0.1), .up, .wait(2), .still("look-center-stripes")], into: folder)
+        await press("center-edit", { $0.line.contains("widget-editor-button") }, 4)
+        type("Measures")
+        await pause(2)
+        await press("center-medium", { $0.role == "AXGroup" && $0.line.contains("measures:systemMedium") }, 4)
+        await press("center-small", { $0.role == "AXGroup" && $0.line.contains("measures:systemSmall") }, 4)
+        await press("center-done", { $0.line.contains("widget-add-sheet-done") }, 4)
+        setWallpaper("gray", Color(.sRGB, white: 0.5))
+        await pause(1.5)
+        await play([.still("look-center-gray")], into: folder)
+        await play([.move(clock, 0.2), .down, .wait(0.1), .up, .wait(1)], into: folder)
+        lines = all
+        save("widgetslook")
+    }
+
     // Looks for ours in the gallery and presses each size of it.
     private func typeAndAdd() async {
         if let field = widgetElements().first(where: { $0.role == "AXTextField" || $0.role == "AXSearchField" }) {
