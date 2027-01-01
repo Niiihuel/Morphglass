@@ -489,6 +489,27 @@ extension Recorder {
         save("centerdrag")
     }
 
+    // When the gallery gives way to a widget that is already there, and when it comes back.
+    func galleryAside() async {
+        await prepareWidgets()
+        let isFilled = await fillCenter(["Medium", "Small"])
+        guard isFilled, let inside = centerPlaces().first else { lines.append("no center"); return save("galleryaside") }
+        let outside = CGPoint(x: 276, y: 126)
+        for (name, from) in [("center", middle(inside)), ("desktop", outside)] {
+            await record("galleryaside-\(name)", 10) {
+                var steps: [Step] = [.move(from, 0.1), .wait(0.3), .down, .wait(0.2)]
+                for (step, point) in [CGPoint(x: 460, y: 130), CGPoint(x: 460, y: 200), CGPoint(x: 460, y: 240), CGPoint(x: 460, y: 275), CGPoint(x: 460, y: 340), CGPoint(x: 460, y: 150)].enumerated() {
+                    steps += [.move(point, 0.15), .wait(0.8), .still("galleryaside-\(name)-\(step)")]
+                }
+                await play(steps + [.up, .wait(1.5), .still("galleryaside-\(name)-dropped")], into: folder)
+            }
+            lines += ["== \(name)"] + widgetElements().filter { !$0.role.hasPrefix("AXMenu") }.map(\.line)
+        }
+        await endEditing()
+        await play([.move(clock, 0.2), .down, .wait(0.1), .up, .wait(1)], into: folder)
+        save("galleryaside")
+    }
+
     // One with more widgets than fit.
     func centerScroll() async {
         await prepareWidgets()
