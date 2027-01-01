@@ -531,7 +531,12 @@ extension Recorder {
     }
 
     // Each key on its own, as the keyboard leaves the Dock after some of them.
-    func dockKeys() async {
+    func dockKeys() async { await testKeys(isSecond: false) }
+
+    // What the first ones left open: letters with more time, pages from every place, and the ones that move.
+    func dockKeysMore() async { await testKeys(isSecond: true) }
+
+    private func testKeys(isSecond: Bool) async {
         await prepareDock()
         var all = lines
         func selected() -> String {
@@ -556,7 +561,33 @@ extension Recorder {
         }
         let fn = CGEventFlags.maskSecondaryFn
         let right = (CGKeyCode(124), CGEventFlags()), left = (CGKeyCode(123), CGEventFlags()), down = (CGKeyCode(125), CGEventFlags()), up = (CGKeyCode(126), CGEventFlags())
-        for (edge, name) in [("bottom", "bottom"), ("left", "left")] {
+        if isSecond {
+            await setDock(["show-recents": false, "orientation": "bottom"], folderAs: 1)
+            open("Green")
+            await pause(1.5)
+            func order() { all.append("order: " + describeDock().compactMap { $0.contains("DockItem") ? $0.split(separator: " ").dropFirst().first.map(String.init) : nil }.joined(separator: " ")) }
+            let home = (CGKeyCode(115), fn), end = (CGKeyCode(119), fn), pageDown = (CGKeyCode(121), fn), pageUp = (CGKeyCode(116), fn)
+            let g = (CGKeyCode(5), CGEventFlags()), b = (CGKeyCode(11), CGEventFlags()), w = (CGKeyCode(13), CGEventFlags()), pa = [(CGKeyCode(35), CGEventFlags()), (CGKeyCode(0), CGEventFlags())]
+            order()
+            for (name, keys, time) in [("g", [home, g], 1.6), ("b", [home, b], 3), ("bl", [home, b, (37, [])], 1.0), ("bb", [home, b, b], 1.6), ("gw", [home, g, w], 1.6), ("pa", [home] + pa, 0.15),
+                                       ("pa-slow", [home] + pa, 1.6), ("w", [home, w], 1.6), ("moved-g", [home, right, g], 1.6)] as [(String, [(CGKeyCode, CGEventFlags)], Double)] {
+                await test("letters-\(name)", keys, every: time)
+                await pause(1)
+            }
+            await test("pages-down", [home, pageDown, pageDown, pageDown])
+            await test("pages-up", [end, pageUp, pageUp, pageUp, pageUp])
+            await test("page-middle", [home, right, right, right, pageUp, end, left, pageUp])
+            await test("command-left", [end, (123, .maskCommand), (123, .maskCommand)])
+            await test("shift-right", [home, (124, .maskShift)])
+            for (name, keys) in [("move-right", [home, right, (124, .maskAlternate)]), ("move-left", [(123, .maskAlternate), (123, .maskAlternate), (123, .maskAlternate)]),
+                                 ("move-first", [home, (124, .maskAlternate)]), ("move-over", [end, left, left, (124, .maskAlternate), (124, .maskAlternate)]), ("move-folder", [end, left, (123, .maskAlternate), (124, .maskAlternate)])] as [(String, [(CGKeyCode, CGEventFlags)])] {
+                await test(name, keys)
+                order()
+            }
+            await test("menu-slow", [home, right, up], every: 1.5)
+            await test("return-menu", [home, right, right, up, (53, [])], every: 1)
+        }
+        for (edge, name) in isSecond ? [] : [("bottom", "bottom"), ("left", "left")] {
             await setDock(["show-recents": false, "orientation": edge], folderAs: 1)
             open("Green")
             await pause(1.5)
@@ -600,7 +631,7 @@ extension Recorder {
         await setDock(["orientation": "bottom"])
         for name in ["Green", "Red"] { ask(name, "quit") }
         lines = all
-        save("dockkeys")
+        save(isSecond ? "dockkeysmore" : "dockkeys")
     }
 
     // Applications that are not kept in the Dock, as they open, quit and are dragged.

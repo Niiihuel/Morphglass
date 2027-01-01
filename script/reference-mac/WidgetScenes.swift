@@ -451,15 +451,11 @@ extension Recorder {
         func drag(_ name: String, _ index: Int, through points: [CGPoint]) async {
             let now = centerPlaces()
             guard now.count > index else { all.append("no \(name)"); return }
-            await play([.move(middle(now[index]), 0.2), .wait(0.3), .down, .wait(0.2)], into: folder)
-            for (step, point) in points.enumerated() {
-                await play([.move(point, 0.25), .wait(0.6)], into: folder)
-                note("\(name) \(step) at \(point)")
-                if step % 3 == 0 { await play([.still("centerdrag-\(name)-\(step)")], into: folder) }
-            }
-            await play([.up, .wait(1)], into: folder)
+            // In one go: the button does not stay down from one to another.
+            var steps: [Step] = [.move(middle(now[index]), 0.2), .wait(0.3), .down, .wait(0.2)]
+            for (step, point) in points.enumerated() { steps += [.move(point, 0.25), .wait(0.6), .still("centerdrag-\(name)-\(step)")] }
+            await play(steps + [.up, .wait(1), .still("centerdrag-\(name)-dropped")], into: folder)
             note("\(name) dropped")
-            await play([.still("centerdrag-\(name)-dropped")], into: folder)
         }
         let left = column + 82, right = column + 262
         // The first, down the left side and up the right one.
