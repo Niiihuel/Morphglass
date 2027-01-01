@@ -47,9 +47,23 @@ constexpr auto spanish = std::to_array<std::pair<std::string_view, std::string_v
     {"Stop", "Detener"},
     {"Undo", "Deshacer"},
     {"View More", "Ver más"},
+    // Notifications
+    {"Clear All", "Borrar todo"},
+    {"Clear All Notifications", "Borrar todas las notificaciones"},
+    {"Options", "Opciones"},
+    {"Notification Center", "Centro de notificaciones"},
+    {"Clear Notifications…", "Borrar notificaciones…"},
+    {"No recent notifications", "No hay notificaciones recientes"},
+    {"Show less", "Mostrar menos"},
+    {"%1m ago", "hace %1 min"},
+    {"%1h ago", "hace %1 h"},
+    {"%1d ago", "hace %1 d"},
     // Widgets
     {"All Widgets", "Todos los widgets"},
     {"Drag a widget to place it on the desktop…", "Arrastra un widget para colocarlo en el escritorio…"},
+    {"Drag a widget from this gallery to any place of the desktop, or press it to add it beside the others.",
+     "Arrastra un widget de esta galería a cualquier lugar del escritorio, o púlsalo para agregarlo junto a "
+     "los demás."},
     {"Drag widgets here to add them to Notification Center",
      "Arrastra widgets aquí para agregarlos al centro de notificaciones"},
     {"Edit “%1”…", "Editar “%1”…"},
@@ -64,6 +78,7 @@ constexpr auto spanish = std::to_array<std::pair<std::string_view, std::string_v
     {"Size", "Tamaño"},
     {"Small", "Pequeño"},
     {"Suggestions", "Sugerencias"},
+    {"Widgets on Desktop", "Widgets en el escritorio"},
     // What a view is or does, for a reader
     {"Back", "Atrás"},
     {"Clear Text", "Borrar texto"},

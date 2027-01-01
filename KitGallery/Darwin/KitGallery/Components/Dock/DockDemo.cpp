@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <set>
 #include <utility>
 
 using namespace morphglass;
@@ -103,7 +104,7 @@ class IconSource final : public lightmorph::ImageSource {
 DockItem item(const char *title, const char *symbol, lightmorph::Color top, lightmorph::Color bottom) {
     DockItem result;
     result.identifier = result.title = title;
-    result.image = Image::fromSource(std::make_shared<IconSource>(symbol, top, bottom), 4);
+    result.image = makeAppIcon(symbol, top, bottom);
     return result;
 }
 
@@ -114,6 +115,8 @@ std::vector<DockItem> makeItems() {
     mail.badge = "3";
     auto music = item("Music", "music.note", {1, 0.4, 0.5, 1}, {0.95, 0.15, 0.3, 1});
     music.isRunning = true;
+    auto notes = item("Notes", "square.and.pencil", {1, 0.85, 0.35, 1}, {0.95, 0.65, 0.1, 1});
+    notes.isRunning = notes.isRecent = true;
     auto trash = item("Trash", "trash.fill", {0.75, 0.78, 0.82, 1}, {0.5, 0.53, 0.58, 1});
     trash.isFixed = true;
     return {
@@ -124,6 +127,8 @@ std::vector<DockItem> makeItems() {
         std::move(music),
         item("Calendar", "calendar", {0.95, 0.45, 0.42, 1}, {0.85, 0.2, 0.2, 1}),
         item("Settings", "gearshape.fill", {0.65, 0.67, 0.7, 1}, {0.35, 0.37, 0.4, 1}),
+        DockItem::separator("recent"),
+        std::move(notes),
         DockItem::separator("separator"),
         item("Downloads", "tray", {0.45, 0.8, 1, 1}, {0.15, 0.55, 0.95, 1}),
         std::move(trash)
@@ -170,7 +175,7 @@ class Desktop final : public View, public DockDelegate {
         minimize_->addAction(
             [weak = weak_from_this()](const auto &) {
                 if (const auto self = std::static_pointer_cast<Desktop>(weak.lock())) {
-                    auto window = item("Note", "note.text", {1, 0.85, 0.35, 1}, {0.95, 0.65, 0.1, 1});
+                    auto window = item("Note", "square.and.pencil", {1, 0.85, 0.35, 1}, {0.95, 0.65, 0.1, 1});
                     window.isFixed = true;
                     self->dock_->minimize(self->note_, std::move(window));
                 }
@@ -197,6 +202,16 @@ class Desktop final : public View, public DockDelegate {
         }
     }
 
+    void dockDidRemoveItem(Dock &, const DockItem &item) override {
+        if (item.isRunning) {
+            leaving_.insert(item.identifier);
+        }
+    }
+
+    void dockDidMoveItem(Dock &, const DockItem &item) override {
+        leaving_.erase(item.identifier);
+    }
+
     std::shared_ptr<Menu> dockMenuForItem(Dock &dock, const DockItem &item) override {
         if (item.isSeparator) {
             return makeDockMenu(dock);
@@ -211,7 +226,13 @@ class Desktop final : public View, public DockDelegate {
             });
         };
         if (!item.isFixed) {
-            rows.push_back(Menu::create("Options", {row("Remove from Dock", &Desktop::remove)}));
+            rows.push_back(
+                Menu::create(
+                    "Options",
+                    {item.isRecent ? row("Keep in Dock", &Desktop::keep)
+                                   : row("Remove from Dock", &Desktop::remove)}
+                )
+            );
         }
         rows.push_back(
             Menu::create(
@@ -285,7 +306,23 @@ class Desktop final : public View, public DockDelegate {
     }
 
     void quit(const std::string &identifier) {
-        setRunning(identifier, false);
+        const auto &items = dock_->items();
+        const auto item = std::ranges::find(items, identifier, &DockItem::identifier);
+        if (item != items.end() && (item->isRecent || leaving_.erase(identifier))) {
+            remove(identifier);
+        } else {
+            setRunning(identifier, false);
+        }
+    }
+
+    // At the end of those that stay.
+    void keep(const std::string &identifier) {
+        auto items = dock_->items();
+        const auto item = std::ranges::find(items, identifier, &DockItem::identifier);
+        const auto end = std::ranges::find(items, "recent", &DockItem::identifier);
+        item->isRecent = false;
+        std::rotate(end, item, std::next(item));
+        dock_->setItems(std::move(items));
     }
 
     void remove(const std::string &identifier) {
@@ -329,6 +366,8 @@ class Desktop final : public View, public DockDelegate {
     std::shared_ptr<Button> minimize_;
     // The apps that are opening, since when.
     std::map<std::string, double> opening_;
+    // Those that run and are not kept any more: they go when they end.
+    std::set<std::string> leaving_;
 };
 
 GalleryStagePane pane(
@@ -349,6 +388,11 @@ GalleryStagePane pane(
     };
 }
 } // namespace
+
+std::shared_ptr<const Image>
+makeAppIcon(const char *symbol, lightmorph::Color top, lightmorph::Color bottom) {
+    return Image::fromSource(std::make_shared<IconSource>(symbol, top, bottom), 4);
+}
 
 std::shared_ptr<ViewController> makeDockDemo() {
     return makeGalleryStage(

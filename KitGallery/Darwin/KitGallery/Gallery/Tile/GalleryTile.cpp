@@ -449,9 +449,22 @@ void draw(const Board &board, size_t component) {
         case 77: // Control Tile
         case 79: // Face Scan
         case 80: // Dock
-        case 81: // Widgets
             board.stage(component);
             break;
+        case 81: { // Widgets
+            const auto page = makeGalleryPage(component);
+            board.keep(page);
+            board.photograph(whole, 0, GalleryWallpaper::Coast);
+            // Two small ones over a medium one, under the room that the page leaves for its control. The
+            // tile's place in the window leaves them no safe area.
+            constexpr lightmorph::Size size{376, 440};
+            const auto pane = std::make_shared<Pane>();
+            const auto &content = firstStagePane(page).content;
+            content->setFrame({0, 0, size.width, size.height});
+            pane->addSubview(content);
+            board.addScaled(pane, {middle.x, 80}, 0.42, size);
+            break;
+        }
         case 60: { // Matched Geometry
             const auto page = makeGalleryPage(component);
             board.keep(page);

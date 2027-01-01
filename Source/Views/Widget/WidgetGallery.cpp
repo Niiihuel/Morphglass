@@ -8,6 +8,8 @@
 #include "Source/Glass/ViewGlass/ViewGlass.h"
 #include "Source/Views/Widget/WidgetBadge.h"
 #include "Source/Views/Widget/WidgetBoardLayout.h"
+#include "Source/Views/Widget/WidgetColors.h"
+#include "Source/Views/Widget/WidgetIntroduction.h"
 #include "Morphglass/Events/FocusSystem/FocusSystem.h"
 #include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
 #include "Morphglass/Gestures/PanGestureRecognizer/PanGestureRecognizer.h"
@@ -30,6 +32,14 @@
 #include <utility>
 
 namespace morphglass::detail::widget {
+Color tone(float light, float dark, float lightAlpha, float darkAlpha) {
+    return Color::dynamic([=](const TraitCollection &traits) {
+        return traits.userInterfaceStyle == UserInterfaceStyle::Dark
+                   ? Color(lightmorph::Color{dark, dark, dark, darkAlpha})
+                   : Color(lightmorph::Color{light, light, light, lightAlpha});
+    });
+}
+
 namespace {
 // Measured on macOS 27, from the corner of the sheet.
 constexpr double sidebarWidth = 240;
@@ -61,6 +71,9 @@ constexpr double sectionGap = 40;
 // Of the suggestions, which are the desktop's grid in small.
 constexpr double suggestionScale = 110.42 / 164;
 constexpr double suggestionGap = 16;
+// Of the card over them, from the corner of the previews.
+constexpr lightmorph::Point introductionOrigin{8, 16};
+constexpr double introductionHeight = 181;
 constexpr float lineOpacity = 0.14F;
 constexpr float shadowOpacity = 0.13F;
 constexpr double shadowRadius = 2;
@@ -74,17 +87,11 @@ double scaleOf(WidgetFamily family) {
             return 213.5 / 344;
         case WidgetFamily::Large:
             return 194.0 / 344;
+        case WidgetFamily::ExtraLargePortrait:
+            return 194.0 / 704;
         default:
             return 221.0 / 704;
     }
-}
-
-Color tone(float light, float dark, float lightAlpha, float darkAlpha) {
-    return Color::dynamic([=](const TraitCollection &traits) {
-        return traits.userInterfaceStyle == UserInterfaceStyle::Dark
-                   ? Color(lightmorph::Color{dark, dark, dark, darkAlpha})
-                   : Color(lightmorph::Color{light, light, light, lightAlpha});
-    });
 }
 
 Color ink() {
@@ -297,6 +304,17 @@ void Gallery::install() {
     content_ = std::make_shared<ScrollView>();
     content_->setContentInset({0, 0, barHeight, 0});
     plate_->addSubview(content_);
+    if (handlers_.introductionClosed) {
+        introduction_ = Introduction::create([weak = weak_from_this()] {
+            if (const auto self = std::static_pointer_cast<Gallery>(weak.lock())) {
+                self->closeIntroduction();
+            }
+        });
+        introduction_->setFrame(
+            {introductionOrigin.x, introductionOrigin.y, Introduction::size.width, Introduction::size.height}
+        );
+        content_->addSubview(introduction_);
+    }
     sidebar_ = std::make_shared<ScrollView>();
     sidebar_->setContentInset({0, 0, barHeight, 0});
     plate_->addSubview(sidebar_);
@@ -374,6 +392,14 @@ void Gallery::select(std::string application) {
     content_->setContentOffset({0, 0});
 }
 
+void Gallery::closeIntroduction() {
+    // Its button, which is being pressed, goes with it.
+    const auto introduction = std::exchange(introduction_, nullptr);
+    introduction->removeFromSuperview();
+    updatePreviews();
+    handlers_.introductionClosed();
+}
+
 void Gallery::updateRows() {
     for (const auto &view : std::vector(sidebar_->subviews())) {
         if (std::dynamic_pointer_cast<Row>(view)) {
@@ -406,7 +432,12 @@ void Gallery::updatePreviews() {
         }
     }
     double top = headingTop;
-    if (selected_.empty() && search_->text().empty() && !suggestions_.empty()) {
+    const bool isFirst = selected_.empty() && search_->text().empty();
+    if (introduction_) {
+        introduction_->setHidden(!isFirst);
+        top += isFirst ? introductionHeight : 0;
+    }
+    if (isFirst && !suggestions_.empty()) {
         top = addSuggestions(top);
     }
     for (const auto &application : applications()) {

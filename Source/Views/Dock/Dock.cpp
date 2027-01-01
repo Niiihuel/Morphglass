@@ -15,6 +15,7 @@
 #include "Source/Views/Dock/DockMinimize.h"
 #include "Source/Views/Dock/DockStackView.h"
 #include "Morphglass/Application/Window.h"
+#include "Morphglass/Events/FocusSystem/FocusSystem.h"
 #include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
 #include "Morphglass/Gestures/LongPressGestureRecognizer/LongPressGestureRecognizer.h"
 #include "Morphglass/Menus/Action/Action.h"
@@ -28,6 +29,7 @@
 #include "Scene/MultiplyColorFilter.h"
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <utility>
 
@@ -41,6 +43,8 @@ constexpr double moveDuration = 0.26;
 constexpr double dropDuration = 0.33;
 constexpr double roomDuration = 0.5;
 constexpr double hideDuration = 0.25;
+// How long the pointer waits at the edge of the screen for a Dock that is hidden.
+constexpr double revealDelay = 0.15;
 constexpr double fadeDuration = 0.25;
 constexpr double hopDuration = 0.7;
 constexpr double hopHeight = 18.0 / 64;
@@ -100,8 +104,12 @@ constexpr double dragSlop = 4;
 constexpr double removalDistance = 100;
 // The separator starts to size the Dock this much ahead of the pointer.
 constexpr double resizeLead = 4;
+// Letters that come sooner than this after the last ones go on with them.
+constexpr double textDuration = 1;
 // What the pointer touches at the edge of the screen for a Dock that is hidden.
 constexpr double revealStrip = 2;
+// How far over its glass the pointer goes before one that hides leaves.
+constexpr double hideMargin = 5;
 
 bool isGone(const GestureState state) {
     return state == GestureState::Ended || state == GestureState::Cancelled || state == GestureState::Failed;
@@ -385,6 +393,16 @@ struct Dock::State {
     double magnet = 0;
     double time = 0;
 
+    // When a hidden one comes back for a pointer at the edge, below 0 until the first frame.
+    std::optional<double> revealTime;
+
+    std::weak_ptr<Tile> focused;
+    std::weak_ptr<Tile> lastFocused;
+    std::shared_ptr<View> highlight;
+    // What was typed to find an item, and when, below 0 until the first frame.
+    std::string text;
+    double textTime = 0;
+
     std::weak_ptr<Tile> pressed;
     lightmorph::Point pressPoint;
     // While the separator is dragged, the size less where the pointer was.
@@ -394,6 +412,8 @@ struct Dock::State {
     lightmorph::Point grab;
     lightmorph::Point dragPoint;
     bool isOut = false;
+    // Whether it is over what it cannot pass, where it has no place: it goes back to where it was.
+    bool isPast = false;
     // Where a dropped picture comes from, and how far it is.
     lightmorph::Point dropPoint;
     std::shared_ptr<Tile> dropped;
@@ -597,8 +617,12 @@ bool Dock::pointInside(lightmorph::Point point) const {
     const double position = along(point);
     const double first = along(glass.origin);
     const double last = first + (edge_ == DockEdge::Bottom ? glass.size.width : glass.size.height);
-    return (from >= 0 && from < metrics().thickness() + edgeGap && position >= first && position < last) ||
-           tileAt(point);
+    // The edge keeps it where it called it, beside the glass too.
+    if (autohides_ && from < revealStrip) {
+        return true;
+    }
+    const double top = metrics().thickness() + edgeGap + (autohides_ ? hideMargin : 0);
+    return (from >= 0 && from < top && position >= first && position < last) || tileAt(point);
 }
 
 std::shared_ptr<View> Dock::hitTest(lightmorph::Point point) {
@@ -647,7 +671,7 @@ void Dock::setItems(std::vector<DockItem> items, bool animated) {
 void Dock::arrange(double duration) {
     double slot = 0;
     for (const auto &tile : state_->tiles) {
-        const bool isGone = tile->isLeaving || (tile == state_->dragged && state_->isOut);
+        const bool isGone = tile->isLeaving || (tile == state_->dragged && (state_->isOut || state_->isPast));
         const double taken = isGone ? 0 : tile->item().isSeparator ? separatorPlaces : 1;
         // A new one comes where it will be.
         if (tile->slot.to == 0 && tile->taken.to == 0) {
@@ -687,8 +711,15 @@ void Dock::setAutohides(bool autohides) {
 }
 
 void Dock::updateHiding() {
-    const bool stays = !autohides_ || state_->pointer || state_->dragged || state_->menus->active.lock() ||
-                       state_->stack.lock();
+    const bool holds = !autohides_ || state_->dragged || state_->menus->active.lock() ||
+                       state_->stack.lock() || state_->focused.lock();
+    const bool waits = !holds && state_->pointer && state_->hidden.to > 0;
+    if (!waits) {
+        state_->revealTime.reset();
+    } else if (!state_->revealTime) {
+        state_->revealTime = -1;
+    }
+    const bool stays = holds || (state_->pointer && !waits);
     state_->hidden.go(stays ? 0 : 1, state_->time, window() ? hideDuration : 0);
     animate();
 }
@@ -731,7 +762,8 @@ void Dock::pointerMoved(std::optional<lightmorph::Point> point) {
 }
 
 bool Dock::leaves() const {
-    return state_->isOut && across(state_->dragPoint) > metrics().thickness() + edgeGap + removalDistance;
+    return state_->isOut && !state_->dragged->item().isRecent &&
+           across(state_->dragPoint) > metrics().thickness() + edgeGap + removalDistance;
 }
 
 void Dock::updateLabel() {
@@ -739,6 +771,7 @@ void Dock::updateLabel() {
         state_->menus->active.lock() || state_->stack.lock() || state_->resizeStart || state_->hidden.to > 0;
     const auto tile = state_->dragged              ? (leaves() ? state_->dragged : nullptr)
                       : !isBusy && state_->pointer ? tileAt(*state_->pointer)
+                      : !isBusy                    ? state_->focused.lock()
                                                    : nullptr;
     const auto text = !tile             ? std::string()
                       : state_->dragged ? Localization::text("Remove")
@@ -814,6 +847,155 @@ void Dock::pressed(LongPressGestureRecognizer &gesture) {
     }
 }
 
+// The keyboard.
+std::vector<std::shared_ptr<Dock::Tile>> Dock::focusableTiles() const {
+    std::vector<std::shared_ptr<Tile>> result;
+    std::ranges::copy_if(state_->tiles, std::back_inserter(result), [](const auto &tile) {
+        return !tile->isLeaving && !tile->item().isSeparator;
+    });
+    return result;
+}
+
+std::optional<std::string> Dock::focusedItem() const {
+    const auto tile = state_->focused.lock();
+    return tile ? std::optional(tile->item().identifier) : std::nullopt;
+}
+
+void Dock::focusDidChange(bool focused) {
+    View::focusDidChange(focused);
+    state_->text.clear();
+    if (!focused) {
+        focusTile(nullptr);
+        return;
+    }
+    // It goes on from where it was.
+    const auto tiles = focusableTiles();
+    const auto last = std::ranges::find(tiles, state_->lastFocused.lock());
+    focusTile(last != tiles.end() ? *last : tiles.empty() ? nullptr : tiles.front());
+}
+
+void Dock::focusTile(const std::shared_ptr<Tile> &tile) {
+    if (const auto last = state_->focused.lock()) {
+        last->setDimmed(false);
+    }
+    state_->focused = tile;
+    if (tile) {
+        state_->lastFocused = tile;
+        tile->setDimmed(true);
+    }
+    updateHiding();
+    updateLabel();
+}
+
+void Dock::focusByText(const std::string &text) {
+    state_->text += text;
+    state_->textTime = -1;
+    setNeedsAnimationUpdate();
+    const auto lowered = [](std::string text) {
+        std::ranges::transform(text, text.begin(), [](unsigned char letter) {
+            return char(std::tolower(letter));
+        });
+        return text;
+    };
+    for (const auto &tile : focusableTiles()) {
+        if (lowered(tile->item().title).starts_with(lowered(state_->text))) {
+            focusTile(tile);
+            return;
+        }
+    }
+}
+
+std::ptrdiff_t Dock::pageFrom(std::ptrdiff_t at, bool isBack) const {
+    // The first of each section, and the last of all.
+    std::vector<std::ptrdiff_t> stops{0};
+    std::ptrdiff_t count = 0;
+    for (const auto &tile : state_->tiles) {
+        if (tile->item().isSeparator) {
+            stops.push_back(count);
+        } else if (!tile->isLeaving) {
+            ++count;
+        }
+    }
+    stops.push_back(count - 1);
+    if (isBack) {
+        const auto before =
+            std::ranges::find_if(stops.rbegin(), stops.rend(), [at](auto stop) { return stop < at; });
+        return before == stops.rend() ? stops.back() : *before;
+    }
+    const auto after = std::ranges::find_if(stops, [at](auto stop) { return stop > at; });
+    return after == stops.end() ? 0 : *after;
+}
+
+void Dock::moveItem(const std::shared_ptr<Tile> &tile, int step) {
+    auto &tiles = state_->tiles;
+    const auto from = std::ranges::find(tiles, tile) - tiles.begin();
+    const auto to = from + step;
+    if (state_->dragged || to < 0 || to >= std::ssize(tiles)) {
+        return;
+    }
+    const auto item = tile->item();
+    const auto other = tiles[size_t(to)]->item();
+    if (item.isFixed || other.isFixed || item.isRecent != other.isRecent || tiles[size_t(to)]->isLeaving) {
+        return;
+    }
+    std::swap(tiles[size_t(from)], tiles[size_t(to)]);
+    std::iter_swap(
+        std::ranges::find(items_, item.identifier, &DockItem::identifier),
+        std::ranges::find(items_, other.identifier, &DockItem::identifier)
+    );
+    arrange(moveDuration);
+    updateLabel();
+    if (const auto delegate = delegate_.lock()) {
+        delegate->dockDidMoveItem(*this, item);
+    }
+}
+
+bool Dock::handleKeyEvent(const KeyEvent &event) {
+    const auto tile = state_->focused.lock();
+    if (!event.pressed || !isFocused() || !tile) {
+        return View::handleKeyEvent(event);
+    }
+    const auto tiles = focusableTiles();
+    const auto at = std::ranges::find(tiles, tile) - tiles.begin();
+    // Past an end is the other.
+    const auto go = [&](std::ptrdiff_t index) {
+        focusTile(tiles[size_t((index + std::ssize(tiles)) % std::ssize(tiles))]);
+    };
+    const bool isBack = event.modifiers & Shift;
+    const bool isAcross = edge_ == DockEdge::Bottom;
+    const Key before = isAcross ? Key::Left : Key::Up;
+    const Key after = isAcross ? Key::Right : Key::Down;
+    const Key away = isAcross ? Key::Up : edge_ == DockEdge::Left ? Key::Right : Key::Left;
+    if (event.key == Key::Tab) {
+        go(at + (isBack ? -1 : 1));
+    } else if (event.key == before || event.key == after) {
+        const int step = event.key == before ? -1 : 1;
+        if (event.modifiers & Option) {
+            moveItem(tile, step);
+        } else {
+            go(at + step);
+        }
+    } else if (event.key == Key::PageUp || event.key == Key::PageDown) {
+        go(pageFrom(at, event.key == Key::PageUp));
+    } else if (event.key == away) {
+        showMenu(tile);
+    } else if (event.key == Key::Home) {
+        go(0);
+    } else if (event.key == Key::End) {
+        go(std::ssize(tiles) - 1);
+    } else if (event.key == Key::Return || event.key == Key::Space) {
+        window()->focusSystem().focus(nullptr);
+        select(tile->item().identifier);
+    } else if (event.key == Key::Escape) {
+        window()->focusSystem().focus(nullptr);
+    } else if (!event.characters.empty() && !(event.modifiers & (ControlModifier | Command))) {
+        focusByText(event.characters);
+    } else {
+        return View::handleKeyEvent(event);
+    }
+    return true;
+}
+
 void Dock::resize(double size) {
     const double before = tileSize_;
     // It steps back to where it was only with the pointer.
@@ -875,6 +1057,10 @@ bool Dock::showMenu(const std::shared_ptr<Tile> &tile, const std::shared_ptr<Men
             self->state_->menus->active.reset();
             if (const auto tile = item.lock()) {
                 tile->setDimmed(false);
+            }
+            // The keyboard leaves with the menu that it opened.
+            if (const auto window = self->window(); window && self->state_->focused.lock()) {
+                window->focusSystem().focus(nullptr);
             }
             // The pointer may be anywhere by now: the next time it moves tells.
             self->pointerMoved(std::nullopt);
@@ -1024,7 +1210,7 @@ void Dock::beginDrag(const std::shared_ptr<Tile> &tile) {
     const auto frame = tile->pictureFrame();
     state_->dragged = tile;
     state_->pressed.reset();
-    state_->isOut = false;
+    state_->isOut = state_->isPast = false;
     state_->grab = {
         frame.origin.x + frame.size.width / 2 - state_->pressPoint.x,
         frame.origin.y + frame.size.height / 2 - state_->pressPoint.y
@@ -1045,10 +1231,23 @@ void Dock::drag(lightmorph::Point point) {
     }
     const size_t from = found - tiles.begin();
     size_t to = from;
+    bool isPast = false;
     if (!isOut) {
         const double position = along(point);
+        // The separator before those that are not kept, which only they pass.
+        std::shared_ptr<Tile> gate;
+        const bool isRecent = state_->dragged->item().isRecent;
+        if (isRecent) {
+            for (const auto &item : items_) {
+                if (item.isSeparator) {
+                    gate = state_->tileOf(item.identifier);
+                } else if (item.identifier == state_->dragged->item().identifier) {
+                    break;
+                }
+            }
+        }
         const auto canPass = [&](size_t index) {
-            return index < tiles.size() && !tiles[index]->item().isFixed;
+            return index < tiles.size() && (!tiles[index]->item().isFixed || tiles[index] == gate);
         };
         while (canPass(to + 1) && position > spanOf(*tiles[to + 1]).middle()) {
             ++to;
@@ -1056,22 +1255,34 @@ void Dock::drag(lightmorph::Point point) {
         while (to > 0 && to <= from && canPass(to - 1) && position < spanOf(*tiles[to - 1]).middle()) {
             --to;
         }
+        const auto separates = [&](size_t index) {
+            return index < tiles.size() && tiles[index]->item().isSeparator;
+        };
+        if (isRecent) {
+            const size_t place = std::ranges::find(tiles, gate) - tiles.begin();
+            isPast = !gate || (from > place ? to > place : to >= place);
+        } else {
+            isPast = (separates(to + 1) && position > spanOf(*tiles[to + 1]).middle()) ||
+                     (to > 0 && separates(to - 1) && position < spanOf(*tiles[to - 1]).middle());
+        }
     }
     if (to != from) {
         const auto tile = state_->dragged;
         state_->tiles.erase(state_->tiles.begin() + from);
         state_->tiles.insert(state_->tiles.begin() + to, tile);
     }
-    if (to != from || isOut != state_->isOut) {
+    if (to != from || isOut != state_->isOut || isPast != state_->isPast) {
         state_->isOut = isOut;
+        state_->isPast = isPast;
         arrange(moveDuration);
     }
     updateLabel();
 }
 
 void Dock::endDrag(bool cancelled) {
+    const bool isRemoved = !cancelled && this->leaves();
     const auto tile = std::exchange(state_->dragged, nullptr);
-    const auto item = tile->item();
+    auto item = tile->item();
     const auto order = [this] {
         std::vector<DockItem> items;
         for (const auto &tile : state_->tiles) {
@@ -1081,8 +1292,18 @@ void Dock::endDrag(bool cancelled) {
         }
         return items;
     };
-    const bool leaves = !cancelled && this->leaves();
-    state_->isOut = false;
+    // One that runs stays where it was until it ends.
+    const bool leaves = isRemoved && !item.isRunning;
+    const bool isKept = item.isRecent && !cancelled && !state_->isPast && !state_->isOut;
+    if (isKept) {
+        item.isRecent = false;
+        tile->setItem(item);
+    } else if (!leaves && (state_->isPast || isRemoved || item.isRecent)) {
+        std::ranges::stable_sort(state_->tiles, {}, [this](const auto &tile) {
+            return std::ranges::find(items_, tile->item().identifier, &DockItem::identifier) - items_.begin();
+        });
+    }
+    state_->isOut = state_->isPast = false;
     if (leaves) {
         std::erase(state_->tiles, tile);
         finishRemoval();
@@ -1102,7 +1323,7 @@ void Dock::endDrag(bool cancelled) {
     items_ = std::move(items);
     updateHiding();
     if (const auto delegate = delegate_.lock()) {
-        if (leaves) {
+        if (isRemoved) {
             delegate->dockDidRemoveItem(*this, item);
         } else if (moved) {
             delegate->dockDidMoveItem(*this, item);
@@ -1128,6 +1349,24 @@ bool Dock::advanceAnimations(double timestamp) {
           &state_->drop,
           &state_->removedAlpha}) {
         runs |= ramp->advance(timestamp);
+    }
+    if (auto &reveal = state_->revealTime) {
+        if (*reveal < 0) {
+            *reveal = timestamp + revealDelay;
+        } else if (timestamp >= *reveal) {
+            reveal.reset();
+            state_->hidden.go(0, timestamp, hideDuration);
+            updateLabel();
+        }
+        runs = true;
+    }
+    if (!state_->text.empty()) {
+        if (state_->textTime < 0) {
+            state_->textTime = timestamp;
+        } else if (timestamp - state_->textTime >= textDuration) {
+            state_->text.clear();
+        }
+        runs = true;
     }
     for (const auto &tile : state_->tiles) {
         runs |= tile->slot.advance(timestamp);

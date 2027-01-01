@@ -32,7 +32,8 @@ void hasAppleSizes() {
     };
     require(
         is(WidgetFamily::Small, 164, 164) && is(WidgetFamily::Medium, 344, 164) &&
-            is(WidgetFamily::Large, 344, 344) && is(WidgetFamily::ExtraLarge, 704, 344),
+            is(WidgetFamily::Large, 344, 344) && is(WidgetFamily::ExtraLarge, 704, 344) &&
+            is(WidgetFamily::ExtraLargePortrait, 344, 704),
         "The sizes are not those of a Mac"
     );
     const auto record = std::make_shared<Record>();
@@ -113,7 +114,12 @@ void stepsBack() {
                  {{{},
                    [&](const WidgetContext &context) {
                        modes.push_back(context.renderingMode);
-                       return std::make_shared<View>();
+                       const auto content = std::make_shared<View>();
+                       for (int part = 0; part < 2; ++part) {
+                           content->addSubview(std::make_shared<View>());
+                       }
+                       setWidgetAccentable(*content->subviews()[1], modes.size() > 2);
+                       return content;
                    }}},
              .reloads = false}
         );
@@ -131,6 +137,17 @@ void stepsBack() {
     scene.advance(1);
     require(background->alpha() == 1, "Its background does not come back");
     require(view->contentView()->layer()->filters().empty(), "Its content stays white");
+    // With a brighter part each has its own white.
+    view->setRenderingMode(WidgetRenderingMode::Accented);
+    const auto parts = view->contentView();
+    require(parts->layer()->filters().empty(), "The brighter part is as white as the rest");
+    for (const auto &part : parts->subviews()) {
+        require(part->layer()->filters().size() == 1, "A part keeps its colors");
+    }
+    view->setRenderingMode(WidgetRenderingMode::FullColor);
+    for (const auto &part : parts->subviews()) {
+        require(part->layer()->filters().empty(), "A part stays white");
+    }
 }
 } // namespace
 

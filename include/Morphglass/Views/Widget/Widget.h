@@ -45,6 +45,10 @@ struct WidgetContext {
     bool operator==(const WidgetContext &) const = default;
 };
 
+// A part of a widget's content that is brighter than the rest when the widget steps back, such as its main
+// figure. What it is inside of draws nothing of its own.
+void setWidgetAccentable(View &view, bool isAccentable = true);
+
 // What a widget shows from a date until that of the next.
 struct WidgetEntry {
     using Date = std::chrono::system_clock::time_point;

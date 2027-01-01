@@ -50,6 +50,9 @@ struct DockItem {
     // It can be dragged neither to another place nor out of the Dock.
     bool isFixed = false;
     bool isSeparator = false;
+    // It is here because it runs or ran, and not because the person keeps it. Dropped among those before the
+    // separator of its section it is kept, and anywhere else it goes back.
+    bool isRecent = false;
 
     static DockItem separator(std::string identifier);
 
@@ -89,7 +92,8 @@ class DockDelegate {
         return nullptr;
     }
 
-    // The person dragged an item to another place, or out of the Dock. `items` has it already.
+    // The person dragged an item to another place, or out of the Dock. `items` has it already, but one that
+    // runs stays in them until you take it out, when it ends.
     virtual void dockDidMoveItem(Dock &, const DockItem &) {}
 
     virtual void dockDidRemoveItem(Dock &, const DockItem &) {}
@@ -194,6 +198,25 @@ class Dock final : public View {
     // The glass, whose end toward the middle of the screen is where windows may go.
     lightmorph::Rect glassFrame() const;
 
+    // The keyboard reaches it as one view (FocusSystem), at the item where it was. The arrows along it and
+    // Tab go through its items and round its ends, and with Option the arrows move the item. Page Up and Page
+    // Down go to the next section. The arrow away from the edge opens a menu, Return and Space choose,
+    // letters go to the item whose title starts with them, and Escape leaves.
+    bool canBecomeFocused() const override {
+        return true;
+    }
+
+    std::optional<FocusEffect> focusEffect() const override {
+        return std::nullopt;
+    }
+
+    void focusDidChange(bool focused) override;
+
+    bool handleKeyEvent(const KeyEvent &event) override;
+
+    // The item that the keyboard is on.
+    std::optional<std::string> focusedItem() const;
+
     bool pointInside(lightmorph::Point point) const override;
 
     std::shared_ptr<View> hitTest(lightmorph::Point point) override;
@@ -250,6 +273,18 @@ class Dock final : public View {
     void animate();
 
     void updateHiding();
+
+    void focusTile(const std::shared_ptr<Tile> &tile);
+
+    // Those that the keyboard goes through.
+    std::vector<std::shared_ptr<Tile>> focusableTiles() const;
+
+    void focusByText(const std::string &text);
+
+    std::ptrdiff_t pageFrom(std::ptrdiff_t at, bool isBack) const;
+
+    // To the place beside it, if the two can change theirs.
+    void moveItem(const std::shared_ptr<Tile> &tile, int step);
 
     void updateLabel();
 

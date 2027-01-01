@@ -530,35 +530,139 @@ extension Recorder {
         save("dockfocus")
     }
 
+    // Each key on its own, as the keyboard leaves the Dock after some of them.
+    func dockKeys() async { await testKeys(isSecond: false) }
+
+    // What the first ones left open: letters with more time, pages from every place, and the ones that move.
+    func dockKeysMore() async { await testKeys(isSecond: true) }
+
+    private func testKeys(isSecond: Bool) async {
+        await prepareDock()
+        var all = lines
+        func selected() -> String {
+            let found = dockElement().flatMap { attribute($0, kAXChildrenAttribute as String) as? [AXUIElement] }?.first
+                .flatMap { attribute($0, kAXSelectedChildrenAttribute as String) as? [AXUIElement] } ?? []
+            return found.isEmpty ? "none" : found.map { words($0, kAXTitleAttribute as String) }.joined(separator: ", ")
+        }
+        func test(_ name: String, _ keys: [(CGKeyCode, CGEventFlags)], every time: Double = 0.45) async {
+            press(key: 99, [.maskControl, .maskSecondaryFn])
+            await pause(0.5)
+            var states = [selected()]
+            for (key, flags) in keys {
+                press(key: key, flags)
+                await pause(time)
+                states.append(selected())
+            }
+            await pause(0.5)
+            states.append(selected())
+            all.append("key \(name): " + states.joined(separator: " > ") + " front \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "")")
+            await play([.still("dockkeys-\(name)")], into: folder)
+            for _ in 0..<2 { press(key: 53); await pause(0.25) }
+        }
+        let fn = CGEventFlags.maskSecondaryFn
+        let right = (CGKeyCode(124), CGEventFlags()), left = (CGKeyCode(123), CGEventFlags()), down = (CGKeyCode(125), CGEventFlags()), up = (CGKeyCode(126), CGEventFlags())
+        if isSecond {
+            await setDock(["show-recents": false, "orientation": "bottom"], folderAs: 1)
+            open("Green")
+            await pause(1.5)
+            func order() { all.append("order: " + describeDock().compactMap { $0.contains("DockItem") ? $0.split(separator: " ").dropFirst().first.map(String.init) : nil }.joined(separator: " ")) }
+            let home = (CGKeyCode(115), fn), end = (CGKeyCode(119), fn), pageDown = (CGKeyCode(121), fn), pageUp = (CGKeyCode(116), fn)
+            let g = (CGKeyCode(5), CGEventFlags()), b = (CGKeyCode(11), CGEventFlags()), w = (CGKeyCode(13), CGEventFlags()), pa = [(CGKeyCode(35), CGEventFlags()), (CGKeyCode(0), CGEventFlags())]
+            order()
+            for (name, keys, time) in [("g", [home, g], 1.6), ("b", [home, b], 3), ("bl", [home, b, (37, [])], 1.0), ("bb", [home, b, b], 1.6), ("gw", [home, g, w], 1.6), ("pa", [home] + pa, 0.15),
+                                       ("pa-slow", [home] + pa, 1.6), ("w", [home, w], 1.6), ("moved-g", [home, right, g], 1.6)] as [(String, [(CGKeyCode, CGEventFlags)], Double)] {
+                await test("letters-\(name)", keys, every: time)
+                await pause(1)
+            }
+            await test("pages-down", [home, pageDown, pageDown, pageDown])
+            await test("pages-up", [end, pageUp, pageUp, pageUp, pageUp])
+            await test("page-middle", [home, right, right, right, pageUp, end, left, pageUp])
+            await test("command-left", [end, (123, .maskCommand), (123, .maskCommand)])
+            await test("shift-right", [home, (124, .maskShift)])
+            for (name, keys) in [("move-right", [home, right, (124, .maskAlternate)]), ("move-left", [(123, .maskAlternate), (123, .maskAlternate), (123, .maskAlternate)]),
+                                 ("move-first", [home, (124, .maskAlternate)]), ("move-over", [end, left, left, (124, .maskAlternate), (124, .maskAlternate)]), ("move-folder", [end, left, (123, .maskAlternate), (124, .maskAlternate)])] as [(String, [(CGKeyCode, CGEventFlags)])] {
+                await test(name, keys)
+                order()
+            }
+            await test("menu-slow", [home, right, up], every: 1.5)
+            await test("return-menu", [home, right, right, up, (53, [])], every: 1)
+        }
+        for (edge, name) in isSecond ? [] : [("bottom", "bottom"), ("left", "left")] {
+            await setDock(["show-recents": false, "orientation": edge], folderAs: 1)
+            open("Green")
+            await pause(1.5)
+            all += describeDock()
+            let next = edge == "bottom" ? right : down, last = edge == "bottom" ? left : up
+            await test("\(name)-end", [next, (119, fn)])
+            await test("\(name)-home", [next, next, (115, fn)])
+            await test("\(name)-before-first", [last])
+            await test("\(name)-after-last", [last, next])
+            await test("\(name)-across", [next, edge == "bottom" ? down : left])
+            await test("\(name)-menu", [next, edge == "bottom" ? up : right])
+            guard edge == "bottom" else { continue }
+            await test("end-right", [(119, fn), right])
+            await test("menu-escape", [right, up, (53, []), right])
+            await test("menu-down", [right, up, down, down])
+            await test("tab", [right, (48, [])])
+            await test("shift-tab", [right, right, (48, .maskShift)])
+            await test("option-right", [right, (124, .maskAlternate)])
+            await test("command-right", [right, (124, .maskCommand)])
+            await test("control-right", [right, (124, .maskControl)])
+            await test("page-down", [right, (121, fn)])
+            await test("page-up", [right, right, (116, fn)])
+            await test("delete", [right, (51, [])])
+            await test("letter-b", [(11, [])])
+            await test("letters-pa", [(35, []), (0, [])], every: 0.12)
+            await test("letters-slow", [(11, []), (5, [])], every: 1.6)
+            await test("letter-z", [right, (6, [])])
+            await test("escape", [right, (53, [])])
+            await test("space", [right, (49, [])])
+            ask("Red", "quit")
+            await pause(1)
+            await test("enter", [right, (76, [])])
+            ask("Red", "quit")
+            await pause(1)
+            await test("return", [right, (36, [])])
+            ask("Red", "quit")
+            await pause(1)
+            await test("command-return", [right, (36, .maskCommand)])
+            await test("option-return", [right, (36, .maskAlternate)])
+        }
+        await setDock(["orientation": "bottom"])
+        for name in ["Green", "Red"] { ask(name, "quit") }
+        lines = all
+        save(isSecond ? "dockkeysmore" : "dockkeys")
+    }
+
     // Applications that are not kept in the Dock, as they open, quit and are dragged.
     func dockRecents() async {
         await prepareDock()
         await setDock(["show-recents": true], applications: ["Red", "Blue"])
         var all = lines + ["start"] + describeDock()
-        for name in ["Green", "White", "Black", "Gray"] {
-            await recordDock("dockrecents-open-\(name)", name == "Gray" ? 9 : 4) { open(name); await pause(name == "Gray" ? 7 : 3) }
-            all += ["open \(name)"] + describeDock()
-        }
-        await play([.still("dockrecents-open")], into: folder)
-        for name in ["Green", "White", "Black", "Gray"] {
-            await recordDock("dockrecents-quit-\(name)", 4) { ask(name, "quit"); await pause(2.5) }
-            all += ["quit \(name)"] + describeDock()
-        }
-        await play([.still("dockrecents-quit")], into: folder)
         func drag(_ name: String, _ item: String, to target: CGPoint) async {
+            guard dockItems().contains(where: { words($0, kAXTitleAttribute as String) == item }) else { all.append("\(name): no \(item)"); return }
             await recordDock("dockrecents-\(name)", 5) {
                 await play([.move(middle(dockItem(item)), 0.1), .wait(0.3), .down, .wait(0.1), .move(target, 1), .wait(0.6), .still("dockrecents-\(name)"), .up, .wait(1.2)], into: folder)
             }
             all += [name] + describeDock()
             await play([.move(away, 0.1)], into: folder)
         }
-        let recents = dockItems().filter { ["Green", "White", "Black", "Gray"].contains(words($0, kAXTitleAttribute as String)) }.map { words($0, kAXTitleAttribute as String) }
-        all.append("recents \(recents)")
-        if let last = recents.last { await drag("keep", last, to: middle(dockItem("Blue"))) }
-        if let first = recents.first, recents.count > 1 { await drag("out", first, to: CGPoint(x: 512, y: 400)) }
-        if recents.count > 2 { await drag("within", recents[1], to: middle(dockItem("Red"))) }
-        // One that is kept there, to the recent ones.
-        await drag("unkeep", "Red", to: CGPoint(x: dockItem("AXTrashDockItem").minX - 50, y: middle(dockItem("Red")).y))
+        for name in ["Green", "White", "Black", "Gray"] {
+            open(name)
+            await pause(3)
+            all += ["open \(name)"] + describeDock()
+        }
+        await drag("keep", "Gray", to: middle(dockItem("Blue")))
+        await drag("within", "Black", to: middle(dockItem("Green")))
+        await drag("out", "White", to: CGPoint(x: 512, y: 400))
+        // One that runs and is kept, out of the Dock.
+        await drag("unkeep-running", "Gray", to: CGPoint(x: 512, y: 400))
+        await drag("unkeep-over", "Red", to: middle(dockItem("Green")))
+        for name in ["Green", "White", "Black", "Gray"] {
+            ask(name, "quit")
+            await pause(2.5)
+            all += ["quit \(name)"] + describeDock()
+        }
         lines = all
         save("dockrecents")
     }

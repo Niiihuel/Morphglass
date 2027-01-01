@@ -9,6 +9,7 @@
 #include "Morphglass/Events/Timer/Timer.h"
 #include "Morphglass/Gestures/HoverGestureRecognizer/HoverGestureRecognizer.h"
 #include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/ShapeView/ShapeView.h"
 #include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include "Morphglass/VisualEffects/BlurEffect.h"
 #include <algorithm>
@@ -16,14 +17,20 @@
 
 namespace morphglass {
 namespace {
-constexpr double showDelay = 1;
+// From when the pointer comes in, which may move meanwhile.
+constexpr double showDelay = 1.5;
 constexpr double hideDelay = 10;
-constexpr double maximumWidth = 280;
+constexpr double maximumWidth = 264;
 constexpr double horizontalPadding = 7;
-constexpr double verticalPadding = 4;
+constexpr double verticalPadding = 3;
+constexpr double cornerRadius = 5;
+constexpr double lineWidth = 0.5;
 // Clear of an arrow.
 constexpr double pointerGap = 20;
 constexpr double margin = 4;
+constexpr double blurRadius = 30;
+constexpr double fadeDelay = 0.3;
+constexpr double fadeDuration = 0.45;
 } // namespace
 
 ToolTipInteraction::~ToolTipInteraction() {
@@ -66,12 +73,8 @@ void ToolTipInteraction::hovered(HoverGestureRecognizer &gesture) {
         return;
     }
     pointer_ = gesture.locationInView(window).value_or(pointer_);
-    if (tip_ || toolTip_.empty()) {
+    if (tip_ || timer_ || toolTip_.empty()) {
         return;
-    }
-    // Once the pointer rests.
-    if (timer_) {
-        timer_->invalidate();
     }
     timer_ = Timer::create(showDelay, false, [weak = weak_from_this()](Timer &) {
         if (const auto self = std::static_pointer_cast<ToolTipInteraction>(weak.lock())) {
@@ -82,14 +85,17 @@ void ToolTipInteraction::hovered(HoverGestureRecognizer &gesture) {
 }
 
 void ToolTipInteraction::show() {
+    timer_.reset();
     const auto window = view() ? view()->window() : nullptr;
     // The view may have left a pointer that rests, which tells nothing until it moves.
     const auto place = window ? window->convertPointToView(pointer_, view()) : std::nullopt;
     if (!place || !view()->pointInside(*place)) {
         return;
     }
+    const bool isDark = view()->traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark;
     auto label = std::make_shared<Label>();
     label->setText(toolTip_);
+    label->setTextColor(Color(isDark ? lightmorph::Color{1, 1, 1, 0.9F} : lightmorph::Color{0, 0, 0, 0.7F}));
     label->setFont(Font::systemFont(11));
     label->setNumberOfLines(0);
     const auto text = label->sizeThatFits({maximumWidth - 2 * horizontalPadding, 0});
@@ -97,11 +103,16 @@ void ToolTipInteraction::show() {
         std::ceil(text.width) + 2 * horizontalPadding, std::ceil(text.height) + 2 * verticalPadding
     };
     label->setFrame({horizontalPadding, verticalPadding, std::ceil(text.width), std::ceil(text.height)});
-    auto material =
-        std::make_shared<VisualEffectView>(BlurEffect::effectWithStyle(BlurEffectStyle::SystemThickMaterial));
+    auto material = std::make_shared<VisualEffectView>(BlurEffect::effectWithBlurRadius(blurRadius));
     material->setFrame({0, 0, size.width, size.height});
     material->setClipsToBounds(true);
-    material->setContinuousCornerRadius(6);
+    material->setContinuousCornerRadius(cornerRadius);
+    // shortcut: a flat color, up to 4 levels of 255 from Apple's over middle grays, until a blur takes a
+    // curve.
+    const float white = isDark ? 0.167F : 0.87F;
+    material->contentView()->setBackgroundColor(
+        Color(lightmorph::Color{white, white, white, isDark ? 0.824F : 0.902F})
+    );
     material->contentView()->addSubview(label);
     tip_ = std::make_shared<View>();
     tip_->layer()->setName("ToolTip");
@@ -111,6 +122,15 @@ void ToolTipInteraction::show() {
     tip_->layer()->setShadowRadius(6);
     tip_->layer()->setShadowOffset({0, 2});
     tip_->addSubview(material);
+    const auto line = [&](double outset, float white, float light, float dark) {
+        const auto view = ShapeView::create(Shape::roundedRectangle(cornerRadius + outset), std::nullopt);
+        view->setStroke(Color(lightmorph::Color{white, white, white, isDark ? dark : light}));
+        view->setStrokeStyle({.lineWidth = lineWidth, .isInside = true});
+        view->setFrame({-outset, -outset, size.width + 2 * outset, size.height + 2 * outset});
+        tip_->addSubview(view);
+    };
+    line(lineWidth, 0, 0.38F, 0.92F);
+    line(0, 1, 0.19F, 0.16F);
     const auto bounds = window->bounds();
     const double below = pointer_.y + pointerGap;
     const double y =
@@ -118,9 +138,7 @@ void ToolTipInteraction::show() {
     const double x =
         std::clamp(pointer_.x, margin, std::max(margin, bounds.size.width - size.width - margin));
     tip_->setFrame({x, y, size.width, size.height});
-    tip_->setAlpha(0);
     window->addSubview(tip_);
-    View::animate(0.15, 0, {}, [this] { tip_->setAlpha(1); });
     timer_ = Timer::create(hideDelay, false, [weak = weak_from_this()](Timer &) {
         if (const auto self = std::static_pointer_cast<ToolTipInteraction>(weak.lock())) {
             self->hide();
@@ -135,7 +153,13 @@ void ToolTipInteraction::hide() {
         timer_.reset();
     }
     if (const auto tip = std::exchange(tip_, nullptr)) {
-        View::animate(0.15, 0, {}, [&] { tip->setAlpha(0); }, [tip](bool) { tip->removeFromSuperview(); });
+        View::animate(
+            fadeDuration,
+            fadeDelay,
+            AnimationOptions(AnimationCurve::Linear),
+            [&] { tip->setAlpha(0); },
+            [tip](bool) { tip->removeFromSuperview(); }
+        );
     }
 }
 } // namespace morphglass

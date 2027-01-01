@@ -4,14 +4,17 @@
 //
 
 #include "KitGallery/Darwin/KitGallery/Components/Widget/WidgetDemo.h"
+#include "KitGallery/Darwin/KitGallery/Components/Dock/DockDemo.h"
 #include "KitGallery/Darwin/KitGallery/Gallery/Stage/GalleryStage.h"
+#include "Morphglass/Menus/Action/Action.h"
+#include "Morphglass/Menus/Menu/Menu.h"
 #include "Morphglass/Views/Button/Button.h"
 #include "Morphglass/Views/GradientView/GradientView.h"
 #include "Morphglass/Views/Label/Label.h"
+#include "Morphglass/Views/NotificationList/NotificationList.h"
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include "Morphglass/Views/Widget/WidgetBoard.h"
 #include <ctime>
-#include <format>
 #include <map>
 #include <utility>
 
@@ -32,9 +35,8 @@ std::tm localTime(Clock::time_point date) {
     return result;
 }
 
-void addText(
-    View &view, std::string text, double size, FontWeight weight, Color color, lightmorph::Rect frame
-) {
+std::shared_ptr<Label>
+addText(View &view, std::string text, double size, FontWeight weight, Color color, lightmorph::Rect frame) {
     const auto label = std::make_shared<Label>();
     label->setText(std::move(text));
     label->setFont(Font::systemFont(size, weight));
@@ -42,6 +44,7 @@ void addText(
     label->setContentTransition(ContentTransition::numericText());
     label->setFrame(frame);
     view.addSubview(label);
+    return label;
 }
 
 std::function<std::shared_ptr<View>(const WidgetContext &)>
@@ -81,14 +84,17 @@ Widget makeClock() {
                                                 Color(lightmorph::Color{1, 1, 1, 0.7F}),
                                                 {0, 0, width, 16}
                                             );
-                                            addText(
+                                            char hour[8];
+                                            std::strftime(hour, sizeof hour, "%H:%M", &time);
+                                            const auto figure = addText(
                                                 *view,
-                                                std::format("{}:{:02}", time.tm_hour, time.tm_min),
+                                                hour,
                                                 46,
                                                 FontWeight::Light,
                                                 Color::white(),
                                                 {0, context.size.height - 54, width, 54}
                                             );
+                                            setWidgetAccentable(*figure);
                                             return view;
                                         }});
         }
@@ -253,8 +259,29 @@ Widget makeNote(const std::shared_ptr<std::map<std::string, size_t>> &colors) {
     return result;
 }
 
+NotificationItem makeNotification(int number, std::chrono::minutes ago) {
+    static const auto mail = makeAppIcon("envelope.fill", {0.35, 0.78, 1, 1}, {0.05, 0.45, 0.95, 1});
+    static const auto calendar = makeAppIcon("calendar", {1, 0.45, 0.4, 1}, {0.9, 0.2, 0.2, 1});
+    const bool isMail = number % 3 != 0;
+    return {
+        .identifier = std::to_string(number),
+        .group = isMail ? "mail" : "calendar",
+        .groupTitle = isMail ? "Mail" : "Calendar",
+        .icon = isMail ? mail : calendar,
+        .title = isMail ? "Ana" : "Lunch",
+        .body = isMail ? "The photos of the coast are ready. Do you want them all, or only the best ones?"
+                       : "In half an hour, at the harbor.",
+        .date = Clock::now() - ago,
+        .actions = isMail ? Menu::create(
+                                {Action::create("Reply", [](const auto &) {}),
+                                 Action::create("Mark as Read", [](const auto &) {})}
+                            )
+                          : nullptr
+    };
+}
+
 // Fills the stage, and puts its first widgets in place once it has a size.
-class Desktop final : public View {
+class Desktop final : public View, public NotificationListDelegate {
     public:
     void install(bool isDimmed, bool showsCenter) {
         const auto weak = weak_from_this();
@@ -281,6 +308,46 @@ class Desktop final : public View {
             board_->showCenter();
         }
         addSubview(board_);
+        if (!showsCenter) {
+            return;
+        }
+        const auto delegate = std::static_pointer_cast<Desktop>(shared_from_this());
+        banners_ = NotificationList::create({}, NotificationListStyle::Banners);
+        for (const auto &list : {board_->notifications(), banners_}) {
+            list->setDelegate(delegate);
+        }
+        std::vector<NotificationItem> items;
+        for (int number = 1; number < next_; ++number) {
+            items.push_back(makeNotification(number, 3min * number));
+        }
+        board_->notifications()->setItems(std::move(items));
+        addSubview(banners_);
+        const auto add = [&](const char *title, void (Desktop::*perform)()) {
+            auto configuration = ButtonConfiguration::glass();
+            configuration.title = title;
+            const auto button = std::make_shared<Button>(ButtonType::System);
+            button->setConfiguration(configuration);
+            button->addAction(
+                [weak, perform](const auto &) {
+                    if (const auto self = std::static_pointer_cast<Desktop>(weak.lock())) {
+                        (self.get()->*perform)();
+                    }
+                },
+                ControlEvent::TouchUpInside
+            );
+            addSubview(button);
+            buttons_.push_back(button);
+        };
+        add("Notify", &Desktop::notify);
+        add("Notification Center", &Desktop::showCenter);
+    }
+
+    void notificationListDidSelect(NotificationList &list, const NotificationItem &item) override {
+        list.removeItems({item.identifier});
+    }
+
+    void notificationListDidHide(NotificationList &, const NotificationItem &item) override {
+        keep({item});
     }
 
     protected:
@@ -293,10 +360,55 @@ class Desktop final : public View {
             board_->addWidget("month", WidgetFamily::Small);
             board_->addWidget(board_->showsCenter() ? "note" : "water", WidgetFamily::Medium);
         }
+        if (banners_) {
+            banners_->setFrame(
+                {bounds().size.width - NotificationList::width - 16,
+                 top + 16,
+                 NotificationList::width,
+                 banners_->sizeThatFits({}).height}
+            );
+        }
+        const auto safe = safeAreaInsets();
+        double left = safe.left + 16;
+        for (const auto &button : buttons_) {
+            const auto size = button->sizeThatFits({});
+            button->setFrame(
+                {left, bounds().size.height - safe.bottom - 16 - size.height, size.width, size.height}
+            );
+            left += size.width + 8;
+        }
     }
 
     private:
+    void keep(const std::vector<NotificationItem> &items) {
+        auto all = board_->notifications()->items();
+        all.insert(all.end(), items.begin(), items.end());
+        board_->notifications()->setItems(std::move(all));
+    }
+
+    void notify() {
+        const auto item = makeNotification(next_++, 0min);
+        if (board_->showsCenter()) {
+            keep({item});
+            return;
+        }
+        auto items = banners_->items();
+        items.push_back(item);
+        banners_->setItems(std::move(items));
+        setNeedsLayout();
+    }
+
+    void showCenter() {
+        // What was still a banner goes to the center.
+        keep(banners_->items());
+        banners_->setItems({});
+        board_->showCenter();
+    }
+
     std::shared_ptr<WidgetBoard> board_;
+    std::shared_ptr<NotificationList> banners_;
+    std::vector<std::shared_ptr<Button>> buttons_;
+    int next_ = 5;
     bool isFilled_ = false;
 };
 
@@ -318,7 +430,7 @@ std::shared_ptr<ViewController> makeWidgetDemo() {
          pane("Behind Windows", "They step back while an app is in use", true),
          pane(
              "Notification Center",
-             "Its widgets go to the desktop, and those of the desktop to it",
+             "Press a group to spread it, and beside the center to put it away",
              false,
              true
          )}

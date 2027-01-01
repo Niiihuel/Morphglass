@@ -4,8 +4,13 @@
 //
 
 #include "Morphglass/Views/Widget/WidgetBoard.h"
+#include "Morphglass/Views/NotificationList/NotificationList.h"
 #include "Morphglass/Views/Control/Control.h"
 #include "Morphglass/Views/Widget/WidgetView.h"
+#include "Morphglass/Application/Window.h"
+#include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
+#include "Source/Views/Widget/WidgetBadge.h"
+#include "Source/Views/Widget/WidgetGallery.h"
 #include "Tests/Support/ComponentScene.h"
 #include <iostream>
 
@@ -23,6 +28,12 @@ struct Listener final : WidgetBoardDelegate {
 
     void widgetBoardDidSelect(WidgetBoard &, const WidgetPlacement &placement) override {
         selected.push_back(placement.identifier);
+    }
+
+    int closed = 0;
+
+    void widgetBoardDidCloseIntroduction(WidgetBoard &) override {
+        ++closed;
     }
 };
 
@@ -167,6 +178,12 @@ void showsItsGallery() {
     require(f.clocks > asked, "The gallery does not show the clock");
     require(f.board->pointInside({512, 700}), "The gallery does not take the pointer");
 
+    // The card that tells how to begin goes away for good.
+    require(f.board->showsIntroduction(), "The gallery does not tell how to begin");
+    f.scene.tap({126 + 241 + 18, 256 + 26});
+    f.scene.advance(0.5);
+    require(!f.board->showsIntroduction() && f.listener->closed == 1, "Its button does not close the card");
+
     // The first picture, in the first of two columns.
     const lightmorph::Point picture{126 + 241 + 128, 256 + 71 + 51};
     f.scene.tap(picture);
@@ -181,6 +198,39 @@ void showsItsGallery() {
     f.board->dismissGallery();
     f.scene.advance(2);
     require(!f.board->showsGallery() && !f.board->isEditing(), "It does not leave");
+}
+
+void makesRoomForADrag() {
+    Fixture f;
+    f.board->setShowsIntroduction(false);
+    f.board->showGallery();
+    f.scene.advance(2);
+    std::shared_ptr<View> gallery;
+    for (const auto &view : f.board->subviews()) {
+        if (std::dynamic_pointer_cast<detail::widget::Gallery>(view)) {
+            gallery = view;
+        }
+    }
+    const auto hasSign = [&] {
+        const auto views = f.board->viewOfWidget("a")->superview()->subviews();
+        return std::ranges::any_of(views, [](const auto &view) {
+            return std::dynamic_pointer_cast<detail::widget::Badge>(view) && !view->isHidden();
+        });
+    };
+    require(gallery && hasSign(), "There is nothing to try");
+    f.scene.send(PointerPhase::Began, {100, 100});
+    f.scene.advance(0.02);
+    f.scene.send(PointerPhase::Moved, {500, 200});
+    f.scene.advance(0.1);
+    require(gallery->alpha() == 1, "The gallery hides before the pointer is over it");
+    require(!hasSign(), "What is dragged can be removed");
+    f.scene.send(PointerPhase::Moved, {500, 400});
+    f.scene.advance(0.1);
+    require(gallery->alpha() == 0, "The gallery is over where it goes");
+    f.scene.send(PointerPhase::Ended, {500, 400});
+    f.scene.advance(2);
+    require(gallery->alpha() == 1 && f.board->showsGallery(), "The gallery does not come back");
+    require(hasSign(), "It cannot be removed any more");
 }
 
 void hasANotificationCenter() {
@@ -198,19 +248,29 @@ void hasANotificationCenter() {
     require(frame("n") == lightmorph::Point(664, 16), "Its first widget is not at the top of its column");
     require(frame("m") == lightmorph::Point(664, 196), "A wide widget is not below a small one");
 
-    // From the desktop into the place beside the small one, and back.
+    // Without editing, a drag on the desktop puts it away.
+    f.drag({100, 100}, {100, 104});
+    f.scene.advance(2);
+    require(!f.board->showsCenter(), "It stays while a widget of the desktop is dragged");
+    f.board->showCenter();
+    f.board->setEditing(true);
+    f.scene.advance(2);
+    f.listener->changes = 0;
+
+    // From the desktop to where there is none, which is after all, and back.
     f.drag({100, 100}, {900, 110});
     require(
-        f.board->centerWidgets().size() == 3 && f.board->centerWidgets()[1].identifier == "a" &&
+        f.board->centerWidgets().size() == 3 && f.board->centerWidgets()[2].identifier == "a" &&
             f.board->placements().size() == 2,
         "A widget of the desktop does not go into it"
     );
-    require(frame("a") == lightmorph::Point(844, 16), "It does not take its place");
-    f.drag({900, 100}, {600, 600});
+    require(frame("a") == lightmorph::Point(664, 376), "It does not take its place");
+    f.drag({750, 460}, {600, 600});
     require(f.board->centerWidgets().size() == 2 && f.board->placements().size() == 3, "It does not go back");
-    require(f.isAt("a", 844 - 300, 16 + 500), "It does not stay under the pointer that takes it out");
+    require(f.isAt("a", 664 - 150, 376 + 140), "It does not stay under the pointer that takes it out");
     require(f.listener->changes == 2, "Nobody is told of both");
 
+    f.board->setShowsIntroduction(false);
     f.board->showGallery();
     f.scene.advance(2);
     f.scene.tap({241 + 128, 256 + 71 + 51});
@@ -222,6 +282,48 @@ void hasANotificationCenter() {
     f.scene.advance(2);
     require(!f.board->showsCenter(), "A press beside it does not dismiss it");
     require(!f.board->pointInside({700, 100}), "Its widgets stay");
+}
+
+void showsNotificationsOverItsWidgets() {
+    Fixture f;
+    f.board->setCenterWidgets({{"n", "clock", WidgetFamily::Small, {}}});
+    f.board->notifications()->setItems({{.identifier = "one", .title = "One", .body = "A few words."}});
+    f.board->showCenter();
+    f.scene.advance(2);
+    const auto top = [&] { return f.board->viewOfWidget("n")->convertPointToView({}, f.board)->y; };
+    // A card, a gap, the button that removes it and another gap.
+    require(near(top(), 16 + 58 + 16 + 20 + 10), "The widgets do not go under the notifications");
+    f.drag({700, 200}, {900, 200});
+    require(f.board->centerWidgets().size() == 1 && near(top(), 120), "A drag in the column moves it wrong");
+    f.board->setEditing(true);
+    f.scene.advance(1);
+    require(near(top(), 16), "They stay while the center is edited");
+    f.board->setEditing(false);
+    f.scene.advance(1);
+    f.board->notifications()->removeItems({"one"});
+    f.scene.advance(1);
+    require(near(top(), 16), "The widgets do not go up when there are none");
+
+    // The round button is beside "Edit Widgets", and has a menu that removes them all.
+    f.board->setCenterWidgets({});
+    f.board->notifications()->setItems({{.identifier = "one", .title = "One", .body = "A few words."}});
+    f.scene.advance(1);
+    const auto clear = f.scene.root->view()->hitTest({884, 16 + 58 + 16 + 12});
+    require(
+        clear && clear->accessibilityLabel() == "Clear Notifications…", "There is no button that removes them"
+    );
+    f.scene.tap({884, 16 + 58 + 16 + 12});
+    f.scene.advance(1);
+    const auto menu =
+        std::dynamic_pointer_cast<detail::contextMenu::ContextMenuView>(f.board->window()->subviews().back());
+    require(menu && menu->accessibilityElements().size() == 1, "It has no menu");
+    const auto item = menu->accessibilityElements()[0].frame;
+    require(item.origin.y > 16 + 58 + 16 + 24, "The menu is not under its button");
+    f.scene.tap({item.origin.x + item.size.width / 2, item.origin.y + item.size.height / 2});
+    f.scene.advance(1);
+    require(f.board->notifications()->items().empty(), "Its menu does not remove them");
+    const auto gone = f.scene.root->view()->hitTest({884, 16 + 58 + 16 + 12});
+    require(gone != clear, "The button stays when there are none");
 }
 
 void scrollsItsCenter() {
@@ -246,11 +348,11 @@ void scrollsItsCenter() {
         f.scene.advance(0.02);
     }
     f.scene.advance(3);
-    // The last one, the gap and the two buttons end at the gap from the edge.
-    require(near(top("o"), 768 - 16 - 24 - 16 - 164, 1), "It does not scroll to its end");
+    // The last one, the gap and the two buttons end at the edge.
+    require(near(top("o"), 768 - 24 - 16 - 164, 1), "It does not scroll to its end");
     // What is taken from it stays under the pointer.
     f.drag({800, 600}, {400, 600});
-    require(f.board->placements().size() == 4 && f.isAt("o", 264, 548), "It jumps as it leaves the column");
+    require(f.board->placements().size() == 4 && f.isAt("o", 264, 564), "It jumps as it leaves the column");
 }
 
 void configuresOne() {
@@ -294,7 +396,9 @@ int main() {
         leavesItsControlsToThem();
         addsAndRemovesThem();
         showsItsGallery();
+        makesRoomForADrag();
         hasANotificationCenter();
+        showsNotificationsOverItsWidgets();
         scrollsItsCenter();
         configuresOne();
     } catch (const std::exception &error) {

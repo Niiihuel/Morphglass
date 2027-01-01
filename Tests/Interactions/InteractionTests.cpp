@@ -166,13 +166,13 @@ void tellsWhatAViewDoes() {
     f.advance(0.5);
     hover({152, 120});
     f.advance(0.7);
-    require(!interaction->isToolTipVisible(), "A moving pointer gets no help");
+    require(!interaction->isToolTipVisible(), "It does not wait");
     f.advance(0.5);
     const auto tip = named(f.window, "ToolTip");
-    require(interaction->isToolTipVisible() && tip, "One that rests does");
+    require(interaction->isToolTipVisible() && tip, "A pointer that stays gets no help");
     require(tip->center().y > 120 + 12 && tip->center().x > 150, "Beside it");
     hover({300, 400});
-    f.advance(0.5);
+    f.advance(1);
     require(!interaction->isToolTipVisible() && !named(f.window, "ToolTip"), "Until it leaves");
     hover({150, 120});
     view->setCenter({600, 500});

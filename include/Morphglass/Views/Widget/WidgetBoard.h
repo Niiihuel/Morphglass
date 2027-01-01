@@ -16,7 +16,9 @@ struct GalleryPick;
 } // namespace detail::widget
 
 class Button;
+class GradientView;
 class Label;
+class NotificationList;
 class ScrollView;
 class ShapeView;
 class TapGestureRecognizer;
@@ -55,6 +57,9 @@ class WidgetBoardDelegate {
 
     // "Edit Widgets…" in the menu of one. By default it shows the gallery.
     virtual void widgetBoardWantsGallery(WidgetBoard &board);
+
+    // The person closed the card of the gallery: the time to remember it, for `setShowsIntroduction`.
+    virtual void widgetBoardDidCloseIntroduction(WidgetBoard &) {}
 };
 
 // The widgets of a Mac's desktop, which fill a window or a screen. A widget that is dragged near others goes
@@ -104,6 +109,16 @@ class WidgetBoard final : public View {
         suggestions_ = std::move(suggestions);
     }
 
+    // Whether the gallery has a card that tells how to begin, until the person closes it.
+    bool showsIntroduction() const {
+        return showsIntroduction_;
+    }
+
+    // For the next time that the gallery shows.
+    void setShowsIntroduction(bool shows) {
+        showsIntroduction_ = shows;
+    }
+
     // The sheet at the bottom with every widget, which are pressed or dragged to the board. Meanwhile the
     // board is edited.
     void showGallery();
@@ -121,14 +136,19 @@ class WidgetBoard final : public View {
 
     void setCenterWidgets(std::vector<WidgetPlacement> widgets);
 
-    // The column at the right with the widgets of the notification center, over the board. While it shows,
-    // widgets are dragged between the two, and those of the gallery go to it.
+    // The column at the right with the widgets of the notification center, over the board. Its widgets are
+    // dragged to the desktop, and while it is edited those of the desktop and of the gallery go to it.
     void showCenter();
 
     void dismissCenter();
 
     bool showsCenter() const {
         return showsCenter_;
+    }
+
+    // Those of the notification center, over its widgets. Give them items and a delegate.
+    const std::shared_ptr<NotificationList> &notifications() const {
+        return notifications_;
     }
 
     // Whether each has a button that removes it.
@@ -183,11 +203,16 @@ class WidgetBoard final : public View {
 
     void slideCenter();
 
+    // It hides at once where a widget that was already there is dragged over it, until this is dropped.
+    void keepGalleryAside(lightmorph::Point point, GestureState state);
+
     void hideCenter(bool hides);
 
     void tappedBeside(TapGestureRecognizer &gesture);
 
     void wantGallery();
+
+    void showClearMenu();
 
     // What is over what.
     void arrange();
@@ -198,6 +223,9 @@ class WidgetBoard final : public View {
     std::vector<WidgetFamily> centerFamilies(bool withHole) const;
 
     lightmorph::Point centerCorner() const;
+
+    // What the notifications take over the widgets.
+    double notificationsHeight() const;
 
     // Where an item is, also while it is in the center's column.
     lightmorph::Rect frameOnBoard(const Item &item) const;
@@ -217,6 +245,7 @@ class WidgetBoard final : public View {
     std::vector<std::shared_ptr<Item>> items_;
     std::shared_ptr<ShapeView> outline_;
     std::vector<WidgetSuggestion> suggestions_;
+    bool showsIntroduction_ = true;
     std::shared_ptr<detail::widget::Gallery> gallery_;
     bool galleryRises_ = false;
     // What is dragged from the gallery.
@@ -230,13 +259,23 @@ class WidgetBoard final : public View {
     std::shared_ptr<View> haze_;
     std::shared_ptr<View> hazeMask_;
     std::shared_ptr<View> hazeShape_;
-    // The column, whose content is the center's widgets and its two buttons.
+    // What the column shows through. What does not fit goes away towards its lower end.
+    std::shared_ptr<View> center_;
+    std::shared_ptr<GradientView> fade_;
+    std::shared_ptr<NotificationList> notifications_;
+    // When the center was last put away.
+    std::optional<std::chrono::system_clock::time_point> closed_;
+    // The column, whose content is the notifications, the center's widgets and its two buttons.
     std::shared_ptr<ScrollView> column_;
     std::shared_ptr<View> hint_;
     std::shared_ptr<Label> hintText_;
     std::shared_ptr<Button> edit_;
-    std::shared_ptr<Button> close_;
+    // What it says when there is nothing in it.
+    std::shared_ptr<Label> empty_;
+    std::shared_ptr<Button> clear_;
     std::shared_ptr<Button> done_;
+    // Of what is dragged, in the place that opens for it in the center.
+    std::shared_ptr<WidgetView> copy_;
     // What is dragged, and the place that opens for it in the center.
     std::string dragged_;
     std::optional<size_t> hole_;

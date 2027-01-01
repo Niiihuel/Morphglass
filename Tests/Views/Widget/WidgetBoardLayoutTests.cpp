@@ -53,10 +53,31 @@ void findsPlacesForLargerOnes() {
         require(std::fmod(frame.origin.x - 16, place) == 0, "It is out of line with the grid");
     }
 }
+
+// Where the middle of a small one was on a recording, and after how many of the others there was a gap for
+// it.
+void partsWhereApplesPart() {
+    using enum WidgetFamily;
+    const auto check = [](const std::vector<WidgetFamily> &others, lightmorph::Point point, size_t index) {
+        const auto found = columnIndex(others, {point.x - 664, point.y - 46});
+        require(found == index, "At " + std::to_string(point.y) + " it goes after " + std::to_string(found));
+    };
+    for (const auto &[y, index] :
+         {std::pair{160, 0}, {190, 0}, {220, 1}, {370, 1}, {400, 2}, {550, 2}, {580, 3}, {610, 3}}) {
+        check({Small, Medium, Small}, {746, double(y)}, size_t(index));
+    }
+    for (const auto &[y, index] : {std::pair{480, 3}, {390, 3}, {360, 1}, {210, 1}, {180, 3}, {120, 3}}) {
+        check({Small, Medium, Small}, {836, double(y)}, size_t(index));
+    }
+    for (const double x : {766, 846, 966}) {
+        check({Medium, Small, Small}, {x, 126}, 0);
+    }
+}
 } // namespace
 
 int main() {
     try {
+        partsWhereApplesPart();
         goesWhereApplesGoes();
         keepsInside();
         findsPlacesForLargerOnes();
