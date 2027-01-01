@@ -382,8 +382,11 @@ void takesTheKeyboard() {
     require(near(f.dock->glassFrame().origin.y, 679), "It stays hidden with the keyboard in it");
     require(!f.label()->isHidden(), "It does not tell the name of its item");
     press(Key::Left);
-    require(f.dock->focusedItem() == "finder", "It goes past its first item");
+    const auto last = f.dock->focusedItem();
+    press(Key::Tab);
+    require(last != "finder" && f.dock->focusedItem() == "finder", "It does not go round");
     press(Key::End);
+    require(f.dock->focusedItem() == last, "What is before the first is not the last");
     press(Key::Left);
     require(f.dock->focusedItem() == "reference", "It stops at a separator");
     press(Key::Unknown, "b");
@@ -398,7 +401,7 @@ void takesTheKeyboard() {
     f.scene.advance(0.5);
     require(!f.dock->focusedItem(), "The keyboard stays after a menu");
     window->focusSystem().focus(f.dock);
-    press(Key::Unknown, "g");
+    require(f.dock->focusedItem() == "green", "It does not go on from where it was");
     press(Key::Return);
     f.scene.advance(0.5);
     require(f.listener->selected == std::vector<std::string>{"green"}, "It does not choose an item");

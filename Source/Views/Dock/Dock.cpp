@@ -397,6 +397,7 @@ struct Dock::State {
     std::optional<double> revealTime;
 
     std::weak_ptr<Tile> focused;
+    std::weak_ptr<Tile> lastFocused;
     std::shared_ptr<View> highlight;
     // What was typed to find an item, and when, below 0 until the first frame.
     std::string text;
@@ -863,8 +864,14 @@ std::optional<std::string> Dock::focusedItem() const {
 void Dock::focusDidChange(bool focused) {
     View::focusDidChange(focused);
     state_->text.clear();
+    if (!focused) {
+        focusTile(nullptr);
+        return;
+    }
+    // It goes on from where it was.
     const auto tiles = focusableTiles();
-    focusTile(focused && !tiles.empty() ? tiles.front() : nullptr);
+    const auto last = std::ranges::find(tiles, state_->lastFocused.lock());
+    focusTile(last != tiles.end() ? *last : tiles.empty() ? nullptr : tiles.front());
 }
 
 void Dock::focusTile(const std::shared_ptr<Tile> &tile) {
@@ -873,6 +880,7 @@ void Dock::focusTile(const std::shared_ptr<Tile> &tile) {
     }
     state_->focused = tile;
     if (tile) {
+        state_->lastFocused = tile;
         tile->setDimmed(true);
     }
     updateHiding();
@@ -904,12 +912,16 @@ bool Dock::handleKeyEvent(const KeyEvent &event) {
     }
     const auto tiles = focusableTiles();
     const auto at = std::ranges::find(tiles, tile) - tiles.begin();
+    // Past an end is the other.
     const auto go = [&](std::ptrdiff_t index) {
-        focusTile(tiles[size_t(std::clamp<std::ptrdiff_t>(index, 0, std::ssize(tiles) - 1))]);
+        focusTile(tiles[size_t((index + std::ssize(tiles)) % std::ssize(tiles))]);
     };
+    const bool isBack = event.modifiers & Shift;
     const bool isAcross = edge_ == DockEdge::Bottom;
     const Key away = isAcross ? Key::Up : edge_ == DockEdge::Left ? Key::Right : Key::Left;
-    if (event.key == (isAcross ? Key::Left : Key::Up)) {
+    if (event.key == Key::Tab) {
+        go(at + (isBack ? -1 : 1));
+    } else if (event.key == (isAcross ? Key::Left : Key::Up)) {
         go(at - 1);
     } else if (event.key == (isAcross ? Key::Right : Key::Down)) {
         go(at + 1);
