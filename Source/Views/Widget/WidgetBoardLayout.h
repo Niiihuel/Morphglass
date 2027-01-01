@@ -41,7 +41,7 @@ std::optional<Landing> landing(
 // theirs.
 std::vector<lightmorph::Rect> columnPlaces(const std::vector<WidgetFamily> &families);
 
-// Where in the order of a column a widget that is at `frame` goes.
-size_t
-columnIndex(const std::vector<WidgetFamily> &families, WidgetFamily family, const lightmorph::Rect &frame);
+// Where in the order of a column a widget whose middle is at `point` goes: before the one that is there when
+// it is away, or after all of them.
+size_t columnIndex(const std::vector<WidgetFamily> &families, lightmorph::Point point);
 } // namespace morphglass::detail::widget

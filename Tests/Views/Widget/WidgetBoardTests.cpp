@@ -222,17 +222,17 @@ void hasANotificationCenter() {
     f.scene.advance(2);
     f.listener->changes = 0;
 
-    // From the desktop into the place beside the small one, and back.
+    // From the desktop to where there is none, which is after all, and back.
     f.drag({100, 100}, {900, 110});
     require(
-        f.board->centerWidgets().size() == 3 && f.board->centerWidgets()[1].identifier == "a" &&
+        f.board->centerWidgets().size() == 3 && f.board->centerWidgets()[2].identifier == "a" &&
             f.board->placements().size() == 2,
         "A widget of the desktop does not go into it"
     );
-    require(frame("a") == lightmorph::Point(844, 16), "It does not take its place");
-    f.drag({900, 100}, {600, 600});
+    require(frame("a") == lightmorph::Point(664, 376), "It does not take its place");
+    f.drag({750, 460}, {600, 600});
     require(f.board->centerWidgets().size() == 2 && f.board->placements().size() == 3, "It does not go back");
-    require(f.isAt("a", 844 - 300, 16 + 500), "It does not stay under the pointer that takes it out");
+    require(f.isAt("a", 664 - 150, 376 + 140), "It does not stay under the pointer that takes it out");
     require(f.listener->changes == 2, "Nobody is told of both");
 
     f.board->setShowsIntroduction(false);

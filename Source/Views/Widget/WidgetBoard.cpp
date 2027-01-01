@@ -510,17 +510,13 @@ void WidgetBoard::drag(Item &item, lightmorph::Rect frame, GestureState state) {
                               frame.origin.x + frame.size.width / 2 >= corner.x;
     const auto result = landing(frame, frames(identifier), area());
     if (state == GestureState::Began || state == GestureState::Changed) {
-        const auto hole =
-            isOverCenter
-                ? std::optional(columnIndex(
-                      centerFamilies(false),
-                      placement.family,
-                      {frame.origin.x - corner.x,
-                       frame.origin.y - corner.y + column_->contentOffset().y - notificationsHeight(),
-                       frame.size.width,
-                       frame.size.height}
-                  ))
-                : std::nullopt;
+        const auto hole = isOverCenter ? std::optional(columnIndex(
+                                             centerFamilies(false),
+                                             {frame.origin.x + frame.size.width / 2 - corner.x,
+                                              frame.origin.y + frame.size.height / 2 - corner.y +
+                                                  column_->contentOffset().y - notificationsHeight()}
+                                         ))
+                                       : std::nullopt;
         if (std::exchange(dragged_, identifier) != identifier) {
             if (showsCenter_) {
                 copy_ = WidgetView::create(item.view()->widget(), placement.family, false, identifier);

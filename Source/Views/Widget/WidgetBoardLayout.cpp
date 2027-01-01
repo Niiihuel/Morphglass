@@ -130,19 +130,13 @@ std::vector<Rect> columnPlaces(const std::vector<WidgetFamily> &families) {
     return result;
 }
 
-size_t columnIndex(const std::vector<WidgetFamily> &families, WidgetFamily family, const Rect &frame) {
-    size_t best = 0;
-    double nearest = std::numeric_limits<double>::max();
-    for (size_t index = 0; index <= families.size(); ++index) {
-        auto order = families;
-        order.insert(order.begin() + std::ptrdiff_t(index), family);
-        const auto there = columnPlaces(order)[index].origin;
-        const double away = std::hypot(there.x - frame.origin.x, there.y - frame.origin.y);
-        if (away < nearest) {
-            nearest = away;
-            best = index;
-        }
-    }
-    return best;
+size_t columnIndex(const std::vector<WidgetFamily> &families, lightmorph::Point point) {
+    const auto places = columnPlaces(families);
+    // Each with the gap over it and the one at its left.
+    const auto found = std::ranges::find_if(places, [point](const Rect &frame) {
+        return point.x >= frame.origin.x - gap && point.x < frame.origin.x + frame.size.width &&
+               point.y >= frame.origin.y - gap && point.y < frame.origin.y + frame.size.height;
+    });
+    return size_t(found - places.begin());
 }
 } // namespace morphglass::detail::widget
