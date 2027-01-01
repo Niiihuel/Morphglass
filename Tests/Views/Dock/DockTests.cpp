@@ -288,6 +288,17 @@ void jumps() {
     f.dock->bounceItem("green", true);
     f.scene.advance(2);
     require(near(f.middle("green").y, rest) && !f.dock->hasPendingAnimations(), "It jumps more than once");
+
+    // To call for attention, higher, lower twice, and again after a rest.
+    f.dock->bounceItem("green", false, DockBounce::Attention);
+    f.scene.advance(0.255);
+    require(near(f.middle("green").y, rest - 69, 2), "It does not jump as high as Apple's");
+    f.scene.advance(0.415);
+    require(near(f.middle("green").y, rest - 34.5, 2), "The second jump is not half as high");
+    f.scene.advance(0.8);
+    require(near(f.middle("green").y, rest), "It does not rest");
+    f.scene.advance(0.78);
+    require(near(f.middle("green").y, rest - 69, 3), "It does not begin again");
 }
 
 void opensItsMenu() {

@@ -13,13 +13,19 @@ namespace {
 constexpr double smallestSize = 16;
 // Smaller pictures are closer to each other and to the edges of the glass.
 constexpr double regularSize = 48;
+constexpr double largestSize = 128;
 // What the items leave at both ends of the screen is a place less this.
 constexpr double marginOverlap = 6;
 } // namespace
 
 Metrics metricsFor(double size) {
-    return size < regularSize ? Metrics{size, 2, 12, size < 24 ? 6.0 : 3.0, size < 24 ? 11.0 : 14.0}
-                              : Metrics{size, 4, 16, 8, size < 56 ? 22.0 : 28.0};
+    if (size < 32) {
+        return {size, 2, 12, 6, 11};
+    }
+    if (size < regularSize) {
+        return {size, 2, 12, 3, 14};
+    }
+    return {size, size < largestSize ? 4.0 : 6.0, 16, 8, size < 60 ? 22.0 : size < 124 ? 28.0 : 48.0};
 }
 
 double fittingSize(double size, double places, double length) {

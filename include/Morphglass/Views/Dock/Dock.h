@@ -32,6 +32,10 @@ enum class DockEdge { Bottom, Left, Right };
 // How a view goes into the Dock.
 enum class DockMinimizeEffect { Genie, Scale };
 
+// While an app opens it jumps low and without rest. To call for attention it jumps high and comes to rest,
+// every two seconds.
+enum class DockBounce { Launch, Attention };
+
 struct DockItem {
     // Unique in its Dock: an item keeps its place on the screen while it has the same one.
     std::string identifier;
@@ -148,7 +152,7 @@ class Dock final : public View {
     void setAutohides(bool autohides);
 
     // It jumps until it is told to stop, or once. The last jump always ends.
-    void bounceItem(const std::string &identifier, bool once = false);
+    void bounceItem(const std::string &identifier, bool once = false, DockBounce bounce = DockBounce::Launch);
 
     void stopBouncingItem(const std::string &identifier);
 

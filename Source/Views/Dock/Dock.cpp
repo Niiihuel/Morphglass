@@ -27,6 +27,7 @@
 #include "Morphglass/Views/ShapeView/ShapeView.h"
 #include "Scene/MultiplyColorFilter.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <utility>
 
@@ -43,6 +44,10 @@ constexpr double hideDuration = 0.25;
 constexpr double fadeDuration = 0.25;
 constexpr double hopDuration = 0.7;
 constexpr double hopHeight = 18.0 / 64;
+// To call for attention: each jump is half as high as the one before, and they begin again after a rest.
+constexpr double callDuration = 2;
+constexpr double callHeight = 69.0 / 64;
+constexpr std::array callHops{0.51, 0.32, 0.22};
 // What leaves goes this much farther than the glass.
 constexpr double hiddenGap = 5;
 constexpr double labelHeight = 26;
@@ -59,6 +64,24 @@ constexpr double badgeTextSize = 12.0 / 64;
 constexpr double badgeInset = 4.0 / 64;
 constexpr lightmorph::Color badgeColor{1, 0.231F, 0.188F, 0.94F};
 constexpr double separatorInset = 11;
+
+// How high an item is at a time of its jumps, for pictures of one point.
+double hopAt(DockBounce bounce, double time) {
+    const auto arc = [](double t) { return 4 * t * (1 - t); };
+    if (bounce == DockBounce::Launch) {
+        return hopHeight * arc(std::clamp(time / hopDuration, 0.0, 1.0));
+    }
+    double height = callHeight;
+    for (const double duration : callHops) {
+        if (time < duration) {
+            return height * arc(time / duration);
+        }
+        time -= duration;
+        height /= 2;
+    }
+    return 0;
+}
+
 constexpr float pressedShade = 0.478F;
 constexpr double menuHold = 0.5;
 // What an open stack shows in place of its picture, in parts of the picture's side.
@@ -256,6 +279,7 @@ class Dock::Tile final : public Control {
     bool isLeaving = false;
     // While it jumps, since when. It waits for the first frame below 0.
     std::optional<double> hopStart;
+    DockBounce bounce = DockBounce::Launch;
     bool hopsOnce = false;
 
     void fadeDot(double alpha) {
@@ -669,10 +693,11 @@ void Dock::updateHiding() {
     animate();
 }
 
-void Dock::bounceItem(const std::string &identifier, bool once) {
+void Dock::bounceItem(const std::string &identifier, bool once, DockBounce bounce) {
     if (const auto tile = state_->tileOf(identifier)) {
         if (!tile->hopStart) {
             tile->hopStart = -1;
+            tile->bounce = bounce;
         }
         tile->hopsOnce = once;
         animate();
@@ -1097,10 +1122,13 @@ bool Dock::advanceAnimations(double timestamp) {
             if (*tile->hopStart < 0) {
                 tile->hopStart = timestamp;
             }
-            if (tile->hopsOnce && timestamp - *tile->hopStart >= hopDuration) {
-                tile->hopStart.reset();
-            } else if (timestamp - *tile->hopStart >= hopDuration) {
-                *tile->hopStart += hopDuration * std::floor((timestamp - *tile->hopStart) / hopDuration);
+            const double round = tile->bounce == DockBounce::Launch ? hopDuration : callDuration;
+            if (const double rounds = std::floor((timestamp - *tile->hopStart) / round); rounds >= 1) {
+                if (tile->hopsOnce) {
+                    tile->hopStart.reset();
+                } else {
+                    *tile->hopStart += round * rounds;
+                }
             }
             runs |= tile->hopStart.has_value();
         }
@@ -1157,8 +1185,7 @@ void Dock::place() {
             const double tall = std::max(metrics.place(), span.length) + metrics.across;
             double hop = 0;
             if (tile->hopStart && *tile->hopStart >= 0) {
-                const double t = std::clamp((time - *tile->hopStart) / hopDuration, 0.0, 1.0);
-                hop = slow * 4 * t * (1 - t) * hopHeight * metrics.size;
+                hop = slow * hopAt(tile->bounce, time - *tile->hopStart) * metrics.size;
             }
             tile->fadeDot(tile->dot.at(time));
             tile->place(span, side, edgeGap + tall / 2, hop, metrics.thickness());
