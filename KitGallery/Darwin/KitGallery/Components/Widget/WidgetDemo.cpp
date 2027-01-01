@@ -15,7 +15,6 @@
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include "Morphglass/Views/Widget/WidgetBoard.h"
 #include <ctime>
-#include <format>
 #include <map>
 #include <utility>
 
@@ -85,9 +84,11 @@ Widget makeClock() {
                                                 Color(lightmorph::Color{1, 1, 1, 0.7F}),
                                                 {0, 0, width, 16}
                                             );
+                                            char hour[8];
+                                            std::strftime(hour, sizeof hour, "%H:%M", &time);
                                             const auto figure = addText(
                                                 *view,
-                                                std::format("{}:{:02}", time.tm_hour, time.tm_min),
+                                                hour,
                                                 46,
                                                 FontWeight::Light,
                                                 Color::white(),
