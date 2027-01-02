@@ -591,9 +591,10 @@ func screenshots() {
 func launcher() {
     func found() -> (number: Int, owner: Int32, frame: CGRect)? {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-        for window in windows where (window[kCGWindowOwnerName as String] as? String ?? "").contains("Spotlight") {
+        // The name of its program is not the one that is expected: it is what is over the others where it opens.
+        for window in windows where window[kCGWindowLayer as String] as? Int ?? 0 > 0 {
             let frame = (window[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .zero
-            if frame.width > 300, frame.height > 30 { return (window[kCGWindowNumber as String] as? Int ?? 0, window[kCGWindowOwnerPID as String] as? Int32 ?? 0, frame) }
+            if frame.width > 300, frame.width < 1000, frame.height > 30, frame.height < 800, frame.contains(CGPoint(x: 720, y: 185)) { return (window[kCGWindowNumber as String] as? Int ?? 0, window[kCGWindowOwnerPID as String] as? Int32 ?? 0, frame) }
         }
         return nil
     }
@@ -601,7 +602,10 @@ func launcher() {
         if rest { move(CGPoint(x: 1380, y: 700)) }
         wait(0.6)
         run("/usr/sbin/screencapture", "-x", "-m", folder.appendingPathComponent("launcher-\(name)-screen.png").path)
-        guard let window = found() else { return print("\(name): no window") }
+        guard let window = found() else {
+            let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+            return print("\(name): no window among", windows.map { "\($0[kCGWindowOwnerName as String] ?? "") \($0[kCGWindowLayer as String] ?? "") \(($0[kCGWindowBounds as String] as? [String: Any])?.values.map { "\($0)" } ?? [])" })
+        }
         run("/usr/sbin/screencapture", "-x", "-o", "-l\(window.number)", folder.appendingPathComponent("launcher-\(name).png").path)
         let element = AXUIElementCreateApplication(window.owner)
         let lines = ["# \(window.frame)"] + (attribute(element, kAXWindowsAttribute) as? [AXUIElement] ?? []).flatMap { parts(in: $0, from: place(of: $0).origin).map(\.line) }
@@ -610,7 +614,7 @@ func launcher() {
     }
     func open(_ seconds: Double = 2.5) { run("/usr/bin/open", "/System/Applications/Apps.app"); wait(seconds) }
     func shut() {
-        for _ in 0..<3 where found() != nil { press("escape"); wait(0.6) }
+        for _ in 0..<3 where found() != nil { press("escape"); wait(0.8) }
         if found() != nil { click(CGPoint(x: 60, y: 700)); wait(0.8) }
     }
     func film(_ name: String, _ seconds: Int, _ act: () -> Void) {
@@ -622,19 +626,20 @@ func launcher() {
         act()
         film.waitUntilExit()
     }
-    // What it tells the first time.
-    press("space", .maskCommand)
-    wait(3)
-    if let window = found(), window.frame.height > 200 {
-        keep("welcome")
-        click(CGPoint(x: window.frame.midX, y: 555))
-        wait(1.5)
-    }
+    // What it tells the first time, as the applications go back to the search.
+    open(8)
+    keep("first")
+    press("escape")
+    wait(2)
+    keep("welcome")
+    click(CGPoint(x: 720, y: 555))
+    wait(2)
+    keep("bar-first")
     shut()
     // The icons take long the first time.
     open(12)
     keep("grid")
-    guard let window = found()?.frame else { return print("no window of Spotlight") }
+    let window = found()?.frame ?? CGRect(x: 298, y: 161.5, width: 844, height: 577.5)
     let middle = CGPoint(x: window.midX, y: 480)
     let more = CGPoint(x: 1109, y: 189)
     move(CGPoint(x: 598, y: 430))
