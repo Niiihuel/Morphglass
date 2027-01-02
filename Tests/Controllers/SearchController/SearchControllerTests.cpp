@@ -16,6 +16,7 @@
 #include "Morphglass/Views/ScrollView/ScrollView.h"
 #include "Morphglass/Views/SearchBar/SearchBar.h"
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Scene/SDFLayer.h"
 #include <algorithm>
 #include <functional>
 #include <vector>
@@ -416,7 +417,26 @@ void joinsTheBar() {
     navigation->navigationBar()->setItemSpacing(7.5);
     f.advance(0.5);
     require(place(item->view()).origin.x != before, "The items stay where they were");
+    // Those that are nearer begin to join nearer too, or they would be joined at rest.
+    const auto smoothness = [&] {
+        double found = 0;
+        const std::function<void(const lightmorph::Layer &, bool)> visit = [&](const lightmorph::Layer &layer,
+                                                                               bool isGlass) {
+            isGlass = isGlass || layer.name() == "NavigationBarPlatterGlass";
+            if (const auto *field = dynamic_cast<const lightmorph::SDFLayer *>(&layer); field && isGlass) {
+                found = std::max(found, field->smoothness());
+            }
+            for (const auto &each : layer.sublayers()) {
+                visit(*each, isGlass);
+            }
+        };
+        visit(*navigation->navigationBar()->layer(), false);
+        return found;
+    };
+    require(smoothness() == 7.5, "The glass of the items is joined at rest");
     navigation->navigationBar()->setItemSpacing(std::nullopt);
+    f.advance(0.5);
+    require(smoothness() == 12, "The glass of the items joins as if they were near");
     navigation->navigationBar()->setSearchWidth(240);
     navigation->navigationBar()->setItemHeight(44);
     f.advance(0.5);

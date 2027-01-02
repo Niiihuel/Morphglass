@@ -269,6 +269,9 @@ void NavigationBar::endButtonInteraction(bool cancelled) {
 }
 
 namespace {
+// That of the glass container, which is the usual spacing of the platters.
+constexpr double platterSmoothness = 12;
+
 lightmorph::Rect unionRect(const lightmorph::Rect &a, const lightmorph::Rect &b) {
     const double minX = std::min(a.origin.x, b.origin.x);
     const double minY = std::min(a.origin.y, b.origin.y);
@@ -538,8 +541,8 @@ void NavigationBar::layoutPlatters() {
             };
         }
     }
-    // Maximum match distance matches the container's platter spacing and SDF union smoothness (12 pt).
-    constexpr double maxMatchDistance = 12;
+    // Maximum match distance matches the container's platter spacing and SDF union smoothness.
+    constexpr double maxMatchDistance = platterSmoothness;
     const double pixelScale = window() ? window()->traitCollection().displayScale : 0;
     bool changed = false;
     // The matched source pulses about its transition anchor.
@@ -1080,6 +1083,7 @@ void NavigationBar::updatePlatterGlass() {
             materialSize = resting->size;
         }
     }
+    platterContainer_->setSmoothness(std::min(platterSmoothness, itemSpacing_.value_or(platterSmoothness)));
     platterContainer_->setPlatterShapes(std::move(shapes), materialSize, std::move(separate));
 }
 
