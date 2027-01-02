@@ -86,6 +86,14 @@ class DatePicker : public Control {
 
     void setLocale(CalendarLocale locale);
 
+    // Of what a compact picker shows, whose capsules go along with it. 17 as on a phone, and 13 in the rows
+    // of a window.
+    double compactTextSize() const {
+        return compactTextSize_;
+    }
+
+    void setCompactTextSize(double size);
+
     lightmorph::Size sizeThatFits(lightmorph::Size availableSize) const override;
 
     // Its parts are.
@@ -125,6 +133,7 @@ class DatePicker : public Control {
     Date date_;
     std::optional<Date> minimum_;
     std::optional<Date> maximum_;
+    double compactTextSize_ = 17;
     int minuteInterval_ = 1;
     std::chrono::minutes countDown_{1};
     CalendarLocale locale_ = CalendarLocale::current();

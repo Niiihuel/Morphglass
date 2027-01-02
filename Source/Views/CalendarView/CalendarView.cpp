@@ -414,10 +414,17 @@ void CalendarView::updateHeader() {
     next_->setEnabled(isAvailable(titled_ + std::chrono::months(1)));
     for (int column = 0; column < detail::calendar::columns; ++column) {
         auto name = locale_.shortWeekdays[(locale_.firstWeekday + std::chrono::days(column)).c_encoding()];
-        // Only ASCII letters: names in other alphabets come as they are to be shown.
-        std::ranges::transform(name, name.begin(), [](char letter) {
-            return letter >= 'a' && letter <= 'z' ? static_cast<char>(letter - 'a' + 'A') : letter;
-        });
+        // Only Latin letters, those with an accent too, which are in the block of two bytes that begins with
+        // 0xC3: names in other alphabets come as they are to be shown.
+        unsigned char before = 0;
+        for (char &letter : name) {
+            const auto byte = static_cast<unsigned char>(letter);
+            const bool hasAccent = before == 0xC3 && byte >= 0xA0 && byte <= 0xBE && byte != 0xB7;
+            if ((letter >= 'a' && letter <= 'z') || hasAccent) {
+                letter = static_cast<char>(byte - 0x20);
+            }
+            before = byte;
+        }
         weekdays_[static_cast<size_t>(column)]->setText(name);
     }
     setNeedsLayout();

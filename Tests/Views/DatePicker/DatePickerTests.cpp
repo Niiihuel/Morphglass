@@ -171,6 +171,18 @@ void showsTheTimeBelowACalendar() {
 void opensInAPopover() {
     Stage stage(DatePickerMode::DateAndTime, DatePickerStyle::Automatic);
     require(stage.picker->style() == DatePickerStyle::Compact, "Compact by default");
+    {
+        // Before it is shown it is as large as its own date needs, and its capsule goes with the text.
+        const auto sized = [](int hour, double text) {
+            const auto picker = std::make_shared<DatePicker>();
+            picker->setMode(DatePickerMode::Time);
+            picker->setDate(std::chrono::local_days(std::chrono::year(2027) / 1 / 1) + std::chrono::hours(hour));
+            picker->setCompactTextSize(text);
+            return picker->sizeThatFits({});
+        };
+        require(sized(7, 17).width < sized(22, 17).width, "It is measured with another date");
+        require(sized(22, 13).height < 28 && sized(22, 17).height > 32, "The capsule is not of its text");
+    }
     const auto pills = stage.picker->subviews()[0]->subviews();
     require(pills.size() == 2, "The date and the time");
     stage.tap(stage.centerOf(pills[1]));

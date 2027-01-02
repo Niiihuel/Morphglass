@@ -14,7 +14,8 @@ namespace morphglass::detail::datePicker {
 namespace {
 using namespace std::chrono;
 
-// Around the text.
+// Around the text, when it is of this size.
+constexpr double usualTextSize = 17;
 constexpr double datePadding = 7;
 constexpr double timePadding = 23.0 / 3;
 constexpr double pillPadding = 12;
@@ -23,10 +24,10 @@ constexpr double pillSpacing = 4;
 // A date or a time in a capsule, tinted while its popover is open.
 class Pill final : public Control {
     public:
-    Pill() {
+    explicit Pill(double textSize) : scale_(textSize / usualTextSize) {
         layer()->setName("DatePickerPill");
         layer()->setCornerCurve(lightmorph::CornerCurve::Continuous);
-        label_->setFont(Font::systemFont(17));
+        label_->setFont(Font::systemFont(textSize));
         label_->setUserInteractionEnabled(false);
     }
 
@@ -44,14 +45,15 @@ class Pill final : public Control {
 
     lightmorph::Size sizeThatFits(lightmorph::Size) const override {
         const auto text = label_->sizeThatFits({1000, 100});
-        return {text.width + 2 * pillPadding, text.height + 2 * verticalPadding};
+        return {text.width + 2 * pillPadding * scale_, text.height + 2 * verticalPadding * scale_};
     }
 
     protected:
     void layoutSubviews() override {
         const auto size = bounds().size;
         layer()->setCornerRadius(size.height / 2);
-        label_->setFrame({pillPadding, 0, std::max(0.0, size.width - 2 * pillPadding), size.height});
+        const double padding = pillPadding * scale_;
+        label_->setFrame({padding, 0, std::max(0.0, size.width - 2 * padding), size.height});
     }
 
     void stateDidChange() override {
@@ -66,6 +68,7 @@ class Pill final : public Control {
     }
 
     private:
+    const double scale_;
     std::shared_ptr<Label> label_ = std::make_shared<Label>();
 };
 
@@ -207,7 +210,7 @@ class Compact final : public Element {
 
     private:
     std::shared_ptr<Pill> addPill(DatePickerMode mode) {
-        auto pill = std::make_shared<Pill>();
+        auto pill = std::make_shared<Pill>(picker()->compactTextSize());
         pill->install();
         pill->addAction(
             [weak = weak_from_this(), mode](const std::shared_ptr<Control> &sender) {
