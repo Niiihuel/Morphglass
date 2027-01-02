@@ -142,6 +142,12 @@ bool EncodedImageSource::rasterizeRegion(lightmorph::Rect region, std::vector<ui
     return source && source->rasterizeRegion(region, pixels);
 }
 
+bool EncodedImageSource::readPixels(const PixelReader &read) const {
+    // Keep the source alive even if the cache is emptied while the caller reads it.
+    const auto source = decoded();
+    return source && source->readPixels(read);
+}
+
 bool EncodedImageSource::rasterizeHalved(unsigned times, std::vector<uint8_t> &pixels) const {
     return takeAhead(times, pixels) || halve(times, pixels);
 }

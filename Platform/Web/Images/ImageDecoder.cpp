@@ -74,6 +74,14 @@ class DecodedImageSource final : public lightmorph::ImageSource {
         return true;
     }
 
+    bool readPixels(const PixelReader &read) const override {
+        if (!read) {
+            return false;
+        }
+        read({pixels_.get(), width_ * height_ * 4});
+        return true;
+    }
+
     bool rasterizeRegion(lightmorph::Rect region, std::vector<uint8_t> &pixels) const override {
         if (!(region.origin.x >= 0) || !(region.origin.y >= 0) || !(region.size.width >= 1) ||
             !(region.size.height >= 1) || region.origin.x + region.size.width > double(width_) ||
