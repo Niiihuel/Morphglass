@@ -60,7 +60,7 @@ func addDisplay() -> CGVirtualDisplay? {
 // MARK: - Hands
 
 let keys: [String: CGKeyCode] = [
-    "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "a": 0, "f": 3, "i": 34, "n": 45, "q": 12, "t": 17, "w": 13, "s": 1, "space": 49, "escape": 53, "return": 36, "right": 124, "delete": 51,
+    "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "a": 0, "f": 3, "i": 34, "n": 45, "q": 12, "t": 17, "w": 13, "s": 1, "space": 49, "escape": 53, "return": 36, "right": 124, "down": 125, "delete": 51,
 ]
 
 func press(_ key: String, _ flags: CGEventFlags = []) {
@@ -586,6 +586,108 @@ func screenshots() {
     wait(1)
 }
 
+// All of the applications, which open in the window of Spotlight, and its bar.
+func launcher() {
+    let spotlight = App("com.apple.Spotlight")
+    func open(_ name: String, seconds: Double = 2.5) {
+        run("/usr/bin/open", "/System/Applications/Apps.app")
+        wait(seconds)
+        print("\(name): \(spotlight.windows.count) windows")
+    }
+    func shut() {
+        for _ in 0..<2 { press("escape"); wait(0.4) }
+        click(CGPoint(x: 60, y: 700))
+        wait(0.8)
+    }
+    func all() -> [Part] { spotlight.windows.flatMap { parts(in: $0, from: .zero) } }
+    // How it comes and goes, over the wallpaper.
+    let film = Process()
+    film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+    film.arguments = ["-v", "-V", "7", "-x", "-m", folder.appendingPathComponent("launcher.mov").path]
+    try? film.run()
+    wait(2)
+    open("film", seconds: 2)
+    press("escape")
+    wait(1)
+    press("escape")
+    film.waitUntilExit()
+    shut()
+
+    open("grid")
+    spotlight.keep("launcher-grid")
+    guard let window = spotlight.windows.first.map({ place(of: $0) }) else { return print("no window of Spotlight") }
+    let middle = CGPoint(x: window.midX, y: window.midY)
+    move(middle)
+    spotlight.keep("launcher-over", rest: false)
+    scroll(120)
+    spotlight.keep("launcher-scrolled", rest: false)
+    scroll(3000)
+    spotlight.keep("launcher-end", rest: false)
+    scroll(-4000)
+    click(middle, secondary: true)
+    wait(0.8)
+    spotlight.keep("launcher-secondary", rest: false)
+    press("escape")
+    shut()
+
+    open("arrows")
+    press("down")
+    spotlight.keep("launcher-selected")
+    press("right")
+    spotlight.keep("launcher-selected-next")
+    shut()
+
+    open("kinds")
+    let kinds = all().filter { ["AXButton", "AXRadioButton", "AXCheckBox"].contains($0.role) }
+    print("buttons", kinds.map(\.line))
+    if let kind = kinds.first(where: { $0.line.contains("Utilities") || $0.line.contains("Productivity") }) {
+        click(CGPoint(x: kind.frame.midX, y: kind.frame.midY))
+        wait(1)
+        spotlight.keep("launcher-kind")
+    }
+    shut()
+
+    open("more")
+    let more = all().filter { ["AXMenuButton", "AXPopUpButton", "AXButton"].contains($0.role) && $0.frame.minY < window.minY + 70 }.max { $0.frame.maxX < $1.frame.maxX }
+    let button = more.map { CGPoint(x: $0.frame.midX, y: $0.frame.midY) } ?? CGPoint(x: window.maxX - 30, y: window.minY + 28)
+    print("more at \(button)", more?.line ?? "guessed")
+    click(button)
+    wait(1)
+    spotlight.keep("launcher-more", rest: false)
+    press("down"); press("down"); press("return")
+    wait(1)
+    spotlight.keep("launcher-list")
+    move(middle)
+    spotlight.keep("launcher-list-over", rest: false)
+    // As it was, for the other appearance.
+    click(button)
+    wait(0.8)
+    press("down"); press("return")
+    wait(0.8)
+    spotlight.keep("launcher-again")
+    shut()
+
+    open("typed")
+    type("ca")
+    wait(1.5)
+    spotlight.keep("launcher-typed")
+    press("a", .maskCommand)
+    type("zzqx")
+    wait(1.5)
+    spotlight.keep("launcher-nothing")
+    shut()
+
+    press("space", .maskCommand)
+    wait(2)
+    spotlight.keep("launcher-bar")
+    move(CGPoint(x: window.midX, y: window.minY + 28))
+    spotlight.keep("launcher-bar-over", rest: false)
+    type("cal")
+    wait(2)
+    spotlight.keep("launcher-bar-typed")
+    shut()
+}
+
 // MARK: - All of them
 
 func makePages() {
@@ -620,7 +722,7 @@ func setAppearance(dark: Bool) {
         makePages()
         for screen in NSScreen.screens { try? NSWorkspace.shared.setDesktopImageURL(samples.appendingPathComponent("Lake.jpg"), for: screen, options: [:]) }
         let scenes: [(String, () -> Void)] = [
-            ("calculator", calculator), ("quicktime", quicktime), ("preview", preview), ("textedit", textedit), ("activity", activity), ("finder", finder), ("settings", settings), ("tint", tint), ("quicklook", quicklook), ("menus", menus), ("disks", disks), ("screenshots", screenshots),
+            ("calculator", calculator), ("quicktime", quicktime), ("preview", preview), ("textedit", textedit), ("activity", activity), ("finder", finder), ("settings", settings), ("tint", tint), ("quicklook", quicklook), ("menus", menus), ("disks", disks), ("screenshots", screenshots), ("launcher", launcher),
         ]
         for dark in [false, true] {
             setAppearance(dark: dark)
