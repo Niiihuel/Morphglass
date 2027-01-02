@@ -14,6 +14,7 @@
 #include "Source/Views/NavigationBar/Internal/LargeTitlePresentation.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include "Source/Views/NavigationBar/Internal/ItemButton.h"
 #include "Scene/BlurFilter.h"
 #include <algorithm>
@@ -497,6 +498,10 @@ std::shared_ptr<View> NavigationBarContentView::itemView(const std::shared_ptr<B
     auto &result = itemViews_[item];
     if (auto custom = item->customView()) {
         auto representation = custom;
+        if (const auto segments = std::dynamic_pointer_cast<SegmentedControl>(custom);
+            segments && !item->hidesSharedBackground()) {
+            segments->joinGlass(true);
+        }
         const auto bar = bar_.lock();
         if (bar && !bar->ownsButtonContent(this) && custom->superview() && !hostsItemView(*custom)) {
             auto portal = std::dynamic_pointer_cast<detail::navigationBar::HostedView>(result);

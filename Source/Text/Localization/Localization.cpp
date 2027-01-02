@@ -93,6 +93,7 @@ constexpr auto spanish = std::to_array<std::pair<std::string_view, std::string_v
     {"Help", "Ayuda"},
     {"Looking for You…", "Buscándote…"},
     {"Menu", "Menú"},
+    {"Minimize", "Minimizar"},
     {"More Info", "Más información"},
     {"Next", "Siguiente"},
     {"Next Tabs", "Pestañas siguientes"},

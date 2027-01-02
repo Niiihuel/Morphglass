@@ -415,6 +415,7 @@ add_library(Morphglass
     Source/Views/Switch/Internal/SwitchModernVisualElement.cpp
     Source/Views/Switch/Internal/SwitchMVEGestureTrackingSession.cpp
     Source/Views/SegmentedControl/SegmentedControl.cpp
+    Source/Views/WindowButtons/WindowButtons.cpp
     Source/Views/SegmentedControl/Internal/ContentView.cpp
     Source/Views/SegmentedControl/Internal/SegmentLabel.cpp
     Source/Views/SegmentedControl/Internal/SegmentView.cpp
@@ -705,6 +706,7 @@ morphglass_add_component_test(Table Views/Table/TableTests.cpp)
     morphglass_add_component_test(BarButtonItemGroup Views/BarButtonItemGroup/BarButtonItemGroupTests.cpp)
     morphglass_add_component_test(LargeContentViewer Interactions/LargeContentViewerInteractionTests.cpp)
     morphglass_add_component_test(RightToLeft Views/CollectionView/RightToLeftTests.cpp)
+    morphglass_add_component_test(WindowButtons Views/WindowButtons/WindowButtonsTests.cpp)
     morphglass_add_component_test(ShapeView Views/ShapeView/ShapeViewTests.cpp)
     morphglass_add_component_test(SymbolEffect Views/ImageView/SymbolEffectTests.cpp)
     morphglass_add_component_test(ContentTransition Views/Label/ContentTransitionTests.cpp)

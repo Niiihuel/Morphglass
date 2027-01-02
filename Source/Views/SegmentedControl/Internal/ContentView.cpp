@@ -16,6 +16,10 @@ Font titleFont(bool selected, TitleStyle titleStyle) {
             return Font::systemFont(15, FontWeight::Medium);
         case TitleStyle::Television:
             return Font::systemFont(29, FontWeight::Semibold);
+        case TitleStyle::Mac:
+            return Font::systemFont(12, FontWeight::Medium);
+        case TitleStyle::MacOverGlass:
+            return Font::systemFont(12.5, FontWeight::Medium);
         case TitleStyle::Plain:
             break;
     }

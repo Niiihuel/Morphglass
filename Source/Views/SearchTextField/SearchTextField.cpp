@@ -384,6 +384,12 @@ void SearchTextField::setTokenBackgroundColor(std::optional<Color> color) {
     leading_->show(selected_, tokenColor_);
 }
 
+void SearchTextField::setSymbolPointSize(double size) {
+    leading_->setPointSize(size);
+    leading_->setGap(iconGap * size / fontSize);
+    setNeedsLayout();
+}
+
 void SearchTextField::tokensDidChange() {
     leading_->setTokens(tokens_, [this](size_t index) {
         becomeFirstResponder();

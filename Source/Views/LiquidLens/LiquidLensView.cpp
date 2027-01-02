@@ -42,6 +42,7 @@ struct LiquidLensView::Storage {
     LiquidLensStyle style_;
     std::optional<Color> restingBackgroundColor_;
     double restingOpacity_ = 1;
+    std::optional<double> restingCornerRadius_;
     std::optional<LiquidLensRestingShadow> restingShadow_;
     std::shared_ptr<detail::liquidLens::MaterialView> material_;
     std::shared_ptr<FlexInteraction> flex_ = std::make_shared<FlexInteraction>();
@@ -96,6 +97,7 @@ void LiquidLensView::ensureMaterial() {
     s.material_ = std::make_shared<detail::liquidLens::MaterialView>();
     s.material_->setSelectedContent(s.content_.lock());
     s.material_->setRestingBackgroundColor(s.restingBackgroundColor_);
+    s.material_->setRestingCornerRadius(s.restingCornerRadius_);
     s.material_->setRestingOpacity(s.restingOpacity_);
     s.material_->setRestingShadow(s.restingShadow_);
     addPrivateSubview(s.material_);
@@ -364,6 +366,14 @@ void LiquidLensView::setRestingBackgroundColor(std::optional<Color> color) {
     storage_->restingBackgroundColor_ = color;
     if (storage_->material_) {
         storage_->material_->setRestingBackgroundColor(std::move(color));
+        updateMaterial();
+    }
+}
+
+void LiquidLensView::setRestingCornerRadius(std::optional<double> radius) {
+    storage_->restingCornerRadius_ = radius;
+    if (storage_->material_) {
+        storage_->material_->setRestingCornerRadius(radius);
         updateMaterial();
     }
 }

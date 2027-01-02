@@ -45,6 +45,9 @@ class MaterialView : public View {
     // When unset, a solid resting fill uses the default control foreground color.
     void setRestingBackgroundColor(std::optional<morphglass::Color> color);
 
+    // A capsule without one.
+    void setRestingCornerRadius(std::optional<double> radius);
+
     void setRestingOpacity(double opacity);
 
     void setRestingShadow(std::optional<LiquidLensRestingShadow> shadow);

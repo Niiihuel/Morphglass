@@ -66,6 +66,10 @@ constexpr SpringTolerance indicatorTolerance{0.001, 0.001};
 namespace {
 constexpr double defaultIndicatorInset = 2;
 constexpr double glassIndicatorInset = 4;
+constexpr double macHeight = 24;
+constexpr double macCornerRadius = 6;
+constexpr double macDividerInset = 5;
+constexpr double macGlassDivider = 20;
 constexpr double televisionIndicatorInset = 9;
 } // namespace
 
@@ -76,10 +80,34 @@ struct SegmentedControl::Storage {
     // Whether the background is the glass of a bar.
     bool overGlass_ = false;
     bool television_ = false;
+    // Of the glass, which leaves the room that the indicator keeps from the edges otherwise.
+    bool hasRoom_ = false;
+    SegmentedControlStyle style_ = SegmentedControlStyle::Automatic;
+    std::optional<Color> selectedTint_;
+    // After each segment but the last one.
+    std::vector<std::shared_ptr<View>> dividers_;
+
+    bool isMac() const {
+        return style_ == SegmentedControlStyle::Mac && !television_;
+    }
+
+    std::optional<double> macRadius() const {
+        return isMac() && !overGlass_ ? std::optional(macCornerRadius) : std::nullopt;
+    }
+
+    std::optional<Color> indicatorColor() const {
+        return television_     ? std::optional(detail::television::fillColor())
+               : selectedTint_ ? selectedTint_
+               : overGlass_    ? std::nullopt
+                               : std::optional(detail::controlForegroundColor());
+    }
 
     detail::segmentedControl::TitleStyle titleStyle() const {
         using enum detail::segmentedControl::TitleStyle;
-        return television_ ? Television : overGlass_ ? OverGlass : Plain;
+        return television_ ? Television
+               : isMac()   ? (overGlass_ ? MacOverGlass : Mac)
+               : overGlass_ ? OverGlass
+                            : Plain;
     }
 
     // Measured once, since a title takes two labels; until the segments change.
@@ -96,7 +124,8 @@ struct SegmentedControl::Storage {
 
     double indicatorInset() const {
         return television_  ? televisionIndicatorInset
-               : overGlass_ ? glassIndicatorInset
+               : overGlass_ ? (hasRoom_ ? 0 : glassIndicatorInset)
+               : isMac()    ? 0
                             : defaultIndicatorInset;
     }
 
@@ -403,12 +432,57 @@ void SegmentedControl::updateLensColor() {
     if (!s.lens_) {
         return;
     }
-    if (s.overGlass_ && !s.television_) {
-        s.lens_->setRestingBackgroundColor(std::nullopt);
-    } else {
-        s.lens_->setRestingBackgroundColor(
-            s.television_ ? detail::television::fillColor() : detail::controlForegroundColor()
-        );
+    s.lens_->setRestingBackgroundColor(s.indicatorColor());
+    s.lens_->setRestingCornerRadius(s.macRadius());
+}
+
+void SegmentedControl::setPreferredStyle(SegmentedControlStyle style) {
+    if (std::exchange(storage_->style_, style) != style) {
+        updateLensColor();
+        updateSegments();
+        invalidateIntrinsicContentSize();
+    }
+}
+
+SegmentedControlStyle SegmentedControl::preferredStyle() const {
+    return storage_->style_;
+}
+
+void SegmentedControl::setSelectedSegmentTintColor(std::optional<Color> color) {
+    storage_->selectedTint_ = std::move(color);
+    updateLensColor();
+    updateSegments();
+}
+
+const std::optional<Color> &SegmentedControl::selectedSegmentTintColor() const {
+    return storage_->selectedTint_;
+}
+
+void SegmentedControl::placeDividers() {
+    auto &s = *storage_;
+    // On glass a Mac has them between symbols only.
+    const bool shows = s.isMac() && (!s.overGlass_ || std::ranges::any_of(s.segments_, [](const auto &segment) {
+        return segment.image != nullptr;
+    }));
+    const size_t count = shows && !s.frames_.empty() ? s.frames_.size() - 1 : 0;
+    while (s.dividers_.size() > count) {
+        s.dividers_.back()->removeFromSuperview();
+        s.dividers_.pop_back();
+    }
+    while (s.dividers_.size() < count) {
+        const auto line = std::make_shared<View>();
+        line->setBackgroundColor(Color::separator());
+        line->setUserInteractionEnabled(false);
+        s.background_->addSubview(line);
+        s.dividers_.push_back(line);
+    }
+    const double height = bounds().size.height;
+    const double length = s.overGlass_ ? std::min(height, macGlassDivider) : height - 2 * macDividerInset;
+    for (size_t index = 0; index < count; ++index) {
+        const double x = std::max(s.frames_[index].origin.x, s.frames_[index + 1].origin.x);
+        s.dividers_[index]->setFrame({x - 0.5, (height - length) / 2, 1, length});
+        // None beside the one that is on.
+        s.dividers_[index]->setAlpha(s.selectedSegment_ == index || s.selectedSegment_ == index + 1 ? 0 : 1);
     }
 }
 
@@ -419,10 +493,11 @@ void SegmentedControl::focusDidChange(bool focused) {
     }
 }
 
-void SegmentedControl::joinGlass() {
+void SegmentedControl::joinGlass(bool hasRoom) {
     if (std::exchange(storage_->overGlass_, true)) {
         return;
     }
+    storage_->hasRoom_ = hasRoom;
     ensureSubviews();
     storage_->background_->setBackgroundColor(Color::clear());
     updateLensColor();
@@ -524,6 +599,9 @@ void SegmentedControl::updateSegments() {
     const auto &views = s.content_->segmentViews();
     for (size_t index = 0; index < views.size(); ++index) {
         views[index]->setMomentary(s.momentary_);
+        if (s.isMac() || s.selectedTint_) {
+            views[index]->setIndicator(s.indicatorColor(), s.macRadius());
+        }
         views[index]->setControlEnabled(isEnabled());
         views[index]->setSelected(s.selectedSegment_ == index);
     }
@@ -655,16 +733,17 @@ lightmorph::Size SegmentedControl::sizeThatFits(lightmorph::Size) const {
         const double fixed = s.segments_[index].width;
         width += fixed > 0 ? fixed : s.byContent_ ? s.naturalWidth(index) : widest;
     }
-    return {width, detail::isTelevision(traitCollection()) ? televisionHeight : 32};
+    return {width, detail::isTelevision(traitCollection()) ? televisionHeight : s.isMac() ? macHeight : 32};
 }
 
 void SegmentedControl::layoutSubviews() {
     ensureSubviews();
     auto &s = *storage_;
     const auto rect = bounds();
-    layer()->setCornerRadius(rect.size.height / 2);
+    const double radius = s.macRadius().value_or(rect.size.height / 2);
+    layer()->setCornerRadius(radius);
     s.background_->setFrame(rect);
-    s.background_->layer()->setCornerRadius(rect.size.height / 2);
+    s.background_->layer()->setCornerRadius(radius);
     s.wrapper_->setFrame(rect);
     const lightmorph::Rect local{0, 0, rect.size.width, rect.size.height};
     s.content_->setFrame(local);
@@ -715,6 +794,7 @@ void SegmentedControl::layoutSubviews() {
         x = right;
     }
     s.content_->layoutSegments(s.frames_);
+    placeDividers();
     updateSelectionIndicator();
     updateAppearance();
 }

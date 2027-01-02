@@ -6,6 +6,7 @@
 #pragma once
 
 #include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
+#include "Source/Colors/Internal/ControlColors.h"
 #include "Source/Views/SegmentedControl/Internal/ContentView.h"
 #include <optional>
 
@@ -86,6 +87,10 @@ class SegmentView final : public View {
     // Whether the owning control is enabled; the segment's own flag comes from its Segment.
     void setControlEnabled(bool enabled);
 
+    // What is behind it while it is on and the control's own lens is not there. Without a radius it is a
+    // capsule, and without a color that of glass.
+    void setIndicator(std::optional<Color> color, std::optional<double> radius);
+
     // The content update and the info view's display now, inside the caller's animation, so the title's
     // new image crossfades with the old one and its frame moves with it.
     void forceInfoDisplay();
@@ -139,6 +144,8 @@ class SegmentView final : public View {
     std::shared_ptr<View> info_;
     std::shared_ptr<SegmentLabel> title_;
     std::shared_ptr<LiquidLensView> selectionIndicatorView_;
+    std::optional<Color> indicatorColor_ = controlForegroundColor();
+    std::optional<double> indicatorRadius_;
     lightmorph::Size contentSize_;
     TimedValue selectionScale_{1, 1, 1};
     TimedValue selectionOpacity_{1, 1, 1};

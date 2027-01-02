@@ -84,6 +84,9 @@ class LiquidLensView : public View {
 
     std::optional<Color> restingBackgroundColor() const;
 
+    // Of the resting fill. By default it is a capsule, as the lens is while it is lifted.
+    void setRestingCornerRadius(std::optional<double> radius);
+
     // Of the material the lens rests as. Its content and the lifted lens stay as they are.
     void setRestingOpacity(double opacity);
 

@@ -10,6 +10,7 @@
 
 namespace morphglass {
 class LiquidLensView;
+class NavigationBarContentView;
 struct LiquidLensSpring;
 
 struct Segment {
@@ -20,6 +21,10 @@ struct Segment {
     bool enabled = true;
     double width = 0;
 };
+
+// A Mac's has smaller titles and lines between the segments, and in a window, out of the glass of a bar, it is
+// lower and has nearly square corners.
+enum class SegmentedControlStyle { Automatic, Mac };
 
 class SegmentedControl : public Control {
     public:
@@ -54,6 +59,15 @@ class SegmentedControl : public Control {
 
     // Programmatic changes never send ValueChanged. A null index clears selection.
     void setSelectedSegmentIndex(std::optional<size_t> index, bool animated = false);
+
+    void setPreferredStyle(SegmentedControlStyle style);
+
+    SegmentedControlStyle preferredStyle() const;
+
+    // Of what is behind the selected segment. By default that of a control, or what the glass has.
+    void setSelectedSegmentTintColor(std::optional<Color> color);
+
+    const std::optional<Color> &selectedSegmentTintColor() const;
 
     bool isMomentary() const;
 
@@ -152,9 +166,12 @@ class SegmentedControl : public Control {
     private:
     friend class SearchBar;
     friend class Toolbar;
+    friend class NavigationBarContentView;
 
-    // Its background is the glass that it is on, as in a bar.
-    void joinGlass();
+    // Its background is the glass that it is on, as in a bar, which can leave room around it by itself.
+    void joinGlass(bool hasRoom = false);
+
+    void placeDividers();
 
     class ValueChangedDeferral;
 
