@@ -6,12 +6,16 @@
 #include "Morphglass/Views/Widget/WidgetBoard.h"
 #include "Morphglass/Views/NotificationList/NotificationList.h"
 #include "Morphglass/Views/Control/Control.h"
+#include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/Widget/WidgetView.h"
 #include "Morphglass/Application/Window.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Source/Views/Widget/WidgetBadge.h"
 #include "Source/Views/Widget/WidgetGallery.h"
 #include "Tests/Support/ComponentScene.h"
+#include "Tests/Support/TestMediaPlayer.h"
+#include "Morphglass/Text/Localization/Localization.h"
+#include <algorithm>
 #include <iostream>
 
 namespace {
@@ -424,6 +428,42 @@ void configuresOne() {
     require(asked == std::vector<std::string>{"b"}, "Its timeline is not asked for again");
     require(!board->pointInside({680, 340}), "The panel does not close");
 }
+
+void takesOtherKinds() {
+    Fixture f;
+    const auto before = f.board->placements();
+    f.board->setWidgets({widget("clock", f.clocks)});
+    f.scene.advance(1);
+    require(!f.board->viewOfWidget("b") && f.board->viewOfWidget("a"), "One of a kind that is gone stays");
+    require(f.board->placements() == before, "One of a kind that is gone loses its place");
+    f.board->setWidgets({widget("clock", f.clocks), widget("note", f.notes)});
+    f.scene.advance(1);
+    require(f.board->viewOfWidget("b") != nullptr, "One of a kind that comes back is not shown");
+}
+
+// As in Spanish, where the title of the card takes two lines.
+void keepsTheTextsOfItsCardApart() {
+    Fixture f;
+    Localization::setLanguage("es");
+    f.board->showGallery();
+    f.scene.advance(1);
+    const std::vector<std::string> texts{Localization::text("Widgets on Desktop"), Localization::text(
+        "Drag a widget from this gallery to any place of the desktop, or press it to add it beside the "
+        "others."
+    )};
+    std::vector<lightmorph::Rect> frames;
+    for (const auto &label : all<Label>(f.board)) {
+        if (std::ranges::find(texts, label->text()) != texts.end()) {
+            frames.push_back(label->frame());
+        }
+    }
+    Localization::setLanguage("en");
+    require(
+        frames.size() == 2 && frames[0].origin.y + frames[0].size.height <= frames[1].origin.y &&
+            frames[1].origin.y + frames[1].size.height <= 160,
+        "The title of the card is over its text, or this goes out of it"
+    );
+}
 } // namespace
 
 int main() {
@@ -439,6 +479,8 @@ int main() {
         showsNotificationsOverItsWidgets();
         scrollsItsCenter();
         configuresOne();
+        takesOtherKinds();
+        keepsTheTextsOfItsCardApart();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

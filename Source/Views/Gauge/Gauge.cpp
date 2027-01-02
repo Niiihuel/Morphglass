@@ -236,7 +236,7 @@ void Gauge::updateFonts() {
     for (const auto &label : labels_) {
         label->setTextAlignment(small ? TextAlignment::Natural : TextAlignment::Center);
         label->setAdjustsFontSizeToFitWidth(circular);
-        label->setMinimumScaleFactor(circular ? 0.5 : 0);
+        label->setMinimumScaleFactor(circular ? 0.4 : 0);
     }
 }
 

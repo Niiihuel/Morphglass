@@ -329,6 +329,14 @@ void WidgetBoard::install() {
     installCenter();
 }
 
+void WidgetBoard::setWidgets(std::vector<Widget> widgets) {
+    widgets_ = std::move(widgets);
+    for (const auto &item : std::exchange(items_, {})) {
+        item->removeFromSuperview();
+    }
+    updateItems();
+}
+
 void WidgetBoard::setPlacements(std::vector<WidgetPlacement> placements) {
     if (placements_ != placements) {
         placements_ = std::move(placements);

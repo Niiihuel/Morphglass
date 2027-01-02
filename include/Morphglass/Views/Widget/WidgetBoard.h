@@ -91,6 +91,10 @@ class WidgetBoard final : public View {
         return widgets_;
     }
 
+    // Other kinds, as when an app that offers some is installed. All are made again, and an open gallery keeps
+    // those that it had.
+    void setWidgets(std::vector<Widget> widgets);
+
     const std::vector<WidgetPlacement> &placements() const {
         return placements_;
     }
