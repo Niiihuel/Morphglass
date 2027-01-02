@@ -118,6 +118,22 @@ void Slider::setThumblessTrack(double height, double expansion) {
     setNeedsLayout();
 }
 
+void Slider::setTicks(std::vector<float> values, bool allowsTickValuesOnly) {
+    ensureVisualElement();
+    data_->setTicks(std::move(values), allowsTickValuesOnly);
+    if (visualElement_) {
+        visualElement_->didSetTicks();
+    }
+}
+
+const std::vector<float> &Slider::ticks() const {
+    return data_->ticks();
+}
+
+bool Slider::allowsTickValuesOnly() const {
+    return data_->allowsTickValuesOnly();
+}
+
 const std::optional<Color> &Slider::minimumTrackTintColor() const {
     return data_->minimumTrackTintColor();
 }
@@ -413,7 +429,7 @@ std::optional<AccessibilityRange> Slider::accessibilityRange() const {
 
 void Slider::adjustAccessibilityValue(double value) {
     const float previous = this->value();
-    setValue(std::clamp(static_cast<float>(value), minimumValue(), maximumValue()));
+    setValue(data_->stopTowards(std::clamp(static_cast<float>(value), minimumValue(), maximumValue())));
     if (this->value() != previous) {
         sendActionsForControlEvents(ControlEvent::ValueChanged);
     }

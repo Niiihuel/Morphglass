@@ -8,12 +8,14 @@
 #include "Morphglass/Colors/Color.h"
 #include "Morphglass/Images/Image.h"
 #include "Morphglass/Views/Control/ControlState.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace morphglass::detail {
 
@@ -56,11 +58,54 @@ class SliderDataModel {
     }
 
     double normalizedValue() const {
+        return normalized(value_);
+    }
+
+    const std::vector<float> &ticks() const {
+        return ticks_;
+    }
+
+    bool allowsTickValuesOnly() const {
+        return allowsTickValuesOnly_ && !ticks_.empty();
+    }
+
+    void setTicks(std::vector<float> ticks, bool allowsTickValuesOnly) {
+        ticks_ = std::move(ticks);
+        std::ranges::sort(ticks_);
+        allowsTickValuesOnly_ = allowsTickValuesOnly;
+    }
+
+    double normalized(float value) const {
         const float span = maxValue_ - minValue_;
-        if (span > 0.0f) {
-            return static_cast<double>((value_ - minValue_) / span);
+        return span > 0.0f ? static_cast<double>((value - minValue_) / span) : 0.0;
+    }
+
+    // Where it stops when it is taken there, both from 0 to 1.
+    double stopNear(double part) const {
+        if (!allowsTickValuesOnly()) {
+            return part;
         }
-        return 0.0;
+        return normalized(*std::ranges::min_element(ticks_, {}, [&](float tick) {
+            return std::abs(normalized(tick) - part);
+        }));
+    }
+
+    // The same for a step, which may be shorter than what there is to the next one.
+    float stopTowards(float value) const {
+        if (!allowsTickValuesOnly()) {
+            return value;
+        }
+        const float nearest =
+            *std::ranges::min_element(ticks_, {}, [&](float tick) { return std::abs(tick - value); });
+        if (value > value_ && nearest <= value_) {
+            const auto next = std::ranges::upper_bound(ticks_, value_);
+            return next != ticks_.end() ? *next : value_;
+        }
+        if (value < value_ && nearest >= value_) {
+            const auto next = std::ranges::lower_bound(ticks_, value_);
+            return next != ticks_.begin() ? *std::prev(next) : value_;
+        }
+        return nearest;
     }
 
     bool isContinuous() const {
@@ -190,6 +235,8 @@ class SliderDataModel {
     float value_ = 0.0f;
     float minValue_ = 0.0f;
     float maxValue_ = 1.0f;
+    std::vector<float> ticks_;
+    bool allowsTickValuesOnly_ = false;
     bool continuous_ = true;
     std::optional<Color> minimumTrackTintColor_;
     std::optional<Color> maximumTrackTintColor_;

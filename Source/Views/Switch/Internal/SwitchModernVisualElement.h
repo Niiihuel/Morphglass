@@ -31,6 +31,8 @@ class SwitchModernVisualElement final : public View, public GestureRecognizerDel
 
     void setOnTintColor(std::optional<Color> color);
 
+    void setOffTintColor(std::optional<Color> color);
+
     void setSwitchControl(const std::shared_ptr<Switch> &control) {
         switchControl_ = control;
     }
@@ -202,6 +204,7 @@ class SwitchModernVisualElement final : public View, public GestureRecognizerDel
     std::shared_ptr<ImpactFeedbackGenerator> impactFeedbackGenerator_;
     bool on_ = false;
     std::optional<Color> onTintColor_;
+    std::optional<Color> offTintColor_;
     bool pressed_ = false;
     bool startedOn_ = false;
     bool enabled_ = true;

@@ -30,6 +30,8 @@ constexpr double textWidth = 166;
 constexpr double titleTop = 23;
 constexpr double titleSize = 15;
 constexpr double bodyTop = 46;
+// Under a title that takes more than a line.
+constexpr double bodyGap = 4;
 constexpr double bodySize = 12;
 constexpr double closeSymbolSize = 11;
 // Of the desktop that is drawn, where the rest is from its corner.
@@ -147,14 +149,15 @@ void Introduction::install(std::function<void()> close) {
         label->setNumberOfLines(0);
         label->setFrame({textLeft, top, textWidth, std::ceil(label->sizeThatFits({textWidth, 1e4}).height)});
         card->addSubview(label);
+        return top + label->frame().size.height;
     };
-    addText("Widgets on Desktop", titleSize, FontWeight::Bold, titleTop);
+    const double titleBottom = addText("Widgets on Desktop", titleSize, FontWeight::Bold, titleTop);
     addText(
         "Drag a widget from this gallery to any place of the desktop, or press it to add it beside the "
         "others.",
         bodySize,
         FontWeight::Regular,
-        bodyTop
+        std::max(bodyTop, titleBottom + bodyGap)
     );
     const auto scene = std::make_shared<View>();
     scene->setUserInteractionEnabled(false);

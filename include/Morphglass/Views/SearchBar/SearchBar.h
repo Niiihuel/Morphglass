@@ -171,6 +171,8 @@ class SearchBar : public View {
     lightmorph::Rect scopeRow_{};
     double scopeRise_ = 0;
     bool embedded_ = false;
+    // Of the field in a bar with others of another height. Less than it is a part of it that hides.
+    std::optional<double> wholeHeight_;
     bool floating_ = false;
 };
 } // namespace morphglass

@@ -290,7 +290,15 @@ void decodedPixels() {
     std::vector<uint8_t> first;
     std::vector<uint8_t> again;
     require(images.front()->source()->rasterize(1200, 1000, {1200, 1000}, first), "It did not come back");
-    morphglass::detail::discardDecodedImages();
+    bool read = false;
+    require(
+        images.front()->source()->readPixels([&](std::span<const uint8_t> pixels) {
+            morphglass::detail::discardDecodedImages();
+            read = std::ranges::equal(pixels, first);
+        }) &&
+            read,
+        "The pixels did not last through the read"
+    );
     require(morphglass::detail::decodedImageBytes() == 0, "Decoded pictures were left");
     require(
         images.front()->source()->rasterize(1200, 1000, {1200, 1000}, again) && first == again,

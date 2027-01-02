@@ -53,7 +53,7 @@ SwitchModernVisualElement::SwitchModernVisualElement() {
 }
 
 Color SwitchModernVisualElement::effectiveTintColor() const {
-    return Color::tertiaryLabel();
+    return offTintColor_.value_or(Color::tertiaryLabel());
 }
 
 Color SwitchModernVisualElement::effectiveOnTintColor() const {
@@ -66,6 +66,17 @@ void SwitchModernVisualElement::setOnTintColor(std::optional<Color> color) {
         if (switchWellImageView_) {
             switchWellImageView_->setImage(effectiveGradientImage());
         }
+    }
+    updateDisplayWithAnimationIfNeeded();
+}
+
+void SwitchModernVisualElement::setOffTintColor(std::optional<Color> color) {
+    if (offTintColor_ == color) {
+        return;
+    }
+    offTintColor_ = std::move(color);
+    if (switchWellView_) {
+        switchWellView_->setBackgroundColor(effectiveTintColor());
     }
     updateDisplayWithAnimationIfNeeded();
 }

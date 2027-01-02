@@ -10,7 +10,7 @@ set(MORPHGLASS_LIGHTMORPH_SOURCE_DIR "${MORPHGLASS_LIGHTMORPH_DEFAULT_DIR}" CACH
 set(MORPHGLASS_LIGHTMORPH_GIT_REPOSITORY "https://github.com/Niiihuel/Lightmorph.git" CACHE STRING
     "Git repository used to fetch Lightmorph")
 # script/fetch_lightmorph.py names the same commit.
-set(MORPHGLASS_LIGHTMORPH_GIT_TAG "7588f79b34ddb3a8c4daaa55726e172b8188bcd6" CACHE STRING
+set(MORPHGLASS_LIGHTMORPH_GIT_TAG "fd4184b688b0ca4ff7f3945a5858a6677da2d05b" CACHE STRING
     "Git branch, tag, or commit used to fetch Lightmorph")
 option(MORPHGLASS_FETCH_LIGHTMORPH "Automatically fetch Lightmorph into External/Lightmorph when absent" ON)
 
@@ -393,6 +393,7 @@ add_library(Morphglass
     Source/Views/CollectionViewDiffableDataSource/DiffableDataSourceImpl.cpp
     Source/Views/CollectionViewFlowLayout/CollectionViewFlowLayout.cpp
     Source/Views/CollectionViewFlowLayout/Internal/FlowLayoutInfo.cpp
+    Source/Views/ControlTile/ControlSlider.cpp
     Source/Views/ControlTile/ControlTile.cpp
     Source/Views/Dock/Dock.cpp
     Source/Views/Dock/DockBalloon.cpp
@@ -415,6 +416,7 @@ add_library(Morphglass
     Source/Views/Switch/Internal/SwitchModernVisualElement.cpp
     Source/Views/Switch/Internal/SwitchMVEGestureTrackingSession.cpp
     Source/Views/SegmentedControl/SegmentedControl.cpp
+    Source/Views/WindowButtons/WindowButtons.cpp
     Source/Views/SegmentedControl/Internal/ContentView.cpp
     Source/Views/SegmentedControl/Internal/SegmentLabel.cpp
     Source/Views/SegmentedControl/Internal/SegmentView.cpp
@@ -705,6 +707,7 @@ morphglass_add_component_test(Table Views/Table/TableTests.cpp)
     morphglass_add_component_test(BarButtonItemGroup Views/BarButtonItemGroup/BarButtonItemGroupTests.cpp)
     morphglass_add_component_test(LargeContentViewer Interactions/LargeContentViewerInteractionTests.cpp)
     morphglass_add_component_test(RightToLeft Views/CollectionView/RightToLeftTests.cpp)
+    morphglass_add_component_test(WindowButtons Views/WindowButtons/WindowButtonsTests.cpp)
     morphglass_add_component_test(ShapeView Views/ShapeView/ShapeViewTests.cpp)
     morphglass_add_component_test(SymbolEffect Views/ImageView/SymbolEffectTests.cpp)
     morphglass_add_component_test(ContentTransition Views/Label/ContentTransitionTests.cpp)
@@ -717,6 +720,7 @@ morphglass_add_component_test(Table Views/Table/TableTests.cpp)
     morphglass_add_component_test(ScrollEnd Views/ScrollView/ScrollEndTests.cpp)
     morphglass_add_component_test(Checkbox Views/Switch/CheckboxTests.cpp)
     morphglass_add_component_test(ControlTile Views/ControlTile/ControlTileTests.cpp)
+    morphglass_add_component_test(ControlSlider Views/ControlTile/ControlSliderTests.cpp)
     morphglass_add_component_test(Dock Views/Dock/DockTests.cpp)
     morphglass_add_component_test(DockLayout Views/Dock/DockLayoutTests.cpp)
     morphglass_add_component_test(NotificationList Views/NotificationList/NotificationListTests.cpp)

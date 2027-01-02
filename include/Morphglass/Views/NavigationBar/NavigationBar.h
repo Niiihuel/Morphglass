@@ -76,6 +76,18 @@ class NavigationBar : public View {
         return itemHeight_;
     }
 
+    // Of the glass of its buttons, from the sides of the bar and from each one to the next. Those that share
+    // one have nothing between them then, as in the toolbars of macOS, where it is 7.5. Without it they are
+    // those of the idiom.
+    void setItemSpacing(std::optional<double> spacing);
+
+    double searchWidth() const {
+        return searchWidth_;
+    }
+
+    // Of the field of a search that is in the row of the buttons, while it is not in use.
+    void setSearchWidth(double width);
+
     // Whether items may display large titles below the bar's primary row. The navigation controller
     // places the large title in its top controller's content scroll view and folds the bar to its
     // standard row as the content scrolls up.
@@ -117,6 +129,8 @@ class NavigationBar : public View {
     void setTrailingReserve(double width);
     double trailingReserve_ = 0;
     double itemHeight_ = usualItemHeight;
+    double searchWidth_ = 240;
+    std::optional<double> itemSpacing_;
 
     std::shared_ptr<BarButtonItem> containerItem_;
     bool containerItemTrailing_ = false;

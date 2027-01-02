@@ -14,6 +14,7 @@
 #include "Source/Views/NavigationBar/Internal/LargeTitlePresentation.h"
 #include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Controllers/ViewController.h"
+#include "Morphglass/Views/SegmentedControl/SegmentedControl.h"
 #include "Source/Views/NavigationBar/Internal/ItemButton.h"
 #include "Scene/BlurFilter.h"
 #include <algorithm>
@@ -497,6 +498,10 @@ std::shared_ptr<View> NavigationBarContentView::itemView(const std::shared_ptr<B
     auto &result = itemViews_[item];
     if (auto custom = item->customView()) {
         auto representation = custom;
+        if (const auto segments = std::dynamic_pointer_cast<SegmentedControl>(custom);
+            segments && !item->hidesSharedBackground()) {
+            segments->joinGlass(true);
+        }
         const auto bar = bar_.lock();
         if (bar && !bar->ownsButtonContent(this) && custom->superview() && !hostsItemView(*custom)) {
             auto portal = std::dynamic_pointer_cast<detail::navigationBar::HostedView>(result);
@@ -621,11 +626,11 @@ void NavigationBarContentView::layoutSubviews() {
     const double platterHeight =
         std::min(tv ? detail::television::navigationButtonHeight : bar->itemHeight(), height);
     const double rowY = tv ? detail::television::navigationButtonTop : 0;
-    const double itemGap = 8;
+    const double itemGap = bar->itemSpacing_ ? 0 : 8;
     const double itemPadding = tv ? 0 : 4;
-    const double sectionGap = tv ? 24 : 12;
+    const double sectionGap = bar->itemSpacing_.value_or(tv ? 24 : 12);
     const double minimumItemWidth = tv ? 88 : bar->itemHeight() - 2 * itemPadding;
-    const double elementSpacing = tv ? 24 : 12;
+    const double elementSpacing = sectionGap;
     const double minimumTitleWidth = 75;
     const double buttonHeight = std::max(0.0, platterHeight - 2 * itemPadding);
     // The layout rect insets the bounds by the content view's layout margins plus any overlapped safe

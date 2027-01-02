@@ -451,7 +451,11 @@ void SearchBar::layoutSubviews() {
         // A bar that hides under the title it is below loses its text, and keeps its shape to the end.
         background_->setAlpha(height > 0 ? 1 : 0);
         background_->contentView()->setAlpha(
-            std::clamp((height / fieldHeight - textlessHeight) / (1 - textlessHeight), 0.0, 1.0)
+            std::clamp(
+                (height / wholeHeight_.value_or(fieldHeight) - textlessHeight) / (1 - textlessHeight),
+                0.0,
+                1.0
+            )
         );
     }
     const auto cancel = place(width - height, top, height, height);

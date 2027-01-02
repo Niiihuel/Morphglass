@@ -54,6 +54,9 @@ class SearchTextField : public TextField {
 
     void setTokenBackgroundColor(std::optional<Color> color);
 
+    // Of the magnifying glass and the room after it, for a field with text of another size.
+    void setSymbolPointSize(double size);
+
     bool handleKeyEvent(const KeyEvent &event) override;
 
     void insertText(std::string_view text) override;

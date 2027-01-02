@@ -4,12 +4,14 @@
 //
 
 #include "Morphglass/Views/Dock/Dock.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Source/Views/Dock/DockMinimize.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Events/FocusSystem/FocusSystem.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
+#include <functional>
 #include <iostream>
 #include <vector>
 
@@ -24,6 +26,17 @@ struct Listener final : DockDelegate {
     std::vector<std::string> asked;
     std::vector<std::string> chosen;
     int resized = 0;
+    int placed = 0;
+    int dismissed = 0;
+    bool hasRoom = true;
+
+    void dockDidLayout(Dock &) override {
+        ++placed;
+    }
+
+    void dockDidDismiss(Dock &) override {
+        ++dismissed;
+    }
 
     void dockDidChangeTileSize(Dock &) override {
         ++resized;
@@ -35,6 +48,9 @@ struct Listener final : DockDelegate {
 
     std::shared_ptr<Menu> dockMenuForItem(Dock &, const DockItem &item) override {
         asked.push_back(item.identifier);
+        if (!hasRoom) {
+            return nullptr;
+        }
         return Menu::create({Action::create("Open", [](Action &) {})});
     }
 
@@ -130,6 +146,17 @@ void restsWhereApples() {
     const auto red = f.frame("red");
     require(near(red.size.width, 64) && near(red.origin.y, 689), "A picture is not where Apple's is");
     require(near(f.middle("red").x, 292.7), "A picture is not in its place");
+    int pictures = 0;
+    const std::function<void(const View &)> visit = [&](const View &view) {
+        if (const auto *picture = dynamic_cast<const ImageView *>(&view)) {
+            pictures += picture->layer()->minificationFilter() == lightmorph::ContentFilter::Trilinear;
+        }
+        for (const auto &each : view.subviews()) {
+            visit(*each);
+        }
+    };
+    visit(*f.dock);
+    require(pictures == 10, "A large picture has jagged edges at rest");
 }
 
 void sidesMirror() {
@@ -186,6 +213,26 @@ void selectsWithAPress() {
     f.scene.tap({500, 300});
     require(f.listener->selected.size() == 1, "A separator or the desktop selects something");
     require(!f.dock->pointInside({500, 300}) && f.dock->pointInside({500, 766}), "It takes other points");
+}
+
+void waitsForRoomForAMenu() {
+    Fixture f;
+    const size_t views = f.scene.window->subviews().size();
+    f.listener->hasRoom = false;
+    f.dock->showMenu("red");
+    require(f.scene.window->subviews().size() == views, "A menu opens without one");
+    f.listener->hasRoom = true;
+    const int placed = f.listener->placed;
+    f.dock->showMenu("red");
+    f.scene.advance(0.6);
+    require(f.listener->asked.size() == 2 && f.scene.window->subviews().size() > views, "It does not open");
+    require(f.listener->dismissed == 0, "It closes as it opens");
+    f.scene.tap({500, 100});
+    f.scene.advance(1);
+    require(f.listener->dismissed == 1, "Nobody is told that it closes");
+    f.dock->setTileSize(48);
+    f.scene.advance();
+    require(f.listener->placed > placed, "Nobody is told where its items are");
 }
 
 void movesWithADrag() {
@@ -576,6 +623,7 @@ int main() {
         growsUnderThePointer();
         saysWhatIsUnderThePointer();
         selectsWithAPress();
+        waitsForRoomForAMenu();
         movesWithADrag();
         removesWithADrag();
         returnsFromAnotherSection();

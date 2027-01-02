@@ -149,6 +149,11 @@ void accessoriesKeepTheirSize() {
     cell->setNeedsLayout();
     f.advance(1);
     require(near(second->bounds().size.width, 90), "An accessory that grows stops on the way");
+    const auto room = second->superview();
+    cell->setAccessories(
+        {CellAccessory::checkmark(), CellAccessory::customView(second, CellAccessoryPlacement::Trailing)}
+    );
+    require(second->superview() == room, "An accessory that stays is taken away");
 }
 
 // The button of a row does what it is for, and the row is not chosen with it.

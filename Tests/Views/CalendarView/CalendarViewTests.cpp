@@ -98,6 +98,13 @@ void placesDays() {
     stage.calendar->setLocale(monday);
     stage.advance();
     require(near(stage.place(december / 1).x, 15 + 371.0 * 1.5 / 7, 1), "Weeks begin on the locale's day");
+    monday.shortWeekdays = {"dom", "lun", "mar", "mié", "jue", "vie", "sáb"};
+    stage.calendar->setLocale(monday);
+    stage.advance();
+    require(
+        labelWithText(stage.calendar, "MIÉ") && labelWithText(stage.calendar, "SÁB"),
+        "A letter with an accent is not a capital"
+    );
 }
 
 void selectsDays() {

@@ -78,6 +78,10 @@ class WidgetView final : public View {
 
     void whiten(const std::shared_ptr<View> &view);
 
+    bool hasGlass() const {
+        return widget_.hasGlass && !widget_.makeBackground;
+    }
+
     bool isDimmed() const {
         return context_.renderingMode != WidgetRenderingMode::FullColor;
     }

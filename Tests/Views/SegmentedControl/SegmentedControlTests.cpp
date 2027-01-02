@@ -101,10 +101,42 @@ void followsItsWidth() {
         }
     }
 }
+
+// In a window of a Mac it is lower, has lines except beside the one that is on, and that one has its color.
+void isThatOfAMac() {
+    ComponentScene f;
+    const auto control = std::make_shared<SegmentedControl>();
+    control->setSegments({{.title = "8"}, {.title = "10"}, {.title = "16"}, {.title = "32"}});
+    control->setPreferredStyle(SegmentedControlStyle::Mac);
+    control->setSelectedSegmentTintColor(Color::systemOrange());
+    control->setSelectedSegmentIndex(0);
+    control->setFrame({0, 0, 200, 24});
+    f.root->view()->addSubview(control);
+    f.advance(0.1);
+    require(control->sizeThatFits({}).height == 24, "It is as high as that of a phone");
+    require(
+        control->liquidLensView()->restingBackgroundColor() == Color::systemOrange(), "It has no color"
+    );
+    const auto lines = [&] {
+        std::string seen;
+        for (const auto &line : control->subviews().front()->subviews()) {
+            seen += line->alpha() > 0 ? '|' : ' ';
+        }
+        return seen;
+    };
+    require(lines() == " ||", "A line is beside the one that is on: " + lines());
+    int changes = 0;
+    control->addAction([&](const auto &) { ++changes; }, ControlEvent::ValueChanged);
+    f.tap({125, 12});
+    f.advance(1);
+    require(control->selectedSegmentIndex() == 2 && changes == 1, "A press does not choose");
+    require(lines() == "|  ", "The lines stay where they were: " + lines());
+}
 } // namespace
 
 int main() {
     try {
+        isThatOfAMac();
         restsWhileHeld();
         followsItsWidth();
     } catch (const std::exception &error) {

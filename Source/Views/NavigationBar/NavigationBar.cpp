@@ -203,6 +203,9 @@ void NavigationBar::ensureContent() {
 }
 
 EdgeInsets NavigationBar::itemMargins() const {
+    if (itemSpacing_) {
+        return {0, *itemSpacing_, 0, *itemSpacing_};
+    }
     // The nearest ancestor view controller's system minimum layout margins, or 0 without one. An iPad's
     // items reach out of them, and those of a phone on its side out of the safe area too.
     const auto controller = viewControllerForAncestor();
@@ -266,6 +269,9 @@ void NavigationBar::endButtonInteraction(bool cancelled) {
 }
 
 namespace {
+// That of the glass container, which is the usual spacing of the platters.
+constexpr double platterSmoothness = 12;
+
 lightmorph::Rect unionRect(const lightmorph::Rect &a, const lightmorph::Rect &b) {
     const double minX = std::min(a.origin.x, b.origin.x);
     const double minY = std::min(a.origin.y, b.origin.y);
@@ -535,8 +541,8 @@ void NavigationBar::layoutPlatters() {
             };
         }
     }
-    // Maximum match distance matches the container's platter spacing and SDF union smoothness (12 pt).
-    constexpr double maxMatchDistance = 12;
+    // Maximum match distance matches the container's platter spacing and SDF union smoothness.
+    constexpr double maxMatchDistance = platterSmoothness;
     const double pixelScale = window() ? window()->traitCollection().displayScale : 0;
     bool changed = false;
     // The matched source pulses about its transition anchor.
@@ -1077,6 +1083,7 @@ void NavigationBar::updatePlatterGlass() {
             materialSize = resting->size;
         }
     }
+    platterContainer_->setSmoothness(std::min(platterSmoothness, itemSpacing_.value_or(platterSmoothness)));
     platterContainer_->setPlatterShapes(std::move(shapes), materialSize, std::move(separate));
 }
 
@@ -1359,6 +1366,25 @@ void NavigationBar::setItemHeight(double height) {
     }
     updateContentForTopItem(false);
     setNeedsLayout();
+}
+
+void NavigationBar::setItemSpacing(std::optional<double> spacing) {
+    if (spacing == itemSpacing_) {
+        return;
+    }
+    itemSpacing_ = spacing;
+    updateContentForTopItem(false);
+    setNeedsLayout();
+}
+
+void NavigationBar::setSearchWidth(double width) {
+    if (width == searchWidth_) {
+        return;
+    }
+    searchWidth_ = width;
+    if (const auto controller = viewControllerForAncestor()) {
+        controller->view()->setNeedsLayout();
+    }
 }
 
 lightmorph::Size NavigationBar::sizeThatFits(lightmorph::Size availableSize) const {

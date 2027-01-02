@@ -15,6 +15,7 @@
 #include "Morphglass/Application/Application.h"
 #include "Morphglass/Application/Pasteboard.h"
 #include "Morphglass/Events/InputEvents.h"
+#include "Source/Application/Internal/GlobalState.h"
 #include "Source/Images/Internal/EncodedImageSource.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/FrozenInput.h"
@@ -396,9 +397,11 @@ struct SDLHost::State {
     std::unique_ptr<lightmorph::vulkan::LayerRenderer> renderer;
     std::shared_ptr<WindowScene> windowScene;
     std::shared_ptr<Window> contentWindow;
+    detail::Subscription glassTint;
 
     std::optional<UserInterfaceStyle> appearanceOverride;
     bool isTelevision = false;
+    Pipelines pipelines = Pipelines::All;
     // The button of a gamepad that is down, and when it repeats.
     Key heldKey = Key::Unknown;
     double repeatTime = 0;
@@ -456,8 +459,8 @@ struct SDLHost::State {
     std::optional<double> timerDate;
     bool visible = false;
     bool drawing = false;
-    // Whether `settle` ran since the last frame, and the seconds without one before it does.
-    bool settled = false;
+    // Measured from the last frame, even when events keep waking the window.
+    std::optional<double> settleAt;
     static constexpr double settlingTime = 2;
     bool closed = false;
 
@@ -568,6 +571,14 @@ struct SDLHost::State {
         }
     }
 
+    void preparePipelines() {
+        if (pipelines != Pipelines::OnDemand) {
+            perform([this](lightmorph::vulkan::LayerRenderer &drawing) {
+                drawing.prepare(output->format(), pipelines == Pipelines::FirstFrame);
+            });
+        }
+    }
+
     void setNeedsRedraw() {
         perform([](lightmorph::vulkan::LayerRenderer &drawing) { drawing.setNeedsRedraw(); });
     }
@@ -632,7 +643,7 @@ struct SDLHost::State {
         recoveryDate.reset();
         makeRenderer();
         sizeOutput();
-        perform([this](lightmorph::vulkan::LayerRenderer &drawing) { drawing.prepare(output->format()); });
+        preparePipelines();
     }
 
     void makeRenderer() {
@@ -864,6 +875,7 @@ struct SDLHost::State {
         );
         appearanceOverride = options.appearanceOverride;
         isTelevision = options.isTelevision;
+        pipelines = options.pipelines;
         if (isTelevision && !SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
             LIGHTMORPH_REPORT_ERROR(logCategory, "SDL cannot use gamepads: ", SDL_GetError());
         }
@@ -947,12 +959,26 @@ struct SDLHost::State {
         });
         windowScene->setDrawnPointerRequestHandler([this](bool) { setDrawsPointer(true); });
         contentWindow = std::make_shared<Window>();
+        // Some views find their glass as they are laid out.
+        glassTint = detail::GlobalState::shared().observeGlassTintAmount([this] {
+            const auto layOut = [](const auto &self, View &view) -> void {
+                view.setNeedsLayout();
+                for (const auto &each : view.subviews()) {
+                    self(self, *each);
+                }
+            };
+            dispatch([&] {
+                for (const auto &window : windowScene->windows()) {
+                    layOut(layOut, *window);
+                }
+            });
+        });
         windowScene->addWindow(contentWindow);
 
         makeRenderer();
         updateDisplay();
         updateGeometry(true);
-        perform([this](lightmorph::vulkan::LayerRenderer &drawing) { drawing.prepare(output->format()); });
+        preparePipelines();
         accessibility.emplace(window, [this] { wake(); });
         windowScene->setAccessibilityAnnouncementHandler([this](const std::string &announcement) {
             accessibility->announce(announcement);
@@ -1178,7 +1204,6 @@ struct SDLHost::State {
             dispatch([this] { accessibility->performActions(); });
         }
         drawing = true;
-        settled = false;
         for (auto &entry : contacts) {
             entry.isNew = false;
         }
@@ -1224,6 +1249,10 @@ struct SDLHost::State {
         isResized = false;
         if (presented) {
             lastPresentTime = lastDrawTime;
+        }
+        // An update can decode a picture even if nothing changed on screen.
+        if (presented || (!settleAt && detail::decodedImageBytes() != 0)) {
+            settleAt = lastDrawTime + settlingTime;
         }
         timerDate = windowScene->pendingTimerDate();
         const bool isDrawing = renderThread
@@ -1271,7 +1300,7 @@ struct SDLHost::State {
 
     // Nothing has moved for a while: what the last animation needed goes back to the system.
     void settle() {
-        settled = true;
+        settleAt.reset();
         perform([this](lightmorph::vulkan::LayerRenderer &drawing) {
 #if defined(MORPHGLASS_WAYLAND)
             if (pacer) {
@@ -1306,14 +1335,15 @@ struct SDLHost::State {
                 if (heldKey != Key::Unknown) {
                     wait = std::min(wait, std::max(repeatTime - now(), 0.0));
                 }
-                const bool settles = !settled && wait > settlingTime;
-                if (settles) {
-                    wait = settlingTime;
+                if (settleAt) {
+                    const double remaining = *settleAt - now();
+                    if (remaining <= 0) {
+                        settle();
+                        continue;
+                    }
+                    wait = std::min(wait, remaining);
                 }
                 received = waitForEvent(event, wait, [this] { return visible && frameNeeded; });
-                if (settles && !received) {
-                    settle();
-                }
                 frameNeeded = frameNeeded || (waitsForTimer && now() >= *timerDate);
             } else if (presented && renderThread) {
                 const double refresh = lastDrawTime + frameInterval - now();
@@ -1818,6 +1848,10 @@ struct SDLHost::State {
 SDLHost::SDLHost() : state_(std::make_unique<State>()) {}
 
 SDLHost::~SDLHost() = default;
+
+void SDLHost::setGlassTintAmount(double amount) {
+    detail::GlobalState::shared().setGlassTintAmount(amount);
+}
 
 SDL_Window *SDLHost::createWindow(uint32_t properties) {
     SystemDriversOnly drivers;

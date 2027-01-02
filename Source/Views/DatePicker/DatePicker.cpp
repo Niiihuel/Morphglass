@@ -90,6 +90,16 @@ void DatePicker::setLocale(CalendarLocale locale) {
     rebuild();
 }
 
+void DatePicker::setCompactTextSize(double size) {
+    if (size <= 0) {
+        throw std::invalid_argument("The text of a picker has a size");
+    }
+    if (size != compactTextSize_) {
+        compactTextSize_ = size;
+        rebuild();
+    }
+}
+
 void DatePicker::change(Date date) {
     date = clamped(date);
     if (date != date_) {
@@ -155,6 +165,8 @@ lightmorph::Size DatePicker::sizeThatFits(lightmorph::Size available) const {
     copy->mode_ = mode_;
     copy->preferredStyle_ = preferredStyle_;
     copy->locale_ = locale_;
+    copy->date_ = date_;
+    copy->compactTextSize_ = compactTextSize_;
     copy->ensureElement();
     return copy->element_->sizeThatFits(available);
 }

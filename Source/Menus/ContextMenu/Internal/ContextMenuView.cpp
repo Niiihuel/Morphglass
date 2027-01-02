@@ -706,13 +706,6 @@ void ContextMenuView::placeBesideArrow(const lightmorph::Rect &content) {
 
 void ContextMenuView::resolveGlass() {
     menuGlass_ = glass::ViewGlass::contextMenu().resolve(menuFrame_.size, traitCollection());
-    if (source_.arrowEdge && traitCollection().userInterfaceStyle == UserInterfaceStyle::Dark) {
-        // Measured on macOS 27: a line almost black goes around it.
-        menuGlass_.ringShadowWidth = 1;
-        menuGlass_.ringShadowBlurRadius = 0;
-        menuGlass_.ringShadowOffset = 0;
-        menuGlass_.ringShadowOpacity = 0.85;
-    }
 }
 
 void ContextMenuView::traitCollectionDidChange(const TraitCollection &previous) {

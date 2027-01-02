@@ -34,9 +34,8 @@ namespace {
 constexpr double searchMargin = 16;
 constexpr double searchBottomSpacing = 10;
 constexpr double searchTopSpacing = 5;
-// In the navigation bar's row, at rest and active.
-constexpr double joinedSearchWidth = 240;
-constexpr double activeJoinedSearchWidth = 280;
+// How much wider it is while it is active.
+constexpr double activeSearchGrowth = 40;
 // Of the row that the scopes of a search have below it, or below the bar if it is not there.
 constexpr double scopeRowHeight = 36;
 // How far a television's search goes with the content until it is gone.
@@ -369,7 +368,7 @@ bool NavigationController::searchCollapses() {
     const double room =
         (view()->bounds().size.width - coveredWidth_) / 2 - navigationBar_->itemMargins().right;
     return inlineTitleCovered_ && searchJoinsBar() && !search_->isActive() &&
-           room < joinedSearchWidth + searchMargin;
+           room < navigationBar_->searchWidth() + searchMargin;
 }
 
 bool NavigationController::searchTakesTopBar() const {
@@ -621,6 +620,7 @@ void NavigationController::layoutSearch() {
     search_->joinsBar_ = joins;
     const double height = joins ? navigationBar_->itemHeight() : bar->sizeThatFits(bounds.size).height;
     bar->searchTextField()->setBarPointSize((joins ? height : 44) * searchSymbolShare);
+    bar->wholeHeight_ = joins ? std::optional(height) : std::nullopt;
     const auto scopes = scopeRow();
     const double bottom =
         floats ? bounds.size.height - floatingSearchMargin() : scopes.origin.y - searchBottomSpacing;
@@ -641,8 +641,11 @@ void NavigationController::layoutSearch() {
     if (joins) {
         const bool collapsed = searchCollapses();
         const double width =
-            collapsed ? height
-                      : std::min(search_->isActive() ? activeJoinedSearchWidth : joinedSearchWidth, room / 2);
+            collapsed
+                ? height
+                : std::min(
+                      navigationBar_->searchWidth() + (search_->isActive() ? activeSearchGrowth : 0), room / 2
+                  );
         const bool rtl =
             view()->effectiveUserInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RightToLeft;
         frame = {rtl ? left : left + room - width, safe.top, width, height};

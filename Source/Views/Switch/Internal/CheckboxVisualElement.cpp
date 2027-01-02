@@ -9,9 +9,10 @@
 
 namespace morphglass::detail {
 namespace {
-// The proportions of the box of macOS, 14 points beside text of 13. From memory: not measured.
-constexpr double sidePerPointSize = 14.0 / 13;
-constexpr double cornerPerSide = 0.26;
+// The box of macOS 27: 16 points beside text of 13, measured in System Settings.
+constexpr double textSize = 13;
+constexpr double sidePerPointSize = 16.0 / 13;
+constexpr double cornerPerSide = 0.29;
 constexpr double linePerSide = 0.13;
 constexpr double titleGap = 7;
 constexpr double markDuration = 0.22;
@@ -62,6 +63,7 @@ std::shared_ptr<CheckboxVisualElement> CheckboxVisualElement::create() {
     view->press_->setAlpha(0);
     view->title_ = std::make_shared<Label>();
     view->title_->setNumberOfLines(0);
+    view->title_->setFont(Font::systemFont(textSize));
     view->addSubview(view->box_);
     view->addSubview(view->mark_);
     view->addSubview(view->press_);
@@ -77,13 +79,9 @@ double CheckboxVisualElement::side() const {
 void CheckboxVisualElement::updateColors() {
     if (shown_ != Mark::None) {
         box_->setFill(onTintColor_.value_or(Color::tintColor()));
-        box_->setStroke(
-            byStyle(Color::black().withAlphaComponent(0.06), Color::white().withAlphaComponent(0.1))
-        );
     } else {
-        box_->setFill(byStyle(Color::white(), Color::white().withAlphaComponent(0.1)));
-        box_->setStroke(
-            byStyle(Color::black().withAlphaComponent(0.22), Color::white().withAlphaComponent(0.24))
+        box_->setFill(
+            byStyle(Color::black().withAlphaComponent(0.1), Color::white().withAlphaComponent(0.1))
         );
     }
 }
@@ -173,7 +171,6 @@ void CheckboxVisualElement::layoutSubviews() {
         view->setFrame(frame);
         view->setShape(shape);
     }
-    box_->setStrokeStyle({.lineWidth = 1, .isInside = true});
     mark_->setFrame(frame);
     mark_->setStrokeStyle(
         {.lineWidth = box * linePerSide,

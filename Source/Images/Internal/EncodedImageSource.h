@@ -35,6 +35,7 @@ class EncodedImageSource final : public lightmorph::ImageSource,
         size_t width, size_t height, lightmorph::Size contentSize, std::vector<uint8_t> &pixels
     ) const override;
     bool rasterizeRegion(lightmorph::Rect region, std::vector<uint8_t> &pixels) const override;
+    bool readPixels(const PixelReader &read) const override;
     bool rasterizeHalved(unsigned times, std::vector<uint8_t> &pixels) const override;
 
     // Has another thread decode it, or the whole picture for zero times. Who asks for the pixels before it is

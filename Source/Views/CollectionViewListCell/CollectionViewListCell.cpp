@@ -122,18 +122,29 @@ void CollectionViewListCell::setIndentationWidth(double width) {
 }
 
 void CollectionViewListCell::rebuildAccessories() {
-    for (const auto &slot : slots_) {
-        slot.view->removeFromSuperview();
-    }
-    slots_.clear();
+    auto before = std::exchange(slots_, {});
     for (const auto &accessory : accessories_) {
-        auto view = std::make_shared<detail::list::AccessoryView>(accessory);
-        addSubview(view);
-        view->configure();
+        // A view that was there stays in the window: a slider may be in use while its row changes its text.
+        const auto known = std::ranges::find_if(before, [&](const AccessorySlot &slot) {
+            return accessory.view && slot.view->accessory().view == accessory.view;
+        });
+        std::shared_ptr<detail::list::AccessoryView> view;
+        if (known != before.end()) {
+            view = known->view;
+            before.erase(known);
+            view->setAccessory(accessory);
+        } else {
+            view = std::make_shared<detail::list::AccessoryView>(accessory);
+            addSubview(view);
+            view->configure();
+        }
         view->setExpanded(expanded_);
         const bool displayed = accessory.isDisplayed(editing_);
         view->setAlpha(displayed ? 1 : 0);
         slots_.push_back({view, false, displayed});
+    }
+    for (const auto &slot : before) {
+        slot.view->removeFromSuperview();
     }
     placeAccessories();
 }

@@ -277,6 +277,16 @@ class PopoverView final : public View {
         setNeedsLayout();
     }
 
+    void setShowsBackground(bool shows) {
+        material_ = shows ? GlassEffect::effectWithStyle(GlassEffectStyle::Regular) : nullptr;
+        background_->setAlpha(shows ? 1 : 0);
+        surface_->setAlpha(shows ? 1 : 0);
+        if (surface_->isHidden()) {
+            balloon_->setEffect(material_);
+        }
+        arrow_->setEffect(material_);
+    }
+
     // It comes out of the source and goes back into it, or stands on its own without one.
     void setMorphSource(std::optional<contextMenu::ContextMenuSource> source) {
         morph_.reset();
@@ -679,6 +689,12 @@ void PopoverPresentationController::setBackgroundEffect(std::shared_ptr<const Vi
     }
 }
 
+void PopoverPresentationController::setShowsBackground(bool shows) {
+    if (std::exchange(showsBackground_, shows) != shows && view_) {
+        view_->setShowsBackground(shows);
+    }
+}
+
 void PopoverPresentationController::invalidateLayout() {
     side_.reset();
     if (const auto container = containerView()) {
@@ -723,6 +739,9 @@ std::shared_ptr<View> PopoverPresentationController::presentedView() const {
         view_->install();
         view_->setCornerRadius(shownCornerRadius());
         view_->setBackgroundEffect(backgroundEffect_);
+        if (!showsBackground_) {
+            view_->setShowsBackground(false);
+        }
     }
     return view_;
 }

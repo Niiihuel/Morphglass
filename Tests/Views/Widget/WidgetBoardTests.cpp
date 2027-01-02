@@ -6,12 +6,16 @@
 #include "Morphglass/Views/Widget/WidgetBoard.h"
 #include "Morphglass/Views/NotificationList/NotificationList.h"
 #include "Morphglass/Views/Control/Control.h"
+#include "Morphglass/Views/Label/Label.h"
 #include "Morphglass/Views/Widget/WidgetView.h"
 #include "Morphglass/Application/Window.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
 #include "Source/Views/Widget/WidgetBadge.h"
 #include "Source/Views/Widget/WidgetGallery.h"
 #include "Tests/Support/ComponentScene.h"
+#include "Tests/Support/TestMediaPlayer.h"
+#include "Morphglass/Text/Localization/Localization.h"
+#include <algorithm>
 #include <iostream>
 
 namespace {
@@ -20,7 +24,12 @@ using namespace morphglass::testing;
 
 struct Listener final : WidgetBoardDelegate {
     int changes = 0;
+    int dismissed = 0;
     std::vector<std::string> selected;
+
+    void widgetBoardDidDismissGallery(WidgetBoard &) override {
+        ++dismissed;
+    }
 
     void widgetBoardDidChange(WidgetBoard &) override {
         ++changes;
@@ -28,6 +37,16 @@ struct Listener final : WidgetBoardDelegate {
 
     void widgetBoardDidSelect(WidgetBoard &, const WidgetPlacement &placement) override {
         selected.push_back(placement.identifier);
+    }
+
+    std::string dismissals;
+
+    void widgetBoardWillDismissCenter(WidgetBoard &) override {
+        dismissals += "will ";
+    }
+
+    void widgetBoardDidDismissCenter(WidgetBoard &) override {
+        dismissals += "did ";
     }
 
     int closed = 0;
@@ -195,9 +214,12 @@ void showsItsGallery() {
     require(f.board->placements().size() == 5 && f.listener->changes == 2, "A drag does not add it");
     require(f.board->showsGallery(), "The gallery does not come back after a drag");
 
-    f.board->dismissGallery();
+    KeyEvent escape;
+    escape.key = Key::Escape;
+    f.scene.scene->dispatchKey(escape);
     f.scene.advance(2);
-    require(!f.board->showsGallery() && !f.board->isEditing(), "It does not leave");
+    require(!f.board->showsGallery() && !f.board->isEditing(), "Escape does not end it");
+    require(f.listener->dismissed == 1, "Its end is not told");
 }
 
 void makesRoomForADrag() {
@@ -282,6 +304,25 @@ void hasANotificationCenter() {
     f.scene.advance(2);
     require(!f.board->showsCenter(), "A press beside it does not dismiss it");
     require(!f.board->pointInside({700, 100}), "Its widgets stay");
+}
+
+void isOnlyANotificationCenter() {
+    Fixture f;
+    f.board->setPlacements({});
+    f.board->setHasDesktop(false);
+    f.board->setCenterWidgets({{"n", "clock", WidgetFamily::Small, {}}});
+    f.board->showCenter();
+    f.scene.advance(2);
+    f.listener->changes = 0;
+    f.drag({750, 100}, {300, 300});
+    require(
+        f.board->placements().empty() && f.board->centerWidgets().size() == 1 && f.listener->changes == 0,
+        "A widget goes to a desktop that there is not"
+    );
+    f.board->dismissCenter();
+    require(f.listener->dismissals == "will ", "Nobody is told that it goes: " + f.listener->dismissals);
+    f.scene.advance(2);
+    require(f.listener->dismissals == "will did ", "Nobody is told that it is gone");
 }
 
 void showsNotificationsOverItsWidgets() {
@@ -387,6 +428,42 @@ void configuresOne() {
     require(asked == std::vector<std::string>{"b"}, "Its timeline is not asked for again");
     require(!board->pointInside({680, 340}), "The panel does not close");
 }
+
+void takesOtherKinds() {
+    Fixture f;
+    const auto before = f.board->placements();
+    f.board->setWidgets({widget("clock", f.clocks)});
+    f.scene.advance(1);
+    require(!f.board->viewOfWidget("b") && f.board->viewOfWidget("a"), "One of a kind that is gone stays");
+    require(f.board->placements() == before, "One of a kind that is gone loses its place");
+    f.board->setWidgets({widget("clock", f.clocks), widget("note", f.notes)});
+    f.scene.advance(1);
+    require(f.board->viewOfWidget("b") != nullptr, "One of a kind that comes back is not shown");
+}
+
+// As in Spanish, where the title of the card takes two lines.
+void keepsTheTextsOfItsCardApart() {
+    Fixture f;
+    Localization::setLanguage("es");
+    f.board->showGallery();
+    f.scene.advance(1);
+    const std::vector<std::string> texts{Localization::text("Widgets on Desktop"), Localization::text(
+        "Drag a widget from this gallery to any place of the desktop, or press it to add it beside the "
+        "others."
+    )};
+    std::vector<lightmorph::Rect> frames;
+    for (const auto &label : all<Label>(f.board)) {
+        if (std::ranges::find(texts, label->text()) != texts.end()) {
+            frames.push_back(label->frame());
+        }
+    }
+    Localization::setLanguage("en");
+    require(
+        frames.size() == 2 && frames[0].origin.y + frames[0].size.height <= frames[1].origin.y &&
+            frames[1].origin.y + frames[1].size.height <= 160,
+        "The title of the card is over its text, or this goes out of it"
+    );
+}
 } // namespace
 
 int main() {
@@ -398,9 +475,12 @@ int main() {
         showsItsGallery();
         makesRoomForADrag();
         hasANotificationCenter();
+        isOnlyANotificationCenter();
         showsNotificationsOverItsWidgets();
         scrollsItsCenter();
         configuresOne();
+        takesOtherKinds();
+        keepsTheTextsOfItsCardApart();
     } catch (const std::exception &error) {
         std::cerr << "FAILED: " << error.what() << '\n';
         return 1;

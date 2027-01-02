@@ -10,6 +10,7 @@
 #include "Scene/SDFElementLayer.h"
 #include "Scene/SDFLayer.h"
 #include "Morphglass/Views/View/MultiLayer.h"
+#include "Morphglass/Application/Window.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -81,9 +82,6 @@ struct Contour {
 };
 
 std::optional<GlassShape> trackedElementShape(const View &group, const std::shared_ptr<View> &view) {
-    if (view->isHidden()) {
-        return std::nullopt;
-    }
     // The radii and curve are the view's layer's; its outermost layer carries the geometry when an
     // effect wraps the view (MultiLayer), as Flex does during contact.
     const auto layer = view->layer();
@@ -267,7 +265,7 @@ struct GlassGroupView::Storage {
 };
 
 GlassGroupView::GlassGroupView(const std::optional<std::string> &backdropGroupName)
-    : storage_(std::make_unique<Storage>()) {
+    : backdropGroupName_(backdropGroupName), storage_(std::make_unique<Storage>()) {
     setUserInteractionEnabled(false);
     layer()->setName("GlassGroup");
     auto &s = *storage_;
@@ -287,12 +285,30 @@ GlassGroupView::GlassGroupView(const std::optional<std::string> &backdropGroupNa
     s.highlightPortal_->setSourceLayer(s.contour_.container);
     s.highlightContour_->addSublayer(s.highlightPortal_);
     s.layers_ = std::make_unique<GlassLayers>(s.contour_.field, s.highlightContour_);
-    static_cast<lightmorph::BackdropLayer &>(*s.layers_->backdropStage()).setGroupName(backdropGroupName);
+    updateBackdropGroup();
     for (const auto &stage : s.layers_->stages()) {
         layer()->addSublayer(stage);
     }
     s.layers_->apply(GlassMaterialProvider::resolve({}));
     s.layers_->setDisplayScale(traitCollection().displayScale);
+}
+
+void GlassGroupView::didMoveToWindow() {
+    View::didMoveToWindow();
+    updateBackdropGroup();
+}
+
+void GlassGroupView::updateBackdropGroup() {
+    const auto window = this->window();
+    const auto group = window ? window->backdropGroupName() : std::nullopt;
+    const bool isOfWindow = !backdropGroupName_ || (prefersWindowBackdropGroup_ && group);
+    static_cast<lightmorph::BackdropLayer &>(*storage_->layers_->backdropStage())
+        .setGroupName(isOfWindow ? group : backdropGroupName_);
+}
+
+void GlassGroupView::setPrefersWindowBackdropGroup(bool prefers) {
+    prefersWindowBackdropGroup_ = prefers;
+    updateBackdropGroup();
 }
 
 GlassGroupView::~GlassGroupView() {
@@ -375,7 +391,12 @@ void GlassGroupView::updateTrackedElements() {
     std::vector<GlassShape> shapes = shapes_;
     std::map<std::string, size_t> unions;
     for (const auto &element : storage_->trackedElements_) {
-        if (const auto view = element.view.lock()) {
+        // The group draws it, so what carries it cannot hide it by itself.
+        const bool isHidden = std::ranges::any_of(element.trackers, [](const auto &tracker) {
+            const auto view = tracker.view.lock();
+            return view && view->isHidden();
+        });
+        if (const auto view = element.view.lock(); view && !isHidden) {
             if (const auto shape = trackedElementShape(*this, view)) {
                 if (!(shape->rect.size.width > 0) || !(shape->rect.size.height > 0)) {
                     continue;

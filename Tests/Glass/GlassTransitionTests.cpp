@@ -52,6 +52,17 @@ void outOfTheNearest() {
     Fixture f;
     const auto &star = f.circles[2];
     require(f.shapes().size() == 2, "A hidden view has glass");
+    const auto carrier = std::make_shared<View>();
+    f.container->contentView()->addSubview(carrier);
+    carrier->addSubview(f.circles[1]);
+    f.advance();
+    require(f.shapes().size() == 2, "Glass inside of a view is not the container's");
+    carrier->setHidden(true);
+    require(f.shapes().size() == 1, "Glass inside of a hidden view is drawn");
+    carrier->setHidden(false);
+    require(f.shapes().size() == 2, "It does not come back with what it is in");
+    f.container->contentView()->addSubview(f.circles[1]);
+    f.advance();
     star->setGlassHidden(false, GlassEffectTransition::MatchedGeometry, Animation::linear(1));
     require(near(f.left(*star), 60), "It does not begin at its neighbor: " + std::to_string(f.left(*star)));
     require(f.shapes().size() == 3, "Its glass is not the container's");

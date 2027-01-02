@@ -4,6 +4,7 @@
 //
 
 #include "Morphglass/Views/Widget/WidgetView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
 #include "Tests/Support/ComponentScene.h"
 #include <iostream>
 
@@ -51,6 +52,15 @@ void hasAppleSizes() {
     widget.hasMargins = false;
     const auto full = WidgetView::create(widget, WidgetFamily::Small);
     require(record->asked.back().size == lightmorph::Size(164, 164), "It keeps margins that it has not");
+    widget.hasGlass = true;
+    ComponentScene scene;
+    const auto clear = WidgetView::create(widget, WidgetFamily::Small);
+    scene.root->view()->addSubview(clear);
+    const auto glass = std::dynamic_pointer_cast<VisualEffectView>(clear->subviews().front());
+    require(glass && glass->effect() && glass->alpha() == 1, "It has no glass");
+    clear->setRenderingMode(WidgetRenderingMode::Accented);
+    scene.advance(1);
+    require(glass->alpha() == 0, "Its glass is over that of a widget that steps back");
 }
 
 void followsItsTimeline() {

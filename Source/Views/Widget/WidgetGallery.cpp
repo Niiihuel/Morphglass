@@ -349,6 +349,7 @@ void Gallery::install() {
     hint_ = makeLabel(
         Localization::text("Drag a widget to place it on the desktop…"), textSize, FontWeight::Semibold, ink()
     );
+    hint_->setHidden(!handlers_.hasDesktop);
     plate_->addSubview(hint_);
     auto configuration = ButtonConfiguration{};
     configuration.style = ButtonConfiguration::Style::Filled;

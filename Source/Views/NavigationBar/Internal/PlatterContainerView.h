@@ -11,7 +11,7 @@
 
 namespace morphglass::detail::navigationBar {
 // The bar's platter container: every platter is one element of a single glass group whose contour is their
-// SDF union (smoothness 12). A platter that grows out of or merges into a neighbor therefore shares its
+// SDF union (setSmoothness). A platter that grows out of or merges into a neighbor therefore shares its
 // glass rather than drawing a separate glass surface. The platter views above the glass carry each element's
 // geometry, flex, and glow while the container draws the shared glass.
 class PlatterContainerView final : public View {
@@ -42,6 +42,12 @@ class PlatterContainerView final : public View {
     );
 
     const std::vector<glass::GlassShape> &platterShapes() const;
+
+    // From how far the platters begin to join. No more than what is between them at rest, where they would
+    // be joined already.
+    void setSmoothness(double smoothness) {
+        glass_->setSmoothness(smoothness);
+    }
 
     // The separate platters' glasses, in the order given to setPlatterShapes.
     const std::vector<std::shared_ptr<glass::GlassGroupView>> &separateGlasses() const {

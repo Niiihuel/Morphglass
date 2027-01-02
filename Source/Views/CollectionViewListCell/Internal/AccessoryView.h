@@ -18,6 +18,12 @@ class AccessoryView final : public View {
         return accessory_;
     }
 
+    // Another one around the same view of the application's.
+    void setAccessory(CellAccessory accessory) {
+        accessory_ = std::move(accessory);
+        setNeedsLayout();
+    }
+
     // Builds the content; views cannot add subviews while they are constructed.
     void configure();
 

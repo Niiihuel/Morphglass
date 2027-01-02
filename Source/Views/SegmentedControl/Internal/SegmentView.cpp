@@ -286,12 +286,18 @@ void SegmentView::updateSelectionIndicator() {
     updateSelectionToTransform(false);
 }
 
+void SegmentView::setIndicator(std::optional<Color> color, std::optional<double> radius) {
+    indicatorColor_ = std::move(color);
+    indicatorRadius_ = radius;
+}
+
 void SegmentView::insertSelectionView() {
     // A resting Large lens with the control foreground fill, below the info view, starting at the
     // hidden transform and zero opacity without animation.
     selectionIndicatorView_ = std::make_shared<LiquidLensView>(LiquidLensStyle::Large);
     selectionIndicatorView_->layer()->setName("SegmentSelectionIndicator");
-    selectionIndicatorView_->setRestingBackgroundColor(detail::controlForegroundColor());
+    selectionIndicatorView_->setRestingBackgroundColor(indicatorColor_);
+    selectionIndicatorView_->setRestingCornerRadius(indicatorRadius_);
     insertSubview(selectionIndicatorView_, 0);
     selectionScale_ = {hiddenSelectionScale, hiddenSelectionScale, hiddenSelectionScale};
     selectionOpacity_ = {0, 0, 0};

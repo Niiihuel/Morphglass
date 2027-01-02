@@ -12,7 +12,7 @@ namespace morphglass::detail::segmentedControl {
 class SegmentView;
 
 // The system font at 13 points, medium when selected, or a larger one over the glass of a bar.
-enum class TitleStyle { Plain, OverGlass, Television };
+enum class TitleStyle { Plain, OverGlass, Mac, MacOverGlass, Television };
 
 Font titleFont(bool selected, TitleStyle titleStyle);
 

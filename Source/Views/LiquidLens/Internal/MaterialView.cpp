@@ -54,6 +54,7 @@ struct MaterialView::Storage {
     std::shared_ptr<GlassForegroundFilter> foregroundFilter_ = std::make_shared<GlassForegroundFilter>();
     std::vector<std::shared_ptr<SDFLayer>> lensFields_;
     std::optional<Size> restingSize_;
+    std::optional<double> restingCornerRadius_;
     std::optional<morphglass::Color> restingBackgroundColor_;
     double restingOpacity_ = 1;
     std::optional<LiquidLensRestingShadow> restingShadow_;
@@ -388,6 +389,13 @@ void MaterialView::updateLocalPortalAttachment() {
     }
 }
 
+void MaterialView::setRestingCornerRadius(std::optional<double> radius) {
+    if (std::exchange(storage_->restingCornerRadius_, radius) != radius) {
+        storage_->restingSize_ = {};
+        storage_->appliedGeometry_.reset();
+    }
+}
+
 void MaterialView::setRestingBackgroundColor(std::optional<morphglass::Color> color) {
     storage_->restingBackgroundColor_ = std::move(color);
     storage_->appliedResting_.reset();
@@ -458,8 +466,9 @@ void MaterialView::update(
         s.restingFill_->setFrame({0, 0, lens.size.width, lens.size.height});
         s.restingFillContent_->setFrame({0, 0, lens.size.width, lens.size.height});
         if (s.restingSize_ != lens.size) {
-            s.restingFill_->setCornerRadius(lens.size.height / 2);
-            s.restingFillContent_->setCornerRadius(lens.size.height / 2);
+            const double radius = s.restingCornerRadius_.value_or(lens.size.height / 2);
+            s.restingFill_->setCornerRadius(radius);
+            s.restingFillContent_->setCornerRadius(radius);
             s.restingSize_ = lens.size;
         }
         s.appliedGeometry_ = geometry;

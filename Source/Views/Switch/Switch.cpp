@@ -37,6 +37,13 @@ void Switch::setOnTintColor(std::optional<Color> color) {
     }
 }
 
+void Switch::setOffTintColor(std::optional<Color> color) {
+    offTintColor_ = std::move(color);
+    if (visualElement_) {
+        visualElement_->setOffTintColor(offTintColor_);
+    }
+}
+
 void Switch::setPreferredStyle(SwitchStyle style) {
     preferredStyle_ = style;
     const bool boxed = style == SwitchStyle::Checkbox;
@@ -97,6 +104,7 @@ void Switch::ensureVisualElement() {
     visualElement_->setSwitchControl(std::static_pointer_cast<Switch>(shared_from_this()));
     addSubview(visualElement_);
     visualElement_->setOnTintColor(onTintColor_);
+    visualElement_->setOffTintColor(offTintColor_);
     visualElement_->setOn(on_, false);
     visualElement_->setEnabled(isEnabled());
     visualElement_->setSemanticContentAttribute(semanticContentAttribute());
