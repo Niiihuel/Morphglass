@@ -170,14 +170,22 @@ ResolvedGlass resolveClear(lightmorph::Size size, double tintAmount) {
 }
 
 // The Dock's: clear glass with a gray that stays over anything. Measured on macOS 27's over white, gray,
-// black and five colors.
-ResolvedGlass resolveDock(lightmorph::Size size, bool dark) {
-    auto glass = resolveClear(size, standardTintAmount);
+// black and five colors, at the middle of the tint amount. Toward clear it loses its gray, and toward tinted it
+// fills as any.
+ResolvedGlass resolveDock(lightmorph::Size size, bool dark, double tintAmount) {
+    auto glass = resolveClear(size, tintAmount);
+    const auto gray = [&](double clear, double standard) {
+        return tinting(clear, standard, standard, tintAmount);
+    };
     // In the dark the brightest gets less of it.
-    glass.faceWhite = dark ? 0.93 : 229.0 / 255;
-    glass.faceBlack = (dark ? 12.0 : 38.0) / 255;
-    glass.faceSaturation = dark ? 1.27 : 1.22;
-    glass.faceMaxLuminance = dark ? 0.7225 : 1;
+    glass.faceWhite = gray(glass.faceWhite, dark ? 0.93 : 229.0 / 255);
+    glass.faceBlack = gray(glass.faceBlack, (dark ? 12.0 : 38.0) / 255);
+    glass.faceSaturation = gray(glass.faceSaturation, dark ? 1.27 : 1.22);
+    glass.faceMaxLuminance = dark ? gray(1, 0.7225) : 1;
+    if (tintAmount > standardTintAmount) {
+        glass.faceFillOpacity = tinting(0, 0, 0.5, tintAmount);
+        glass.faceFillWhite = dark ? 0.125 : 1;
+    }
     glass.highlightLuminance = dark ? 0.695 : 1;
     glass.highlightBias = dark ? 0.252 : 0.2;
     return glass;
@@ -507,7 +515,7 @@ ResolvedGlass GlassMaterialProvider::resolve(const GlassConfiguration &configura
         case GlassVariant::Dock:
             if (!configuration.reducesTransparency && !configuration.increasesContrast) {
                 auto result = withPixelLengthLighting(
-                    resolveDock(configuration.size, dark), configuration.displayScale
+                    resolveDock(configuration.size, dark, tintAmount), configuration.displayScale
                 );
                 // Its outline is darker in the dark.
                 result.lightingColorBias -= dark ? 0.055 : 0;

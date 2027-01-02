@@ -6,6 +6,7 @@
 //
 
 #include "Morphglass/Views/Dock/Dock.h"
+#include "Source/Application/Internal/GlobalState.h"
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/ViewGlass/ViewGlass.h"
 #include "Source/Menus/ContextMenu/Internal/ContextMenuView.h"
@@ -350,6 +351,8 @@ class Dock::Tile final : public Control {
 
     private:
     void update() {
+        // The image is as large as when it is magnified, and its edges would be jagged at rest.
+        picture_->layer()->setMinificationFilter(lightmorph::ContentFilter::Trilinear);
         picture_->setImage(item_.image);
         badgeText_->setText(item_.badge);
         badge_->setHidden(item_.badge.empty());
@@ -378,6 +381,7 @@ class Dock::Tile final : public Control {
 
 struct Dock::State {
     std::shared_ptr<detail::glass::GlassGroupView> glass;
+    detail::Subscription glassTint;
     lightmorph::Size glassSize;
     std::vector<std::shared_ptr<Tile>> tiles;
     std::shared_ptr<Balloon> label;
@@ -482,6 +486,7 @@ void Dock::install() {
     state_->glass = std::make_shared<detail::glass::GlassGroupView>();
     state_->glass->setUserInteractionEnabled(false);
     addSubview(state_->glass);
+    state_->glassTint = detail::GlobalState::shared().observeGlassTintAmount([this] { resolveGlass(); });
     state_->labelText = std::make_shared<Label>();
     state_->labelText->setFont(Font::systemFont(labelSize));
     state_->labelText->setTextAlignment(TextAlignment::Center);

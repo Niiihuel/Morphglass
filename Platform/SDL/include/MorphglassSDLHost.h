@@ -29,6 +29,10 @@ namespace morphglass {
 // environment).
 class SDLHost final {
     public:
+    // How much of the renderer to prepare in advance. A window with a fixed purpose can leave the less
+    // common pipelines for their first use, or make only those it actually draws with.
+    enum class Pipelines { All, FirstFrame, OnDemand };
+
     struct Options {
         std::string title;
         // The window's initial content size, in points.
@@ -50,11 +54,16 @@ class SDLHost final {
         // new one, made with `createWindow`. It needs SDL_WINDOW_VULKAN; with SDL_WINDOW_TRANSPARENT, what the
         // content does not cover shows what is behind. The application destroys it, after the host.
         SDL_Window *window = nullptr;
+        Pipelines pipelines = Pipelines::All;
     };
 
     // SDL_CreateWindowWithProperties, for the application's own windows. SDL's loads the drivers of every graphics
     // card, and so wakes one that sleeps, for seconds. Null when SDL makes none: SDL_GetError says why.
     static SDL_Window *createWindow(uint32_t properties);
+
+    // Where all the glass of the program is between clear (0) and tinted (1): the Liquid Glass slider of a Mac's
+    // settings, which no desktop of Linux has. It starts at 0.5, which is the look of a Mac's until it is moved.
+    static void setGlassTintAmount(double amount);
 
     // Opens a window showing the controller `makeRootViewController` returns, which is called once the scene
     // has its size and traits. Null when the system offers no window or no Vulkan device, which is reported.

@@ -4,12 +4,14 @@
 //
 
 #include "Morphglass/Views/Dock/Dock.h"
+#include "Morphglass/Views/ImageView/ImageView.h"
 #include "Tests/Support/ComponentScene.h"
 #include "Source/Views/Dock/DockMinimize.h"
 #include "Morphglass/Application/Window.h"
 #include "Morphglass/Events/FocusSystem/FocusSystem.h"
 #include "Morphglass/Menus/Action/Action.h"
 #include "Morphglass/Menus/Menu/Menu.h"
+#include <functional>
 #include <iostream>
 #include <vector>
 
@@ -144,6 +146,17 @@ void restsWhereApples() {
     const auto red = f.frame("red");
     require(near(red.size.width, 64) && near(red.origin.y, 689), "A picture is not where Apple's is");
     require(near(f.middle("red").x, 292.7), "A picture is not in its place");
+    int pictures = 0;
+    const std::function<void(const View &)> visit = [&](const View &view) {
+        if (const auto *picture = dynamic_cast<const ImageView *>(&view)) {
+            pictures += picture->layer()->minificationFilter() == lightmorph::ContentFilter::Trilinear;
+        }
+        for (const auto &each : view.subviews()) {
+            visit(*each);
+        }
+    };
+    visit(*f.dock);
+    require(pictures == 10, "A large picture has jagged edges at rest");
 }
 
 void sidesMirror() {

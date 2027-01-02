@@ -168,6 +168,16 @@ void variants() {
 
 // The face fill animates as drawn, its gray times its opacity: a transparent end adds no gray of its own.
 void interpolation() {
+    for (const auto style : {UserInterfaceStyle::Light, UserInterfaceStyle::Dark}) {
+        const auto clear = resolve(GlassVariant::Dock, 64, style, 0);
+        const auto standard = resolve(GlassVariant::Dock, 64, style, 0.5);
+        const auto tinted = resolve(GlassVariant::Dock, 64, style, 1);
+        require(
+            clear.faceWhite > standard.faceWhite && clear.blurRadius == 0 && standard.faceFillOpacity == 0 &&
+                tinted.faceFillOpacity == 0.5 && tinted.faceWhite == standard.faceWhite,
+            "The glass of the Dock must follow the tint amount"
+        );
+    }
     const auto light = resolve(GlassVariant::Regular, 80, UserInterfaceStyle::Light, 1);
     const auto transparent = resolve(GlassVariant::Regular, 80, UserInterfaceStyle::Dark, 0.5);
     const auto dark = resolve(GlassVariant::Regular, 80, UserInterfaceStyle::Dark, 1);
