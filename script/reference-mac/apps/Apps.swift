@@ -586,105 +586,137 @@ func screenshots() {
     wait(1)
 }
 
-// All of the applications, which open in the window of Spotlight, and its bar.
+// All of the applications, which open in the window of Spotlight, and its bar. Accessibility does not find it, so it is
+// looked for among the windows of the screen.
 func launcher() {
-    let spotlight = App("com.apple.Spotlight")
-    func open(_ name: String, seconds: Double = 2.5) {
-        run("/usr/bin/open", "/System/Applications/Apps.app")
-        wait(seconds)
-        print("\(name): \(spotlight.windows.count) windows")
+    func found() -> (number: Int, owner: Int32, frame: CGRect)? {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        for window in windows where (window[kCGWindowOwnerName as String] as? String ?? "").contains("Spotlight") {
+            let frame = (window[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .zero
+            if frame.width > 300, frame.height > 30 { return (window[kCGWindowNumber as String] as? Int ?? 0, window[kCGWindowOwnerPID as String] as? Int32 ?? 0, frame) }
+        }
+        return nil
     }
+    func keep(_ name: String, rest: Bool = true) {
+        if rest { move(CGPoint(x: 1380, y: 700)) }
+        wait(0.6)
+        run("/usr/sbin/screencapture", "-x", "-m", folder.appendingPathComponent("launcher-\(name)-screen.png").path)
+        guard let window = found() else { return print("\(name): no window") }
+        run("/usr/sbin/screencapture", "-x", "-o", "-l\(window.number)", folder.appendingPathComponent("launcher-\(name).png").path)
+        let element = AXUIElementCreateApplication(window.owner)
+        let lines = ["# \(window.frame)"] + (attribute(element, kAXWindowsAttribute) as? [AXUIElement] ?? []).flatMap { parts(in: $0, from: place(of: $0).origin).map(\.line) }
+        try? lines.joined(separator: "\n").write(to: folder.appendingPathComponent("launcher-\(name).txt"), atomically: true, encoding: .utf8)
+        print("kept \(name) \(window.frame), \(lines.count) parts")
+    }
+    func open(_ seconds: Double = 2.5) { run("/usr/bin/open", "/System/Applications/Apps.app"); wait(seconds) }
     func shut() {
-        for _ in 0..<2 { press("escape"); wait(0.4) }
-        click(CGPoint(x: 60, y: 700))
-        wait(0.8)
+        for _ in 0..<3 where found() != nil { press("escape"); wait(0.6) }
+        if found() != nil { click(CGPoint(x: 60, y: 700)); wait(0.8) }
     }
-    func all() -> [Part] { spotlight.windows.flatMap { parts(in: $0, from: .zero) } }
-    // How it comes and goes, over the wallpaper.
-    let film = Process()
-    film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-    film.arguments = ["-v", "-V", "7", "-x", "-m", folder.appendingPathComponent("launcher.mov").path]
-    try? film.run()
-    wait(2)
-    open("film", seconds: 2)
-    press("escape")
-    wait(1)
-    press("escape")
-    film.waitUntilExit()
+    func film(_ name: String, _ seconds: Int, _ act: () -> Void) {
+        let film = Process()
+        film.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        film.arguments = ["-v", "-V", "\(seconds)", "-x", "-m", folder.appendingPathComponent("launcher-\(name).mov").path]
+        try? film.run()
+        wait(2)
+        act()
+        film.waitUntilExit()
+    }
+    // What it tells the first time.
+    press("space", .maskCommand)
+    wait(3)
+    if let window = found(), window.frame.height > 200 {
+        keep("welcome")
+        click(CGPoint(x: window.frame.midX, y: 555))
+        wait(1.5)
+    }
     shut()
-
-    open("grid")
-    spotlight.keep("launcher-grid")
-    guard let window = spotlight.windows.first.map({ place(of: $0) }) else { return print("no window of Spotlight") }
-    let middle = CGPoint(x: window.midX, y: window.midY)
+    // The icons take long the first time.
+    open(12)
+    keep("grid")
+    guard let window = found()?.frame else { return print("no window of Spotlight") }
+    let middle = CGPoint(x: window.midX, y: 480)
+    let more = CGPoint(x: 1109, y: 189)
+    move(CGPoint(x: 598, y: 430))
+    keep("over", rest: false)
+    move(CGPoint(x: 437, y: 243))
+    keep("kind-over", rest: false)
+    move(more)
+    keep("more-over", rest: false)
     move(middle)
-    spotlight.keep("launcher-over", rest: false)
-    scroll(120)
-    spotlight.keep("launcher-scrolled", rest: false)
-    scroll(3000)
-    spotlight.keep("launcher-end", rest: false)
-    scroll(-4000)
-    click(middle, secondary: true)
-    wait(0.8)
-    spotlight.keep("launcher-secondary", rest: false)
+    scroll(60)
+    wait(3)
+    keep("scrolled", rest: false)
+    scroll(4000)
+    wait(4)
+    keep("end", rest: false)
+    scroll(-5000)
+    click(CGPoint(x: 711, y: 430), secondary: true)
+    wait(1)
+    keep("secondary", rest: false)
     press("escape")
     shut()
 
-    open("arrows")
+    open(4)
     press("down")
-    spotlight.keep("launcher-selected")
+    keep("selected")
     press("right")
-    spotlight.keep("launcher-selected-next")
+    keep("selected-next")
+    press("down")
+    keep("selected-below")
     shut()
 
-    open("kinds")
-    let kinds = all().filter { ["AXButton", "AXRadioButton", "AXCheckBox"].contains($0.role) }
-    print("buttons", kinds.map(\.line))
-    if let kind = kinds.first(where: { $0.line.contains("Utilities") || $0.line.contains("Productivity") }) {
-        click(CGPoint(x: kind.frame.midX, y: kind.frame.midY))
-        wait(1)
-        spotlight.keep("launcher-kind")
-    }
+    open(4)
+    click(CGPoint(x: 355, y: 243))
+    wait(3)
+    keep("kind")
     shut()
 
-    open("more")
-    let more = all().filter { ["AXMenuButton", "AXPopUpButton", "AXButton"].contains($0.role) && $0.frame.minY < window.minY + 70 }.max { $0.frame.maxX < $1.frame.maxX }
-    let button = more.map { CGPoint(x: $0.frame.midX, y: $0.frame.midY) } ?? CGPoint(x: window.maxX - 30, y: window.minY + 28)
-    print("more at \(button)", more?.line ?? "guessed")
-    click(button)
+    open(4)
+    click(more)
     wait(1)
-    spotlight.keep("launcher-more", rest: false)
+    keep("more", rest: false)
     press("down"); press("down"); press("return")
-    wait(1)
-    spotlight.keep("launcher-list")
-    move(middle)
-    spotlight.keep("launcher-list-over", rest: false)
+    wait(4)
+    keep("list")
+    move(CGPoint(x: 600, y: 430))
+    keep("list-over", rest: false)
+    press("down")
+    keep("list-selected")
     // As it was, for the other appearance.
-    click(button)
-    wait(0.8)
+    click(more)
+    wait(1)
     press("down"); press("return")
-    wait(0.8)
-    spotlight.keep("launcher-again")
+    wait(2)
+    keep("again")
     shut()
 
-    open("typed")
+    open(4)
     type("ca")
-    wait(1.5)
-    spotlight.keep("launcher-typed")
+    wait(3)
+    keep("typed")
     press("a", .maskCommand)
     type("zzqx")
-    wait(1.5)
-    spotlight.keep("launcher-nothing")
+    wait(3)
+    keep("nothing")
     shut()
 
     press("space", .maskCommand)
     wait(2)
-    spotlight.keep("launcher-bar")
-    move(CGPoint(x: window.midX, y: window.minY + 28))
-    spotlight.keep("launcher-bar-over", rest: false)
+    keep("bar")
+    move(CGPoint(x: 720, y: 189))
+    wait(1)
+    keep("bar-over", rest: false)
     type("cal")
-    wait(2)
-    spotlight.keep("launcher-bar-typed")
+    wait(3)
+    keep("bar-typed")
+    press("down")
+    keep("bar-next")
+    shut()
+
+    film("grid", 6) { open(1.5); press("escape"); wait(0.8); press("escape") }
+    shut()
+    film("bar", 7) { press("space", .maskCommand); wait(1); type("cal"); wait(1.2); press("escape"); wait(0.8); press("escape") }
     shut()
 }
 
