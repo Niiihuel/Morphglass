@@ -82,9 +82,6 @@ struct Contour {
 };
 
 std::optional<GlassShape> trackedElementShape(const View &group, const std::shared_ptr<View> &view) {
-    if (view->isHidden()) {
-        return std::nullopt;
-    }
     // The radii and curve are the view's layer's; its outermost layer carries the geometry when an
     // effect wraps the view (MultiLayer), as Flex does during contact.
     const auto layer = view->layer();
@@ -394,7 +391,12 @@ void GlassGroupView::updateTrackedElements() {
     std::vector<GlassShape> shapes = shapes_;
     std::map<std::string, size_t> unions;
     for (const auto &element : storage_->trackedElements_) {
-        if (const auto view = element.view.lock()) {
+        // The group draws it, so what carries it cannot hide it by itself.
+        const bool isHidden = std::ranges::any_of(element.trackers, [](const auto &tracker) {
+            const auto view = tracker.view.lock();
+            return view && view->isHidden();
+        });
+        if (const auto view = element.view.lock(); view && !isHidden) {
             if (const auto shape = trackedElementShape(*this, view)) {
                 if (!(shape->rect.size.width > 0) || !(shape->rect.size.height > 0)) {
                     continue;

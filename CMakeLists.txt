@@ -393,6 +393,7 @@ add_library(Morphglass
     Source/Views/CollectionViewDiffableDataSource/DiffableDataSourceImpl.cpp
     Source/Views/CollectionViewFlowLayout/CollectionViewFlowLayout.cpp
     Source/Views/CollectionViewFlowLayout/Internal/FlowLayoutInfo.cpp
+    Source/Views/ControlTile/ControlSlider.cpp
     Source/Views/ControlTile/ControlTile.cpp
     Source/Views/Dock/Dock.cpp
     Source/Views/Dock/DockBalloon.cpp
@@ -719,6 +720,7 @@ morphglass_add_component_test(Table Views/Table/TableTests.cpp)
     morphglass_add_component_test(ScrollEnd Views/ScrollView/ScrollEndTests.cpp)
     morphglass_add_component_test(Checkbox Views/Switch/CheckboxTests.cpp)
     morphglass_add_component_test(ControlTile Views/ControlTile/ControlTileTests.cpp)
+    morphglass_add_component_test(ControlSlider Views/ControlTile/ControlSliderTests.cpp)
     morphglass_add_component_test(Dock Views/Dock/DockTests.cpp)
     morphglass_add_component_test(DockLayout Views/Dock/DockLayoutTests.cpp)
     morphglass_add_component_test(NotificationList Views/NotificationList/NotificationListTests.cpp)

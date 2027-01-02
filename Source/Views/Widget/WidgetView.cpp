@@ -10,6 +10,8 @@
 #include "Source/Glass/GlassGroupView/GlassGroupView.h"
 #include "Source/Glass/ViewGlass/ViewGlass.h"
 #include "Morphglass/Views/ShapeView/ShapeView.h"
+#include "Morphglass/Views/VisualEffectView/VisualEffectView.h"
+#include "Morphglass/VisualEffects/GlassEffect.h"
 #include "Scene/ColorMatrixFilter.h"
 #include <algorithm>
 #include <utility>
@@ -160,12 +162,24 @@ void WidgetView::updateContext() {
     if (background_) {
         background_->removeFromSuperview();
     }
-    background_ = widget_.makeBackground ? widget_.makeBackground(context_) : std::make_shared<View>();
-    if (!widget_.makeBackground) {
-        background_->setBackgroundColor(Color::systemBackground());
+    if (hasGlass()) {
+        const auto glass =
+            std::make_shared<VisualEffectView>(GlassEffect::effectWithStyle(GlassEffectStyle::Regular));
+        glass->setContinuousCornerRadius(cornerRadius);
+        glass->setUserInteractionEnabled(false);
+        background_ = glass;
+        // Out of the plate, which would cut its shadow.
+        insertSubview(background_, 0);
+    } else {
+        background_ = widget_.makeBackground ? widget_.makeBackground(context_) : std::make_shared<View>();
+        if (!widget_.makeBackground) {
+            background_->setBackgroundColor(Color::systemBackground());
+        }
+        plate_->insertSubview(background_, 0);
     }
     background_->setAlpha(isDimmed() ? 0 : 1);
-    plate_->insertSubview(background_, 0);
+    // The glass has its own.
+    light_->setAlpha(isDimmed() || hasGlass() ? 0 : 1);
     setBounds({0, 0, size.width, size.height});
     setNeedsLayout();
     reload();
@@ -185,7 +199,7 @@ void WidgetView::setRenderingMode(WidgetRenderingMode mode) {
         View::animate(dimDuration, [this] {
             dimGlass_->setAlpha(isDimmed() ? 1 : 0);
             dimEdge_->setAlpha(isDimmed() ? 1 : 0);
-            light_->setAlpha(isDimmed() ? 0 : 1);
+            light_->setAlpha(isDimmed() || hasGlass() ? 0 : 1);
             background_->setAlpha(isDimmed() ? 0 : 1);
         });
     }
@@ -265,7 +279,7 @@ void WidgetView::show(const std::shared_ptr<View> &content) {
     }
     const auto old = std::exchange(content_, content);
     if (content_) {
-        plate_->insertSubview(content_, 1);
+        plate_->insertSubview(content_, hasGlass() ? 0 : 1);
         updateWhite();
     }
     setNeedsLayout();
