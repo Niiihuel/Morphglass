@@ -1,5 +1,7 @@
 # Contributing to Morphglass
 
+[Leer en español](CONTRIBUTING.es.md)
+
 Thank you for helping. One person maintains Morphglass and reads every issue and pull request, so this page asks for what makes them quick to review. You can write in **English or Spanish**.
 
 Nothing here is stable until version 1.0.0: a part that you build on may still change.
