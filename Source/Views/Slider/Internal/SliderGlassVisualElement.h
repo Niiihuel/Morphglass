@@ -15,6 +15,7 @@
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace morphglass {
 class Slider;
@@ -41,6 +42,8 @@ class SliderGlassVisualElement final : public View, public GestureRecognizerDele
     void didSetValues();
 
     void didUpdateSliderStyle();
+
+    void didSetTicks();
 
     void didSetMinimumTrackTintColor();
 
@@ -164,6 +167,9 @@ class SliderGlassVisualElement final : public View, public GestureRecognizerDele
 
     lightmorph::Size liftedThumbSize() const;
 
+    // How far the thumb goes from one end to the other.
+    double thumbTravel(double trackLength) const;
+
     bool layoutsRightToLeft() const;
 
     std::weak_ptr<Slider> slider_;
@@ -171,6 +177,7 @@ class SliderGlassVisualElement final : public View, public GestureRecognizerDele
     std::shared_ptr<View> clipView_;
     std::shared_ptr<View> trackView_;
     std::shared_ptr<View> barView_;
+    std::vector<std::shared_ptr<View>> tickViews_;
     std::shared_ptr<ImageView> minimumView_;
     std::shared_ptr<ImageView> maximumView_;
     std::shared_ptr<LiquidLensView> lensView_;

@@ -28,6 +28,10 @@ constexpr double minimumThumbHitSize = 48.0;
 constexpr double stretchLimitPoints = 12.0;
 constexpr double rubberbandCoefficient = 0.55;
 constexpr double acceleratedThumbFillRange = 0.02;
+// Of the mark of a value, and how far under the middle of the track it starts.
+constexpr double tickSide = 2.0;
+constexpr double tickTop = 6.0;
+constexpr float tickAlpha = 0.25F;
 
 constexpr double driftFactor = 0.27;
 constexpr double stretchWidthFactor = 1.0 - driftFactor;     // 0.73
@@ -211,6 +215,12 @@ lightmorph::Size SliderGlassVisualElement::liftedThumbSize() const {
     return {resting.width * liftedThumbScale, resting.height * liftedThumbScale};
 }
 
+double SliderGlassVisualElement::thumbTravel(double trackLength) const {
+    const auto slider = slider_.lock();
+    const bool isThumbless = slider && slider->sliderStyle() == SliderStyle::Thumbless;
+    return isThumbless ? trackLength : std::max(0.0, trackLength - restingThumbSize().width);
+}
+
 std::shared_ptr<const Image> SliderGlassVisualElement::currentThumbImage() const {
     return thumbImageView_ ? thumbImageView_->image() : nullptr;
 }
@@ -259,6 +269,24 @@ void SliderGlassVisualElement::didUpdateSliderStyle() {
                                    ? slider->thumblessExpansion_
                                    : 1.0;
     pressScaleSpring_.snap(targetScale);
+    applyPresentationState();
+}
+
+void SliderGlassVisualElement::didSetTicks() {
+    for (const auto &tick : tickViews_) {
+        tick->removeFromSuperview();
+    }
+    tickViews_.clear();
+    for (size_t index = 0; data_ && index < data_->ticks().size(); ++index) {
+        const auto tick = std::make_shared<View>();
+        tick->layer()->setName("SliderTick");
+        tick->setUserInteractionEnabled(false);
+        tick->setBackgroundColor(Color::label().withAlphaComponent(tickAlpha));
+        tick->layer()->setCornerRadius(tickSide * 0.5);
+        addSubview(tick);
+        tickViews_.push_back(tick);
+    }
+    updateSubviewOrder();
     applyPresentationState();
 }
 
@@ -456,6 +484,10 @@ bool SliderGlassVisualElement::gestureRecognizerShouldBegin(const GestureRecogni
     if (!location) {
         return false;
     }
+    // A mouse takes the thumb from anywhere on the track, and so does a wheel.
+    if (lastTouchKind_ == PointerKind::Mouse || gestureRecognizer.numberOfTouches() == 0) {
+        return true;
+    }
     return shouldBeginAtLocation(*location, *slider);
 }
 
@@ -514,18 +546,23 @@ void SliderGlassVisualElement::handleExpansionGesture() {
             lensView_->setLifted(true, true);
         }
 
-        if (lastTouchKind_ == PointerKind::Mouse &&
-            (slider->sliderStyle() == SliderStyle::Thumbless || data_->isTrackEnabled())) {
-            if (const auto location = expansionGesture_->locationInView(shared_from_this())) {
-                const lightmorph::Rect nominalTrack = slider->trackRectForBounds(bounds());
-                double t = nominalTrack.size.width > 0.0
-                               ? std::clamp(
-                                     (location->x - nominalTrack.origin.x) / nominalTrack.size.width, 0.0, 1.0
-                                 )
+        if (lastTouchKind_ == PointerKind::Mouse) {
+            const auto location = expansionGesture_->locationInView(shared_from_this());
+            const lightmorph::Rect nominalTrack = slider->trackRectForBounds(bounds());
+            const double travel = thumbTravel(nominalTrack.size.width);
+            const double inset = (nominalTrack.size.width - travel) * 0.5;
+            const double shown = std::clamp(valueSpring_.value(), 0.0, 1.0);
+            const double thumb =
+                nominalTrack.origin.x + inset + travel * (layoutsRightToLeft() ? 1.0 - shown : shown);
+            // One that is pressed on its thumb stays where it is.
+            if (location && (inset == 0.0 || std::abs(location->x - thumb) > inset)) {
+                double t = travel > 0.0
+                               ? std::clamp((location->x - nominalTrack.origin.x - inset) / travel, 0.0, 1.0)
                                : 0.0;
                 if (layoutsRightToLeft()) {
                     t = 1.0 - t;
                 }
+                t = data_->stopNear(t);
                 const float targetValue =
                     data_->minimumValue() +
                     static_cast<float>(t) * (data_->maximumValue() - data_->minimumValue());
@@ -576,7 +613,9 @@ void SliderGlassVisualElement::handlePan() {
     const auto self = shared_from_this();
     const GestureState state = pan_->state();
     const lightmorph::Rect nominalTrack = slider->trackRectForBounds(bounds());
-    const double trackLength = nominalTrack.size.width;
+    // A mouse is exact, and the thumb stays under it.
+    const double trackLength =
+        lastTouchKind_ == PointerKind::Mouse ? thumbTravel(nominalTrack.size.width) : nominalTrack.size.width;
     const bool isRTL = layoutsRightToLeft();
     const double speedMultiplier = static_cast<double>(data_->sliderSpeedMultiplier());
 
@@ -597,7 +636,10 @@ void SliderGlassVisualElement::handlePan() {
             panTarget_ += signedDeltaX / trackLength;
         }
 
-        if (slider->sliderStyle() != SliderStyle::Thumbless && pan_->numberOfTouches() > 0) {
+        const double clampedTarget = data_->stopNear(std::clamp(panTarget_, 0.0, 1.0));
+        if (data_->allowsTickValuesOnly()) {
+            valueSpring_.retarget(clampedTarget, interactivePanSpringResponse, interactivePanSpringDamping);
+        } else if (slider->sliderStyle() != SliderStyle::Thumbless && pan_->numberOfTouches() > 0) {
             // The thumb is under the finger all the time.
             valueSpring_.snap(panTarget_);
         } else {
@@ -605,7 +647,6 @@ void SliderGlassVisualElement::handlePan() {
         }
         setNeedsAnimationUpdate();
 
-        const double clampedTarget = std::clamp(panTarget_, 0.0, 1.0);
         const float nextValue = data_->minimumValue() + static_cast<float>(clampedTarget) *
                                                             (data_->maximumValue() - data_->minimumValue());
         const bool changed = data_->setValue(nextValue);
@@ -634,8 +675,9 @@ void SliderGlassVisualElement::handlePan() {
              std::abs(projected - valueSpring_.value()) >= releaseProjectionThresholdPoints / trackLength)
                 ? projected
                 : panTarget_;
-        const double clampedReleaseTarget =
-            (data_->maximumValue() > data_->minimumValue()) ? std::clamp(releaseCandidate, 0.0, 1.0) : 0.0;
+        const double clampedReleaseTarget = (data_->maximumValue() > data_->minimumValue())
+                                                ? data_->stopNear(std::clamp(releaseCandidate, 0.0, 1.0))
+                                                : 0.0;
 
         panTarget_ = clampedReleaseTarget;
         previousPanTranslation_ = 0.0;
@@ -799,6 +841,17 @@ void SliderGlassVisualElement::applyPresentationState() {
         barView_->setFrame({barMinX, 0.0, std::max(0.0, barMaxX - barMinX), squishedHeight});
         // Without a thumb over it, what is filled ends straight.
         barView_->layer()->setCornerRadius(isThumbless ? 0 : cornerRadius);
+
+        const double travel = thumbTravel(nominalWidth);
+        for (size_t index = 0; index < tickViews_.size(); ++index) {
+            const double part = std::clamp(data_->normalized(data_->ticks()[index]), 0.0, 1.0);
+            tickViews_[index]->setFrame({
+                nominalCenter.x + travel * ((isRTL ? 1.0 - part : part) - 0.5) - tickSide * 0.5,
+                nominalCenter.y + tickTop,
+                tickSide,
+                tickSide,
+            });
+        }
 
         const lightmorph::Rect liveClipFrame{
             nominalCenter.x - stretchedWidth * 0.5 + tx,

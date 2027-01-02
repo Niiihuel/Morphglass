@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace morphglass {
 namespace detail {
@@ -55,6 +56,14 @@ class Slider : public Control {
 
     // How thick the bar of a slider without a thumb is, and how many times thicker while it is held.
     void setThumblessTrack(double height, double expansion);
+
+    // The values that have a mark under the track. It may stop only at them, and the arrows go from one to the
+    // next.
+    void setTicks(std::vector<float> values, bool allowsTickValuesOnly = false);
+
+    const std::vector<float> &ticks() const;
+
+    bool allowsTickValuesOnly() const;
 
     const std::optional<Color> &minimumTrackTintColor() const;
 

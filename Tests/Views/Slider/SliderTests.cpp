@@ -159,7 +159,7 @@ void mouse() {
     require(s.f.scene->prefersPointerAt(from), "The mouse is a finger over a slider");
     s.move(from, PointerKind::Mouse, PointerPhase::Began);
     s.move({from.x + 3, from.y}, PointerKind::Mouse, PointerPhase::Moved);
-    require(near(s.slider->value(), 0.51), "A mouse must move the thumb at once");
+    require(near(s.slider->value(), 0.5 + 3.0 / 263), "A mouse must move the thumb at once");
     s.move({from.x + 3, from.y}, PointerKind::Mouse, PointerPhase::Cancelled);
 
     // Without a thumb it goes to where it is pressed, and on from there.
@@ -176,6 +176,52 @@ void mouse() {
     bare.slider->setThumblessTrack(12, 1.5);
     const auto bar = bare.slider->trackRectForBounds(bare.slider->bounds());
     require(bar.size.height == 12 && near(bar.origin.y, 11), "The bar is not as thick as it is told to be");
+}
+
+// A mouse takes the thumb from anywhere on the track, and the thumb is then under it.
+void track() {
+    Screen s;
+    s.move({263, 117}, PointerKind::Mouse, PointerPhase::Began);
+    s.f.advance(1);
+    require(near(s.thumb().x, 263, 1), "The thumb does not go to where a mouse presses");
+    s.move({289, 117}, PointerKind::Mouse, PointerPhase::Moved);
+    require(near(s.thumb().x, 289, 1), "The thumb is not under the mouse that drags it");
+    s.move({289, 117}, PointerKind::Mouse, PointerPhase::Ended);
+    s.f.advance(1);
+    const float before = s.slider->value();
+    s.move({s.thumb().x + 12, 117}, PointerKind::Mouse, PointerPhase::Began);
+    s.move({s.thumb().x + 12, 117}, PointerKind::Mouse, PointerPhase::Ended);
+    require(s.slider->value() == before, "It moves when its thumb is pressed");
+
+    Screen finger;
+    finger.move({320, 117}, PointerKind::Touch, PointerPhase::Began);
+    finger.move({320, 117}, PointerKind::Touch, PointerPhase::Ended);
+    require(finger.slider->value() == 0.5f, "A finger that misses the thumb moves it");
+}
+
+// It stops only at its marks, also with the arrows.
+void ticks() {
+    Screen s;
+    s.slider->setTicks({1, 0, 0.25f, 0.5f}, true);
+    require(s.slider->ticks() == std::vector<float>{0, 0.25f, 0.5f, 1}, "The marks are not in order");
+    const auto from = s.thumb();
+    s.move(from, PointerKind::Mouse, PointerPhase::Began);
+    s.move({from.x - 20, from.y}, PointerKind::Mouse, PointerPhase::Moved);
+    require(s.slider->value() == 0.5f && s.changes == 0, "It stops between two marks");
+    s.move({from.x - 50, from.y}, PointerKind::Mouse, PointerPhase::Moved);
+    require(s.slider->value() == 0.25f && s.changes == 1, "It does not go to the nearest mark");
+    s.move({from.x - 50, from.y}, PointerKind::Mouse, PointerPhase::Ended);
+    s.f.advance(1);
+    s.slider->adjustAccessibilityValue(0.3);
+    require(s.slider->value() == 0.5f, "A short step stays at the same mark");
+    s.slider->adjustAccessibilityValue(0.45);
+    require(s.slider->value() == 0.25f, "A short step back stays at the same mark");
+    s.slider->adjustAccessibilityValue(0.9);
+    require(s.slider->value() == 1, "It does not go to the mark that it is told");
+    s.slider->setTicks({0, 1});
+    s.slider->setValue(0.5f);
+    s.slider->adjustAccessibilityValue(0.55);
+    require(near(s.slider->value(), 0.55), "It stops at marks that are only to be seen");
 }
 
 // The wheel along it moves it, and the wheel across it moves what is behind.
@@ -264,6 +310,8 @@ int main() {
         finger();
         thrown();
         mouse();
+        track();
+        ticks();
         wheel();
         resized();
         std::cout << "Slider tests passed\n";
